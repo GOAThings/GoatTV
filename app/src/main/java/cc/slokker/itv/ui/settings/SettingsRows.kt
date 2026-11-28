@@ -39,6 +39,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -140,13 +142,16 @@ internal sealed class Item(val key: String) {
 @Composable
 internal fun ItemList(items: List<Item>, focusKey: String?, enabled: Boolean) {
     val focusable = items.filter { it !is Item.Header }
-    val target = focusable.firstOrNull { it.key == focusKey }
+    // Ao voltar a esta página (a de cima fechou-se), o foco regressa à linha de onde se saiu.
+    val page = LocalPageShown.current
+    val returnTo = if (page.count > 0) page.returnKey() ?: focusKey else focusKey
+    val target = focusable.firstOrNull { it.key == returnTo }
         ?: focusable.firstOrNull { it is Item.Check && it.checked }
         ?: focusable.firstOrNull()
     val focus = remember { FocusRequester() }
     val start = remember { items.indexOf(target).coerceAtLeast(0) }
     val state = remember { panelListState((start - 3).coerceAtLeast(0)) }
-    LaunchedEffect(Unit) { if (target != null) focusWithRetry(focus) }
+    LaunchedEffect(page.count) { if (target != null) focusWithRetry(focus) }
     // Como na lista de canais: um só contorno que desliza até à linha com foco (lido só no desenho).
     var focusedKey by remember { mutableStateOf<String?>(null) }
 
@@ -161,12 +166,24 @@ internal fun ItemList(items: List<Item>, focusKey: String?, enabled: Boolean) {
     // No tema Sombra não há blocos: as linhas ficam soltas sobre a sombra, como a lista de canais.
     val cards = !Prefs.PanelStyles.isShadow(LocalPanelStyle.current)
 
+    // Ao abrir uma página, compor as linhas à vista todas no mesmo frame custava ~4 ms cada na SHIELD: a página
+    // esperava 50–110 ms antes de começar a deslizar. Entram primeiro as de cima até à linha com foco (e mais
+    // [ROWS_FIRST_FRAME]), e as outras [ROWS_PER_FRAME] por frame, enquanto a página ainda está quase transparente.
+    var shown by remember { mutableIntStateOf(maxOf(start + 2, (start - 3).coerceAtLeast(0) + ROWS_FIRST_FRAME)) }
+    LaunchedEffect(items.size) {
+        while (shown < items.size) {
+            withFrameNanos { }
+            shown += ROWS_PER_FRAME
+        }
+    }
+    val visible = if (shown >= items.size) items else items.subList(0, shown)
+
     LazyColumn(
         state = state,
         contentPadding = PaddingValues(vertical = 4.dp),
         modifier = Modifier.slidingFocus(state) { focusedKey }.fadeEdges(state, top = false),
     ) {
-        itemsIndexed(items, key = { _, it -> it.key }) { index, item ->
+        itemsIndexed(visible, key = { _, it -> it.key }) { index, item ->
             val (first, last) = edges[index] ?: (false to false)
             val inset = when {
                 item is Item.Nav && item.showLogo -> 66.dp
@@ -311,6 +328,9 @@ private fun Modifier.cardSegment(first: Boolean, last: Boolean, inset: Dp) = dra
     }
 }
 
+private const val ROWS_FIRST_FRAME = 4
+private const val ROWS_PER_FRAME = 2
+
 private val CardFill = Color.White.copy(alpha = 0.04f)
 private val CardDivider = Color.White.copy(alpha = 0.07f)
 
@@ -411,9 +431,11 @@ internal fun SideButtonsPage(
     val cards = !Prefs.PanelStyles.isShadow(LocalPanelStyle.current)
 
     // Ao abrir (ou voltar): o botão "na mão", o de onde se veio, o que se acabou de juntar (o último) ou o primeiro.
-    LaunchedEffect(Unit) {
+    val page = LocalPageShown.current
+    LaunchedEffect(page.count) {
+        val from = if (page.count > 0) page.returnKey() ?: focusKey else focusKey
         val start = moving
-            ?: focusKey?.removePrefix("sb:")?.let { key -> if (key == "add") buttons.lastIndex.takeIf { it >= 0 } else key.toIntOrNull() }
+            ?: from?.removePrefix("sb:")?.let { key -> if (key == "add") buttons.lastIndex.takeIf { it >= 0 } else key.toIntOrNull() }
             ?: 0
         focusWithRetry(rows[start.coerceIn(0, buttons.size)])
     }

@@ -9,13 +9,26 @@ import cc.slokker.itv.ui.player.BackupAddBody
 import cc.slokker.itv.ui.player.rememberBackupPanel
 import cc.slokker.itv.ui.player.BackupChannelsPage
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.focusGroup
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.flow.first
+import kotlin.math.abs
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -206,7 +219,8 @@ internal sealed interface Route {
 
 internal enum class TextKind { PLAIN, URL, PASSWORD }
 
-private class Entry(val route: Route, var returnKey: String? = null)
+/** Uma página da pilha. [parent]: a página de onde se veio ("‹ Definições" por cima do título). */
+private class Entry(val route: Route, val parent: Route? = null, var returnKey: String? = null)
 
 /**
  * Definições com navegação em páginas. Voltar recua uma página; na primeira chama [onClose].
@@ -240,63 +254,70 @@ fun SettingsContent(
         mutableStateOf(listOf(Entry(first)))
     }
 
+    // As páginas da pilha ficam todas compostas, as de baixo escondidas: voltar atrás mostra logo a de baixo, sem a
+    // compor outra vez (eram 45 ms na SHIELD antes de a página começar a deslizar). As que saem da pilha ficam até
+    // acabarem de deslizar para fora; [outgoing] diz para que lado vão (1 = direita, ao voltar; −1 = esquerda).
+    val firstEntry = remember { stack.first() }
+    val alive = remember { mutableStateListOf(firstEntry) }
+    val outgoing = remember { mutableStateMapOf<Entry, Float>() }
+
     fun push(route: Route, fromKey: String) {
         stack.last().returnKey = fromKey
-        stack = stack + Entry(route)
+        val entry = Entry(route, stack.last().route)
+        stack = stack + entry
+        alive += entry
+    }
+
+    /** Deixa só as primeiras [n] páginas: a de cima desliza para a direita, as do meio (escondidas) saem logo. */
+    fun dropTo(n: Int) {
+        val removed = stack.drop(n)
+        if (removed.isEmpty()) return
+        stack = stack.take(n)
+        removed.dropLast(1).forEach { alive.remove(it) }
+        outgoing[removed.last()] = 1f
     }
 
     fun pop() {
-        if (stack.size > 1) stack = stack.dropLast(1) else onClose()
+        if (stack.size > 1) dropTo(stack.size - 1) else onClose()
     }
 
     fun replace(route: Route) {
-        stack = stack.dropLast(1) + Entry(route)
+        val old = stack.last()
+        val entry = Entry(route, old.parent)
+        outgoing[old] = -1f
+        stack = stack.dropLast(1) + entry
+        alive += entry
     }
 
     /** Volta à página "Canal atual" (depois de escolher o guia do canal); aberto pelo HUD, fecha. */
     fun popToCurrent() {
         val i = stack.indexOfLast { it.route == Route.Current }
-        if (i >= 0) stack = stack.take(i + 1) else onClose()
+        if (i >= 0) dropTo(i + 1) else onClose()
     }
 
     /** Recua uma página, mas nunca fecha as Definições (quem fecha é o ViewModel, ex.: ao abrir a lista nova). */
     fun popNested() {
-        if (stack.size > 1) stack = stack.dropLast(1)
+        if (stack.size > 1) dropTo(stack.size - 1)
     }
 
     BackHandler { pop() }
 
-    AnimatedContent(
-        targetState = stack,
-        modifier = Modifier.onBackKey {
-            pop()
-            true
-        },
-        transitionSpec = {
-            val forward = targetState.size >= initialState.size
-            (slideInHorizontally { if (forward) it / 4 else -it / 4 } + fadeIn()) togetherWith
-                (slideOutHorizontally { if (forward) -it / 4 else it / 4 } + fadeOut())
-        },
-        contentKey = { stack -> stack.size.toString() + stack.last().route.javaClass.name },
-        label = "settings",
-    ) { s ->
-        val entry = s.last()
-        // A página que está a sair não pode ficar com o foco (senão ele salta ao terminar a animação).
-        val leaving = transition.targetState == EnterExitState.PostExit
+    /** O conteúdo de uma página (título, a página em si e a versão em baixo). [refresh]: ver [PageSlot]. */
+    @Composable
+    fun SettingsPage(entry: Entry, @Suppress("UNUSED_PARAMETER") refresh: Int) {
         // Nas subpáginas ← também volta (menos onde se escreve: aí ← anda no texto).
         val typing = entry.route is Route.TextEdit || entry.route is Route.BackupChannelAdd
         Column(
             Modifier
                 .fillMaxSize()
-                .focusProperties { canFocus = !leaving }
-                .leftGoesBack(enabled = s.size > 1 && !leaving && !typing) { pop() },
+                .leftGoesBack(enabled = entry.parent != null && !typing) { pop() },
         ) {
             // A página de uma lista mostra o nome atual (pode ter mudado aqui, no site ou noutra TV).
             val playlistsNow by vm.playlists.collectAsStateWithLifecycle()
             val title = (entry.route as? Route.PlaylistDetail)?.let { r -> playlistsNow.firstOrNull { it.id == r.id }?.name }
                 ?: entry.route.title(LocalStrings.current)
             // Nas subpáginas, de onde se veio ("‹ Definições") por cima do título.
-            val parent = s.getOrNull(s.lastIndex - 1)?.route
+            val parent = entry.parent
             if (parent != null) {
                 Row(Modifier.padding(start = 6.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(ItvIcons.Back, contentDescription = null, modifier = Modifier.size(18.dp), tint = ItvColors.TextDim)
@@ -315,21 +336,21 @@ fun SettingsContent(
                     message = null,
                     onDone = { pin -> if (vm.checkPin(pin)) replace(Route.Parental) else vm.showToast(vm.pinRejected()) },
                     modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-                    enabled = !leaving,
+                    enabled = true,
                 )
                 Route.SettingsGate -> PinPad(
                     title = LocalStrings.current.enterPin,
                     message = null,
                     onDone = { pin -> if (vm.unlockSettings(pin)) replace(Route.Root) else vm.showToast(vm.pinRejected()) },
                     modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-                    enabled = !leaving,
+                    enabled = true,
                 )
                 Route.LogoutGate -> PinPad(
                     title = LocalStrings.current.enterPin,
                     message = null,
                     onDone = { pin -> if (vm.checkPin(pin)) vm.logoutThisTv() else vm.showToast(vm.pinRejected()) },
                     modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-                    enabled = !leaving,
+                    enabled = true,
                 )
                 Route.NewPin -> PinPad(
                     title = LocalStrings.current.choosePin,
@@ -340,17 +361,17 @@ fun SettingsContent(
                         pop()
                     },
                     modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-                    enabled = !leaving,
+                    enabled = true,
                 )
-                Route.GroupsOrder -> GroupsOrderPage(vm, enabled = !leaving)
+                Route.GroupsOrder -> GroupsOrderPage(vm, enabled = true)
                 is Route.SideButtons -> SideButtonsPage(
-                    vm, entry.route, focusKey = entry.returnKey, enabled = !leaving,
+                    vm, entry.route, focusKey = entry.returnKey, enabled = true,
                     onChange = { i -> push(Route.SideButtonPick(i), "sb:$i") },
                     onOptions = { i -> push(Route.SideButtonOptions(i, entry.route), "sb:$i") },
                     onAdd = { push(Route.SideButtonPick(null), "sb:add") },
                 )
                 is Route.BackupChannels -> BackupChannelsPage(
-                    vm, entry.route.playlistId, enabled = !leaving, filterState = entry.route.filter, query = entry.route.query.value,
+                    vm, entry.route.playlistId, enabled = true, filterState = entry.route.filter, query = entry.route.query.value,
                     onSearch = {
                         val query = entry.route.query
                         push(Route.TextEdit(I18n.s.search, query.value, TextKind.PLAIN) { v -> query.value = v.trim() }, "bcsearch")
@@ -362,8 +383,8 @@ fun SettingsContent(
                     push(Route.BackupChannelAdd(entry.route.playlistId, entry.route.channel), "bcadd")
                 }
                 is Route.BackupChannelAdd -> BackupAddBody(vm, rememberBackupPanel(vm, entry.route.channel, entry.route.playlistId)) { pop() }
-                is Route.ChannelsOrder -> ChannelsOrderPage(vm, entry.route.groupId, enabled = !leaving)
-                is Route.TextEdit -> TextEditPage(entry.route, enabled = !leaving) { text ->
+                is Route.ChannelsOrder -> ChannelsOrderPage(vm, entry.route.groupId, enabled = true)
+                is Route.TextEdit -> TextEditPage(entry.route, enabled = true) { text ->
                     entry.route.onDone(text)
                     pop()
                 }
@@ -378,7 +399,7 @@ fun SettingsContent(
                         }
                         // Páginas que carregam da rede: quando chegam os itens, a lista recomeça com o foco no primeiro.
                         key(items.any { it.key == LOADING_KEY }) {
-                            ItemList(items = items, focusKey = entry.returnKey, enabled = !leaving)
+                            ItemList(items = items, focusKey = entry.returnKey, enabled = true)
                         }
                     }
                 }
@@ -392,4 +413,103 @@ fun SettingsContent(
             )
         }
     }
+
+    Box(
+        Modifier.fillMaxSize().onBackKey {
+            pop()
+            true
+        },
+    ) {
+        val top = stack.last()
+        alive.forEach { entry ->
+            key(entry) {
+                val out = outgoing[entry]
+                PageSlot(
+                    target = out ?: if (entry === top) 0f else -1f,
+                    initial = if (entry === firstEntry) 0f else 1f,
+                    active = entry === top,
+                    returnKey = { entry.returnKey },
+                    onGone = if (out != null) {
+                        {
+                            alive.remove(entry)
+                            outgoing.remove(entry)
+                        }
+                    } else {
+                        null
+                    },
+                ) { refresh -> SettingsPage(entry, refresh) }
+            }
+        }
+    }
 }
+
+/**
+ * Uma página das Definições no seu lugar da pilha: [target] 0 = à vista, −1 = tapada pela seguinte (à esquerda,
+ * transparente), 1 = a sair para a direita. Só a de cima ([active]) aceita o foco; ao voltar a ser a de cima, o foco
+ * regressa à linha onde estava. Desliza um frame depois de mudar: o primeiro frame de uma página nova é o que a
+ * compõe, e assim esse custo não come o início do movimento.
+ * [content] recebe um número que sobe quando a página volta a ficar à vista, para refazer o que mostra (o que mudou
+ * nas páginas de cima, mesmo o que não vem de um estado observado).
+ */
+@Composable
+private fun PageSlot(
+    target: Float,
+    initial: Float,
+    active: Boolean,
+    returnKey: () -> String?,
+    onGone: (() -> Unit)?,
+    content: @Composable (refresh: Int) -> Unit,
+) {
+    val position = remember { Animatable(initial) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var shown by remember { mutableStateOf(PageShown(0, returnKey)) }
+    val isActive by rememberUpdatedState(active)
+    val fallback = remember { FocusRequester() }
+    var hasFocus by remember { mutableStateOf(false) }
+    var wasActive by remember { mutableStateOf(active) }
+    LaunchedEffect(target) {
+        withFrameNanos { }
+        position.animateTo(target, PageSpring)
+        onGone?.invoke()
+    }
+    LaunchedEffect(active) {
+        if (active && !wasActive) {
+            // A lista da página põe o foco na linha de onde se saiu ([LocalPageShown]); as outras páginas, se
+            // ninguém o pôs, recebem-no no primeiro elemento.
+            shown = PageShown(shown.count + 1, returnKey)
+            repeat(3) { withFrameNanos { } }
+            if (!hasFocus) runCatching { fallback.requestFocus() }
+            // Já à vista (e parada): só então se refaz, para não pesar no frame em que começa a deslizar.
+            snapshotFlow { position.isRunning }.first { !it }
+            refresh++
+        }
+        wasActive = active
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val p = position.value
+                translationX = p * size.width / 4f
+                alpha = 1f - abs(p).coerceAtMost(1f)
+                // Sem uma camada fora do ecrã para o esbater: na SHIELD eram ~30 ms de GPU por frame a deslizar.
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            }
+            .onFocusChanged { hasFocus = it.hasFocus }
+            .focusProperties { onEnter = { if (!isActive) cancelFocusChange() } }
+            .focusRequester(fallback)
+            .focusGroup(),
+    ) {
+        CompositionLocalProvider(LocalPageShown provides shown) { content(refresh) }
+    }
+}
+
+/**
+ * Quantas vezes a página voltou a ficar à vista ([count], 0 = ainda não saiu) e de que linha se saiu dela
+ * ([returnKey], lido na altura: muda depois da última composição da página).
+ */
+internal class PageShown(val count: Int, val returnKey: () -> String?)
+
+internal val LocalPageShown = compositionLocalOf { PageShown(0) { null } }
+
+private val PageSpring = spring<Float>(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 0.002f)
