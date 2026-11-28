@@ -1069,4 +1069,6 @@
     <string name="side_next_theme">अगली थीम</string>
     <string name="side_lock_again">फिर से लॉक करें</string>
     <string name="side_locked_again">लॉक किए गए समूह फिर से लॉक हो गए</string>
+    <string name="side_open_group">समूह खोलें</string>
+    <string name="side_one_quality">इस चैनल की केवल एक गुणवत्ता है</string>
 </resources>

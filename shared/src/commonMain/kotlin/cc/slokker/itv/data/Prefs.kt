@@ -548,10 +548,13 @@ data class Prefs(
         const val ASPECT = "aspect"; const val AUDIO_LEVEL = "audio_level"; const val DEINTERLACE = "deinterlace"
         const val SAVE_PICTURE = "save_picture"; const val NEXT_THEME = "next_theme"; const val LOCK_AGAIN = "lock_again"
         const val PLAYLIST_PREFIX = "playlist:"
+        const val HLS_QUALITY = "hls_quality"
+        /** "group:<lista>|<grupo>": abre esse grupo (muda de lista antes, se for de outra). */
+        const val GROUP_PREFIX = "group:"
 
         /** Por secções, pela ordem da escolha nas Definições (as listas, "playlist:<id>", ficam no fim). */
         val FIX = listOf(REFRESH_GUIDE, RELOAD_CHANNELS, RECONNECT, CONNECTION)
-        val PICTURE_SOUND = listOf(KeyAction.AUDIO, KeyAction.SUBTITLES, ASPECT, AUDIO_LEVEL, DEINTERLACE, SAVE_PICTURE)
+        val PICTURE_SOUND = listOf(KeyAction.AUDIO, KeyAction.SUBTITLES, ASPECT, AUDIO_LEVEL, DEINTERLACE, HLS_QUALITY, SAVE_PICTURE)
         val WATCHING = listOfNotNull(
             KeyAction.PREVIOUS, KeyAction.FAVORITE, KeyAction.GUIDE, KeyAction.SEARCH, KeyAction.RECORDINGS, KeyAction.RECORD,
             KeyAction.SLEEP, KeyAction.SPORTS.takeIf { SportsHub.ENABLED },
@@ -561,7 +564,18 @@ data class Prefs(
 
         fun playlist(id: String) = PLAYLIST_PREFIX + id
         fun playlistId(action: String): String? = action.takeIf { it.startsWith(PLAYLIST_PREFIX) }?.removePrefix(PLAYLIST_PREFIX)?.takeIf { it.isNotEmpty() }
-        fun isValid(action: String) = action in FIXED || playlistId(action) != null
+        fun group(playlistId: String, groupId: String) = "$GROUP_PREFIX$playlistId|$groupId"
+
+        /** A lista e o grupo de "group:<lista>|<grupo>", ou null. */
+        fun groupOf(action: String): Pair<String, String>? {
+            if (!action.startsWith(GROUP_PREFIX)) return null
+            val rest = action.removePrefix(GROUP_PREFIX)
+            val bar = rest.indexOf('|')
+            if (bar <= 0 || bar == rest.lastIndex) return null
+            return rest.substring(0, bar) to rest.substring(bar + 1)
+        }
+
+        fun isValid(action: String) = action in FIXED || playlistId(action) != null || groupOf(action) != null
 
         /** Só as conhecidas, sem repetidas, até [MAX]. */
         fun clean(actions: List<String>): List<String> = actions.filter(::isValid).distinct().take(MAX)
@@ -833,7 +847,7 @@ data class Prefs(
             }
             // O botão lateral que abria esta lista sai.
             (out[Key.SIDE_BUTTONS] as? JsonArray)?.let { array ->
-                val kept = array.filterNot { it is JsonPrimitive && it.content == SideButtons.playlist(playlistId) }
+                val kept = array.filterNot { it is JsonPrimitive && (it.content == SideButtons.playlist(playlistId) || SideButtons.groupOf(it.content)?.first == playlistId) }
                 if (kept.size != array.size) {
                     out[Key.SIDE_BUTTONS] = JsonArray(kept)
                     changed = true

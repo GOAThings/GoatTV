@@ -947,6 +947,9 @@ final class AppModel {
 
     var sideButtons: [String] { prefs.sideButtons.filter { !Self.sideButtonsAndroidOnly.contains($0) } }
 
+    /// Botão "Abrir um grupo" de outra lista: (lista, grupo) a abrir quando ela estiver no ecrã.
+    @ObservationIgnored var pendingSideGroup: (playlist: String, group: String)?
+
     /// Grava os botões laterais, de cima para baixo (sem repetidos, até [sideButtonsMax]); vazio tira a definição.
     func setSideButtons(_ actions: [String]) {
         var seen = Set<String>()

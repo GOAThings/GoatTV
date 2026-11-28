@@ -3,18 +3,22 @@ import SwiftUI
 
 /// Os botões laterais da coluna dos grupos (Definições → Aspeto → Botões laterais), como no Android: o ícone, o nome
 /// e as secções da escolha. O que cada um faz está no player (PlayerScreen.runSideButton). Os ids são os do Android
-/// (ficam na conta, valem nas duas apps).
+/// (ficam na conta, valem nas duas apps). No ator principal: os nomes leem o modelo.
+@MainActor
 enum SideActions {
     static let refreshGuide = "refresh_guide", reloadChannels = "reload_channels", reconnect = "reconnect"
     static let aspect = "aspect", audioLevel = "audio_level", deinterlace = "deinterlace"
     static let nextTheme = "next_theme", lockAgain = "lock_again"
     static let playlistPrefix = "playlist:"
+    static let hlsQuality = "hls_quality"
+    /// "group:<lista>|<grupo>": abre esse grupo (muda de lista antes, se for de outra).
+    static let groupPrefix = "group:"
 
     /// As secções da escolha, pela ordem do Android (sem "Ligação" e "Guardar imagem", que aqui não há).
     static func sections(_ s: Strings) -> [(id: String, title: String, actions: [String])] {
         [
             ("fix", s.r("side_section_fix"), [refreshGuide, reloadChannels, reconnect]),
-            ("picture", s.r("side_section_picture"), ["audio", "subtitles", aspect, audioLevel, deinterlace]),
+            ("picture", s.r("side_section_picture"), ["audio", "subtitles", aspect, audioLevel, deinterlace, hlsQuality]),
             ("watching", s.r("side_section_watching"),
              ["previous", "favorite", "guide", "search", "recordings", "record", "sleep"] + (SportsEngine.enabled ? ["sports"] : [])),
             ("switches", s.r("side_section_switches"), [nextTheme, lockAgain]),
@@ -27,6 +31,16 @@ enum SideActions {
         return id.isEmpty ? nil : id
     }
 
+    /// A lista e o grupo de "group:<lista>|<grupo>", ou nil.
+    static func groupOf(_ action: String) -> (playlist: String, group: String)? {
+        guard action.hasPrefix(groupPrefix) else { return nil }
+        let rest = action.dropFirst(groupPrefix.count)
+        guard let bar = rest.firstIndex(of: "|"), bar != rest.startIndex, rest.index(after: bar) != rest.endIndex else { return nil }
+        return (String(rest[..<bar]), String(rest[rest.index(after: bar)...]))
+    }
+
+    static func group(_ playlist: String, _ group: String) -> String { groupPrefix + playlist + "|" + group }
+
     static func symbol(_ action: String) -> String {
         switch action {
         case refreshGuide: return "arrow.clockwise"
@@ -35,6 +49,7 @@ enum SideActions {
         case aspect: return "aspectratio"
         case audioLevel: return "waveform"
         case deinterlace: return "slider.horizontal.3"
+        case hlsQuality: return "dial.medium"
         case nextTheme: return "paintpalette"
         case lockAgain: return "lock.fill"
         case "audio": return "speaker.wave.2.fill"
@@ -47,7 +62,7 @@ enum SideActions {
         case "record": return "record.circle"
         case "sleep": return "moon.zzz.fill"
         case "sports": return "sportscourt"
-        default: return "list.bullet"
+        default: return groupOf(action) != nil ? "list.bullet.rectangle" : "list.bullet"
         }
     }
 
@@ -60,6 +75,7 @@ enum SideActions {
         case aspect: return s.r("aspect")
         case audioLevel: return s.r("audio_level")
         case deinterlace: return s.r("deinterlace")
+        case hlsQuality: return s.r("hls_quality")
         case nextTheme: return s.r("side_next_theme")
         case lockAgain: return s.r("side_lock_again")
         case "connection": return s.r("connection")
@@ -75,6 +91,11 @@ enum SideActions {
         case "sleep": return s.r("sleep_timer")
         case "sports": return s.r("sports_hub")
         default:
+            if let g = groupOf(action) {
+                if model.content?.playlist.id == g.playlist, let name = model.groups.first(where: { $0.id == g.group })?.name { return name }
+                let list = model.playlists.first { $0.id == g.playlist }?.name
+                return list.map { $0 + ": " + s.r("side_open_group") } ?? s.r("side_open_group")
+            }
             guard let id = playlistId(action) else { return action }
             return model.playlists.first { $0.id == id }?.name ?? s.r("side_open_playlist")
         }

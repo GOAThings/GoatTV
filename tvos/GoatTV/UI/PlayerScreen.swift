@@ -512,6 +512,15 @@ struct PlayerScreen: View {
         .animation(.easeOut(duration: 0.25), value: tileCount)
         // Só tem som o canal com foco.
         .onChange(of: focusTile) { _, _ in applyAudio() }
+        // Botão "Abrir um grupo" de outra lista: com ela no ecrã (e o canal dela a começar), abre o grupo.
+        .onChange(of: model.content?.playlist.id) { _, id in
+            guard let pending = model.pendingSideGroup, pending.playlist == id else { return }
+            model.pendingSideGroup = nil
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(500))
+                openSideGroup(pending.playlist, pending.group)
+            }
+        }
         .onChange(of: model.teletextRequest) { _, _ in
             guard model.player.teletextPages != nil else { return }
             panel = .teletext
@@ -1352,6 +1361,10 @@ struct PlayerScreen: View {
         case SideActions.audioLevel: return name + ": " + SideActions.valueName(action, model.prefs.audioLevel, s)
         case SideActions.deinterlace: return name + ": " + SideActions.valueName(action, model.prefs.deinterlace, s)
         case SideActions.nextTheme: return name + ": " + SideActions.valueName(action, model.prefs.panelStyle, s)
+        case SideActions.hlsQuality:
+            guard let q = model.player.hlsQuality, q.options.count > 1 else { return name }
+            let chosen = q.selected < 0 ? s.r("auto") : (q.options.first { $0.index == q.selected }?.label ?? s.r("auto"))
+            return name + ": " + chosen
         default: return name
         }
     }
@@ -1378,6 +1391,17 @@ struct PlayerScreen: View {
         case SideActions.deinterlace: cycle("deinterlace", SideActions.deinterlaces, model.prefs.deinterlace)
         case SideActions.nextTheme: cycle("panel_style", SideActions.themes, model.prefs.panelStyle)
         case SideActions.lockAgain: model.lockAgain()
+        // Automático → cada qualidade do stream a dar → Automático; com uma só, diz que não há por onde escolher.
+        case SideActions.hlsQuality:
+            guard let q = model.player.hlsQuality, q.options.count > 1 else {
+                model.showToast(s.r("side_one_quality"))
+                return
+            }
+            let order = [-1] + q.options.map(\.index)
+            let next = order[((order.firstIndex(of: q.selected) ?? 0) + 1) % order.count]
+            model.player.selectHlsQuality(next)
+            let name = next < 0 ? s.r("auto") : (q.options.first { $0.index == next }?.label ?? "")
+            model.showToast(s.r("hls_quality") + ": " + name)
         case "audio": openSettings(.audio)
         case "subtitles": openSettings(.subtitles)
         case "previous":
@@ -1398,9 +1422,30 @@ struct PlayerScreen: View {
             closePanel()
             sportsHub = true
         default:
+            if let g = SideActions.groupOf(action) {
+                openSideGroup(g.playlist, g.group)
+                return
+            }
             guard let id = SideActions.playlistId(action), let playlist = model.playlists.first(where: { $0.id == id }) else { return }
             model.switchPlaylist(playlist, leavePro: true)
             showChannels(of: SpecialCategory.all)
+        }
+    }
+
+    /// Botão "Abrir um grupo": a lista de canais nesse grupo (o PIN primeiro, se estiver bloqueado). De outra lista,
+    /// muda para ela e abre o grupo quando ela chegar (ver o onChange da lista); sem o grupo, fica em Todos.
+    private func openSideGroup(_ playlistId: String, _ groupId: String) {
+        if model.content?.playlist.id != playlistId {
+            guard let playlist = model.playlists.first(where: { $0.id == playlistId }) else { return }
+            model.pendingSideGroup = (playlistId, groupId)
+            model.switchPlaylist(playlist, leavePro: true)
+            return
+        }
+        let id = model.groups.contains { $0.id == groupId } ? groupId : SpecialCategory.all
+        if model.isGroupLocked(id) {
+            panel = .pin(id)
+        } else {
+            showChannels(of: id)
         }
     }
 

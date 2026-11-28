@@ -1081,4 +1081,6 @@
     <string name="side_next_theme">السمة التالية</string>
     <string name="side_lock_again">القفل مجددًا</string>
     <string name="side_locked_again">المجموعات المقفلة أُقفلت مجددًا</string>
+    <string name="side_open_group">فتح مجموعة</string>
+    <string name="side_one_quality">هذه القناة لها جودة واحدة فقط</string>
 </resources>

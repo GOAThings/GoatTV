@@ -1067,4 +1067,6 @@
     <string name="side_next_theme">Tema berikutnya</string>
     <string name="side_lock_again">Kunci lagi</string>
     <string name="side_locked_again">Grup terkunci dikunci lagi</string>
+    <string name="side_open_group">Buka grup</string>
+    <string name="side_one_quality">Saluran ini hanya punya satu kualitas</string>
 </resources>

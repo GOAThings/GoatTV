@@ -1066,4 +1066,6 @@
     <string name="side_next_theme">次のテーマ</string>
     <string name="side_lock_again">再びロック</string>
     <string name="side_locked_again">ロックしたグループを再びロックしました</string>
+    <string name="side_open_group">グループを開く</string>
+    <string name="side_one_quality">このチャンネルの画質は1つだけです</string>
 </resources>

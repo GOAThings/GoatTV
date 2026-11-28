@@ -1066,4 +1066,6 @@
     <string name="side_next_theme">다음 테마</string>
     <string name="side_lock_again">다시 잠그기</string>
     <string name="side_locked_again">잠긴 그룹이 다시 잠겼습니다</string>
+    <string name="side_open_group">그룹 열기</string>
+    <string name="side_one_quality">이 채널은 화질이 하나뿐입니다</string>
 </resources>

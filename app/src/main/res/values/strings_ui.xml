@@ -1070,4 +1070,6 @@
     <string name="side_next_theme">Next theme</string>
     <string name="side_lock_again">Lock again</string>
     <string name="side_locked_again">Locked groups are locked again</string>
+    <string name="side_open_group">Open a group</string>
+    <string name="side_one_quality">This channel has only one quality</string>
 </resources>

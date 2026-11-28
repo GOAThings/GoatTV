@@ -443,7 +443,7 @@ internal fun SideButtonsPage(
                 onLongClick = { if (moving == null) onOptions(i) },
                 selected = isMoving,
                 outlineFocus = true,
-                title = SideActions.label(action, s, playlists),
+                title = SideActions.label(action, s, playlists, vm::sideGroupName),
                 subtitle = SideActions.cycleHint(action, s),
                 subtitleLines = 1,
                 leading = {

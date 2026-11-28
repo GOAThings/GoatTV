@@ -1071,4 +1071,6 @@
     <string name="side_next_theme">Thème suivant</string>
     <string name="side_lock_again">Verrouiller à nouveau</string>
     <string name="side_locked_again">Les groupes verrouillés le sont à nouveau</string>
+    <string name="side_open_group">Ouvrir un groupe</string>
+    <string name="side_one_quality">Cette chaîne n\'a qu\'une seule qualité</string>
 </resources>

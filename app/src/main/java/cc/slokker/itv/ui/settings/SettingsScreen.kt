@@ -3,6 +3,7 @@ package cc.slokker.itv.ui.settings
 import cc.slokker.itv.data.GroupCountries
 import cc.slokker.itv.data.ProContent
 import cc.slokker.itv.data.ProLineup
+import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.data.api.DELETE_ACCOUNT_URL
 import cc.slokker.itv.data.api.PRIVACY_URL
 import android.net.Uri
@@ -181,6 +182,7 @@ internal fun settingItems(
         }
         is Route.SideButtonPick -> sideButtonPickItems(route, vm, nav)
         is Route.SideButtonPlaylist -> sideButtonPlaylistItems(route, vm, nav)
+        is Route.SideButtonGroup -> sideButtonGroupItems(route, vm, nav)
         is Route.SideButtonOptions -> sideButtonOptionItems(route, vm, nav)
         is Route.SideButtons,
         Route.ParentalGate, Route.LogoutGate, Route.SettingsGate, Route.NewPin, Route.GroupsOrder, is Route.ChannelsOrder, is Route.TextEdit,
@@ -1236,6 +1238,13 @@ private fun sideButtonPickItems(route: Route.SideButtonPick, vm: AppViewModel, n
                 nav.push(Route.SideButtonPlaylist(index), "playlist")
             })
         }
+        // Um grupo da lista aberta (o botão muda para ela antes, se estiver noutra).
+        if (vm.content.value != null) {
+            val chosenGroup = current?.let { Prefs.SideButtons.groupOf(it) }?.let { (p, g) -> vm.sideGroupName(p, g) }
+            add(Item.Nav("group", s.sideOpenGroup, value = chosenGroup, icon = ItvIcons.Channels) {
+                nav.push(Route.SideButtonGroup(index), "group")
+            })
+        }
     }
 }
 
@@ -1284,5 +1293,34 @@ private fun sideButtonOptionItems(route: Route.SideButtonOptions, vm: AppViewMod
             vm.setSideButtons(buttons.filterIndexed { i, _ -> i != route.index })
             nav.pop()
         })
+    }
+}
+
+/** "Abrir um grupo": os grupos da lista aberta (os especiais primeiro, como na coluna dos grupos). */
+@Composable
+private fun sideButtonGroupItems(route: Route.SideButtonGroup, vm: AppViewModel, nav: PageNav): List<Item> {
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
+    val content by vm.content.collectAsStateWithLifecycle()
+    val s = LocalStrings.current
+    val data = content ?: return emptyList()
+    val buttons = prefs.sideButtons
+    val current = route.index?.let { buttons.getOrNull(it) }
+    val groups = listOf(SpecialCategory.FAVORITES, SpecialCategory.RECENT, SpecialCategory.ALL) + vm.orderedGroups(includeHidden = false).map { it.id }
+    return groups.map { groupId ->
+        val action = Prefs.SideButtons.group(data.playlist.id, groupId)
+        val name = data.categoryName(groupId)
+        if (action in buttons && action != current) {
+            Item.Info("g:$groupId", name, s.sideButtonAdded, icon = ItvIcons.Channels)
+        } else {
+            Item.Check("g:$groupId", name, action == current, subtitle = data.playlist.name, icon = ItvIcons.Channels) {
+                val list = buttons.toMutableList()
+                val index = route.index
+                if (index == null || index !in list.indices) list += action else list[index] = action
+                vm.setSideButtons(list)
+                // Esta escolha e a das ações: volta à lista dos botões.
+                nav.pop()
+                nav.pop()
+            }
+        }
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.Constraints
 import cc.slokker.itv.ui.i18n.Strings
+import cc.slokker.itv.ui.player.goatcore.HlsQualityControl
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -642,11 +643,14 @@ private fun GroupList(
             )
             // Os botões laterais escolhidos (Definições → Aspeto → Botões laterais), depois de um traço.
             if (prefs.sideButtons.isNotEmpty()) {
+                // A qualidade do stream a dar (Automático ou a fixada), para o nome do botão "Qualidade".
+                val hls by HlsQualityControl.now.collectAsStateWithLifecycle()
+                val quality = hls?.takeIf { it.options.size > 1 }?.let { it.pinnedLabel ?: s.auto }
                 Box(Modifier.padding(vertical = 2.dp).width(40.dp).height(1.dp).background(Color.White.copy(alpha = 0.14f)))
                 prefs.sideButtons.forEach { action ->
                     SideButton(
                         action = action,
-                        label = sideButtonLabel(action, s, playlists, prefs),
+                        label = sideButtonLabel(action, s, playlists, prefs, vm::sideGroupName, quality),
                         enabled = !playlistMenu,
                         onClick = { onSideButton(action) },
                         onFocus = { inRail = true },
@@ -943,12 +947,20 @@ private fun PlaylistMenu(
 }
 
 /** O nome de um botão lateral; os que mudam de valor dizem também o atual ("Nivelar o volume: Noite"). */
-private fun sideButtonLabel(action: String, s: Strings, playlists: List<Playlist>, prefs: Prefs): String {
-    val name = SideActions.label(action, s, playlists)
+private fun sideButtonLabel(
+    action: String,
+    s: Strings,
+    playlists: List<Playlist>,
+    prefs: Prefs,
+    groupName: (String, String) -> String?,
+    quality: String?,
+): String {
+    val name = SideActions.label(action, s, playlists, groupName)
     val value = when (action) {
         Prefs.SideButtons.AUDIO_LEVEL -> SideActions.audioLevelName(prefs.audioLevel, s)
         Prefs.SideButtons.DEINTERLACE -> SideActions.deinterlaceName(prefs.deinterlace, s)
         Prefs.SideButtons.NEXT_THEME -> s.panelStyleName(prefs.panelStyle)
+        Prefs.SideButtons.HLS_QUALITY -> quality ?: return name
         else -> return name
     }
     return "$name: $value"

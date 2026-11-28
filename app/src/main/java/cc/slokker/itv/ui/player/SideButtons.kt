@@ -21,6 +21,7 @@ internal object SideActions {
         SideButtons.ASPECT -> ItvIcons.Aspect
         SideButtons.AUDIO_LEVEL -> ItvIcons.Levels
         SideButtons.DEINTERLACE -> ItvIcons.Tune
+        SideButtons.HLS_QUALITY -> ItvIcons.Quality
         SideButtons.SAVE_PICTURE -> ItvIcons.Camera
         SideButtons.NEXT_THEME -> ItvIcons.Palette
         SideButtons.LOCK_AGAIN -> ItvIcons.Lock
@@ -34,11 +35,19 @@ internal object SideActions {
         Prefs.KeyAction.RECORD -> ItvIcons.Record
         Prefs.KeyAction.SLEEP -> ItvIcons.Sleep
         Prefs.KeyAction.SPORTS -> ItvIcons.Sports
-        else -> ItvIcons.Playlist
+        else -> if (SideButtons.groupOf(action) != null) ItvIcons.Channels else ItvIcons.Playlist
     }
 
-    /** O nome da ação; a de uma lista leva o nome dela ([playlists]: as da conta). */
-    fun label(action: String, s: Strings, playlists: List<Playlist>): String = when (action) {
+    /**
+     * O nome da ação; a de uma lista leva o nome dela ([playlists]: as da conta), a de um grupo o nome dele
+     * ([groupName]: só se sabe com a lista dele aberta; senão "Lista: Abrir um grupo").
+     */
+    fun label(
+        action: String,
+        s: Strings,
+        playlists: List<Playlist>,
+        groupName: (playlistId: String, groupId: String) -> String? = { _, _ -> null },
+    ): String = when (action) {
         SideButtons.REFRESH_GUIDE -> s.refreshEpg
         SideButtons.RELOAD_CHANNELS -> s.reloadChannels
         SideButtons.RECONNECT -> s.sideReconnect
@@ -46,10 +55,16 @@ internal object SideActions {
         SideButtons.ASPECT -> s.aspect
         SideButtons.AUDIO_LEVEL -> s.audioLevel
         SideButtons.DEINTERLACE -> s.deinterlace
+        SideButtons.HLS_QUALITY -> s.hlsQuality
         SideButtons.SAVE_PICTURE -> s.savePicture
         SideButtons.NEXT_THEME -> s.sideNextTheme
         SideButtons.LOCK_AGAIN -> s.sideLockAgain
         else -> SideButtons.playlistId(action)?.let { id -> playlists.firstOrNull { it.id == id }?.name ?: s.sideOpenPlaylist }
+            ?: SideButtons.groupOf(action)?.let { (playlistId, groupId) ->
+                groupName(playlistId, groupId)
+                    ?: playlists.firstOrNull { it.id == playlistId }?.name?.let { "$it: ${s.sideOpenGroup}" }
+                    ?: s.sideOpenGroup
+            }
             ?: SettingsCatalog.keyActionLabel(action, s)
     }
 
@@ -79,4 +94,5 @@ internal object SideActions {
         Prefs.KeyAction.GUIDE, Prefs.KeyAction.SEARCH, Prefs.KeyAction.RECORDINGS, Prefs.KeyAction.SLEEP, Prefs.KeyAction.SPORTS,
         Prefs.KeyAction.AUDIO, Prefs.KeyAction.SUBTITLES, Prefs.KeyAction.PREVIOUS, SideButtons.CONNECTION, SideButtons.SAVE_PICTURE,
     ) || SideButtons.playlistId(action) != null
+    // (Os de um grupo abrem a lista de canais nesse grupo: tratam do painel eles mesmos.)
 }

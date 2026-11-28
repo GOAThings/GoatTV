@@ -952,6 +952,8 @@ class Strings(context: Context) {
     val sideNextTheme get() = s(R.string.side_next_theme)
     val sideLockAgain get() = s(R.string.side_lock_again)
     val sideLockedAgain get() = s(R.string.side_locked_again)
+    val sideOpenGroup get() = s(R.string.side_open_group)
+    val sideOneQuality get() = s(R.string.side_one_quality)
     val type get() = s(R.string.type)
     val name get() = s(R.string.name)
     val server get() = s(R.string.server)

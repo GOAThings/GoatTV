@@ -1069,4 +1069,6 @@
     <string name="side_next_theme">Sonraki tema</string>
     <string name="side_lock_again">Yeniden kilitle</string>
     <string name="side_locked_again">Kilitli gruplar yeniden kilitlendi</string>
+    <string name="side_open_group">Bir grup aç</string>
+    <string name="side_one_quality">Bu kanalın yalnızca bir kalitesi var</string>
 </resources>

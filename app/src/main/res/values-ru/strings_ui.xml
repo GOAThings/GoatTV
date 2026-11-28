@@ -1075,4 +1075,6 @@
     <string name="side_next_theme">Следующая тема</string>
     <string name="side_lock_again">Заблокировать снова</string>
     <string name="side_locked_again">Заблокированные группы снова заблокированы</string>
+    <string name="side_open_group">Открыть группу</string>
+    <string name="side_one_quality">У этого канала только одно качество</string>
 </resources>

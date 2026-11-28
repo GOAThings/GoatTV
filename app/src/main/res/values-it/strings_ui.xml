@@ -1071,4 +1071,6 @@
     <string name="side_next_theme">Tema successivo</string>
     <string name="side_lock_again">Blocca di nuovo</string>
     <string name="side_locked_again">I gruppi bloccati sono di nuovo bloccati</string>
+    <string name="side_open_group">Apri un gruppo</string>
+    <string name="side_one_quality">Questo canale ha una sola qualità</string>
 </resources>

@@ -1066,4 +1066,6 @@
     <string name="side_next_theme">下一个主题</string>
     <string name="side_lock_again">重新锁定</string>
     <string name="side_locked_again">已锁定的分组已重新锁定</string>
+    <string name="side_open_group">打开分组</string>
+    <string name="side_one_quality">此频道只有一种画质</string>
 </resources>

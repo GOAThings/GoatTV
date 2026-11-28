@@ -1227,6 +1227,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         showToast(I18n.s.sideLockedAgain)
     }
 
+    /**
+     * Botão lateral "Abrir um grupo" de outra lista: (lista, grupo) a abrir quando ela chegar. Fica aqui porque o
+     * player sai do ecrã enquanto uma lista sem cópia se descarrega.
+     */
+    var pendingSideGroup: Pair<String, String>? = null
+
+    /** O nome do grupo [groupId] de [playlistId], se essa lista estiver aberta (botões laterais "Abrir um grupo"). */
+    fun sideGroupName(playlistId: String, groupId: String): String? {
+        val data = content.value?.takeIf { it.playlist.id == playlistId } ?: return null
+        return data.categoryName(groupId)
+    }
+
     /** Os botões laterais da coluna dos grupos, de cima para baixo (ver Prefs.SideButtons). */
     fun setSideButtons(actions: List<String>) {
         val clean = Prefs.SideButtons.clean(actions)

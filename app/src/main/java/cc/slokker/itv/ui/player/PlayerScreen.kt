@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.media3.common.Tracks
 import androidx.media3.common.C
 import cc.slokker.itv.ui.i18n.I18n
+import cc.slokker.itv.ui.player.goatcore.HlsQualityControl
+import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.ui.i18n.LocalStrings
 import android.app.Activity
 import android.os.SystemClock
@@ -530,6 +532,39 @@ fun PlayerScreen(vm: AppViewModel) {
     }
 
     /**
+     * Botão "Abrir um grupo": a lista de canais nesse grupo (o PIN primeiro, se estiver bloqueado). De outra lista,
+     * muda para ela e abre o grupo quando os canais chegarem ([AppViewModel.pendingSideGroup]); sem o grupo, fica em Todos.
+     */
+    fun openSideGroup(playlistId: String, groupId: String) {
+        if (playlistId != data.playlist.id) {
+            val playlist = vm.playlists.value.firstOrNull { it.id == playlistId } ?: return
+            // O painel fica aberto até a lista nova chegar (fechá-lo já deixava o largar do OK abrir o HUD).
+            vm.pendingSideGroup = playlistId to groupId
+            vm.switchPlaylist(playlist, leavePro = true)
+            return
+        }
+        val known = groupId in SpecialCategory.RESERVED || data.categories.any { it.id == groupId }
+        val id = if (known) groupId else SpecialCategory.ALL
+        if (vm.isGroupLocked(id)) {
+            pinError = null
+            pinFor = id
+            panel = Panel.None
+        } else {
+            panelGroup = id
+            panel = Panel.Channels
+        }
+    }
+    // Com a lista nova a dar o canal dela: o player recompõe-se ao trocar de canal (o painel volta ao início), por
+    // isso espera-se um instante e só então se abre o grupo (e se esquece o pedido).
+    LaunchedEffect(data.playlist.id, current.key) {
+        val (playlistId, groupId) = vm.pendingSideGroup ?: return@LaunchedEffect
+        if (playlistId != data.playlist.id) return@LaunchedEffect
+        delay(SIDE_GROUP_OPEN_DELAY_MS)
+        vm.pendingSideGroup = null
+        openSideGroup(playlistId, groupId)
+    }
+
+    /**
      * Um botão lateral da coluna dos grupos (ver SideActions). As que vão mudando de valor dizem o novo num aviso; as
      * dos botões de cor fazem o mesmo que eles.
      */
@@ -567,12 +602,26 @@ fun PlayerScreen(vm: AppViewModel) {
                 vm.showToast("${s.panelStyle}: ${s.panelStyleName(next)}")
             }
             Prefs.SideButtons.LOCK_AGAIN -> vm.lockAgain()
+            // Automático → cada qualidade do stream a dar → Automático; com uma só, diz que não há por onde escolher.
+            Prefs.SideButtons.HLS_QUALITY -> {
+                val q = HlsQualityControl.now.value
+                if (q == null || q.options.size < 2) {
+                    vm.showToast(s.sideOneQuality)
+                } else {
+                    val order = listOf(-1) + q.options.map { it.index }
+                    val next = order[(order.indexOf(q.selected) + 1).mod(order.size)]
+                    HlsQualityControl.pin(next)
+                    val name = if (next < 0) s.auto else q.options.first { it.index == next }.label
+                    vm.showToast("${s.hlsQuality}: $name")
+                }
+            }
             else -> {
                 val playlistId = Prefs.SideButtons.playlistId(action)
-                if (playlistId != null) {
-                    vm.playlists.value.firstOrNull { it.id == playlistId }?.let { vm.switchPlaylist(it, leavePro = true) }
-                } else {
-                    runKeyAction(action)
+                val group = Prefs.SideButtons.groupOf(action)
+                when {
+                    playlistId != null -> vm.playlists.value.firstOrNull { it.id == playlistId }?.let { vm.switchPlaylist(it, leavePro = true) }
+                    group != null -> openSideGroup(group.first, group.second)
+                    else -> runKeyAction(action)
                 }
             }
         }
@@ -1654,6 +1703,9 @@ private val PanelShadow = Brush.horizontalGradient(
 private const val HUD_TIMEOUT_MS = 8_000L
 /** O aviso de paragens sai sozinho ao fim deste tempo. */
 private const val NET_HINT_MS = 30_000L
+
+/** Botão lateral "Abrir um grupo" de outra lista: quanto se espera, com ela a dar, antes de abrir o grupo. */
+private const val SIDE_GROUP_OPEN_DELAY_MS = 500L
 /** Tamanho do segundo canal em imagem na imagem (16:9). */
 private val PIP_WIDTH = 352.dp
 private val PIP_HEIGHT = 198.dp

@@ -32,6 +32,8 @@ struct SettingsPanel: View {
         case sideButtonPick(Int?)
         /// "Abrir uma lista": qual.
         case sideButtonPlaylist(Int?)
+        /// "Abrir um grupo": qual (da lista aberta).
+        case sideButtonGroup(Int?)
         case guide
         case settingsGate
         case parentalGate
@@ -671,6 +673,7 @@ struct SettingsPanel: View {
         case .sideButtonOptions(let i): return s.r("side_button_n", "\(i + 1)")
         case .sideButtonPick(let i): return i.map { s.r("side_button_n", "\($0 + 1)") } ?? s.r("side_button_add")
         case .sideButtonPlaylist: return s.r("side_open_playlist")
+        case .sideButtonGroup: return s.r("side_open_group")
         case .guide: return s.t("TV guide", "Guia de programação")
         case .parentalGate, .parental: return s.t("Parental controls", "Controlo parental")
         case .signOutGate: return s.t("Sign out of this TV", "Terminar sessão nesta TV")
@@ -1051,7 +1054,27 @@ struct SettingsPanel: View {
                 let chosen = current.flatMap(SideActions.playlistId).flatMap { id in lists.first { $0.id == id }?.name }
                 list.append(.nav("playlist", s.r("side_open_playlist"), value: chosen, to: .sideButtonPlaylist(index)))
             }
+            // Um grupo da lista aberta (o botão muda para ela antes, se estiver noutra).
+            if let open = model.content?.playlist.id {
+                let chosenGroup = current.flatMap(SideActions.groupOf).flatMap { g in g.playlist == open ? model.groups.first { $0.id == g.group }?.name : nil }
+                list.append(.nav("group", s.r("side_open_group"), value: chosenGroup, to: .sideButtonGroup(index)))
+            }
             return list
+
+        case .sideButtonGroup(let index):
+            guard let open = model.content?.playlist else { return [] }
+            let buttons = prefs.sideButtons
+            let current: String? = index.flatMap { buttons.indices.contains($0) ? buttons[$0] : nil }
+            return model.groups.map { g in
+                let action = SideActions.group(open.id, g.id)
+                if buttons.contains(action), action != current { return .info("g:" + g.id, g.name, s.r("side_button_added")) }
+                return .check("g:" + g.id, g.name, action == current, subtitle: open.name) {
+                    var updated = buttons
+                    if let i = index, updated.indices.contains(i) { updated[i] = action } else { updated.append(action) }
+                    model.setSideButtons(updated)
+                    popToSideButtons()
+                }
+            }
 
         case .sideButtonPlaylist(let index):
             let buttons = prefs.sideButtons

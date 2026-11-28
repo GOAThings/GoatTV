@@ -119,6 +119,8 @@ internal sealed interface Route {
     }
     /** "Abrir uma lista": qual (para o botão [index], ou um novo). */
     data class SideButtonPlaylist(val index: Int?) : Route { override fun title(s: Strings) = s.sideOpenPlaylist }
+    /** "Abrir um grupo": qual (da lista aberta). */
+    data class SideButtonGroup(val index: Int?) : Route { override fun title(s: Strings) = s.sideOpenGroup }
     data object Guide : Route { override fun title(s: Strings) = s.guide }
     data object ParentalGate : Route { override fun title(s: Strings) = s.parental }
     data object LogoutGate : Route { override fun title(s: Strings) = s.logoutThisTv }

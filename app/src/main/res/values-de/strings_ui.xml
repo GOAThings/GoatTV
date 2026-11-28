@@ -1069,4 +1069,6 @@
     <string name="side_next_theme">Nächstes Design</string>
     <string name="side_lock_again">Wieder sperren</string>
     <string name="side_locked_again">Gesperrte Gruppen sind wieder gesperrt</string>
+    <string name="side_open_group">Eine Gruppe öffnen</string>
+    <string name="side_one_quality">Dieser Sender hat nur eine Qualität</string>
 </resources>
