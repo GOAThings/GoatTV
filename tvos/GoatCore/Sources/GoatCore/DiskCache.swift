@@ -16,14 +16,21 @@ public struct DiskCache: Sendable {
         return DiskCache(directory: base.appendingPathComponent(name, isDirectory: true))
     }
 
-    public func save<T: Encodable>(_ value: T, as key: String) {
-        guard let data = try? JSONEncoder().encode(value) else { return }
-        try? data.write(to: file(key), options: .atomic)
+    /// false = não ficou gravado (não se converteu, ou o disco recusou).
+    @discardableResult
+    public func save<T: Encodable>(_ value: T, as key: String) -> Bool {
+        guard let data = try? JSONEncoder().encode(value) else { return false }
+        return (try? data.write(to: file(key), options: .atomic)) != nil
     }
 
     public func load<T: Decodable>(_ type: T.Type, key: String) -> T? {
         guard let data = try? Data(contentsOf: file(key)) else { return nil }
         return try? JSONDecoder().decode(type, from: data)
+    }
+
+    /// Há ficheiro para [key] (mesmo que não se consiga ler).
+    public func exists(_ key: String) -> Bool {
+        FileManager.default.fileExists(atPath: file(key).path)
     }
 
     public func remove(_ key: String) {

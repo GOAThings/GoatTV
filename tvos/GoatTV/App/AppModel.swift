@@ -592,7 +592,9 @@ final class AppModel {
         email = saved.email
         deviceName = saved.deviceName
         // Arranca já com o que ficou da última vez; a conta atualiza-se por trás.
-        if let raw = cache.load(JSON.self, key: "config") {
+        let savedConfig = cache.load(JSON.self, key: "config")
+        DebugLog.add("Start: saved account settings \(savedConfig == nil ? "missing" : "found")")
+        if let raw = savedConfig {
             apply(Backend.parseConfig(raw))
             if let playlist = startPlaylist() {
                 if ProLineup.isPro(playlist.id) {
@@ -1030,9 +1032,41 @@ final class AppModel {
         return playlists.first { $0.id == lastId } ?? playlists.first
     }
 
+    /// Os canais guardados de [playlist], ou nil (e o porquê no registo, que vai no "Enviar relatório": abrir a app
+    /// sem eles mostra "A carregar" enquanto a lista se descarrega toda).
     private func cachedContent(for playlist: Playlist) -> PlaylistContent? {
-        guard let cached = cache.load(PlaylistContent.self, key: "content-\(playlist.id)"), cached.playlist == playlist else { return nil }
-        return cached
+        let key = "content-\(playlist.id)"
+        guard let cached = cache.load(PlaylistContent.self, key: key) else {
+            // Sem ficheiro: o tvOS pode limpar a pasta Caches (pouco espaço) ou a lista nunca chegou a gravar-se.
+            DebugLog.add("Cache: no saved channels (\(cache.exists(key) ? "file unreadable" : "no file"))")
+            return nil
+        }
+        if cached.playlist == playlist { return cached }
+        // Só mudou o nome (na conta ou noutra TV): os canais são os mesmos, não é preciso descarregá-los de novo.
+        var renamed = cached.playlist
+        renamed.name = playlist.name
+        if renamed == playlist {
+            return PlaylistContent(playlist: playlist, categories: cached.categories, channels: cached.channels,
+                                   account: cached.account, guideUrl: cached.guideUrl, fetchedAt: cached.fetchedAt)
+        }
+        let changed = Self.changedFields(cached.playlist, playlist)
+        DebugLog.add("Cache: saved channels are for another version of the playlist (changed: \(changed.joined(separator: ", ")))")
+        return nil
+    }
+
+    /// Os nomes (não os valores) dos campos que mudaram entre duas versões de uma lista.
+    private static func changedFields(_ a: Playlist, _ b: Playlist) -> [String] {
+        var out: [String] = []
+        if a.type != b.type { out.append("type") }
+        if a.server != b.server { out.append("server") }
+        if a.username != b.username { out.append("username") }
+        if a.password != b.password { out.append("password") }
+        if a.url != b.url { out.append("url") }
+        if a.epgUrl != b.epgUrl { out.append("epgUrl") }
+        if a.serial != b.serial || a.deviceId != b.deviceId || a.deviceId2 != b.deviceId2 || a.signature != b.signature {
+            out.append("stalker")
+        }
+        return out.isEmpty ? ["unknown"] : out
     }
 
     private func isDue(_ hours: Int, since date: Date?) -> Bool {
@@ -1220,7 +1254,9 @@ final class AppModel {
                 if content == nil || !quiet { screen = .error(strings.errPlaylistEmpty(playlist.name)) }
                 return
             }
-            cache.save(loaded, as: "content-\(playlist.id)")
+            if !cache.save(loaded, as: "content-\(playlist.id)") {
+                DebugLog.add("Cache: couldn't save \(loaded.channels.count) channels (the next start downloads them again)")
+            }
             show(loaded, resume: resume && !(quiet && content?.playlist.id == playlist.id))
         } catch is CancellationError {
             return
