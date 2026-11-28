@@ -594,8 +594,21 @@ final class AppModel {
         // Arranca já com o que ficou da última vez; a conta atualiza-se por trás.
         if let raw = cache.load(JSON.self, key: "config") {
             apply(Backend.parseConfig(raw))
-            if let playlist = startPlaylist(), let cached = cachedContent(for: playlist) {
-                show(cached, resume: true)
+            if let playlist = startPlaylist() {
+                if ProLineup.isPro(playlist.id) {
+                    // Modo TV Pro: a lista única não fica em cache; refaz-se já com as listas que estão (sem esperar
+                    // pela conta, como no Android). Antes, o arranque ficava no logótipo à espera da rede e depois em
+                    // "A carregar" enquanto a refazia, sempre.
+                    let lineup = ProLineup.lineupId(of: playlist.id)
+                    Task {
+                        await loadPro(lineup, resume: true)
+                        await refreshAccount()
+                    }
+                    return
+                }
+                if let cached = cachedContent(for: playlist) {
+                    show(cached, resume: true)
+                }
             }
         }
         Task { await refreshAccount() }
