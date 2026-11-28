@@ -28,6 +28,17 @@ public struct DiskCache: Sendable {
         return try? JSONDecoder().decode(type, from: data)
     }
 
+    /// O tamanho em bytes do ficheiro de [key], ou nil sem ficheiro.
+    public func size(_ key: String) -> Int64? {
+        (try? FileManager.default.attributesOfItem(atPath: file(key).path)[.size] as? NSNumber)?.int64Value
+    }
+
+    /// O tamanho de tudo o que está guardado aqui (listas, guias, configuração), em bytes.
+    public func totalSize() -> Int64 {
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.fileSizeKey])) ?? []
+        return files.reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+    }
+
     /// Há ficheiro para [key] (mesmo que não se consiga ler).
     public func exists(_ key: String) -> Bool {
         FileManager.default.fileExists(atPath: file(key).path)

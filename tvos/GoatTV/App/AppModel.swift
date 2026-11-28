@@ -608,9 +608,26 @@ final class AppModel {
                     }
                     return
                 }
-                if let cached = cachedContent(for: playlist) {
-                    show(cached, resume: true)
+                // Uma lista grande são dezenas de MB: lê-se fora da thread principal (o logótipo não para) e o tempo e
+                // o tamanho ficam no registo do "Enviar relatório". A conta só se atualiza depois, para não começar uma
+                // descarga da lista enquanto a cópia ainda se lê.
+                let cache = self.cache
+                let key = "content-\(playlist.id)"
+                let generation = sessionGeneration
+                Task {
+                    let started = Date()
+                    let raw = await Task.detached(priority: .userInitiated) { cache.load(PlaylistContent.self, key: key) }.value
+                    let ms = Int(Date().timeIntervalSince(started) * 1000)
+                    func mb(_ bytes: Int64?) -> String { bytes.map { String(format: "%.1f MB", Double($0) / 1_048_576) } ?? "no file" }
+                    let total = await Task.detached(priority: .utility) { cache.totalSize() }.value
+                    DebugLog.add("Start: saved channels \(raw.map { "\($0.channels.count)" } ?? "none") (\(mb(cache.size(key)))) read in \(ms) ms; all saved files \(mb(total))")
+                    guard generation == sessionGeneration else { return }
+                    if let cached = usableCache(raw, for: playlist) {
+                        show(cached, resume: true)
+                    }
+                    await refreshAccount()
                 }
+                return
             }
         }
         Task { await refreshAccount() }
@@ -1035,8 +1052,13 @@ final class AppModel {
     /// Os canais guardados de [playlist], ou nil (e o porquê no registo, que vai no "Enviar relatório": abrir a app
     /// sem eles mostra "A carregar" enquanto a lista se descarrega toda).
     private func cachedContent(for playlist: Playlist) -> PlaylistContent? {
+        usableCache(cache.load(PlaylistContent.self, key: "content-\(playlist.id)"), for: playlist)
+    }
+
+    /// [loaded] (a cópia lida do disco) se ainda serve para [playlist].
+    private func usableCache(_ loaded: PlaylistContent?, for playlist: Playlist) -> PlaylistContent? {
         let key = "content-\(playlist.id)"
-        guard let cached = cache.load(PlaylistContent.self, key: key) else {
+        guard let cached = loaded else {
             // Sem ficheiro: o tvOS pode limpar a pasta Caches (pouco espaço) ou a lista nunca chegou a gravar-se.
             DebugLog.add("Cache: no saved channels (\(cache.exists(key) ? "file unreadable" : "no file"))")
             return nil
