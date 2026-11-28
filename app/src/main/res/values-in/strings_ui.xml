@@ -1046,4 +1046,25 @@
     <string name="teletext_page">Halaman</string>
     <string name="teletext_subpage">Subhalaman</string>
     <string name="teletext_hint_tv">OK: papan angka · ▲▼ halaman · ◀▶ subhalaman</string>
+    <string name="side_buttons">Tombol samping</string>
+    <string name="side_buttons_sub">Pintasan di kolom grup</string>
+    <string name="side_buttons_intro">Tombol tambahan di kolom grup, dari atas ke bawah sesuai urutan ini.</string>
+    <string name="side_buttons_count">%1$d dari %2$d</string>
+    <string name="side_buttons_full">Maksimal %1$d — hapus satu untuk menambah yang lain</string>
+    <string name="side_button_add">Tambah tombol</string>
+    <string name="side_button_added">Ditambahkan</string>
+    <string name="side_button_hint">OK: ubah · Tahan OK: pindah atau hapus</string>
+    <string name="side_button_n">Tombol %1$d</string>
+    <string name="side_button_move">Pindah</string>
+    <string name="side_button_change">Ubah</string>
+    <string name="side_button_remove">Hapus</string>
+    <string name="side_section_fix">Segarkan &amp; perbaiki</string>
+    <string name="side_section_picture">Gambar &amp; suara</string>
+    <string name="side_section_watching">Menonton</string>
+    <string name="side_section_switches">Pengalih cepat</string>
+    <string name="side_reconnect">Sambungkan ulang saluran</string>
+    <string name="side_open_playlist">Buka daftar putar</string>
+    <string name="side_next_theme">Tema berikutnya</string>
+    <string name="side_lock_again">Kunci lagi</string>
+    <string name="side_locked_again">Grup terkunci dikunci lagi</string>
 </resources>

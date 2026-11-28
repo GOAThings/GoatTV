@@ -17,6 +17,10 @@ import cc.slokker.itv.ui.glass.panelListState
 import cc.slokker.itv.ui.glass.slidingFocus
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.unit.Constraints
+import cc.slokker.itv.ui.i18n.Strings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -125,6 +129,8 @@ internal fun SidePanel(
     onSports: () -> Unit,
     onAddPlaylist: () -> Unit,
     onClose: () -> Unit,
+    /** Um botão lateral da coluna dos grupos (ver SideActions). */
+    onSideButton: (String) -> Unit,
     playlistMenu: Boolean,
     onPlaylistMenu: (Boolean) -> Unit,
     epgChannel: Channel?,
@@ -170,7 +176,7 @@ internal fun SidePanel(
             .focusProperties { canFocus = mode == Panel.Groups },
     ) {
         Box(content.graphicsLayer { alpha = toGroups.value }) {
-            GroupList(group, vm, onSelectGroup, { preview = it }, onSettings, onRecordings, onSports, onAddPlaylist, playlistMenu, onPlaylistMenu, active = mode == Panel.Groups)
+            GroupList(group, vm, onSelectGroup, { preview = it }, onSettings, onRecordings, onSports, onAddPlaylist, playlistMenu, onPlaylistMenu, active = mode == Panel.Groups, onSideButton = onSideButton)
         }
     }
     Box(
@@ -479,6 +485,7 @@ private fun GroupList(
     playlistMenu: Boolean,
     onPlaylistMenu: (Boolean) -> Unit,
     active: Boolean,
+    onSideButton: (String) -> Unit,
 ) {
     val content by vm.content.collectAsStateWithLifecycle()
     val favorites by vm.favorites.collectAsStateWithLifecycle()
@@ -597,7 +604,8 @@ private fun GroupList(
             }
         },
     ) {
-        Column(Modifier.padding(start = 4.dp, top = 4.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Por cima dos grupos: o nome de um botão lateral com foco aparece ao lado dele, sobre a lista.
+        Column(Modifier.zIndex(1f).padding(start = 4.dp, top = 4.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (pickList) {
                 GlassIconButton(
                     ItvIcons.SwapPlaylist,
@@ -632,6 +640,19 @@ private fun GroupList(
                 enabled = !playlistMenu,
                 modifier = Modifier.onFocusChanged { if (it.isFocused) inRail = true },
             )
+            // Os botões laterais escolhidos (Definições → Aspeto → Botões laterais), depois de um traço.
+            if (prefs.sideButtons.isNotEmpty()) {
+                Box(Modifier.padding(vertical = 2.dp).width(40.dp).height(1.dp).background(Color.White.copy(alpha = 0.14f)))
+                prefs.sideButtons.forEach { action ->
+                    SideButton(
+                        action = action,
+                        label = sideButtonLabel(action, s, playlists, prefs),
+                        enabled = !playlistMenu,
+                        onClick = { onSideButton(action) },
+                        onFocus = { inRail = true },
+                    )
+                }
+            }
         }
     if (inline && playlistMenu) {
         PlaylistColumn(
@@ -918,6 +939,53 @@ private fun PlaylistMenu(
             color = ItvColors.TextFaint,
             modifier = Modifier.padding(start = 12.dp, top = 6.dp, end = 12.dp, bottom = 4.dp),
         )
+    }
+}
+
+/** O nome de um botão lateral; os que mudam de valor dizem também o atual ("Nivelar o volume: Noite"). */
+private fun sideButtonLabel(action: String, s: Strings, playlists: List<Playlist>, prefs: Prefs): String {
+    val name = SideActions.label(action, s, playlists)
+    val value = when (action) {
+        Prefs.SideButtons.AUDIO_LEVEL -> SideActions.audioLevelName(prefs.audioLevel, s)
+        Prefs.SideButtons.DEINTERLACE -> SideActions.deinterlaceName(prefs.deinterlace, s)
+        Prefs.SideButtons.NEXT_THEME -> s.panelStyleName(prefs.panelStyle)
+        else -> return name
+    }
+    return "$name: $value"
+}
+
+/** Um botão lateral: o ícone da ação e, com foco, o nome num balão ao lado (sem ocupar lugar na coluna). */
+@Composable
+private fun SideButton(action: String, label: String, enabled: Boolean, onClick: () -> Unit, onFocus: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(contentAlignment = Alignment.CenterStart) {
+        GlassIconButton(
+            SideActions.icon(action),
+            contentDescription = label,
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocus()
+            },
+        )
+        if (focused) {
+            Text(
+                label,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = ItvColors.Text,
+                maxLines = 1,
+                modifier = Modifier
+                    // Sem largura nem altura na coluna: o balão fica por cima dos grupos, ao lado do botão.
+                    .layout { measurable, _ ->
+                        val p = measurable.measure(Constraints())
+                        layout(0, 0) { p.place(52.dp.roundToPx(), -p.height / 2) }
+                    }
+                    .background(Color(0xF20D0F13), RoundedCornerShape(12.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
     }
 }
 

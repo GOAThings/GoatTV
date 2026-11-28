@@ -1050,4 +1050,25 @@
     <string name="teletext_page">Página</string>
     <string name="teletext_subpage">Subpágina</string>
     <string name="teletext_hint_tv">OK: teclado · ▲▼ páginas · ◀▶ subpáginas</string>
+    <string name="side_buttons">Botões laterais</string>
+    <string name="side_buttons_sub">Atalhos na coluna dos grupos</string>
+    <string name="side_buttons_intro">Botões extra na coluna dos grupos, de cima para baixo por esta ordem.</string>
+    <string name="side_buttons_count">%1$d de %2$d</string>
+    <string name="side_buttons_full">Até %1$d — tira um para juntar outro</string>
+    <string name="side_button_add">Juntar botão</string>
+    <string name="side_button_added">Já está</string>
+    <string name="side_button_hint">OK: mudar · Manter OK: mover ou tirar</string>
+    <string name="side_button_n">Botão %1$d</string>
+    <string name="side_button_move">Mover</string>
+    <string name="side_button_change">Mudar</string>
+    <string name="side_button_remove">Tirar</string>
+    <string name="side_section_fix">Atualizar e corrigir</string>
+    <string name="side_section_picture">Imagem e som</string>
+    <string name="side_section_watching">A ver</string>
+    <string name="side_section_switches">Trocas rápidas</string>
+    <string name="side_reconnect">Voltar a ligar o canal</string>
+    <string name="side_open_playlist">Abrir uma lista</string>
+    <string name="side_next_theme">Tema seguinte</string>
+    <string name="side_lock_again">Bloquear outra vez</string>
+    <string name="side_locked_again">Os grupos bloqueados voltaram a ficar bloqueados</string>
 </resources>

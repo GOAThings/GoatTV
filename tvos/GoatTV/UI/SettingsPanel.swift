@@ -24,6 +24,14 @@ struct SettingsPanel: View {
         case appearance
         /// O tema dos painéis: Vidro (o original) ou Sombra, e no Sombra o seletor branco.
         case theme
+        /// Os botões laterais da coluna dos grupos (como no Android): a lista e "Juntar botão".
+        case sideButtons
+        /// Um botão lateral: mudar, mover para cima/baixo ou tirar.
+        case sideButtonOptions(Int)
+        /// A ação do botão (o índice), ou de um novo (nil).
+        case sideButtonPick(Int?)
+        /// "Abrir uma lista": qual.
+        case sideButtonPlaylist(Int?)
         case guide
         case settingsGate
         case parentalGate
@@ -235,6 +243,17 @@ struct SettingsPanel: View {
         } else {
             onClose()
         }
+    }
+
+    /// Volta à lista dos botões laterais (depois de escolher, mover ou tirar um).
+    private func popToSideButtons() {
+        guard let i = stack.lastIndex(of: .sideButtons) else {
+            back()
+            return
+        }
+        pendingFocus = openedFrom.count > i ? openedFrom[i] : nil
+        stack = Array(stack.prefix(i + 1))
+        openedFrom = Array(openedFrom.prefix(i))
     }
 
     /// Volta à página "Canal atual" (depois de escolher o guia ou o logótipo); se não houver, fecha.
@@ -648,6 +667,10 @@ struct SettingsPanel: View {
         case .zapping: return s.t("Channel switching", "Mudança de canal")
         case .appearance: return s.t("Appearance", "Aspeto")
         case .theme: return s.r("panel_style")
+        case .sideButtons: return s.r("side_buttons")
+        case .sideButtonOptions(let i): return s.r("side_button_n", "\(i + 1)")
+        case .sideButtonPick(let i): return i.map { s.r("side_button_n", "\($0 + 1)") } ?? s.r("side_button_add")
+        case .sideButtonPlaylist: return s.r("side_open_playlist")
         case .guide: return s.t("TV guide", "Guia de programação")
         case .parentalGate, .parental: return s.t("Parental controls", "Controlo parental")
         case .signOutGate: return s.t("Sign out of this TV", "Terminar sessão nesta TV")
@@ -926,6 +949,9 @@ struct SettingsPanel: View {
                 .header("hpanels", s.r("section_panels_colour")),
                 .nav("panel_style", s.r("panel_style"), value: s.r(prefs.panelStyle == Prefs.PanelLook.shadow ? "panel_style_shadow"
                          : prefs.panelStyle == Prefs.PanelLook.solid ? "panel_style_solid" : "panel_style_glass"), to: .theme),
+                .nav("side_buttons", s.r("side_buttons"),
+                     value: prefs.sideButtons.isEmpty ? s.r("none") : s.r("side_buttons_count", "\(prefs.sideButtons.count)", "\(AppModel.sideButtonsMax)"),
+                     subtitle: s.r("side_buttons_sub"), to: .sideButtons),
                 pickItem("panel_width"),
                 pickItem("accent"),
             ]
@@ -955,6 +981,91 @@ struct SettingsPanel: View {
                 })
             }
             return list
+
+        case .sideButtons:
+            // Aqui OK num botão abre as opções dele (no Android é manter OK; as listas do tvOS não têm).
+            let buttons = prefs.sideButtons
+            let max = AppModel.sideButtonsMax
+            var list: [Item] = buttons.enumerated().map { i, action in
+                .nav("sb:\(i)", "\(i + 1)   " + SideActions.label(action, model), subtitle: SideActions.cycleHint(action, s), to: .sideButtonOptions(i))
+            }
+            let full = buttons.count >= max
+            list.append(.action("sb:add", s.r("side_button_add"),
+                                subtitle: full ? s.r("side_buttons_full", "\(max)") : s.r("side_buttons_count", "\(buttons.count)", "\(max)")) {
+                if full { model.showToast(s.r("side_buttons_full", "\(max)")) } else { push(.sideButtonPick(nil), from: "sb:add") }
+            })
+            return list
+
+        case .sideButtonOptions(let i):
+            var buttons = prefs.sideButtons
+            guard buttons.indices.contains(i) else { return [] }
+            var list: [Item] = [.nav("change", s.r("side_button_change"), to: .sideButtonPick(i))]
+            if i > 0 {
+                list.append(.action("up", s.r("side_button_move") + " ↑") {
+                    buttons.swapAt(i, i - 1)
+                    model.setSideButtons(buttons)
+                    replace(.sideButtonOptions(i - 1))
+                })
+            }
+            if i < buttons.count - 1 {
+                list.append(.action("down", s.r("side_button_move") + " ↓") {
+                    buttons.swapAt(i, i + 1)
+                    model.setSideButtons(buttons)
+                    replace(.sideButtonOptions(i + 1))
+                })
+            }
+            list.append(.action("remove", s.r("side_button_remove")) {
+                buttons.remove(at: i)
+                model.setSideButtons(buttons)
+                popToSideButtons()
+            })
+            return list
+
+        case .sideButtonPick(let index):
+            let buttons = prefs.sideButtons
+            let current: String? = index.flatMap { buttons.indices.contains($0) ? buttons[$0] : nil }
+            func pick(_ action: String?) {
+                var updated = buttons
+                if let i = index, updated.indices.contains(i) {
+                    if let action { updated[i] = action } else { updated.remove(at: i) }
+                } else if let action {
+                    updated.append(action)
+                }
+                model.setSideButtons(updated)
+                popToSideButtons()
+            }
+            // As que já estão noutro botão não se escolhem.
+            func row(_ action: String) -> Item {
+                let label = SideActions.label(action, model)
+                if buttons.contains(action), action != current { return .info("a:" + action, label, s.r("side_button_added")) }
+                return .check("a:" + action, label, action == current, subtitle: SideActions.cycleHint(action, s)) { pick(action) }
+            }
+            var list: [Item] = []
+            if index != nil { list.append(.check("none", s.r("none"), current == nil) { pick(nil) }) }
+            for section in SideActions.sections(s) {
+                list.append(.header("h_" + section.id, section.title))
+                list += section.actions.map(row)
+            }
+            let lists = model.playlists.filter { !ProLineup.isPro($0.id) }
+            if !lists.isEmpty {
+                let chosen = current.flatMap(SideActions.playlistId).flatMap { id in lists.first { $0.id == id }?.name }
+                list.append(.nav("playlist", s.r("side_open_playlist"), value: chosen, to: .sideButtonPlaylist(index)))
+            }
+            return list
+
+        case .sideButtonPlaylist(let index):
+            let buttons = prefs.sideButtons
+            let current: String? = index.flatMap { buttons.indices.contains($0) ? buttons[$0] : nil }
+            return model.playlists.filter { !ProLineup.isPro($0.id) }.map { p in
+                let action = SideActions.playlistPrefix + p.id
+                if buttons.contains(action), action != current { return .info("p:" + p.id, p.name, s.r("side_button_added")) }
+                return .check("p:" + p.id, p.name, action == current, subtitle: p.type == .xtream ? "Xtream Codes" : p.type.label) {
+                    var updated = buttons
+                    if let i = index, updated.indices.contains(i) { updated[i] = action } else { updated.append(action) }
+                    model.setSideButtons(updated)
+                    popToSideButtons()
+                }
+            }
 
         case .guide:
             return [

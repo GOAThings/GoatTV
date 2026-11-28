@@ -21,6 +21,7 @@ import cc.slokker.itv.playback.ListVerdict
 import cc.slokker.itv.playback.ProbeVerdict
 import cc.slokker.itv.playback.StreamProbe
 import cc.slokker.itv.ui.player.icon
+import cc.slokker.itv.ui.player.SideActions
 import cc.slokker.itv.ui.player.mbps
 import cc.slokker.itv.ui.player.netLink
 import cc.slokker.itv.ui.player.netShort
@@ -178,6 +179,10 @@ internal fun settingItems(
         is Route.Pick -> route.options.mapIndexed { i, (value, label) ->
             Item.Check("o:$i", label, value == route.selected, swatch = route.swatches[value]) { route.onPick(value) }
         }
+        is Route.SideButtonPick -> sideButtonPickItems(route, vm, nav)
+        is Route.SideButtonPlaylist -> sideButtonPlaylistItems(route, vm, nav)
+        is Route.SideButtonOptions -> sideButtonOptionItems(route, vm, nav)
+        is Route.SideButtons,
         Route.ParentalGate, Route.LogoutGate, Route.SettingsGate, Route.NewPin, Route.GroupsOrder, is Route.ChannelsOrder, is Route.TextEdit,
         is Route.BackupChannels, is Route.BackupChannelPick, is Route.BackupChannelAdd -> emptyList()
     }
@@ -678,6 +683,11 @@ private fun prefPageItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
                 SettingsCatalog.PANEL_STYLE -> Item.Nav(Prefs.Key.PANEL_STYLE, s.panelStyle, value = s.panelStyleName(prefs.panelStyle)) {
                     push(Route.Theme, Prefs.Key.PANEL_STYLE)
                 }
+                SettingsCatalog.SIDE_BUTTONS -> Item.Nav(
+                    Prefs.Key.SIDE_BUTTONS, s.sideButtons,
+                    value = if (prefs.sideButtons.isEmpty()) s.none else s.sideButtonsCount(prefs.sideButtons.size, Prefs.SideButtons.MAX),
+                    subtitle = s.sideButtonsSub,
+                ) { push(Route.SideButtons(), Prefs.Key.SIDE_BUTTONS) }
                 else -> null
             }
         }.filterNot { item ->
@@ -1172,4 +1182,107 @@ internal fun backupSubtitle(s: Strings, backup: Playlist?, coverage: AppViewMode
         s.backupCoverage(backup.name, coverage.coverage.matched, coverage.coverage.total, coverage.coverage.unsure)
     coverage == AppViewModel.BackupCoverage.Unavailable -> s.backupUnavailable(backup.name)
     else -> s.backupChecking
+}
+
+// ---- Botões laterais (Aspeto → Botões laterais) ----------------------------------------------------------------
+
+/** A escolha da ação de um botão (ou de um novo, [Route.SideButtonPick.index] null), por secções. */
+@Composable
+private fun sideButtonPickItems(route: Route.SideButtonPick, vm: AppViewModel, nav: PageNav): List<Item> {
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
+    val playlists by vm.playlists.collectAsStateWithLifecycle()
+    val s = LocalStrings.current
+    val buttons = prefs.sideButtons
+    val index = route.index
+    val current = index?.let { buttons.getOrNull(it) }
+
+    fun pick(action: String?) {
+        val list = buttons.toMutableList()
+        when {
+            index == null -> if (action != null) list += action
+            index !in list.indices -> Unit
+            action == null -> list.removeAt(index)
+            else -> list[index] = action
+        }
+        vm.setSideButtons(list)
+        nav.pop()
+    }
+
+    // As que já estão noutro botão não se escolhem (dois botões iguais não fazem sentido).
+    fun row(action: String): Item {
+        val label = SideActions.label(action, s, playlists)
+        val icon = SideActions.icon(action)
+        return if (action in buttons && action != current) {
+            Item.Info("a:$action", label, s.sideButtonAdded, icon = icon)
+        } else {
+            Item.Check("a:$action", label, action == current, subtitle = SideActions.cycleHint(action, s), icon = icon) { pick(action) }
+        }
+    }
+
+    return buildList {
+        if (index != null) add(Item.Check("none", s.none, current == null, icon = ItvIcons.Close) { pick(null) })
+        add(Item.Header("h_fix", s.sideSectionFix))
+        Prefs.SideButtons.FIX.forEach { add(row(it)) }
+        add(Item.Header("h_picture", s.sideSectionPicture))
+        Prefs.SideButtons.PICTURE_SOUND.forEach { add(row(it)) }
+        add(Item.Header("h_watching", s.sideSectionWatching))
+        Prefs.SideButtons.WATCHING.forEach { add(row(it)) }
+        add(Item.Header("h_switches", s.sideSectionSwitches))
+        Prefs.SideButtons.SWITCHES.forEach { add(row(it)) }
+        val lists = playlists.filterNot { ProLineup.isPro(it.id) }
+        if (lists.isNotEmpty()) {
+            val chosen = current?.let { Prefs.SideButtons.playlistId(it) }?.let { id -> lists.firstOrNull { it.id == id }?.name }
+            add(Item.Nav("playlist", s.sideOpenPlaylist, value = chosen, icon = ItvIcons.Playlist) {
+                nav.push(Route.SideButtonPlaylist(index), "playlist")
+            })
+        }
+    }
+}
+
+/** "Abrir uma lista": qual. Escolhida, volta à lista dos botões. */
+@Composable
+private fun sideButtonPlaylistItems(route: Route.SideButtonPlaylist, vm: AppViewModel, nav: PageNav): List<Item> {
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
+    val playlists by vm.playlists.collectAsStateWithLifecycle()
+    val s = LocalStrings.current
+    val buttons = prefs.sideButtons
+    val current = route.index?.let { buttons.getOrNull(it) }
+    return playlists.filterNot { ProLineup.isPro(it.id) }.map { p ->
+        val action = Prefs.SideButtons.playlist(p.id)
+        if (action in buttons && action != current) {
+            Item.Info("p:${p.id}", p.name, s.sideButtonAdded, icon = ItvIcons.Playlist)
+        } else {
+            Item.Check("p:${p.id}", p.name, action == current, subtitle = typeLabel(p.type), icon = ItvIcons.Playlist) {
+                val list = buttons.toMutableList()
+                val index = route.index
+                if (index == null || index !in list.indices) list += action else list[index] = action
+                vm.setSideButtons(list)
+                // Esta escolha e a das ações: volta à lista dos botões.
+                nav.pop()
+                nav.pop()
+            }
+        }
+    }
+}
+
+/** Manter OK num botão: mover (pega-o na lista), mudar a ação ou tirá-lo. */
+@Composable
+private fun sideButtonOptionItems(route: Route.SideButtonOptions, vm: AppViewModel, nav: PageNav): List<Item> {
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
+    val s = LocalStrings.current
+    val buttons = prefs.sideButtons
+    if (route.index !in buttons.indices) return emptyList()
+    return buildList {
+        if (buttons.size > 1) {
+            add(Item.Check("move", s.sideButtonMove, false, icon = ItvIcons.SwapVert) {
+                route.list.moving.value = route.index
+                nav.pop()
+            })
+        }
+        add(Item.Check("change", s.sideButtonChange, false, icon = ItvIcons.Edit) { nav.replace(Route.SideButtonPick(route.index)) })
+        add(Item.Check("remove", s.sideButtonRemove, false, icon = ItvIcons.Delete) {
+            vm.setSideButtons(buttons.filterIndexed { i, _ -> i != route.index })
+            nav.pop()
+        })
+    }
 }

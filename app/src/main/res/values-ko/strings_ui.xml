@@ -1045,4 +1045,25 @@
     <string name="teletext_page">페이지</string>
     <string name="teletext_subpage">하위 페이지</string>
     <string name="teletext_hint_tv">OK: 숫자 패드 · ▲▼ 페이지 · ◀▶ 하위 페이지</string>
+    <string name="side_buttons">사이드 버튼</string>
+    <string name="side_buttons_sub">그룹 열의 바로가기</string>
+    <string name="side_buttons_intro">그룹 열의 추가 버튼, 이 순서대로 위에서 아래로.</string>
+    <string name="side_buttons_count">%1$d / %2$d</string>
+    <string name="side_buttons_full">최대 %1$d개 — 다른 버튼을 추가하려면 하나를 삭제하세요</string>
+    <string name="side_button_add">버튼 추가</string>
+    <string name="side_button_added">추가됨</string>
+    <string name="side_button_hint">OK: 변경 · OK 길게 누르기: 이동 또는 삭제</string>
+    <string name="side_button_n">버튼 %1$d</string>
+    <string name="side_button_move">이동</string>
+    <string name="side_button_change">변경</string>
+    <string name="side_button_remove">삭제</string>
+    <string name="side_section_fix">새로고침 및 문제 해결</string>
+    <string name="side_section_picture">화면 및 소리</string>
+    <string name="side_section_watching">시청</string>
+    <string name="side_section_switches">빠른 전환</string>
+    <string name="side_reconnect">채널 다시 연결</string>
+    <string name="side_open_playlist">재생목록 열기</string>
+    <string name="side_next_theme">다음 테마</string>
+    <string name="side_lock_again">다시 잠그기</string>
+    <string name="side_locked_again">잠긴 그룹이 다시 잠겼습니다</string>
 </resources>

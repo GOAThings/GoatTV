@@ -1,0 +1,121 @@
+import GoatCore
+import SwiftUI
+
+/// Os botões laterais da coluna dos grupos (Definições → Aspeto → Botões laterais), como no Android: o ícone, o nome
+/// e as secções da escolha. O que cada um faz está no player (PlayerScreen.runSideButton). Os ids são os do Android
+/// (ficam na conta, valem nas duas apps).
+enum SideActions {
+    static let refreshGuide = "refresh_guide", reloadChannels = "reload_channels", reconnect = "reconnect"
+    static let aspect = "aspect", audioLevel = "audio_level", deinterlace = "deinterlace"
+    static let nextTheme = "next_theme", lockAgain = "lock_again"
+    static let playlistPrefix = "playlist:"
+
+    /// As secções da escolha, pela ordem do Android (sem "Ligação" e "Guardar imagem", que aqui não há).
+    static func sections(_ s: Strings) -> [(id: String, title: String, actions: [String])] {
+        [
+            ("fix", s.r("side_section_fix"), [refreshGuide, reloadChannels, reconnect]),
+            ("picture", s.r("side_section_picture"), ["audio", "subtitles", aspect, audioLevel, deinterlace]),
+            ("watching", s.r("side_section_watching"),
+             ["previous", "favorite", "guide", "search", "recordings", "record", "sleep"] + (SportsEngine.enabled ? ["sports"] : [])),
+            ("switches", s.r("side_section_switches"), [nextTheme, lockAgain]),
+        ]
+    }
+
+    static func playlistId(_ action: String) -> String? {
+        guard action.hasPrefix(playlistPrefix) else { return nil }
+        let id = String(action.dropFirst(playlistPrefix.count))
+        return id.isEmpty ? nil : id
+    }
+
+    static func symbol(_ action: String) -> String {
+        switch action {
+        case refreshGuide: return "arrow.clockwise"
+        case reloadChannels: return "arrow.triangle.2.circlepath"
+        case reconnect: return "arrow.counterclockwise"
+        case aspect: return "aspectratio"
+        case audioLevel: return "waveform"
+        case deinterlace: return "slider.horizontal.3"
+        case nextTheme: return "paintpalette"
+        case lockAgain: return "lock.fill"
+        case "audio": return "speaker.wave.2.fill"
+        case "subtitles": return "captions.bubble.fill"
+        case "previous": return "clock.arrow.circlepath"
+        case "favorite": return "star.fill"
+        case "guide": return "calendar"
+        case "search": return "magnifyingglass"
+        case "recordings": return "film.stack"
+        case "record": return "record.circle"
+        case "sleep": return "moon.zzz.fill"
+        case "sports": return "sportscourt"
+        default: return "list.bullet"
+        }
+    }
+
+    static func label(_ action: String, _ model: AppModel) -> String {
+        let s = model.strings
+        switch action {
+        case refreshGuide: return s.r("refresh_epg")
+        case reloadChannels: return s.r("reload_channels")
+        case reconnect: return s.r("side_reconnect")
+        case aspect: return s.r("aspect")
+        case audioLevel: return s.r("audio_level")
+        case deinterlace: return s.r("deinterlace")
+        case nextTheme: return s.r("side_next_theme")
+        case lockAgain: return s.r("side_lock_again")
+        case "connection": return s.r("connection")
+        case "save_picture": return s.r("save_picture")
+        case "audio": return s.r("audio")
+        case "subtitles": return s.r("subtitles")
+        case "previous": return s.r("key_action_last")
+        case "favorite": return s.r("favorite")
+        case "guide": return s.r("guide")
+        case "search": return s.r("search")
+        case "recordings": return s.r("recordings")
+        case "record": return s.r("record")
+        case "sleep": return s.r("sleep_timer")
+        case "sports": return s.r("sports_hub")
+        default:
+            guard let id = playlistId(action) else { return action }
+            return model.playlists.first { $0.id == id }?.name ?? s.r("side_open_playlist")
+        }
+    }
+
+    static let aspects = [Prefs.Aspect.fit, Prefs.Aspect.zoom, Prefs.Aspect.fill]
+    static let audioLevels = ["off", "level", "night"]
+    static let deinterlaces = ["yadif2x", "yadif", "off"]
+    static let themes = [Prefs.PanelLook.glass, Prefs.PanelLook.shadow, Prefs.PanelLook.solid]
+
+    static func next(_ order: [String], after current: String) -> String {
+        let i = order.firstIndex(of: current) ?? -1
+        return order[(i + 1) % order.count]
+    }
+
+    static func valueName(_ action: String, _ value: String, _ s: Strings) -> String {
+        switch (action, value) {
+        case (aspect, Prefs.Aspect.zoom): return s.r("aspect_zoom")
+        case (aspect, Prefs.Aspect.fill): return s.r("aspect_fill")
+        case (aspect, _): return s.r("aspect_fit")
+        case (audioLevel, "level"): return s.r("audio_level_level")
+        case (audioLevel, "night"): return s.r("audio_level_night")
+        case (deinterlace, "yadif2x"): return s.r("deinterlace_smooth")
+        case (deinterlace, "yadif"): return s.r("deinterlace_normal")
+        case (nextTheme, Prefs.PanelLook.shadow): return s.r("panel_style_shadow")
+        case (nextTheme, Prefs.PanelLook.solid): return s.r("panel_style_solid")
+        case (nextTheme, _): return s.r("panel_style_glass")
+        default: return s.r("off")
+        }
+    }
+
+    /// Na escolha: os valores por onde a ação vai passando.
+    static func cycleHint(_ action: String, _ s: Strings) -> String? {
+        let order: [String]
+        switch action {
+        case aspect: order = aspects
+        case audioLevel: order = audioLevels
+        case deinterlace: order = deinterlaces
+        case nextTheme: order = themes
+        default: return nil
+        }
+        return order.map { valueName(action, $0, s) }.joined(separator: " → ")
+    }
+}

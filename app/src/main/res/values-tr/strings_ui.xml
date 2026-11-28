@@ -1048,4 +1048,25 @@
     <string name="teletext_page">Sayfa</string>
     <string name="teletext_subpage">Alt sayfa</string>
     <string name="teletext_hint_tv">OK: tuş takımı · ▲▼ sayfalar · ◀▶ alt sayfalar</string>
+    <string name="side_buttons">Yan düğmeler</string>
+    <string name="side_buttons_sub">Grup sütununda kısayollar</string>
+    <string name="side_buttons_intro">Grup sütununda ek düğmeler, bu sırayla yukarıdan aşağıya.</string>
+    <string name="side_buttons_count">%1$d / %2$d</string>
+    <string name="side_buttons_full">En fazla %1$d — başka eklemek için birini kaldırın</string>
+    <string name="side_button_add">Düğme ekle</string>
+    <string name="side_button_added">Eklendi</string>
+    <string name="side_button_hint">OK: değiştir · OK\'a basılı tut: taşı veya kaldır</string>
+    <string name="side_button_n">Düğme %1$d</string>
+    <string name="side_button_move">Taşı</string>
+    <string name="side_button_change">Değiştir</string>
+    <string name="side_button_remove">Kaldır</string>
+    <string name="side_section_fix">Yenile ve düzelt</string>
+    <string name="side_section_picture">Görüntü ve ses</string>
+    <string name="side_section_watching">İzlerken</string>
+    <string name="side_section_switches">Hızlı geçişler</string>
+    <string name="side_reconnect">Kanala yeniden bağlan</string>
+    <string name="side_open_playlist">Bir liste aç</string>
+    <string name="side_next_theme">Sonraki tema</string>
+    <string name="side_lock_again">Yeniden kilitle</string>
+    <string name="side_locked_again">Kilitli gruplar yeniden kilitlendi</string>
 </resources>

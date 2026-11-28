@@ -1050,4 +1050,25 @@
     <string name="teletext_page">Page</string>
     <string name="teletext_subpage">Sous-page</string>
     <string name="teletext_hint_tv">OK : clavier · ▲▼ pages · ◀▶ sous-pages</string>
+    <string name="side_buttons">Boutons latéraux</string>
+    <string name="side_buttons_sub">Raccourcis dans la colonne des groupes</string>
+    <string name="side_buttons_intro">Boutons en plus dans la colonne des groupes, de haut en bas dans cet ordre.</string>
+    <string name="side_buttons_count">%1$d sur %2$d</string>
+    <string name="side_buttons_full">Jusqu\'à %1$d — retirez-en un pour en ajouter un autre</string>
+    <string name="side_button_add">Ajouter un bouton</string>
+    <string name="side_button_added">Ajouté</string>
+    <string name="side_button_hint">OK : modifier · Maintenir OK : déplacer ou retirer</string>
+    <string name="side_button_n">Bouton %1$d</string>
+    <string name="side_button_move">Déplacer</string>
+    <string name="side_button_change">Modifier</string>
+    <string name="side_button_remove">Retirer</string>
+    <string name="side_section_fix">Actualiser et réparer</string>
+    <string name="side_section_picture">Image et son</string>
+    <string name="side_section_watching">En regardant</string>
+    <string name="side_section_switches">Raccourcis rapides</string>
+    <string name="side_reconnect">Reconnecter la chaîne</string>
+    <string name="side_open_playlist">Ouvrir une liste</string>
+    <string name="side_next_theme">Thème suivant</string>
+    <string name="side_lock_again">Verrouiller à nouveau</string>
+    <string name="side_locked_again">Les groupes verrouillés le sont à nouveau</string>
 </resources>

@@ -145,6 +145,8 @@ data class Prefs(
     val keyGreen: String = KeyAction.GUIDE,
     val keyYellow: String = KeyAction.AUDIO,
     val keyBlue: String = KeyAction.SUBTITLES,
+    /** Os botões extra na coluna dos grupos, de cima para baixo (ver SideButtons; até [SideButtons.MAX]). */
+    val sideButtons: List<String> = emptyList(),
     /** O atraso ao mudar de canal, em ms ([ZapDelay]: automático, desligado ou um tempo fixo). */
     val zapDelayMs: Int = ZapDelay.AUTO,
     val infoSeconds: Int = 4,
@@ -324,6 +326,7 @@ data class Prefs(
         const val KEY_GREEN = "key_green"
         const val KEY_YELLOW = "key_yellow"
         const val KEY_BLUE = "key_blue"
+        const val SIDE_BUTTONS = "side_buttons"
         const val ZAP_DELAY = "zap_delay_ms"
         const val INFO_SECONDS = "info_seconds"
         const val STARTUP = "startup"
@@ -534,6 +537,36 @@ data class Prefs(
     }
 
     /** O que um botão de cor faz no player. */
+    /**
+     * Os botões extra da coluna dos grupos (Definições → Aspeto → Botões laterais). Cada um é uma ação: as dos botões
+     * de cor ([KeyAction], menos "nada") e as daqui; "playlist:<id>" abre essa lista.
+     */
+    object SideButtons {
+        const val MAX = 4
+        const val REFRESH_GUIDE = "refresh_guide"; const val RELOAD_CHANNELS = "reload_channels"
+        const val RECONNECT = "reconnect"; const val CONNECTION = "connection"
+        const val ASPECT = "aspect"; const val AUDIO_LEVEL = "audio_level"; const val DEINTERLACE = "deinterlace"
+        const val SAVE_PICTURE = "save_picture"; const val NEXT_THEME = "next_theme"; const val LOCK_AGAIN = "lock_again"
+        const val PLAYLIST_PREFIX = "playlist:"
+
+        /** Por secções, pela ordem da escolha nas Definições (as listas, "playlist:<id>", ficam no fim). */
+        val FIX = listOf(REFRESH_GUIDE, RELOAD_CHANNELS, RECONNECT, CONNECTION)
+        val PICTURE_SOUND = listOf(KeyAction.AUDIO, KeyAction.SUBTITLES, ASPECT, AUDIO_LEVEL, DEINTERLACE, SAVE_PICTURE)
+        val WATCHING = listOfNotNull(
+            KeyAction.PREVIOUS, KeyAction.FAVORITE, KeyAction.GUIDE, KeyAction.SEARCH, KeyAction.RECORDINGS, KeyAction.RECORD,
+            KeyAction.SLEEP, KeyAction.SPORTS.takeIf { SportsHub.ENABLED },
+        )
+        val SWITCHES = listOf(NEXT_THEME, LOCK_AGAIN)
+        private val FIXED = (FIX + PICTURE_SOUND + WATCHING + SWITCHES).toSet()
+
+        fun playlist(id: String) = PLAYLIST_PREFIX + id
+        fun playlistId(action: String): String? = action.takeIf { it.startsWith(PLAYLIST_PREFIX) }?.removePrefix(PLAYLIST_PREFIX)?.takeIf { it.isNotEmpty() }
+        fun isValid(action: String) = action in FIXED || playlistId(action) != null
+
+        /** Só as conhecidas, sem repetidas, até [MAX]. */
+        fun clean(actions: List<String>): List<String> = actions.filter(::isValid).distinct().take(MAX)
+    }
+
     object KeyAction {
         const val NONE = "none"; const val RECORD = "record"; const val GUIDE = "guide"; const val CHANNELS = "channels"
         const val FAVORITE = "favorite"; const val PREVIOUS = "previous"; const val RECORDINGS = "recordings"
@@ -676,6 +709,7 @@ data class Prefs(
                 keyGreen = str(Key.KEY_GREEN, d.keyGreen, KeyAction.ALL),
                 keyYellow = str(Key.KEY_YELLOW, d.keyYellow, KeyAction.ALL),
                 keyBlue = str(Key.KEY_BLUE, d.keyBlue, KeyAction.ALL),
+                sideButtons = SideButtons.clean(strings(s[Key.SIDE_BUTTONS])),
                 zapDelayMs = int(Key.ZAP_DELAY, d.zapDelayMs).takeIf { it in ZapDelay.ALL } ?: d.zapDelayMs,
                 infoSeconds = int(Key.INFO_SECONDS, d.infoSeconds).coerceIn(0, 30),
                 startup = str(Key.STARTUP, d.startup, Startup.ALL),
@@ -794,6 +828,14 @@ data class Prefs(
                 val kept = array.filterNot { it is JsonPrimitive && it.content.startsWith(prefix) }
                 if (kept.size != array.size) {
                     out[key] = JsonArray(kept)
+                    changed = true
+                }
+            }
+            // O botão lateral que abria esta lista sai.
+            (out[Key.SIDE_BUTTONS] as? JsonArray)?.let { array ->
+                val kept = array.filterNot { it is JsonPrimitive && it.content == SideButtons.playlist(playlistId) }
+                if (kept.size != array.size) {
+                    out[Key.SIDE_BUTTONS] = JsonArray(kept)
                     changed = true
                 }
             }

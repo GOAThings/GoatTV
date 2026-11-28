@@ -1221,6 +1221,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Confere o PIN; se estiver certo, desbloqueia [groupId] até a app fechar. */
     fun unlockGroup(groupId: String, pin: String): Boolean = parental.unlockGroup(content.value?.playlist?.id, groupId, pin)
 
+    /** Botão lateral "Bloquear outra vez": os grupos desbloqueados com o PIN (e as Definições) voltam a pedi-lo. */
+    fun lockAgain() {
+        parental.reset()
+        showToast(I18n.s.sideLockedAgain)
+    }
+
+    /** Os botões laterais da coluna dos grupos, de cima para baixo (ver Prefs.SideButtons). */
+    fun setSideButtons(actions: List<String>) {
+        val clean = Prefs.SideButtons.clean(actions)
+        setPref(Prefs.Key.SIDE_BUTTONS, clean.ifEmpty { null })
+    }
+
     fun checkPin(pin: String): Boolean = parental.checkPin(pin)
 
     /** O que dizer quando o PIN não entrou: [wrong], ou quanto falta para se poder tentar outra vez. */

@@ -1049,4 +1049,25 @@
     <string name="teletext_page">Page</string>
     <string name="teletext_subpage">Subpage</string>
     <string name="teletext_hint_tv">OK: keypad · ▲▼ pages · ◀▶ subpages</string>
+    <string name="side_buttons">Side buttons</string>
+    <string name="side_buttons_sub">Shortcuts in the groups column</string>
+    <string name="side_buttons_intro">Extra buttons in the groups column, top to bottom in this order.</string>
+    <string name="side_buttons_count">%1$d of %2$d</string>
+    <string name="side_buttons_full">Up to %1$d — remove one to add another</string>
+    <string name="side_button_add">Add button</string>
+    <string name="side_button_added">Added</string>
+    <string name="side_button_hint">OK: change · Hold OK: move or remove</string>
+    <string name="side_button_n">Button %1$d</string>
+    <string name="side_button_move">Move</string>
+    <string name="side_button_change">Change</string>
+    <string name="side_button_remove">Remove</string>
+    <string name="side_section_fix">Refresh &amp; fix</string>
+    <string name="side_section_picture">Picture &amp; sound</string>
+    <string name="side_section_watching">Watching</string>
+    <string name="side_section_switches">Quick switches</string>
+    <string name="side_reconnect">Reconnect channel</string>
+    <string name="side_open_playlist">Open a playlist</string>
+    <string name="side_next_theme">Next theme</string>
+    <string name="side_lock_again">Lock again</string>
+    <string name="side_locked_again">Locked groups are locked again</string>
 </resources>

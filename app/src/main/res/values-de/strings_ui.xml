@@ -1048,4 +1048,25 @@
     <string name="teletext_page">Seite</string>
     <string name="teletext_subpage">Unterseite</string>
     <string name="teletext_hint_tv">OK: Ziffernblock · ▲▼ Seiten · ◀▶ Unterseiten</string>
+    <string name="side_buttons">Seitentasten</string>
+    <string name="side_buttons_sub">Verknüpfungen in der Gruppenspalte</string>
+    <string name="side_buttons_intro">Zusätzliche Tasten in der Gruppenspalte, von oben nach unten in dieser Reihenfolge.</string>
+    <string name="side_buttons_count">%1$d von %2$d</string>
+    <string name="side_buttons_full">Bis zu %1$d — eine entfernen, um eine weitere hinzuzufügen</string>
+    <string name="side_button_add">Taste hinzufügen</string>
+    <string name="side_button_added">Hinzugefügt</string>
+    <string name="side_button_hint">OK: ändern · OK halten: verschieben oder entfernen</string>
+    <string name="side_button_n">Taste %1$d</string>
+    <string name="side_button_move">Verschieben</string>
+    <string name="side_button_change">Ändern</string>
+    <string name="side_button_remove">Entfernen</string>
+    <string name="side_section_fix">Aktualisieren &amp; beheben</string>
+    <string name="side_section_picture">Bild &amp; Ton</string>
+    <string name="side_section_watching">Beim Schauen</string>
+    <string name="side_section_switches">Schnell umschalten</string>
+    <string name="side_reconnect">Sender neu verbinden</string>
+    <string name="side_open_playlist">Eine Liste öffnen</string>
+    <string name="side_next_theme">Nächstes Design</string>
+    <string name="side_lock_again">Wieder sperren</string>
+    <string name="side_locked_again">Gesperrte Gruppen sind wieder gesperrt</string>
 </resources>

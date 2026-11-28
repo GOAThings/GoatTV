@@ -938,6 +938,29 @@ final class AppModel {
         showToast(strings.t("Updating the TV guide…", "A atualizar o guia…"))
     }
 
+    // MARK: Botões laterais
+
+    /// Os botões laterais (Definições → Aspeto → Botões laterais) que esta app sabe fazer: "Ligação" e "Guardar
+    /// imagem" só existem no Android (escolhidos lá, aqui não aparecem na coluna).
+    static let sideButtonsAndroidOnly: Set<String> = ["connection", "save_picture"]
+    static let sideButtonsMax = 4
+
+    var sideButtons: [String] { prefs.sideButtons.filter { !Self.sideButtonsAndroidOnly.contains($0) } }
+
+    /// Grava os botões laterais, de cima para baixo (sem repetidos, até [sideButtonsMax]); vazio tira a definição.
+    func setSideButtons(_ actions: [String]) {
+        var seen = Set<String>()
+        let clean = actions.filter { seen.insert($0).inserted }.prefix(Self.sideButtonsMax)
+        setPref("side_buttons", clean.isEmpty ? nil : .array(clean.map { JSON.string($0) }))
+    }
+
+    /// "Bloquear outra vez": os grupos desbloqueados com o PIN (e as Definições) voltam a pedi-lo.
+    func lockAgain() {
+        unlocked = []
+        settingsUnlocked = false
+        showToast(strings.r("side_locked_again"))
+    }
+
     // MARK: Controlo parental
 
     @ObservationIgnored private var settingsUnlocked = false

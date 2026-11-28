@@ -528,6 +528,55 @@ fun PlayerScreen(vm: AppViewModel) {
     LaunchedEffect(aspect, videoView) {
         videoView?.setResizeMode(resizeModeFor(aspect))
     }
+
+    /**
+     * Um botão lateral da coluna dos grupos (ver SideActions). As que vão mudando de valor dizem o novo num aviso; as
+     * dos botões de cor fazem o mesmo que eles.
+     */
+    fun runSideButton(action: String) {
+        val s = I18n.s
+        when (action) {
+            Prefs.SideButtons.REFRESH_GUIDE -> vm.refreshEpg()
+            Prefs.SideButtons.RELOAD_CHANNELS -> vm.reloadPlaylist()
+            Prefs.SideButtons.RECONNECT -> playback.retry()
+            Prefs.SideButtons.CONNECTION -> {
+                settingsAtConnection = true
+                showSettings = true
+            }
+            Prefs.SideButtons.ASPECT -> {
+                val next = SideActions.next(SideActions.ASPECTS, aspect)
+                vm.channelMemory.setAspect(data.playlist.id, current.key, next, prefs.aspect)
+                vm.showToast("${s.aspect}: ${SideActions.aspectName(next, s)}")
+            }
+            Prefs.SideButtons.AUDIO_LEVEL -> {
+                val next = SideActions.next(SideActions.AUDIO_LEVELS, prefs.audioLevel)
+                vm.setPref(Prefs.Key.AUDIO_LEVEL, next)
+                vm.showToast("${s.audioLevel}: ${SideActions.audioLevelName(next, s)}")
+            }
+            Prefs.SideButtons.DEINTERLACE -> {
+                val next = SideActions.next(SideActions.DEINTERLACES, prefs.deinterlace)
+                vm.setPref(Prefs.Key.DEINTERLACE, next)
+                vm.showToast("${s.deinterlace}: ${SideActions.deinterlaceName(next, s)}")
+            }
+            Prefs.SideButtons.SAVE_PICTURE -> scope.launch {
+                vm.showToast(if (PictureSaver.save(context, videoView, player, current.name)) s.pictureSaved else s.pictureSaveFailed)
+            }
+            Prefs.SideButtons.NEXT_THEME -> {
+                val next = SideActions.next(SideActions.THEMES, prefs.panelStyle)
+                vm.setPref(Prefs.Key.PANEL_STYLE, next)
+                vm.showToast("${s.panelStyle}: ${s.panelStyleName(next)}")
+            }
+            Prefs.SideButtons.LOCK_AGAIN -> vm.lockAgain()
+            else -> {
+                val playlistId = Prefs.SideButtons.playlistId(action)
+                if (playlistId != null) {
+                    vm.playlists.value.firstOrNull { it.id == playlistId }?.let { vm.switchPlaylist(it, leavePro = true) }
+                } else {
+                    runKeyAction(action)
+                }
+            }
+        }
+    }
     // As barras pretas só se cortam no modo Ajustar (ver GoatCoreMediaPlayer.fitMode).
     LaunchedEffect(aspect, player) { (player as? GoatCoreMediaPlayer)?.fitMode = aspect == Prefs.Aspect.FIT }
 
@@ -1510,6 +1559,11 @@ fun PlayerScreen(vm: AppViewModel) {
                         panel = Panel.None
                         showSettings = true
                         vm.refreshConfig()
+                    },
+                    // Os que abrem outra coisa fecham o painel; os outros (atualizar, mudar um valor) deixam-no.
+                    onSideButton = { action ->
+                        if (SideActions.closesPanel(action)) panel = Panel.None
+                        runSideButton(action)
                     },
                     onRecordings = {
                         panel = Panel.None

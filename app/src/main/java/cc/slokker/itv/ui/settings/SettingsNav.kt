@@ -104,6 +104,21 @@ internal sealed interface Route {
     data object Zapping : Route { override fun title(s: Strings) = s.zapping }
     data object Appearance : Route { override fun title(s: Strings) = s.appearance }
     data object Theme : Route { override fun title(s: Strings) = s.panelStyle }
+    /** Os botões laterais da coluna dos grupos: a lista, juntar, mudar, mover e tirar (ver SideButtonsPage). */
+    class SideButtons : Route {
+        override fun title(s: Strings) = s.sideButtons
+
+        /** O botão "na mão" (↑ ↓ movem-no, OK larga-o); fica na entrada para "Mover" (nas opções) o pegar. */
+        val moving = mutableStateOf<Int?>(null)
+    }
+    /** Manter OK num botão lateral: mover, mudar ou tirar o botão [index] de [list]. */
+    class SideButtonOptions(val index: Int, val list: SideButtons) : Route { override fun title(s: Strings) = s.sideButtonN(index + 1) }
+    /** A ação do botão [index] (de 0), ou de um botão novo (null). */
+    data class SideButtonPick(val index: Int?) : Route {
+        override fun title(s: Strings) = index?.let { s.sideButtonN(it + 1) } ?: s.sideButtonAdd
+    }
+    /** "Abrir uma lista": qual (para o botão [index], ou um novo). */
+    data class SideButtonPlaylist(val index: Int?) : Route { override fun title(s: Strings) = s.sideOpenPlaylist }
     data object Guide : Route { override fun title(s: Strings) = s.guide }
     data object ParentalGate : Route { override fun title(s: Strings) = s.parental }
     data object LogoutGate : Route { override fun title(s: Strings) = s.logoutThisTv }
@@ -326,6 +341,12 @@ fun SettingsContent(
                     enabled = !leaving,
                 )
                 Route.GroupsOrder -> GroupsOrderPage(vm, enabled = !leaving)
+                is Route.SideButtons -> SideButtonsPage(
+                    vm, entry.route, focusKey = entry.returnKey, enabled = !leaving,
+                    onChange = { i -> push(Route.SideButtonPick(i), "sb:$i") },
+                    onOptions = { i -> push(Route.SideButtonOptions(i, entry.route), "sb:$i") },
+                    onAdd = { push(Route.SideButtonPick(null), "sb:add") },
+                )
                 is Route.BackupChannels -> BackupChannelsPage(
                     vm, entry.route.playlistId, enabled = !leaving, filterState = entry.route.filter, query = entry.route.query.value,
                     onSearch = {

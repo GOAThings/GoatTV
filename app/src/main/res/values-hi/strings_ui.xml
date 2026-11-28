@@ -1048,4 +1048,25 @@
     <string name="teletext_page">पेज</string>
     <string name="teletext_subpage">सब-पेज</string>
     <string name="teletext_hint_tv">OK: कीपैड · ▲▼ पेज · ◀▶ सब-पेज</string>
+    <string name="side_buttons">साइड बटन</string>
+    <string name="side_buttons_sub">समूह कॉलम में शॉर्टकट</string>
+    <string name="side_buttons_intro">समूह कॉलम में अतिरिक्त बटन, इसी क्रम में ऊपर से नीचे।</string>
+    <string name="side_buttons_count">%2$d में से %1$d</string>
+    <string name="side_buttons_full">अधिकतम %1$d — दूसरा जोड़ने के लिए एक हटाएँ</string>
+    <string name="side_button_add">बटन जोड़ें</string>
+    <string name="side_button_added">जोड़ा गया</string>
+    <string name="side_button_hint">OK: बदलें · OK दबाए रखें: खिसकाएँ या हटाएँ</string>
+    <string name="side_button_n">बटन %1$d</string>
+    <string name="side_button_move">खिसकाएँ</string>
+    <string name="side_button_change">बदलें</string>
+    <string name="side_button_remove">हटाएँ</string>
+    <string name="side_section_fix">रीफ़्रेश और ठीक करें</string>
+    <string name="side_section_picture">चित्र और ध्वनि</string>
+    <string name="side_section_watching">देखते समय</string>
+    <string name="side_section_switches">त्वरित स्विच</string>
+    <string name="side_reconnect">चैनल फिर से कनेक्ट करें</string>
+    <string name="side_open_playlist">प्लेलिस्ट खोलें</string>
+    <string name="side_next_theme">अगली थीम</string>
+    <string name="side_lock_again">फिर से लॉक करें</string>
+    <string name="side_locked_again">लॉक किए गए समूह फिर से लॉक हो गए</string>
 </resources>

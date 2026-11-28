@@ -35,6 +35,8 @@ struct PlayerScreen: View {
         case playlist(String)
         case addPlaylist
         case hud(String)
+        /// Um botão lateral da coluna dos grupos (o índice).
+        case side(Int)
     }
 
     /// O tema dos painéis (ver Prefs.PanelLook).
@@ -1127,6 +1129,8 @@ struct PlayerScreen: View {
                 // ← nos grupos vai para a coluna de botões à esquerda (listas, gravações, definições); → volta.
                 HStack(alignment: .top, spacing: 20) {
                     groupRail
+                        // Por cima dos grupos: o nome do botão lateral com foco aparece ao lado dele, sobre a lista.
+                        .zIndex(1)
                     VStack(alignment: .leading, spacing: 18) {
                         if shadowTheme && playlistMenu {
                             playlistColumn
@@ -1304,9 +1308,100 @@ struct PlayerScreen: View {
             .focused($focus, equals: .gear)
             .accessibilityIdentifier("gear")
             .disabled(playlistMenu)
+            // Os botões laterais escolhidos (Definições → Aspeto → Botões laterais), depois de um traço.
+            let side = model.sideButtons
+            if !side.isEmpty {
+                Rectangle().fill(Color.white.opacity(0.14)).frame(width: 44, height: 2)
+                ForEach(Array(side.enumerated()), id: \.offset) { i, action in
+                    Button {
+                        runSideButton(action)
+                    } label: {
+                        Image(systemName: SideActions.symbol(action)).font(.system(size: 26, weight: .semibold))
+                    }
+                    .buttonStyle(IconButtonStyle())
+                    .focused($focus, equals: .side(i))
+                    .accessibilityIdentifier("side:" + action)
+                    .disabled(playlistMenu)
+                    .overlay(alignment: .leading) {
+                        // Com foco, o nome num balão ao lado (por cima dos grupos).
+                        if focus == .side(i) {
+                            Text(sideLabel(action))
+                                .font(.system(size: 26, weight: .semibold))
+                                .lineLimit(1)
+                                .fixedSize()
+                                .padding(.horizontal, 20)
+                                .padding(.vertical, 10)
+                                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(red: 0.05, green: 0.06, blue: 0.08).opacity(0.96)))
+                                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+                                .offset(x: 104)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                }
+            }
         }
         .padding(.top, 4)
         .focusSection()
+    }
+
+    /// O nome de um botão lateral; os que mudam de valor dizem também o atual ("Nivelar o volume: Noite").
+    private func sideLabel(_ action: String) -> String {
+        let name = SideActions.label(action, model)
+        let s = model.strings
+        switch action {
+        case SideActions.audioLevel: return name + ": " + SideActions.valueName(action, model.prefs.audioLevel, s)
+        case SideActions.deinterlace: return name + ": " + SideActions.valueName(action, model.prefs.deinterlace, s)
+        case SideActions.nextTheme: return name + ": " + SideActions.valueName(action, model.prefs.panelStyle, s)
+        default: return name
+        }
+    }
+
+    /// Um botão lateral (ver SideActions). Os que abrem outra coisa fecham o painel; os outros (atualizar, mudar um
+    /// valor) deixam-no aberto e dizem o novo valor num aviso.
+    private func runSideButton(_ action: String) {
+        activity += 1
+        let s = model.strings
+        func cycle(_ key: String, _ order: [String], _ current: String) {
+            let next = SideActions.next(order, after: current)
+            model.setPref(key, .string(next))
+            model.showToast(SideActions.label(action, model) + ": " + SideActions.valueName(action, next, s))
+        }
+        switch action {
+        case SideActions.refreshGuide: model.refreshEpg()
+        case SideActions.reloadChannels: model.reloadPlaylist()
+        case SideActions.reconnect: model.retryPlayback()
+        case SideActions.aspect:
+            let next = SideActions.next(SideActions.aspects, after: model.channelAspect)
+            model.setChannelAspect(next)
+            model.showToast(s.r("aspect") + ": " + SideActions.valueName(action, next, s))
+        case SideActions.audioLevel: cycle("audio_level", SideActions.audioLevels, model.prefs.audioLevel)
+        case SideActions.deinterlace: cycle("deinterlace", SideActions.deinterlaces, model.prefs.deinterlace)
+        case SideActions.nextTheme: cycle("panel_style", SideActions.themes, model.prefs.panelStyle)
+        case SideActions.lockAgain: model.lockAgain()
+        case "audio": openSettings(.audio)
+        case "subtitles": openSettings(.subtitles)
+        case "previous":
+            closePanel()
+            model.playPrevious()
+        case "favorite":
+            if let channel = model.current { model.toggleFavorite(channel) }
+        case "guide":
+            closePanel()
+            openGuide()
+        case "search": panel = .search
+        case "recordings": panel = .recordings
+        case "record":
+            guard let channel = model.current else { return }
+            if model.recordingOf(channel) != nil { model.stopRecording(channel) } else { model.recordNow(channel) }
+        case "sleep": panel = .sleep
+        case "sports":
+            closePanel()
+            sportsHub = true
+        default:
+            guard let id = SideActions.playlistId(action), let playlist = model.playlists.first(where: { $0.id == id }) else { return }
+            model.switchPlaylist(playlist, leavePro: true)
+            showChannels(of: SpecialCategory.all)
+        }
     }
 
     /// Tema Sombra: as listas no lugar dos grupos (sem caixa por cima), com adicionar uma lista e a dica do site em

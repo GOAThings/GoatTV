@@ -55,6 +55,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
@@ -81,6 +82,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.style.TextOverflow
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.data.Prefs
+import cc.slokker.itv.ui.player.SideActions
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.theme.LocalPanelStyle
@@ -118,6 +120,8 @@ internal sealed class Item(val key: String) {
         /** Logótipo à esquerda (URL; null mostra as iniciais do título). Só com [showLogo]. */
         val logo: String? = null,
         val showLogo: Boolean = false,
+        /** Ícone à esquerda, num quadrado (ex.: a escolha dos botões laterais). */
+        val icon: ImageVector? = null,
         val onClick: () -> Unit,
     ) : Item(key)
     class Action(key: String, val title: String, val subtitle: String? = null, val icon: ImageVector? = null, val onClick: () -> Unit) : Item(key)
@@ -166,7 +170,8 @@ internal fun ItemList(items: List<Item>, focusKey: String?, enabled: Boolean) {
             val (first, last) = edges[index] ?: (false to false)
             val inset = when {
                 item is Item.Nav && item.showLogo -> 66.dp
-                item is Item.Nav && item.icon != null || item is Item.Action && item.icon != null || item is Item.Info && item.icon != null -> 62.dp
+                item is Item.Nav && item.icon != null || item is Item.Action && item.icon != null || item is Item.Info && item.icon != null ||
+                    item is Item.Check && item.icon != null -> 62.dp
                 item is Item.Check && item.showLogo -> 58.dp
                 else -> 12.dp
             }
@@ -232,6 +237,7 @@ internal fun ItemList(items: List<Item>, focusKey: String?, enabled: Boolean) {
                                 Spacer(Modifier.width(12.dp))
                             }
                         }
+                        item.icon != null -> { { IconTile(item.icon) } }
                         else -> null
                     },
                     trailing = if (item.checked) {
@@ -373,6 +379,125 @@ private fun OrderPage(groups: List<Pair<String, String>>, enabled: Boolean, onMo
                             else -> false
                         }
                     },
+            )
+        }
+    }
+}
+
+/**
+ * Os botões laterais da coluna dos grupos, de cima para baixo, e "Juntar botão" no fim. OK muda a ação ([onChange]);
+ * manter OK abre as opções ([onOptions]: mover, mudar, tirar). Com um botão "na mão" ([Route.SideButtons.moving]),
+ * ↑ ↓ movem-no e OK larga-o; a ordem grava-se logo, como nos grupos.
+ */
+@Composable
+internal fun SideButtonsPage(
+    vm: AppViewModel,
+    route: Route.SideButtons,
+    focusKey: String?,
+    enabled: Boolean,
+    onChange: (Int) -> Unit,
+    onOptions: (Int) -> Unit,
+    onAdd: () -> Unit,
+) {
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
+    val playlists by vm.playlists.collectAsStateWithLifecycle()
+    val s = LocalStrings.current
+    val buttons = prefs.sideButtons
+    val max = Prefs.SideButtons.MAX
+    val full = buttons.size >= max
+    var moving by route.moving
+    // Uma por botão e a de "Juntar botão" (a última).
+    val rows = remember { List(max + 1) { FocusRequester() } }
+    val cards = !Prefs.PanelStyles.isShadow(LocalPanelStyle.current)
+
+    // Ao abrir (ou voltar): o botão "na mão", o de onde se veio, o que se acabou de juntar (o último) ou o primeiro.
+    LaunchedEffect(Unit) {
+        val start = moving
+            ?: focusKey?.removePrefix("sb:")?.let { key -> if (key == "add") buttons.lastIndex.takeIf { it >= 0 } else key.toIntOrNull() }
+            ?: 0
+        focusWithRetry(rows[start.coerceIn(0, buttons.size)])
+    }
+    LaunchedEffect(moving) { moving?.let { if (it in buttons.indices) focusWithRetry(rows[it]) } }
+
+    fun move(from: Int, delta: Int) {
+        val to = from + delta
+        if (to !in buttons.indices) return
+        val list = buttons.toMutableList()
+        list.add(to, list.removeAt(from))
+        vm.setSideButtons(list)
+        moving = to
+    }
+
+    Column(Modifier.padding(top = 2.dp)) {
+        Text(
+            s.sideButtonsIntro,
+            style = MaterialTheme.typography.bodySmall,
+            color = ItvColors.TextDim,
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+        )
+        buttons.forEachIndexed { i, action ->
+            val isMoving = moving == i
+            GlassRow(
+                enabled = enabled,
+                onClick = { if (moving != null) moving = null else onChange(i) },
+                onLongClick = { if (moving == null) onOptions(i) },
+                selected = isMoving,
+                outlineFocus = true,
+                title = SideActions.label(action, s, playlists),
+                subtitle = SideActions.cycleHint(action, s),
+                subtitleLines = 1,
+                leading = {
+                    Text(
+                        "${i + 1}",
+                        style = MaterialTheme.typography.labelMedium.tabular,
+                        color = LocalContentColor.current.copy(alpha = 0.6f),
+                        modifier = Modifier.width(18.dp),
+                    )
+                    IconTile(SideActions.icon(action))
+                },
+                trailing = {
+                    if (isMoving) {
+                        Text(s.moving, style = MaterialTheme.typography.bodySmall, color = LocalAccent.current.start)
+                    } else {
+                        Icon(ItvIcons.Chevron, contentDescription = null, modifier = Modifier.size(22.dp), tint = LocalContentColor.current.copy(alpha = 0.5f))
+                    }
+                },
+                modifier = Modifier
+                    .focusRequester(rows[i])
+                    .then(if (cards) Modifier.cardSegment(i == 0, false, 94.dp) else Modifier)
+                    .onPreviewKeyEvent { e ->
+                        if (!isMoving || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (e.key.nativeKeyCode) {
+                            AndroidKeyEvent.KEYCODE_DPAD_UP -> { move(i, -1); true }
+                            AndroidKeyEvent.KEYCODE_DPAD_DOWN -> { move(i, 1); true }
+                            else -> false
+                        }
+                    },
+            )
+        }
+        // Cheio: fica à vista, mas só diz que é preciso tirar um.
+        GlassRow(
+            enabled = enabled && moving == null,
+            onClick = { if (full) vm.showToast(s.sideButtonsFull(max)) else onAdd() },
+            outlineFocus = true,
+            title = s.sideButtonAdd,
+            subtitle = if (full) s.sideButtonsFull(max) else s.sideButtonsCount(buttons.size, max),
+            subtitleLines = 1,
+            leading = {
+                Spacer(Modifier.width(18.dp))
+                IconTile(ItvIcons.Add)
+            },
+            modifier = Modifier
+                .focusRequester(rows[buttons.size])
+                .alpha(if (full) 0.55f else 1f)
+                .then(if (cards) Modifier.cardSegment(buttons.isEmpty(), true, 94.dp) else Modifier),
+        )
+        if (buttons.isNotEmpty()) {
+            Text(
+                if (moving != null) "↑ ↓ · OK" else s.sideButtonHint,
+                style = MaterialTheme.typography.bodySmall,
+                color = ItvColors.TextFaint,
+                modifier = Modifier.padding(start = 12.dp, top = 10.dp),
             )
         }
     }

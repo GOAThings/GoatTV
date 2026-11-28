@@ -1045,4 +1045,25 @@
     <string name="teletext_page">页面</string>
     <string name="teletext_subpage">子页面</string>
     <string name="teletext_hint_tv">OK：数字键盘 · ▲▼ 翻页 · ◀▶ 子页面</string>
+    <string name="side_buttons">侧边按钮</string>
+    <string name="side_buttons_sub">分组栏中的快捷方式</string>
+    <string name="side_buttons_intro">分组栏中的额外按钮，按此顺序从上到下排列。</string>
+    <string name="side_buttons_count">%1$d / %2$d</string>
+    <string name="side_buttons_full">最多 %1$d 个——移除一个才能再添加</string>
+    <string name="side_button_add">添加按钮</string>
+    <string name="side_button_added">已添加</string>
+    <string name="side_button_hint">OK：更改 · 长按 OK：移动或移除</string>
+    <string name="side_button_n">按钮 %1$d</string>
+    <string name="side_button_move">移动</string>
+    <string name="side_button_change">更改</string>
+    <string name="side_button_remove">移除</string>
+    <string name="side_section_fix">刷新与修复</string>
+    <string name="side_section_picture">画面与声音</string>
+    <string name="side_section_watching">观看</string>
+    <string name="side_section_switches">快速切换</string>
+    <string name="side_reconnect">重新连接频道</string>
+    <string name="side_open_playlist">打开播放列表</string>
+    <string name="side_next_theme">下一个主题</string>
+    <string name="side_lock_again">重新锁定</string>
+    <string name="side_locked_again">已锁定的分组已重新锁定</string>
 </resources>

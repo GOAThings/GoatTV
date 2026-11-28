@@ -1054,4 +1054,25 @@
     <string name="teletext_page">Страница</string>
     <string name="teletext_subpage">Подстраница</string>
     <string name="teletext_hint_tv">OK: цифры · ▲▼ страницы · ◀▶ подстраницы</string>
+    <string name="side_buttons">Боковые кнопки</string>
+    <string name="side_buttons_sub">Ярлыки в колонке групп</string>
+    <string name="side_buttons_intro">Дополнительные кнопки в колонке групп, сверху вниз в этом порядке.</string>
+    <string name="side_buttons_count">%1$d из %2$d</string>
+    <string name="side_buttons_full">Не больше %1$d — удалите одну, чтобы добавить другую</string>
+    <string name="side_button_add">Добавить кнопку</string>
+    <string name="side_button_added">Добавлено</string>
+    <string name="side_button_hint">OK: изменить · Удерживайте OK: переместить или удалить</string>
+    <string name="side_button_n">Кнопка %1$d</string>
+    <string name="side_button_move">Переместить</string>
+    <string name="side_button_change">Изменить</string>
+    <string name="side_button_remove">Удалить</string>
+    <string name="side_section_fix">Обновить и исправить</string>
+    <string name="side_section_picture">Изображение и звук</string>
+    <string name="side_section_watching">Просмотр</string>
+    <string name="side_section_switches">Быстрые переключения</string>
+    <string name="side_reconnect">Переподключить канал</string>
+    <string name="side_open_playlist">Открыть плейлист</string>
+    <string name="side_next_theme">Следующая тема</string>
+    <string name="side_lock_again">Заблокировать снова</string>
+    <string name="side_locked_again">Заблокированные группы снова заблокированы</string>
 </resources>

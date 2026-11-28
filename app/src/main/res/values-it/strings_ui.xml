@@ -1050,4 +1050,25 @@
     <string name="teletext_page">Pagina</string>
     <string name="teletext_subpage">Sottopagina</string>
     <string name="teletext_hint_tv">OK: tastierino · ▲▼ pagine · ◀▶ sottopagine</string>
+    <string name="side_buttons">Pulsanti laterali</string>
+    <string name="side_buttons_sub">Scorciatoie nella colonna dei gruppi</string>
+    <string name="side_buttons_intro">Pulsanti in più nella colonna dei gruppi, dall\'alto in basso in quest\'ordine.</string>
+    <string name="side_buttons_count">%1$d di %2$d</string>
+    <string name="side_buttons_full">Fino a %1$d — togline uno per aggiungerne un altro</string>
+    <string name="side_button_add">Aggiungi pulsante</string>
+    <string name="side_button_added">Aggiunto</string>
+    <string name="side_button_hint">OK: cambia · Tieni premuto OK: sposta o rimuovi</string>
+    <string name="side_button_n">Pulsante %1$d</string>
+    <string name="side_button_move">Sposta</string>
+    <string name="side_button_change">Cambia</string>
+    <string name="side_button_remove">Rimuovi</string>
+    <string name="side_section_fix">Aggiorna e ripara</string>
+    <string name="side_section_picture">Immagine e audio</string>
+    <string name="side_section_watching">Guardando</string>
+    <string name="side_section_switches">Cambi rapidi</string>
+    <string name="side_reconnect">Riconnetti il canale</string>
+    <string name="side_open_playlist">Apri una lista</string>
+    <string name="side_next_theme">Tema successivo</string>
+    <string name="side_lock_again">Blocca di nuovo</string>
+    <string name="side_locked_again">I gruppi bloccati sono di nuovo bloccati</string>
 </resources>

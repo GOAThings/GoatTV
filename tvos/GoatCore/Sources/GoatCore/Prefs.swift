@@ -133,6 +133,8 @@ public struct Prefs: Equatable, Sendable {
     public var proLineup: String?
     /// As listas que não entram no Modo TV Pro (`pro_skip`).
     public var proSkip: Set<String> = []
+    /// Os botões extra na coluna dos grupos (`side_buttons`), de cima para baixo (ver o SideButtons do Kotlin).
+    public var sideButtons: [String] = []
     public var outlineColor = "white"
     /// O tema dos painéis (`panel_style`): "glass" (o vidro original), "shadow" (sem painel, sobre uma sombra) ou
     /// "solid" (os painéis pretos em dois tons).
@@ -352,6 +354,7 @@ public struct Prefs: Equatable, Sendable {
         backupMode = p.backupMode
         proLineup = p.proLineup
         proSkip = p.proSkip
+        sideButtons = p.sideButtons
         outlineColor = p.outlineColor
         panelStyle = p.panelStyle
         whiteSelector = p.whiteSelector

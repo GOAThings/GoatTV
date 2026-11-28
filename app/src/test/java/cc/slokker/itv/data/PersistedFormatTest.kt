@@ -227,6 +227,7 @@ class PersistedFormatTest {
         "keyGreen" to (Prefs.Key.KEY_GREEN to Prefs.KeyAction.NONE),
         "keyYellow" to (Prefs.Key.KEY_YELLOW to Prefs.KeyAction.FAVORITE),
         "keyBlue" to (Prefs.Key.KEY_BLUE to Prefs.KeyAction.SLEEP),
+        "sideButtons" to (Prefs.Key.SIDE_BUTTONS to listOf(Prefs.SideButtons.REFRESH_GUIDE, Prefs.SideButtons.playlist("p2"), Prefs.KeyAction.PREVIOUS)),
         "aspect" to (Prefs.Key.ASPECT to Prefs.Aspect.ZOOM),
         "freezeFrame" to (Prefs.Key.FREEZE_FRAME to false),
         "autoCrop" to (Prefs.Key.AUTO_CROP to true),

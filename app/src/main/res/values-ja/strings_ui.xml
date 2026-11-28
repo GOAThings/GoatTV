@@ -1045,4 +1045,25 @@
     <string name="teletext_page">ページ</string>
     <string name="teletext_subpage">サブページ</string>
     <string name="teletext_hint_tv">OK: テンキー · ▲▼ ページ · ◀▶ サブページ</string>
+    <string name="side_buttons">サイドボタン</string>
+    <string name="side_buttons_sub">グループ列のショートカット</string>
+    <string name="side_buttons_intro">グループ列の追加ボタン（この順に上から下へ）。</string>
+    <string name="side_buttons_count">%1$d / %2$d</string>
+    <string name="side_buttons_full">最大 %1$d 個 — 追加するにはどれかを削除</string>
+    <string name="side_button_add">ボタンを追加</string>
+    <string name="side_button_added">追加済み</string>
+    <string name="side_button_hint">OK：変更 · OKを長押し：移動または削除</string>
+    <string name="side_button_n">ボタン %1$d</string>
+    <string name="side_button_move">移動</string>
+    <string name="side_button_change">変更</string>
+    <string name="side_button_remove">削除</string>
+    <string name="side_section_fix">更新と修正</string>
+    <string name="side_section_picture">映像と音声</string>
+    <string name="side_section_watching">視聴中</string>
+    <string name="side_section_switches">クイック切り替え</string>
+    <string name="side_reconnect">チャンネルに再接続</string>
+    <string name="side_open_playlist">プレイリストを開く</string>
+    <string name="side_next_theme">次のテーマ</string>
+    <string name="side_lock_again">再びロック</string>
+    <string name="side_locked_again">ロックしたグループを再びロックしました</string>
 </resources>

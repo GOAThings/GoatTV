@@ -1060,4 +1060,25 @@
     <string name="teletext_page">الصفحة</string>
     <string name="teletext_subpage">الصفحة الفرعية</string>
     <string name="teletext_hint_tv">OK: لوحة الأرقام · ▲▼ الصفحات · ◀▶ الصفحات الفرعية</string>
+    <string name="side_buttons">الأزرار الجانبية</string>
+    <string name="side_buttons_sub">اختصارات في عمود المجموعات</string>
+    <string name="side_buttons_intro">أزرار إضافية في عمود المجموعات، من الأعلى إلى الأسفل بهذا الترتيب.</string>
+    <string name="side_buttons_count">%1$d من %2$d</string>
+    <string name="side_buttons_full">حتى %1$d — احذف زرًا لإضافة آخر</string>
+    <string name="side_button_add">إضافة زر</string>
+    <string name="side_button_added">مُضاف</string>
+    <string name="side_button_hint">OK: تغيير · اضغط مطولاً على OK: نقل أو حذف</string>
+    <string name="side_button_n">الزر %1$d</string>
+    <string name="side_button_move">نقل</string>
+    <string name="side_button_change">تغيير</string>
+    <string name="side_button_remove">حذف</string>
+    <string name="side_section_fix">تحديث وإصلاح</string>
+    <string name="side_section_picture">الصورة والصوت</string>
+    <string name="side_section_watching">أثناء المشاهدة</string>
+    <string name="side_section_switches">تبديل سريع</string>
+    <string name="side_reconnect">إعادة توصيل القناة</string>
+    <string name="side_open_playlist">فتح قائمة تشغيل</string>
+    <string name="side_next_theme">السمة التالية</string>
+    <string name="side_lock_again">القفل مجددًا</string>
+    <string name="side_locked_again">المجموعات المقفلة أُقفلت مجددًا</string>
 </resources>
