@@ -185,6 +185,8 @@ internal fun TvGuide(
     var windowStart by remember { mutableLongStateOf(floorHalfHour(opened)) }
     var focusTime by remember { mutableLongStateOf(opened) }
     var onHeader by remember { mutableStateOf(false) }
+    // No topo, o botão de atualizar o guia (ao lado da hora): ↑ dos grupos, ou → no último grupo.
+    var onRefresh by remember { mutableStateOf(false) }
     // Até onde o guia guarda programas (Definições → Guia).
     val minTime = floorHalfHour(opened - prefs.epgPastHours * 3600_000L)
     val maxTime = opened + prefs.epgFutureHours * 3600_000L
@@ -277,18 +279,30 @@ internal fun TvGuide(
                 val slot = selectedSlot
                 when (e.key.nativeKeyCode) {
                     AndroidKeyEvent.KEYCODE_DPAD_UP -> {
-                        if (!onHeader) { if (row == 0) onHeader = true else row-- }
+                        when {
+                            onHeader -> onRefresh = true
+                            row == 0 -> onHeader = true
+                            else -> row--
+                        }
                         true
                     }
                     AndroidKeyEvent.KEYCODE_DPAD_DOWN -> {
-                        if (onHeader) onHeader = false else row = (row + 1).coerceAtMost(channels.lastIndex.coerceAtLeast(0))
+                        when {
+                            onRefresh -> onRefresh = false
+                            onHeader -> onHeader = false
+                            else -> row = (row + 1).coerceAtMost(channels.lastIndex.coerceAtLeast(0))
+                        }
                         true
                     }
                     AndroidKeyEvent.KEYCODE_DPAD_LEFT, AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
                         val forward = e.key.nativeKeyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT
-                        if (onHeader) {
+                        if (onRefresh) {
+                            if (!forward) onRefresh = false
+                        } else if (onHeader) {
                             val i = groups.indexOfFirst { it.id == group }
-                            if (groups.isNotEmpty()) {
+                            if (forward && i == groups.lastIndex) {
+                                onRefresh = true
+                            } else if (groups.isNotEmpty()) {
                                 group = groups[(i + if (forward) 1 else -1).mod(groups.size)].id
                                 row = 0
                             }
@@ -309,7 +323,11 @@ internal fun TvGuide(
                         true
                     }
                     AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                        if (!onHeader && ch != null && slot != null) act(ch, slot)
+                        if (onRefresh) {
+                            if (e.nativeKeyEvent.repeatCount == 0) vm.refreshEpg()
+                        } else if (!onHeader && ch != null && slot != null) {
+                            act(ch, slot)
+                        }
                         true
                     }
                     AndroidKeyEvent.KEYCODE_MENU, AndroidKeyEvent.KEYCODE_MEDIA_RECORD -> {
@@ -337,15 +355,17 @@ internal fun TvGuide(
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GroupTabs(tabs, group, onHeader, Modifier.weight(1f))
+                GroupTabs(tabs, group, onHeader && !onRefresh, Modifier.weight(1f))
                 // Sem este espaço, o último separador ficava encostado ao relógio (com muitos grupos, no Modo TV Pro).
                 Spacer(Modifier.width(24.dp))
+                RefreshPill(s.refreshEpg, focused = onRefresh)
+                Spacer(Modifier.width(16.dp))
                 Text(formatTime(now), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, shadow = TextShadow).tabular)
             }
             Box(Modifier.fillMaxWidth().height(HERO_HEIGHT).padding(start = 20.dp, bottom = 10.dp), contentAlignment = Alignment.BottomStart) {
                 val shown = hero
                 if (shown != null) {
-                    GuideHero(vm, s, shown.first, shown.second, now, onHeader, prefs.showLogos, prefs.showNumbers, marks)
+                    GuideHero(vm, s, shown.first, shown.second, now, onHeader, prefs.showLogos, prefs.showNumbers, marks, onRefresh)
                 } else {
                     Text(s.noChannelsInGroup, color = ItvColors.TextDim, style = MaterialTheme.typography.bodyLarge)
                 }
@@ -510,9 +530,28 @@ private fun GroupTabs(groups: List<Pair<String, String>>, selected: String, focu
     }
 }
 
+/** Atualizar o guia, ao lado da hora: só o ícone; com o foco, também o nome (como os grupos, placa branca). */
+@Composable
+private fun RefreshPill(label: String, focused: Boolean) {
+    val color = if (focused) Color.Black else ItvColors.TextDim
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (focused) Color.White else Color.White.copy(alpha = 0.10f))
+            .padding(horizontal = if (focused) 14.dp else 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(ItvIcons.Refresh, contentDescription = label, tint = color, modifier = Modifier.size(20.dp))
+        if (focused) {
+            Spacer(Modifier.width(8.dp))
+            Text(label, maxLines = 1, color = color, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
+        }
+    }
+}
+
 /** O programa escolhido, como no HUD: logótipo, canal, título, horas (e o que falta, se está a dar) e o que o OK faz. */
 @Composable
-private fun GuideHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot, now: Long, onHeader: Boolean, showLogos: Boolean, showNumbers: Boolean, marks: Int) {
+private fun GuideHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot, now: Long, onHeader: Boolean, showLogos: Boolean, showNumbers: Boolean, marks: Int, onRefresh: Boolean = false) {
     val e = slot.entry
     val live = e == null || e.isOn(now)
     Row(verticalAlignment = Alignment.Bottom) {
@@ -542,6 +581,7 @@ private fun GuideHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
                 when {
+                    onRefresh -> KeyHint("OK", s.refreshEpgSub)
                     onHeader -> KeyHint("← →", s.changeGroup)
                     live -> KeyHint("OK", s.watch)
                     e!!.startMs > now -> KeyHint("OK", if (vm.hasReminder(channel, e)) s.removeReminder else s.setReminder)

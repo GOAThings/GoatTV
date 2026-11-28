@@ -958,6 +958,8 @@ struct SettingsPanel: View {
 
         case .guide:
             return [
+                // Atualizar já, também aqui (é onde se procura; a mesma ação está nas Listas), como no Android.
+                .action("epg_now", s.r("refresh_epg")) { model.refreshEpg() },
                 pickItem("epg_refresh_hours"),
                 pickItem("epg_offset_min"),
                 pickItem("catchup_offset_min", subtitle: s.r("catchup_offset_sub")),

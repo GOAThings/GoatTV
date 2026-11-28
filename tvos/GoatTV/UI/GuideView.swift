@@ -45,6 +45,8 @@ struct GuideView: View {
     @State private var windowStart: Int64
     @State private var focusTime: Int64
     @State private var onHeader = false
+    // No topo, o botão de atualizar o guia (ao lado da hora): ↑ dos grupos, ou → no último grupo (como no Android).
+    @State private var onRefresh = false
     @State private var now = nowMs()
     @FocusState private var focused: Bool
     private let opened: Int64
@@ -79,6 +81,8 @@ struct GuideView: View {
                 HStack {
                     groupTabs
                     Spacer(minLength: 24)
+                    refreshPill
+                    Spacer().frame(width: 20)
                     Text(hhmm(Date(timeIntervalSince1970: Double(now) / 1000)))
                         .font(.system(size: 30, weight: .bold).monospacedDigit())
                         .hudShadow()
@@ -230,16 +234,32 @@ struct GuideView: View {
         let list = channels
         switch direction {
         case .up:
-            if !onHeader {
-                if row <= 0 { onHeader = true } else { row -= 1 }
+            if onHeader {
+                onRefresh = true
+            } else if row <= 0 {
+                onHeader = true
+            } else {
+                row -= 1
             }
         case .down:
-            if onHeader { onHeader = false } else { row = min(row + 1, max(0, list.count - 1)) }
+            if onRefresh {
+                onRefresh = false
+            } else if onHeader {
+                onHeader = false
+            } else {
+                row = min(row + 1, max(0, list.count - 1))
+            }
         case .left, .right:
             let forward = direction == .right
-            if onHeader {
+            if onRefresh {
+                if !forward { onRefresh = false }
+            } else if onHeader {
                 guard !groups.isEmpty else { return }
                 let i = groups.firstIndex { $0.id == group } ?? 0
+                if forward && i == groups.count - 1 {
+                    onRefresh = true
+                    return
+                }
                 group = groups[((i + (forward ? 1 : -1)) % groups.count + groups.count) % groups.count].id
                 row = 0
             } else if row >= 0, row < list.count {
@@ -261,6 +281,10 @@ struct GuideView: View {
     }
 
     private func select() {
+        if onRefresh {
+            model.refreshEpg()
+            return
+        }
         let list = channels
         guard !onHeader, row >= 0, row < list.count else { return }
         let ch = list[row]
@@ -312,13 +336,14 @@ struct GuideView: View {
                 HStack(spacing: 8) {
                     ForEach(groups) { g in
                         let on = g.id == group
+                        let lit = on && onHeader && !onRefresh
                         Text(g.name)
                             .font(.system(size: 26, weight: .semibold))
                             .lineLimit(1)
-                            .foregroundStyle(on && onHeader ? Color.black : (on ? Theme.text : Theme.textDim))
+                            .foregroundStyle(lit ? Color.black : (on ? Theme.text : Theme.textDim))
                             .padding(.horizontal, 26)
                             .padding(.vertical, 10)
-                            .background(Capsule().fill(on && onHeader ? Color.white : Color.white.opacity(on ? 0.14 : 0)))
+                            .background(Capsule().fill(lit ? Color.white : Color.white.opacity(on ? 0.14 : 0)))
                             .id(g.id)
                     }
                 }
@@ -333,6 +358,23 @@ struct GuideView: View {
                 withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .leading) }
             }
         }
+    }
+
+    /// Atualizar o guia, ao lado da hora: só o ícone; com o foco, também o nome (placa branca, como os grupos).
+    private var refreshPill: some View {
+        let label = model.strings.r("refresh_epg")
+        return HStack(spacing: 12) {
+            Image(systemName: "arrow.clockwise")
+                .font(.system(size: 26, weight: .semibold))
+            if onRefresh {
+                Text(label).font(.system(size: 26, weight: .semibold)).lineLimit(1)
+            }
+        }
+        .foregroundStyle(onRefresh ? Color.black : Theme.textDim)
+        .padding(.horizontal, onRefresh ? 26 : 14)
+        .padding(.vertical, 10)
+        .background(Capsule().fill(onRefresh ? Color.white : Color.white.opacity(0.10)))
+        .accessibilityLabel(label)
     }
 
     /// O programa escolhido, como no HUD: logótipo, canal, título, horas (e o que falta, se está a dar) e o que o OK faz.
@@ -356,7 +398,9 @@ struct GuideView: View {
                         .lineLimit(1)
                 }
                 HStack(spacing: 34) {
-                    if onHeader {
+                    if onRefresh {
+                        KeyHint(key: "OK", label: s.r("refresh_epg_sub"))
+                    } else if onHeader {
                         KeyHint(key: "← →", label: s.t("Change group", "Mudar de grupo"))
                     } else if live {
                         KeyHint(key: "OK", label: s.t("Watch", "Ver"))

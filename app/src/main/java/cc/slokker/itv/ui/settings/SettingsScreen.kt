@@ -706,7 +706,8 @@ private fun prefPageItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
             }
         }
 
-        Route.Guide -> nav.catalogItems(TvPage.GUIDE, values, s)
+        // Atualizar já, também aqui (é onde se procura; a mesma ação está nas Listas).
+        Route.Guide -> listOf(Item.Action("epg_now", s.refreshEpg, s.refreshEpgSub) { vm.refreshEpg() }) + nav.catalogItems(TvPage.GUIDE, values, s)
 
         else -> emptyList()
     }
