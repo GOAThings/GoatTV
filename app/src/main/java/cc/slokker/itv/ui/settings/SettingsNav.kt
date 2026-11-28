@@ -51,6 +51,7 @@ import cc.slokker.itv.data.PlaylistForm
 import cc.slokker.itv.data.kind
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.PinPad
+import cc.slokker.itv.ui.common.leftGoesBack
 import cc.slokker.itv.ui.common.onBackKey
 import cc.slokker.itv.ui.glass.AuroraBackground
 import cc.slokker.itv.ui.glass.ItvIcons
@@ -265,7 +266,14 @@ fun SettingsContent(
         val entry = s.last()
         // A página que está a sair não pode ficar com o foco (senão ele salta ao terminar a animação).
         val leaving = transition.targetState == EnterExitState.PostExit
-        Column(Modifier.fillMaxSize().focusProperties { canFocus = !leaving }) {
+        // Nas subpáginas ← também volta (menos onde se escreve: aí ← anda no texto).
+        val typing = entry.route is Route.TextEdit || entry.route is Route.BackupChannelAdd
+        Column(
+            Modifier
+                .fillMaxSize()
+                .focusProperties { canFocus = !leaving }
+                .leftGoesBack(enabled = s.size > 1 && !leaving && !typing) { pop() },
+        ) {
             // A página de uma lista mostra o nome atual (pode ter mudado aqui, no site ou noutra TV).
             val playlistsNow by vm.playlists.collectAsStateWithLifecycle()
             val title = (entry.route as? Route.PlaylistDetail)?.let { r -> playlistsNow.firstOrNull { it.id == r.id }?.name }

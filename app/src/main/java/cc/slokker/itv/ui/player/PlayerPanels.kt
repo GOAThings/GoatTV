@@ -693,6 +693,7 @@ private fun GroupList(
                     onPlaylistMenu(false)
                     vm.switchPlaylist(p)
                 },
+                onClose = { onPlaylistMenu(false) },
                 modifier = Modifier.align(Alignment.TopStart).padding(start = 60.dp, top = 4.dp),
             )
         }
@@ -729,7 +730,7 @@ private fun PlaylistColumn(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         PanelHeader(title = s.playlists, subtitle = null)
-        playlists.forEach { p ->
+        playlists.forEachIndexed { index, p ->
             GlassRow(
                 onClick = { onPick(p) },
                 title = p.name,
@@ -738,11 +739,13 @@ private fun PlaylistColumn(
                 growOnFocus = false,
                 focusFill = fill,
                 trailing = if (p.id == current) { { Text("✓", color = if (LocalContentColor.current == Color.Black) Color.Black else LocalAccent.current.start) } } else null,
-                modifier = if (p.id == current) Modifier.focusRequester(focus) else Modifier,
+                modifier = Modifier
+                    .stayAtEnds(first = index == 0, last = false)
+                    .then(if (p.id == current) Modifier.focusRequester(focus) else Modifier),
             )
         }
         Spacer(Modifier.height(10.dp))
-        GlassRow(onClick = onAdd, title = s.addPlaylist, growOnFocus = false, focusFill = fill)
+        GlassRow(onClick = onAdd, title = s.addPlaylist, growOnFocus = false, focusFill = fill, modifier = Modifier.stayAtEnds(first = false, last = true))
         Text(
             s.playlistsSiteTip,
             style = MaterialTheme.typography.bodySmall,
@@ -752,29 +755,49 @@ private fun PlaylistColumn(
     }
 }
 
-/** Menu de playlists ao lado do botão ⇄ da coluna de botões dos grupos (estilo Vidro). */
+/**
+ * Menu de playlists ao lado do botão ⇄ da coluna de botões dos grupos (estilo Vidro). O foco não sai dele: ↓ na
+ * última e ↑ na primeira ficam (senão ia parar aos grupos por baixo do menu), ← fecha-o e → fica.
+ */
 @Composable
-private fun PlaylistMenu(playlists: List<Playlist>, current: String, onPick: (Playlist) -> Unit, modifier: Modifier = Modifier) {
+private fun PlaylistMenu(playlists: List<Playlist>, current: String, onPick: (Playlist) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusWithRetry(focus) }
     Column(
         modifier
             .width(240.dp)
             .glass(ItvShapes.Card, tint = Color(0xD90A0D16), fallbackTint = Color(0xF0111522))
-            .padding(6.dp),
+            .padding(6.dp)
+            .onPreviewKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (e.key.nativeKeyCode) {
+                    AndroidKeyEvent.KEYCODE_DPAD_LEFT -> { onClose(); true }
+                    AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> true
+                    else -> false
+                }
+            },
     ) {
-        playlists.forEach { p ->
+        playlists.forEachIndexed { index, p ->
             GlassRow(
                 onClick = { onPick(p) },
                 selected = p.id == current,
                 title = p.name,
                 subtitle = p.type.kind.label,
                 trailing = if (p.id == current) { { Text("✓", color = LocalAccent.current.start) } } else null,
-                modifier = if (p.id == current) Modifier.focusRequester(focus) else Modifier,
+                modifier = Modifier
+                    .stayAtEnds(first = index == 0, last = index == playlists.lastIndex)
+                    .then(if (p.id == current) Modifier.focusRequester(focus) else Modifier),
             )
         }
     }
 }
+
+/** ↑ na primeira linha e ↓ na última não levam o foco para fora do menu. */
+private fun Modifier.stayAtEnds(first: Boolean, last: Boolean): Modifier =
+    if (!first && !last) this else focusProperties {
+        if (first) up = FocusRequester.Cancel
+        if (last) down = FocusRequester.Cancel
+    }
 
 /** Cabeçalho do painel; à direita, uma dica ([hint]) ou uma ação ([action]). */
 @Composable

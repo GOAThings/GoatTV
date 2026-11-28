@@ -596,10 +596,17 @@ fun PlayerScreen(vm: AppViewModel) {
 
     // Aviso de paragens: uma vez por canal, quando parou várias vezes e se percebe porquê. drop(1): o estado
     // atual ainda pode ser o do canal anterior (a medição recomeça do zero ao mudar).
+    // Com as Definições, o guia ou outro painel abertos, espera que fechem: o aviso leva o foco, e aparecer por cima
+    // deles tirava-o de lá (o destaque desaparecia até carregar em Voltar).
+    val hintBlocked by rememberUpdatedState(
+        showGuide || showSettings || panel != Panel.None || teletextOpen || showSports || showSearch || showBackup ||
+            showRecordings || showSleep || trackPicker != null || showSecondPicker,
+    )
     LaunchedEffect(current.key, prefs.netWarnings) {
         netHint = false
         if (!prefs.netWarnings) return@LaunchedEffect
         vm.net.state.drop(1).first { it.needsHint() }
+        snapshotFlow { hintBlocked }.first { !it }
         netHint = true
         delay(NET_HINT_MS)
         netHint = false
