@@ -499,6 +499,7 @@
     <string name="in_use">使用中</string>
     <string name="refresh_epg">番組ガイドを更新（EPG）</string>
     <string name="refresh_epg_sub">番組表をもう一度取得します</string>
+    <string name="playlist_hold_hint">OKを長押し：チャンネルや番組表を再読み込み</string>
     <string name="use_playlist">このプレイリストを使用</string>
     <string name="reload_channels">チャンネルを再読み込み</string>
     <string name="reload_channels_sub">チャンネルとグループをもう一度ダウンロードします</string>

@@ -499,6 +499,7 @@
     <string name="in_use">Kullanımda</string>
     <string name="refresh_epg">Yayın akışını yenile (EPG)</string>
     <string name="refresh_epg_sub">Program akışını yeniden alır</string>
+    <string name="playlist_hold_hint">OK\'a basılı tutun: kanalları veya rehberi yenileyin</string>
     <string name="use_playlist">Bu oynatma listesini kullan</string>
     <string name="reload_channels">Kanalları yeniden yükle</string>
     <string name="reload_channels_sub">Kanalları ve grupları yeniden indirir</string>

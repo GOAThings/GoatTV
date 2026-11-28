@@ -500,6 +500,7 @@
     <string name="in_use">In use</string>
     <string name="refresh_epg">Refresh TV guide (EPG)</string>
     <string name="refresh_epg_sub">Fetches the schedule again</string>
+    <string name="playlist_hold_hint">Hold OK: reload channels or the TV guide</string>
     <string name="use_playlist">Use this playlist</string>
     <string name="reload_channels">Reload channels</string>
     <string name="reload_channels_sub">Downloads channels and groups again</string>

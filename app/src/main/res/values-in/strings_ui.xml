@@ -499,6 +499,7 @@
     <string name="in_use">Sedang dipakai</string>
     <string name="refresh_epg">Segarkan panduan acara (EPG)</string>
     <string name="refresh_epg_sub">Mengambil jadwal lagi</string>
+    <string name="playlist_hold_hint">Tahan OK: muat ulang saluran atau panduan TV</string>
     <string name="use_playlist">Gunakan playlist ini</string>
     <string name="reload_channels">Muat ulang saluran</string>
     <string name="reload_channels_sub">Mengunduh saluran dan grup lagi</string>

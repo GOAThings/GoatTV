@@ -499,6 +499,7 @@
     <string name="in_use">قيد الاستخدام</string>
     <string name="refresh_epg">تحديث دليل البرامج (EPG)</string>
     <string name="refresh_epg_sub">يجلب الجدول مرة أخرى</string>
+    <string name="playlist_hold_hint">اضغط مطولاً على OK: إعادة تحميل القنوات أو الدليل</string>
     <string name="use_playlist">استخدام قائمة التشغيل هذه</string>
     <string name="reload_channels">إعادة تحميل القنوات</string>
     <string name="reload_channels_sub">ينزّل القنوات والمجموعات مرة أخرى</string>

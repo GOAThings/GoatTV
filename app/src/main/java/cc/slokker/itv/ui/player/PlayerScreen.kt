@@ -184,6 +184,7 @@ fun PlayerScreen(vm: AppViewModel) {
     var lastPanel by remember { mutableStateOf(Panel.Channels) }
     /** Os canais foram abertos a partir dos grupos: Voltar regressa aos grupos. */
     var playlistMenu by remember { mutableStateOf(false) }
+    val playlistMenuBack = remember { PlaylistMenuBack() }
     var showSettings by remember { mutableStateOf(false) }
     /** As Definições abrem já na escolha do guia do canal (botão "Canal do guia" do HUD). */
     var settingsAtEpg by remember { mutableStateOf(false) }
@@ -762,7 +763,8 @@ fun PlayerScreen(vm: AppViewModel) {
             TvBack.CLEAR_NUMBER -> numberEntry = ""
             TvBack.CLOSE_NET_HINT -> netHint = false
             TvBack.CLOSE_PIN -> pinFor = null
-            TvBack.CLOSE_PLAYLIST_MENU -> playlistMenu = false
+            // Com as opções de uma lista abertas, primeiro volta-se às listas.
+            TvBack.CLOSE_PLAYLIST_MENU -> if (playlistMenuBack.stepBack?.invoke() != true) playlistMenu = false
             TvBack.CLOSE_SLEEP -> showSleep = false
             TvBack.SECOND_PICKER -> if (!secondPicker.back()) showSecondPicker = false
             TvBack.CLOSE_TRACKS -> trackPicker = null
@@ -1483,6 +1485,7 @@ fun PlayerScreen(vm: AppViewModel) {
                 modifier = Modifier.align(Alignment.CenterStart),
                 slide = -0.25f,
             ) {
+                CompositionLocalProvider(LocalPlaylistMenuBack provides playlistMenuBack) {
                 SidePanel(
                     mode = if (panel == Panel.None) lastPanel else panel,
                     group = panelGroup,
@@ -1539,6 +1542,7 @@ fun PlayerScreen(vm: AppViewModel) {
                     },
                     onCloseEpg = { epgPanelChannel = null },
                 )
+                }
             }
 
             // As Definições abrem à esquerda, como as listas, em todos os temas; no Sombra por cima da mesma sombra.

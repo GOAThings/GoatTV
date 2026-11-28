@@ -582,7 +582,11 @@ private fun GuideHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
                 when {
                     onRefresh -> KeyHint("OK", s.refreshEpgSub)
-                    onHeader -> KeyHint("← →", s.changeGroup)
+                    // ↑ chega logo ao botão de atualizar, por muitos grupos que haja.
+                    onHeader -> {
+                        KeyHint("← →", s.changeGroup)
+                        KeyHint("↑", s.refreshEpg)
+                    }
                     live -> KeyHint("OK", s.watch)
                     e!!.startMs > now -> KeyHint("OK", if (vm.hasReminder(channel, e)) s.removeReminder else s.setReminder)
                     vm.canCatchup(channel, e) -> KeyHint("OK", s.watchCatchup)

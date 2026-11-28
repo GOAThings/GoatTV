@@ -499,6 +499,7 @@
     <string name="in_use">使用中</string>
     <string name="refresh_epg">刷新节目指南（EPG）</string>
     <string name="refresh_epg_sub">重新获取节目表</string>
+    <string name="playlist_hold_hint">长按 OK：重新加载频道或节目指南</string>
     <string name="use_playlist">使用此播放列表</string>
     <string name="reload_channels">重新加载频道</string>
     <string name="reload_channels_sub">重新下载频道和分组</string>

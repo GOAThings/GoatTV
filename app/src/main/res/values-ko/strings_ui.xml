@@ -499,6 +499,7 @@
     <string name="in_use">사용 중</string>
     <string name="refresh_epg">편성표(EPG) 새로고침</string>
     <string name="refresh_epg_sub">편성 정보를 다시 가져와요</string>
+    <string name="playlist_hold_hint">OK 길게 누르기: 채널 또는 TV 가이드 새로고침</string>
     <string name="use_playlist">이 재생목록 사용</string>
     <string name="reload_channels">채널 다시 불러오기</string>
     <string name="reload_channels_sub">채널과 그룹을 다시 다운로드해요</string>

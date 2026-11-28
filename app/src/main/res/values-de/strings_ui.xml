@@ -499,6 +499,7 @@
     <string name="in_use">In Gebrauch</string>
     <string name="refresh_epg">Programmübersicht aktualisieren (EPG)</string>
     <string name="refresh_epg_sub">Lädt das Programm neu</string>
+    <string name="playlist_hold_hint">OK halten: Sender oder TV-Programm neu laden</string>
     <string name="use_playlist">Diese Playlist verwenden</string>
     <string name="reload_channels">Sender neu laden</string>
     <string name="reload_channels_sub">Lädt Sender und Gruppen erneut herunter</string>

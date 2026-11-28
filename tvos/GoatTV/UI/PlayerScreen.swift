@@ -1334,6 +1334,7 @@ struct PlayerScreen: View {
                 }
                 .buttonStyle(FillRowStyle())
                 .focused($focus, equals: .playlist(playlist.id))
+                .contextMenu { playlistActions(playlist) }
             }
             Button {
                 playlistMenu = false
@@ -1344,7 +1345,7 @@ struct PlayerScreen: View {
             .buttonStyle(FillRowStyle())
             .focused($focus, equals: .addPlaylist)
             .padding(.top, 16)
-            Text(model.strings.r("playlists_site_tip"))
+            Text(model.strings.r("playlist_hold_hint") + "\n" + model.strings.r("playlists_site_tip"))
                 .font(Fonts.rowSubtitle)
                 .foregroundStyle(Theme.textDim)
                 .padding(.horizontal, 24)
@@ -1374,13 +1375,43 @@ struct PlayerScreen: View {
                 }
                 .buttonStyle(FillRowStyle(selected: playlist.id == model.content?.playlist.id))
                 .focused($focus, equals: .playlist(playlist.id))
+                .contextMenu { playlistActions(playlist) }
             }
+            Text(model.strings.r("playlist_hold_hint"))
+                .font(Fonts.rowSubtitle)
+                .foregroundStyle(Theme.textFaint)
+                .padding(.horizontal, 16)
+                .padding(.top, 6)
         }
         .padding(10)
         .frame(width: 520)
         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(red: 0.04, green: 0.05, blue: 0.09).opacity(0.94)))
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
         .focusSection()
+    }
+
+    /// Manter OK numa lista (como no Android): voltar a buscar os canais e, na lista aberta, o guia.
+    @ViewBuilder
+    private func playlistActions(_ playlist: Playlist) -> some View {
+        let isCurrent = playlist.id == model.content?.playlist.id
+        Button(model.strings.r("reload_channels")) {
+            playlistMenu = false
+            if isCurrent {
+                model.reloadPlaylist()
+                focusLater(.swap)
+            } else {
+                model.switchPlaylist(playlist)
+                showChannels(of: SpecialCategory.all)
+            }
+        }
+        // O guia é o da lista aberta: nas outras, escolhê-las já o traz.
+        if isCurrent {
+            Button(model.strings.r("refresh_epg")) {
+                playlistMenu = false
+                model.refreshEpg()
+                focusLater(.swap)
+            }
+        }
     }
 
     private func focusLater(_ target: Focus) {

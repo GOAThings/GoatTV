@@ -402,6 +402,8 @@ struct GuideView: View {
                         KeyHint(key: "OK", label: s.r("refresh_epg_sub"))
                     } else if onHeader {
                         KeyHint(key: "← →", label: s.t("Change group", "Mudar de grupo"))
+                        // ↑ chega logo ao botão de atualizar, por muitos grupos que haja.
+                        KeyHint(key: "↑", label: s.r("refresh_epg"))
                     } else if live {
                         KeyHint(key: "OK", label: s.t("Watch", "Ver"))
                     } else if let e, e.startMs > now {

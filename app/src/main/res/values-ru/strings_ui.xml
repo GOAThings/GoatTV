@@ -499,6 +499,7 @@
     <string name="in_use">Используется</string>
     <string name="refresh_epg">Обновить телепрограмму (EPG)</string>
     <string name="refresh_epg_sub">Заново загружает расписание</string>
+    <string name="playlist_hold_hint">Удерживайте OK: обновить каналы или телегид</string>
     <string name="use_playlist">Использовать этот плейлист</string>
     <string name="reload_channels">Перезагрузить каналы</string>
     <string name="reload_channels_sub">Заново загружает каналы и группы</string>

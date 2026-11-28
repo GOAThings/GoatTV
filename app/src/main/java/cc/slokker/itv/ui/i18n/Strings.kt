@@ -928,6 +928,7 @@ class Strings(context: Context) {
     fun refreshLabel(hours: Int) = if (hours <= 0) onAppOpen else everyHours(hours)
     val epgRefreshing get() = s(R.string.epg_refreshing)
     val epgRefreshFailed get() = s(R.string.epg_refresh_failed)
+    val playlistHoldHint get() = s(R.string.playlist_hold_hint)
     val type get() = s(R.string.type)
     val name get() = s(R.string.name)
     val server get() = s(R.string.server)

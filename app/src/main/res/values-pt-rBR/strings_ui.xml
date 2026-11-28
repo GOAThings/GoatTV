@@ -499,6 +499,7 @@
     <string name="in_use">Em uso</string>
     <string name="refresh_epg">Atualizar o guia de TV (EPG)</string>
     <string name="refresh_epg_sub">Baixa a programação de novo</string>
+    <string name="playlist_hold_hint">Segure OK: recarregar canais ou o guia</string>
     <string name="use_playlist">Usar esta lista</string>
     <string name="reload_channels">Recarregar canais</string>
     <string name="reload_channels_sub">Baixa canais e grupos de novo</string>

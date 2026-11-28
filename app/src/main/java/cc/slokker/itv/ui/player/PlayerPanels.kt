@@ -38,6 +38,8 @@ import androidx.compose.ui.text.font.FontWeight
 import cc.slokker.itv.data.ChannelMatch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -548,6 +550,15 @@ private fun GroupList(
     // No Modo TV Pro não se escolhe lista: é uma só, feita com todas.
     val pickList = playlists.size > 1 && data.pro == null
     val railFocus = if (pickList) pillFocus else recordingsFocus
+    // As opções de uma lista (manter OK no menu): o menu fecha e a ação corre (o aviso diz quando acabou).
+    fun reloadList(p: Playlist) {
+        onPlaylistMenu(false)
+        if (p.id == data.playlist.id) vm.reloadPlaylist() else vm.switchPlaylist(p)
+    }
+    val refreshGuide = {
+        onPlaylistMenu(false)
+        vm.refreshEpg()
+    }
     var inRail by remember { mutableStateOf(false) }
     Box {
     Row(
@@ -636,6 +647,8 @@ private fun GroupList(
                 onAddPlaylist()
             },
             onClose = { onPlaylistMenu(false) },
+            onReload = { p -> reloadList(p) },
+            onRefreshGuide = refreshGuide,
             modifier = Modifier.weight(1f),
         )
     } else {
@@ -694,6 +707,8 @@ private fun GroupList(
                     vm.switchPlaylist(p)
                 },
                 onClose = { onPlaylistMenu(false) },
+                onReload = { p -> reloadList(p) },
+                onRefreshGuide = refreshGuide,
                 modifier = Modifier.align(Alignment.TopStart).padding(start = 60.dp, top = 4.dp),
             )
         }
@@ -712,27 +727,36 @@ private fun PlaylistColumn(
     onPick: (Playlist) -> Unit,
     onAdd: () -> Unit,
     onClose: () -> Unit,
+    onReload: (Playlist) -> Unit,
+    onRefreshGuide: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val s = LocalStrings.current
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusWithRetry(focus) }
     val fill = if (white) null else ShadowFocus
+    val nav = rememberPlaylistOptions(playlists, current)
     Column(
-        modifier.onPreviewKeyEvent { e ->
-            if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-            when (e.key.nativeKeyCode) {
-                AndroidKeyEvent.KEYCODE_DPAD_LEFT -> { onClose(); true }
-                AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> true
-                else -> false
-            }
-        },
+        modifier
+            .onPreviewKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (e.key.nativeKeyCode) {
+                    AndroidKeyEvent.KEYCODE_DPAD_LEFT -> { if (!nav.back()) onClose(); true }
+                    AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> true
+                    else -> false
+                }
+            },
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
+        val open = nav.optionsFor
+        if (open != null) {
+            PanelHeader(title = open.name, subtitle = s.playlists)
+            PlaylistOptions(nav, open.id == current, focusFill = fill, onReload = { onReload(open) }, onRefreshGuide = onRefreshGuide)
+            return@Column
+        }
         PanelHeader(title = s.playlists, subtitle = null)
         playlists.forEachIndexed { index, p ->
             GlassRow(
                 onClick = { onPick(p) },
+                onLongClick = { nav.open(p) },
                 title = p.name,
                 subtitle = p.type.kind.label,
                 subtitleLines = 1,
@@ -741,16 +765,93 @@ private fun PlaylistColumn(
                 trailing = if (p.id == current) { { Text("✓", color = if (LocalContentColor.current == Color.Black) Color.Black else LocalAccent.current.start) } } else null,
                 modifier = Modifier
                     .stayAtEnds(first = index == 0, last = false)
-                    .then(if (p.id == current) Modifier.focusRequester(focus) else Modifier),
+                    .focusRequester(nav.rowFocus(p)),
             )
         }
         Spacer(Modifier.height(10.dp))
         GlassRow(onClick = onAdd, title = s.addPlaylist, growOnFocus = false, focusFill = fill, modifier = Modifier.stayAtEnds(first = false, last = true))
         Text(
-            s.playlistsSiteTip,
+            s.playlistHoldHint + "\n" + s.playlistsSiteTip,
             style = MaterialTheme.typography.bodySmall,
             color = ItvColors.TextDim,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        )
+    }
+}
+
+/**
+ * Manter OK numa lista abre as opções dela no mesmo menu (voltar a buscar os canais e, na lista aberta, o guia).
+ * Voltar ou ← regressam às listas, com o foco na lista de onde se veio.
+ */
+private class PlaylistOptionsNav(private val playlists: List<Playlist>, private val current: String) {
+    var optionsFor by mutableStateOf<Playlist?>(null)
+        private set
+    private var returnTo by mutableStateOf<String?>(null)
+    private val rows = mutableMapOf<String, FocusRequester>()
+    val first = FocusRequester()
+
+    fun rowFocus(p: Playlist): FocusRequester = rows.getOrPut(p.id) { FocusRequester() }
+
+    /** O foco ao mostrar as listas: a de onde se veio, ou a aberta. */
+    fun listFocus(): FocusRequester? = (returnTo ?: current).let { id -> playlists.firstOrNull { it.id == id }?.let(::rowFocus) }
+
+    fun open(p: Playlist) {
+        optionsFor = p
+    }
+
+    /** true = estava nas opções e voltou às listas. */
+    fun back(): Boolean {
+        val p = optionsFor ?: return false
+        returnTo = p.id
+        optionsFor = null
+        return true
+    }
+}
+
+/** O Voltar do player passa primeiro por aqui com o menu de listas aberto (ver PlayerScreen.goBack). */
+internal class PlaylistMenuBack {
+    /** true = recuou um passo dentro do menu (das opções de uma lista para as listas). */
+    var stepBack: (() -> Boolean)? = null
+}
+
+internal val LocalPlaylistMenuBack = staticCompositionLocalOf { PlaylistMenuBack() }
+
+@Composable
+private fun rememberPlaylistOptions(playlists: List<Playlist>, current: String): PlaylistOptionsNav {
+    val nav = remember(playlists, current) { PlaylistOptionsNav(playlists, current) }
+    val hook = LocalPlaylistMenuBack.current
+    DisposableEffect(hook, nav) {
+        hook.stepBack = nav::back
+        onDispose { if (hook.stepBack == nav::back) hook.stepBack = null }
+    }
+    LaunchedEffect(nav, nav.optionsFor) {
+        if (nav.optionsFor != null) focusWithRetry(nav.first) else nav.listFocus()?.let { focusWithRetry(it) }
+    }
+    return nav
+}
+
+@Composable
+private fun PlaylistOptions(nav: PlaylistOptionsNav, isCurrent: Boolean, focusFill: Color?, onReload: () -> Unit, onRefreshGuide: () -> Unit) {
+    val s = LocalStrings.current
+    GlassRow(
+        onClick = onReload,
+        title = s.reloadChannels,
+        subtitle = s.reloadChannelsSub,
+        subtitleLines = 1,
+        growOnFocus = false,
+        focusFill = focusFill,
+        modifier = Modifier.stayAtEnds(first = true, last = !isCurrent).focusRequester(nav.first),
+    )
+    // O guia é o da lista aberta: nas outras, escolhê-las já o traz.
+    if (isCurrent) {
+        GlassRow(
+            onClick = onRefreshGuide,
+            title = s.refreshEpg,
+            subtitle = s.refreshEpgSub,
+            subtitleLines = 1,
+            growOnFocus = false,
+            focusFill = focusFill,
+            modifier = Modifier.stayAtEnds(first = false, last = true),
         )
     }
 }
@@ -760,9 +861,17 @@ private fun PlaylistColumn(
  * última e ↑ na primeira ficam (senão ia parar aos grupos por baixo do menu), ← fecha-o e → fica.
  */
 @Composable
-private fun PlaylistMenu(playlists: List<Playlist>, current: String, onPick: (Playlist) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusWithRetry(focus) }
+private fun PlaylistMenu(
+    playlists: List<Playlist>,
+    current: String,
+    onPick: (Playlist) -> Unit,
+    onClose: () -> Unit,
+    onReload: (Playlist) -> Unit,
+    onRefreshGuide: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val s = LocalStrings.current
+    val nav = rememberPlaylistOptions(playlists, current)
     Column(
         modifier
             .width(240.dp)
@@ -771,24 +880,44 @@ private fun PlaylistMenu(playlists: List<Playlist>, current: String, onPick: (Pl
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (e.key.nativeKeyCode) {
-                    AndroidKeyEvent.KEYCODE_DPAD_LEFT -> { onClose(); true }
+                    AndroidKeyEvent.KEYCODE_DPAD_LEFT -> { if (!nav.back()) onClose(); true }
                     AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> true
                     else -> false
                 }
             },
     ) {
+        val open = nav.optionsFor
+        if (open != null) {
+            Text(
+                open.name,
+                style = MaterialTheme.typography.labelMedium,
+                color = ItvColors.TextDim,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 12.dp, top = 4.dp, end = 12.dp, bottom = 6.dp),
+            )
+            PlaylistOptions(nav, open.id == current, focusFill = null, onReload = { onReload(open) }, onRefreshGuide = onRefreshGuide)
+            return@Column
+        }
         playlists.forEachIndexed { index, p ->
             GlassRow(
                 onClick = { onPick(p) },
+                onLongClick = { nav.open(p) },
                 selected = p.id == current,
                 title = p.name,
                 subtitle = p.type.kind.label,
                 trailing = if (p.id == current) { { Text("✓", color = LocalAccent.current.start) } } else null,
                 modifier = Modifier
                     .stayAtEnds(first = index == 0, last = index == playlists.lastIndex)
-                    .then(if (p.id == current) Modifier.focusRequester(focus) else Modifier),
+                    .focusRequester(nav.rowFocus(p)),
             )
         }
+        Text(
+            s.playlistHoldHint,
+            style = MaterialTheme.typography.labelSmall,
+            color = ItvColors.TextFaint,
+            modifier = Modifier.padding(start = 12.dp, top = 6.dp, end = 12.dp, bottom = 4.dp),
+        )
     }
 }
 

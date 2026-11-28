@@ -499,6 +499,7 @@
     <string name="in_use">Utilisée</string>
     <string name="refresh_epg">Actualiser le guide des programmes (EPG)</string>
     <string name="refresh_epg_sub">Récupère à nouveau la grille des programmes</string>
+    <string name="playlist_hold_hint">Maintenez OK : recharger les chaînes ou le guide</string>
     <string name="use_playlist">Utiliser cette playlist</string>
     <string name="reload_channels">Recharger les chaînes</string>
     <string name="reload_channels_sub">Télécharge à nouveau les chaînes et les groupes</string>

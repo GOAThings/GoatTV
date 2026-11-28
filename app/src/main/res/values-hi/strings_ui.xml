@@ -499,6 +499,7 @@
     <string name="in_use">इस्तेमाल में</string>
     <string name="refresh_epg">प्रोग्राम गाइड (EPG) रीफ़्रेश करें</string>
     <string name="refresh_epg_sub">शेड्यूल फिर से लाता है</string>
+    <string name="playlist_hold_hint">OK दबाए रखें: चैनल या टीवी गाइड फिर से लोड करें</string>
     <string name="use_playlist">यह प्लेलिस्ट इस्तेमाल करें</string>
     <string name="reload_channels">चैनल रीलोड करें</string>
     <string name="reload_channels_sub">चैनल और ग्रुप फिर से डाउनलोड करता है</string>
