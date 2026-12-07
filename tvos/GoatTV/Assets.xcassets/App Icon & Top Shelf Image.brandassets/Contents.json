@@ -1,8 +1,4 @@
 {
-  "info": {
-    "author": "xcode",
-    "version": 1
-  },
   "assets": [
     {
       "filename": "App Icon - App Store.imagestack",
@@ -28,5 +24,9 @@
       "role": "top-shelf-image",
       "size": "1920x720"
     }
-  ]
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
 }

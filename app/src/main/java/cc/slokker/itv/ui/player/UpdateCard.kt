@@ -25,6 +25,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
@@ -46,6 +47,21 @@ import cc.slokker.itv.ui.theme.tabular
  * instalar ([state]), o rodapé passa a dizer isso.
  */
 @Composable
+internal fun AppIconImage(size: Dp, corner: Dp) {
+    // The adaptive icon's two layers, background then foreground, cropped to the part a launcher shows.
+    Box(Modifier.size(size).clip(RoundedCornerShape(corner))) {
+        for (layer in intArrayOf(R.mipmap.ic_launcher_background, R.mipmap.ic_launcher_foreground)) {
+            Image(
+                painterResource(layer),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.45f; scaleY = 1.45f },
+            )
+        }
+    }
+}
+
+@Composable
 internal fun UpdateCard(release: AppRelease, state: UpdateState, hold: Float, hidesIn: Int, modifier: Modifier = Modifier) {
     val s = LocalStrings.current
     Column(
@@ -56,16 +72,7 @@ internal fun UpdateCard(release: AppRelease, state: UpdateState, hold: Float, hi
             .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // O primeiro plano do ícone adaptativo já traz o fundo; o logótipo ocupa o centro.
-            Image(
-                painterResource(R.mipmap.ic_launcher_foreground),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .graphicsLayer { scaleX = 1.45f; scaleY = 1.45f },
-            )
+            AppIconImage(size = 32.dp, corner = 9.dp)
             Spacer(Modifier.width(10.dp))
             Column {
                 Text(

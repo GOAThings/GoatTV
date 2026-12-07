@@ -1,13 +1,13 @@
 {
-  "info": {
-    "author": "xcode",
-    "version": 1
-  },
   "images": [
     {
-      "filename": "front.png",
+      "filename": "store-front.png",
       "idiom": "tv",
       "scale": "1x"
     }
-  ]
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
 }

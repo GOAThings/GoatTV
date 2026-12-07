@@ -51,6 +51,7 @@ import cc.slokker.itv.data.AppRelease
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.UpdateState
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.player.AppIconImage
 import cc.slokker.itv.ui.player.CountdownRing
 import cc.slokker.itv.ui.player.releaseHighlights
 import cc.slokker.itv.ui.player.rememberMsLeft
@@ -149,12 +150,7 @@ private fun UpdateSheetContent(release: AppRelease, state: UpdateState, onUpdate
         Box(Modifier.align(Alignment.CenterHorizontally).size(width = 38.dp, height = 5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f)))
         Spacer(Modifier.height(18.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(
-                painterResource(R.mipmap.ic_launcher_foreground),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(54.dp).clip(RoundedCornerShape(14.dp)).graphicsLayer { scaleX = 1.45f; scaleY = 1.45f },
-            )
+            AppIconImage(size = 54.dp, corner = 14.dp)
             Spacer(Modifier.width(14.dp))
             Column {
                 Text(s.updateReadyLabel.uppercase(), color = ItvColors.TextDim, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)

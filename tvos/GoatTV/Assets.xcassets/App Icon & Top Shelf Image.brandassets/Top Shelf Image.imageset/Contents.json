@@ -1,8 +1,4 @@
 {
-  "info": {
-    "author": "xcode",
-    "version": 1
-  },
   "images": [
     {
       "filename": "topshelf.png",
@@ -14,5 +10,9 @@
       "idiom": "tv",
       "scale": "2x"
     }
-  ]
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
 }
