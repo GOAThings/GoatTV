@@ -20,8 +20,8 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.23.0"
-    CURRENT_PROJECT_VERSION: "76"
+    MARKETING_VERSION: "0.23.1"
+    CURRENT_PROJECT_VERSION: "77"
 targets:
   GoatTV:
     type: application
