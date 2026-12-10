@@ -389,19 +389,21 @@ final class PlayerEngine: NSObject {
             }
         }
         // O gravador da pausa do direto volta a ligar sozinho quando a ligação cai: a cápsula conta as tentativas.
-        timeshift.onReconnect = { [weak self] attempt, at, wait, dropped in
+        timeshift.onReconnect = { [weak self] attempt, at, wait, dropped, status in
             guard let self else { return }
             if attempt == 1 { self.sessionReconnects += 1 }
             self.reconnects = attempt
             self.retryDelay = wait
             self.nextTryAt = at
             // Só conta uma ligação que deu vídeo e caiu: uma recusa ao voltar a ligar (403, a conta ocupada noutro
-            // aparelho) não diz nada desta fonte.
-            if dropped { self.dropped() }
+            // aparelho) não diz nada desta fonte, e apaga a queda que estava à espera dessa resposta.
+            if dropped { self.dropped() } else { self.settleDrop(status) }
         }
         timeshift.onConnected = { [weak self] in
             self?.reconnects = 0
             self?.nextTryAt = nil
+            // Voltou a dar: a queda foi mesmo da fonte.
+            self?.countPendingDrop()
         }
         timeshift.onNotTs = { [weak self] in self?.openDirect() }
     }
@@ -460,6 +462,7 @@ final class PlayerEngine: NSObject {
         if back { return }
         // O que se viu até aqui conta para a fonte que dava, não para a nova.
         flushWatched()
+        countPendingDrop()
         failedCounted.removeAll()
         openedSource = live ? sourceKey : nil
         openedKey = channelKey
@@ -642,6 +645,7 @@ final class PlayerEngine: NSObject {
 
     func stop() {
         flushWatched()
+        countPendingDrop()
         watchdog?.cancel()
         retry?.cancel()
         pendingStart?.cancel()
@@ -782,6 +786,8 @@ final class PlayerEngine: NSObject {
         watchdog?.cancel()
         let started = started ?? (state == .playing)
         let status = currentHTTPStatus
+        // Logo depois de uma queda: a resposta diz se a queda foi da fonte (ver [recordDrop]).
+        settleDrop(status)
         if started {
             recordDrop(keepWatching: false)
         } else if openedLive, !wasPlaying, let key = openedSource, !failedCounted.contains(key), !ProviderOutage.providerWide(status) {
@@ -959,10 +965,46 @@ final class PlayerEngine: NSObject {
 
     /// A ligação da fonte caiu depois de dar: conta para a fiabilidade dela e fecha o tempo visto até aqui. Com
     /// [keepWatching] (o gravador volta a ligar sozinho, sem parar de dar), o tempo volta a contar desde já.
+    /// Só conta depois da resposta ao voltar a ligar ([settleDrop]): se a conta estiver ocupada, outro aparelho ficou
+    /// com a ligação e a fonte não teve culpa. Sem resposta em OutageRules.dropGraceMs, conta (como no Android).
     private func recordDrop(keepWatching: Bool) {
         guard openedLive, let key = watchSource else { return }
         flushWatched(restart: keepWatching)
+        countPendingDrop()
+        pendingDrop = key
+        let grace = ProviderOutage.dropGraceMs(reconnectMs: Int64(retryDelay * 1000))
+        pendingDropTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(grace))
+            guard !Task.isCancelled else { return }
+            self?.countPendingDrop()
+        }
+    }
+
+    /// A fonte da queda à espera de [settleDrop] (ver [recordDrop]).
+    @ObservationIgnored private var pendingDrop: String?
+    @ObservationIgnored private var pendingDropTask: Task<Void, Never>?
+
+    /// A queda à espera conta já contra a fonte (voltou a dar, falhou por outra razão, ou mudou de canal).
+    private func countPendingDrop() {
+        pendingDropTask?.cancel()
+        pendingDropTask = nil
+        guard let key = pendingDrop else { return }
+        pendingDrop = nil
         onSourceDrop?(key)
+    }
+
+    /// A resposta [status] ao voltar a ligar depois de uma queda: a conta ocupada (ou o fornecedor todo em baixo) apaga
+    /// a queda à espera; outra resposta conta-a.
+    private func settleDrop(_ status: Int?) {
+        guard pendingDrop != nil else { return }
+        guard ProviderOutage.dropNotTheSource(status) else {
+            countPendingDrop()
+            return
+        }
+        pendingDropTask?.cancel()
+        pendingDropTask = nil
+        pendingDrop = nil
+        journal("Drop not counted", "account busy or provider down (\(status.map(String.init) ?? "-"))")
     }
 
     /// Regista o tempo que a fonte a dar deu desde que começou a contar; com [restart], continua a contar daqui.
@@ -1032,6 +1074,8 @@ final class PlayerEngine: NSObject {
         guard state != .playing else { return }
         DebugLog.add("Player: playing (\(backend))")
         journal("Playing", "\(backend)")
+        // Voltou a dar: uma queda à espera foi mesmo da fonte.
+        countPendingDrop()
         watchdog?.cancel()
         state = .playing
         watchProgress()
@@ -1084,6 +1128,7 @@ final class PlayerEngine: NSObject {
                     linkResolver: (() async -> [StreamCandidate]?)? = nil) {
         guard openedKey != nil else { return }
         flushWatched()
+        countPendingDrop()
         if !onBackup { mainSource = openedSource }
         openedSource = openedLive ? sourceKey : nil
         if !onBackup {

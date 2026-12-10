@@ -66,9 +66,10 @@ internal class ChannelFeed private constructor(
 
     /**
      * A ligação caiu e volta a ligar (tentativa, quando — elapsedRealtime — e quanto espera; [dropped]: a ligação que
-     * caiu chegou a dar vídeo, não foi uma recusa ao voltar a ligar). Na thread principal.
+     * caiu chegou a dar vídeo, não foi uma recusa ao voltar a ligar; [httpCode]: a resposta do servidor, se recusou). Na thread
+     * principal.
      */
-    @Volatile var onReconnect: ((attempt: Int, nextTryAt: Long, waitMs: Long, dropped: Boolean) -> Unit)? = null
+    @Volatile var onReconnect: ((attempt: Int, nextTryAt: Long, waitMs: Long, dropped: Boolean, httpCode: Int?) -> Unit)? = null
 
     /** A ligação voltou a dar dados. Na thread principal. */
     @Volatile var onConnected: (() -> Unit)? = null
@@ -216,7 +217,8 @@ internal class ChannelFeed private constructor(
                 reconnects++
                 val attempt = reconnects
                 val dropped = gotData
-                main.post { onReconnect?.invoke(attempt, SystemClock.elapsedRealtime() + reconnectMs, reconnectMs, dropped) }
+                val code = OpenRetry.httpCode(error)
+                main.post { onReconnect?.invoke(attempt, SystemClock.elapsedRealtime() + reconnectMs, reconnectMs, dropped, code) }
                 sleep(reconnectMs)
             }
         }

@@ -23,6 +23,21 @@ object OutageRules {
 
     /** O código HTTP [code] diz que é a conta ou o servidor que não responde, não só este canal. */
     fun providerWide(code: Int?): Boolean = code != null && (code in ACCOUNT_CODES || code in 500..599)
+
+    /**
+     * Quanto se espera, depois de uma queda, pela resposta ao voltar a ligar antes de a contar contra a fonte
+     * (SourceHistory): se o fornecedor recusar por a conta estar ocupada ([dropNotTheSource]), foi outro aparelho que
+     * ficou com a ligação, não a fonte que falhou. [reconnectMs]: a espera antes de voltar a ligar.
+     */
+    fun dropGraceMs(reconnectMs: Long): Long = maxOf(DROP_GRACE_MS, reconnectMs + 15_000L)
+
+    private const val DROP_GRACE_MS = 30_000L
+
+    /**
+     * A resposta [code] ao voltar a ligar, logo depois de uma queda, diz que a queda não foi da fonte: a conta está
+     * ocupada (outro aparelho ficou com a única ligação: 403, 406, 458, 503, 509) ou o fornecedor todo não responde.
+     */
+    fun dropNotTheSource(code: Int?): Boolean = providerWide(code) || cc.slokker.itv.playback.OpenRetry.isBusy(code)
 }
 
 /** As versões da app (o aviso de versão nova): comparar e tirar as novidades das notas. */

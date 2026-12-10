@@ -18,6 +18,18 @@ public struct ProviderOutage {
         GoatShared.OutageRules.shared.providerWide(code: code.map { KotlinInt(int: Int32(clamping: $0)) })
     }
 
+    /// A resposta [code] ao voltar a ligar, logo depois de uma queda, diz que a queda não foi da fonte: a conta está
+    /// ocupada (outro aparelho ficou com a ligação) ou o fornecedor todo não responde. Regra do núcleo partilhado.
+    public static func dropNotTheSource(_ code: Int?) -> Bool {
+        GoatShared.OutageRules.shared.dropNotTheSource(code: code.map { KotlinInt(int: Int32(clamping: $0)) })
+    }
+
+    /// Quanto se espera por essa resposta antes de contar a queda contra a fonte ([reconnectMs]: a espera antes de
+    /// voltar a ligar).
+    public static func dropGraceMs(reconnectMs: Int64) -> Int64 {
+        GoatShared.OutageRules.shared.dropGraceMs(reconnectMs: reconnectMs)
+    }
+
     public mutating func markDown(_ playlistId: String, now: Int64) {
         until[playlistId] = now + Self.windowMs
     }

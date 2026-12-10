@@ -15,6 +15,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import cc.slokker.itv.IPTV_USER_AGENT
 import cc.slokker.itv.data.Journal
+import cc.slokker.itv.data.OutageRules
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.data.ProviderOutage
 import cc.slokker.itv.data.StreamCandidate
@@ -180,18 +181,20 @@ internal class ChannelPlayback(
 
     init {
         // O gravador da pausa do direto volta a ligar sozinho quando a ligação cai: a cápsula conta as tentativas.
-        timeshift?.onReconnect = { n, at, waitMs, dropped ->
+        timeshift?.onReconnect = { n, at, waitMs, dropped, code ->
             if (n == 1) sessionReconnects++
             reconnects = n
             retryDelayMs = waitMs
             nextTryAt = at
             // Só conta uma ligação que deu vídeo e caiu: uma recusa ao voltar a ligar (403, conta ocupada noutro
             // aparelho) não diz nada desta fonte.
-            if (dropped) onDrop()
+            if (dropped) onDrop() else settleDrop(code)
         }
         timeshift?.onConnected = {
             reconnects = 0
             nextTryAt = 0L
+            // Voltou a dar: a queda foi mesmo da fonte.
+            countPendingDrop()
         }
     }
 
@@ -258,6 +261,7 @@ internal class ChannelPlayback(
     /** O ecrã saiu: nada fica a correr. */
     fun release() {
         flushWatched()
+        countPendingDrop()
         resumeJob?.cancel()
         backupJob?.cancel()
         retryJob?.cancel()
@@ -321,6 +325,7 @@ internal class ChannelPlayback(
             return
         }
         flushWatched()
+        countPendingDrop()
         held = false
         this.request = request
         journal("Open", request)
@@ -385,6 +390,7 @@ internal class ChannelPlayback(
         val main = request?.let { it.backup?.main ?: it } ?: return
         val backup = backups.firstOrNull() ?: return
         flushWatched()
+        countPendingDrop()
         val origin = BackupOrigin(main, error, mainFormat, backup.mainName, backup.backupName, backup.sameList, backups.drop(1), failed, backup.label, quiet)
         val req = backup.request.asBackup(origin)
         held = false
@@ -451,6 +457,7 @@ internal class ChannelPlayback(
     /** Box em segundo plano, ecrã desligado ou (telemóvel) nas Definições: pára e liberta a ligação. */
     fun stop() {
         flushWatched()
+        countPendingDrop()
         // Uma reabertura pendente abria o stream com a app em segundo plano: ao voltar, recomeça em [onStart].
         backupJob?.cancel()
         retryJob?.cancel()
@@ -556,9 +563,10 @@ internal class ChannelPlayback(
         Journal.add("$what \"${r.channel.name}\"$via$kind" + detail?.let { ": $it" }.orEmpty())
     }
 
-    /** O erro em poucas palavras para o diário ("ERROR_CODE_IO_BAD_HTTP_STATUS 403"). */
+    /** O erro em poucas palavras para o diário ("HTTP 403", "io network connection timeout"): cabe numa linha da TV. */
     private fun describe(error: PlaybackException): String =
-        error.errorCodeName + (OpenRetry.httpCode(error)?.let { " $it" } ?: "")
+        OpenRetry.httpCode(error)?.let { "HTTP $it" }
+            ?: error.errorCodeName.removePrefix("ERROR_CODE_").lowercase().replace('_', ' ')
 
     /** Um direto que não respondeu antes de dar (ver [PlaybackRules.nextStep]). */
     private fun onNoAnswer(error: PlaybackException, req: PlaybackRequest) {
@@ -574,6 +582,8 @@ internal class ChannelPlayback(
      * ([PlaybackRules.nextStep]). Sem failovers quando se procuram, pergunta-se outra vez sem eles.
      */
     private fun afterFailure(error: PlaybackException, req: PlaybackRequest, noAnswer: Boolean, failoverAllowed: Boolean = canFailOver(req)) {
+        // Logo depois de uma queda: a resposta diz se a queda foi da fonte (ver [recordDrop]).
+        settleDrop(OpenRetry.httpCode(error))
         val reconnect = retryDelay(host.prefs, ended = false)
         // Um direto que nunca chegou a dar: conta uma abertura falhada desta fonte (uma vez por pedido). As recusas da
         // conta toda (ocupada, servidor em baixo) não são desta fonte.
@@ -660,12 +670,47 @@ internal class ChannelPlayback(
         }
     }
 
-    /** A ligação caiu depois de dar: conta para a fiabilidade da fonte (e o tempo visto até aqui fica registado). */
+    /**
+     * A ligação caiu depois de dar: conta para a fiabilidade da fonte (e o tempo visto até aqui fica registado), mas só
+     * depois da resposta ao voltar a ligar ([settleDrop]): se a conta estiver ocupada, outro aparelho ficou com a
+     * ligação e a fonte não teve culpa. Sem resposta em [OutageRules.dropGraceMs], conta.
+     */
     private fun recordDrop() {
         val req = request ?: return
         if (!req.live || !wasPlaying) return
         flushWatched()
+        countPendingDrop()
+        pendingDrop = req
+        pendingDropJob = scope.launch {
+            wait(OutageRules.dropGraceMs(retryDelayMs))
+            countPendingDrop()
+        }
+    }
+
+    /** A queda à espera de [settleDrop] (ver [recordDrop]). */
+    private var pendingDrop: PlaybackRequest? = null
+    private var pendingDropJob: Job? = null
+
+    /** A queda à espera conta já contra a fonte (voltou a dar, falhou por outra razão, ou mudou de canal). */
+    private fun countPendingDrop() {
+        pendingDropJob?.cancel()
+        pendingDropJob = null
+        val req = pendingDrop ?: return
+        pendingDrop = null
         host.onSourceDrop(req)
+    }
+
+    /**
+     * A resposta [code] ao voltar a ligar depois de uma queda: a conta ocupada (ou o fornecedor todo em baixo) apaga a
+     * queda à espera; outra resposta conta-a.
+     */
+    private fun settleDrop(code: Int?) {
+        val req = pendingDrop ?: return
+        if (!OutageRules.dropNotTheSource(code)) return countPendingDrop()
+        pendingDropJob?.cancel()
+        pendingDropJob = null
+        pendingDrop = null
+        journal("Drop not counted", req, "account busy or provider down ($code)")
     }
 
     /** Regista o tempo que o direto atual deu desde [watchStartedAt] (a fonte vê-se de novo quando voltar a dar). */
@@ -809,6 +854,8 @@ internal class ChannelPlayback(
             wasPlaying = true
             watchStartedAt = now()
             if (firstOpen && live) request?.let { host.onSourceOpened(it, true) }
+            // Voltou a dar: uma queda à espera foi mesmo da fonte.
+            countPendingDrop()
             if (firstOpen) journal("Playing", detail = currentCandidate?.format)
             retries = 0
             reconnects = 0

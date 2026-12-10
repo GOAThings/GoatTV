@@ -40,8 +40,8 @@ final class Timeshift {
     /// O leitor está a recomeçar noutro ponto: a espera que se segue não é uma paragem da rede.
     @ObservationIgnored var seeking = false
 
-    /// A ligação caiu e o gravador volta a ligar (tentativa, quando, quanto espera).
-    @ObservationIgnored var onReconnect: ((_ attempt: Int, _ at: Date, _ wait: TimeInterval, _ dropped: Bool) -> Void)?
+    /// A ligação caiu e o gravador volta a ligar (tentativa, quando, quanto espera; [status]: a resposta, se recusou).
+    @ObservationIgnored var onReconnect: ((_ attempt: Int, _ at: Date, _ wait: TimeInterval, _ dropped: Bool, _ status: Int?) -> Void)?
     /// A ligação voltou a dar dados.
     @ObservationIgnored var onConnected: (() -> Void)?
     /// Afinal não é TS: o gravador já largou a ligação, o leitor abre o stream ele próprio.
@@ -109,9 +109,9 @@ final class Timeshift {
         generation += 1
         let id = generation
         // Os avisos da ligação (um leitor antigo já não conta).
-        feed.onReconnect = { [weak self] attempt, wait, dropped in
+        feed.onReconnect = { [weak self] attempt, wait, dropped, status in
             guard let self, self.session?.id == id else { return }
-            self.onReconnect?(attempt, Date().addingTimeInterval(wait), wait, dropped)
+            self.onReconnect?(attempt, Date().addingTimeInterval(wait), wait, dropped, status)
         }
         feed.onConnected = { [weak self] in
             guard let self, self.session?.id == id else { return }
@@ -354,8 +354,8 @@ final class TimeshiftRecorder: NSObject, URLSessionDataDelegate, @unchecked Send
     private var refused: Int?
 
     /// A ligação caiu e volta a ligar daqui a [wait] s (tentativa [attempt]; [dropped]: a ligação que caiu chegou a dar
-    /// vídeo, não foi uma recusa ao voltar a ligar). Chamados na fila da ligação.
-    var onReconnect: (@Sendable (_ attempt: Int, _ wait: TimeInterval, _ dropped: Bool) -> Void)?
+    /// vídeo, não foi uma recusa ao voltar a ligar; [status]: a resposta HTTP, se recusou). Chamados na fila da ligação.
+    var onReconnect: (@Sendable (_ attempt: Int, _ wait: TimeInterval, _ dropped: Bool, _ status: Int?) -> Void)?
     var onConnected: (@Sendable () -> Void)?
     var onNotTs: (@Sendable () -> Void)?
 
@@ -611,7 +611,7 @@ final class TimeshiftRecorder: NSObject, URLSessionDataDelegate, @unchecked Send
         reconnects += 1
         let wait = Double(reconnectSeconds)
         DebugLog.add("Timeshift: connection dropped, reconnecting in \(reconnectSeconds) s (\(reconnects))")
-        onReconnect?(reconnects, wait, gotData)
+        onReconnect?(reconnects, wait, gotData, refused)
         retry(after: wait)
     }
 }
