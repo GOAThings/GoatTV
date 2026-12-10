@@ -13,16 +13,28 @@ import java.io.IOException
  * As fichas escrevem-se primeiro num `.tmp` e depois trocam de nome: uma app que morre a meio da escrita não deixa
  * uma ficha partida. Uma ficha que não se lê é ignorada (a gravação não aparece, o ficheiro fica).
  */
-class RecordingFiles(val dir: File, private val scheduleFile: File) {
+class RecordingFiles(private val dirs: () -> List<File>, private val scheduleFile: File) {
+    /** Uma pasta só (os testes). */
+    constructor(dir: File, scheduleFile: File) : this({ listOf(dir) }, scheduleFile)
+
     private val gson: Gson = GsonBuilder().serializeNulls().create()
 
-    fun videoFile(id: String) = File(dir, "$id$VIDEO")
-    private fun infoFile(id: String) = File(dir, "$id$INFO")
+    /** Onde se gravam as novas (as outras pastas de [dirs] só se leem: um disco USB, a pasta antiga). */
+    val dir: File get() = dirs().first()
 
-    /** Todas as gravações, as mais recentes primeiro. */
+    /** O vídeo de [id]: onde ele estiver; uma gravação nova vai para [dir]. */
+    fun videoFile(id: String): File = find("$id$VIDEO") ?: File(dir, "$id$VIDEO")
+
+    /** A ficha fica ao lado do vídeo (uma que falhou pode não ter vídeo: procura-se a ficha também). */
+    private fun infoFile(id: String): File = find("$id$INFO") ?: File(videoFile(id).parentFile, "$id$INFO")
+
+    private fun find(name: String): File? = dirs().firstNotNullOfOrNull { d -> File(d, name).takeIf { it.exists() } }
+
+    /** Todas as gravações (de todas as pastas), as mais recentes primeiro. */
     fun list(): List<RecordingInfo> =
-        dir.listFiles { f -> f.name.endsWith(INFO) }.orEmpty()
+        dirs().flatMap { d -> d.listFiles { f -> f.name.endsWith(INFO) }.orEmpty().asList() }
             .mapNotNull { read(it) }
+            .distinctBy { it.id }
             .sortedByDescending { it.fileStartMs }
 
     fun read(id: String): RecordingInfo? = read(infoFile(id))
@@ -34,8 +46,9 @@ class RecordingFiles(val dir: File, private val scheduleFile: File) {
     }
 
     fun write(info: RecordingInfo) {
-        dir.mkdirs()
-        atomicWrite(infoFile(info.id), encodeInfo(info))
+        val file = infoFile(info.id)
+        file.parentFile?.mkdirs()
+        atomicWrite(file, encodeInfo(info))
     }
 
     /** Apaga o vídeo e a ficha. */

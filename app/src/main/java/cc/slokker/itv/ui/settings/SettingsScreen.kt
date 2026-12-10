@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.settings
 
+import cc.slokker.itv.data.FavoriteLists
 import cc.slokker.itv.data.GroupCountries
 import cc.slokker.itv.data.ProContent
 import cc.slokker.itv.data.ProLineup
@@ -180,6 +181,7 @@ internal fun settingItems(
         is Route.Pick -> route.options.mapIndexed { i, (value, label) ->
             Item.Check("o:$i", label, value == route.selected, swatch = route.swatches[value]) { route.onPick(value) }
         }
+        Route.FavoriteLists, is Route.FavoriteListOptions -> favoriteListItems(route, vm, nav)
         is Route.SideButtonPick -> sideButtonPickItems(route, vm, nav)
         is Route.SideButtonPlaylist -> sideButtonPlaylistItems(route, vm, nav)
         is Route.SideButtonGroup -> sideButtonGroupItems(route, vm, nav)
@@ -294,7 +296,13 @@ private fun currentItems(vm: AppViewModel, player: Player?, playing: Channel?, n
     return buildList {
         val ch = playing ?: return@buildList
         val isFav = ch.key in favorites[content?.playlist?.id].orEmpty()
-        add(Item.Toggle("fav", s.favorite, isFav, ch.name) { vm.toggleFavorite(ch) })
+        add(Item.Toggle("fav", s.favorite, isFav, ch.name) { vm.toggleMainFavorite(ch) })
+        // Com várias listas de favoritos, uma linha por lista (aqui não se pergunta: marca-se).
+        if (prefs.favoriteListsOn) {
+            vm.favoriteLists().forEach { l ->
+                add(Item.Toggle("favl:" + l.id, l.name, vm.isInFavoriteList(ch, l.id), ch.name) { vm.toggleInFavoriteList(ch, l.id) })
+            }
+        }
         add(Item.Nav("audio", s.audio, tracks.audioLabel()) { push(Route.Audio, "audio") })
         // O nome que se mostra (vazio volta ao da lista, com as regras dela).
         add(
@@ -574,32 +582,30 @@ private fun connectionItems(vm: AppViewModel, player: Player?, nav: PageNav): Li
         val net by vm.net.state.collectAsStateWithLifecycle()
         val problem = net.verdict == NetVerdict.SLOW || net.verdict == NetVerdict.GAPS || net.verdict == NetVerdict.SLOW_REPLY
         val warn = GoatPalette.Warning
-        if (net.verdict != NetVerdict.UNSUPPORTED) {
-            add(Item.Header("hnow", s.netRightNow))
-            add(
-                Item.Info(
-                    "speed", s.netSpeed, net.gettingKbps?.let { s.netMbit(mbps(it)) } ?: "—", s.netSpeedSub, ItvIcons.Download,
-                    warn.takeIf { net.verdict == NetVerdict.SLOW },
-                ),
-            )
-            val video = player?.videoFormat()
-            val videoInfo = video?.let { f ->
-                listOfNotNull(
-                    f.height.takeIf { it > 0 }?.let { "${it}p" },
-                    codecName(f.sampleMimeType)?.substringBefore(" ("),
-                    f.frameRate.takeIf { it > 0 }?.let { "%.0f fps".format(it) },
-                ).joinToString(" · ").ifEmpty { null }
-            }
-            add(Item.Info("needs", s.netNeeds, net.needsKbps?.let { s.netMbit(mbps(it)) } ?: "—", videoInfo, ItvIcons.PlayCircle))
-            add(Item.Info("ahead", s.netAhead, "${net.bufferMs / 1_000} s", s.netAheadSub, ItvIcons.Buffer))
-            add(
-                Item.Info(
-                    "reply", s.netReply, net.replyMs?.let { "$it ms" } ?: "—", s.netReplySub, ItvIcons.Clock,
-                    warn.takeIf { net.verdict == NetVerdict.SLOW_REPLY },
-                ),
-            )
-            add(Item.Info("stops", s.netStops, "${net.stops}", s.netStopsSub, ItvIcons.PauseCircle, warn.takeIf { net.stops > 0 }))
+        add(Item.Header("hnow", s.netRightNow))
+        add(
+            Item.Info(
+                "speed", s.netSpeed, net.gettingKbps?.let { s.netMbit(mbps(it)) } ?: "—", s.netSpeedSub, ItvIcons.Download,
+                warn.takeIf { net.verdict == NetVerdict.SLOW },
+            ),
+        )
+        val video = player?.videoFormat()
+        val videoInfo = video?.let { f ->
+            listOfNotNull(
+                f.height.takeIf { it > 0 }?.let { "${it}p" },
+                codecName(f.sampleMimeType)?.substringBefore(" ("),
+                f.frameRate.takeIf { it > 0 }?.let { "%.0f fps".format(it) },
+            ).joinToString(" · ").ifEmpty { null }
         }
+        add(Item.Info("needs", s.netNeeds, net.needsKbps?.let { s.netMbit(mbps(it)) } ?: "—", videoInfo, ItvIcons.PlayCircle))
+        add(Item.Info("ahead", s.netAhead, "${net.bufferMs / 1_000} s", s.netAheadSub, ItvIcons.Buffer))
+        add(
+            Item.Info(
+                "reply", s.netReply, net.replyMs?.let { "$it ms" } ?: "—", s.netReplySub, ItvIcons.Clock,
+                warn.takeIf { net.verdict == NetVerdict.SLOW_REPLY },
+            ),
+        )
+        add(Item.Info("stops", s.netStops, "${net.stops}", s.netStopsSub, ItvIcons.PauseCircle, warn.takeIf { net.stops > 0 }))
         add(Item.Header("htv", s.netThisTv))
         add(Item.Info("link", s.netNetwork, s.netLink(net.link), icon = net.link.icon()))
         if (problem) {
@@ -638,6 +644,8 @@ private fun prefPageItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
     return when (route) {
         Route.Playback -> {
             val displayHdr = remember { HdrType.supportedByDisplay(context) }
+            // Onde gravar: não é uma definição da conta, por isso guarda-se aqui o que está escolhido (para a linha mudar).
+            var volume by remember { mutableStateOf(vm.recordingVolume()) }
             nav.catalogItems(TvPage.PLAYBACK, values, s) { setting ->
                 when (setting) {
                     SettingsCatalog.HDR -> nav.choice(
@@ -646,6 +654,12 @@ private fun prefPageItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
                     )
                     // Põe os quatro ajustes da imagem no 0.
                     SettingsCatalog.PICTURE_RESET -> Item.Action(setting.key, s.pictureReset) { vm.setPrefs(Prefs.Picture.KEYS.associateWith { 0 }) }
+                    SettingsCatalog.RECORD_STORAGE -> {
+                        val volumes = vm.recordingVolumes()
+                        Item.Nav(setting.key, s.recordingLocation, value = volumes.firstOrNull { it.first == volume }?.second, subtitle = s.recordingLocationSub) {
+                            push(Route.Pick(s.recordingLocation, volumes, volume) { v -> (v as? String)?.let { vm.setRecordingVolume(it); volume = it }; nav.popNested() }, setting.key)
+                        }
+                    }
                     else -> null
                 }
             }
@@ -682,6 +696,11 @@ private fun prefPageItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
                 SettingsCatalog.LOGO_SOURCE -> Item.Nav(Prefs.Key.LOGO_SOURCE, s.logoSource, value = logoSourceLabel(prefs.logoSource, s)) {
                     push(Route.LogoSource, Prefs.Key.LOGO_SOURCE)
                 }
+                SettingsCatalog.FAVORITE_LISTS -> Item.Nav(
+                    Prefs.Key.FAVORITE_LISTS_ON, s.favoriteLists,
+                    value = if (prefs.favoriteListsOn) s.on else s.off,
+                    subtitle = s.favoriteListsSub,
+                ) { push(Route.FavoriteLists, Prefs.Key.FAVORITE_LISTS_ON) }
                 SettingsCatalog.PANEL_STYLE -> Item.Nav(Prefs.Key.PANEL_STYLE, s.panelStyle, value = s.panelStyleName(prefs.panelStyle)) {
                     push(Route.Theme, Prefs.Key.PANEL_STYLE)
                 }
@@ -770,6 +789,48 @@ private fun parentalItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
             }
         }
 
+        else -> emptyList()
+    }
+}
+
+// ---- Várias listas de favoritos (desligado por defeito) -----------------------------------------
+
+@Composable
+private fun favoriteListItems(route: Route, vm: AppViewModel, nav: PageNav): List<Item> {
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
+    val content by vm.content.collectAsStateWithLifecycle()
+    val s = LocalStrings.current
+    var confirmDelete by remember(route) { mutableStateOf(false) }
+    return when (route) {
+        Route.FavoriteLists -> buildList {
+            add(Item.Toggle(Prefs.Key.FAVORITE_LISTS_ON, s.favoriteLists, prefs.favoriteListsOn, s.favoriteListsSub) { vm.setPref(Prefs.Key.FAVORITE_LISTS_ON, it) })
+            if (!prefs.favoriteListsOn || content == null) return@buildList
+            val lists = remember(prefs, content) { vm.favoriteLists() }
+            if (lists.isNotEmpty()) add(Item.Header("h", content?.playlist?.name.orEmpty()))
+            lists.forEach { l ->
+                add(Item.Nav("l:" + l.id, l.name, value = l.keys.size.toString()) { nav.push(Route.FavoriteListOptions(l.id, l.name), "l:" + l.id) })
+            }
+            if (lists.size < FavoriteLists.MAX_LISTS) add(Item.Action("new", s.favoriteListNew, s.favoriteListNewSub) { vm.addFavoriteList() })
+        }
+        is Route.FavoriteListOptions -> buildList {
+            val list = vm.favoriteLists().firstOrNull { it.id == route.id } ?: return@buildList
+            add(
+                Item.Nav("rename", s.favoriteListRename, value = list.name) {
+                    nav.push(Route.TextEdit(s.favoriteListRename, list.name, TextKind.PLAIN) { v -> vm.renameFavoriteList(list.id, v) }, "rename")
+                },
+            )
+            add(
+                Item.Action("delete", if (confirmDelete) s.pressAgainToConfirm else s.favoriteListDelete, s.favoriteListDeleteSub) {
+                    if (!confirmDelete) {
+                        confirmDelete = true
+                    } else {
+                        confirmDelete = false
+                        vm.removeFavoriteList(list.id)
+                        nav.popNested()
+                    }
+                },
+            )
+        }
         else -> emptyList()
     }
 }
@@ -899,6 +960,8 @@ private fun playlistItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
             val p = playlists.firstOrNull { it.id == route.id } ?: return@buildList
             val isCurrent = p.id == content?.playlist?.id
             if (!isCurrent) add(Item.Action("use", s.usePlaylist) { vm.switchPlaylist(p, leavePro = true) })
+            // A assinatura da conta Xtream (só da lista aberta: é a que tem a conta lida).
+            if (isCurrent) s.subscriptionOf(content?.account)?.let { add(Item.Info("sub", s.subscription, it)) }
             // Modo TV Pro: esta lista entra (ou não) na lista única.
             if (prefs.proLineup != null) add(Item.Toggle("pro", s.proUseList, p.id !in prefs.proSkip, s.proUseListSub) { vm.setProMember(p.id, it) })
             add(Item.Action("reload", s.reloadChannels, s.reloadChannelsSub) {
@@ -1131,7 +1194,6 @@ private fun accountItems(route: Route, vm: AppViewModel, nav: PageNav): List<Ite
             Item.Info("goattv", "GoatTV", "GPL-3.0"),
             Item.Info("media3", "AndroidX, Media3 (ExoPlayer)", "Apache-2.0"),
             Item.Info("ffmpeg", "FFmpeg, nextlib", "GPL-3.0 / LGPL-2.1"),
-            Item.Info("vlc", "libVLC", "LGPL-2.1"),
             Item.Info("net", "OkHttp, Retrofit, Gson", "Apache-2.0"),
             Item.Info("coil", "Coil, ZXing", "Apache-2.0"),
             Item.Info("font", "Adwaita Sans", "OFL-1.1"),

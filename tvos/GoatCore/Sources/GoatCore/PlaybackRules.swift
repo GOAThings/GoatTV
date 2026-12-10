@@ -44,9 +44,9 @@ public enum PlaybackRules {
     /// Parado a carregar há tanto tempo no direto: volta a ligar.
     public static var stallSeconds: TimeInterval { TimeInterval(GoatShared.PlaybackRules.shared.STALL_MS) / 1000 }
 
-    /// O tempo (s) para um direto começar a dar: 8 s, 10 s num motor mais calmo (o AetherEngine), +2 s com o buffer grande.
-    public static func openTimeout(largeBuffer: Bool, slowEngine: Bool) -> TimeInterval {
-        TimeInterval(GoatShared.PlaybackRules.shared.openTimeoutMs(largeBuffer: largeBuffer, slowEngine: slowEngine)) / 1000
+    /// O tempo (s) para um direto começar a dar: 8 s, +2 s com o buffer grande.
+    public static func openTimeout(largeBuffer: Bool) -> TimeInterval {
+        TimeInterval(GoatShared.PlaybackRules.shared.openTimeoutMs(largeBuffer: largeBuffer)) / 1000
     }
 
     /// O passo seguinte quando a tentativa [f] falha.

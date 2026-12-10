@@ -705,3 +705,11 @@ extension Schedule {
 extension EpgEntry {
     var shared: GoatShared.EpgEntry { GoatShared.EpgEntry(title: title, startMs: startMs, endMs: endMs) }
 }
+
+/// Ver uma gravação outra vez continua onde se ficou (a regra partilhada com o Android: RecordingResumeRules).
+public enum RecordingResume {
+    /// De onde começar ([savedMs] = onde se ficou, 0 se nunca se viu), numa gravação com [durationMs].
+    public static func startAt(savedMs: Int64, durationMs: Int64) -> Int64 {
+        GoatShared.RecordingResumeRules.shared.startAt(savedMs: savedMs, durationMs: durationMs)
+    }
+}

@@ -5,6 +5,7 @@ import cc.slokker.itv.data.CatchupRules
 import cc.slokker.itv.data.Category
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.EpgEntry
+import cc.slokker.itv.data.EpgInfoRules
 import cc.slokker.itv.data.InputRules
 import cc.slokker.itv.data.JsonRows
 import cc.slokker.itv.playback.RadioRules
@@ -24,6 +25,10 @@ class XtreamLoginInfo(
     val allowedFormats: Set<String>,
     /** O fuso do servidor, para o catch-up. */
     val timezone: String?,
+    /** Quando a assinatura acaba (`exp_date`, em ms), ou null se o fornecedor não diz (muitas vezes = sem fim). */
+    val expiresAtMs: Long? = null,
+    /** Conta de experiência (`is_trial`). */
+    val trial: Boolean = false,
 )
 
 /**
@@ -87,6 +92,9 @@ object XtreamParse {
             maxConnections = text(info["max_connections"])?.let(InputRules::int),
             allowedFormats = formats.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet(),
             timezone = text((json["server_info"] as? JsonObject)?.get("timezone"))?.takeIf { it.isNotBlank() },
+            // Em segundos; "null", vazio ou 0 quando não acaba.
+            expiresAtMs = text(info["exp_date"])?.trim()?.toLongOrNull()?.takeIf { it > 0 }?.let { it * 1000 },
+            trial = text(info["is_trial"])?.trim() == "1",
         )
     }
 
@@ -98,7 +106,9 @@ object XtreamParse {
             val start = text(o["start_timestamp"])?.toLongOrNull()?.let(InputRules::epochMs) ?: return@mapNotNull null
             val stop = text(o["stop_timestamp"])?.toLongOrNull()?.let(InputRules::epochMs) ?: return@mapNotNull null
             val raw = text(o["title"]).orEmpty()
-            EpgEntry((InputRules.base64Text(raw) ?: raw).trim(), start, stop)
+            // A descrição vem em base64 como o título (alguns servidores mandam-na em claro).
+            val desc = text(o["description"])?.let { InputRules.base64Text(it) ?: it }
+            EpgEntry((InputRules.base64Text(raw) ?: raw).trim(), start, stop, EpgInfoRules.of(EpgInfoRules.summary(desc), null, null, null))
         }.sortedBy { it.startMs }
     }
 

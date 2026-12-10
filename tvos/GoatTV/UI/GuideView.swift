@@ -419,6 +419,39 @@ struct GuideView: View {
                 .padding(.top, 8)
             }
             .hudShadow()
+            // O que o guia diz do programa (episódio, género, descrição, imagem), à direita, onde há espaço (como no Android).
+            if let info = e?.info, !onHeader {
+                Spacer(minLength: 48)
+                programmeDetails(info)
+                    .frame(width: 880, alignment: .bottomLeading)
+                    .padding(.trailing, 40)
+            }
+        }
+    }
+
+    /// A imagem do programa (se houver) e, ao lado, o episódio · género e a descrição.
+    private func programmeDetails(_ info: EpgInfo) -> some View {
+        HStack(alignment: .bottom, spacing: 24) {
+            if let image = info.image, let url = URL(string: image) {
+                AsyncImage(url: url, transaction: Transaction(animation: nil)) { phase in
+                    if let img = phase.image {
+                        img.resizable().aspectRatio(contentMode: .fill)
+                    } else {
+                        Color.clear
+                    }
+                }
+                .frame(width: 256, height: 144)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                if let line = info.line {
+                    Text(line).font(.system(size: 24, weight: .semibold)).foregroundStyle(Theme.textDim).lineLimit(1)
+                }
+                if let summary = info.summary {
+                    Text(summary).font(.system(size: 24)).foregroundStyle(Theme.textDim).lineLimit(4)
+                }
+            }
+            .hudShadow()
         }
     }
 

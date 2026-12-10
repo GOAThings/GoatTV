@@ -44,7 +44,7 @@ class XtreamSource(private val http: OkHttpClient) {
             categories = cats,
             channels = channels,
             account = info?.let {
-                XtreamAccount(it.maxConnections, it.status, it.allowedFormats, it.timezone)
+                XtreamAccount(it.maxConnections, it.status, it.allowedFormats, it.timezone, it.expiresAtMs, it.trial.takeIf { t -> t })
             },
             // Sem guia próprio, o guia completo do fornecedor (o mesmo XMLTV que os outros players usam).
             guideUrl = playlist.epgUrl?.takeIf { it.isNotBlank() } ?: xmltvUrl(playlist),

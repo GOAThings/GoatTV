@@ -41,6 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
 import androidx.compose.ui.text.font.FontWeight
 import cc.slokker.itv.data.ChannelMatch
+import cc.slokker.itv.data.FavoriteLists
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -498,14 +499,19 @@ private fun GroupList(
     val s = LocalStrings.current
     val recentCount = remember(data, recents, prefs.hiddenGroups, prefs.hiddenChannels, prefs.lockedGroups, unlocked) { vm.channelsOf(SpecialCategory.RECENT).size }
     // Grupos pela ordem escolhida e sem os escondidos (Definições → Aspeto → Grupos).
-    val groups = remember(data, s, prefs.groupOrder, prefs.hiddenGroups, prefs.showFavoritesGroup, prefs.showAllGroup, prefs.showRecentGroup, recentCount > 0) {
+    val groups = remember(data, s, prefs.groupOrder, prefs.hiddenGroups, prefs.showFavoritesGroup, prefs.showAllGroup, prefs.showRecentGroup, recentCount > 0, prefs.favoriteListsOn, prefs.favoriteLists) {
         listOfNotNull(
             Category(SpecialCategory.FAVORITES, s.favoritesStar).takeIf { prefs.showFavoritesGroup },
+        ) + vm.favoriteLists().map { Category(FavoriteLists.groupId(it.id), it.name) } + listOfNotNull(
             Category(SpecialCategory.RECENT, s.recents).takeIf { prefs.showRecentGroup && recentCount > 0 },
             Category(SpecialCategory.ALL, s.all).takeIf { prefs.showAllGroup },
         ) + vm.orderedGroups(includeHidden = false).map { if (it.id == PlaylistContent.OTHERS) it.copy(name = s.others) else it }
     }
     val favoriteCount = remember(data, favorites, prefs.hiddenGroups, prefs.hiddenChannels, prefs.lockedGroups) { vm.channelsOf(SpecialCategory.FAVORITES).size }
+    // Cada lista de favoritos conta como os Favoritos (sem os escondidos nem os bloqueados).
+    val listCounts = remember(data, prefs.favoriteListsOn, prefs.favoriteLists, prefs.hiddenGroups, prefs.hiddenChannels, prefs.lockedGroups, unlocked) {
+        vm.favoriteLists().associate { FavoriteLists.groupId(it.id) to vm.channelsOf(FavoriteLists.groupId(it.id)).size }
+    }
     // "Todos" sem os grupos escondidos ou bloqueados.
     val allCount = remember(data, prefs.hiddenGroups, prefs.hiddenChannels, prefs.lockedGroups, unlocked) { vm.channelsOf(SpecialCategory.ALL).size }
     val initialFocus = remember { FocusRequester() }
@@ -690,6 +696,7 @@ private fun GroupList(
                     SpecialCategory.FAVORITES -> favoriteCount
                     SpecialCategory.RECENT -> recentCount
                     SpecialCategory.ALL -> allCount
+                    in listCounts -> listCounts.getValue(g.id)
                     else -> data.byCategory[g.id]?.count { !prefs.isChannelHidden(data.playlist.id, it.key) } ?: 0
                 }
                 val locked = prefs.isLocked(data.playlist.id, g.id)

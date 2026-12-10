@@ -222,6 +222,12 @@ object SettingsCatalog {
         tv = Place(TvPage.PLAYBACK, 20, TvSection.RECORDINGS),
         phone = Place(PhonePage.PLAYBACK, 20, PhoneSection.RECORDINGS),
     )
+    /** Onde gravar (no aparelho ou num disco USB): é deste aparelho, não vai para a conta. */
+    val RECORD_STORAGE = Setting.Custom(
+        "record_storage",
+        tv = Place(TvPage.PLAYBACK, 30, TvSection.RECORDINGS),
+        phone = Place(PhonePage.PLAYBACK, 30, PhoneSection.RECORDINGS),
+    )
 
     val AUDIO_DECODER = Setting.Choice(
         Prefs.Key.AUDIO_DECODER, { it.audioDecoder },
@@ -437,6 +443,12 @@ object SettingsCatalog {
     )
     /** Telemóvel: abre os grupos à vista (na TV é em Listas → a lista → Grupos). */
     val VISIBLE_GROUPS = Setting.Custom("visible_groups", phone = Place(PhonePage.CHANNELS, 70))
+    /** Várias listas de favoritos (desligado por defeito): abre a página delas (ligar, mudar o nome, apagar). */
+    val FAVORITE_LISTS = Setting.Custom(
+        Prefs.Key.FAVORITE_LISTS_ON,
+        tv = Place(TvPage.APPEARANCE, 50, TvSection.CHANNEL_LIST),
+        phone = Place(PhonePage.CHANNELS, 80),
+    )
     /** Abre a página Tema (Vidro ou Sombra, e no Sombra o seletor branco). */
     val PANEL_STYLE = Setting.Custom(Prefs.Key.PANEL_STYLE, tv = Place(TvPage.APPEARANCE, 5, TvSection.PANELS_COLOUR))
     /** Abre a página dos botões laterais da coluna dos grupos (só na TV: no telemóvel não há essa coluna). */
@@ -544,9 +556,9 @@ object SettingsCatalog {
     val ALL: List<Setting> = listOf(
         STREAM_FORMAT, BUFFER, HLS_QUALITY, DECODER, DEINTERLACE, ASPECT, AUTO_CROP, FREEZE_FRAME, TIMESHIFT, PROTECT_PAUSED, RECONNECT, AFR, AFR_FALLBACK, HDR, PASSTHROUGH,
         SURROUND, AUDIO_DELAY, AUDIO_DELAY_AUTO, AUDIO_LEVEL, AUDIO_VOICES, AUDIO_LANGUAGE, SUBTITLE_LANGUAGE, SUBTITLE_SIZE, SUBTITLE_STYLE, SUBTITLE_POSITION, PICTURE_BRIGHTNESS, PICTURE_CONTRAST, PICTURE_SATURATION, PICTURE_SHARPNESS, UPSCALE, PICTURE_RESET, AUDIO_DECODER, PIP, BACKGROUND_AUDIO, USER_AGENT, AUTO_START, EXIT_CONFIRM, IDLE_STOP, MOBILE_DATA_QUALITY, UP_DOWN, REVERSE_ZAP, ZAP_DELAY, KEY_RED, KEY_GREEN, KEY_YELLOW, KEY_BLUE, REMINDER_SWITCH, EPG_PAST, EPG_FUTURE, INFO_SECONDS, STARTUP, PHONE_STARTUP,
-        BACK_ACTION, LANGUAGE, UI_SCALE, TEXT_SIZE, SHOW_NUMBERS, SHOW_LOGOS, LOGO_SOURCE, SORT, VISIBLE_GROUPS, PANEL_STYLE, SIDE_BUTTONS, PANEL_WIDTH,
+        BACK_ACTION, LANGUAGE, UI_SCALE, TEXT_SIZE, SHOW_NUMBERS, SHOW_LOGOS, LOGO_SOURCE, SORT, VISIBLE_GROUPS, FAVORITE_LISTS, PANEL_STYLE, SIDE_BUTTONS, PANEL_WIDTH,
         ACCENT, OUTLINE_COLOR, GLASS_OPACITY, PANEL_TIMEOUT, EPG_REFRESH, PLAYLIST_REFRESH, EPG_OFFSET, CATCHUP_OFFSET,
-        EPG_IN_LIST, RECORD_PADDING_BEFORE, RECORD_PADDING_AFTER,
+        EPG_IN_LIST, RECORD_PADDING_BEFORE, RECORD_PADDING_AFTER, RECORD_STORAGE,
     )
 
     /** As linhas de uma página da TV, por secção (pela ordem de [TvSection]) e, dentro dela, por [Place.order]. */

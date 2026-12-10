@@ -91,6 +91,35 @@ class ChannelCatalogTest {
     }
 
     @Test
+    fun `the per-group shortcut gives the same answer as the plain rule`() {
+        val variants = listOf(
+            prefs to emptySet(),
+            prefs to setOf("p1:adult"),
+            prefs.copy(pinHash = null) to emptySet(),
+            prefs.copy(hiddenChannels = emptySet(), hiddenGroups = emptySet()) to emptySet<String>(),
+        )
+        variants.forEach { (p, unlocked) ->
+            val c = catalog(prefs = p, unlocked = unlocked)
+            Audience.entries.forEach { audience ->
+                channels.forEach { ch ->
+                    // Duas vezes: a segunda já vem da memória do grupo.
+                    repeat(2) { assertEquals("${ch.key} $audience", ChannelCatalog.isVisible(p, unlocked, "p1", ch, audience), c.isVisible(ch, audience)) }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the first of all is the first channel of the all list, in either sort`() {
+        val sorts = listOf(prefs, prefs.copy(sort = Prefs.Sort.NAME), prefs.copy(sort = Prefs.Sort.NAME, hiddenChannels = emptySet()))
+        sorts.forEach { p ->
+            val c = catalog(prefs = p)
+            assertEquals(c.channelsOf(SpecialCategory.ALL).first().key, c.firstOfAll()?.key)
+        }
+        assertNull(ChannelCatalog(null, prefs, emptyMap(), emptyMap(), emptySet()).firstOfAll())
+    }
+
+    @Test
     fun `chosen channel order keeps new channels at the end`() {
         val c = catalog(prefs = prefs.copy(channelOrder = mapOf("p1:news" to listOf("n2", "gone"))))
         assertEquals(listOf("n2", "n1"), c.orderedChannels("news", includeHidden = false).keys())

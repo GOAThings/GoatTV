@@ -3,17 +3,13 @@ name: GoatTVPhone
 options:
   bundleIdPrefix: cc.slokker
   deploymentTarget:
-    # 18: o mínimo do AetherEngine (o motor experimental).
     iOS: "18.0"
   createIntermediateGroups: true
 packages:
   GoatCore:
     path: GoatCore
-  # O motor experimental (LGPL-3.0 com exceção da App Store), numa versão fixa e sem as componentes opcionais (traits).
-  AetherEngine:
-    url: https://github.com/superuser404notfound/AetherEngine
-    exactVersion: 7.62.1
-  # O FFmpeg do AetherEngine (as AetherLib*.framework dinâmicas): a mesma versão que ele resolve (3.14.x).
+  # O FFmpeg (as AetherLib*.framework dinâmicas, LGPL): o descodificador de vídeo por software do GoatCore
+  # (GoatTV/Player/SoftwareVideo.swift), para o vídeo que a box não descodifica.
   FFmpegBuild:
     url: https://github.com/superuser404notfound/FFmpegBuild
     exactVersion: 3.14.0
@@ -47,10 +43,7 @@ targets:
     dependencies:
       # Com o núcleo partilhado com o Android lá dentro (GoatCore/Package.swift).
       - package: GoatCore
-      # O AetherEngine vai na sua framework (ver GoatAether/AetherPlayback.swift).
-      - target: GoatAether
-        embed: true
-      # A framework não leva lá dentro as do FFmpeg: a app é que as tem de levar (senão não abria).
+      # O FFmpeg do descodificador por software (ver SoftwareVideo.swift).
       - package: FFmpegBuild
         products: [AetherLibavcodec, AetherLibavformat, AetherLibavutil, AetherLibswresample, AetherLibswscale,
                    AetherLibavfilter, AetherLibdav1d, AetherLibzimg, AetherLibzvbi]
@@ -99,22 +92,4 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_BITCODE: NO
-        CODE_SIGN_STYLE: Manual
-  # O AetherEngine numa framework dinâmica: o FFmpeg dele fica separado do que o VLC traz dentro da app.
-  GoatAether:
-    type: framework
-    platform: iOS
-    sources:
-      - path: GoatAether
-    dependencies:
-      - package: AetherEngine
-        product: AetherEngine
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: cc.slokker.goattv.aether
-        PRODUCT_NAME: GoatAether
-        GENERATE_INFOPLIST_FILE: YES
-        DEFINES_MODULE: YES
-        SKIP_INSTALL: YES
-        TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Manual

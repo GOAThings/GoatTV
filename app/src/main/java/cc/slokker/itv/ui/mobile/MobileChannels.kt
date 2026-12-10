@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.EpgEntry
+import cc.slokker.itv.data.EpgInfoRules
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.ui.AppViewModel
@@ -246,7 +247,12 @@ internal fun EpgSheet(vm: AppViewModel, channel: Channel, onPick: (logo: Boolean
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(formatTime(e.startMs), color = ItvColors.TextFaint, fontSize = 14.sp, modifier = Modifier.width(60.dp), style = LocalTextStyle.current.tabular)
-                        Text(e.title, color = if (e.endMs <= now) ItvColors.TextFaint else if (future) ItvColors.TextDim else ItvColors.Text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) {
+                            Text(e.title, color = if (e.endMs <= now) ItvColors.TextFaint else if (future) ItvColors.TextDim else ItvColors.Text, fontSize = 15.sp)
+                            // O que o guia diz do programa: episódio · género e o começo da descrição.
+                            EpgInfoRules.line(e.info)?.let { Text(it, color = ItvColors.TextFaint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            e.info?.summary?.let { Text(it, color = ItvColors.TextFaint, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                        }
                         when {
                             catchup -> Icon(ItvIcons.Replay, s.watchCatchup, tint = ItvColors.TextDim, modifier = Modifier.size(18.dp))
                             future && rows.reminded(channel, e) -> Icon(ItvIcons.Bell, s.removeReminder, tint = LocalAccent.current.start, modifier = Modifier.size(18.dp))

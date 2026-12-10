@@ -85,4 +85,36 @@ class RecordingFilesTest {
         files.saveSchedule(s)
         assertEquals(s, files.loadSchedule())
     }
+
+    @Test
+    fun recordingsOnSeveralDrivesAllShowAndNewOnesGoToTheChosenOne() {
+        val usb = File(dir, "usb")
+        val device = File(dir, "device")
+        var first = usb
+        val multi = RecordingFiles({ listOf(first, if (first == usb) device else usb) }, File(dir, "internal/schedule.json"))
+        val old = files.parseInfo(fixture("recording.json"))!!
+        // Uma gravação antiga no aparelho; as novas vão para o disco USB.
+        File(device, "${old.id}.ts").apply { parentFile.mkdirs() }.writeText("ts")
+        multi.write(old)
+        assertTrue(File(device, "${old.id}.json").exists())
+        val new = old.copy(id = "novo", fileStartMs = old.fileStartMs + 1)
+        multi.write(new)
+        assertEquals(File(usb, "novo.ts"), multi.videoFile("novo"))
+        assertEquals(listOf("novo", old.id), multi.list().map { it.id })
+        // Escolher o aparelho não esconde as do disco, e apagar encontra-as onde estão.
+        first = device
+        assertEquals(2, multi.list().size)
+        assertTrue(multi.delete(old.id))
+        assertFalse(File(device, "${old.id}.json").exists())
+        assertEquals(listOf("novo"), multi.list().map { it.id })
+    }
+
+    @Test
+    fun resumeStartsWhereItWasLeftUnlessNearTheEnds() {
+        val hour = 3_600_000L
+        assertEquals(20 * 60_000L, RecordingResumeRules.startAt(20 * 60_000L, hour))
+        assertEquals(0L, RecordingResumeRules.startAt(10_000L, hour))
+        assertEquals(0L, RecordingResumeRules.startAt(hour - 30_000L, hour))
+        assertEquals(0L, RecordingResumeRules.startAt(0L, hour))
+    }
 }

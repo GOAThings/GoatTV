@@ -306,6 +306,8 @@ class PersistedFormatTest {
         "pinHash" to (Prefs.Key.PIN_HASH to Prefs.hashPin("1234")),
         "lockedGroups" to (Prefs.Key.LOCKED_GROUPS to listOf("p1:9")),
         "settingsPin" to (Prefs.Key.SETTINGS_PIN to true),
+        "favoriteListsOn" to (Prefs.Key.FAVORITE_LISTS_ON to true),
+        "favoriteLists" to (Prefs.Key.FAVORITE_LISTS to mapOf("p1" to listOf(mapOf("id" to "a1", "name" to "Sport", "keys" to listOf("102", "101"))))),
     )
 
     @Test
@@ -427,6 +429,10 @@ class PersistedFormatTest {
         // As regras de nomes: [{"find", "replace"}] lêem-se como NameRule.
         field is Map<*, *> && field.values.any { (it as? List<*>)?.firstOrNull() is NameRule } -> (value as Map<*, *>).mapValues { (_, v) ->
             (v as List<*>).map { r -> (r as Map<*, *>).let { NameRule(it["find"] as String, it["replace"] as String) } }
+        }
+        // As listas de favoritos: [{"id", "name", "keys"}] lêem-se como FavoriteList.
+        field is Map<*, *> && field.values.any { (it as? List<*>)?.firstOrNull() is FavoriteList } -> (value as Map<*, *>).mapValues { (_, v) ->
+            (v as List<*>).map { l -> (l as Map<*, *>).let { FavoriteList(it["id"] as String, it["name"] as String, (it["keys"] as List<*>).map { k -> k as String }) } }
         }
         // Os failovers: uma chave ou "off" leem-se como listas (ver Prefs.backupChannels).
         field is Map<*, *> && value is Map<*, *> && field.values.all { it is List<*> } ->

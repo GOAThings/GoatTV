@@ -1,6 +1,8 @@
 package cc.slokker.itv.ui
 
 import cc.slokker.itv.data.GroupCountries
+import cc.slokker.itv.data.SubscriptionRules
+import cc.slokker.itv.data.recording.RecordingResumeRules
 import java.util.Locale
 import cc.slokker.itv.data.SportsSource
 import cc.slokker.itv.data.SportsHubResult
@@ -22,6 +24,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import cc.slokker.itv.ui.i18n.Strings
 import cc.slokker.itv.ui.i18n.I18n
 import cc.slokker.itv.ui.common.ErrorInfo
@@ -66,7 +70,10 @@ import cc.slokker.itv.data.PlaylistForm
 import cc.slokker.itv.data.kind
 import cc.slokker.itv.data.sharesConnectionsWith
 import cc.slokker.itv.data.AccountProfile
+import cc.slokker.itv.data.LiveWait
 import cc.slokker.itv.data.LocalProfile
+import cc.slokker.itv.data.FavoriteList
+import cc.slokker.itv.data.FavoriteLists
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.data.ProfileRepository
 import cc.slokker.itv.data.TestModeProfile
@@ -91,6 +98,7 @@ import com.google.gson.JsonParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlin.random.Random
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -700,6 +708,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         guide.open(content)
     }
 
+    /** As listas cuja assinatura a acabar já se avisou nesta sessão da app (uma vez chega). */
+    private val subscriptionWarned = HashSet<String>()
+
+    /** Na última semana da assinatura (ver SubscriptionRules), avisa uma vez ao abrir a lista. */
+    private fun warnSubscription(content: PlaylistContent) {
+        val ends = content.account?.expiresAtMs ?: return
+        if (!SubscriptionRules.endsSoon(ends, System.currentTimeMillis())) return
+        if (!subscriptionWarned.add(content.playlist.id)) return
+        showToast(I18n.s.subscriptionEnds(content.playlist.name, I18n.s.date(ends)))
+    }
+
     private suspend fun showContent(raw: PlaylistContent, resume: Boolean) {
         // A lista como se mostra (nomes limpos, variantes juntas): é esta que se abre daqui para a frente.
         val loaded = lists.view(raw)
@@ -715,6 +734,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         guide.open(loaded)
         lists.show(raw, loaded)
         playback.clearForNewContent()
+        warnSubscription(loaded)
         if (loaded.channels.isEmpty()) {
             _screen.value = Screen.Loading("", I18n.s.errPlaylistEmpty(playlist.name))
             return
@@ -750,7 +770,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         // Nada para retomar: começa pelo primeiro canal e mostra a lista para escolher.
-        val first = channelsOf(SpecialCategory.ALL).firstOrNull() ?: loaded.channels.firstOrNull { !isGroupLocked(it.categoryId) }
+        val first = catalog().firstOfAll() ?: loaded.channels.firstOrNull { !isGroupLocked(it.categoryId) }
         if (first == null) {
             // Tudo bloqueado: nunca abre um canal assim. As Definições (com o PIN) ou outra lista resolvem.
             _screen.value = Screen.Loading("", I18n.s.errAllLocked(playlist.name))
@@ -931,6 +951,70 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { syncConfig() }
     }
 
+    /** A espera longa por mudanças na conta (ver [startLiveConfig]). */
+    private var liveJob: Job? = null
+
+    /**
+     * Com a app à frente: espera por mudanças na conta (`/api/goattv/wait`) e relê a config logo que o site ou outra TV
+     * muda alguma coisa, sem esperar que a pessoa volte à app. [stopLiveConfig] para (a app saiu da frente).
+     */
+    fun startLiveConfig() {
+        if (liveJob?.isActive == true) return
+        liveJob = viewModelScope.launch { liveConfigLoop() }
+    }
+
+    fun stopLiveConfig() {
+        liveJob?.cancel()
+        liveJob = null
+    }
+
+    private suspend fun liveConfigLoop() {
+        var failures = 0
+        while (true) {
+            val etag = profile.configEtag
+            // Sem conta (só nesta TV), sem sessão, ou a config ainda não foi lida: volta a ver daqui a pouco.
+            if (_local.value || c.token == null || c.testMode || etag == null) {
+                delay(LIVE_IDLE_MS)
+                continue
+            }
+            val token = c.token
+            val status = try {
+                c.backendWait.configWait(etag).code()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                -1 // sem rede, ou o servidor não respondeu a tempo
+            }
+            if (status != 204) Log.i(TAG, "Config: wait $status")
+            when (LiveWait.next(status)) {
+                LiveWait.CHANGED -> {
+                    failures = 0
+                    onAccountChanged()
+                    // A config não se leu agora (ex.: a carregar uma lista): o servidor responderia logo outra vez.
+                    if (profile.configEtag == etag) delay(LiveWait.retryDelayMs(1, Random.nextDouble()))
+                }
+                LiveWait.AGAIN -> failures = 0
+                LiveWait.STOP -> {
+                    // 404: servidor antigo, fica como antes (relê ao voltar à app). 401/403: até haver outra sessão.
+                    if (status == 404) return
+                    while (c.token == token) delay(LIVE_IDLE_MS)
+                }
+                else -> delay(LiveWait.retryDelayMs(++failures, Random.nextDouble()))
+            }
+        }
+    }
+
+    /** A conta mudou (ver [liveConfigLoop]). */
+    private suspend fun onAccountChanged() {
+        Log.i(TAG, "Config: a conta mudou")
+        when {
+            loadJob?.isActive == true -> Unit // a carregar: a config lê-se no fim
+            // O aviso de conta sem listas (ou um erro ao carregar): talvez já haja listas.
+            content.value == null && _screen.value is Screen.Loading -> startLoading(resume = false)
+            else -> syncConfig()
+        }
+    }
+
     /** Lê a config da conta e reage a listas apagadas ou alteradas no site. */
     private suspend fun syncConfig() {
         val generation = sessionGeneration
@@ -947,6 +1031,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val before = profile.playlists.value
         applyAccountConfig(config, keepSettingsIfMissing = true)
         val playlists = profile.playlists.value
+        // Listas que saíram da conta (apagadas no site, ou já não são desta TV): a cópia delas sai também.
+        val gone = before.map { it.id }.toSet() - playlists.map { it.id }.toSet()
+        for (id in gone) {
+            c.cache.removePlaylist(id)
+            lists.forget(id)
+        }
+        // A conta ficou sem listas para esta TV: fecha a que está aberta e mostra o aviso de conta sem listas (com o
+        // botão para adicionar), em vez de continuar com a cópia guardada.
+        if (playlists.isEmpty()) {
+            if (content.value != null) {
+                resetState(Reset.PLAYLISTS)
+                startLoading(resume = false)
+            }
+            return
+        }
         val current = content.value?.playlist ?: return
         // Modo TV Pro: ligado ou desligado noutra TV, ou mudaram as listas por trás da lista única.
         val pro = prefs.value.proLineup
@@ -1113,9 +1212,39 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun groupNames() = I18n.s.let { GroupNames(it.favoritesStar, it.recents, it.all, it.others) }
 
-    fun channelsOf(categoryId: String): List<Channel> = catalog().channelsOf(categoryId)
+    fun channelsOf(categoryId: String): List<Channel> =
+        if (categoryId == SpecialCategory.ALL) allChannels() else catalog().channelsOf(categoryId)
 
-    private fun isVisible(channel: Channel): Boolean = catalog().isVisible(channel)
+    /**
+     * "Todos" da lista aberta, guardado enquanto a lista, as definições e os desbloqueios forem os mesmos: a lista de
+     * canais e a contagem dos grupos pedem-no a cada vez que se abrem, e numa lista grande custava um frame. Prepara-se
+     * também fora da thread da UI quando um destes muda (ver o init em baixo).
+     */
+    private class AllChannels(val content: PlaylistContent, val prefs: Prefs, val unlocked: Set<String>, val channels: List<Channel>)
+
+    @Volatile
+    private var allChannels: AllChannels? = null
+
+    private fun allChannels(): List<Channel> {
+        val content = content.value ?: return emptyList()
+        return allChannelsFor(content, prefs.value, parental.unlocked.value)
+    }
+
+    private fun allChannelsFor(content: PlaylistContent, prefs: Prefs, unlocked: Set<String>): List<Channel> {
+        allChannels?.takeIf { it.content === content && it.prefs === prefs && it.unlocked === unlocked }?.let { return it.channels }
+        // "Todos" não depende dos favoritos nem dos recentes.
+        val channels = ChannelCatalog(content, prefs, emptyMap(), emptyMap(), unlocked).channelsOf(SpecialCategory.ALL)
+        allChannels = AllChannels(content, prefs, unlocked, channels)
+        return channels
+    }
+
+    init {
+        viewModelScope.launch(Dispatchers.Default) {
+            combine(content, prefs, parental.unlocked) { c, p, u -> Triple(c, p, u) }.collectLatest { (c, p, u) ->
+                if (c != null) allChannelsFor(c, p, u)
+            }
+        }
+    }
 
     // ---- Canais: esconder e reordenar (por grupo) --------------------------------------------
 
@@ -1268,8 +1397,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun isFavorite(channel: Channel): Boolean = catalog().isFavorite(channel)
 
-    /** Adiciona/remove dos favoritos e grava logo na conta. */
+    /**
+     * A estrela (e o Menu, o manter OK…): adiciona/remove dos favoritos e grava logo na conta. Com várias listas de
+     * favoritos ligadas, pergunta primeiro para que lista ([favoritePicker]).
+     */
     fun toggleFavorite(channel: Channel) {
+        if (prefs.value.favoriteListsOn && content.value != null) {
+            _favoritePicker.value = channel
+            return
+        }
+        toggleMainFavorite(channel)
+    }
+
+    /** O canal à espera de se escolher a lista de favoritos (a janela "Juntar a…"); null fechada. */
+    private val _favoritePicker = MutableStateFlow<Channel?>(null)
+    val favoritePicker: StateFlow<Channel?> = _favoritePicker.asStateFlow()
+
+    fun closeFavoritePicker() {
+        _favoritePicker.value = null
+    }
+
+    /** O canal está na lista [listId] da lista aberta. */
+    fun isInFavoriteList(channel: Channel, listId: String): Boolean =
+        favoriteLists().firstOrNull { it.id == listId }?.keys?.contains(channel.key) == true
+
+    /** Adiciona/remove dos Favoritos de sempre (sem perguntar a lista). */
+    fun toggleMainFavorite(channel: Channel) {
         val playlistId = content.value?.playlist?.id ?: return
         val added = profile.toggleFavorite(playlistId, channel.key)
         showToast(if (added) I18n.s.favoriteAdded(channel.name) else I18n.s.favoriteRemoved(channel.name))
@@ -1280,6 +1433,54 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val playlistId = content.value?.playlist?.id ?: return
         profile.moveFavorite(playlistId, channel.key, delta)
     }
+
+    // ---- Várias listas de favoritos (Definições → Canais, desligado por defeito) ----------------
+
+    /** As listas de favoritos extra da lista aberta (vazio com a opção desligada). */
+    fun favoriteLists(): List<FavoriteList> = catalog().favoriteLists()
+
+    /** A estrela pergunta para onde vai o canal (Favoritos ou outra lista): só com a opção ligada. */
+    val favoriteListsOn: Boolean get() = prefs.value.favoriteListsOn
+
+    private fun saveFavoriteLists(playlistId: String, lists: List<FavoriteList>) {
+        val all = prefs.value.favoriteLists + (playlistId to lists)
+        profile.setPref(Prefs.Key.FAVORITE_LISTS, FavoriteLists.toSetting(all).ifEmpty { null })
+    }
+
+    /** Põe ou tira o canal da lista [listId] (com aviso, como os Favoritos). */
+    fun toggleInFavoriteList(channel: Channel, listId: String) {
+        val playlistId = content.value?.playlist?.id ?: return
+        val lists = prefs.value.favoriteLists[playlistId].orEmpty()
+        val name = lists.firstOrNull { it.id == listId }?.name ?: return
+        val (updated, added) = FavoriteLists.toggle(lists, listId, channel.key)
+        saveFavoriteLists(playlistId, updated)
+        showToast(if (added) I18n.s.favoriteListAdded(channel.name, name) else I18n.s.favoriteListRemoved(channel.name, name))
+    }
+
+    /** Uma lista nova ("Lista 2"…), já com [channel] se vier; null se já há [FavoriteLists.MAX_LISTS]. */
+    fun addFavoriteList(channel: Channel? = null): FavoriteList? {
+        val playlistId = content.value?.playlist?.id ?: return null
+        val lists = prefs.value.favoriteLists[playlistId].orEmpty()
+        val id = FavoriteLists.makeId()
+        var updated = FavoriteLists.add(lists, id, FavoriteLists.nextName(lists, I18n.s.favoriteListBase))
+        if (updated.size == lists.size) return null
+        if (channel != null) updated = FavoriteLists.toggle(updated, id, channel.key).first
+        saveFavoriteLists(playlistId, updated)
+        val made = updated.first { it.id == id }
+        if (channel != null) showToast(I18n.s.favoriteListAdded(channel.name, made.name))
+        return made
+    }
+
+    fun renameFavoriteList(listId: String, name: String) {
+        val playlistId = content.value?.playlist?.id ?: return
+        saveFavoriteLists(playlistId, FavoriteLists.rename(prefs.value.favoriteLists[playlistId].orEmpty(), listId, name))
+    }
+
+    fun removeFavoriteList(listId: String) {
+        val playlistId = content.value?.playlist?.id ?: return
+        saveFavoriteLists(playlistId, FavoriteLists.remove(prefs.value.favoriteLists[playlistId].orEmpty(), listId))
+    }
+
 
     suspend fun epgFor(channel: Channel): List<EpgEntry> = guide.epgFor(channel)
 
@@ -1505,8 +1706,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val content = content.value ?: return emptyList()
         val q = searchKey(query)
         if (q.length < 2) return emptyList()
-        val visible = content.channels.filter(::isVisible)
-        val channels = visible.asSequence().filter { q in searchKey(it.name) }.take(MAX_SEARCH).map { SearchHit(it) }.toList()
+        // Um só retrato para a lista toda (um por canal refazia o filtro de países 20 000 vezes).
+        val catalog = catalogFor(content)
+        val visible = content.channels.filter { catalog.isVisible(it) }
+        val names = searchNames(content)
+        val channels = visible.asSequence().filter { q in (names[it.key] ?: searchKey(it.name)) }.take(MAX_SEARCH).map { SearchHit(it) }.toList()
         val now = System.currentTimeMillis()
         val until = now + 12 * 3600_000L
         val programmes = visible.asSequence().flatMap { ch ->
@@ -1520,6 +1724,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun searchKey(s: String): String =
         java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(ACCENTS, "")
+
+    /** Os nomes dos canais já sem acentos, por chave: feitos uma vez por lista e não a cada letra escrita. */
+    @Volatile
+    private var searchNames: Pair<PlaylistContent, Map<String, String>>? = null
+
+    private fun searchNames(content: PlaylistContent): Map<String, String> {
+        searchNames?.takeIf { it.first === content }?.let { return it.second }
+        val names = HashMap<String, String>(content.channels.size * 2)
+        content.channels.forEach { names[it.key] = searchKey(it.name) }
+        searchNames = content to names
+        return names
+    }
 
     /** Programas do canal para a grelha (passado incluído), com o desvio horário das definições. */
     fun guideEntries(channel: Channel): List<EpgEntry> = guide.guideEntries(channel)
@@ -1917,6 +2133,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // A ver esta gravação: sai dela primeiro (volta ao direto do canal a dar).
         val file = recordings.files.videoFile(id).toURI().toString()
         if (playback.catchup.value?.recording == file) playback.exitCatchup()
+        c.recordingResume.clear(file)
         recordings.delete(id)
         showToast(I18n.s.recordingDeleted)
     }
@@ -1933,6 +2150,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** O espaço livre onde ficam as gravações. */
     fun recordingFreeBytes(): Long = recordings.freeBytes()
+
+    /** Onde se pode gravar (no aparelho ou num disco USB): a chave e "nome · espaço livre". */
+    fun recordingVolumes(): List<Pair<String, String>> = recordings.storage.volumes().map { v ->
+        val name = v.label ?: if (v.removable) I18n.s.storageUsb else I18n.s.storageThisDevice
+        v.key to "$name · ${I18n.s.recordingsFree(cc.slokker.itv.ui.player.sizeLabel(v.freeBytes))}"
+    }
+
+    /** O sítio onde vão as gravações novas (o escolhido, se estiver ligado). */
+    fun recordingVolume(): String {
+        val volumes = recordings.storage.volumes()
+        return (volumes.firstOrNull { it.key == recordings.storage.chosen } ?: volumes.first()).key
+    }
+
+    fun setRecordingVolume(key: String) {
+        recordings.storage.chosen = key
+    }
 
     /** O logótipo que a app mostra para [channel] (o escolhido/do guia, ou o da lista). */
     private fun logoOf(channel: Channel): String? = channelLogos.value[channel.key] ?: channel.logo
@@ -2010,6 +2243,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** O player diz onde vai numa gravação: guarda-se para continuar daí (ver playRecording). */
+    fun rememberRecordingPosition(recording: String, positionMs: Long) = c.recordingResume.set(recording, positionMs)
+
     /** Vê uma gravação do disco no player (com a barra e os saltos do catch-up; sem ligação ao fornecedor). */
     fun playRecording(info: RecordingInfo) {
         val content = content.value
@@ -2024,7 +2260,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         _screen.value = Screen.Player
         val end = if (info.recording) System.currentTimeMillis() else info.fileEndMs
-        playback.startRecording(Catchup(channel, info.title, info.fileStartMs, end.coerceAtLeast(info.fileStartMs + 1), 0L, recording = file.toURI().toString()))
+        val uri = file.toURI().toString()
+        // Continua onde se ficou da outra vez (ver RecordingResumeRules).
+        val from = RecordingResumeRules.startAt(c.recordingResume.get(uri), end - info.fileStartMs)
+        playback.startRecording(Catchup(channel, info.title, info.fileStartMs, end.coerceAtLeast(info.fileStartMs + 1), from, recording = uri))
     }
 
     // ---- Segundo canal -------------------------------------------------------------------------
@@ -2625,6 +2864,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val TAG = "GoatTV"
+        /** Sem nada por que esperar (sem sessão, a arrancar): volta a ver de tanto em tanto. */
+        const val LIVE_IDLE_MS = 5_000L
         /** O registo da lista de reserva (vai no relatório: só nomes de canais e de listas). */
         const val TAG_BACKUP = "GoatTV.Backup"
         const val BACKUP_LOAD_MS = 20_000L

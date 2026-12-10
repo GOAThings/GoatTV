@@ -57,6 +57,12 @@ struct SettingsPanel: View {
         case extraEpg(String)
         /// O nome do canal a ver (vazio volta ao da lista).
         case channelName
+        /// As várias listas de favoritos: ligar, as listas e juntar uma.
+        case favoriteLists
+        /// Uma lista de favoritos: mudar o nome ou apagar.
+        case favoriteListOptions(String)
+        /// O nome de uma lista de favoritos.
+        case favoriteListName(String)
         /// A lista de reserva de uma lista (nenhuma, ou outra das listas).
         case backupPlaylist(String)
         /// Automático ou manual (só os canais escolhidos à mão), por lista.
@@ -378,6 +384,12 @@ struct SettingsPanel: View {
         case .backupChannelPick(let id, let key):
             if let channel = model.backupReview(id)?.main.byKey[key] {
                 BackupChannelPanel(channel: channel, mainId: id, onTry: nil, embedded: true)
+            }
+        case .favoriteListName(let id):
+            if let list = model.favoriteLists.first(where: { $0.id == id }) {
+                textPage(placeholder: list.name, hint: "", initial: list.name) { value in
+                    model.renameFavoriteList(id, to: value)
+                }
             }
         case .channelName:
             if let channel = model.current {
@@ -704,6 +716,9 @@ struct SettingsPanel: View {
         case .channelsOrder(let g): return model.allGroups.first { $0.id == g }?.name ?? s.t("Reorder channels", "Reordenar canais")
         case .extraEpg: return s.t("Extra guide", "Guia extra")
         case .channelName: return s.r("channel_rename")
+        case .favoriteLists: return s.r("favorite_lists")
+        case .favoriteListOptions(let id): return model.favoriteLists.first { $0.id == id }?.name ?? s.r("favorite_lists")
+        case .favoriteListName: return s.r("favorite_list_rename")
         case .backupPlaylist: return s.r("backup_playlist")
         case .backupMode: return s.r("backup_mode")
         case .backupChannels: return s.r("backup_channels")
@@ -785,13 +800,19 @@ struct SettingsPanel: View {
             guard let channel = model.current else { return [] }
             let player = model.player
             var list: [Item] = [
-                .toggle("fav", s.t("Favourite", "Favorito"), model.isFavorite(channel), subtitle: channel.name) { _ in model.toggleFavorite(channel) },
+                .toggle("fav", s.t("Favourite", "Favorito"), model.isFavorite(channel), subtitle: channel.name) { _ in model.toggleMainFavorite(channel) },
                 .nav("audio", s.t("Audio", "Áudio"), value: trackName(player.audioTracks, player.currentAudio), to: .audio),
                 .nav("name", s.r("channel_rename"), value: channel.name, subtitle: s.r("channel_name_sub"), to: .channelName),
                 .nav("subs", s.t("Subtitles", "Legendas"), value: trackName(player.subtitleTracks, player.currentSubtitle), to: .subtitles),
                 pickItem("aspect"),
                 .nav("info", s.t("Stream info", "Informação do stream"), subtitle: s.r("stats_info_sub"), to: .streamInfo),
             ]
+            // Com várias listas de favoritos, uma linha por lista logo a seguir ao Favorito (aqui marca-se, não se pergunta).
+            if prefs.favoriteListsOn {
+                list.insert(contentsOf: model.favoriteLists.map { l in
+                    Item.toggle("favl:" + l.id, l.name, l.keys.contains(channel.key), subtitle: channel.name) { _ in model.toggleInFavoriteList(channel, l.id) }
+                }, at: 1)
+            }
             // O teletexto do canal (só quando o tem, e não só legendas): abre por cima do vídeo, as Definições fecham.
             if player.teletextPages?.available == true {
                 list.append(.action("teletext", s.r("teletext")) { model.teletextRequest += 1 })
@@ -949,6 +970,8 @@ struct SettingsPanel: View {
                 .toggle("show_logos", s.t("Channel logos", "Logos dos canais"), prefs.showLogos) { model.setPref("show_logos", .bool($0)) },
                 .nav("logo_source", s.t("Logo source", "Origem dos logótipos"), value: logoSourceLabel(prefs.logoSource), to: .logoSource),
                 pickItem("sort"),
+                .nav(FavoriteLists.onKey, s.r("favorite_lists"), value: s.r(prefs.favoriteListsOn ? "on" : "off"),
+                     subtitle: s.r("favorite_lists_sub"), to: .favoriteLists),
                 .header("hpanels", s.r("section_panels_colour")),
                 .nav("panel_style", s.r("panel_style"), value: s.r(prefs.panelStyle == Prefs.PanelLook.shadow ? "panel_style_shadow"
                          : prefs.panelStyle == Prefs.PanelLook.solid ? "panel_style_solid" : "panel_style_glass"), to: .theme),
@@ -1176,6 +1199,10 @@ struct SettingsPanel: View {
                     onClose()
                 })
             }
+            // A assinatura da conta Xtream (só da lista aberta: é a que tem a conta lida).
+            if isCurrent, let until = s.subscription(of: model.content?.account) {
+                list.append(.info("sub", s.r("subscription"), until))
+            }
             if prefs.proLineup != nil {
                 list.append(.toggle("pro_use", s.r("pro_use_list"), !prefs.proSkip.contains(id), subtitle: s.r("pro_use_list_sub")) {
                     model.setProMember(id, $0)
@@ -1369,7 +1396,6 @@ struct SettingsPanel: View {
                 .info("goattv", "GoatTV", "GPL-3.0"),
                 .info("vlc", "VLC (TVVLCKit)", "LGPL-2.1"),
                 // O motor experimental (Definições → Player) e o que ele traz.
-                .info("aether", "AetherEngine", "LGPL-3.0"),
                 .info("ffmpeg", "FFmpeg (FFmpegBuild)", "LGPL-2.1"),
                 .info("dovi", "libdovi", "MIT"),
             ]
@@ -1474,8 +1500,41 @@ struct SettingsPanel: View {
             })
             return list
 
+        // Várias listas de favoritos (desligado por defeito): ligar e, ligado, as listas da lista aberta.
+        case .favoriteLists:
+            var list: [Item] = [
+                .toggle(FavoriteLists.onKey, s.r("favorite_lists"), prefs.favoriteListsOn, subtitle: s.r("favorite_lists_sub")) {
+                    model.setPref(FavoriteLists.onKey, .bool($0))
+                },
+            ]
+            guard prefs.favoriteListsOn, let playlist = model.content?.playlist else { return list }
+            let lists = model.favoriteLists
+            if !lists.isEmpty { list.append(.header("h", playlist.name)) }
+            for l in lists {
+                list.append(.nav("l:" + l.id, l.name, value: "\(l.keys.count)", to: .favoriteListOptions(l.id)))
+            }
+            if lists.count < FavoriteLists.maxLists {
+                list.append(.action("new", s.r("favorite_list_new"), subtitle: s.r("favorite_list_new_sub")) { model.addFavoriteList() })
+            }
+            return list
+
+        case .favoriteListOptions(let id):
+            guard let l = model.favoriteLists.first(where: { $0.id == id }) else { return [] }
+            return [
+                .nav("rename", s.r("favorite_list_rename"), value: l.name, to: .favoriteListName(id)),
+                .action("delete", confirm == "delete" ? s.r("press_again_to_confirm") : s.r("favorite_list_delete"), subtitle: s.r("favorite_list_delete_sub")) {
+                    if confirm == "delete" {
+                        confirm = nil
+                        model.removeFavoriteList(id)
+                        back()
+                    } else {
+                        confirm = "delete"
+                    }
+                },
+            ]
+
         case .settingsGate, .parentalGate, .signOutGate, .newPin, .userAgent, .extraEpg, .channelName, .epgSearchOther, .groupsOrder, .channelsOrder, .formField, .report,
-             .backupChannels, .backupChannelPick:
+             .backupChannels, .backupChannelPick, .favoriteListName:
             return []
         }
     }

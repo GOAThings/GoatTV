@@ -344,10 +344,7 @@
     <string name="buffer_large">Grande (réseau instable)</string>
     <string name="engine">Lecteur</string>
     <string name="engine_exo">ExoPlayer (recommandé)</string>
-    <string name="engine_vlc">VLC (ouvre plus de formats)</string>
     <string name="engine_goatcore">GoatCore (expérimental)</string>
-    <string name="engine_aether">AetherEngine (expérimental)</string>
-    <string name="using_vlc">Cette chaîne est lue avec VLC</string>
     <string name="decoder">Décodeur vidéo</string>
     <string name="deinterlace">Désentrelacement</string>
     <string name="deinterlace_sub">Pour les chaînes 576i et 1080i, quand le décodeur ne le fait pas déjà</string>
@@ -734,8 +731,6 @@
     <string name="net_gaps_sub">La connexion est assez rapide, mais le serveur arrête d’envoyer de temps en temps. Un tampon plus grand absorbe les coupures.</string>
     <string name="net_slow_reply">Le serveur met du temps à répondre</string>
     <string name="net_slow_reply_sub">Il met %1$s s à commencer à envoyer, les chaînes mettent donc plus de temps à s’ouvrir.</string>
-    <string name="net_vlc">Uniquement avec le lecteur GoatTV</string>
-    <string name="net_vlc_sub">Avec le lecteur VLC (Réglages → Lecture), la connexion ne peut pas être mesurée.</string>
     <string name="net_bar_getting">Reçoit %1$s Mbit/s</string>
     <string name="net_bar_needs">Besoin : %1$s</string>
     <string name="net_speed">Débit du serveur</string>
@@ -1073,4 +1068,24 @@
     <string name="side_locked_again">Les groupes verrouillés le sont à nouveau</string>
     <string name="side_open_group">Ouvrir un groupe</string>
     <string name="side_one_quality">Cette chaîne n\'a qu\'une seule qualité</string>
+    <string name="subscription">Abonnement</string>
+    <string name="subscription_until">Jusqu\'au %1$s</string>
+    <string name="subscription_trial_until">Essai jusqu\'au %1$s</string>
+    <string name="subscription_ends">%1$s : l\'abonnement se termine le %2$s</string>
+    <string name="recording_location">Emplacement des enregistrements</string>
+    <string name="recording_location_sub">Où les nouveaux enregistrements sont stockés. Ceux déjà enregistrés ailleurs restent dans la liste.</string>
+    <string name="storage_this_device">Cet appareil</string>
+    <string name="storage_usb">Clé ou disque USB</string>
+    <string name="voice_search">Recherche vocale</string>
+    <string name="favorite_lists">Listes de favoris</string>
+    <string name="favorite_lists_sub">Gardez plusieurs listes de favoris. L’étoile demande dans quelle liste mettre la chaîne.</string>
+    <string name="favorite_list_new">Nouvelle liste</string>
+    <string name="favorite_list_new_sub">Renommez-la plus tard dans les Réglages</string>
+    <string name="favorite_list_base">Liste</string>
+    <string name="favorite_list_rename">Renommer</string>
+    <string name="favorite_list_delete">Supprimer la liste</string>
+    <string name="favorite_list_delete_sub">Supprime seulement cette liste, pas les chaînes</string>
+    <string name="favorite_list_add_to">Ajouter %1$s à…</string>
+    <string name="favorite_list_added">★ %1$s ajoutée à %2$s</string>
+    <string name="favorite_list_removed">%1$s retirée de %2$s</string>
 </resources>

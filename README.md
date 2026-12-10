@@ -51,7 +51,7 @@ Once installed, the app finds new versions by itself (Settings → Update).
 
 Latest version: https://github.com/GOAThings/GoatTV/releases/latest/download/GoatTV.ipa
 
-The IPA is unsigned: sign it with your own certificate and sideload it (tvOS 17 or newer). The app tells you
+The IPA is unsigned: sign it with your own certificate and sideload it (tvOS 18 or newer). The app tells you
 when a newer version is out (Settings → Update), but you install it the same way again.
 
 Both apps share the same GOAT account, playlists, favourites and settings.
@@ -75,9 +75,8 @@ The license covers the code only. The names "GOAT" and "GoatTV" and their logos 
 forks must use their own name and artwork.
 
 Third-party: [Adwaita Sans](third_party/adwaita-sans-OFL.txt) (SIL Open Font License 1.1). The Apple TV app also
-uses [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL 2.1). The Apple apps' experimental engine is
-[AetherEngine](https://github.com/superuser404notfound/AetherEngine) (LGPL 3.0 with an App Store exception), with FFmpeg
-(LGPL 2.1) and libdovi (MIT): see [third_party/aetherengine-NOTICE.txt](third_party/aetherengine-NOTICE.txt).
+uses [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL 2.1). The Apple apps also bundle
+FFmpeg (LGPL 2.1) for software video decoding: see [third_party/ffmpegbuild-NOTICE.txt](third_party/ffmpegbuild-NOTICE.txt).
 The Android app's AI upscaling uses the FSRCNNX_x2_8-0-4-1 network by igv
 ([FSRCNN-TensorFlow](https://github.com/igv/FSRCNN-TensorFlow), release 1.1, commit 1aa11ab), LGPL 3.0: see
 [third_party/fsrcnnx-LGPL-3.0.txt](third_party/fsrcnnx-LGPL-3.0.txt) and the notice in

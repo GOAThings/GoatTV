@@ -1,0 +1,13 @@
+FFmpeg in the Apple TV and iPhone apps
+======================================
+
+The Apple TV and iPhone apps decode the video that the device cannot (MPEG-2 and others) with
+FFmpeg, in GoatTV/Player/SoftwareVideo.swift.
+
+FFmpegBuild 3.14.0
+  https://github.com/superuser404notfound/FFmpegBuild
+  FFmpeg (libavcodec, libavformat, libavutil, libswresample, libswscale, libavfilter):
+  LGPL-2.1-or-later, embedded as dynamic frameworks (AetherLib*.framework).
+  dav1d: BSD-2-Clause. zimg: WTFPL. libzvbi: LGPL-2.0-or-later.
+  The licence texts are in FFmpegBuild's LICENSES/ folder; the FFmpeg source is linked from
+  FFmpegBuild's README.

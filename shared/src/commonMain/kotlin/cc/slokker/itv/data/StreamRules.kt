@@ -15,6 +15,8 @@ object StreamRules {
     fun xtreamFormats(preferred: String?, allowed: Set<String>): List<String> =
         order(preferred).let { o -> o.filter { it in allowed }.ifEmpty { o } }
 
+    private val FILE_EXTENSIONS = listOf(".mp4", ".m4v", ".mov", ".mkv", ".webm", ".flv", ".avi")
+
     /**
      * M3U: o URL do canal e o mesmo com a outra extensão (.m3u8 ⇄ .ts); sem extensão, o mesmo URL primeiro como HLS
      * (o mais comum em M3U), a não ser que se prefira TS.
@@ -29,7 +31,9 @@ object StreamRules {
                 listOf(StreamCandidate(url, StreamFormat.HLS), StreamCandidate(swap(".m3u8", ".ts"), StreamFormat.TS))
             path.endsWith(".ts", ignoreCase = true) ->
                 listOf(StreamCandidate(url, StreamFormat.TS), StreamCandidate(swap(".ts", ".m3u8"), StreamFormat.HLS))
-            preferred == StreamFormat.TS -> listOf(StreamCandidate(url, StreamFormat.TS), StreamCandidate(url, StreamFormat.HLS))
+            // Um ficheiro de vídeo (.mp4, .mkv…): lê-se direto, sem tentar primeiro como lista HLS.
+            preferred == StreamFormat.TS || FILE_EXTENSIONS.any { path.endsWith(it, ignoreCase = true) } ->
+                listOf(StreamCandidate(url, StreamFormat.TS), StreamCandidate(url, StreamFormat.HLS))
             else -> listOf(StreamCandidate(url, StreamFormat.HLS), StreamCandidate(url, StreamFormat.TS))
         }
     }

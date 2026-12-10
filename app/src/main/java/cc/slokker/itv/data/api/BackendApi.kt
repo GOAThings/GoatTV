@@ -59,6 +59,13 @@ interface BackendApi {
     suspend fun config(@Header("If-None-Match") etag: String? = null): Response<ConfigResponse>
 
     /**
+     * Espera até a config mudar: 200 `{"etag"}` (o ETag que a próxima [config] dá) ou 204 aos 55 s. Vai pelo
+     * `AppContainer.backendWait` (tempo de leitura de 70 s). Ver LiveWait.
+     */
+    @GET("api/goattv/wait")
+    suspend fun configWait(@Query("etag") etag: String): Response<ConfigWaitResponse>
+
+    /**
      * O índice de grupos e canais de uma lista, em gzip (ver ChannelIndex), para o site a poder organizar.
      * Responde `{hash, groups, channels, received_at}`.
      */
@@ -230,3 +237,6 @@ data class EpgMappingRequest(
     @SerializedName("channel_id") val channelId: String,
     @SerializedName("channel_name") val channelName: String,
 )
+
+/** A resposta de `GET /api/goattv/wait` com 200: o ETag que a próxima `/config` vai dar. */
+data class ConfigWaitResponse(val etag: String? = null)

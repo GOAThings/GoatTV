@@ -11,8 +11,11 @@ class StreamDemuxer(private val listener: TsListener) {
     private var mp4: Mp4Demuxer? = null
     private var raw: RawAudioDemuxer? = null
 
-    /** Porque é que o stream não se toca (um fMP4 cifrado…), ou null. */
-    val unsupported: String? get() = mp4?.unsupported
+    /** Um contentor que este demuxer não lê (Matroska, FLV), visto nos primeiros bytes. */
+    private var container: String? = null
+
+    /** Porque é que o stream não se toca (um fMP4 cifrado, um MP4 inteiro, Matroska…), ou null. */
+    val unsupported: String? get() = container ?: mp4?.unsupported
 
     /** É um MP4 (já se sabe quando houver 8 bytes)? */
     val isMp4: Boolean get() = mp4 != null
@@ -21,6 +24,7 @@ class StreamDemuxer(private val listener: TsListener) {
     val replayedPackets: Int get() = ts?.replayedPackets ?: 0
 
     fun feed(data: ByteArray, off: Int, len: Int) {
+        if (container != null) return
         ts?.let { it.feed(data, off, len); return }
         mp4?.let { it.feed(data, off, len); return }
         raw?.let { it.feed(data, off, len); return }
@@ -36,6 +40,10 @@ class StreamDemuxer(private val listener: TsListener) {
         val bytes = head
         head = ByteArray(0)
         if (bytes.isEmpty()) return
+        otherContainer(bytes)?.let {
+            container = it
+            return
+        }
         if (Mp4Demuxer.looksLike(bytes, bytes.size)) {
             mp4 = Mp4Demuxer(listener).also { it.feed(bytes, 0, bytes.size) }
         } else if (RawAudioDemuxer.looksLike(bytes, bytes.size) && !hasTsSync(bytes)) {
@@ -43,6 +51,13 @@ class StreamDemuxer(private val listener: TsListener) {
         } else {
             ts = TsDemuxer(listener).also { it.feed(bytes, 0, bytes.size) }
         }
+    }
+
+    /** Matroska/WebM (o EBML) ou FLV: contentores que outro motor lê. */
+    private fun otherContainer(d: ByteArray): String? = when {
+        d.size >= 4 && d[0] == 0x1A.toByte() && d[1] == 0x45.toByte() && d[2] == 0xDF.toByte() && d[3] == 0xA3.toByte() -> "Matroska/WebM"
+        d.size >= 4 && d[0] == 0x46.toByte() && d[1] == 0x4C.toByte() && d[2] == 0x56.toByte() && d[3] == 0x01.toByte() -> "FLV"
+        else -> null
     }
 
     /** Há quatro 0x47 seguidos à distância de um pacote, a começar algures no primeiro: é um TS. */

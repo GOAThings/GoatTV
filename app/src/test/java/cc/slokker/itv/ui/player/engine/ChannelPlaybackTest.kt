@@ -27,7 +27,7 @@ import org.junit.Test
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
 
-/** As tentativas, o fallback ts ⇄ m3u8, voltar a ligar, o catch-up e o VLC, sem player nem rede. */
+/** As tentativas, o fallback ts ⇄ m3u8, voltar a ligar, o catch-up e o ExoPlayer de reserva, sem player nem rede. */
 class ChannelPlaybackTest {
     /** Relógio de mentira: as esperas só acabam com [advance]. */
     private class FakeTime {
@@ -55,12 +55,12 @@ class ChannelPlaybackTest {
     }
 
     /** Um player de mentira: regista o que se abriu e por que ordem. */
-    private class FakeEngine(override val isVlc: Boolean = false) : StreamEngine {
+    private class FakeEngine(override val isExo: Boolean = false) : StreamEngine {
         val log = mutableListOf<String>()
         val opened = mutableListOf<StreamCandidate>()
         var lastOptions: OpenOptions? = null
         override val player: Player? = null
-        override val supportsRing get() = !isVlc
+        override val supportsRing get() = true
         override var idle = true
         override var positionMs = 0L
         override fun open(candidate: StreamCandidate, channel: Channel, options: OpenOptions) {
@@ -104,11 +104,9 @@ class ChannelPlaybackTest {
         val learned = mutableListOf<String>()
         val seeks = mutableListOf<Long>()
         var exits = 0
-        var vlcToasts = 0
         override fun onFormatWorked(format: String) { learned += format }
         override fun exitCatchup() { exits++ }
         override fun seekCatchup(positionMs: Long) { seeks += positionMs }
-        override fun onVlcFallback() { vlcToasts++ }
         override var appLanguage: String? = "pt"
         override suspend fun explain(error: PlaybackException, request: PlaybackRequest, format: String?) = ErrorInfo("explicado")
         override fun programmeStartAt(channel: Channel, wallMs: Long): Long? = null
@@ -474,41 +472,31 @@ class ChannelPlaybackTest {
     }
 
     @Test
-    fun erroDeDescodificadorPassaParaOVlc() {
+    fun erroDeDescodificadorPassaParaOExoPlayer() {
         val p = playback()
         p.tuneNow(live())
         p.onError(engine, error(PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED))
-        assertEquals("k1", p.vlcFor)
-        assertEquals(1, host.vlcToasts)
-        assertEquals(Prefs.Engine.VLC, p.engineFor("k1", Prefs.Engine.EXO))
-        assertEquals(Prefs.Engine.EXO, p.engineFor("outro", Prefs.Engine.EXO))
-        // Não abriu o outro formato: o canal volta a abrir com o VLC (player novo).
+        assertEquals("k1", p.exoFor)
+        assertEquals(Prefs.Engine.EXO, p.engineFor("k1", Prefs.Engine.GOATCORE))
+        assertEquals(Prefs.Engine.GOATCORE, p.engineFor("outro", Prefs.Engine.GOATCORE))
+        // Não abriu o outro formato: o canal volta a abrir com o ExoPlayer (player novo).
         assertEquals(1, engine.opened.size)
-        val vlc = FakeEngine(isVlc = true)
-        p.attach(vlc)
+        val exo = FakeEngine(isExo = true)
+        p.attach(exo)
         p.detach(engine)
         p.tuneNow(live())
-        assertEquals(listOf(ts), vlc.opened)
-        // No VLC, um erro destes já não muda de player: segue para o outro formato.
-        p.onError(vlc, error(PlaybackException.ERROR_CODE_DECODING_FAILED))
-        assertEquals(listOf(ts, hls), vlc.opened)
-        assertEquals(1, host.vlcToasts)
+        assertEquals(listOf(ts), exo.opened)
+        // No ExoPlayer, um erro destes já não muda de player: segue para o outro formato.
+        p.onError(exo, error(PlaybackException.ERROR_CODE_DECODING_FAILED))
+        assertEquals(listOf(ts, hls), exo.opened)
     }
 
     @Test
-    fun faixasQueNaoSeDescodificamPassamParaOVlc() {
-        val p = playback()
-        p.tuneNow(live())
-        p.onUndecodable(engine)
-        assertEquals("k1", p.vlcFor)
-    }
-
-    @Test
-    fun outrosErrosNaoPassamParaOVlc() {
+    fun outrosErrosNaoPassamParaOExoPlayer() {
         val p = playback()
         p.tuneNow(live())
         p.onError(engine, ioError)
-        assertNull(p.vlcFor)
+        assertNull(p.exoFor)
         // O conjunto é o da TV: 4006 (recursos do descodificador recuperados) não conta.
         assertFalse(isDecoderError(4006))
         assertTrue(isDecoderError(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED))
@@ -549,7 +537,7 @@ class ChannelPlaybackTest {
         p.onState(engine, Player.STATE_READY)
         assertEquals(listOf(StreamFormat.HLS), host.learned)
         p.onError(engine, error(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED))
-        assertEquals("k1", p.vlcFor)
+        assertEquals("k1", p.exoFor)
     }
 
     @Test
@@ -563,9 +551,9 @@ class ChannelPlaybackTest {
             time.advance(3_000)
         }
         assertEquals(11, engine.opened.size)
-        // Sem VLC nem formato guardado.
+        // Sem mudar de motor nem formato guardado.
         p.onError(engine, error(PlaybackException.ERROR_CODE_DECODING_FAILED))
-        assertNull(p.vlcFor)
+        assertNull(p.exoFor)
         p.onState(engine, Player.STATE_READY)
         assertTrue(host.learned.isEmpty())
     }
@@ -775,9 +763,6 @@ class ChannelPlaybackTest {
         p.onTracksChanged(engine)
         p.onTracksChanged(engine)
         assertEquals(listOf(TrackWish(audioLanguage = "en", textLanguage = "pt", surround = true)), engine.wishes)
-        // O VLC escolhe as línguas sozinho ao abrir: vão nas opções.
-        assertEquals("en", engine.lastOptions?.audioLanguage)
-        assertEquals("pt", engine.lastOptions?.textLanguage)
     }
 
     @Test
@@ -786,7 +771,6 @@ class ChannelPlaybackTest {
         p.tuneNow(live())
         p.onTracksChanged(engine)
         assertEquals(TrackWish(audioLanguage = "pt", textLanguage = null, surround = false), engine.wishes.single())
-        assertNull(engine.lastOptions?.textLanguage)
     }
 
     @Test
@@ -813,13 +797,10 @@ class ChannelPlaybackTest {
         // sem a língua das definições), as legendas voltam a decidir-se.
         val cu = Catchup(channel, "Programa", 0L, 3_600_000L)
         p.tuneNow(PlaybackRequest(channel, cu, 0L, listOf(ts)))
-        assertNull(engine.lastOptions?.audioLanguage)
-        assertEquals("pt", engine.lastOptions?.textLanguage)
         p.onTracksChanged(engine)
         assertEquals(TrackWish("en", "pt", surround = false, audio = true, text = true, audioMemo = "pt;;;0;0"), engine.wishes.last())
         // Outro canal: volta a valer a definição.
         p.tuneNow(PlaybackRequest(channel.copy(key = "k2"), null, 0L, listOf(hls)))
-        assertEquals("en", engine.lastOptions?.audioLanguage)
         p.onTracksChanged(engine)
         assertEquals(TrackWish("en", "pt", surround = false), engine.wishes.last())
     }
@@ -874,7 +855,6 @@ class ChannelPlaybackTest {
         assertEquals(emptyMap<String, String>(), host.memory)
         // Já não é uma escolha à mão: ao reabrir o canal, as línguas voltam a decidir.
         p.tuneNow(PlaybackRequest(channel, Catchup(channel, "Programa", 0L, 3_600_000L), 0L, listOf(ts)))
-        assertEquals("en", engine.lastOptions?.audioLanguage)
         p.onTracksChanged(engine)
         assertEquals(TrackWish("en", "pt", surround = false), engine.wishes.last())
     }

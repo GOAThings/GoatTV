@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.mobile
 
+import cc.slokker.itv.data.FavoriteLists
 import cc.slokker.itv.data.GroupCountries
 import cc.slokker.itv.data.ProContent
 import cc.slokker.itv.data.ProLineup
@@ -139,6 +140,8 @@ fun MobileMenu(vm: AppViewModel) {
     }
     picking?.let { p -> return PickPage(p) { picking = null } }
     if (managingGroups) return GroupsPage(vm) { managingGroups = false }
+    var managingFavoriteLists by remember { mutableStateOf(false) }
+    if (managingFavoriteLists) return FavoriteListsPage(vm) { managingFavoriteLists = false }
     var pickingCountry by remember { mutableStateOf<Boolean?>(null) }
     var confirmingEpgReset by remember { mutableStateOf(false) }
     val epgMappings by vm.epgMappings.collectAsStateWithLifecycle()
@@ -147,6 +150,7 @@ fun MobileMenu(vm: AppViewModel) {
         return UserAgentPage(prefs.userAgent, onSave = { vm.setPref(Prefs.Key.USER_AGENT, it.trim().ifEmpty { null }) }) { editingAgent = false }
     }
     val open: (Picking) -> Unit = { picking = it }
+    var recordingVolume by remember { mutableStateOf(vm.recordingVolume()) }
     val values = SettingValues(prefs, format)
     fun label(setting: Setting.Choice) = setting.label(s, values, phone = true)
     val context = LocalContext.current
@@ -237,6 +241,14 @@ fun MobileMenu(vm: AppViewModel) {
                             MenuRow(s.pictureReset, null) { vm.setPrefs(Prefs.Picture.KEYS.associateWith { 0 }) }
                             true
                         }
+                        // Onde gravar (no aparelho ou num disco USB): é deste aparelho, não vai para a conta.
+                        SettingsCatalog.RECORD_STORAGE -> {
+                            val volumes = vm.recordingVolumes()
+                            MenuRow(s.recordingLocation, volumes.firstOrNull { it.first == recordingVolume }?.second, chevron = true) {
+                                open(Picking(s.recordingLocation, volumes, recordingVolume) { v -> (v as? String)?.let { vm.setRecordingVolume(it); recordingVolume = it } })
+                            }
+                            true
+                        }
                         else -> false
                     }
                 }
@@ -251,6 +263,10 @@ fun MobileMenu(vm: AppViewModel) {
                         }
                         SettingsCatalog.VISIBLE_GROUPS -> {
                             MenuRow(s.visibleGroups, null, chevron = true) { managingGroups = true }
+                            true
+                        }
+                        SettingsCatalog.FAVORITE_LISTS -> {
+                            MenuRow(s.favoriteLists, if (prefs.favoriteListsOn) s.on else s.off, chevron = true, subtitle = s.favoriteListsSub) { managingFavoriteLists = true }
                             true
                         }
                         else -> false
@@ -362,6 +378,7 @@ private fun PlaylistPage(vm: AppViewModel, playlist: Playlist, onEdit: () -> Uni
     BackHandler(onBack = onClose)
     SubPage(playlist.name, onClose) {
         if (!isCurrent) MenuRow(s.usePlaylist, null) { vm.switchPlaylist(playlist, leavePro = true); onClose() }
+        if (isCurrent) s.subscriptionOf(content?.account)?.let { MenuRow(s.subscription, it) {} }
         // Modo TV Pro: esta lista entra (ou não) na lista única.
         if (prefs.proLineup != null) ToggleRow(s.proUseList, playlist.id !in prefs.proSkip, s.proUseListSub) { vm.setProMember(playlist.id, it) }
         MenuRow(s.reloadChannels, null) {
@@ -508,6 +525,48 @@ private fun UserAgentPage(initial: String, onSave: (String) -> Unit, onClose: ()
             onSave(text)
             onClose()
         }
+    }
+}
+
+/** Várias listas de favoritos: ligar e, ligado, as listas da lista aberta (mudar o nome, apagar) e juntar uma. */
+@Composable
+private fun FavoriteListsPage(vm: AppViewModel, onClose: () -> Unit) {
+    val s = LocalStrings.current
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
+    val content by vm.content.collectAsStateWithLifecycle()
+    // A lista aberta (o nome a escrever) e a que está à espera do segundo toque para apagar.
+    var editing by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var confirmDelete by remember { mutableStateOf<String?>(null) }
+    BackHandler(onBack = { if (editing != null) editing = null else onClose() })
+    SubPage(s.favoriteLists, onClose) {
+        ToggleRow(s.favoriteLists, prefs.favoriteListsOn, s.favoriteListsSub) { vm.setPref(Prefs.Key.FAVORITE_LISTS_ON, it) }
+        if (!prefs.favoriteListsOn || content == null) return@SubPage
+        val lists = remember(prefs, content) { vm.favoriteLists() }
+        lists.forEach { l ->
+            val open = editing
+            if (open?.first == l.id) {
+                Field(s.favoriteListRename, open.second, Modifier.padding(horizontal = 12.dp).padding(vertical = 8.dp)) { editing = l.id to it }
+                MenuRow(s.save, null) {
+                    vm.renameFavoriteList(l.id, open.second)
+                    editing = null
+                }
+                MenuRow(if (confirmDelete == l.id) s.pressAgainToConfirm else s.favoriteListDelete, null, subtitle = s.favoriteListDeleteSub) {
+                    if (confirmDelete == l.id) {
+                        vm.removeFavoriteList(l.id)
+                        confirmDelete = null
+                        editing = null
+                    } else {
+                        confirmDelete = l.id
+                    }
+                }
+            } else {
+                MenuRow(l.name, l.keys.size.toString(), chevron = true) {
+                    confirmDelete = null
+                    editing = l.id to l.name
+                }
+            }
+        }
+        if (lists.size < FavoriteLists.MAX_LISTS) MenuRow(s.favoriteListNew, null, subtitle = s.favoriteListNewSub) { vm.addFavoriteList() }
     }
 }
 

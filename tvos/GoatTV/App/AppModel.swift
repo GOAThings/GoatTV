@@ -43,6 +43,8 @@ final class AppModel {
     private(set) var content: PlaylistContent?
     private(set) var prefs = Prefs()
     private(set) var favorites: [String: [String]] = [:]
+    /// O canal à espera de se escolher a lista de favoritos ("Juntar a…", com várias listas ligadas); nil fechada.
+    var favoritePicker: Channel?
     private(set) var recents: [String: [String]] = [:]
     private(set) var unlocked: Set<String> = []
     private(set) var email: String?
@@ -565,6 +567,7 @@ final class AppModel {
 
     func start() {
         guard screen == .starting else { return }
+        startLiveConfig()
         #if DEBUG
         // Testes de interface (UITests/): começa sem conta, só com a lista de demonstração servida pelo runner.
         if let url = UserDefaults.standard.string(forKey: "UITestPlaylist") {
@@ -652,6 +655,12 @@ final class AppModel {
             DebugLog.add("Account: token refresh failed: \(error)")
         }
         guard generation == sessionGeneration else { return }
+        await syncConfig()
+    }
+
+    /// Lê a config da conta e reage ao que mudou (listas apagadas, alteradas ou novas; definições, favoritos).
+    private func syncConfig() async {
+        let generation = sessionGeneration
         do {
             // Com uma lista já no ecrã, só se lê a config se mudou (304 quando não).
             guard let config = try await backend.config(ifChanged: content != nil) else {
@@ -667,11 +676,18 @@ final class AppModel {
             let locksBefore = (prefs.pinHash, prefs.lockedGroups)
             apply(config)
             adoptLocalProfile()
+            // Listas que saíram da conta (apagadas no site, ou já não são desta TV): a cópia delas sai também.
+            for gone in playlistsBefore where !playlists.contains(where: { $0.id == gone.id }) {
+                cache.remove("content-\(gone.id)")
+            }
             if locksBefore.0 != prefs.pinHash || locksBefore.1 != prefs.lockedGroups { updateTopShelf() }
+            // A conta ficou sem listas para esta TV: fecha a que está aberta e mostra o aviso de conta sem listas.
             guard let playlist = startPlaylist() else {
+                player.stop()
                 content = nil
                 rawContent = nil
-                player.stop()
+                current = nil
+                clearTopShelf()
                 screen = .noPlaylists
                 return
             }
@@ -691,6 +707,65 @@ final class AppModel {
             guard generation == sessionGeneration else { return }
             DebugLog.add("Account: config failed: \(error)")
             if content == nil { screen = .error(strings.errBackendOffline()) }
+        }
+    }
+
+    // MARK: Mudanças da conta ao vivo
+
+    @ObservationIgnored private var liveTask: Task<Void, Never>?
+
+    /// Com a app à frente: espera por mudanças na conta (`/api/goattv/wait`, ver LiveWait) e relê a config logo que o
+    /// site ou outra TV muda alguma coisa, sem esperar que a pessoa volte à app (como no Android). [stopLiveConfig]
+    /// para (a app foi para segundo plano).
+    func startLiveConfig() {
+        guard liveTask == nil else { return }
+        liveTask = Task { [weak self] in await self?.liveConfigLoop() }
+    }
+
+    func stopLiveConfig() {
+        liveTask?.cancel()
+        liveTask = nil
+    }
+
+    private func liveConfigLoop() async {
+        var failures = 0
+        func pause(_ ms: Int64) async { try? await Task.sleep(for: .milliseconds(ms)) }
+        while !Task.isCancelled {
+            let token = backend.token
+            // Sem conta (só nesta TV), sem sessão, ou a config ainda não foi lida: volta a ver daqui a pouco.
+            guard !isLocal, token != nil, backend.configETag != nil else {
+                await pause(5_000)
+                continue
+            }
+            let etag = backend.configETag
+            let status: Int
+            do {
+                status = try await backend.configWait() ?? 0
+            } catch {
+                status = -1 // sem rede, ou o servidor não respondeu a tempo
+            }
+            if Task.isCancelled { return }
+            if status != 204 { DebugLog.add("Account: wait \(status)") }
+            switch ConfigWaitStep(status: status) {
+            case .changed:
+                failures = 0
+                // A carregar: a config lê-se no fim.
+                if case .loading = screen {} else { await syncConfig() }
+                // A config não se leu agora: o servidor responderia logo outra vez.
+                if backend.configETag == etag { await pause(ConfigWaitStep.retryDelayMs(failures: 1)) }
+            case .again:
+                failures = 0
+            case .stop:
+                // 404: servidor antigo, fica como antes. 401/403: até haver outra sessão.
+                if status == 404 {
+                    liveTask = nil
+                    return
+                }
+                while !Task.isCancelled, backend.token == token { await pause(5_000) }
+            case .retry:
+                failures += 1
+                await pause(ConfigWaitStep.retryDelayMs(failures: failures))
+            }
         }
     }
 
@@ -1401,6 +1476,17 @@ final class AppModel {
         }
     }
 
+    /// As listas cuja assinatura a acabar já se avisou nesta sessão da app (uma vez chega).
+    @ObservationIgnored private var subscriptionWarned = Set<String>()
+
+    /// Na última semana da assinatura (ver SubscriptionRules), avisa uma vez ao abrir a lista.
+    private func warnSubscription(_ content: PlaylistContent) {
+        guard let account = content.account, let ends = account.expiresAtMs,
+              account.endsSoon(nowMs: Int64(Date().timeIntervalSince1970 * 1000)),
+              subscriptionWarned.insert(content.playlist.id).inserted else { return }
+        showToast(strings.r("subscription_ends", content.playlist.name, strings.date(ms: ends)))
+    }
+
     /// Põe a lista no ecrã ([raw], como veio; mostra-se com as opções dela). [resume]: abre o último canal visto (ou o primeiro).
     private func show(_ raw: PlaylistContent, resume: Bool) {
         let options = ContentView.options(prefs, playlistId: raw.playlist.id)
@@ -1422,6 +1508,7 @@ final class AppModel {
         shownOptions = options
         content = loaded
         uploadIndex(raw)
+        warnSubscription(loaded)
         screen = .player
         if !samePlaylist {
             accountGuide = nil
@@ -1596,7 +1683,15 @@ final class AppModel {
 
     private func startCatchup(_ cu: Catchup) {
         defer { updateWatching() }
+        noteRecordingPosition()
+        resumeTask?.cancel()
         if let file = cu.recording {
+            resumeTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(10))
+                    self?.noteRecordingPosition()
+                }
+            }
             // Uma gravação do disco: o ficheiro, já no ponto pedido (sem ligação ao fornecedor).
             catchup = cu
             catchupBase = cu.startMs
@@ -1643,6 +1738,17 @@ final class AppModel {
         }
     }
 
+    /// Onde se ficou em cada gravação (o URI do ficheiro → ms), só neste aparelho (como o RecordingResume do Android).
+    @ObservationIgnored private let recordingResume = UserDefaults(suiteName: "recording_resume") ?? .standard
+    /// A ver uma gravação: guarda onde vai a cada 10 s (além de ao sair dela).
+    @ObservationIgnored private var resumeTask: Task<Void, Never>?
+
+    /// Numa gravação a dar, guarda onde vai (a abrir ainda não se sabe: não guarda nada).
+    private func noteRecordingPosition() {
+        guard let file = catchup?.recording, player.state == .playing, player.positionValid else { return }
+        recordingResume.set(Int(catchupPosition), forKey: file)
+    }
+
     /// Onde vai o catch-up, em ms desde o início do programa.
     var catchupPosition: Int64 {
         guard let catchup else { return 0 }
@@ -1683,6 +1789,8 @@ final class AppModel {
 
     func exitCatchup() {
         guard catchup != nil, let current else { return }
+        noteRecordingPosition()
+        resumeTask?.cancel()
         let wasRecording = catchup?.recording != nil
         catchup = nil
         updateWatching()
@@ -2051,7 +2159,18 @@ final class AppModel {
         return favorites[id]?.contains(channel.key) ?? false
     }
 
+    /// A estrela (o Menu, o manter OK…): com várias listas de favoritos ligadas pergunta primeiro a lista
+    /// ([favoritePicker]); senão junta/tira dos Favoritos.
     func toggleFavorite(_ channel: Channel) {
+        if prefs.favoriteListsOn, content != nil {
+            favoritePicker = channel
+            return
+        }
+        toggleMainFavorite(channel)
+    }
+
+    /// Junta/tira dos Favoritos de sempre (sem perguntar a lista).
+    func toggleMainFavorite(_ channel: Channel) {
         guard let id = content?.playlist.id else { return }
         var list = favorites[id] ?? []
         let added = !list.contains(channel.key)
@@ -2059,6 +2178,56 @@ final class AppModel {
         favorites[id] = list
         showToast(added ? strings.favoriteAdded(channel.name) : strings.favoriteRemoved(channel.name))
         saveFavorites()
+    }
+
+    // MARK: Várias listas de favoritos (Definições → Canais, desligado por defeito)
+
+    /// As listas de favoritos extra da lista aberta (nenhuma com a opção desligada).
+    var favoriteLists: [FavoriteList] { library?.favoriteLists ?? [] }
+
+    func isInFavoriteList(_ channel: Channel, _ listId: String) -> Bool {
+        favoriteLists.first { $0.id == listId }?.keys.contains(channel.key) ?? false
+    }
+
+    private func saveFavoriteLists(_ playlistId: String, _ lists: [FavoriteList]) {
+        var all = prefs.favoriteLists
+        all[playlistId] = lists
+        setPref(FavoriteLists.key, FavoriteLists.json(all))
+    }
+
+    /// Põe ou tira o canal da lista [listId] (com aviso, como os Favoritos).
+    func toggleInFavoriteList(_ channel: Channel, _ listId: String) {
+        guard let id = content?.playlist.id else { return }
+        let lists = prefs.favoriteLists[id] ?? []
+        guard let name = lists.first(where: { $0.id == listId })?.name else { return }
+        let (updated, added) = FavoriteLists.toggle(lists, id: listId, key: channel.key)
+        saveFavoriteLists(id, updated)
+        showToast(added ? strings.r("favorite_list_added", channel.name, name) : strings.r("favorite_list_removed", channel.name, name))
+    }
+
+    /// Uma lista nova ("Lista 2"…), já com [channel] se vier; nil se já há o máximo.
+    @discardableResult
+    func addFavoriteList(with channel: Channel? = nil) -> FavoriteList? {
+        guard let id = content?.playlist.id else { return nil }
+        let lists = prefs.favoriteLists[id] ?? []
+        let listId = FavoriteLists.makeId()
+        var updated = FavoriteLists.add(lists, id: listId, name: FavoriteLists.nextName(lists, base: strings.r("favorite_list_base")))
+        if updated.count == lists.count { return nil }
+        if let channel { updated = FavoriteLists.toggle(updated, id: listId, key: channel.key).lists }
+        saveFavoriteLists(id, updated)
+        let made = updated.first { $0.id == listId }
+        if let channel, let made { showToast(strings.r("favorite_list_added", channel.name, made.name)) }
+        return made
+    }
+
+    func renameFavoriteList(_ listId: String, to name: String) {
+        guard let id = content?.playlist.id else { return }
+        saveFavoriteLists(id, FavoriteLists.rename(prefs.favoriteLists[id] ?? [], id: listId, name: name))
+    }
+
+    func removeFavoriteList(_ listId: String) {
+        guard let id = content?.playlist.id else { return }
+        saveFavoriteLists(id, FavoriteLists.remove(prefs.favoriteLists[id] ?? [], id: listId))
     }
 
     /// Move um favorito [delta] posições (−1 = para cima).
@@ -2687,6 +2856,7 @@ final class AppModel {
     /// A app vai para segundo plano: guarda o canal, para o vídeo (liberta a ligação Xtream), fecha o segundo canal
     /// e devolve a TV ao modo normal.
     func didEnterBackground() {
+        stopLiveConfig()
         // O sistema não deixa gravar em segundo plano: as gravações param aqui (com uns segundos para fechar os ficheiros).
         if !recordings.active.isEmpty {
             let task = UIApplication.shared.beginBackgroundTask(withName: "recordings")
@@ -2742,6 +2912,7 @@ final class AppModel {
 
     /// De volta à app: o canal (ou o catch-up) volta a dar.
     func didBecomeActive() {
+        startLiveConfig()
         recordings.appActive()
         checkForUpdate()
         guard backgrounded else { return }
@@ -3153,6 +3324,7 @@ extension AppModel {
     func deleteRecording(_ id: String) {
         // A ver esta gravação: sai dela primeiro (volta ao direto do canal a dar).
         if catchup?.recording == recordings.files.videoFile(id).absoluteString { exitCatchup() }
+        recordingResume.removeObject(forKey: recordings.files.videoFile(id).absoluteString)
         recordings.delete(id)
         showToast(strings.r("recording_deleted"))
     }
@@ -3252,7 +3424,9 @@ extension AppModel {
         let channel = known
             ?? Channel(uid: -1, key: "rec:\(info.id)", num: 0, name: info.channelName, logo: info.logo, categoryId: "")
         let end = info.recording ? nowMs() : info.fileEndMs
+        // Continua onde se ficou da outra vez (ver RecordingResume).
+        let from = RecordingResume.startAt(savedMs: Int64(recordingResume.integer(forKey: file.absoluteString)), durationMs: end - info.fileStartMs)
         startCatchup(Catchup(channel: channel, title: info.title, startMs: info.fileStartMs, endMs: max(end, info.fileStartMs + 1),
-                             recording: file.absoluteString))
+                             positionMs: from, recording: file.absoluteString))
     }
 }

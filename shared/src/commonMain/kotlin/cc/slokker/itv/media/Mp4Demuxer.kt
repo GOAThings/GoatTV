@@ -19,6 +19,8 @@ class Mp4Demuxer(private val listener: TsListener) {
     private var tracks: Map<Int, Track> = emptyMap()
     private val queued = ArrayList<Queued>()
     private var restarted = false
+    /** Já veio um `moof` (é mesmo um MP4 fragmentado). */
+    private var fragmented = false
 
     /** Porque é que este stream não se toca (faixas cifradas…), ou null. */
     var unsupported: String? = null
@@ -45,6 +47,9 @@ class Mp4Demuxer(private val listener: TsListener) {
                 at = pendingLen
                 break
             }
+            // Um MP4/MOV inteiro (as amostras num `mdat` antes de qualquer `moof`): não é o fMP4 do HLS, que é o que
+            // este demuxer lê. Diz-se já, para outro motor o abrir (sem esperar pelo fim de um `mdat` de centenas de MB).
+            if (!fragmented && type(pending, at + 4) == "mdat") unsupported = unsupported ?: "progressive MP4/MOV (not fragmented)"
             if (pendingLen - at < size) {
                 if (size > MAX_BOX) { at = pendingLen; break }
                 break
@@ -69,7 +74,10 @@ class Mp4Demuxer(private val listener: TsListener) {
     private fun box(type: String, start: Int, body: Int, end: Int) {
         when (type) {
             "moov" -> moov(body, end)
-            "moof" -> moof(pendingAt + start, body, end)
+            "moof" -> {
+                fragmented = true
+                moof(pendingAt + start, body, end)
+            }
             "mdat" -> mdat(pendingAt + body, body, end)
         }
     }

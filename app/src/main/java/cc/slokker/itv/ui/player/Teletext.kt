@@ -231,7 +231,7 @@ internal class TeletextController {
     }
 }
 
-/** O teletexto do motor a dar ([player]); null sem GoatCore (o VLC de recurso não o lê). */
+/** O teletexto do motor a dar ([player]); null sem GoatCore (o ExoPlayer de reserva não o lê). */
 internal fun teletextOf(player: Player?): TeletextStore? = (player as? GoatCoreMediaPlayer)?.teletextPages
 
 /** O canal a dar tem teletexto (para mostrar a entrada no menu); vê-se de segundo a segundo. */

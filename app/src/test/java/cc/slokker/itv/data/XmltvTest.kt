@@ -99,7 +99,7 @@ class XmltvTest {
     private fun parser(onProgramme: (String) -> Unit = {}) = XmltvParser(
         onChannel = { _, _ -> },
         wantsProgramme = { _, _, _ -> true },
-        onProgramme = { _, _, _, title -> onProgramme(title) },
+        onProgramme = { _, _, _, title, _ -> onProgramme(title) },
     )
 
     private val huge = "a".repeat(cc.slokker.itv.data.SafeInput.MAX_XMLTV_TEXT + 10)
@@ -132,5 +132,49 @@ class XmltvTest {
         val titles = ArrayList<String>()
         parser { titles += it }.parse(StringReader("$programme<title><![CDATA[A & B]]></title></programme>"))
         assertEquals(listOf("A & B"), titles)
+    }
+
+    @Test
+    fun `programme details are read only when asked`() {
+        val xml = """
+            <tv><programme start="20260101000000 +0000" stop="20260101010000 +0000" channel="c">
+              <title>Série</title><sub-title>Piloto</sub-title>
+              <desc lang="pt">  Uma   história
+                longa &amp; boa  </desc><desc lang="en">Second</desc>
+              <category>Drama</category><category>Série</category>
+              <episode-num system="dd_progid">EP0001</episode-num>
+              <episode-num system="onscreen">S01E05</episode-num>
+              <episode-num system="xmltv_ns">1.4.0/1</episode-num>
+              <icon src="https://img.example.com/p.jpg"/>
+            </programme>
+            <programme start="20260101010000 +0000" stop="20260101020000 +0000" channel="c"><title>Só título</title><desc>x</desc></programme>
+            <channel id="c"><icon src="https://logo.example.com/c.png"/></channel>
+            </tv>
+        """.trimIndent()
+        val got = ArrayList<Pair<String, EpgInfo?>>()
+        XmltvParser(
+            onChannel = { _, _ -> },
+            wantsProgramme = { _, _, _ -> true },
+            onProgramme = { _, _, _, title, info -> got += title to info },
+            wantsInfo = { start, _ -> start == 1_767_225_600_000L },
+        ).parse(StringReader(xml))
+        assertEquals(listOf("Série", "Só título"), got.map { it.first })
+        assertEquals(EpgInfo("Uma história longa & boa", "Drama", "S2 E5", "https://img.example.com/p.jpg"), got[0].second)
+        assertNull(got[1].second)
+    }
+
+    @Test
+    fun `episode numbers and long descriptions`() {
+        assertEquals("E5", EpgInfoRules.episode("xmltv_ns", ".4."))
+        assertEquals("S3", EpgInfoRules.episode("xmltv_ns", "2..0/1"))
+        assertNull(EpgInfoRules.episode("xmltv_ns", ".."))
+        assertEquals("S01E05", EpgInfoRules.episode("onscreen", " S01E05 "))
+        assertNull(EpgInfoRules.episode("dd_progid", "EP0001"))
+        assertNull(EpgInfoRules.image("javascript:alert(1)"))
+        val long = EpgInfoRules.summary("palavra ".repeat(200))!!
+        assertTrue(long.length <= EpgInfoRules.MAX_DESCRIPTION)
+        assertTrue(long.endsWith("…"))
+        assertNull(EpgInfoRules.of(null, null, null, null))
+        assertEquals("S2 E5 · Drama", EpgInfoRules.line(EpgInfo(category = "Drama", episode = "S2 E5")))
     }
 }

@@ -42,8 +42,6 @@ object PlaybackRules {
     /** Quanto um direto tem para começar a dar: sem imagem até lá, o servidor não respondeu. */
     const val OPEN_TIMEOUT_MS = 8_000L
 
-    /** Num motor que se junta ao direto com mais calma (o AetherEngine). */
-    const val SLOW_ENGINE_OPEN_TIMEOUT_MS = 10_000L
 
     /** Mais isto com o buffer grande (espera 4 s de vídeo para arrancar). */
     const val LARGE_BUFFER_EXTRA_MS = 2_000L
@@ -66,8 +64,8 @@ object PlaybackRules {
     const val ZAP_OFF = 0
 
     /** O tempo para um direto começar a dar ([OPEN_TIMEOUT_MS] e os extras). */
-    fun openTimeoutMs(largeBuffer: Boolean, slowEngine: Boolean): Long =
-        (if (slowEngine) SLOW_ENGINE_OPEN_TIMEOUT_MS else OPEN_TIMEOUT_MS) + (if (largeBuffer) LARGE_BUFFER_EXTRA_MS else 0L)
+    fun openTimeoutMs(largeBuffer: Boolean): Long =
+        OPEN_TIMEOUT_MS + (if (largeBuffer) LARGE_BUFFER_EXTRA_MS else 0L)
 
     /**
      * O passo seguinte quando a tentativa [f] falha.

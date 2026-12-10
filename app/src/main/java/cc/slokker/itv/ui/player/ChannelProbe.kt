@@ -26,7 +26,7 @@ data class ChannelProbeState(
     val running: Boolean = false,
     val second: Int = 0,
     val result: ChannelProbeInput? = null,
-    /** O motor a tocar não deixa medir (o VLC de reserva, o ExoPlayer). */
+    /** O motor a tocar não deixa medir (o ExoPlayer de reserva). */
     val unsupported: Boolean = false,
 )
 

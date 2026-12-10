@@ -117,6 +117,10 @@ internal sealed interface Route {
     data object Zapping : Route { override fun title(s: Strings) = s.zapping }
     data object Appearance : Route { override fun title(s: Strings) = s.appearance }
     data object Theme : Route { override fun title(s: Strings) = s.panelStyle }
+    /** As várias listas de favoritos: ligar, as listas e juntar uma. */
+    data object FavoriteLists : Route { override fun title(s: Strings) = s.favoriteLists }
+    /** Uma lista de favoritos: mudar o nome ou apagar. */
+    class FavoriteListOptions(val id: String, private val name: String) : Route { override fun title(s: Strings) = name }
     /** Os botões laterais da coluna dos grupos: a lista, juntar, mudar, mover e tirar (ver SideButtonsPage). */
     class SideButtons : Route {
         override fun title(s: Strings) = s.sideButtons

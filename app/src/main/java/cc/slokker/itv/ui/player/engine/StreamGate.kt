@@ -74,7 +74,6 @@ internal class ConnectionProbe(private val clock: () -> Long = SystemClock::elap
  *
  * Dentro da mesma geração o HLS pode ter dois pedidos ao mesmo tempo (a lista e um bocado, como sempre); uma
  * stream contínua (TS) não: um salto dentro dela também espera que a leitura anterior feche.
- * O VLC liga-se sem passar por aqui: antes de o abrir espera-se por [awaitIdle].
  */
 internal class StreamGate(
     private val graceMs: Long = GRACE_MS,
@@ -101,11 +100,6 @@ internal class StreamGate(
     fun factory(upstream: DataSource.Factory, exclusive: Boolean): DataSource.Factory {
         val gen = synchronized(lock) { generation }
         return DataSource.Factory { Gated(upstream.createDataSource(), gen, exclusive) }
-    }
-
-    /** Espera que não haja nenhuma ligação aberta (ver a classe). Bloqueia: nunca na thread principal. */
-    fun awaitIdle() {
-        waitFor(null) { true }
     }
 
     /**

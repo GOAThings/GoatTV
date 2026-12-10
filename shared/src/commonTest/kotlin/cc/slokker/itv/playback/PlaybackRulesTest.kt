@@ -47,10 +47,8 @@ class PlaybackRulesTest {
 
     @Test
     fun tempoParaComecarADar() {
-        assertEquals(8_000L, PlaybackRules.openTimeoutMs(largeBuffer = false, slowEngine = false))
-        assertEquals(10_000L, PlaybackRules.openTimeoutMs(largeBuffer = true, slowEngine = false))
-        assertEquals(10_000L, PlaybackRules.openTimeoutMs(largeBuffer = false, slowEngine = true))
-        assertEquals(12_000L, PlaybackRules.openTimeoutMs(largeBuffer = true, slowEngine = true))
+        assertEquals(8_000L, PlaybackRules.openTimeoutMs(largeBuffer = false))
+        assertEquals(10_000L, PlaybackRules.openTimeoutMs(largeBuffer = true))
     }
 
     @Test

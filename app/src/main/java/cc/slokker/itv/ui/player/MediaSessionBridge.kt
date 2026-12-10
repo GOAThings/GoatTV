@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -230,23 +231,31 @@ internal fun PlayerMediaSession(
 /** É rádio? O que a lista diz até chegarem as faixas; depois, o stream (só som, sem vídeo: ver RadioRules). */
 @Composable
 internal fun rememberIsRadio(player: Player?, channel: Channel, group: String?): Boolean {
-    var tracks by remember(player) { mutableStateOf(player?.currentTracks ?: Tracks.EMPTY) }
+    val tracks = remember(player) { mutableStateOf(player?.currentTracks ?: Tracks.EMPTY) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onTracksChanged(t: Tracks) {
-                tracks = t
+                tracks.value = t
             }
         }
         player?.addListener(listener)
         onDispose { player?.removeListener(listener) }
     }
-    val groups = tracks.groups
-    return RadioRules.isRadio(
-        hint = RadioRules.hint(channel.radio == true, channel.name, group),
-        tracksKnown = groups.isNotEmpty(),
-        hasVideo = groups.any { it.type == C.TRACK_TYPE_VIDEO },
-        hasAudio = groups.any { it.type == C.TRACK_TYPE_AUDIO },
-    )
+    val hint = RadioRules.hint(channel.radio == true, channel.name, group)
+    // As faixas leem-se dentro do derivedStateOf: as de cada canal novo (chegam com o primeiro frame) só recompõem
+    // quem pergunta (o ecrã inteiro do player) se a resposta mudar.
+    val radio = remember(tracks, hint) {
+        derivedStateOf {
+            val groups = tracks.value.groups
+            RadioRules.isRadio(
+                hint = hint,
+                tracksKnown = groups.isNotEmpty(),
+                hasVideo = groups.any { it.type == C.TRACK_TYPE_VIDEO },
+                hasAudio = groups.any { it.type == C.TRACK_TYPE_AUDIO },
+            )
+        }
+    }
+    return radio.value
 }
 
 private var sessionIds = 0

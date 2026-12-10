@@ -134,7 +134,7 @@ internal fun setAudible(player: Player, audible: Boolean) {
 
 /**
  * Um canal extra (o do lugar [slot]): o mesmo [ChannelPlayback] do principal, com a política dos extra (sem pausa do
- * direto nem VLC, áudio PCM, a voltar a tentar sozinho de 3 em 3 s, com failovers). Só há player enquanto houver canal
+ * direto nem mudar de motor, áudio PCM, a voltar a tentar sozinho de 3 em 3 s, com failovers). Só há player enquanto houver canal
  * nesse lugar (null sem ele).
  */
 @Composable

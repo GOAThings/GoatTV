@@ -344,10 +344,7 @@
     <string name="buffer_large">Büyük (dengesiz ağ)</string>
     <string name="engine">Oynatıcı</string>
     <string name="engine_exo">ExoPlayer (önerilen)</string>
-    <string name="engine_vlc">VLC (daha çok biçim açar)</string>
     <string name="engine_goatcore">GoatCore (deneysel)</string>
-    <string name="engine_aether">AetherEngine (deneysel)</string>
-    <string name="using_vlc">Bu kanal VLC ile oynatılıyor</string>
     <string name="decoder">Video kod çözücü</string>
     <string name="deinterlace">Taramasız dönüştürme</string>
     <string name="deinterlace_sub">576i ve 1080i kanallar için, kod çözücü bunu kendisi yapmıyorsa</string>
@@ -732,8 +729,6 @@
     <string name="net_gaps_sub">Bağlantı yeterince hızlı ama sunucu ara sıra göndermeyi bırakıyor. Daha büyük bir arabellek kesintileri atlatır.</string>
     <string name="net_slow_reply">Sunucu geç yanıt veriyor</string>
     <string name="net_slow_reply_sub">Göndermeye başlaması %1$s sn sürüyor, bu yüzden kanallar daha geç açılıyor.</string>
-    <string name="net_vlc">Yalnızca GoatTV oynatıcısıyla</string>
-    <string name="net_vlc_sub">VLC oynatıcısıyla (Ayarlar → Oynatma) bağlantı ölçülemez.</string>
     <string name="net_bar_getting">%1$s Mbit/sn alıyor</string>
     <string name="net_bar_needs">Gereken: %1$s</string>
     <string name="net_speed">Sunucudan gelen hız</string>
@@ -1071,4 +1066,24 @@
     <string name="side_locked_again">Kilitli gruplar yeniden kilitlendi</string>
     <string name="side_open_group">Bir grup aç</string>
     <string name="side_one_quality">Bu kanalın yalnızca bir kalitesi var</string>
+    <string name="subscription">Abonelik</string>
+    <string name="subscription_until">%1$s tarihine kadar</string>
+    <string name="subscription_trial_until">Deneme, %1$s tarihine kadar</string>
+    <string name="subscription_ends">%1$s: abonelik %2$s tarihinde bitiyor</string>
+    <string name="recording_location">Kayıt konumu</string>
+    <string name="recording_location_sub">Yeni kayıtların kaydedileceği yer. Başka yerdeki kayıtlar listede kalır.</string>
+    <string name="storage_this_device">Bu cihaz</string>
+    <string name="storage_usb">USB sürücü</string>
+    <string name="voice_search">Sesle ara</string>
+    <string name="favorite_lists">Favori listeleri</string>
+    <string name="favorite_lists_sub">Birden fazla favori listesi tutun. Yıldız, kanalın hangi listeye gideceğini sorar.</string>
+    <string name="favorite_list_new">Yeni liste</string>
+    <string name="favorite_list_new_sub">Adını daha sonra Ayarlar’dan değiştirebilirsiniz</string>
+    <string name="favorite_list_base">Liste</string>
+    <string name="favorite_list_rename">Yeniden adlandır</string>
+    <string name="favorite_list_delete">Listeyi sil</string>
+    <string name="favorite_list_delete_sub">Yalnızca bu listeyi siler, kanalları değil</string>
+    <string name="favorite_list_add_to">%1$s şuraya ekle…</string>
+    <string name="favorite_list_added">★ %1$s, %2$s listesine eklendi</string>
+    <string name="favorite_list_removed">%1$s, %2$s listesinden çıkarıldı</string>
 </resources>

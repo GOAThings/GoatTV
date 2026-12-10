@@ -121,6 +121,10 @@ data class Prefs(
     val glassOpacity: Int = 60,
     /** Mostrar "★ Favoritos" e "Todos" na lista de grupos (para todas as listas). */
     val showFavoritesGroup: Boolean = true,
+    /** Várias listas de favoritos (além dos "Favoritos" de sempre): desligado por defeito (Definições → Canais). */
+    val favoriteListsOn: Boolean = false,
+    /** As listas de favoritos extra de cada lista de canais: playlistId → listas (ver [FavoriteLists]). */
+    val favoriteLists: Map<String, List<FavoriteList>> = emptyMap(),
     val showAllGroup: Boolean = true,
     /** Grupo "Recentes" (últimos canais vistos). */
     val showRecentGroup: Boolean = true,
@@ -312,6 +316,8 @@ data class Prefs(
         const val ACCENT = "accent"
         const val HIDDEN_GROUPS = "hidden_groups"
         const val SHOW_FAVORITES_GROUP = "show_favorites_group"
+        const val FAVORITE_LISTS_ON = "favorite_lists_on"
+        const val FAVORITE_LISTS = "favorite_lists"
         const val SHOW_ALL_GROUP = "show_all_group"
         const val SHOW_RECENT_GROUP = "show_recent_group"
         const val BACK_ACTION = "back_action"
@@ -424,7 +430,7 @@ data class Prefs(
     }
     object Engine {
         const val EXO = "exo"; const val VLC = "vlc"
-        /** Só na Apple (o AetherEngine). */
+        /** O antigo motor experimental da Apple (o AetherEngine, que saiu): fica só para ler definições antigas. */
         const val AETHER = "aether"
         /** O motor próprio (experimental). */
         const val GOATCORE = "goatcore"
@@ -708,6 +714,8 @@ data class Prefs(
                 glassOpacity = int(Key.GLASS_OPACITY, d.glassOpacity).coerceIn(0, 100),
                 accent = str(Key.ACCENT, d.accent, Accents.IDS),
                 showFavoritesGroup = bool(Key.SHOW_FAVORITES_GROUP, d.showFavoritesGroup),
+                favoriteListsOn = bool(Key.FAVORITE_LISTS_ON, d.favoriteListsOn),
+                favoriteLists = FavoriteLists.parse(s[Key.FAVORITE_LISTS]),
                 showAllGroup = bool(Key.SHOW_ALL_GROUP, d.showAllGroup),
                 showRecentGroup = bool(Key.SHOW_RECENT_GROUP, d.showRecentGroup),
                 backAction = str(Key.BACK_ACTION, d.backAction, BackAction.ALL),
@@ -855,7 +863,7 @@ data class Prefs(
             }
             for ((key, perGroup) in listOf(
                 Key.GROUP_ORDER to false, Key.GROUP_COUNTRIES to false, Key.EXTRA_EPG to false, Key.BACKUP_PLAYLIST to false, Key.BACKUP_MODE to false,
-                Key.MERGE_VARIANTS to false, Key.NAME_RULES to false,
+                Key.MERGE_VARIANTS to false, Key.NAME_RULES to false, Key.FAVORITE_LISTS to false,
                 Key.CHANNEL_ORDER to true, Key.CHANNEL_LOGOS to true, Key.BACKUP_CHANNELS to true, Key.CHANNEL_NAMES to true,
             )) {
                 val obj = out[key] as? JsonObject ?: continue

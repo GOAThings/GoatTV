@@ -344,10 +344,7 @@
     <string name="buffer_large">बड़ा (अस्थिर नेटवर्क)</string>
     <string name="engine">प्लेयर</string>
     <string name="engine_exo">ExoPlayer (सुझाया गया)</string>
-    <string name="engine_vlc">VLC (ज़्यादा फ़ॉर्मैट खोलता है)</string>
     <string name="engine_goatcore">GoatCore (प्रायोगिक)</string>
-    <string name="engine_aether">AetherEngine (प्रायोगिक)</string>
-    <string name="using_vlc">यह चैनल VLC से चल रहा है</string>
     <string name="decoder">वीडियो डिकोडर</string>
     <string name="deinterlace">डीइंटरलेस</string>
     <string name="deinterlace_sub">576i और 1080i चैनलों के लिए, जब डिकोडर खुद यह नहीं करता</string>
@@ -732,8 +729,6 @@
     <string name="net_gaps_sub">कनेक्शन काफ़ी तेज़ है, लेकिन सर्वर बीच-बीच में भेजना बंद कर देता है। बड़ा बफ़र इन रुकावटों को संभाल लेता है।</string>
     <string name="net_slow_reply">सर्वर जवाब देने में देर करता है</string>
     <string name="net_slow_reply_sub">भेजना शुरू करने में %1$s सेकंड लगते हैं, इसलिए चैनल खुलने में ज़्यादा समय लगता है।</string>
-    <string name="net_vlc">सिर्फ़ GoatTV प्लेयर के साथ</string>
-    <string name="net_vlc_sub">VLC प्लेयर (सेटिंग्स → प्लेबैक) के साथ कनेक्शन नहीं मापा जा सकता।</string>
     <string name="net_bar_getting">%1$s Mbit/s मिल रहे हैं</string>
     <string name="net_bar_needs">चाहिए %1$s</string>
     <string name="net_speed">सर्वर से स्पीड</string>
@@ -1071,4 +1066,24 @@
     <string name="side_locked_again">लॉक किए गए समूह फिर से लॉक हो गए</string>
     <string name="side_open_group">समूह खोलें</string>
     <string name="side_one_quality">इस चैनल की केवल एक गुणवत्ता है</string>
+    <string name="subscription">सदस्यता</string>
+    <string name="subscription_until">%1$s तक</string>
+    <string name="subscription_trial_until">ट्रायल %1$s तक</string>
+    <string name="subscription_ends">%1$s: सदस्यता %2$s को समाप्त होगी</string>
+    <string name="recording_location">रिकॉर्डिंग का स्थान</string>
+    <string name="recording_location_sub">नई रिकॉर्डिंग कहाँ सहेजी जाएँ। कहीं और सहेजी गई रिकॉर्डिंग सूची में बनी रहती हैं।</string>
+    <string name="storage_this_device">यह डिवाइस</string>
+    <string name="storage_usb">USB ड्राइव</string>
+    <string name="voice_search">आवाज़ से खोजें</string>
+    <string name="favorite_lists">पसंदीदा सूचियाँ</string>
+    <string name="favorite_lists_sub">एक से ज़्यादा पसंदीदा सूची रखें। स्टार पूछता है कि चैनल किस सूची में जाए।</string>
+    <string name="favorite_list_new">नई सूची</string>
+    <string name="favorite_list_new_sub">बाद में सेटिंग्स में नाम बदलें</string>
+    <string name="favorite_list_base">सूची</string>
+    <string name="favorite_list_rename">नाम बदलें</string>
+    <string name="favorite_list_delete">सूची हटाएँ</string>
+    <string name="favorite_list_delete_sub">सिर्फ़ यह सूची हटती है, चैनल नहीं</string>
+    <string name="favorite_list_add_to">%1$s को इसमें जोड़ें…</string>
+    <string name="favorite_list_added">★ %1$s, %2$s में जोड़ा गया</string>
+    <string name="favorite_list_removed">%1$s, %2$s से हटाया गया</string>
 </resources>

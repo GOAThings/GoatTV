@@ -39,7 +39,7 @@ import java.net.SocketTimeoutException
  * A reprodução de um canal, igual na TV, no telemóvel e no segundo canal (as diferenças estão na [PlaybackPolicy]):
  * abrir as tentativas por ordem (ts ⇄ m3u8), pedir o link novo ao Stalker, mostrar o erro e tentar mais umas vezes,
  * voltar a ligar quando cai (sempre a começar pelo primeiro formato), continuar o catch-up onde ia, passar para o
- * VLC quando o ExoPlayer não descodifica, a pausa do direto e a medição da ligação.
+ * ExoPlayer quando o GoatCore não toca o canal, a pausa do direto e a medição da ligação.
  *
  * Uma ligação ao fornecedor de cada vez: cada tentativa é uma geração do [gate], que só abre a stream nova depois
  * de fechar a anterior (também ao mudar de player).
@@ -63,7 +63,7 @@ internal class ChannelPlayback(
 ) {
     private var engine: StreamEngine? = null
 
-    /** O player atual (muda quando se recria: definições, ou o VLC para este canal). */
+    /** O player atual (muda quando se recria: definições, ou o ExoPlayer para este canal). */
     var player: Player? by mutableStateOf(null)
         private set
 
@@ -101,11 +101,10 @@ internal class ChannelPlayback(
     /** Tira a imagem para [freeze] (null = definição desligada ou sem imagem). */
     var freezeCapture: (suspend () -> ImageBitmap?)? = null
 
-    /** Canal que o ExoPlayer não descodifica: toca com o VLC (só nesse; ao mudar de canal volta o das definições). */
-    var vlcFor by mutableStateOf<String?>(null)
-        private set
-
-    /** Canal com Widevine/PlayReady (a lista diz): toca com o ExoPlayer e o DRM do sistema (só nesse). */
+    /**
+     * Canal que toca com o ExoPlayer (só nesse; ao mudar de canal volta o GoatCore): com Widevine/PlayReady (a lista
+     * diz), ou que o GoatCore não toca (o formato, RTSP/RTMP, um vídeo que nem o FFmpeg dele descodifica).
+     */
     var exoFor by mutableStateOf<String?>(null)
         private set
 
@@ -175,6 +174,9 @@ internal class ChannelPlayback(
         private set
     private var tickJob: Job? = null
 
+    /** Numa gravação, guarda de vez em quando onde vai (ver [noteRecordingPosition]). */
+    private var resumeJob: Job? = null
+
     init {
         // O gravador da pausa do direto volta a ligar sozinho quando a ligação cai: a cápsula conta as tentativas.
         timeshift?.onReconnect = { n, at, waitMs, dropped ->
@@ -194,10 +196,9 @@ internal class ChannelPlayback(
 
     val currentCandidate: StreamCandidate? get() = candidates.getOrNull(attempt)
 
-    /** O motor para [prefsEngine] no canal [channelKey]: o ExoPlayer num canal com Widevine, o VLC se o canal passou para ele. */
+    /** O motor para [prefsEngine] no canal [channelKey]: o ExoPlayer num canal que passou para ele. */
     fun engineFor(channelKey: String?, prefsEngine: String): String = when {
         channelKey != null && exoFor == channelKey -> Prefs.Engine.EXO
-        channelKey != null && vlcFor == channelKey -> Prefs.Engine.VLC
         else -> prefsEngine
     }
 
@@ -256,6 +257,7 @@ internal class ChannelPlayback(
     /** O ecrã saiu: nada fica a correr. */
     fun release() {
         flushWatched()
+        resumeJob?.cancel()
         backupJob?.cancel()
         retryJob?.cancel()
         stallJob?.cancel()
@@ -313,13 +315,20 @@ internal class ChannelPlayback(
 
     private fun open(request: PlaybackRequest) {
         // Widevine/PlayReady: só o ExoPlayer (o DRM do sistema). O player recria-se e o canal volta a abrir com ele.
-        if (systemDrm(request.channel.drm) && engine?.player !is ExoPlayer && exoFor != request.shownKey && policy.vlcFallback) {
+        if (systemDrm(request.channel.drm) && engine?.isExo != true && exoFor != request.shownKey && policy.exoFallback) {
             exoFor = request.shownKey
             return
         }
         flushWatched()
         held = false
         this.request = request
+        resumeJob?.cancel()
+        resumeJob = if (request.catchup?.recording == null) null else scope.launch {
+            while (true) {
+                wait(RESUME_SAVE_MS)
+                noteRecordingPosition()
+            }
+        }
         candidates = request.candidates
         archiveStartMs = request.archiveStartMs
         seekMs = 0L
@@ -510,8 +519,6 @@ internal class ChannelPlayback(
                 ring = ring,
                 reconnectMs = prefs.reconnectSeconds * 1_000L,
                 startMs = seekMs,
-                audioLanguage = audioLanguage(prefs).takeIf { !tracks.isManual(C.TRACK_TYPE_AUDIO) },
-                textLanguage = textLanguage(prefs).takeIf { !tracks.isManual(C.TRACK_TYPE_TEXT) },
                 adaptiveBuffer = prefs.buffer == Prefs.Buffer.AUTO && req.live,
             ),
         )
@@ -527,7 +534,7 @@ internal class ChannelPlayback(
     }
 
     /** Quanto um direto tem para começar a dar: 8 s (10 s com o buffer grande, que espera 4 s de vídeo para arrancar). */
-    private fun openTimeoutMs(prefs: Prefs): Long = PlaybackRules.openTimeoutMs(largeBuffer = prefs.buffer == Prefs.Buffer.LARGE, slowEngine = false)
+    private fun openTimeoutMs(prefs: Prefs): Long = PlaybackRules.openTimeoutMs(largeBuffer = prefs.buffer == Prefs.Buffer.LARGE)
 
     /** O servidor não respondeu a tempo (uma recusa ou uma ligação recusada são rápidas: o outro formato tenta-se). */
     private fun isNoAnswer(error: PlaybackException): Boolean =
@@ -641,7 +648,15 @@ internal class ChannelPlayback(
     }
 
     /** Regista o tempo que o direto atual deu desde [watchStartedAt] (a fonte vê-se de novo quando voltar a dar). */
+    /** Numa gravação a dar, diz onde vai (para a próxima vez continuar daí). A abrir ainda não se sabe: não diz nada. */
+    private fun noteRecordingPosition() {
+        val file = request?.catchup?.recording ?: return
+        if (!ready) return
+        programmePositionMs()?.let { host.onRecordingPosition(file, it) }
+    }
+
     private fun flushWatched() {
+        noteRecordingPosition()
         val started = watchStartedAt
         watchStartedAt = 0L
         val req = request ?: return
@@ -729,13 +744,12 @@ internal class ChannelPlayback(
         }
     }
 
-    /** O ExoPlayer não descodifica este canal: o VLC talvez sim (o player recria-se, e o canal volta a abrir). */
-    private fun useVlc(engine: StreamEngine) {
-        // A chave do ecrã: o player recria-se com o VLC para o canal da lista principal (e volta a passar à reserva).
+    /** O GoatCore não toca este canal: o ExoPlayer talvez sim (o player recria-se, e o canal volta a abrir). */
+    private fun useExo(engine: StreamEngine) {
+        // A chave do ecrã: o player recria-se com o ExoPlayer para o canal da lista principal (e volta a passar à reserva).
         val key = request?.shownKey ?: return
-        if (!policy.vlcFallback || engine.isVlc || vlcFor == key) return
-        vlcFor = key
-        host.onVlcFallback()
+        if (!policy.exoFallback || engine.isExo || exoFor == key) return
+        exoFor = key
     }
 
     // ---- Eventos do player ----------------------------------------------------------------------
@@ -836,12 +850,7 @@ internal class ChannelPlayback(
         request?.let { host.rememberTrack(it, type, memo) }
     }
 
-    /** As faixas chegaram e o player não descodifica o áudio ou o vídeo ([cannotDecode]). */
-    fun onUndecodable(source: StreamEngine) {
-        if (source === engine) useVlc(source)
-    }
-
-    fun onError(source: StreamEngine, error: PlaybackException) {
+        fun onError(source: StreamEngine, error: PlaybackException) {
         if (source !== engine) return
         val req = request ?: return
         val prefs = host.prefs
@@ -849,8 +858,8 @@ internal class ChannelPlayback(
         when {
             // Muito comum em live: voltar ao ponto em direto.
             error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> source.restartAtLive()
-            // Nem a box nem o FFmpeg descodificam o canal: o VLC talvez sim.
-            policy.vlcFallback && !source.isVlc && isDecoderError(error.errorCode) -> useVlc(source)
+            // O GoatCore não toca o canal (nem com o FFmpeg dele): o ExoPlayer talvez sim (outros formatos, RTSP/RTMP).
+            policy.exoFallback && !source.isExo && isDecoderError(error.errorCode) -> useExo(source)
             // Catch-up caiu a meio (e não há outro formato por tentar): pede de novo a partir de onde ia.
             wasPlaying && !req.live && (ready || attempt + 1 >= candidates.size) -> {
                 val position = programmePositionMs() ?: 0L
@@ -910,6 +919,9 @@ internal class ChannelPlayback(
     private companion object {
         /** O estado da pausa do direto atualiza-se a este ritmo (a medição da ligação, ao dobro). */
         const val TICK_MS = 500L
+
+        /** De quanto em quanto se guarda onde se vai numa gravação (além de ao sair dela). */
+        const val RESUME_SAVE_MS = 10_000L
 
         const val TAG = "GoatTV.Playback"
 

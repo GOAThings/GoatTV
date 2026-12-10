@@ -4,6 +4,7 @@ import android.content.Context
 import cc.slokker.itv.data.CacheStore
 import cc.slokker.itv.data.EpgRepository
 import cc.slokker.itv.data.HomeScreen
+import cc.slokker.itv.data.LiveWait
 import cc.slokker.itv.data.LocalStore
 import cc.slokker.itv.data.Playlist
 import cc.slokker.itv.data.PlaylistContent
@@ -104,6 +105,14 @@ class AppContainer(context: Context) {
         .build()
         .create()
 
+    /** A mesma API para a espera longa por mudanças na conta (o servidor segura o pedido até 55 s; ver LiveWait). */
+    val backendWait: BackendApi = Retrofit.Builder()
+        .baseUrl(BACKEND_URL)
+        .client(backendHttp.newBuilder().readTimeout(LiveWait.READ_TIMEOUT_MS, TimeUnit.MILLISECONDS).build())
+        .addConverterFactory(GsonConverterFactory.create())
+        .build()
+        .create()
+
     /** Pedidos que não são de nenhum ecrã nem da sessão atual (sobrevivem ao fim da sessão e ao ViewModel). */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -128,7 +137,7 @@ class AppContainer(context: Context) {
 
     /**
      * Nenhum player abre streams (TV, segundo canal e telemóvel): no modo de teste e sem vídeo. O modo de teste só
-     * trava o OkHttp, e os streams vão pelo DefaultHttpDataSource do ExoPlayer ou pelo VLC.
+     * trava o OkHttp, e os streams vão pelo DefaultHttpDataSource do Media3.
      */
     val streamsDisabled: Boolean get() = testMode || noVideo
 
@@ -162,6 +171,7 @@ class AppContainer(context: Context) {
 
     /** As gravações (do processo, não do ecrã: continuam com a app em segundo plano). */
     val recordings = RecordingManager(context)
+    val recordingResume = cc.slokker.itv.data.recording.RecordingResume(context)
 
     suspend fun loadPlaylist(playlist: Playlist): PlaylistContent = try {
         when (playlist.type) {

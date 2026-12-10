@@ -345,10 +345,7 @@
     <string name="buffer_large">Large (unstable network)</string>
     <string name="engine">Player</string>
     <string name="engine_exo">ExoPlayer (recommended)</string>
-    <string name="engine_vlc">VLC (opens more formats)</string>
     <string name="engine_goatcore">GoatCore (experimental)</string>
-    <string name="engine_aether">AetherEngine (experimental)</string>
-    <string name="using_vlc">This channel plays with VLC</string>
     <string name="decoder">Video decoder</string>
     <string name="deinterlace">Deinterlace</string>
     <string name="deinterlace_sub">For 576i and 1080i channels, when the decoder does not already do it</string>
@@ -733,8 +730,6 @@
     <string name="net_gaps_sub">The connection is fast enough, but the server stops sending now and then. A bigger buffer rides out the gaps.</string>
     <string name="net_slow_reply">The server takes long to answer</string>
     <string name="net_slow_reply_sub">It takes %1$s s to start sending, so channels take longer to open.</string>
-    <string name="net_vlc">Only with the GoatTV player</string>
-    <string name="net_vlc_sub">With the VLC player (Settings → Playback) the connection can\'t be measured.</string>
     <string name="net_bar_getting">Getting %1$s Mbit/s</string>
     <string name="net_bar_needs">Needs %1$s</string>
     <string name="net_speed">Speed from the server</string>
@@ -1072,4 +1067,24 @@
     <string name="side_locked_again">Locked groups are locked again</string>
     <string name="side_open_group">Open a group</string>
     <string name="side_one_quality">This channel has only one quality</string>
+    <string name="subscription">Subscription</string>
+    <string name="subscription_until">Until %1$s</string>
+    <string name="subscription_trial_until">Trial until %1$s</string>
+    <string name="subscription_ends">%1$s: the subscription ends on %2$s</string>
+    <string name="recording_location">Recordings location</string>
+    <string name="recording_location_sub">Where new recordings are saved. Recordings already saved elsewhere stay in the list.</string>
+    <string name="storage_this_device">This device</string>
+    <string name="storage_usb">USB drive</string>
+    <string name="voice_search">Search by voice</string>
+    <string name="favorite_lists">Favourites lists</string>
+    <string name="favorite_lists_sub">Keep more than one favourites list. The star asks which list a channel goes to.</string>
+    <string name="favorite_list_new">New list</string>
+    <string name="favorite_list_new_sub">Rename it later in Settings</string>
+    <string name="favorite_list_base">List</string>
+    <string name="favorite_list_rename">Rename</string>
+    <string name="favorite_list_delete">Delete list</string>
+    <string name="favorite_list_delete_sub">Removes only this list, not the channels</string>
+    <string name="favorite_list_add_to">Add %1$s to…</string>
+    <string name="favorite_list_added">★ %1$s added to %2$s</string>
+    <string name="favorite_list_removed">%1$s removed from %2$s</string>
 </resources>

@@ -13,6 +13,7 @@ enum CoreTests {
 
     static let all: [(String, () throws -> Void)] = [
         ("hashes", hashes),
+        ("configWaitSteps", configWaitSteps),
         ("goatCoreH264Aac", goatCoreH264Aac),
         ("goatCoreHevcAc3", goatCoreHevcAc3),
         ("goatCoreEac3", goatCoreEac3),
@@ -59,6 +60,7 @@ enum CoreTests {
         ("pinAttempts", pinAttempts),
         ("providerOutage", providerOutage),
         ("epgFailure", epgFailure),
+        ("favoriteLists", favoriteLists),
         ("lanRequestAccepts", lanRequestAccepts),
         ("lanRequestBody", lanRequestBody),
         ("tvSend", tvSend),
@@ -408,6 +410,9 @@ enum CoreTests {
           <!-- comentário <programme> -->
           <programme start="20261024120000 +0100" stop="20261024130000 +0100" channel="rtp1.pt">
             <title lang="pt">Jornal da Tarde &amp; mais</title><title lang="en">News</title>
+            <desc>  Notícias
+              do dia </desc><category>Notícias</category><episode-num system="xmltv_ns">0.11.</episode-num>
+            <icon src="https://img.example.com/jt.jpg"/>
           </programme>
           <programme start="20261024130000 +0100" stop="20261024140000 +0100" channel="sic.pt"><title><![CDATA[A & B]]></title></programme>
           <programme start="20261024140000 +0100" stop="20261024150000 +0100" channel="outro"><title>Fora</title></programme>
@@ -421,6 +426,9 @@ enum CoreTests {
         let guide = XMLTVGuide.build(url: "u", data: Data(xml.utf8), channels: channels, now: now)
         try expect(guide.entries(for: channels[0]).map(\.title), ["Jornal da Tarde & mais"])
         try expect(guide.entries(for: channels[1]).map(\.title), ["A & B"])
+        try expect(guide.entries(for: channels[0]).first?.info,
+                   EpgInfo(summary: "Notícias do dia", category: "Notícias", episode: "S1 E12", image: "https://img.example.com/jt.jpg"))
+        try expect(guide.entries(for: channels[1]).first?.info, nil)
         try expect(guide.programmes["outro"] == nil, true)
         let account = AccountGuide.parse(playlistId: "p", etag: nil, data: Data(xml.utf8), now: now)
         try expect(account.programmes["outro"]?.first?.title, "Fora")
@@ -635,6 +643,39 @@ enum CoreTests {
         try expect(lib.groups(favoritesName: "F", recentName: "R", allName: "A", othersName: "O", forGuide: true).first?.id, SpecialCategory.all)
     }
 
+    /// Várias listas de favoritos: desligadas não aparecem; ligadas são grupos a seguir aos Favoritos, pela ordem delas.
+    static func favoriteLists() throws {
+        let pl = Playlist(id: "p", type: .m3u, name: "P", url: "u")
+        let content = PlaylistContent.build(
+            playlist: pl,
+            categories: [Category(id: "news", name: "News")],
+            channels: [Channel(uid: 0, key: "n1", num: 1, name: "B", logo: nil, categoryId: "news"),
+                       Channel(uid: 1, key: "n2", num: 2, name: "A", logo: nil, categoryId: "news")],
+            guideUrl: nil
+        )
+        let lists: [String: [FavoriteList]] = ["p": [FavoriteList(id: "x", name: "Sport", keys: ["n2", "gone", "n1"])]]
+        var settings: [String: JSON] = ["favorite_lists": FavoriteLists.json(lists)!]
+        var lib = Library(content: content, prefs: Prefs(settings: .object(settings)), favorites: [], recents: [])
+        try expect(lib.favoriteLists.isEmpty, true)
+        try expect(lib.groups(favoritesName: "F", recentName: "R", allName: "A", othersName: "O").map(.id), [SpecialCategory.favorites, SpecialCategory.all, "news"])
+        settings["favorite_lists_on"] = true
+        lib = Library(content: content, prefs: Prefs(settings: .object(settings)), favorites: [], recents: [])
+        try expect(lib.prefs.favoriteLists, lists)
+        try expect(lib.groups(favoritesName: "F", recentName: "R", allName: "A", othersName: "O").map(.id),
+                   [SpecialCategory.favorites, FavoriteLists.groupId("x"), SpecialCategory.all, "news"])
+        try expect(lib.channels(in: FavoriteLists.groupId("x")).map(.key), ["n2", "n1"])
+        // As regras (as mesmas do Android).
+        var l = FavoriteLists.add([], id: "a", name: "  List 1 ")
+        l = FavoriteLists.add(l, id: "b", name: FavoriteLists.nextName(l, base: "List"))
+        try expect(l.map(.name), ["List 1", "List 2"])
+        let (toggled, added) = FavoriteLists.toggle(l, id: "a", key: "k")
+        try expect(added, true)
+        try expect(FavoriteLists.toggle(toggled, id: "a", key: "k").added, false)
+        try expect(FavoriteLists.rename(l, id: "b", name: "").map(.name), ["List 1", "List 2"])
+        try expect(FavoriteLists.remove(l, id: "a").map(.id), ["b"])
+        try expect(FavoriteLists.json(["p": []]) == nil, true)
+    }
+
     static func config() throws {
         let raw = """
         {"user":{"id":"u1","email":"a@b.c"},"device":{"id":"d1","name":"Sala"},
@@ -769,5 +810,17 @@ enum CoreTests {
         try expect(M3UParser.parse(Data(text.utf8)).channels.map(\.num), [101, 102, 7, 8, 9])
         let plain = "#EXTM3U\n#EXTINF:-1,A\nhttp://h/a.ts\n#EXTINF:-1,B\nhttp://h/b.ts\n"
         try expect(M3UParser.parse(Data(plain.utf8)).channels.map(\.num), [1, 2])
+    }
+
+    static func configWaitSteps() throws {
+        try expect(ConfigWaitStep(status: 200), .changed)
+        try expect(ConfigWaitStep(status: 204), .again)
+        for code in [401, 403, 404] { try expect(ConfigWaitStep(status: code), .stop, "\(code)") }
+        for code in [-1, 0, 500, 502] { try expect(ConfigWaitStep(status: code), .retry, "\(code)") }
+        let first = ConfigWaitStep.retryDelayMs(failures: 1)
+        try expect(first >= 4_000 && first <= 6_000, true, "1st retry \(first)")
+        let late = ConfigWaitStep.retryDelayMs(failures: 5)
+        try expect(late >= 96_000 && late <= 144_000, true, "5th retry \(late)")
+        try expect(ConfigWaitStep.readTimeout, 70)
     }
 }

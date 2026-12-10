@@ -279,7 +279,7 @@ internal class ChannelFeed private constructor(
         fun find(url: String): ChannelFeed? =
             current?.takeIf { it.url == url && !it.isClosed && !it.notTs && !it.ring.isFinished }
 
-        /** Fecha a ligação aberta (outro player vai ligar-se sem anel, ex.: HLS, VLC ou o catch-up do servidor). */
+        /** Fecha a ligação aberta (outro player vai ligar-se sem anel, ex.: HLS, RTSP/RTMP ou o catch-up do servidor). */
         fun closeCurrent() {
             current?.close()
         }

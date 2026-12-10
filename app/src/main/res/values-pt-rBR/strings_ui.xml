@@ -344,10 +344,7 @@
     <string name="buffer_large">Grande (rede instável)</string>
     <string name="engine">Player</string>
     <string name="engine_exo">ExoPlayer (recomendado)</string>
-    <string name="engine_vlc">VLC (abre mais formatos)</string>
     <string name="engine_goatcore">GoatCore (experimental)</string>
-    <string name="engine_aether">AetherEngine (experimental)</string>
-    <string name="using_vlc">Este canal toca com o VLC</string>
     <string name="decoder">Decodificador de vídeo</string>
     <string name="deinterlace">Desentrelaçar</string>
     <string name="deinterlace_sub">Para canais 576i e 1080i, quando o descodificador não o faz já</string>
@@ -734,8 +731,6 @@
     <string name="net_gaps_sub">A conexão é rápida o bastante, mas o servidor para de enviar de vez em quando. Um buffer maior segura as falhas.</string>
     <string name="net_slow_reply">O servidor demora para responder</string>
     <string name="net_slow_reply_sub">Leva %1$s s para começar a enviar, então os canais demoram mais para abrir.</string>
-    <string name="net_vlc">Só com o player da GoatTV</string>
-    <string name="net_vlc_sub">Com o player VLC (Configurações → Reprodução) não dá para medir a conexão.</string>
     <string name="net_bar_getting">Recebendo %1$s Mbit/s</string>
     <string name="net_bar_needs">Precisa de %1$s</string>
     <string name="net_speed">Velocidade do servidor</string>
@@ -1073,4 +1068,24 @@
     <string name="side_locked_again">Os grupos bloqueados foram bloqueados de novo</string>
     <string name="side_open_group">Abrir um grupo</string>
     <string name="side_one_quality">Este canal só tem uma qualidade</string>
+    <string name="subscription">Assinatura</string>
+    <string name="subscription_until">Até %1$s</string>
+    <string name="subscription_trial_until">Teste até %1$s</string>
+    <string name="subscription_ends">%1$s: a assinatura termina em %2$s</string>
+    <string name="recording_location">Local das gravações</string>
+    <string name="recording_location_sub">Onde as novas gravações são salvas. As que já estão em outro lugar continuam na lista.</string>
+    <string name="storage_this_device">Este aparelho</string>
+    <string name="storage_usb">Pendrive / HD USB</string>
+    <string name="voice_search">Pesquisar por voz</string>
+    <string name="favorite_lists">Listas de favoritos</string>
+    <string name="favorite_lists_sub">Tenha mais de uma lista de favoritos. A estrela pergunta para qual lista o canal vai.</string>
+    <string name="favorite_list_new">Nova lista</string>
+    <string name="favorite_list_new_sub">Você pode renomear depois nas Configurações</string>
+    <string name="favorite_list_base">Lista</string>
+    <string name="favorite_list_rename">Renomear</string>
+    <string name="favorite_list_delete">Excluir lista</string>
+    <string name="favorite_list_delete_sub">Exclui só esta lista, não os canais</string>
+    <string name="favorite_list_add_to">Adicionar %1$s a…</string>
+    <string name="favorite_list_added">★ %1$s adicionado a %2$s</string>
+    <string name="favorite_list_removed">%1$s removido de %2$s</string>
 </resources>

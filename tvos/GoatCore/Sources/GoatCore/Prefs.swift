@@ -27,8 +27,7 @@ public struct Prefs: Equatable, Sendable {
     public var autoCrop = false
     /// O buffer do direto; o padrão é o automático (ver AdaptiveBuffer), e quem escolheu outro fica com ele.
     public var buffer = Buffer.auto
-    /// O motor: "exo" (o normal; no Apple TV, o leitor da Apple nos HLS e o VLC no resto), "vlc" ou "aether" (o
-    /// AetherEngine, experimental, só no Apple TV e no iPhone: o Android lê-o como "exo").
+    /// O motor guardado (a definição antiga, que já não conta: o motor é sempre o GoatCore, ver AppModel).
     public var engine = "exo"
     /// "hw" ou "sw" (descodificador de vídeo).
     public var decoder = "hw"
@@ -168,6 +167,10 @@ public struct Prefs: Equatable, Sendable {
     public var lockedGroups: Set<String> = []
     /// As Definições também pedem o PIN.
     public var settingsPin = false
+    // Várias listas de favoritos (Definições → Canais; desligado por defeito)
+    public var favoriteListsOn = false
+    /// playlistId → as listas de favoritos extra, além dos Favoritos de sempre (ver FavoriteLists.swift).
+    public var favoriteLists: [String: [FavoriteList]] = [:]
 
     public init() {}
 
@@ -376,6 +379,8 @@ public struct Prefs: Equatable, Sendable {
         pinHash = p.pinHash
         lockedGroups = p.lockedGroups
         settingsPin = p.settingsPin
+        favoriteListsOn = p.favoriteListsOn
+        favoriteLists = p.favoriteLists.mapValues { $0.map { FavoriteList(id: $0.id, name: $0.name, keys: $0.keys) } }
     }
 
     /// O que gravar para o modo [mode] do AFR: as duas chaves a condizer (desligado apaga o modo).

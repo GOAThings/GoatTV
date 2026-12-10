@@ -33,6 +33,13 @@
          utilizador dá-a em "Alarmes e lembretes" (sem ela o alarme é aproximado). -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
+    <!-- A pesquisa por voz (o reconhecimento do sistema): sem isto o Android 11+ esconde-o da app. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
     <!-- allowBackup=false: o token da sessão não deve sair da TV. -->
     <application
         android:name=".ItvApp"

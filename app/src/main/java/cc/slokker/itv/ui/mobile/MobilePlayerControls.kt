@@ -99,7 +99,6 @@ import cc.slokker.itv.ui.player.RadioView
 import androidx.media3.common.Player
 import cc.slokker.itv.ui.player.PlaybackSpeed
 import cc.slokker.itv.ui.player.Timeshift
-import cc.slokker.itv.ui.player.VlcPlayer
 import cc.slokker.itv.ui.player.behindLabel
 import cc.slokker.itv.ui.player.rememberStreamState
 import cc.slokker.itv.ui.player.trackOptions
@@ -162,9 +161,9 @@ internal fun VideoArea(
         // Mais atrás do que o disco guarda: o catch-up do programa, se houver.
         return if (behind <= ts.windowMs || entry == null || !vm.canCatchup(channel, entry)) behind.coerceIn(0L, ts.windowMs) else null
     }
-    // No VLC, o tempo deixa de bater certo depois de saltar dentro do stream: reabre-se nessa posição.
+    // Salta dentro do stream quando o player deixa; senão reabre-se nessa posição.
     fun seeksInStream(cu: Catchup, target: Long) =
-        target >= cu.positionAt(playback.archiveStart, 0) && playback.player !is VlcPlayer && playback.player.isCurrentMediaItemSeekable
+        target >= cu.positionAt(playback.archiveStart, 0) && playback.player.isCurrentMediaItemSeekable
     // Onde um salto vai mesmo parar: os últimos minutos ainda não estão no arquivo do servidor, e o servidor só abre
     // em minutos certos (a avançar vai para o seguinte, senão ficava no mesmo sítio; a recuar, para o início desse minuto).
     fun landing(target: Long, position: Long): Long {

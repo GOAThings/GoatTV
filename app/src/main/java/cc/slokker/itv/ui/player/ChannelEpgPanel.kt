@@ -39,6 +39,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.EpgEntry
+import cc.slokker.itv.data.EpgInfoRules
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.ChannelLogo
 import cc.slokker.itv.ui.common.formatTime
@@ -174,7 +175,8 @@ internal fun ChannelEpgPanel(
                     },
                     trailing = icon?.let { ic -> { Icon(ic, contentDescription = null, modifier = Modifier.size(16.dp)) } },
                     title = e.title,
-                    subtitle = if (live) s.onNow(formatTime(e.endMs)) else null,
+                    // A hora do fim (no que está a dar) e o episódio e o género que o guia disser.
+                    subtitle = listOfNotNull(if (live) s.onNow(formatTime(e.endMs)) else null, EpgInfoRules.line(e.info)).joinToString(" · ").ifEmpty { null },
                 )
             }
         }

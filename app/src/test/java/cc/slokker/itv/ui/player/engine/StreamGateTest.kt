@@ -157,20 +157,6 @@ class StreamGateTest {
         assertTrue((System.nanoTime() - started) / 1_000_000 < 500)
     }
 
-    @Test
-    fun oVlcEsperaPeloExoPlayerAnterior() {
-        val gate = gate()
-        val server = Server()
-        gate.next()
-        val exo = gate.factory(server.factory("exo"), exclusive = true).createDataSource().apply { open(spec) }
-        gate.next()
-        val done = CountDownLatch(1)
-        thread { gate.awaitIdle(); done.countDown() }
-        assertTrue(!done.await(200, TimeUnit.MILLISECONDS))
-        exo.close()
-        assertTrue(done.await(2, TimeUnit.SECONDS))
-    }
-
     /**
      * Zapping como o ExoPlayer o faz: a tentativa nova começa a abrir logo, e a ligação do canal anterior só fecha
      * uns milissegundos depois (o loader dela acaba a leitura em curso). O servidor nunca vê duas; um canal por onde

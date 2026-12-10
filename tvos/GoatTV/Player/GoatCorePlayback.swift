@@ -217,7 +217,7 @@ final class GoatCoreView: UIView {
 /// (MediaPipeline) e as amostras vão para as camadas da Apple, que descodificam pelo hardware. Por ser uma camada de
 /// amostras, o Picture in Picture funciona em todos os canais, .ts incluídos.
 ///
-/// Como o AetherPlayback: quem decide o que abrir, as tentativas, a reconexão e a pausa do direto é o PlayerEngine;
+/// Quem decide o que abrir, as tentativas, a reconexão e a pausa do direto é o PlayerEngine;
 /// aqui só se abre, se fecha e se conta o que acontece. Um formato que ainda não toca (vídeo MPEG-2) é uma falha, e o
 /// PlayerEngine passa ao VLC.
 @MainActor

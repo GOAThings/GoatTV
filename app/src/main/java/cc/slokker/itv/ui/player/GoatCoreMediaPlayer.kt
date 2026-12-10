@@ -46,10 +46,10 @@ import com.google.common.util.concurrent.ListenableFuture
 import java.io.IOException
 
 /**
- * O motor próprio ([GoatCorePlayer], experimental) com a interface [Player] do Media3, como o [VlcPlayer]: o resto do
+ * O motor próprio ([GoatCorePlayer], experimental) com a interface [Player] do Media3, como o ExoPlayer: o resto do
  * leitor (tentativas, failovers, reconexão) não precisa de saber qual está a tocar. A ligação ao fornecedor é a mesma
  * fonte HTTP do ExoPlayer (com o portão de uma ligação de cada vez), por isso os erros HTTP chegam como chegam do
- * ExoPlayer. Um formato que este motor ou o aparelho não toca é um erro de descodificação: o leitor passa ao VLC.
+ * ExoPlayer. Um formato que este motor ou o aparelho não toca (nem com o FFmpeg) é um erro de descodificação: o leitor passa ao ExoPlayer.
  */
 internal class GoatCoreMediaPlayer(
     /** Vídeo por software (ver [GoatCorePlayer]). */
@@ -442,9 +442,9 @@ internal class GoatCoreMediaPlayer(
 
             override fun onError(why: String, unsupported: Boolean, cause: Throwable?) = post(g) {
                 val code = when {
-                    // Pediu-se como HLS e não é: o outro formato (ts ⇄ m3u8) no GoatCore, não o VLC.
+                    // Pediu-se como HLS e não é: o outro formato (ts ⇄ m3u8) no GoatCore, não o ExoPlayer.
                     cause is cc.slokker.itv.ui.player.goatcore.NotHlsPlaylist -> PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED
-                    // Cifrado sem a chave (ou Widevine): o VLC também não o decifra, por isso é o erro do DRM e não o VLC.
+                    // Cifrado sem a chave (ou Widevine): é o erro do DRM (o Widevine vai pelo ExoPlayer antes de abrir).
                     why.startsWith("DRM:") -> PlaybackException.ERROR_CODE_DRM_CONTENT_ERROR
                     unsupported -> PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
                     cause is HttpDataSource.InvalidResponseCodeException -> PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
@@ -637,7 +637,7 @@ internal class GoatCoreMediaPlayer(
         }
     }
 
-    /** Um endereço que o motor não lê (RTMP, RTSP, UDP…): falha já como formato não suportado, e o VLC fica com ele. */
+    /** Um endereço que o motor não lê (RTMP, RTSP, UDP…): falha já como formato não suportado, e o ExoPlayer fica com ele. */
     fun unsupported(why: String) {
         stopCore()
         fail(PlaybackException("GoatCore: $why", null, PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED))

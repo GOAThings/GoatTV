@@ -36,8 +36,9 @@ class SettingsCatalogTest {
     @Test
     fun `keys are real Prefs keys`() {
         val prefKeys = Prefs.Key::class.java.declaredFields.filter { it.type == String::class.java }.map { it.get(null) as String }.toSet()
-        // "format" é o formato preferido (fora das Prefs); "visible_groups" é só uma linha que abre outra página.
-        val others = setOf(SettingsCatalog.STREAM_FORMAT.key, SettingsCatalog.VISIBLE_GROUPS.key, SettingsCatalog.PICTURE_RESET.key)
+        // "format" é o formato preferido (fora das Prefs); "visible_groups" é só uma linha que abre outra página;
+        // "record_storage" é deste aparelho (não vai para a conta).
+        val others = setOf(SettingsCatalog.STREAM_FORMAT.key, SettingsCatalog.VISIBLE_GROUPS.key, SettingsCatalog.PICTURE_RESET.key, SettingsCatalog.RECORD_STORAGE.key)
         SettingsCatalog.ALL.filter { it.key !in others }.forEach { assertTrue("${it.key} não é uma Prefs.Key", it.key in prefKeys) }
     }
 
@@ -59,7 +60,7 @@ class SettingsCatalogTest {
                 TvSection.PICTURE to listOf(k.PICTURE_BRIGHTNESS, k.PICTURE_CONTRAST, k.PICTURE_SATURATION, k.PICTURE_SHARPNESS, k.UPSCALE, "picture_reset"),
                 TvSection.AUDIO to listOf(k.AUDIO_LANGUAGE, k.AUDIO_PASSTHROUGH, k.SURROUND_DEFAULT, k.AUDIO_DELAY, k.AUDIO_DELAY_AUTO, k.AUDIO_LEVEL, k.AUDIO_VOICES, k.AUDIO_DECODER),
                 TvSection.SUBTITLES to listOf(k.SUBTITLE_LANGUAGE, k.SUBTITLE_SIZE, k.SUBTITLE_STYLE, k.SUBTITLE_POSITION),
-                TvSection.RECORDINGS to listOf(k.RECORD_PADDING_BEFORE, k.RECORD_PADDING_AFTER),
+                TvSection.RECORDINGS to listOf(k.RECORD_PADDING_BEFORE, k.RECORD_PADDING_AFTER, "record_storage"),
             ),
             tv(TvPage.PLAYBACK),
         )
@@ -68,7 +69,7 @@ class SettingsCatalogTest {
         assertEquals(
             listOf(
                 TvSection.LANGUAGE_TEXT to listOf(k.LANGUAGE, k.UI_SCALE, k.TEXT_SIZE),
-                TvSection.CHANNEL_LIST to listOf(k.SHOW_NUMBERS, k.SHOW_LOGOS, k.LOGO_SOURCE, k.SORT),
+                TvSection.CHANNEL_LIST to listOf(k.SHOW_NUMBERS, k.SHOW_LOGOS, k.LOGO_SOURCE, k.SORT, k.FAVORITE_LISTS_ON),
                 TvSection.PANELS_COLOUR to listOf(k.PANEL_STYLE, k.SIDE_BUTTONS, k.PANEL_WIDTH, k.ACCENT, k.OUTLINE_COLOR, k.GLASS_OPACITY, k.PANEL_TIMEOUT),
             ),
             tv(TvPage.APPEARANCE),
@@ -86,12 +87,12 @@ class SettingsCatalogTest {
                 PhoneSection.SUBTITLES to listOf(k.SUBTITLE_LANGUAGE, k.SUBTITLE_SIZE, k.SUBTITLE_STYLE, k.SUBTITLE_POSITION),
                 PhoneSection.CONNECTION to listOf(k.BUFFER, k.HLS_QUALITY, k.MOBILE_DATA_QUALITY, k.RECONNECT_SECONDS, k.TIMESHIFT, k.PROTECT_PAUSED, k.ZAP_DELAY, k.IDLE_STOP),
                 PhoneSection.ADVANCED to listOf("format", k.DECODER, k.DEINTERLACE, k.AUDIO_DECODER, k.USER_AGENT),
-                PhoneSection.RECORDINGS to listOf(k.RECORD_PADDING_BEFORE, k.RECORD_PADDING_AFTER),
+                PhoneSection.RECORDINGS to listOf(k.RECORD_PADDING_BEFORE, k.RECORD_PADDING_AFTER, "record_storage"),
             ),
             phone(PhonePage.PLAYBACK),
         )
         assertEquals(
-            listOf(PhoneSection.MAIN to listOf(k.PHONE_STARTUP, k.SORT, k.SHOW_NUMBERS, k.SHOW_LOGOS, k.EPG_IN_LIST, k.LOGO_SOURCE, "visible_groups")),
+            listOf(PhoneSection.MAIN to listOf(k.PHONE_STARTUP, k.SORT, k.SHOW_NUMBERS, k.SHOW_LOGOS, k.EPG_IN_LIST, k.LOGO_SOURCE, "visible_groups", k.FAVORITE_LISTS_ON)),
             phone(PhonePage.CHANNELS),
         )
         assertEquals(listOf(PhoneSection.MAIN to listOf(k.EPG_REFRESH, k.PLAYLIST_REFRESH, k.EPG_OFFSET, k.CATCHUP_OFFSET, k.EPG_PAST_HOURS, k.EPG_FUTURE_HOURS, k.REMINDER_SWITCH)), phone(PhonePage.GUIDE))

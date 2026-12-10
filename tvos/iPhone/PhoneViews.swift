@@ -74,6 +74,8 @@ struct PhoneRoot: View {
             }
         }
         .sheet(item: $sharedIPA) { ShareSheet(url: $0.url) }
+        // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
+        .favoritePicker()
     }
 }
 
@@ -1461,7 +1463,12 @@ private struct GuideSheet: View {
                     } label: {
                         HStack {
                             Text(Date(timeIntervalSince1970: Double(e.startMs) / 1000), style: .time).foregroundStyle(Theme.textFaint)
-                            Text(e.title).foregroundStyle(e.endMs <= now ? Theme.textFaint : Theme.text)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(e.title).foregroundStyle(e.endMs <= now ? Theme.textFaint : Theme.text)
+                                // O que o guia diz do programa: episódio · género e o começo da descrição (como no Android).
+                                if let line = e.info?.line { Text(line).font(.caption).foregroundStyle(Theme.textFaint).lineLimit(1) }
+                                if let summary = e.info?.summary { Text(summary).font(.caption).foregroundStyle(Theme.textFaint).lineLimit(2) }
+                            }
                             Spacer()
                             if catchup { Image(systemName: "gobackward") }
                             if future, model.hasReminder(channel, e) { Image(systemName: "bell.fill").foregroundStyle(Theme.sky) }
@@ -1662,6 +1669,7 @@ private struct MenuTab: View {
         }
     }
     @State private var managingGroups = false
+    @State private var managingFavoriteLists = false
     /// A lista tocada (usar, recarregar, editar, remover), a que se edita e a que se vai remover.
     @State private var openedPlaylist: Playlist?
     @State private var editingPlaylist: Playlist?
@@ -1809,6 +1817,11 @@ private struct MenuTab: View {
             Button(s.r("edit")) { editingPlaylist = pl }
             Button(s.r("remove_playlist"), role: .destructive) { removingPlaylist = pl }
             Button(s.r("cancel"), role: .cancel) {}
+        } message: { pl in
+            // A assinatura da conta Xtream (só da lista aberta: é a que tem a conta lida).
+            if pl.id == model.content?.playlist.id, let until = s.subscription(of: model.content?.account) {
+                Text(s.r("subscription") + ": " + until)
+            }
         }
         .alert(s.r("remove_playlist"), isPresented: Binding(get: { removingPlaylist != nil }, set: { if !$0 { removingPlaylist = nil } }), presenting: removingPlaylist) { pl in
             Button(s.r("remove_playlist"), role: .destructive) {
@@ -1846,6 +1859,7 @@ private struct MenuTab: View {
             Button(s.r("cancel"), role: .cancel) {}
         }
         .sheet(isPresented: $pickingLogoSource) { PhoneEpgCountries(logo: true) { pickingLogoSource = false } }
+        .sheet(isPresented: $managingFavoriteLists) { PhoneFavoriteListsSheet { managingFavoriteLists = false } }
         .sheet(isPresented: $managingGroups) {
             NavigationStack {
                 List {
@@ -2123,6 +2137,7 @@ private struct MenuTab: View {
                 toggle(s.t("Current show in the list", "Programa atual na lista"), "epg_in_list", p.epgInList)
                 if model.hasAccount { MenuRow(s.t("Logo source", "Origem dos logótipos"), chevron: true) { pickingLogoSource = true } }
                 MenuRow(s.t("Visible groups", "Grupos visíveis"), chevron: true) { managingGroups = true }
+                MenuRow(s.r("favorite_lists"), value: s.r(p.favoriteListsOn ? "on" : "off"), chevron: true) { managingFavoriteLists = true }
             }
         case .guide:
             section(nil) {
@@ -2621,5 +2636,61 @@ private struct PhoneProSourcesSheet: View {
         }
         .navigationTitle("\(channel.name) · \(s.r("pro_sources"))")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Várias listas de favoritos (Definições → Canais, desligado por defeito): ligar e, ligado, as listas da lista aberta —
+/// tocar muda o nome, deslizar apaga — e juntar uma. Como a página das listas de favoritos do Android.
+private struct PhoneFavoriteListsSheet: View {
+    @Environment(AppModel.self) private var model
+    let onClose: () -> Void
+    /// A lista a mudar de nome (e o nome a escrever).
+    @State private var renaming: FavoriteList?
+    @State private var name = ""
+
+    var body: some View {
+        let s = model.strings
+        NavigationStack {
+            List {
+                Section {
+                    Toggle(isOn: Binding(get: { model.prefs.favoriteListsOn }, set: { model.setPref(FavoriteLists.onKey, .bool($0)) })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(s.r("favorite_lists"))
+                            Text(s.r("favorite_lists_sub")).font(.footnote).foregroundStyle(Theme.textDim)
+                        }
+                    }
+                }
+                if model.prefs.favoriteListsOn, let playlist = model.content?.playlist {
+                    Section(playlist.name) {
+                        ForEach(model.favoriteLists) { l in
+                            Button {
+                                name = l.name
+                                renaming = l
+                            } label: {
+                                LabeledContent(l.name, value: "\(l.keys.count)")
+                            }
+                        }
+                        .onDelete { rows in
+                            let lists = model.favoriteLists
+                            for i in rows where lists.indices.contains(i) { model.removeFavoriteList(lists[i].id) }
+                        }
+                        if model.favoriteLists.count < FavoriteLists.maxLists {
+                            Button(s.r("favorite_list_new")) { model.addFavoriteList() }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(s.r("favorite_lists"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK", action: onClose) } }
+            .alert(s.r("favorite_list_rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+                TextField("", text: $name)
+                Button("OK") {
+                    if let l = renaming { model.renameFavoriteList(l.id, to: name) }
+                    renaming = nil
+                }
+                Button(s.r("cancel"), role: .cancel) { renaming = nil }
+            }
+        }
     }
 }

@@ -31,12 +31,14 @@ class AccountGuide(
         fun parse(playlistId: String, etag: String?, fetchedAt: Long, reader: Reader, window: GuideWindow): AccountGuide {
             val programmes = HashMap<String, ArrayList<EpgEntry>>()
             val titles = HashMap<String, String>()
+            val details = EpgInfoKeeper(fetchedAt)
             XmltvParser(
                 onChannel = { _, _ -> },
                 wantsProgramme = { _, start, end -> window.keeps(start, end, fetchedAt) },
-                onProgramme = { ch, start, end, title ->
-                    programmes.getOrPut(ch) { ArrayList() } += EpgEntry(titles.getOrPut(title) { title }, start, end)
+                onProgramme = { ch, start, end, title, info ->
+                    programmes.getOrPut(ch) { ArrayList() } += EpgEntry(titles.getOrPut(title) { title }, start, end, details.keep(info))
                 },
+                wantsInfo = details::wants,
             ).parse(reader)
             programmes.values.forEach { list -> list.sortBy { it.startMs } }
             return AccountGuide(playlistId, etag, fetchedAt, programmes)

@@ -1,6 +1,14 @@
 import Foundation
 import GoatShared
 
+extension XtreamAccount {
+    /// Na última semana da assinatura (a regra partilhada com o Android).
+    public func endsSoon(nowMs: Int64) -> Bool {
+        guard let ends = expiresAtMs else { return false }
+        return GoatShared.SubscriptionRules.shared.endsSoon(expiresAtMs: ends, nowMs: nowMs)
+    }
+}
+
 /// Endereços e respostas da API Xtream Codes (só TV em direto), como no GoatTV Android.
 public enum Xtream {
     public struct Login: Sendable {
@@ -10,6 +18,9 @@ public enum Xtream {
         public var maxConnections: Int?
         public var allowedFormats: Set<String>
         public var timezone: String?
+        /// Quando a assinatura acaba (ms), ou nil se o fornecedor não diz (ver SubscriptionRules).
+        public var expiresAtMs: Int64?
+        public var trial: Bool
     }
 
     // MARK: Endereços
@@ -82,7 +93,9 @@ public enum Xtream {
             activeConnections: info.activeConnections.map { Int($0.int32Value) },
             maxConnections: info.maxConnections.map { Int($0.int32Value) },
             allowedFormats: info.allowedFormats,
-            timezone: info.timezone
+            timezone: info.timezone,
+            expiresAtMs: info.expiresAtMs.map { $0.int64Value },
+            trial: info.trial
         )
     }
 
@@ -106,7 +119,10 @@ public enum Xtream {
     /// `get_short_epg`: os títulos vêm em Base64.
     public static func parseShortEpg(_ data: Data) -> [EpgEntry] {
         XtreamParse.shared.shortEpg(text: String(decoding: data, as: UTF8.self))
-            .map { EpgEntry(title: $0.title, startMs: $0.startMs, endMs: $0.endMs) }
+            .map { e in
+                // Do short EPG só vem a descrição.
+                EpgEntry(title: e.title, startMs: e.startMs, endMs: e.endMs, info: e.info.flatMap { EpgInfo.of(summary: $0.summary, category: nil, episode: nil, image: nil) })
+            }
     }
 
     // MARK: Codificação (como o HttpUrl do OkHttp)

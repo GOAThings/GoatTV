@@ -23,7 +23,7 @@ android {
         targetSdk = 35
         versionCode = 77
         versionName = "0.23.1"
-        // As boxes de TV são ARM. Sem x86 (só emuladores): o FFmpeg e o VLC trazem bibliotecas nativas por arquitetura.
+        // As boxes de TV são ARM. Sem x86 (só emuladores): o FFmpeg traz bibliotecas nativas por arquitetura.
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
@@ -77,9 +77,9 @@ android {
     }
     packaging {
         jniLibs {
-            // Bibliotecas nativas comprimidas no APK (o VLC sem compressão passava de 100 MB); o Android extrai-as ao instalar.
+            // Bibliotecas nativas comprimidas no APK (mais pequeno a descarregar); o Android extrai-as ao instalar.
             useLegacyPackaging = true
-            // O VLC e outras bibliotecas trazem a mesma libc++.
+            // Várias bibliotecas trazem a mesma libc++.
             pickFirsts += "**/libc++_shared.so"
         }
     }
@@ -105,13 +105,14 @@ dependencies {
     implementation(libs.media3.exoplayer.hls)
     // Os canais com Widevine/PlayReady: o ExoPlayer com o DRM do sistema (o GoatCore decifra só o ClearKey).
     implementation(libs.media3.exoplayer.dash)
+    // Os endereços rtsp:// e rtmp:// (o GoatCore só lê HTTP, UDP e RTP): o ExoPlayer com os módulos oficiais do Media3.
+    implementation(libs.media3.exoplayer.rtsp)
+    implementation(libs.media3.datasource.rtmp)
     implementation(libs.media3.ui)
     // A sessão de media: teclas de media, "OK Google, pausa", e a notificação da rádio no telemóvel.
     implementation(libs.media3.session)
     // Áudio por software no ExoPlayer quando a box não o descodifica (MP2, AC-3, E-AC-3, DTS…).
     implementation(libs.nextlib.media3ext)
-    // O VLC como player alternativo (Definições → Reprodução).
-    implementation(libs.libvlc)
 
     implementation(libs.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)

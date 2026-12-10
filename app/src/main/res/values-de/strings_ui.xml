@@ -344,10 +344,7 @@
     <string name="buffer_large">Groß (instabiles Netzwerk)</string>
     <string name="engine">Player</string>
     <string name="engine_exo">ExoPlayer (empfohlen)</string>
-    <string name="engine_vlc">VLC (öffnet mehr Formate)</string>
     <string name="engine_goatcore">GoatCore (experimentell)</string>
-    <string name="engine_aether">AetherEngine (experimentell)</string>
-    <string name="using_vlc">Dieser Sender läuft mit VLC</string>
     <string name="decoder">Video-Decoder</string>
     <string name="deinterlace">Deinterlacing</string>
     <string name="deinterlace_sub">Für 576i- und 1080i-Sender, wenn der Decoder es nicht schon selbst macht</string>
@@ -732,8 +729,6 @@
     <string name="net_gaps_sub">Die Verbindung ist schnell genug, aber der Server hört ab und zu auf zu senden. Ein größerer Puffer überbrückt die Aussetzer.</string>
     <string name="net_slow_reply">Der Server antwortet langsam</string>
     <string name="net_slow_reply_sub">Er braucht %1$s s, bis er sendet, deshalb öffnen Sender langsamer.</string>
-    <string name="net_vlc">Nur mit dem GoatTV-Player</string>
-    <string name="net_vlc_sub">Mit dem VLC-Player (Einstellungen → Wiedergabe) lässt sich die Verbindung nicht messen.</string>
     <string name="net_bar_getting">Bekommt %1$s Mbit/s</string>
     <string name="net_bar_needs">Braucht %1$s</string>
     <string name="net_speed">Geschwindigkeit vom Server</string>
@@ -1071,4 +1066,24 @@
     <string name="side_locked_again">Gesperrte Gruppen sind wieder gesperrt</string>
     <string name="side_open_group">Eine Gruppe öffnen</string>
     <string name="side_one_quality">Dieser Sender hat nur eine Qualität</string>
+    <string name="subscription">Abo</string>
+    <string name="subscription_until">Bis %1$s</string>
+    <string name="subscription_trial_until">Test bis %1$s</string>
+    <string name="subscription_ends">%1$s: Das Abo endet am %2$s</string>
+    <string name="recording_location">Speicherort für Aufnahmen</string>
+    <string name="recording_location_sub">Wo neue Aufnahmen gespeichert werden. Aufnahmen an anderen Orten bleiben in der Liste.</string>
+    <string name="storage_this_device">Dieses Gerät</string>
+    <string name="storage_usb">USB-Laufwerk</string>
+    <string name="voice_search">Sprachsuche</string>
+    <string name="favorite_lists">Favoritenlisten</string>
+    <string name="favorite_lists_sub">Mehr als eine Favoritenliste. Der Stern fragt, in welche Liste der Sender kommt.</string>
+    <string name="favorite_list_new">Neue Liste</string>
+    <string name="favorite_list_new_sub">Später in den Einstellungen umbenennen</string>
+    <string name="favorite_list_base">Liste</string>
+    <string name="favorite_list_rename">Umbenennen</string>
+    <string name="favorite_list_delete">Liste löschen</string>
+    <string name="favorite_list_delete_sub">Löscht nur diese Liste, nicht die Sender</string>
+    <string name="favorite_list_add_to">%1$s hinzufügen zu…</string>
+    <string name="favorite_list_added">★ %1$s zu %2$s hinzugefügt</string>
+    <string name="favorite_list_removed">%1$s aus %2$s entfernt</string>
 </resources>

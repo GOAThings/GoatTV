@@ -4,6 +4,7 @@ import android.content.ContextWrapper
 import cc.slokker.itv.data.api.AuthRefreshResponse
 import cc.slokker.itv.data.api.BackendApi
 import cc.slokker.itv.data.api.ConfigResponse
+import cc.slokker.itv.data.api.ConfigWaitResponse
 import cc.slokker.itv.data.api.DevicePollRequest
 import cc.slokker.itv.data.api.DevicePollResponse
 import cc.slokker.itv.data.api.DeviceStartRequest
@@ -64,6 +65,7 @@ class FakeBackend : BackendApi {
     override suspend fun deviceLogout(token: String): Response<Unit> = TODO()
     override suspend fun sendReport(body: JsonObject): Response<JsonObject> = TODO()
     override suspend fun config(etag: String?): Response<ConfigResponse> = TODO()
+    override suspend fun configWait(etag: String): Response<ConfigWaitResponse> = TODO()
     var onPutPlaylistIndex: (String) -> Response<JsonObject> = { Response.success(JsonObject()) }
 
     override suspend fun putPlaylistIndex(playlistId: String, body: RequestBody, encoding: String): Response<JsonObject> {

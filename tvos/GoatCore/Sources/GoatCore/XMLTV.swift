@@ -1,4 +1,5 @@
 import Foundation
+import GoatShared
 
 /// Parser XMLTV byte a byte (como o do Android): aguenta guias de dezenas de MB e só percebe o que o guia precisa,
 /// `<channel id>` com `<display-name>` e `<programme start stop channel>` com `<title>`.
@@ -6,14 +7,18 @@ public struct XMLTVParser {
     public var onChannel: (_ id: String, _ names: [String]) -> Void
     /// Devolve false para não ler o título (programa que não interessa).
     public var wantsProgramme: (_ channel: String, _ startMs: Int64, _ endMs: Int64) -> Bool
-    public var onProgramme: (_ channel: String, _ startMs: Int64, _ endMs: Int64, _ title: String) -> Void
+    public var onProgramme: (_ channel: String, _ startMs: Int64, _ endMs: Int64, _ title: String, _ info: EpgInfo?) -> Void
+    /// Devolve true para ler também os detalhes do programa (`desc`, `category`, `episode-num`, `icon`).
+    public var wantsInfo: (_ startMs: Int64, _ endMs: Int64) -> Bool
 
     public init(onChannel: @escaping (String, [String]) -> Void,
                 wantsProgramme: @escaping (String, Int64, Int64) -> Bool,
-                onProgramme: @escaping (String, Int64, Int64, String) -> Void) {
+                onProgramme: @escaping (String, Int64, Int64, String, EpgInfo?) -> Void,
+                wantsInfo: @escaping (Int64, Int64) -> Bool = { _, _ in false }) {
         self.onChannel = onChannel
         self.wantsProgramme = wantsProgramme
         self.onProgramme = onProgramme
+        self.wantsInfo = wantsInfo
     }
 
     public func parse(_ data: Data) {
@@ -32,6 +37,15 @@ public struct XMLTVParser {
         var progStart: Int64 = 0
         var progEnd: Int64 = 0
         var title: String?
+        // Os detalhes do programa atual (só quando wantsInfo o pediu).
+        var info = false
+        var desc: String?
+        var category: String?
+        var episode: String?
+        var episodeSystem: String?
+        var image: String?
+        var capturing: String?
+        let rules = GoatShared.EpgInfoRules.shared
 
         while i < n {
             let c = b[i]
@@ -89,23 +103,40 @@ public struct XMLTVParser {
             i += 1
 
             if tag.closing {
+                let text = tag.name == capturing ? capture.map { Self.decode(String(decoding: $0, as: UTF8.self)).trimmed } : nil
                 switch tag.name {
                 case "display-name":
-                    if let cap = capture { names.append(Self.decode(String(decoding: cap, as: UTF8.self)).trimmed) }
+                    if let text { names.append(text) }
                 case "title":
-                    if let cap = capture, title == nil { title = Self.decode(String(decoding: cap, as: UTF8.self)).trimmed }
+                    if title == nil { title = text }
+                case "desc":
+                    if desc == nil { desc = rules.summary(raw: text) }
+                case "category":
+                    if category == nil { category = rules.shortText(raw: text) }
+                case "episode-num":
+                    // Um programa pode trazer vários sistemas: o xmltv_ns (que se sabe ler) ganha aos outros.
+                    if let text, let read = rules.episode(system: episodeSystem, raw: text),
+                       episode == nil || episodeSystem?.lowercased() == "xmltv_ns" {
+                        episode = read
+                    }
                 case "channel":
                     if let id = channelId { onChannel(id, names.filter { !$0.isEmpty }) }
                     channelId = nil
                     names.removeAll()
                 case "programme":
-                    if let ch = progChannel, let t = title, !t.isEmpty { onProgramme(ch, progStart, progEnd, t) }
+                    if let ch = progChannel, let t = title, !t.isEmpty {
+                        onProgramme(ch, progStart, progEnd, t, info ? EpgInfo.of(summary: desc, category: category, episode: episode, image: image) : nil)
+                    }
                     progChannel = nil
                     title = nil
+                    info = false
                 default:
                     break
                 }
-                if tag.name == "display-name" || tag.name == "title" { capture = nil }
+                if tag.name == capturing {
+                    capture = nil
+                    capturing = nil
+                }
                 continue
             }
             switch tag.name {
@@ -113,7 +144,10 @@ public struct XMLTVParser {
                 channelId = tag.selfClosing ? nil : tag.attr("id")?.trimmed
                 names.removeAll()
             case "display-name":
-                if channelId != nil, !tag.selfClosing { capture = [] }
+                if channelId != nil, !tag.selfClosing {
+                    capture = []
+                    capturing = "display-name"
+                }
             case "programme":
                 let ch = tag.attr("channel")?.trimmed
                 let start = tag.attr("start").flatMap(Self.parseTime)
@@ -126,8 +160,31 @@ public struct XMLTVParser {
                 }
                 progStart = start ?? 0
                 progEnd = stop ?? 0
+                info = progChannel != nil && wantsInfo(progStart, progEnd)
+                desc = nil
+                category = nil
+                episode = nil
+                episodeSystem = nil
+                image = nil
             case "title":
-                if progChannel != nil, title == nil, !tag.selfClosing { capture = [] }
+                if progChannel != nil, title == nil, !tag.selfClosing {
+                    capture = []
+                    capturing = "title"
+                }
+            case "desc", "category":
+                if info, !tag.selfClosing, tag.name == "desc" ? desc == nil : category == nil {
+                    capture = []
+                    capturing = tag.name
+                }
+            case "episode-num":
+                // O texto lê-se no fecho; o sistema guarda-se aqui (o xmltv_ns ganha, ver em cima).
+                if info, !tag.selfClosing, episode == nil || episodeSystem?.lowercased() != "xmltv_ns" {
+                    episodeSystem = tag.attr("system")
+                    capture = []
+                    capturing = "episode-num"
+                }
+            case "icon":
+                if info, image == nil { image = rules.image(raw: tag.attr("src")) }
             default:
                 break
             }
@@ -314,6 +371,7 @@ public struct XMLTVGuide: Codable, Sendable {
         var nameIds = Set<String>()
         var programmes: [String: [EpgEntry]] = [:]
         var titles: [String: String] = [:] // os títulos repetem-se muito: uma só String por título
+        let details = EpgInfoKeeper(now: now)
 
         XMLTVParser(
             onChannel: { id, displayNames in
@@ -331,11 +389,12 @@ public struct XMLTVGuide: Codable, Sendable {
                 let lower = ch.lowercased()
                 return wantedIds.contains(lower) || nameIds.contains(lower)
             },
-            onProgramme: { ch, start, end, title in
+            onProgramme: { ch, start, end, title, info in
                 let t = titles[title] ?? title
                 titles[title] = t
-                programmes[ch.lowercased(), default: []].append(EpgEntry(title: t, startMs: start, endMs: end))
-            }
+                programmes[ch.lowercased(), default: []].append(EpgEntry(title: t, startMs: start, endMs: end, info: details.keep(info)))
+            },
+            wantsInfo: { details.wants($0, $1) }
         ).parse(data)
 
         for key in programmes.keys { programmes[key]!.sort { $0.startMs < $1.startMs } }
@@ -369,14 +428,16 @@ public struct AccountGuide: Codable, Sendable {
         let to = now + window.afterMs
         var programmes: [String: [EpgEntry]] = [:]
         var titles: [String: String] = [:]
+        let details = EpgInfoKeeper(now: now)
         XMLTVParser(
             onChannel: { _, _ in },
             wantsProgramme: { _, start, end in end > from && start < to },
-            onProgramme: { ch, start, end, title in
+            onProgramme: { ch, start, end, title, info in
                 let t = titles[title] ?? title
                 titles[title] = t
-                programmes[ch, default: []].append(EpgEntry(title: t, startMs: start, endMs: end))
-            }
+                programmes[ch, default: []].append(EpgEntry(title: t, startMs: start, endMs: end, info: details.keep(info)))
+            },
+            wantsInfo: { details.wants($0, $1) }
         ).parse(data)
         for key in programmes.keys { programmes[key]!.sort { $0.startMs < $1.startMs } }
         return AccountGuide(playlistId: playlistId, etag: etag, fetchedAt: Date(), programmes: programmes)
@@ -408,5 +469,34 @@ public struct GuideWindow: Equatable, Sendable {
 
     public init(_ prefs: Prefs) {
         self.init(pastHours: prefs.epgPastHours, futureHours: prefs.epgFutureHours)
+    }
+}
+
+/// Junta os detalhes dos programas de um guia dentro dos limites de EpgInfoRules (janela à volta de [now] e total de
+/// letras), como o EpgInfoKeeper do Android. As descrições repetidas (reposições, séries) ficam uma só String.
+final class EpgInfoKeeper {
+    private let now: Int64
+    private var total = 0
+    private var texts: [String: String] = [:]
+    private let maxTotal = Int(GoatShared.EpgInfoRules.shared.MAX_TOTAL)
+
+    init(now: Int64) { self.now = now }
+
+    func wants(_ startMs: Int64, _ endMs: Int64) -> Bool {
+        total < maxTotal && GoatShared.EpgInfoRules.shared.wanted(startMs: startMs, endMs: endMs, nowMs: now)
+    }
+
+    func keep(_ info: EpgInfo?) -> EpgInfo? {
+        guard var info else { return nil }
+        if let s = info.summary {
+            if let known = texts[s] {
+                info.summary = known
+            } else {
+                texts[s] = s
+                total += s.utf8.count
+            }
+        }
+        if let c = info.category { info.category = texts[c] ?? c; texts[c] = info.category }
+        return info
     }
 }

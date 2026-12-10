@@ -1,7 +1,6 @@
 package cc.slokker.itv.recording
 
 import android.content.Context
-import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -57,7 +56,10 @@ class RecordingManager(context: Context) {
     /** As fichas escrevem-se por ordem, fora da thread principal. */
     private val disk = Executors.newSingleThreadExecutor { r -> Thread(r, "recordings-disk").apply { isDaemon = true } }
 
-    val files = RecordingFiles(storageDir(app), File(app.filesDir, "recordings/schedule.json"))
+    /** Onde ficam (no aparelho ou num disco USB, ver RecordingStorage). */
+    val storage = RecordingStorage(app)
+
+    val files = RecordingFiles(storage::allDirs, File(app.filesDir, "recordings/schedule.json"))
 
     private val _list = MutableStateFlow<List<RecordingInfo>>(emptyList())
 
@@ -423,7 +425,7 @@ class RecordingManager(context: Context) {
 
     /**
      * Começa a marcada [r]: na ligação que já está aberta para o canal (o player ou outra gravação), ou numa nova (sem
-     * ninguém a ver). Se o player está no canal sem o anel (pausa do direto desligada, VLC, HLS), abre-se a ligação da
+     * ninguém a ver). Se o player está no canal sem o anel (pausa do direto desligada, RTSP/RTMP, HLS), abre-se a ligação da
      * gravação: o portão fecha a do player primeiro, e o player volta pelo anel desta ([ringFor]).
      */
     private fun startScheduled(r: ScheduledRecording, w: RecordingPlan.Window, now: Long) {
@@ -509,13 +511,6 @@ class RecordingManager(context: Context) {
 
         /** Uma gravação sem ninguém a ver só precisa de um anel pequeno (uns minutos, para a escrita ir atrás). */
         private const val BACKGROUND_RING_BYTES = 256L * 1024 * 1024
-
-        /** Onde ficam as gravações: na pasta da app no armazenamento externo, se houver; senão na interna. */
-        fun storageDir(context: Context): File {
-            val external = context.getExternalFilesDir("recordings")
-            if (external != null && Environment.getExternalStorageState(external) == Environment.MEDIA_MOUNTED) return external
-            return File(context.filesDir, "recordings/files")
-        }
 
         fun newId(now: Long): String =
             java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(java.util.Date(now)) + "-" +

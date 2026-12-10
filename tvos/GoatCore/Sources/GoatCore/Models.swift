@@ -169,6 +169,9 @@ public struct XtreamAccount: Codable, Equatable, Sendable {
     public var allowedFormats: Set<String>
     /// Fuso do servidor: os pedidos de catch-up usam a hora dele.
     public var timezone: String?
+    /// Quando a assinatura acaba (ms), ou nil se o fornecedor não diz. Opcionais: as caches antigas não os têm.
+    public var expiresAtMs: Int64? = nil
+    public var trial: Bool? = nil
 }
 
 /// Os canais de uma lista já descarregados e arrumados por grupo.
@@ -270,16 +273,49 @@ public enum SpecialCategory {
     public static func isSpecial(_ id: String) -> Bool { id == favorites || id == all || id == recent }
 }
 
+/// O que o guia diz de um programa além do título (XMLTV `desc`, `category`, `episode-num`, `icon`), tudo opcional.
+/// Só os programas perto de agora o têm (as regras são as do Android: EpgInfoRules no código partilhado).
+public struct EpgInfo: Codable, Equatable, Hashable, Sendable {
+    /// A descrição (`desc`).
+    public var summary: String?
+    public var category: String?
+    /// Já escrito para mostrar: "S2 E5" (ou como o fornecedor o escreve).
+    public var episode: String?
+    public var image: String?
+
+    public init(summary: String? = nil, category: String? = nil, episode: String? = nil, image: String? = nil) {
+        self.summary = summary
+        self.category = category
+        self.episode = episode
+        self.image = image
+    }
+
+    /// "S2 E5 · Drama": a linha por baixo do título (nil se não há nada).
+    public var line: String? {
+        let parts = [episode, category].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// Os detalhes, ou nil se não houver nenhum (assim um programa sem nada não gasta memória).
+    public static func of(summary: String?, category: String?, episode: String?, image: String?) -> EpgInfo? {
+        if summary == nil, category == nil, episode == nil, image == nil { return nil }
+        return EpgInfo(summary: summary, category: category, episode: episode, image: image)
+    }
+}
+
 /// Um programa do guia, com as horas em milissegundos desde 1970.
 public struct EpgEntry: Codable, Equatable, Hashable, Sendable {
     public var title: String
     public var startMs: Int64
     public var endMs: Int64
+    /// Os detalhes do programa, se o guia os tiver (opcional: as caches antigas não os têm).
+    public var info: EpgInfo?
 
-    public init(title: String, startMs: Int64, endMs: Int64) {
+    public init(title: String, startMs: Int64, endMs: Int64, info: EpgInfo? = nil) {
         self.title = title
         self.startMs = startMs
         self.endMs = endMs
+        self.info = info
     }
 
     public func progress(now: Int64) -> Double {

@@ -1,5 +1,13 @@
 package cc.slokker.itv.ui.player
 
+import androidx.compose.ui.input.key.nativeKeyCode
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.speech.RecognizerIntent
+import android.content.Intent
 import cc.slokker.itv.ui.theme.ItvShapes
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -95,8 +103,31 @@ internal fun SearchPanel(vm: AppViewModel, width: Dp, onPick: (AppViewModel.Sear
     var hits by remember { mutableStateOf<List<AppViewModel.SearchHit>>(emptyList()) }
     val fieldFocus = remember { FocusRequester() }
     val firstResult = remember { FocusRequester() }
+    val micFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val now = rememberNow()
+
+    // Pesquisa por voz: o reconhecimento do sistema (o do Google Assistant nas TVs). Sem ele, não há botão.
+    val context = LocalContext.current
+    val voice = remember { Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).takeIf { it.resolveActivity(context.packageManager) != null } }
+    val listen = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+        if (!heard.isNullOrEmpty()) {
+            query = heard
+            keyboard?.hide()
+        }
+    }
+    fun startVoice() {
+        val intent = voice ?: return
+        keyboard?.hide()
+        runCatching {
+            listen.launch(
+                Intent(intent)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_PROMPT, s.voiceSearch),
+            )
+        }
+    }
 
     LaunchedEffect(Unit) {
         focusWithRetry(fieldFocus)
@@ -114,9 +145,18 @@ internal fun SearchPanel(vm: AppViewModel, width: Dp, onPick: (AppViewModel.Sear
             .width(width)
             .fillMaxHeight()
             .glass(ItvShapes.Panel)
+            // A tecla de pesquisa (ou a do assistente) com a pesquisa aberta: ouvir.
+            .onPreviewKeyEvent { e ->
+                val code = e.key.nativeKeyCode
+                val voiceKey = code == android.view.KeyEvent.KEYCODE_SEARCH || code == android.view.KeyEvent.KEYCODE_VOICE_ASSIST
+                if (!voiceKey || voice == null) return@onPreviewKeyEvent false
+                if (e.type == KeyEventType.KeyDown) startVoice()
+                true
+            }
             .padding(horizontal = 12.dp, vertical = 16.dp),
     ) {
         Text(s.search, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 8.dp, bottom = 12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
         BasicTextField(
             value = query,
             onValueChange = { query = it },
@@ -139,11 +179,16 @@ internal fun SearchPanel(vm: AppViewModel, width: Dp, onPick: (AppViewModel.Sear
                 }
             },
             modifier = Modifier
-                .fillMaxWidth()
+                .weight(1f)
                 .focusRequester(fieldFocus)
                 // ↓ no campo vai para os resultados: com o teclado fechado pelo Voltar (sem "Pesquisar"), o campo
                 // ficava com o foco e o comando não chegava aos resultados.
                 .onPreviewKeyEvent { e ->
+                    // → com o campo vazio vai para o microfone (com texto, mexe no cursor).
+                    if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight && query.isEmpty() && voice != null) {
+                        keyboard?.hide()
+                        return@onPreviewKeyEvent runCatching { micFocus.requestFocus() }.isSuccess
+                    }
                     if (e.type != KeyEventType.KeyDown || e.key != Key.DirectionDown || hits.isEmpty()) return@onPreviewKeyEvent false
                     keyboard?.hide()
                     runCatching { firstResult.requestFocus() }.getOrDefault(false)
@@ -152,6 +197,23 @@ internal fun SearchPanel(vm: AppViewModel, width: Dp, onPick: (AppViewModel.Sear
                 .background(Color.White.copy(alpha = 0.12f))
                 .padding(horizontal = 14.dp, vertical = 14.dp),
         )
+        if (voice != null) {
+            Spacer(Modifier.width(8.dp))
+            // O botão do microfone: OK começa a ouvir; o que se disse fica no campo e a pesquisa corre como a escrever.
+            var micFocused by remember { mutableStateOf(false) }
+            Box(
+                Modifier
+                    .focusRequester(micFocus)
+                    .onFocusChanged { micFocused = it.isFocused }
+                    .clip(ItvShapes.Control)
+                    .background(if (micFocused) Color.White else Color.White.copy(alpha = 0.12f))
+                    .clickable { startVoice() }
+                    .padding(14.dp),
+            ) {
+                Icon(ItvIcons.Mic, contentDescription = s.voiceSearch, modifier = Modifier.size(20.dp), tint = if (micFocused) Color.Black else ItvColors.TextDim)
+            }
+        }
+        }
         Spacer(Modifier.height(10.dp))
         when {
             query.trim().length < 2 -> Text(s.searchMinChars, color = ItvColors.TextDim, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(8.dp))

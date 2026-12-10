@@ -2,10 +2,9 @@ package cc.slokker.itv.ui.player
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
@@ -23,22 +22,29 @@ import java.util.Locale
 internal class StreamState(val tracks: Tracks, val videoSize: VideoSize)
 
 @Composable
-internal fun rememberStreamState(player: Player?): StreamState {
-    var state by remember(player) { mutableStateOf(StreamState(player?.currentTracks ?: Tracks.EMPTY, player?.videoSize ?: VideoSize.UNKNOWN)) }
+internal fun rememberStreamState(player: Player?): StreamState = rememberStreamStateHolder(player).value
+
+/**
+ * Como [rememberStreamState], mas lido (`.value`) só onde se usa: quando as faixas ou o tamanho mudam (o primeiro frame
+ * de cada canal traz os dois), recompõe-se só esse sítio e não quem o pediu (no player, o ecrã inteiro).
+ */
+@Composable
+internal fun rememberStreamStateHolder(player: Player?): State<StreamState> {
+    val holder = remember(player) { mutableStateOf(StreamState(player?.currentTracks ?: Tracks.EMPTY, player?.videoSize ?: VideoSize.UNKNOWN)) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onTracksChanged(t: Tracks) {
-                state = StreamState(t, state.videoSize)
+                holder.value = StreamState(t, holder.value.videoSize)
             }
 
             override fun onVideoSizeChanged(size: VideoSize) {
-                state = StreamState(state.tracks, size)
+                holder.value = StreamState(holder.value.tracks, size)
             }
         }
         player?.addListener(listener)
         onDispose { player?.removeListener(listener) }
     }
-    return state
+    return holder
 }
 
 /** Uma faixa de áudio/legendas a escolher (ou "Desligadas"). */
@@ -134,7 +140,7 @@ internal fun codecName(mime: String?): String? = when (mime) {
     "text/x-dvb-teletext" -> I18n.s.teletext
     MimeTypes.APPLICATION_CEA608, MimeTypes.APPLICATION_CEA708 -> I18n.s.closedCaptions
     MimeTypes.TEXT_VTT -> "WebVTT"
-    // O VLC não diz o formato (audio/x-unknown…): sem etiqueta, em vez de "X-UNKNOWN".
+    // Um formato sem nome (audio/x-unknown…): sem etiqueta, em vez de "X-UNKNOWN".
     null, MimeTypes.VIDEO_UNKNOWN, MimeTypes.AUDIO_UNKNOWN, MimeTypes.TEXT_UNKNOWN -> null
     else -> mime.substringAfter('/').uppercase()
 }

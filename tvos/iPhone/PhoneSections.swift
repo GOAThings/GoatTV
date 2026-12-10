@@ -291,7 +291,9 @@ private struct PhoneGuideRow: View {
                 Text(entry?.title ?? channel.name).font(.body.weight(.semibold)).foregroundStyle(playing ? Theme.sky : Theme.text).lineLimit(1)
                 Group {
                     if let entry {
-                        Text("\(hhmm(entry.start)) – \(hhmm(entry.end))" + (live ? " · " + s.r("minutes_left", "\(max(0, (entry.endMs - now + 59_999) / 60_000))") : ""))
+                        // O episódio e o género vão no fim, se o guia os disser (como no Android).
+                        Text("\(hhmm(entry.start)) – \(hhmm(entry.end))" + (live ? " · " + s.r("minutes_left", "\(max(0, (entry.endMs - now + 59_999) / 60_000))") : "")
+                             + (entry.info?.line.map { " · " + $0 } ?? ""))
                     } else {
                         Text(s.r("no_guide"))
                     }

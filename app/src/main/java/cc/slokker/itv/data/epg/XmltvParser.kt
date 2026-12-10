@@ -1,5 +1,7 @@
 package cc.slokker.itv.data.epg
 
+import cc.slokker.itv.data.EpgInfo
+import cc.slokker.itv.data.EpgInfoRules
 import cc.slokker.itv.data.SafeInput
 import java.io.IOException
 import java.io.Reader
@@ -7,16 +9,19 @@ import java.io.Reader
 /**
  * Parser XMLTV em streaming (um carácter de cada vez): aguenta guias de dezenas de MB sem os carregar.
  * Só percebe o que o guia precisa: `<channel id>` com `<display-name>` e `<programme start stop channel>`
- * com `<title>`. Os resultados saem por callbacks, para quem chama decidir o que guardar.
+ * com `<title>` e, nos programas que [wantsInfo] pedir, os detalhes (`desc`, `category`, `episode-num`, `icon`).
+ * Os resultados saem por callbacks, para quem chama decidir o que guardar.
  * O que fica em memória de cada vez tem um limite: um guia que passe dele falha com IOException.
  */
 class XmltvParser(
     private val onChannel: (id: String, names: List<String>) -> Unit,
     /** Devolve false para não ler o título (programa que não interessa). */
     private val wantsProgramme: (channelId: String, startMs: Long, endMs: Long) -> Boolean,
-    private val onProgramme: (channelId: String, startMs: Long, endMs: Long, title: String) -> Unit,
+    private val onProgramme: (channelId: String, startMs: Long, endMs: Long, title: String, info: EpgInfo?) -> Unit,
+    /** Devolve true para ler também os detalhes deste programa (por defeito só o título). */
+    private val wantsInfo: (startMs: Long, endMs: Long) -> Boolean = { _, _ -> false },
 ) {
-    private var capture: StringBuilder? = null // texto do elemento atual (display-name ou title)
+    private var capture: StringBuilder? = null // texto do elemento atual (display-name, title ou um detalhe)
 
     fun parse(reader: Reader) {
         val r = if (reader is java.io.BufferedReader) reader else reader.buffered(64 * 1024)
@@ -26,6 +31,14 @@ class XmltvParser(
         var progStart = 0L
         var progEnd = 0L
         var title: String? = null
+        // Os detalhes do programa atual (só quando wantsInfo o pediu).
+        var info = false
+        var desc: String? = null
+        var category: String? = null
+        var episode: String? = null
+        var episodeSystem: String? = null
+        var image: String? = null
+        var capturing: String? = null
         capture = null
 
         while (true) {
@@ -37,9 +50,17 @@ class XmltvParser(
             }
             val tag = readTag(r) ?: continue
             if (tag.closing) {
+                val text = if (tag.name == capturing) capture?.let { decode(it.toString()).trim() } else null
                 when (tag.name) {
-                    "display-name" -> capture?.let { names += decode(it.toString()).trim() }
-                    "title" -> capture?.let { if (title == null) title = decode(it.toString()).trim() }
+                    "display-name" -> text?.let { names += it }
+                    "title" -> if (title == null) title = text
+                    "desc" -> if (desc == null) desc = EpgInfoRules.summary(text)
+                    "category" -> if (category == null) category = EpgInfoRules.shortText(text)
+                    "episode-num" -> if (text != null) {
+                        // Um programa pode trazer vários sistemas: o xmltv_ns (que se sabe ler) ganha aos outros.
+                        val read = EpgInfoRules.episode(episodeSystem, text)
+                        if (read != null && (episode == null || episodeSystem.equals("xmltv_ns", true))) episode = read
+                    }
                     "channel" -> {
                         channelId?.let { onChannel(it, names.filter { n -> n.isNotEmpty() }) }
                         channelId = null
@@ -48,12 +69,18 @@ class XmltvParser(
                     "programme" -> {
                         val ch = progChannel
                         val t = title
-                        if (ch != null && !t.isNullOrEmpty()) onProgramme(ch, progStart, progEnd, t)
+                        if (ch != null && !t.isNullOrEmpty()) {
+                            onProgramme(ch, progStart, progEnd, t, if (info) EpgInfoRules.of(desc, category, episode, image) else null)
+                        }
                         progChannel = null
+                        info = false
                         title = null
                     }
                 }
-                if (tag.name == "display-name" || tag.name == "title") capture = null
+                if (tag.name == capturing) {
+                    capture = null
+                    capturing = null
+                }
                 continue
             }
             when (tag.name) {
@@ -61,7 +88,10 @@ class XmltvParser(
                     channelId = if (tag.selfClosing) null else tag.attrs["id"]?.trim()
                     names.clear()
                 }
-                "display-name" -> if (channelId != null && !tag.selfClosing) capture = StringBuilder()
+                "display-name" -> if (channelId != null && !tag.selfClosing) {
+                    capture = StringBuilder()
+                    capturing = "display-name"
+                }
                 "programme" -> {
                     val ch = tag.attrs["channel"]?.trim()
                     val start = tag.attrs["start"]?.let(::parseTime)
@@ -72,8 +102,29 @@ class XmltvParser(
                     ) ch else null
                     progStart = start ?: 0L
                     progEnd = stop ?: 0L
+                    info = progChannel != null && wantsInfo(progStart, progEnd)
+                    desc = null
+                    category = null
+                    episode = null
+                    image = null
                 }
-                "title" -> if (progChannel != null && title == null && !tag.selfClosing) capture = StringBuilder()
+                "title" -> if (progChannel != null && title == null && !tag.selfClosing) {
+                    capture = StringBuilder()
+                    capturing = "title"
+                }
+                "desc", "category" -> if (info && !tag.selfClosing && (if (tag.name == "desc") desc == null else category == null)) {
+                    capture = StringBuilder()
+                    capturing = tag.name
+                }
+                "episode-num" -> if (info && !tag.selfClosing) {
+                    // O texto é lido no fecho; o sistema guarda-se aqui (o xmltv_ns ganha, ver em cima).
+                    if (episode == null || !episodeSystem.equals("xmltv_ns", true)) {
+                        episodeSystem = tag.attrs["system"]
+                        capture = StringBuilder()
+                        capturing = "episode-num"
+                    }
+                }
+                "icon" -> if (info && image == null) image = EpgInfoRules.image(tag.attrs["src"])
             }
         }
     }

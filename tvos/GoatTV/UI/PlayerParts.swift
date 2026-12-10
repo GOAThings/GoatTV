@@ -86,6 +86,8 @@ struct ChannelGuidePanel: View {
                         .frame(width: 100, alignment: .leading)
                     VStack(alignment: .leading, spacing: 6) {
                         Text(entry.title).font(on ? .headline : .callout).lineLimit(1)
+                        // O episódio e o género que o guia disser (como no painel do Android).
+                        if let line = entry.info?.line { Text(line).font(.footnote).foregroundStyle(Theme.textDim).lineLimit(1) }
                         if on { ProgressLine(value: entry.progress(now: now), height: 3) }
                     }
                 }

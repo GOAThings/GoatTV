@@ -344,10 +344,7 @@
     <string name="buffer_large">كبير (شبكة غير مستقرة)</string>
     <string name="engine">المشغّل</string>
     <string name="engine_exo">ExoPlayer (مُستحسن)</string>
-    <string name="engine_vlc">VLC (يفتح صيغًا أكثر)</string>
     <string name="engine_goatcore">GoatCore (تجريبي)</string>
-    <string name="engine_aether">AetherEngine (تجريبي)</string>
-    <string name="using_vlc">تُشغَّل هذه القناة باستخدام VLC</string>
     <string name="decoder">وحدة فك ترميز الفيديو</string>
     <string name="deinterlace">إزالة التشابك</string>
     <string name="deinterlace_sub">لقنوات 576i و1080i، عندما لا يقوم بها جهاز فك الترميز</string>
@@ -744,8 +741,6 @@
     <string name="net_gaps_sub">الاتصال سريع بما يكفي، لكن الخادم يتوقف عن الإرسال من حين لآخر. المخزن المؤقت الأكبر يتجاوز الانقطاعات.</string>
     <string name="net_slow_reply">الخادم بطيء في الرد</string>
     <string name="net_slow_reply_sub">يستغرق %1$s ث ليبدأ الإرسال، لذا تستغرق القنوات وقتًا أطول لتفتح.</string>
-    <string name="net_vlc">مع مشغّل GoatTV فقط</string>
-    <string name="net_vlc_sub">مع مشغّل VLC (الإعدادات ← التشغيل) لا يمكن قياس الاتصال.</string>
     <string name="net_bar_getting">يتلقى %1$s ميغابت/ث</string>
     <string name="net_bar_needs">يحتاج %1$s</string>
     <string name="net_speed">السرعة من الخادم</string>
@@ -1083,4 +1078,24 @@
     <string name="side_locked_again">المجموعات المقفلة أُقفلت مجددًا</string>
     <string name="side_open_group">فتح مجموعة</string>
     <string name="side_one_quality">هذه القناة لها جودة واحدة فقط</string>
+    <string name="subscription">الاشتراك</string>
+    <string name="subscription_until">حتى %1$s</string>
+    <string name="subscription_trial_until">تجربة حتى %1$s</string>
+    <string name="subscription_ends">%1$s: ينتهي الاشتراك في %2$s</string>
+    <string name="recording_location">موقع التسجيلات</string>
+    <string name="recording_location_sub">مكان حفظ التسجيلات الجديدة. تبقى التسجيلات المحفوظة في مكان آخر في القائمة.</string>
+    <string name="storage_this_device">هذا الجهاز</string>
+    <string name="storage_usb">محرك USB</string>
+    <string name="voice_search">البحث بالصوت</string>
+    <string name="favorite_lists">قوائم المفضلة</string>
+    <string name="favorite_lists_sub">احتفظ بأكثر من قائمة مفضلة. تسألك النجمة إلى أي قائمة تضيف القناة.</string>
+    <string name="favorite_list_new">قائمة جديدة</string>
+    <string name="favorite_list_new_sub">يمكنك تغيير اسمها لاحقًا من الإعدادات</string>
+    <string name="favorite_list_base">قائمة</string>
+    <string name="favorite_list_rename">إعادة التسمية</string>
+    <string name="favorite_list_delete">حذف القائمة</string>
+    <string name="favorite_list_delete_sub">يحذف هذه القائمة فقط، لا القنوات</string>
+    <string name="favorite_list_add_to">إضافة %1$s إلى…</string>
+    <string name="favorite_list_added">★ تمت إضافة %1$s إلى %2$s</string>
+    <string name="favorite_list_removed">تمت إزالة %1$s من %2$s</string>
 </resources>

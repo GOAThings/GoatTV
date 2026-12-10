@@ -188,6 +188,11 @@ class Strings(context: Context) {
     val recordingsScheduled get() = s(R.string.recordings_scheduled)
     val recordingsRecorded get() = s(R.string.recordings_recorded)
     fun recordingsFree(size: String) = s(R.string.recordings_free, size)
+    val recordingLocation get() = s(R.string.recording_location)
+    val recordingLocationSub get() = s(R.string.recording_location_sub)
+    val storageThisDevice get() = s(R.string.storage_this_device)
+    val storageUsb get() = s(R.string.storage_usb)
+    val voiceSearch get() = s(R.string.voice_search)
     val recordingStateStopped get() = s(R.string.recording_state_stopped)
     val recordingStateFailed get() = s(R.string.recording_state_failed)
     val recordingDeleted get() = s(R.string.recording_deleted)
@@ -282,8 +287,6 @@ class Strings(context: Context) {
     val netGapsSub get() = s(R.string.net_gaps_sub)
     val netSlowReply get() = s(R.string.net_slow_reply)
     fun netSlowReplySub(seconds: String) = s(R.string.net_slow_reply_sub, seconds)
-    val netVlc get() = s(R.string.net_vlc)
-    val netVlcSub get() = s(R.string.net_vlc_sub)
     fun netBarGetting(mbps: String) = s(R.string.net_bar_getting, mbps)
     fun netBarNeeds(mbps: String) = s(R.string.net_bar_needs, mbps)
     val netSpeed get() = s(R.string.net_speed)
@@ -661,6 +664,17 @@ class Strings(context: Context) {
     // ---- Conta / gravação ----
     fun favoriteAdded(name: String) = s(R.string.favorite_added, name)
     fun favoriteRemoved(name: String) = s(R.string.favorite_removed, name)
+    val favoriteLists get() = s(R.string.favorite_lists)
+    val favoriteListsSub get() = s(R.string.favorite_lists_sub)
+    val favoriteListNew get() = s(R.string.favorite_list_new)
+    val favoriteListNewSub get() = s(R.string.favorite_list_new_sub)
+    val favoriteListBase get() = s(R.string.favorite_list_base)
+    val favoriteListRename get() = s(R.string.favorite_list_rename)
+    val favoriteListDelete get() = s(R.string.favorite_list_delete)
+    val favoriteListDeleteSub get() = s(R.string.favorite_list_delete_sub)
+    fun favoriteListAddTo(channel: String) = s(R.string.favorite_list_add_to, channel)
+    fun favoriteListAdded(channel: String, list: String) = s(R.string.favorite_list_added, channel, list)
+    fun favoriteListRemoved(channel: String, list: String) = s(R.string.favorite_list_removed, channel, list)
     fun saveFailed(code: Int) = s(R.string.save_failed, code)
     val saveOffline get() = s(R.string.save_offline)
     val epgRefreshed get() = s(R.string.epg_refreshed)
@@ -732,9 +746,7 @@ class Strings(context: Context) {
     val bufferLarge get() = s(R.string.buffer_large)
     val engine get() = s(R.string.engine)
     val engineExo get() = s(R.string.engine_exo)
-    val engineVlc get() = s(R.string.engine_vlc)
     val engineGoatCore get() = s(R.string.engine_goatcore)
-    val usingVlc get() = s(R.string.using_vlc)
     val decoder get() = s(R.string.decoder)
     val deinterlace get() = s(R.string.deinterlace)
     val deinterlaceSub get() = s(R.string.deinterlace_sub)
@@ -929,6 +941,17 @@ class Strings(context: Context) {
     val epgRefreshing get() = s(R.string.epg_refreshing)
     val epgRefreshFailed get() = s(R.string.epg_refresh_failed)
     val playlistHoldHint get() = s(R.string.playlist_hold_hint)
+    val subscription get() = s(R.string.subscription)
+
+    /** Até quando dura a assinatura da conta Xtream ([date] já escrita na língua da app). */
+    fun subscriptionUntil(date: String, trial: Boolean) = s(if (trial) R.string.subscription_trial_until else R.string.subscription_until, date)
+    fun subscriptionEnds(playlist: String, date: String) = s(R.string.subscription_ends, playlist, date)
+
+    /** A linha "Assinatura: até …" da página da lista, ou null se o fornecedor não diz quando acaba. */
+    fun subscriptionOf(account: cc.slokker.itv.data.XtreamAccount?): String? = account?.expiresAtMs?.let { subscriptionUntil(date(it), account.trial == true) }
+
+    /** Uma data por extenso curto na língua da app ("12 mar. 2027"). */
+    fun date(ms: Long): String = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, locale).format(java.util.Date(ms))
 
     // Botões laterais (Definições → Aspeto)
     val sideButtons get() = s(R.string.side_buttons)

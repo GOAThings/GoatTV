@@ -344,10 +344,7 @@
     <string name="buffer_large">大（不安定なネットワーク向け）</string>
     <string name="engine">プレーヤー</string>
     <string name="engine_exo">ExoPlayer（推奨）</string>
-    <string name="engine_vlc">VLC（より多くの形式に対応）</string>
     <string name="engine_goatcore">GoatCore（試験運用）</string>
-    <string name="engine_aether">AetherEngine（試験運用）</string>
-    <string name="using_vlc">このチャンネルは VLC で再生しています</string>
     <string name="decoder">映像デコーダー</string>
     <string name="deinterlace">インターレース解除</string>
     <string name="deinterlace_sub">576i・1080i のチャンネル用。デコーダーが処理しない場合に使います</string>
@@ -729,8 +726,6 @@
     <string name="net_gaps_sub">接続は十分に速いですが、サーバーがときどき送信を止めます。バッファを大きくすると途切れを乗り切れます。</string>
     <string name="net_slow_reply">サーバーの応答が遅い</string>
     <string name="net_slow_reply_sub">送信が始まるまで %1$s 秒かかるため、チャンネルが開くのに時間がかかります。</string>
-    <string name="net_vlc">GoatTV プレーヤーのみ</string>
-    <string name="net_vlc_sub">VLC プレーヤー（設定 → 再生）では接続を測定できません。</string>
     <string name="net_bar_getting">受信 %1$s Mbit/s</string>
     <string name="net_bar_needs">必要 %1$s</string>
     <string name="net_speed">サーバーからの速度</string>
@@ -1068,4 +1063,24 @@
     <string name="side_locked_again">ロックしたグループを再びロックしました</string>
     <string name="side_open_group">グループを開く</string>
     <string name="side_one_quality">このチャンネルの画質は1つだけです</string>
+    <string name="subscription">サブスクリプション</string>
+    <string name="subscription_until">%1$s まで</string>
+    <string name="subscription_trial_until">お試し：%1$s まで</string>
+    <string name="subscription_ends">%1$s：サブスクリプションは %2$s に終了します</string>
+    <string name="recording_location">録画の保存先</string>
+    <string name="recording_location_sub">新しい録画の保存先です。他の場所にある録画もリストに残ります。</string>
+    <string name="storage_this_device">このデバイス</string>
+    <string name="storage_usb">USB ドライブ</string>
+    <string name="voice_search">音声で検索</string>
+    <string name="favorite_lists">お気に入りリスト</string>
+    <string name="favorite_lists_sub">お気に入りリストを複数持てます。星を押すと、どのリストに入れるか聞かれます。</string>
+    <string name="favorite_list_new">新しいリスト</string>
+    <string name="favorite_list_new_sub">名前はあとで設定から変更できます</string>
+    <string name="favorite_list_base">リスト</string>
+    <string name="favorite_list_rename">名前を変更</string>
+    <string name="favorite_list_delete">リストを削除</string>
+    <string name="favorite_list_delete_sub">このリストだけを削除し、チャンネルは残ります</string>
+    <string name="favorite_list_add_to">%1$s を追加…</string>
+    <string name="favorite_list_added">★ %1$s を %2$s に追加しました</string>
+    <string name="favorite_list_removed">%1$s を %2$s から削除しました</string>
 </resources>

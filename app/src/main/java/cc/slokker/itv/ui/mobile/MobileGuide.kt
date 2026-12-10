@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
+import cc.slokker.itv.data.EpgInfoRules
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.ChannelLogo
 import cc.slokker.itv.ui.common.formatTime
@@ -140,7 +141,9 @@ private fun GuideRow(vm: AppViewModel, channel: Channel, slot: Long?, now: Long,
         Column(Modifier.weight(1f)) {
             Text(entry?.title ?: channel.name, color = if (playing) accent.start else ItvColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val times = entry?.let { e ->
-                "${formatTime(e.startMs)} – ${formatTime(e.endMs)}" + if (live) " · ${s.minutesLeft(e.minutesLeft(now))}" else ""
+                "${formatTime(e.startMs)} – ${formatTime(e.endMs)}" + if (live) " · ${s.minutesLeft(e.minutesLeft(now))}" else "" +
+                    // O episódio e o género, se o guia os disser (a descrição está no guia do canal, num toque longo).
+                    (EpgInfoRules.line(e.info)?.let { " · $it" } ?: "")
             }
             Text(times ?: s.noGuide, color = ItvColors.TextFaint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (live) {

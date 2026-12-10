@@ -80,7 +80,20 @@ data class StreamCandidate(val url: String, val format: String) {
     val isLocal: Boolean get() = url.startsWith("file:")
 }
 
-data class EpgEntry(val title: String, val startMs: Long, val endMs: Long) {
+/**
+ * O que o guia diz de um programa além do título (XMLTV `desc`, `category`, `episode-num`, `icon`), tudo opcional.
+ * Só os programas perto de agora o têm (ver EpgInfoRules): com centenas de canais, as descrições pesam.
+ */
+data class EpgInfo(
+    /** A descrição (`desc`). Não se chama description: no Swift esse nome é do NSObject. */
+    val summary: String? = null,
+    val category: String? = null,
+    /** Já escrito para mostrar: "S2 E5" (ou como o fornecedor o escreve). */
+    val episode: String? = null,
+    val image: String? = null,
+)
+
+data class EpgEntry(val title: String, val startMs: Long, val endMs: Long, val info: EpgInfo? = null) {
     fun progress(now: Long): Float =
         if (endMs <= startMs) 0f else ((now - startMs).toFloat() / (endMs - startMs)).coerceIn(0f, 1f)
 }

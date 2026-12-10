@@ -77,6 +77,23 @@ class XtreamParseTest {
     }
 
     @Test
+    fun subscriptionEnd() {
+        val trial = XtreamParse.login("""{"user_info":{"exp_date":"1767225600","is_trial":"1"}}""")!!
+        assertEquals(1_767_225_600_000L, trial.expiresAtMs)
+        assertTrue(trial.trial)
+        // Sem fim: null, vazio, 0 ou texto.
+        for (none in listOf("null", "\"\"", "\"0\"", "0", "\"never\"")) {
+            val info = XtreamParse.login("""{"user_info":{"exp_date":$none,"is_trial":"0"}}""")!!
+            assertNull(info.expiresAtMs, none)
+            assertEquals(false, info.trial)
+        }
+        val day = 86_400_000L
+        assertTrue(SubscriptionRules.endsSoon(10 * day, 4 * day))
+        assertEquals(false, SubscriptionRules.endsSoon(10 * day, 2 * day))
+        assertEquals(false, SubscriptionRules.endsSoon(10 * day, 11 * day))
+    }
+
+    @Test
     fun shortEpg() {
         val list = XtreamParse.shortEpg(
             """{"epg_listings":[{"title":"Tm90w61jaWFz","start_timestamp":"20","stop_timestamp":"30"},{"title":"","start_timestamp":"10","stop_timestamp":"20"},{"start_timestamp":"9223372036854775807","stop_timestamp":"1"}]}""",

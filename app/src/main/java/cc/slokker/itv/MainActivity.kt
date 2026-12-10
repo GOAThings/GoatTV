@@ -62,6 +62,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.type
 import cc.slokker.itv.ui.loading.GoatIntro
 import cc.slokker.itv.ui.loading.GoatLoading
+import cc.slokker.itv.ui.loading.IntroCover
+import androidx.compose.runtime.SideEffect
 import cc.slokker.itv.ui.player.PlayerScreen
 import cc.slokker.itv.ui.settings.SettingsScreen
 import android.content.pm.PackageManager
@@ -252,7 +254,9 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     LifecycleStartEffect(vm) {
         vm.onAppStart()
         vm.refreshConfig()
-        onStopOrDispose { }
+        // E enquanto a app está à frente, as mudanças da conta chegam logo (ver AppViewModel.startLiveConfig).
+        vm.startLiveConfig()
+        onStopOrDispose { vm.stopLiveConfig() }
     }
 
     // Escala da interface (Definições → Aspeto): muda o tamanho de tudo, como se o ecrã tivesse outra densidade.
@@ -271,6 +275,13 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     ) {
     // A abertura passa uma vez por arranque (sobrevive a rodar/recriar a atividade); qualquer tecla salta-a.
     var introDone by rememberSaveable { mutableStateOf(vm.noVideo) }
+    // Construir o player a meio da abertura fazia-a parar. A abertura espera no preto que o ecrã de baixo se construa
+    // (ver GoatIntro); se outro ecrã chegar já com o logo a mexer-se, só se constrói quando ele ficar parado.
+    /** O ecrã de baixo quando o logo começou a mexer-se (null: ainda não começou). */
+    var introFrom by remember { mutableStateOf<Screen?>(null) }
+    var introStill by remember { mutableStateOf(false) }
+    // Até o logo parar, o que está por baixo não se renova (ver IntroCover); depois prepara-se para a saída.
+    SideEffect { IntroCover.covering = !introDone && !introStill }
     // A tecla que salta a abertura é consumida inteira (também o largar), para não fazer nada no ecrã de baixo.
     var skipKey by remember { mutableStateOf(false) }
     Box(
@@ -296,9 +307,20 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         // Terminar sessão nos ecrãs de erro: com PIN, pede-o primeiro.
         var logoutPin by remember { mutableStateOf(false) }
         val logout = { if (vm.logoutNeedsPin()) logoutPin = true else vm.logoutThisTv() }
-        when (val s = screen) {
+        // Debaixo da abertura, o logo do carregamento não se desenha (é igual ao fim dela; aparece quando o logo pára).
+        val showScreen = introDone || introStill || (!screen.animatedLoading() && (introFrom == null || introFrom == screen))
+        // Mas constrói-se já, escondido: construí-lo só quando o logo pára custava um frame nesse momento.
+        val coveredLoading = !showScreen && screen.animatedLoading()
+        // O ecrã de carregamento anima sempre (a luz e a linha): o frame longo de construir o ecrã seguinte parava-o a
+        // meio. Ao sair dele, a luz e a linha apagam-se primeiro (ver GoatLoading) e o seguinte constrói-se com o logo
+        // parado. (Com a abertura à vista, é ela que decide; ver acima.)
+        var shown by remember { mutableStateOf(screen) }
+        val leavingLoading = introDone && screen != shown && shown.animatedLoading() && !screen.animatedLoading()
+        SideEffect { if (!leavingLoading) shown = screen }
+        val calmed = { shown = vm.screen.value }
+        if (showScreen || coveredLoading) when (val s = if (leavingLoading) shown else screen) {
             // O mesmo logo da abertura e do carregamento, parado: a abertura acaba exatamente aqui.
-            Screen.Starting -> GoatLoading("")
+            Screen.Starting -> GoatLoading("", leaving = leavingLoading, onCalm = calmed, covered = coveredLoading)
             Screen.Welcome -> if (phone) {
                 MobileWelcome(onAccount = vm::chooseAccount, onLocal = vm::chooseLocal)
             } else {
@@ -327,6 +349,9 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
                 // Sem conta não há sessão a terminar: as listas corrigem-se nas Definições.
                 onLogout = logout.takeIf { !local },
                 onAddPlaylist = vm::openAddPlaylist.takeIf { !local && playlists.isEmpty() && s.error != null },
+                leaving = leavingLoading,
+                onCalm = calmed,
+                covered = coveredLoading,
             )
             Screen.Player -> if (phone) MobileMain(vm) else PlayerScreen(vm)
             Screen.Settings -> when {
@@ -357,11 +382,21 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         // Abertura: uma vez por arranque, por cima de tudo (o que está por baixo vai carregando). Acaba com o logo
         // parado no sítio do ecrã de carregamento, por isso, se ainda estiver a carregar, a passagem não se nota.
         AnimatedVisibility(visible = !introDone, enter = EnterTransition.None, exit = fadeOut(tween(450))) {
-            GoatIntro(onDone = { introDone = true })
+            GoatIntro(
+                onDone = { introDone = true },
+                ready = { vm.screen.value != Screen.Starting },
+                onStart = { introFrom = vm.screen.value },
+                onStill = { introStill = true },
+            )
         }
         // Versão nova: na TV é um cartão no player (mantém-se OK para instalar); no telemóvel uma folha em baixo.
         if (phone) MobileUpdateSheet(vm, Modifier.fillMaxSize())
+        // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
+        if (phone) cc.slokker.itv.ui.mobile.MobileFavoritePicker(vm) else cc.slokker.itv.ui.player.FavoritePickerDialog(vm)
         Toast(toast, vm::clearToast, Modifier.align(Alignment.TopCenter))
     }
     }
 }
+
+/** O logo animado do carregamento (o "A iniciar" e o "A carregar" sem erro): ver GoatLoading. */
+private fun Screen.animatedLoading(): Boolean = this == Screen.Starting || this is Screen.Loading && error == null

@@ -102,6 +102,21 @@ struct Strings {
 
     var locale: Locale { Locale(identifier: lang.replacingOccurrences(of: "-", with: "_")) }
 
+    /// Uma data por extenso curto na língua da app ("12 mar. 2027").
+    func date(ms: Int64) -> String {
+        let f = DateFormatter()
+        f.locale = locale
+        f.dateStyle = .medium
+        f.timeStyle = .none
+        return f.string(from: Date(timeIntervalSince1970: Double(ms) / 1000))
+    }
+
+    /// "Até …" da assinatura da conta Xtream, ou nil se o fornecedor não diz quando acaba.
+    func subscription(of account: XtreamAccount?) -> String? {
+        guard let account, let ms = account.expiresAtMs else { return nil }
+        return r(account.trial == true ? "subscription_trial_until" : "subscription_until", date(ms: ms))
+    }
+
     // Ativação
     var activateTitle: String { t("Connect this Apple TV to your GOAT account", "Liga esta Apple TV à tua conta GOAT") }
     func activateStep1(_ url: String) -> String { t("On your phone or computer, open %@", "No telemóvel ou no computador, abre %@", "\(url)") }

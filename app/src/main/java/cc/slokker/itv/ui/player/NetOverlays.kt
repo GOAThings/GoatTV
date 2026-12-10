@@ -68,7 +68,6 @@ internal fun Strings.netTitle(st: NetState): String = when (st.verdict) {
     NetVerdict.SLOW -> if (st.link.wifi) netSlowWifi else netSlow
     NetVerdict.GAPS -> netGaps
     NetVerdict.SLOW_REPLY -> netSlowReply
-    NetVerdict.UNSUPPORTED -> netVlc
 }
 
 internal fun Strings.netText(st: NetState): String = when (st.verdict) {
@@ -77,7 +76,6 @@ internal fun Strings.netText(st: NetState): String = when (st.verdict) {
     NetVerdict.SLOW -> netSlowSub(mbps(st.needsKbps ?: 0), mbps(st.gettingKbps ?: 0))
     NetVerdict.GAPS -> netGapsSub
     NetVerdict.SLOW_REPLY -> netSlowReplySub("%.1f".format((st.replyMs ?: 0) / 1_000f))
-    NetVerdict.UNSUPPORTED -> netVlcSub
 }
 
 /** O veredicto numa palavra (valor da linha "Ligação" e cápsula do gráfico). */
@@ -87,7 +85,6 @@ internal fun Strings.netShort(verdict: NetVerdict): String = when (verdict) {
     NetVerdict.SLOW -> netShortSlow
     NetVerdict.GAPS -> netShortGaps
     NetVerdict.SLOW_REPLY -> netShortReply
-    NetVerdict.UNSUPPORTED -> "—"
 }
 
 internal fun Strings.netLink(link: NetLink): String = when {
@@ -124,7 +121,6 @@ internal fun NetVerdictCard(st: NetState, modifier: Modifier = Modifier) {
                 when (st.verdict) {
                     NetVerdict.SLOW -> st.link.icon()
                     NetVerdict.GOOD -> ItvIcons.Check
-                    NetVerdict.UNSUPPORTED -> ItvIcons.Info
                     else -> ItvIcons.Warning
                 },
                 contentDescription = null,

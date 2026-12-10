@@ -100,6 +100,10 @@ data class XtreamAccount(
     val allowedFormats: Set<String> = emptySet(),
     /** Fuso horário do servidor (ex.: "Europe/Lisbon"): os pedidos de catch-up usam a hora dele. */
     val timezone: String? = null,
+    /** Quando a assinatura acaba (ms), ou null se o fornecedor não diz (ver SubscriptionRules). */
+    val expiresAtMs: Long? = null,
+    /** Conta de experiência (null = não; assim a cache das outras contas fica igual). */
+    val trial: Boolean? = null,
 )
 
 class PlaylistContent(

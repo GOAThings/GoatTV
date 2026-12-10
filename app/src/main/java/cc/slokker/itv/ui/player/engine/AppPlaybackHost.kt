@@ -26,7 +26,6 @@ internal class AppPlaybackHost(
     override fun onFormatWorked(format: String) = vm.onFormatWorked(format)
     override fun exitCatchup() = vm.exitCatchup()
     override fun seekCatchup(positionMs: Long) = vm.seekCatchup(positionMs)
-    override fun onVlcFallback() = vm.showToast(I18n.s.usingVlc)
     override val appLanguage: String? get() = Languages.code(I18n.s.locale.language)
     override fun programmeStartAt(channel: Channel, wallMs: Long): Long? = vm.guideEntries(channel).at(wallMs)?.startMs
     override fun recordingUrl(channel: Channel): String? = vm.recordingRingUrl(channel)
@@ -58,6 +57,7 @@ internal class AppPlaybackHost(
     override fun onSourceOpened(request: PlaybackRequest, ok: Boolean) = vm.sourceHistory.recordOpen(request.source, ok)
     override fun onSourceDrop(request: PlaybackRequest) = vm.sourceHistory.recordDrop(request.source)
     override fun onSourceWatched(request: PlaybackRequest, seconds: Long) = vm.sourceHistory.recordWatched(request.source, seconds)
+    override fun onRecordingPosition(recording: String, positionMs: Long) = vm.rememberRecordingPosition(recording, positionMs)
 
     // A memória do canal: pela lista aberta e pelo canal que o ecrã mostra (no Modo TV Pro, o da lista única, seja
     // qual for a fonte a dar; com um failover, o da lista principal).
@@ -105,7 +105,6 @@ internal class SecondPlaybackHost(private val vm: AppViewModel, private val slot
     override fun onFormatWorked(format: String) = Unit
     override fun exitCatchup() = Unit
     override fun seekCatchup(positionMs: Long) = Unit
-    override fun onVlcFallback() = Unit
     override val appLanguage: String? get() = Languages.code(I18n.s.locale.language)
     override fun programmeStartAt(channel: Channel, wallMs: Long): Long? = null
     override suspend fun explain(error: PlaybackException, request: PlaybackRequest, format: String?): ErrorInfo? = null

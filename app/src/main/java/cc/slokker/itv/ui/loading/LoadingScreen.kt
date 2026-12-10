@@ -38,11 +38,16 @@ fun LoadingScreen(
     onLogout: (() -> Unit)?,
     /** Conta sem listas: abre o formulário da primeira lista (também se pode adicionar no site). */
     onAddPlaylist: (() -> Unit)? = null,
+    /** A sair (ver GoatLoading): a luz e a linha apagam-se e chama-se [onCalm] com o logo parado. */
+    leaving: Boolean = false,
+    onCalm: () -> Unit = {},
+    /** Debaixo da abertura: constrói-se sem se desenhar (ver GoatLoading). */
+    covered: Boolean = false,
 ) {
     val error = state.error
     // A carregar: o logo animado (o mesmo da abertura, no mesmo sítio) e o que se está a carregar por baixo.
     if (error == null) {
-        GoatLoading(state.message)
+        GoatLoading(state.message, leaving = leaving, onCalm = onCalm, covered = covered)
         return
     }
     AuroraBackground {

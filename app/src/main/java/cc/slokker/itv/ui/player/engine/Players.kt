@@ -36,6 +36,8 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
 import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.rtsp.RtspMediaSource
+import androidx.media3.datasource.rtmp.RtmpDataSource
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import androidx.media3.exoplayer.source.MediaSource
@@ -59,36 +61,19 @@ import cc.slokker.itv.playback.TrackMemory
 import cc.slokker.itv.ui.player.GoatCoreMediaPlayer
 import cc.slokker.itv.ui.player.HdrType
 import cc.slokker.itv.ui.player.Timeshift
-import cc.slokker.itv.ui.player.VlcPlayer
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegAudioRenderer
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegVideoRenderer
 
-// O motor dos players (TV, telemóvel e segundo canal): criar o ExoPlayer ou o VLC e abrir uma stream.
+// O motor dos players (TV, telemóvel e segundo canal): criar o GoatCore ou o ExoPlayer e abrir uma stream.
 
 private const val NEAR_LIVE_OFFSET_MS = 4_000L
 
 /** O buffer para arrancar com a opção Normal (ver [buildPlayer]). */
 private const val NORMAL_START_MS = 650
 
-/** O player das definições: o ExoPlayer, ou o [VlcPlayer] (Definições → Reprodução → Player). */
+/** O player do motor escolhido ([Prefs.engine]): o GoatCore, ou o ExoPlayer (o de reserva). */
 internal fun buildPlayer(context: Context, prefs: Prefs, picture: PictureLook = PictureLook()): Player {
     val softwareVideo = isEmulator || prefs.decoder == Prefs.Decoder.SOFTWARE
-    if (prefs.engine == Prefs.Engine.VLC) {
-        val caching = when (prefs.buffer) {
-            Prefs.Buffer.LIVE -> 1_000
-            Prefs.Buffer.SMALL -> 1_500
-            Prefs.Buffer.LARGE -> 8_000
-            else -> 3_000
-        }
-        // Se o VLC não arrancar (biblioteca nativa, box sem suporte…), fica o ExoPlayer em vez de fechar a app.
-        try {
-            return VlcPlayer(context, passthrough = prefs.audioPassthrough, softwareVideo = softwareVideo, networkCachingMs = caching, deinterlace = prefs.deinterlace, audioDelayMs = prefs.audioDelayMs).apply {
-                playWhenReady = true
-            }
-        } catch (e: Throwable) {
-            Log.w("itv", "O VLC não arrancou; fica o ExoPlayer", e)
-        }
-    }
     if (prefs.engine == Prefs.Engine.GOATCORE) {
         val capture = if (DebugEngine.capture) java.io.File(context.cacheDir, "goatcore.ts") else null
         val appContext = context.applicationContext
@@ -317,13 +302,11 @@ internal fun Format.trackInfo(supported: Boolean, selected: Boolean): TrackInfo 
 }
 
 /**
- * Carrega a stream no player, seja o ExoPlayer ou o VLC (o equivalente ao `setMediaSource`).
+ * Carrega a stream no player, seja o GoatCore ou o ExoPlayer (o equivalente ao `setMediaSource`).
  * [transfer]: quem conta os bytes que chegam (a página Ligação); só no ExoPlayer.
  * [timeshift]: abrir pelo anel do "pausar o direto" (só no ExoPlayer); [reconnectMs] é de quanto em quanto
  * tempo o gravador dele volta a ligar se a ligação cair. [gate]: as ligações desta tentativa (ver [StreamGate.next]).
  * [startMs]: onde começar dentro da stream (o catch-up do Stalker abre a gravação do programa e salta para o ponto).
- * [audioLanguage]/[textLanguage]: as línguas preferidas, que o VLC escolhe sozinho ao abrir (no ExoPlayer escolhe o
- * [ChannelPlayback] quando as faixas chegam, ver [chooseTracks]).
  */
 internal fun Player.loadStream(
     candidate: StreamCandidate,
@@ -335,12 +318,9 @@ internal fun Player.loadStream(
     reconnectMs: Long = 0L,
     gate: StreamGate? = null,
     startMs: Long = 0L,
-    audioLanguage: String? = null,
-    textLanguage: String? = null,
     adaptive: Boolean = false,
 ) {
     when (this) {
-        is VlcPlayer -> setStream(candidate.url, channel?.userAgent ?: userAgent, channel?.referrer, startMs, audioLanguage, textLanguage)
         is GoatCoreMediaPlayer -> {
             connection = gate?.probe
             // O buffer automático no direto: o nível aprendido é do fornecedor deste endereço (não do anel).
@@ -364,6 +344,13 @@ internal fun Player.loadStream(
             setStream(candidate.url, gate?.factory(direct, exclusive = true) ?: direct, candidate.isHls, startMs)
         }
         is ExoPlayer -> {
+            // RTSP e RTMP (o GoatCore só lê HTTP, UDP e RTP): pelos módulos do Media3, sem o anel da pausa.
+            when (candidate.url.substringBefore("://", "").lowercase()) {
+                "rtsp" -> return setMediaSource(
+                    RtspMediaSource.Factory().setUserAgent(channel?.userAgent ?: userAgent).createMediaSource(MediaItem.fromUri(candidate.url)),
+                )
+                "rtmp" -> return setMediaSource(ProgressiveMediaSource.Factory(RtmpDataSource.Factory()).createMediaSource(MediaItem.fromUri(candidate.url)))
+            }
             // Uma gravação no disco (ver Recordings): lê-se o ficheiro, sem ligação ao fornecedor.
             if (candidate.isLocal) {
                 val source = ProgressiveMediaSource.Factory(FileDataSource.Factory(), tsExtractors()).createMediaSource(MediaItem.fromUri(candidate.url))
@@ -383,12 +370,6 @@ internal fun Player.loadStream(
             if (startMs > 0) setMediaSource(source, startMs) else setMediaSource(source)
         }
     }
-}
-
-/** Há áudio ou vídeo, mas nenhuma faixa desse tipo que este player consiga descodificar. */
-internal fun Tracks.cannotDecode(): Boolean {
-    fun none(type: Int) = groups.filter { it.type == type }.let { g -> g.isNotEmpty() && g.none { it.isSupported(true) } }
-    return none(C.TRACK_TYPE_AUDIO) || none(C.TRACK_TYPE_VIDEO)
 }
 
 /** Erros de descodificação: o canal abre, mas este player não sabe descodificar o que lá vem. */
@@ -417,7 +398,7 @@ internal fun resizeModeFor(aspect: String): Int = when (aspect) {
 internal const val FREEZE_WIDTH = 1280
 internal const val FREEZE_HEIGHT = 720
 
-/** O formato do vídeo a tocar (o ExoPlayer e o GoatCore dão-no; com o VLC não há AFR nem a cadência do vidro). */
+/** O formato do vídeo a tocar (o ExoPlayer e o GoatCore dão-no). */
 internal fun Player.videoFormat(): Format? = (this as? ExoPlayer)?.videoFormat ?: (this as? GoatCoreMediaPlayer)?.videoFormat
 
 /** A ligação HTTP ao servidor do canal (com os cabeçalhos que a lista pede para ele: o cookie, o Origin…). */

@@ -1,3 +1,4 @@
+import GoatCore
 import SwiftUI
 
 #if os(tvOS)
@@ -39,12 +40,47 @@ struct RootView: View {
             }
             ToastView()
         }
+        // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
+        .favoritePicker()
         // O tema dos painéis (Definições → Aspeto → Tema) chega a todas as caixas e listas.
         .environment(\.panelLook, model.prefs.panelLook)
     }
 }
 
 #endif
+
+/// "Juntar a…": com várias listas de favoritos ligadas, a estrela (o Menu, o manter OK…) pergunta para que lista vai
+/// o canal — os Favoritos, uma das listas ou uma lista nova (o nome muda-se nas Definições). Na Apple TV e no iPhone.
+private struct FavoritePickerModifier: ViewModifier {
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        let s = model.strings
+        let channel = model.favoritePicker
+        content.confirmationDialog(
+            channel.map { s.r("favorite_list_add_to", $0.name) } ?? "",
+            isPresented: Binding(get: { model.favoritePicker != nil }, set: { if !$0 { model.favoritePicker = nil } }),
+            titleVisibility: .visible,
+            presenting: channel
+        ) { ch in
+            Button(mark(model.isFavorite(ch)) + s.r("favorites")) { model.toggleMainFavorite(ch) }
+            ForEach(model.favoriteLists) { l in
+                Button(mark(l.keys.contains(ch.key)) + l.name) { model.toggleInFavoriteList(ch, l.id) }
+            }
+            if model.favoriteLists.count < FavoriteLists.maxLists {
+                Button(s.r("favorite_list_new")) { model.addFavoriteList(with: ch) }
+            }
+            Button(s.r("cancel"), role: .cancel) {}
+        }
+    }
+
+    /// O canal já está nesta lista: um visto antes do nome (os botões do sistema não têm outro sítio para ele).
+    private func mark(_ on: Bool) -> String { on ? "✓ " : "" }
+}
+
+extension View {
+    func favoritePicker() -> some View { modifier(FavoritePickerModifier()) }
+}
 
 /// O logótipo GOAT TV com uma mensagem por baixo (arranque e a carregar).
 struct BrandView: View {

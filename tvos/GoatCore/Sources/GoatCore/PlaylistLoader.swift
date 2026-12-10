@@ -62,7 +62,8 @@ public struct PlaylistLoader: Sendable {
         let name = channelName
         let channels = try Xtream.parseStreams(try await streamsData) { name($0) }
         let account = login.map {
-            XtreamAccount(maxConnections: $0.maxConnections, status: $0.status, allowedFormats: $0.allowedFormats, timezone: $0.timezone)
+            XtreamAccount(maxConnections: $0.maxConnections, status: $0.status, allowedFormats: $0.allowedFormats, timezone: $0.timezone,
+                          expiresAtMs: $0.expiresAtMs, trial: $0.trial ? true : nil)
         }
         // Sem guia próprio, o guia completo do fornecedor (o mesmo XMLTV que os outros players usam).
         let guide = playlist.epgUrl.flatMap { $0.trimmed.isEmpty ? nil : $0 } ?? Xtream.xmltvURL(playlist)

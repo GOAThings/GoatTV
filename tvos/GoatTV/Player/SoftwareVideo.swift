@@ -7,7 +7,7 @@ import Foundation
 import GoatCore
 
 /// O vídeo MPEG-2 do GoatCore (os canais SD de cabo e satélite: o VideoToolbox não o descodifica), pelo FFmpeg que a
-/// app já traz (o do AetherEngine). Cada imagem passa por um filtro que a desentrelaça (bwdif, pela definição:
+/// app traz (o FFmpegBuild). Cada imagem passa por um filtro que a desentrelaça (bwdif, pela definição:
 /// "Suave" a dois campos por imagem, 50 imagens por segundo num canal de 25, como a TV mostra; "Normal" uma por
 /// imagem; desligado, nada) e lhe põe os pixels quadrados (o SD tem 720 de
 /// largura para 4:3 ou 16:9), e sai em CMSampleBuffer já descodificado, para o mesmo AVSampleBufferDisplayLayer.

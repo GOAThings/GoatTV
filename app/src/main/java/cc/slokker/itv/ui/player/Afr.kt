@@ -139,7 +139,7 @@ internal class FrameRateProbe {
         _fps.value = 0f
     }
 
-    /** A cadência que o próprio formato diz (HLS com FRAME-RATE, VLC); ganha à medida. Na thread principal. */
+    /** A cadência que o próprio formato diz (HLS com FRAME-RATE); ganha à medida. Na thread principal. */
     fun fromFormat(frameRate: Float) {
         if (frameRate > 0f && _fps.value <= 0f) publish(FpsEstimator.snap(frameRate), "formato")
     }

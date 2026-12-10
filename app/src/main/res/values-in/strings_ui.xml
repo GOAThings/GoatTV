@@ -344,10 +344,7 @@
     <string name="buffer_large">Besar (jaringan tidak stabil)</string>
     <string name="engine">Pemutar</string>
     <string name="engine_exo">ExoPlayer (disarankan)</string>
-    <string name="engine_vlc">VLC (membuka lebih banyak format)</string>
     <string name="engine_goatcore">GoatCore (eksperimental)</string>
-    <string name="engine_aether">AetherEngine (eksperimental)</string>
-    <string name="using_vlc">Saluran ini diputar dengan VLC</string>
     <string name="decoder">Decoder video</string>
     <string name="deinterlace">Deinterlace</string>
     <string name="deinterlace_sub">Untuk saluran 576i dan 1080i, jika dekoder belum melakukannya</string>
@@ -730,8 +727,6 @@
     <string name="net_gaps_sub">Koneksi cukup cepat, tetapi server sesekali berhenti mengirim. Buffer yang lebih besar bisa menutupi jedanya.</string>
     <string name="net_slow_reply">Server lambat merespons</string>
     <string name="net_slow_reply_sub">Butuh %1$s dtk untuk mulai mengirim, jadi saluran lebih lama terbuka.</string>
-    <string name="net_vlc">Hanya dengan pemutar GoatTV</string>
-    <string name="net_vlc_sub">Dengan pemutar VLC (Setelan → Pemutaran) koneksi tidak bisa diukur.</string>
     <string name="net_bar_getting">Menerima %1$s Mbit/s</string>
     <string name="net_bar_needs">Butuh %1$s</string>
     <string name="net_speed">Kecepatan dari server</string>
@@ -1069,4 +1064,24 @@
     <string name="side_locked_again">Grup terkunci dikunci lagi</string>
     <string name="side_open_group">Buka grup</string>
     <string name="side_one_quality">Saluran ini hanya punya satu kualitas</string>
+    <string name="subscription">Langganan</string>
+    <string name="subscription_until">Sampai %1$s</string>
+    <string name="subscription_trial_until">Uji coba sampai %1$s</string>
+    <string name="subscription_ends">%1$s: langganan berakhir pada %2$s</string>
+    <string name="recording_location">Lokasi rekaman</string>
+    <string name="recording_location_sub">Tempat rekaman baru disimpan. Rekaman yang sudah ada di tempat lain tetap ada di daftar.</string>
+    <string name="storage_this_device">Perangkat ini</string>
+    <string name="storage_usb">Drive USB</string>
+    <string name="voice_search">Cari dengan suara</string>
+    <string name="favorite_lists">Daftar favorit</string>
+    <string name="favorite_lists_sub">Simpan lebih dari satu daftar favorit. Bintang menanyakan ke daftar mana saluran masuk.</string>
+    <string name="favorite_list_new">Daftar baru</string>
+    <string name="favorite_list_new_sub">Ganti namanya nanti di Setelan</string>
+    <string name="favorite_list_base">Daftar</string>
+    <string name="favorite_list_rename">Ganti nama</string>
+    <string name="favorite_list_delete">Hapus daftar</string>
+    <string name="favorite_list_delete_sub">Hanya menghapus daftar ini, bukan salurannya</string>
+    <string name="favorite_list_add_to">Tambahkan %1$s ke…</string>
+    <string name="favorite_list_added">★ %1$s ditambahkan ke %2$s</string>
+    <string name="favorite_list_removed">%1$s dihapus dari %2$s</string>
 </resources>

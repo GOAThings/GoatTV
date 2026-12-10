@@ -22,6 +22,7 @@ import cc.slokker.itv.media.VoiceDownmix
 import cc.slokker.itv.media.Codec
 import cc.slokker.itv.media.Mpeg2Reader
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.GoatCoreFfmpegAudio
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.GoatCoreFfmpegVideo
 import cc.slokker.itv.media.NalReader
 import cc.slokker.itv.media.TrackKind
 import cc.slokker.itv.media.TsClock
@@ -944,6 +945,12 @@ class GoatCorePlayer(
             waitPrevious()
             zap("previous engine") { "waited ${SystemClock.elapsedRealtime() - waitStart} ms" }
             val mime = videoMime
+            // Sem descodificador no aparelho para este vídeo, ou o dele não deu imagem: o FFmpeg da app.
+            if (ffmpegVideo || (!hasDecoder(mime) && GoatCoreFfmpegVideo.supports(mime))) {
+                codec?.let { runCatching { it.release() } }
+                codec = null
+                return decodeVideoFfmpeg(first, mime)
+            }
             val format = MediaFormat.createVideoFormat(mime, 1920, 1080)
             if (mime == MediaFormat.MIMETYPE_VIDEO_MPEG2) {
                 format.setByteBuffer("csd-0", java.nio.ByteBuffer.wrap(csd.first()))
@@ -1043,7 +1050,14 @@ class GoatCorePlayer(
             // 8, um perfil a mais…): outro motor talvez sim (o ExoPlayer tem o FFmpeg).
             // A imagem a sair a meio (a superfície largada): não é uma falha, volta quando a imagem voltar.
             if (videoOff && running) return true
-            fail("video decoder: ${e.javaClass.simpleName} ${e.message}", unsupported = !stats.configured || stats.codecOutputs == 0, cause = e)
+            val unsupported = !stats.configured || stats.codecOutputs == 0
+            // O descodificador do aparelho não faz este vídeo: o FFmpeg da app talvez sim.
+            if (unsupported && running && !ffmpegVideo && GoatCoreFfmpegVideo.supports(videoMime)) {
+                Log.i(TAG, "video: ${codec?.name ?: "no decoder"} cannot play ${videoMime} (${e.javaClass.simpleName} ${e.message}), ffmpeg instead")
+                ffmpegVideo = true
+                return true
+            }
+            fail("video decoder: ${e.javaClass.simpleName} ${e.message}", unsupported = unsupported, cause = e)
             return false
         } finally {
             runCatching { codec?.stop() }
@@ -1053,6 +1067,104 @@ class GoatCorePlayer(
                 Log.i(TAG, "video gpu: ${d.deinterlaced} deinterlaced, ${d.passedThrough} as is")
                 runCatching { d.release() }
             }
+            deinterlacer = null
+            videoParked = true
+        }
+        return false
+    }
+
+    /**
+     * O vídeo deste canal vai pelo FFmpeg da app (o aparelho não tem descodificador para ele, ou o dele falhou). Testes:
+     * `adb shell setprop debug.goattv.ffmpegvideo 1` manda sempre o vídeo pelo FFmpeg. Só nas versões de testes.
+     */
+    @Volatile private var ffmpegVideo = cc.slokker.itv.BuildConfig.DEBUG && runCatching {
+        Runtime.getRuntime().exec(arrayOf("getprop", "debug.goattv.ffmpegvideo")).inputStream.bufferedReader().readText().trim() == "1"
+    }.getOrDefault(false)
+
+    /**
+     * Como [decodeVideo], com o FFmpeg da app a descodificar (no CPU): o vídeo que o aparelho não toca. As imagens vão
+     * sempre por um [VideoGpuStage] (uma superfície nova por sessão: a do ecrã, depois de o CPU desenhar nela, já não
+     * aceitava o descodificador do sistema no canal seguinte), com os mesmos desentrelaçar, ajustes e corte de barras.
+     */
+    private fun decodeVideoFfmpeg(first: VideoUnit, mime: String): Boolean {
+        ffmpegVideo = true
+        var decoder: GoatCoreFfmpegVideo? = null
+        try {
+            // Os parâmetros como o descodificador do sistema os recebe: SPS e PPS (H.264), VPS+SPS+PPS (HEVC), o cabeçalho (MPEG-2).
+            val init = when {
+                mime == MediaFormat.MIMETYPE_VIDEO_MPEG2 -> listOfNotNull(csd.firstOrNull())
+                hevc -> listOf(csd.fold(ByteArray(0)) { a, b -> a + b })
+                else -> listOf(
+                    csd.filter { (it[4].toInt() and 0x1F) == 7 }.fold(ByteArray(0)) { a, b -> a + b },
+                    csd.filter { (it[4].toInt() and 0x1F) == 8 }.fold(ByteArray(0)) { a, b -> a + b },
+                )
+            }.filter { it.isNotEmpty() }
+            val d = GoatCoreFfmpegVideo(mime, init)
+            decoder = d
+            videoParked = false
+            if (videoOff) return true
+            val stage = gpuStageFor("ffmpeg") ?: VideoGpuStage(surface, Deinterlacing.NONE, InterlaceVerdict(), pictureLook = picture)
+            deinterlacer = stage
+            stats.configured = true
+            zap("configured") { "ffmpeg ${d.name} + gpu stage" }
+            Log.i(TAG, "video ffmpeg ${d.name}")
+            var pending: VideoUnit? = first
+            var width = 0
+            var height = 0
+            while (running) {
+                if (videoOff) return true
+                val unit = pending ?: takenVideo(videoQueue.poll(5, TimeUnit.MILLISECONDS))
+                if (unit != null) {
+                    if (d.queue(unit.data, unit.ptsUs, unit.keyframe)) {
+                        scans[unit.ptsUs] = unit.scan
+                        if (scans.size > 64) scans.pollFirstEntry()
+                        if (cropper != null) {
+                            afds[unit.ptsUs] = unit.afd
+                            if (afds.size > 64) afds.pollFirstEntry()
+                        }
+                        stats.codecInputs++
+                        pending = null
+                    } else {
+                        pending = unit
+                    }
+                }
+                val img = d.take()
+                if (img == null) {
+                    // A entrada cheia e nada a sair ainda: o FFmpeg está a trabalhar.
+                    if (pending != null) Thread.sleep(2)
+                    continue
+                }
+                try {
+                    stats.codecOutputs++
+                    if (stats.codecOutputs == 1) zap("decoded") { "ffmpeg, after ${stats.codecInputs} inputs" }
+                    if (img.width != width || img.height != height) {
+                        width = img.width
+                        height = img.height
+                        stats.codecFormatChanges++
+                        Log.i(TAG, "video ${width}x$height ffmpeg")
+                        stage.setSize(width, height)
+                        val ratio = mpeg2?.pixelRatio ?: videoInfo?.pixelRatio ?: 1f
+                        listener.onVideoSize(width, height, ratio)
+                        cropChanged { frame(width, height, ratio) }
+                    }
+                    present(img.ptsUs, 0, show = { _ ->
+                        scanned(img.ptsUs, System.nanoTime())
+                        d.render(img, stage.input)
+                    }, drop = {})
+                } finally {
+                    img.release()
+                }
+            }
+        } catch (e: InterruptedException) {
+            return false
+        } catch (e: Exception) {
+            stats.decoderErrors++
+            if (videoOff && running) return true
+            fail("video ffmpeg: ${e.javaClass.simpleName} ${e.message}", unsupported = stats.codecOutputs == 0, cause = e)
+            return false
+        } finally {
+            runCatching { decoder?.release() }
+            deinterlacer?.let { runCatching { it.release() } }
             deinterlacer = null
             videoParked = true
         }
@@ -1234,15 +1346,29 @@ class GoatCorePlayer(
     }
 
     /** Mostra a imagem na hora dela pelo relógio (o som, ou o do sistema); atrasada mais de 50 ms, salta-se. */
-    private fun render(c: MediaCodec, index: Int, ptsUs: Long) {
+    private fun render(c: MediaCodec, index: Int, ptsUs: Long) = present(
+        ptsUs,
+        RELEASE_AHEAD_US,
+        // Sem hora marcada (a primeira imagem), vai com a dela (o tempo do vídeo em ns).
+        show = { at ->
+            scanned(ptsUs, at ?: (ptsUs * 1000))
+            if (at == null) c.releaseOutputBuffer(index, true) else c.releaseOutputBuffer(index, at)
+        },
+        drop = { c.releaseOutputBuffer(index, false) },
+    )
+
+    /**
+     * Mostra a imagem [ptsUs] na hora dela pelo relógio: [show] com a hora marcada (ns), ou null para já (a primeira);
+     * [drop] se não sai (atrasada mais de 50 ms, ou a imagem saiu). [aheadUs]: quanto antes da hora se pode mandar
+     * (o descodificador do sistema espera ele pela hora; o FFmpeg desenha logo, por isso 0).
+     */
+    private inline fun present(ptsUs: Long, aheadUs: Long, show: (atNs: Long?) -> Unit, drop: () -> Unit) {
         if (cropper != null) shownAfd(ptsUs)
         // A primeira imagem mostra-se logo que está descodificada (como o ExoPlayer): mudar de canal parece mais rápido,
         // e o som e as imagens seguintes acertam-se pelo relógio a partir daí.
         if (!firstFrameReported) {
             stats.framesRendered++
-            // Sem hora marcada, a imagem vai com a dela (o tempo do vídeo em ns).
-            scanned(ptsUs, ptsUs * 1000)
-            c.releaseOutputBuffer(index, true)
+            show(null)
             lastOutputAt = SystemClock.elapsedRealtime()
             lastShownPtsUs = ptsUs
             firstFrame()
@@ -1250,7 +1376,7 @@ class GoatCorePlayer(
         }
         while (running && paused && !videoOff) Thread.sleep(20)
         if (videoOff) {
-            c.releaseOutputBuffer(index, false)
+            drop()
             return
         }
         // Pelo relógio do sistema (sem som, ou em passthrough), uma paragem da rede não o pára: a primeira imagem
@@ -1267,19 +1393,17 @@ class GoatCorePlayer(
         // A imagem vai para o ecrã até [RELEASE_AHEAD_US] antes da hora, com a hora marcada (como o ExoPlayer): uma
         // paragem desta thread depois disso (o GC da app no arranque chega a 150 ms) já não a atrasa.
         var early = ptsUs - now
-        while (running && early > RELEASE_AHEAD_US && !videoOff) {
-            Thread.sleep(((early - RELEASE_AHEAD_US) / 1000).coerceIn(1, 200))
+        while (running && early > aheadUs && !videoOff) {
+            Thread.sleep(((early - aheadUs) / 1000).coerceIn(1, 200))
             early = ptsUs - videoNowUs()
         }
         val late = videoNowUs() - ptsUs
         if (late > 50_000 || videoOff) {
             stats.framesLate++
-            c.releaseOutputBuffer(index, false)
+            drop()
         } else {
             stats.framesRendered++
-            val at = System.nanoTime() - late * 1000
-            scanned(ptsUs, at)
-            c.releaseOutputBuffer(index, at)
+            show(System.nanoTime() - late * 1000)
             lastOutputAt = SystemClock.elapsedRealtime()
             lastShownPtsUs = ptsUs
             if (!firstFrameReported) firstFrame()
@@ -1618,7 +1742,7 @@ class GoatCorePlayer(
             MediaCodec.createDecoderByType(mime)
         } catch (e: Exception) {
             if (initial) {
-                // Sem descodificador para este som no aparelho: outro motor (o VLC) talvez o tenha.
+                // Sem descodificador para este som no aparelho: outro motor (o ExoPlayer) talvez o tenha.
                 audioFailed = true
                 fail("no audio decoder for $mime", unsupported = true)
                 return false

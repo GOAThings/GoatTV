@@ -41,6 +41,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -82,6 +83,7 @@ import cc.slokker.itv.data.Reminder
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.ui.theme.LocalPanelStyle
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import cc.slokker.itv.ui.AppViewModel
@@ -104,7 +106,6 @@ import cc.slokker.itv.ui.player.engine.aspectOrNull
 import cc.slokker.itv.ui.player.engine.resizeModeFor
 import cc.slokker.itv.ui.player.engine.PLAYER_LOGS
 import cc.slokker.itv.ui.player.engine.ZapTrace
-import cc.slokker.itv.ui.player.engine.cannotDecode
 import cc.slokker.itv.ui.player.engine.videoFormat
 import cc.slokker.itv.ui.player.engine.titleCard
 import cc.slokker.itv.ui.player.engine.status
@@ -148,11 +149,11 @@ fun PlayerScreen(vm: AppViewModel) {
     val latestPrefs by rememberUpdatedState(prefs)
     val latestData by rememberUpdatedState(data)
     var videoView by remember { mutableStateOf<VideoView?>(null) }
-    // A reprodução (tentativas, voltar a ligar, VLC, pausa do direto, ligação): a mesma do telemóvel e do segundo
-    // canal. O player recria-se quando mudam as definições dele, ou quando este canal passa para o VLC.
+    // A reprodução (tentativas, voltar a ligar, o ExoPlayer de reserva, pausa do direto, ligação): a mesma do telemóvel e do segundo
+    // canal. O player recria-se quando mudam as definições dele, ou quando este canal passa para o ExoPlayer.
     val host = remember { AppPlaybackHost(vm, { latestPrefs }, { latestData }) }
     // Gravações: a que decorre (o cartão "REC"), a pergunta antes de largar a ligação dela, o aviso de uma marcada e
-    // o canal cuja ligação é de uma gravação (o player abre-o pelo anel dela: o GoatCore ou o ExoPlayer, nunca o VLC).
+    // o canal cuja ligação é de uma gravação (o player abre-o pelo anel dela: o GoatCore ou o ExoPlayer).
     val activeRecordings by vm.activeRecordings.collectAsStateWithLifecycle()
     val switchPrompt by vm.switchPrompt.collectAsStateWithLifecycle()
     val recordingPrompt by vm.recordingPrompt.collectAsStateWithLifecycle()
@@ -224,7 +225,8 @@ fun PlayerScreen(vm: AppViewModel) {
     var trackPicker by remember { mutableStateOf<Int?>(null) }
     /** EPG aberto ao lado da lista de canais (→ num canal). */
     var epgPanelChannel by remember { mutableStateOf<Channel?>(null) }
-    val stream = rememberStreamState(player)
+    // Lido só onde se usa (.value): as faixas e o tamanho do primeiro frame não recompõem o ecrã inteiro.
+    val stream = rememberStreamStateHolder(player)
     /** Número a ser escrito com as teclas numéricas. */
     var numberEntry by remember { mutableStateOf("") }
     var reminder by rememberDueReminder(vm)
@@ -642,9 +644,7 @@ fun PlayerScreen(vm: AppViewModel) {
             }
 
             override fun onTracksChanged(tracks: Tracks) {
-                // A passar para o VLC (o ChannelPlayback trata disso): neste player não há nada a escolher.
-                if (player !is VlcPlayer && tracks.cannotDecode()) return
-                // AFR: a cadência que o formato diz (HLS com FRAME-RATE, VLC); no TS mede-se pelas imagens.
+                // AFR: a cadência que o formato diz (HLS com FRAME-RATE); no TS mede-se pelas imagens.
                 val video = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }?.getTrackFormat(0)
                 frameRate.fromFormat(video?.frameRate ?: player.videoFormat()?.frameRate ?: 0f)
             }
@@ -669,7 +669,7 @@ fun PlayerScreen(vm: AppViewModel) {
     }
 
     // Box em segundo plano / ecrã desligado: parar o stream (e libertar a ligação Xtream). Ao recriar o player
-    // (definições, VLC) o canal só volta a abrir pelo efeito acima, uma vez.
+    // (definições, o ExoPlayer de reserva) o canal só volta a abrir pelo efeito acima, uma vez.
     LifecycleStartEffect(playback) {
         playback.onStart()
         vm.onPlayerVisible(true)
@@ -748,22 +748,30 @@ fun PlayerScreen(vm: AppViewModel) {
 
     // Fundo do vidro: miniatura desfocada do vídeo, renovada enquanto houver painéis à vista.
     // O guia não usa vidro (o vídeo fica pequeno, no canto).
-    val glassVisible = !showGuide && !showSports && (
-        panel != Panel.None || showSettings || infoVisible || playback.failure != null || !playback.ready ||
-            showSearch || showBackup || showRecordings || showSleep || trackPicker != null || showSecondPicker || catchup != null || reminder != null || recordingPrompt != null || switchPrompt != null || sleepWarning != null || numberEntry.isNotEmpty() ||
-            tsShifted()
-        )
+    // Num derivedStateOf: o "a sintonizar" e a pausa do direto mudam quando o canal arranca, e lidos aqui recompunham o
+    // ecrã inteiro (com a informação à vista, que é o que acontece ao arrancar, a resposta nem muda).
+    val glassVisible by remember(playback, timeshift) {
+        derivedStateOf {
+            !showGuide && !showSports && (
+                panel != Panel.None || showSettings || infoVisible || playback.failure != null || !playback.ready ||
+                showSearch || showBackup || showRecordings || showSleep || trackPicker != null || showSecondPicker || catchup != null || reminder != null || recordingPrompt != null || switchPrompt != null || sleepWarning != null || numberEntry.isNotEmpty() ||
+                tsShifted()
+                )
+        }
+    }
     GlassBackdropEffect(glassVisible, videoView, backdrop, prefs.glassOpacity, lastInput, player)
 
     // A informação esconde-se 4 s depois de o canal arrancar (fica enquanto sintoniza ou há erro).
     // A barra completa (OK) tem botões: fica enquanto se mexe no comando.
-    LaunchedEffect(infoToken, playback.ready, playback.failure, infoFull) {
-        if (playback.ready && playback.failure == null) {
+    // O "a dar" lê-se num snapshotFlow e não como chave: lido aqui, o arranque do canal recompunha o ecrã inteiro.
+    LaunchedEffect(infoToken, infoFull, playback) {
+        snapshotFlow { playback.ready && playback.failure == null }.collectLatest { playing ->
+            if (!playing) return@collectLatest
             if (infoFull) {
                 lastInput[0] = SystemClock.uptimeMillis()
                 while (SystemClock.uptimeMillis() - lastInput[0] < HUD_TIMEOUT_MS) delay(500)
             } else {
-                delay((prefs.infoSeconds.takeIf { it > 0 } ?: 4) * 1_000L)
+                delay((latestPrefs.infoSeconds.takeIf { it > 0 } ?: 4) * 1_000L)
             }
             infoVisible = false
         }
@@ -1304,7 +1312,7 @@ fun PlayerScreen(vm: AppViewModel) {
                 // Com pausa do direto, o HUD abre na barra de progresso: OK pausa, ↓ vai aos botões.
                 val pausable = tsActive()
                 NowPlayingBar(
-                    current, data, vm, badges = qualityBadges(stream, container),
+                    current, data, vm, badges = qualityBadges(stream.value, container),
                     onBarClick = if (pausable) ::tsToggle else null,
                     barFocus = if (pausable) hudFocus else null,
                 ) { live ->
@@ -1492,7 +1500,7 @@ fun PlayerScreen(vm: AppViewModel) {
             trackPicker?.let { type ->
                 TrackPicker(
                     title = if (type == C.TRACK_TYPE_AUDIO) LocalStrings.current.audio else LocalStrings.current.subtitles,
-                    options = trackOptions(stream.tracks, type, player, allowOff = type == C.TRACK_TYPE_TEXT, onManual = playback::onManualTrack),
+                    options = trackOptions(stream.value.tracks, type, player, allowOff = type == C.TRACK_TYPE_TEXT, onManual = playback::onManualTrack),
                     onPicked = { trackPicker = null },
                     modifier = Modifier.align(Alignment.Center),
                     footer = if (type == C.TRACK_TYPE_TEXT) {

@@ -51,7 +51,15 @@ class GoatCoreFfmpegAudio(mime: String, sampleRate: Int, channels: Int, config: 
         }
     }
 
-    fun release() = decoder.release()
+    /** Fecha o descodificador sem a interrupção da thread (ver GoatCoreFfmpegVideo.release: o join tem de esperar). */
+    fun release() {
+        val interrupted = Thread.interrupted()
+        try {
+            decoder.release()
+        } finally {
+            if (interrupted) Thread.currentThread().interrupt()
+        }
+    }
 
     companion object {
         /** O FFmpeg da app descodifica [mime]? */

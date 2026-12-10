@@ -54,6 +54,7 @@ class XmltvGuide(
             val nameIds = HashSet<String>()
             val programmes = HashMap<String, ArrayList<EpgEntry>>()
             val titles = HashMap<String, String>() // os títulos repetem-se muito: uma só String por título
+            val details = EpgInfoKeeper(fetchedAt)
 
             val parser = XmltvParser(
                 onChannel = { id, displayNames ->
@@ -69,9 +70,10 @@ class XmltvGuide(
                 wantsProgramme = { ch, start, end ->
                     end > fromMs && start < toMs && ch.lowercase().let { it in wantedIds || it in nameIds }
                 },
-                onProgramme = { ch, start, end, title ->
-                    programmes.getOrPut(ch.lowercase()) { ArrayList() } += EpgEntry(titles.getOrPut(title) { title }, start, end)
+                onProgramme = { ch, start, end, title, info ->
+                    programmes.getOrPut(ch.lowercase()) { ArrayList() } += EpgEntry(titles.getOrPut(title) { title }, start, end, details.keep(info))
                 },
+                wantsInfo = details::wants,
             )
             parse(parser)
             programmes.values.forEach { list -> list.sortBy { it.startMs } }

@@ -47,7 +47,7 @@ import java.io.InterruptedIOException
  * HLS (.m3u8): cada bocado é um pedido à parte e a lista do servidor já guarda uns segundos ou minutos; usa-se
  * essa janela do próprio ExoPlayer (sem disco), quando tem pelo menos [HLS_MIN_WINDOW_MS].
  *
- * Com o VLC, em catch-up ou com a definição desligada, nada disto existe (o player abre o stream como sempre).
+ * Em RTSP/RTMP, em catch-up ou com a definição desligada, nada disto existe (o player abre o stream como sempre).
  * O estado ([available], [behindMs]…) é da thread principal, atualizado por [update].
  */
 @Stable
@@ -171,7 +171,7 @@ internal class Timeshift(context: Context) {
     }
 
     /**
-     * O player vai ligar-se ao servidor sem o anel (HLS, VLC, catch-up do servidor): larga o anel e fecha também a
+     * O player vai ligar-se ao servidor sem o anel (HLS, RTSP/RTMP, catch-up do servidor): larga o anel e fecha também a
      * ligação que uma gravação ainda tenha aberta (uma ligação de cada vez; a gravação acaba aí).
      */
     fun yieldConnection() {

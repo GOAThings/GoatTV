@@ -89,7 +89,7 @@ internal class MobilePlayback(val core: ChannelPlayback, viewState: MutableState
 
 /**
  * O leitor do telemóvel: o mesmo [ChannelPlayback] da TV (ts ⇄ m3u8, erro explicado e 3 tentativas, voltar a
- * ligar, catch-up que continua onde ia, VLC se o ExoPlayer não descodificar), sem o comando nem os painéis.
+ * ligar, catch-up que continua onde ia, o ExoPlayer se o GoatCore não tocar), sem o comando nem os painéis.
  */
 @Composable
 internal fun rememberMobilePlayback(vm: AppViewModel, channel: Channel, data: PlaylistContent, prefs: Prefs, streamFormat: String?, active: Boolean): MobilePlayback {
@@ -149,7 +149,7 @@ internal fun rememberMobilePlayback(vm: AppViewModel, channel: Channel, data: Pl
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
-            // Legendas do ExoPlayer: como na TV, desenha-as a SubtitleView por cima do vídeo (o VLC desenha as suas).
+            // Legendas do ExoPlayer: como na TV, desenha-as a SubtitleView por cima do vídeo.
             override fun onCues(cueGroup: CueGroup) {
                 playback.view?.showCues(cueGroup.cues)
             }

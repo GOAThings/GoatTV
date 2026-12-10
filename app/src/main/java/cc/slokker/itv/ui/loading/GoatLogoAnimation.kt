@@ -1,5 +1,8 @@
 package cc.slokker.itv.ui.loading
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -22,10 +26,12 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.text.style.TextAlign
@@ -98,15 +104,17 @@ private fun rememberLogoImages(): LogoImages {
 }
 
 /**
- * Segundos de animação, atualizados a cada frame (só o desenho os lê). Cada frame conta no máximo [MAX_STEP]:
- * no arranque a app engasga (canais, guia) e, com o tempo real, a abertura saltava meio caminho.
+ * Segundos de animação, atualizados a cada frame (só o desenho os lê), enquanto [running] for verdade. Cada frame conta
+ * no máximo [MAX_STEP]: no arranque a app engasga (canais, guia) e, com o tempo real, a abertura saltava meio caminho.
  */
 @Composable
-private fun rememberClock(): State<Float> = produceState(0f) {
+private fun rememberClock(running: () -> Boolean = { true }): State<Float> = produceState(0f) {
     var last = withFrameNanos { it }
     while (true) {
         withFrameNanos { now ->
-            value += min((now - last) / 1_000_000_000f, MAX_STEP)
+            if (running()) {
+                value += min((now - last) / 1_000_000_000f, MAX_STEP)
+            }
             last = now
         }
     }
@@ -115,28 +123,118 @@ private fun rememberClock(): State<Float> = produceState(0f) {
 private const val MAX_STEP = 0.05f
 
 /**
+ * A abertura tapa o ecrã inteiro (até o logo parar): o que está por baixo não precisa de se renovar, e não deve tirar
+ * tempo aos frames dela (ex.: o fundo desfocado do vidro, que copia e desfoca o vídeo várias vezes por segundo).
+ */
+object IntroCover {
+    @Volatile
+    var covering = false
+}
+
+/** Daqui em diante nada se mexe na abertura (a luz pelo TV acaba aqui): o logo fica parado até [INTRO_END]. */
+private const val INTRO_STILL = 1.95f
+
+/** Quanto a luz e a linha de progresso levam a apagar-se ao sair do ecrã de carregamento. */
+private const val CALM_MS = 200
+
+/** Quanto a abertura espera, no preto, que o ecrã de baixo fique pronto. */
+private const val READY_MAX_NANOS = 1_000_000_000L
+
+/** Depois de [INTRO_STILL], quanto se espera no máximo que os frames voltem a sair a tempo para começar a saída. */
+private const val SETTLE_MAX_NANOS = 1_000_000_000L
+
+/** Frames seguidos a tempo que contam como "a app já não está a engasgar". */
+private const val SMOOTH_FRAMES = 3
+
+/**
+ * Espera que [ready] seja verdade e que depois saiam [SMOOTH_FRAMES] frames seguidos a tempo (o frame que constrói um
+ * ecrã e os que se lhe seguem são longos), ou que passem [maxNanos].
+ */
+private suspend fun awaitSmooth(maxNanos: Long, ready: () -> Boolean = { true }) {
+    val start = withFrameNanos { it }
+    var last = start
+    var smooth = 0
+    while (smooth < SMOOTH_FRAMES && last - start < maxNanos) {
+        withFrameNanos { now ->
+            smooth = if (ready() && now - last <= 25_000_000L) smooth + 1 else 0
+            last = now
+        }
+    }
+}
+
+/**
  * A abertura da app: as letras do GOAT abrem a partir do centro, o T e o V sobem e acendem, passa uma luz pelo TV.
  * Acaba com o logo parado no mesmo sítio do [GoatLoading] e chama [onDone] (quem a mostra faz o fade de saída).
+ *
+ * Construir o ecrã de baixo (o player) são uns frames longos, que a meio da animação a faziam parar. Por isso:
+ *  - começa no preto e só arranca quando [ready] (o ecrã de baixo já construído e os frames a sair a tempo), no máximo
+ *    ao fim de [READY_MAX_NANOS]; [onStart] avisa quando arranca;
+ *  - [onStill] avisa quando o logo deixa de se mexer: um ecrã que chegue a meio da animação só se constrói aí;
+ *  - a saída espera que os frames voltem a sair a tempo, para o fade não apanhar o fim dessa construção.
  */
 @Composable
-fun GoatIntro(onDone: () -> Unit, modifier: Modifier = Modifier) {
+fun GoatIntro(
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+    ready: () -> Boolean = { true },
+    onStart: () -> Unit = {},
+    onStill: () -> Unit = {},
+) {
     val images = rememberLogoImages()
-    val clock = rememberClock()
+    val started = remember { mutableStateOf(false) }
+    val clock = rememberClock { started.value }
     val done by rememberUpdatedState(onDone)
+    val isReady by rememberUpdatedState(ready)
+    val start by rememberUpdatedState(onStart)
+    val still by rememberUpdatedState(onStill)
     LaunchedEffect(Unit) {
+        awaitSmooth(READY_MAX_NANOS) { isReady() }
+        start()
+        started.value = true
+        snapshotFlow { clock.value }.first { it >= INTRO_STILL }
+        still()
+        awaitSmooth(SETTLE_MAX_NANOS)
         snapshotFlow { clock.value }.first { it >= INTRO_END }
         done()
     }
     Canvas(modifier.fillMaxSize()) { drawLogo(images, clock.value, intro = true) }
 }
 
-/** Ecrã de carregamento: o logo com a luz a passar de vez em quando, uma linha de progresso e [message] por baixo. */
+/**
+ * Ecrã de carregamento: o logo com a luz a passar de vez em quando, uma linha de progresso e [message] por baixo.
+ *
+ * Com [leaving] (o ecrã seguinte já está pronto a construir-se), a luz e a linha apagam-se em [CALM_MS] e chama-se
+ * [onCalm] com o logo parado: o frame longo em que o ecrã seguinte se constrói já não pára nada a meio.
+ *
+ * Com [covered] (debaixo da abertura, antes de o logo dela parar) constrói-se mas não se desenha nem anda: o custo de
+ * o construir (imagens, texto) fica na espera a preto da abertura, e não num frame quando o logo dela pára.
+ */
 @Composable
-fun GoatLoading(message: String, modifier: Modifier = Modifier) {
+fun GoatLoading(
+    message: String,
+    modifier: Modifier = Modifier,
+    leaving: Boolean = false,
+    onCalm: () -> Unit = {},
+    covered: Boolean = false,
+) {
     val images = rememberLogoImages()
-    val clock = rememberClock()
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        Canvas(Modifier.fillMaxSize()) { drawLogo(images, clock.value, intro = false) }
+    val isCovered by rememberUpdatedState(covered)
+    val clock = rememberClock { !isCovered }
+    val motion = remember { Animatable(1f) }
+    val calmed by rememberUpdatedState(onCalm)
+    LaunchedEffect(leaving) {
+        if (!leaving) {
+            motion.snapTo(1f)
+            return@LaunchedEffect
+        }
+        motion.animateTo(0f, tween(CALM_MS, easing = LinearEasing))
+        // Um frame já parado no ecrã antes de construir o seguinte.
+        withFrameNanos { }
+        withFrameNanos { }
+        calmed()
+    }
+    BoxWithConstraints(modifier.fillMaxSize().drawWithContent { if (!covered) drawContent() }) {
+        Canvas(Modifier.fillMaxSize()) { drawLogo(images, clock.value, intro = false, motion = motion.value) }
         if (message.isNotEmpty()) {
             val scale = constraints.maxWidth * FRAME_FRACTION / FRAME_W
             val top = with(LocalDensity.current) { ((constraints.maxHeight - FRAME_H * scale) / 2 + (TV_BOTTOM + 70f) * scale).toDp() + 28.dp }
@@ -156,7 +254,20 @@ private fun clamp01(v: Float) = min(1f, max(0f, v))
 private fun easeOut(t: Float): Float = clamp01(t).let { 1 - (1 - it) * (1 - it) * (1 - it) }
 private fun easeInOut(t: Float): Float = clamp01(t).let { it * it * (3 - 2 * it) }
 
-private fun DrawScope.drawLogo(img: LogoImages, t: Float, intro: Boolean) {
+/**
+ * Desenha [image] com o canto em ([x], [y]) e à escala [scale], sem arredondar ao pixel: as letras que deslizam e
+ * sobem andam em frações de pixel (arredondadas, o fim de cada movimento avançava aos saltos de 1 px).
+ */
+private fun DrawScope.drawAt(image: ImageBitmap, x: Float, y: Float, scale: Float, alpha: Float = 1f, blendMode: BlendMode = BlendMode.SrcOver) {
+    withTransform({
+        translate(x, y)
+        scale(scale, scale, pivot = Offset.Zero)
+    }) {
+        drawImage(image, alpha = alpha, blendMode = blendMode)
+    }
+}
+
+private fun DrawScope.drawLogo(img: LogoImages, t: Float, intro: Boolean, motion: Float = 1f) {
     // Fundo: o do logo, a encher o ecrã (na abertura, acende a partir do preto).
     drawRect(Color.Black)
     val bgScale = max(size.width / img.background.width, size.height / img.background.height)
@@ -177,14 +288,7 @@ private fun DrawScope.drawLogo(img: LogoImages, t: Float, intro: Boolean) {
     fun layer(l: Layer, dx: Float = 0f, dy: Float = 0f, k: Float = 1f) {
         var left = k
         while (left > 0.001f) {
-            drawImage(
-                l.image,
-                dstOffset = IntOffset((ox + (l.x + dx) * scale).roundToInt(), (oy + (l.y + dy) * scale).roundToInt()),
-                dstSize = IntSize((l.image.width * scale).roundToInt(), (l.image.height * scale).roundToInt()),
-                alpha = min(left, 1f),
-                blendMode = BlendMode.Plus,
-                filterQuality = FilterQuality.High,
-            )
+            drawAt(l.image, ox + (l.x + dx) * scale, oy + (l.y + dy) * scale, scale, alpha = min(left, 1f), blendMode = BlendMode.Plus)
             left -= 1f
         }
     }
@@ -216,9 +320,10 @@ private fun DrawScope.drawLogo(img: LogoImages, t: Float, intro: Boolean) {
     if (intro) {
         if (t in 1.25f..1.95f) drawShine(img, scale, ox, oy, (t - 1.25f) / 0.7f, 0.8f)
     } else {
+        // [motion] apaga a luz e a linha (ao sair do ecrã de carregamento, ver GoatLoading).
         val p = (t % 1.8f) / 1.8f
-        if (p < 0.6f) drawShine(img, scale, ox, oy, p / 0.6f, 0.65f)
-        drawProgress(scale, ox, oy, t)
+        if (p < 0.6f && motion > 0f) drawShine(img, scale, ox, oy, p / 0.6f, 0.65f * motion)
+        if (motion > 0f) drawProgress(scale, ox, oy, t, motion)
     }
 }
 
@@ -237,12 +342,7 @@ private fun DrawScope.drawShine(img: LogoImages, scale: Float, ox: Float, oy: Fl
     drawIntoCanvas { canvas ->
         canvas.saveLayer(Rect(left, top, right, bottom), Paint().apply { blendMode = BlendMode.Plus })
         for (core in listOf(img.coreT, img.coreV)) {
-            drawImage(
-                core.image,
-                dstOffset = IntOffset((ox + core.x * scale).roundToInt(), (oy + core.y * scale).roundToInt()),
-                dstSize = IntSize((core.image.width * scale).roundToInt(), (core.image.height * scale).roundToInt()),
-                filterQuality = FilterQuality.High,
-            )
+            drawAt(core.image, ox + core.x * scale, oy + core.y * scale, scale)
         }
         drawRect(
             Brush.linearGradient(
@@ -266,7 +366,7 @@ private fun DrawScope.drawShine(img: LogoImages, scale: Float, ox: Float, oy: Fl
  * Linha de progresso fina por baixo do TV: uma luz que anda sempre para a direita, a velocidade constante, e ao
  * chegar ao fim volta a entrar pelo início (desenha-se também a cópia que está a entrar). As pontas desvanecem.
  */
-private fun DrawScope.drawProgress(scale: Float, ox: Float, oy: Float, t: Float) {
+private fun DrawScope.drawProgress(scale: Float, ox: Float, oy: Float, t: Float, alpha: Float = 1f) {
     val wordLeft = 468f
     val wordRight = 907f
     val x0 = ox + (wordLeft + (wordRight - wordLeft) * 0.2f) * scale
@@ -279,7 +379,7 @@ private fun DrawScope.drawProgress(scale: Float, ox: Float, oy: Float, t: Float)
     val w = span * 0.3f
     val a = x0 + span * ((t % PROGRESS_LOOP) / PROGRESS_LOOP)
     drawIntoCanvas { canvas ->
-        canvas.saveLayer(bar, Paint().apply { blendMode = BlendMode.Plus })
+        canvas.saveLayer(bar, Paint().apply { blendMode = BlendMode.Plus; this.alpha = alpha })
         drawRect(Color.White.copy(alpha = 0.10f), bar.topLeft, bar.size)
         for (centre in listOf(a, a - span)) {
             drawRect(

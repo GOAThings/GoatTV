@@ -30,8 +30,8 @@ internal data class PlaybackPolicy(
     val alwaysRetry: Boolean,
     /** Pausar o direto (o anel do [cc.slokker.itv.ui.player.Timeshift]). */
     val timeshift: Boolean,
-    /** Canal que o ExoPlayer não descodifica: passa para o VLC (só nesse canal). */
-    val vlcFallback: Boolean,
+    /** Canal que o GoatCore não toca (o formato, RTSP/RTMP, o vídeo): passa para o ExoPlayer (só nesse canal). */
+    val exoFallback: Boolean,
     /** O formato que funcionou depois de outro falhar fica na conta (só vale para a lista principal). */
     val learnFormat: Boolean,
     /** Alimenta a medição da ligação (a página Ligação e o aviso de paragens, só na TV). */
@@ -50,7 +50,7 @@ internal data class PlaybackPolicy(
     companion object {
         val TV = PlaybackPolicy(
             maxStartRetries = 3, reconnectFloorMs = 1_000L, alwaysRetry = false, timeshift = true,
-            vlcFallback = true, learnFormat = true, diagnostics = true, passthrough = true,
+            exoFallback = true, learnFormat = true, diagnostics = true, passthrough = true,
             surroundDefault = true, subtitleLanguage = true, failover = true,
         )
 
@@ -58,13 +58,13 @@ internal data class PlaybackPolicy(
         val PHONE = TV.copy(diagnostics = false, surroundDefault = false)
 
         /**
-         * Os canais extra (imagem na imagem, ecrã dividido): sem pausa, sem VLC, PCM, a tentar sempre de 3 em 3 s,
+         * Os canais extra (imagem na imagem, ecrã dividido): sem pausa, sem mudar de motor, PCM, a tentar sempre de 3 em 3 s,
          * e com os failovers do canal (os da reserva só com uma ligação livre na conta dela).
          * O áudio segue a língua preferida (quando é o que se ouve); legendas não há.
          */
         val SECOND = PlaybackPolicy(
             maxStartRetries = Int.MAX_VALUE, reconnectFloorMs = 3_000L, alwaysRetry = true, timeshift = false,
-            vlcFallback = false, learnFormat = false, diagnostics = false, passthrough = false,
+            exoFallback = false, learnFormat = false, diagnostics = false, passthrough = false,
             surroundDefault = false, subtitleLanguage = false, failover = true, picture = false,
         )
     }
@@ -239,9 +239,6 @@ internal interface PlaybackHost {
     /** A língua da app (ISO 639-1): a do áudio em "Automático". */
     val appLanguage: String?
 
-    /** O canal passou para o VLC (o ExoPlayer não o descodifica). */
-    fun onVlcFallback()
-
     /** Explica porque não arrancou (pode perguntar ao servidor); null = sem explicação. */
     suspend fun explain(error: PlaybackException, request: PlaybackRequest, format: String?): ErrorInfo?
 
@@ -288,6 +285,9 @@ internal interface PlaybackHost {
     /** A pessoa viu [seconds] s da fonte de [request]. */
     fun onSourceWatched(request: PlaybackRequest, seconds: Long) = Unit
 
+    /** Numa gravação ([recording] = o URI do ficheiro), ia em [positionMs]: para continuar daí da próxima vez. */
+    fun onRecordingPosition(recording: String, positionMs: Long) = Unit
+
     /**
      * A faixa de [type] (C.TRACK_TYPE_AUDIO/TEXT) escolhida à mão no canal de [request] noutra vez, como o TrackMemory
      * a guarda ("" = nada; ver ChannelMemory). Ganha às línguas das definições.
@@ -310,21 +310,19 @@ internal data class OpenOptions(
     val reconnectMs: Long,
     /** Onde começar dentro da stream (a gravação do Stalker no catch-up); 0 = o início. */
     val startMs: Long = 0L,
-    /** As línguas preferidas, para o VLC escolher ao abrir (null = as do stream; ver [StreamEngine.chooseTracks]). */
-    val audioLanguage: String? = null,
-    val textLanguage: String? = null,
     /** O buffer automático (Prefs.Buffer.AUTO) num direto: no GoatCore (ver AdaptiveBuffer); os outros ficam no normal. */
     val adaptiveBuffer: Boolean = false,
 )
 
 /**
- * O player visto pelo [ChannelPlayback]: o ExoPlayer ou o VLC ([PlayerEngine]) ou, nos testes, um falso.
+ * O player visto pelo [ChannelPlayback]: o GoatCore ou o ExoPlayer ([PlayerEngine]) ou, nos testes, um falso.
  * Os eventos dele chegam ao controlador pelos `on…` com o próprio motor (os de um motor antigo ignoram-se).
  */
 internal interface StreamEngine {
     /** O player do Media3 (para a imagem, as faixas e as definições); null nos testes. */
     val player: Player?
-    val isVlc: Boolean
+    /** É o ExoPlayer (o motor de reserva, e o do DRM do sistema). */
+    val isExo: Boolean
 
     /** Pode abrir pelo anel da pausa do direto (só o ExoPlayer). */
     val supportsRing: Boolean
@@ -350,7 +348,7 @@ internal interface StreamEngine {
 
     /**
      * As faixas chegaram: escolhe as de [wish] (ver [TrackPick]). Devolve os tipos (C.TRACK_TYPE_AUDIO/TEXT) já
-     * decididos; o VLC escolhe as línguas sozinho ao abrir ([OpenOptions.audioLanguage]).
+     * decididos.
      */
     fun chooseTracks(wish: TrackWish): Set<Int>
 

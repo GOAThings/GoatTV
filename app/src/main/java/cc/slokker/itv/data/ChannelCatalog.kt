@@ -46,14 +46,37 @@ class ChannelCatalog(
             SpecialCategory.FAVORITES -> favorites[content.playlist.id].orEmpty().mapNotNull { content.byKey[it] }.filter(visible)
             // Pela ordem em que foram vistos (não se ordenam).
             SpecialCategory.RECENT -> return recents[content.playlist.id].orEmpty().mapNotNull { content.byKey[it] }.filter(visible)
-            // Um grupo com ordem escolhida fica por essa ordem (mesmo com "Ordenar por nome").
             else -> {
-                val ordered = orderedChannels(categoryId, includeHidden = false)
-                if (hasChannelOrder(categoryId)) return ordered
-                ordered
+                // Uma lista de favoritos extra (Definições → Canais): pela ordem dela, como os Favoritos.
+                if (FavoriteLists.listIdOf(categoryId) != null) {
+                    favoriteList(categoryId)?.keys.orEmpty().mapNotNull { content.byKey[it] }.filter(visible)
+                } else {
+                    // Um grupo com ordem escolhida fica por essa ordem (mesmo com "Ordenar por nome").
+                    val ordered = orderedChannels(categoryId, includeHidden = false)
+                    if (hasChannelOrder(categoryId)) return ordered
+                    ordered
+                }
             }
         }
-        return if (prefs.sort == Prefs.Sort.NAME) list.sortedBy { it.name.lowercase() } else list
+        return if (prefs.sort == Prefs.Sort.NAME) byName(list) else list
+    }
+
+    /**
+     * Por nome, sem maiúsculas: cada nome passa a minúsculas uma vez (o sortedBy fazia-o a cada comparação, centenas de
+     * milhares de vezes numa lista grande). Os iguais ficam pela ordem que tinham, como no sortedBy.
+     */
+    private fun byName(list: List<Channel>): List<Channel> {
+        val keys = Array(list.size) { list[it].name.lowercase() }
+        return list.indices.sortedWith { a, b -> keys[a].compareTo(keys[b]) }.map { list[it] }
+    }
+
+    /**
+     * O primeiro canal de "Todos" (o mesmo que `channelsOf(ALL).first()`), sem montar a lista: numa lista de 20 000
+     * canais, filtrá-los todos só para abrir o primeiro custava um frame no fim do carregamento.
+     */
+    fun firstOfAll(): Channel? {
+        val visible = content?.channels?.asSequence()?.filter { isVisible(it) } ?: return null
+        return if (prefs.sort == Prefs.Sort.NAME) visible.minByOrNull { it.name.lowercase() } else visible.firstOrNull()
     }
 
     /**
@@ -63,7 +86,23 @@ class ChannelCatalog(
      */
     fun isVisible(channel: Channel, audience: Audience = Audience.SESSION): Boolean {
         val playlistId = playlistId ?: return true
-        return isVisible(prefs, unlocked, playlistId, channel, audience) && channel.categoryId !in countryHidden
+        // A mesma regra do companion (que os testes comparam com esta), mas decidida uma vez por grupo e não por canal:
+        // juntar "lista:grupo" a cada canal eram quatro textos novos por canal, 80 000 numa lista de 20 000.
+        val groups = groupVisible[audience.ordinal] ?: HashMap<String, Boolean>().also { groupVisible[audience.ordinal] = it }
+        val group = channel.categoryId
+        val groupOk = groups.getOrPut(group) {
+            !isLocked(prefs, unlocked, playlistId, group, audience) && !prefs.isHidden(playlistId, group) && group !in countryHidden
+        }
+        return groupOk && (hiddenKeys.isEmpty() || channel.key !in hiddenKeys)
+    }
+
+    /** Por quem vê ([Audience]): se cada grupo da lista se vê (preenche-se à medida). Um retrato só serve uma thread. */
+    private val groupVisible = arrayOfNulls<HashMap<String, Boolean>>(Audience.entries.size)
+
+    /** As chaves dos canais escondidos desta lista (nas definições vêm como "lista:canal"). */
+    private val hiddenKeys: Set<String> by lazy {
+        val prefix = "${playlistId.orEmpty()}:"
+        prefs.hiddenChannels.filter { it.startsWith(prefix) }.mapTo(HashSet()) { it.substring(prefix.length) }
     }
 
     fun isChannelHidden(channel: Channel): Boolean {
@@ -109,6 +148,7 @@ class ChannelCatalog(
      */
     fun groups(names: GroupNames, includeLocked: Boolean = false, forGuide: Boolean = false): List<Category> = listOfNotNull(
         Category(SpecialCategory.FAVORITES, names.favorites).takeIf { prefs.showFavoritesGroup && (!forGuide || channelsOf(SpecialCategory.FAVORITES).isNotEmpty()) },
+    ) + favoriteListGroups(forGuide) + listOfNotNull(
         Category(SpecialCategory.RECENT, names.recents).takeIf { prefs.showRecentGroup && channelsOf(SpecialCategory.RECENT).isNotEmpty() },
         Category(SpecialCategory.ALL, names.all).takeIf { prefs.showAllGroup || forGuide },
     ) + orderedGroups(includeHidden = false)
@@ -146,6 +186,21 @@ class ChannelCatalog(
         val playlistId = playlistId ?: return false
         return channel.key in favorites[playlistId].orEmpty()
     }
+
+    /** As listas de favoritos extra da lista aberta (vazio com a opção desligada). */
+    fun favoriteLists(): List<FavoriteList> =
+        if (!prefs.favoriteListsOn) emptyList() else playlistId?.let { prefs.favoriteLists[it] }.orEmpty()
+
+    /** A lista de favoritos do grupo [groupId] ([FavoriteLists.groupId]), se existir e a opção estiver ligada. */
+    fun favoriteList(groupId: String): FavoriteList? {
+        val id = FavoriteLists.listIdOf(groupId) ?: return null
+        return favoriteLists().firstOrNull { it.id == id }
+    }
+
+    /** Cada lista de favoritos é um grupo a seguir aos Favoritos (no guia só as que têm canais). */
+    private fun favoriteListGroups(forGuide: Boolean): List<Category> =
+        favoriteLists().filter { !forGuide || channelsOf(FavoriteLists.groupId(it.id)).isNotEmpty() }
+            .map { Category(FavoriteLists.groupId(it.id), it.name) }
 
     companion object {
         /** A regra de bloqueio, para quem não tem um catálogo à mão (o JSON do telemóvel). */

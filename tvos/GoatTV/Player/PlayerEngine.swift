@@ -2,7 +2,6 @@ import AVFoundation
 import AVKit
 import CoreMedia
 import Foundation
-import GoatAether
 import GoatCore
 import Observation
 #if os(tvOS)
@@ -19,8 +18,6 @@ import UIKit
 /// stream cair, volta a ligar ao fim de uns segundos. Com "Igualar a frame rate", a TV muda para a cadência e o
 /// HDR do canal (Definições do Apple TV → Vídeo e áudio → Igualar conteúdo).
 /// Em direto, com "Pausar o direto", um .ts é gravado num anel em disco e o VLC lê-o de lá (ver Timeshift).
-/// Experimental: com o motor "aether" (Definições → Player), os HLS abrem no da Apple e o resto no AetherEngine (ver
-/// AetherPlayback), com a pausa do direto dele; o VLC fica para o que nenhum dos dois abrir.
 @MainActor
 @Observable
 final class PlayerEngine: NSObject {
@@ -35,8 +32,6 @@ final class PlayerEngine: NSObject {
     enum Backend: Equatable {
         case vlc
         case apple
-        /// O AetherEngine (experimental).
-        case aether
         /// O motor próprio (experimental, ver GoatCorePlayback).
         case goatcore
     }
@@ -136,7 +131,6 @@ final class PlayerEngine: NSObject {
     /// Dolby/DTS seguem tal como vêm para o recetor ou a TV (no VLC; o da Apple trata disso sozinho).
     @ObservationIgnored var passthrough = true
     /// "exo" (o normal: o da Apple nos HLS, o VLC no resto) ou "vlc" (sempre o VLC). As mesmas chaves do Android.
-    /// "aether": o da Apple nos HLS, o AetherEngine no resto (experimental, só aqui; o Android lê-o como "exo").
     @ObservationIgnored var engine = "exo"
     /// Descodificar em software no VLC (para streams que o hardware não abre bem).
     @ObservationIgnored var softwareDecoder = false
@@ -185,7 +179,6 @@ final class PlayerEngine: NSObject {
                 ringPlayingSince = now
             }
             vlc.rate = speed
-            aetherPlayback?.rate = speed
             goatCorePlayback?.rate = speed
             avPlayer.defaultRate = speed
             if avPlayer.rate != 0 { avPlayer.rate = speed }
@@ -327,21 +320,7 @@ final class PlayerEngine: NSObject {
     @ObservationIgnored private var pendingStart: Task<Void, Never>?
     private let vlc = VLCMediaPlayer()
     private let avPlayer = AVPlayer()
-    /// O AetherEngine só se cria na primeira vez que é preciso (com os outros motores, nunca).
-    @ObservationIgnored private var aetherPlayback: AetherPlayback?
-    private var aether: AetherPlayback {
-        if let aetherPlayback { return aetherPlayback }
-        let a = AetherPlayback()
-        a.view.frame = view.bounds
-        a.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        a.view.isHidden = true
-        view.insertSubview(a.view, belowSubview: freezeView)
-        a.onEvent = { [weak self] event in self?.aetherEvent(event) }
-        aetherPlayback = a
-        return a
-    }
-
-    /// O motor GoatCore, também só criado na primeira vez que é preciso.
+    /// O motor GoatCore, só criado na primeira vez que é preciso.
     @ObservationIgnored private var goatCorePlayback: GoatCorePlayback?
     private var goatCore: GoatCorePlayback {
         if let goatCorePlayback { return goatCorePlayback }
@@ -377,32 +356,6 @@ final class PlayerEngine: NSObject {
     }
 
     @ObservationIgnored private var attempts: [Attempt] = []
-
-    // MARK: Canais HDR no AetherEngine
-
-    /// O canal aberto é HDR: o AetherEngine já lá viu HDR (ou o VLC deu-o em HEVC 4K).
-    @ObservationIgnored private var openedHDR = false
-    /// Os canais onde o AetherEngine viu HDR (ou que o VLC deu em HEVC 4K): abrem logo nele. Só neste aparelho.
-    @ObservationIgnored private var hdrChannels = Set(UserDefaults.standard.stringArray(forKey: "aether_hdr_channels") ?? [])
-
-    private func rememberHDR(_ key: String, _ hdr: Bool) {
-        guard hdrChannels.contains(key) != hdr else { return }
-        if hdr { hdrChannels.insert(key) } else { hdrChannels.remove(key) }
-        UserDefaults.standard.set(Array(hdrChannels), forKey: "aether_hdr_channels")
-        DebugLog.add("Player: \(hdr ? "HDR" : "SDR") channel, \(hdr ? "AetherEngine" : "VLC") from now on")
-    }
-
-    /// O VLC está a dar HEVC em 4K: quase sempre HDR, que ele mostra em SDR.
-    private var vlcLooksHDR: Bool {
-        let tracks = vlc.media?.tracksInformation as? [[String: Any]] ?? []
-        return tracks.contains { t in
-            guard (t[VLCMediaTracksInformationType] as? String) == VLCMediaTracksInformationTypeVideo else { return false }
-            let fourcc = (t[VLCMediaTracksInformationCodec] as? NSNumber)?.uint32Value ?? 0
-            let codec = VLCMedia.codecName(forFourCC: fourcc, trackType: VLCMediaTracksInformationTypeVideo).lowercased()
-            let h = (t[VLCMediaTracksInformationVideoHeight] as? NSNumber)?.intValue ?? 0
-            return (codec.contains("hevc") || codec.contains("265")) && h >= 2000
-        }
-    }
 
     /// Qual das [attempts] se está a abrir e se se chegou lá por uma recusa (então o formato não se aprende).
     @ObservationIgnored private var fallback = FormatFallback()
@@ -457,8 +410,6 @@ final class PlayerEngine: NSObject {
     @ObservationIgnored private var linkResolver: (() async -> [StreamCandidate]?)?
 
     private func makeAttempts(_ candidates: [StreamCandidate]) -> [Attempt] {
-        // AetherEngine: um HLS abre primeiro no da Apple (o mais rápido a mudar de canal) e, se não der, no AetherEngine;
-        // o resto (.ts…) abre no AetherEngine e, em último caso, no VLC.
         // GoatCore: abre tudo no motor próprio (o HLS também, como no Android) e, se não der (um formato que ainda não
         // toca: MPEG-2, SAMPLE-AES…), o HLS no da Apple e o resto no VLC.
         if engine == "goatcore" {
@@ -471,20 +422,10 @@ final class PlayerEngine: NSObject {
                     : [Attempt(candidate: c, backend: .goatcore, candidateIndex: i), Attempt(candidate: c, backend: .vlc, candidateIndex: i)]
             }
         }
-        if engine == "aether" {
-            return candidates.enumerated().flatMap { i, c -> [Attempt] in
-                c.isHLS
-                    ? [Attempt(candidate: c, backend: .apple, candidateIndex: i), Attempt(candidate: c, backend: .aether, candidateIndex: i)]
-                    : [Attempt(candidate: c, backend: .aether, candidateIndex: i), Attempt(candidate: c, backend: .vlc, candidateIndex: i)]
-            }
-        }
-        // Normal: um canal HDR que não é HLS abre no AetherEngine (o VLC dá sempre SDR) e, se não der, no VLC.
+        // Normal: o HLS no da Apple (e depois no VLC), o resto no VLC.
         return candidates.enumerated().flatMap { i, c -> [Attempt] in
             if engine != "vlc" && c.isHLS {
                 return [Attempt(candidate: c, backend: .apple, candidateIndex: i), Attempt(candidate: c, backend: .vlc, candidateIndex: i)]
-            }
-            if engine == "exo" && openedHDR {
-                return [Attempt(candidate: c, backend: .aether, candidateIndex: i), Attempt(candidate: c, backend: .vlc, candidateIndex: i)]
             }
             return [Attempt(candidate: c, backend: .vlc, candidateIndex: i)]
         }
@@ -540,7 +481,6 @@ final class PlayerEngine: NSObject {
         let agent = userAgent.map(SafeInput.stripControl) ?? ""
         self.userAgent = agent.isEmpty ? iptvUserAgent : agent
         self.referrer = referrer.map(SafeInput.stripControl)
-        openedHDR = hdrChannels.contains(channelKey)
         // Num HLS, primeiro o leitor da Apple e, se não abrir, o VLC com o mesmo endereço.
         attempts = makeAttempts(candidates)
         fallback.restart()
@@ -601,10 +541,6 @@ final class PlayerEngine: NSObject {
                 self.showFreeze(image)
                 self.begin(after: pause)
             }
-        case .aether:
-            // O motor apaga a imagem ao fechar: tira-se antes uma cópia do que está no ecrã (como as outras).
-            showFreezeView(aetherPlayback?.view.snapshotView(afterScreenUpdates: false))
-            begin(after: pause)
         case .goatcore:
             showFreezeView(goatCorePlayback?.view.snapshotView(afterScreenUpdates: false))
             begin(after: pause)
@@ -667,7 +603,7 @@ final class PlayerEngine: NSObject {
         if let image { view.bringSubviewToFront(freezeView); _ = image }
     }
 
-    /// A última imagem do AetherEngine: uma cópia do ecrã (não há ficheiro nem imagem a pedir ao motor).
+    /// A última imagem do GoatCore: uma cópia do ecrã (não há ficheiro nem imagem a pedir ao motor).
     @ObservationIgnored private var freezeCopy: UIView?
 
     private func showFreezeView(_ copy: UIView?) {
@@ -725,7 +661,6 @@ final class PlayerEngine: NSObject {
         for n in notifications { NotificationCenter.default.removeObserver(n) }
         notifications.removeAll()
         vlc.stop()
-        aetherPlayback?.stop()
         goatCorePlayback?.stop()
         // O leitor da Apple fecha as ligações dele sozinho (e sem avisar quando): cancela-se já o que está a carregar.
         (avPlayer.currentItem?.asset as? AVURLAsset)?.cancelLoading()
@@ -734,7 +669,7 @@ final class PlayerEngine: NSObject {
 
     private func start() {
         // Uma gravação deste canal: abre-se o endereço que ela grava (é a mesma ligação), num motor que leia o anel
-        // dela: o GoatCore; num .ts também o VLC ou o AetherEngine (o leitor da Apple nunca).
+        // dela: o GoatCore; num .ts também o VLC (o leitor da Apple nunca).
         if index == 0, pausable, let feed = ChannelFeed.current, !feed.isClosed,
            let i = attempts.firstIndex(where: { a in
                a.candidate.url == feed.url && (a.backend == .goatcore || (a.backend != .apple && !a.candidate.isHLS))
@@ -770,7 +705,6 @@ final class PlayerEngine: NSObject {
         DebugLog.add("Player: opening \(attempt.candidate.format) with \(backend) (\(index + 1)/\(attempts.count))")
         vlcView.isHidden = backend != .vlc
         appleView.isHidden = backend != .apple
-        if backend == .aether { aether.view.isHidden = false } else { aetherPlayback?.view.isHidden = true }
         if backend == .goatcore { goatCore.view.isHidden = false } else { goatCorePlayback?.view.isHidden = true }
         if backend != .goatcore { streamAudioOnly = nil }
         hasPicture = false
@@ -797,22 +731,6 @@ final class PlayerEngine: NSObject {
                     self.startTimeshiftTicker()
                 }
             }
-        case .aether:
-            // O canal que uma gravação está a gravar lê-se do anel dela (é a mesma ligação), sem pausa do direto. Nos
-            // outros, a ligação é do motor e a pausa do direto é a dele (a janela em disco do AetherEngine).
-            if pausable, ChannelFeed.find(attempt.candidate.url) != nil, !attempt.candidate.isHLS,
-               let local = timeshift.open(url, userAgent: userAgent, referrer: referrer, reconnectSeconds: reconnectSeconds) {
-                startAether(local, ring: true)
-            } else {
-                whenConnectionFree { [weak self] in
-                    guard let self else { return }
-                    self.startAether(url)
-                    if self.pausable, self.timeshiftEnabled {
-                        self.timeshift.openHls()
-                        self.startTimeshiftTicker()
-                    }
-                }
-            }
         case .goatcore:
             // Como no VLC: pausar o direto lê do anel (a ligação é do gravador), e o canal que uma gravação está a
             // gravar abre sempre pelo anel dela.
@@ -827,9 +745,9 @@ final class PlayerEngine: NSObject {
                 whenConnectionFree { [weak self] in self?.startGoatCore(url) }
             }
         }
-        // Se não começar a dar em 8 s (10 no AetherEngine, que se junta ao direto com mais calma, ou com o buffer
-        // grande), o servidor não respondeu: os failovers, ou a forma seguinte (como no Android).
-        let patience = PlaybackRules.openTimeout(largeBuffer: cachingMs >= 3000, slowEngine: backend == .aether)
+        // Se não começar a dar em 8 s (10 com o buffer grande), o servidor não respondeu: os failovers, ou a forma
+        // seguinte (como no Android).
+        let patience = PlaybackRules.openTimeout(largeBuffer: cachingMs >= 3000)
         watchdog = Task { [weak self] in
             try? await Task.sleep(for: .seconds(patience))
             guard !Task.isCancelled, let self, self.state == .opening else { return }
@@ -1082,7 +1000,6 @@ final class PlayerEngine: NSObject {
         if let lastHTTPStatus { return lastHTTPStatus }
         switch backend {
         case .apple: return appleHTTPStatus
-        case .aether: return aetherPlayback?.httpStatus
         case .goatcore: return goatCorePlayback?.httpStatus
         case .vlc:
             guard let status = timeshift.httpStatus, !(200..<300).contains(status) else { return nil }
@@ -1127,19 +1044,6 @@ final class PlayerEngine: NSObject {
             positionValid = true
             hasPicture = true
             hideFreeze()
-        } else if backend == .aether {
-            positionValid = true
-            hasPicture = true
-            hideFreeze()
-            DebugLog.add("Player: AetherEngine route \(aether.route)")
-            // Normal: o AetherEngine diz se o canal é mesmo HDR; um SDR volta a abrir no VLC da próxima vez.
-            if engine == "exo", !onBackup, let key = openedKey {
-                Task { [weak self] in
-                    try? await Task.sleep(for: .seconds(3))
-                    guard let self, self.openedKey == key, self.backend == .aether, let hdr = self.aetherPlayback?.isHDR else { return }
-                    self.rememberHDR(key, hdr)
-                }
-            }
         }
         let attempt = attempts.indices.contains(index) ? attempts[index] : nil
         format = attempt?.candidate.format
@@ -1296,14 +1200,6 @@ final class PlayerEngine: NSObject {
         ringClock()
         vlc.audio?.isMuted = muted
         hideFreeze()
-        // Normal: o VLC está a dar HEVC 4K (quase sempre HDR, que ele mostra em SDR): abre-se outra vez no AetherEngine.
-        if engine == "exo", !openedHDR, !onBackup, let key = openedKey, vlcLooksHDR {
-            rememberHDR(key, true)
-            openedHDR = true
-            attempts = makeAttempts(openedCandidates)
-            fallback.restart()
-            start()
-        }
     }
 
     private var vlcAudioOnly: Bool {
@@ -1383,37 +1279,6 @@ final class PlayerEngine: NSObject {
         lastHTTPStatus = appleHTTPStatus
         DebugLog.add("Player: AVPlayer stopped with an error (HTTP \(lastHTTPStatus.map(String.init) ?? "-"))")
         if state == .playing { fail() } else { next() }
-    }
-
-    // MARK: AetherEngine
-
-    /// [ring]: [url] é o anel local de uma gravação deste canal (sem pausa do direto, sem cabeçalhos).
-    private func startAether(_ url: URL, ring: Bool = false) {
-        var r = AetherPlayback.Request(url: url, live: openedLive)
-        if !ring {
-            var headers = ["User-Agent": userAgent]
-            if let referrer, !referrer.isEmpty { headers["Referer"] = referrer }
-            r.headers = headers
-            if openStartMs > 0 { r.startSeconds = Double(openStartMs) / 1000 }
-            // A pausa do direto é a janela do motor, com o mesmo limite que o anel tem sem guia.
-            if openedLive, pausable, timeshiftEnabled { r.dvrSeconds = Double(Timeshift.noEpgAgeMs / 1000) }
-        }
-        let audio = audioLanguage.isEmpty ? (appLanguage ?? "") : audioLanguage
-        if !audio.isEmpty, !trackChoice.isManual(.audio) { r.audioLanguages = [audio] }
-        if subtitlesByLanguage, !subtitleLanguage.isEmpty, !trackChoice.isManual(.text) { r.subtitleLanguages = [subtitleLanguage] }
-        r.audioDelaySeconds = Double(audioDelayMs) / 1000
-        // O motor desentrelaça sozinho o que é entrelaçado (não dá para desligar): "normal" é a 25/30 imagens.
-        r.fieldRate = deinterlace != "yadif"
-        r.singleConnection = ownsProviderConnection
-        r.secondary = !controlsDisplay
-        // O modo da TV (frame rate e HDR) muda-o o próprio motor, quando o AFR está ligado e o HDR não está em "SDR".
-        r.displayCriteria = controlsDisplay && afrMode != Prefs.AfrMode.off && hdr != "sdr"
-        r.matchContent = displayMatchingEnabled ?? true
-        let a = aether
-        a.isMuted = muted
-        a.setAspect(aspect)
-        a.rate = speed
-        a.open(r)
     }
 
     /// [atLive]: no anel, abre no direto (e não atrás dele, ao recuar na pausa do direto).
@@ -1551,26 +1416,13 @@ final class PlayerEngine: NSObject {
         }
     }
 
-    private func aetherEvent(_ event: AetherPlayback.Event) {
-        guard backend == .aether else { return }
-        switch event {
-        case .playing:
-            becamePlaying()
-        case .failed, .ended:
-            lastHTTPStatus = aetherPlayback?.httpStatus
-            DebugLog.add("Player: AetherEngine \(event == .ended ? "ended" : "failed") (HTTP \(lastHTTPStatus.map(String.init) ?? "-"))")
-            if state == .playing { fail() } else { next() }
-        }
-    }
-
     // MARK: Modo da TV (frame rate e HDR)
 
     /// O canal começou a dar: quando se souber a cadência dele, a TV muda para ela (conforme o modo, ver AfrSession).
     /// Sem medida ao fim de [afrMeasureMs], a cadência de recurso das Definições; sem ela, espera-se pela medida.
     private func startAfr() {
         afrTask?.cancel()
-        // No AetherEngine é o motor que muda o modo da TV (ver startAether).
-        guard controlsDisplay, backend != .aether, afrMode != Prefs.AfrMode.off, displayManager != nil else { return }
+        guard controlsDisplay, afrMode != Prefs.AfrMode.off, displayManager != nil else { return }
         let since = Self.uptimeMs()
         afrTask = Task { [weak self] in
             var counter = FrameRate.Counter()
@@ -1615,8 +1467,6 @@ final class PlayerEngine: NSObject {
             let track = item.tracks.first { $0.assetTrack?.mediaType == .video }
             let fps = Double(track?.currentVideoFrameRate ?? 0)
             return fps > 1 ? FrameRate.snap(fps) : nil
-        case .aether:
-            return nil
         case .goatcore:
             // A que o SPS diz (como no Android).
             guard let details = goatCorePlayback?.videoDetails, details.fps > 1 else { return nil }
@@ -1663,8 +1513,6 @@ final class PlayerEngine: NSObject {
             } else {
                 manager.preferredDisplayCriteria = AVDisplayCriteria(refreshRate: Float(target), formatDescription: details.format)
             }
-        case .aether:
-            break
         }
     }
 
@@ -1717,9 +1565,6 @@ extension PlayerEngine {
         case .apple:
             let t = CMTimeGetSeconds(avPlayer.currentTime())
             return t.isFinite ? Int64(t * 1000) : 0
-        case .aether:
-            let t = aetherPlayback?.positionSeconds ?? 0
-            return t.isFinite ? Int64(t * 1000) : 0
         case .goatcore:
             let t = goatCorePlayback?.positionSeconds ?? 0
             return t.isFinite ? Int64(t * 1000) : 0
@@ -1731,7 +1576,6 @@ extension PlayerEngine {
         self.muted = muted
         vlc.audio?.isMuted = muted
         avPlayer.isMuted = muted
-        aetherPlayback?.isMuted = muted
         goatCorePlayback?.isMuted = muted
     }
 
@@ -1742,8 +1586,6 @@ extension PlayerEngine {
             vlc.audio?.passthrough = passthrough
         case .apple:
             avPlayer.isMuted = muted
-        case .aether:
-            aetherPlayback?.isMuted = muted
         case .goatcore:
             goatCorePlayback?.isMuted = muted
         }
@@ -1759,7 +1601,6 @@ extension PlayerEngine {
         switch backend {
         case .vlc: if paused { vlc.play() } else { vlc.pause() }
         case .apple: if paused { avPlayer.play() } else { avPlayer.pause() }
-        case .aether: if paused { aetherPlayback?.play() } else { aetherPlayback?.pause() }
         case .goatcore: if paused { goatCorePlayback?.play() } else { goatCorePlayback?.pause() }
         }
         paused.toggle()
@@ -1778,7 +1619,6 @@ extension PlayerEngine {
         switch backend {
         case .vlc: h = Int(vlc.videoSize.height)
         case .apple: h = Int(avPlayer.currentItem?.presentationSize.height ?? 0)
-        case .aether: h = aetherPlayback?.videoHeight ?? 0
         case .goatcore: h = goatCorePlayback?.videoHeight ?? 0
         }
         return h > 0 ? "\(h)p" : nil
@@ -1908,11 +1748,6 @@ extension PlayerEngine {
                                    info: TrackInfo(language: o.extendedLanguageTag ?? o.locale?.identifier, label: o.displayName,
                                                    channels: surround ? 6 : 2, supported: o.isPlayable, selected: o == selected))
             }
-        case .aether:
-            return (aetherPlayback?.audioTracks ?? []).map { t in
-                TrackOption(id: Int32(truncatingIfNeeded: t.id), name: t.name,
-                            info: TrackInfo(language: t.language, label: t.name, channels: t.channels, selected: t.selected))
-            }
         case .goatcore:
             return goatCoreAudio.map { t in
                 TrackOption(id: t.id, name: t.name,
@@ -1938,11 +1773,6 @@ extension PlayerEngine {
                             info: TrackInfo(language: o.extendedLanguageTag ?? o.locale?.identifier, label: o.displayName,
                                             supported: o.isPlayable, selected: o == selected,
                                             forced: o.hasMediaCharacteristic(.containsOnlyForcedSubtitles)))
-            }
-        case .aether:
-            return (aetherPlayback?.subtitleTracks ?? []).map { t in
-                TrackOption(id: Int32(truncatingIfNeeded: t.id), name: t.name,
-                            info: TrackInfo(language: t.language, label: t.name, selected: t.selected, forced: t.forced))
             }
         case .goatcore:
             // As legendas DVB (imagens) e as páginas do teletexto.
@@ -2011,8 +1841,6 @@ extension PlayerEngine {
             if let event = item.accessLog()?.events.last, event.indicatedBitrate > 0 {
                 rows.append(("bitrate", String(format: "%.1f Mb/s", event.indicatedBitrate / 1_000_000)))
             }
-        case .aether:
-            rows = aetherPlayback?.details ?? []
         case .goatcore:
             let details = goatCorePlayback?.videoDetails
             for t in goatCorePlayback?.tracks ?? [] where t.kind == .video || t.kind == .audio {
@@ -2108,7 +1936,6 @@ extension PlayerEngine {
         switch backend {
         case .apple: return "Apple (AVPlayer)"
         case .vlc: return "VLC"
-        case .aether: return "AetherEngine"
         case .goatcore: return "GoatCore"
         }
     }
@@ -2125,8 +1952,6 @@ extension PlayerEngine {
             return tracks(names: vlc.audioTrackNames, ids: vlc.audioTrackIndexes).filter { $0.id >= 0 }
         case .apple:
             return (appleGroup(.audible)?.options ?? []).enumerated().map { Track(id: Int32($0.offset), name: $0.element.displayName) }
-        case .aether:
-            return (aetherPlayback?.audioTracks ?? []).map { Track(id: Int32(truncatingIfNeeded: $0.id), name: $0.name) }
         case .goatcore:
             return goatCoreAudio.map { Track(id: $0.id, name: $0.name) }
         }
@@ -2140,8 +1965,6 @@ extension PlayerEngine {
                   let selected = item.currentMediaSelection.selectedMediaOption(in: group),
                   let i = group.options.firstIndex(of: selected) else { return -1 }
             return Int32(i)
-        case .aether:
-            return (aetherPlayback?.audioTracks.first { $0.selected }).map { Int32(truncatingIfNeeded: $0.id) } ?? -1
         case .goatcore:
             return goatCoreAudio.first { $0.selected }?.id ?? -1
         }
@@ -2168,8 +1991,6 @@ extension PlayerEngine {
         case .apple:
             guard let group = appleGroup(.audible), group.options.indices.contains(Int(id)) else { return }
             avPlayer.currentItem?.select(group.options[Int(id)], in: group)
-        case .aether:
-            aetherPlayback?.selectAudio(Int(id))
         case .goatcore:
             goatCorePlayback?.selectAudio(pid: Int(id))
         }
@@ -2186,10 +2007,6 @@ extension PlayerEngine {
         case .apple:
             guard let group = appleGroup(.legible) else { return [] }
             return [Track(id: -1, name: "")] + group.options.enumerated().map { Track(id: Int32($0.offset), name: $0.element.displayName) }
-        case .aether:
-            let tracks = aetherPlayback?.subtitleTracks ?? []
-            guard !tracks.isEmpty else { return [] }
-            return [Track(id: -1, name: "")] + tracks.map { Track(id: Int32(truncatingIfNeeded: $0.id), name: $0.name) }
         case .goatcore:
             let tracks = goatCoreText
             guard !tracks.isEmpty else { return [] }
@@ -2205,8 +2022,6 @@ extension PlayerEngine {
                   let selected = item.currentMediaSelection.selectedMediaOption(in: group),
                   let i = group.options.firstIndex(of: selected) else { return -1 }
             return Int32(i)
-        case .aether:
-            return (aetherPlayback?.subtitleTracks.first { $0.selected }).map { Int32(truncatingIfNeeded: $0.id) } ?? -1
         case .goatcore:
             return goatCorePlayback?.selectedText.map { Int32(truncatingIfNeeded: $0) } ?? -1
         }
@@ -2234,8 +2049,6 @@ extension PlayerEngine {
             guard let group = appleGroup(.legible) else { return }
             let option = group.options.indices.contains(Int(id)) ? group.options[Int(id)] : nil
             avPlayer.currentItem?.select(option, in: group)
-        case .aether:
-            aetherPlayback?.selectSubtitle(Int(id))
         case .goatcore:
             goatCorePlayback?.selectText(id < 0 ? nil : Int(id))
         }
@@ -2257,7 +2070,6 @@ extension PlayerEngine {
         case "fill": appleView.playerLayer.videoGravity = .resize
         default: appleView.playerLayer.videoGravity = .resizeAspect
         }
-        aetherPlayback?.setAspect(aspect)
         goatCorePlayback?.setAspect(aspect)
         let ratio = "16:9"
         switch aspect {
@@ -2285,8 +2097,6 @@ extension PlayerEngine {
             if let entry = timeshift.entry(behind: behindMs) { reopenRing(entry, live: false) }
         } else if timeshift.hls, backend == .apple {
             seekApple(to: timeshift.hlsPosition(behind: behindMs))
-        } else if timeshift.hls, backend == .aether {
-            seekAether(to: timeshift.hlsPosition(behind: behindMs))
         }
     }
 
@@ -2301,8 +2111,6 @@ extension PlayerEngine {
             }
         } else if timeshift.hls, backend == .apple {
             seekApple(to: timeshift.hlsLivePosition())
-        } else if timeshift.hls, backend == .aether {
-            seekAether(to: timeshift.hlsLivePosition())
         }
     }
 
@@ -2365,13 +2173,6 @@ extension PlayerEngine {
             whenConnectionFree { [weak self] in self?.startGoatCore(url) }
             return
         }
-        if backend == .aether, attempts.indices.contains(index), let url = URL(string: attempts[index].candidate.url) {
-            // O mesmo no AetherEngine: larga o anel e liga-se ele.
-            aetherPlayback?.stop()
-            timeshift.clear()
-            whenConnectionFree { [weak self] in self?.startAether(url) }
-            return
-        }
         guard backend == .vlc, attempts.indices.contains(index), let url = URL(string: attempts[index].candidate.url) else { return }
         // O VLC larga primeiro o anel (o fim da resposta local já não lhe interessa); depois fecha-se o resto.
         vlc.stop()
@@ -2423,10 +2224,6 @@ extension PlayerEngine {
             guard oldest.isFinite, live.isFinite, at.isFinite, state == .playing else { return timeshift.unavailable() }
             timeshift.updateHls(end: Int64(live * 1000), oldest: Int64(oldest * 1000), position: Int64(at * 1000), paused: paused,
                                 settled: avPlayer.timeControlStatus == .playing && !timeshift.seeking)
-        } else if timeshift.hls, backend == .aether, state == .playing, let a = aetherPlayback, let w = a.liveWindow {
-            // A janela em disco do AetherEngine, como a do HLS no leitor da Apple.
-            timeshift.updateHls(end: w.end, oldest: w.oldest, position: w.position, paused: paused,
-                                settled: a.settled && !timeshift.seeking)
         } else {
             timeshift.unavailable()
         }
@@ -2452,12 +2249,6 @@ extension PlayerEngine {
     }
 
     private static func uptimeMs() -> Int64 { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
-
-    /// AetherEngine: salta para [ms] (o tempo dele) e continua a dar.
-    private func seekAether(to ms: Int64) {
-        paused = false
-        aetherPlayback?.seek(toMs: ms) { [weak self] in self?.timeshift.seeking = false }
-    }
 
     /// HLS: salta no AVPlayer para [ms] (o tempo dele) e continua a dar.
     private func seekApple(to ms: Int64) {

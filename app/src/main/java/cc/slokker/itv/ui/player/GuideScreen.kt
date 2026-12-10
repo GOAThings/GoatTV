@@ -46,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -63,6 +65,8 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.EpgEntry
+import cc.slokker.itv.data.EpgInfo
+import cc.slokker.itv.data.EpgInfoRules
 import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.ChannelLogo
@@ -554,12 +558,12 @@ private fun RefreshPill(label: String, focused: Boolean) {
 private fun GuideHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot, now: Long, onHeader: Boolean, showLogos: Boolean, showNumbers: Boolean, marks: Int, onRefresh: Boolean = false) {
     val e = slot.entry
     val live = e == null || e.isOn(now)
-    Row(verticalAlignment = Alignment.Bottom) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         if (showLogos) {
             HudLogo(channel, Modifier.size(width = 104.dp, height = 60.dp))
             Spacer(Modifier.width(16.dp))
         }
-        Column {
+        Column(Modifier.weight(1f)) {
             ChannelLine(channel, isFavorite = false, showNumber = showNumbers, style = MaterialTheme.typography.labelMedium)
             Text(
                 e?.title ?: s.noGuideInfo,
@@ -605,6 +609,36 @@ private fun GuideHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot
                     )
                 }
                 if (!onHeader) KeyHint("0", s.backToNow)
+            }
+        }
+        // O que o guia diz do programa (episódio, género, descrição, imagem), à direita, onde há espaço.
+        val info = e?.info
+        if (info != null && !onHeader) {
+            Spacer(Modifier.width(24.dp))
+            ProgrammeDetails(info, Modifier.width(440.dp).padding(end = 20.dp))
+        }
+    }
+}
+
+/** Os detalhes de um programa no cimo do guia: a imagem (se houver) e, ao lado, o episódio · género e a descrição. */
+@Composable
+private fun ProgrammeDetails(info: EpgInfo, modifier: Modifier) {
+    Row(modifier, verticalAlignment = Alignment.Bottom) {
+        info.image?.let { url ->
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(width = 128.dp, height = 72.dp).clip(RoundedCornerShape(8.dp)),
+            )
+            Spacer(Modifier.width(12.dp))
+        }
+        Column {
+            EpgInfoRules.line(info)?.let {
+                Text(it, style = MaterialTheme.typography.labelMedium.copy(shadow = TextShadow), color = ItvColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            info.summary?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall.copy(shadow = TextShadow), color = ItvColors.TextDim, maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
         }
     }

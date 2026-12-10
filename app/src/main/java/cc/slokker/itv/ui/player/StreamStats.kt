@@ -44,7 +44,7 @@ internal class StreamStatsMeter {
         val info = snap?.video
         val size = player?.videoSize
         val audio = snap?.audio
-        // Sem o motor (o VLC de reserva): o que as faixas do Media3 dizem.
+        // Sem o motor (o ExoPlayer de reserva): o que as faixas do Media3 dizem.
         fun readable(mime: String?) = codecName(mime)?.substringBefore(" (").orEmpty()
         val videoCodec = snap?.videoCodec?.takeIf { it.isNotEmpty() } ?: readable(v?.sampleMimeType)
         val container = when {
@@ -93,11 +93,10 @@ internal class StreamStatsMeter {
             reconnects = playback?.sessionReconnects ?: 0,
             engine = when (player) {
                 is GoatCoreMediaPlayer -> "GoatCore"
-                is VlcPlayer -> "VLC"
                 is ExoPlayer -> "ExoPlayer"
                 else -> ""
             },
-            fallback = player is VlcPlayer,
+            fallback = player is ExoPlayer,
             source = request?.let { listOfNotNull(it.channel.name, listName).joinToString(" · ") }.orEmpty(),
             failover = playback?.onBackup != null,
         )

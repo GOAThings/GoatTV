@@ -39,6 +39,9 @@ public struct Library: Sendable {
 
     public func isFavorite(_ channel: Channel) -> Bool { favorites.contains(channel.key) }
 
+    /// As listas de favoritos extra desta lista (nenhuma com a opção desligada).
+    public var favoriteLists: [FavoriteList] { prefs.favoriteListsOn ? prefs.favoriteLists[playlistId] ?? [] : [] }
+
     /// Grupos da lista pela ordem escolhida (os novos ficam no fim, pela ordem da lista).
     public func orderedGroups(includeHidden: Bool) -> [Category] {
         let order = prefs.groupOrder[playlistId] ?? []
@@ -60,6 +63,10 @@ public struct Library: Sendable {
         // "Recentes" só quando há, "Todos" só se ligado. O guia percorre só os que têm canais e tem sempre "Todos".
         if prefs.showFavoritesGroup, !forGuide || !channels(in: SpecialCategory.favorites).isEmpty {
             list.append(Category(id: SpecialCategory.favorites, name: favoritesName))
+        }
+        // Cada lista de favoritos extra é um grupo a seguir aos Favoritos (no guia só as que têm canais).
+        for l in favoriteLists where !forGuide || !channels(in: FavoriteLists.groupId(l.id)).isEmpty {
+            list.append(Category(id: FavoriteLists.groupId(l.id), name: l.name))
         }
         if prefs.showRecentGroup, !channels(in: SpecialCategory.recent).isEmpty {
             list.append(Category(id: SpecialCategory.recent, name: recentName))
@@ -102,6 +109,11 @@ public struct Library: Sendable {
         case SpecialCategory.recent:
             return recents.compactMap { content.byKey[$0] }.filter(visible)
         default:
+            // Uma lista de favoritos extra: pela ordem dela, como os Favoritos.
+            if let listId = FavoriteLists.listId(of: groupId) {
+                list = (favoriteLists.first { $0.id == listId }?.keys ?? []).compactMap { content.byKey[$0] }.filter(visible)
+                break
+            }
             // Um grupo com ordem escolhida fica por essa ordem (mesmo com "Ordenar por nome").
             let ordered = orderedChannels(groupId, includeHidden: false)
             if prefs.channelOrder["\(playlistId):\(groupId)"] != nil { return ordered }

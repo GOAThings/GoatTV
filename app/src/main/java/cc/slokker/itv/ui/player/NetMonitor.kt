@@ -28,8 +28,6 @@ enum class NetVerdict {
     GAPS,
     /** O servidor demora a responder (os canais demoram a abrir). */
     SLOW_REPLY,
-    /** Com o VLC não se mede nada. */
-    UNSUPPORTED,
 }
 
 /** Por onde a TV está ligada. [band]: 2.4, 5 ou 6 (GHz); [signal]: 0–100. */
@@ -129,11 +127,6 @@ class NetMonitor(context: Context) : TransferListener {
         if (now - linkAt > LINK_EVERY_MS) {
             link = readLink()
             linkAt = now
-        }
-        // O VLC não diz o buffer: não se mede.
-        if (player !is ExoPlayer && player !is GoatCoreMediaPlayer) {
-            _state.value = NetState(verdict = NetVerdict.UNSUPPORTED, link = link)
-            return
         }
         val total = bytes.get()
         val buffer = player.totalBufferedDuration

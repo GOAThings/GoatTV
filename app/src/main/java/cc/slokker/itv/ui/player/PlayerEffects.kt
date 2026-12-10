@@ -49,7 +49,8 @@ internal fun GlassBackdropEffect(visible: Boolean, videoView: VideoView?, backdr
             // Enquanto se navega com o comando, o fundo fica parado: copiar e desfocar o vídeo a cada frame
             // competia com o scroll pelo CPU e pela GPU. Desfocado, nem se nota que esperou pelo fim das teclas.
             val navigating = SystemClock.uptimeMillis() - lastInput[0] < BACKDROP_PAUSE_MS
-            if (opaque || navigating) {
+            // Debaixo da abertura também não: não se vê, e tirava tempo aos frames dela.
+            if (opaque || navigating || cc.slokker.itv.ui.loading.IntroCover.covering) {
                 delay(50)
                 continue
             }

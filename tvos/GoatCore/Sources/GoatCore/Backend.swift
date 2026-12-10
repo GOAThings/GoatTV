@@ -173,6 +173,23 @@ public final class Backend: @unchecked Sendable {
         return Self.parseConfig(json)
     }
 
+    /// Espera até a config mudar (`/api/goattv/wait`, ver LiveWait): devolve o código HTTP (200: mudou, lê-se a
+    /// config; 204: nada em 55 s). Sem a config lida ([configETag] nil), não há por que esperar: nil.
+    public func configWait() async throws -> Int? {
+        guard let etag = configETag else { return nil }
+        var components = URLComponents(url: Self.baseURL.appendingPathComponent("api/goattv/wait"), resolvingAgainstBaseURL: false)!
+        // O ETag tem aspas (e pode ter "+" ou "/"): vai todo codificado.
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+        components.percentEncodedQuery = "etag=" + (etag.addingPercentEncoding(withAllowedCharacters: allowed) ?? etag)
+        var request = URLRequest(url: components.url!)
+        request.httpMethod = "GET"
+        request.timeoutInterval = ConfigWaitStep.readTimeout
+        authorize(&request)
+        let (_, response) = try await HTTP.fetch(session, request)
+        checkSession(response.statusCode)
+        return response.statusCode
+    }
+
     /// Manda à conta o índice de grupos e canais de uma lista (ver ChannelIndex). Devolve o código HTTP.
     public func putPlaylistIndex(_ playlistId: String, _ index: ChannelIndex) async throws -> Int {
         let path = "api/goattv/playlists/\(playlistId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? playlistId)/index"

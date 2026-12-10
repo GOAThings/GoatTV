@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -56,6 +57,8 @@ import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.EpgEntry
 import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.ui.AppViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import cc.slokker.itv.ui.common.ChannelLogo
 import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.common.rememberEpg
@@ -97,7 +100,10 @@ internal fun PhoneSearch(vm: AppViewModel, current: Channel, onEpg: (Channel) ->
             }
         }
         val now = rememberNow()
-        val hits = remember(query) { if (typed) vm.search(query, withPast = true) else emptyList() }
+        // A pesquisa corre fora da thread da UI: numa lista grande passa por todos os canais e programas.
+        val hits by produceState(emptyList<AppViewModel.SearchHit>(), query) {
+            value = if (typed) withContext(Dispatchers.Default) { vm.search(query, withPast = true) } else emptyList()
+        }
         LazyColumn(contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 4.dp, bottom = LocalBarSpace.current)) {
             if (!typed) {
                 if (recentQueries.isNotEmpty()) {
