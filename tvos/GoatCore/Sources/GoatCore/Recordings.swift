@@ -703,7 +703,7 @@ extension Schedule {
 }
 
 extension EpgEntry {
-    var shared: GoatShared.EpgEntry { GoatShared.EpgEntry(title: title, startMs: startMs, endMs: endMs) }
+    var shared: GoatShared.EpgEntry { GoatShared.EpgEntry(title: title, startMs: startMs, endMs: endMs, info: nil) }
 }
 
 /// Ver uma gravação outra vez continua onde se ficou (a regra partilhada com o Android: RecordingResumeRules).

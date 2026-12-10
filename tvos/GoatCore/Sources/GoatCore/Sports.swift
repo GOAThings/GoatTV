@@ -66,7 +66,7 @@ public final class SportsEngine: @unchecked Sendable {
         let list = sources.map { s in
             GoatShared.SportsSource(
                 key: s.channel.key, name: s.channel.name, group: s.group,
-                entries: s.entries.map { GoatShared.EpgEntry(title: $0.title, startMs: $0.startMs, endMs: $0.endMs) }
+                entries: s.entries.map { GoatShared.EpgEntry(title: $0.title, startMs: $0.startMs, endMs: $0.endMs, info: nil) }
             )
         }
         lock.lock()
