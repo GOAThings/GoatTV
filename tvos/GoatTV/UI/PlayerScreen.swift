@@ -171,7 +171,9 @@ struct PlayerScreen: View {
             .zIndex(box.z)
     }
 
-    var body: some View {
+    /// O ecrã sem as reações (o body é este mais os onChange/task): numa só expressão o Swift não a conseguia verificar
+    /// a tempo ("unable to type-check this expression in reasonable time").
+    private var layers: some View {
         ZStack(alignment: .topLeading) {
             // O vídeo: em ecrã inteiro, pequeno no canto com o guia aberto, ou com o segundo canal ao lado.
             videoView(model.player.view, box: box(of: 0), name: model.current?.name, audible: tileCount == 1 || focusTile == 0)
@@ -512,6 +514,10 @@ struct PlayerScreen: View {
         .animation(.easeOut(duration: 0.25), value: split)
         .animation(.easeOut(duration: 0.25), value: bigTile)
         .animation(.easeOut(duration: 0.25), value: tileCount)
+    }
+
+    var body: some View {
+        layers
         // Só tem som o canal com foco.
         .onChange(of: focusTile) { _, _ in applyAudio() }
         // Botão "Abrir um grupo" de outra lista: com ela no ecrã (e o canal dela a começar), abre o grupo.
