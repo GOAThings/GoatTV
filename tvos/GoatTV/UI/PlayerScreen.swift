@@ -516,7 +516,10 @@ struct PlayerScreen: View {
         .animation(.easeOut(duration: 0.25), value: tileCount)
     }
 
-    var body: some View {
+    // O corpo vem em partes (layers → changes → prompts → timers → body): numa só cadeia, o compilador do tvOS
+    // desistia de lhe verificar os tipos ("unable to type-check this expression in reasonable time").
+
+    private var changes: some View {
         layers
         // Só tem som o canal com foco.
         .onChange(of: focusTile) { _, _ in applyAudio() }
@@ -551,6 +554,10 @@ struct PlayerScreen: View {
             if tileCount == 1 { split = false }
             applyAudio()
         }
+    }
+
+    private var prompts: some View {
+        changes
         .animation(.easeOut(duration: 0.18), value: reminder)
         .animation(.easeOut(duration: 0.18), value: model.switchPrompt?.id)
         .animation(.easeOut(duration: 0.18), value: model.recordings.prompt?.id)
@@ -580,6 +587,10 @@ struct PlayerScreen: View {
             zapToken += 1
         }
         .onChange(of: focus) { _, _ in activity += 1 }
+    }
+
+    private var timers: some View {
+        prompts
         .environment(\.panelActivity) { now in
             typing = now
             activity += 1
@@ -608,6 +619,10 @@ struct PlayerScreen: View {
                 try? await Task.sleep(for: .seconds(15))
             }
         }
+    }
+
+    var body: some View {
+        timers
         // A posição do catch-up, de segundo a segundo.
         .task(id: model.catchup) {
             while model.catchup != nil, !Task.isCancelled {
