@@ -1236,9 +1236,10 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
     /// O aumento da imagem (nil = desligado, ou sem MetalFX) e o ecrã em píxeis.
     private var upscaler: VideoUpscale?
     private let screen: (width: Int, height: Int)
-    /// Com o aumento, as imagens comprimidas para o [interlaced] esperam aqui até faltar [upscaleAhead] para a hora
-    /// delas (pela ordem em que chegam): as imagens aumentadas são grandes (~12 MB uma 4K), e a camada guardava todas as
-    /// que recebe (até 20 s à frente). Assim ficam lá poucas (~15 a 50 por segundo). [heldLast]: o último tempo à espera.
+    /// The compressed frames for the [interlaced] stage wait here until [upscaleAhead] before their time (in arrival
+    /// order): decoded frames are big (~3 MB at 1080, ~12 MB upscaled to 4K) and the layer kept every one it got (up to
+    /// 20 s ahead), which ran tvOS out of memory on 1080i channels. This way only a few are decoded ahead.
+    /// [heldLast]: the last time waiting.
     private var held: [(sample: CMSampleBuffer, bottomFirst: Bool, progressive: Bool)] = []
     private var heldLast: CMTime = .invalid
     private var heldTimer: DispatchSourceTimer?
@@ -1292,8 +1293,9 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
     private func interlacedVideo(_ b: CMSampleBuffer, bottomFirst: Bool, progressive: Bool) {
         guard !closed else { return }
         if videoOff { return park(.interlaced(b, bottomFirst: bottomFirst, progressive: progressive)) }
-        // Com o aumento, à espera da hora (ver [held]); o relógio ainda parado (a primeira imagem) não espera.
-        if upscaler != nil, !interlacedFailed {
+        // Wait for their time (see [held]), with or without upscaling: a decoded 1080 frame is ~3 MB, and at 50 frames/s
+        // 20 s ahead is ~3 GB, enough for tvOS to kill the app. The first frame (clock still stopped) doesn't wait.
+        if !interlacedFailed {
             processing = true
             held.append((sample: b, bottomFirst: bottomFirst, progressive: progressive))
             let pts = CMSampleBufferGetPresentationTimeStamp(b)
