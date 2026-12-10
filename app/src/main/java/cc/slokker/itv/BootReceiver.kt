@@ -16,6 +16,8 @@ import kotlinx.coroutines.launch
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        // Os alarmes não sobrevivem a reiniciar: o do próximo lembrete volta a pôr-se.
+        cc.slokker.itv.data.ReminderAlarm.rearm(context)
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {

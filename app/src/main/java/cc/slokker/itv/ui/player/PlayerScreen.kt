@@ -203,6 +203,9 @@ fun PlayerScreen(vm: AppViewModel) {
     var guideFromBack by remember { mutableStateOf(false) }
     var pinFor by remember { mutableStateOf<String?>(null) }
     var pinError by remember { mutableStateOf<String?>(null) }
+    /** Um canal com PIN à espera do PIN (ver AppViewModel.channelPin). */
+    val channelPin by vm.channelPin.collectAsStateWithLifecycle()
+    LaunchedEffect(channelPin) { pinError = null }
     val rootFocus = remember { FocusRequester() }
     val hudFocus = remember { FocusRequester() }
     /** OK carregado no player, à espera de ser largado (a ação faz-se ao largar). */
@@ -272,7 +275,7 @@ fun PlayerScreen(vm: AppViewModel) {
     fun covered() = panel != Panel.None || showSettings || overlayOpen
 
     /** As teclas são de outro (painel, Definições, janela ou PIN), não do player. */
-    fun keysTaken() = covered() || pinFor != null
+    fun keysTaken() = covered() || pinFor != null || channelPin != null
 
     // Versão nova (ver UpdateCard): aparece com o vídeo livre, ou enquanto descarrega/instala.
     val updateNotice by vm.updateNotice.collectAsStateWithLifecycle()
@@ -814,7 +817,7 @@ fun PlayerScreen(vm: AppViewModel) {
     }
 
     // Com os painéis fechados, as teclas voltam ao player.
-    LaunchedEffect(panel, showSettings, pinFor, overlayOpen, hudOpen) {
+    LaunchedEffect(panel, showSettings, pinFor, channelPin, overlayOpen, hudOpen) {
         if (!keysTaken() && !hudOpen) {
             repeat(5) {
                 withFrameNanos { }
@@ -842,7 +845,7 @@ fun PlayerScreen(vm: AppViewModel) {
             reminder = reminder != null,
             numberEntry = numberEntry.isNotEmpty(),
             netHint = netHint,
-            pin = pinFor != null,
+            pin = pinFor != null || channelPin != null,
             playlistMenu = playlistMenu,
             sleep = showSleep,
             secondPicker = showSecondPicker,
@@ -868,7 +871,10 @@ fun PlayerScreen(vm: AppViewModel) {
             }
             TvBack.CLEAR_NUMBER -> numberEntry = ""
             TvBack.CLOSE_NET_HINT -> netHint = false
-            TvBack.CLOSE_PIN -> pinFor = null
+            TvBack.CLOSE_PIN -> {
+                pinFor = null
+                vm.cancelChannelPin()
+            }
             // Com as opções de uma lista abertas, primeiro volta-se às listas.
             TvBack.CLOSE_PLAYLIST_MENU -> if (playlistMenuBack.stepBack?.invoke() != true) playlistMenu = false
             TvBack.CLOSE_SLEEP -> showSleep = false
@@ -1284,7 +1290,10 @@ fun PlayerScreen(vm: AppViewModel) {
                 )
             }
 
-            if (!showGuide && !showSports) {
+            // O erro sai da frente enquanto há outra coisa por cima (a lista, as Definições, a barra completa, o PIN):
+            // os painéis deixam ver o que está por trás e os textos misturavam-se. Volta quando isso fecha.
+            val errorCovered = covered() || hudOpen || pinFor != null || channelPin != null
+            if (!showGuide && !showSports && !errorCovered) {
                 playback.failure?.let { f ->
                     val s = LocalStrings.current
                     ErrorCard(f.titleCard(s), f.status(s), Modifier.align(Alignment.Center))
@@ -1679,6 +1688,14 @@ fun PlayerScreen(vm: AppViewModel) {
                 })
             }
 
+            channelPin?.let { request ->
+                PinDialog(
+                    title = LocalStrings.current.groupLocked(request.channel.name),
+                    error = pinError,
+                    onDone = { pin -> if (!vm.unlockChannel(pin)) pinError = vm.pinRejected(I18n.s.wrongPinRetry) },
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
             pinFor?.let { group ->
                 PinDialog(
                     title = LocalStrings.current.groupLocked(data.categoryName(group)),

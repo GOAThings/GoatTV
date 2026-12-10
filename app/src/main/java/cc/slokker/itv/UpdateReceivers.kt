@@ -40,6 +40,8 @@ class InstallResultReceiver : BroadcastReceiver() {
 class PackageReplacedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        // A atualização tira os alarmes: o do próximo lembrete volta a pôr-se.
+        cc.slokker.itv.data.ReminderAlarm.rearm(context)
         val launch = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { context.startActivity(launch) }.onFailure { Log.i("ItvUpdate", "Não deu para reabrir: ${it.message}") }
     }

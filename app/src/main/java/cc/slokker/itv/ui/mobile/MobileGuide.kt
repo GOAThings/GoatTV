@@ -139,7 +139,14 @@ private fun GuideRow(vm: AppViewModel, channel: Channel, slot: Long?, now: Long,
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(entry?.title ?: channel.name, color = if (playing) accent.start else ItvColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(entry?.title ?: channel.name, color = if (playing) accent.start else ItvColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
+                if (rows.isLocked(channel)) {
+                    Spacer(Modifier.width(8.dp))
+                    Icon(ItvIcons.Lock, null, tint = ItvColors.TextFaint, modifier = Modifier.size(15.dp))
+                }
+            }
             val times = entry?.let { e ->
                 "${formatTime(e.startMs)} – ${formatTime(e.endMs)}" + if (live) " · ${s.minutesLeft(e.minutesLeft(now))}" else "" +
                     // O episódio e o género, se o guia os disser (a descrição está no guia do canal, num toque longo).

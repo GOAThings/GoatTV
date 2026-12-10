@@ -35,6 +35,17 @@ public struct Library: Sendable {
         prefs.isLocked(playlistId, groupId) && !unlocked.contains("\(playlistId):\(groupId)")
     }
 
+    /// O canal pede o PIN agora: há PIN, está marcado, e não foi desbloqueado nesta sessão.
+    public func isChannelLocked(_ channel: Channel) -> Bool {
+        prefs.isChannelLocked(playlistId, channel.key) && !unlocked.contains(Library.channelUnlockKey(playlistId, channel.key))
+    }
+
+    /// Não se abre sem PIN: o grupo ou o próprio canal (o ↑/↓ e o arranque saltam-no).
+    public func isBlocked(_ channel: Channel) -> Bool { isGroupLocked(channel.categoryId) || isChannelLocked(channel) }
+
+    /// Os canais desbloqueados com o PIN vão no conjunto dos grupos, com outro prefixo (como no Android).
+    public static func channelUnlockKey(_ playlistId: String, _ channelKey: String) -> String { "ch|\(playlistId):\(channelKey)" }
+
     public func isChannelHidden(_ channel: Channel) -> Bool { prefs.isChannelHidden(playlistId, channel.key) }
 
     public func isFavorite(_ channel: Channel) -> Bool { favorites.contains(channel.key) }

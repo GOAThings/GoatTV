@@ -66,7 +66,7 @@ class PlaybackState(
         val index = zapList.indexOfFirst { it.uid == current.uid }.coerceAtLeast(0)
         // A lista foi feita antes: o que conta é o bloqueio neste momento.
         val catalog = catalog()
-        val next = nextAllowed(zapList, index, delta) { catalog.isGroupLocked(it.categoryId) } ?: return
+        val next = nextAllowed(zapList, index, delta) { catalog.isBlocked(it) } ?: return
         _catchup.value = null
         setPlaying(next)
     }
@@ -92,11 +92,11 @@ class PlaybackState(
         val catalog = catalog()
         val content = catalog.content ?: return null
         val current = _playing.value?.key
-        previous?.let { p -> content.byKey[p.key]?.takeIf { it.key != current && !catalog.isGroupLocked(it.categoryId) }?.let { return it } }
+        previous?.let { p -> content.byKey[p.key]?.takeIf { it.key != current && !catalog.isBlocked(it) }?.let { return it } }
         return catalog.recentKeys().asSequence()
             .filter { it != current }
             .mapNotNull { content.byKey[it] }
-            .firstOrNull { !catalog.isGroupLocked(it.categoryId) }
+            .firstOrNull { !catalog.isBlocked(it) }
     }
 
     /** Grupo onde [channel] fica a fazer zapping: o atual, se o tiver, senão o dele. */
@@ -181,7 +181,7 @@ class PlaybackState(
         if (current.zapList.size < 2) return
         val index = current.zapList.indexOfFirst { it.uid == current.channel.uid }.coerceAtLeast(0)
         val catalog = catalogFor(current.content)
-        val next = nextAllowed(current.zapList, index, delta) { catalog.isGroupLocked(it.categoryId) } ?: return
+        val next = nextAllowed(current.zapList, index, delta) { catalog.isBlocked(it) } ?: return
         _extras.value = list.toMutableList().also { it[slot] = current.copy(channel = next) }
     }
 

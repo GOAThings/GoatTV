@@ -225,6 +225,7 @@ class Strings(context: Context) {
     val uiScale get() = s(R.string.ui_scale)
     val noPreviousChannel get() = s(R.string.no_previous_channel)
     fun noChannelNumber(n: Int) = s(R.string.no_channel_number, n)
+    fun noChannelNamed(name: String) = s(R.string.no_channel_number, name)
     val noGuideInfo get() = s(R.string.no_guide_info)
     val changeGroup get() = s(R.string.change_group)
     val watch get() = s(R.string.watch)
@@ -257,6 +258,7 @@ class Strings(context: Context) {
     fun minutesLeft(min: Int) = s(R.string.minutes_left, min)
     val homeScreen get() = s(R.string.home_screen)
     val homeContinue get() = s(R.string.home_continue)
+    val homeOnNow get() = s(R.string.home_on_now)
     /** Bom dia / boa tarde / boa noite, pela [hour] (0–23). */
     fun greeting(hour: Int) = s(
         when (hour) {
@@ -924,6 +926,10 @@ class Strings(context: Context) {
     val parentalOff get() = s(R.string.parental_off)
     val parentalOffSub get() = s(R.string.parental_off_sub)
     val lockedGroupsHeader get() = s(R.string.locked_groups_header)
+    val lockChannel get() = s(R.string.lock_channel)
+    val lockChannelSub get() = s(R.string.lock_channel_sub)
+    val lockedChannels get() = s(R.string.locked_channels)
+    val lockedChannelsEmpty get() = s(R.string.locked_channels_empty)
 
     // ---- Listas ----
     val inUse get() = s(R.string.in_use)

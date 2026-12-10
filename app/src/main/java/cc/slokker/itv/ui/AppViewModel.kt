@@ -293,7 +293,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Lembretes de programas (só nesta TV). */
-    private val reminderList = Reminders(viewModelScope, c.cache, { content.value?.playlist?.id }, ::showToast)
+    private val reminderList = Reminders(viewModelScope, c.cache, { content.value?.playlist?.id }, ::showToast, ::logoOf) { cc.slokker.itv.data.ReminderAlarm.arm(getApplication(), it) }
     val reminders: StateFlow<List<Reminder>> = reminderList.reminders
 
     /** Segundo canal no ecrã (imagem na imagem / dividido). Pode ser de outra lista (outro fornecedor). */
@@ -313,6 +313,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Canal pedido por um link do ecrã inicial, à espera de a lista carregar: (playlistId, channelKey). */
     private var pendingLink: Pair<String, String>? = null
+
+    /**
+     * Um canal aberto de fora (notificação, voz, link): o telemóvel sai do ecrã inicial para o mostrar. Fica ligado
+     * até o ecrã o tratar (ao arrancar pela notificação, o telemóvel ainda não está a ouvir).
+     */
+    private val _openedFromOutside = MutableStateFlow(false)
+    val openedFromOutside: StateFlow<Boolean> = _openedFromOutside.asStateFlow()
+    fun openedFromOutsideHandled() { _openedFromOutside.value = false }
+
+    /** Canal pedido por voz ("Ok Google, põe a RTP 1 na GoatTV") à espera de a lista carregar: o nome dito. */
+    private var pendingVoice: String? = null
 
     /** O PIN, os grupos desbloqueados nesta sessão e as Definições desbloqueadas (ver ParentalControl). */
     private val parental = ParentalControl(
@@ -745,8 +756,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             pendingLink = null
             loaded.byKey[key]?.takeIf { !isGroupLocked(it.categoryId) }?.let { channel ->
                 play(channel, channel.categoryId)
+                consumeReminderOpened(key)
+                _openedFromOutside.value = true
                 return
             }
+        }
+
+        // Aberta pela voz: o canal com esse nome.
+        pendingVoice?.let { name ->
+            pendingVoice = null
+            if (playByVoice(name)) return
         }
 
         // Uma gravação deste canal a decorrer (a app foi aberta a meio): abre nele, que é a ligação que já está aberta.
@@ -762,7 +781,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 c.session.lastChannel().takeIf { c.session.lastPlaylist() == playlist.id }
             }
-            val channel = lastKey?.let { loaded.byKey[it] }?.takeIf { !isGroupLocked(it.categoryId) }
+            val channel = lastKey?.let { loaded.byKey[it] }?.takeIf { !catalog().isBlocked(it) }
             if (channel != null) {
                 playback.openPanelOnStart(prefs.value.startup == Prefs.Startup.LIST)
                 play(channel, channel.categoryId)
@@ -770,7 +789,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         // Nada para retomar: começa pelo primeiro canal e mostra a lista para escolher.
-        val first = catalog().firstOfAll() ?: loaded.channels.firstOrNull { !isGroupLocked(it.categoryId) }
+        val first = catalog().let { cat -> cat.firstOfAll()?.takeIf { !cat.isBlocked(it) } ?: loaded.channels.firstOrNull { !cat.isBlocked(it) } }
         if (first == null) {
             // Tudo bloqueado: nunca abre um canal assim. As Definições (com o PIN) ou outra lista resolvem.
             _screen.value = Screen.Loading("", I18n.s.errAllLocked(playlist.name))
@@ -1390,6 +1409,57 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         parental.toggleGroupLock(playlistId, groupId)
     }
 
+    /** O canal está marcado para pedir o PIN (com ou sem PIN definido: é a definição). */
+    fun isChannelLockedSetting(channel: Channel): Boolean {
+        val playlistId = content.value?.playlist?.id ?: return false
+        return prefs.value.isChannelMarkedLocked(playlistId, channel.key)
+    }
+
+    /** O canal pede o PIN para abrir agora (desbloqueado nesta sessão já não). */
+    fun isChannelLocked(channel: Channel): Boolean = catalog().isChannelLocked(channel)
+
+    fun toggleChannelLock(channel: Channel) {
+        val playlistId = content.value?.playlist?.id ?: return
+        parental.toggleChannelLock(playlistId, channel.key)
+    }
+
+    /** Os canais desta lista que pedem o PIN, pela ordem da lista (Controlo parental → Canais bloqueados). */
+    fun lockedChannels(): List<Channel> {
+        val content = content.value ?: return emptyList()
+        val prefs = prefs.value
+        return content.channels.filter { prefs.isChannelMarkedLocked(content.playlist.id, it.key) }.distinctBy { it.key }
+    }
+
+    /** Um canal com PIN à espera do PIN para abrir: o ecrã mostra o teclado do PIN e responde com [unlockChannel]. */
+    class ChannelPin(val channel: Channel, val groupId: String, val removeLock: Boolean = false)
+
+    private val _channelPin = MutableStateFlow<ChannelPin?>(null)
+    val channelPin: StateFlow<ChannelPin?> = _channelPin.asStateFlow()
+
+    /** O PIN para o canal pedido: certo, fica desbloqueado até a app fechar e abre. */
+    fun unlockChannel(pin: String): Boolean {
+        val request = _channelPin.value ?: return false
+        if (request.removeLock) {
+            if (!parental.checkPin(pin)) return false
+            _channelPin.value = null
+            if (isChannelLockedSetting(request.channel)) toggleChannelLock(request.channel)
+            return true
+        }
+        if (!parental.unlockChannel(content.value?.playlist?.id, request.channel.key, pin)) return false
+        _channelPin.value = null
+        play(request.channel, request.groupId)
+        return true
+    }
+
+    /** Tirar o PIN a um canal pede o PIN (o mesmo teclado de [channelPin]). */
+    fun askToRemoveLock(channel: Channel) {
+        _channelPin.value = ChannelPin(channel, channel.categoryId, removeLock = true)
+    }
+
+    fun cancelChannelPin() {
+        _channelPin.value = null
+    }
+
     /** Muda uma definição da conta: String, Boolean, Int, lista de Strings, ou null para repor o padrão. */
     fun setPref(key: String, value: Any?) = profile.setPref(key, value)
 
@@ -1540,6 +1610,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun play(channel: Channel, groupId: String) {
         // Escolher um canal (também o mesmo) é um comando: tira do ecrã de parado.
         idleWatchAgain()
+        // Um canal com PIN: primeiro o PIN (o ecrã pergunta, ver [channelPin]).
+        if (catalog().isChannelLocked(channel)) {
+            _channelPin.value = ChannelPin(channel, groupId)
+            return
+        }
         // Com uma gravação de outro canal a decorrer, pergunta antes de largar a ligação dela.
         guarded(channel) {
             playback.playIn(channel, groupId)
@@ -1571,7 +1646,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             when {
                 channel == null -> showToast(I18n.s.channelGone)
                 isGroupLocked(channel.categoryId) -> showToast(I18n.s.groupLocked(content.categoryName(channel.categoryId)))
-                else -> play(channel, groupFor(channel))
+                else -> {
+                    play(channel, groupFor(channel))
+                    consumeReminderOpened(channelKey)
+                    _openedFromOutside.value = true
+                }
             }
             return
         }
@@ -1630,6 +1709,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A app foi para trás (ex.: voltou-se ao launcher): o "A seguir" fica com o programa que está a dar agora. */
     fun refreshHome() = publishHome()
+
+
+    /**
+     * Voz ("Ok Google, põe a RTP 1 na GoatTV", o pedido MEDIA_PLAY_FROM_SEARCH): abre o canal da lista aberta com esse
+     * nome, como o "Enviar para a TV" (o nome igual, ou o que a comparação das listas de reserva acha sem dúvida; com
+     * dúvida não abre nada). Grupos bloqueados e canais escondidos ficam de fora; um canal com PIN pede o PIN. Com a
+     * lista ainda a carregar, fica para quando carregar. false se não houve canal.
+     */
+    fun playByVoice(name: String): Boolean {
+        val wanted = name.trim()
+        if (wanted.isEmpty()) return false
+        val content = content.value
+        if (content == null || loadJob?.isActive == true) {
+            pendingVoice = wanted
+            return true
+        }
+        val catalog = catalog()
+        val pool = content.channels.filter { catalog.isVisible(it) }
+        val key = SendToTv.byName(wanted, pool.map { ChannelMatch.entry(it) })
+        // Dito só em parte ("Lumen" para "Lumen Cinema"): serve quando um só canal tem esse nome.
+        val channel = key?.let { content.byKey[it] } ?: pool.filter { it.name.contains(wanted, ignoreCase = true) }.distinctBy { it.key }.singleOrNull()
+        if (channel == null) {
+            showToast(I18n.s.noChannelNamed(wanted))
+            return false
+        }
+        play(channel, groupFor(channel))
+        _openedFromOutside.value = true
+        return true
+    }
 
     /** O telemóvel escolheu [channel]: como escolhê-lo na lista de canais (o último canal grava-se na mesma). */
     fun playFromPhone(channel: Channel) = play(channel, groupFor(channel))
@@ -1936,6 +2044,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Marca/desmarca o lembrete de um programa que ainda vai começar. */
     fun toggleReminder(channel: Channel, entry: EpgEntry) = reminderList.toggle(channel, entry)
+
+
+    /** Aberto pela notificação do lembrete (telemóvel): o lembrete desse canal já fez o que tinha a fazer, o cartão não aparece. */
+    private fun consumeReminderOpened(channelKey: String) {
+        reminderList.due(System.currentTimeMillis())?.takeIf { it.channelKey == channelKey }?.let(reminderList::consume)
+    }
 
     /** Lembrete a mostrar agora (o programa começa dentro de 1 min, ou começou há pouco). */
     fun dueReminder(now: Long): Reminder? = reminderList.due(now)

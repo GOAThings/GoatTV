@@ -324,6 +324,14 @@ fun MobileMenu(vm: AppViewModel) {
                         }
                     }
                 }
+                // Os canais com PIN (bloqueiam-se no botão do cadeado, por baixo do vídeo): desligar aqui.
+                if (prefs.pinHash != null) {
+                    val lockedChannels = remember(prefs.lockedChannels) { vm.lockedChannels() }
+                    Section(s.lockedChannels) {
+                        if (lockedChannels.isEmpty()) MenuRow(s.lockedChannelsEmpty, null) { }
+                        lockedChannels.forEach { ch -> ToggleRow(ch.name, true) { vm.toggleChannelLock(ch) } }
+                    }
+                }
             }
         }
     }

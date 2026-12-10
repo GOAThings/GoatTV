@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -78,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
+import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -411,6 +413,7 @@ private fun ChannelList(
         ) {
             items(channels, key = { it.uid }) { ch ->
                 val isPlaying = ch.uid == playing.uid
+                val locked = prefs.isChannelLocked(data.playlist.id, ch.key)
                 val programme = if (prefs.epgInList) remember(ch.key, epgVersion, minute) { vm.cachedEpg(ch).current() } else null
                 GlassRow(
                     onClick = { onPlay(ch) },
@@ -450,9 +453,11 @@ private fun ChannelList(
                         null
                     },
                     // Modo TV Pro: a qualidade da melhor fonte, como na box ("FHD").
-                    trailing = if (ch.key in favoriteKeys || isPlaying || data.pro != null) {
+                    trailing = if (ch.key in favoriteKeys || locked || isPlaying || data.pro != null) {
                         {
                             if (ch.key in favoriteKeys) Text("★", color = GoatPalette.Warning)
+                            // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
+                            if (locked) Icon(ItvIcons.Lock, null, modifier = Modifier.size(14.dp), tint = LocalContentColor.current.copy(alpha = 0.75f))
                             if (isPlaying) LiveDot()
                             data.pro?.quality(ch.key)?.let { QualityBadge(it) }
                         }
@@ -1075,16 +1080,25 @@ internal fun SettingsSheet(
     }
 }
 
-/** Pede o PIN para abrir um grupo bloqueado. */
+private val PinBase = Color(0xF20D1017)
+
+/**
+ * Pede o PIN para abrir um grupo ou canal bloqueado. O ecrã escurece por trás: o que lá está (o erro do canal, a lista)
+ * não se mistura com o PIN através do vidro.
+ */
 @Composable
 internal fun PinDialog(title: String, error: String?, onDone: (String) -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .width(420.dp)
-            .glass(ItvShapes.Panel)
-            .padding(24.dp),
-    ) {
-        PinPad(title = title, message = error, onDone = onDone, modifier = Modifier.fillMaxWidth())
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
+        Box(
+            modifier
+                .width(420.dp)
+                // Uma base opaca por baixo do vidro: nos temas Sombra e Sólido o painel deixava ver o que está por trás.
+                .background(PinBase, ItvShapes.Panel)
+                .glass(ItvShapes.Panel)
+                .padding(24.dp),
+        ) {
+            PinPad(title = title, message = error, onDone = onDone, modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 

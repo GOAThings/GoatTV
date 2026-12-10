@@ -65,7 +65,8 @@ public struct PhoneChannelList: Sendable {
     }
 
     private static func rules(_ prefs: Prefs) -> PhoneRules {
-        PhoneRules(hiddenGroups: prefs.hiddenGroups, hiddenChannels: prefs.hiddenChannels, lockedGroups: prefs.lockedGroups)
+        PhoneRules(hiddenGroups: prefs.hiddenGroups, hiddenChannels: prefs.hiddenChannels, lockedGroups: prefs.lockedGroups,
+                   lockedChannels: prefs.lockedChannels)
     }
 
     /// Bloqueado nas definições, desbloqueado ou não com o PIN (como no Android: conta o que está em `locked_groups`).

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -73,6 +74,7 @@ internal fun MobileHome(
     onSearch: () -> Unit,
     onRecordings: () -> Unit,
     onSports: () -> Unit,
+    onFavorites: () -> Unit,
 ) {
     val s = LocalStrings.current
     val favorites by vm.favorites.collectAsStateWithLifecycle()
@@ -86,6 +88,10 @@ internal fun MobileHome(
             .take(HOME_RECENTS)
     }
     val prefs by vm.prefs.collectAsStateWithLifecycle()
+    // Os favoritos com o que está a dar agora. Sem os canais e grupos com PIN: o início está sempre à vista.
+    val onNow = remember(data, favorites, prefs, unlocked) {
+        vm.channelsOf(SpecialCategory.FAVORITES).filterNot { vm.isGroupLocked(it.categoryId) || vm.isChannelLocked(it) }.take(HOME_ON_NOW)
+    }
     // As chaves são o que guideGroups() lê: grupos à vista, ordem, favoritos, recentes e o que está desbloqueado.
     val groups = remember(data, favorites, prefs, recentKeys, unlocked) { vm.guideGroups().filter { it.id != SpecialCategory.RECENT } }
     val locked = remember(data, unlocked, prefs) { vm.orderedGroups(includeHidden = false).filter { vm.isGroupLocked(it.id) } }
@@ -144,6 +150,21 @@ internal fun MobileHome(
                 }
             }
         }
+        if (onNow.isNotEmpty()) {
+            item {
+                Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(s.homeOnNow, color = ItvColors.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+                    // Leva ao separador dos favoritos (a lista toda, e onde se muda a ordem).
+                    Text(
+                        s.favorites, color = LocalAccent.current.start, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onFavorites).padding(6.dp),
+                    )
+                }
+                LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(onNow, key = { it.uid }) { ch -> OnNowCard(vm, ch, prefs.showLogos) { onPlay(ch) } }
+                }
+            }
+        }
         item {
             Text(
                 s.groups, color = ItvColors.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold,
@@ -195,15 +216,23 @@ private fun ContinueCard(vm: AppViewModel, channel: Channel, first: Boolean, onC
             .padding(18.dp),
     ) {
         Box(
-            Modifier.size(width = 84.dp, height = 56.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.35f)),
+            Modifier.size(width = if (current == null) 96.dp else 84.dp, height = if (current == null) 64.dp else 56.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.35f)),
             contentAlignment = Alignment.Center,
-        ) { ChannelLogo(channel, 44.dp) }
+        ) { ChannelLogo(channel, if (current == null) 52.dp else 44.dp) }
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
-            Text(
-                (if (first) "${s.homeContinue} · ${channel.name}" else channel.name).uppercase(),
-                color = ItvColors.TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            // Sem guia o título já é o nome do canal: por cima fica só "Continuar" (ou nada), sem o repetir.
+            val overline = when {
+                current != null -> if (first) "${s.homeContinue} · ${channel.name}" else channel.name
+                first -> s.homeContinue
+                else -> null
+            }
+            if (overline != null) {
+                Text(
+                    overline.uppercase(),
+                    color = ItvColors.TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
                 current?.title ?: channel.name, color = ItvColors.Text, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp),
@@ -232,6 +261,37 @@ private fun ContinueCard(vm: AppViewModel, channel: Channel, first: Boolean, onC
                     }
                 }
             }
+        }
+    }
+}
+
+/** Um favorito no início: o logótipo, o que está a dar (sem guia, o nome do canal), quanto falta e a barra do programa. */
+@Composable
+private fun OnNowCard(vm: AppViewModel, channel: Channel, showLogos: Boolean, onClick: () -> Unit) {
+    val s = LocalStrings.current
+    val accent = LocalAccent.current
+    val now = rememberNow()
+    val epg = rememberEpg(channel, vm::cachedEpg, vm::epgFor)
+    val current = epg.at(now)
+    Column(Modifier.width(164.dp).clip(PhoneShapes.Tile).background(PhoneColors.Tile).clickable(onClick = onClick).padding(12.dp)) {
+        Box(Modifier.height(36.dp), contentAlignment = Alignment.CenterStart) { ChannelLogo(channel, 34.dp, initials = !showLogos) }
+        Text(
+            current?.title ?: channel.name, color = ItvColors.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),
+        )
+        Row {
+            // O nome encolhe primeiro: o tempo que falta fica sempre inteiro.
+            Text(
+                if (current != null) channel.name else s.noGuideInfo, color = ItvColors.TextFaint, fontSize = 12.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            )
+            if (current != null) {
+                Text(" · ${s.minutesLeft(current.minutesLeft(now))}", color = ItvColors.TextFaint, fontSize = 12.sp, maxLines = 1, softWrap = false)
+            }
+        }
+        // Sem guia não há barra (vazia parecia um programa no início), mas o cartão fica da mesma altura.
+        Box(Modifier.padding(top = 9.dp).fillMaxWidth().height(3.dp).clip(CircleShape).background(if (current != null) PhoneColors.ProgressTrack else Color.Transparent)) {
+            if (current != null) Box(Modifier.fillMaxWidth(current.progress(now)).fillMaxHeight().background(accent.brush))
         }
     }
 }
@@ -309,3 +369,6 @@ internal fun MiniPlayer(vm: AppViewModel, channel: Channel, playback: MobilePlay
 }
 
 private const val HOME_RECENTS = 6
+
+/** Quantos favoritos cabem na fila "A dar agora" do início (os outros estão no separador). */
+private const val HOME_ON_NOW = 12

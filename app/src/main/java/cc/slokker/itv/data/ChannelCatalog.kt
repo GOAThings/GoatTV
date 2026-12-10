@@ -93,7 +93,15 @@ class ChannelCatalog(
         val groupOk = groups.getOrPut(group) {
             !isLocked(prefs, unlocked, playlistId, group, audience) && !prefs.isHidden(playlistId, group) && group !in countryHidden
         }
-        return groupOk && (hiddenKeys.isEmpty() || channel.key !in hiddenKeys)
+        return groupOk && (hiddenKeys.isEmpty() || channel.key !in hiddenKeys) &&
+            // Um canal com PIN fica na lista (pede o PIN ao abrir), mas não sai para fora da sessão (ecrã inicial, telemóvel).
+            (audience == Audience.SESSION || lockedKeys.isEmpty() || channel.key !in lockedKeys)
+    }
+
+    /** As chaves dos canais marcados com PIN desta lista (fora da sessão contam com ou sem PIN, como os grupos). */
+    private val lockedKeys: Set<String> by lazy {
+        val prefix = "${playlistId.orEmpty()}:"
+        prefs.lockedChannels.filter { it.startsWith(prefix) }.mapTo(HashSet()) { it.substring(prefix.length) }
     }
 
     /** Por quem vê ([Audience]): se cada grupo da lista se vê (preenche-se à medida). Um retrato só serve uma thread. */
@@ -167,6 +175,15 @@ class ChannelCatalog(
         return isLocked(prefs, unlocked, playlistId, groupId, audience)
     }
 
+    /** O canal pede o PIN agora: há PIN, está marcado, e não foi desbloqueado nesta sessão. */
+    fun isChannelLocked(channel: Channel): Boolean {
+        val playlistId = playlistId ?: return false
+        return prefs.isChannelLocked(playlistId, channel.key) && channelUnlockKey(playlistId, channel.key) !in unlocked
+    }
+
+    /** Não se abre sem PIN: o grupo ou o próprio canal (para o CH+/CH−, o arranque e o canal anterior saltarem-no). */
+    fun isBlocked(channel: Channel): Boolean = isGroupLocked(channel.categoryId) || isChannelLocked(channel)
+
     /** Canal com o número [n] (teclas numéricas do comando). Os bloqueados e os escondidos (canal ou grupo) não contam. */
     fun channelByNumber(n: Int): Channel? = content?.channels?.firstOrNull { it.num == n && isVisible(it) }
 
@@ -203,6 +220,9 @@ class ChannelCatalog(
             .map { Category(FavoriteLists.groupId(it.id), it.name) }
 
     companion object {
+        /** Os canais desbloqueados com o PIN vão no conjunto dos grupos, com outro prefixo (uma chave pode parecer um grupo). */
+        fun channelUnlockKey(playlistId: String, channelKey: String) = "ch|$playlistId:$channelKey"
+
         /** A regra de bloqueio, para quem não tem um catálogo à mão (o JSON do telemóvel). */
         fun isLocked(prefs: Prefs, unlocked: Set<String>, playlistId: String, groupId: String, audience: Audience): Boolean = when (audience) {
             Audience.SESSION -> prefs.isLocked(playlistId, groupId) && "$playlistId:$groupId" !in unlocked
@@ -212,6 +232,7 @@ class ChannelCatalog(
         /** A regra de visibilidade (ver o [isVisible] do catálogo). */
         fun isVisible(prefs: Prefs, unlocked: Set<String>, playlistId: String, channel: Channel, audience: Audience): Boolean =
             !isLocked(prefs, unlocked, playlistId, channel.categoryId, audience) &&
-                !prefs.isHidden(playlistId, channel.categoryId) && !prefs.isChannelHidden(playlistId, channel.key)
+                !prefs.isHidden(playlistId, channel.categoryId) && !prefs.isChannelHidden(playlistId, channel.key) &&
+                (audience == Audience.SESSION || !prefs.isChannelMarkedLocked(playlistId, channel.key))
     }
 }

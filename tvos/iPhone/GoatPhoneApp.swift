@@ -1,4 +1,5 @@
 import AVFoundation
+import UserNotifications
 import SwiftUI
 
 @main
@@ -21,7 +22,11 @@ struct GoatPhoneApp: App {
             PhoneRoot()
                 .environment(model)
                 .preferredColorScheme(.dark)
-                .onAppear { model.start() }
+                .onAppear {
+                    model.start()
+                    // Um toque na notificação de um lembrete, ou a Siri, abre o canal (como um link da Top Shelf).
+                    PhoneLinks.onOpen = { [model] in model.open($0) }
+                }
                 .onOpenURL { model.open($0) }
                 // O canal no centro de controlo e no ecrã bloqueado (ver NowPlaying).
                 .modifier(NowPlayingBridge(model: model))
@@ -36,6 +41,13 @@ struct GoatPhoneApp: App {
 /// O botão de ecrã inteiro prende a orientação pedida, até o telemóvel ficar mesmo nela: a partir daí volta a rodar com a mão.
 final class PhoneOrientation: NSObject, UIApplicationDelegate {
     private static var mask: UIInterfaceOrientationMask = .allButUpsideDown
+
+    /// As notificações dos lembretes (ver ReminderNotifications): o delegado tem de estar posto antes de a app acabar de
+    /// arrancar, para o toque que a abriu chegar.
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = ReminderNotificationDelegate.shared
+        return true
+    }
 
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
         Self.mask

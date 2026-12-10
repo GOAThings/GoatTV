@@ -19,6 +19,10 @@ class Reminders(
     private val cache: CacheStore,
     private val playlistId: () -> String?,
     private val toast: (String) -> Unit,
+    /** O logótipo de um canal, para a notificação do lembrete no telemóvel. */
+    private val logoOf: (Channel) -> String? = { null },
+    /** A lista mudou (marcada, desmarcada, mostrada ou lida): o alarme dos lembretes com a app fechada acompanha. */
+    private val onChange: (List<Reminder>) -> Unit = {},
 ) {
     private val _reminders = MutableStateFlow<List<Reminder>>(emptyList())
     val reminders: StateFlow<List<Reminder>> = _reminders.asStateFlow()
@@ -27,12 +31,14 @@ class Reminders(
     private val saving = Mutex()
 
     private fun save() {
+        onChange(_reminders.value)
         scope.launch { saving.withLock { cache.saveReminders(_reminders.value) } }
     }
 
     /** Lê os lembretes guardados, sem os que já passaram há mais de [GRACE_MS]. */
     suspend fun load(now: Long = System.currentTimeMillis()) {
         _reminders.value = cache.loadReminders().filter { it.startMs > now - GRACE_MS }
+        onChange(_reminders.value)
     }
 
     fun has(channel: Channel, entry: EpgEntry): Boolean {
@@ -49,7 +55,7 @@ class Reminders(
             _reminders.value - existing
         } else {
             toast(I18n.s.reminderSet(entry.title))
-            (_reminders.value + Reminder(playlistId, channel.key, channel.name, entry.title, entry.startMs)).sortedBy { it.startMs }
+            (_reminders.value + Reminder(playlistId, channel.key, channel.name, entry.title, entry.startMs, logoOf(channel))).sortedBy { it.startMs }
         }
         save()
     }
@@ -69,7 +75,7 @@ class Reminders(
     }
 
     companion object {
-        const val AHEAD_MS = 60_000L
-        const val GRACE_MS = 10 * 60_000L
+        const val AHEAD_MS = cc.slokker.itv.data.ReminderTimes.AHEAD_MS
+        const val GRACE_MS = cc.slokker.itv.data.ReminderTimes.GRACE_MS
     }
 }

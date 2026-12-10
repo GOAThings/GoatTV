@@ -673,14 +673,14 @@ final class AppModel {
             cache.save(config.raw, as: "config")
             let previousPlaylist = content?.playlist
             let playlistsBefore = playlists
-            let locksBefore = (prefs.pinHash, prefs.lockedGroups)
+            let locksBefore = (prefs.pinHash, prefs.lockedGroups, prefs.lockedChannels)
             apply(config)
             adoptLocalProfile()
             // Listas que saíram da conta (apagadas no site, ou já não são desta TV): a cópia delas sai também.
             for gone in playlistsBefore where !playlists.contains(where: { $0.id == gone.id }) {
                 cache.remove("content-\(gone.id)")
             }
-            if locksBefore.0 != prefs.pinHash || locksBefore.1 != prefs.lockedGroups { updateTopShelf() }
+            if locksBefore.0 != prefs.pinHash || locksBefore.1 != prefs.lockedGroups || locksBefore.2 != prefs.lockedChannels { updateTopShelf() }
             // A conta ficou sem listas para esta TV: fecha a que está aberta e mostra o aviso de conta sem listas.
             guard let playlist = startPlaylist() else {
                 player.stop()
@@ -1103,6 +1103,7 @@ final class AppModel {
         if pin == nil {
             settings.removeValue(forKey: "parental_pin_sha256")
             settings["locked_groups"] = .array([])
+            settings["locked_channels"] = .array([])
         }
         unlocked = []
         pinAttempts.reset()
@@ -1119,6 +1120,62 @@ final class AppModel {
         if set.contains(key) { set.remove(key) } else { set.insert(key) }
         setPref("locked_groups", .strings(set.sorted()))
         updateTopShelf()
+    }
+
+    // MARK: Canais com PIN (como no Android: ficam na lista, e abrir pede o PIN)
+
+    /// Um canal à espera do PIN: para o abrir, ou ([removeLock]) para lhe tirar o PIN. O ecrã mostra o teclado.
+    struct ChannelPinRequest: Equatable {
+        let channel: Channel
+        let group: String?
+        var removeLock = false
+    }
+
+    var channelPin: ChannelPinRequest?
+
+    /// O canal está marcado para pedir o PIN (a definição, com ou sem PIN dado nesta sessão).
+    func isChannelLockedSetting(_ channel: Channel) -> Bool {
+        guard let id = content?.playlist.id else { return false }
+        return prefs.isChannelMarkedLocked(id, channel.key)
+    }
+
+    /// O canal pede o PIN para abrir: o cadeado nas linhas das listas (sem PIN posto, o bloqueio não está ativo).
+    func hasPadlock(_ channel: Channel) -> Bool {
+        guard let id = content?.playlist.id else { return false }
+        return prefs.isChannelLocked(id, channel.key)
+    }
+
+    func toggleChannelLock(_ channel: Channel) {
+        guard let id = content?.playlist.id else { return }
+        var set = prefs.lockedChannels
+        let key = "\(id):\(channel.key)"
+        if set.contains(key) { set.remove(key) } else { set.insert(key) }
+        setPref("locked_channels", .strings(set.sorted()))
+        updateTopShelf()
+    }
+
+    /// Os canais desta lista que pedem o PIN, pela ordem da lista (Controlo parental → Canais bloqueados).
+    func lockedChannels() -> [Channel] {
+        guard let content else { return [] }
+        var seen = Set<String>()
+        return content.channels.filter { prefs.isChannelMarkedLocked(content.playlist.id, $0.key) && seen.insert($0.key).inserted }
+    }
+
+    func askToRemoveLock(_ channel: Channel) {
+        channelPin = ChannelPinRequest(channel: channel, group: nil, removeLock: true)
+    }
+
+    /// O PIN para o pedido em [channelPin]: certo, abre o canal (desbloqueado até a app fechar) ou tira-lhe o PIN.
+    func unlockChannel(_ pin: String, for asked: ChannelPinRequest? = nil) -> Bool {
+        guard let request = asked ?? channelPin, let id = content?.playlist.id, prefs.pinHash != nil, checkPin(pin) else { return false }
+        channelPin = nil
+        if request.removeLock {
+            if isChannelLockedSetting(request.channel) { toggleChannelLock(request.channel) }
+        } else {
+            unlocked.insert(Library.channelUnlockKey(id, request.channel.key))
+            play(request.channel, from: request.group)
+        }
+        return true
     }
 
     /// A largura de um painel (dp do Android a dobrar, com a escala da interface).
@@ -1523,12 +1580,20 @@ final class AppModel {
         loadGuides()
         if hasAccount { loadEpgMappings(loaded) }
         guard let library else { return }
+        // Um canal pedido à Siri antes de a lista estar pronta.
+        if let name = pendingName {
+            pendingName = nil
+            playByName(name)
+            if current != nil { return }
+        }
         // Um canal escolhido na Top Shelf.
         if let open = pendingOpen {
             if open.playlist == loaded.playlist.id {
                 pendingOpen = nil
                 if let channel = loaded.byKey[open.key], !library.isGroupLocked(channel.categoryId) {
                     play(channel, from: groupFor(channel))
+                    consumeReminderOpened(open.key)
+                    openedFromOutside = true
                     return
                 }
             } else if let playlist = playlists.first(where: { $0.id == open.playlist }) {
@@ -1541,8 +1606,8 @@ final class AppModel {
             let lastKey = settings["last_playlist"]?.text == loaded.playlist.id
                 ? settings["last_channel"]?.text
                 : (session.lastPlaylist == loaded.playlist.id ? session.lastChannel : nil)
-            let channel = lastKey.flatMap { loaded.byKey[$0] }.flatMap { library.isGroupLocked($0.categoryId) ? nil : $0 }
-                ?? library.channels(in: SpecialCategory.all).first
+            let channel = lastKey.flatMap { loaded.byKey[$0] }.flatMap { library.isBlocked($0) ? nil : $0 }
+                ?? library.channels(in: SpecialCategory.all).first { !library.isBlocked($0) }
             if let channel {
                 if channel != current { play(channel, from: groupId, remember: false) }
             } else {
@@ -1565,6 +1630,11 @@ final class AppModel {
         guard let content else { return }
         // Escolher um canal (também o mesmo) é um comando: tira do ecrã de parado e recomeça a contagem.
         idleWatchAgain()
+        // Um canal com PIN: primeiro o PIN (o ecrã pergunta, ver channelPin).
+        if opening, !force, library?.isChannelLocked(channel) == true {
+            channelPin = ChannelPinRequest(channel: channel, group: group)
+            return
+        }
         if opening, !force, guardRecording(channel, { [weak self] in
             self?.play(channel, from: group, remember: remember, opening: opening, force: true)
         }) { return }
@@ -1611,7 +1681,7 @@ final class AppModel {
     func zap(_ delta: Int) {
         guard let library, let current else { return }
         // Num grupo escolhido não há filtro: o que conta é o bloqueio neste momento.
-        var list = library.channels(in: groupId).filter { !library.isGroupLocked($0.categoryId) }
+        var list = library.channels(in: groupId).filter { !library.isBlocked($0) }
         if list.isEmpty { list = library.channels(in: SpecialCategory.all) }
         guard list.count > 1 else { return }
         let step = prefs.reverseZap ? -delta : delta
@@ -1815,7 +1885,7 @@ final class AppModel {
     }
 
     private static let remindersKey = "reminders"
-    private static let reminderAheadMs: Int64 = 60_000
+    static let reminderAheadMs: Int64 = 60_000
     private static let reminderGraceMs: Int64 = 10 * 60_000
 
     private func loadReminders() {
@@ -1823,10 +1893,27 @@ final class AppModel {
               let list = try? JSONDecoder().decode([Reminder].self, from: data) else { return }
         let now = nowMs()
         reminders = list.filter { $0.startMs > now - Self.reminderGraceMs }
+        syncReminderNotifications()
     }
 
     private func saveReminders() {
         if let data = try? JSONEncoder().encode(reminders) { UserDefaults.standard.set(data, forKey: Self.remindersKey) }
+        syncReminderNotifications()
+    }
+
+    /// iPhone: as notificações dos lembretes acompanham a lista (ver ReminderNotifications). Na Apple TV não há.
+    private func syncReminderNotifications() {
+        #if os(iOS)
+        let startingNow = strings.r("starting_now")
+        // Os logótipos dos canais da lista aberta (lidos aqui, na thread principal), para a imagem da notificação.
+        var logos: [String: URL] = [:]
+        if let content {
+            for r in reminders where r.playlistId == content.playlist.id {
+                if let channel = content.byKey[r.channelKey], let url = logo(for: channel) { logos[r.id] = url }
+            }
+        }
+        ReminderNotifications.sync(reminders, watch: strings.r("watch"), logos: logos) { "\(startingNow) · \($0.channelName)" }
+        #endif
     }
 
     func hasReminder(_ channel: Channel, _ entry: EpgEntry) -> Bool {
@@ -2950,8 +3037,52 @@ final class AppModel {
     /// Canal escolhido na Top Shelf, à espera da lista dele.
     @ObservationIgnored private var pendingOpen: (playlist: String, key: String)?
 
-    /// goattv://play?playlist=<id>&channel=<channelKey> (um canal da Top Shelf): abre-o.
+    /// Canal pedido à Siri ("põe a RTP 1 na GoatTV"), à espera de a lista carregar: o nome dito.
+    @ObservationIgnored private var pendingName: String?
+
+    /// Um canal aberto de fora (notificação, Siri, link): o iPhone sai do ecrã inicial para o mostrar. Fica ligado até o
+    /// ecrã o tratar (ao arrancar pela notificação, o ecrã ainda não existe).
+    var openedFromOutside = false
+
+    /// Aberto pela notificação do lembrete (iPhone): o lembrete desse canal já fez o que tinha a fazer, o cartão não aparece.
+    private func consumeReminderOpened(_ key: String) {
+        if let due = dueReminder(nowMs()), due.channelKey == key {
+            reminders.removeAll { $0 == due }
+            saveReminders()
+        }
+    }
+
+    /// Siri (ver PlayChannelIntent, iPhone): abre o canal da lista aberta com esse nome, como o "Enviar para a TV" (o nome
+    /// igual, ou o que a comparação das listas de reserva acha sem dúvida). Grupos bloqueados e canais escondidos ficam de
+    /// fora; um canal com PIN pede o PIN. Com a lista a carregar, fica para quando carregar.
+    func playByName(_ name: String) {
+        let wanted = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !wanted.isEmpty else { return }
+        guard let content, let library else {
+            pendingName = wanted
+            return
+        }
+        let allowed = content.channels
+            .filter { !library.isGroupLocked($0.categoryId) && !library.isGroupHidden($0.categoryId) && !library.isChannelHidden($0) }
+        let pool = allowed.map { ChannelMatch.Entry($0, in: content) }
+        // Dito só em parte ("Lumen" para "Lumen Cinema"): serve quando um só canal tem esse nome.
+        var seen = Set<String>()
+        let partial = allowed.filter { $0.name.localizedCaseInsensitiveContains(wanted) && seen.insert($0.key).inserted }
+        guard let channel = TvSend.byName(wanted, pool: pool).flatMap({ content.byKey[$0] }) ?? (partial.count == 1 ? partial[0] : nil) else {
+            showToast(strings.r("no_channel_number", wanted))
+            return
+        }
+        play(channel, from: groupFor(channel))
+        openedFromOutside = true
+    }
+
+    /// goattv://play?playlist=<id>&channel=<channelKey> (um canal da Top Shelf): abre-o. goattv://play?name=<nome>: pela Siri.
     func open(_ url: URL) {
+        if url.scheme == "goattv", url.host == "play",
+           let name = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "name" })?.value {
+            playByName(name)
+            return
+        }
         guard url.scheme == "goattv", url.host == "play",
               let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
               let playlistId = query.first(where: { $0.name == "playlist" })?.value,
@@ -2959,6 +3090,8 @@ final class AppModel {
         if let content, content.playlist.id == playlistId {
             if let channel = content.byKey[key], !(library?.isGroupLocked(channel.categoryId) ?? true) {
                 play(channel, from: groupFor(channel))
+                consumeReminderOpened(key)
+                openedFromOutside = true
             }
             return
         }
@@ -2973,7 +3106,7 @@ final class AppModel {
         guard hasTopShelf, let content, let dir = AppGroup.container()?.url else { return }
         func items(_ keys: [String]) -> JSON {
             let channels = keys.compactMap { content.byKey[$0] }
-                .filter { !isChannelHidden($0) && !prefs.isLocked(content.playlist.id, $0.categoryId) }
+                .filter { !isChannelHidden($0) && !prefs.isLocked(content.playlist.id, $0.categoryId) && !prefs.isChannelMarkedLocked(content.playlist.id, $0.key) }
             return .array(channels.prefix(12).map { ch in
                 var item: [String: JSON] = ["key": .string(ch.key), "name": .string(ch.name)]
                 if let logo = logo(for: ch) { item["logo"] = .string(logo.absoluteString) }

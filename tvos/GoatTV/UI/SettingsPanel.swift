@@ -41,6 +41,7 @@ struct SettingsPanel: View {
         case parental
         case newPin
         case lockedGroups
+        case lockedChannels
         case lists
         /// Modo TV Pro: desligado ou a tabela de um país.
         case proLineup
@@ -693,6 +694,7 @@ struct SettingsPanel: View {
         case .signOutGate: return s.t("Sign out of this TV", "Terminar sessão nesta TV")
         case .newPin: return s.t("New PIN", "PIN novo")
         case .lockedGroups: return s.t("Locked groups", "Grupos bloqueados")
+        case .lockedChannels: return s.r("locked_channels")
         case .lists: return s.playlists
         case .proLineup: return s.r("pro_mode")
         case .playlist(let id): return model.playlists.first { $0.id == id }?.name ?? s.playlists
@@ -804,6 +806,15 @@ struct SettingsPanel: View {
             let player = model.player
             var list: [Item] = [
                 .toggle("fav", s.t("Favourite", "Favorito"), model.isFavorite(channel), subtitle: channel.name) { _ in model.toggleMainFavorite(channel) },
+            ]
+            // Com um PIN definido: este canal passa a pedi-lo. Tirar o bloqueio pede o PIN (vai pelo Controlo parental).
+            if prefs.pinHash != nil {
+                let locked = model.isChannelLockedSetting(channel)
+                list.append(.toggle("lockch", s.r("lock_channel"), locked, subtitle: s.r("lock_channel_sub")) { _ in
+                    if locked { push(.parentalGate, from: "lockch") } else { model.toggleChannelLock(channel) }
+                })
+            }
+            list += [
                 .nav("audio", s.t("Audio", "Áudio"), value: trackName(player.audioTracks, player.currentAudio), to: .audio),
                 .nav("name", s.r("channel_rename"), value: channel.name, subtitle: s.r("channel_name_sub"), to: .channelName),
                 .nav("subs", s.t("Subtitles", "Legendas"), value: trackName(player.subtitleTracks, player.currentSubtitle), to: .subtitles),
@@ -1135,10 +1146,11 @@ struct SettingsPanel: View {
         case .parental:
             if prefs.pinHash == nil {
                 return [.action("setpin", s.t("Set a PIN", "Definir PIN"),
-                                subtitle: s.t("Lock groups and protect the settings", "Bloquear grupos e proteger as Definições")) { push(.newPin, from: "setpin") }]
+                                subtitle: s.r("set_pin_sub")) { push(.newPin, from: "setpin") }]
             }
             return [
                 .nav("locked", s.t("Locked groups", "Grupos bloqueados"), value: "\(prefs.lockedGroups.filter { $0.hasPrefix((model.content?.playlist.id ?? "") + ":") }.count)", to: .lockedGroups),
+                .nav("lockedch", s.r("locked_channels"), value: "\(prefs.lockedChannels.filter { $0.hasPrefix((model.content?.playlist.id ?? "") + ":") }.count)", to: .lockedChannels),
                 .toggle("settings_pin", s.t("Protect settings", "Proteger as Definições"), prefs.settingsPin,
                         subtitle: s.t("Ask for the PIN to open them", "Pedir o PIN para as abrir")) { model.setPref("settings_pin", .bool($0)) },
                 .action("changepin", s.t("Change PIN", "Mudar o PIN")) { push(.newPin, from: "changepin") },
@@ -1159,6 +1171,14 @@ struct SettingsPanel: View {
                 .toggle("g:\(g.id)", g.name, model.isGroupLockable(g.id)) { _ in model.toggleGroupLock(g.id) }
             }
             return list
+
+        // Os canais com PIN desta lista: desligar aqui (já com o PIN dado para entrar no Controlo parental).
+        case .lockedChannels:
+            let locked = model.lockedChannels()
+            if locked.isEmpty { return [.info("empty", s.r("locked_channels_empty"), "")] }
+            return locked.map { (ch: Channel) -> Item in
+                .toggle("c:\(ch.key)", ch.name, model.isChannelLockedSetting(ch)) { _ in model.toggleChannelLock(ch) }
+            }
 
         case .lists:
             // Modo TV Pro: uma lista só, feita com todas estas (ver ProLineup).

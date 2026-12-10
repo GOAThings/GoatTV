@@ -488,11 +488,15 @@
     <string name="now_in_list">一覧に放送中の番組を表示</string>
     <string name="now_in_list_sub">選択中のチャンネルで放送中の番組</string>
     <string name="set_pin">PIN を設定</string>
-    <string name="set_pin_sub">チャンネルグループをロックするため</string>
+    <string name="set_pin_sub">グループやチャンネルをロックするため</string>
     <string name="change_pin">PIN を変更</string>
     <string name="parental_off">ペアレンタルコントロールをオフにする</string>
     <string name="parental_off_sub">PIN を削除し、すべてのロックを解除します</string>
     <string name="locked_groups_header">開くときに PIN を要求</string>
+    <string name="lock_channel">PINでロック</string>
+    <string name="lock_channel_sub">このチャンネルを開くときにPINを求めます</string>
+    <string name="locked_channels">ロック中のチャンネル</string>
+    <string name="locked_channels_empty">ロック中のチャンネルはまだありません。</string>
     <string name="in_use">使用中</string>
     <string name="refresh_epg">番組ガイドを更新（EPG）</string>
     <string name="refresh_epg_sub">番組表をもう一度取得します</string>
@@ -702,6 +706,7 @@
     <string name="player_go_live">ライブへ</string>
     <string name="home_screen">ホーム画面</string>
     <string name="home_continue">続きを見る</string>
+    <string name="home_on_now">放送中</string>
     <string name="greeting_morning">おはようございます</string>
     <string name="greeting_afternoon">こんにちは</string>
     <string name="greeting_evening">こんばんは</string>

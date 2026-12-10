@@ -240,6 +240,8 @@ data class Prefs(
     val pinHash: String? = null,
     /** "playlistId:groupId". */
     val lockedGroups: Set<String> = emptySet(),
+    /** "playlistId:channelKey": canais que pedem o PIN para abrir (ficam na lista, com o cadeado). */
+    val lockedChannels: Set<String> = emptySet(),
     /** As Definições também pedem o PIN. */
     val settingsPin: Boolean = false,
 ) {
@@ -266,6 +268,13 @@ data class Prefs(
 
     /** Quantos grupos de [playlistId] estão bloqueados / escondidos (as chaves são "playlistId:groupId"). */
     fun lockedGroupCount(playlistId: String) = lockedGroups.count { it.startsWith("$playlistId:") }
+
+    /** O canal pede o PIN (há PIN e está marcado). Desbloqueado nesta sessão ou não: isso é da sessão. */
+    fun isChannelLocked(playlistId: String, channelKey: String) = pinHash != null && "$playlistId:$channelKey" in lockedChannels
+
+    fun isChannelMarkedLocked(playlistId: String, channelKey: String) = "$playlistId:$channelKey" in lockedChannels
+
+    fun lockedChannelCount(playlistId: String) = lockedChannels.count { it.startsWith("$playlistId:") }
 
     fun hiddenGroupCount(playlistId: String) = hiddenGroups.count { it.startsWith("$playlistId:") }
 
@@ -371,6 +380,7 @@ data class Prefs(
         const val RECORD_PADDING_AFTER = "record_padding_after_min"
         const val PIN_HASH = "parental_pin_sha256"
         const val LOCKED_GROUPS = "locked_groups"
+        const val LOCKED_CHANNELS = "locked_channels"
     }
 
     // Os valores que cada opção aceita ficam ao lado dos nomes (ALL): o que não estiver lá volta ao padrão em [from].
@@ -772,6 +782,7 @@ data class Prefs(
                 recordPaddingAfterMin = int(Key.RECORD_PADDING_AFTER, d.recordPaddingAfterMin).takeIf { it in Padding.OPTIONS } ?: d.recordPaddingAfterMin,
                 pinHash = prim(s, Key.PIN_HASH)?.text?.takeIf { it.length == 64 },
                 lockedGroups = stringSet(s, Key.LOCKED_GROUPS),
+                lockedChannels = stringSet(s, Key.LOCKED_CHANNELS),
             )
         }
 
@@ -845,7 +856,7 @@ data class Prefs(
             val prefix = "$playlistId:"
             val out = LinkedHashMap(settings)
             var changed = false
-            for (key in listOf(Key.HIDDEN_GROUPS, Key.HIDDEN_CHANNELS, Key.LOCKED_GROUPS)) {
+            for (key in listOf(Key.HIDDEN_GROUPS, Key.HIDDEN_CHANNELS, Key.LOCKED_GROUPS, Key.LOCKED_CHANNELS)) {
                 val array = out[key] as? JsonArray ?: continue
                 val kept = array.filterNot { it is JsonPrimitive && it.content.startsWith(prefix) }
                 if (kept.size != array.size) {

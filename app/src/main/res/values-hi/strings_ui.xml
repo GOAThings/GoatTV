@@ -488,11 +488,15 @@
     <string name="now_in_list">सूची में मौजूदा प्रोग्राम</string>
     <string name="now_in_list_sub">चुने गए चैनल पर अभी क्या चल रहा है</string>
     <string name="set_pin">PIN सेट करें</string>
-    <string name="set_pin_sub">चैनल ग्रुप लॉक करने के लिए</string>
+    <string name="set_pin_sub">ग्रुप और चैनल लॉक करने के लिए</string>
     <string name="change_pin">PIN बदलें</string>
     <string name="parental_off">पैरेंटल कंट्रोल बंद करें</string>
     <string name="parental_off_sub">PIN हटाता है और सब कुछ अनलॉक करता है</string>
     <string name="locked_groups_header">खोलने के लिए PIN माँगें</string>
+    <string name="lock_channel">PIN से लॉक करें</string>
+    <string name="lock_channel_sub">इस चैनल को खोलने के लिए PIN माँगता है</string>
+    <string name="locked_channels">लॉक किए गए चैनल</string>
+    <string name="locked_channels_empty">अभी कोई चैनल लॉक नहीं है।</string>
     <string name="in_use">इस्तेमाल में</string>
     <string name="refresh_epg">प्रोग्राम गाइड (EPG) रीफ़्रेश करें</string>
     <string name="refresh_epg_sub">शेड्यूल फिर से लाता है</string>
@@ -705,6 +709,7 @@
     <string name="player_go_live">लाइव पर जाएं</string>
     <string name="home_screen">होम स्क्रीन</string>
     <string name="home_continue">जारी रखें</string>
+    <string name="home_on_now">अभी चल रहा है</string>
     <string name="greeting_morning">सुप्रभात</string>
     <string name="greeting_afternoon">नमस्कार</string>
     <string name="greeting_evening">शुभ संध्या</string>

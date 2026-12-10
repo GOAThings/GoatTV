@@ -155,11 +155,13 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         PhoneChannels.resumed = true
+        cc.slokker.itv.data.ReminderAlarm.appVisible = true
     }
 
     override fun onPause() {
         super.onPause()
         PhoneChannels.resumed = false
+        cc.slokker.itv.data.ReminderAlarm.appVisible = false
         vm.refreshHome()
     }
 
@@ -229,6 +231,11 @@ class MainActivity : AppCompatActivity() {
         get() = inPip || android.os.SystemClock.elapsedRealtime() - pipEndedAt < 1_500
 
     private fun openLink(intent: Intent?) {
+        // Pela voz: "Ok Google, põe a RTP 1 na GoatTV" (sem nome, só abre a app).
+        if (intent?.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
+            intent.getStringExtra(android.app.SearchManager.QUERY)?.takeIf { it.isNotBlank() }?.let { vm.playByVoice(it) }
+            return
+        }
         HomeScreen.parseLink(intent?.data)?.let { (playlist, channel) -> vm.openLink(playlist, channel) }
     }
 }

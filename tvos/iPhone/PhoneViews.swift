@@ -263,6 +263,7 @@ struct PhoneMain: View {
     @State private var homeGroup: String?
     @State private var homePinFor: ChannelGroup?
     @State private var homePin = ""
+    @State private var channelPinText = ""
     /// Áudio, legendas ou temporizador, cada um no seu botão (por baixo do vídeo).
     @State private var playerOption: PlayerOption?
     @State private var showRecordings = PhoneMain.startRecordings
@@ -363,7 +364,8 @@ struct PhoneMain: View {
                                 onLockedGroup: { homePinFor = $0 },
                                 onSearch: { tab = .search },
                                 onRecordings: { showRecordings = true },
-                                onSports: { showSports = true }
+                                onSports: { showSports = true },
+                                onFavorites: { tab = .favorites }
                             )
                         }
                     case .guide: ChannelsTab(epgFor: $epgFor, guide: true)
@@ -428,6 +430,17 @@ struct PhoneMain: View {
             }
             Button(model.strings.r("cancel"), role: .cancel) { homePin = "" }
         }
+        // Um canal com PIN pedido (lista, guia, lembrete): o PIN, e depois abre (ou, do cadeado, tira-lhe o PIN).
+        .alert(model.channelPin.map { $0.removeLock ? model.strings.r("enter_pin") : model.strings.r("group_locked", $0.channel.name) } ?? "",
+               isPresented: Binding(get: { model.channelPin != nil }, set: { if !$0 { model.channelPin = nil } })) {
+            let request = model.channelPin
+            SecureField("PIN", text: $channelPinText).keyboardType(.numberPad)
+            Button("OK") {
+                if !model.unlockChannel(channelPinText, for: request) { model.showToast(model.pinRejected()) }
+                channelPinText = ""
+            }
+            Button(model.strings.r("cancel"), role: .cancel) { channelPinText = "" }
+        }
         // Ao abrir: o ecrã inicial, ou (nas Definições) já o último canal.
         .onAppear {
             home = model.prefs.phoneStartup == Prefs.PhoneStartup.home
@@ -450,6 +463,14 @@ struct PhoneMain: View {
         // Trocar de lista nas Definições abre outro canal: volta à TV para o ver.
         .onChange(of: model.current?.key) { _, _ in
             if tab == .menu { tab = .tv }
+        }
+        // Aberto de fora (notificação, Siri): vai para o canal. Com .task corre também ao aparecer (arranque pela notificação).
+        .task(id: model.openedFromOutside) {
+            if model.openedFromOutside { played(); model.openedFromOutside = false }
+        }
+        // O lembrete do cartão já foi tratado de fora (aberto pela notificação): o cartão sai.
+        .onChange(of: model.reminders) { _, list in
+            if let r = reminder, !list.contains(r) { reminder = nil }
         }
         // Ao voltar à app, o modelo retoma o canal: nas Definições fica fechado.
         .onChange(of: scenePhase) { _, phase in
@@ -1395,6 +1416,10 @@ struct ChannelCard: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text(channel.name).font(.body.weight(.semibold)).foregroundStyle(playing ? Theme.sky : Theme.text).lineLimit(1)
                         Spacer(minLength: 8)
+                        // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
+                        if model.hasPadlock(channel) {
+                            Image(systemName: "lock.fill").font(.footnote).foregroundStyle(Theme.textFaint)
+                        }
                         if model.prefs.showNumbers {
                             Text("\(channel.num)").font(.footnote).monospacedDigit().foregroundStyle(Theme.textFaint.opacity(0.6))
                         }
@@ -2178,6 +2203,16 @@ private struct MenuTab: View {
                     MenuRow(s.t("Remove PIN", "Tirar o PIN")) { confirmingPinOff = true }
                     ForEach(model.allGroups, id: \.id) { g in
                         MenuRow(g.name, value: model.isGroupLocked(g.id) ? "🔒" : nil) { model.toggleGroupLock(g.id) }
+                    }
+                }
+            }
+            // Os canais com PIN (bloqueiam-se no botão do cadeado, por baixo do vídeo): tocar tira o PIN.
+            if p.pinHash != nil {
+                section(s.r("locked_channels")) {
+                    let locked = model.lockedChannels()
+                    if locked.isEmpty { Text(s.r("locked_channels_empty")).foregroundStyle(.secondary) }
+                    ForEach(locked, id: \.key) { ch in
+                        MenuRow(ch.name, value: "🔒") { model.toggleChannelLock(ch) }
                     }
                 }
             }

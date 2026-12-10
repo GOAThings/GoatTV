@@ -21,8 +21,12 @@ internal class RowState(
     val epgInList: Boolean,
     private val favorites: Set<String>,
     private val reminders: Set<Pair<String, Long>>,
+    private val locked: Set<String> = emptySet(),
 ) {
     fun isFavorite(channel: Channel): Boolean = channel.key in favorites
+
+    /** O canal pede o PIN para abrir (o cadeado na linha). */
+    fun isLocked(channel: Channel): Boolean = channel.key in locked
 
     /** Há lembrete para [entry] de [channel]. */
     fun reminded(channel: Channel, entry: EpgEntry): Boolean = (channel.key to entry.startMs) in reminders
@@ -35,6 +39,7 @@ internal class RowState(
             epgInList = prefs.epgInList,
             favorites = playlistId?.let { favorites[it] }.orEmpty().toSet(),
             reminders = reminders.filter { it.playlistId == playlistId }.map { it.channelKey to it.startMs }.toSet(),
+            locked = if (prefs.pinHash == null || playlistId == null) emptySet() else prefs.lockedChannels.filter { it.startsWith("$playlistId:") }.map { it.removePrefix("$playlistId:") }.toSet(),
         )
     }
 }

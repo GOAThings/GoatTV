@@ -305,6 +305,7 @@ class PersistedFormatTest {
         "recordPaddingAfterMin" to (Prefs.Key.RECORD_PADDING_AFTER to 10),
         "pinHash" to (Prefs.Key.PIN_HASH to Prefs.hashPin("1234")),
         "lockedGroups" to (Prefs.Key.LOCKED_GROUPS to listOf("p1:9")),
+        "lockedChannels" to (Prefs.Key.LOCKED_CHANNELS to listOf("p1:k1")),
         "settingsPin" to (Prefs.Key.SETTINGS_PIN to true),
         "favoriteListsOn" to (Prefs.Key.FAVORITE_LISTS_ON to true),
         "favoriteLists" to (Prefs.Key.FAVORITE_LISTS to mapOf("p1" to listOf(mapOf("id" to "a1", "name" to "Sport", "keys" to listOf("102", "101"))))),

@@ -489,11 +489,15 @@
     <string name="now_in_list">Current show in the list</string>
     <string name="now_in_list_sub">What\'s on for the focused channel</string>
     <string name="set_pin">Set PIN</string>
-    <string name="set_pin_sub">To lock channel groups</string>
+    <string name="set_pin_sub">To lock groups and channels</string>
     <string name="change_pin">Change PIN</string>
     <string name="parental_off">Turn off parental controls</string>
     <string name="parental_off_sub">Removes the PIN and unlocks everything</string>
     <string name="locked_groups_header">Ask for the PIN to open</string>
+    <string name="lock_channel">Lock with PIN</string>
+    <string name="lock_channel_sub">Asks for the PIN to open this channel</string>
+    <string name="locked_channels">Locked channels</string>
+    <string name="locked_channels_empty">No locked channels yet.</string>
     <string name="in_use">In use</string>
     <string name="refresh_epg">Refresh TV guide (EPG)</string>
     <string name="refresh_epg_sub">Fetches the schedule again</string>
@@ -706,6 +710,7 @@
     <string name="player_go_live">Go live</string>
     <string name="home_screen">Home screen</string>
     <string name="home_continue">Continue</string>
+    <string name="home_on_now">On now</string>
     <string name="greeting_morning">Good morning</string>
     <string name="greeting_afternoon">Good afternoon</string>
     <string name="greeting_evening">Good evening</string>

@@ -13,6 +13,8 @@ struct PlayerScreen: View {
         case groups
         /// Pedir o PIN para abrir um grupo bloqueado.
         case pin(String)
+        /// Pedir o PIN de um canal com PIN (ver AppModel.channelPin).
+        case channelPin
         case search
         case recordings
         case sleep
@@ -521,6 +523,17 @@ struct PlayerScreen: View {
                 openSideGroup(pending.playlist, pending.group)
             }
         }
+        // Um canal com PIN pedido (lista, guia, lembrete, Top Shelf): o teclado do PIN no painel; respondido, fecha.
+        .onChange(of: model.channelPin) { _, request in
+            if request != nil {
+                hud = false
+                zapCard = false
+                panel = .channelPin
+                activity += 1
+            } else if panel == .channelPin {
+                closePanel()
+            }
+        }
         .onChange(of: model.teletextRequest) { _, _ in
             guard model.player.teletextPages != nil else { return }
             panel = .teletext
@@ -863,7 +876,9 @@ struct PlayerScreen: View {
     @ViewBuilder
     private var playerStatus: some View {
         let s = model.strings
-        if let error = model.playbackError, model.player.state == .failed, !tvGuide {
+        // O erro sai da frente enquanto há outra coisa por cima (um painel, as Definições, a barra completa): os painéis
+        // deixam ver o que está por trás e os textos misturavam-se. Volta quando isso fecha (como no Android).
+        if let error = model.playbackError, model.player.state == .failed, !tvGuide, panel == .none, !hud {
             ErrorPanel(info: error, status: model.playbackStatus) {
                 HStack(spacing: 40) {
                     KeyHint(key: "OK", label: s.r("retry"))
@@ -1106,7 +1121,7 @@ struct PlayerScreen: View {
 
     private var isPin: Bool {
         if case .pin = panel { return true }
-        return false
+        return panel == .channelPin
     }
 
     private var isSettings: Bool {
@@ -1132,6 +1147,11 @@ struct PlayerScreen: View {
                     guard model.unlockGroup(groupId, pin: pin) else { return false }
                     showChannels(of: groupId)
                     return true
+                }
+                .padding(.top, 40)
+            } else if panel == .channelPin, let request = model.channelPin {
+                PinPad(title: model.strings.t("Enter the PIN", "Escreve o PIN"), subtitle: request.channel.name) { pin in
+                    model.unlockChannel(pin)
                 }
                 .padding(.top, 40)
             } else {
@@ -1161,6 +1181,8 @@ struct PlayerScreen: View {
             if playlistMenu {
                 playlistMenu = false
                 focusLater(.swap)
+            } else if panel == .channelPin {
+                model.channelPin = nil
             } else if isPin {
                 showGroups()
             } else if panel == .groups {

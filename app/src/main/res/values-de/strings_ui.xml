@@ -488,11 +488,15 @@
     <string name="now_in_list">Aktuelle Sendung in der Liste</string>
     <string name="now_in_list_sub">Was auf dem ausgewählten Sender läuft</string>
     <string name="set_pin">PIN festlegen</string>
-    <string name="set_pin_sub">Zum Sperren von Sendergruppen</string>
+    <string name="set_pin_sub">Zum Sperren von Gruppen und Sendern</string>
     <string name="change_pin">PIN ändern</string>
     <string name="parental_off">Kindersicherung ausschalten</string>
     <string name="parental_off_sub">Entfernt die PIN und entsperrt alles</string>
     <string name="locked_groups_header">Zum Öffnen nach der PIN fragen</string>
+    <string name="lock_channel">Mit PIN sperren</string>
+    <string name="lock_channel_sub">Fragt nach der PIN, um diesen Sender zu öffnen</string>
+    <string name="locked_channels">Gesperrte Sender</string>
+    <string name="locked_channels_empty">Noch keine gesperrten Sender.</string>
     <string name="in_use">In Gebrauch</string>
     <string name="refresh_epg">Programmübersicht aktualisieren (EPG)</string>
     <string name="refresh_epg_sub">Lädt das Programm neu</string>
@@ -705,6 +709,7 @@
     <string name="player_go_live">Zu Live</string>
     <string name="home_screen">Startbildschirm</string>
     <string name="home_continue">Weiterschauen</string>
+    <string name="home_on_now">Läuft gerade</string>
     <string name="greeting_morning">Guten Morgen</string>
     <string name="greeting_afternoon">Guten Tag</string>
     <string name="greeting_evening">Guten Abend</string>

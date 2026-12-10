@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.state
 
+import cc.slokker.itv.data.ChannelCatalog
 import cc.slokker.itv.data.PinAttempts
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.ui.i18n.I18n
@@ -72,6 +73,25 @@ class ParentalControl(
         onLocksChanged()
     }
 
+    /** O canal pede o PIN agora: há PIN, está marcado, e ainda não se desbloqueou nesta sessão. */
+    fun isChannelLocked(playlistId: String?, channelKey: String): Boolean =
+        playlistId != null && prefs.value.isChannelLocked(playlistId, channelKey) && ChannelCatalog.channelUnlockKey(playlistId, channelKey) !in _unlocked.value
+
+    /** Confere o PIN; se estiver certo, [channelKey] abre sem o pedir até a app fechar. */
+    fun unlockChannel(playlistId: String?, channelKey: String, pin: String): Boolean {
+        if (prefs.value.pinHash == null || !checkPin(pin)) return false
+        playlistId ?: return true
+        _unlocked.value = _unlocked.value + ChannelCatalog.channelUnlockKey(playlistId, channelKey)
+        return true
+    }
+
+    fun toggleChannelLock(playlistId: String, channelKey: String) {
+        val key = "$playlistId:$channelKey"
+        val current = prefs.value.lockedChannels
+        setPref(Prefs.Key.LOCKED_CHANNELS, (if (key in current) current - key else current + key).toList())
+        onLocksChanged()
+    }
+
     fun settingsNeedPin(): Boolean = prefs.value.settingsPin && prefs.value.pinHash != null && !settingsUnlocked
 
     fun unlockSettings(pin: String): Boolean {
@@ -85,4 +105,5 @@ class ParentalControl(
         _unlocked.value = emptySet()
         settingsUnlocked = false
     }
+
 }

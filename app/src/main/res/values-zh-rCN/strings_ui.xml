@@ -488,11 +488,15 @@
     <string name="now_in_list">在列表中显示当前节目</string>
     <string name="now_in_list_sub">所选频道正在播出的内容</string>
     <string name="set_pin">设置 PIN 码</string>
-    <string name="set_pin_sub">用于锁定频道分组</string>
+    <string name="set_pin_sub">用于锁定分组和频道</string>
     <string name="change_pin">更改 PIN 码</string>
     <string name="parental_off">关闭家长控制</string>
     <string name="parental_off_sub">删除 PIN 码并解锁全部内容</string>
     <string name="locked_groups_header">打开时要求输入 PIN 码</string>
+    <string name="lock_channel">用 PIN 锁定</string>
+    <string name="lock_channel_sub">打开此频道时需要输入 PIN</string>
+    <string name="locked_channels">已锁定的频道</string>
+    <string name="locked_channels_empty">还没有锁定的频道。</string>
     <string name="in_use">使用中</string>
     <string name="refresh_epg">刷新节目指南（EPG）</string>
     <string name="refresh_epg_sub">重新获取节目表</string>
@@ -702,6 +706,7 @@
     <string name="player_go_live">回到直播</string>
     <string name="home_screen">主屏幕</string>
     <string name="home_continue">继续观看</string>
+    <string name="home_on_now">正在播出</string>
     <string name="greeting_morning">早上好</string>
     <string name="greeting_afternoon">下午好</string>
     <string name="greeting_evening">晚上好</string>

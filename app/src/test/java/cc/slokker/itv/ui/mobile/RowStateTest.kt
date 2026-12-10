@@ -37,6 +37,16 @@ class RowStateTest {
     }
 
     @Test
+    fun `the padlock shows for channels locked in the open playlist, only with a pin`() {
+        val locked = setOf("p1:rtp", "p2:sic")
+        val rows = RowState.of(Prefs(pinHash = Prefs.hashPin("1234"), lockedChannels = locked), emptyMap(), emptyList(), "p1")
+        assertTrue(rows.isLocked(rtp))
+        assertFalse(rows.isLocked(sic))
+        // Sem PIN o bloqueio não está ativo: sem cadeado.
+        assertFalse(RowState.of(Prefs(lockedChannels = locked), emptyMap(), emptyList(), "p1").isLocked(rtp))
+    }
+
+    @Test
     fun `list settings come from the prefs`() {
         val rows = RowState.of(Prefs(showLogos = false, showNumbers = true, epgInList = false), emptyMap(), emptyList(), "p1")
         assertFalse(rows.showLogos)

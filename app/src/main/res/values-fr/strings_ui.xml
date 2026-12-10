@@ -488,11 +488,15 @@
     <string name="now_in_list">Programme en cours dans la liste</string>
     <string name="now_in_list_sub">Ce qui passe sur la chaîne sélectionnée</string>
     <string name="set_pin">Définir le code PIN</string>
-    <string name="set_pin_sub">Pour verrouiller des groupes de chaînes</string>
+    <string name="set_pin_sub">Pour verrouiller des groupes et des chaînes</string>
     <string name="change_pin">Changer le code PIN</string>
     <string name="parental_off">Désactiver le contrôle parental</string>
     <string name="parental_off_sub">Supprime le code PIN et déverrouille tout</string>
     <string name="locked_groups_header">Demander le code PIN pour ouvrir</string>
+    <string name="lock_channel">Verrouiller avec le PIN</string>
+    <string name="lock_channel_sub">Demande le PIN pour ouvrir cette chaîne</string>
+    <string name="locked_channels">Chaînes verrouillées</string>
+    <string name="locked_channels_empty">Aucune chaîne verrouillée pour l\'instant.</string>
     <string name="in_use">Utilisée</string>
     <string name="refresh_epg">Actualiser le guide des programmes (EPG)</string>
     <string name="refresh_epg_sub">Récupère à nouveau la grille des programmes</string>
@@ -707,6 +711,7 @@
     <string name="player_go_live">Revenir au direct</string>
     <string name="home_screen">Écran d\'accueil</string>
     <string name="home_continue">Reprendre</string>
+    <string name="home_on_now">En cours</string>
     <string name="greeting_morning">Bonjour</string>
     <string name="greeting_afternoon">Bon après-midi</string>
     <string name="greeting_evening">Bonsoir</string>

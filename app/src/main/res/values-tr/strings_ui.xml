@@ -488,11 +488,15 @@
     <string name="now_in_list">Listede şu anki program</string>
     <string name="now_in_list_sub">Seçili kanalda ne yayınlandığı</string>
     <string name="set_pin">PIN belirle</string>
-    <string name="set_pin_sub">Kanal gruplarını kilitlemek için</string>
+    <string name="set_pin_sub">Grupları ve kanalları kilitlemek için</string>
     <string name="change_pin">PIN\'i değiştir</string>
     <string name="parental_off">Ebeveyn denetimini kapat</string>
     <string name="parental_off_sub">PIN\'i kaldırır ve her şeyin kilidini açar</string>
     <string name="locked_groups_header">Açmak için PIN sor</string>
+    <string name="lock_channel">PIN ile kilitle</string>
+    <string name="lock_channel_sub">Bu kanalı açmak için PIN ister</string>
+    <string name="locked_channels">Kilitli kanallar</string>
+    <string name="locked_channels_empty">Henüz kilitli kanal yok.</string>
     <string name="in_use">Kullanımda</string>
     <string name="refresh_epg">Yayın akışını yenile (EPG)</string>
     <string name="refresh_epg_sub">Program akışını yeniden alır</string>
@@ -705,6 +709,7 @@
     <string name="player_go_live">Canlıya git</string>
     <string name="home_screen">Ana ekran</string>
     <string name="home_continue">Devam et</string>
+    <string name="home_on_now">Şimdi yayında</string>
     <string name="greeting_morning">Günaydın</string>
     <string name="greeting_afternoon">İyi günler</string>
     <string name="greeting_evening">İyi akşamlar</string>

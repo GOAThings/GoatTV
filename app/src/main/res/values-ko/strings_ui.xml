@@ -488,11 +488,15 @@
     <string name="now_in_list">목록에 현재 프로그램 표시</string>
     <string name="now_in_list_sub">선택한 채널에서 방송 중인 프로그램</string>
     <string name="set_pin">PIN 설정</string>
-    <string name="set_pin_sub">채널 그룹을 잠그려면</string>
+    <string name="set_pin_sub">그룹과 채널을 잠그려면</string>
     <string name="change_pin">PIN 변경</string>
     <string name="parental_off">자녀 보호 끄기</string>
     <string name="parental_off_sub">PIN을 삭제하고 모든 잠금을 해제해요</string>
     <string name="locked_groups_header">열 때 PIN 요구</string>
+    <string name="lock_channel">PIN으로 잠금</string>
+    <string name="lock_channel_sub">이 채널을 열 때 PIN을 묻습니다</string>
+    <string name="locked_channels">잠긴 채널</string>
+    <string name="locked_channels_empty">아직 잠긴 채널이 없습니다.</string>
     <string name="in_use">사용 중</string>
     <string name="refresh_epg">편성표(EPG) 새로고침</string>
     <string name="refresh_epg_sub">편성 정보를 다시 가져와요</string>
@@ -702,6 +706,7 @@
     <string name="player_go_live">라이브로</string>
     <string name="home_screen">홈 화면</string>
     <string name="home_continue">이어 보기</string>
+    <string name="home_on_now">방송 중</string>
     <string name="greeting_morning">좋은 아침이에요</string>
     <string name="greeting_afternoon">좋은 오후예요</string>
     <string name="greeting_evening">좋은 저녁이에요</string>

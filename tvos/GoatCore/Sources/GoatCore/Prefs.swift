@@ -165,6 +165,8 @@ public struct Prefs: Equatable, Sendable {
     // Controlo parental
     public var pinHash: String?
     public var lockedGroups: Set<String> = []
+    /// "playlistId:channelKey": canais que pedem o PIN para abrir (ficam na lista).
+    public var lockedChannels: Set<String> = []
     /// As Definições também pedem o PIN.
     public var settingsPin = false
     // Várias listas de favoritos (Definições → Canais; desligado por defeito)
@@ -279,6 +281,15 @@ public struct Prefs: Equatable, Sendable {
         pinHash != nil && lockedGroups.contains("\(playlistId):\(groupId)")
     }
 
+    /// O canal pede o PIN (há PIN e está marcado); desbloqueado nesta sessão ou não, isso é da sessão.
+    public func isChannelLocked(_ playlistId: String, _ channelKey: String) -> Bool {
+        pinHash != nil && lockedChannels.contains("\(playlistId):\(channelKey)")
+    }
+
+    public func isChannelMarkedLocked(_ playlistId: String, _ channelKey: String) -> Bool {
+        lockedChannels.contains("\(playlistId):\(channelKey)")
+    }
+
     public func isHidden(_ playlistId: String, _ groupId: String) -> Bool { hiddenGroups.contains("\(playlistId):\(groupId)") }
 
     public func isChannelHidden(_ playlistId: String, _ channelKey: String) -> Bool {
@@ -378,6 +389,7 @@ public struct Prefs: Equatable, Sendable {
         recordPaddingAfterMin = Int(p.recordPaddingAfterMin)
         pinHash = p.pinHash
         lockedGroups = p.lockedGroups
+        lockedChannels = p.lockedChannels
         settingsPin = p.settingsPin
         favoriteListsOn = p.favoriteListsOn
         favoriteLists = p.favoriteLists.mapValues { $0.map { FavoriteList(id: $0.id, name: $0.name, keys: $0.keys) } }

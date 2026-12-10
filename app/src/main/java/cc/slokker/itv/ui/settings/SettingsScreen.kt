@@ -175,7 +175,7 @@ internal fun settingItems(
         Route.ChannelTest -> channelTestItems(vm, player)
         is Route.ListTest -> listTestItems(vm)
         Route.Playback, Route.General, Route.Zapping, Route.Appearance, Route.Theme, Route.Guide -> prefPageItems(route, vm, nav)
-        Route.Parental, Route.LockedGroups -> parentalItems(route, vm, nav)
+        Route.Parental, Route.LockedGroups, Route.LockedChannels -> parentalItems(route, vm, nav)
         Route.GroupsManage, Route.GroupCountries, Route.ChannelGroups, is Route.ChannelsManage -> organizeItems(route, vm, nav)
         Route.Lists, is Route.PlaylistDetail, Route.NewPlaylistType, is Route.PlaylistEdit -> playlistItems(route, vm, nav)
         Route.Account, Route.Licenses, Route.PlaybackHistory -> accountItems(route, vm, nav)
@@ -303,6 +303,15 @@ private fun currentItems(vm: AppViewModel, player: Player?, playing: Channel?, n
             vm.favoriteLists().forEach { l ->
                 add(Item.Toggle("favl:" + l.id, l.name, vm.isInFavoriteList(ch, l.id), ch.name) { vm.toggleInFavoriteList(ch, l.id) })
             }
+        }
+        // Com um PIN definido: este canal passa a pedi-lo. Tirar o bloqueio pede o PIN (vai pelo Controlo parental).
+        if (prefs.pinHash != null) {
+            val locked = vm.isChannelLockedSetting(ch)
+            add(
+                Item.Toggle("lockch", s.lockChannel, locked, s.lockChannelSub) {
+                    if (!locked) vm.toggleChannelLock(ch) else push(Route.ParentalGate, "parental")
+                },
+            )
         }
         add(Item.Nav("audio", s.audio, tracks.audioLabel()) { push(Route.Audio, "audio") })
         // O nome que se mostra (vazio volta ao da lista, com as regras dela).
@@ -763,6 +772,8 @@ private fun parentalItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
                 val data = content
                 val locked = if (data == null) 0 else prefs.lockedGroupCount(data.playlist.id)
                 add(Item.Nav("locked", s.lockedGroups, locked.toString()) { push(Route.LockedGroups, "locked") })
+                val lockedCh = if (data == null) 0 else prefs.lockedChannelCount(data.playlist.id)
+                add(Item.Nav("lockedch", s.lockedChannels, lockedCh.toString()) { push(Route.LockedChannels, "lockedch") })
                 add(Item.Toggle(Prefs.Key.SETTINGS_PIN, s.protectSettings, prefs.settingsPin, s.protectSettingsSub) { vm.setPref(Prefs.Key.SETTINGS_PIN, it) })
                 add(Item.Action("newpin", s.changePin) { push(Route.NewPin, "newpin") })
                 add(
@@ -778,6 +789,13 @@ private fun parentalItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
                     },
                 )
             }
+        }
+
+        // Os canais com PIN desta lista: desligar aqui (já com o PIN dado para entrar no Controlo parental).
+        Route.LockedChannels -> buildList {
+            val locked = vm.lockedChannels()
+            if (locked.isEmpty()) add(Item.Info("empty", s.lockedChannelsEmpty, ""))
+            locked.forEach { ch -> add(Item.Toggle("c:" + ch.key, ch.name, vm.isChannelLockedSetting(ch)) { vm.toggleChannelLock(ch) }) }
         }
 
         Route.LockedGroups -> buildList {

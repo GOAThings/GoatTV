@@ -428,6 +428,7 @@ internal fun TvGuide(
                                     entries = entries,
                                     selectedSlot = if (index == row && !onHeader) selectedSlot else null,
                                     isPlaying = ch.key == playing.key,
+                                    locked = content?.playlist?.id?.let { prefs.isChannelLocked(it, ch.key) } == true,
                                     windowStart = windowStart,
                                     timelineWidth = timelineWidth,
                                     now = now,
@@ -693,6 +694,8 @@ private fun GuideRow(
     entries: List<EpgEntry>,
     selectedSlot: Slot?,
     isPlaying: Boolean,
+    /** O canal pede o PIN para abrir (o cadeado ao lado do nome). */
+    locked: Boolean,
     windowStart: Long,
     timelineWidth: Dp,
     now: Long,
@@ -728,6 +731,10 @@ private fun GuideRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
+            if (locked) {
+                Spacer(Modifier.width(8.dp))
+                Icon(ItvIcons.Lock, null, modifier = Modifier.size(13.dp), tint = ItvColors.TextDim)
+            }
             // O canal a dar: o ponto de "em direto".
             if (isPlaying) {
                 Spacer(Modifier.width(8.dp))

@@ -25,6 +25,8 @@ struct PhoneHome: View {
     let onRecordings: () -> Void
     /// O Sports Hub.
     let onSports: () -> Void
+    /// O separador dos favoritos (a lista toda, e onde se muda a ordem).
+    let onFavorites: () -> Void
     @State private var page: Int? = 0
 
     var body: some View {
@@ -93,6 +95,28 @@ struct PhoneHome: View {
                     }
                 }
 
+                let onNow = homeOnNow
+                if !onNow.isEmpty {
+                    HStack {
+                        Text(s.r("home_on_now")).font(.system(size: 19, weight: .bold)).lineLimit(1)
+                        Spacer()
+                        Button(action: onFavorites) {
+                            Text(s.r("favorites")).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.sky).lineLimit(1)
+                                .padding(6).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.leading, 18).padding(.trailing, 12).padding(.top, 16).padding(.bottom, 4)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(spacing: 10) {
+                            ForEach(onNow) { channel in
+                                OnNowCard(channel: channel) { onPlay(channel) }
+                            }
+                        }
+                    }
+                    .contentMargins(.horizontal, 18, for: .scrollContent)
+                }
+
                 Text(s.r("groups")).font(.system(size: 19, weight: .bold))
                     .padding(.horizontal, 18).padding(.top, 22).padding(.bottom, 10)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
@@ -116,6 +140,13 @@ struct PhoneHome: View {
             .prefix(6).map { $0 }
     }
 
+    /// Os favoritos com o que está a dar agora. Sem os canais e grupos com PIN: o início está sempre à vista.
+    private var homeOnNow: [Channel] {
+        model.channels(in: SpecialCategory.favorites)
+            .filter { !model.isGroupLocked($0.categoryId) && model.library?.isChannelLocked($0) != true }
+            .prefix(12).map { $0 }
+    }
+
     private var greeting: String {
         let s = model.strings
         switch Calendar.current.component(.hour, from: Date()) {
@@ -137,14 +168,19 @@ private struct ContinueCard: View {
         let s = model.strings
         let now = Int64(Date().timeIntervalSince1970 * 1000)
         let current = model.nowNext(for: channel).now
+        let continueText = s.r("home_continue")
+        let overline: String? = current != nil ? (first ? "\(continueText) · \(channel.name)" : channel.name) : (first ? continueText : nil)
         Button(action: action) {
             VStack(alignment: .leading, spacing: 0) {
-                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 68, height: 44))
-                    .frame(width: 84, height: 56)
+                // Sem guia o título já é o nome do canal: o logótipo fica maior e por cima fica só "Continuar" (ou nada).
+                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: current == nil ? CGSize(width: 78, height: 52) : CGSize(width: 68, height: 44))
+                    .frame(width: current == nil ? 96 : 84, height: current == nil ? 64 : 56)
                     .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 Spacer(minLength: 0)
-                Text((first ? "\(s.r("home_continue")) · \(channel.name)" : channel.name).uppercased())
-                    .font(.system(size: 12, weight: .semibold)).tracking(0.5).foregroundStyle(Theme.textDim).lineLimit(1)
+                if let overline {
+                    Text(overline.uppercased())
+                        .font(.system(size: 12, weight: .semibold)).tracking(0.5).foregroundStyle(Theme.textDim).lineLimit(1)
+                }
                 Text(current?.title ?? channel.name).font(.system(size: 24, weight: .heavy)).lineLimit(1).padding(.top, 2)
                 HStack(spacing: 12) {
                     HStack(spacing: 6) {
@@ -181,6 +217,54 @@ private struct ContinueCard: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.text)
+        .task { model.requestShortEpg(channel) }
+    }
+}
+
+/// Um favorito no início: o logótipo, o que está a dar (sem guia, o nome do canal), quanto falta e a barra do programa.
+private struct OnNowCard: View {
+    @Environment(AppModel.self) private var model
+    let channel: Channel
+    let action: () -> Void
+
+    var body: some View {
+        let s = model.strings
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        let current = model.nowNext(for: channel).now
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 0) {
+                // Com os logos desligados, só as iniciais (como nos cartões dos grupos).
+                ChannelLogo(url: model.prefs.showLogos ? model.logo(for: channel) : nil, name: channel.name, size: CGSize(width: 64, height: 34))
+                    .frame(height: 36, alignment: .leading)
+                Text(current?.title ?? channel.name).font(.system(size: 14, weight: .bold)).lineLimit(1).padding(.top, 8)
+                HStack(spacing: 0) {
+                    // O nome encolhe primeiro: o tempo que falta fica sempre inteiro.
+                    Text(current != nil ? channel.name : s.r("no_guide_info")).lineLimit(1)
+                    if let current {
+                        Text(" · " + s.r("minutes_left", "\(max(0, (current.endMs - now + 59_999) / 60_000))"))
+                            .lineLimit(1).fixedSize().layoutPriority(1)
+                    }
+                }
+                .font(.caption).foregroundStyle(Theme.textFaint)
+                // Sem guia não há barra (vazia parecia um programa no início), mas o cartão fica da mesma altura.
+                GeometryReader { geo in
+                    if let current {
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.white.opacity(0.12))
+                            Capsule().fill(Theme.accent).frame(width: geo.size.width * CGFloat(min(max(current.progress(now: now), 0), 1)))
+                        }
+                    }
+                }
+                .frame(height: 3)
+                .padding(.top, 9)
+            }
+            .padding(12)
+            .frame(width: 164, alignment: .leading)
+            .background(tileFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.text)

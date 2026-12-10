@@ -72,6 +72,37 @@ class ChannelCatalogTest {
     }
 
     @Test
+    fun `a channel with a pin stays in the list, asks for it, and stays out of what lives outside the session`() {
+        val p = prefs.copy(lockedChannels = setOf("p1:n2"))
+        val c = catalog(prefs = p)
+        // Na lista, com o cadeado: abrir é que pede o PIN.
+        assertEquals(listOf("n1", "n2", "k1", "x1"), c.channelsOf(SpecialCategory.ALL).keys())
+        assertTrue(c.isChannelLocked(channels[1]))
+        assertTrue(c.isBlocked(channels[1]))
+        assertFalse(c.isBlocked(channels[0]))
+        // Ecrã inicial e telemóvel: fora, com ou sem o PIN dado nesta sessão (a regra do telemóvel é a mesma).
+        assertEquals(listOf("k1"), c.channelsOf(SpecialCategory.FAVORITES, Audience.PERSISTENT).keys())
+        val unlocked = catalog(prefs = p, unlocked = setOf(ChannelCatalog.channelUnlockKey("p1", "n2")))
+        assertFalse(unlocked.isChannelLocked(channels[1]))
+        assertFalse(unlocked.isVisible(channels[1], Audience.PERSISTENT))
+        channels.forEach { ch -> assertEquals(ch.key, PhoneChannelList.allowed(p, "p1", ch), c.isVisible(ch, Audience.PERSISTENT)) }
+        // Sem PIN não se pede nada.
+        assertFalse(catalog(prefs = p.copy(pinHash = null)).isChannelLocked(channels[1]))
+        // A regra curta (por grupo) dá o mesmo que a do companion.
+        Audience.entries.forEach { a -> channels.forEach { ch -> assertEquals(ChannelCatalog.isVisible(p, emptySet(), "p1", ch, a), c.isVisible(ch, a)) } }
+    }
+
+    @Test
+    fun `the settings read locked channels`() {
+        val p = Prefs.from(kotlinx.serialization.json.buildJsonObject {
+            put(Prefs.Key.PIN_HASH, kotlinx.serialization.json.JsonPrimitive("0".repeat(64)))
+            put(Prefs.Key.LOCKED_CHANNELS, kotlinx.serialization.json.JsonArray(listOf(kotlinx.serialization.json.JsonPrimitive("p1:n2"), kotlinx.serialization.json.JsonPrimitive("p2:z"))))
+        })
+        assertTrue(p.isChannelLocked("p1", "n2"))
+        assertEquals(1, p.lockedChannelCount("p2"))
+    }
+
+    @Test
     fun `without a pin nothing is locked`() {
         val c = catalog(prefs = prefs.copy(pinHash = null))
         assertFalse(c.isGroupLocked("adult"))

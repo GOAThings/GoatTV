@@ -42,6 +42,10 @@ struct ChannelRow: View {
             if model.isFavorite(channel) {
                 Image(systemName: "star.fill").font(.caption).foregroundStyle(onPlate ? Color.black.opacity(0.6) : Theme.textFaint)
             }
+            // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
+            if model.hasPadlock(channel) {
+                Image(systemName: "lock.fill").font(.caption).foregroundStyle(onPlate ? Color.black.opacity(0.6) : Theme.textFaint)
+            }
             if playing {
                 Circle().fill(Theme.sky).frame(width: 12, height: 12)
             }

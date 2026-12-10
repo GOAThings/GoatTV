@@ -179,6 +179,8 @@ data class Reminder(
     val channelName: String,
     val title: String,
     val startMs: Long,
+    /** O logótipo do canal quando se marcou (para a notificação no telemóvel); null nos lembretes antigos. */
+    val logo: String? = null,
 )
 
 /** Um programa que já passou (ou o atual desde o início), a ver em catch-up a partir de [positionMs]. */

@@ -147,6 +147,7 @@ internal sealed interface Route {
     data object Parental : Route { override fun title(s: Strings) = s.parental }
     data object NewPin : Route { override fun title(s: Strings) = s.newPin }
     data object LockedGroups : Route { override fun title(s: Strings) = s.lockedGroups }
+    data object LockedChannels : Route { override fun title(s: Strings) = s.lockedChannels }
     data object Lists : Route { override fun title(s: Strings) = s.playlists }
     class PlaylistDetail(val id: String, private val name: String) : Route { override fun title(s: Strings) = name }
     /** Os canais da lista [playlistId] na reserva: cada um, o da reserva e o estado (ver BackupChannelsPage). */

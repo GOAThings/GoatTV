@@ -158,6 +158,10 @@ internal fun ChannelCard(vm: AppViewModel, channel: Channel, playing: Boolean, r
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(channel.name, color = if (playing) accent else ItvColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (rows.isLocked(channel)) {
+                    Spacer(Modifier.width(8.dp))
+                    Icon(ItvIcons.Lock, null, tint = ItvColors.TextFaint, modifier = Modifier.size(15.dp))
+                }
                 if (rows.showNumbers) {
                     Spacer(Modifier.width(8.dp))
                     Text("${channel.num}", color = ItvColors.TextFaint.copy(alpha = 0.36f), fontSize = 13.sp)

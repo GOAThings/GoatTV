@@ -488,11 +488,15 @@
     <string name="now_in_list">Текущая передача в списке</string>
     <string name="now_in_list_sub">Что идёт на выбранном канале</string>
     <string name="set_pin">Задать PIN-код</string>
-    <string name="set_pin_sub">Чтобы блокировать группы каналов</string>
+    <string name="set_pin_sub">Чтобы блокировать группы и каналы</string>
     <string name="change_pin">Сменить PIN-код</string>
     <string name="parental_off">Выключить родительский контроль</string>
     <string name="parental_off_sub">Удаляет PIN-код и снимает все блокировки</string>
     <string name="locked_groups_header">Запрашивать PIN-код при открытии</string>
+    <string name="lock_channel">Заблокировать PIN-кодом</string>
+    <string name="lock_channel_sub">Запрашивает PIN-код для открытия этого канала</string>
+    <string name="locked_channels">Заблокированные каналы</string>
+    <string name="locked_channels_empty">Заблокированных каналов пока нет.</string>
     <string name="in_use">Используется</string>
     <string name="refresh_epg">Обновить телепрограмму (EPG)</string>
     <string name="refresh_epg_sub">Заново загружает расписание</string>
@@ -711,6 +715,7 @@
     <string name="player_go_live">В эфир</string>
     <string name="home_screen">Главный экран</string>
     <string name="home_continue">Продолжить</string>
+    <string name="home_on_now">Сейчас в эфире</string>
     <string name="greeting_morning">Доброе утро</string>
     <string name="greeting_afternoon">Добрый день</string>
     <string name="greeting_evening">Добрый вечер</string>

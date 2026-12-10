@@ -488,11 +488,15 @@
     <string name="now_in_list">Acara saat ini di daftar</string>
     <string name="now_in_list_sub">Acara yang sedang tayang di saluran yang dipilih</string>
     <string name="set_pin">Atur PIN</string>
-    <string name="set_pin_sub">Untuk mengunci grup saluran</string>
+    <string name="set_pin_sub">Untuk mengunci grup dan saluran</string>
     <string name="change_pin">Ganti PIN</string>
     <string name="parental_off">Matikan kontrol orang tua</string>
     <string name="parental_off_sub">Menghapus PIN dan membuka semua kunci</string>
     <string name="locked_groups_header">Minta PIN untuk membuka</string>
+    <string name="lock_channel">Kunci dengan PIN</string>
+    <string name="lock_channel_sub">Meminta PIN untuk membuka saluran ini</string>
+    <string name="locked_channels">Saluran terkunci</string>
+    <string name="locked_channels_empty">Belum ada saluran terkunci.</string>
     <string name="in_use">Sedang dipakai</string>
     <string name="refresh_epg">Segarkan panduan acara (EPG)</string>
     <string name="refresh_epg_sub">Mengambil jadwal lagi</string>
@@ -703,6 +707,7 @@
     <string name="player_go_live">Ke siaran langsung</string>
     <string name="home_screen">Layar utama</string>
     <string name="home_continue">Lanjutkan</string>
+    <string name="home_on_now">Sedang tayang</string>
     <string name="greeting_morning">Selamat pagi</string>
     <string name="greeting_afternoon">Selamat siang</string>
     <string name="greeting_evening">Selamat malam</string>

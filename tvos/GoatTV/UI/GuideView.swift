@@ -542,6 +542,8 @@ private struct GuideRow: View {
                 Text(channel.name)
                     .font(.system(size: 27, weight: selected != nil ? .semibold : .regular))
                     .lineLimit(1)
+                // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
+                if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.system(size: 20)).foregroundStyle(Theme.textDim) }
                 // O canal a dar: o ponto de "em direto".
                 if isPlaying { Circle().fill(Theme.hex(0xF2777E)).frame(width: 12, height: 12) }
                 Spacer(minLength: 0)

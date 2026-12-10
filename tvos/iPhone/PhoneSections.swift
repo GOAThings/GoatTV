@@ -67,6 +67,13 @@ struct NowStrip: View {
                         }
                         pill("calendar", s.r("tab_guide"), action: onGuide)
                         pill(favorite ? "star.fill" : "star", s.r("favorite"), tint: favorite ? Theme.hex(0xF5C04A) : Theme.text) { model.toggleFavorite(channel) }
+                        // Com um PIN definido: este canal passa a pedi-lo ao abrir. Tirar o bloqueio pede o PIN.
+                        if model.prefs.pinHash != nil {
+                            let locked = model.isChannelLockedSetting(channel)
+                            pill(locked ? "lock.fill" : "lock", s.r("lock_channel"), tint: locked ? Theme.sky : Theme.text) {
+                                if locked { model.askToRemoveLock(channel) } else { model.toggleChannelLock(channel) }
+                            }
+                        }
                         // Gravar o programa a dar (do anel da pausa do direto), ou parar a gravação deste canal.
                         if model.catchup == nil {
                             if model.recordingOf(channel) != nil {
@@ -288,7 +295,11 @@ private struct PhoneGuideRow: View {
                 ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 56, height: 38))
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text(entry?.title ?? channel.name).font(.body.weight(.semibold)).foregroundStyle(playing ? Theme.sky : Theme.text).lineLimit(1)
+                HStack(spacing: 8) {
+                    Text(entry?.title ?? channel.name).font(.body.weight(.semibold)).foregroundStyle(playing ? Theme.sky : Theme.text).lineLimit(1)
+                    // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
+                    if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.footnote).foregroundStyle(Theme.textFaint) }
+                }
                 Group {
                     if let entry {
                         // O episódio e o género vão no fim, se o guia os disser (como no Android).

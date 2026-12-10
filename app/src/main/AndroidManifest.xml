@@ -71,6 +71,11 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="itv" />
             </intent-filter>
+            <!-- Pela voz: "Ok Google, põe a RTP 1 na GoatTV" (ver MainActivity.openLink). -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <!-- Língua escolhida na app (AppCompat): no Android 11 não há língua por app no sistema, o AppCompat guarda-a. -->
@@ -108,6 +113,11 @@
 
         <receiver
             android:name=".recording.RecordingAlarmReceiver"
+            android:exported="false" />
+
+        <!-- O lembrete de um programa com a app fechada (telemóvel): ver ReminderAlarm. -->
+        <receiver
+            android:name=".data.ReminderAlarmReceiver"
             android:exported="false" />
 
         <receiver

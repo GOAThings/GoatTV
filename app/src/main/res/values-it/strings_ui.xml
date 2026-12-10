@@ -488,11 +488,15 @@
     <string name="now_in_list">Programma attuale nell\'elenco</string>
     <string name="now_in_list_sub">Cosa va in onda sul canale selezionato</string>
     <string name="set_pin">Imposta PIN</string>
-    <string name="set_pin_sub">Per bloccare gruppi di canali</string>
+    <string name="set_pin_sub">Per bloccare gruppi e canali</string>
     <string name="change_pin">Cambia PIN</string>
     <string name="parental_off">Disattiva il controllo genitori</string>
     <string name="parental_off_sub">Rimuove il PIN e sblocca tutto</string>
     <string name="locked_groups_header">Chiedi il PIN per aprire</string>
+    <string name="lock_channel">Blocca con PIN</string>
+    <string name="lock_channel_sub">Chiede il PIN per aprire questo canale</string>
+    <string name="locked_channels">Canali bloccati</string>
+    <string name="locked_channels_empty">Ancora nessun canale bloccato.</string>
     <string name="in_use">In uso</string>
     <string name="refresh_epg">Aggiorna la guida TV (EPG)</string>
     <string name="refresh_epg_sub">Scarica di nuovo la programmazione</string>
@@ -707,6 +711,7 @@
     <string name="player_go_live">Vai alla diretta</string>
     <string name="home_screen">Schermata iniziale</string>
     <string name="home_continue">Continua</string>
+    <string name="home_on_now">In onda</string>
     <string name="greeting_morning">Buongiorno</string>
     <string name="greeting_afternoon">Buon pomeriggio</string>
     <string name="greeting_evening">Buonasera</string>

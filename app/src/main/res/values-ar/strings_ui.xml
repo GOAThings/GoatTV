@@ -488,11 +488,15 @@
     <string name="now_in_list">البرنامج الحالي في القائمة</string>
     <string name="now_in_list_sub">ما يُعرض الآن على القناة المحددة</string>
     <string name="set_pin">تعيين رمز سري</string>
-    <string name="set_pin_sub">لقفل مجموعات القنوات</string>
+    <string name="set_pin_sub">لقفل المجموعات والقنوات</string>
     <string name="change_pin">تغيير الرمز السري</string>
     <string name="parental_off">إيقاف الرقابة الأبوية</string>
     <string name="parental_off_sub">يزيل الرمز السري ويلغي قفل كل شيء</string>
     <string name="locked_groups_header">طلب الرمز السري للفتح</string>
+    <string name="lock_channel">قفل برمز PIN</string>
+    <string name="lock_channel_sub">يطلب رمز PIN لفتح هذه القناة</string>
+    <string name="locked_channels">القنوات المقفلة</string>
+    <string name="locked_channels_empty">لا توجد قنوات مقفلة بعد.</string>
     <string name="in_use">قيد الاستخدام</string>
     <string name="refresh_epg">تحديث دليل البرامج (EPG)</string>
     <string name="refresh_epg_sub">يجلب الجدول مرة أخرى</string>
@@ -717,6 +721,7 @@
     <string name="player_go_live">إلى البث المباشر</string>
     <string name="home_screen">الشاشة الرئيسية</string>
     <string name="home_continue">متابعة</string>
+    <string name="home_on_now">يُعرض الآن</string>
     <string name="greeting_morning">صباح الخير</string>
     <string name="greeting_afternoon">مساء الخير</string>
     <string name="greeting_evening">مساء الخير</string>

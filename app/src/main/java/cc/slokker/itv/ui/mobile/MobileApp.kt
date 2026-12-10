@@ -166,6 +166,10 @@ fun MobileMain(vm: AppViewModel) {
     }
     // Quem abre um canal (listas, guia, procura, catch-up) sai do ecrã inicial.
     val played: () -> Unit = { nav = nav.played() }
+    val openedFromOutside by vm.openedFromOutside.collectAsStateWithLifecycle()
+    LaunchedEffect(openedFromOutside) {
+        if (openedFromOutside) { played(); vm.openedFromOutsideHandled() }
+    }
 
     CompositionLocalProvider(LocalOnPlayed provides played, LocalBarSpace provides if (mini) BAR_SPACE + MINI_SPACE else BAR_SPACE) {
         Column(Modifier.fillMaxSize().background(ItvColors.Background)) {
@@ -222,6 +226,7 @@ fun MobileMain(vm: AppViewModel) {
                                 onSearch = { nav = nav.tabTapped(PhoneTab.Search) },
                                 onRecordings = { nav = nav.openRecordings() },
                                 onSports = { nav = nav.openSports() },
+                                onFavorites = { nav = nav.tabTapped(PhoneTab.Favorites) },
                             )
                         }
                         PhoneTab.Guide -> ChannelsTab(vm, current, guide = true) { epgFor = it }
@@ -271,6 +276,11 @@ fun MobileMain(vm: AppViewModel) {
             vm.unlockGroup(id, pin).also { if (it) { nav = nav.openGroup(id); homePinFor = null } }
         }
     }
+    // Um canal com PIN pedido em qualquer sítio (lista, guia, lembrete): o PIN e depois abre.
+    val channelPin by vm.channelPin.collectAsStateWithLifecycle()
+    channelPin?.let { request ->
+        PinDialog(if (request.removeLock) LocalStrings.current.enterPin else LocalStrings.current.groupLocked(request.channel.name), onClose = vm::cancelChannelPin, rejected = vm::pinRejected) { pin -> vm.unlockChannel(pin) }
+    }
     var reminder by remember { mutableStateOf<Reminder?>(null) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -289,8 +299,9 @@ fun MobileMain(vm: AppViewModel) {
     val recordingPrompt by vm.recordingPrompt.collectAsStateWithLifecycle()
     val recordingSchedule by vm.recordingSchedule.collectAsStateWithLifecycle()
     val activeRecordings by vm.activeRecordings.collectAsStateWithLifecycle()
-    // Android 13+: a notificação da gravação (com "Parar") só aparece com autorização; pede-se uma vez, à primeira.
-    val wantsNotifications = activeRecordings.isNotEmpty() || recordingSchedule.recordings.isNotEmpty()
+    // Android 13+: a notificação da gravação (com "Parar") e a dos lembretes só aparecem com autorização; pede-se uma vez.
+    val reminders by vm.reminders.collectAsStateWithLifecycle()
+    val wantsNotifications = activeRecordings.isNotEmpty() || recordingSchedule.recordings.isNotEmpty() || reminders.isNotEmpty()
     LaunchedEffect(wantsNotifications) {
         if (wantsNotifications && activity != null) askNotificationsOnce(activity)
     }
@@ -316,6 +327,8 @@ fun MobileMain(vm: AppViewModel) {
         )
     }
     if (!pip) IdleOverlays(vm) { playback.core.onStart() }
+    // Já tratado de fora (aberto pela notificação): o cartão sai.
+    if (reminder != null && reminder !in reminders) reminder = null
     if (!pip) reminder?.let { r ->
         Box(Modifier.fillMaxSize().statusBarsPadding().padding(12.dp)) {
             Row(Modifier.fillMaxWidth().clip(PhoneShapes.Card).background(PhoneColors.Reminder).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -6,8 +6,13 @@ import kotlinx.serialization.json.JsonPrimitive
 class PhoneGroup(val category: Category, val channels: List<Channel>)
 
 /** O que as definições escondem ou bloqueiam ("lista:grupo" e "lista:canal", como nas [Prefs]). */
-class PhoneRules(val hiddenGroups: Set<String>, val hiddenChannels: Set<String>, val lockedGroups: Set<String>) {
-    constructor(prefs: Prefs) : this(prefs.hiddenGroups, prefs.hiddenChannels, prefs.lockedGroups)
+class PhoneRules(
+    val hiddenGroups: Set<String>,
+    val hiddenChannels: Set<String>,
+    val lockedGroups: Set<String>,
+    val lockedChannels: Set<String>,
+) {
+    constructor(prefs: Prefs) : this(prefs.hiddenGroups, prefs.hiddenChannels, prefs.lockedGroups, prefs.lockedChannels)
 
     /** Bloqueado nas definições, desbloqueado ou não com o PIN (como o Audience.PERSISTENT do catálogo do Android). */
     fun isLockedSetting(playlistId: String, groupId: String) = "$playlistId:$groupId" in lockedGroups
@@ -17,7 +22,7 @@ class PhoneRules(val hiddenGroups: Set<String>, val hiddenChannels: Set<String>,
     /** O telemóvel pode ver e abrir [channel]: nem escondido (ele ou o grupo) nem bloqueado. */
     fun allowed(playlistId: String, channel: Channel): Boolean =
         !isLockedSetting(playlistId, channel.categoryId) && !isHidden(playlistId, channel.categoryId) &&
-            "$playlistId:${channel.key}" !in hiddenChannels
+            "$playlistId:${channel.key}" !in hiddenChannels && "$playlistId:${channel.key}" !in lockedChannels
 }
 
 /**

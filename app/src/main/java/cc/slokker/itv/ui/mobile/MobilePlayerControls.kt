@@ -838,6 +838,14 @@ internal fun PlayerActions(vm: AppViewModel, channel: Channel, playback: MobileP
         ActionPill(ItvIcons.Calendar, s.tabGuide, onClick = onGuide)
         val favorite = rows.isFavorite(channel)
         ActionPill(if (favorite) ItvIcons.Star else ItvIcons.StarOutline, s.favorite, tint = if (favorite) PhoneColors.FavoriteGold else ItvColors.Text) { vm.toggleFavorite(channel) }
+        // Com um PIN definido: este canal passa a pedi-lo ao abrir. Tirar o bloqueio pede o PIN.
+        val prefs by vm.prefs.collectAsStateWithLifecycle()
+        if (prefs.pinHash != null) {
+            val locked = vm.isChannelLockedSetting(channel)
+            ActionPill(ItvIcons.Lock, s.lockChannel, tint = if (locked) LocalAccent.current.start else ItvColors.Text) {
+                if (!locked) vm.toggleChannelLock(channel) else vm.askToRemoveLock(channel)
+            }
+        }
         // Gravar o programa a dar (pelo anel da pausa do direto), ou parar a gravação deste canal.
         val recording = activeRecordings.isNotEmpty() && vm.recordingOf(channel) != null
         if (recording) {
