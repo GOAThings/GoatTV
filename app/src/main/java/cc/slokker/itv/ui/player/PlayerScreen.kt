@@ -671,11 +671,45 @@ fun PlayerScreen(vm: AppViewModel) {
         vm.sportsFallback(current)?.let { vm.play(it, it.categoryId) }
     }
 
+    // AFR ao voltar à app no mesmo canal (Início e outra vez o GoatTV, ou o "Continuar a ver" do launcher): ao sair, a
+    // TV voltou ao modo normal (ver abaixo) e o efeito do canal não corre outra vez, por isso a TV ficava a 60 Hz com um
+    // canal a 50 (uma imagem em cada cinco o dobro do tempo). Pede-se de novo a cadência do canal, que já se sabe.
+    suspend fun rematchAfr(why: String) {
+        val mode = latestPrefs.afrMode
+        val matcher = frameRateMatcher ?: return
+        if (mode == Prefs.AfrMode.OFF) return
+        afr.newChannel()
+        snapshotFlow { playback.ready }.first { it }
+        val fps = withTimeoutOrNull(AFR_MEASURE_MS) { frameRate.fps.first { it > 0f } }
+            ?: Prefs.AfrFallback.fps(latestPrefs.afrFallback)
+            ?: return
+        val target = afr.onFps(mode, fps)
+        if (PLAYER_LOGS) Log.d("Afr", "$why: modo=$mode cadência=$fps → ${target ?: "fica"}")
+        target?.let { matcher.match(it, HdrType.of(player.videoFormat())) }
+    }
+    var starts by remember { mutableIntStateOf(0) }
+    LaunchedEffect(starts) {
+        if (starts > 1) rematchAfr("de volta")
+    }
+    // Ligado (ou mudado) nas Definições: vale já para o canal a dar, como na Apple; desligado, a TV volta ao normal.
+    val afrModeSeen = remember { arrayOf(prefs.afrMode) }
+    LaunchedEffect(prefs.afrMode) {
+        val changed = afrModeSeen[0] != prefs.afrMode
+        afrModeSeen[0] = prefs.afrMode
+        if (prefs.afrMode == Prefs.AfrMode.OFF) {
+            frameRateMatcher?.restore()
+            afr.reset()
+        } else if (changed) {
+            rematchAfr("modo mudado")
+        }
+    }
+
     // Box em segundo plano / ecrã desligado: parar o stream (e libertar a ligação Xtream). Ao recriar o player
     // (definições, o ExoPlayer de reserva) o canal só volta a abrir pelo efeito acima, uma vez.
     LifecycleStartEffect(playback) {
         playback.onStart()
         vm.onPlayerVisible(true)
+        starts++
         onStopOrDispose {
             vm.onPlayerVisible(false)
             // Os canais extra fecham-se ao sair da app (libertam as ligações dos outros fornecedores).
@@ -720,14 +754,6 @@ fun PlayerScreen(vm: AppViewModel) {
     }
 
     LaunchedEffect(netHint) { if (netHint) focusWithRetry(netHintFocus) }
-
-    // AFR desligado nas definições: devolve já a TV ao modo normal.
-    LaunchedEffect(prefs.afrMode) {
-        if (prefs.afrMode == Prefs.AfrMode.OFF) {
-            frameRateMatcher?.restore()
-            afr.reset()
-        }
-    }
 
     // As imagens do ExoPlayer medem a cadência do canal (o TS não a diz).
     DisposableEffect(player) {
