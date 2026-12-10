@@ -679,6 +679,9 @@
     <string name="too_many_requests">Troppe richieste: aspetta un minuto e riprova.</string>
     <string name="send_report">Invia una segnalazione</string>
     <string name="send_report_sub">Invia il registro di questa TV per capire cosa non ha funzionato</string>
+    <string name="playback_history">Cronologia di riproduzione</string>
+    <string name="playback_history_sub">Cosa ha fatto il lettore su questo dispositivo negli ultimi 3 giorni</string>
+    <string name="playback_history_empty">Su questo dispositivo non è stato ancora riprodotto nulla.</string>
     <string name="report_what">Cos\'è successo? (facoltativo)</string>
     <string name="report_send">Invia</string>
     <string name="report_sending">Invio…</string>

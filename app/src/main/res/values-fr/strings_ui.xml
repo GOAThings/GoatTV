@@ -679,6 +679,9 @@
     <string name="too_many_requests">Trop de demandes : attendez une minute et réessayez.</string>
     <string name="send_report">Envoyer un rapport</string>
     <string name="send_report_sub">Envoie le journal de cette TV pour voir ce qui n\'a pas marché</string>
+    <string name="playback_history">Historique de lecture</string>
+    <string name="playback_history_sub">Ce que le lecteur a fait sur cet appareil ces 3 derniers jours</string>
+    <string name="playback_history_empty">Rien n\'a encore été lu sur cet appareil.</string>
     <string name="report_what">Que s\'est-il passé ? (facultatif)</string>
     <string name="report_send">Envoyer</string>
     <string name="report_sending">Envoi…</string>

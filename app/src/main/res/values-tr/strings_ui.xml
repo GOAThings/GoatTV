@@ -677,6 +677,9 @@
     <string name="too_many_requests">Çok fazla istek: bir dakika bekleyip tekrar deneyin.</string>
     <string name="send_report">Rapor gönder</string>
     <string name="send_report_sub">Neyin yanlış gittiğini görmemiz için bu TV\'nin kaydını gönderir</string>
+    <string name="playback_history">Oynatma geçmişi</string>
+    <string name="playback_history_sub">Oynatıcının son 3 günde bu cihazda yaptıkları</string>
+    <string name="playback_history_empty">Bu cihazda henüz hiçbir şey oynatılmadı.</string>
     <string name="report_what">Ne oldu? (isteğe bağlı)</string>
     <string name="report_send">Gönder</string>
     <string name="report_sending">Gönderiliyor…</string>

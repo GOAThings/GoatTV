@@ -674,6 +674,9 @@
     <string name="too_many_requests">요청이 너무 많아요: 1분 뒤에 다시 시도하세요.</string>
     <string name="send_report">보고서 보내기</string>
     <string name="send_report_sub">문제를 확인할 수 있도록 이 TV의 로그를 보냅니다</string>
+    <string name="playback_history">재생 기록</string>
+    <string name="playback_history_sub">지난 3일 동안 이 기기에서 플레이어가 한 일</string>
+    <string name="playback_history_empty">이 기기에서 아직 재생된 것이 없습니다.</string>
     <string name="report_what">무슨 일이 있었나요? (선택)</string>
     <string name="report_send">보내기</string>
     <string name="report_sending">보내는 중…</string>

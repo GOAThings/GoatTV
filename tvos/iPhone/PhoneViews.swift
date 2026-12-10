@@ -2015,6 +2015,11 @@ private struct MenuTab: View {
                 }
                 .buttonStyle(.plain)
             }
+            // O que o player fez nos últimos dias, para ler aqui (vai também no relatório).
+            NavigationLink { PhonePlaybackHistory() } label: {
+                MenuRowLabel(title: s.r("playback_history"), icon: "clock.arrow.circlepath", chevron: true)
+            }
+            .buttonStyle(.plain)
             Button {
                 reporting = true
             } label: {
@@ -2596,6 +2601,29 @@ private struct PhoneGroupCountries: View {
             }
         }
         .navigationTitle(s.r("countries"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// O diário do player neste telemóvel (o mesmo que vai no relatório), da linha mais recente para a mais antiga.
+private struct PhonePlaybackHistory: View {
+    @Environment(AppModel.self) private var model
+    @State private var lines = Journal.entries
+
+    var body: some View {
+        let s = model.strings
+        List {
+            if lines.isEmpty {
+                Text(s.r("playback_history_empty")).foregroundStyle(.secondary)
+            }
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(line.text).font(.subheadline)
+                    Text(line.time).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .navigationTitle(s.r("playback_history"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

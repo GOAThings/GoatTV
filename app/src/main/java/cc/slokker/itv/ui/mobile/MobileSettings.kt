@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.mobile
 
+import cc.slokker.itv.data.Journal
 import cc.slokker.itv.data.FavoriteLists
 import cc.slokker.itv.data.GroupCountries
 import cc.slokker.itv.data.ProContent
@@ -80,7 +81,7 @@ import cc.slokker.itv.ui.settings.SettingsCatalog
 import cc.slokker.itv.ui.settings.saveSetting
 
 /** As páginas das Definições. */
-private enum class MenuPage { Playback, Channels, Guide, Appearance, Parental }
+private enum class MenuPage { Playback, Channels, Guide, Appearance, Parental, History }
 
 /** Definições do telemóvel: um ecrã curto com as categorias, e uma página para cada. */
 @Composable
@@ -188,6 +189,7 @@ fun MobileMenu(vm: AppViewModel) {
                     MenuRow(s.parental, if (prefs.pinHash == null) s.settingOff else s.settingOn, ItvIcons.Lock, chevron = true) {
                         if (prefs.pinHash != null) parentalGate = true else page = MenuPage.Parental
                     }
+                    MenuRow(s.playbackHistory, null, ItvIcons.History, chevron = true, subtitle = s.playbackHistorySub) { page = MenuPage.History }
                     MenuRow(s.sendReport, when (val r = report) { ReportState.Sending -> "…"; is ReportState.Sent -> r.id; else -> null }, ItvIcons.Report, chevron = true) { reporting = !reporting }
                     if (reporting) {
                         Field(s.sendReportSub, message, Modifier.padding(horizontal = 12.dp)) { message = it }
@@ -292,6 +294,15 @@ fun MobileMenu(vm: AppViewModel) {
             MenuPage.Appearance -> {
                 PageHeader(s.settingsAppearance, s.settings) { page = null }
                 CatalogSections(PhonePage.APPEARANCE, vm, values, open) { false }
+            }
+            // O diário do player neste aparelho (o mesmo que vai no relatório), da linha mais recente para a mais antiga.
+            MenuPage.History -> {
+                PageHeader(s.playbackHistory, s.settings) { page = null }
+                val lines = remember { Journal.entries() }
+                Section(null) {
+                    if (lines.isEmpty()) MenuRow(s.playbackHistoryEmpty, null) { }
+                    lines.forEach { (time, text) -> MenuRow(text, null, subtitle = time) { } }
+                }
             }
             MenuPage.Parental -> {
                 PageHeader(s.parental, s.settings) { page = null }

@@ -674,6 +674,9 @@
     <string name="too_many_requests">リクエストが多すぎます：1 分待ってからもう一度お試しください。</string>
     <string name="send_report">レポートを送信</string>
     <string name="send_report_sub">問題を確認できるよう、このテレビのログを送信します</string>
+    <string name="playback_history">再生履歴</string>
+    <string name="playback_history_sub">このデバイスで過去 3 日間にプレーヤーが行ったこと</string>
+    <string name="playback_history_empty">このデバイスではまだ何も再生されていません。</string>
     <string name="report_what">何が起きましたか？（任意）</string>
     <string name="report_send">送信</string>
     <string name="report_sending">送信中…</string>

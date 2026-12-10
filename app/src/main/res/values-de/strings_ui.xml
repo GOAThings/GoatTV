@@ -677,6 +677,9 @@
     <string name="too_many_requests">Zu viele Anfragen: warte eine Minute und versuche es erneut.</string>
     <string name="send_report">Fehlerbericht senden</string>
     <string name="send_report_sub">Sendet das Protokoll dieses Fernsehers, damit wir sehen, was schiefging</string>
+    <string name="playback_history">Wiedergabeverlauf</string>
+    <string name="playback_history_sub">Was der Player auf diesem Gerät in den letzten 3 Tagen getan hat</string>
+    <string name="playback_history_empty">Auf diesem Gerät wurde noch nichts abgespielt.</string>
     <string name="report_what">Was ist passiert? (optional)</string>
     <string name="report_send">Senden</string>
     <string name="report_sending">Wird gesendet…</string>

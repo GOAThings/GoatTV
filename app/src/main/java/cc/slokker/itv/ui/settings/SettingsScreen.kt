@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.settings
 
+import cc.slokker.itv.data.Journal
 import cc.slokker.itv.data.FavoriteLists
 import cc.slokker.itv.data.GroupCountries
 import cc.slokker.itv.data.ProContent
@@ -177,7 +178,7 @@ internal fun settingItems(
         Route.Parental, Route.LockedGroups -> parentalItems(route, vm, nav)
         Route.GroupsManage, Route.GroupCountries, Route.ChannelGroups, is Route.ChannelsManage -> organizeItems(route, vm, nav)
         Route.Lists, is Route.PlaylistDetail, Route.NewPlaylistType, is Route.PlaylistEdit -> playlistItems(route, vm, nav)
-        Route.Account, Route.Licenses -> accountItems(route, vm, nav)
+        Route.Account, Route.Licenses, Route.PlaybackHistory -> accountItems(route, vm, nav)
         is Route.Pick -> route.options.mapIndexed { i, (value, label) ->
             Item.Check("o:$i", label, value == route.selected, swatch = route.swatches[value]) { route.onPick(value) }
         }
@@ -1171,6 +1172,8 @@ private fun accountItems(route: Route, vm: AppViewModel, nav: PageNav): List<Ite
                     else -> null
                 },
             ) { vm.checkForUpdate(manual = true) },
+            // O que o player fez nos últimos dias, para ler aqui (vai também no relatório).
+            Item.Nav("history", s.playbackHistory, subtitle = s.playbackHistorySub) { push(Route.PlaybackHistory, "history") },
             // O que a pessoa escreve vai com o registo desta app para a zona admin do site.
             Item.Action(
                 "report",
@@ -1199,6 +1202,13 @@ private fun accountItems(route: Route, vm: AppViewModel, nav: PageNav): List<Ite
             Item.Info("font", "Adwaita Sans", "OFL-1.1"),
             Item.Info("fsrcnnx", "FSRCNNX (igv)", "LGPL-3.0"),
         )
+
+        // O diário do player (o mesmo que vai no relatório), da linha mais recente para a mais antiga.
+        Route.PlaybackHistory -> {
+            val lines = remember { Journal.entries() }
+            if (lines.isEmpty()) listOf(Item.Info("empty", s.playbackHistoryEmpty, ""))
+            else lines.mapIndexed { i, (time, text) -> Item.Info("h$i", text, "", subtitle = time) }
+        }
 
         else -> emptyList()
     }

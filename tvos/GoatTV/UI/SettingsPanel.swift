@@ -50,6 +50,8 @@ struct SettingsPanel: View {
         case channels(String)
         case account
         case licenses
+        /// O diário do player neste aparelho (Journal), para ler.
+        case playbackHistory
         case topShelf
         /// Escolher o valor de uma definição (a chave JSON).
         case pick(String)
@@ -700,6 +702,7 @@ struct SettingsPanel: View {
         case .channels(let g): return model.allGroups.first { $0.id == g }?.name ?? s.t("Channels", "Canais")
         case .account: return s.account
         case .licenses: return s.t("Licences", "Licenças")
+        case .playbackHistory: return s.r("playback_history")
         case .topShelf: return "Top Shelf"
         case .pick(let key): return spec(key).title
         case .userAgent: return "User-Agent"
@@ -1347,6 +1350,7 @@ struct SettingsPanel: View {
                         subtitle: s.t("Playlists and settings on every device", "Listas e definições em todos os aparelhos")) { model.connectAccount() },
                 .action("version", s.r("check_updates"), subtitle: model.appVersion) { model.checkForUpdate(force: true) },
                 .nav("licenses", s.t("Licences", "Licenças"), value: "GPL-3.0", to: .licenses),
+                .nav("history", s.r("playback_history"), subtitle: s.r("playback_history_sub"), to: .playbackHistory),
                 reportItem,
                 // A Apple TV não tem browser: mostra-se o endereço para abrir no telemóvel.
                 .info("privacy", s.r("privacy_policy"), "thegoat.systems/privacy"),
@@ -1369,6 +1373,7 @@ struct SettingsPanel: View {
                 },
                 .action("version", s.r("check_updates"), subtitle: model.appVersion) { model.checkForUpdate(force: true) },
                 .nav("licenses", s.t("Licences", "Licenças"), value: "GPL-3.0", to: .licenses),
+                .nav("history", s.r("playback_history"), subtitle: s.r("playback_history_sub"), to: .playbackHistory),
                 reportItem,
                 // A Apple TV não tem browser: mostra-se o endereço para abrir no telemóvel.
                 .info("privacy", s.r("privacy_policy"), "thegoat.systems/privacy"),
@@ -1390,6 +1395,12 @@ struct SettingsPanel: View {
                 .info("ts-ext", s.t("Extension signature", "Assinatura da extensão"), groups(st.extensionGroups)),
                 .info("ts-run", s.t("Extension last ran", "A extensão correu"), st.lastRun ?? s.t("Never", "Nunca")),
             ]
+
+        // O diário do player (o mesmo que vai no relatório), da linha mais recente para a mais antiga.
+        case .playbackHistory:
+            let lines = Journal.entries
+            if lines.isEmpty { return [.info("empty", s.r("playback_history_empty"), "")] }
+            return lines.enumerated().map { i, line in .info("h\(i)", line.text, line.time) }
 
         case .licenses:
             return [

@@ -289,6 +289,9 @@ object AppleBridge {
     /** As últimas linhas do diário para o relatório, com o dia e a hora locais ([offsetMs] = o fuso). */
     fun journalReport(journal: PlaybackJournal, nowMs: Long, offsetMs: Long): String = journal.report(nowMs, offsetMs)
 
+    /** Todas as linhas do diário, para o ecrã (Definições → Conta), no mesmo formato. */
+    fun journalLines(journal: PlaybackJournal, nowMs: Long, offsetMs: Long): String = journal.report(nowMs, offsetMs, PlaybackJournal.MAX)
+
     /** A chave de uma fonte: a lista e o canal nela. */
     fun sourceKey(playlistId: String, channelKey: String): String = SourceHistory.key(playlistId, channelKey)
 

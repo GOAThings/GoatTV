@@ -675,6 +675,9 @@
     <string name="too_many_requests">Terlalu banyak permintaan: tunggu sebentar lalu coba lagi.</string>
     <string name="send_report">Kirim laporan</string>
     <string name="send_report_sub">Mengirim log TV ini agar kami bisa melihat apa yang salah</string>
+    <string name="playback_history">Riwayat pemutaran</string>
+    <string name="playback_history_sub">Apa yang dilakukan pemutar di perangkat ini dalam 3 hari terakhir</string>
+    <string name="playback_history_empty">Belum ada yang diputar di perangkat ini.</string>
     <string name="report_what">Apa yang terjadi? (opsional)</string>
     <string name="report_send">Kirim</string>
     <string name="report_sending">Mengirim…</string>

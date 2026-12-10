@@ -46,4 +46,10 @@ object Journal {
         val now = System.currentTimeMillis()
         journal.report(now, TimeZone.getDefault().getOffset(now).toLong())
     }
+
+    /** Todas as linhas para ler no ecrã (Definições → Conta): a hora local e o texto, da mais recente para a mais antiga. */
+    fun entries(): List<Pair<String, String>> = synchronized(this) {
+        val now = System.currentTimeMillis()
+        journal.report(now, TimeZone.getDefault().getOffset(now).toLong(), maxLines = PlaybackJournal.MAX)
+    }.lines().filter { it.isNotBlank() }.map { it.substringBefore("  ") to it.substringAfter("  ") }.asReversed()
 }

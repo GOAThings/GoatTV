@@ -679,6 +679,9 @@
     <string name="too_many_requests">Pedidos demais: espere um minuto e tente de novo.</string>
     <string name="send_report">Enviar relatório</string>
     <string name="send_report_sub">Envia o registro desta TV para vermos o que deu errado</string>
+    <string name="playback_history">Histórico de reprodução</string>
+    <string name="playback_history_sub">O que o player fez neste aparelho nos últimos 3 dias</string>
+    <string name="playback_history_empty">Nada foi reproduzido neste aparelho ainda.</string>
     <string name="report_what">O que aconteceu? (opcional)</string>
     <string name="report_send">Enviar</string>
     <string name="report_sending">Enviando…</string>

@@ -38,4 +38,17 @@ enum Journal {
         let offset = Int64(TimeZone.current.secondsFromGMT()) * 1000
         return AppleBridge.shared.journalReport(journal: loaded(), nowMs: now, offsetMs: offset)
     }
+
+    /// Todas as linhas para ler no ecrã (Definições → Conta): a hora local e o texto, da mais recente para a mais antiga.
+    static var entries: [(time: String, text: String)] {
+        lock.lock()
+        let now = nowMs()
+        let offset = Int64(TimeZone.current.secondsFromGMT()) * 1000
+        let text = AppleBridge.shared.journalLines(journal: loaded(), nowMs: now, offsetMs: offset)
+        lock.unlock()
+        return text.split(separator: "\n").reversed().map { row in
+            guard let gap = row.range(of: "  ") else { return (time: "", text: String(row)) }
+            return (time: String(row[..<gap.lowerBound]), text: String(row[gap.upperBound...]))
+        }
+    }
 }

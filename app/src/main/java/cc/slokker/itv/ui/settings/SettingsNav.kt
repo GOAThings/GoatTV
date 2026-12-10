@@ -106,6 +106,8 @@ internal sealed interface Route {
     data object General : Route { override fun title(s: Strings) = s.general }
     data object Playback : Route { override fun title(s: Strings) = s.playback }
     data object Licenses : Route { override fun title(s: Strings) = s.licenses }
+    /** O diário do player neste aparelho (Journal), para ler. */
+    data object PlaybackHistory : Route { override fun title(s: Strings) = s.playbackHistory }
     data object GroupsManage : Route { override fun title(s: Strings) = s.manageGroups }
     data object GroupsOrder : Route { override fun title(s: Strings) = s.reorderGroups }
     /** O filtro de países da lista em uso. */

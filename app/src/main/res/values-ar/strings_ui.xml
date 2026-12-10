@@ -689,6 +689,9 @@
     <string name="too_many_requests">طلبات كثيرة جدًا: انتظر دقيقة ثم حاول مجددًا.</string>
     <string name="send_report">إرسال تقرير</string>
     <string name="send_report_sub">يرسل سجل هذا التلفاز لنرى ما الخطأ الذي حدث</string>
+    <string name="playback_history">سجل التشغيل</string>
+    <string name="playback_history_sub">ما فعله المشغّل على هذا الجهاز في آخر 3 أيام</string>
+    <string name="playback_history_empty">لم يُشغَّل أي شيء على هذا الجهاز بعد.</string>
     <string name="report_what">ماذا حدث؟ (اختياري)</string>
     <string name="report_send">إرسال</string>
     <string name="report_sending">جارٍ الإرسال…</string>
