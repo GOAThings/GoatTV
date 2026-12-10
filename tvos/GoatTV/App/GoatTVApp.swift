@@ -8,6 +8,8 @@ struct GoatTVApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        // What made the app close last time (for the bug report): first, so it sees everything after.
+        CrashCapture.install(version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?")
         // Logótipos dos canais: ficam em cache (memória e disco) entre aberturas.
         URLCache.shared = URLCache(memoryCapacity: 64 << 20, diskCapacity: 256 << 20, directory: nil)
     }
@@ -27,6 +29,8 @@ struct GoatTVApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .background { model.didEnterBackground() }
                     if phase == .active { model.didBecomeActive() }
+                    // Closed while on screen without a crash = killed by the system (see CrashCapture).
+                    CrashCapture.onScreen(phase == .active)
                 }
                 .onChange(of: scenePhase, initial: true) { _, phase in phone.scenePhase(phase) }
         }

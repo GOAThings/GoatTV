@@ -76,6 +76,8 @@ struct PhoneRoot: View {
         .sheet(item: $sharedIPA) { ShareSheet(url: $0.url) }
         // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
         .favoritePicker()
+        // The app closed on its own last time: offer to send the report.
+        .crashPrompt()
     }
 }
 

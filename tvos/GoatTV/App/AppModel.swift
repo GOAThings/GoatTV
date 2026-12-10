@@ -45,6 +45,8 @@ final class AppModel {
     private(set) var favorites: [String: [String]] = [:]
     /// O canal à espera de se escolher a lista de favoritos ("Juntar a…", com várias listas ligadas); nil fechada.
     var favoritePicker: Channel?
+    /// The app closed on its own last time (CrashCapture): ask to send the report.
+    var crashPrompt = false
     private(set) var recents: [String: [String]] = [:]
     private(set) var unlocked: Set<String> = []
     private(set) var email: String?
@@ -567,6 +569,10 @@ final class AppModel {
 
     func start() {
         guard screen == .starting else { return }
+        if CrashCapture.crashedLastTime, let crash = CrashCapture.lastCrash {
+            DebugLog.add("Last run closed unexpectedly: " + (crash.split(separator: "\n").first.map(String.init) ?? ""))
+            crashPrompt = true
+        }
         startLiveConfig()
         #if DEBUG
         // Testes de interface (UITests/): começa sem conta, só com a lista de demonstração servida pelo runner.
@@ -2562,7 +2568,9 @@ final class AppModel {
         Task {
             // O que o player fez nos últimos dias (o registo da app e o do sistema só têm os últimos minutos).
             let history = Journal.report
-            let head = header + (history.isEmpty ? "" : "\n\n--- Playback history ---\n" + history) + "\n\n--- App ---\n" + DebugLog.text + "\n\n--- System ---\n"
+            let crash = CrashCapture.lastCrash
+            let head = header + (crash.map { "\n\n--- Last unexpected close ---\n" + $0 } ?? "")
+                + (history.isEmpty ? "" : "\n\n--- Playback history ---\n" + history) + "\n\n--- App ---\n" + DebugLog.text + "\n\n--- System ---\n"
             // Fora da interface: num registo grande, isto demora.
             let log = await Task.detached {
                 BugReport.report(head: head, log: DebugLog.system(), secrets: secrets)
@@ -2576,6 +2584,7 @@ final class AppModel {
             do {
                 let id = try await backend.sendReport(body)
                 DebugLog.add("Report \(id) sent")
+                if crash != nil { CrashCapture.sent() }
                 report = .sent(id)
             } catch Backend.ReportFailure.tooMany {
                 report = .failed(strings.r("report_too_many"))

@@ -42,6 +42,8 @@ struct RootView: View {
         }
         // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
         .favoritePicker()
+        // The app closed on its own last time: offer to send the report.
+        .crashPrompt()
         // O tema dos painéis (Definições → Aspeto → Tema) chega a todas as caixas e listas.
         .environment(\.panelLook, model.prefs.panelLook)
     }
@@ -194,3 +196,42 @@ struct ToastView: View {
     }
 }
 #endif
+
+/// The app closed on its own last time (CrashCapture): offers to send the report at once, since a crash can come back
+/// before anyone reaches Settings → Account → Send report.
+struct CrashPrompt: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @State private var asked = false
+
+    func body(content: Content) -> some View {
+        @Bindable var model = model
+        let s = model.strings
+        content
+            .alert(s.t("GoatTV closed unexpectedly", "O GoatTV fechou inesperadamente"), isPresented: $model.crashPrompt) {
+                Button(s.t("Send report", "Enviar relatório")) {
+                    asked = true
+                    model.sendReport("App closed unexpectedly (sent from the prompt at launch)")
+                }
+                Button(s.t("Not now", "Agora não"), role: .cancel) {}
+            } message: {
+                Text(s.t("Send a report so it can be fixed?", "Enviar um relatório para se poder corrigir?"))
+            }
+            .onChange(of: model.report) { _, state in
+                guard asked else { return }
+                switch state {
+                case .sent(let id):
+                    asked = false
+                    model.showToast(s.t("Report %@ sent", "Relatório %@ enviado", id))
+                case .failed(let why):
+                    asked = false
+                    model.showToast(why)
+                default:
+                    break
+                }
+            }
+    }
+}
+
+extension View {
+    func crashPrompt() -> some View { modifier(CrashPrompt()) }
+}
