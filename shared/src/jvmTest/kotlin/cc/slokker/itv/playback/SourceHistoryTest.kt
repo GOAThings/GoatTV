@@ -37,7 +37,8 @@ class SourceHistoryTest {
         assertEquals(1, s.failedOpens)
         assertEquals(2, s.drops)
         assertEquals(7_200L, s.watchedSec)
-        assertEquals(t0 + 10, s.lastFailMs)
+        // A última falha é a última queda (uma queda também é uma falha).
+        assertEquals(t0 + 30, s.lastFailMs)
         val back = SourceHistory.decode(h.encode(t0 + 50), t0 + 50)
         val r = back.stats(a, t0 + 50)!!
         assertEquals(2, r.drops)
@@ -159,5 +160,44 @@ class SourceHistoryTest {
         assertEquals("35 min", SourceReliability.watchedLabel(35 * 60))
         assertEquals("2 h", SourceReliability.watchedLabel(2 * 3600 + 120))
         assertEquals("2 h 30 min", SourceReliability.watchedLabel(2 * 3600 + 1800))
+    }
+
+    private val min30 = 30L * 60 * 1000
+    private val h6 = 6L * 60 * 60 * 1000
+
+    @Test
+    fun aBadSourceIsSkippedOnlyForAWhileAfterItFailed() {
+        val h = SourceHistory()
+        // Uma avaria de minutos: não abriu e caiu, sem quase nada visto.
+        h.recordOpen(a, false, t0)
+        h.recordDrop(a, t0 + 60_000)
+        assertTrue(h.isBad(a, t0 + 60_000))
+        assertTrue(h.skipFirst(a, t0 + 60_000 + min30 - 1))
+        // Meia hora depois volta a abrir-se primeiro (a nota ainda é má, mas só assim pode melhorar).
+        assertTrue(h.isBad(a, t0 + 60_000 + min30))
+        assertFalse(h.skipFirst(a, t0 + 60_000 + min30))
+    }
+
+    @Test
+    fun moreFailuresSkipItLonger() {
+        val h = SourceHistory()
+        repeat(4) { h.recordDrop(a, t0) }
+        assertTrue(h.skipFirst(a, t0 + h6 - 1))
+        assertFalse(h.skipFirst(a, t0 + h6))
+        repeat(4) { h.recordDrop(a, t0 + h6) }
+        assertTrue(h.skipFirst(a, t0 + h6 + 2 * day))
+    }
+
+    @Test
+    fun aGoodSourceOrOneWithoutAFailureTimeIsNeverSkipped() {
+        val h = SourceHistory()
+        h.recordOpen(a, false, t0)
+        assertFalse(h.isBad(a, t0))
+        assertFalse(h.skipFirst(a, t0))
+        assertFalse(h.skipFirst(b, t0))
+        // Guardado por uma versão antiga: só quedas, sem a hora da última falha.
+        val old = SourceHistory.decode("$t0\t0\t${t0 / day}:0:0:8:0\t$b", t0)
+        assertTrue(old.isBad(b, t0))
+        assertFalse(old.skipFirst(b, t0))
     }
 }

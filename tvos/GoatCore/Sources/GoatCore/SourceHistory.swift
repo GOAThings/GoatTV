@@ -37,6 +37,10 @@ public final class SourceHistory {
     /// A fonte tem uma nota claramente má (as quedas por hora a ver, as aberturas falhadas): vai para trás das boas.
     public func isBad(_ key: String) -> Bool { history.isBad(key: key, nowMs: Self.nowMs()) }
 
+    /// A outra versão do canal abre antes desta fonte: má e falhou há pouco (30 min, 6 h ou 3 dias, conforme as falhas
+    /// da semana). Passado isso volta a tentar-se primeiro (ver SourceHistory.skipFirst no GoatShared).
+    public func skipFirst(_ key: String) -> Bool { history.skipFirst(key: key, nowMs: Self.nowMs()) }
+
     /// As posições de [keys] ("" = sem chave) pela ordem em que se abrem: as más no fim e, entre vizinhas da mesma
     /// [tiers] (a qualidade), as mais fiáveis primeiro. Sem historial, é a ordem de entrada.
     public func order(keys: [String], tiers: [Int]) -> [Int] {

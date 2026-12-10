@@ -20,7 +20,7 @@ class SourceStats(
     val drops: Int,
     /** O tempo a ver, em segundos. */
     val watchedSec: Long,
-    /** Quando falhou a última vez (ms); 0 = nunca na janela. */
+    /** Quando falhou a última vez (não abriu, ou caiu depois de dar; ms); 0 = nunca na janela. */
     val lastFailMs: Long,
 )
 
@@ -47,7 +47,7 @@ class SourceHistory(entries: Map<String, Entry> = emptyMap()) {
 
     /** A ligação da fonte caiu depois de dar. */
     fun recordDrop(key: String, nowMs: Long): Boolean =
-        update(key, nowMs, failed = false) { d -> Day(d.day, d.opens, d.failed, d.drops + 1, d.watchSec) }
+        update(key, nowMs, failed = true) { d -> Day(d.day, d.opens, d.failed, d.drops + 1, d.watchSec) }
 
     /** A pessoa viu [seconds] s da fonte. */
     fun recordWatched(key: String, seconds: Long, nowMs: Long): Boolean {
@@ -111,6 +111,25 @@ class SourceHistory(entries: Map<String, Entry> = emptyMap()) {
 
     /** A fonte tem uma nota claramente má ([SourceReliability.BAD_SCORE]): vai para trás das boas. */
     fun isBad(key: String, nowMs: Long): Boolean = score(key, nowMs) < SourceReliability.BAD_SCORE
+
+    /**
+     * A outra versão do canal abre antes desta fonte: a nota é má ([isBad]) e falhou há pouco. "Há pouco" cresce com as
+     * falhas da semana (aberturas falhadas e quedas: até 2 → 30 min, até 5 → 6 h, mais → 3 dias, os castigos do
+     * [cc.slokker.itv.data.ProHealth]). Passado isso volta a abrir-se primeiro, para poder mostrar que já dá: sem a abrir
+     * a nota nunca melhorava, e o canal ficava a semana toda na versão pior por causa de uma avaria de minutos.
+     */
+    fun skipFirst(key: String, nowMs: Long): Boolean {
+        if (!isBad(key, nowMs)) return false
+        val s = stats(key, nowMs) ?: return false
+        if (s.lastFailMs <= 0L) return false
+        val failures = s.failedOpens + s.drops
+        val strikes = when {
+            failures <= 2 -> 1
+            failures <= 5 -> 2
+            else -> 3
+        }
+        return nowMs - s.lastFailMs in 0 until cc.slokker.itv.data.ProHealth.penaltyMs(strikes)
+    }
 
     /** O texto a guardar, sem os dias que já passaram da janela. */
     fun encode(nowMs: Long): String {

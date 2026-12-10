@@ -1168,13 +1168,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     internal fun sourceStats(key: String): SourceStats? = sourceHistory.history.stats(key, System.currentTimeMillis())
 
     /**
-     * A fonte de [request] tem um historial claramente mau e a própria lista tem outra versão do canal (Juntar
-     * variantes) para dar no lugar dela: o player abre essa primeiro (ver ChannelPlayback). Fora do Modo TV Pro, que
-     * já ordena as fontes pelo mesmo historial.
+     * A fonte de [request] tem um historial claramente mau e falhou há pouco (SourceHistory.skipFirst), e a própria lista
+     * tem outra versão do canal (Juntar variantes) para dar no lugar dela: o player abre essa primeiro (ver ChannelPlayback).
+     * Fora do Modo TV Pro, que já ordena as fontes pelo mesmo historial.
      */
     internal fun sourceUnreliable(data: PlaylistContent, request: PlaybackRequest): Boolean =
         data.pro == null && request.source.isNotEmpty() && data.variants[request.shownKey].orEmpty().isNotEmpty() &&
-            sourceHistory.history.isBad(request.source, System.currentTimeMillis())
+            sourceHistory.history.skipFirst(request.source, System.currentTimeMillis())
 
     /**
      * Os failovers automáticos [list] (ChannelMatch.failovers) pela fiabilidade: entre os da mesma qualidade, o mais

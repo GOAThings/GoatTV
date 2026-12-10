@@ -45,7 +45,7 @@ class ProSet(
     /** O que se sabe da fiabilidade da fonte [channel] de [member] esta semana (ver SourceHistory); null sem nada. */
     fun stats(member: PlaylistContent, channel: Channel): SourceStats? = history?.history?.stats(SourceHistory.key(member.playlist.id, channel.key), System.currentTimeMillis())
 
-    /** A fonte [channel] de [member] falhou (cai sempre, ou não abre): durante uns dias as outras vêm antes (ProHealth). */
+    /** A fonte [channel] de [member] falhou (cai sempre, ou não abre): as outras vêm antes por um tempo que cresce se voltar a falhar (ProHealth). */
     fun demote(member: PlaylistContent, channel: Channel) {
         health.markDown(member.playlist.id, channel.key, System.currentTimeMillis(), channel.name)
         store?.save()

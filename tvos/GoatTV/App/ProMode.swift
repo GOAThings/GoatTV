@@ -44,7 +44,7 @@ final class ProSet {
     /// A chave no historial (SourceHistory.key) da fonte [channel] de [member].
     func sourceKey(_ member: PlaylistContent, _ channel: Channel) -> String { SourceHistory.key(member.playlist.id, channel.key) }
 
-    /// A fonte [channel] de [member] falhou (cai sempre, ou não abre): durante uns dias as outras vêm antes.
+    /// A fonte [channel] de [member] falhou (cai sempre, ou não abre): as outras vêm antes por um tempo que cresce se voltar a falhar (ProHealth).
     func demote(_ member: PlaylistContent, _ channel: Channel) { health.markDown(member.playlist.id, channel.key, channel.name) }
 
     /// A pessoa escolheu a fonte no painel: volta ao lugar dela.

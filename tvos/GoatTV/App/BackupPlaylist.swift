@@ -336,14 +336,15 @@ extension AppModel {
     /// A lista principal esteve em baixo há pouco: o canal novo vai logo aos failovers, sem esperar pelas tentativas de
     /// sempre (sem nenhum — os da própria lista não contam —, tenta-se a principal).
     ///
-    /// Também quando a fonte do canal tem um historial claramente mau (SourceHistory) e a própria lista tem outra versão
+    /// Também quando a fonte do canal tem um historial claramente mau e falhou há pouco (SourceHistory.skipFirst: passado
+    /// o castigo volta a tentar-se primeiro, para mostrar que já dá) e a própria lista tem outra versão
     /// dele ("Juntar versões"): essa dá primeiro, sem aviso, se também não for má; a má fica para o fim (se as outras
     /// falharem, volta-se a ela).
     func skipToBackup() -> Bool {
         guard catchup == nil, let content, let channel = current else { return false }
         let outage = backupOf(content.playlist.id) != nil && providerOutage.isDown(content.playlist.id, now: Self.uptimeMs())
         let unreliable = !outage && !proMode && !(content.variants[channel.key] ?? []).isEmpty
-            && sourceHistory.isBad(SourceHistory.key(content.playlist.id, channel.key))
+            && sourceHistory.skipFirst(SourceHistory.key(content.playlist.id, channel.key))
         guard outage || unreliable else { return false }
         Task { [weak self] in
             guard let self else { return }
