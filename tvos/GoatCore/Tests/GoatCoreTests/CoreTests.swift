@@ -657,22 +657,22 @@ enum CoreTests {
         var settings: [String: JSON] = ["favorite_lists": FavoriteLists.json(lists)!]
         var lib = Library(content: content, prefs: Prefs(settings: .object(settings)), favorites: [], recents: [])
         try expect(lib.favoriteLists.isEmpty, true)
-        try expect(lib.groups(favoritesName: "F", recentName: "R", allName: "A", othersName: "O").map(.id), [SpecialCategory.favorites, SpecialCategory.all, "news"])
+        try expect(lib.groups(favoritesName: "F", recentName: "R", allName: "A", othersName: "O").map(\.id), [SpecialCategory.favorites, SpecialCategory.all, "news"])
         settings["favorite_lists_on"] = true
         lib = Library(content: content, prefs: Prefs(settings: .object(settings)), favorites: [], recents: [])
         try expect(lib.prefs.favoriteLists, lists)
-        try expect(lib.groups(favoritesName: "F", recentName: "R", allName: "A", othersName: "O").map(.id),
+        try expect(lib.groups(favoritesName: "F", recentName: "R", allName: "A", othersName: "O").map(\.id),
                    [SpecialCategory.favorites, FavoriteLists.groupId("x"), SpecialCategory.all, "news"])
-        try expect(lib.channels(in: FavoriteLists.groupId("x")).map(.key), ["n2", "n1"])
+        try expect(lib.channels(in: FavoriteLists.groupId("x")).map(\.key), ["n2", "n1"])
         // As regras (as mesmas do Android).
         var l = FavoriteLists.add([], id: "a", name: "  List 1 ")
         l = FavoriteLists.add(l, id: "b", name: FavoriteLists.nextName(l, base: "List"))
-        try expect(l.map(.name), ["List 1", "List 2"])
+        try expect(l.map(\.name), ["List 1", "List 2"])
         let (toggled, added) = FavoriteLists.toggle(l, id: "a", key: "k")
         try expect(added, true)
         try expect(FavoriteLists.toggle(toggled, id: "a", key: "k").added, false)
-        try expect(FavoriteLists.rename(l, id: "b", name: "").map(.name), ["List 1", "List 2"])
-        try expect(FavoriteLists.remove(l, id: "a").map(.id), ["b"])
+        try expect(FavoriteLists.rename(l, id: "b", name: "").map(\.name), ["List 1", "List 2"])
+        try expect(FavoriteLists.remove(l, id: "a").map(\.id), ["b"])
         try expect(FavoriteLists.json(["p": []]) == nil, true)
     }
 
