@@ -33,6 +33,8 @@ object BugReport {
         val head = buildString {
             append(header).append('\n')
             if (crash != null) append("\n--- Last crash ---\n").append(crash.trimEnd()).append('\n')
+            // O que o player fez nos últimos dias (o registo abaixo só tem os últimos minutos).
+            Journal.report().takeIf { it.isNotEmpty() }?.let { append("\n--- Playback history ---\n").append(it).append('\n') }
             append("\n--- Log ---\n")
         }
         return BugReportRules.report(head, logcat(), secrets.toList())

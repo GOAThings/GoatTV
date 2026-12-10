@@ -14,6 +14,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import cc.slokker.itv.IPTV_USER_AGENT
+import cc.slokker.itv.data.Journal
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.data.ProviderOutage
 import cc.slokker.itv.data.StreamCandidate
@@ -322,6 +323,7 @@ internal class ChannelPlayback(
         flushWatched()
         held = false
         this.request = request
+        journal("Open", request)
         resumeJob?.cancel()
         resumeJob = if (request.catchup?.recording == null) null else scope.launch {
             while (true) {
@@ -355,6 +357,7 @@ internal class ChannelPlayback(
         // se também não for má; a má fica para o fim (se as outras falharem, volta-se a ela).
         val unreliable = !providerDown && policy.failover && request.live && request.backup == null && host.sourceUnreliable(request)
         if (providerDown || unreliable) {
+            journal("Skip main source", request, if (providerDown) "provider down a moment ago" else "bad record")
             backupJob = scope.launch {
                 val backups = runCatching { host.backupsFor(request) }.getOrDefault(emptyList())
                 if (this@ChannelPlayback.request !== request) return@launch
@@ -396,6 +399,7 @@ internal class ChannelPlayback(
         reconnects = 0
         nextTryAt = 0L
         onBackup = origin
+        journal("Switch to", req, if (quiet) "main source has a bad record" else error?.let(::describe))
         start(0)
     }
 
@@ -541,6 +545,21 @@ internal class ChannelPlayback(
         error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
             error.errorCode == PlaybackException.ERROR_CODE_TIMEOUT
 
+    /**
+     * Uma linha no diário do player ([Journal], vai no relatório): [what], o canal de [req] e, num failover, de onde vem
+     * ("other version" na própria lista, ou o nome da outra lista). Sem URLs.
+     */
+    private fun journal(what: String, req: PlaybackRequest? = request, detail: String? = null) {
+        val r = req ?: return
+        val via = r.backup?.let { if (it.sameList) " (other version)" else " (from ${it.backupName})" }.orEmpty()
+        val kind = if (r.live) "" else if (r.catchup?.recording != null) " [recording]" else " [catch-up]"
+        Journal.add("$what \"${r.channel.name}\"$via$kind" + detail?.let { ": $it" }.orEmpty())
+    }
+
+    /** O erro em poucas palavras para o diário ("ERROR_CODE_IO_BAD_HTTP_STATUS 403"). */
+    private fun describe(error: PlaybackException): String =
+        error.errorCodeName + (OpenRetry.httpCode(error)?.let { " $it" } ?: "")
+
     /** Um direto que não respondeu antes de dar (ver [PlaybackRules.nextStep]). */
     private fun onNoAnswer(error: PlaybackException, req: PlaybackRequest) {
         openJob?.cancel()
@@ -574,6 +593,7 @@ internal class ChannelPlayback(
                 noAnswer = noAnswer,
             ),
         )
+        journal("Failed", req, describe(error) + " → " + step.name.lowercase().replace('_', ' '))
         when (step) {
             NextStep.NEXT_FORMAT -> {
                 // Uma recusa de "ocupado" (403, 503…) já foi tentada uns 3 s (ver OpenRetry): é este formato que o
@@ -625,6 +645,7 @@ internal class ChannelPlayback(
      */
     private fun onDrop() {
         val req = request ?: return
+        journal("Dropped", req)
         recordDrop()
         val at = now()
         drops.addLast(at)
@@ -668,6 +689,7 @@ internal class ChannelPlayback(
         recordDrop()
         val failover = stalls.stalled(now(), canFailOver(req))
         Log.w(TAG, "Direto preso a carregar há ${PlaybackRules.STALL_MS / 1000} s: ${if (failover) "failovers" else "volta a ligar"}")
+        journal("Stalled", req, if (failover) "trying other sources" else "reconnecting")
         recover(req, failover)
     }
 
@@ -700,6 +722,7 @@ internal class ChannelPlayback(
         recordDrop()
         val failover = freezes.stalled(now(), canFailOver(req))
         Log.w(FREEZE_TAG, "${FreezeWatch.label(kind)}: ${if (failover) "failovers" else "reconnecting"}")
+        journal(FreezeWatch.label(kind), req, if (failover) "trying other sources" else "reconnecting")
         recover(req, failover)
     }
 
@@ -776,7 +799,7 @@ internal class ChannelPlayback(
                 // Um canal em direto não acaba: "acabou" quer dizer que o servidor fechou a ligação (comum em streams
                 // .ts). Sem isto o vídeo parava em silêncio e a TV entrava em proteção de ecrã. Antes de alguma vez
                 // dar, fica a cápsula "a sintonizar" (como sempre na TV).
-                wasPlaying -> retryDelay(host.prefs, ended = true)?.let { recordDrop(); reconnectIn(it) }
+                wasPlaying -> retryDelay(host.prefs, ended = true)?.let { journal("Server closed", detail = "reconnecting"); recordDrop(); reconnectIn(it) }
             }
         }
         if (state == Player.STATE_READY) openJob?.cancel()
@@ -786,6 +809,7 @@ internal class ChannelPlayback(
             wasPlaying = true
             watchStartedAt = now()
             if (firstOpen && live) request?.let { host.onSourceOpened(it, true) }
+            if (firstOpen) journal("Playing", detail = currentCandidate?.format)
             retries = 0
             reconnects = 0
             nextTryAt = 0L

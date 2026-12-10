@@ -1591,6 +1591,8 @@ final class AppModel {
             let playlist = src.content.playlist
             let source = src.channel
             defer { updateWatching() }
+            player.journalName = "\"\(channel.name)\"" + (proMode ? " (from \(playlist.name))" : "")
+            Journal.add("Open " + player.journalName)
             player.play(candidates, channelKey: channel.key, live: true, userAgent: source.userAgent ?? prefs.userAgent,
                         referrer: source.referrer, pausable: true, sourceKey: mainSourceKey(channel),
                         linkResolver: playlist.type == .stalker ? { await stalker.candidates(playlist, channel: source) } : nil)
@@ -1683,6 +1685,8 @@ final class AppModel {
 
     private func startCatchup(_ cu: Catchup) {
         defer { updateWatching() }
+        player.journalName = "\"\(cu.channel.name)\"" + (cu.recording == nil ? " [catch-up]" : " [recording]")
+        Journal.add("Open " + player.journalName)
         noteRecordingPosition()
         resumeTask?.cancel()
         if let file = cu.recording {
@@ -2469,7 +2473,9 @@ final class AppModel {
         let backend = backend
         let strings = strings
         Task {
-            let head = header + "\n\n--- App ---\n" + DebugLog.text + "\n\n--- System ---\n"
+            // O que o player fez nos últimos dias (o registo da app e o do sistema só têm os últimos minutos).
+            let history = Journal.report
+            let head = header + (history.isEmpty ? "" : "\n\n--- Playback history ---\n" + history) + "\n\n--- App ---\n" + DebugLog.text + "\n\n--- System ---\n"
             // Fora da interface: num registo grande, isto demora.
             let log = await Task.detached {
                 BugReport.report(head: head, log: DebugLog.system(), secrets: secrets)

@@ -431,6 +431,16 @@ final class PlayerEngine: NSObject {
         }
     }
 
+    /// O que está a dar, como vai para o diário do player ("\"CMTV HD\" (other version)"): quem abre põe-no. Vazio nos
+    /// leitores sem diário (os quadros da vista múltipla).
+    var journalName = ""
+
+    /// Uma linha no diário do player ([Journal], vai no relatório): [what], o que está a dar e [detail]. Sem URLs.
+    private func journal(_ what: String, _ detail: String? = nil) {
+        guard !journalName.isEmpty else { return }
+        Journal.add("\(what) \(journalName)" + (detail.map { ": \($0)" } ?? ""))
+    }
+
     /// Abre [channelKey]: o direto ([live]) ou outro pedido do mesmo canal (catch-up). [pausable]: o direto pode ir
     /// pelo anel da pausa do direto (só o leitor principal).
     ///
@@ -792,6 +802,7 @@ final class PlayerEngine: NSObject {
         lastStarted = started
         if step != .nextFormat {
             DebugLog.add("Player: failed (\(backend), was playing: \(wasPlaying), HTTP \(status.map(String.init) ?? "-")) → \(step)")
+            journal("Failed", "\(backend)" + (status.map { " HTTP \($0)" } ?? "") + " → \(step)")
             if lastHTTPStatus == nil { lastHTTPStatus = status }
             stopBackends()
         }
@@ -856,6 +867,7 @@ final class PlayerEngine: NSObject {
         recordDrop(keepWatching: false)
         let failover = stalls.stalled(nowMs: Self.uptimeMs(), failoverAllowed: openedLive && !onBackup && onStartFailed != nil)
         DebugLog.add("Player: live stuck for \(Int(PlaybackRules.stallSeconds)) s (\(failover ? "failovers" : "reconnecting"))")
+        journal("Stalled", failover ? "trying other sources" : "reconnecting")
         recover(failover: failover)
     }
 
@@ -896,6 +908,7 @@ final class PlayerEngine: NSObject {
         recordDrop(keepWatching: false)
         let failover = freezes.stalled(nowMs: Self.uptimeMs(), failoverAllowed: openedLive && !onBackup && onStartFailed != nil)
         DebugLog.add("GoatFreeze: \(FreezeWatch.label(kind)) (\(failover ? "failovers" : "reconnecting"))")
+        journal(FreezeWatch.label(kind), failover ? "trying other sources" : "reconnecting")
         recover(failover: failover)
     }
 
@@ -917,6 +930,7 @@ final class PlayerEngine: NSObject {
     /// A ligação caiu e o gravador vai voltar a ligar. Um canal que dá um segundo e cai, sempre, nunca chega a falhar
     /// (cada religação dá vídeo): à terceira queda num minuto vai-se aos failovers, como num direto preso (como no Android).
     private func dropped() {
+        journal("Dropped")
         recordDrop(keepWatching: true)
         guard openedLive, !onBackup, !backupAsked, let ask = onStartFailed else { return }
         let now = Self.uptimeMs()
@@ -1017,6 +1031,7 @@ final class PlayerEngine: NSObject {
     private func becamePlaying() {
         guard state != .playing else { return }
         DebugLog.add("Player: playing (\(backend))")
+        journal("Playing", "\(backend)")
         watchdog?.cancel()
         state = .playing
         watchProgress()

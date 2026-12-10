@@ -5,6 +5,7 @@ import cc.slokker.itv.ui.i18n.I18n
 import android.app.Application
 import android.content.pm.PackageManager
 import cc.slokker.itv.data.BugReport
+import cc.slokker.itv.data.Journal
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -18,6 +19,7 @@ class ItvApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         BugReport.installCrashHandler(this)
+        Journal.init(this)
         I18n.s = Strings.of(this)
         container = AppContainer(this)
         // Os canais para o GoatRemote na rede de casa: só nas TVs, num telemóvel não se abre porta nenhuma.

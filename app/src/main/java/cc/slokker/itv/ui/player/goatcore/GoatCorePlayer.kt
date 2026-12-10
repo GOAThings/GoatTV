@@ -756,6 +756,7 @@ class GoatCorePlayer(
         } ?: return
         if (videoInfo?.let { it.width != info.width || it.height != info.height || it.pixelRatio != info.pixelRatio } != false) {
             Log.i(TAG, "sps ${info.width}x${info.height} sar ${info.sarWidth}:${info.sarHeight} ${info.fps} fps")
+            cc.slokker.itv.data.Journal.add("Video ${if (hevc) "HEVC" else "H.264"} ${info.width}x${info.height} sar ${info.sarWidth}:${info.sarHeight} ${info.fps} fps")
         }
         videoInfo = info
         listener.onVideoInfo(info)

@@ -10,6 +10,7 @@ import cc.slokker.itv.data.recording.ScheduledRecording
 import cc.slokker.itv.data.recording.SeriesRule
 import cc.slokker.itv.media.PictureLook
 import cc.slokker.itv.playback.PictureName
+import cc.slokker.itv.playback.PlaybackJournal
 import cc.slokker.itv.playback.ChannelMemory
 import cc.slokker.itv.playback.SourceHistory
 import cc.slokker.itv.playback.SourceReliability
@@ -279,6 +280,14 @@ object AppleBridge {
 
     /** O historial das fontes guardado neste aparelho ([text] é o que o `encode` deu; null = vazio). */
     fun sourceHistoryDecode(text: String?, nowMs: Long): SourceHistory = SourceHistory.decode(text, nowMs)
+
+    // ---- O diário do player (PlaybackJournal) ----
+
+    /** O diário guardado neste aparelho ([text] é o que o `encode` deu; null = vazio). */
+    fun journalDecode(text: String?, nowMs: Long): PlaybackJournal = PlaybackJournal.decode(text, nowMs)
+
+    /** As últimas linhas do diário para o relatório, com o dia e a hora locais ([offsetMs] = o fuso). */
+    fun journalReport(journal: PlaybackJournal, nowMs: Long, offsetMs: Long): String = journal.report(nowMs, offsetMs)
 
     /** A chave de uma fonte: a lista e o canal nela. */
     fun sourceKey(playlistId: String, channelKey: String): String = SourceHistory.key(playlistId, channelKey)

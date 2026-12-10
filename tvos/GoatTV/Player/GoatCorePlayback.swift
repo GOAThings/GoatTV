@@ -414,7 +414,10 @@ final class GoatCorePlayback: NSObject {
             onTracks?()
         case .videoSize(let width, let height):
             videoHeight = height
-            view.videoSize = CGSize(width: width, height: height)
+            let size = CGSize(width: width, height: height)
+            // No diário do player (como o Android), só quando muda: uma mudança a meio diz que o emissor mudou o formato.
+            if view.videoSize != size { Journal.add("Video \(width)x\(height)") }
+            view.videoSize = size
         case .started(let time):
             if startTime == nil { startTime = time }
             guard !reportedPlaying else { return }

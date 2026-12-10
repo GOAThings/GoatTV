@@ -249,6 +249,8 @@ extension AppModel {
         let playlist = stream.playlist
         let channel = stream.channel
         failoverNow = stream
+        player.journalName = "\"\(channel.name)\"" + (stream.sameList ? " (other version)" : " (from \(playlist.name))")
+        Journal.add("Switch to " + player.journalName + (failoverQuiet ? ": main source has a bad record" : ""))
         player.playBackup(stream.candidates, userAgent: channel.userAgent ?? prefs.userAgent, referrer: channel.referrer,
                           sourceKey: stream.sourceKey.isEmpty ? nil : stream.sourceKey,
                           linkResolver: playlist.type == .stalker ? { await stalker.candidates(playlist, channel: channel) } : nil)
@@ -346,6 +348,7 @@ extension AppModel {
         let unreliable = !outage && !proMode && !(content.variants[channel.key] ?? []).isEmpty
             && sourceHistory.skipFirst(SourceHistory.key(content.playlist.id, channel.key))
         guard outage || unreliable else { return false }
+        Journal.add("Skip main source \"\(channel.name)\": " + (outage ? "provider down a moment ago" : "bad record"))
         Task { [weak self] in
             guard let self else { return }
             let streams = await self.backupStreams(content, channel)
