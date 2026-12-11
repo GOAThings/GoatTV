@@ -85,6 +85,8 @@ targets:
         NSLocalNetworkUsageDescription: GoatTV looks for TVs running GoatTV on your home network so you can send them the channel you are watching.
         NSBonjourServices: [_goattv._tcp]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        # No iPad, o multitarefa (Split View) obriga às quatro orientações; sem isto a Apple recusa a IPA.
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         CFBundleURLTypes:
           - CFBundleURLName: systems.thegoat.goattv
             CFBundleURLSchemes: [goattv]

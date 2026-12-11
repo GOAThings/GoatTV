@@ -45,8 +45,12 @@ jobs:
       - name: Skip this platform?
         id: want
         working-directory: .
+        env:
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           want="${{ inputs.platforms || 'both' }}"
+          # On a branch push (before dispatch works), "[testflight:ios]" or "[testflight:tvos]" in the commit message picks one.
+          case "$COMMIT_MSG" in *"[testflight:ios]"*) want=ios ;; *"[testflight:tvos]"*) want=tvos ;; esac
           if [ "$want" = both ] || [ "$want" = "${{ matrix.platform }}" ]; then echo run=true >> "$GITHUB_OUTPUT"; else echo run=false >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
         if: steps.want.outputs.run == 'true'
