@@ -1,0 +1,162 @@
+# Signs the Apple TV and iPhone apps with the team's App Store Connect API key and uploads them to TestFlight.
+# Runs for each version tag (vX.Y.Z) and on demand. Signing is cloud-managed: the runner holds no certificate.
+# The app is archived unsigned, ad hoc signed with its entitlements (App Group for the Top Shelf), and the export
+# signs it for the App Store and uploads it.
+# Secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (team key, Admin role), APPLE_TEAM_ID.
+name: TestFlight
+
+on:
+  push:
+    tags: ["v*"]
+    # Temporary: lets the first runs start from the testflight branch (dispatch only works once this is on main).
+    branches: [testflight]
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: "Which apps"
+        type: choice
+        options: [both, tvos, ios]
+        default: both
+      build_number:
+        description: "Build number (empty = the one in project.yml)"
+        type: string
+        default: ""
+
+concurrency:
+  group: testflight-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [tvos, ios]
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: tvos
+    env:
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - name: Skip this platform?
+        id: want
+        working-directory: .
+        run: |
+          want="${{ inputs.platforms || 'both' }}"
+          if [ "$want" = both ] || [ "$want" = "${{ matrix.platform }}" ]; then echo run=true >> "$GITHUB_OUTPUT"; else echo run=false >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.want.outputs.run == 'true'
+      - uses: actions/setup-java@v4
+        if: steps.want.outputs.run == 'true'
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - uses: actions/cache@v4
+        if: steps.want.outputs.run == 'true'
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Shared core (GoatShared)
+        if: steps.want.outputs.run == 'true'
+        run: scripts/build-shared.sh
+        env:
+          GOATSHARED_SLICES: ${{ matrix.platform == 'tvos' && 'tvos' || 'ios' }}
+      - name: XcodeGen
+        if: steps.want.outputs.run == 'true'
+        run: scripts/fetch-xcodegen.sh
+      - uses: actions/cache@v4
+        if: steps.want.outputs.run == 'true'
+        with:
+          path: ${{ matrix.platform == 'tvos' && 'tvos/build/tvvlckit.tar.xz' || 'tvos/build/mobilevlckit.tar.xz' }}
+          key: ${{ matrix.platform == 'tvos' && 'tvvlckit-3.7.4' || 'mobilevlckit-3.7.5' }}
+      - name: VLCKit
+        if: steps.want.outputs.run == 'true'
+        run: ${{ matrix.platform == 'tvos' && 'scripts/fetch-vlckit.sh' || 'scripts/fetch-mobilevlckit.sh' }}
+      - name: Project
+        if: steps.want.outputs.run == 'true'
+        run: |
+          # The iPhone app joins the Apple TV app's record (one app, two platforms), so it takes the same bundle ID.
+          sed -i '' 's/PRODUCT_BUNDLE_IDENTIFIER: cc.slokker.goattv.phone$/PRODUCT_BUNDLE_IDENTIFIER: cc.slokker.goattv/' iphone.yml
+          if [ "${{ matrix.platform }}" = tvos ]; then
+            /tmp/xcodegen/xcodegen/bin/xcodegen generate --spec topshelf.yml
+            echo "PROJECT=GoatTV.xcodeproj" >> "$GITHUB_ENV"
+            echo "DEST=generic/platform=tvOS" >> "$GITHUB_ENV"
+          else
+            /tmp/xcodegen/xcodegen/bin/xcodegen generate --spec iphone.yml
+            echo "PROJECT=GoatTVPhone.xcodeproj" >> "$GITHUB_ENV"
+            echo "DEST=generic/platform=iOS" >> "$GITHUB_ENV"
+          fi
+      - name: Archive
+        if: steps.want.outputs.run == 'true'
+        run: |
+          set -o pipefail
+          mkdir -p build
+          BUILD_ARG=()
+          if [ -n "${{ inputs.build_number }}" ]; then BUILD_ARG=(CURRENT_PROJECT_VERSION="${{ inputs.build_number }}"); fi
+          xcodebuild archive -project "$PROJECT" -scheme GoatTV -configuration Release \
+            -destination "$DEST" -archivePath build/GoatTV.xcarchive -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) TESTFLIGHT' "${BUILD_ARG[@]}" \
+            2>&1 | tee build/archive.log | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" || true
+          grep -q "ARCHIVE SUCCEEDED" build/archive.log
+      - name: Archive errors
+        if: failure()
+        run: grep -E "error:" -A3 build/archive.log | head -150 || tail -100 build/archive.log
+      - name: Entitlements
+        if: steps.want.outputs.run == 'true'
+        run: |
+          # Unsigned binaries carry no entitlements; the App Store signing keeps the ones it finds, so add them ad hoc.
+          APP=build/GoatTV.xcarchive/Products/Applications/GoatTV.app
+          if [ -d "$APP/PlugIns/TopShelf.appex" ]; then
+            codesign --force --sign - --entitlements TopShelf/TopShelf.entitlements "$APP/PlugIns/TopShelf.appex"
+          fi
+          for f in "$APP"/Frameworks/*; do codesign --force --sign - "$f"; done
+          if [ -f GoatTV/GoatTV.entitlements ] && [ "${{ matrix.platform }}" = tvos ]; then
+            codesign --force --sign - --entitlements GoatTV/GoatTV.entitlements "$APP"
+          else
+            codesign --force --sign - "$APP"
+          fi
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" "$APP/Info.plist"
+      - name: Sign and upload to TestFlight
+        if: steps.want.outputs.run == 'true'
+        env:
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -o pipefail
+          KEY="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
+          printf '%s\n' "$KEY_P8" > "$KEY"
+          cat > build/ExportOptions.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath build/GoatTV.xcarchive -exportOptionsPlist build/ExportOptions.plist \
+            -exportPath build/export -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" \
+            2>&1 | tee build/export.log | grep -vE "^\s*$" | tail -40
+          rm -f "$KEY"
+          grep -qE "EXPORT SUCCEEDED|Upload succeeded|Uploaded" build/export.log
+      - name: Export log
+        if: failure()
+        run: tail -150 build/export.log 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: testflight-logs-${{ matrix.platform }}
+          path: |
+            tvos/build/*.log
+            tvos/build/export/*.log
+            /var/folders/**/*IDEDistribution*/*.log
+          retention-days: 7

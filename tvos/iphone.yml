@@ -25,6 +25,9 @@ targets:
     sources:
       - path: iPhone
       - path: Shared
+      # O manifesto de privacidade (as APIs de "motivo obrigatório" e os dados recolhidos), pedido pela Apple.
+      - path: Privacy
+        buildPhase: resources
       - path: GoatTV/Resources
       - path: GoatTV/Assets.xcassets
       - path: GoatTV/App
@@ -72,6 +75,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIUserInterfaceStyle: Dark
+        # Só o HTTPS do sistema (isento): o TestFlight e a App Store não perguntam pela exportação de criptografia.
+        ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         UIBackgroundModes: [audio]
         # "Guardar imagem" no leitor: só para juntar a imagem do canal às Fotografias (nunca para as ler).

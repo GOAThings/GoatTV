@@ -25,6 +25,9 @@ targets:
     sources:
       - path: GoatTV
       - path: Shared
+      # O manifesto de privacidade (as APIs de "motivo obrigatório" e os dados recolhidos), pedido pela Apple.
+      - path: Privacy
+        buildPhase: resources
     dependencies:
       # Com o núcleo partilhado com o Android lá dentro (GoatCore/Package.swift).
       - package: GoatCore
@@ -54,6 +57,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIRequiredDeviceCapabilities: [arm64]
         UIUserInterfaceStyle: Dark
+        # Só o HTTPS do sistema (isento): o TestFlight e a App Store não perguntam pela exportação de criptografia.
+        ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         # goattv://play?playlist=…&channel=… abre um canal (os cartões da Top Shelf).
         CFBundleURLTypes:

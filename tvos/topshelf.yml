@@ -16,6 +16,9 @@ targets:
     sources:
       - path: TopShelf
       - path: Shared
+      # O manifesto de privacidade (as APIs de "motivo obrigatório" e os dados recolhidos), pedido pela Apple.
+      - path: Privacy
+        buildPhase: resources
     dependencies:
       - sdk: TVServices.framework
     info:

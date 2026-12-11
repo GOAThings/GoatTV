@@ -1983,7 +1983,10 @@ final class AppModel {
         sleepAt = nil
         flushWatched()
         player.stop()
+        // Sair para o ecrã inicial só existe em API privada: fora da versão do TestFlight (a Apple rejeita-a).
+        #if !TESTFLIGHT
         _ = UIApplication.shared.perform(NSSelectorFromString("suspend"))
+        #endif
     }
 
     /// Pede os programas curtos (Xtream) de um canal sem guia (ex.: ao passar por ele no guia).
@@ -3204,6 +3207,12 @@ final class AppModel {
     func checkForUpdate(force: Bool = false) {
         #if DEBUG
         if UserDefaults.standard.string(forKey: "UITestPlaylist") != nil { return }
+        #endif
+        // A versão do TestFlight atualiza-se pelo TestFlight: nunca procura a IPA do GitHub (nem o aviso nem o
+        // "Descarrega o GoatTV.ipa" das Definições, que a Apple não aceita).
+        #if TESTFLIGHT
+        if force { showToast(strings.t("Updates arrive through TestFlight", "As atualizações chegam pelo TestFlight")) }
+        return
         #endif
         if !force, let at = updateCheckedAt, Date().timeIntervalSince(at) < 12 * 3600 { return }
         updateCheckedAt = Date()
