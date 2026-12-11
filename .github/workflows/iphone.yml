@@ -73,7 +73,7 @@ jobs:
             -sdk iphonesimulator -destination "id=$SIM" -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build > build/sim.log 2>&1 || { tail -40 build/sim.log; exit 1; }
           tail -5 build/sim.log; ls -la build/sim/Build/Products/Debug-iphonesimulator/GoatTV.app | head -20
           xcrun simctl install "$SIM" build/sim/Build/Products/Debug-iphonesimulator/GoatTV.app
-          ID=cc.slokker.goattv.phone
+          ID=systems.thegoat.goattv.phone
           xcrun simctl launch "$SIM" $ID -UITestPlaylist http://127.0.0.1:8765/demo.m3u; sleep 30
           xcrun simctl io "$SIM" screenshot build/shots/01-tv.png
           for t in favorites search menu recordings; do

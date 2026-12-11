@@ -1,7 +1,7 @@
 # Projeto Xcode gerado pelo XcodeGen (`xcodegen generate`): o .xcodeproj não vai para o git.
 name: GoatTV
 options:
-  bundleIdPrefix: cc.slokker
+  bundleIdPrefix: systems.thegoat
   deploymentTarget:
     tvOS: "18.0"
   createIntermediateGroups: true
@@ -62,7 +62,7 @@ targets:
         UILaunchScreen: {}
         # goattv://play?playlist=…&channel=… abre um canal (os cartões da Top Shelf).
         CFBundleURLTypes:
-          - CFBundleURLName: cc.slokker.goattv
+          - CFBundleURLName: systems.thegoat.goattv
             CFBundleURLSchemes: [goattv]
         # As listas IPTV são quase sempre http://.
         NSAppTransportSecurity:
@@ -73,7 +73,7 @@ targets:
         NSBonjourServices: [_goattv._tcp]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: cc.slokker.goattv
+        PRODUCT_BUNDLE_IDENTIFIER: systems.thegoat.goattv
         PRODUCT_NAME: GoatTV
         TARGETED_DEVICE_FAMILY: "3"
         ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image"
@@ -91,7 +91,7 @@ targets:
       - target: GoatTV
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: cc.slokker.goattv.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: systems.thegoat.goattv.uitests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: GoatTV
         CODE_SIGN_STYLE: Manual

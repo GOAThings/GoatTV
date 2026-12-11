@@ -9,7 +9,7 @@ targets:
     entitlements:
       path: GoatTV/GoatTV.entitlements
       properties:
-        com.apple.security.application-groups: [group.cc.slokker.goattv]
+        com.apple.security.application-groups: [group.systems.thegoat.goattv]
   TopShelf:
     type: tv-app-extension
     platform: tvOS
@@ -33,10 +33,10 @@ targets:
     entitlements:
       path: TopShelf/TopShelf.entitlements
       properties:
-        com.apple.security.application-groups: [group.cc.slokker.goattv]
+        com.apple.security.application-groups: [group.systems.thegoat.goattv]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: cc.slokker.goattv.topshelf
+        PRODUCT_BUNDLE_IDENTIFIER: systems.thegoat.goattv.topshelf
         PRODUCT_NAME: TopShelf
         # Com um só ficheiro Swift, o compilador fazia dele o programa (um main vazio): a extensão abria e saía logo.
         # Biblioteca, e a entrada é a das extensões.

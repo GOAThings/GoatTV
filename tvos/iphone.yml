@@ -1,7 +1,7 @@
 # A app de iPhone (`xcodegen generate --spec iphone.yml`): o mesmo modelo e leitor da Apple TV, com ecrãs de toque.
 name: GoatTVPhone
 options:
-  bundleIdPrefix: cc.slokker
+  bundleIdPrefix: systems.thegoat
   deploymentTarget:
     iOS: "18.0"
   createIntermediateGroups: true
@@ -86,13 +86,13 @@ targets:
         NSBonjourServices: [_goattv._tcp]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         CFBundleURLTypes:
-          - CFBundleURLName: cc.slokker.goattv
+          - CFBundleURLName: systems.thegoat.goattv
             CFBundleURLSchemes: [goattv]
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: cc.slokker.goattv.phone
+        PRODUCT_BUNDLE_IDENTIFIER: systems.thegoat.goattv.phone
         PRODUCT_NAME: GoatTV
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

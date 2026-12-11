@@ -3,7 +3,7 @@ import Foundation
 /// O App Group que a app e a Top Shelf partilham. Quem reassina a app pode mudar-lhe o nome; o
 /// verdadeiro está no perfil embutido em cada uma (embedded.mobileprovision). Compilado na app e na extensão.
 enum AppGroup {
-    static let original = "group.cc.slokker.goattv"
+    static let original = "group.systems.thegoat.goattv"
 
     /// Os App Groups do perfil embutido em [bundle]; nil se não houver perfil (ex.: assinatura ad hoc).
     static func profileGroups(_ bundle: Bundle = .main) -> [String]? {

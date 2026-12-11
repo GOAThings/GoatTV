@@ -81,7 +81,7 @@ jobs:
         if: steps.want.outputs.run == 'true'
         run: |
           # The iPhone app joins the Apple TV app's record (one app, two platforms), so it takes the same bundle ID.
-          sed -i '' 's/PRODUCT_BUNDLE_IDENTIFIER: cc.slokker.goattv.phone$/PRODUCT_BUNDLE_IDENTIFIER: cc.slokker.goattv/' iphone.yml
+          sed -i '' 's/PRODUCT_BUNDLE_IDENTIFIER: systems.thegoat.goattv.phone$/PRODUCT_BUNDLE_IDENTIFIER: systems.thegoat.goattv/' iphone.yml
           if [ "${{ matrix.platform }}" = tvos ]; then
             /tmp/xcodegen/xcodegen/bin/xcodegen generate --spec topshelf.yml
             echo "PROJECT=GoatTV.xcodeproj" >> "$GITHUB_ENV"

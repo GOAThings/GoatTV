@@ -82,11 +82,11 @@ jobs:
             echo "== App Group no binário (simulador)"; strings "$APP/GoatTV" | grep -A3 application-groups | head; strings "$APP/PlugIns/TopShelf.appex/TopShelf" | grep -A3 application-groups | head
             echo "== pluginkit"; xcrun simctl spawn "$SIM" pluginkit -m -v -p com.apple.tv-top-shelf 2>&1 | head
             echo "== App Group"
-            G=$(xcrun simctl get_app_container "$SIM" cc.slokker.goattv group.cc.slokker.goattv 2>&1 </dev/null); echo "$G"
-            D=$(xcrun simctl get_app_container "$SIM" cc.slokker.goattv data 2>&1 </dev/null); echo "data: $D"
+            G=$(xcrun simctl get_app_container "$SIM" systems.thegoat.goattv group.systems.thegoat.goattv 2>&1 </dev/null); echo "$G"
+            D=$(xcrun simctl get_app_container "$SIM" systems.thegoat.goattv data 2>&1 </dev/null); echo "data: $D"
             ls -laR "$G" 2>/dev/null | head -40; cat "$G/topshelf.json" 2>/dev/null | head -c 2000; echo
             echo "== a extensão sozinha (stderr)"
-            EXT=$(xcrun simctl get_app_container "$SIM" cc.slokker.goattv app </dev/null)/PlugIns/TopShelf.appex/TopShelf
+            EXT=$(xcrun simctl get_app_container "$SIM" systems.thegoat.goattv app </dev/null)/PlugIns/TopShelf.appex/TopShelf
             B="$APP/PlugIns/TopShelf.appex/TopShelf"
             ls -la "$APP/PlugIns/TopShelf.appex"
             echo "-- LC_MAIN"; otool -l "$B" | grep -A3 LC_MAIN
