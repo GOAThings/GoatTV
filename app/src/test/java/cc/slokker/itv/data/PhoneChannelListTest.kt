@@ -137,4 +137,51 @@ class PhoneChannelListTest {
         assertEquals("ç", PhoneChannelList.decodeKey("Ã§"))
         for (bad in listOf("", "%", "%2", "%zz", "%+1", "%C3", "%FF", "ć")) assertNull(bad, PhoneChannelList.decodeKey(bad))
     }
+
+    @Test
+    fun favoriteListsOnlyKeepChannelsThePhoneSees() {
+        val lists = listOf(
+            FavoriteList("l1", "Miúdos", listOf("k1", "a1", "k2", "gone", "n1", "k1")),
+            FavoriteList("l2", "Só escondidos", listOf("k2", "s1")),
+        )
+        val json = parse(list().let { PhoneChannelList(it.playlist, it.groups, it.prefs, it.favorites, lists, it.current, it.logos, it.byKey) }.json())
+        val out = json.getAsJsonArray("lists").map { it.asJsonObject }
+        // A lista só com canais escondidos ou bloqueados não vai; a outra fica pela sua ordem, sem repetidos.
+        assertEquals(listOf("l1"), out.map { it.get("id").asString })
+        assertEquals("Miúdos", out[0].get("name").asString)
+        assertEquals(listOf("k1", "n1"), out[0].getAsJsonArray("keys").map { it.asString })
+        // Sem listas, o campo não vai (como antes).
+        assertFalse(parse(list().json()).has("lists"))
+    }
+
+    @Test
+    fun listsStillFitWhenTheChannelsAreCut() {
+        val lists = listOf(FavoriteList("l1", "A", listOf("n1")))
+        val full = list().let { PhoneChannelList(it.playlist, it.groups, it.prefs, it.favorites, lists, it.current, it.logos, it.byKey) }
+        val bytes = full.json(maxBytes = full.json().size - 10)
+        val json = parse(bytes)
+        assertTrue(json.get("truncated").asBoolean)
+        assertEquals(1, json.getAsJsonArray("lists").size())
+    }
+
+    @Test
+    fun guideHasNowAndNextPerChannel() {
+        val items = listOf(
+            PhoneGuideItem("k1", EpgEntry("Panda \"Kids\"", 1000, 2000), EpgEntry("Mais", 2000, 3000)),
+            PhoneGuideItem("n1", null, EpgEntry("Depois", 5000, 6000)),
+            PhoneGuideItem("n2", null, null),
+        )
+        val json = parse(PhoneChannelList.guideJson(1500, items))
+        assertEquals(1500L, json.get("at").asLong)
+        val guide = json.getAsJsonArray("guide").map { it.asJsonObject }
+        assertEquals(listOf("k1", "n1"), guide.map { it.get("key").asString })
+        assertEquals("Panda \"Kids\"", guide[0].getAsJsonObject("now").get("title").asString)
+        assertEquals(3000L, guide[0].getAsJsonObject("next").get("end").asLong)
+        assertFalse(guide[1].has("now"))
+        assertFalse(json.has("truncated"))
+        // Acima do limite corta-se e diz-se.
+        val cut = parse(PhoneList.guideJson(1500, items, maxBytes = 120).encodeToByteArray())
+        assertTrue(cut.get("truncated").asBoolean)
+        assertEquals(0, cut.getAsJsonArray("guide").size())
+    }
 }

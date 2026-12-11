@@ -24,6 +24,8 @@ public struct PhoneChannelList: Sendable {
     public let prefs: Prefs
     /// Os favoritos desta lista (channelKeys).
     public let favorites: Set<String>
+    /// As listas de favoritos extra (vazio com a opção desligada).
+    public let lists: [FavoriteList]
     /// O canal a ver (channelKey), ou nil.
     public let current: String?
     /// Os logótipos que o ecrã mostra quando não são os da lista (channelKey → URL; "" = nenhum).
@@ -31,12 +33,13 @@ public struct PhoneChannelList: Sendable {
     /// O canal de cada channelKey (o primeiro da lista com essa chave): é esse que o /play e o /logo usam.
     public let byKey: [String: Channel]
 
-    public init(playlist: Playlist, groups: [Group], prefs: Prefs, favorites: Set<String>, current: String?,
-                logos: [String: String], byKey: [String: Channel]) {
+    public init(playlist: Playlist, groups: [Group], prefs: Prefs, favorites: Set<String>, lists: [FavoriteList] = [],
+                current: String?, logos: [String: String], byKey: [String: Channel]) {
         self.playlist = playlist
         self.groups = groups
         self.prefs = prefs
         self.favorites = favorites
+        self.lists = lists
         self.current = current
         self.logos = logos
         self.byKey = byKey
@@ -50,6 +53,12 @@ public struct PhoneChannelList: Sendable {
         Data(PhoneList.shared.nowJson(current: current, now: now?.shared, next: next?.shared).utf8)
     }
 
+    /// O JSON do /guide: o programa a dar e o seguinte de cada canal com guia (`items`: chave, agora, a seguir).
+    public static func guideJSON(at: Int64, items: [(key: String, now: EpgEntry?, next: EpgEntry?)]) -> Data {
+        let shared = items.map { GoatShared.PhoneGuideItem(key: $0.key, now: $0.now?.shared, next: $0.next?.shared) }
+        return Data(PhoneList.shared.guideJson(at: at, items: shared, maxBytes: GoatShared.PhoneList.shared.MAX_GUIDE_BYTES).utf8)
+    }
+
     /// O JSON do /channels, com no máximo [maxBytes]: se não couber tudo, os canais cortam-se e vai `"truncated": true`.
     public func json(maxBytes: Int = PhoneChannelList.maxBytes) -> Data {
         var firstUid: [String: KotlinInt] = [:]
@@ -59,7 +68,9 @@ public struct PhoneChannelList: Sendable {
         let shared = groups.map { GoatShared.PhoneGroup(category: GoatShared.Category(id: $0.category.id, name: $0.category.name),
                                                         channels: $0.channels.map(\.shared)) }
         let text = PhoneList.shared.json(playlistId: playlist.id, playlistName: playlist.name, groups: shared, rules: Self.rules(prefs),
-                                         favorites: favorites, current: current.flatMap { byKey[$0] }?.shared, logos: logos,
+                                         favorites: favorites,
+                                         lists: lists.map { GoatShared.FavoriteList(id: $0.id, name: $0.name, keys: $0.keys) },
+                                         current: current.flatMap { byKey[$0] }?.shared, logos: logos,
                                          firstUid: firstUid, maxBytes: Int32(clamping: maxBytes))
         return Data(text.utf8)
     }

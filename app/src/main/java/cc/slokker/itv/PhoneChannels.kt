@@ -127,6 +127,7 @@ class PhoneChannels(private val container: AppContainer, private val context: Co
         when {
             method == "GET" && path == "/channels" -> channels(client)
             method == "GET" && path == "/now" -> now(client)
+            method == "GET" && path == "/guide" -> guide(client)
             method == "GET" && path.startsWith("/logo/") -> logo(client, PhoneChannelList.decodeKey(path.removePrefix("/logo/")))
             method == "POST" && path.startsWith("/play/") -> play(client, PhoneChannelList.decodeKey(path.removePrefix("/play/")))
             method == "GET" && path == "/hello" ->
@@ -148,6 +149,15 @@ class PhoneChannels(private val container: AppContainer, private val context: Co
 
     private suspend fun now(client: Socket) {
         val json = withContext(Dispatchers.Main.immediate) { viewModel?.phoneNow() }
+        if (json == null) {
+            reply(client, TEXT, "sem lista".toByteArray(), status = "503 Service Unavailable")
+            return
+        }
+        reply(client, "application/json; charset=utf-8", json)
+    }
+
+    private suspend fun guide(client: Socket) {
+        val json = viewModel?.phoneGuide()
         if (json == null) {
             reply(client, TEXT, "sem lista".toByteArray(), status = "503 Service Unavailable")
             return
@@ -328,6 +338,9 @@ class PhoneChannels(private val container: AppContainer, private val context: Co
         /** A GoatTV está à frente (atividade em primeiro plano): só aí o /play troca o canal. */
         @Volatile
         var resumed = false
+
+        /** O ViewModel aberto, para a [LauncherBridge] (só na thread principal). */
+        internal fun current(): AppViewModel? = viewModel
 
         fun attach(vm: AppViewModel) {
             viewModel = vm

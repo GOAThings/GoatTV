@@ -15,6 +15,8 @@ import cc.slokker.itv.data.CatchupRules
 import cc.slokker.itv.data.Category
 import cc.slokker.itv.data.HomeItem
 import cc.slokker.itv.data.PhoneChannelList
+import cc.slokker.itv.data.PhoneGuideItem
+import cc.slokker.itv.data.PhoneRules
 import cc.slokker.itv.data.PinAttempts
 import cc.slokker.itv.data.Reminder
 import cc.slokker.itv.data.SafeInput
@@ -1678,6 +1680,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             groups = groups,
             prefs = prefs.value,
             favorites = favorites.value[content.playlist.id].orEmpty().toSet(),
+            lists = catalog.favoriteLists(),
             current = playback.playing.value?.key,
             logos = channelLogos.value,
             byKey = content.byKey,
@@ -1694,6 +1697,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * O canal a ver (o mesmo que o /channels diria) e, com guia, o programa e o seguinte, para o /now. null sem lista;
      * sem canal (ou um que o telemóvel não pode ver) vai tudo a null.
      */
+    /** O canal a dar e o programa dele, para o GoatLauncher responder ao telemóvel fora de casa (LauncherBridge). */
+    internal fun launcherStatus(): Pair<String, String?>? {
+        if (!phoneReady()) return null
+        val channel = playback.playing.value?.key?.let(::phoneChannel) ?: return null
+        return channel.name to programmes(channel, cachedEpg(channel)).at(System.currentTimeMillis())?.title
+    }
+
     internal fun phoneNow(): ByteArray? {
         if (!phoneReady()) return null
         val channel = playback.playing.value?.key?.let(::phoneChannel) ?: return PhoneChannelList.nowJson(null, null, null)
@@ -1702,6 +1712,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val current = epg.at(now)
         val next = epg.after(current, now)
         return PhoneChannelList.nowJson(channel.key, current, next)
+    }
+
+    /**
+     * O que está a dar e o seguinte em cada canal que o telemóvel vê, para o /guide. Os canais tiram-se aqui (thread
+     * principal); o guia lê-se e o JSON monta-se fora dela (o guia e o EPG curto podem ler-se de qualquer thread).
+     * null sem lista.
+     */
+    internal suspend fun phoneGuide(): ByteArray? {
+        val list = withContext(Dispatchers.Main.immediate) { phoneChannelList() } ?: return null
+        val rules = PhoneRules(list.prefs)
+        val channels = list.groups.flatMap { it.second }
+            .filter { rules.allowed(list.playlist.id, it) && list.byKey[it.key]?.uid == it.uid }
+            .distinctBy { it.key }
+        return withContext(Dispatchers.Default) {
+            val now = System.currentTimeMillis()
+            val items = channels.map { channel ->
+                val epg = programmes(channel, cachedEpg(channel))
+                val current = epg.at(now)
+                PhoneGuideItem(channel.key, current, epg.after(current, now))
+            }
+            PhoneChannelList.guideJson(now, items)
+        }
     }
 
     /** O logótipo que o ecrã mostra para o canal [key], se o telemóvel o puder ver. */

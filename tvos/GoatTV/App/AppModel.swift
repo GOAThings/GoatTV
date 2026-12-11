@@ -3263,6 +3263,7 @@ extension AppModel {
             groups: groups,
             prefs: prefs,
             favorites: Set(favorites[id] ?? []),
+            lists: library.favoriteLists,
             current: current?.key,
             logos: logos,
             byKey: content.byKey
@@ -3283,6 +3284,22 @@ extension AppModel {
         guard let key = current?.key, let channel = phoneChannel(key) else { return PhoneChannelList.nowJSON(current: nil, now: nil, next: nil) }
         let (now, next) = nowNext(for: channel)
         return PhoneChannelList.nowJSON(current: channel.key, now: now, next: next)
+    }
+
+    /// O que está a dar e o seguinte em cada canal que o telemóvel vê, para o /guide (o JSON monta-se fora daqui).
+    /// nil sem lista.
+    func phoneGuideItems() -> [(key: String, now: EpgEntry?, next: EpgEntry?)]? {
+        guard let list = phoneChannelList() else { return nil }
+        var seen = Set<String>()
+        var items: [(key: String, now: EpgEntry?, next: EpgEntry?)] = []
+        for group in list.groups {
+            for channel in group.channels where seen.insert(channel.key).inserted {
+                guard let shown = phoneChannel(channel.key), shown.uid == channel.uid else { continue }
+                let (now, next) = nowNext(for: shown)
+                if now != nil || next != nil { items.append((channel.key, now, next)) }
+            }
+        }
+        return items
     }
 
     /// O logótipo que o ecrã mostra para o canal [key], se o telemóvel o puder ver.

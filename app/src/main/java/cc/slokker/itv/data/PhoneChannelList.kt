@@ -12,6 +12,8 @@ internal class PhoneChannelList(
     val prefs: Prefs,
     /** Os favoritos desta lista (channelKeys). */
     val favorites: Set<String>,
+    /** As listas de favoritos extra (vazio com a opção desligada). */
+    val lists: List<FavoriteList> = emptyList(),
     /** O canal a ver (channelKey), ou null. */
     val current: String?,
     /** Os logótipos que substituem os da lista (channelKey → URL), como no ecrã. */
@@ -24,7 +26,7 @@ internal class PhoneChannelList(
         val firstUid = HashMap<String, Int>()
         for ((_, channels) in groups) for (ch in channels) byKey[ch.key]?.let { firstUid[ch.key] = it.uid }
         return PhoneList.json(
-            playlist.id, playlist.name, groups.map { PhoneGroup(it.first, it.second) }, PhoneRules(prefs), favorites,
+            playlist.id, playlist.name, groups.map { PhoneGroup(it.first, it.second) }, PhoneRules(prefs), favorites, lists,
             current?.let { byKey[it] }, logos, firstUid, maxBytes,
         ).encodeToByteArray()
     }
@@ -34,6 +36,9 @@ internal class PhoneChannelList(
 
         /** O JSON do /now (ver [PhoneList.nowJson]). */
         fun nowJson(current: String?, now: EpgEntry?, next: EpgEntry?): ByteArray = PhoneList.nowJson(current, now, next).encodeToByteArray()
+
+        /** O JSON do /guide (ver [PhoneList.guideJson]). */
+        fun guideJson(at: Long, items: List<PhoneGuideItem>): ByteArray = PhoneList.guideJson(at, items).encodeToByteArray()
 
         /** O telemóvel pode ver e abrir [channel]: nem escondido (ele ou o grupo) nem bloqueado (ver ChannelCatalog). */
         fun allowed(prefs: Prefs, playlistId: String, channel: Channel): Boolean = PhoneRules(prefs).allowed(playlistId, channel)
