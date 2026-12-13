@@ -168,7 +168,7 @@ struct SettingsPanel: View {
                         Image(systemName: "chevron.left").font(.system(size: 20 * Fonts.scale, weight: .semibold))
                         Text(title(stack[stack.count - 2])).lineLimit(1)
                     }
-                    .font(.system(size: 24 * Fonts.scale, weight: .semibold))
+                    .font(.goat(size: 24 * Fonts.scale, weight: .semibold))
                     .foregroundStyle(Theme.textFaint)
                 }
                 Text(title(page))
@@ -180,7 +180,7 @@ struct SettingsPanel: View {
             content
                 .frame(maxHeight: .infinity, alignment: .top)
             Text("GoatTV \(model.appVersion)")
-                .font(.system(size: 20, weight: .semibold))
+                .font(.goat(size: 20, weight: .semibold))
                 .foregroundStyle(Theme.textFaint)
                 .padding(.horizontal, 24)
         }

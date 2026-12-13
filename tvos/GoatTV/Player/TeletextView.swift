@@ -161,7 +161,7 @@ struct TeletextCanvas: View {
                 }
                 if model.frame?.found != true {
                     Text(waiting)
-                        .font(.system(size: max(11, min(width / 36, 30)), weight: .semibold))
+                        .font(.goat(size: max(11, min(width / 36, 30)), weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
@@ -181,7 +181,7 @@ struct TeletextCanvas: View {
         let ch = gridH / CGFloat(TeletextFrame.rows)
         if !clear { context.fill(Path(CGRect(x: ox, y: oy, width: gridW, height: gridH)), with: .color(.black)) }
         let fontSize = ch * 0.92
-        let font = Font.system(size: fontSize, design: .monospaced)
+        let font = Font.goat(size: fontSize, design: .monospaced)
         // O tipo monoespaçado tem ~0,6 da altura de largura: estica-se para encher a célula, como numa TV.
         let stretch = min(1.6, cw / (fontSize * 0.6))
         for r in 0..<TeletextFrame.rows {

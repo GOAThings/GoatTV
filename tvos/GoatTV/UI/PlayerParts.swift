@@ -52,7 +52,7 @@ struct ChannelRow: View {
             // Modo TV Pro: a qualidade da fonte que vai dar, como na box ("FHD").
             if let quality = model.proQualityLabel(channel) {
                 Text(quality)
-                    .font(.system(size: 17 * Fonts.scale, weight: .semibold))
+                    .font(.goat(size: 17 * Fonts.scale, weight: .semibold))
                     .foregroundStyle(onPlate ? Color.black.opacity(0.7) : Theme.textDim)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 2)
@@ -91,7 +91,7 @@ struct ChannelGuidePanel: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(entry.title).font(on ? .headline : .callout).lineLimit(1)
                         // O episódio e o género que o guia disser (como no painel do Android).
-                        if let line = entry.info?.line { Text(line).font(.footnote).foregroundStyle(Theme.textDim).lineLimit(1) }
+                        if let line = entry.info?.line { Text(line).font(.goat(.footnote)).foregroundStyle(Theme.textDim).lineLimit(1) }
                         if on { ProgressLine(value: entry.progress(now: now), height: 3) }
                     }
                 }
@@ -205,11 +205,11 @@ struct RadioView: View {
             VStack(spacing: compact ? 8 : 22) {
                 ChannelLogo(url: logo, name: channel.name, size: compact ? CGSize(width: 112, height: 70) : CGSize(width: 320, height: 200))
                 Text(channel.name)
-                    .font(.system(size: compact ? 17 : 46, weight: .semibold))
+                    .font(.goat(size: compact ? 17 : 46, weight: .semibold))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
                 Text(programme ?? label)
-                    .font(.system(size: compact ? 14 : 30))
+                    .font(.goat(size: compact ? 14 : 30))
                     .foregroundStyle(Theme.textDim)
                     .lineLimit(1)
                 EqualizerBars(playing: playing, accent: accent)
@@ -281,7 +281,7 @@ struct IdleOverlay: View {
                 Image(systemName: "moon.zzz.fill").font(.largeTitle).foregroundStyle(.secondary)
                 Text(title).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
                 if let text {
-                    Text(text).font(.headline).foregroundStyle(.secondary).monospacedDigit()
+                    Text(text).font(.goat(.headline)).foregroundStyle(.secondary).monospacedDigit()
                 }
                 Button(button, action: action)
                     .focused($focused)

@@ -18,9 +18,9 @@ struct PhoneRecordings: View {
             List {
                 Section {
                     Label(AppModel.openAppWarning(s), systemImage: "info.circle")
-                        .font(.footnote).foregroundStyle(Theme.textDim)
+                        .font(.goat(.footnote)).foregroundStyle(Theme.textDim)
                     Label(s.r("recordings_free", phoneSizeLabel(free)), systemImage: "internaldrive")
-                        .font(.footnote).foregroundStyle(Theme.textDim)
+                        .font(.goat(.footnote)).foregroundStyle(Theme.textDim)
                 }
                 if scheduled.isEmpty && recorded.isEmpty {
                     Text(s.r("recordings_empty")).foregroundStyle(Theme.textFaint)
@@ -32,7 +32,7 @@ struct PhoneRecordings: View {
                                 Image(systemName: r.seriesId != nil ? "record.circle.fill" : "record.circle").foregroundStyle(.red)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(r.title).lineLimit(1)
-                                    Text(phoneScheduledLine(s, r)).font(.footnote).foregroundStyle(Theme.textFaint).lineLimit(1)
+                                    Text(phoneScheduledLine(s, r)).font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
                                 }
                             }
                             .swipeActions {
@@ -57,7 +57,7 @@ struct PhoneRecordings: View {
                                     if running { Circle().fill(Color.red).frame(width: 10, height: 10) }
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(info.title).foregroundStyle(Theme.text).lineLimit(1)
-                                        Text(phoneRecordingLine(s, info)).font(.footnote).foregroundStyle(Theme.textFaint).lineLimit(1)
+                                        Text(phoneRecordingLine(s, info)).font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
                                     }
                                     Spacer(minLength: 0)
                                     if running {
@@ -100,7 +100,7 @@ struct PhoneRecBadge: View {
             HStack(spacing: 6) {
                 Circle().fill(Color.red).frame(width: 8, height: 8)
                 Text(model.strings.r("rec_badge")).font(.caption.weight(.bold))
-                Text(rec.title).font(.caption).foregroundStyle(Theme.textDim).lineLimit(1)
+                Text(rec.title).font(.goat(.caption1)).foregroundStyle(Theme.textDim).lineLimit(1)
             }
             .padding(.horizontal, 10).padding(.vertical, 5)
             .background(.black.opacity(0.55), in: Capsule())

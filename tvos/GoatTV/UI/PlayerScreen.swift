@@ -146,7 +146,7 @@ struct PlayerScreen: View {
             .overlay {
                 if let status, !tvGuide {
                     Text(status)
-                        .font(.system(size: 24, weight: .semibold))
+                        .font(.goat(size: 24, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.8))
                 }
             }
@@ -156,7 +156,7 @@ struct PlayerScreen: View {
                         if audible { Image(systemName: "speaker.wave.2.fill") }
                         Text(name).lineLimit(1)
                     }
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.goat(size: 22, weight: .semibold))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
                     .background(Capsule().fill(Color.black.opacity(0.6)))
@@ -1378,7 +1378,7 @@ struct PlayerScreen: View {
                         // Com foco, o nome num balão ao lado (por cima dos grupos).
                         if focus == .side(i) {
                             Text(sideLabel(action))
-                                .font(.system(size: 26, weight: .semibold))
+                                .font(.goat(size: 26, weight: .semibold))
                                 .lineLimit(1)
                                 .fixedSize()
                                 .padding(.horizontal, 20)
@@ -1677,7 +1677,7 @@ struct ZapCard: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 ChannelLine(channel: channel, size: 24)
-                Text(current?.title ?? channel.name).font(.system(size: 42, weight: .bold)).lineLimit(1)
+                Text(current?.title ?? channel.name).font(.goat(size: 42, weight: .bold)).lineLimit(1)
                 ProgrammeTimes(entry: current, now: now, barWidth: 220)
             }
             .hudShadow()
@@ -1715,14 +1715,14 @@ struct Hud<Bar: View, Buttons: View>: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     ChannelLine(channel: channel, size: 26)
-                    Text(pair.now?.title ?? channel.name).font(.system(size: 52, weight: .bold)).lineLimit(1)
+                    Text(pair.now?.title ?? channel.name).font(.goat(size: 52, weight: .bold)).lineLimit(1)
                     HStack(spacing: 24) {
                         // A barra larga por baixo já mostra o progresso: aqui só as horas.
                         ProgrammeTimes(entry: pair.now, now: now, bar: false)
                         HStack(spacing: 10) {
                             ForEach(badges, id: \.self) { badge in
                                 Text(badge)
-                                    .font(.system(size: 20, weight: .bold))
+                                    .font(.goat(size: 20, weight: .bold))
                                     .fixedSize()
                                     .foregroundStyle(Theme.textDim)
                                     .padding(.horizontal, 12)
@@ -1737,9 +1737,9 @@ struct Hud<Bar: View, Buttons: View>: View {
                 if let next = pair.next {
                     VStack(alignment: .trailing, spacing: 6) {
                         Text("\(model.strings.next.uppercased()) · \(hhmm(next.start))")
-                            .font(.system(size: 22, weight: .semibold))
+                            .font(.goat(size: 22, weight: .semibold))
                             .foregroundStyle(Theme.textFaint)
-                        Text(next.title).font(.system(size: 28, weight: .semibold)).lineLimit(1)
+                        Text(next.title).font(.goat(size: 28, weight: .semibold)).lineLimit(1)
                     }
                     .frame(maxWidth: 520, alignment: .trailing)
                     .hudShadow()
@@ -1773,10 +1773,10 @@ struct ChannelLine: View {
     var body: some View {
         HStack(spacing: 14) {
             if model.prefs.showNumbers {
-                Text("\(channel.num)").font(.system(size: size, weight: .semibold).monospacedDigit()).foregroundStyle(Theme.textFaint)
+                Text("\(channel.num)").font(.goat(size: size, weight: .semibold).monospacedDigit()).foregroundStyle(Theme.textFaint)
             }
             Text(model.isFavorite(channel) ? "\(channel.name)  ★" : channel.name)
-                .font(.system(size: size, weight: .bold))
+                .font(.goat(size: size, weight: .bold))
                 .foregroundStyle(Theme.textDim)
                 .lineLimit(1)
         }
@@ -1806,7 +1806,7 @@ struct ProgrammeTimes: View {
                 Text(model.strings.noGuideInfo)
             }
         }
-        .font(.system(size: 26, weight: .medium).monospacedDigit())
+        .font(.goat(size: 26, weight: .medium).monospacedDigit())
         .foregroundStyle(Theme.textDim)
         .lineLimit(1)
     }
@@ -1877,7 +1877,7 @@ struct ChipButtonStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .font(.system(size: 25, weight: .semibold))
+                .font(.goat(size: 25, weight: .semibold))
                 .foregroundStyle(focused ? Color.black : Theme.text)
                 .padding(.horizontal, 26)
                 .padding(.vertical, 14)

@@ -96,9 +96,9 @@ val LocalPanelStyle = staticCompositionLocalOf { cc.slokker.itv.data.Prefs.Panel
 /** Margens de segurança de TV (overscan). */
 val TvSafePadding = PaddingValues(horizontal = 48.dp, vertical = 27.dp)
 
-/** Adwaita Sans (derivada do Inter, OFL): a fonte livre mais próxima do SF Pro. */
+/** Inter 4 (OFL): the free font closest to SF Pro, the font of every Goat app. */
 private fun weight(w: Int) = Font(
-    R.font.adwaita_sans,
+    R.font.inter,
     weight = FontWeight(w),
     variationSettings = FontVariation.Settings(FontVariation.weight(w)),
 )
@@ -106,7 +106,7 @@ private fun weight(w: Int) = Font(
 val ItvFont = FontFamily(weight(400), weight(500), weight(600), weight(700), weight(800))
 
 /** Algarismos todos da mesma largura ("tnum"): para horas, contagens e números de canal, que mudam ou ficam em
- * coluna. Na Adwaita Sans o "1" é mais estreito e o texto à volta mexia-se a cada atualização. */
+ * coluna. No Inter o "1" é mais estreito e o texto à volta mexia-se a cada atualização. */
 val TextStyle.tabular: TextStyle get() = copy(fontFeatureSettings = "tnum")
 
 private fun TextStyle.apple(size: Int? = null, w: Int? = null, tracking: Float? = null) = copy(

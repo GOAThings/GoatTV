@@ -9,9 +9,9 @@ struct WelcomeView: View {
         let s = model.strings
         VStack(alignment: .leading, spacing: 30) {
             BrandMark(scale: 0.5)
-            Text(s.t("Welcome to GoatTV", "Bem-vindo à GoatTV")).font(.system(size: 52, weight: .bold))
+            Text(s.t("Welcome to GoatTV", "Bem-vindo à GoatTV")).font(.goat(size: 52, weight: .bold))
             Text(s.t("How do you want to add your channels?", "Como queres juntar os teus canais?"))
-                .font(.system(size: 30)).foregroundStyle(Theme.textDim)
+                .font(.goat(size: 30)).foregroundStyle(Theme.textDim)
             HStack(alignment: .top, spacing: 34) {
                 card(
                     id: "account",
@@ -44,14 +44,14 @@ struct WelcomeView: View {
             VStack(alignment: .leading, spacing: 16) {
                 if let badge {
                     Text(badge)
-                        .font(.system(size: 20, weight: .heavy))
+                        .font(.goat(size: 20, weight: .heavy))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 4)
                         .background(Capsule().fill(Theme.accent))
                 }
-                Text(title).font(.system(size: 38, weight: .bold))
-                Text(body).font(.system(size: 26)).opacity(0.8).fixedSize(horizontal: false, vertical: true)
+                Text(title).font(.goat(size: 38, weight: .bold))
+                Text(body).font(.goat(size: 26)).opacity(0.8).fixedSize(horizontal: false, vertical: true)
             }
             .frame(width: 640, alignment: .topLeading)
         }

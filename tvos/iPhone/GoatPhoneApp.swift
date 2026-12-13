@@ -22,6 +22,7 @@ struct GoatPhoneApp: App {
     var body: some Scene {
         WindowGroup {
             PhoneRoot()
+                .font(.goat(.body))
                 .environment(model)
                 .preferredColorScheme(.dark)
                 .onAppear {

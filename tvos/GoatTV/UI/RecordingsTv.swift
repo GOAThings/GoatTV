@@ -114,7 +114,7 @@ private struct RecordingCard<Header: View>: View {
                     header()
                     VStack(alignment: .leading, spacing: 0) {
                         Text(text)
-                            .font(.system(size: 25))
+                            .font(.goat(size: 25))
                             .foregroundStyle(Theme.textDim)
                             .fixedSize(horizontal: false, vertical: true)
                         VStack(alignment: .leading, spacing: 16) {
@@ -272,7 +272,7 @@ struct RecordingsPanel: View {
             }
             .padding(.horizontal, 16)
             Text(AppModel.openAppWarning(s) + " " + AppModel.cacheWarning(s))
-                .font(.system(size: 20)).foregroundStyle(Theme.textFaint)
+                .font(.goat(size: 20)).foregroundStyle(Theme.textFaint)
                 .padding(.horizontal, 16)
                 .fixedSize(horizontal: false, vertical: true)
             ScrollView(.vertical, showsIndicators: false) {
@@ -332,7 +332,7 @@ struct RecordingsPanel: View {
 
     private func header(_ text: String) -> some View {
         Text(text.uppercased(with: model.strings.locale))
-            .font(.system(size: 20, weight: .bold)).tracking(0.6)
+            .font(.goat(size: 20, weight: .bold)).tracking(0.6)
             .foregroundStyle(Theme.textFaint)
             .padding(.horizontal, 16).padding(.top, 10)
     }

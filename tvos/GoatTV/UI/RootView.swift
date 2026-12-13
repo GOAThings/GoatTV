@@ -109,10 +109,10 @@ struct BrandMark: View {
     var body: some View {
         VStack(spacing: -6 * scale) {
             Text("G O A T")
-                .font(.system(size: 54 * scale, weight: .bold))
+                .font(.goat(size: 54 * scale, weight: .bold))
                 .foregroundStyle(Color.white)
             Text("TV")
-                .font(.system(size: 150 * scale, weight: .heavy))
+                .font(.goat(size: 150 * scale, weight: .heavy))
                 .foregroundStyle(Theme.accent)
                 .shadow(color: Theme.sky.opacity(0.6), radius: 24 * scale)
         }
@@ -182,7 +182,7 @@ struct ToastView: View {
         VStack {
             if let toast = model.toast {
                 Text(toast)
-                    .font(.headline)
+                    .font(.goat(.headline))
                     .padding(.horizontal, 36)
                     .padding(.vertical, 20)
                     .glass(radius: 40)

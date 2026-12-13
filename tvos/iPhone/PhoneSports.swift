@@ -42,7 +42,7 @@ struct PhoneSports: View {
                                                 VStack(alignment: .leading, spacing: 1) {
                                                     Text(c.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
                                                     if let country = c.country {
-                                                        Text(GroupCountry.name(country, locale: s.locale, noneName: "")).font(.caption).foregroundStyle(Theme.textFaint).lineLimit(1)
+                                                        Text(GroupCountry.name(country, locale: s.locale, noneName: "")).font(.goat(.caption1)).foregroundStyle(Theme.textFaint).lineLimit(1)
                                                     }
                                                 }
                                             }
@@ -100,20 +100,20 @@ struct PhoneSports: View {
                     .padding(.horizontal, 7).padding(.vertical, 2)
                     .background(live ? SportsUI.liveRed : Color.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 5))
                 Text([SportsUI.sportName(game.sport, s), game.league.isEmpty ? nil : game.league].compactMap { $0 }.joined(separator: " · "))
-                    .font(.caption).foregroundStyle(SportsUI.soft).lineLimit(1)
+                    .font(.goat(.caption1)).foregroundStyle(SportsUI.soft).lineLimit(1)
             }
             if game.home.isEmpty {
                 Text(game.name).font(.title2.weight(.heavy)).foregroundStyle(.white).lineLimit(2)
             } else {
                 HStack {
                     team(game.home)
-                    Text("–").font(.system(size: 30, weight: .heavy)).foregroundStyle(.white)
+                    Text("–").font(.goat(size: 30, weight: .heavy)).foregroundStyle(.white)
                     team(game.away)
                 }
             }
             if live {
                 Text(s.r("sports_started", hhmm(Date(timeIntervalSince1970: TimeInterval(game.startMs) / 1000))))
-                    .font(.caption).foregroundStyle(SportsUI.soft)
+                    .font(.goat(.caption1)).foregroundStyle(SportsUI.soft)
             }
             Button { play(game) } label: {
                 Text(s.r("sports_watch_on", game.channels.first?.name ?? "")).font(.subheadline.weight(.heavy)).foregroundStyle(.black).lineLimit(1)
@@ -148,7 +148,7 @@ struct PhoneSports: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(g.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
                     Text([SportsUI.sportName(g.sport, s), g.channels.first?.name].compactMap { $0 }.joined(separator: " · "))
-                        .font(.caption).foregroundStyle(Theme.textFaint).lineLimit(1)
+                        .font(.goat(.caption1)).foregroundStyle(Theme.textFaint).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 Text(live ? s.r("sports_live") : SportsUI.when(g.startMs, now: now, s))
@@ -174,7 +174,7 @@ struct PhoneSports: View {
     }
 
     private func note(_ text: String) -> some View {
-        Text(text).font(.subheadline).foregroundStyle(Theme.textDim).multilineTextAlignment(.center)
+        Text(text).font(.goat(.subheadline)).foregroundStyle(Theme.textDim).multilineTextAlignment(.center)
             .frame(maxWidth: .infinity).padding(.vertical, 40)
     }
 

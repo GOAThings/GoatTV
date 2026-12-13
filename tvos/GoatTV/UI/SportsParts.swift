@@ -70,6 +70,6 @@ struct TeamBadge: View {
         Circle()
             .fill(Color(red: Double((argb >> 16) & 0xFF) / 255, green: Double((argb >> 8) & 0xFF) / 255, blue: Double(argb & 0xFF) / 255))
             .frame(width: size, height: size)
-            .overlay(Text(SportsEngine.initials(name)).font(.system(size: size * 0.3, weight: .heavy)).foregroundStyle(.white))
+            .overlay(Text(SportsEngine.initials(name)).font(.goat(size: size * 0.3, weight: .heavy)).foregroundStyle(.white))
     }
 }

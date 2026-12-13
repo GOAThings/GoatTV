@@ -74,7 +74,7 @@ GoatTV is free software under the [GNU General Public License v3.0](LICENSE).
 The license covers the code only. The names "GOAT" and "GoatTV" and their logos are not licensed:
 forks must use their own name and artwork.
 
-Third-party: [Adwaita Sans](third_party/adwaita-sans-OFL.txt) (SIL Open Font License 1.1). The Apple TV app also
+Third-party: [Inter](third_party/inter-OFL.txt) (SIL Open Font License 1.1). The Apple TV app also
 uses [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL 2.1). The Apple apps also bundle
 FFmpeg (LGPL 2.1) for software video decoding: see [third_party/ffmpegbuild-NOTICE.txt](third_party/ffmpegbuild-NOTICE.txt).
 The Android app's AI upscaling uses the FSRCNNX_x2_8-0-4-1 network by igv

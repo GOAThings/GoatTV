@@ -186,7 +186,7 @@ struct PillButtonStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .font(.headline)
+                .font(.goat(.headline))
                 .foregroundStyle(focused ? Color.black : Theme.text)
                 .padding(.horizontal, 40)
                 .padding(.vertical, 18)
@@ -225,7 +225,7 @@ struct ChannelLogo: View {
 
     private var initials: some View {
         Text(String(name.split(separator: " ").prefix(2).compactMap(\.first)).uppercased())
-            .font(.system(size: size.height * 0.36, weight: .bold))
+            .font(.goat(size: size.height * 0.36, weight: .bold))
             .foregroundStyle(Theme.textFaint)
     }
 }
@@ -253,12 +253,12 @@ enum Fonts {
     /// Tamanho do texto das definições (pequeno 0,9, normal 1, grande 1,15).
     static var scale: CGFloat = 1
 
-    static var panelTitle: Font { .system(size: 42 * scale, weight: .bold) }
-    static var panelSubtitle: Font { .system(size: 23 * scale) }
-    static var rowTitle: Font { .system(size: 29 * scale, weight: .semibold) }
-    static var rowSubtitle: Font { .system(size: 23 * scale) }
-    static var rowValue: Font { .system(size: 25 * scale) }
-    static var section: Font { .system(size: 22 * scale, weight: .bold) }
+    static var panelTitle: Font { .goat(size: 42 * scale, weight: .bold) }
+    static var panelSubtitle: Font { .goat(size: 23 * scale) }
+    static var rowTitle: Font { .goat(size: 29 * scale, weight: .semibold) }
+    static var rowSubtitle: Font { .goat(size: 23 * scale) }
+    static var rowValue: Font { .goat(size: 25 * scale) }
+    static var section: Font { .goat(size: 22 * scale, weight: .bold) }
 }
 
 /// Linha dos painéis como no Android: com foco fica branca e o texto escuro; a selecionada (ex.: o grupo em que se
@@ -424,7 +424,7 @@ struct PinPad: View {
                                 Color.clear.frame(width: 110, height: 80)
                             } else {
                                 Button { press(key) } label: {
-                                    Text(key).font(.system(size: 34, weight: .semibold)).frame(width: 110, height: 80)
+                                    Text(key).font(.goat(size: 34, weight: .semibold)).frame(width: 110, height: 80)
                                 }
                                 .buttonStyle(KeyButtonStyle())
                                 .focused($focus, equals: key)

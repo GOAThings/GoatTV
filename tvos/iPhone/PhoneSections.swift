@@ -178,10 +178,10 @@ struct MiniPlayer: View {
                 .background(Color.black)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
-                Text(model.current?.name ?? "").font(.system(size: 15, weight: .bold)).lineLimit(1)
+                Text(model.current?.name ?? "").font(.goat(size: 15, weight: .bold)).lineLimit(1)
                 if let current {
                     Text("\(current.title) · \(s.r("minutes_left", "\(max(0, (current.endMs - now + 59_999) / 60_000))"))")
-                        .font(.caption).foregroundStyle(Theme.textDim).lineLimit(1)
+                        .font(.goat(.caption1)).foregroundStyle(Theme.textDim).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
@@ -309,7 +309,7 @@ private struct PhoneGuideRow: View {
                         Text(s.r("no_guide"))
                     }
                 }
-                .font(.footnote).foregroundStyle(Theme.textFaint).lineLimit(1)
+                .font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
                 if live, let entry {
                     ProgressBarLine(value: Double(entry.progress(now: now)), tint: playing ? AnyShapeStyle(Theme.accent(model.prefs.accent)) : AnyShapeStyle(Color.white.opacity(0.34)))
                         .padding(.top, 5)
@@ -328,7 +328,7 @@ private struct PhoneGuideRow: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    .font(.caption)
+                    .font(.goat(.caption1))
                     .padding(.top, 2)
                 }
             }
@@ -375,7 +375,7 @@ struct PhoneSearch: View {
         let now = nowMillis()
         let hits = typed ? model.search(query, withPast: true) : []
         VStack(alignment: .leading, spacing: 0) {
-            Text(s.r("search")).font(.system(size: 30, weight: .heavy)).padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 10)
+            Text(s.r("search")).font(.goat(size: 30, weight: .heavy)).padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 10)
             TextField(s.r("search_hint"), text: $query)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .padding(14).background(pillFill, in: RoundedRectangle(cornerRadius: 14))
@@ -501,7 +501,7 @@ struct PhoneSearch: View {
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.body.weight(.semibold)).lineLimit(1)
-                    Text(sub).font(.footnote).foregroundStyle(Theme.textFaint).lineLimit(1)
+                    Text(sub).font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
                     if let progress { ProgressBarLine(value: progress, tint: AnyShapeStyle(Color.white.opacity(0.34))).padding(.top, 5) }
                 }
                 Spacer(minLength: 0)
@@ -583,8 +583,8 @@ struct PhoneFavorites: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(s.r("favorites")).font(.system(size: 30, weight: .heavy))
-                    Text(channelCount(s, channels.count)).font(.footnote).foregroundStyle(Theme.textFaint)
+                    Text(s.r("favorites")).font(.goat(size: 30, weight: .heavy))
+                    Text(channelCount(s, channels.count)).font(.goat(.footnote)).foregroundStyle(Theme.textFaint)
                 }
                 Spacer()
                 if channels.count > 1 {
@@ -650,8 +650,8 @@ struct PhoneFavorites: View {
                 }
                 .frame(height: 92)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(channel.name).font(.system(size: 15, weight: .bold)).foregroundStyle(playing ? Theme.sky : Theme.text).lineLimit(1)
-                    Text(entry?.title ?? " ").font(.footnote).foregroundStyle(Theme.textFaint).lineLimit(1)
+                    Text(channel.name).font(.goat(size: 15, weight: .bold)).foregroundStyle(playing ? Theme.sky : Theme.text).lineLimit(1)
+                    Text(entry?.title ?? " ").font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
                     ProgressBarLine(value: entry.map { Double($0.progress(now: now)) } ?? 0, tint: AnyShapeStyle(Theme.accent(model.prefs.accent))).padding(.top, 6)
                 }
                 .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 12)
