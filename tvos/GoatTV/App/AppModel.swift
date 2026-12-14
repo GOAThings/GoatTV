@@ -3111,7 +3111,7 @@ final class AppModel {
         if content != nil, let playlist = playlists.first(where: { $0.id == playlistId }) { switchPlaylist(playlist) }
     }
 
-    /// O que a Top Shelf mostra (favoritos e recentes da lista em uso, sem escondidos nem bloqueados), no App Group
+    /// O que a Top Shelf mostra ("continuar a ver" com os recentes, e os favoritos da lista em uso, sem escondidos nem bloqueados), no App Group
     /// partilhado com a extensão. Fica lá sem PIN e depois de a app fechar, por isso conta o bloqueio tal como está nas
     /// definições, mesmo que esteja desbloqueado nesta sessão. Sem App Group (a IPA normal), não faz nada.
     func updateTopShelf() {
@@ -3130,8 +3130,9 @@ final class AppModel {
         let shelf = JSON.object([
             "playlist": .string(id),
             "sections": .array([
+                // Primeiro o que se estava a ver (o último canal à cabeça), depois os favoritos.
+                .object(["title": .string(strings.continueWatching), "items": items(recents[id] ?? [])]),
                 .object(["title": .string(strings.favorites), "items": items(favorites[id] ?? [])]),
-                .object(["title": .string(strings.recents), "items": items(recents[id] ?? [])]),
             ]),
         ])
         do {

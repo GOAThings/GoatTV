@@ -1,7 +1,7 @@
 import TVServices
 import UIKit
 
-/// A fila do GoatTV no ecrã principal da Apple TV: os favoritos e os recentes da lista em uso, que a app deixa em
+/// A fila do GoatTV no ecrã principal da Apple TV: "continuar a ver" (os últimos canais) e os favoritos da lista em uso, que a app deixa em
 /// topshelf.json no App Group ao sair. Cada cartão abre o canal (goattv://play?playlist=…&channel=…).
 final class ContentProvider: TVTopShelfContentProvider {
     override func loadTopShelfContent(completionHandler: @escaping (TVTopShelfContent?) -> Void) {

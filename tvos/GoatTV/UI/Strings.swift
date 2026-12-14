@@ -143,6 +143,15 @@ struct Strings {
     // Grupos e canais
     var favorites: String { t("★ Favourites", "★ Favoritos") }
     var recents: String { t("Recent", "Recentes") }
+    /// A fila da Top Shelf com os últimos canais vistos. Em inglês e português escrito aqui; nas outras línguas, o
+    /// "continuar a ver" do ecrã inicial do GoatTV Android.
+    var continueWatching: String {
+        switch lang {
+        case "en": return "Continue watching"
+        case "pt-PT": return "Continuar a ver"
+        default: return r("home_continue")
+        }
+    }
     var all: String { t("All", "Todos") }
     var others: String { t("Others", "Outros") }
     var groups: String { t("Groups", "Grupos") }
