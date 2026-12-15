@@ -83,7 +83,7 @@
             </intent-filter>
         </activity>
 
-        <!-- O GoatLauncher da mesma TV pede os canais e troca de canal para o GoatRemote fora de casa. -->
+        <!-- O GoatLauncher da mesma TV pergunta o que está a dar, para a página "Na TV" do GoatRemote. -->
         <provider
             android:name=".LauncherBridge"
             android:authorities="${applicationId}.launcher"

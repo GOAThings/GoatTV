@@ -1702,7 +1702,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * O canal a ver (o mesmo que o /channels diria) e, com guia, o programa e o seguinte, para o /now. null sem lista;
      * sem canal (ou um que o telemóvel não pode ver) vai tudo a null.
      */
-    /** O canal a dar e o programa dele, para o GoatLauncher responder ao telemóvel fora de casa (LauncherBridge). */
+    /** O canal a dar e o programa dele, para o GoatLauncher mostrar no telemóvel (LauncherBridge, página "Na TV"). */
     internal fun launcherStatus(): Pair<String, String?>? {
         if (!phoneReady()) return null
         val channel = playback.playing.value?.key?.let(::phoneChannel) ?: return null
