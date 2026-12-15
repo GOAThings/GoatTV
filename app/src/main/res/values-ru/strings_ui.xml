@@ -384,6 +384,10 @@
     <string name="channel_numbers">Номера каналов</string>
     <string name="channel_logos">Логотипы каналов</string>
     <string name="outline_color">Цвет выделения</string>
+    <string name="selector_style">Выделение</string>
+    <string name="selector_rail">Световая полоса</string>
+    <string name="selector_outline">Рамка</string>
+    <string name="color_default">По умолчанию</string>
     <string name="panel_style">Тема</string>
     <string name="panel_style_shadow">Тень</string>
     <string name="panel_style_shadow_white">Белый выбор</string>
@@ -559,6 +563,9 @@
     <string name="accent_name_5">Белый</string>
     <string name="accent_name_6">GoatTV (синий)</string>
     <string name="glass_opacity">Прозрачность стекла</string>
+    <string name="glass_style">Стекло</string>
+    <string name="glass_frosted">Матовое</string>
+    <string name="glass_clear">Прозрачное</string>
     <string name="manage_groups">Группы</string>
     <string name="manage_groups_sub">Скрыть и упорядочить</string>
     <string name="visible_groups">Показывать в списке</string>

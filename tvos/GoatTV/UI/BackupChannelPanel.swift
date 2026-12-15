@@ -210,7 +210,7 @@ struct BackupChannelPanel: View {
     /// A etiqueta pequena com a lista de um canal ("Backup", "Esta lista").
     private func sourceTag(_ text: String, dim: Bool = false) -> some View {
         Text(text)
-            .font(.system(size: 20, weight: .medium))
+            .font(.goat(size: 20, weight: .medium))
             .foregroundStyle(.secondary)
             .opacity(dim ? 0.5 : 1)
             .padding(.horizontal, 12).padding(.vertical, 4)

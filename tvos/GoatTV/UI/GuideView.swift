@@ -84,7 +84,7 @@ struct GuideView: View {
                     refreshPill
                     Spacer().frame(width: 20)
                     Text(hhmm(Date(timeIntervalSince1970: Double(now) / 1000)))
-                        .font(.system(size: 30, weight: .bold).monospacedDigit())
+                        .font(.goat(size: 30, weight: .bold).monospacedDigit())
                         .hudShadow()
                 }
                 Group {
@@ -138,7 +138,7 @@ struct GuideView: View {
                                 .frame(width: 3, height: geo.size.height - rulerHeight)
                                 .offset(x: nowX - 1, y: rulerHeight)
                             Text(hhmm(Date(timeIntervalSince1970: Double(now) / 1000)))
-                                .font(.system(size: 20, weight: .bold).monospacedDigit())
+                                .font(.goat(size: 20, weight: .bold).monospacedDigit())
                                 .foregroundStyle(Theme.hex(0x0B0B0B))
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 3)
@@ -338,7 +338,7 @@ struct GuideView: View {
                         let on = g.id == group
                         let lit = on && onHeader && !onRefresh
                         Text(g.name)
-                            .font(.system(size: 26, weight: .semibold))
+                            .font(.goat(size: 26, weight: .semibold))
                             .lineLimit(1)
                             .foregroundStyle(lit ? Color.black : (on ? Theme.text : Theme.textDim))
                             .padding(.horizontal, 26)
@@ -367,7 +367,7 @@ struct GuideView: View {
             Image(systemName: "arrow.clockwise")
                 .font(.system(size: 26, weight: .semibold))
             if onRefresh {
-                Text(label).font(.system(size: 26, weight: .semibold)).lineLimit(1)
+                Text(label).font(.goat(size: 26, weight: .semibold)).lineLimit(1)
             }
         }
         .foregroundStyle(onRefresh ? Color.black : Theme.textDim)
@@ -388,12 +388,12 @@ struct GuideView: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 ChannelLine(channel: ch, size: 24)
-                Text(e?.title ?? s.noGuideInfo).font(.system(size: 48, weight: .bold)).lineLimit(1)
+                Text(e?.title ?? s.noGuideInfo).font(.goat(size: 48, weight: .bold)).lineLimit(1)
                 if let e, live {
                     ProgrammeTimes(entry: e, now: now, barWidth: 112)
                 } else if let e {
                     Text("\(GuideView.dayLabel(s, e.startMs)) \(hhmm(e.start)) — \(hhmm(e.end))  ·  " + s.t("%@ min", "%@ min", "\((e.endMs - e.startMs) / 60_000)"))
-                        .font(.system(size: 26, weight: .medium))
+                        .font(.goat(size: 26, weight: .medium))
                         .foregroundStyle(Theme.textDim)
                         .lineLimit(1)
                 }
@@ -411,7 +411,7 @@ struct GuideView: View {
                     } else if let e, model.canCatchup(ch, e) {
                         KeyHint(key: "OK", label: s.t("Watch on catch-up", "Ver em catch-up"))
                     } else {
-                        Text(s.t("Not available on catch-up", "Sem catch-up")).font(.system(size: 25)).foregroundStyle(Theme.textFaint)
+                        Text(s.t("Not available on catch-up", "Sem catch-up")).font(.goat(size: 25)).foregroundStyle(Theme.textFaint)
                     }
                     if !onHeader, let e, e.endMs > now { KeyHint(key: s.t("Hold OK", "Manter OK"), label: s.r("record")) }
                     if !onHeader { KeyHint(key: "▶︎❚❚", label: s.t("Back to now", "Voltar a agora")) }
@@ -445,10 +445,10 @@ struct GuideView: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 if let line = info.line {
-                    Text(line).font(.system(size: 24, weight: .semibold)).foregroundStyle(Theme.textDim).lineLimit(1)
+                    Text(line).font(.goat(size: 24, weight: .semibold)).foregroundStyle(Theme.textDim).lineLimit(1)
                 }
                 if let summary = info.summary {
-                    Text(summary).font(.system(size: 24)).foregroundStyle(Theme.textDim).lineLimit(4)
+                    Text(summary).font(.goat(size: 24)).foregroundStyle(Theme.textDim).lineLimit(4)
                 }
             }
             .hudShadow()
@@ -458,7 +458,7 @@ struct GuideView: View {
     private func ruler(_ timelineWidth: CGFloat) -> some View {
         HStack(spacing: 0) {
             Text(GuideView.dayLabel(model.strings, windowStart))
-                .font(.system(size: 25, weight: .medium))
+                .font(.goat(size: 25, weight: .medium))
                 .foregroundStyle(Theme.textDim)
                 .frame(width: channelColumn, alignment: .leading)
             ZStack(alignment: .leading) {
@@ -468,7 +468,7 @@ struct GuideView: View {
                     let hidden = now >= windowStart && now < windowStart + windowMs && abs(x + 36 - nowX) < 120
                     // A hora que fica por baixo da etiqueta vermelha não se mostra.
                     Text(hhmm(Date(timeIntervalSince1970: Double(windowStart + Int64(i) * halfHour) / 1000)))
-                        .font(.system(size: 25, weight: .medium))
+                        .font(.goat(size: 25, weight: .medium))
                         .foregroundStyle(Theme.textDim)
                         .opacity(hidden ? 0 : 1)
                         .offset(x: x)
@@ -534,13 +534,13 @@ private struct GuideRow: View {
         HStack(spacing: 0) {
             HStack(spacing: 14) {
                 if prefs.showNumbers {
-                    Text("\(channel.num)").font(.system(size: 23).monospacedDigit()).foregroundStyle(Theme.textDim).frame(width: 64, alignment: .leading)
+                    Text("\(channel.num)").font(.goat(size: 23).monospacedDigit()).foregroundStyle(Theme.textDim).frame(width: 64, alignment: .leading)
                 }
                 if prefs.showLogos {
                     ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 64, height: 44))
                 }
                 Text(channel.name)
-                    .font(.system(size: 27, weight: selected != nil ? .semibold : .regular))
+                    .font(.goat(size: 27, weight: selected != nil ? .semibold : .regular))
                     .lineLimit(1)
                 // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
                 if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.system(size: 20)).foregroundStyle(Theme.textDim) }
@@ -614,13 +614,13 @@ private struct GuideRow: View {
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(c.title)
-                        .font(.system(size: 26, weight: c.selected ? .semibold : .regular))
+                        .font(.goat(size: 26, weight: c.selected ? .semibold : .regular))
                         .foregroundStyle(ink)
                         .lineLimit(1)
                     // No que está a dar a barra já diz onde vai: a hora de início sairia por cima dela.
                     if let start = c.startLabel, !c.live, width > 180 {
                         Text(hhmm(Date(timeIntervalSince1970: Double(start) / 1000)))
-                            .font(.system(size: 20))
+                            .font(.goat(size: 20))
                             .foregroundStyle(Theme.textFaint.opacity(c.past && !c.selected ? 0.6 : 1))
                     }
                 }
@@ -657,11 +657,11 @@ struct KeyHint: View {
     var body: some View {
         HStack(spacing: 12) {
             Text(key)
-                .font(.system(size: 21, weight: .bold))
+                .font(.goat(size: 21, weight: .bold))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 4)
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.white.opacity(0.4), lineWidth: 2))
-            Text(label).font(.system(size: 25)).foregroundStyle(Theme.textDim)
+            Text(label).font(.goat(size: 25)).foregroundStyle(Theme.textDim)
         }
     }
 }

@@ -198,7 +198,7 @@ private struct PhoneEpgRow: View {
                 if let logo { ChannelLogo(url: URL(string: logo), name: title, size: CGSize(width: 56, height: 38)) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).foregroundStyle(Theme.text)
-                    if let subtitle, !subtitle.isEmpty { Text(subtitle).font(.footnote).foregroundStyle(Theme.textFaint).lineLimit(1) }
+                    if let subtitle, !subtitle.isEmpty { Text(subtitle).font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1) }
                 }
                 Spacer()
                 if checked { Image(systemName: "checkmark").foregroundStyle(Theme.sky) }

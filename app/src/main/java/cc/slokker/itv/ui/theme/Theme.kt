@@ -90,15 +90,45 @@ fun outlineBrush(id: String, accent: Accent): Brush = when (id) {
 /** O contorno do seletor em uso (Definições → Aspeto → Cor do seletor). */
 val LocalOutlineBrush = staticCompositionLocalOf<Brush> { SolidColor(Color.White) }
 
+/** Goat blue: the light rail's default colour. */
+val RailGoatBlue = Color(0xFF7A93F8)
+
+/** The light rail's colour for the chosen selector colour ("default" = Goat blue; "accent" = the accent's first colour). */
+fun railColor(id: String, accent: Accent): Color = when (id) {
+    Prefs.OutlineColors.DEFAULT -> RailGoatBlue
+    "accent" -> accent.start
+    else -> (outlineBrush(id, accent) as? SolidColor)?.value ?: RailGoatBlue
+}
+
+/**
+ * The light rail's colour when the lists use it (Settings → Appearance → Selector), or null for the old outline.
+ * The Shadow theme has its own focus and always gets null.
+ */
+val LocalRail = staticCompositionLocalOf<Color?> { null }
+
+/** The rail for these prefs, as [LocalRail] provides it. */
+fun railFor(prefs: Prefs): Color? =
+    if (prefs.selectorStyle == Prefs.SelectorStyles.RAIL && !Prefs.PanelStyles.isShadow(prefs.panelLook)) {
+        railColor(prefs.outlineColor, Accent.byId(prefs.accent))
+    } else {
+        null
+    }
+
+/** The swatch of a selector colour: what the rail or the outline will look like with it. */
+fun selectorSwatch(id: String, prefs: Prefs): Brush {
+    val accent = Accent.byId(prefs.accent)
+    return if (prefs.selectorStyle == Prefs.SelectorStyles.RAIL) SolidColor(railColor(id, accent)) else outlineBrush(id, accent)
+}
+
 /** O estilo dos painéis (Definições → Aspeto; ver Prefs.PanelStyles): muda o vidro e o foco das listas. */
 val LocalPanelStyle = staticCompositionLocalOf { cc.slokker.itv.data.Prefs.PanelStyles.SHADOW }
 
 /** Margens de segurança de TV (overscan). */
 val TvSafePadding = PaddingValues(horizontal = 48.dp, vertical = 27.dp)
 
-/** Adwaita Sans (derivada do Inter, OFL): a fonte livre mais próxima do SF Pro. */
+/** Inter 4 (OFL): the free font closest to SF Pro, the font of every Goat app. */
 private fun weight(w: Int) = Font(
-    R.font.adwaita_sans,
+    R.font.inter,
     weight = FontWeight(w),
     variationSettings = FontVariation.Settings(FontVariation.weight(w)),
 )
@@ -106,7 +136,7 @@ private fun weight(w: Int) = Font(
 val ItvFont = FontFamily(weight(400), weight(500), weight(600), weight(700), weight(800))
 
 /** Algarismos todos da mesma largura ("tnum"): para horas, contagens e números de canal, que mudam ou ficam em
- * coluna. Na Adwaita Sans o "1" é mais estreito e o texto à volta mexia-se a cada atualização. */
+ * coluna. No Inter o "1" é mais estreito e o texto à volta mexia-se a cada atualização. */
 val TextStyle.tabular: TextStyle get() = copy(fontFeatureSettings = "tnum")
 
 private fun TextStyle.apple(size: Int? = null, w: Int? = null, tracking: Float? = null) = copy(

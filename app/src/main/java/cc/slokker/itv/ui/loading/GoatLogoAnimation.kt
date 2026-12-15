@@ -50,7 +50,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /*
- * O logo GOAT TV animado, feito com as camadas do logo original (1376×768 px, ver res/drawable-nodpi/goattv_*):
+ * O logo GOAT TV animado, feito com as camadas do logótipo da marca (1376×768 px, ver res/drawable-nodpi/goattv_*,
+ * feitas de mockups/goattv-banner/brand-b.html com w=TV&fs=308&gs=83&glow=0&gap=0.8, letra a letra):
  * o fundo, as letras G-O-A-T e o T e o V grandes, cada uma com o seu brilho. As letras são "luz" sobre o fundo
  * (o logo menos o fundo) e desenham-se a somar (BlendMode.Plus), como no original. As máscaras *_core são só a
  * forma do T e do V, para a faixa de luz passar por cima das letras e não do brilho.
@@ -63,7 +64,7 @@ private const val FRAME_H = 768f
 private const val FRAME_FRACTION = 0.72f
 
 /** Onde acaba o TV (no logo original): a linha de progresso e o texto ficam por baixo. */
-private const val TV_BOTTOM = 543f
+private const val TV_BOTTOM = 544f
 
 /** A abertura acaba aqui (em segundos): o logo fica parado, igual ao do ecrã de carregamento. */
 private const val INTRO_END = 2.2f
@@ -94,11 +95,11 @@ private fun rememberLogoImages(): LogoImages {
     return remember(bg) {
         LogoImages(
             background = bg,
-            goat = listOf(Layer(g, 424f, 179f), Layer(o, 551f, 179f), Layer(a, 678f, 179f), Layer(t, 805f, 179f)),
-            tvT = Layer(tvT, 423f, 304f),
-            tvV = Layer(tvV, 664f, 304f),
-            coreT = Layer(coreT, 423f, 304f),
-            coreV = Layer(coreV, 664f, 304f),
+            goat = listOf(Layer(g, 473f, 217f), Layer(o, 600f, 217f), Layer(a, 729f, 218f), Layer(t, 857f, 218f)),
+            tvT = Layer(tvT, 469f, 320f),
+            tvV = Layer(tvV, 667f, 320f),
+            coreT = Layer(coreT, 469f, 320f),
+            coreV = Layer(coreV, 667f, 320f),
         )
     }
 }
@@ -367,8 +368,8 @@ private fun DrawScope.drawShine(img: LogoImages, scale: Float, ox: Float, oy: Fl
  * chegar ao fim volta a entrar pelo início (desenha-se também a cópia que está a entrar). As pontas desvanecem.
  */
 private fun DrawScope.drawProgress(scale: Float, ox: Float, oy: Float, t: Float, alpha: Float = 1f) {
-    val wordLeft = 468f
-    val wordRight = 907f
+    val wordLeft = 469f
+    val wordRight = 910f
     val x0 = ox + (wordLeft + (wordRight - wordLeft) * 0.2f) * scale
     val x1 = ox + (wordRight - (wordRight - wordLeft) * 0.2f) * scale
     val y = oy + (TV_BOTTOM + 70f) * scale

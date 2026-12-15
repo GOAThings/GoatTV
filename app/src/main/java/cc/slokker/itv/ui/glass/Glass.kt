@@ -64,13 +64,19 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.lerp
+import cc.slokker.itv.ui.theme.LocalRail
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -80,7 +86,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.createBitmap
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceBorder
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -102,13 +107,73 @@ import kotlin.math.roundToInt
 @Stable
 class GlassBackdrop {
     var image by mutableStateOf<ImageBitmap?>(null)
+
+    /** O brilho (0–1) do vídeo numa grelha de [LUMA_COLS]×[LUMA_ROWS]: o véu escurece nas cenas claras. */
+    var luma by mutableStateOf<FloatArray?>(null)
+
+    /** A cor média do vídeo, para o contorno do vidro apanhar a cena. */
+    var average by mutableStateOf(Color.White)
     var videoBounds by mutableStateOf(Rect.Zero)
+
+    /** Parado de propósito (o Centre stage tapa o vídeo, que nem anda): poupa as cópias, que no Android 11 prendem ~30 ms. */
+    @Volatile var hold = false
 
     /** Opacidade do véu escuro sobre o fundo desfocado (definição "Opacidade do vidro"). */
     var opacity by mutableFloatStateOf(DEFAULT_GLASS_OPACITY)
+
+    /** Sem desfocagem (definição "glass_blur" desligada): só o véu translúcido sobre o vídeo nítido, sem cópias. */
+    var blur by mutableStateOf(false)
 }
 
 const val DEFAULT_GLASS_OPACITY = 0.6f
+
+/** O véu mínimo dos avisos: abaixo disto o texto pequeno lia-se mal; acima, acompanham a opacidade dos painéis. */
+const val NOTICE_MIN_OPACITY = 0.75f
+
+const val LUMA_COLS = 16
+const val LUMA_ROWS = 9
+
+/**
+ * O véu conforme o que está por trás: nunca passa da definição "Opacidade do vidro" ([base]), para o vídeo se ver
+ * sempre através do vidro (escurecer nas cenas claras fazia dele um bloco de cor); numa cena escura fica mais leve.
+ */
+fun adaptiveVeil(base: Float, luma: Float): Float {
+    if (base >= 0.95f) return base
+    return (base + (luma - VEIL_PIVOT) * VEIL_GAIN).coerceIn(base - 0.15f, base)
+}
+
+private const val VEIL_PIVOT = 0.35f
+private const val VEIL_GAIN = 0.5f
+
+/**
+ * A sombra por fora dos painéis grandes: uma só sombra desfocada, feita uma vez numa imagem quando o painel muda de
+ * tamanho (anéis por camadas viam-se aos degraus na TV).
+ */
+private val SHADOW_BLUR = 14.dp
+private const val SHADOW_ALPHA = 0.45f
+private val SHADOW_MIN = 120.dp
+
+/**
+ * A sombra do painel, já desfocada, numa imagem com [pad] de margem à volta. O sítio do próprio painel fica vazio: o
+ * vidro é translúcido, e uma sombra por baixo dele escurecia o painel todo.
+ */
+private fun panelShadow(panel: Path, size: Size, pad: Float, blur: Float, drop: Float): androidx.compose.ui.graphics.ImageBitmap {
+    val bitmap = Bitmap.createBitmap((size.width + 2 * pad).toInt(), (size.height + 2 * pad).toInt(), Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    val outline = panel.asAndroidPath()
+    canvas.save()
+    canvas.translate(pad, pad + drop)
+    canvas.drawPath(outline, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb((SHADOW_ALPHA * 255).toInt(), 0, 0, 0)
+        maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL)
+    })
+    canvas.restore()
+    canvas.translate(pad, pad)
+    canvas.drawPath(outline, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+    })
+    return bitmap.asImageBitmap()
+}
 
 val LocalGlassBackdrop = staticCompositionLocalOf<GlassBackdrop?> { null }
 
@@ -140,6 +205,7 @@ fun Modifier.glass(
     shape: Shape = ItvShapes.Panel,
     tint: Color? = null,
     fallbackTint: Color = Color(0xCC111522),
+    notice: Boolean = false,
 ): Modifier = composed {
     val backdrop = LocalGlassBackdrop.current
     if (tint == null && LocalPanelStyle.current == Prefs.PanelStyles.SOLID) {
@@ -170,18 +236,75 @@ fun Modifier.glass(
             val outline = shape.createOutline(size, layoutDirection, this)
             val path = Path().apply { addOutline(outline) }
             val highlight = Brush.verticalGradient(
-                0f to Color.White.copy(alpha = 0.16f),
-                0.3f to Color.White.copy(alpha = 0.04f),
+                0f to Color.White.copy(alpha = 0.2f),
+                0.25f to Color.White.copy(alpha = 0.05f),
                 1f to Color.Transparent,
             )
-            val rim = Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.16f)),
-            )
-            val stroke = Stroke(width = 1.2.dp.toPx())
+            // Um fio fino e discreto: com mais traço e mais branco o contorno parecia uma moldura na TV.
+            val stroke = Stroke(width = 1.dp.toPx())
+            // Sombra só nos painéis grandes (nos botões redondos ficava pesada).
+            val shadowPad = SHADOW_BLUR.toPx() * 2
+            val shadow = if (minOf(size.width, size.height) < SHADOW_MIN.toPx()) null else
+                panelShadow(path, size, shadowPad, SHADOW_BLUR.toPx(), drop = 3.dp.toPx())
+            // O contorno apanha a cor da cena; só se refaz quando ela muda a sério.
+            var rimColor = Color.Unspecified
+            var rim: Brush = Brush.verticalGradient(listOf(Color.White, Color.White))
+            // O vidro numa camada própria, fora do ecrã: só se volta a desenhar quando o que está por trás muda (uma
+            // cópia nova do vídeo, a opacidade, a posição). Enquanto só a lista se mexe, a GPU cola uma textura em vez
+            // de refazer o recorte, a imagem esticada com o filtro de cor, o véu e os reflexos a cada frame: com a
+            // SHIELD quente (a GPU abranda) era isso que a deixava abaixo dos 60 fps.
+            val layer = obtainGraphicsLayer().apply { compositingStrategy = CompositingStrategy.Offscreen }
+            var recorded: List<Any?>? = null
             onDrawBehind {
+                if (shadow != null) drawImage(shadow, Offset(-shadowPad, -shadowPad))
+                val image = backdrop?.image?.takeIf { backdrop.blur }
+                val video = backdrop?.videoBounds ?: Rect.Zero
+                val scene = if (image != null && !video.isEmpty) backdrop.average else Color.White
+                if (scene != rimColor) {
+                    rimColor = scene
+                    val tinted = lerp(Color.White, scene, 0.45f)
+                    rim = Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.24f), tinted.copy(alpha = 0.04f), tinted.copy(alpha = 0.12f)),
+                    )
+                }
+                // Tudo o que o desenho do vidro usa; as duas imagens do fundo alternam a cada cópia, por isso uma
+                // cópia nova muda sempre a chave.
+                val key = listOf(image, video, origin, scene, backdrop?.opacity, backdrop?.luma, backdrop?.blur, notice, size)
+                if (key != recorded) {
+                    recorded = key
+                    val brush = rim
+                    layer.record(IntSize(size.width.roundToInt(), size.height.roundToInt())) {
+                        drawGlass(path, outline, image, video, origin, highlight, brush, stroke, tint, fallbackTint, backdrop, notice)
+                    }
+                }
+                drawLayer(layer)
+            }
+        }
+        // O conteúdo vai para uma camada própria: quando o fundo desfocado muda (várias vezes por segundo)
+        // só o vidro é redesenhado, não as linhas, o texto e os logos que estão por cima.
+        .graphicsLayer()
+}
+
+/** O vidro em si (dentro da camada de [glass]): o fundo desfocado, o véu, o reflexo do topo e o contorno. */
+private fun DrawScope.drawGlass(
+    path: Path,
+    outline: Outline,
+    image: ImageBitmap?,
+    video: Rect,
+    origin: Offset,
+    highlight: Brush,
+    rim: Brush,
+    stroke: Stroke,
+    tint: Color?,
+    fallbackTint: Color,
+    backdrop: GlassBackdrop?,
+    notice: Boolean,
+) {
+    // Os avisos (atualização, rede, erros, lembretes) nunca descem dos 75%, para o texto pequeno se ler mesmo
+    // com folhagem ou céu claro por trás; com os painéis acima disso, acompanham-nos.
+    val opacity = (backdrop?.opacity ?: DEFAULT_GLASS_OPACITY).let { if (notice) maxOf(it, NOTICE_MIN_OPACITY) else it }
+
                 clipPath(path) {
-                    val image = backdrop?.image
-                    val video = backdrop?.videoBounds ?: Rect.Zero
                     if (image != null && !video.isEmpty) {
                         // Com barras (um filme em 2.4:1, ou 4:3), o painel passa para lá da imagem: o fundo desfocado
                         // estica-se até cobrir o painel todo, senão ficava às faixas (escuro, desfocado, escuro).
@@ -197,18 +320,78 @@ fun Modifier.glass(
                             filterQuality = FilterQuality.Low,
                             colorFilter = Vibrancy,
                         )
-                        drawRect(tint ?: GlassTint.copy(alpha = backdrop.opacity))
+                        val veil = tint ?: GlassTint.copy(
+                            alpha = adaptiveVeil(
+                                opacity,
+                                lumaBehind(backdrop?.luma, origin, size, left, top, right, bottom),
+                            ),
+                        )
+                        drawRect(veil)
                     } else {
-                        drawRect(fallbackTint)
+                        // Sem desfocagem (estilo TiviMate): o véu da opacidade escolhida, e o vídeo vê-se nítido por trás.
+                        drawRect(if (backdrop?.blur == false && !video.isEmpty) tint ?: GlassTint.copy(alpha = opacity) else fallbackTint)
                     }
                     drawRect(highlight)
                 }
                 drawOutline(outline, rim, style = stroke)
+}
+
+/**
+ * O brilho médio da parte do vídeo que está por trás do painel ([origin], [size]), a partir da grelha [luma]. O vídeo
+ * (esticado até [left]…[bottom], como o fundo) ocupa a grelha toda. Sem grelha, um valor do meio.
+ */
+private fun lumaBehind(luma: FloatArray?, origin: Offset, size: Size, left: Float, top: Float, right: Float, bottom: Float): Float {
+    if (luma == null || luma.size != LUMA_COLS * LUMA_ROWS || right <= left || bottom <= top) return 0.35f
+    fun col(x: Float) = ((x - left) / (right - left) * LUMA_COLS).toInt().coerceIn(0, LUMA_COLS - 1)
+    fun row(y: Float) = ((y - top) / (bottom - top) * LUMA_ROWS).toInt().coerceIn(0, LUMA_ROWS - 1)
+    val c0 = col(origin.x)
+    val c1 = col(origin.x + size.width - 1)
+    val r0 = row(origin.y)
+    val r1 = row(origin.y + size.height - 1)
+    var sum = 0f
+    for (r in r0..r1) for (c in c0..c1) sum += luma[r * LUMA_COLS + c]
+    return sum / ((r1 - r0 + 1) * (c1 - c0 + 1))
+}
+
+/**
+ * Mede [pixels] (w×h, já desfocados) numa grelha de [LUMA_COLS]×[LUMA_ROWS] de brilhos, escrita em [out], e devolve a
+ * cor média. Sem alocações (corre a cada cópia do vídeo).
+ */
+fun measureBackdrop(pixels: IntArray, w: Int, h: Int, out: FloatArray): Color {
+    var tr = 0L
+    var tg = 0L
+    var tb = 0L
+    for (gr in 0 until LUMA_ROWS) for (gc in 0 until LUMA_COLS) {
+        val x0 = gc * w / LUMA_COLS
+        val x1 = (gc + 1) * w / LUMA_COLS
+        val y0 = gr * h / LUMA_ROWS
+        val y1 = (gr + 1) * h / LUMA_ROWS
+        var r = 0L
+        var g = 0L
+        var b = 0L
+        // Um pixel em cada dois chega (a imagem já está desfocada).
+        var n = 0
+        var y = y0
+        while (y < y1) {
+            var x = x0
+            while (x < x1) {
+                val p = pixels[y * w + x]
+                r += (p shr 16) and 0xFF
+                g += (p shr 8) and 0xFF
+                b += p and 0xFF
+                n++
+                x += 2
             }
+            y += 2
         }
-        // O conteúdo vai para uma camada própria: quando o fundo desfocado muda (várias vezes por segundo)
-        // só o vidro é redesenhado, não as linhas, o texto e os logos que estão por cima.
-        .graphicsLayer()
+        if (n == 0) n = 1
+        out[gr * LUMA_COLS + gc] = (0.2126f * r + 0.7152f * g + 0.0722f * b) / (n * 255f)
+        tr += r / n
+        tg += g / n
+        tb += b / n
+    }
+    val cells = LUMA_COLS * LUMA_ROWS * 255f
+    return Color(tr / cells, tg / cells, tb / cells)
 }
 
 /** O vaivém das manchas da aurora (ida ou volta) e o passo entre posições. */
@@ -300,22 +483,65 @@ private val PROGRESS_HEIGHT = 2.dp
 private val OUTLINE_WIDTH = 2.dp
 
 /**
- * O destaque de uma lista com [GlassRow] `slidingFocus`: o mesmo contorno e véu do `outlineFocus`, desenhados uma vez
- * pela lista em [top], com a altura [height] da linha com foco. Como só ele se mexe, desliza de linha em linha em vez
- * de acender e apagar em cada uma.
+ * O destaque de uma lista com [GlassRow] `slidingFocus`, desenhado uma vez pela lista em [top], com a altura [height]
+ * da linha com foco. Como só ele se mexe, desliza de linha em linha em vez de acender e apagar em cada uma.
+ * With a [rail] colour it is the light rail; without, the old outline and veil (the veil under the rows, the outline
+ * over them, so the selected row's background doesn't cover it).
  */
-/** O véu fica por baixo das linhas e o contorno por cima, para não ser tapado pelo fundo da linha selecionada. */
-fun ContentDrawScope.drawSlidingFocus(top: Float, height: Float, brush: Brush, alpha: Float = 1f) {
+fun ContentDrawScope.drawSlidingFocus(top: Float, height: Float, brush: Brush, rail: Color?, alpha: Float = 1f) {
     if (height <= 0f || alpha <= 0f) { drawContent(); return }
     val outline = ItvShapes.Row.createOutline(Size(size.width, height), layoutDirection, this)
+    if (rail != null) {
+        translate(top = top) { drawRail(outline, rail, size.width, height, alpha) }
+        drawContent()
+        return
+    }
     translate(top = top) { drawOutline(outline, Color.White.copy(alpha = OUTLINE_VEIL * alpha)) }
     drawContent()
     translate(top = top) { drawOutline(outline, brush, alpha = alpha, style = Stroke(OUTLINE_WIDTH.toPx() * 2)) }
+}
+
+/**
+ * Light rail: no box, a soft band of [color] fading to the right and a short glowing bar at the left edge, in a row of
+ * [width] x [height] whose shape is [outline]. Two flat shapes and a gradient behind the text: the cheapest selector to
+ * move every frame (60 fps on the SHIELD).
+ */
+fun DrawScope.drawRail(outline: Outline, color: Color, width: Float, height: Float, alpha: Float = 1f) {
+    val band = Brush.horizontalGradient(
+        0f to color.copy(alpha = 0.42f),
+        0.45f to color.copy(alpha = 0.14f),
+        0.85f to Color.Transparent,
+        endX = width,
+    )
+    val barWidth = 3.dp.toPx()
+    val barHeight = height * 0.56f
+    val glow = 3.dp.toPx()
+    drawOutline(outline, band, alpha = alpha)
+    drawRoundRect(
+        color.copy(alpha = 0.35f * alpha),
+        topLeft = Offset(0f, (height - barHeight) / 2 - glow),
+        size = Size(barWidth + glow * 2, barHeight + glow * 2),
+        cornerRadius = CornerRadius(barWidth + glow),
+    )
+    drawRoundRect(
+        lerp(color, Color.White, 0.25f).copy(alpha = alpha),
+        topLeft = Offset(0f, (height - barHeight) / 2),
+        size = Size(barWidth * 2, barHeight),
+        cornerRadius = CornerRadius(barWidth),
+    )
 }
 private const val OUTLINE_VEIL = 0.12f
 
 /** Transição do destaque de foco nas linhas. */
 private const val FOCUS_FADE_MS = 150
+
+/** Como se marca a linha [GlassRow] `selected` (ex.: o grupo do canal a dar). */
+enum class RowMark {
+    /** Um fundo branco suave. */
+    Plate,
+    /** Um traço branco curto à esquerda, no sítio da barra do seletor; some quando o seletor chega. */
+    Tick,
+}
 
 /**
  * Linha de lista (canais, grupos, definições). Com foco: plataforma clara.
@@ -348,6 +574,8 @@ fun GlassRow(
     growOnFocus: Boolean = true,
     /** Com foco, um fundo desta cor em vez da placa branca, e o texto fica claro (estilo Sombra). */
     focusFill: Color? = null,
+    /** Como se marca a linha [selected]. */
+    mark: RowMark = RowMark.Plate,
     title: String,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -359,13 +587,15 @@ fun GlassRow(
     val fade = animateFloatAsState(if (focused && enabled) 1f else 0f, tween(FOCUS_FADE_MS), label = "row")
     // No estilo Sombra suave, a placa branca passa a ser o fundo claro (as linhas avulsas, como nas listas).
     val fill = focusFill ?: ShadowFocusFill.takeIf { LocalPanelStyle.current == Prefs.PanelStyles.SHADOW }
-    val dark by remember(outlineFocus, slidingFocus, fill) { derivedStateOf { !outlineFocus && !slidingFocus && fill == null && fade.value > 0.5f } }
+    // The light rail (Settings → Appearance → Selector) replaces both the outline and the white plate of every row.
+    val rail = LocalRail.current.takeIf { focusFill == null }
+    val dark by remember(outlineFocus, slidingFocus, fill, rail) { derivedStateOf { rail == null && !outlineFocus && !slidingFocus && fill == null && fade.value > 0.5f } }
     // Com o contorno no foco, o item atual não leva fundo (parecia um segundo foco, apagado); marca-o quem chama
     // (ex.: o ponto azul e o "A ver agora" na lista de canais).
     // Com o destaque a deslizar, a linha com foco larga o seu fundo (a placa da lista fica por cima dele).
     // No Modo TV Pro cada linha é um cartão cinzento.
     val card = if (LocalPanelStyle.current == Prefs.PanelStyles.SOLID) SolidRow else Color.Transparent
-    val rest = if (selected && !outlineFocus && !(slidingFocus && focused)) Color.White.copy(alpha = 0.16f) else card
+    val rest = if (selected && mark == RowMark.Plate && !outlineFocus && !(slidingFocus && focused)) Color.White.copy(alpha = 0.16f) else card
     val content = if (dark) Color.Black else ItvColors.Text
     val shape = ItvShapes.Row
     val outlineBrush = LocalOutlineBrush.current
@@ -373,7 +603,7 @@ fun GlassRow(
         onClick = onClick,
         onLongClick = onLongClick,
         enabled = enabled,
-        modifier = modifier.drawnScale(if (focused && growOnFocus && !slidingFocus) 1.02f else 1f).fillMaxWidth().onFocusChanged { focused = it.hasFocus },
+        modifier = modifier.drawnScale(if (focused && growOnFocus && !slidingFocus && rail == null) 1.02f else 1f).fillMaxWidth().onFocusChanged { focused = it.hasFocus },
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = rest,
@@ -391,9 +621,23 @@ fun GlassRow(
         Row(
             Modifier
                 .drawBehind {
+                    if (selected && mark == RowMark.Tick) {
+                        val t = 1f - fade.value
+                        if (t > 0f) {
+                            val h = 20.dp.toPx()
+                            drawRoundRect(
+                                Color.White.copy(alpha = 0.55f * t),
+                                Offset(0f, (size.height - h) / 2),
+                                Size(3.dp.toPx(), h),
+                                CornerRadius(1.5f.dp.toPx()),
+                            )
+                        }
+                    }
                     if (slidingFocus) return@drawBehind
                     val a = fade.value.takeIf { it > 0f } ?: return@drawBehind
-                    if (outlineFocus) {
+                    if (rail != null) {
+                        drawRail(shape.createOutline(size, layoutDirection, this), rail, size.width, size.height, a)
+                    } else if (outlineFocus) {
                         val outline = shape.createOutline(size, layoutDirection, this)
                         drawOutline(outline, Color.White.copy(alpha = OUTLINE_VEIL * a))
                         drawOutline(outline, outlineBrush, alpha = a, style = Stroke(OUTLINE_WIDTH.toPx() * 2))

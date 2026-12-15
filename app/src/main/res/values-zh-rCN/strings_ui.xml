@@ -384,6 +384,10 @@
     <string name="channel_numbers">频道编号</string>
     <string name="channel_logos">频道台标</string>
     <string name="outline_color">选择框颜色</string>
+    <string name="selector_style">选择框</string>
+    <string name="selector_rail">光条</string>
+    <string name="selector_outline">边框</string>
+    <string name="color_default">默认</string>
     <string name="panel_style">主题</string>
     <string name="panel_style_shadow">阴影</string>
     <string name="panel_style_shadow_white">白色选择框</string>
@@ -559,6 +563,9 @@
     <string name="accent_name_5">白色</string>
     <string name="accent_name_6">GoatTV（蓝色）</string>
     <string name="glass_opacity">玻璃不透明度</string>
+    <string name="glass_style">玻璃</string>
+    <string name="glass_frosted">磨砂</string>
+    <string name="glass_clear">透明</string>
     <string name="manage_groups">分组</string>
     <string name="manage_groups_sub">隐藏和排序</string>
     <string name="visible_groups">在列表中显示</string>

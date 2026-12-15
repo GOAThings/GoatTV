@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.width
 import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.i18n.LocalStrings
 import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import cc.slokker.itv.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,35 +72,17 @@ import cc.slokker.itv.data.at
 import cc.slokker.itv.data.after
 
 /**
- * Logo da app, como no banner: "TV" grande no gradiente da marca e "GOAT" por cima, mais pequeno,
- * com as letras espalhadas do início do T ao fim do V. [size] é a escala (≈ tamanho do texto de antes).
+ * Logo da app: o logótipo da marca (o do banner e dos ícones, "GOAT" sobre "TV" no gradiente, com o topo de vidro),
+ * feito a partir de mockups/goattv-banner/brand-b.html. [size] é a escala (≈ tamanho do texto de antes).
  */
 @Composable
 fun Logo(modifier: Modifier = Modifier, size: Int = 32) {
-    val tvStyle = TextStyle(brush = ItvColors.Accent, fontSize = (size * 1.6f).sp, fontWeight = FontWeight.Bold)
-    val goatStyle = TextStyle(color = Color.White, fontSize = (size * 0.42f).sp, fontWeight = FontWeight.SemiBold)
-    Layout(
-        modifier = modifier,
-        content = {
-            Text("TV", style = tvStyle)
-            "GOAT".forEach { Text(it.toString(), style = goatStyle) }
-        },
-    ) { measurables, _ ->
-        val tv = measurables[0].measure(Constraints())
-        val letters = measurables.drop(1).map { it.measure(Constraints()) }
-        // O texto tem folga em cima (a altura da linha): o "GOAT" encosta um pouco ao "TV".
-        val overlap = (size * 0.32f).dp.roundToPx()
-        val goatHeight = letters.maxOf { it.height }
-        val space = (tv.width - letters.sumOf { it.width }) / (letters.size - 1)
-        layout(tv.width, goatHeight + tv.height - overlap) {
-            var x = 0
-            letters.forEach {
-                it.place(x, 0)
-                x += it.width + space
-            }
-            tv.place(0, goatHeight - overlap)
-        }
-    }
+    Image(
+        painterResource(R.drawable.goattv_wordmark),
+        contentDescription = "GOAT TV",
+        modifier = modifier.height((size * 1.65f).dp),
+        contentScale = androidx.compose.ui.layout.ContentScale.FillHeight,
+    )
 }
 
 /**
@@ -317,7 +301,7 @@ fun Toast(message: String?, onDismiss: (String) -> Unit, modifier: Modifier = Mo
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier
                 .widthIn(max = 720.dp)
-                .glass(ItvShapes.Card)
+                .glass(ItvShapes.Card, notice = true)
                 .padding(horizontal = 28.dp, vertical = 14.dp),
         )
     }

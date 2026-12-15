@@ -244,6 +244,7 @@ class MainActivity : AppCompatActivity() {
 private fun ItvRoot(vm: AppViewModel = viewModel()) {
     val screen by vm.screen.collectAsStateWithLifecycle()
     val toast by vm.toast.collectAsStateWithLifecycle()
+    val sourceNotice by vm.sourceNotice.collectAsStateWithLifecycle()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val strings by vm.strings.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
@@ -275,6 +276,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         LocalStrings provides strings,
         LocalAccent provides Accent.byId(prefs.accent),
         LocalOutlineBrush provides outlineBrush(prefs.outlineColor, Accent.byId(prefs.accent)),
+        cc.slokker.itv.ui.theme.LocalRail provides cc.slokker.itv.ui.theme.railFor(prefs),
         // O Modo TV Pro segue o tema escolhido, como as listas normais.
         cc.slokker.itv.ui.theme.LocalPanelStyle provides prefs.panelLook,
         LocalDensity provides scaled,
@@ -400,7 +402,8 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         if (phone) MobileUpdateSheet(vm, Modifier.fillMaxSize())
         // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
         if (phone) cc.slokker.itv.ui.mobile.MobileFavoritePicker(vm) else cc.slokker.itv.ui.player.FavoritePickerDialog(vm)
-        Toast(toast, vm::clearToast, Modifier.align(Alignment.TopCenter))
+        // Na TV, "a dar da reserva" aparece no canto do player (SourceNotice); no telemóvel, como os outros avisos.
+        Toast(toast ?: sourceNotice?.takeIf { phone }, { vm.clearToast(it); vm.clearSourceNotice(it) }, Modifier.align(Alignment.TopCenter))
     }
     }
 }

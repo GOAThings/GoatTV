@@ -17,6 +17,7 @@ struct GoatTVApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .font(.goat(.body))
                 .environment(model)
                 .preferredColorScheme(.dark)
                 .onAppear {

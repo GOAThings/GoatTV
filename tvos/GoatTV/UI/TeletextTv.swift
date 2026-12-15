@@ -41,7 +41,7 @@ struct TeletextTv: View {
                         ForEach(0..<4, id: \.self) { k in
                             let link = frame.links[k]
                             Text(link > 0 ? "\(link)" : "   ")
-                                .font(.system(size: 20, weight: .bold).monospacedDigit())
+                                .font(.goat(size: 20, weight: .bold).monospacedDigit())
                                 .foregroundStyle(k == 2 ? Color.black : Color.white)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
@@ -71,7 +71,7 @@ struct TeletextTv: View {
 
     private func chip(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 22))
+            .font(.goat(size: 22))
             .foregroundStyle(.white)
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
@@ -108,7 +108,7 @@ struct TeletextTv: View {
         default: ""
         }
         return Text(label)
-            .font(.system(size: 26, weight: .bold))
+            .font(.goat(size: 26, weight: .bold))
             .foregroundStyle(.white)
             .frame(width: 60, height: 60)
             .background(fill, in: RoundedRectangle(cornerRadius: 10))

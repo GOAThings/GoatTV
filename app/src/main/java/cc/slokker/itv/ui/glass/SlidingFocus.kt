@@ -29,9 +29,36 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.theme.LocalOutlineBrush
+import cc.slokker.itv.ui.theme.LocalRail
 import cc.slokker.itv.ui.theme.LocalPanelStyle
 import cc.slokker.itv.data.Prefs
+import android.os.SystemClock
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+
+/**
+ * Se há alguma coisa a mexer nos painéis (o destaque a deslizar, uma lista a rolar). O fundo do vidro só copia o vídeo
+ * com tudo parado: cada cópia prende a thread de desenho da app (10–80 ms na SHIELD) e, a meio de um deslizar, via-se.
+ */
+object PanelMotion {
+    private val active = AtomicInteger()
+    @Volatile private var settledAt = 0L
+
+    /** Corre [block] a contar como movimento. */
+    suspend fun <T> track(block: suspend () -> T): T {
+        active.incrementAndGet()
+        try {
+            return block()
+        } finally {
+            if (active.decrementAndGet() == 0) settledAt = SystemClock.uptimeMillis()
+        }
+    }
+
+    /** Nada mexe há pelo menos [ms]. */
+    fun quietFor(ms: Long) = active.get() == 0 && SystemClock.uptimeMillis() - settledAt >= ms
+}
 
 /**
  * Estado das listas dos painéis, com as linhas de baixo e de cima preparadas antes de aparecerem: sem isto, cada
@@ -51,6 +78,8 @@ fun Modifier.slidingFocus(state: LazyListState, plate: Boolean = false, fill: Co
     val height = remember { Animatable(0f) }
     var focused by remember { mutableStateOf(false) }
     val brush = LocalOutlineBrush.current
+    // With the light rail, the groups list drops its white plate too: one selector everywhere.
+    val rail = LocalRail.current
     // Estilo Sombra suave: as listas que não escolhem (ex.: Definições) também levam o fundo claro em vez do contorno.
     val fill = fill ?: ShadowFocusFill.takeIf { !plate && LocalPanelStyle.current == Prefs.PanelStyles.SHADOW }
     LaunchedEffect(state) {
@@ -68,12 +97,16 @@ fun Modifier.slidingFocus(state: LazyListState, plate: Boolean = false, fill: Co
                 height.snapTo(h)
                 shown = true
             } else {
-                launch { top.animateTo(t, HighlightSpring) }
-                launch { height.animateTo(h, HighlightSpring) }
+                launch { PanelMotion.track { top.animateTo(t, HighlightSpring) } }
+                launch { PanelMotion.track { height.animateTo(h, HighlightSpring) } }
             }
         }
     }
-    if (plate) {
+    // A lista a rolar também conta como movimento (o fundo do vidro espera que pare, ver [PanelMotion]).
+    LaunchedEffect(state) {
+        snapshotFlow { state.isScrollInProgress }.collectLatest { if (it) PanelMotion.track { awaitCancellation() } }
+    }
+    if (plate && rail == null) {
         // [plate]: a placa branca de sempre, mas a deslizar. Pinta-se por cima em "diferença" numa camada à parte:
         // o texto branco fica escuro onde a placa está (mesmo a meio do caminho) e o resto fica branco.
         return onFocusChanged { focused = it.hasFocus }
@@ -98,7 +131,7 @@ fun Modifier.slidingFocus(state: LazyListState, plate: Boolean = false, fill: Co
     }
     return onFocusChanged { focused = it.hasFocus }
         .clipToBounds()
-        .drawWithContent { if (focused) drawSlidingFocus(top.value, height.value, brush) else drawContent() }
+        .drawWithContent { if (focused) drawSlidingFocus(top.value, height.value, brush, rail) else drawContent() }
 }
 
 /** O destaque que desliza: rápido o bastante para acompanhar o comando carregado, sem ressaltar. */

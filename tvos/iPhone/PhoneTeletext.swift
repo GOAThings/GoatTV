@@ -20,14 +20,14 @@ struct PhoneTeletextSheet: View {
                     Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
                         .frame(width: 36, height: 36).background(Color.white.opacity(0.12), in: Circle())
                 }
-                Text(s.r("teletext")).font(.headline).foregroundStyle(.white)
+                Text(s.r("teletext")).font(.goat(.headline)).foregroundStyle(.white)
                 Spacer()
-                Text(s.r("teletext_page")).font(.subheadline).foregroundStyle(.white.opacity(0.7))
+                Text(s.r("teletext_page")).font(.goat(.subheadline)).foregroundStyle(.white.opacity(0.7))
                 TextField("\(tt.page)", text: $field)
                     .keyboardType(.numberPad)
                     .focused($typing)
                     .multilineTextAlignment(.center)
-                    .font(.system(size: 18, weight: .bold).monospacedDigit())
+                    .font(.goat(size: 18, weight: .bold).monospacedDigit())
                     .foregroundStyle(.white)
                     .frame(width: 64)
                     .padding(.vertical, 6)
@@ -56,12 +56,12 @@ struct PhoneTeletextSheet: View {
 
             HStack(spacing: 10) {
                 arrow("chevron.left") { tt.step(-1) }
-                Text("\(tt.page)").font(.system(size: 17, weight: .bold).monospacedDigit()).foregroundStyle(.white)
+                Text("\(tt.page)").font(.goat(size: 17, weight: .bold).monospacedDigit()).foregroundStyle(.white)
                 arrow("chevron.right") { tt.step(1) }
                 Spacer()
                 if let frame, frame.subpages > 1 {
                     arrow("chevron.backward.circle") { tt.sub(-1) }
-                    Text("\(frame.subpage + 1)/\(frame.subpages)").font(.system(size: 15).monospacedDigit()).foregroundStyle(.white)
+                    Text("\(frame.subpage + 1)/\(frame.subpages)").font(.goat(size: 15).monospacedDigit()).foregroundStyle(.white)
                     arrow("chevron.forward.circle") { tt.sub(1) }
                 }
             }
@@ -72,7 +72,7 @@ struct PhoneTeletextSheet: View {
                     let link = frame?.links[k] ?? -1
                     Button { tt.colour(k) } label: {
                         Text(link > 0 ? "\(link)" : " ")
-                            .font(.system(size: 14, weight: .bold).monospacedDigit())
+                            .font(.goat(size: 14, weight: .bold).monospacedDigit())
                             .foregroundStyle(k == 2 ? Color.black : Color.white)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)

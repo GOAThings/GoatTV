@@ -199,6 +199,8 @@ final class PhoneChannels {
             await channels(link)
         } else if method == "GET", path == "/now" {
             await now(link)
+        } else if method == "GET", path == "/guide" {
+            await guide(link)
         } else if method == "GET", path.hasPrefix("/logo/") {
             await logo(link, PhoneChannelList.decodeKey(String(path.dropFirst("/logo/".count))))
         } else if method == "POST", path.hasPrefix("/play/") {
@@ -281,6 +283,16 @@ final class PhoneChannels {
             await reply(link, "503 Service Unavailable", text: "sem lista")
             return
         }
+        await reply(link, "200 OK", type: "application/json; charset=utf-8", body: body)
+    }
+
+    private func guide(_ link: PhoneLink) async {
+        guard let items = model?.phoneGuideItems() else {
+            await reply(link, "503 Service Unavailable", text: "sem lista")
+            return
+        }
+        let at = Int64(Date().timeIntervalSince1970 * 1000)
+        let body = await Task.detached(priority: .userInitiated) { PhoneChannelList.guideJSON(at: at, items: items) }.value
         await reply(link, "200 OK", type: "application/json; charset=utf-8", body: body)
     }
 

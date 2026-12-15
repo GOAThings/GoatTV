@@ -52,7 +52,7 @@ struct GoatLogoView: View {
                 if let message, !message.isEmpty, !intro {
                     let scale = geo.size.width * frameFraction / frameW
                     Text(message)
-                        .font(.system(size: messageSize, weight: .medium))
+                        .font(.goat(size: messageSize, weight: .medium))
                         .foregroundStyle(Theme.textDim)
                         .multilineTextAlignment(.center)
                         .lineLimit(2)

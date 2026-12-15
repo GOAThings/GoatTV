@@ -30,11 +30,11 @@ struct ReconnectIsland: View {
                         .fixedSize()
                 }
             }
-            .font(.system(size: 12, weight: .bold))
+            .font(.goat(size: 12, weight: .bold))
             .foregroundStyle(Theme.text)
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(label ?? model.strings.r("reconnecting"))
-                .font(.system(size: 12, weight: .bold))
+                .font(.goat(size: 12, weight: .bold))
                 .foregroundStyle(Theme.warning)
                 .lineLimit(1)
                 .fixedSize()
@@ -129,11 +129,11 @@ struct PhoneUpdateSheet: View {
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(s.r("update_ready_label").uppercased(with: s.locale))
-                        .font(.system(size: 12, weight: .bold))
+                        .font(.goat(size: 12, weight: .bold))
                         .tracking(1.2)
                         .foregroundStyle(Theme.textDim)
                     Text(s.r("update_whats_new", notice.version))
-                        .font(.system(size: 21, weight: .heavy).monospacedDigit())
+                        .font(.goat(size: 21, weight: .heavy).monospacedDigit())
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -146,7 +146,7 @@ struct PhoneUpdateSheet: View {
                         HStack(alignment: .top, spacing: 12) {
                             Circle().fill(accent).frame(width: 6, height: 6).padding(.top, 7)
                             Text(line)
-                                .font(.system(size: 14))
+                                .font(.goat(size: 14))
                                 .foregroundStyle(Theme.text.opacity(0.85))
                                 .lineLimit(2)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -166,7 +166,7 @@ struct PhoneUpdateSheet: View {
                 }
             } label: {
                 Text(downloading ? s.t("Downloading…", "A descarregar…") : s.r("update_now"))
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.goat(size: 15, weight: .bold))
                     .foregroundStyle(.black)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
@@ -179,7 +179,7 @@ struct PhoneUpdateSheet: View {
             if !downloading {
                 Button(action: dismiss) {
                     Text(s.r("update_later"))
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.goat(size: 14, weight: .semibold))
                         .foregroundStyle(Theme.textDim)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)

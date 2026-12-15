@@ -104,25 +104,25 @@ struct CatchupBar: View {
         VStack(alignment: .leading, spacing: 22) {
             HStack(spacing: 22) {
                 Text(badge)
-                    .font(.system(size: 21, weight: .heavy))
+                    .font(.goat(size: 21, weight: .heavy))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 5)
                     .background(RoundedRectangle(cornerRadius: 8).fill(Theme.accent(model.prefs.accent)))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(catchup.title).font(.system(size: 36, weight: .semibold)).lineLimit(1)
+                    Text(catchup.title).font(.goat(size: 36, weight: .semibold)).lineLimit(1)
                     Text("\(catchup.channel.name) · \(hhmm(Date(timeIntervalSince1970: Double(catchup.startMs) / 1000))) – \(hhmm(Date(timeIntervalSince1970: Double(catchup.endMs) / 1000)))")
                         .font(Fonts.rowSubtitle).foregroundStyle(Theme.textDim)
                 }
                 Spacer()
-                if model.player.speed != 1 { Text(speedLabel(model.player.speed)).font(.system(size: 30, weight: .semibold).monospacedDigit()) }
+                if model.player.speed != 1 { Text(speedLabel(model.player.speed)).font(.goat(size: 30, weight: .semibold).monospacedDigit()) }
                 if paused { Image(systemName: "pause.fill").font(.system(size: 40)) }
             }
             HStack(spacing: 22) {
-                Text(Self.duration(shown)).font(.system(size: 25, weight: .medium).monospacedDigit())
+                Text(Self.duration(shown)).font(.goat(size: 25, weight: .medium).monospacedDigit())
                     .foregroundStyle(pendingSeekMs != nil ? Theme.sky : Theme.text)
                 ProgressLine(value: min(1, max(0, Double(shown) / Double(max(1, catchup.durationMs)))), height: 6)
-                Text(Self.duration(catchup.durationMs)).font(.system(size: 25).monospacedDigit()).foregroundStyle(Theme.textDim)
+                Text(Self.duration(catchup.durationMs)).font(.goat(size: 25).monospacedDigit()).foregroundStyle(Theme.textDim)
             }
             HStack(spacing: 40) {
                 KeyHint(key: "← →", label: s.t("1 minute", "1 minuto"))
@@ -165,26 +165,26 @@ struct TimeshiftBar: View {
         VStack(alignment: .leading, spacing: 22) {
             HStack(spacing: 22) {
                 Text(live ? s.r("player_live").uppercased() : behindLabel(behind))
-                    .font(.system(size: 21, weight: .heavy).monospacedDigit())
+                    .font(.goat(size: 21, weight: .heavy).monospacedDigit())
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 5)
                     .background(RoundedRectangle(cornerRadius: 8).fill(Theme.accent(model.prefs.accent)))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(channel).font(.system(size: 36, weight: .semibold)).lineLimit(1)
+                    Text(channel).font(.goat(size: 36, weight: .semibold)).lineLimit(1)
                     Text(s.r("timeshift_saved", "\(max(1, (windowMs + 59_999) / 60_000))"))
                         .font(Fonts.rowSubtitle).foregroundStyle(Theme.textDim)
                 }
                 Spacer()
-                if model.player.speed != 1 { Text(speedLabel(model.player.speed)).font(.system(size: 30, weight: .semibold).monospacedDigit()) }
+                if model.player.speed != 1 { Text(speedLabel(model.player.speed)).font(.goat(size: 30, weight: .semibold).monospacedDigit()) }
                 if paused { Image(systemName: "pause.fill").font(.system(size: 40)) }
             }
             HStack(spacing: 22) {
                 // A hora a que passou o que se vê, e a de agora (o direto).
-                Text(hhmm(now.addingTimeInterval(-Double(behind) / 1000))).font(.system(size: 25, weight: .medium).monospacedDigit())
+                Text(hhmm(now.addingTimeInterval(-Double(behind) / 1000))).font(.goat(size: 25, weight: .medium).monospacedDigit())
                     .foregroundStyle(pendingBehindMs != nil ? Theme.sky : Theme.text)
                 ProgressLine(value: windowMs <= 0 ? 1 : min(1, max(0, 1 - Double(behind) / Double(windowMs))), height: 6)
-                Text(hhmm(now)).font(.system(size: 25).monospacedDigit()).foregroundStyle(Theme.textDim)
+                Text(hhmm(now)).font(.goat(size: 25).monospacedDigit()).foregroundStyle(Theme.textDim)
             }
             HStack(spacing: 40) {
                 KeyHint(key: "← →", label: s.r("timeshift_seek"))
@@ -210,7 +210,7 @@ struct CatchupPill: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: paused ? "pause.fill" : "clock.arrow.circlepath").font(.system(size: 24))
-            Text(label).font(.system(size: 22, weight: .bold).monospacedDigit())
+            Text(label).font(.goat(size: 22, weight: .bold).monospacedDigit())
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 12)
@@ -245,7 +245,7 @@ struct ReminderCard: View {
                     .background(Circle().fill(Theme.accent(model.prefs.accent)))
                 VStack(alignment: .leading, spacing: 6) {
                     Text(s.t("Starting now", "Vai começar")).font(Fonts.rowSubtitle).foregroundStyle(Theme.textDim)
-                    Text(reminder.title).font(.system(size: 36, weight: .semibold)).lineLimit(2)
+                    Text(reminder.title).font(.goat(size: 36, weight: .semibold)).lineLimit(2)
                     Text("\(hhmm(Date(timeIntervalSince1970: Double(reminder.startMs) / 1000))) · \(reminder.channelName)")
                         .font(Fonts.rowSubtitle).foregroundStyle(Theme.textDim)
                     if let left {
@@ -260,7 +260,7 @@ struct ReminderCard: View {
         }
         .padding(44)
         .frame(maxWidth: 1040, alignment: .leading)
-        .glass(radius: 34)
+        .glass(radius: 34, notice: true)
         .focusSection()
         .onExitCommand(perform: onDismiss)
         .task {
@@ -334,12 +334,12 @@ struct SleepWarning: View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(spacing: 18) {
                 Image(systemName: "moon.zzz.fill").font(.system(size: 40))
-                Text(s.t("Turning off in %@ s", "Vai desligar daqui a %@ s", "\(seconds)")).font(.system(size: 36, weight: .semibold))
+                Text(s.t("Turning off in %@ s", "Vai desligar daqui a %@ s", "\(seconds)")).font(.goat(size: 36, weight: .semibold))
             }
             KeyHint(key: "OK", label: s.t("Keep watching", "Continuar a ver"))
         }
         .padding(44)
-        .glass(radius: 34)
+        .glass(radius: 34, notice: true)
     }
 }
 

@@ -384,6 +384,10 @@
     <string name="channel_numbers">Numéros des chaînes</string>
     <string name="channel_logos">Logos des chaînes</string>
     <string name="outline_color">Couleur du sélecteur</string>
+    <string name="selector_style">Sélecteur</string>
+    <string name="selector_rail">Barre lumineuse</string>
+    <string name="selector_outline">Contour</string>
+    <string name="color_default">Par défaut</string>
     <string name="panel_style">Thème</string>
     <string name="panel_style_shadow">Ombre</string>
     <string name="panel_style_shadow_white">Sélecteur blanc</string>
@@ -559,6 +563,9 @@
     <string name="accent_name_5">Blanc</string>
     <string name="accent_name_6">GoatTV (bleu)</string>
     <string name="glass_opacity">Opacité du verre</string>
+    <string name="glass_style">Verre</string>
+    <string name="glass_frosted">Dépoli</string>
+    <string name="glass_clear">Transparent</string>
     <string name="manage_groups">Groupes</string>
     <string name="manage_groups_sub">Masquer et réorganiser</string>
     <string name="visible_groups">Afficher dans la liste</string>

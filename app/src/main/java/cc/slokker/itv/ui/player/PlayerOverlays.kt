@@ -559,15 +559,3 @@ private fun SpinnerRing(modifier: Modifier = Modifier, color: Color = Color.Whit
     }
 }
 
-/** Erro de reprodução ao centro: o que foi, porquê, como resolver e as teclas que ajudam. */
-@Composable
-internal fun ErrorCard(info: ErrorInfo, status: String?, modifier: Modifier = Modifier) {
-    val s = LocalStrings.current
-    ErrorPanel(info, modifier, status) {
-        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            KeyHint("OK", s.retry)
-            KeyHint("↑ ↓", s.changeChannel)
-            KeyHint("←", s.channelListHint)
-        }
-    }
-}

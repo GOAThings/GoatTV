@@ -65,7 +65,7 @@ struct PhoneRoot: View {
             }
             if let toast = model.toast {
                 VStack {
-                    Text(toast).font(.subheadline).padding(.horizontal, 18).padding(.vertical, 10)
+                    Text(toast).font(.goat(.subheadline)).padding(.horizontal, 18).padding(.vertical, 10)
                         .background(.ultraThinMaterial, in: Capsule())
                     Spacer()
                 }
@@ -107,8 +107,8 @@ private struct PhoneWelcome: View {
                         .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: 6))
                         .padding(.bottom, 6)
                 }
-                Text(title).font(.headline).foregroundStyle(Theme.text)
-                Text(body).font(.subheadline).foregroundStyle(Theme.textDim).multilineTextAlignment(.leading)
+                Text(title).font(.goat(.headline)).foregroundStyle(Theme.text)
+                Text(body).font(.goat(.subheadline)).foregroundStyle(Theme.textDim).multilineTextAlignment(.leading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)
@@ -130,7 +130,7 @@ private struct PhoneActivation: View {
             VStack(spacing: 8) {
                 Text(s.t("Connect your GOAT account", "Liga a tua conta GOAT")).font(.title2.bold()).multilineTextAlignment(.center)
                 Text(s.t("Your playlists, favourites and settings, on every device.", "As tuas listas, favoritos e definições, em todos os dispositivos."))
-                    .font(.subheadline).foregroundStyle(Theme.textDim).multilineTextAlignment(.center)
+                    .font(.goat(.subheadline)).foregroundStyle(Theme.textDim).multilineTextAlignment(.center)
             }
             Button {
                 guard let code = a.code else { return }
@@ -139,11 +139,11 @@ private struct PhoneActivation: View {
             } label: {
                 VStack(spacing: 8) {
                     Text(a.code ?? "······")
-                        .font(.system(size: 42, weight: .bold, design: .monospaced))
+                        .font(.goat(size: 42, weight: .bold, design: .monospaced))
                         .minimumScaleFactor(0.6).lineLimit(1)
                         .foregroundStyle(Theme.accent)
                     Label(copied ? s.t("Copied", "Copiado") : s.t("Copy code", "Copiar código"), systemImage: copied ? "checkmark" : "doc.on.doc")
-                        .font(.footnote).foregroundStyle(Theme.textFaint)
+                        .font(.goat(.footnote)).foregroundStyle(Theme.textFaint)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 20)
@@ -165,11 +165,11 @@ private struct PhoneActivation: View {
                     ProgressView()
                 }
             }
-            .font(.footnote).multilineTextAlignment(.center).padding(.top, 12).padding(.bottom, 24)
+            .font(.goat(.footnote)).multilineTextAlignment(.center).padding(.top, 12).padding(.bottom, 24)
             if let text = a.qrText ?? a.url, let url = URL(string: text.contains("://") ? text : "https://\(text)") {
                 Link(destination: url) {
                     Text(s.t("Sign in to approve", "Entrar para aprovar"))
-                        .font(.headline).foregroundStyle(.white)
+                        .font(.goat(.headline)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity).padding(.vertical, 15)
                         .background(Theme.accent(model.prefs.accent), in: cardShape)
                 }
@@ -182,11 +182,11 @@ private struct PhoneActivation: View {
                     }
                     .padding(.top, 4)
                 }
-                Text(a.url ?? text).font(.caption).foregroundStyle(Theme.textFaint)
+                Text(a.url ?? text).font(.goat(.caption1)).foregroundStyle(Theme.textFaint)
             }
             Spacer()
             Button(model.isLocal ? s.r("back_key_name") : s.r("use_without_account")) { model.leaveActivation() }
-                .font(.subheadline).foregroundStyle(Theme.textDim).padding(.top, 16)
+                .font(.goat(.subheadline)).foregroundStyle(Theme.textDim).padding(.top, 16)
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -207,7 +207,7 @@ private struct PhoneError: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(info.title).font(.title2.bold())
                 if let cause = info.cause { Text(cause).foregroundStyle(Theme.textDim) }
-                ForEach(info.fixes, id: \.self) { Text("• \($0)").font(.subheadline).foregroundStyle(Theme.textDim) }
+                ForEach(info.fixes, id: \.self) { Text("• \($0)").font(.goat(.subheadline)).foregroundStyle(Theme.textDim) }
                 Group {
                     if model.isLocal || model.playlists.isEmpty { MenuRow(s.r("add_playlist")) { adding = true } }
                     MenuRow(s.r("retry")) { model.retry() }
@@ -343,7 +343,7 @@ struct PhoneMain: View {
                         } else if let id = homeGroup {
                             VStack(spacing: 0) {
                                 ZStack {
-                                    Text(model.groups.first { $0.id == id }?.name ?? "").font(.headline).lineLimit(1).padding(.horizontal, 70)
+                                    Text(model.groups.first { $0.id == id }?.name ?? "").font(.goat(.headline)).lineLimit(1).padding(.horizontal, 70)
                                     HStack {
                                         Button { homeGroup = nil } label: {
                                             HStack(spacing: 2) { Image(systemName: "chevron.left").font(.body.weight(.semibold)); Text("TV") }
@@ -533,7 +533,7 @@ struct PhoneMain: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(r.title).font(.subheadline.weight(.semibold)).lineLimit(1)
                         Text(reminderLeft.map { "\(r.channelName) · \(model.strings.r("recording_switching_in", "\($0)"))" } ?? r.channelName)
-                            .font(.footnote).foregroundStyle(Theme.textDim).monospacedDigit()
+                            .font(.goat(.footnote)).foregroundStyle(Theme.textDim).monospacedDigit()
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Button { answerReminder(r, watch: true) } label: { Image(systemName: "play.fill").frame(width: 40, height: 40) }
@@ -571,7 +571,7 @@ private struct VideoPane: View {
     private func videoTile(_ view: UIView, name: String?, audible: Bool, focus: @escaping () -> Void) -> some View {
         ZStack {
             VideoSurface(view: view).allowsHitTesting(false)
-            if let name { Text(name).font(.footnote).foregroundStyle(Theme.textDim) }
+            if let name { Text(name).font(.goat(.footnote)).foregroundStyle(Theme.textDim) }
             if model.second != nil, audible {
                 Rectangle().strokeBorder(Theme.accent(model.prefs.accent), lineWidth: 2).allowsHitTesting(false)
             }
@@ -621,7 +621,7 @@ private struct VideoPane: View {
                 // A abrir: que está a carregar, e o quê (a voltar a ligar diz-o a pílula, mais abaixo).
                 VStack(spacing: 10) {
                     ProgressView().tint(.white)
-                    Text(model.strings.loading(current.name)).font(.subheadline).foregroundStyle(Theme.textDim)
+                    Text(model.strings.loading(current.name)).font(.goat(.subheadline)).foregroundStyle(Theme.textDim)
                 }
             }
             if controls { overlay }
@@ -787,11 +787,11 @@ private struct VideoPane: View {
                             Text((model.prefs.showNumbers ? "\(channel.num)  " : "") + channel.name + (model.isFavorite(channel) ? "  ★" : ""))
                                 .font(.caption.weight(.semibold)).foregroundStyle(Theme.textDim).lineLimit(1)
                         }
-                        Text(programme?.title ?? channel.name).font(.system(size: fullscreen ? 22 : 16, weight: .heavy)).lineLimit(1)
+                        Text(programme?.title ?? channel.name).font(.goat(size: fullscreen ? 22 : 16, weight: .heavy)).lineLimit(1)
                         if let programme {
                             let left = model.catchup == nil ? " · " + s.r("minutes_left", "\(max(0, (programme.endMs - now + 59_999) / 60_000))") : ""
                             Text("\(hhmm(programme.start)) — \(hhmm(programme.end))" + left)
-                                .font(.system(size: fullscreen ? 13 : 12)).foregroundStyle(Theme.textDim).lineLimit(1)
+                                .font(.goat(size: fullscreen ? 13 : 12)).foregroundStyle(Theme.textDim).lineLimit(1)
                         }
                     }
                     Spacer(minLength: 0)
@@ -1029,9 +1029,9 @@ private struct PlaybackErrorCard: View {
         VStack(spacing: 6) {
             Text(info.title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2)
             if let cause = info.cause {
-                Text(cause).font(.caption).foregroundStyle(Theme.textDim).multilineTextAlignment(.center).lineLimit(3)
+                Text(cause).font(.goat(.caption1)).foregroundStyle(Theme.textDim).multilineTextAlignment(.center).lineLimit(3)
             }
-            if let status { Text(status).font(.caption).foregroundStyle(Theme.textFaint) }
+            if let status { Text(status).font(.goat(.caption1)).foregroundStyle(Theme.textFaint) }
             HStack(spacing: 10) {
                 Button(s.r("retry")) { model.retryPlayback() }
                     .font(.footnote.weight(.semibold)).foregroundStyle(.white)
@@ -1072,12 +1072,12 @@ private struct PlaybackErrorSheet: View {
                         Text("\(i + 1)").font(.footnote.weight(.semibold))
                             .frame(width: 24, height: 24)
                             .background(Color.white.opacity(0.10), in: Circle())
-                        Text(fix).font(.subheadline)
+                        Text(fix).font(.goat(.subheadline))
                     }
                 }
-                if let detail = info.detail { Text(detail).font(.caption).foregroundStyle(Theme.textFaint).padding(.top, 8) }
+                if let detail = info.detail { Text(detail).font(.goat(.caption1)).foregroundStyle(Theme.textFaint).padding(.top, 8) }
                 Button(s.r("retry")) { onClose(); model.retryPlayback() }
-                    .font(.headline).foregroundStyle(.white)
+                    .font(.goat(.headline)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).padding(.vertical, 12)
                     .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .buttonStyle(.plain)
@@ -1240,7 +1240,7 @@ struct PlayerOptionsSheet: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(s.r("auto")).foregroundStyle(Theme.text)
-                                    if let now = q.label { Text(now).font(.caption).foregroundStyle(Theme.textFaint) }
+                                    if let now = q.label { Text(now).font(.goat(.caption1)).foregroundStyle(Theme.textFaint) }
                                 }
                                 Spacer()
                                 if q.selected < 0 { Image(systemName: "checkmark").foregroundStyle(Theme.sky) }
@@ -1259,7 +1259,7 @@ struct PlayerOptionsSheet: View {
                     Toggle(isOn: Binding(get: { model.backgroundAudioOn }, set: { model.setBackgroundAudioSession($0) })) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(s.r("background_audio")).foregroundStyle(Theme.text)
-                            Text(s.r("background_audio_sub")).font(.caption).foregroundStyle(Theme.textFaint)
+                            Text(s.r("background_audio_sub")).font(.goat(.caption1)).foregroundStyle(Theme.textFaint)
                         }
                     }
                     .tint(Theme.sky)
@@ -1423,11 +1423,11 @@ struct ChannelCard: View {
                             Image(systemName: "lock.fill").font(.footnote).foregroundStyle(Theme.textFaint)
                         }
                         if model.prefs.showNumbers {
-                            Text("\(channel.num)").font(.footnote).monospacedDigit().foregroundStyle(Theme.textFaint.opacity(0.6))
+                            Text("\(channel.num)").font(.goat(.footnote)).monospacedDigit().foregroundStyle(Theme.textFaint.opacity(0.6))
                         }
                     }
                     if let now {
-                        Text(found == nil ? now.title : "\(phoneTime(now.startMs))  \(now.title)").font(.footnote).foregroundStyle(Theme.textFaint).lineLimit(1)
+                        Text(found == nil ? now.title : "\(phoneTime(now.startMs))  \(now.title)").font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
                         if now.startMs <= time {
                             ThinProgress(value: Double(now.progress(now: time)), color: playing ? Theme.sky : Color.white.opacity(0.34))
                                 .padding(.top, 5)
@@ -1493,8 +1493,8 @@ private struct GuideSheet: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(e.title).foregroundStyle(e.endMs <= now ? Theme.textFaint : Theme.text)
                                 // O que o guia diz do programa: episódio · género e o começo da descrição (como no Android).
-                                if let line = e.info?.line { Text(line).font(.caption).foregroundStyle(Theme.textFaint).lineLimit(1) }
-                                if let summary = e.info?.summary { Text(summary).font(.caption).foregroundStyle(Theme.textFaint).lineLimit(2) }
+                                if let line = e.info?.line { Text(line).font(.goat(.caption1)).foregroundStyle(Theme.textFaint).lineLimit(1) }
+                                if let summary = e.info?.summary { Text(summary).font(.goat(.caption1)).foregroundStyle(Theme.textFaint).lineLimit(2) }
                             }
                             Spacer()
                             if catchup { Image(systemName: "gobackward") }
@@ -1951,7 +1951,7 @@ private struct MenuTab: View {
         .overlay {
             if model.settingsNeedPin, !unlocked {
                 VStack(spacing: 12) {
-                    Text(s.r("enter_pin")).font(.headline)
+                    Text(s.r("enter_pin")).font(.goat(.headline))
                     SecureField("PIN", text: $pinText).keyboardType(.numberPad)
                         .multilineTextAlignment(.center)
                         .padding(14).background(cardFill, in: RoundedRectangle(cornerRadius: 14))
@@ -1981,7 +1981,7 @@ private struct MenuTab: View {
                     Image(systemName: "arrow.down.circle.fill").font(.title2).foregroundStyle(Theme.sky)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.t("Version %@ is available", "Há uma versão nova: %@", version)).foregroundStyle(Theme.text)
-                        Text(downloadingUpdate ? s.t("Downloading…", "A descarregar…") : s.t("Tap to download", "Toca para descarregar")).font(.footnote).foregroundStyle(Theme.textFaint)
+                        Text(downloadingUpdate ? s.t("Downloading…", "A descarregar…") : s.t("Tap to download", "Toca para descarregar")).font(.goat(.footnote)).foregroundStyle(Theme.textFaint)
                     }
                     Spacer(minLength: 0)
                     if downloadingUpdate { ProgressView() }
@@ -1998,8 +1998,8 @@ private struct MenuTab: View {
                     .frame(width: 48, height: 48)
                     .background(Theme.accent(p.accent), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(content.playlist.name).font(.headline).foregroundStyle(Theme.text).lineLimit(1)
-                    Text("\(playlistTypeName(content.playlist.type)) · \(channelCount(s, content.channels.count))").font(.footnote).foregroundStyle(Theme.textDim).lineLimit(1)
+                    Text(content.playlist.name).font(.goat(.headline)).foregroundStyle(Theme.text).lineLimit(1)
+                    Text("\(playlistTypeName(content.playlist.type)) · \(channelCount(s, content.channels.count))").font(.goat(.footnote)).foregroundStyle(Theme.textDim).lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
@@ -2077,7 +2077,7 @@ private struct MenuTab: View {
                 .buttonStyle(.plain)
             }
         }
-        Text("GoatTV \(model.appVersion)").font(.caption).foregroundStyle(Theme.textFaint).frame(maxWidth: .infinity).padding(.top, 4)
+        Text("GoatTV \(model.appVersion)").font(.goat(.caption1)).foregroundStyle(Theme.textFaint).frame(maxWidth: .infinity).padding(.top, 4)
     }
 
     private func playlistTypeName(_ type: PlaylistType) -> String {
@@ -2113,9 +2113,9 @@ private struct MenuTab: View {
                 // Aumentar a imagem: na Apple é o MetalFX, ligado ou não (guarda-se "sharp", um dos valores do Android).
                 Toggle(s.r("upscale"), isOn: Binding(get: { p.upscale != "off" }, set: { model.setPref("upscale", .string($0 ? "sharp" : "off")) }))
                 MenuRow(s.r("picture_reset")) { model.setPrefs(Prefs.pictureReset) }
-                Text(s.r("picture_sub_apple")).font(.footnote).foregroundStyle(Theme.textFaint)
+                Text(s.r("picture_sub_apple")).font(.goat(.footnote)).foregroundStyle(Theme.textFaint)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8)
-                Text(s.r("upscale_sub_apple")).font(.footnote).foregroundStyle(Theme.textFaint)
+                Text(s.r("upscale_sub_apple")).font(.goat(.footnote)).foregroundStyle(Theme.textFaint)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.bottom, 8)
             }
             // As legendas: a língua e o aspeto (como no Android, ver SettingsCatalog).
@@ -2135,7 +2135,7 @@ private struct MenuTab: View {
                 // Só nos telemóveis: com dados móveis os HLS com várias qualidades poupam dados (os TS simples não mudam).
                 pick(s.r("mobile_data_quality"), "mobile_data_quality", p.mobileDataQuality,
                      [("auto", s.r("mobile_data_quality_auto")), ("same", s.r("mobile_data_quality_same"))])
-                Text(s.r("mobile_data_quality_sub")).font(.footnote).foregroundStyle(Theme.textFaint)
+                Text(s.r("mobile_data_quality_sub")).font(.goat(.footnote)).foregroundStyle(Theme.textFaint)
                     .padding(.horizontal, 16).padding(.vertical, 6)
                 pick(s.t("Reconnect if the stream fails", "Reconectar se a stream falhar"), "reconnect_seconds", .number(Double(p.reconnectSeconds)), [(.number(0), s.t("No", "Não"))] + [2, 5, 10, 30].map { (.number(Double($0)), s.t("After %@ s", "Ao fim de %@ s", "\($0)")) })
                 toggle(s.r("timeshift"), "timeshift", p.timeshift)
@@ -2144,7 +2144,7 @@ private struct MenuTab: View {
                      zapDelayOptions)
                 pick(s.r("idle_stop"), "idle_stop", p.idleStop,
                      [("off", s.r("off")), ("2h", s.r("idle_stop_2h")), ("4h", s.r("idle_stop_4h")), ("6h", s.r("idle_stop_6h"))])
-                Text(s.r("idle_stop_sub")).font(.footnote).foregroundStyle(Theme.textFaint)
+                Text(s.r("idle_stop_sub")).font(.goat(.footnote)).foregroundStyle(Theme.textFaint)
                     .padding(.horizontal, 16).padding(.vertical, 6)
             }
             section(s.t("Advanced", "Avançado")) {
@@ -2310,7 +2310,7 @@ private struct PlaylistFormPage: View {
                 } else if form.type == .stalker {
                     TextField(s.t("Portal URL", "URL do portal"), text: $form.server).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     TextField(s.t("MAC address", "Endereço MAC"), text: $form.username).textInputAutocapitalization(.characters).autocorrectionDisabled()
-                    Text(s.t("Give this MAC to your provider so they can activate it, or enter the one they gave you.", "Dá este MAC ao teu fornecedor para ele o ativar, ou escreve o que ele te deu.")).font(.footnote).foregroundStyle(.secondary)
+                    Text(s.t("Give this MAC to your provider so they can activate it, or enter the one they gave you.", "Dá este MAC ao teu fornecedor para ele o ativar, ou escreve o que ele te deu.")).font(.goat(.footnote)).foregroundStyle(.secondary)
                     TextField("Serial", text: $form.serial).textInputAutocapitalization(.never).autocorrectionDisabled()
                     TextField("Device ID", text: $form.deviceId).textInputAutocapitalization(.never).autocorrectionDisabled()
                     TextField("Device ID 2", text: $form.deviceId2).textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -2370,7 +2370,7 @@ private struct PhoneBackupPlaylistPicker: View {
                         } label: {
                             VStack(alignment: .leading) {
                                 Text(s.r("backup_channels")).foregroundStyle(Theme.text)
-                                Text(s.r("backup_channels_sub")).font(.footnote).foregroundStyle(Theme.textFaint)
+                                Text(s.r("backup_channels_sub")).font(.goat(.footnote)).foregroundStyle(Theme.textFaint)
                             }
                         }
                     }
@@ -2424,7 +2424,7 @@ private struct PhoneBackupChannelSheet: View {
                                     Text(choices.channel(of: f)?.name ?? "").foregroundStyle(Theme.text).lineLimit(1)
                                     // O que se passou com a fonte esta semana (ver SourceHistory).
                                     if let history = model.failoverHistory(choices, f) {
-                                        Text(history).font(.footnote).foregroundStyle(Theme.textFaint).lineLimit(2)
+                                        Text(history).font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(2)
                                     }
                                 }
                                 Spacer(minLength: 8)
@@ -2533,7 +2533,7 @@ private struct PhoneBackupAdd: View {
                         HStack {
                             VStack(alignment: .leading) {
                                 Text(hit.channel.name).foregroundStyle(already ? Theme.textFaint : Theme.text)
-                                if already { Text(s.r("backup_already_added")).font(.footnote).foregroundStyle(Theme.textFaint) }
+                                if already { Text(s.r("backup_already_added")).font(.goat(.footnote)).foregroundStyle(Theme.textFaint) }
                             }
                             Spacer(minLength: 8)
                             PhoneSourceTag(text: model.failoverSource(choices, f))
@@ -2591,7 +2591,7 @@ private struct PhoneBackupChannelsList: View {
                             } label: {
                                 VStack(alignment: .leading) {
                                     Text(text.title).foregroundStyle(Theme.text)
-                                    Text(text.subtitle).font(.footnote).foregroundStyle(Theme.textFaint)
+                                    Text(text.subtitle).font(.goat(.footnote)).foregroundStyle(Theme.textFaint)
                                 }
                             }
                         }
@@ -2628,7 +2628,7 @@ private struct PhoneGroupCountries: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(GroupCountry.name(c.code, locale: locale, noneName: s.r("countries_none"))).foregroundStyle(Theme.text)
-                                Text(s.plural("groups_count", c.count)).font(.footnote).foregroundStyle(Theme.textFaint)
+                                Text(s.plural("groups_count", c.count)).font(.goat(.footnote)).foregroundStyle(Theme.textFaint)
                             }
                             Spacer()
                             if chosen.contains(c.code) { Image(systemName: "checkmark").foregroundStyle(Theme.sky) }
@@ -2655,8 +2655,8 @@ private struct PhonePlaybackHistory: View {
             }
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(line.text).font(.subheadline)
-                    Text(line.time).font(.caption).foregroundStyle(.secondary)
+                    Text(line.text).font(.goat(.subheadline))
+                    Text(line.time).font(.goat(.caption1)).foregroundStyle(.secondary)
                 }
             }
         }
@@ -2686,12 +2686,12 @@ private struct PhoneProSourcesSheet: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text([AppModel.qualityLabel(src.quality), src.playlistName].compactMap { $0 }.joined(separator: " · "))
                                     .foregroundStyle(Theme.text).lineLimit(1)
-                                Text(src.channelName).font(.footnote).foregroundStyle(Theme.textDim).lineLimit(1)
+                                Text(src.channelName).font(.goat(.footnote)).foregroundStyle(Theme.textDim).lineLimit(1)
                                 // O que se passou com a fonte esta semana (ver SourceHistory).
-                                if let history = src.history { Text(history).font(.footnote).foregroundStyle(Theme.textFaint).lineLimit(2) }
+                                if let history = src.history { Text(history).font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(2) }
                             }
                             Spacer(minLength: 0)
-                            if src.down { Text(s.r("pro_source_down")).font(.footnote).foregroundStyle(Color(red: 1, green: 0.42, blue: 0.42)) }
+                            if src.down { Text(s.r("pro_source_down")).font(.goat(.footnote)).foregroundStyle(Color(red: 1, green: 0.42, blue: 0.42)) }
                         }
                     }
                 }
@@ -2721,7 +2721,7 @@ private struct PhoneFavoriteListsSheet: View {
                     Toggle(isOn: Binding(get: { model.prefs.favoriteListsOn }, set: { model.setPref(FavoriteLists.onKey, .bool($0)) })) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(s.r("favorite_lists"))
-                            Text(s.r("favorite_lists_sub")).font(.footnote).foregroundStyle(Theme.textDim)
+                            Text(s.r("favorite_lists_sub")).font(.goat(.footnote)).foregroundStyle(Theme.textDim)
                         }
                     }
                 }

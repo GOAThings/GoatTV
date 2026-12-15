@@ -119,6 +119,8 @@ data class Prefs(
     val accent: String = Accents.DEFAULT,
     /** Opacidade do vidro, em % (0 = só o vídeo desfocado, 100 = opaco). */
     val glassOpacity: Int = 60,
+    /** O vidro desfocado (cópias do vídeo) ou, sem, um véu translúcido sobre o vídeo nítido (como o TiviMate: mais leve). */
+    val glassBlur: Boolean = false,
     /** Mostrar "★ Favoritos" e "Todos" na lista de grupos (para todas as listas). */
     val showFavoritesGroup: Boolean = true,
     /** Várias listas de favoritos (além dos "Favoritos" de sempre): desligado por defeito (Definições → Canais). */
@@ -197,7 +199,9 @@ data class Prefs(
      */
     val backupMode: Map<String, String> = emptyMap(),
     /** Cor do contorno da linha com foco nas listas (ver OutlineColors): "white", "accent" ou uma cor. */
-    val outlineColor: String = OutlineColors.WHITE,
+    val outlineColor: String = OutlineColors.DEFAULT,
+    /** The focus selector in the Glass and Solid lists: the light rail (default) or the old outline; see [SelectorStyles]. */
+    val selectorStyle: String = SelectorStyles.RAIL,
     /** O tema dos painéis da TV (Definições → Aspeto → Tema): Vidro (o original), Sombra ou Sólido; ver [PanelStyles]. */
     val panelStyle: String = PanelStyles.GLASS,
     /** No tema Sombra, a linha com foco fica branca com o texto escuro (em vez do fundo claro translúcido). */
@@ -322,6 +326,7 @@ data class Prefs(
         const val AUTO_START = "auto_start"
         const val EXIT_CONFIRM = "exit_confirm"
         const val GLASS_OPACITY = "glass_opacity"
+        const val GLASS_BLUR = "glass_blur"
         const val ACCENT = "accent"
         const val HIDDEN_GROUPS = "hidden_groups"
         const val SHOW_FAVORITES_GROUP = "show_favorites_group"
@@ -358,6 +363,7 @@ data class Prefs(
         const val BACKUP_CHANNELS = "backup_channels"
         const val BACKUP_MODE = "backup_mode"
         const val OUTLINE_COLOR = "outline_color"
+        const val SELECTOR_STYLE = "selector_style"
         const val PANEL_STYLE = "panel_style"
         const val WHITE_SELECTOR = "white_selector"
         const val PANEL_TIMEOUT = "panel_timeout"
@@ -474,9 +480,18 @@ data class Prefs(
 
     /** As cores do contorno do seletor; "accent" segue a cor de destaque (com o gradiente dela). */
     object OutlineColors {
+        /** Goat blue on the light rail, white on the outline. */
+        const val DEFAULT = "default"
         const val WHITE = "white"
         const val ACCENT = "accent"
-        val IDS = listOf(WHITE, ACCENT, "blue", "violet", "pink", "red", "orange", "yellow", "green")
+        val IDS = listOf(DEFAULT, WHITE, ACCENT, "blue", "violet", "pink", "red", "orange", "yellow", "green")
+    }
+
+    /** The focus selector of the lists (Settings → Appearance → Selector), in the Glass and Solid themes. */
+    object SelectorStyles {
+        const val RAIL = "rail"
+        const val OUTLINE = "outline"
+        val IDS = listOf(RAIL, OUTLINE)
     }
 
     /**
@@ -722,6 +737,7 @@ data class Prefs(
                 autoStart = bool(Key.AUTO_START, d.autoStart),
                 exitConfirm = bool(Key.EXIT_CONFIRM, d.exitConfirm),
                 glassOpacity = int(Key.GLASS_OPACITY, d.glassOpacity).coerceIn(0, 100),
+                glassBlur = bool(Key.GLASS_BLUR, d.glassBlur),
                 accent = str(Key.ACCENT, d.accent, Accents.IDS),
                 showFavoritesGroup = bool(Key.SHOW_FAVORITES_GROUP, d.showFavoritesGroup),
                 favoriteListsOn = bool(Key.FAVORITE_LISTS_ON, d.favoriteListsOn),
@@ -752,6 +768,7 @@ data class Prefs(
                     ?.takeIf { it == LogoSource.PLAYLIST || it == LogoSource.GUIDE || COUNTRY_CODE.matches(it) } ?: d.logoSource,
                 channelLogos = stringMap(s, Key.CHANNEL_LOGOS),
                 outlineColor = str(Key.OUTLINE_COLOR, d.outlineColor, OutlineColors.IDS),
+                selectorStyle = str(Key.SELECTOR_STYLE, d.selectorStyle, SelectorStyles.IDS),
                 panelStyle = str(Key.PANEL_STYLE, d.panelStyle, PanelStyles.IDS),
                 whiteSelector = bool(Key.WHITE_SELECTOR, d.whiteSelector),
                 extraEpg = stringMap(s, Key.EXTRA_EPG).filterValues { it.startsWith("http://") || it.startsWith("https://") },

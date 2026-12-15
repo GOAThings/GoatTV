@@ -384,6 +384,10 @@
     <string name="channel_numbers">चैनल नंबर</string>
     <string name="channel_logos">चैनल लोगो</string>
     <string name="outline_color">चयनकर्ता का रंग</string>
+    <string name="selector_style">चयनकर्ता</string>
+    <string name="selector_rail">लाइट बार</string>
+    <string name="selector_outline">रूपरेखा</string>
+    <string name="color_default">डिफ़ॉल्ट</string>
     <string name="panel_style">थीम</string>
     <string name="panel_style_shadow">छाया</string>
     <string name="panel_style_shadow_white">सफ़ेद चयनकर्ता</string>
@@ -559,6 +563,9 @@
     <string name="accent_name_5">सफ़ेद</string>
     <string name="accent_name_6">GoatTV (नीला)</string>
     <string name="glass_opacity">ग्लास की अपारदर्शिता</string>
+    <string name="glass_style">ग्लास</string>
+    <string name="glass_frosted">धुंधला</string>
+    <string name="glass_clear">साफ़</string>
     <string name="manage_groups">ग्रुप</string>
     <string name="manage_groups_sub">छिपाएँ और क्रम बदलें</string>
     <string name="visible_groups">सूची में दिखाएँ</string>

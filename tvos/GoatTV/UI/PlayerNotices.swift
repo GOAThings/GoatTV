@@ -37,7 +37,7 @@ struct TuningPill: View {
             }
         }
         .fixedSize()
-        .capsuleGlass(scale: scale)
+        .capsuleGlass(scale: scale, notice: true)
     }
 }
 
@@ -53,9 +53,9 @@ struct CapsuleRow<Ring: View, Detail: View>: View {
         HStack(spacing: 20 * scale) {
             ring().frame(width: 60 * scale, height: 60 * scale)
             VStack(alignment: .leading, spacing: 2 * scale) {
-                Text(title).font(.system(size: 26 * scale, weight: .semibold))
+                Text(title).font(.goat(size: 26 * scale, weight: .semibold))
                 detail()
-                    .font(.system(size: 21 * scale).monospacedDigit())
+                    .font(.goat(size: 21 * scale).monospacedDigit())
                     .foregroundStyle(Theme.textDim)
             }
         }
@@ -67,11 +67,11 @@ let capsuleHeight: CGFloat = 60 + 2 * 14
 
 extension View {
     /// As margens e o vidro da cápsula do canto (a de voltar a ligar; a da gravação é igual).
-    func capsuleGlass(scale: CGFloat = 1) -> some View {
+    func capsuleGlass(scale: CGFloat = 1, notice: Bool = false) -> some View {
         padding(.leading, 14 * scale)
             .padding(.trailing, 32 * scale)
             .padding(.vertical, 14 * scale)
-            .glass(radius: capsuleHeight / 2 * scale)
+            .glass(radius: capsuleHeight / 2 * scale, notice: notice)
     }
 }
 
@@ -92,7 +92,7 @@ struct CountdownRing: View {
                 if left > 0, waitSeconds > 0 {
                     ProgressRing(fraction: 1 - left / waitSeconds, lineWidth: lineWidth, color: AnyShapeStyle(color))
                     Text("\(Int(left.rounded(.up)))")
-                        .font(.system(size: fontSize, weight: .bold).monospacedDigit())
+                        .font(.goat(size: fontSize, weight: .bold).monospacedDigit())
                         .foregroundStyle(.white)
                 } else {
                     SpinnerRing(date: timeline.date, lineWidth: lineWidth, color: color)
@@ -156,11 +156,11 @@ struct UpdateCard: View {
                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(s.r("update_ready_label").uppercased(with: s.locale))
-                        .font(.system(size: 19, weight: .bold))
+                        .font(.goat(size: 19, weight: .bold))
                         .tracking(2.4)
                         .foregroundStyle(Theme.textDim)
                     Text(s.r("update_whats_new", notice.version))
-                        .font(.system(size: 32, weight: .semibold).monospacedDigit())
+                        .font(.goat(size: 32, weight: .semibold).monospacedDigit())
                         .lineLimit(1)
                 }
             }
@@ -170,7 +170,7 @@ struct UpdateCard: View {
                         HStack(alignment: .top, spacing: 20) {
                             Circle().fill(accent).frame(width: 10, height: 10).padding(.top, 11)
                             Text(line)
-                                .font(.system(size: 24))
+                                .font(.goat(size: 24))
                                 .foregroundStyle(Theme.text.opacity(0.85))
                                 .lineLimit(2)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -189,12 +189,12 @@ struct UpdateCard: View {
                 }
                 .frame(width: 48, height: 48)
                 Text(s.r("update_install_settings"))
-                    .font(.system(size: 24, weight: .semibold))
+                    .font(.goat(size: 24, weight: .semibold))
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 12)
                 Text(s.r("update_hides_in", "\(hidesIn)"))
-                    .font(.system(size: 22).monospacedDigit())
+                    .font(.goat(size: 22).monospacedDigit())
                     .foregroundStyle(Theme.textDim)
                     .fixedSize()
             }
@@ -203,7 +203,7 @@ struct UpdateCard: View {
         .padding(.horizontal, 36)
         .padding(.vertical, 32)
         .frame(width: 680, alignment: .leading)
-        .glass(radius: 34)
+        .glass(radius: 34, notice: true)
     }
 }
 

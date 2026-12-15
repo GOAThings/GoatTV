@@ -37,8 +37,8 @@ struct PhoneHome: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(greeting).font(.system(size: 30, weight: .heavy)).lineLimit(1)
-                        Text(model.content?.playlist.name ?? "").font(.footnote).foregroundStyle(Theme.textFaint).lineLimit(1)
+                        Text(greeting).font(.goat(size: 30, weight: .heavy)).lineLimit(1)
+                        Text(model.content?.playlist.name ?? "").font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
                     }
                     Spacer()
                     if SportsEngine.enabled {
@@ -98,10 +98,10 @@ struct PhoneHome: View {
                 let onNow = homeOnNow
                 if !onNow.isEmpty {
                     HStack {
-                        Text(s.r("home_on_now")).font(.system(size: 19, weight: .bold)).lineLimit(1)
+                        Text(s.r("home_on_now")).font(.goat(size: 19, weight: .bold)).lineLimit(1)
                         Spacer()
                         Button(action: onFavorites) {
-                            Text(s.r("favorites")).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.sky).lineLimit(1)
+                            Text(s.r("favorites")).font(.goat(size: 14, weight: .semibold)).foregroundStyle(Theme.sky).lineLimit(1)
                                 .padding(6).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -117,7 +117,7 @@ struct PhoneHome: View {
                     .contentMargins(.horizontal, 18, for: .scrollContent)
                 }
 
-                Text(s.r("groups")).font(.system(size: 19, weight: .bold))
+                Text(s.r("groups")).font(.goat(size: 19, weight: .bold))
                     .padding(.horizontal, 18).padding(.top, 22).padding(.bottom, 10)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
                     ForEach(groups, id: \.id) { group in
@@ -179,13 +179,13 @@ private struct ContinueCard: View {
                 Spacer(minLength: 0)
                 if let overline {
                     Text(overline.uppercased())
-                        .font(.system(size: 12, weight: .semibold)).tracking(0.5).foregroundStyle(Theme.textDim).lineLimit(1)
+                        .font(.goat(size: 12, weight: .semibold)).tracking(0.5).foregroundStyle(Theme.textDim).lineLimit(1)
                 }
-                Text(current?.title ?? channel.name).font(.system(size: 24, weight: .heavy)).lineLimit(1).padding(.top, 2)
+                Text(current?.title ?? channel.name).font(.goat(size: 24, weight: .heavy)).lineLimit(1).padding(.top, 2)
                 HStack(spacing: 12) {
                     HStack(spacing: 6) {
                         Image(systemName: "play.fill").font(.system(size: 14))
-                        Text(s.r("watch")).font(.system(size: 15, weight: .bold))
+                        Text(s.r("watch")).font(.goat(size: 15, weight: .bold))
                     }
                     .foregroundStyle(.black)
                     .padding(.leading, 12).padding(.trailing, 16).padding(.vertical, 8)
@@ -200,7 +200,7 @@ private struct ContinueCard: View {
                             }
                             .frame(height: 3)
                             Text("\(hhmm(current.start)) – \(hhmm(current.end)) · \(s.r("minutes_left", "\(max(0, (current.endMs - now + 59_999) / 60_000))"))")
-                                .font(.caption).foregroundStyle(Theme.textDim).lineLimit(1)
+                                .font(.goat(.caption1)).foregroundStyle(Theme.textDim).lineLimit(1)
                         }
                     }
                 }
@@ -239,7 +239,7 @@ private struct OnNowCard: View {
                 // Com os logos desligados, só as iniciais (como nos cartões dos grupos).
                 ChannelLogo(url: model.prefs.showLogos ? model.logo(for: channel) : nil, name: channel.name, size: CGSize(width: 64, height: 34))
                     .frame(height: 36, alignment: .leading)
-                Text(current?.title ?? channel.name).font(.system(size: 14, weight: .bold)).lineLimit(1).padding(.top, 8)
+                Text(current?.title ?? channel.name).font(.goat(size: 14, weight: .bold)).lineLimit(1).padding(.top, 8)
                 HStack(spacing: 0) {
                     // O nome encolhe primeiro: o tempo que falta fica sempre inteiro.
                     Text(current != nil ? channel.name : s.r("no_guide_info")).lineLimit(1)
@@ -248,7 +248,7 @@ private struct OnNowCard: View {
                             .lineLimit(1).fixedSize().layoutPriority(1)
                     }
                 }
-                .font(.caption).foregroundStyle(Theme.textFaint)
+                .font(.goat(.caption1)).foregroundStyle(Theme.textFaint)
                 // Sem guia não há barra (vazia parecia um programa no início), mas o cartão fica da mesma altura.
                 GeometryReader { geo in
                     if let current {
@@ -292,9 +292,9 @@ private struct GroupTile: View {
                     }
                 }
                 .frame(height: 24)
-                Text(locked ? "🔒 \(group.name)" : group.name).font(.system(size: 16, weight: .bold))
+                Text(locked ? "🔒 \(group.name)" : group.name).font(.goat(size: 16, weight: .bold))
                     .foregroundStyle(locked ? Theme.textFaint : Theme.text).lineLimit(1).padding(.top, 12)
-                Text(locked ? " " : channelCount(model.strings, channels.count)).font(.footnote).foregroundStyle(Theme.textFaint).lineLimit(1)
+                Text(locked ? " " : channelCount(model.strings, channels.count)).font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)

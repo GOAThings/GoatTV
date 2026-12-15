@@ -8,6 +8,11 @@
         android:name="android.hardware.touchscreen"
         android:required="false" />
 
+    <!-- Só as apps com a mesma assinatura (o GoatLauncher) abrem a LauncherBridge. -->
+    <permission
+        android:name="${applicationId}.permission.LAUNCHER_BRIDGE"
+        android:protectionLevel="signature" />
+
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- "Mostrar por cima de outras apps": o Android só deixa abrir a app no arranque com esta permissão. -->
@@ -77,6 +82,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- O GoatLauncher da mesma TV pede os canais e troca de canal para o GoatRemote fora de casa. -->
+        <provider
+            android:name=".LauncherBridge"
+            android:authorities="${applicationId}.launcher"
+            android:exported="true"
+            android:permission="${applicationId}.permission.LAUNCHER_BRIDGE" />
 
         <!-- Língua escolhida na app (AppCompat): no Android 11 não há língua por app no sistema, o AppCompat guarda-a. -->
         <service

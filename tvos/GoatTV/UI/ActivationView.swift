@@ -17,11 +17,11 @@ struct ActivationView: View {
                 Text(s.activateStep1(a.url ?? "thegoat.systems")).font(.title3).foregroundStyle(Theme.textDim)
                 Text(s.activateStep2).font(.title3).foregroundStyle(Theme.textDim)
                 Text(a.code ?? "······")
-                    .font(.system(size: 110, weight: .bold, design: .monospaced))
+                    .font(.goat(size: 110, weight: .bold, design: .monospaced))
                     .kerning(10)
                     .foregroundStyle(Theme.accent)
                 if let error = a.error {
-                    Text(error).font(.headline).foregroundStyle(Theme.error)
+                    Text(error).font(.goat(.headline)).foregroundStyle(Theme.error)
                 } else {
                     HStack(spacing: 16) {
                         ProgressView()
@@ -33,10 +33,10 @@ struct ActivationView: View {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         let left = max(0, Int(expires.timeIntervalSince(context.date)))
                         Text(s.r("activate_expires_text", "\(left / 60)").replacingOccurrences(of: "%2$02d", with: String(format: "%02d", left % 60)))
-                            .font(.callout).foregroundStyle(Theme.textFaint)
+                            .font(.goat(.callout)).foregroundStyle(Theme.textFaint)
                     }
                 }
-                Text(s.activatePlaylistsHint).font(.callout).foregroundStyle(Theme.textFaint)
+                Text(s.activatePlaylistsHint).font(.goat(.callout)).foregroundStyle(Theme.textFaint)
             }
             .frame(maxWidth: 900, alignment: .leading)
 
@@ -53,7 +53,7 @@ struct ActivationView: View {
                 }
                 Text(s.activateScan).foregroundStyle(Theme.textFaint)
                 Text(s.r("activate_no_account"))
-                    .font(.callout).foregroundStyle(Theme.textFaint)
+                    .font(.goat(.callout)).foregroundStyle(Theme.textFaint)
                     .multilineTextAlignment(.center).frame(maxWidth: 468)
             }
         }

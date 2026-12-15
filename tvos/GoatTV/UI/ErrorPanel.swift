@@ -161,21 +161,21 @@ struct ErrorPanel<Footer: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 28) {
                 Text("!")
-                    .font(.system(size: 44, weight: .bold))
+                    .font(.goat(size: 44, weight: .bold))
                     .foregroundStyle(Theme.accent(model.prefs.accent))
                     .frame(width: 84, height: 84)
                     .background(Circle().fill(Theme.sky.opacity(0.12)))
                     .overlay(Circle().strokeBorder(Theme.accent(model.prefs.accent), lineWidth: 3))
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(info.title).font(.system(size: 38, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+                    Text(info.title).font(.goat(size: 38, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
                     if let cause = info.cause {
-                        Text(cause).font(.system(size: 28)).foregroundStyle(Theme.textDim).fixedSize(horizontal: false, vertical: true)
+                        Text(cause).font(.goat(size: 28)).foregroundStyle(Theme.textDim).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
             if !info.fixes.isEmpty {
                 Text(model.strings.r("how_to_fix").uppercased())
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.goat(size: 20, weight: .bold))
                     .foregroundStyle(Theme.textFaint)
                     .padding(.top, 40)
                     .padding(.bottom, 16)
@@ -183,10 +183,10 @@ struct ErrorPanel<Footer: View>: View {
                     ForEach(Array(info.fixes.enumerated()), id: \.offset) { i, fix in
                         HStack(alignment: .firstTextBaseline, spacing: 22) {
                             Text("\(i + 1)")
-                                .font(.system(size: 22, weight: .semibold))
+                                .font(.goat(size: 22, weight: .semibold))
                                 .frame(width: 44, height: 44)
                                 .background(Circle().fill(Color.white.opacity(0.10)))
-                            Text(fix).font(.system(size: 28)).fixedSize(horizontal: false, vertical: true)
+                            Text(fix).font(.goat(size: 28)).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
@@ -196,13 +196,13 @@ struct ErrorPanel<Footer: View>: View {
             }
             footer().padding(.top, 40)
             if let detail = info.detail {
-                Text(detail).font(.system(size: 20)).foregroundStyle(Theme.textFaint).padding(.top, 30)
+                Text(detail).font(.goat(size: 20)).foregroundStyle(Theme.textFaint).padding(.top, 30)
             }
         }
         .padding(.horizontal, 64)
         .padding(.vertical, 56)
         .frame(maxWidth: 1360, alignment: .leading)
-        .glass(radius: 40)
+        .glass(radius: 40, notice: true)
     }
 }
 
@@ -229,7 +229,7 @@ struct StatusLine: View {
                 .frame(width: 16, height: 16)
                 .opacity(pulse ? 1 : 0.35)
                 .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: pulse)
-            Text(text).font(.system(size: 26)).foregroundStyle(Theme.textDim)
+            Text(text).font(.goat(size: 26)).foregroundStyle(Theme.textDim)
         }
         .onAppear { pulse = true }
     }

@@ -5,6 +5,9 @@ import kotlinx.serialization.json.JsonPrimitive
 /** Um grupo como o ecrã o mostra, com os seus canais pela ordem do ecrã. */
 class PhoneGroup(val category: Category, val channels: List<Channel>)
 
+/** O programa a dar e o seguinte de um canal, para o GET /guide (sem nenhum dos dois, o canal não vai). */
+class PhoneGuideItem(val key: String, val now: EpgEntry?, val next: EpgEntry?)
+
 /** O que as definições escondem ou bloqueiam ("lista:grupo" e "lista:canal", como nas [Prefs]). */
 class PhoneRules(
     val hiddenGroups: Set<String>,
@@ -39,7 +42,8 @@ object PhoneList {
      * O JSON do /channels, com no máximo [maxBytes] em UTF-8: se não couber tudo, os canais cortam-se e vai
      * `"truncated": true`. [firstUid] diz, para cada channelKey, o uid do primeiro canal da lista com essa chave (é esse
      * que o /play e o /logo usam); [current] é o canal a ver, já procurado pela chave. [logos] são os logótipos que
-     * substituem os da lista (channelKey → URL, "" = nenhum), como no ecrã.
+     * substituem os da lista (channelKey → URL, "" = nenhum), como no ecrã. [lists] são as listas de favoritos extra
+     * (vazio com a opção desligada): vão em `"lists"`, só com os canais que o telemóvel pode ver.
      */
     fun json(
         playlistId: String,
@@ -47,6 +51,7 @@ object PhoneList {
         groups: List<PhoneGroup>,
         rules: PhoneRules,
         favorites: Set<String>,
+        lists: List<FavoriteList>,
         current: Channel?,
         logos: Map<String, String>,
         firstUid: Map<String, Int>,
@@ -71,9 +76,13 @@ object PhoneList {
             if (i > 0) out.append(',')
             out.append("{\"id\":").append(quote(group.category.id)).append(",\"name\":").append(quote(group.category.name)).append('}')
         }
+        // As listas de favoritos vão no fim, mas contam já: só com os canais que o telemóvel pode ver.
+        val listsJson = listsJson(lists, seen)
+        val end = "]$listsJson}"
+        val truncatedEnd = "],\"truncated\":true$listsJson}"
         // O objeto fica aberto para os canais entrarem um a um, a contar os bytes.
         out.append("],\"channels\":[")
-        val budget = maxBytes - utf8Length(out) - TRUNCATED_END.length
+        val budget = maxBytes - utf8Length(out) - utf8Length(truncatedEnd)
         var used = 0
         var count = 0
         var truncated = false
@@ -92,8 +101,50 @@ object PhoneList {
                 count++
             }
         }
-        out.append(if (truncated) TRUNCATED_END else END)
+        out.append(if (truncated) truncatedEnd else end)
         return out.toString()
+    }
+
+    /** `,"lists":[...]` com as listas que têm canais à vista, ou "" sem nenhuma (os comandos antigos ignoram o campo). */
+    private fun listsJson(lists: List<FavoriteList>, shown: Set<String>): String {
+        val items = lists.mapNotNull { list ->
+            val keys = list.keys.filter { it in shown }.distinct()
+            if (keys.isEmpty()) null
+            else "{\"id\":${quote(list.id)},\"name\":${quote(list.name)},\"keys\":[${keys.joinToString(",") { quote(it) }}]}"
+        }
+        return if (items.isEmpty()) "" else ",\"lists\":[" + items.joinToString(",") + "]"
+    }
+
+    /**
+     * O JSON do /guide: o programa a dar e o seguinte de cada canal com guia, às [at]. No máximo [maxBytes]: se não
+     * couber tudo, os canais cortam-se e vai `"truncated": true`. Canais sem nenhum dos dois não vão.
+     */
+    fun guideJson(at: Long, items: List<PhoneGuideItem>, maxBytes: Int = MAX_GUIDE_BYTES): String {
+        fun programme(e: EpgEntry) = "{\"title\":${quote(e.title)},\"start\":${e.startMs},\"end\":${e.endMs}}"
+        val head = "{\"at\":$at,\"guide\":["
+        val truncatedEnd = "],\"truncated\":true}"
+        val out = StringBuilder(head)
+        val budget = maxBytes - utf8Length(head) - truncatedEnd.length
+        var used = 0
+        var count = 0
+        for (item in items) {
+            val now = item.now
+            val next = item.next
+            if (now == null && next == null) continue
+            val text = buildString {
+                append("{\"key\":").append(quote(item.key))
+                if (now != null) append(",\"now\":").append(programme(now))
+                if (next != null) append(",\"next\":").append(programme(next))
+                append('}')
+            }
+            val need = utf8Length(text) + if (count > 0) 1 else 0
+            if (used + need > budget) return out.append(truncatedEnd).toString()
+            if (count > 0) out.append(',')
+            out.append(text)
+            used += need
+            count++
+        }
+        return out.append("]}").toString()
     }
 
     /**
@@ -105,8 +156,8 @@ object PhoneList {
         return "{\"current\":${current?.let(::quote) ?: "null"},\"now\":${programme(now)},\"next\":${programme(next)}}"
     }
 
-    private const val END = "]}"
-    private const val TRUNCATED_END = "],\"truncated\":true}"
+    /** O /guide: o que está a dar e o seguinte de cada canal (uns 150 bytes por canal). */
+    const val MAX_GUIDE_BYTES = 4 * 1024 * 1024
 
     /** O logótipo do canal tal como o ecrã o mostra (o escolhido, ou o da lista), se for um endereço http(s). */
     fun logoUrl(channel: Channel, logos: Map<String, String>): String? =
