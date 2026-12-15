@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.key
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.animation.core.animateDpAsState
 import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.ui.state.PlaybackState
 import androidx.compose.foundation.layout.aspectRatio
@@ -35,6 +37,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -763,6 +766,7 @@ fun PlayerScreen(vm: AppViewModel) {
     }
 
     LaunchedEffect(prefs.glassOpacity) { backdrop.opacity = prefs.glassOpacity / 100f }
+    LaunchedEffect(prefs.glassBlur) { backdrop.blur = prefs.glassBlur }
 
     if (PLAYER_LOGS) {
         LaunchedEffect(player) {
@@ -788,7 +792,8 @@ fun PlayerScreen(vm: AppViewModel) {
                 )
         }
     }
-    GlassBackdropEffect(glassVisible, videoView, backdrop, prefs.glassOpacity, lastInput, player)
+    // Sem desfocagem não há cópias do vídeo: o vidro é só o véu (estilo TiviMate).
+    GlassBackdropEffect(glassVisible && prefs.glassBlur, videoView, backdrop, prefs.glassOpacity, lastInput, player)
 
     // A informação esconde-se 4 s depois de o canal arrancar (fica enquanto sintoniza ou há erro).
     // A barra completa (OK) tem botões: fica enquanto se mexe no comando.
@@ -1300,7 +1305,22 @@ fun PlayerScreen(vm: AppViewModel) {
 
             // Também enquanto espera pela próxima tentativa, com a última imagem ainda no ecrã.
             // Na pausa do direto, a gravar por trás, a cápsula de voltar a ligar não tapa a da pausa.
-            if ((playback.reconnects > 0 && !tsShifted() || !playback.ready) && playback.failure == null && !showGuide && !showSports && numberEntry.isEmpty()) {
+            val connecting = (playback.reconnects > 0 && !tsShifted() || !playback.ready) && playback.failure == null && !showGuide && !showSports
+            // A sintonizar e a voltar a ligar, a linha no topo; os failovers ao centro ("Centre stage"). No ecrã dividido, a cápsula no canto.
+            // Enquanto isto está à vista o vídeo por trás não anda: o fundo do vidro não se copia (60 fps nas animações).
+            val stageUp = connecting && extras.isEmpty()
+            SideEffect { backdrop.hold = stageUp }
+            if (stageUp) {
+                val backup = playback.onBackup?.takeIf { !playback.wasPlaying }
+                key(current.key, playback.wasPlaying, backup != null) {
+                    when {
+                        playback.wasPlaying -> ConnectingLine(current.name, reconnecting = true, playback.reconnects, playback.nextTryAt, playback.retryDelayMs)
+                        backup != null -> FailoverStage(current.name, backup)
+                        else -> ConnectingLine(current.name, reconnecting = false, playback.reconnects, playback.nextTryAt, playback.retryDelayMs)
+                    }
+                }
+            }
+            if (connecting && extras.isNotEmpty() && numberEntry.isEmpty()) {
                 // Com o segundo canal no canto direito, o aviso passa para a esquerda.
                 TuningPill(
                     channel = current.name,
@@ -1310,7 +1330,7 @@ fun PlayerScreen(vm: AppViewModel) {
                     waitMs = playback.retryDelayMs,
                     failover = playback.onBackup?.takeIf { !playback.wasPlaying }?.let { LocalStrings.current.backupConnectingTo(it.label, it.position, it.total) },
                     modifier = Modifier
-                        .align(if (extras.isNotEmpty()) Alignment.TopStart else Alignment.TopEnd)
+                        .align(Alignment.TopStart)
                         // A gravar, fica por baixo da cápsula da gravação (no mesmo canto).
                         .padding(top = if (activeRecordings.isNotEmpty() && !covered()) recPillTop() + 54.dp else 0.dp),
                 )
@@ -1322,7 +1342,7 @@ fun PlayerScreen(vm: AppViewModel) {
             if (!showGuide && !showSports && !errorCovered) {
                 playback.failure?.let { f ->
                     val s = LocalStrings.current
-                    ErrorCard(f.titleCard(s), f.status(s), Modifier.align(Alignment.Center))
+                    ErrorCard(f.titleCard(s), f.status(s), f.retry, f.maxRetries, f.retrySeconds, Modifier.align(Alignment.Center))
                 }
             }
 
@@ -1334,6 +1354,18 @@ fun PlayerScreen(vm: AppViewModel) {
                 exit = fadeOut(),
             ) {
                 ZapCard(current, vm)
+            }
+            // "A dar da reserva": a linha no topo, como a de sintonizar (esvazia-se enquanto o aviso dura).
+            val notice by vm.sourceNotice.collectAsStateWithLifecycle()
+            var lastSource by remember { mutableStateOf("") }
+            notice?.let { lastSource = it }
+            AnimatedVisibility(
+                visible = notice != null && !covered() && !hudOpen && !showGuide && !showSports,
+                modifier = Modifier.align(Alignment.TopStart).fillMaxWidth(),
+                enter = fadeIn(tween(220)),
+                exit = fadeOut(tween(400)),
+            ) {
+                SourceNotice(lastSource)
             }
             AnimatedVisibility(
                 visible = infoAllowed && infoFull,
@@ -1619,7 +1651,8 @@ fun PlayerScreen(vm: AppViewModel) {
                 modifier = Modifier.fillMaxSize(),
                 slide = 0f,
             ) {
-                Box(Modifier.fillMaxSize().background(PanelShadow))
+                // Só a parte com sombra (2/3 do ecrã): o resto era transparente e custava à GPU a cada frame.
+                Box(Modifier.fillMaxHeight().fillMaxWidth(PANEL_SHADOW_WIDTH).background(PanelShadow))
             }
             BuiltFirstVisibility(
                 visible = panel != Panel.None,
@@ -1698,7 +1731,8 @@ fun PlayerScreen(vm: AppViewModel) {
                 enter = fadeIn(),
                 exit = fadeOut(),
             ) {
-                Box(Modifier.fillMaxSize().background(PanelShadow))
+                // Só a parte com sombra (2/3 do ecrã): o resto era transparente e custava à GPU a cada frame.
+                Box(Modifier.fillMaxHeight().fillMaxWidth(PANEL_SHADOW_WIDTH).background(PanelShadow))
             }
             AnimatedVisibility(
                 visible = showSettings,
@@ -1746,11 +1780,12 @@ fun PlayerScreen(vm: AppViewModel) {
 /** A sombra do estilo Sombra: quase preta à esquerda, onde estão as listas, e some antes do meio do ecrã. */
 private val PanelShadow = Brush.horizontalGradient(
     0f to Color.Black.copy(alpha = 0.8f),
-    0.24f to Color.Black.copy(alpha = 0.66f),
-    0.4f to Color.Black.copy(alpha = 0.36f),
-    0.54f to Color.Black.copy(alpha = 0.12f),
-    0.66f to Color.Transparent,
+    (0.24f / PANEL_SHADOW_WIDTH) to Color.Black.copy(alpha = 0.66f),
+    (0.4f / PANEL_SHADOW_WIDTH) to Color.Black.copy(alpha = 0.36f),
+    (0.54f / PANEL_SHADOW_WIDTH) to Color.Black.copy(alpha = 0.12f),
+    1f to Color.Transparent,
 )
+private const val PANEL_SHADOW_WIDTH = 0.66f
 private const val HUD_TIMEOUT_MS = 8_000L
 /** O aviso de paragens sai sozinho ao fim deste tempo. */
 private const val NET_HINT_MS = 30_000L

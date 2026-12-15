@@ -80,6 +80,8 @@ struct Glass: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(\.panelLook) private var look
     var radius: CGFloat = 28
+    /// Um aviso (erro, atualização, lembrete…): o vidro nunca fica abaixo de 75% de opacidade.
+    var notice = false
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -92,14 +94,27 @@ struct Glass: ViewModifier {
             content
                 .background(Theme.shadowCard, in: shape)
                 .overlay(shape.strokeBorder(Color.white.opacity(0.07), lineWidth: 1))
-        } else {
+        } else if model.prefs.glassBlur {
             content
                 // O material escuro da Apple já escurece: a tinta do Android (#0A0D16) vai mais leve para dar o mesmo.
-                .background(Theme.hex(0x0A0D16).opacity(Double(model.prefs.glassOpacity) / 100 * 0.5), in: shape)
+                .background(Theme.hex(0x0A0D16).opacity(opacity / 100 * 0.5), in: shape)
                 .background(.ultraThinMaterial, in: shape)
+                .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+        } else {
+            // Vidro limpo: só o véu, na opacidade escolhida, sobre o vídeo nítido (como no Android).
+            content
+                .background(Theme.hex(0x0A0D16).opacity(opacity / 100), in: shape)
                 .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
         }
     }
+
+    /// A opacidade em %: a das definições; os avisos nunca abaixo de [noticeMinOpacity] (lêem-se sobre qualquer vídeo).
+    private var opacity: Double {
+        let chosen = Double(model.prefs.glassOpacity)
+        return notice ? max(chosen, Glass.noticeMinOpacity) : chosen
+    }
+
+    static let noticeMinOpacity: Double = 75
 }
 
 /// O fundo dos painéis laterais (listas, Definições): vidro no tema Vidro; no Sombra nada (ficam por cima da sombra)
@@ -117,7 +132,7 @@ struct PanelBackground: ViewModifier {
 }
 
 extension View {
-    func glass(radius: CGFloat = 28) -> some View { modifier(Glass(radius: radius)) }
+    func glass(radius: CGFloat = 28, notice: Bool = false) -> some View { modifier(Glass(radius: radius, notice: notice)) }
     func panelBackground() -> some View { modifier(PanelBackground()) }
 }
 

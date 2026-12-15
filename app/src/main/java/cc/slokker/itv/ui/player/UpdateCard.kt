@@ -68,7 +68,7 @@ internal fun UpdateCard(release: AppRelease, state: UpdateState, hold: Float, hi
         modifier
             .padding(horizontal = 48.dp, vertical = 32.dp)
             .width(340.dp)
-            .glass(ItvShapes.Panel)
+            .glass(ItvShapes.Panel, notice = true)
             .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

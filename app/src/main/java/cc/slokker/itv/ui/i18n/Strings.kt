@@ -807,9 +807,12 @@ class Strings(context: Context) {
     val panelStyleSolidSub get() = s(R.string.panel_style_solid_sub)
     val whiteSelector get() = s(R.string.panel_style_shadow_white)
     val whiteSelectorSub get() = s(R.string.white_selector_sub)
+    val selectorStyle get() = s(R.string.selector_style)
+    fun selectorStyleName(id: String) = s(if (id == "outline") R.string.selector_outline else R.string.selector_rail)
     val outlineColor get() = s(R.string.outline_color)
     fun outlineColorName(id: String) = s(
         when (id) {
+            "default" -> R.string.color_default
             "accent" -> R.string.outline_accent
             "blue" -> R.string.color_blue
             "violet" -> R.string.color_violet
@@ -1112,6 +1115,9 @@ class Strings(context: Context) {
         else -> s(R.string.accent_name_6)
     }
     val glassOpacity get() = s(R.string.glass_opacity)
+    val glassStyle get() = s(R.string.glass_style)
+    val glassFrosted get() = s(R.string.glass_frosted)
+    val glassClear get() = s(R.string.glass_clear)
     fun percent(n: Int) = "$n %"
     val manageGroups get() = s(R.string.manage_groups)
     fun manageGroupsSub(hidden: Int) = if (hidden == 0) s(R.string.manage_groups_sub) else hiddenGroups(hidden)

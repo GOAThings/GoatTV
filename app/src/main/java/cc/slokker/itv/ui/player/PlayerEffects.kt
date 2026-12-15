@@ -17,7 +17,13 @@ import androidx.media3.common.Player
 import cc.slokker.itv.data.Reminder
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.GlassBackdrop
+import cc.slokker.itv.ui.glass.PanelMotion
 import cc.slokker.itv.ui.glass.blurInto
+import cc.slokker.itv.ui.glass.LUMA_COLS
+import cc.slokker.itv.ui.glass.LUMA_ROWS
+import cc.slokker.itv.ui.glass.measureBackdrop
+import androidx.compose.ui.graphics.Color
+import kotlin.math.roundToInt
 import cc.slokker.itv.ui.player.engine.videoFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -41,30 +47,52 @@ internal fun GlassBackdropEffect(visible: Boolean, videoView: VideoView?, backdr
         val images = buffers.map { it.asImageBitmap() }
         val workA = IntArray(BACKDROP_WIDTH * BACKDROP_HEIGHT)
         val workB = IntArray(BACKDROP_WIDTH * BACKDROP_HEIGHT)
+        // O brilho por zonas, suavizado entre cópias (um flash não faz o véu piscar); dois arrays alternados.
+        val smooth = FloatArray(LUMA_COLS * LUMA_ROWS)
+        val measured = FloatArray(LUMA_COLS * LUMA_ROWS)
+        val grids = Array(2) { FloatArray(LUMA_COLS * LUMA_ROWS) }
+        var first = true
         var next = 0
         while (visible) {
             val started = SystemClock.uptimeMillis()
             // Com o vidro quase opaco o fundo nem se vê, por isso não vale a pena renová-lo.
             val opaque = latestOpacity >= 95 && backdrop.image != null
-            // Enquanto se navega com o comando, o fundo fica parado: copiar e desfocar o vídeo a cada frame
-            // competia com o scroll pelo CPU e pela GPU. Desfocado, nem se nota que esperou pelo fim das teclas.
-            val navigating = SystemClock.uptimeMillis() - lastInput[0] < BACKDROP_PAUSE_MS
+            // Enquanto alguma coisa mexe nos painéis, o fundo fica parado: cada cópia prende a thread de desenho da app
+            // (10–80 ms na SHIELD), e a meio do deslizar da lista via-se (≈70% dos frames a tempo; sem cópias, 97%).
+            // Mal tudo pára, volta a acompanhar o vídeo; logo a seguir a uma tecla espera um pouco, que o deslizar
+            // pode ainda nem ter começado (e há animações curtas, como o desvanecer das linhas, que não contam).
+            val navigating = !PanelMotion.quietFor(BACKDROP_SETTLE_MS) || SystemClock.uptimeMillis() - lastInput[0] < BACKDROP_PAUSE_MS
             // Debaixo da abertura também não: não se vê, e tirava tempo aos frames dela.
-            if (opaque || navigating || cc.slokker.itv.ui.loading.IntroCover.covering) {
+            if (opaque || navigating || backdrop.hold || cc.slokker.itv.ui.loading.IntroCover.covering) {
                 delay(50)
                 continue
             }
+            // O vidro renova-se a uma fração do vídeo (até ~12 por segundo: desfocado, não se nota), alinhado com os
+            // frames dele. Sem desvanecer entre cópias: no Android 11 cada cópia prende a thread de desenho, e uma
+            // animação contínua do vidro perdia um frame a cada cópia; menos cópias, menos frames perdidos no resto.
+            val videoFps = player.videoFormat()?.frameRate?.takeIf { it > 0f } ?: DEFAULT_BACKDROP_FPS
+            val videoFrameMs = 1000f / videoFps
+            val frameMs = (videoFrameMs * kotlin.math.ceil(BACKDROP_MIN_FRAME_MS / videoFrameMs)).toLong().coerceIn(BACKDROP_MIN_FRAME_MS, 120L)
             view.capture(BACKDROP_WIDTH, BACKDROP_HEIGHT, into = scratch)?.let { frame ->
                 val target = next
-                withContext(Dispatchers.Default) { blurInto(frame, buffers[target], workA, workB) }
+                val average = withContext(Dispatchers.Default) {
+                    blurInto(frame, buffers[target], workA, workB, radius = BACKDROP_BLUR)
+                    measureBackdrop(workA, BACKDROP_WIDTH, BACKDROP_HEIGHT, measured)
+                }
+                val grid = grids[target % 2]
+                for (i in smooth.indices) {
+                    smooth[i] = if (first) measured[i] else smooth[i] * 0.6f + measured[i] * 0.4f
+                    grid[i] = smooth[i]
+                }
+                first = false
                 backdrop.image = images[target]
+                backdrop.luma = grid
+                // A cor do contorno arredondada (16 níveis): só muda quando a cena muda.
+                backdrop.average = Color(
+                    (average.red * 16).roundToInt() / 16f, (average.green * 16).roundToInt() / 16f, (average.blue * 16).roundToInt() / 16f,
+                )
                 next = 1 - target
             }
-            // O vidro renova-se ao ritmo do vídeo: à cadência até 30 fps, a meia cadência acima (50 → 25),
-            // para ficar alinhado com os frames sem pesar na box.
-            val videoFps = player.videoFormat()?.frameRate?.takeIf { it > 0f } ?: DEFAULT_BACKDROP_FPS
-            val fps = if (videoFps > 30f) videoFps / 2 else videoFps
-            val frameMs = (1000f / fps).toLong().coerceIn(33L, 66L)
             delay((frameMs - (SystemClock.uptimeMillis() - started)).coerceAtLeast(4))
         }
     }
@@ -149,9 +177,18 @@ internal fun reminderCountdown(reminder: Reminder?, auto: Boolean, onSwitch: (Re
 private const val SLEEP_WARNING_MS = 60_000L
 private const val REMINDER_CARD_MS = 45_000L
 private const val REMINDER_SWITCH_SECONDS = 10
-private const val BACKDROP_WIDTH = 128
-private const val BACKDROP_HEIGHT = 72
+private const val BACKDROP_WIDTH = 192
+private const val BACKDROP_HEIGHT = 108
+
+/** O raio da desfocagem na cópia do vídeo (3 passagens). */
+private const val BACKDROP_BLUR = 4
 private const val DEFAULT_BACKDROP_FPS = 30f
 
-/** Quanto tempo depois da última tecla o fundo do vidro volta a acompanhar o vídeo. */
-private const val BACKDROP_PAUSE_MS = 400L
+/** Quanto tempo depois da última tecla o fundo do vidro espera, no mínimo, para voltar a acompanhar o vídeo. */
+private const val BACKDROP_PAUSE_MS = 350L
+
+/** E quanto tempo depois de os painéis pararem de mexer (ver PanelMotion). */
+private const val BACKDROP_SETTLE_MS = 100L
+
+/** O intervalo mínimo entre cópias do vídeo para o vidro (~12 por segundo). */
+private const val BACKDROP_MIN_FRAME_MS = 80L

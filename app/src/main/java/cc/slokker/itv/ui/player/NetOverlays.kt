@@ -171,7 +171,7 @@ private fun NetGraphCard(st: NetState, channel: String, modifier: Modifier = Mod
         modifier
             .padding(horizontal = 48.dp, vertical = 27.dp)
             .width(340.dp)
-            .glass(ItvShapes.Panel)
+            .glass(ItvShapes.Panel, notice = true)
             .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -247,7 +247,7 @@ internal fun NetHintCard(monitor: NetMonitor, actions: List<NetHintAction>, focu
         modifier
             .padding(horizontal = 48.dp, vertical = 32.dp)
             .widthIn(max = 760.dp)
-            .glass(ItvShapes.Panel)
+            .glass(ItvShapes.Panel, notice = true)
             .padding(horizontal = 24.dp, vertical = 20.dp),
     ) {
         Box(

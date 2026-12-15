@@ -56,7 +56,8 @@ fun LoadingScreen(
                 Logo(size = 34)
                 Spacer(Modifier.height(24.dp))
                 val focus = remember { FocusRequester() }
-                ErrorPanel(error) {
+                // Sem listas não é bem um erro: "+" azul em vez do "!" vermelho.
+                ErrorPanel(error, notice = onAddPlaylist != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         val s = LocalStrings.current
                         if (onAddPlaylist != null) GlassButton(s.addPlaylist, onAddPlaylist, Modifier.focusRequester(focus))

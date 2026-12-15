@@ -90,6 +90,36 @@ fun outlineBrush(id: String, accent: Accent): Brush = when (id) {
 /** O contorno do seletor em uso (Definições → Aspeto → Cor do seletor). */
 val LocalOutlineBrush = staticCompositionLocalOf<Brush> { SolidColor(Color.White) }
 
+/** Goat blue: the light rail's default colour. */
+val RailGoatBlue = Color(0xFF7A93F8)
+
+/** The light rail's colour for the chosen selector colour ("default" = Goat blue; "accent" = the accent's first colour). */
+fun railColor(id: String, accent: Accent): Color = when (id) {
+    Prefs.OutlineColors.DEFAULT -> RailGoatBlue
+    "accent" -> accent.start
+    else -> (outlineBrush(id, accent) as? SolidColor)?.value ?: RailGoatBlue
+}
+
+/**
+ * The light rail's colour when the lists use it (Settings → Appearance → Selector), or null for the old outline.
+ * The Shadow theme has its own focus and always gets null.
+ */
+val LocalRail = staticCompositionLocalOf<Color?> { null }
+
+/** The rail for these prefs, as [LocalRail] provides it. */
+fun railFor(prefs: Prefs): Color? =
+    if (prefs.selectorStyle == Prefs.SelectorStyles.RAIL && !Prefs.PanelStyles.isShadow(prefs.panelLook)) {
+        railColor(prefs.outlineColor, Accent.byId(prefs.accent))
+    } else {
+        null
+    }
+
+/** The swatch of a selector colour: what the rail or the outline will look like with it. */
+fun selectorSwatch(id: String, prefs: Prefs): Brush {
+    val accent = Accent.byId(prefs.accent)
+    return if (prefs.selectorStyle == Prefs.SelectorStyles.RAIL) SolidColor(railColor(id, accent)) else outlineBrush(id, accent)
+}
+
 /** O estilo dos painéis (Definições → Aspeto; ver Prefs.PanelStyles): muda o vidro e o foco das listas. */
 val LocalPanelStyle = staticCompositionLocalOf { cc.slokker.itv.data.Prefs.PanelStyles.SHADOW }
 

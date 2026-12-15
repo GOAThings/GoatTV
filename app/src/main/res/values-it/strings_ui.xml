@@ -384,6 +384,10 @@
     <string name="channel_numbers">Numeri dei canali</string>
     <string name="channel_logos">Loghi dei canali</string>
     <string name="outline_color">Colore del selettore</string>
+    <string name="selector_style">Selettore</string>
+    <string name="selector_rail">Barra luminosa</string>
+    <string name="selector_outline">Contorno</string>
+    <string name="color_default">Predefinito</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Ombra</string>
     <string name="panel_style_shadow_white">Selettore bianco</string>
@@ -559,6 +563,9 @@
     <string name="accent_name_5">Bianco</string>
     <string name="accent_name_6">GoatTV (blu)</string>
     <string name="glass_opacity">Opacità del vetro</string>
+    <string name="glass_style">Vetro</string>
+    <string name="glass_frosted">Satinato</string>
+    <string name="glass_clear">Trasparente</string>
     <string name="manage_groups">Gruppi</string>
     <string name="manage_groups_sub">Nascondi e riordina</string>
     <string name="visible_groups">Mostra nell\'elenco</string>

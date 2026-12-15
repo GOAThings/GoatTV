@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.drawOutline
 import cc.slokker.itv.ui.theme.GoatPalette
 import cc.slokker.itv.ui.glass.panelListState
 import cc.slokker.itv.ui.glass.slidingFocus
+import cc.slokker.itv.ui.glass.RowMark
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
@@ -419,6 +420,7 @@ private fun ChannelList(
                     onClick = { onPlay(ch) },
                     onLongClick = { vm.toggleFavorite(ch) },
                     selected = isPlaying && !white,
+                    mark = RowMark.Tick,
                     // Só contorno no foco: os logótipos (muitos brancos sobre transparente) não precisam de placa.
                     outlineFocus = !white,
                     slidingFocus = !white,
@@ -708,6 +710,7 @@ private fun GroupList(
                 GlassRow(
                     onClick = { onSelectGroup(g.id) },
                     selected = g.id == selected && !soft,
+                    mark = RowMark.Tick,
                     enabled = !playlistMenu,
                     slidingFocus = true,
                     title = g.name,

@@ -34,7 +34,7 @@ internal class AppPlaybackHost(
         if (origin.quiet) return
         // No Modo TV Pro, o aviso diz a fonte que falhou e a que está a dar (as duas podem ser da mesma lista).
         val proFailed = vm.proBackupPlaying()
-        vm.showToast(
+        vm.showSourceNotice(
             when {
                 proFailed != null -> I18n.s.proSourceFailed(proFailed, origin.label)
                 origin.sameList -> I18n.s.backupPlayingChannel(origin.main.channel.name, origin.backupName)

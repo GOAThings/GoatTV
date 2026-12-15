@@ -260,7 +260,7 @@ struct ReminderCard: View {
         }
         .padding(44)
         .frame(maxWidth: 1040, alignment: .leading)
-        .glass(radius: 34)
+        .glass(radius: 34, notice: true)
         .focusSection()
         .onExitCommand(perform: onDismiss)
         .task {
@@ -339,7 +339,7 @@ struct SleepWarning: View {
             KeyHint(key: "OK", label: s.t("Keep watching", "Continuar a ver"))
         }
         .padding(44)
-        .glass(radius: 34)
+        .glass(radius: 34, notice: true)
     }
 }
 

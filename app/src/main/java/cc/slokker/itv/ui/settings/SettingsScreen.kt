@@ -725,8 +725,9 @@ private fun prefPageItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
             // No tema Sombra não há vidro; e com o foco suave também não há contorno (o seletor branco ainda o usa
             // nas Definições).
             when (item.key) {
-                Prefs.Key.GLASS_OPACITY -> prefs.panelStyle == Prefs.PanelStyles.SHADOW || prefs.panelStyle == Prefs.PanelStyles.SOLID
+                Prefs.Key.GLASS_OPACITY, Prefs.Key.GLASS_BLUR -> prefs.panelStyle == Prefs.PanelStyles.SHADOW || prefs.panelStyle == Prefs.PanelStyles.SOLID
                 Prefs.Key.OUTLINE_COLOR -> prefs.panelLook == Prefs.PanelStyles.SHADOW
+                Prefs.Key.SELECTOR_STYLE -> Prefs.PanelStyles.isShadow(prefs.panelLook)
                 else -> false
             }
         }

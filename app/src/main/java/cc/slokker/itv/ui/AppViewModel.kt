@@ -354,6 +354,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _toast = MutableStateFlow<String?>(null)
     val toast: StateFlow<String?> = _toast.asStateFlow()
 
+    /** "A lista X não responde. A dar da Y.": na TV num canto do player (SourceNotice), no telemóvel como os outros avisos. */
+    private val _sourceNotice = MutableStateFlow<String?>(null)
+    val sourceNotice: StateFlow<String?> = _sourceNotice.asStateFlow()
+    private var sourceNoticeJob: Job? = null
+
     private var retryAction: () -> Unit = { startLoading(resume = true) }
     private var loadJob: Job? = null
     private var saveLastJob: Job? = null
@@ -3004,6 +3009,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (_toast.value == message) _toast.value = null
     }
 
+    fun showSourceNotice(message: String) {
+        _sourceNotice.value = message
+        sourceNoticeJob?.cancel()
+        sourceNoticeJob = viewModelScope.launch {
+            delay(SOURCE_NOTICE_MS)
+            _sourceNotice.value = null
+        }
+    }
+
+    fun clearSourceNotice(message: String) {
+        if (_sourceNotice.value == message) _sourceNotice.value = null
+    }
+
     /** Modo de teste ou sem vídeo: os players não abrem streams (ver AppContainer.streamsDisabled). */
     val streamsDisabled: Boolean get() = c.streamsDisabled
     val noVideo: Boolean get() = c.noVideo
@@ -3012,6 +3030,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val TAG = "GoatTV"
         /** Sem nada por que esperar (sem sessão, a arrancar): volta a ver de tanto em tanto. */
         const val LIVE_IDLE_MS = 5_000L
+        /** O aviso de que um failover está a dar fica este tempo à vista. */
+        const val SOURCE_NOTICE_MS = 5_000L
         /** O registo da lista de reserva (vai no relatório: só nomes de canais e de listas). */
         const val TAG_BACKUP = "GoatTV.Backup"
         const val BACKUP_LOAD_MS = 20_000L

@@ -37,7 +37,7 @@ struct TuningPill: View {
             }
         }
         .fixedSize()
-        .capsuleGlass(scale: scale)
+        .capsuleGlass(scale: scale, notice: true)
     }
 }
 
@@ -67,11 +67,11 @@ let capsuleHeight: CGFloat = 60 + 2 * 14
 
 extension View {
     /// As margens e o vidro da cápsula do canto (a de voltar a ligar; a da gravação é igual).
-    func capsuleGlass(scale: CGFloat = 1) -> some View {
+    func capsuleGlass(scale: CGFloat = 1, notice: Bool = false) -> some View {
         padding(.leading, 14 * scale)
             .padding(.trailing, 32 * scale)
             .padding(.vertical, 14 * scale)
-            .glass(radius: capsuleHeight / 2 * scale)
+            .glass(radius: capsuleHeight / 2 * scale, notice: notice)
     }
 }
 
@@ -203,7 +203,7 @@ struct UpdateCard: View {
         .padding(.horizontal, 36)
         .padding(.vertical, 32)
         .frame(width: 680, alignment: .leading)
-        .glass(radius: 34)
+        .glass(radius: 34, notice: true)
     }
 }
 

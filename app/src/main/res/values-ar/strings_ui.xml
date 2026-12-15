@@ -384,6 +384,10 @@
     <string name="channel_numbers">أرقام القنوات</string>
     <string name="channel_logos">شعارات القنوات</string>
     <string name="outline_color">لون المحدد</string>
+    <string name="selector_style">المحدد</string>
+    <string name="selector_rail">شريط ضوئي</string>
+    <string name="selector_outline">إطار</string>
+    <string name="color_default">افتراضي</string>
     <string name="panel_style">السمة</string>
     <string name="panel_style_shadow">ظل</string>
     <string name="panel_style_shadow_white">محدد أبيض</string>
@@ -559,6 +563,9 @@
     <string name="accent_name_5">أبيض</string>
     <string name="accent_name_6">GoatTV (أزرق)</string>
     <string name="glass_opacity">عتامة الزجاج</string>
+    <string name="glass_style">الزجاج</string>
+    <string name="glass_frosted">مصنفر</string>
+    <string name="glass_clear">شفاف</string>
     <string name="manage_groups">المجموعات</string>
     <string name="manage_groups_sub">الإخفاء وإعادة الترتيب</string>
     <string name="visible_groups">الإظهار في القائمة</string>

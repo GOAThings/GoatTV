@@ -384,6 +384,10 @@
     <string name="channel_numbers">Kanal numaraları</string>
     <string name="channel_logos">Kanal logoları</string>
     <string name="outline_color">Seçici rengi</string>
+    <string name="selector_style">Seçici</string>
+    <string name="selector_rail">Işık çubuğu</string>
+    <string name="selector_outline">Çerçeve</string>
+    <string name="color_default">Varsayılan</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Gölge</string>
     <string name="panel_style_shadow_white">Beyaz seçici</string>
@@ -559,6 +563,9 @@
     <string name="accent_name_5">Beyaz</string>
     <string name="accent_name_6">GoatTV (mavi)</string>
     <string name="glass_opacity">Cam opaklığı</string>
+    <string name="glass_style">Cam</string>
+    <string name="glass_frosted">Buzlu</string>
+    <string name="glass_clear">Şeffaf</string>
     <string name="manage_groups">Gruplar</string>
     <string name="manage_groups_sub">Gizle ve yeniden sırala</string>
     <string name="visible_groups">Listede göster</string>

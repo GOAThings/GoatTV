@@ -202,7 +202,7 @@ struct ErrorPanel<Footer: View>: View {
         .padding(.horizontal, 64)
         .padding(.vertical, 56)
         .frame(maxWidth: 1360, alignment: .leading)
-        .glass(radius: 40)
+        .glass(radius: 40, notice: true)
     }
 }
 

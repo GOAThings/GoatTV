@@ -10,7 +10,7 @@ import cc.slokker.itv.data.recording.RecordingPlan
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.i18n.Strings
 import cc.slokker.itv.ui.theme.Accent
-import cc.slokker.itv.ui.theme.outlineBrush
+import cc.slokker.itv.ui.theme.selectorSwatch
 import kotlin.math.abs
 
 /**
@@ -467,15 +467,28 @@ object SettingsCatalog {
         tv = Place(TvPage.APPEARANCE, 20, TvSection.PANELS_COLOUR),
         phone = Place(PhonePage.APPEARANCE, 20),
     )
+    /** The focus selector of the Glass and Solid lists: the light rail or the old outline (hidden in Shadow). */
+    val SELECTOR_STYLE = Setting.Choice(
+        Prefs.Key.SELECTOR_STYLE, { it.selectorStyle },
+        options = { s -> Prefs.SelectorStyles.IDS.map { it to s.selectorStyleName(it) } },
+        read = { it.prefs.selectorStyle },
+        tv = Place(TvPage.APPEARANCE, 25, TvSection.PANELS_COLOUR),
+    )
     val OUTLINE_COLOR = Setting.Choice(
         Prefs.Key.OUTLINE_COLOR, { it.outlineColor },
         options = { s -> Prefs.OutlineColors.IDS.map { it to s.outlineColorName(it) } },
         read = { it.prefs.outlineColor },
         swatches = { prefs ->
-            val accent = Accent.byId(prefs.accent)
-            Prefs.OutlineColors.IDS.associate { id: String -> (id as Any?) to outlineBrush(id, accent) }
+            Prefs.OutlineColors.IDS.associate { id: String -> (id as Any?) to selectorSwatch(id, prefs) }
         },
         tv = Place(TvPage.APPEARANCE, 30, TvSection.PANELS_COLOUR),
+    )
+    /** Fosco: o vídeo desfocado por trás dos painéis; Limpo: um véu liso sobre o vídeo nítido (mais leve para a GPU). */
+    val GLASS_BLUR = Setting.Choice(
+        Prefs.Key.GLASS_BLUR, { it.glassStyle },
+        options = { s -> listOf(true to s.glassFrosted, false to s.glassClear) },
+        read = { it.prefs.glassBlur },
+        tv = Place(TvPage.APPEARANCE, 35, TvSection.PANELS_COLOUR),
     )
     val GLASS_OPACITY = Setting.Choice(
         Prefs.Key.GLASS_OPACITY, { it.glassOpacity },
@@ -557,7 +570,7 @@ object SettingsCatalog {
         STREAM_FORMAT, BUFFER, HLS_QUALITY, DECODER, DEINTERLACE, ASPECT, AUTO_CROP, FREEZE_FRAME, TIMESHIFT, PROTECT_PAUSED, RECONNECT, AFR, AFR_FALLBACK, HDR, PASSTHROUGH,
         SURROUND, AUDIO_DELAY, AUDIO_DELAY_AUTO, AUDIO_LEVEL, AUDIO_VOICES, AUDIO_LANGUAGE, SUBTITLE_LANGUAGE, SUBTITLE_SIZE, SUBTITLE_STYLE, SUBTITLE_POSITION, PICTURE_BRIGHTNESS, PICTURE_CONTRAST, PICTURE_SATURATION, PICTURE_SHARPNESS, UPSCALE, PICTURE_RESET, AUDIO_DECODER, PIP, BACKGROUND_AUDIO, USER_AGENT, AUTO_START, EXIT_CONFIRM, IDLE_STOP, MOBILE_DATA_QUALITY, UP_DOWN, REVERSE_ZAP, ZAP_DELAY, KEY_RED, KEY_GREEN, KEY_YELLOW, KEY_BLUE, REMINDER_SWITCH, EPG_PAST, EPG_FUTURE, INFO_SECONDS, STARTUP, PHONE_STARTUP,
         BACK_ACTION, LANGUAGE, UI_SCALE, TEXT_SIZE, SHOW_NUMBERS, SHOW_LOGOS, LOGO_SOURCE, SORT, VISIBLE_GROUPS, FAVORITE_LISTS, PANEL_STYLE, SIDE_BUTTONS, PANEL_WIDTH,
-        ACCENT, OUTLINE_COLOR, GLASS_OPACITY, PANEL_TIMEOUT, EPG_REFRESH, PLAYLIST_REFRESH, EPG_OFFSET, CATCHUP_OFFSET,
+        ACCENT, SELECTOR_STYLE, OUTLINE_COLOR, GLASS_BLUR, GLASS_OPACITY, PANEL_TIMEOUT, EPG_REFRESH, PLAYLIST_REFRESH, EPG_OFFSET, CATCHUP_OFFSET,
         EPG_IN_LIST, RECORD_PADDING_BEFORE, RECORD_PADDING_AFTER, RECORD_STORAGE,
     )
 

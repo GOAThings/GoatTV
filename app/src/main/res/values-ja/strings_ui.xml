@@ -384,6 +384,10 @@
     <string name="channel_numbers">チャンネル番号</string>
     <string name="channel_logos">チャンネルロゴ</string>
     <string name="outline_color">選択枠の色</string>
+    <string name="selector_style">選択枠</string>
+    <string name="selector_rail">ライトバー</string>
+    <string name="selector_outline">枠線</string>
+    <string name="color_default">デフォルト</string>
     <string name="panel_style">テーマ</string>
     <string name="panel_style_shadow">シャドウ</string>
     <string name="panel_style_shadow_white">白い選択枠</string>
@@ -559,6 +563,9 @@
     <string name="accent_name_5">ホワイト</string>
     <string name="accent_name_6">GoatTV（ブルー）</string>
     <string name="glass_opacity">ガラスの不透明度</string>
+    <string name="glass_style">ガラス</string>
+    <string name="glass_frosted">すりガラス</string>
+    <string name="glass_clear">クリア</string>
     <string name="manage_groups">グループ</string>
     <string name="manage_groups_sub">非表示と並べ替え</string>
     <string name="visible_groups">一覧に表示</string>

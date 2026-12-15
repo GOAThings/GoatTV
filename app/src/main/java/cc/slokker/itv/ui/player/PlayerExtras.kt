@@ -255,7 +255,7 @@ internal fun NumberEntryBadge(number: String, channel: Channel?, modifier: Modif
         modifier
             .padding(horizontal = 48.dp, vertical = 27.dp)
             .widthIn(min = 160.dp)
-            .glass(ItvShapes.Card)
+            .glass(ItvShapes.Card, notice = true)
             .padding(horizontal = 24.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.End,
     ) {
@@ -519,7 +519,7 @@ internal fun SleepWarning(secondsLeft: Int, modifier: Modifier = Modifier) {
     Column(
         modifier
             .widthIn(max = 620.dp)
-            .glass(ItvShapes.Panel)
+            .glass(ItvShapes.Panel, notice = true)
             .padding(horizontal = 32.dp, vertical = 26.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -548,7 +548,7 @@ internal fun ReminderCard(reminder: Reminder, switchingIn: Int?, modifier: Modif
         modifier
             .padding(48.dp)
             .widthIn(max = 520.dp)
-            .glass(ItvShapes.Panel)
+            .glass(ItvShapes.Panel, notice = true)
             .padding(horizontal = 28.dp, vertical = 22.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

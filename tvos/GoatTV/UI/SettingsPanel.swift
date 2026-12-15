@@ -998,7 +998,7 @@ struct SettingsPanel: View {
             // No tema Sombra não há vidro; e com o foco suave também não há contorno (o seletor branco ainda o usa
             // nas Definições).
             if prefs.panelLook != Prefs.PanelLook.shadow { list.append(pickItem("outline_color")) }
-            if prefs.panelStyle == Prefs.PanelLook.glass { list.append(pickItem("glass_opacity")) }
+            if prefs.panelStyle == Prefs.PanelLook.glass { list.append(contentsOf: [pickItem("glass_blur"), pickItem("glass_opacity")]) }
             list.append(pickItem("panel_timeout"))
             return list
 
@@ -1962,6 +1962,8 @@ struct SettingsPanel: View {
             return (s.t("Text size", "Tamanho do texto"),
                     [o("small", s.t("Small", "Pequeno")), o("normal", s.t("Normal", "Normal")), o("large", s.t("Large", "Grande"))],
                     .string(p.textSize))
+        case "glass_blur":
+            return (s.r("glass_style"), [o(.bool(true), s.r("glass_frosted")), o(.bool(false), s.r("glass_clear"))], .bool(p.glassBlur))
         case "glass_opacity":
             return (s.t("Glass opacity", "Opacidade do vidro"),
                     stride(from: 0, through: 100, by: 10).map { o(n($0), "\($0)%") },

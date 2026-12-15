@@ -162,12 +162,22 @@ class VideoView(context: Context, overlay: Boolean = false, rounded: Boolean = f
         return withTimeoutOrNull(timeoutMs) {
             suspendCancellableCoroutine { cont ->
                 val bitmap = into?.takeIf { it.width == width && it.height == height } ?: createBitmap(width, height)
-                try {
-                    PixelCopy.request(surfaceView, bitmap, { result ->
-                        if (cont.isActive) cont.resume(if (result == PixelCopy.SUCCESS) bitmap else null)
-                    }, handler)
-                } catch (e: IllegalArgumentException) {
-                    cont.resume(null)
+                val surface = surfaceView.holder.surface
+                // Até ao Android 13 o PixelCopy copia logo, na thread que o pede, à espera da GPU: na thread principal
+                // isso atrasava os frames da interface (o vidro e as animações saltavam com movimento no vídeo).
+                // Pede-se na thread das cópias; só a resposta volta.
+                handler.post {
+                    try {
+                        if (!surface.isValid) {
+                            if (cont.isActive) cont.resume(null)
+                            return@post
+                        }
+                        PixelCopy.request(surface, bitmap, { result ->
+                            if (cont.isActive) cont.resume(if (result == PixelCopy.SUCCESS) bitmap else null)
+                        }, handler)
+                    } catch (e: IllegalArgumentException) {
+                        if (cont.isActive) cont.resume(null)
+                    }
                 }
             }
         }
