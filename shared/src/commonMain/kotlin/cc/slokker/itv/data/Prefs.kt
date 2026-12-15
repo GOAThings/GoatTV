@@ -120,7 +120,7 @@ data class Prefs(
     /** Opacidade do vidro, em % (0 = só o vídeo desfocado, 100 = opaco). */
     val glassOpacity: Int = 60,
     /** O vidro desfocado (cópias do vídeo) ou, sem, um véu translúcido sobre o vídeo nítido (como o TiviMate: mais leve). */
-    val glassBlur: Boolean = true,
+    val glassBlur: Boolean = false,
     /** Mostrar "★ Favoritos" e "Todos" na lista de grupos (para todas as listas). */
     val showFavoritesGroup: Boolean = true,
     /** Várias listas de favoritos (além dos "Favoritos" de sempre): desligado por defeito (Definições → Canais). */

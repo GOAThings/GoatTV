@@ -122,7 +122,7 @@ class GlassBackdrop {
     var opacity by mutableFloatStateOf(DEFAULT_GLASS_OPACITY)
 
     /** Sem desfocagem (definição "glass_blur" desligada): só o véu translúcido sobre o vídeo nítido, sem cópias. */
-    var blur by mutableStateOf(true)
+    var blur by mutableStateOf(false)
 }
 
 const val DEFAULT_GLASS_OPACITY = 0.6f

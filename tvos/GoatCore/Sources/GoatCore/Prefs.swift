@@ -144,7 +144,7 @@ public struct Prefs: Equatable, Sendable {
     /// Opacidade do vidro, em % (0 = só o vídeo desfocado, 100 = opaco).
     public var glassOpacity = 60
     /// Vidro fosco (o vídeo desfocado por trás dos painéis) ou limpo (só o véu, sobre o vídeo nítido): `glass_blur`.
-    public var glassBlur = true
+    public var glassBlur = false
     /// Largura dos painéis laterais, em dp do Android (o tvOS usa o dobro em pontos).
     public var panelWidth = 340
     public var textSize = TextSize.normal
