@@ -20,6 +20,11 @@ class ItvApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         BugReport.installCrashHandler(this)
         Journal.init(this)
+        // O som em bruto que este aparelho não aguentou (uma versão nova volta a tentar).
+        cc.slokker.itv.ui.player.goatcore.PassthroughGuard.init(
+            filesDir,
+            runCatching { androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(packageManager.getPackageInfo(packageName, 0)) }.getOrDefault(0L),
+        )
         I18n.s = Strings.of(this)
         container = AppContainer(this)
         // Os canais para o GoatRemote na rede de casa: só nas TVs, num telemóvel não se abre porta nenhuma.

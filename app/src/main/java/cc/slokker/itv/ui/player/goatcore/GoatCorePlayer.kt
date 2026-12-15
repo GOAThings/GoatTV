@@ -1722,6 +1722,9 @@ class GoatCorePlayer(
             }
         } catch (e: InterruptedException) {
             // stop()
+        } catch (e: Exception) {
+            // Um erro do som (o serviço de som do sistema a morrer, por exemplo) é um erro do canal, não fecha a app.
+            fail("audio: ${e.javaClass.simpleName} ${e.message}", cause = e)
         } finally {
             audioTrack = null
         }
@@ -1732,7 +1735,9 @@ class GoatCorePlayer(
      * [initial]: a primeira faixa do canal (sem descodificador, outro motor talvez o tenha).
      */
     private fun session(firstUnit: AudioUnit, f: cc.slokker.itv.media.AudioFormat, initial: Boolean): Boolean {
-        if (passthrough) encodingOf(f.codec)?.takeIf { directSupported(it, f.sampleRate) }?.let { return bitstream(firstUnit, f, it) }
+        // Em bruto se a saída o aceitar; se a saída direta falhar (null), descodifica-se aqui (ver [PassthroughGuard]).
+        if (passthrough) encodingOf(f.codec)?.takeIf { PassthroughGuard.allowed(it) && directSupported(it, f.sampleRate) }
+            ?.let { enc -> bitstream(firstUnit, f, enc)?.let { return it } }
         // O MP3 (as rádios) tem descodificador próprio; o MP2 (a TV) é o "audio/mpeg-L2".
         val mime = (if (f.codec == Codec.MPEG_AUDIO && f.mpegLayer == 3) MediaFormat.MIMETYPE_AUDIO_MPEG else mimeOf(f.codec)) ?: return true
         // Sem descodificador no aparelho (a SHIELD não tem AC-3), o FFmpeg da app (o mesmo do ExoPlayer).
@@ -1942,15 +1947,27 @@ class GoatCorePlayer(
         levelGains[levelKey] = l.gainDb
     }
 
-    /** Passthrough: os blocos AC-3/E-AC-3 vão tal como vêm para o AudioTrack (a TV ou o recetor descodificam). */
-    private fun bitstream(firstUnit: AudioUnit, f: cc.slokker.itv.media.AudioFormat, encoding: Int): Boolean {
+    /**
+     * Passthrough: os blocos AC-3/E-AC-3 vão tal como vêm para o AudioTrack (a TV ou o recetor descodificam).
+     * Devolve null se a saída direta não abriu ou morreu: quem chama descodifica o som aqui (ver [PassthroughGuard]).
+     */
+    private fun bitstream(firstUnit: AudioUnit, f: cc.slokker.itv.media.AudioFormat, encoding: Int): Boolean? {
         val mask = if (f.channels > 2) AudioFormat.CHANNEL_OUT_5POINT1 else AudioFormat.CHANNEL_OUT_STEREO
-        val t = AudioTrack.Builder()
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
-            .setAudioFormat(AudioFormat.Builder().setSampleRate(f.sampleRate).setChannelMask(mask).setEncoding(encoding).build())
-            .setBufferSizeInBytes(64 * 1024)
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .build()
+        PassthroughGuard.opening(encoding)
+        val t = try {
+            AudioTrack.Builder()
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
+                .setAudioFormat(AudioFormat.Builder().setSampleRate(f.sampleRate).setChannelMask(mask).setEncoding(encoding).build())
+                .setBufferSizeInBytes(64 * 1024)
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .build()
+        } catch (e: Exception) {
+            // Na SHIELD isto chegou depois de o serviço de som pendurar ao abrir o E-AC-3 de um canal Atmos.
+            PassthroughGuard.failed(encoding, "${e.javaClass.simpleName} ${e.message}")
+            return null
+        }
+        // Abriu (o que pendurou a SHIELD foi a abertura): a marca sai.
+        PassthroughGuard.opened(encoding)
         routeLatency.watch(t)
         audioRate = f.sampleRate
         Log.i(TAG, "audio passthrough ${f.codec} ${f.channels} ch")
@@ -1978,7 +1995,12 @@ class GoatCorePlayer(
                 }
                 // Fora de 1× o som em bruto não acompanha a imagem: não se escreve.
                 if (speed != 1f) continue
-                t.write(u.data, 0, u.data.size)
+                val written = t.write(u.data, 0, u.data.size)
+                if (written == AudioTrack.ERROR_DEAD_OBJECT || written == AudioTrack.ERROR_INVALID_OPERATION) {
+                    // O serviço de som morreu (ou a saída fechou) com o som em bruto: não se volta a tentar.
+                    PassthroughGuard.failed(encoding, "write $written")
+                    return null
+                }
                 // A latência que a saída declara (o carimbo aqui não serve): a imagem espera por ela (ver [videoOffsetUs]).
                 routeLatency.sample(t, f.sampleRate, -1, direct = true)
                 stats.audioFrames++
@@ -2063,7 +2085,7 @@ class GoatCorePlayer(
         fun playable(codec: Codec, passthrough: Boolean): Boolean {
             val mime = mimeOf(codec) ?: return false
             return hasDecoder(mime) || GoatCoreFfmpegAudio.supports(mime) ||
-                (passthrough && encodingOf(codec)?.let { directSupported(it, 48000) } == true)
+                (passthrough && encodingOf(codec)?.let { PassthroughGuard.allowed(it) && directSupported(it, 48000) } == true)
         }
 
         /** A codificação do AudioTrack para mandar [codec] em bruto (passthrough), ou null. */
