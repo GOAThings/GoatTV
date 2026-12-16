@@ -931,6 +931,9 @@
     <string name="picture_sub">HDR と 10 ビットの映像には適用されません</string>
     <string name="picture_sub_apple">HDR、10 ビット、4K の映像には適用されません</string>
     <string name="picture_reset">画質をリセット</string>
+    <string name="failovers_clear">代替チャンネルをリセット</string>
+    <string name="failovers_clear_sub">失敗したソースを忘れ、チャンネルを再びメインのリストから先に開きます</string>
+    <string name="failovers_cleared">代替チャンネルをリセットしました</string>
     <string name="save_picture">画像を保存</string>
     <string name="picture_saved">画像を保存しました</string>
     <string name="picture_save_failed">画像を保存できませんでした</string>

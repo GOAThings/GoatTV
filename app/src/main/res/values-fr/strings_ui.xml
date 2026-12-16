@@ -936,6 +936,9 @@
     <string name="picture_sub">Ne s\'applique pas à la vidéo HDR ou 10 bits</string>
     <string name="picture_sub_apple">Ne s\'applique pas à la vidéo HDR, 10 bits ou 4K</string>
     <string name="picture_reset">Réinitialiser l\'image</string>
+    <string name="failovers_clear">Effacer les failovers</string>
+    <string name="failovers_clear_sub">Oublie les sources en échec : les chaînes s\'ouvrent à nouveau d\'abord depuis la liste principale</string>
+    <string name="failovers_cleared">Failovers effacés</string>
     <string name="save_picture">Enregistrer l\'image</string>
     <string name="picture_saved">Image enregistrée</string>
     <string name="picture_save_failed">Impossible d\'enregistrer l\'image</string>

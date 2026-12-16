@@ -296,12 +296,14 @@ final class AppModel {
         player.onSourceDrop = { [weak self] key in self?.sourceHistory.recordDrop(key) }
         player.onSourceWatched = { [weak self] key, seconds in self?.sourceHistory.recordWatched(key, seconds: seconds) }
         player.onStartFailed = { [weak self] status in self?.startFailover(status: status) ?? false }
+        player.hasFailovers = { [weak self] in self?.hasFailovers() ?? false }
         player.skipMain = { [weak self] in self?.skipToBackup() ?? false }
         player.onBackupPlaying = { [weak self] in self?.backupPlaying() }
         player.onBackupFailed = { [weak self] in self?.failoverFailed() ?? false }
         // Os canais extra também passam aos failovers (como no Android).
         for (i, engine) in extraPlayers.enumerated() {
             engine.onStartFailed = { [weak self] status in self?.extraStartFailover(engine: i, status: status) ?? false }
+            engine.hasFailovers = { [weak self] in self?.extraHasFailovers(engine: i) ?? false }
             engine.onBackupFailed = { [weak self] in self?.extraFailoverFailed(engine: i) ?? false }
         }
         wireRecordings()
@@ -2944,6 +2946,14 @@ final class AppModel {
     }
 
     // MARK: Avisos
+
+    /// "Limpar failovers" (Definições): esquece as fontes que falharam, no histórico de cada fonte e no Modo TV Pro. Os
+    /// canais voltam a abrir primeiro pela lista principal (como no Android).
+    func clearFailovers() {
+        sourceHistory.clear()
+        proHealth.clear()
+        showToast(strings.r("failovers_cleared"))
+    }
 
     func showToast(_ message: String) {
         toast = message

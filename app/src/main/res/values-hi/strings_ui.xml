@@ -934,6 +934,9 @@
     <string name="picture_sub">HDR या 10-बिट वीडियो पर लागू नहीं होता</string>
     <string name="picture_sub_apple">HDR, 10-बिट या 4K वीडियो पर लागू नहीं होता</string>
     <string name="picture_reset">तस्वीर रीसेट करें</string>
+    <string name="failovers_clear">फ़ेलओवर साफ़ करें</string>
+    <string name="failovers_clear_sub">विफल स्रोत भूल जाएँ: चैनल फिर से पहले मुख्य सूची से खुलेंगे</string>
+    <string name="failovers_cleared">फ़ेलओवर साफ़ हो गए</string>
     <string name="save_picture">तस्वीर सहेजें</string>
     <string name="picture_saved">तस्वीर सहेजी गई</string>
     <string name="picture_save_failed">तस्वीर सहेजी नहीं जा सकी</string>

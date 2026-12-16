@@ -934,6 +934,9 @@
     <string name="picture_sub">HDR veya 10 bit videoya uygulanmaz</string>
     <string name="picture_sub_apple">HDR, 10 bit veya 4K videoya uygulanmaz</string>
     <string name="picture_reset">Görüntüyü sıfırla</string>
+    <string name="failovers_clear">Yedekleri sıfırla</string>
+    <string name="failovers_clear_sub">Başarısız kaynakları unut: kanallar yeniden önce ana listeden açılır</string>
+    <string name="failovers_cleared">Yedekler sıfırlandı</string>
     <string name="save_picture">Görüntüyü kaydet</string>
     <string name="picture_saved">Görüntü kaydedildi</string>
     <string name="picture_save_failed">Görüntü kaydedilemedi</string>

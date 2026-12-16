@@ -128,6 +128,15 @@ object SettingsCatalog {
         tv = Place(TvPage.PLAYBACK, 80),
         phone = Place(PhonePage.PLAYBACK, 20, PhoneSection.CONNECTION),
     )
+    /**
+     * "Limpar failovers": esquece as fontes que falharam (o histórico de cada fonte e as do Modo TV Pro), e os canais
+     * voltam a abrir primeiro pela lista principal. É deste aparelho (não vai para a conta).
+     */
+    val FAILOVERS_CLEAR = Setting.Custom(
+        "failovers_clear",
+        tv = Place(TvPage.PLAYBACK, 82),
+        phone = Place(PhonePage.PLAYBACK, 22, PhoneSection.CONNECTION),
+    )
     /** Era um sim/não: a chave "afr" continua a dizer se está ligado, o modo vai ao lado (ver Prefs.afrModeValues). */
     val AFR = Setting.Choice(
         Prefs.Key.AFR, { it.afr },
@@ -567,7 +576,7 @@ object SettingsCatalog {
 
     /** Por esta ordem não quer dizer nada: cada página ordena pelas suas posições. */
     val ALL: List<Setting> = listOf(
-        STREAM_FORMAT, BUFFER, HLS_QUALITY, DECODER, DEINTERLACE, ASPECT, AUTO_CROP, FREEZE_FRAME, TIMESHIFT, PROTECT_PAUSED, RECONNECT, AFR, AFR_FALLBACK, HDR, PASSTHROUGH,
+        STREAM_FORMAT, BUFFER, HLS_QUALITY, DECODER, DEINTERLACE, ASPECT, AUTO_CROP, FREEZE_FRAME, TIMESHIFT, PROTECT_PAUSED, RECONNECT, FAILOVERS_CLEAR, AFR, AFR_FALLBACK, HDR, PASSTHROUGH,
         SURROUND, AUDIO_DELAY, AUDIO_DELAY_AUTO, AUDIO_LEVEL, AUDIO_VOICES, AUDIO_LANGUAGE, SUBTITLE_LANGUAGE, SUBTITLE_SIZE, SUBTITLE_STYLE, SUBTITLE_POSITION, PICTURE_BRIGHTNESS, PICTURE_CONTRAST, PICTURE_SATURATION, PICTURE_SHARPNESS, UPSCALE, PICTURE_RESET, AUDIO_DECODER, PIP, BACKGROUND_AUDIO, USER_AGENT, AUTO_START, EXIT_CONFIRM, IDLE_STOP, MOBILE_DATA_QUALITY, UP_DOWN, REVERSE_ZAP, ZAP_DELAY, KEY_RED, KEY_GREEN, KEY_YELLOW, KEY_BLUE, REMINDER_SWITCH, EPG_PAST, EPG_FUTURE, INFO_SECONDS, STARTUP, PHONE_STARTUP,
         BACK_ACTION, LANGUAGE, UI_SCALE, TEXT_SIZE, SHOW_NUMBERS, SHOW_LOGOS, LOGO_SOURCE, SORT, VISIBLE_GROUPS, FAVORITE_LISTS, PANEL_STYLE, SIDE_BUTTONS, PANEL_WIDTH,
         ACCENT, SELECTOR_STYLE, OUTLINE_COLOR, GLASS_BLUR, GLASS_OPACITY, PANEL_TIMEOUT, EPG_REFRESH, PLAYLIST_REFRESH, EPG_OFFSET, CATCHUP_OFFSET,

@@ -11,13 +11,17 @@ class PlaybackRulesTest {
     private fun step(
         live: Boolean = true, started: Boolean = false, wasPlaying: Boolean = false, onBackup: Boolean = false,
         hasNextFormat: Boolean = false, failoverAllowed: Boolean = false, reconnect: Boolean = true, noAnswer: Boolean = false,
-    ) = PlaybackRules.nextStep(AttemptFailure(live, started, wasPlaying, onBackup, hasNextFormat, failoverAllowed, reconnect, noAnswer))
+        retriedMain: Boolean = false,
+    ) = PlaybackRules.nextStep(AttemptFailure(live, started, wasPlaying, onBackup, hasNextFormat, failoverAllowed, reconnect, noAnswer, retriedMain))
 
     @Test
-    fun semRespostaVaiJaAosFailovers() {
-        // Mesmo com outro formato por tentar, e também a voltar a ligar depois de cair.
-        assertEquals(NextStep.FAILOVER, step(noAnswer = true, hasNextFormat = true, failoverAllowed = true))
-        assertEquals(NextStep.FAILOVER, step(noAnswer = true, wasPlaying = true, failoverAllowed = true))
+    fun semRespostaTentaOutraVezEDepoisVaiAosFailovers() {
+        // A primeira vez, a mesma fonte outra vez (mesmo com outro formato por tentar, e também a voltar a ligar).
+        assertEquals(NextStep.RETRY_MAIN, step(noAnswer = true, hasNextFormat = true, failoverAllowed = true))
+        assertEquals(NextStep.RETRY_MAIN, step(noAnswer = true, wasPlaying = true, failoverAllowed = true))
+        // Depois disso, os failovers já.
+        assertEquals(NextStep.FAILOVER, step(noAnswer = true, hasNextFormat = true, failoverAllowed = true, retriedMain = true))
+        assertEquals(NextStep.FAILOVER, step(noAnswer = true, wasPlaying = true, failoverAllowed = true, retriedMain = true))
         // Num failover: o seguinte.
         assertEquals(NextStep.NEXT_FAILOVER, step(noAnswer = true, onBackup = true, hasNextFormat = true))
         // Sem failovers: como sempre, o outro formato.

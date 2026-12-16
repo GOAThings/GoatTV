@@ -935,6 +935,9 @@
     <string name="picture_sub">Does not apply to HDR or 10-bit video</string>
     <string name="picture_sub_apple">Does not apply to HDR, 10-bit or 4K video</string>
     <string name="picture_reset">Reset picture</string>
+    <string name="failovers_clear">Clear failovers</string>
+    <string name="failovers_clear_sub">Forget failed sources: channels open from the main playlist first again</string>
+    <string name="failovers_cleared">Failovers cleared</string>
     <string name="save_picture">Save picture</string>
     <string name="picture_saved">Picture saved</string>
     <string name="picture_save_failed">Could not save the picture</string>

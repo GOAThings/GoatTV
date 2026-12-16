@@ -8,6 +8,11 @@ class ProHealthStore(context: Context) {
 
     val health: ProHealth by lazy { ProHealth.decode(prefs.getString(KEY, null), System.currentTimeMillis()) }
 
+    /** "Limpar failovers": nenhuma fonte fica castigada. */
+    fun clear() {
+        if (health.clear()) save()
+    }
+
     fun save() {
         prefs.edit().putString(KEY, health.encode(System.currentTimeMillis())).apply()
     }

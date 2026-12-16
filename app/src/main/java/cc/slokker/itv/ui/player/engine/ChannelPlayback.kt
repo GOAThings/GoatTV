@@ -155,6 +155,9 @@ internal class ChannelPlayback(
     /** O pedido que já contou como abertura falhada (uma só vez por pedido, não a cada formato). */
     private var failedOpenCounted: PlaybackRequest? = null
 
+    /** O pedido cuja fonte principal já teve a segunda tentativa (ver [NextStep.RETRY_MAIN]). */
+    private var mainRetried: PlaybackRequest? = null
+
     /** O direto parado a carregar: ao fim de [PlaybackRules.STALL_MS] sem voltar, liga-se outra vez (ver [onStall]). */
     private var stallJob: Job? = null
 
@@ -585,12 +588,6 @@ internal class ChannelPlayback(
         // Logo depois de uma queda: a resposta diz se a queda foi da fonte (ver [recordDrop]).
         settleDrop(OpenRetry.httpCode(error))
         val reconnect = retryDelay(host.prefs, ended = false)
-        // Um direto que nunca chegou a dar: conta uma abertura falhada desta fonte (uma vez por pedido). As recusas da
-        // conta toda (ocupada, servidor em baixo) não são desta fonte.
-        if (req.live && !wasPlaying && failedOpenCounted !== req && !ProviderOutage.providerWide(OpenRetry.httpCode(error))) {
-            failedOpenCounted = req
-            host.onSourceOpened(req, false)
-        }
         val step = PlaybackRules.nextStep(
             AttemptFailure(
                 live = req.live,
@@ -601,10 +598,34 @@ internal class ChannelPlayback(
                 failoverAllowed = failoverAllowed,
                 reconnect = reconnect != null,
                 noAnswer = noAnswer,
+                retriedMain = mainRetried === req,
             ),
         )
+        // Um direto que nunca chegou a dar: conta uma abertura falhada desta fonte (uma vez por pedido). As recusas da
+        // conta toda (ocupada, servidor em baixo) não são desta fonte, e a primeira vez que a principal não responde
+        // também não (volta a tentar-se, ver [NextStep.RETRY_MAIN]).
+        if (step != NextStep.RETRY_MAIN && req.live && !wasPlaying && failedOpenCounted !== req && !ProviderOutage.providerWide(OpenRetry.httpCode(error))) {
+            failedOpenCounted = req
+            host.onSourceOpened(req, false)
+        }
         journal("Failed", req, describe(error) + " → " + step.name.lowercase().replace('_', ' '))
         when (step) {
+            NextStep.RETRY_MAIN -> {
+                mainRetried = req
+                // Só vale a pena com failovers à espera: sem eles, segue como sempre (o outro formato ou o erro).
+                backupJob = scope.launch {
+                    val backups = runCatching { host.backupsFor(req) }.getOrDefault(emptyList())
+                    if (request !== req) return@launch
+                    if (backups.isEmpty()) {
+                        afterFailure(error, req, noAnswer, failoverAllowed = false)
+                        return@launch
+                    }
+                    retryLater {
+                        wait(PlaybackRules.RETRY_MAIN_MS)
+                        if (request === req) start(0)
+                    }
+                }
+            }
             NextStep.NEXT_FORMAT -> {
                 // Uma recusa de "ocupado" (403, 503…) já foi tentada uns 3 s (ver OpenRetry): é este formato que o
                 // fornecedor recusa neste canal. Passa-se ao outro, mas sem o aprender para a conta.

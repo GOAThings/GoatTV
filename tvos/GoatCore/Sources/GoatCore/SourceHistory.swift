@@ -19,6 +19,11 @@ public final class SourceHistory {
         AppleBridge.shared.sourceKey(playlistId: playlistId, channelKey: channelKey)
     }
 
+    /// "Limpar failovers": esquece tudo.
+    public func clear() {
+        if history.clear() { save() }
+    }
+
     /// A fonte abriu ([ok]) ou não abriu.
     public func recordOpen(_ key: String, ok: Bool) {
         if history.recordOpen(key: key, ok: ok, nowMs: Self.nowMs()) { save() }

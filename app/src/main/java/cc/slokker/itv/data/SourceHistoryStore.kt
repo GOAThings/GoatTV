@@ -17,6 +17,9 @@ class SourceHistoryStore(context: Context) {
         if (changed) prefs.edit().putString(KEY, history.encode(System.currentTimeMillis())).apply()
     }
 
+    /** "Limpar failovers": esquece tudo. */
+    fun clear() = saveIf(history.clear())
+
     fun recordOpen(key: String, ok: Boolean) = saveIf(history.recordOpen(key, ok, System.currentTimeMillis()))
 
     fun recordDrop(key: String) = saveIf(history.recordDrop(key, System.currentTimeMillis()))

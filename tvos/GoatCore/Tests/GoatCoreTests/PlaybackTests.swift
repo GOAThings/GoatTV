@@ -17,11 +17,13 @@ extension CoreTests {
     /// As regras das tentativas vêm do núcleo partilhado (os casos todos estão lá, PlaybackRulesTest): aqui confere-se a ponte.
     static func playbackRulesFromTheSharedCore() throws {
         func step(started: Bool = false, wasPlaying: Bool = false, onBackup: Bool = false, hasNextFormat: Bool = false,
-                  failoverAllowed: Bool = false, noAnswer: Bool = false) -> NextStep {
+                  failoverAllowed: Bool = false, noAnswer: Bool = false, retriedMain: Bool = false) -> NextStep {
             PlaybackRules.nextStep(AttemptFailure(live: true, started: started, wasPlaying: wasPlaying, onBackup: onBackup, hasNextFormat: hasNextFormat,
-                                                  failoverAllowed: failoverAllowed, reconnect: true, noAnswer: noAnswer))
+                                                  failoverAllowed: failoverAllowed, reconnect: true, noAnswer: noAnswer, retriedMain: retriedMain))
         }
-        try expect(step(hasNextFormat: true, failoverAllowed: true, noAnswer: true), .failover)
+        try expect(step(hasNextFormat: true, failoverAllowed: true, noAnswer: true), .retryMain)
+        try expect(step(hasNextFormat: true, failoverAllowed: true, noAnswer: true, retriedMain: true), .failover)
+        try expect(PlaybackRules.retryMainSeconds, 3)
         try expect(step(hasNextFormat: true), .nextFormat)
         try expect(step(onBackup: true), .nextFailover)
         try expect(step(started: true, wasPlaying: true), .reconnect)

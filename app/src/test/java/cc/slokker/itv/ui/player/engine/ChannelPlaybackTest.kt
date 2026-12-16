@@ -356,15 +356,20 @@ class ChannelPlaybackTest {
     }
 
     @Test
-    fun semRespostaVaiLogoAoFailover() {
+    fun semRespostaTentaOutraVezEDepoisVaiAoFailover() {
         host.backup = backupStream()
         val p = playback()
         p.tuneNow(live())
         time.advance(7_999)
         assertEquals(listOf(ts), engine.opened)
-        // 8 s sem dar: com failovers, vai-se já a eles, sem esperar pelo .m3u8.
+        // 8 s sem dar: com failovers, a mesma fonte outra vez daqui a 3 s (sem esperar pelo .m3u8).
         time.advance(1)
-        assertEquals(listOf(ts, backupTs), engine.opened)
+        assertEquals(listOf(ts), engine.opened)
+        time.advance(3_000)
+        assertEquals(listOf(ts, ts), engine.opened)
+        // Outra vez sem resposta: agora sim, os failovers.
+        time.advance(8_000)
+        assertEquals(listOf(ts, ts, backupTs), engine.opened)
         assertEquals("Reserva", p.onBackup?.backupName)
     }
 
@@ -374,7 +379,11 @@ class ChannelPlaybackTest {
         val p = playback()
         p.tuneNow(live())
         p.onError(engine, error(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT))
-        assertEquals(listOf(ts, backupTs), engine.opened)
+        // A mesma fonte outra vez daqui a 3 s; à segunda, o failover.
+        time.advance(3_000)
+        assertEquals(listOf(ts, ts), engine.opened)
+        p.onError(engine, error(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT))
+        assertEquals(listOf(ts, ts, backupTs), engine.opened)
     }
 
     @Test
@@ -387,9 +396,11 @@ class ChannelPlaybackTest {
         p.onError(engine, ioError)
         time.advance(5_000)
         assertEquals(listOf(ts, ts), engine.opened)
-        // O servidor já não responde: ao fim de 8 s, o failover.
+        // O servidor já não responde: ao fim de 8 s, mais uma vez daqui a 3 s e depois o failover.
+        time.advance(8_000 + 3_000)
+        assertEquals(listOf(ts, ts, ts), engine.opened)
         time.advance(8_000)
-        assertEquals(listOf(ts, ts, backupTs), engine.opened)
+        assertEquals(listOf(ts, ts, ts, backupTs), engine.opened)
     }
 
     @Test

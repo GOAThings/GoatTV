@@ -88,6 +88,11 @@ public final class ProHealth {
         save()
     }
 
+    /// "Limpar failovers": nenhuma fonte fica castigada.
+    public func clear() {
+        if health.clear() { save() }
+    }
+
     public func markUp(_ playlistId: String, _ channelKey: String, _ channelName: String?) {
         if health.markUp(playlistId: playlistId, channelKey: channelKey, channelName: channelName) { save() }
     }

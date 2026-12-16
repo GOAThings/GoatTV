@@ -926,6 +926,8 @@ struct SettingsPanel: View {
                     model.setPref("protect_paused", .bool($0))
                 },
                 pickItem("reconnect_seconds"),
+                // Esquece as fontes que falharam: os canais voltam a abrir primeiro pela lista principal.
+                .action("failovers_clear", s.r("failovers_clear"), subtitle: s.r("failovers_clear_sub")) { model.clearFailovers() },
                 pickItem("afr", subtitle: afrHint),
                 pickItem("afr_fallback", subtitle: s.r("afr_fallback_sub")),
                 pickItem("hdr"),

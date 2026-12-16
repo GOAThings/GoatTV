@@ -664,6 +664,8 @@ private fun prefPageItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
                     )
                     // Põe os quatro ajustes da imagem no 0.
                     SettingsCatalog.PICTURE_RESET -> Item.Action(setting.key, s.pictureReset) { vm.setPrefs(Prefs.Picture.KEYS.associateWith { 0 }) }
+                    // Esquece as fontes que falharam: os canais voltam a abrir primeiro pela lista principal.
+                    SettingsCatalog.FAILOVERS_CLEAR -> Item.Action(setting.key, s.failoversClear, s.failoversClearSub) { vm.clearFailovers() }
                     SettingsCatalog.RECORD_STORAGE -> {
                         val volumes = vm.recordingVolumes()
                         Item.Nav(setting.key, s.recordingLocation, value = volumes.firstOrNull { it.first == volume }?.second, subtitle = s.recordingLocationSub) {

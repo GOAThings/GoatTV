@@ -932,6 +932,9 @@
     <string name="picture_sub">Tidak berlaku untuk video HDR atau 10-bit</string>
     <string name="picture_sub_apple">Tidak berlaku untuk video HDR, 10-bit, atau 4K</string>
     <string name="picture_reset">Atur ulang gambar</string>
+    <string name="failovers_clear">Hapus failover</string>
+    <string name="failovers_clear_sub">Lupakan sumber yang gagal: saluran kembali dibuka dari daftar utama terlebih dahulu</string>
+    <string name="failovers_cleared">Failover dihapus</string>
     <string name="save_picture">Simpan gambar</string>
     <string name="picture_saved">Gambar disimpan</string>
     <string name="picture_save_failed">Gambar tidak dapat disimpan</string>

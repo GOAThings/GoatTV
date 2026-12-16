@@ -38,7 +38,7 @@ class SettingsCatalogTest {
         val prefKeys = Prefs.Key::class.java.declaredFields.filter { it.type == String::class.java }.map { it.get(null) as String }.toSet()
         // "format" é o formato preferido (fora das Prefs); "visible_groups" é só uma linha que abre outra página;
         // "record_storage" é deste aparelho (não vai para a conta).
-        val others = setOf(SettingsCatalog.STREAM_FORMAT.key, SettingsCatalog.VISIBLE_GROUPS.key, SettingsCatalog.PICTURE_RESET.key, SettingsCatalog.RECORD_STORAGE.key)
+        val others = setOf(SettingsCatalog.STREAM_FORMAT.key, SettingsCatalog.VISIBLE_GROUPS.key, SettingsCatalog.PICTURE_RESET.key, SettingsCatalog.FAILOVERS_CLEAR.key, SettingsCatalog.RECORD_STORAGE.key)
         SettingsCatalog.ALL.filter { it.key !in others }.forEach { assertTrue("${it.key} não é uma Prefs.Key", it.key in prefKeys) }
     }
 
@@ -56,7 +56,7 @@ class SettingsCatalogTest {
         val k = Prefs.Key
         assertEquals(
             listOf(
-                TvSection.MAIN to listOf("format", k.BUFFER, k.HLS_QUALITY, k.DECODER, k.DEINTERLACE, k.ASPECT, k.AUTO_CROP, k.FREEZE_FRAME, k.TIMESHIFT, k.PROTECT_PAUSED, k.RECONNECT_SECONDS, k.AFR, k.AFR_FALLBACK, k.HDR),
+                TvSection.MAIN to listOf("format", k.BUFFER, k.HLS_QUALITY, k.DECODER, k.DEINTERLACE, k.ASPECT, k.AUTO_CROP, k.FREEZE_FRAME, k.TIMESHIFT, k.PROTECT_PAUSED, k.RECONNECT_SECONDS, "failovers_clear", k.AFR, k.AFR_FALLBACK, k.HDR),
                 TvSection.PICTURE to listOf(k.PICTURE_BRIGHTNESS, k.PICTURE_CONTRAST, k.PICTURE_SATURATION, k.PICTURE_SHARPNESS, k.UPSCALE, "picture_reset"),
                 TvSection.AUDIO to listOf(k.AUDIO_LANGUAGE, k.AUDIO_PASSTHROUGH, k.SURROUND_DEFAULT, k.AUDIO_DELAY, k.AUDIO_DELAY_AUTO, k.AUDIO_LEVEL, k.AUDIO_VOICES, k.AUDIO_DECODER),
                 TvSection.SUBTITLES to listOf(k.SUBTITLE_LANGUAGE, k.SUBTITLE_SIZE, k.SUBTITLE_STYLE, k.SUBTITLE_POSITION),
@@ -85,7 +85,7 @@ class SettingsCatalogTest {
                 PhoneSection.PICTURE_SOUND to listOf(k.ASPECT, k.AUTO_CROP, k.PIP_ENABLED, k.BACKGROUND_AUDIO, k.AUDIO_LANGUAGE, k.SURROUND_DEFAULT, k.AUDIO_DELAY, k.AUDIO_DELAY_AUTO, k.AUDIO_LEVEL, k.AUDIO_VOICES),
                 PhoneSection.PICTURE to listOf(k.PICTURE_BRIGHTNESS, k.PICTURE_CONTRAST, k.PICTURE_SATURATION, k.PICTURE_SHARPNESS, k.UPSCALE, "picture_reset"),
                 PhoneSection.SUBTITLES to listOf(k.SUBTITLE_LANGUAGE, k.SUBTITLE_SIZE, k.SUBTITLE_STYLE, k.SUBTITLE_POSITION),
-                PhoneSection.CONNECTION to listOf(k.BUFFER, k.HLS_QUALITY, k.MOBILE_DATA_QUALITY, k.RECONNECT_SECONDS, k.TIMESHIFT, k.PROTECT_PAUSED, k.ZAP_DELAY, k.IDLE_STOP),
+                PhoneSection.CONNECTION to listOf(k.BUFFER, k.HLS_QUALITY, k.MOBILE_DATA_QUALITY, k.RECONNECT_SECONDS, "failovers_clear", k.TIMESHIFT, k.PROTECT_PAUSED, k.ZAP_DELAY, k.IDLE_STOP),
                 PhoneSection.ADVANCED to listOf("format", k.DECODER, k.DEINTERLACE, k.AUDIO_DECODER, k.USER_AGENT),
                 PhoneSection.RECORDINGS to listOf(k.RECORD_PADDING_BEFORE, k.RECORD_PADDING_AFTER, "record_storage"),
             ),

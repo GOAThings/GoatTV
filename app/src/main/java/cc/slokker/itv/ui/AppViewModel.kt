@@ -1179,6 +1179,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     internal val sourceHistory get() = c.sourceHistory
 
     /**
+     * "Limpar failovers" (Definições): esquece as fontes que falharam, no histórico de cada fonte e no Modo TV Pro. Os
+     * canais voltam a abrir primeiro pela lista principal (o que está a dar continua onde está).
+     */
+    fun clearFailovers() {
+        c.sourceHistory.clear()
+        c.proHealth.clear()
+        showToast(I18n.s.failoversCleared)
+    }
+
+    /**
      * A reprodução do canal principal (o player da TV ou do telemóvel), enquanto está no ecrã: "Informação do stream"
      * lê daqui as religações e a fonte que está a dar. null fora do player.
      */

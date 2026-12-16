@@ -936,6 +936,9 @@
     <string name="picture_sub">Non si applica ai video HDR o a 10 bit</string>
     <string name="picture_sub_apple">Non si applica ai video HDR, a 10 bit o 4K</string>
     <string name="picture_reset">Ripristina immagine</string>
+    <string name="failovers_clear">Cancella failover</string>
+    <string name="failovers_clear_sub">Dimentica le fonti che hanno fallito: i canali si aprono di nuovo prima dalla lista principale</string>
+    <string name="failovers_cleared">Failover cancellati</string>
     <string name="save_picture">Salva immagine</string>
     <string name="picture_saved">Immagine salvata</string>
     <string name="picture_save_failed">Impossibile salvare l\'immagine</string>

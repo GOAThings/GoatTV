@@ -934,6 +934,9 @@
     <string name="picture_sub">Gilt nicht für HDR- oder 10-Bit-Video</string>
     <string name="picture_sub_apple">Gilt nicht für HDR-, 10-Bit- oder 4K-Video</string>
     <string name="picture_reset">Bild zurücksetzen</string>
+    <string name="failovers_clear">Failover zurücksetzen</string>
+    <string name="failovers_clear_sub">Fehlgeschlagene Quellen vergessen: Sender öffnen wieder zuerst über die Hauptliste</string>
+    <string name="failovers_cleared">Failover zurückgesetzt</string>
     <string name="save_picture">Bild speichern</string>
     <string name="picture_saved">Bild gespeichert</string>
     <string name="picture_save_failed">Das Bild konnte nicht gespeichert werden</string>

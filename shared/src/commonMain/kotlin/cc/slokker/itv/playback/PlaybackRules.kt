@@ -5,6 +5,12 @@ enum class NextStep {
     /** O formato seguinte do mesmo canal (ts ⇄ m3u8). */
     NEXT_FORMAT,
 
+    /**
+     * A fonte principal não respondeu: tenta-se outra vez, uma só, daqui a [PlaybackRules.RETRY_MAIN_MS] (ver
+     * [PlaybackRules.nextStep]), antes dos failovers.
+     */
+    RETRY_MAIN,
+
     /** Os failovers do canal (a lista de reserva ou outra versão na própria lista), pela ordem. */
     FAILOVER,
 
@@ -22,6 +28,7 @@ enum class NextStep {
  * Como estava a tentativa que falhou. [started]: esta tentativa chegou a dar; [wasPlaying]: o canal já deu desde que
  * se escolheu; [failoverAllowed]: há failovers ligados e ainda não se foi procurá-los nesta volta; [reconnect]:
  * "voltar a ligar" ligado; [noAnswer]: o servidor não respondeu a tempo (não é uma recusa nem um erro rápido).
+ * [retriedMain]: a fonte principal já teve a segunda tentativa ([NextStep.RETRY_MAIN]) neste pedido.
  */
 class AttemptFailure(
     val live: Boolean,
@@ -32,6 +39,7 @@ class AttemptFailure(
     val failoverAllowed: Boolean,
     val reconnect: Boolean,
     val noAnswer: Boolean,
+    val retriedMain: Boolean = false,
 )
 
 /**
@@ -42,6 +50,12 @@ object PlaybackRules {
     /** Quanto um direto tem para começar a dar: sem imagem até lá, o servidor não respondeu. */
     const val OPEN_TIMEOUT_MS = 8_000L
 
+    /**
+     * Uma fonte principal que não respondeu tenta-se outra vez ao fim disto. Um fornecedor de uma só ligação pode ainda
+     * ter a anterior por fechar (ou outro aparelho da conta acabou de a largar): esperar uns segundos chega, e o canal
+     * não vai para a reserva nem a fonte fica castigada por isso.
+     */
+    const val RETRY_MAIN_MS = 3_000L
 
     /** Mais isto com o buffer grande (espera 4 s de vídeo para arrancar). */
     const val LARGE_BUFFER_EXTRA_MS = 2_000L
@@ -82,6 +96,7 @@ object PlaybackRules {
     fun nextStep(f: AttemptFailure): NextStep {
         if (f.noAnswer && f.live) {
             if (f.onBackup) return NextStep.NEXT_FAILOVER
+            if (f.failoverAllowed && !f.retriedMain) return NextStep.RETRY_MAIN
             if (f.failoverAllowed) return NextStep.FAILOVER
         }
         if (!f.started && f.hasNextFormat) return NextStep.NEXT_FORMAT

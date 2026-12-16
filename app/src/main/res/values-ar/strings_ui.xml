@@ -946,6 +946,9 @@
     <string name="picture_sub">لا ينطبق على فيديو HDR أو 10 بت</string>
     <string name="picture_sub_apple">لا ينطبق على فيديو HDR أو 10 بت أو 4K</string>
     <string name="picture_reset">إعادة ضبط الصورة</string>
+    <string name="failovers_clear">مسح القنوات البديلة</string>
+    <string name="failovers_clear_sub">نسيان المصادر التي فشلت: تُفتح القنوات أولًا من القائمة الرئيسية مجددًا</string>
+    <string name="failovers_cleared">تم مسح القنوات البديلة</string>
     <string name="save_picture">حفظ الصورة</string>
     <string name="picture_saved">تم حفظ الصورة</string>
     <string name="picture_save_failed">تعذّر حفظ الصورة</string>

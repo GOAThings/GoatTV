@@ -270,6 +270,19 @@ extension AppModel {
         return true
     }
 
+    /// O canal a dar tem failovers onde os procurar (a mesma conta de [startFailover]): só então vale a pena tentar a
+    /// principal outra vez antes deles (ver NextStep.retryMain).
+    func hasFailovers() -> Bool {
+        guard catchup == nil, let content, let channel = current else { return false }
+        return proMode || backupOf(content.playlist.id) != nil || content.variants[channel.key] != nil
+    }
+
+    /// O mesmo para o canal extra do leitor [engine].
+    func extraHasFailovers(engine: Int) -> Bool {
+        guard let v = extras.first(where: { $0.engine == engine }) else { return false }
+        return backupOf(v.content.playlist.id) != nil || v.content.variants[v.channel.key] != nil
+    }
+
     /// O direto da lista principal não abriu: procura os failovers dele (o leitor espera pela resposta). Uma recusa da
     /// conta ou do servidor ([status]) marca a lista como em baixo (ver [skipToBackup]).
     func startFailover(status: Int?) -> Bool {
