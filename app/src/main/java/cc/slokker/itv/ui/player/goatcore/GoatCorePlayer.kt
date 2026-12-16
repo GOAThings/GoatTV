@@ -1964,14 +1964,22 @@ class GoatCorePlayer(
             if (!DirectOutput.settled()) {
                 // O HDMI mudou há pouco (o canal voltou a ligar logo a seguir à TV mudar de modo): espera-se que acalme.
                 Log.i(TAG, "audio passthrough: waiting for the HDMI output to settle")
+                // O som que está na fila fica (é o que vai à frente da imagem, e sem ele a saída nova ficava segundos à
+                // espera do da rede, o bastante para o canal se dar por mudo): só sai o que já passou.
                 val until = SystemClock.elapsedRealtime() + DIRECT_SETTLE_WAIT_MS
                 while (running && !DirectOutput.settled() && SystemClock.elapsedRealtime() < until) {
-                    val u = unit ?: audioQueue.poll(50, TimeUnit.MILLISECONDS)
-                    unit = null
-                    if (u === MARK) {
+                    val head = unit ?: audioQueue.peek()
+                    if (head === MARK) {
+                        if (unit == null) audioQueue.poll()
                         handOver()
                         return true
                     }
+                    val now = nowPtsUs()
+                    if (head != null && now != Long.MIN_VALUE && head.ptsUs < now - 40_000) {
+                        if (unit != null) unit = null else audioQueue.poll()
+                        continue
+                    }
+                    Thread.sleep(20)
                 }
                 if (!running) return false
                 if (!DirectOutput.settled()) {
