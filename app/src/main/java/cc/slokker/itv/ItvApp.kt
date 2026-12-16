@@ -25,6 +25,8 @@ class ItvApp : Application(), SingletonImageLoader.Factory {
             filesDir,
             runCatching { androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(packageManager.getPackageInfo(packageName, 0)) }.getOrDefault(0L),
         )
+        // Uma saída direta de cada vez, e nunca com o HDMI a mudar (o Auto frame rate).
+        cc.slokker.itv.ui.player.goatcore.DirectOutput.init(this)
         I18n.s = Strings.of(this)
         container = AppContainer(this)
         // Os canais para o GoatRemote na rede de casa: só nas TVs, num telemóvel não se abre porta nenhuma.
