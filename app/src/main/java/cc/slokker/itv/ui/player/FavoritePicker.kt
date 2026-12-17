@@ -72,7 +72,7 @@ private fun FavoritePickerMenu(vm: AppViewModel, channel: Channel) {
     Column(
         Modifier
             .width(360.dp)
-            .glass(ItvShapes.Card, tint = Color(0xD90A0D16), fallbackTint = Color(0xF0111522))
+            .glass(ItvShapes.Card, notice = true)
             .padding(6.dp)
             .onPreviewKeyEvent { e ->
                 val code = e.key.nativeKeyCode

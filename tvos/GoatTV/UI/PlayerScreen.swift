@@ -1568,8 +1568,8 @@ struct PlayerScreen: View {
         }
         .padding(10)
         .frame(width: 520)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(red: 0.04, green: 0.05, blue: 0.09).opacity(0.94)))
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+        // O vidro do tema escolhido, como os outros painéis (antes era uma caixa escura fixa).
+        .glass(radius: 24, notice: true)
         .focusSection()
     }
 
@@ -1633,6 +1633,8 @@ struct PlayerScreen: View {
                 .slidingHighlight(plate: true, radius: 16)
                 .padding(.vertical, 8)
                 .padding(.horizontal, 6)
+                // Com o menu das listas aberto por cima, os grupos escondem-se (como no Android).
+                .opacity(playlistMenu && !shadowTheme ? 0 : 1)
             }
             .overlay(alignment: .topTrailing) {
                 // No tema Sombra as listas abrem na própria coluna (ver playlistColumn).
