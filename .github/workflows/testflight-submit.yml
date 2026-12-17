@@ -23,7 +23,7 @@ jobs:
       matrix:
         platform: [TV_OS, IOS]
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
         if: inputs.platforms == 'both' || (inputs.platforms == 'tvos' && matrix.platform == 'TV_OS') || (inputs.platforms == 'ios' && matrix.platform == 'IOS')
