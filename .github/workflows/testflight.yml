@@ -1,7 +1,8 @@
 # Signs the Apple TV and iPhone apps with the team's App Store Connect API key and uploads them to TestFlight.
 # Runs for each version tag (vX.Y.Z) and on demand. Signing is cloud-managed: the runner holds no certificate.
 # The app is archived unsigned, ad hoc signed with its entitlements (App Group for the Top Shelf), and the export
-# signs it for the App Store and uploads it.
+# signs it for the App Store and uploads it. Then the build is submitted for beta review and added to every external
+# tester group (scripts/testflight-submit.py); testflight-submit.yml does only that, for a build already uploaded.
 # Secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (team key, Admin role), APPLE_TEAM_ID.
 name: TestFlight
 
@@ -152,6 +153,19 @@ jobs:
             2>&1 | tee build/export.log | grep -vE "^\s*$" | tail -40
           rm -f "$KEY"
           grep -qE "EXPORT SUCCEEDED|Upload succeeded|Uploaded" build/export.log
+      - name: Submit for beta review and add to the tester groups
+        if: steps.want.outputs.run == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip3 install --quiet --break-system-packages pyjwt cryptography
+          NUMBER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" build/GoatTV.xcarchive/Products/Applications/GoatTV.app/Info.plist)
+          # "What to Test": the latest release's notes, without the Markdown.
+          gh release view --json body --jq .body 2>/dev/null | sed -E 's/\*\*//g; s/^- /• /' > build/whats-new.txt || true
+          python3 scripts/testflight-submit.py systems.thegoat.goattv ${{ matrix.platform == 'tvos' && 'TV_OS' || 'IOS' }} "$NUMBER" build/whats-new.txt
       - name: Export log
         if: failure()
         run: tail -150 build/export.log 2>/dev/null || true
