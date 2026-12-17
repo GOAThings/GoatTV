@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 After an upload: waits for App Store Connect to process the build, sets its "What to Test" text, submits it for
-beta app review and adds it to every external tester group (the public link included), so testers get it once
-Apple approves it.
+beta app review, waits for the approval (up to 40 minutes) and adds it to every external tester group (the public
+link included).
 
 Usage: testflight-submit.py <bundle id> <TV_OS|IOS> <build number> [what-to-test file]
 Env: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the key's .p8 text). Needs PyJWT and cryptography.
@@ -18,6 +18,7 @@ import jwt
 
 API = "https://api.appstoreconnect.apple.com/v1"
 WAIT_MINUTES = 50
+REVIEW_WAIT_MINUTES = 40
 
 
 def token() -> str:
@@ -118,25 +119,32 @@ def main() -> None:
     else:
         sys.exit(f"Beta review submission: HTTP {status}\n{json.dumps(data, indent=1)[:2000]}")
 
-    _, detail = call("GET", f"/builds/{build_id}/buildBetaDetail")
-    if detail.get("data"):
-        a = detail["data"]["attributes"]
-        print(f"Beta state: internal={a.get('internalBuildState')}, external={a.get('externalBuildState')}", flush=True)
-    print(f"Build attributes: " + ", ".join(f"{k}={build['attributes'].get(k)}" for k in
-          ("version", "expired", "usesNonExemptEncryption", "buildAudienceType")), flush=True)
+    # Apple only lets a build into an external group once review has approved it (before that: HTTP 404). Review
+    # usually takes minutes; if it takes longer, testflight-submit.yml adds it later.
+    deadline = time.time() + REVIEW_WAIT_MINUTES * 60
+    while True:
+        _, detail = call("GET", f"/builds/{build_id}/buildBetaDetail")
+        external = (detail.get("data") or {}).get("attributes", {}).get("externalBuildState")
+        print(f"External testing state: {external}", flush=True)
+        if external in ("BETA_APPROVED", "READY_FOR_BETA_TESTING", "IN_BETA_TESTING"):
+            break
+        if external == "BETA_REJECTED":
+            sys.exit("Beta app review rejected the build: see App Store Connect")
+        if time.time() > deadline:
+            print(f"Not approved within {REVIEW_WAIT_MINUTES} minutes: run the \"TestFlight submit\" workflow for build "
+                  f"{number} once Apple approves it, to add it to the tester groups.")
+            return
+        time.sleep(60)
     groups = must("GET", f"/apps/{app}/betaGroups?limit=200")["data"]
     external = [g for g in groups if not g["attributes"].get("isInternalGroup")]
     if not external:
         print("No external tester groups")
     for g in external:
         a = g["attributes"]
-        print(f"Group \"{a.get('name')}\": " + ", ".join(f"{k}={a.get(k)}" for k in
-              ("publicLinkEnabled", "hasAccessToAllBuilds", "isInternalGroup")), flush=True)
         _, inside = call("GET", f"/betaGroups/{g['id']}/builds?limit=50&fields[builds]=version")
         if any(b["id"] == build_id for b in inside.get("data", [])):
             print(f"Already in group \"{a.get('name')}\"")
             continue
-        print("Group builds: " + ", ".join(b["attributes"].get("version", "?") for b in inside.get("data", [])[:10]), flush=True)
         status, data = call("POST", f"/betaGroups/{g['id']}/relationships/builds", {"data": [{"type": "builds", "id": build_id}]})
         if status == 404:
             # The same link from the build's side.
