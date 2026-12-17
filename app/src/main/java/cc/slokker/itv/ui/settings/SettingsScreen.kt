@@ -174,7 +174,7 @@ internal fun settingItems(
         Route.Connection -> connectionItems(vm, player, nav)
         Route.ChannelTest -> channelTestItems(vm, player)
         is Route.ListTest -> listTestItems(vm)
-        Route.Playback, Route.General, Route.Zapping, Route.Appearance, Route.Theme, Route.Guide -> prefPageItems(route, vm, nav)
+        Route.Playback, Route.Picture, Route.ConnectionSettings, Route.ChannelSettings, Route.General, Route.Zapping, Route.Appearance, Route.Theme, Route.Guide -> prefPageItems(route, vm, nav)
         Route.Parental, Route.LockedGroups, Route.LockedChannels -> parentalItems(route, vm, nav)
         Route.GroupsManage, Route.GroupCountries, Route.ChannelGroups, is Route.ChannelsManage -> organizeItems(route, vm, nav)
         Route.Lists, is Route.PlaylistDetail, Route.NewPlaylistType, is Route.PlaylistEdit -> playlistItems(route, vm, nav)
@@ -268,10 +268,13 @@ private fun rootItems(vm: AppViewModel, player: Player?, playing: Channel?, nav:
         updateItem(updateState, vm, s, "update", ItvIcons.Update)?.let { add(it) }
         add(Item.Header("hwatch", s.sectionWatching))
         add(Item.Nav("playback", s.playback, subtitle = s.playbackSummary, icon = ItvIcons.PlayCircle) { push(Route.Playback, "playback") })
+        add(Item.Nav("picture", s.pictureSection, subtitle = s.pictureSummary, icon = ItvIcons.Aspect) { push(Route.Picture, "picture") })
+        add(Item.Nav("connection", s.settingsConnection, subtitle = s.connectionSummary, icon = ItvIcons.Wifi) { push(Route.ConnectionSettings, "connection") })
         add(Item.Nav("zapping", s.zapping, subtitle = s.zappingSummary, icon = ItvIcons.SwapVert) { push(Route.Zapping, "zapping") })
         add(Item.Nav("guide", s.guide, subtitle = s.guideSummary, icon = ItvIcons.Calendar) { push(Route.Guide, "guide") })
         add(Item.Header("hui", s.sectionInterface))
         add(Item.Nav("appearance", s.appearance, subtitle = s.appearanceSummary, icon = ItvIcons.Palette) { push(Route.Appearance, "appearance") })
+        add(Item.Nav("channels", s.manageChannels, subtitle = s.channelsSummary, icon = ItvIcons.Channels) { push(Route.ChannelSettings, "channels") })
         add(Item.Nav("general", s.general, subtitle = s.generalSummary, icon = ItvIcons.Tune) { push(Route.General, "general") })
         add(Item.Header("hlib", s.sectionLibrary))
         add(Item.Nav("lists", s.playlists, subtitle = content?.playlist?.name, icon = ItvIcons.Playlist) { push(Route.Lists, "lists") })
@@ -652,11 +655,9 @@ private fun prefPageItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
     val context = LocalContext.current
     val push = nav.push
     return when (route) {
-        Route.Playback -> {
+        Route.Picture -> {
             val displayHdr = remember { HdrType.supportedByDisplay(context) }
-            // Onde gravar: não é uma definição da conta, por isso guarda-se aqui o que está escolhido (para a linha mudar).
-            var volume by remember { mutableStateOf(vm.recordingVolume()) }
-            nav.catalogItems(TvPage.PLAYBACK, values, s) { setting ->
+            nav.catalogItems(TvPage.PICTURE, values, s) { setting ->
                 when (setting) {
                     SettingsCatalog.HDR -> nav.choice(
                         SettingsCatalog.HDR, values, s,
@@ -664,6 +665,44 @@ private fun prefPageItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
                     )
                     // Põe os quatro ajustes da imagem no 0.
                     SettingsCatalog.PICTURE_RESET -> Item.Action(setting.key, s.pictureReset) { vm.setPrefs(Prefs.Picture.KEYS.associateWith { 0 }) }
+                    else -> null
+                }
+            }
+        }
+
+        Route.ConnectionSettings -> nav.catalogItems(TvPage.CONNECTION, values, s) { setting ->
+            when (setting) {
+                // Esquece as fontes que falharam: os canais voltam a abrir primeiro pela lista principal.
+                SettingsCatalog.FAILOVERS_CLEAR -> Item.Action(setting.key, s.failoversClear, s.failoversClearSub) { vm.clearFailovers() }
+                SettingsCatalog.USER_AGENT -> Item.Nav(Prefs.Key.USER_AGENT, s.userAgent, value = prefs.userAgent.ifBlank { s.userAgentDefault }, subtitle = s.userAgentSub) {
+                    push(
+                        Route.TextEdit(s.userAgent, prefs.userAgent, TextKind.PLAIN) { v -> vm.setPref(Prefs.Key.USER_AGENT, v.trim().ifEmpty { null }) },
+                        Prefs.Key.USER_AGENT,
+                    )
+                }
+                else -> null
+            }
+        }
+
+        Route.ChannelSettings -> nav.catalogItems(TvPage.CHANNELS, values, s) { setting ->
+            when (setting) {
+                SettingsCatalog.LOGO_SOURCE -> Item.Nav(Prefs.Key.LOGO_SOURCE, s.logoSource, value = logoSourceLabel(prefs.logoSource, s)) {
+                    push(Route.LogoSource, Prefs.Key.LOGO_SOURCE)
+                }
+                SettingsCatalog.FAVORITE_LISTS -> Item.Nav(
+                    Prefs.Key.FAVORITE_LISTS_ON, s.favoriteLists,
+                    value = if (prefs.favoriteListsOn) s.on else s.off,
+                    subtitle = s.favoriteListsSub,
+                ) { push(Route.FavoriteLists, Prefs.Key.FAVORITE_LISTS_ON) }
+                else -> null
+            }
+        }
+
+        Route.Playback -> {
+            // Onde gravar: não é uma definição da conta, por isso guarda-se aqui o que está escolhido (para a linha mudar).
+            var volume by remember { mutableStateOf(vm.recordingVolume()) }
+            nav.catalogItems(TvPage.PLAYBACK, values, s) { setting ->
+                when (setting) {
                     SettingsCatalog.RECORD_STORAGE -> {
                         val volumes = vm.recordingVolumes()
                         Item.Nav(setting.key, s.recordingLocation, value = volumes.firstOrNull { it.first == volume }?.second, subtitle = s.recordingLocationSub) {
@@ -688,12 +727,6 @@ private fun prefPageItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
                         // O Android só deixa abrir a app no arranque com "Mostrar por cima de outras apps".
                         if (on && !canDrawOverlays) requestOverlayPermission(context)
                     }
-                    SettingsCatalog.USER_AGENT -> Item.Nav(Prefs.Key.USER_AGENT, s.userAgent, value = prefs.userAgent.ifBlank { s.userAgentDefault }, subtitle = s.userAgentSub) {
-                        push(
-                            Route.TextEdit(s.userAgent, prefs.userAgent, TextKind.PLAIN) { v -> vm.setPref(Prefs.Key.USER_AGENT, v.trim().ifEmpty { null }) },
-                            Prefs.Key.USER_AGENT,
-                        )
-                    }
                     else -> null
                 }
             }
@@ -703,14 +736,6 @@ private fun prefPageItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
 
         Route.Appearance -> nav.catalogItems(TvPage.APPEARANCE, values, s) { setting ->
             when (setting) {
-                SettingsCatalog.LOGO_SOURCE -> Item.Nav(Prefs.Key.LOGO_SOURCE, s.logoSource, value = logoSourceLabel(prefs.logoSource, s)) {
-                    push(Route.LogoSource, Prefs.Key.LOGO_SOURCE)
-                }
-                SettingsCatalog.FAVORITE_LISTS -> Item.Nav(
-                    Prefs.Key.FAVORITE_LISTS_ON, s.favoriteLists,
-                    value = if (prefs.favoriteListsOn) s.on else s.off,
-                    subtitle = s.favoriteListsSub,
-                ) { push(Route.FavoriteLists, Prefs.Key.FAVORITE_LISTS_ON) }
                 SettingsCatalog.PANEL_STYLE -> Item.Nav(Prefs.Key.PANEL_STYLE, s.panelStyle, value = s.panelStyleName(prefs.panelStyle)) {
                     push(Route.Theme, Prefs.Key.PANEL_STYLE)
                 }

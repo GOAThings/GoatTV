@@ -324,9 +324,12 @@
     <string name="locked_groups">Gesperrte Gruppen</string>
     <string name="playlists">Playlists</string>
     <string name="account">Konto</string>
-    <string name="playback_summary">Format, Puffer, Decoder, Bild</string>
-    <string name="zapping_summary">↑/↓-Tasten, Infos, Start</string>
-    <string name="appearance_summary">Sprache, Leisten, Text, Nummern, Logos</string>
+    <string name="playback_summary">Pause, Ton, Untertitel, Aufnahmen</string>
+    <string name="picture_summary">Seitenverhältnis, Bildrate, HDR, Anpassungen</string>
+    <string name="connection_summary">Puffer, Neuverbindung, Ausweichquellen, Erweitert</string>
+    <string name="channels_summary">Reihenfolge, Favoriten, Nummern, Logos</string>
+    <string name="zapping_summary">↑/↓-Tasten, Infos, Farbtasten</string>
+    <string name="appearance_summary">Sprache, Text, Design, Leisten</string>
     <string name="guide_summary">Updates, Zeitversatz</string>
     <string name="on">An</string>
     <string name="off">Aus</string>
@@ -529,7 +532,7 @@
     <string name="epg_url">URL der Programmübersicht (XMLTV)</string>
     <string name="type_hint">Tippe mit der TV-Tastatur. Zurück bricht ab.</string>
     <string name="general">Allgemein</string>
-    <string name="general_summary">Start, Beenden, User-Agent</string>
+    <string name="general_summary">Start, Beenden, Inaktivität</string>
     <string name="auto_start">Mit dem Gerät starten</string>
     <string name="auto_start_sub">Öffnet GoatTV, wenn das Gerät hochfährt. Funktioniert nicht auf jedem Gerät.</string>
     <string name="overlay_needed">Erfordert „Über anderen Apps einblenden“. Wenn das Gerät diese Seite nicht hat: adb shell appops set cc.slokker.itv SYSTEM_ALERT_WINDOW allow</string>
@@ -934,6 +937,9 @@
     <string name="picture_sub">Gilt nicht für HDR- oder 10-Bit-Video</string>
     <string name="picture_sub_apple">Gilt nicht für HDR-, 10-Bit- oder 4K-Video</string>
     <string name="picture_reset">Bild zurücksetzen</string>
+    <string name="failovers_clear">Failover zurücksetzen</string>
+    <string name="failovers_clear_sub">Fehlgeschlagene Quellen vergessen: Sender öffnen wieder zuerst über die Hauptliste</string>
+    <string name="failovers_cleared">Failover zurückgesetzt</string>
     <string name="save_picture">Bild speichern</string>
     <string name="picture_saved">Bild gespeichert</string>
     <string name="picture_save_failed">Das Bild konnte nicht gespeichert werden</string>

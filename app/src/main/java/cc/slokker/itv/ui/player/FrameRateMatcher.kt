@@ -31,6 +31,8 @@ class FrameRateMatcher(private val activity: Activity) {
         }
         val best = bestMode(candidates.map { it.modeId to it.refreshRate }, fps) ?: return
         if (best == current.modeId && !applied) return
+        // O HDMI vai cair e voltar: a saída de som direta (passthrough) fecha-se e espera por ele.
+        if (best != current.modeId) cc.slokker.itv.ui.player.goatcore.DirectOutput.displayChanging()
         val window = activity.window
         window.attributes = window.attributes.apply { preferredDisplayModeId = best }
         applied = true
@@ -39,6 +41,7 @@ class FrameRateMatcher(private val activity: Activity) {
     /** Devolve a TV ao modo que o sistema escolher (ao sair do player ou da app). */
     fun restore() {
         if (!applied) return
+        cc.slokker.itv.ui.player.goatcore.DirectOutput.displayChanging()
         val window = activity.window
         window.attributes = window.attributes.apply { preferredDisplayModeId = 0 }
         applied = false

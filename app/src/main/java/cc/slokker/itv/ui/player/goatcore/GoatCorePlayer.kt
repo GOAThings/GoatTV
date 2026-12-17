@@ -1722,6 +1722,9 @@ class GoatCorePlayer(
             }
         } catch (e: InterruptedException) {
             // stop()
+        } catch (e: Exception) {
+            // Um erro do som (o serviço de som do sistema a morrer, por exemplo) é um erro do canal, não fecha a app.
+            fail("audio: ${e.javaClass.simpleName} ${e.message}", cause = e)
         } finally {
             audioTrack = null
         }
@@ -1732,7 +1735,9 @@ class GoatCorePlayer(
      * [initial]: a primeira faixa do canal (sem descodificador, outro motor talvez o tenha).
      */
     private fun session(firstUnit: AudioUnit, f: cc.slokker.itv.media.AudioFormat, initial: Boolean): Boolean {
-        if (passthrough) encodingOf(f.codec)?.takeIf { directSupported(it, f.sampleRate) }?.let { return bitstream(firstUnit, f, it) }
+        // Em bruto se a saída o aceitar; se a saída direta falhar (null), descodifica-se aqui (ver [PassthroughGuard]).
+        if (passthrough) encodingOf(f.codec)?.takeIf { PassthroughGuard.allowed(it) && directSupported(it, f.sampleRate) }
+            ?.let { enc -> bitstream(firstUnit, f, enc)?.let { return it } }
         // O MP3 (as rádios) tem descodificador próprio; o MP2 (a TV) é o "audio/mpeg-L2".
         val mime = (if (f.codec == Codec.MPEG_AUDIO && f.mpegLayer == 3) MediaFormat.MIMETYPE_AUDIO_MPEG else mimeOf(f.codec)) ?: return true
         // Sem descodificador no aparelho (a SHIELD não tem AC-3), o FFmpeg da app (o mesmo do ExoPlayer).
@@ -1942,29 +1947,129 @@ class GoatCorePlayer(
         levelGains[levelKey] = l.gainDb
     }
 
-    /** Passthrough: os blocos AC-3/E-AC-3 vão tal como vêm para o AudioTrack (a TV ou o recetor descodificam). */
-    private fun bitstream(firstUnit: AudioUnit, f: cc.slokker.itv.media.AudioFormat, encoding: Int): Boolean {
+    /**
+     * Passthrough: os blocos AC-3/E-AC-3 vão tal como vêm para o AudioTrack (a TV ou o recetor descodificam).
+     * Devolve null se a saída direta não abriu ou morreu, ou se não chegou a vez de a abrir: quem chama descodifica o
+     * som aqui (ver [PassthroughGuard]).
+     *
+     * Se o HDMI mudar com ela aberta (o Auto frame rate a passar a TV para 50 Hz) ou ela deixar de aceitar som, fecha-se
+     * e só se abre outra quando o HDMI estiver calmo ([DirectOutput]); entretanto o som que chega deita-se fora e a
+     * imagem segue pelo relógio do sistema. A escrita não bloqueia: uma saída parada não prende esta thread (e com ela a
+     * saída aberta) quando o canal fecha.
+     */
+    private fun bitstream(firstUnit: AudioUnit, f: cc.slokker.itv.media.AudioFormat, encoding: Int): Boolean? {
+        var unit: AudioUnit? = firstUnit
+        var opens = 0
+        while (running) {
+            if (!DirectOutput.settled()) {
+                // O HDMI mudou há pouco (o canal voltou a ligar logo a seguir à TV mudar de modo): espera-se que acalme.
+                Log.i(TAG, "audio passthrough: waiting for the HDMI output to settle")
+                // O som que está na fila fica (é o que vai à frente da imagem, e sem ele a saída nova ficava segundos à
+                // espera do da rede, o bastante para o canal se dar por mudo): só sai o que já passou.
+                val until = SystemClock.elapsedRealtime() + DIRECT_SETTLE_WAIT_MS
+                while (running && !DirectOutput.settled() && SystemClock.elapsedRealtime() < until) {
+                    val head = unit ?: audioQueue.peek()
+                    if (head === MARK) {
+                        if (unit == null) audioQueue.poll()
+                        handOver()
+                        return true
+                    }
+                    val now = nowPtsUs()
+                    if (head != null && now != Long.MIN_VALUE && head.ptsUs < now - 40_000) {
+                        if (unit != null) unit = null else audioQueue.poll()
+                        continue
+                    }
+                    Thread.sleep(20)
+                }
+                if (!running) return false
+                if (!DirectOutput.settled()) {
+                    Log.w(TAG, "audio passthrough: the HDMI output keeps changing, decoding here")
+                    return null
+                }
+            }
+            if (opens == DIRECT_MAX_OPENS) {
+                Log.w(TAG, "audio passthrough: the direct output stopped $opens times, decoding here")
+                return null
+            }
+            // Uma saída direta de cada vez: a do canal anterior tem de fechar primeiro.
+            if (!DirectOutput.acquire(DIRECT_ACQUIRE_MS)) {
+                Log.w(TAG, "audio passthrough: the previous direct output is still open, decoding here")
+                return null
+            }
+            try {
+                val t = openDirect(f, encoding) ?: return null
+                opens++
+                val end = try {
+                    playDirect(t, unit, f, encoding, first = opens == 1)
+                } finally {
+                    if (bitstreamTrack === t) bitstreamTrack = null
+                    runCatching { t.pause() }
+                    runCatching { t.flush() }
+                    runCatching { t.stop() }
+                    runCatching { t.release() }
+                }
+                unit = null
+                when (end) {
+                    DirectEnd.MARK -> {
+                        handOver()
+                        return true
+                    }
+                    DirectEnd.ENDED -> return false
+                    DirectEnd.DEAD -> return null
+                    DirectEnd.CHANGED -> Unit
+                }
+            } finally {
+                DirectOutput.release()
+            }
+        }
+        return false
+    }
+
+    private enum class DirectEnd { MARK, ENDED, DEAD, CHANGED }
+
+    /** Abre a saída direta; null (e essa codificação fica a ser descodificada aqui) se não abrir. */
+    private fun openDirect(f: cc.slokker.itv.media.AudioFormat, encoding: Int): AudioTrack? {
         val mask = if (f.channels > 2) AudioFormat.CHANNEL_OUT_5POINT1 else AudioFormat.CHANNEL_OUT_STEREO
-        val t = AudioTrack.Builder()
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
-            .setAudioFormat(AudioFormat.Builder().setSampleRate(f.sampleRate).setChannelMask(mask).setEncoding(encoding).build())
-            .setBufferSizeInBytes(64 * 1024)
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .build()
+        PassthroughGuard.opening(encoding)
+        val t = try {
+            AudioTrack.Builder()
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
+                .setAudioFormat(AudioFormat.Builder().setSampleRate(f.sampleRate).setChannelMask(mask).setEncoding(encoding).build())
+                .setBufferSizeInBytes(64 * 1024)
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .build()
+        } catch (e: Exception) {
+            // Na SHIELD isto chegou depois de o serviço de som pendurar ao abrir o E-AC-3 de um canal Atmos.
+            PassthroughGuard.failed(encoding, "${e.javaClass.simpleName} ${e.message}")
+            return null
+        }
+        // Abriu (o que pendurou a SHIELD foi a abertura): a marca sai.
+        PassthroughGuard.opened(encoding)
         routeLatency.watch(t)
         audioRate = f.sampleRate
         Log.i(TAG, "audio passthrough ${f.codec} ${f.channels} ch")
-        try {
-            var unit: AudioUnit? = firstUnit
-            var started = false
-            while (running) {
+        return t
+    }
+
+    /** Escreve o som em bruto em [t] até à marca de mudar de faixa, ao fim, ou até a saída morrer ou o HDMI mudar. */
+    private fun playDirect(t: AudioTrack, firstUnit: AudioUnit?, f: cc.slokker.itv.media.AudioFormat, encoding: Int, first: Boolean): DirectEnd {
+        val since = DirectOutput.changes
+        var unit = firstUnit
+        var started = false
+        var pending: java.nio.ByteBuffer? = null
+        var stuckSince = 0L
+        while (running) {
+            if (DirectOutput.changes != since) {
+                Log.i(TAG, "audio passthrough: the HDMI output changed, closing the direct output")
+                return DirectEnd.CHANGED
+            }
+            // Fora de 1× o som em bruto não acompanha a imagem: não se escreve (e o que ficou a meio deita-se fora).
+            if (speed != 1f) pending = null
+            if (pending == null) {
                 val u = unit ?: audioQueue.poll(5, TimeUnit.MILLISECONDS)
                 unit = null
                 if (u == null) continue
-                if (u === MARK) {
-                    handOver()
-                    return true
-                }
+                if (u === MARK) return DirectEnd.MARK
                 if (!started) {
                     if (!startAudioAt(u.ptsUs)) continue
                     started = true
@@ -1974,22 +2079,40 @@ class GoatCorePlayer(
                     bitstreamTrack = t
                     t.setVolume(volume)
                     if (!paused && speed == 1f) t.play()
-                    zap("audio") { "${f.codec} passthrough" }
+                    if (first) zap("audio") { "${f.codec} passthrough" }
                 }
-                // Fora de 1× o som em bruto não acompanha a imagem: não se escreve.
                 if (speed != 1f) continue
-                t.write(u.data, 0, u.data.size)
-                // A latência que a saída declara (o carimbo aqui não serve): a imagem espera por ela (ver [videoOffsetUs]).
-                routeLatency.sample(t, f.sampleRate, -1, direct = true)
-                stats.audioFrames++
-                if (videoPid < 0 || videoOff) lastOutputAt = SystemClock.elapsedRealtime()
+                pending = java.nio.ByteBuffer.wrap(u.data)
             }
-            return false
-        } finally {
-            if (bitstreamTrack === t) bitstreamTrack = null
-            runCatching { t.stop() }
-            runCatching { t.release() }
+            val buf = pending ?: continue
+            val written = t.write(buf, buf.remaining(), AudioTrack.WRITE_NON_BLOCKING)
+            if (written < 0) {
+                // O serviço de som morreu (ou a saída fechou) com o som em bruto: não se volta a tentar.
+                PassthroughGuard.failed(encoding, "write $written")
+                return DirectEnd.DEAD
+            }
+            if (buf.hasRemaining()) {
+                // Cheia: espera-se. Em pausa é normal; a tocar, uma saída que não aceita nada há muito tempo parou.
+                val now = SystemClock.elapsedRealtime()
+                if (written > 0 || paused) {
+                    stuckSince = 0L
+                } else if (stuckSince == 0L) {
+                    stuckSince = now
+                } else if (now - stuckSince > DIRECT_STALL_MS) {
+                    Log.w(TAG, "audio passthrough: the direct output took nothing for ${now - stuckSince} ms, closing it")
+                    return DirectEnd.CHANGED
+                }
+                Thread.sleep(5)
+                continue
+            }
+            pending = null
+            stuckSince = 0L
+            // A latência que a saída declara (o carimbo aqui não serve): a imagem espera por ela (ver [videoOffsetUs]).
+            routeLatency.sample(t, f.sampleRate, -1, direct = true)
+            stats.audioFrames++
+            if (videoPid < 0 || videoOff) lastOutputAt = SystemClock.elapsedRealtime()
         }
+        return DirectEnd.ENDED
     }
 
     /** O AudioTrack em passthrough (não é o relógio, ver [bitstream]). */
@@ -2056,6 +2179,15 @@ class GoatCorePlayer(
         /** O registo das etapas do arranque (ver [zapStages]). */
         private const val ZAP_TAG = "GoatZap"
 
+        /** Passthrough: quanto se espera que o HDMI acalme antes de descodificar aqui (ver [DirectOutput]). */
+        private const val DIRECT_SETTLE_WAIT_MS = 8_000L
+        /** Passthrough: quanto se espera que a saída direta do canal anterior feche. */
+        private const val DIRECT_ACQUIRE_MS = 3_000L
+        /** Passthrough: uma saída a tocar que não aceita som há este tempo parou (o HDMI caiu). */
+        private const val DIRECT_STALL_MS = 1_500L
+        /** Passthrough: quantas vezes se abre a saída direta num canal antes de descodificar aqui. */
+        private const val DIRECT_MAX_OPENS = 4
+
         /** O ganho do nivelamento de cada canal (pelo endereço), enquanto a app está aberta. */
         private val levelGains = java.util.concurrent.ConcurrentHashMap<String, Float>()
 
@@ -2063,7 +2195,7 @@ class GoatCorePlayer(
         fun playable(codec: Codec, passthrough: Boolean): Boolean {
             val mime = mimeOf(codec) ?: return false
             return hasDecoder(mime) || GoatCoreFfmpegAudio.supports(mime) ||
-                (passthrough && encodingOf(codec)?.let { directSupported(it, 48000) } == true)
+                (passthrough && encodingOf(codec)?.let { PassthroughGuard.allowed(it) && directSupported(it, 48000) } == true)
         }
 
         /** A codificação do AudioTrack para mandar [codec] em bruto (passthrough), ou null. */

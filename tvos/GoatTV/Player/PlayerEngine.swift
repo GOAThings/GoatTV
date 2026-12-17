@@ -81,6 +81,8 @@ final class PlayerEngine: NSObject {
     /// devolve true se quem usa o leitor vai procurar o canal na lista de reserva (e chama depois [playBackup] ou
     /// [backupUnavailable]); false mostra o erro como sempre. Recebe o código HTTP da recusa, quando se sabe.
     @ObservationIgnored var onStartFailed: ((Int?) -> Bool)?
+    /// O canal tem failovers onde os procurar: só então se tenta a principal outra vez antes deles ([NextStep.retryMain]).
+    @ObservationIgnored var hasFailovers: (() -> Bool)?
     /// Um direto novo da lista principal: devolve true se ela esteve em baixo há pouco e quem usa o leitor vai logo à
     /// reserva, sem a tentar (e chama depois [playBackup] ou, sem o canal na reserva, [openMain]).
     @ObservationIgnored var skipMain: (() -> Bool)?
@@ -97,6 +99,8 @@ final class PlayerEngine: NSObject {
     @ObservationIgnored private var watchStartedAt: Date?
     /// As fontes que já contaram como abertura falhada nesta volta (uma só vez cada, não a cada formato).
     @ObservationIgnored private var failedCounted = Set<String>()
+    /// A fonte principal deste canal já teve a segunda tentativa ([NextStep.retryMain]).
+    @ObservationIgnored private var mainRetried = false
 
     /// O canal da reserva começou a dar (o aviso "<lista> não responde. A dar da <reserva>.").
     @ObservationIgnored var onBackupPlaying: (() -> Void)?
@@ -464,6 +468,7 @@ final class PlayerEngine: NSObject {
         flushWatched()
         countPendingDrop()
         failedCounted.removeAll()
+        mainRetried = false
         openedSource = live ? sourceKey : nil
         openedKey = channelKey
         openedLive = live
@@ -788,22 +793,26 @@ final class PlayerEngine: NSObject {
         let status = currentHTTPStatus
         // Logo depois de uma queda: a resposta diz se a queda foi da fonte (ver [recordDrop]).
         settleDrop(status)
+        let hasNext = index + 1 < attempts.count
+        let step = PlaybackRules.nextStep(AttemptFailure(
+            live: openedLive, started: started, wasPlaying: wasPlaying, onBackup: onBackup, hasNextFormat: hasNext,
+            failoverAllowed: failoverAllowed ?? canFailOver, reconnect: reconnectSeconds > 0, noAnswer: noAnswer,
+            // Sem failovers onde os procurar, não há porque tentar a principal outra vez: segue como sempre.
+            retriedMain: mainRetried || hasFailovers?() == false))
         if started {
             recordDrop(keepWatching: false)
-        } else if openedLive, !wasPlaying, let key = openedSource, !failedCounted.contains(key), !ProviderOutage.providerWide(status) {
-            // Um direto que nunca chegou a dar: uma abertura falhada desta fonte (as recusas da conta toda não contam).
+        } else if step != .retryMain, openedLive, !wasPlaying, let key = openedSource, !failedCounted.contains(key),
+                  !ProviderOutage.providerWide(status) {
+            // Um direto que nunca chegou a dar: uma abertura falhada desta fonte (as recusas da conta toda não contam, e a
+            // primeira vez que a principal não responde também não: volta a tentar-se, ver [NextStep.retryMain]).
             failedCounted.insert(key)
             onSourceOpened?(key, false)
         }
-        let hasNext = index + 1 < attempts.count
         // O catch-up caiu a meio (sem outro formato por tentar): quem usa o leitor pede de novo daquele ponto.
         if wasPlaying, !openedLive, started || !hasNext {
             stopBackends()
             if onDropped?() == true { return }
         }
-        let step = PlaybackRules.nextStep(AttemptFailure(
-            live: openedLive, started: started, wasPlaying: wasPlaying, onBackup: onBackup, hasNextFormat: hasNext,
-            failoverAllowed: failoverAllowed ?? canFailOver, reconnect: reconnectSeconds > 0, noAnswer: noAnswer))
         lastNoAnswer = noAnswer
         lastStarted = started
         if step != .nextFormat {
@@ -813,6 +822,18 @@ final class PlayerEngine: NSObject {
             stopBackends()
         }
         switch step {
+        case .retryMain:
+            // A principal não respondeu: outra vez daqui a uns segundos, desde o primeiro formato (como no Android).
+            mainRetried = true
+            state = .opening
+            retry?.cancel()
+            retry = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(PlaybackRules.retryMainSeconds))
+                guard !Task.isCancelled, let self else { return }
+                self.lastHTTPStatus = nil
+                self.fallback.restart()
+                self.start()
+            }
         case .nextFormat:
             // Uma recusa de "ocupado" (403, 503…) já foi tentada uns 3 s pelo gravador (ver OpenRetry): é este formato
             // que o fornecedor recusa neste canal. Passa-se ao outro, mas sem o aprender para a conta (FormatFallback).

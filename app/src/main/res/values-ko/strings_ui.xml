@@ -324,9 +324,12 @@
     <string name="locked_groups">잠긴 그룹</string>
     <string name="playlists">재생목록</string>
     <string name="account">계정</string>
-    <string name="playback_summary">형식, 버퍼, 디코더, 화면</string>
-    <string name="zapping_summary">↑/↓ 버튼, 정보, 시작</string>
-    <string name="appearance_summary">언어, 패널, 텍스트, 번호, 로고</string>
+    <string name="playback_summary">일시정지, 오디오, 자막, 녹화</string>
+    <string name="picture_summary">화면 비율, 프레임 레이트, HDR, 조정</string>
+    <string name="connection_summary">버퍼, 재연결, 대체 소스, 고급</string>
+    <string name="channels_summary">순서, 즐겨찾기, 번호, 로고</string>
+    <string name="zapping_summary">↑/↓ 버튼, 정보, 컬러 버튼</string>
+    <string name="appearance_summary">언어, 텍스트, 테마, 패널</string>
     <string name="guide_summary">업데이트, 시간 보정</string>
     <string name="on">켜짐</string>
     <string name="off">꺼짐</string>
@@ -529,7 +532,7 @@
     <string name="epg_url">편성표 URL(XMLTV)</string>
     <string name="type_hint">TV 키보드로 입력하세요. 뒤로를 누르면 취소돼요.</string>
     <string name="general">일반</string>
-    <string name="general_summary">시작, 종료, User-Agent</string>
+    <string name="general_summary">시작, 종료, 미사용 시</string>
     <string name="auto_start">기기와 함께 시작</string>
     <string name="auto_start_sub">기기가 부팅되면 GoatTV를 열어요. 일부 기기에서는 작동하지 않을 수 있어요.</string>
     <string name="overlay_needed">\'다른 앱 위에 표시\' 권한이 필요해요. 기기에 해당 화면이 없다면: adb shell appops set cc.slokker.itv SYSTEM_ALERT_WINDOW allow</string>
@@ -931,6 +934,9 @@
     <string name="picture_sub">HDR 또는 10비트 영상에는 적용되지 않습니다</string>
     <string name="picture_sub_apple">HDR, 10비트 또는 4K 영상에는 적용되지 않습니다</string>
     <string name="picture_reset">화질 초기화</string>
+    <string name="failovers_clear">대체 채널 초기화</string>
+    <string name="failovers_clear_sub">실패한 소스를 잊고 채널을 다시 기본 목록에서 먼저 엽니다</string>
+    <string name="failovers_cleared">대체 채널을 초기화했습니다</string>
     <string name="save_picture">화면 저장</string>
     <string name="picture_saved">화면을 저장했습니다</string>
     <string name="picture_save_failed">화면을 저장할 수 없습니다</string>

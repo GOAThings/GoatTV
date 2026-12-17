@@ -76,6 +76,13 @@ class ProHealth(entries: Map<String, Long> = emptyMap()) {
         return true
     }
 
+    /** "Limpar failovers": nenhuma fonte fica castigada. Devolve true se havia alguma. */
+    fun clear(): Boolean {
+        if (failed.isEmpty()) return false
+        failed = LinkedHashMap()
+        return true
+    }
+
     /** O texto a guardar, sem as que já não contam ([MEMORY_MS] depois da última falha). */
     fun encode(nowMs: Long): String =
         failed.entries.filter { nowMs - it.value.at in 0 until MEMORY_MS }.joinToString("\n") { (k, m) ->

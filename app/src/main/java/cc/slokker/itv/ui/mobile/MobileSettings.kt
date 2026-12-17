@@ -243,6 +243,11 @@ fun MobileMenu(vm: AppViewModel) {
                             MenuRow(s.pictureReset, null) { vm.setPrefs(Prefs.Picture.KEYS.associateWith { 0 }) }
                             true
                         }
+                        // Esquece as fontes que falharam: os canais voltam a abrir primeiro pela lista principal.
+                        SettingsCatalog.FAILOVERS_CLEAR -> {
+                            MenuRow(s.failoversClear, null, subtitle = s.failoversClearSub) { vm.clearFailovers() }
+                            true
+                        }
                         // Onde gravar (no aparelho ou num disco USB): é deste aparelho, não vai para a conta.
                         SettingsCatalog.RECORD_STORAGE -> {
                             val volumes = vm.recordingVolumes()

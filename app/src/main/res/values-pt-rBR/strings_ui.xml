@@ -324,9 +324,12 @@
     <string name="locked_groups">Grupos bloqueados</string>
     <string name="playlists">Listas</string>
     <string name="account">Conta</string>
-    <string name="playback_summary">Formato, buffer, decodificador, imagem</string>
-    <string name="zapping_summary">Teclas ↑/↓, informações, início</string>
-    <string name="appearance_summary">Idioma, painéis, texto, números, logos</string>
+    <string name="playback_summary">Pausa, áudio, legendas, gravações</string>
+    <string name="picture_summary">Proporção, taxa de quadros, HDR, ajustes</string>
+    <string name="connection_summary">Buffer, reconexão, failovers, avançado</string>
+    <string name="channels_summary">Ordem, favoritos, números, logos</string>
+    <string name="zapping_summary">Teclas ↑/↓, informações, botões coloridos</string>
+    <string name="appearance_summary">Idioma, texto, tema, painéis</string>
     <string name="guide_summary">Atualizações, ajuste de horário</string>
     <string name="on">Ativado</string>
     <string name="off">Desativado</string>
@@ -529,7 +532,7 @@
     <string name="epg_url">URL do guia (XMLTV)</string>
     <string name="type_hint">Digite com o teclado da TV. Voltar cancela.</string>
     <string name="general">Geral</string>
-    <string name="general_summary">Início, saída, User-Agent</string>
+    <string name="general_summary">Início, saída, inatividade</string>
     <string name="auto_start">Iniciar com o aparelho</string>
     <string name="auto_start_sub">Abre o GoatTV quando o aparelho liga. Pode não funcionar em todos os aparelhos.</string>
     <string name="overlay_needed">Requer \"Sobrepor a outros apps\". Se o aparelho não tiver essa tela: adb shell appops set cc.slokker.itv SYSTEM_ALERT_WINDOW allow</string>
@@ -936,6 +939,9 @@
     <string name="picture_sub">Não se aplica ao vídeo HDR ou de 10 bits</string>
     <string name="picture_sub_apple">Não se aplica ao vídeo HDR, de 10 bits ou 4K</string>
     <string name="picture_reset">Repor a imagem</string>
+    <string name="failovers_clear">Limpar failovers</string>
+    <string name="failovers_clear_sub">Esquece as fontes que falharam: os canais voltam a abrir primeiro pela lista principal</string>
+    <string name="failovers_cleared">Failovers limpos</string>
     <string name="save_picture">Guardar imagem</string>
     <string name="picture_saved">Imagem guardada</string>
     <string name="picture_save_failed">Não foi possível guardar a imagem</string>

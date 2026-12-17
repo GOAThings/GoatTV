@@ -324,9 +324,12 @@
     <string name="locked_groups">Gruppi bloccati</string>
     <string name="playlists">Playlist</string>
     <string name="account">Account</string>
-    <string name="playback_summary">Formato, buffer, decoder, immagine</string>
-    <string name="zapping_summary">Tasti ↑/↓, info, avvio</string>
-    <string name="appearance_summary">Lingua, pannelli, testo, numeri, loghi</string>
+    <string name="playback_summary">Pausa, audio, sottotitoli, registrazioni</string>
+    <string name="picture_summary">Proporzioni, frame rate, HDR, regolazioni</string>
+    <string name="connection_summary">Buffer, riconnessione, fonti di riserva, avanzate</string>
+    <string name="channels_summary">Ordine, preferiti, numeri, loghi</string>
+    <string name="zapping_summary">Tasti ↑/↓, info, tasti colorati</string>
+    <string name="appearance_summary">Lingua, testo, tema, pannelli</string>
     <string name="guide_summary">Aggiornamenti, differenza oraria</string>
     <string name="on">Attivo</string>
     <string name="off">Disattivato</string>
@@ -529,7 +532,7 @@
     <string name="epg_url">URL della guida (XMLTV)</string>
     <string name="type_hint">Scrivi con la tastiera della TV. Indietro annulla.</string>
     <string name="general">Generale</string>
-    <string name="general_summary">Avvio, uscita, User-Agent</string>
+    <string name="general_summary">Avvio, uscita, inattività</string>
     <string name="auto_start">Avvia con il dispositivo</string>
     <string name="auto_start_sub">Apre GoatTV all\'accensione del dispositivo. Potrebbe non funzionare su tutti i dispositivi.</string>
     <string name="overlay_needed">Richiede \"Mostra sopra altre app\". Se il dispositivo non ha questa schermata: adb shell appops set cc.slokker.itv SYSTEM_ALERT_WINDOW allow</string>
@@ -936,6 +939,9 @@
     <string name="picture_sub">Non si applica ai video HDR o a 10 bit</string>
     <string name="picture_sub_apple">Non si applica ai video HDR, a 10 bit o 4K</string>
     <string name="picture_reset">Ripristina immagine</string>
+    <string name="failovers_clear">Cancella failover</string>
+    <string name="failovers_clear_sub">Dimentica le fonti che hanno fallito: i canali si aprono di nuovo prima dalla lista principale</string>
+    <string name="failovers_cleared">Failover cancellati</string>
     <string name="save_picture">Salva immagine</string>
     <string name="picture_saved">Immagine salvata</string>
     <string name="picture_save_failed">Impossibile salvare l\'immagine</string>

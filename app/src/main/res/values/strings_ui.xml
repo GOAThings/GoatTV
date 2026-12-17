@@ -325,9 +325,12 @@
     <string name="locked_groups">Locked groups</string>
     <string name="playlists">Playlists</string>
     <string name="account">Account</string>
-    <string name="playback_summary">Format, buffer, decoder, picture</string>
-    <string name="zapping_summary">↑/↓ keys, info, startup</string>
-    <string name="appearance_summary">Language, panels, text, numbers, logos</string>
+    <string name="playback_summary">Pause, audio, subtitles, recordings</string>
+    <string name="picture_summary">Aspect ratio, frame rate, HDR, adjustments</string>
+    <string name="connection_summary">Buffer, reconnect, failovers, advanced</string>
+    <string name="channels_summary">Order, favourites, numbers, logos</string>
+    <string name="zapping_summary">↑/↓ keys, info, colour buttons</string>
+    <string name="appearance_summary">Language, text, theme, panels</string>
     <string name="guide_summary">Updates, time offset</string>
     <string name="on">On</string>
     <string name="off">Off</string>
@@ -530,7 +533,7 @@
     <string name="epg_url">Guide URL (XMLTV)</string>
     <string name="type_hint">Type with the TV keyboard. Back cancels.</string>
     <string name="general">General</string>
-    <string name="general_summary">Startup, exit, User-Agent</string>
+    <string name="general_summary">Startup, exit, idle</string>
     <string name="auto_start">Start with the device</string>
     <string name="auto_start_sub">Opens GoatTV when the device boots. May not work on every device.</string>
     <string name="overlay_needed">Needs \"Display over other apps\". If the device has no such screen: adb shell appops set cc.slokker.itv SYSTEM_ALERT_WINDOW allow</string>
@@ -935,6 +938,9 @@
     <string name="picture_sub">Does not apply to HDR or 10-bit video</string>
     <string name="picture_sub_apple">Does not apply to HDR, 10-bit or 4K video</string>
     <string name="picture_reset">Reset picture</string>
+    <string name="failovers_clear">Clear failovers</string>
+    <string name="failovers_clear_sub">Forget failed sources: channels open from the main playlist first again</string>
+    <string name="failovers_cleared">Failovers cleared</string>
     <string name="save_picture">Save picture</string>
     <string name="picture_saved">Picture saved</string>
     <string name="picture_save_failed">Could not save the picture</string>

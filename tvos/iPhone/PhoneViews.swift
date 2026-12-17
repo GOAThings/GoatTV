@@ -2138,6 +2138,8 @@ private struct MenuTab: View {
                 Text(s.r("mobile_data_quality_sub")).font(.goat(.footnote)).foregroundStyle(Theme.textFaint)
                     .padding(.horizontal, 16).padding(.vertical, 6)
                 pick(s.t("Reconnect if the stream fails", "Reconectar se a stream falhar"), "reconnect_seconds", .number(Double(p.reconnectSeconds)), [(.number(0), s.t("No", "Não"))] + [2, 5, 10, 30].map { (.number(Double($0)), s.t("After %@ s", "Ao fim de %@ s", "\($0)")) })
+                // Esquece as fontes que falharam: os canais voltam a abrir primeiro pela lista principal.
+                MenuRow(s.r("failovers_clear")) { model.clearFailovers() }
                 toggle(s.r("timeshift"), "timeshift", p.timeshift)
                 toggle(s.r("protect_paused"), "protect_paused", p.protectPaused)
                 pick(s.r("zap_delay"), "zap_delay_ms", .number(Double(p.zapDelayMs)),

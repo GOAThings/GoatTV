@@ -324,9 +324,12 @@
     <string name="locked_groups">المجموعات المقفلة</string>
     <string name="playlists">قوائم التشغيل</string>
     <string name="account">الحساب</string>
-    <string name="playback_summary">الصيغة، التخزين المؤقت، فك الترميز، الصورة</string>
-    <string name="zapping_summary">زرا ↑/↓، المعلومات، بدء التشغيل</string>
-    <string name="appearance_summary">اللغة، اللوحات، النص، الأرقام، الشعارات</string>
+    <string name="playback_summary">الإيقاف المؤقت، الصوت، الترجمة، التسجيلات</string>
+    <string name="picture_summary">نسبة العرض، معدل الإطارات، HDR، الضبط</string>
+    <string name="connection_summary">التخزين المؤقت، إعادة الاتصال، المصادر البديلة، متقدم</string>
+    <string name="channels_summary">الترتيب، المفضلة، الأرقام، الشعارات</string>
+    <string name="zapping_summary">زرا ↑/↓، المعلومات، الأزرار الملونة</string>
+    <string name="appearance_summary">اللغة، النص، المظهر، اللوحات</string>
     <string name="guide_summary">التحديثات، فرق التوقيت</string>
     <string name="on">مفعّل</string>
     <string name="off">متوقف</string>
@@ -529,7 +532,7 @@
     <string name="epg_url">URL الدليل (XMLTV)</string>
     <string name="type_hint">اكتب بلوحة مفاتيح التلفزيون. زر الرجوع يُلغي.</string>
     <string name="general">عام</string>
-    <string name="general_summary">بدء التشغيل، الخروج، User-Agent</string>
+    <string name="general_summary">بدء التشغيل، الخروج، عدم النشاط</string>
     <string name="auto_start">التشغيل مع الجهاز</string>
     <string name="auto_start_sub">يفتح GoatTV عند تشغيل الجهاز. قد لا يعمل على كل الأجهزة.</string>
     <string name="overlay_needed">يتطلب إذن «الظهور فوق التطبيقات الأخرى». إذا لم يكن في الجهاز هذا الإعداد: adb shell appops set cc.slokker.itv SYSTEM_ALERT_WINDOW allow</string>
@@ -946,6 +949,9 @@
     <string name="picture_sub">لا ينطبق على فيديو HDR أو 10 بت</string>
     <string name="picture_sub_apple">لا ينطبق على فيديو HDR أو 10 بت أو 4K</string>
     <string name="picture_reset">إعادة ضبط الصورة</string>
+    <string name="failovers_clear">مسح القنوات البديلة</string>
+    <string name="failovers_clear_sub">نسيان المصادر التي فشلت: تُفتح القنوات أولًا من القائمة الرئيسية مجددًا</string>
+    <string name="failovers_cleared">تم مسح القنوات البديلة</string>
     <string name="save_picture">حفظ الصورة</string>
     <string name="picture_saved">تم حفظ الصورة</string>
     <string name="picture_save_failed">تعذّر حفظ الصورة</string>

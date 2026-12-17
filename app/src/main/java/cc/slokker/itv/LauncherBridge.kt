@@ -12,11 +12,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
 /**
- * Para o GoatLauncher da mesma TV responder ao GoatRemote fora de casa (pela conta): o que está a dar, os canais e
- * trocar de canal. A porta 6471 não serve (só aceita telemóveis da rede de casa, nunca a própria TV); isto só o abre
- * quem tiver a permissão LAUNCHER_BRIDGE, que é de assinatura: só as apps assinadas com a mesma chave.
+ * Para o GoatLauncher da mesma TV dizer ao GoatRemote o que está a dar (o canal e o programa, na página "Na TV"). A
+ * porta 6471 não serve (só aceita telemóveis da rede de casa, nunca a própria TV); isto só o abre quem tiver a
+ * permissão LAUNCHER_BRIDGE, que é de assinatura: só as apps assinadas com a mesma chave.
  *
- * `call(método, arg)` devolve um Bundle com "json" (texto) ou "error" (no_list, no_channel, not_in_front, busy).
+ * `call("status", null)` devolve um Bundle com "json" (texto) ou "error" (no_list, busy, unknown).
  */
 class LauncherBridge : ContentProvider() {
     override fun onCreate() = true
@@ -26,8 +26,6 @@ class LauncherBridge : ContentProvider() {
             withTimeoutOrNull(TIMEOUT_MS) {
                 when (method) {
                     STATUS -> status()
-                    CHANNELS -> channels()
-                    PLAY -> play(arg)
                     else -> error("unknown")
                 }
             }
@@ -39,26 +37,6 @@ class LauncherBridge : ContentProvider() {
         val vm = PhoneChannels.current() ?: return@withContext error("no_list")
         val (channel, programme) = vm.launcherStatus() ?: return@withContext error("no_list")
         json(JSONObject().put("channel", channel).apply { programme?.let { put("programme", it) } }.toString())
-    }
-
-    private suspend fun channels(): Bundle {
-        val list = withContext(Dispatchers.Main.immediate) { PhoneChannels.current()?.phoneChannelList() } ?: return error("no_list")
-        return json(String(withContext(Dispatchers.Default) { list.json(MAX_CHANNEL_BYTES) }, Charsets.UTF_8))
-    }
-
-    private suspend fun play(key: String?): Bundle = withContext(Dispatchers.Main.immediate) {
-        val vm = PhoneChannels.current()
-        val channel = key?.let { vm?.phoneChannel(it) }
-        when {
-            vm == null || !vm.phoneReady() -> error("no_list")
-            channel == null -> error("no_channel")
-            // Como no /play: só com a GoatTV à frente (o GoatLauncher abre-a primeiro e tenta outra vez).
-            !PhoneChannels.resumed -> error("not_in_front")
-            else -> {
-                vm.playFromPhone(channel)
-                json("{\"ok\":true}")
-            }
-        }
     }
 
     private fun json(text: String) = Bundle().apply { putString("json", text) }
@@ -73,10 +51,6 @@ class LauncherBridge : ContentProvider() {
 
     companion object {
         const val STATUS = "status"
-        const val CHANNELS = "channels"
-        const val PLAY = "play"
         private const val TIMEOUT_MS = 8_000L
-        /** A resposta do GoatLauncher ao servidor vai até 256 KB. */
-        private const val MAX_CHANNEL_BYTES = 240 * 1024
     }
 }

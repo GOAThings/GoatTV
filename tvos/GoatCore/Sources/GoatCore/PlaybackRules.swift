@@ -5,6 +5,8 @@ import GoatShared
 public enum NextStep: Sendable {
     /// O formato seguinte do mesmo canal (ts ⇄ m3u8).
     case nextFormat
+    /// A fonte principal não respondeu: tenta-se outra vez, uma só, daqui a [PlaybackRules.retryMainSeconds].
+    case retryMain
     /// Os failovers do canal (a lista de reserva ou outra versão na própria lista), pela ordem.
     case failover
     /// Já num failover: o seguinte ou, sem mais, o erro da lista principal.
@@ -25,9 +27,11 @@ public struct AttemptFailure: Sendable {
     public var failoverAllowed: Bool
     public var reconnect: Bool
     public var noAnswer: Bool
+    /// A fonte principal já teve a segunda tentativa ([NextStep.retryMain]) neste pedido.
+    public var retriedMain: Bool
 
     public init(live: Bool, started: Bool, wasPlaying: Bool, onBackup: Bool, hasNextFormat: Bool, failoverAllowed: Bool,
-                reconnect: Bool, noAnswer: Bool) {
+                reconnect: Bool, noAnswer: Bool, retriedMain: Bool = false) {
         self.live = live
         self.started = started
         self.wasPlaying = wasPlaying
@@ -36,6 +40,7 @@ public struct AttemptFailure: Sendable {
         self.failoverAllowed = failoverAllowed
         self.reconnect = reconnect
         self.noAnswer = noAnswer
+        self.retriedMain = retriedMain
     }
 }
 
@@ -43,6 +48,9 @@ public struct AttemptFailure: Sendable {
 public enum PlaybackRules {
     /// Parado a carregar há tanto tempo no direto: volta a ligar.
     public static var stallSeconds: TimeInterval { TimeInterval(GoatShared.PlaybackRules.shared.STALL_MS) / 1000 }
+
+    /// Uma fonte principal que não respondeu tenta-se outra vez ao fim disto (s).
+    public static var retryMainSeconds: TimeInterval { TimeInterval(GoatShared.PlaybackRules.shared.RETRY_MAIN_MS) / 1000 }
 
     /// O tempo (s) para um direto começar a dar: 8 s, +2 s com o buffer grande.
     public static func openTimeout(largeBuffer: Bool) -> TimeInterval {
@@ -53,9 +61,10 @@ public enum PlaybackRules {
     public static func nextStep(_ f: AttemptFailure) -> NextStep {
         let step = GoatShared.PlaybackRules.shared.nextStep(f: GoatShared.AttemptFailure(
             live: f.live, started: f.started, wasPlaying: f.wasPlaying, onBackup: f.onBackup, hasNextFormat: f.hasNextFormat,
-            failoverAllowed: f.failoverAllowed, reconnect: f.reconnect, noAnswer: f.noAnswer))
+            failoverAllowed: f.failoverAllowed, reconnect: f.reconnect, noAnswer: f.noAnswer, retriedMain: f.retriedMain))
         switch step.name {
         case "NEXT_FORMAT": return .nextFormat
+        case "RETRY_MAIN": return .retryMain
         case "FAILOVER": return .failover
         case "NEXT_FAILOVER": return .nextFailover
         case "RECONNECT": return .reconnect

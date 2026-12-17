@@ -41,6 +41,13 @@ class SourceHistory(entries: Map<String, Entry> = emptyMap()) {
     @Volatile
     private var map: Map<String, Entry> = LinkedHashMap(entries)
 
+    /** "Limpar failovers": esquece tudo (todas as fontes voltam a contar como novas). Devolve true se havia alguma. */
+    fun clear(): Boolean {
+        if (map.isEmpty()) return false
+        map = LinkedHashMap()
+        return true
+    }
+
     /** A fonte abriu ([ok]) ou não abriu. Devolve true se mudou alguma coisa (há que gravar). */
     fun recordOpen(key: String, ok: Boolean, nowMs: Long): Boolean =
         update(key, nowMs, failed = !ok) { d -> if (ok) Day(d.day, d.opens + 1, d.failed, d.drops, d.watchSec) else Day(d.day, d.opens, d.failed + 1, d.drops, d.watchSec) }

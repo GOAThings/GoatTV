@@ -324,9 +324,12 @@
     <string name="locked_groups">Заблокированные группы</string>
     <string name="playlists">Плейлисты</string>
     <string name="account">Аккаунт</string>
-    <string name="playback_summary">Формат, буфер, декодер, изображение</string>
-    <string name="zapping_summary">Кнопки ↑/↓, информация, запуск</string>
-    <string name="appearance_summary">Язык, панели, текст, номера, логотипы</string>
+    <string name="playback_summary">Пауза, звук, субтитры, записи</string>
+    <string name="picture_summary">Соотношение сторон, частота кадров, HDR, настройки</string>
+    <string name="connection_summary">Буфер, переподключение, резервные источники, дополнительно</string>
+    <string name="channels_summary">Порядок, избранное, номера, логотипы</string>
+    <string name="zapping_summary">Кнопки ↑/↓, информация, цветные кнопки</string>
+    <string name="appearance_summary">Язык, текст, тема, панели</string>
     <string name="guide_summary">Обновления, сдвиг времени</string>
     <string name="on">Вкл.</string>
     <string name="off">Выкл.</string>
@@ -529,7 +532,7 @@
     <string name="epg_url">Ссылка на телепрограмму (XMLTV)</string>
     <string name="type_hint">Вводите с клавиатуры ТВ. «Назад» отменяет.</string>
     <string name="general">Общие</string>
-    <string name="general_summary">Запуск, выход, User-Agent</string>
+    <string name="general_summary">Запуск, выход, бездействие</string>
     <string name="auto_start">Запуск вместе с устройством</string>
     <string name="auto_start_sub">Открывает GoatTV при включении устройства. Может работать не на всех устройствах.</string>
     <string name="overlay_needed">Нужно разрешение «Поверх других приложений». Если на устройстве нет такого экрана: adb shell appops set cc.slokker.itv SYSTEM_ALERT_WINDOW allow</string>
@@ -940,6 +943,9 @@
     <string name="picture_sub">Не применяется к видео HDR и 10 бит</string>
     <string name="picture_sub_apple">Не применяется к видео HDR, 10 бит и 4K</string>
     <string name="picture_reset">Сбросить изображение</string>
+    <string name="failovers_clear">Сбросить резервные</string>
+    <string name="failovers_clear_sub">Забыть сбойные источники: каналы снова открываются сначала из основного списка</string>
+    <string name="failovers_cleared">Резервные сброшены</string>
     <string name="save_picture">Сохранить кадр</string>
     <string name="picture_saved">Кадр сохранён</string>
     <string name="picture_save_failed">Не удалось сохранить кадр</string>

@@ -324,9 +324,12 @@
     <string name="locked_groups">已锁定的分组</string>
     <string name="playlists">播放列表</string>
     <string name="account">账户</string>
-    <string name="playback_summary">格式、缓冲、解码器、画面</string>
-    <string name="zapping_summary">↑/↓ 键、信息、启动</string>
-    <string name="appearance_summary">语言、面板、文字、编号、台标</string>
+    <string name="playback_summary">暂停、音频、字幕、录制</string>
+    <string name="picture_summary">画面比例、帧率、HDR、调整</string>
+    <string name="connection_summary">缓冲、重新连接、备用源、高级</string>
+    <string name="channels_summary">排序、收藏、编号、台标</string>
+    <string name="zapping_summary">↑/↓ 键、信息、彩色按键</string>
+    <string name="appearance_summary">语言、文字、主题、面板</string>
     <string name="guide_summary">更新、时间偏移</string>
     <string name="on">开</string>
     <string name="off">关</string>
@@ -529,7 +532,7 @@
     <string name="epg_url">节目指南 URL（XMLTV）</string>
     <string name="type_hint">使用电视键盘输入。按返回键取消。</string>
     <string name="general">常规</string>
-    <string name="general_summary">启动、退出、User-Agent</string>
+    <string name="general_summary">启动、退出、闲置</string>
     <string name="auto_start">随设备启动</string>
     <string name="auto_start_sub">设备开机时打开 GoatTV。可能并非所有设备都支持。</string>
     <string name="overlay_needed">需要“显示在其他应用上层”权限。如果设备没有该设置界面：adb shell appops set cc.slokker.itv SYSTEM_ALERT_WINDOW allow</string>
@@ -931,6 +934,9 @@
     <string name="picture_sub">不适用于 HDR 或 10 位视频</string>
     <string name="picture_sub_apple">不适用于 HDR、10 位或 4K 视频</string>
     <string name="picture_reset">重置画面</string>
+    <string name="failovers_clear">重置备用频道</string>
+    <string name="failovers_clear_sub">忘记失败的来源：频道将重新优先从主列表打开</string>
+    <string name="failovers_cleared">已重置备用频道</string>
     <string name="save_picture">保存画面</string>
     <string name="picture_saved">画面已保存</string>
     <string name="picture_save_failed">无法保存画面</string>
