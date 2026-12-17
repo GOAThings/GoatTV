@@ -115,8 +115,16 @@ def main() -> None:
     if not external:
         print("No external tester groups")
     for g in external:
-        must("POST", f"/betaGroups/{g['id']}/relationships/builds", {"data": [{"type": "builds", "id": build_id}]})
-        print(f"Added to group \"{g['attributes']['name']}\"")
+        a = g["attributes"]
+        print(f"Group \"{a.get('name')}\": " + ", ".join(f"{k}={a.get(k)}" for k in
+              ("publicLinkEnabled", "hasAccessToAllBuilds", "isInternalGroup")), flush=True)
+        status, data = call("POST", f"/betaGroups/{g['id']}/relationships/builds", {"data": [{"type": "builds", "id": build_id}]})
+        if status == 404:
+            # The same link from the build's side.
+            status, data = call("POST", f"/builds/{build_id}/relationships/betaGroups", {"data": [{"type": "betaGroups", "id": g["id"]}]})
+        if status not in (200, 201, 204):
+            sys.exit(f"Adding to group \"{a.get('name')}\": HTTP {status}\n{json.dumps(data, indent=1)[:2000]}")
+        print(f"Added to group \"{a.get('name')}\"")
 
 
 if __name__ == "__main__":
