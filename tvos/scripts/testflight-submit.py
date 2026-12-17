@@ -126,6 +126,11 @@ def main() -> None:
         a = g["attributes"]
         print(f"Group \"{a.get('name')}\": " + ", ".join(f"{k}={a.get(k)}" for k in
               ("publicLinkEnabled", "hasAccessToAllBuilds", "isInternalGroup")), flush=True)
+        _, inside = call("GET", f"/betaGroups/{g['id']}/builds?limit=50&fields[builds]=version")
+        if any(b["id"] == build_id for b in inside.get("data", [])):
+            print(f"Already in group \"{a.get('name')}\"")
+            continue
+        print("Group builds: " + ", ".join(b["attributes"].get("version", "?") for b in inside.get("data", [])[:10]), flush=True)
         status, data = call("POST", f"/betaGroups/{g['id']}/relationships/builds", {"data": [{"type": "builds", "id": build_id}]})
         if status == 404:
             # The same link from the build's side.
