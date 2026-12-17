@@ -118,6 +118,12 @@ def main() -> None:
     else:
         sys.exit(f"Beta review submission: HTTP {status}\n{json.dumps(data, indent=1)[:2000]}")
 
+    _, detail = call("GET", f"/builds/{build_id}/buildBetaDetail")
+    if detail.get("data"):
+        a = detail["data"]["attributes"]
+        print(f"Beta state: internal={a.get('internalBuildState')}, external={a.get('externalBuildState')}", flush=True)
+    print(f"Build attributes: " + ", ".join(f"{k}={build['attributes'].get(k)}" for k in
+          ("version", "expired", "usesNonExemptEncryption", "buildAudienceType")), flush=True)
     groups = must("GET", f"/apps/{app}/betaGroups?limit=200")["data"]
     external = [g for g in groups if not g["attributes"].get("isInternalGroup")]
     if not external:
