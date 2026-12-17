@@ -1,0 +1,40 @@
+# Submits a build already on TestFlight for beta review and adds it to every external tester group
+# (what testflight.yml does after each upload). For a build uploaded before that step existed, or a rerun.
+# Secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8.
+name: TestFlight submit
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: "Build number"
+        type: string
+        required: true
+      platforms:
+        description: "Which apps"
+        type: choice
+        options: [both, tvos, ios]
+        default: both
+
+jobs:
+  submit:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [TV_OS, IOS]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        if: inputs.platforms == 'both' || (inputs.platforms == 'tvos' && matrix.platform == 'TV_OS') || (inputs.platforms == 'ios' && matrix.platform == 'IOS')
+      - name: Submit
+        if: inputs.platforms == 'both' || (inputs.platforms == 'tvos' && matrix.platform == 'TV_OS') || (inputs.platforms == 'ios' && matrix.platform == 'IOS')
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip3 install --quiet --break-system-packages pyjwt cryptography
+          gh release view --json body --jq .body 2>/dev/null | sed -E 's/\*\*//g; s/^- /• /' > whats-new.txt || true
+          python3 tvos/scripts/testflight-submit.py systems.thegoat.goattv ${{ matrix.platform }} "${{ inputs.build_number }}" whats-new.txt
