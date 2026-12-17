@@ -395,6 +395,9 @@ internal class GoatCoreMediaPlayer(
         chosenText = -1
         cues = androidx.media3.common.text.CueGroup.EMPTY_TIME_ZERO
         tsTracks = emptyList()
+        // O que o SPS disse é do canal anterior: as faixas deste chegam antes do SPS dele, e saíam com a cadência
+        // (e o HDR) do outro, o AFR punha a TV a 60 Hz num canal a 50.
+        videoInfo = null
         captionsFound = false
         playbackState = Player.STATE_IDLE
         error = null

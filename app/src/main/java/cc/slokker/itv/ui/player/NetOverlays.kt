@@ -44,7 +44,6 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.itv.ui.glass.GlassChipButton
 import cc.slokker.itv.ui.glass.ItvIcons
-import cc.slokker.itv.ui.glass.capsuleBar
 import cc.slokker.itv.ui.glass.glass
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.i18n.Strings
@@ -266,8 +265,9 @@ internal fun NetHintCard(monitor: NetMonitor, actions: List<NetHintAction>, focu
             }
             Text(text, style = MaterialTheme.typography.bodySmall, color = ItvColors.TextDim, modifier = Modifier.padding(top = 4.dp))
             Spacer(Modifier.height(14.dp))
+            // Os botões direto no vidro: a calha em cápsula (pontas redondas) dentro do cartão de cantos curtos não batia certo.
             Row(
-                Modifier.capsuleBar().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 2.dp),
+                Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 actions.forEachIndexed { i, a ->

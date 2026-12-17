@@ -136,16 +136,32 @@ internal class FrameRateProbe {
     /** Começa outro canal. Na thread principal. */
     fun reset() {
         generation++
+        fromFormat = false
         _fps.value = 0f
     }
 
-    /** A cadência que o próprio formato diz (HLS com FRAME-RATE); ganha à medida. Na thread principal. */
+    // Se o valor atual veio do formato (e não da medida das imagens).
+    private var fromFormat = false
+
+    /**
+     * A cadência que o próprio formato diz (HLS com FRAME-RATE, o SPS no GoatCore); ganha à medida. Se o formato mudar
+     * de ideias (um valor cedo, e depois o certo do SPS), vale o último: o AFR volta a ajustar a TV. Na thread principal.
+     */
     fun fromFormat(frameRate: Float) {
-        if (frameRate > 0f && _fps.value <= 0f) publish(FpsEstimator.snap(frameRate), "formato")
+        if (frameRate <= 0f) return
+        val fps = FpsEstimator.snap(frameRate)
+        if (_fps.value <= 0f) {
+            publish(fps, "formato")
+            fromFormat = true
+        } else if (fromFormat && abs(_fps.value - fps) > 0.01f) {
+            if (PLAYER_LOGS) Log.d(TAG, "Cadência corrigida: ${_fps.value} → $fps fps (formato)")
+            _fps.value = fps
+        }
     }
 
     private fun publish(fps: Float, source: String) {
         if (_fps.value > 0f) return
+        fromFormat = false
         _fps.value = fps
         if (PLAYER_LOGS) Log.d(TAG, "Cadência do canal: $fps fps ($source)")
         ZapTrace.mark("FPS", "$fps $source")

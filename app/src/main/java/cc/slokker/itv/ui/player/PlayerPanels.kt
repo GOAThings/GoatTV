@@ -59,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -690,7 +691,8 @@ private fun GroupList(
             modifier = Modifier.weight(1f),
         )
     } else {
-    Column(Modifier.weight(1f)) {
+    // Com o menu das listas aberto por cima, os grupos escondem-se (o texto deles via-se através do vidro).
+    Column(Modifier.weight(1f).alpha(if (playlistMenu) 0f else 1f)) {
         PanelHeader(title = s.groups, subtitle = data.playlist.name)
         LazyColumn(
             state = state,
@@ -915,7 +917,7 @@ private fun PlaylistMenu(
     Column(
         modifier
             .width(240.dp)
-            .glass(ItvShapes.Card, tint = Color(0xD90A0D16), fallbackTint = Color(0xF0111522))
+            .glass(ItvShapes.Card, notice = true)
             .padding(6.dp)
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
