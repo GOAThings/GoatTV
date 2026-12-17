@@ -329,12 +329,51 @@ private fun DrawScope.drawGlass(
                         drawRect(veil)
                     } else {
                         // Sem desfocagem (estilo TiviMate): o véu da opacidade escolhida, e o vídeo vê-se nítido por trás.
-                        drawRect(if (backdrop?.blur == false && !video.isEmpty) tint ?: GlassTint.copy(alpha = opacity) else fallbackTint)
+                        val clear = backdrop?.blur == false && !video.isEmpty
+                        drawRect(if (clear) tint ?: GlassTint.copy(alpha = opacity) else fallbackTint)
+                        // Nítido, um oráculo branco (as legendas de rodapé dos noticiários) lia-se tão bem como as linhas
+                        // por cima dele: nessas faixas o véu fica mais escuro, só onde o vídeo é claro.
+                        if (clear && tint == null) brightRowsScrim(backdrop?.luma, origin, size, video, opacity)
                     }
                     drawRect(highlight)
                 }
                 drawOutline(outline, rim, style = stroke)
 }
+
+/**
+ * Com o vidro nítido, escurece as faixas do painel ([origin], [size]) que estão por cima de partes claras do vídeo
+ * ([video], medido em [luma], [LUMA_COLS]×[LUMA_ROWS]): em cada linha da grelha conta a zona mais clara por trás do
+ * painel, e o véu total sobe de [base] até [BRIGHT_MAX_VEIL] conforme ela. Um degradê vertical entre as linhas (sem
+ * degraus); nas cenas escuras não muda nada.
+ */
+private fun DrawScope.brightRowsScrim(luma: FloatArray?, origin: Offset, size: Size, video: Rect, base: Float) {
+    if (luma == null || luma.size != LUMA_COLS * LUMA_ROWS || video.width <= 0f || video.height <= 0f || base >= BRIGHT_MAX_VEIL) return
+    val c0 = (((origin.x - video.left) / video.width) * LUMA_COLS).toInt().coerceIn(0, LUMA_COLS - 1)
+    val c1 = (((origin.x + size.width - 1 - video.left) / video.width) * LUMA_COLS).toInt().coerceIn(0, LUMA_COLS - 1)
+    val stops = ArrayList<Pair<Float, Color>>(LUMA_ROWS + 2)
+    var any = false
+    for (r in 0 until LUMA_ROWS) {
+        var max = 0f
+        for (c in c0..c1) max = maxOf(max, luma[r * LUMA_COLS + c])
+        val total = (base + (max - BRIGHT_PIVOT) * BRIGHT_GAIN).coerceIn(base, BRIGHT_MAX_VEIL)
+        // O que falta por cima do véu que já lá está: 1 − (1 − total) / (1 − base).
+        val extra = 1f - (1f - total) / (1f - base)
+        if (extra > 0.01f) any = true
+        val y = video.top + (r + 0.5f) * video.height / LUMA_ROWS - origin.y
+        stops += (y / size.height) to GlassTint.copy(alpha = extra)
+    }
+    if (!any) return
+    val inside = stops.filter { it.first in 0f..1f }
+    val first = stops.lastOrNull { it.first < 0f } ?: stops.first()
+    val last = stops.firstOrNull { it.first > 1f } ?: stops.last()
+    val all = (listOf(0f to first.second) + inside + listOf(1f to last.second)).toTypedArray()
+    drawRect(Brush.verticalGradient(*all))
+}
+
+/** O brilho (0–1, já desfocado) a partir do qual o véu escurece, quanto sobe e até onde. */
+private const val BRIGHT_PIVOT = 0.42f
+private const val BRIGHT_GAIN = 1.4f
+private const val BRIGHT_MAX_VEIL = 0.88f
 
 /**
  * O brilho médio da parte do vídeo que está por trás do painel ([origin], [size]), a partir da grelha [luma]. O vídeo
@@ -715,10 +754,10 @@ fun GlassIconButton(icon: ImageVector, contentDescription: String, onClick: () -
 }
 
 /**
- * Barra de botões em cápsula (como o menu do GoatLauncher): um fundo claro translúcido, sem contorno,
- * com os [GlassChipButton] lá dentro.
+ * Barra de botões: um fundo claro translúcido, sem contorno, com os [GlassChipButton] lá dentro. Com os cantos dos
+ * painéis (em cápsula era mais redonda do que tudo o resto à volta).
  */
-fun Modifier.capsuleBar(): Modifier = background(Color.White.copy(alpha = 0.14f), CircleShape).padding(5.dp)
+fun Modifier.capsuleBar(): Modifier = background(Color.White.copy(alpha = 0.14f), ItvShapes.Panel).padding(5.dp)
 
 /**
  * Botão em cápsula com ícone e texto, para uma [capsuleBar] (ex.: o HUD do player).
@@ -730,7 +769,8 @@ fun GlassChipButton(icon: ImageVector, text: String, onClick: () -> Unit, modifi
     Surface(
         onClick = onClick,
         modifier = modifier.drawnScale(if (focused) 1.05f else 1f).onFocusChanged { focused = it.isFocused },
-        shape = ClickableSurfaceDefaults.shape(CircleShape),
+        // Os cantos dos controlos: dentro da barra (cantos de painel, 5 dp de margem) ficam paralelos aos dela.
+        shape = ClickableSurfaceDefaults.shape(ItvShapes.Control),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
             contentColor = Color.White.copy(alpha = 0.85f),

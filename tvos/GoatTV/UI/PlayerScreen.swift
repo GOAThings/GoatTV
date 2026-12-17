@@ -1883,7 +1883,8 @@ struct ChipButtonStyle: ButtonStyle {
                 .foregroundStyle(focused ? Color.black : Theme.text)
                 .padding(.horizontal, 26)
                 .padding(.vertical, 14)
-                .background(Capsule().fill(focused ? Color.white : Color.white.opacity(0.1)))
+                // Cantos como os dos painéis (em cápsula eram mais redondos do que o resto, como no Android).
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(focused ? Color.white : Color.white.opacity(0.1)))
                 .scaleEffect(focused ? 1.05 : 1)
                 .animation(.easeOut(duration: 0.12), value: focused)
         }
