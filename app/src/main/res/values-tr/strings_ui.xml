@@ -324,9 +324,12 @@
     <string name="locked_groups">Kilitli gruplar</string>
     <string name="playlists">Oynatma listeleri</string>
     <string name="account">Hesap</string>
-    <string name="playback_summary">Biçim, arabellek, kod çözücü, görüntü</string>
-    <string name="zapping_summary">↑/↓ tuşları, bilgi, açılış</string>
-    <string name="appearance_summary">Dil, paneller, metin, numaralar, logolar</string>
+    <string name="playback_summary">Duraklatma, ses, altyazılar, kayıtlar</string>
+    <string name="picture_summary">En boy oranı, kare hızı, HDR, ayarlar</string>
+    <string name="connection_summary">Arabellek, yeniden bağlanma, yedek kaynaklar, gelişmiş</string>
+    <string name="channels_summary">Sıra, favoriler, numaralar, logolar</string>
+    <string name="zapping_summary">↑/↓ tuşları, bilgi, renkli tuşlar</string>
+    <string name="appearance_summary">Dil, metin, tema, paneller</string>
     <string name="guide_summary">Güncellemeler, saat farkı</string>
     <string name="on">Açık</string>
     <string name="off">Kapalı</string>
@@ -529,7 +532,7 @@
     <string name="epg_url">Yayın akışı URL\'si (XMLTV)</string>
     <string name="type_hint">TV klavyesiyle yazın. Geri iptal eder.</string>
     <string name="general">Genel</string>
-    <string name="general_summary">Açılış, çıkış, User-Agent</string>
+    <string name="general_summary">Açılış, çıkış, hareketsizlik</string>
     <string name="auto_start">Cihazla birlikte başlat</string>
     <string name="auto_start_sub">Cihaz açıldığında GoatTV\'yi açar. Her cihazda çalışmayabilir.</string>
     <string name="overlay_needed">\"Diğer uygulamaların üzerinde göster\" izni gerekir. Cihazda bu ekran yoksa: adb shell appops set cc.slokker.itv SYSTEM_ALERT_WINDOW allow</string>

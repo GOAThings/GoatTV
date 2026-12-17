@@ -105,6 +105,12 @@ internal sealed interface Route {
     class ListTest(val id: String) : Route { override fun title(s: Strings) = s.probeTestList }
     data object General : Route { override fun title(s: Strings) = s.general }
     data object Playback : Route { override fun title(s: Strings) = s.playback }
+    /** A imagem: proporção, barras, desentrelaçar, frame rate, HDR e os ajustes. */
+    data object Picture : Route { override fun title(s: Strings) = s.pictureSection }
+    /** As definições da ligação (buffer, religar, failovers e as avançadas); [Connection] é o estado do canal a dar. */
+    data object ConnectionSettings : Route { override fun title(s: Strings) = s.settingsConnection }
+    /** A lista de canais: ao abrir, ordem, favoritos, números e logótipos. */
+    data object ChannelSettings : Route { override fun title(s: Strings) = s.manageChannels }
     data object Licenses : Route { override fun title(s: Strings) = s.licenses }
     /** O diário do player neste aparelho (Journal), para ler. */
     data object PlaybackHistory : Route { override fun title(s: Strings) = s.playbackHistory }

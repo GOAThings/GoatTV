@@ -56,25 +56,43 @@ class SettingsCatalogTest {
         val k = Prefs.Key
         assertEquals(
             listOf(
-                TvSection.MAIN to listOf("format", k.BUFFER, k.HLS_QUALITY, k.DECODER, k.DEINTERLACE, k.ASPECT, k.AUTO_CROP, k.FREEZE_FRAME, k.TIMESHIFT, k.PROTECT_PAUSED, k.RECONNECT_SECONDS, "failovers_clear", k.AFR, k.AFR_FALLBACK, k.HDR),
-                TvSection.PICTURE to listOf(k.PICTURE_BRIGHTNESS, k.PICTURE_CONTRAST, k.PICTURE_SATURATION, k.PICTURE_SHARPNESS, k.UPSCALE, "picture_reset"),
-                TvSection.AUDIO to listOf(k.AUDIO_LANGUAGE, k.AUDIO_PASSTHROUGH, k.SURROUND_DEFAULT, k.AUDIO_DELAY, k.AUDIO_DELAY_AUTO, k.AUDIO_LEVEL, k.AUDIO_VOICES, k.AUDIO_DECODER),
+                TvSection.MAIN to listOf(k.TIMESHIFT, k.PROTECT_PAUSED, k.FREEZE_FRAME),
+                TvSection.AUDIO to listOf(k.AUDIO_LANGUAGE, k.AUDIO_PASSTHROUGH, k.SURROUND_DEFAULT, k.AUDIO_DELAY, k.AUDIO_DELAY_AUTO, k.AUDIO_LEVEL, k.AUDIO_VOICES),
                 TvSection.SUBTITLES to listOf(k.SUBTITLE_LANGUAGE, k.SUBTITLE_SIZE, k.SUBTITLE_STYLE, k.SUBTITLE_POSITION),
                 TvSection.RECORDINGS to listOf(k.RECORD_PADDING_BEFORE, k.RECORD_PADDING_AFTER, "record_storage"),
             ),
             tv(TvPage.PLAYBACK),
         )
-        assertEquals(listOf(TvSection.MAIN to listOf(k.AUTO_START, k.EXIT_CONFIRM, k.IDLE_STOP, k.USER_AGENT)), tv(TvPage.GENERAL))
-        assertEquals(listOf(TvSection.MAIN to listOf(k.UP_DOWN, k.REVERSE_ZAP, k.ZAP_DELAY, k.INFO_SECONDS, k.STARTUP, k.BACK_ACTION, k.KEY_RED, k.KEY_GREEN, k.KEY_YELLOW, k.KEY_BLUE)), tv(TvPage.ZAPPING))
+        assertEquals(
+            listOf(
+                TvSection.MAIN to listOf(
+                    k.ASPECT, k.AUTO_CROP, k.DEINTERLACE, k.AFR, k.AFR_FALLBACK, k.HDR,
+                    k.PICTURE_BRIGHTNESS, k.PICTURE_CONTRAST, k.PICTURE_SATURATION, k.PICTURE_SHARPNESS, k.UPSCALE, "picture_reset",
+                ),
+            ),
+            tv(TvPage.PICTURE),
+        )
+        assertEquals(
+            listOf(
+                TvSection.MAIN to listOf(k.BUFFER, k.HLS_QUALITY, k.RECONNECT_SECONDS, "failovers_clear"),
+                TvSection.ADVANCED to listOf("format", k.DECODER, k.AUDIO_DECODER, k.USER_AGENT),
+            ),
+            tv(TvPage.CONNECTION),
+        )
+        assertEquals(
+            listOf(TvSection.MAIN to listOf(k.STARTUP, k.SORT, k.FAVORITE_LISTS_ON, k.SHOW_NUMBERS, k.SHOW_LOGOS, k.LOGO_SOURCE, k.EPG_IN_LIST)),
+            tv(TvPage.CHANNELS),
+        )
+        assertEquals(listOf(TvSection.MAIN to listOf(k.AUTO_START, k.EXIT_CONFIRM, k.IDLE_STOP)), tv(TvPage.GENERAL))
+        assertEquals(listOf(TvSection.MAIN to listOf(k.UP_DOWN, k.REVERSE_ZAP, k.ZAP_DELAY, k.INFO_SECONDS, k.BACK_ACTION, k.KEY_RED, k.KEY_GREEN, k.KEY_YELLOW, k.KEY_BLUE)), tv(TvPage.ZAPPING))
         assertEquals(
             listOf(
                 TvSection.LANGUAGE_TEXT to listOf(k.LANGUAGE, k.UI_SCALE, k.TEXT_SIZE),
-                TvSection.CHANNEL_LIST to listOf(k.SHOW_NUMBERS, k.SHOW_LOGOS, k.LOGO_SOURCE, k.SORT, k.FAVORITE_LISTS_ON),
                 TvSection.PANELS_COLOUR to listOf(k.PANEL_STYLE, k.SIDE_BUTTONS, k.PANEL_WIDTH, k.ACCENT, k.SELECTOR_STYLE, k.OUTLINE_COLOR, k.GLASS_BLUR, k.GLASS_OPACITY, k.PANEL_TIMEOUT),
             ),
             tv(TvPage.APPEARANCE),
         )
-        assertEquals(listOf(TvSection.MAIN to listOf(k.EPG_REFRESH, k.EPG_OFFSET, k.CATCHUP_OFFSET, k.EPG_IN_LIST, k.EPG_PAST_HOURS, k.EPG_FUTURE_HOURS, k.REMINDER_SWITCH)), tv(TvPage.GUIDE))
+        assertEquals(listOf(TvSection.MAIN to listOf(k.EPG_REFRESH, k.EPG_OFFSET, k.CATCHUP_OFFSET, k.EPG_PAST_HOURS, k.EPG_FUTURE_HOURS, k.REMINDER_SWITCH)), tv(TvPage.GUIDE))
     }
 
     @Test

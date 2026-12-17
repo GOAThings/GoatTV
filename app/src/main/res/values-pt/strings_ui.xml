@@ -324,9 +324,12 @@
     <string name="locked_groups">Grupos bloqueados</string>
     <string name="playlists">Listas</string>
     <string name="account">Conta</string>
-    <string name="playback_summary">Formato, buffer, descodificador, imagem</string>
-    <string name="zapping_summary">Teclas ↑/↓, informação, arranque</string>
-    <string name="appearance_summary">Idioma, painéis, texto, números, logos</string>
+    <string name="playback_summary">Pausa, áudio, legendas, gravações</string>
+    <string name="picture_summary">Proporção, frame rate, HDR, ajustes</string>
+    <string name="connection_summary">Buffer, religar, failovers, avançado</string>
+    <string name="channels_summary">Ordem, favoritos, números, logos</string>
+    <string name="zapping_summary">Teclas ↑/↓, informação, botões de cor</string>
+    <string name="appearance_summary">Idioma, texto, tema, painéis</string>
     <string name="guide_summary">Atualização, desvio horário</string>
     <string name="on">Ativo</string>
     <string name="off">Desligado</string>
@@ -529,7 +532,7 @@
     <string name="epg_url">URL do guia (XMLTV)</string>
     <string name="type_hint">Escreve com o teclado da TV. Voltar cancela.</string>
     <string name="general">Geral</string>
-    <string name="general_summary">Arranque, saída, User-Agent</string>
+    <string name="general_summary">Arranque, saída, inatividade</string>
     <string name="auto_start">Arrancar com a box</string>
     <string name="auto_start_sub">Abre a GoatTV quando a box liga. Pode não funcionar em todas as boxes.</string>
     <string name="overlay_needed">Falta \"Mostrar por cima de outras apps\". Se a box não tiver esse ecrã: adb shell appops set cc.slokker.itv SYSTEM_ALERT_WINDOW allow</string>

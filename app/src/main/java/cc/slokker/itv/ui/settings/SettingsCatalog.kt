@@ -33,7 +33,7 @@ object SettingsCatalog {
         options = { s -> listOf(null to s.auto, StreamFormat.TS to "TS (MPEG-TS)", StreamFormat.HLS to "HLS (m3u8)") },
         read = { it.streamFormat },
         write = Write.STREAM_FORMAT,
-        tv = Place(TvPage.PLAYBACK, 10),
+        tv = Place(TvPage.CONNECTION, 10, TvSection.ADVANCED),
         phone = Place(PhonePage.PLAYBACK, 10, PhoneSection.ADVANCED),
     )
     val BUFFER = Setting.Choice(
@@ -48,7 +48,7 @@ object SettingsCatalog {
             )
         },
         read = { it.prefs.buffer },
-        tv = Place(TvPage.PLAYBACK, 20),
+        tv = Place(TvPage.CONNECTION, 10),
         phone = Place(PhonePage.PLAYBACK, 10, PhoneSection.CONNECTION),
     )
     /** Os canais HLS com várias qualidades (ver media/HlsQuality); no leitor escolhe-se uma à mão, só para o canal. */
@@ -64,7 +64,7 @@ object SettingsCatalog {
         },
         read = { it.prefs.hlsQuality },
         subtitle = { it.hlsQualitySub },
-        tv = Place(TvPage.PLAYBACK, 25),
+        tv = Place(TvPage.CONNECTION, 20),
         phone = Place(PhonePage.PLAYBACK, 15, PhoneSection.CONNECTION),
     )
     /** Só nos telemóveis: com dados móveis os HLS com várias qualidades poupam dados; na Wi-Fi vale a de cima. */
@@ -79,7 +79,7 @@ object SettingsCatalog {
         Prefs.Key.DECODER, { it.decoder },
         options = ::decoders,
         read = { it.prefs.decoder },
-        tv = Place(TvPage.PLAYBACK, 40),
+        tv = Place(TvPage.CONNECTION, 20, TvSection.ADVANCED),
         phone = Place(PhonePage.PLAYBACK, 30, PhoneSection.ADVANCED),
     )
     val DEINTERLACE = Setting.Choice(
@@ -87,45 +87,45 @@ object SettingsCatalog {
         options = { s -> listOf(Prefs.Deinterlace.SMOOTH to s.deinterlaceSmooth, Prefs.Deinterlace.NORMAL to s.deinterlaceNormal, Prefs.Deinterlace.OFF to s.off) },
         read = { it.prefs.deinterlace },
         subtitle = { it.deinterlaceSub },
-        tv = Place(TvPage.PLAYBACK, 45),
+        tv = Place(TvPage.PICTURE, 30),
         phone = Place(PhonePage.PLAYBACK, 35, PhoneSection.ADVANCED),
     )
     val ASPECT = Setting.Choice(
         Prefs.Key.ASPECT, { it.aspect },
         options = { s -> listOf(Prefs.Aspect.FIT to s.aspectFit, Prefs.Aspect.ZOOM to s.aspectZoom, Prefs.Aspect.FILL to s.aspectFill) },
         read = { it.prefs.aspect },
-        tv = Place(TvPage.PLAYBACK, 50),
+        tv = Place(TvPage.PICTURE, 10),
         phone = Place(PhonePage.PLAYBACK, 10, PhoneSection.PICTURE_SOUND),
     )
     /** Cortar as barras pretas da imagem (ver media/AutoCrop): só no modo Ajustar e na imagem principal. */
     val AUTO_CROP = Setting.Toggle(
         Prefs.Key.AUTO_CROP, { it.autoCrop }, { it.autoCropSub },
         read = { it.autoCrop },
-        tv = Place(TvPage.PLAYBACK, 55),
+        tv = Place(TvPage.PICTURE, 20),
         phone = Place(PhonePage.PLAYBACK, 12, PhoneSection.PICTURE_SOUND),
     )
     val FREEZE_FRAME = Setting.Toggle(
         Prefs.Key.FREEZE_FRAME, { it.freezeFrame }, { it.freezeFrameSub },
         read = { it.freezeFrame },
-        tv = Place(TvPage.PLAYBACK, 60),
+        tv = Place(TvPage.PLAYBACK, 30),
     )
     val TIMESHIFT = Setting.Toggle(
         Prefs.Key.TIMESHIFT, { it.timeshift }, { it.timeshiftSub },
         read = { it.timeshift },
-        tv = Place(TvPage.PLAYBACK, 70),
+        tv = Place(TvPage.PLAYBACK, 10),
         phone = Place(PhonePage.PLAYBACK, 30, PhoneSection.CONNECTION),
     )
     val PROTECT_PAUSED = Setting.Toggle(
         Prefs.Key.PROTECT_PAUSED, { it.protectPaused }, { it.protectPausedSub },
         read = { it.protectPaused },
-        tv = Place(TvPage.PLAYBACK, 75),
+        tv = Place(TvPage.PLAYBACK, 20),
         phone = Place(PhonePage.PLAYBACK, 35, PhoneSection.CONNECTION),
     )
     val RECONNECT = Setting.Choice(
         Prefs.Key.RECONNECT_SECONDS, { it.reconnect },
         options = { s -> listOf(0 to s.no) + listOf(2, 5, 10, 30).map { it to s.afterSeconds(it) } },
         read = { it.prefs.reconnectSeconds },
-        tv = Place(TvPage.PLAYBACK, 80),
+        tv = Place(TvPage.CONNECTION, 30),
         phone = Place(PhonePage.PLAYBACK, 20, PhoneSection.CONNECTION),
     )
     /**
@@ -134,7 +134,7 @@ object SettingsCatalog {
      */
     val FAILOVERS_CLEAR = Setting.Custom(
         "failovers_clear",
-        tv = Place(TvPage.PLAYBACK, 82),
+        tv = Place(TvPage.CONNECTION, 40),
         phone = Place(PhonePage.PLAYBACK, 22, PhoneSection.CONNECTION),
     )
     /** Era um sim/não: a chave "afr" continua a dizer se está ligado, o modo vai ao lado (ver Prefs.afrModeValues). */
@@ -144,21 +144,21 @@ object SettingsCatalog {
         read = { it.prefs.afrMode },
         write = Write.AFR_MODE,
         subtitle = { it.afrSub },
-        tv = Place(TvPage.PLAYBACK, 90),
+        tv = Place(TvPage.PICTURE, 40),
     )
     val AFR_FALLBACK = Setting.Choice(
         Prefs.Key.AFR_FALLBACK, { it.afrFallback },
         options = { s -> listOf(Prefs.AfrFallback.NONE to s.off, Prefs.AfrFallback.HZ50 to "50 Hz", Prefs.AfrFallback.HZ5994 to "59.94 Hz") },
         read = { it.prefs.afrFallback },
         subtitle = { it.afrFallbackSub },
-        tv = Place(TvPage.PLAYBACK, 95),
+        tv = Place(TvPage.PICTURE, 45),
     )
     /** Na TV, o subtítulo diz o HDR que o ecrã aceita (a página da TV acrescenta-o). */
     val HDR = Setting.Choice(
         Prefs.Key.HDR, { it.hdr },
         options = { s -> listOf(Prefs.Hdr.AUTO to s.hdrAuto, Prefs.Hdr.SDR to s.hdrSdr) },
         read = { it.prefs.hdr },
-        tv = Place(TvPage.PLAYBACK, 100),
+        tv = Place(TvPage.PICTURE, 50),
     )
     val PASSTHROUGH = Setting.Toggle(
         Prefs.Key.AUDIO_PASSTHROUGH, { it.passthrough }, { it.passthroughSub },
@@ -242,7 +242,7 @@ object SettingsCatalog {
         Prefs.Key.AUDIO_DECODER, { it.audioDecoder },
         options = ::decoders,
         read = { it.prefs.audioDecoder },
-        tv = Place(TvPage.PLAYBACK, 30, TvSection.AUDIO),
+        tv = Place(TvPage.CONNECTION, 30, TvSection.ADVANCED),
         phone = Place(PhonePage.PLAYBACK, 40, PhoneSection.ADVANCED),
     )
     /** + atrasa o som, − adianta-o (ver AvSyncVideoRenderer). */
@@ -295,13 +295,13 @@ object SettingsCatalog {
         options = { s -> listOfNotNull(Prefs.Upscale.OFF to s.off, Prefs.Upscale.SHARP to s.upscaleSharp, (Prefs.Upscale.AI to s.upscaleAi).takeIf { cc.slokker.itv.ui.player.goatcore.Upscaler.AI_READY }) },
         read = { it.prefs.upscale },
         subtitle = { "${it.upscaleSub}. ${it.upscaleShield}" },
-        tv = Place(TvPage.PLAYBACK, 45, TvSection.PICTURE),
+        tv = Place(TvPage.PICTURE, 145),
         phone = Place(PhonePage.PLAYBACK, 45, PhoneSection.PICTURE),
     )
     /** "Repor a imagem": põe as quatro no 0 (cada plataforma desenha a linha). */
     val PICTURE_RESET = Setting.Custom(
         "picture_reset",
-        tv = Place(TvPage.PLAYBACK, 50, TvSection.PICTURE),
+        tv = Place(TvPage.PICTURE, 150),
         phone = Place(PhonePage.PLAYBACK, 50, PhoneSection.PICTURE),
     )
 
@@ -323,7 +323,7 @@ object SettingsCatalog {
     /** Escreve-se num campo de texto (outra página). */
     val USER_AGENT = Setting.Custom(
         Prefs.Key.USER_AGENT,
-        tv = Place(TvPage.GENERAL, 30),
+        tv = Place(TvPage.CONNECTION, 40, TvSection.ADVANCED),
         phone = Place(PhonePage.PLAYBACK, 50, PhoneSection.ADVANCED),
     )
 
@@ -388,7 +388,7 @@ object SettingsCatalog {
         Prefs.Key.STARTUP, { it.onStartup },
         options = { s -> listOf(Prefs.Startup.LAST to s.startupLast, Prefs.Startup.LIST to s.startupList) },
         read = { it.prefs.startup },
-        tv = Place(TvPage.ZAPPING, 40),
+        tv = Place(TvPage.CHANNELS, 10),
     )
     /** O arranque do telemóvel: o ecrã inicial ou já o último canal (a TV tem o seu, [STARTUP]). */
     val PHONE_STARTUP = Setting.Choice(
@@ -428,26 +428,26 @@ object SettingsCatalog {
     val SHOW_NUMBERS = Setting.Toggle(
         Prefs.Key.SHOW_NUMBERS, { it.channelNumbers },
         read = { it.showNumbers },
-        tv = Place(TvPage.APPEARANCE, 10, TvSection.CHANNEL_LIST),
+        tv = Place(TvPage.CHANNELS, 40),
         phone = Place(PhonePage.CHANNELS, 30),
     )
     val SHOW_LOGOS = Setting.Toggle(
         Prefs.Key.SHOW_LOGOS, { it.channelLogos },
         read = { it.showLogos },
-        tv = Place(TvPage.APPEARANCE, 20, TvSection.CHANNEL_LIST),
+        tv = Place(TvPage.CHANNELS, 50),
         phone = Place(PhonePage.CHANNELS, 40),
     )
     /** Abre a página da origem dos logótipos (no telemóvel, só com conta). */
     val LOGO_SOURCE = Setting.Custom(
         Prefs.Key.LOGO_SOURCE,
-        tv = Place(TvPage.APPEARANCE, 30, TvSection.CHANNEL_LIST),
+        tv = Place(TvPage.CHANNELS, 60),
         phone = Place(PhonePage.CHANNELS, 60),
     )
     val SORT = Setting.Choice(
         Prefs.Key.SORT, { it.sortChannels },
         options = { s -> listOf(Prefs.Sort.NUMBER to s.sortNumber, Prefs.Sort.NAME to s.sortName) },
         read = { it.prefs.sort },
-        tv = Place(TvPage.APPEARANCE, 40, TvSection.CHANNEL_LIST),
+        tv = Place(TvPage.CHANNELS, 20),
         phone = Place(PhonePage.CHANNELS, 20),
     )
     /** Telemóvel: abre os grupos à vista (na TV é em Listas → a lista → Grupos). */
@@ -455,7 +455,7 @@ object SettingsCatalog {
     /** Várias listas de favoritos (desligado por defeito): abre a página delas (ligar, mudar o nome, apagar). */
     val FAVORITE_LISTS = Setting.Custom(
         Prefs.Key.FAVORITE_LISTS_ON,
-        tv = Place(TvPage.APPEARANCE, 50, TvSection.CHANNEL_LIST),
+        tv = Place(TvPage.CHANNELS, 30),
         phone = Place(PhonePage.CHANNELS, 80),
     )
     /** Abre a página Tema (Vidro ou Sombra, e no Sombra o seletor branco). */
@@ -549,7 +549,7 @@ object SettingsCatalog {
     val EPG_IN_LIST = Setting.Toggle(
         Prefs.Key.EPG_IN_LIST, { it.nowInList }, { it.nowInListSub },
         read = { it.epgInList },
-        tv = Place(TvPage.GUIDE, 30),
+        tv = Place(TvPage.CHANNELS, 70),
         phone = Place(PhonePage.CHANNELS, 50),
     )
     val EPG_PAST = Setting.Choice(
@@ -601,7 +601,7 @@ object SettingsCatalog {
         options = { s -> (from..Prefs.Picture.MAX).map { it to pictureLabel(it, s) } },
         read = read,
         subtitle = { it.pictureSub },
-        tv = Place(TvPage.PLAYBACK, order, TvSection.PICTURE),
+        tv = Place(TvPage.PICTURE, 100 + order),
         phone = Place(PhonePage.PLAYBACK, order, PhoneSection.PICTURE),
     )
 
@@ -688,7 +688,7 @@ class SettingValues(val prefs: Prefs, val streamFormat: String?)
 enum class Write { PREF, STREAM_FORMAT, AFR_MODE }
 
 /** As páginas da TV onde há linhas do catálogo. */
-enum class TvPage { PLAYBACK, GENERAL, ZAPPING, APPEARANCE, GUIDE }
+enum class TvPage { PLAYBACK, PICTURE, CONNECTION, CHANNELS, GENERAL, ZAPPING, APPEARANCE, GUIDE }
 
 /** As secções de uma página da TV, por esta ordem; [MAIN] não tem título. */
 enum class TvSection(val headerKey: String?, val title: ((Strings) -> String)?) {
@@ -700,6 +700,7 @@ enum class TvSection(val headerKey: String?, val title: ((Strings) -> String)?) 
     CHANNEL_LIST("hlist", { it.sectionChannelList }),
     PANELS_COLOUR("hpanels", { it.sectionPanelsColour }),
     RECORDINGS("hrec", { it.recordings }),
+    ADVANCED("hadv", { it.settingsAdvanced }),
 }
 
 /** As páginas das Definições do telemóvel onde há linhas do catálogo. */

@@ -20,6 +20,12 @@ struct SettingsPanel: View {
         case listTest(String)
         case general
         case playback
+        /// A imagem: proporção, barras, desentrelaçar, frame rate, HDR e os ajustes (como no Android).
+        case picture
+        /// As definições da ligação: buffer, religar, failovers e as avançadas.
+        case connectionSettings
+        /// A lista de canais: ao abrir, ordem, favoritos, números e logótipos.
+        case channelSettings
         case zapping
         case appearance
         /// O tema dos painéis: Vidro (o original) ou Sombra, e no Sombra o seletor branco.
@@ -484,6 +490,9 @@ struct SettingsPanel: View {
         switch id {
         case "update": return "arrow.down.circle.fill"
         case "playback": return "play.circle"
+        case "picture": return "aspectratio"
+        case "connection": return "wifi"
+        case "channels": return "list.number"
         case "zapping": return "arrow.up.arrow.down"
         case "guide": return "calendar"
         case "appearance": return "paintpalette"
@@ -681,6 +690,9 @@ struct SettingsPanel: View {
         case .listTest: return s.r("probe_test_list")
         case .general: return s.t("General", "Geral")
         case .playback: return s.t("Playback", "Reprodução")
+        case .picture: return s.r("picture_section")
+        case .connectionSettings: return s.r("settings_connection")
+        case .channelSettings: return s.r("manage_channels")
         case .zapping: return s.t("Channel switching", "Mudança de canal")
         case .appearance: return s.t("Appearance", "Aspeto")
         case .theme: return s.r("panel_style")
@@ -787,12 +799,15 @@ struct SettingsPanel: View {
             }
             list += [
                 .header("hwatch", s.r("section_watching")),
-                .nav("playback", s.t("Playback", "Reprodução"), subtitle: s.t("Format, buffer, player, picture, HDR", "Formato, buffer, player, imagem, HDR"), to: .playback),
-                .nav("zapping", s.t("Channel switching", "Mudança de canal"), subtitle: s.t("↑/↓ keys, info, startup", "Teclas ↑/↓, informação, arranque"), to: .zapping),
-                .nav("guide", s.t("TV guide", "Guia de programação"), subtitle: s.t("Updates, time offset", "Atualização, desvio horário"), to: .guide),
+                .nav("playback", s.t("Playback", "Reprodução"), subtitle: s.r("playback_summary"), to: .playback),
+                .nav("picture", s.r("picture_section"), subtitle: s.r("picture_summary"), to: .picture),
+                .nav("connection", s.r("settings_connection"), subtitle: s.r("connection_summary"), to: .connectionSettings),
+                .nav("zapping", s.t("Channel switching", "Mudança de canal"), subtitle: s.r("zapping_summary"), to: .zapping),
+                .nav("guide", s.t("TV guide", "Guia de programação"), subtitle: s.r("guide_summary"), to: .guide),
                 .header("hui", s.r("section_interface")),
-                .nav("appearance", s.t("Appearance", "Aspeto"), subtitle: s.t("Language, panels, numbers, logos", "Idioma, painéis, números, logos"), to: .appearance),
-                .nav("general", s.t("General", "Geral"), subtitle: s.t("Exit, User-Agent", "Saída, User-Agent"), to: .general),
+                .nav("appearance", s.t("Appearance", "Aspeto"), subtitle: s.r("appearance_summary"), to: .appearance),
+                .nav("channels", s.r("manage_channels"), subtitle: s.r("channels_summary"), to: .channelSettings),
+                .nav("general", s.t("General", "Geral"), subtitle: s.r("general_summary"), to: .general),
                 .header("hlib", s.r("section_library")),
                 .nav("lists", s.playlists, subtitle: model.content?.playlist.name, to: .lists),
                 .nav("parental", s.t("Parental controls", "Controlo parental"), subtitle: prefs.pinHash != nil ? s.t("On", "Ativo") : s.t("Off", "Desligado"),
@@ -898,41 +913,25 @@ struct SettingsPanel: View {
                     model.setPref("exit_confirm", .bool($0))
                 },
                 pickItem("idle_stop", subtitle: s.r("idle_stop_sub")),
-                .nav("ua", "User-Agent", value: prefs.userAgent.isEmpty ? s.t("Default", "Predefinido") : prefs.userAgent,
-                     subtitle: s.t("For providers that block the default one", "Para fornecedores que bloqueiam o predefinido"), to: .userAgent),
             ]
 
-        case .playback:
-            // A ordem do Android TV (SettingsCatalog); o desentrelaçamento é só do VLC no Apple TV.
+        case .picture:
+            // A ordem do Android TV (SettingsCatalog, página da imagem); o desentrelaçamento é só do VLC no Apple TV.
             // O AFR precisa de "Igualar a frame rate" ligado no Apple TV: desligado, a linha diz onde o ligar.
             let afrHint = prefs.afrMode != Prefs.AfrMode.off && model.player.displayMatchingEnabled == false
                 ? s.t("Turn on Match Frame Rate in the Apple TV settings (Video and Audio → Match Content)",
                       "Liga Igualar a frame rate nas definições do Apple TV (Vídeo e áudio → Igualar conteúdo)")
                 : s.r("afr_sub")
             return [
-                pickItem("stream_format"), pickItem("buffer"), pickItem("hls_quality", subtitle: s.r("hls_quality_sub")),
-                pickItem("decoder"), pickItem("deinterlace"),
                 pickItem("aspect"),
                 .toggle("auto_crop", s.r("auto_crop"), prefs.autoCrop, subtitle: s.r("auto_crop_sub")) {
                     model.setPref("auto_crop", .bool($0))
                 },
-                .toggle("freeze_frame", s.r("freeze_frame"), prefs.freezeFrame, subtitle: s.r("freeze_frame_sub")) {
-                    model.setPref("freeze_frame", .bool($0))
-                },
-                .toggle("timeshift", s.r("timeshift"), prefs.timeshift, subtitle: s.r("timeshift_sub")) {
-                    model.setPref("timeshift", .bool($0))
-                },
-                .toggle("protect_paused", s.r("protect_paused"), prefs.protectPaused, subtitle: s.r("protect_paused_sub")) {
-                    model.setPref("protect_paused", .bool($0))
-                },
-                pickItem("reconnect_seconds"),
-                // Esquece as fontes que falharam: os canais voltam a abrir primeiro pela lista principal.
-                .action("failovers_clear", s.r("failovers_clear"), subtitle: s.r("failovers_clear_sub")) { model.clearFailovers() },
+                pickItem("deinterlace"),
                 pickItem("afr", subtitle: afrHint),
                 pickItem("afr_fallback", subtitle: s.r("afr_fallback_sub")),
                 pickItem("hdr"),
-                // A imagem (as mesmas chaves do Android): não se aplica ao HDR, aos 10 bits nem ao 4K.
-                .header("hpicture", s.r("picture_section")),
+                // Os ajustes (as mesmas chaves do Android): não se aplicam ao HDR, aos 10 bits nem ao 4K.
                 pickItem("picture_brightness", subtitle: s.r("picture_sub_apple")),
                 pickItem("picture_contrast", subtitle: s.r("picture_sub_apple")),
                 pickItem("picture_saturation", subtitle: s.r("picture_sub_apple")),
@@ -942,6 +941,45 @@ struct SettingsPanel: View {
                     model.setPref("upscale", .string($0 ? "sharp" : "off"))
                 },
                 .action("picture_reset", s.r("picture_reset")) { model.setPrefs(Prefs.pictureReset) },
+            ]
+
+        case .connectionSettings:
+            return [
+                pickItem("buffer"), pickItem("hls_quality", subtitle: s.r("hls_quality_sub")),
+                pickItem("reconnect_seconds"),
+                // Esquece as fontes que falharam: os canais voltam a abrir primeiro pela lista principal.
+                .action("failovers_clear", s.r("failovers_clear"), subtitle: s.r("failovers_clear_sub")) { model.clearFailovers() },
+                .header("hadv", s.r("settings_advanced")),
+                pickItem("stream_format"), pickItem("decoder"),
+                .nav("ua", "User-Agent", value: prefs.userAgent.isEmpty ? s.t("Default", "Predefinido") : prefs.userAgent,
+                     subtitle: s.t("For providers that block the default one", "Para fornecedores que bloqueiam o predefinido"), to: .userAgent),
+            ]
+
+        case .channelSettings:
+            return [
+                pickItem("startup"),
+                pickItem("sort"),
+                .nav(FavoriteLists.onKey, s.r("favorite_lists"), value: s.r(prefs.favoriteListsOn ? "on" : "off"),
+                     subtitle: s.r("favorite_lists_sub"), to: .favoriteLists),
+                .toggle("show_numbers", s.t("Channel numbers", "Números dos canais"), prefs.showNumbers) { model.setPref("show_numbers", .bool($0)) },
+                .toggle("show_logos", s.t("Channel logos", "Logos dos canais"), prefs.showLogos) { model.setPref("show_logos", .bool($0)) },
+                .nav("logo_source", s.t("Logo source", "Origem dos logótipos"), value: logoSourceLabel(prefs.logoSource), to: .logoSource),
+                .toggle("epg_in_list", s.t("Current show in the list", "Programa atual na lista"), prefs.epgInList,
+                        subtitle: s.t("What's on, on every channel", "O que está a dar em cada canal")) { model.setPref("epg_in_list", .bool($0)) },
+            ]
+
+        case .playback:
+            // A ordem do Android TV (SettingsCatalog): a pausa, o som, as legendas e as gravações.
+            return [
+                .toggle("timeshift", s.r("timeshift"), prefs.timeshift, subtitle: s.r("timeshift_sub")) {
+                    model.setPref("timeshift", .bool($0))
+                },
+                .toggle("protect_paused", s.r("protect_paused"), prefs.protectPaused, subtitle: s.r("protect_paused_sub")) {
+                    model.setPref("protect_paused", .bool($0))
+                },
+                .toggle("freeze_frame", s.r("freeze_frame"), prefs.freezeFrame, subtitle: s.r("freeze_frame_sub")) {
+                    model.setPref("freeze_frame", .bool($0))
+                },
                 .header("audio", s.t("Audio", "Áudio")),
                 pickItem("audio_language", subtitle: s.r("audio_language_sub")),
                 .toggle("audio_passthrough", s.t("Audio passthrough", "Passthrough de áudio"), prefs.audioPassthrough,
@@ -971,7 +1009,6 @@ struct SettingsPanel: View {
                         subtitle: s.t("↑ goes to the next channel", "↑ passa para o canal seguinte")) { model.setPref("reverse_zap", .bool($0)) },
                 pickItem("zap_delay_ms", subtitle: s.r("zap_delay_sub")),
                 pickItem("info_seconds"),
-                pickItem("startup"),
                 pickItem("back_action"),
             ]
 
@@ -981,13 +1018,6 @@ struct SettingsPanel: View {
                 pickItem("language"),
                 pickItem("ui_scale"),
                 pickItem("text_size"),
-                .header("hlist", s.r("section_channel_list")),
-                .toggle("show_numbers", s.t("Channel numbers", "Números dos canais"), prefs.showNumbers) { model.setPref("show_numbers", .bool($0)) },
-                .toggle("show_logos", s.t("Channel logos", "Logos dos canais"), prefs.showLogos) { model.setPref("show_logos", .bool($0)) },
-                .nav("logo_source", s.t("Logo source", "Origem dos logótipos"), value: logoSourceLabel(prefs.logoSource), to: .logoSource),
-                pickItem("sort"),
-                .nav(FavoriteLists.onKey, s.r("favorite_lists"), value: s.r(prefs.favoriteListsOn ? "on" : "off"),
-                     subtitle: s.r("favorite_lists_sub"), to: .favoriteLists),
                 .header("hpanels", s.r("section_panels_colour")),
                 .nav("panel_style", s.r("panel_style"), value: s.r(prefs.panelStyle == Prefs.PanelLook.shadow ? "panel_style_shadow"
                          : prefs.panelStyle == Prefs.PanelLook.solid ? "panel_style_solid" : "panel_style_glass"), to: .theme),
@@ -1136,8 +1166,6 @@ struct SettingsPanel: View {
                 pickItem("epg_refresh_hours"),
                 pickItem("epg_offset_min"),
                 pickItem("catchup_offset_min", subtitle: s.r("catchup_offset_sub")),
-                .toggle("epg_in_list", s.t("Current show in the list", "Programa atual na lista"), prefs.epgInList,
-                        subtitle: s.t("What's on, on every channel", "O que está a dar em cada canal")) { model.setPref("epg_in_list", .bool($0)) },
                 pickItem("epg_past_hours", subtitle: s.r("epg_past_sub")),
                 pickItem("epg_future_hours"),
                 .toggle("reminder_switch", s.r("reminder_switch"), prefs.reminderSwitch, subtitle: s.r("reminder_switch_sub")) {

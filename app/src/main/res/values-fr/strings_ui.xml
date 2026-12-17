@@ -324,9 +324,12 @@
     <string name="locked_groups">Groupes verrouillés</string>
     <string name="playlists">Playlists</string>
     <string name="account">Compte</string>
-    <string name="playback_summary">Format, mémoire tampon, décodeur, image</string>
-    <string name="zapping_summary">Touches ↑/↓, infos, démarrage</string>
-    <string name="appearance_summary">Langue, panneaux, texte, numéros, logos</string>
+    <string name="playback_summary">Pause, son, sous-titres, enregistrements</string>
+    <string name="picture_summary">Format d’image, fréquence, HDR, réglages</string>
+    <string name="connection_summary">Mémoire tampon, reconnexion, sources de secours, avancé</string>
+    <string name="channels_summary">Ordre, favoris, numéros, logos</string>
+    <string name="zapping_summary">Touches ↑/↓, infos, touches de couleur</string>
+    <string name="appearance_summary">Langue, texte, thème, panneaux</string>
     <string name="guide_summary">Mises à jour, décalage horaire</string>
     <string name="on">Activé</string>
     <string name="off">Désactivé</string>
@@ -529,7 +532,7 @@
     <string name="epg_url">URL du guide (XMLTV)</string>
     <string name="type_hint">Saisissez avec le clavier de la TV. Retour annule.</string>
     <string name="general">Général</string>
-    <string name="general_summary">Démarrage, sortie, User-Agent</string>
+    <string name="general_summary">Démarrage, sortie, inactivité</string>
     <string name="auto_start">Lancer au démarrage de l\'appareil</string>
     <string name="auto_start_sub">Ouvre GoatTV au démarrage de l\'appareil. Peut ne pas fonctionner sur tous les appareils.</string>
     <string name="overlay_needed">Nécessite \"Afficher par-dessus d\'autres applis\". Si l\'appareil n\'a pas cet écran : adb shell appops set cc.slokker.itv SYSTEM_ALERT_WINDOW allow</string>

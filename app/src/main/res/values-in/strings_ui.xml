@@ -324,9 +324,12 @@
     <string name="locked_groups">Grup terkunci</string>
     <string name="playlists">Playlist</string>
     <string name="account">Akun</string>
-    <string name="playback_summary">Format, buffer, decoder, gambar</string>
-    <string name="zapping_summary">Tombol ↑/↓, info, saat dibuka</string>
-    <string name="appearance_summary">Bahasa, panel, teks, nomor, logo</string>
+    <string name="playback_summary">Jeda, audio, subtitle, rekaman</string>
+    <string name="picture_summary">Rasio aspek, frame rate, HDR, penyesuaian</string>
+    <string name="connection_summary">Buffer, sambung ulang, sumber cadangan, lanjutan</string>
+    <string name="channels_summary">Urutan, favorit, nomor, logo</string>
+    <string name="zapping_summary">Tombol ↑/↓, info, tombol warna</string>
+    <string name="appearance_summary">Bahasa, teks, tema, panel</string>
     <string name="guide_summary">Pembaruan, selisih waktu</string>
     <string name="on">Aktif</string>
     <string name="off">Nonaktif</string>
@@ -529,7 +532,7 @@
     <string name="epg_url">URL panduan (XMLTV)</string>
     <string name="type_hint">Ketik dengan keyboard TV. Kembali membatalkan.</string>
     <string name="general">Umum</string>
-    <string name="general_summary">Saat dibuka, keluar, User-Agent</string>
+    <string name="general_summary">Saat dibuka, keluar, tidak aktif</string>
     <string name="auto_start">Mulai bersama perangkat</string>
     <string name="auto_start_sub">Membuka GoatTV saat perangkat menyala. Mungkin tidak berfungsi di semua perangkat.</string>
     <string name="overlay_needed">Perlu izin \"Tampilkan di atas aplikasi lain\". Jika perangkat tidak punya layar itu: adb shell appops set cc.slokker.itv SYSTEM_ALERT_WINDOW allow</string>

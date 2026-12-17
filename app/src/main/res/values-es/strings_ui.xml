@@ -324,9 +324,12 @@
     <string name="locked_groups">Grupos bloqueados</string>
     <string name="playlists">Listas</string>
     <string name="account">Cuenta</string>
-    <string name="playback_summary">Formato, búfer, decodificador, imagen</string>
-    <string name="zapping_summary">Teclas ↑/↓, info, inicio</string>
-    <string name="appearance_summary">Idioma, paneles, texto, números, logos</string>
+    <string name="playback_summary">Pausa, audio, subtítulos, grabaciones</string>
+    <string name="picture_summary">Relación de aspecto, fotogramas, HDR, ajustes</string>
+    <string name="connection_summary">Búfer, reconexión, fuentes alternativas, avanzado</string>
+    <string name="channels_summary">Orden, favoritos, números, logos</string>
+    <string name="zapping_summary">Teclas ↑/↓, info, botones de colores</string>
+    <string name="appearance_summary">Idioma, texto, tema, paneles</string>
     <string name="guide_summary">Actualizaciones, desfase horario</string>
     <string name="on">Activado</string>
     <string name="off">Desactivado</string>
@@ -529,7 +532,7 @@
     <string name="epg_url">URL de la guía (XMLTV)</string>
     <string name="type_hint">Escribe con el teclado de la TV. Atrás cancela.</string>
     <string name="general">General</string>
-    <string name="general_summary">Inicio, salida, User-Agent</string>
+    <string name="general_summary">Inicio, salida, inactividad</string>
     <string name="auto_start">Iniciar con el dispositivo</string>
     <string name="auto_start_sub">Abre GoatTV al encender el dispositivo. Puede no funcionar en todos los dispositivos.</string>
     <string name="overlay_needed">Requiere \"Mostrar sobre otras apps\". Si el dispositivo no tiene esa pantalla: adb shell appops set cc.slokker.itv SYSTEM_ALERT_WINDOW allow</string>

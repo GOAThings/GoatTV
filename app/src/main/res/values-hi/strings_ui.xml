@@ -324,9 +324,12 @@
     <string name="locked_groups">लॉक किए गए ग्रुप</string>
     <string name="playlists">प्लेलिस्ट</string>
     <string name="account">खाता</string>
-    <string name="playback_summary">फ़ॉर्मैट, बफ़र, डिकोडर, तस्वीर</string>
-    <string name="zapping_summary">↑/↓ बटन, जानकारी, शुरुआत</string>
-    <string name="appearance_summary">भाषा, पैनल, टेक्स्ट, नंबर, लोगो</string>
+    <string name="playback_summary">पॉज़, ऑडियो, सबटाइटल, रिकॉर्डिंग</string>
+    <string name="picture_summary">आकार अनुपात, फ़्रेम रेट, HDR, समायोजन</string>
+    <string name="connection_summary">बफ़र, फिर से जोड़ना, वैकल्पिक स्रोत, उन्नत</string>
+    <string name="channels_summary">क्रम, पसंदीदा, नंबर, लोगो</string>
+    <string name="zapping_summary">↑/↓ बटन, जानकारी, रंगीन बटन</string>
+    <string name="appearance_summary">भाषा, टेक्स्ट, थीम, पैनल</string>
     <string name="guide_summary">अपडेट, समय का अंतर</string>
     <string name="on">चालू</string>
     <string name="off">बंद</string>
@@ -529,7 +532,7 @@
     <string name="epg_url">गाइड URL (XMLTV)</string>
     <string name="type_hint">TV कीबोर्ड से लिखें। वापस से रद्द होता है।</string>
     <string name="general">सामान्य</string>
-    <string name="general_summary">शुरुआत, बाहर निकलना, User-Agent</string>
+    <string name="general_summary">शुरुआत, बाहर निकलना, निष्क्रियता</string>
     <string name="auto_start">डिवाइस के साथ शुरू करें</string>
     <string name="auto_start_sub">डिवाइस चालू होने पर GoatTV खोलता है। हो सकता है हर डिवाइस पर काम न करे।</string>
     <string name="overlay_needed">\"दूसरे ऐप के ऊपर दिखाएँ\" की ज़रूरत है। अगर डिवाइस पर ऐसी स्क्रीन नहीं है: adb shell appops set cc.slokker.itv SYSTEM_ALERT_WINDOW allow</string>

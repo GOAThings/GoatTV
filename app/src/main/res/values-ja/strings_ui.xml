@@ -324,9 +324,12 @@
     <string name="locked_groups">ロック中のグループ</string>
     <string name="playlists">プレイリスト</string>
     <string name="account">アカウント</string>
-    <string name="playback_summary">形式、バッファ、デコーダー、映像</string>
-    <string name="zapping_summary">↑/↓ キー、情報、起動時</string>
-    <string name="appearance_summary">言語、パネル、文字、番号、ロゴ</string>
+    <string name="playback_summary">一時停止、音声、字幕、録画</string>
+    <string name="picture_summary">アスペクト比、フレームレート、HDR、調整</string>
+    <string name="connection_summary">バッファ、再接続、予備ソース、詳細</string>
+    <string name="channels_summary">並び順、お気に入り、番号、ロゴ</string>
+    <string name="zapping_summary">↑/↓ キー、情報、カラーボタン</string>
+    <string name="appearance_summary">言語、文字、テーマ、パネル</string>
     <string name="guide_summary">更新、時刻のずれ</string>
     <string name="on">オン</string>
     <string name="off">オフ</string>
@@ -529,7 +532,7 @@
     <string name="epg_url">ガイドの URL（XMLTV）</string>
     <string name="type_hint">テレビのキーボードで入力します。戻るでキャンセルします。</string>
     <string name="general">全般</string>
-    <string name="general_summary">起動、終了、User-Agent</string>
+    <string name="general_summary">起動、終了、無操作時</string>
     <string name="auto_start">デバイスと同時に起動</string>
     <string name="auto_start_sub">デバイスの起動時に GoatTV を開きます。一部のデバイスでは動作しない場合があります。</string>
     <string name="overlay_needed">「他のアプリの上に重ねて表示」が必要です。デバイスにこの設定画面がない場合：adb shell appops set cc.slokker.itv SYSTEM_ALERT_WINDOW allow</string>
