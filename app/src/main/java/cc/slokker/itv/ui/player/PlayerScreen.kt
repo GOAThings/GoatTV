@@ -483,6 +483,16 @@ fun PlayerScreen(vm: AppViewModel) {
             val target = fps?.let { afr.onFps(mode, it) }
             if (PLAYER_LOGS) Log.d("Afr", "modo=$mode medida=$measured → ${target ?: "fica"}")
             target?.let { matcher.match(it, HdrType.of(player.videoFormat())) }
+            // A cadência pode ainda ser corrigida (o SPS a chegar depois de um valor cedo): se o AFR mudou a TV para
+            // este canal, acompanha (até mudar de canal, que cancela este efeito).
+            if (target != null) {
+                frameRate.fps.collect { corrected ->
+                    if (corrected > 0f && kotlin.math.abs(corrected - fps) > 0.01f) {
+                        if (PLAYER_LOGS) Log.d("Afr", "corrigida: $fps → $corrected")
+                        matcher.match(corrected, HdrType.of(player.videoFormat()))
+                    }
+                }
+            }
         }
     }
 
