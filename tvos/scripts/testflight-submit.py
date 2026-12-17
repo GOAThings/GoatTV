@@ -98,12 +98,20 @@ def main() -> None:
             }})
         print("What to Test set")
 
-    # 409 = already submitted (a rerun).
-    status, data = call("POST", "/betaAppReviewSubmissions", {"data": {
-        "type": "betaAppReviewSubmissions",
-        "relationships": {"build": {"data": {"type": "builds", "id": build_id}}},
-    }})
-    if status == 201:
+    # A rerun: the build may already be waiting for (or through) review.
+    _, existing = call("GET", f"/builds/{build_id}/betaAppReviewSubmission")
+    if existing.get("data"):
+        state = existing["data"]["attributes"].get("betaReviewState")
+        print(f"Already submitted for beta app review ({state})")
+        status, data = 0, {}
+    else:
+        status, data = call("POST", "/betaAppReviewSubmissions", {"data": {
+            "type": "betaAppReviewSubmissions",
+            "relationships": {"build": {"data": {"type": "builds", "id": build_id}}},
+        }})
+    if status == 0:
+        pass
+    elif status == 201:
         print("Submitted for beta app review")
     elif status == 409:
         print("Already submitted for beta app review: " + "; ".join(e.get("detail", "") for e in data.get("errors", [])))
