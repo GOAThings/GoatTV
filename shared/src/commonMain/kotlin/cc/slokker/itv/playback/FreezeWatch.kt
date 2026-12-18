@@ -143,10 +143,12 @@ class FreezeWatch {
     private fun judge(nowMs: Long, hasAudio: Boolean, buffering: Boolean, playlistStuckMs: Long, playlistTargetMs: Long): Int {
         val videoStill = nowMs - videoAt
         val audioStill = nowMs - audioAt
-        // A imagem parou com o som a sair sem parar desde antes disso (o som prova que os dados chegam).
-        if (seenVideo && hasAudio && videoStill >= VIDEO_FROZEN_MS && audioStill <= RECENT_MS && audioRunSince <= videoAt) return VIDEO
-        // O som desapareceu com a imagem a andar sem parar desde antes disso.
-        if (!buffering && seenAudio && hasAudio && audioStill >= AUDIO_MISSING_MS && videoStill <= RECENT_MS && videoRunSince <= audioAt) return AUDIO
+        // Se ambos pararam e só um voltou, contar a falha do outro a partir desse regresso.
+        // Assim, uma paragem de rede não conta para o prazo nem impede detetar a falha depois.
+        if (seenVideo && hasAudio && audioStill <= RECENT_MS &&
+            nowMs - max(videoAt, audioRunSince) >= VIDEO_FROZEN_MS) return VIDEO
+        if (!buffering && seenAudio && hasAudio && videoStill <= RECENT_MS &&
+            nowMs - max(audioAt, videoRunSince) >= AUDIO_MISSING_MS) return AUDIO
         // Chegam bytes (há pelo menos JUNK_MS, e ainda agora) e nenhuma amostra.
         if (seenSamples && junkSince >= 0 && nowMs - samplesAt >= NO_SAMPLES_MS && nowMs - junkSince >= JUNK_MS && nowMs - bytesAt <= BYTES_RECENT_MS) {
             return UNDECODABLE

@@ -49,6 +49,45 @@ class FreezeWatchTest {
 
     private fun playing(seconds: Int = 15) = Engine().also { e -> e.run(seconds) }
 
+    private fun stalled() = playing().apply {
+        video = false
+        sound = false
+        data = false
+        buffering = true
+        assertEquals(FreezeWatch.NONE to 0, run(12))
+        data = true
+    }
+
+    @Test fun onlyAudioReturnsAfterStall() {
+        val e = stalled()
+        e.sound = true
+        assertEquals(FreezeWatch.VIDEO to 7, e.run(60))
+    }
+
+    @Test fun onlyVideoReturnsAfterStall() {
+        val e = stalled()
+        e.video = true
+        e.buffering = false
+        assertEquals(FreezeWatch.AUDIO to 9, e.run(60))
+    }
+
+    @Test fun delayedVideoAfterStallDoesNotReconnect() {
+        val e = stalled()
+        e.sound = true
+        assertEquals(FreezeWatch.NONE to 0, e.run(6))
+        e.video = true
+        e.buffering = false
+        assertEquals(FreezeWatch.NONE to 0, e.run(60))
+    }
+
+    @Test fun intermittentAudioDoesNotProveVideoFreeze() {
+        val e = stalled()
+        repeat(30) {
+            e.sound = it % 4 == 0
+            assertEquals(FreezeWatch.NONE, e.second())
+        }
+    }
+
     @Test fun healthyChannelNeverTriggers() {
         assertEquals(FreezeWatch.NONE to 0, playing().run(600))
     }
