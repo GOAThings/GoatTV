@@ -65,7 +65,7 @@
     <string name="second_pick_playlist">Pilih playlist</string>
     <string name="second_pick_group">Pilih grup</string>
     <string name="second_pick_channel">Pilih saluran</string>
-    <string name="second_one_connection">Hanya 1 koneksi, dan sedang dipakai</string>
+    <string name="second_one_connection">Batas koneksi tercapai</string>
     <string name="second_needs_other">Untuk menonton dua saluran, Anda perlu playlist lain (atau paket dengan 2+ koneksi).</string>
     <string name="current_playlist">Playlist saat ini</string>
     <string name="swap_channels">Tukar</string>

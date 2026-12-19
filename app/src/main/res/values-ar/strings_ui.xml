@@ -65,7 +65,7 @@
     <string name="second_pick_playlist">اختر قائمة تشغيل</string>
     <string name="second_pick_group">اختر مجموعة</string>
     <string name="second_pick_channel">اختر قناة</string>
-    <string name="second_one_connection">اتصال واحد فقط، وهو مستخدم بالفعل</string>
+    <string name="second_one_connection">تم بلوغ الحد الأقصى للاتصالات</string>
     <string name="second_needs_other">لمشاهدة قناتين تحتاج إلى قائمة تشغيل أخرى (أو اشتراك يتيح اتصالين أو أكثر).</string>
     <string name="current_playlist">قائمة التشغيل الحالية</string>
     <string name="swap_channels">تبديل</string>

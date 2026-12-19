@@ -65,7 +65,7 @@
     <string name="second_pick_playlist">Bir oynatma listesi seçin</string>
     <string name="second_pick_group">Bir grup seçin</string>
     <string name="second_pick_channel">Bir kanal seçin</string>
-    <string name="second_one_connection">Yalnızca 1 bağlantı var ve kullanımda</string>
+    <string name="second_one_connection">Bağlantı sınırına ulaşıldı</string>
     <string name="second_needs_other">İki kanal izlemek için başka bir oynatma listesi (ya da 2 veya daha fazla bağlantılı bir paket) gerekir.</string>
     <string name="current_playlist">Geçerli oynatma listesi</string>
     <string name="swap_channels">Yer değiştir</string>

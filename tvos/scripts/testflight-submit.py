@@ -4,7 +4,8 @@ After an upload: waits for App Store Connect to process the build, sets its "Wha
 beta app review, waits for the approval (up to 40 minutes) and adds it to every external tester group (the public
 link included).
 
-Usage: testflight-submit.py <bundle id> <TV_OS|IOS> <build number> [what-to-test file]
+Usage: testflight-submit.py <bundle id> <TV_OS|IOS> <build number> [what-to-test file] [--internal]
+--internal: only for the team's own devices. No beta review and no external group, so the public link keeps its build.
 Env: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the key's .p8 text). Needs PyJWT and cryptography.
 """
 import json
@@ -57,8 +58,10 @@ def must(method: str, path: str, body=None, ok=(200, 201, 204)):
 
 
 def main() -> None:
-    bundle, platform, number = sys.argv[1], sys.argv[2], sys.argv[3]
-    notes = open(sys.argv[4], encoding="utf-8").read().strip()[:4000] if len(sys.argv) > 4 else ""
+    internal_only = "--internal" in sys.argv
+    args = [a for a in sys.argv[1:] if a != "--internal"]
+    bundle, platform, number = args[0], args[1], args[2]
+    notes = open(args[3], encoding="utf-8").read().strip()[:4000] if len(args) > 3 else ""
 
     apps = must("GET", f"/apps?filter[bundleId]={bundle}")["data"]
     if not apps:
@@ -98,6 +101,24 @@ def main() -> None:
                 "relationships": {"build": {"data": {"type": "builds", "id": build_id}}},
             }})
         print("What to Test set")
+
+    if internal_only:
+        internal = [g for g in must("GET", f"/apps/{app}/betaGroups?limit=200")["data"] if g["attributes"].get("isInternalGroup")]
+        if not internal:
+            sys.exit("No internal tester group: the build is processed, but nobody can install it")
+        for g in internal:
+            a = g["attributes"]
+            if a.get("hasAccessToAllBuilds"):
+                print(f"Internal group \"{a.get('name')}\" gets every build")
+                continue
+            status, data = call("POST", f"/betaGroups/{g['id']}/relationships/builds", {"data": [{"type": "builds", "id": build_id}]})
+            if status not in (200, 201, 204, 409):
+                sys.exit(f"Adding to group \"{a.get('name')}\": HTTP {status}\n{json.dumps(data, indent=1)[:2000]}")
+            print(f"Added to internal group \"{a.get('name')}\"")
+        _, detail = call("GET", f"/builds/{build_id}/buildBetaDetail")
+        a = (detail.get("data") or {}).get("attributes", {})
+        print(f"Internal: {a.get('internalBuildState')}, external: {a.get('externalBuildState')}. Not submitted for beta review")
+        return
 
     # A rerun: the build may already be waiting for (or through) review.
     _, existing = call("GET", f"/builds/{build_id}/betaAppReviewSubmission")

@@ -11,6 +11,7 @@ import kotlin.math.min
  * - [VIDEO]: o som continua e a imagem parou (não sai imagem nova, ou o tempo dela não anda);
  * - [AUDIO]: a imagem continua e o som desapareceu (o canal tinha som e deixou de sair);
  * - [UNDECODABLE]: chegam bytes mas nada que se descodifique (só pacotes nulos, PAT/PMT, um segmento estragado);
+ * - [NO_OUTPUT]: depois de um corte voltam as amostras, mas nem a imagem nem o som avançam;
  * - [PLAYLIST]: o HLS em direto serve sempre a mesma playlist (a numeração não avança; ver [HlsLiveCheck]).
  *
  * Quem usa chama [tick] de segundo a segundo com os contadores do motor (o GoatCore, no Android e na Apple), que só
@@ -53,15 +54,33 @@ class FreezeWatch {
 
     /** Desde quando chegam bytes sem amostras (-1 = não está a acontecer). */
     private var junkSince = -1L
+    private var resumedAt = -1L
+    private var resumedSamplesAt = -1L
+
+    /** Só adia a paragem enquanto chegam dados depois de um corte. */
+    fun recovering(nowMs: Long): Boolean =
+        !fired && seenVideo && resumedAt >= 0 && nowMs - bytesAt in 0..BYTES_RECENT_MS &&
+            nowMs - resumedAt in 0..(AUDIO_MISSING_MS + RECENT_MS)
 
     // Já se viu avançar desde o [reset]: um canal que nunca teve som não "perdeu" o som.
     private var seenVideo = false
     private var seenAudio = false
     private var seenSamples = false
+    private var togetherSince = -1L
+    private var awaitAudio = false
+    private var awaitVideo = false
+
+    fun hadBothTracks(): Boolean = seenVideo && seenAudio
+
+    /** Só os intervalos com progresso nas duas saídas contam para confirmar a recuperação. */
+    fun stablePair(): Boolean = togetherSince >= 0 && lastTick - togetherSince >= 3_000L
 
     /** Abriu-se (outro canal, ou voltou a ligar): tudo de novo, com o tempo de arranque. */
     fun reset() {
         primed = false
+        togetherSince = -1L
+        resumedAt = -1L
+        resumedSamplesAt = -1L
         fired = false
         lastTick = -1L
         playingSince = -1L
@@ -79,7 +98,7 @@ class FreezeWatch {
      * [playlistStuckMs]: há quanto tempo a playlist do HLS em direto não traz segmentos novos ([HlsLiveCheck.stuckMs];
      * -1 = não é um HLS em direto) e [playlistTargetMs] a duração dos segmentos dela.
      *
-     * Devolve [NONE], ou o que congelou ([VIDEO], [AUDIO], [UNDECODABLE], [PLAYLIST]): quem usa volta a ligar.
+     * Devolve [NONE], ou o que congelou ([VIDEO], [AUDIO], [UNDECODABLE], [NO_OUTPUT], [PLAYLIST]): quem usa volta a ligar.
      */
     fun tick(
         nowMs: Long,
@@ -109,19 +128,42 @@ class FreezeWatch {
         // A imagem avança: saiu imagem nova e o tempo dela mudou (para trás também conta: o canal recomeçou).
         val framesMoved = if (videoFrames < 0) true else videoFrames != this.videoFrames
         val videoMoved = framesMoved && videoPtsMs >= 0 && videoPtsMs != videoPts
+        val audioMoved = audioFrames > this.audioFrames
+        // Se a fila durou quase todo o corte, recomeçar o prazo no primeiro
+        // avanço de cada saída. Segmentos espaçados não apagam uma falha em curso.
+        if (samples != this.samples && nowMs - samplesAt >= VIDEO_FROZEN_MS &&
+            nowMs - videoAt <= RECENT_MS && nowMs - audioAt <= RECENT_MS) {
+            awaitVideo = true
+            awaitAudio = true
+        }
+        if (buffering || !hasAudio || !audioMoved || !videoMoved) togetherSince = -1L
+        else if (togetherSince < 0) togetherSince = nowMs
         if (videoMoved) {
-            if (nowMs - videoAt > RUN_GAP_MS) videoRunSince = nowMs
+            if (awaitVideo || nowMs - videoAt > RUN_GAP_MS) videoRunSince = nowMs
+            awaitVideo = false
             videoAt = nowMs
             seenVideo = true
         }
-        if (audioFrames != this.audioFrames) {
-            if (nowMs - audioAt > RUN_GAP_MS) audioRunSince = nowMs
+        if (audioMoved) {
+            if (awaitAudio || nowMs - audioAt > RUN_GAP_MS) audioRunSince = nowMs
+            awaitAudio = false
             audioAt = nowMs
             seenAudio = true
         }
         val bytesMoved = bytes != this.bytes
+        // Uma paragem de rede interrompe a sequência de bytes sem amostras.
+        if (nowMs - bytesAt > BYTES_RECENT_MS) {
+            junkSince = -1L
+            resumedAt = if (bytesMoved && buffering) nowMs else -1L
+            resumedSamplesAt = -1L
+        }
+        if (!buffering) {
+            resumedAt = -1L
+            resumedSamplesAt = -1L
+        }
         if (bytesMoved) bytesAt = nowMs
         if (samples != this.samples) {
+            if (resumedAt >= 0 && (resumedSamplesAt < 0 || nowMs - samplesAt > RUN_GAP_MS)) resumedSamplesAt = nowMs
             samplesAt = nowMs
             seenSamples = true
             junkSince = -1L
@@ -143,10 +185,16 @@ class FreezeWatch {
     private fun judge(nowMs: Long, hasAudio: Boolean, buffering: Boolean, playlistStuckMs: Long, playlistTargetMs: Long): Int {
         val videoStill = nowMs - videoAt
         val audioStill = nowMs - audioAt
-        // A imagem parou com o som a sair sem parar desde antes disso (o som prova que os dados chegam).
-        if (seenVideo && hasAudio && videoStill >= VIDEO_FROZEN_MS && audioStill <= RECENT_MS && audioRunSince <= videoAt) return VIDEO
-        // O som desapareceu com a imagem a andar sem parar desde antes disso.
-        if (!buffering && seenAudio && hasAudio && audioStill >= AUDIO_MISSING_MS && videoStill <= RECENT_MS && videoRunSince <= audioAt) return AUDIO
+        // O demuxer voltou, mas o leitor continua a carregar sem apresentar nenhuma das faixas.
+        if (buffering && seenVideo && seenAudio && hasAudio && resumedSamplesAt >= 0 &&
+            nowMs - samplesAt <= RECENT_MS && nowMs - resumedSamplesAt >= AUDIO_MISSING_MS &&
+            min(videoStill, audioStill) >= AUDIO_MISSING_MS) return NO_OUTPUT
+        // Se ambos pararam e só um voltou, contar a falha do outro a partir desse regresso.
+        // Assim, uma paragem de rede não conta para o prazo nem impede detetar a falha depois.
+        if (!awaitAudio && seenVideo && hasAudio && audioStill <= RECENT_MS &&
+            nowMs - max(videoAt, audioRunSince) >= VIDEO_FROZEN_MS) return VIDEO
+        if (!awaitVideo && !buffering && seenAudio && hasAudio && videoStill <= RECENT_MS &&
+            nowMs - max(audioAt, videoRunSince) >= AUDIO_MISSING_MS) return AUDIO
         // Chegam bytes (há pelo menos JUNK_MS, e ainda agora) e nenhuma amostra.
         if (seenSamples && junkSince >= 0 && nowMs - samplesAt >= NO_SAMPLES_MS && nowMs - junkSince >= JUNK_MS && nowMs - bytesAt <= BYTES_RECENT_MS) {
             return UNDECODABLE
@@ -158,8 +206,13 @@ class FreezeWatch {
 
     private fun rebase(nowMs: Long, videoFrames: Long, videoPtsMs: Long, audioFrames: Long, bytes: Long, samples: Long) {
         primed = true
+        togetherSince = -1L
+        awaitAudio = false
+        awaitVideo = false
         lastTick = nowMs
         activeSince = nowMs
+        resumedAt = -1L
+        resumedSamplesAt = -1L
         this.videoFrames = videoFrames
         this.videoPts = videoPtsMs
         this.audioFrames = audioFrames
@@ -180,6 +233,7 @@ class FreezeWatch {
         const val AUDIO = 2
         const val UNDECODABLE = 3
         const val PLAYLIST = 4
+        const val NO_OUTPUT = 5
 
         /** Depois de abrir, tanto tempo a ver antes de julgar (o arranque tem as suas esperas). */
         const val GRACE_MS = 10_000L
@@ -214,6 +268,7 @@ class FreezeWatch {
             VIDEO -> "video frozen, audio playing"
             AUDIO -> "audio missing, video playing"
             UNDECODABLE -> "bytes arriving, nothing decodable"
+            NO_OUTPUT -> "samples arriving, no output"
             PLAYLIST -> "HLS live playlist not advancing"
             else -> "none"
         }

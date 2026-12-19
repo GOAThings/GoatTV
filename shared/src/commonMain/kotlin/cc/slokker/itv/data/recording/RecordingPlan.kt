@@ -69,6 +69,7 @@ object RecordingPlan {
     const val SKIP_BUSY = "busy"
     const val SKIP_HLS = "hls"
     const val SKIP_SPACE = "space"
+    const val SKIP_CONNECTION_LIMIT = "connection_limit"
 
     /**
      * O que fazer agora ([now]) com [r], que grava em [w]. [watching]: o canal no player; [busy]: as gravações a
@@ -85,16 +86,18 @@ object RecordingPlan {
         watching: Watching?,
         busy: List<Busy>,
         answer: Answer?,
+        startAllowanceMs: Long = 0L,
     ): Decision {
         if (now >= w.toMs) return Decision.Expired
         if (now < w.fromMs - PROMPT_LEAD_MS) return Decision.Wait
-        if (r.url == null) return if (now >= w.fromMs) Decision.Skip(SKIP_HLS) else Decision.Wait
+        val due = now >= w.fromMs - startAllowanceMs
+        if (r.url == null) return if (due) Decision.Skip(SKIP_HLS) else Decision.Wait
         if (answer == Answer.SKIP) return Decision.Skip(SKIP_USER)
         val recordingThis = busy.any { r.sameChannel(it.playlistId, it.channelKey) }
-        if (busy.isNotEmpty() && !recordingThis) return if (now >= w.fromMs) Decision.Skip(SKIP_BUSY) else Decision.Wait
+        if (busy.isNotEmpty() && !recordingThis) return if (due) Decision.Skip(SKIP_BUSY) else Decision.Wait
         val watchingThis = watching != null && watching.live && r.sameChannel(watching.playlistId, watching.channelKey)
-        if (watching == null || watchingThis || recordingThis) return if (now >= w.fromMs) Decision.Start else Decision.Wait
-        if (answer == Answer.SWITCH || now >= w.fromMs) return Decision.Switch
+        if (watching == null || watchingThis || recordingThis) return if (due) Decision.Start else Decision.Wait
+        if (answer == Answer.SWITCH || due) return Decision.Switch
         return Decision.Prompt
     }
 

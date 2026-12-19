@@ -5,7 +5,7 @@ import GoatShared
 /// do HLS em direto parada): as mesmas regras do Android (FreezeWatch.kt no núcleo partilhado). Quem a usa chama
 /// [tick] de segundo a segundo com os contadores do GoatCore e [reset] a cada abertura.
 public final class FreezeWatch: @unchecked Sendable {
-    public enum Kind: Sendable { case none, video, audio, undecodable, playlist }
+    public enum Kind: Sendable { case none, video, audio, undecodable, playlist, noOutput }
 
     private let core = GoatShared.FreezeWatch()
 
@@ -31,6 +31,7 @@ public final class FreezeWatch: @unchecked Sendable {
         case GoatShared.FreezeWatch.companion.AUDIO: return .audio
         case GoatShared.FreezeWatch.companion.UNDECODABLE: return .undecodable
         case GoatShared.FreezeWatch.companion.PLAYLIST: return .playlist
+        case GoatShared.FreezeWatch.companion.NO_OUTPUT: return .noOutput
         default: return .none
         }
     }
@@ -43,6 +44,7 @@ public final class FreezeWatch: @unchecked Sendable {
         case .audio: return companion.label(kind: companion.AUDIO)
         case .undecodable: return companion.label(kind: companion.UNDECODABLE)
         case .playlist: return companion.label(kind: companion.PLAYLIST)
+        case .noOutput: return companion.label(kind: companion.NO_OUTPUT)
         case .none: return companion.label(kind: companion.NONE)
         }
     }

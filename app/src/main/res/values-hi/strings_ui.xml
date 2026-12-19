@@ -65,7 +65,7 @@
     <string name="second_pick_playlist">प्लेलिस्ट चुनें</string>
     <string name="second_pick_group">ग्रुप चुनें</string>
     <string name="second_pick_channel">चैनल चुनें</string>
-    <string name="second_one_connection">सिर्फ़ 1 कनेक्शन है, जो पहले से इस्तेमाल में है</string>
+    <string name="second_one_connection">कनेक्शन की सीमा पूरी हो गई है</string>
     <string name="second_needs_other">दो चैनल देखने के लिए आपको दूसरी प्लेलिस्ट (या 2+ कनेक्शन वाला प्लान) चाहिए।</string>
     <string name="current_playlist">मौजूदा प्लेलिस्ट</string>
     <string name="swap_channels">अदला-बदली करें</string>

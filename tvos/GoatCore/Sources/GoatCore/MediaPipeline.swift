@@ -25,6 +25,13 @@ public struct MediaTrack: Equatable, Sendable {
     public var name: String?
 }
 
+extension MediaTrack {
+    /// Uma faixa de um stream aberto pelo FFmpeg.
+    public init(index: Int, codec: String, kind: Kind, language: String?, channels: Int = 0, sampleRate: Int = 0) {
+        self.init(pid: index, codec: codec, kind: kind, language: language, channels: channels, sampleRate: sampleRate)
+    }
+}
+
 /// Umas legendas do canal: uma faixa DVB (imagens; [page] 0) ou uma página do teletexto (a faixa [pid], a página
 /// como se escreve: 0x888 = 888).
 public struct TextTrack: Equatable, Sendable {
@@ -73,6 +80,13 @@ public struct CodedVideo: @unchecked Sendable {
     public let pts: Int64
     public let dts: Int64
     public let keyframe: Bool
+
+    public init(data: Data, pts: Int64, dts: Int64, keyframe: Bool) {
+        self.data = data
+        self.pts = pts
+        self.dts = dts
+        self.keyframe = keyframe
+    }
 }
 
 /// Uma imagem das legendas DVB: onde fica no ecrã do emissor e os pixels (RGBA pré-multiplicado).
@@ -330,6 +344,12 @@ public final class MediaPipeline {
                 }
             }
         }
+        // Um formato que só o FFmpeg conhece (VC-1, DTS…), sem outra faixa do mesmo género que toque: sem isto, o canal dava
+        // sem som, ou sem imagem.
+        if let f = list.first(where: { t in
+            guard let kind = t.foreign?.name else { return false }
+            return !tracks.contains { $0.kind == (kind == "VIDEO" ? .video : .audio) }
+        }) { unsupported("\(f.foreign?.name.lowercased() ?? "") type \(f.streamType)") }
         onTracks?(tracks)
     }
 
@@ -656,7 +676,12 @@ public final class MediaPipeline {
         default:
             return nil
         }
-        let cookie = AppleMedia.shared.data(bytes: f.config) as Data
+        var cookie = AppleMedia.shared.data(bytes: f.config) as Data
+        // O ADTS com 0 canais (vêm descritos dentro dos blocos): a configuração dizia 0 e o formato 2, e o descodificador
+        // pode recusar a contradição. Ficam os do formato.
+        if f.codec.name == "AAC_ADTS", cookie.count == 2, cookie[1] & 0x78 == 0, (1...6).contains(f.channels) {
+            cookie[1] |= UInt8(f.channels) << 3
+        }
         var format: CMAudioFormatDescription?
         let status = cookie.withUnsafeBytes { raw in
             CMAudioFormatDescriptionCreate(allocator: nil, asbd: &asbd, layoutSize: 0, layout: nil,

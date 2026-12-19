@@ -352,6 +352,12 @@ class GoatCorePlayer(
     @Volatile private var clockBasePtsUs = Long.MIN_VALUE
     @Volatile private var clockBaseRealtimeUs = 0L
     @Volatile private var audioTrack: AudioTrack? = null
+    // Em PCM contar o que saiu, não os blocos que ainda estão na fila. Em
+    // passthrough a posição do AudioTrack nem sempre é fiável.
+    internal val playedAudioFrames: Long
+        get() = audioTrack?.let { track ->
+            runCatching { track.playbackHeadPosition.toLong() and 0xffffffffL }.getOrDefault(0L)
+        } ?: if (bitstreamTrack != null) stats.audioFrames.toLong() else 0L
     @Volatile private var audioBasePtsUs = Long.MIN_VALUE
     @Volatile private var audioRate = 48000
     @Volatile private var firstFrameReported = false
@@ -427,6 +433,8 @@ class GoatCorePlayer(
     /** Pausa: o som pára (e com ele o relógio) e a imagem espera. A rede continua até as filas encherem. */
     fun setPaused(paused: Boolean) {
         if (paused == this.paused) return
+        videoWallClock = false
+        videoClockTrack = null
         bitstreamTrack?.let { b -> runCatching { if (paused) b.pause() else b.play() } }
         val t = audioTrack
         if (t != null) {
@@ -1396,7 +1404,7 @@ class GoatCorePlayer(
         var early = ptsUs - now
         while (running && early > aheadUs && !videoOff) {
             Thread.sleep(((early - aheadUs) / 1000).coerceIn(1, 200))
-            early = ptsUs - videoNowUs()
+            early = ptsUs - clockNow(ptsUs)
         }
         val late = videoNowUs() - ptsUs
         if (late > 50_000 || videoOff) {
@@ -1437,6 +1445,22 @@ class GoatCorePlayer(
 
     /** O tempo do relógio; sem ele ainda, começa o do sistema nesta imagem se não houver som (ou não vier a tempo). */
     private fun clockNow(ptsUs: Long): Long {
+        val audio = audioTrack
+        // A thread do som pode largar o AudioTrack entretanto (outra faixa, outro formato): não é um erro da imagem.
+        val head = if (audio == null || paused) null else runCatching { audio.playbackHeadPosition.toLong() and 0xffffffffL }.getOrNull()
+        if (audio != null && head != null) {
+            val elapsed = SystemClock.elapsedRealtime()
+            if (audio !== videoClockTrack || head != videoClockHead) {
+                videoClockTrack = audio
+                videoClockHead = head
+                videoAudioMovedAt = elapsed
+                videoWallClock = false
+            } else if (!videoWallClock && elapsed - videoAudioMovedAt >= 1_000) {
+                startWallClock(ptsUs - videoOffsetUs())
+                videoWallClock = true
+                Log.i(TAG, "video clock follows system while audio is stalled")
+            }
+        }
         val now = videoNowUs()
         if (now != Long.MIN_VALUE) return now
         if (audioPid < 0 || audioFailed || audioWaitOver()) {
@@ -1450,6 +1474,10 @@ class GoatCorePlayer(
 
     /** Sem som ao fim de meio segundo da primeira imagem, o relógio passa a ser o do sistema. */
     private var waitAudioSince = 0L
+    @Volatile private var videoClockTrack: AudioTrack? = null
+    private var videoClockHead = 0L
+    private var videoAudioMovedAt = 0L
+    @Volatile private var videoWallClock = false
 
     private fun audioWaitOver(): Boolean {
         if (waitAudioSince == 0L) waitAudioSince = SystemClock.elapsedRealtime()
@@ -1483,7 +1511,9 @@ class GoatCorePlayer(
 
     /** O relógio da imagem (e das legendas): o do som ([nowPtsUs]) com o [videoOffsetUs]. */
     private fun videoNowUs(): Long {
-        val now = nowPtsUs()
+        val now = if (videoWallClock && clockBasePtsUs != Long.MIN_VALUE) {
+            clockBasePtsUs + ((SystemClock.elapsedRealtimeNanos() / 1000 - clockBaseRealtimeUs) * speed).toLong()
+        } else nowPtsUs()
         return if (now == Long.MIN_VALUE) now else now + videoOffsetUs()
     }
 
@@ -1764,8 +1794,22 @@ class GoatCorePlayer(
             c.start()
             val info = MediaCodec.BufferInfo()
             var pending: AudioUnit? = firstUnit
+            var catchingUp = false
             while (running) {
-                val unit = pending ?: audioQueue.poll(5, TimeUnit.MILLISECONDS)
+                var unit = pending ?: audioQueue.poll(5, TimeUnit.MILLISECONDS)
+                // Se o AAC arrancou atrasado, descodificar toda a fila pode nunca
+                // alcançar a imagem. Saltar até perto do relógio, sem perder MARK.
+                if (catchingUp && unit != null) {
+                    val clock = nowPtsUs()
+                    if (clock != Long.MIN_VALUE) {
+                        // Margem de 100 ms para as amostras ainda no descodificador.
+                        while (unit != null && unit !== MARK && unit.ptsUs < clock + 100_000) {
+                            val next = audioQueue.peek() ?: break
+                            if (next !== MARK && next.ptsUs > clock + 150_000) break
+                            unit = audioQueue.poll() ?: break
+                        }
+                    }
+                }
                 if (unit === MARK) {
                     handOver()
                     return true
@@ -1795,9 +1839,11 @@ class GoatCorePlayer(
                     val t = track ?: newTrack(pcmRate, outChannels(pcmRate, pcmChannels)).also { track = it }
                     if (audioBasePtsUs == Long.MIN_VALUE && !startAudioAt(info.presentationTimeUs)) {
                         // Mais antigo do que a imagem que está a dar: salta-se.
+                        catchingUp = initial && stats.audioFrames == 0 && f.codec == Codec.AAC_ADTS
                         c.releaseOutputBuffer(o, false)
                         continue
                     }
+                    catchingUp = false
                     if (audioTrack !== t) {
                         audioBasePtsUs = info.presentationTimeUs
                         audioTrack = t

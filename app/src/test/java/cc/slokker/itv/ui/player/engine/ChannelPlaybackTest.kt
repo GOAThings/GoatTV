@@ -87,14 +87,18 @@ class ChannelPlaybackTest {
         // O FreezeWatch: cada leitura é um segundo de um canal a dar (a imagem só com [videoOn]).
         var freezing = false
         var videoOn = true
+        var audioOn = true
+        var paused = false
+        private var audio = 0L
         private var seconds = 0L
         private var frames = 0L
         override val watchesFreeze get() = freezing
         override fun freezeSample(): FreezeSample {
             seconds++
             if (videoOn) frames += 25
-            return FreezeSample(frames, frames * 40, seconds * 47, seconds * 250_000, seconds * 72, hasVideo = true, hasAudio = true,
-                concealing = false, paused = false, playlistStuckMs = -1L, playlistTargetMs = 6_000L)
+            if (audioOn) audio += 47
+            return FreezeSample(frames, frames * 40, audio, seconds * 250_000, seconds * 72, hasVideo = true, hasAudio = true,
+                concealing = false, paused = paused, playlistStuckMs = -1L, playlistTargetMs = 6_000L)
         }
     }
 
@@ -322,13 +326,95 @@ class ChannelPlaybackTest {
         assertEquals(listOf(ts, ts), e.opened)
         e.videoOn = true
         p.onState(e, Player.STATE_READY)
-        time.advance(12_000)
+        assertEquals(1, host.mainPlaying)
+        time.advance(3_000)
+        assertEquals(1, host.mainPlaying)
+        time.advance(9_000)
+        assertEquals(2, host.mainPlaying)
         assertEquals(listOf(ts, ts), e.opened)
         // Congela outra vez pouco depois: vai ao failover.
         e.videoOn = false
         time.advance(7_000)
         assertEquals(listOf(ts, ts, backupTs), e.opened)
         assertEquals("Reserva", p.onBackup?.backupName)
+    }
+
+    @Test
+    fun reconnectReadyWithoutVideoGoesToBackup() {
+        host.backup = backupStream()
+        val e = FakeEngine().also { it.freezing = true }
+        val p = playback(e = e)
+        p.tuneNow(live())
+        p.onState(e, Player.STATE_READY)
+        time.advance(15_000)
+        e.videoOn = false
+        time.advance(7_000)
+        p.onState(e, Player.STATE_READY)
+        time.advance(14_000)
+        assertEquals(1, host.mainPlaying)
+        assertEquals(listOf(ts, ts, backupTs), e.opened)
+    }
+
+    @Test
+    fun noBackupForChannelThatNeverHadAudio() {
+        host.backup = backupStream()
+        val e = FakeEngine().also { it.freezing = true; it.audioOn = false }
+        val p = playback(e = e)
+        p.tuneNow(live())
+        p.onState(e, Player.STATE_READY)
+        time.advance(15_000)
+        p.onState(e, Player.STATE_BUFFERING)
+        time.advance(13_000)
+        p.onState(e, Player.STATE_READY)
+        time.advance(20_000)
+        assertEquals(2, host.mainPlaying)
+        assertEquals(listOf(ts, ts), e.opened)
+    }
+
+    @Test
+    fun pausedRetryDoesNotExpireOrFollowTheNextChannel() {
+        host.backup = backupStream()
+        val e = FakeEngine().also { it.freezing = true }
+        val p = playback(e = e)
+        p.tuneNow(live())
+        p.onState(e, Player.STATE_READY)
+        time.advance(15_000)
+        e.videoOn = false
+        time.advance(7_000)
+        e.paused = true
+        p.onState(e, Player.STATE_READY)
+        time.advance(30_000)
+        assertEquals(1, host.mainPlaying)
+        assertEquals(listOf(ts, ts), e.opened)
+        e.paused = false
+        e.videoOn = true
+        e.audioOn = false
+        p.tuneNow(request("other"))
+        p.onState(e, Player.STATE_READY)
+        time.advance(20_000)
+        assertEquals(2, host.mainPlaying)
+        assertEquals(3, e.opened.size)
+        assertEquals(0, host.backupAsked)
+    }
+
+    /** Sem reservas, um canal que perdeu o som mas tem imagem volta a ligar uma vez e fica a dar, sem cortes em ciclo. */
+    @Test
+    fun withoutBackupAPictureWithoutSoundKeepsPlaying() {
+        val e = FakeEngine().also { it.freezing = true }
+        val p = playback(e = e)
+        p.tuneNow(live())
+        p.onState(e, Player.STATE_READY)
+        time.advance(15_000)
+        e.audioOn = false
+        time.advance(12_000)
+        assertEquals(listOf(ts, ts), e.opened)
+        repeat(6) {
+            p.onState(e, Player.STATE_READY)
+            time.advance(20_000)
+        }
+        assertEquals(listOf(ts, ts), e.opened)
+        // O fornecedor está a responder, mesmo sem o som.
+        assertEquals(2, host.mainPlaying)
     }
 
     @Test

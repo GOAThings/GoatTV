@@ -47,6 +47,9 @@ jobs:
       - name: Testes do GoatCore
         working-directory: tvos/GoatCore
         run: swift test
+      - name: Testes dos formatos (GoatFFmpeg)
+        working-directory: tvos/GoatFFmpeg
+        run: swift test
       - name: XcodeGen
         run: scripts/fetch-xcodegen.sh
       - uses: actions/cache@v4

@@ -120,6 +120,10 @@ class RecordingManager(context: Context) {
     /** O guia de um canal de uma lista (para as séries), quando o ViewModel o tem; null sem ele. */
     var guide: ((playlistId: String, channelKey: String) -> List<EpgEntry>?)? = null
 
+    /** Antes de abrir um anel novo ou de mudar o principal para a gravação. */
+    internal var canOpenScheduledSource: ((ScheduledRecording, Boolean) -> Boolean)? = null
+    private val connectionWait = RecordingConnectionWait()
+
     private val answers = HashMap<String, Answer>()
     private val switched = HashSet<String>()
 
@@ -300,6 +304,9 @@ class RecordingManager(context: Context) {
     private fun updateSchedule(change: (Schedule) -> Schedule) {
         val next = change(_schedule.value)
         _schedule.value = next
+        val pendingIds = next.recordings.mapTo(mutableSetOf()) { it.id }
+        connectionWait.retain(pendingIds)
+        waitingPlayer.keys.retainAll(pendingIds)
         disk.execute { files.saveSchedule(next) }
         RecordingAlarm.arm(app, nextWake())
     }
@@ -380,7 +387,7 @@ class RecordingManager(context: Context) {
 
     /** O alarme acordou a app (ver [RecordingAlarm]): o que começa agora começa já, e põe-se o alarme seguinte. */
     fun onAlarm() {
-        tick(System.currentTimeMillis() + RecordingPlan.ALARM_SLACK_MS)
+        tick(startAllowanceMs = RecordingPlan.ALARM_SLACK_MS)
         // Com a app em segundo plano, o serviço só pode começar agora (por causa do alarme), mesmo que a gravação já
         // tenha começado uns segundos antes pela volta normal.
         if (running.isNotEmpty()) RecordingService.update(app, running.values.map { it.info })
@@ -393,20 +400,26 @@ class RecordingManager(context: Context) {
     }
 
     /** Vê as marcadas: avisa, muda de canal, começa ou salta. De [TICK_MS] em [TICK_MS] e a cada mudança. */
-    fun tick(now: Long = System.currentTimeMillis()) {
+    fun tick(now: Long = System.currentTimeMillis(), startAllowanceMs: Long = 0L) {
         val s = _schedule.value
         val busy = running.values.mapNotNull { r -> r.info.playlistId?.let { p -> r.info.channelKey?.let { RecordingPlan.Busy(p, it) } } }
         var prompt: ScheduledRecording? = null
         for (r in s.recordings) {
             if (running.values.any { it.info.scheduledId == r.id }) continue
             val w = RecordingPlan.window(r, s.paddingBeforeMin, s.paddingAfterMin)
-            when (val d = RecordingPlan.decide(r, w, now, watching, busy, answers[r.id])) {
+            when (val d = RecordingPlan.decide(r, w, now, watching, busy, answers[r.id], startAllowanceMs)) {
                 Decision.Wait -> Unit
                 Decision.Prompt -> if (prompt == null) prompt = r
-                Decision.Switch -> if (switched.add(r.id)) _switchTo.tryEmit(r)
+                Decision.Switch -> if (r.id !in switched) {
+                    val shared = r.url?.let { ChannelFeed.find(it) } != null
+                    val allowed = shared || canOpenScheduledSource?.invoke(r, true) != false
+                    if (connectionWait.admit(r.id, allowed) && switched.add(r.id) && !_switchTo.tryEmit(r)) {
+                        switched.remove(r.id)
+                    }
+                }
                 Decision.Start -> startScheduled(r, w, now)
                 is Decision.Skip -> skip(r, d.reason)
-                Decision.Expired -> skip(r, null)
+                Decision.Expired -> skip(r, connectionWait.expiryReason(r.id))
             }
         }
         if (_prompt.value?.id != prompt?.id) _prompt.value = prompt
@@ -433,6 +446,7 @@ class RecordingManager(context: Context) {
         val meta = Meta(r.playlistId, r.channelKey, r.channelName, r.logo, r.title, r.startMs, r.endMs, scheduledId = r.id)
         val shared = ChannelFeed.find(url)?.takeIf { it.hold(ChannelFeed.Holder.RECORDING) }
         if (shared != null) {
+            connectionWait.admit(r.id, hasRoom = true)
             val ring = shared.ring
             val range = RecordingCut.range(ring.index(), ring.liveMediaMs, now, w.fromMs, w.toMs)
             if (range == null) {
@@ -450,6 +464,7 @@ class RecordingManager(context: Context) {
             val since = waitingPlayer.getOrPut(r.id) { now }
             if (now - since < PLAYER_WAIT_MS) return
         }
+        if (!connectionWait.admit(r.id, canOpenScheduledSource?.invoke(r, false) != false)) return
         waitingPlayer.remove(r.id)
         if (!RecordingSpace.canStart(freeBytes(), null)) return skip(r, RecordingPlan.SKIP_SPACE)
         // O serviço primeiro: com a app em segundo plano, é ele que deixa a gravação continuar.

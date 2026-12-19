@@ -69,6 +69,8 @@ import cc.slokker.itv.data.Playlist
 import cc.slokker.itv.data.PlaylistType
 import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.PlaylistForm
+import cc.slokker.itv.data.ProviderConnection
+import cc.slokker.itv.data.hasProviderRoom
 import cc.slokker.itv.data.kind
 import cc.slokker.itv.data.sharesConnectionsWith
 import cc.slokker.itv.data.AccountProfile
@@ -2142,6 +2144,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var playerVisible = false
 
     init {
+        recordings.canOpenScheduledSource = ::canOpenScheduledSource
         viewModelScope.launch {
             recordings.events.collect { e ->
                 val s = I18n.s
@@ -2158,6 +2161,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         RecordingPlan.SKIP_USER -> Unit
                         RecordingPlan.SKIP_HLS -> showToast(s.recordingHlsOnly)
                         RecordingPlan.SKIP_SPACE -> showToast(s.recordingNoSpace)
+                        RecordingPlan.SKIP_CONNECTION_LIMIT ->
+                            showToast("${s.recordingSkipped(e.recording.title)} · ${s.secondOneConnection}")
                         else -> showToast(s.recordingSkipped(e.recording.title))
                     }
                 }
@@ -2190,6 +2195,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A atividade fechou de vez: as gravações continuam, mas já não há quem diga o que se vê nem o guia. */
     override fun onCleared() {
+        recordings.canOpenScheduledSource = null
         recordings.watching = null
         recordings.guide = null
         super.onCleared()
@@ -2211,6 +2217,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             RecordingPlan.Watching(content.playlist.id, channel.key, live = cu == null)
         }
+    }
+
+    /** O anel novo usa o portão principal. Só substitui o direto do próprio canal. */
+    private fun canOpenScheduledSource(recording: ScheduledRecording, switching: Boolean): Boolean {
+        val watching = recordings.watching
+        if (!switching && watching != null && (!watching.live || !recording.sameChannel(watching.playlistId, watching.channelKey))) {
+            return false
+        }
+        val loaded = tiles().firstOrNull { it.playlist.id == recording.playlistId }
+            ?: content.value?.takeIf { it.playlist.id == recording.playlistId }
+        val playlist = loaded?.playlist ?: playlists.value.firstOrNull { it.id == recording.playlistId } ?: return true
+        // Depois de o player largar o direto (ou sem player à vista), os extra
+        // e as gravações continuam a ocupar as suas próprias ligações.
+        return providerRoom(playlist, loaded?.account?.maxConnections, exceptTile = 0)
     }
 
     /** As gravações a decorrer de [channel] (da lista aberta). */
@@ -2431,28 +2451,46 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Pode-se abrir um canal extra de [playlist] (no lugar [replacing], ou num novo)? Só se a conta dela ainda tiver
-     * uma ligação livre, contando o principal e os outros canais extra (nas M3U não se sabe: deixa-se tentar).
+     * uma ligação livre, contando os outros canais e as gravações (nas M3U não se sabe: deixa-se tentar).
      */
     fun secondAllowed(playlist: Playlist, replacing: Int? = null): Boolean =
-        connectionFree(playlist, tiles(except = replacing?.let { it + 1 }))
+        providerRoom(playlist, limit = null, exceptTile = playback.replacedExtraSlot(replacing)?.let { it + 1 })
 
     /**
      * Os canais no ecrã (a conta de cada um e o que ela diz do plano): 0 é o principal, 1… os extra. [except]: um
      * deles fica de fora (o que vai mudar de canal, ou passar à reserva, e larga a sua ligação).
      */
     private fun tiles(except: Int? = null): List<PlaylistContent> =
-        (listOfNotNull(content.value) + playback.extras.value.map { it.content }).filterIndexed { i, _ -> i != except }
+        buildList {
+            if (except != 0 && playback.playing.value != null && playback.catchup.value?.recording == null) {
+                content.value?.let(::add)
+            }
+            playback.extras.value.forEachIndexed { slot, extra ->
+                if (slot + 1 != except) add(extra.content)
+            }
+        }
 
     /**
-     * A conta de [playlist] tem uma ligação livre, com [open] já abertos? Só se limita quando o fornecedor diz o limite
-     * (o max_connections da conta Xtream): há quem deixe várias, e sem saber deixa-se tentar (se recusar, o canal diz
-     * "sem sinal" e tenta outra vez).
+     * A conta tem uma ligação livre? Inclui as gravações a decorrer e conta uma só vez cada anel partilhado.
      */
-    private fun connectionFree(playlist: Playlist, open: List<PlaylistContent>): Boolean {
-        val users = open.filter { it.playlist.sharesConnectionsWith(playlist) }
-        if (users.isEmpty()) return true
-        val limit = users.firstNotNullOfOrNull { it.account?.maxConnections }?.takeIf { it > 0 } ?: return true
-        return users.size < limit
+    private fun providerRoom(playlist: Playlist, limit: Int?, exceptTile: Int?): Boolean {
+        val open = tiles(exceptTile)
+        val main = content.value
+        val mainChannel = playback.playing.value
+        val sharedUrl = if (exceptTile != 0 && playback.catchup.value == null && mainChannel != null) {
+            recordings.ringUrl(main?.playlist?.id, mainChannel.key)
+        } else null
+        val used = open.mapIndexed { index, view ->
+            val ring = sharedUrl.takeIf { index == 0 && view === main }
+            ProviderConnection(view.playlist, view.account?.maxConnections, ring)
+        }.toMutableList()
+        for (recording in activeRecordings.value) {
+            val id = recording.playlistId ?: continue
+            val loaded = open.firstOrNull { it.playlist.id == id } ?: main?.takeIf { it.playlist.id == id }
+            val source = loaded?.playlist ?: playlists.value.firstOrNull { it.id == id } ?: continue
+            used += ProviderConnection(source, loaded?.account?.maxConnections, recording.url)
+        }
+        return playlist.hasProviderRoom(limit, used)
     }
 
     /** As listas Stalker só existem sem conta: com conta, o site expõe o portal como M3U. */
@@ -2484,7 +2522,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun channelsForSecond(content: PlaylistContent, groupId: String): List<Channel> = catalogFor(content).channelsOf(groupId)
 
     /** Abre um canal extra (no lugar [slot], ou num novo). */
-    fun openExtra(content: PlaylistContent, channel: Channel, groupId: String, slot: Int? = null) = playback.openExtra(content, channel, groupId, slot)
+    fun openExtra(content: PlaylistContent, channel: Channel, groupId: String, slot: Int? = null) {
+        val replacing = playback.replacedExtraSlot(slot)
+        if (!providerRoom(content.playlist, content.account?.maxConnections, exceptTile = replacing?.let { it + 1 })) {
+            showToast(I18n.s.secondOneConnection)
+            return
+        }
+        playback.openExtra(content, channel, groupId, slot)
+    }
 
     /** ↑/↓ no canal extra [slot] (dá a volta nas pontas, como o principal). */
     fun zapExtra(slot: Int, delta: Int) = playback.zapExtra(slot, delta)
@@ -2592,13 +2637,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // A mesma conta do fornecedor não ajuda (e contava como outra ligação).
         val backup = backupOf(id)?.takeUnless { it.sharesConnectionsWith(main.playlist) }
         val content = backup?.let { b -> backupContent(b) ?: null.also { Log.i(TAG_BACKUP, "Reserva ${b.name}: os canais não carregaram") } }
-        // A reserva só se abre se a conta dela tiver uma ligação livre (os outros canais no ecrã podem estar nela).
-        val busy = content != null && run {
-            val users = tiles(except = tile).count { it.playlist.sharesConnectionsWith(backup) }
-            val limit = content.account?.maxConnections?.takeIf { it > 0 }
-            users > 0 && limit != null && users >= limit
-        }
-        if (busy) Log.i(TAG_BACKUP, "Reserva: outro canal no ecrã já usa a conta dela")
+        // Os outros canais e as gravações podem já gastar as ligações da conta da reserva.
+        val busy = content != null && !providerRoom(content.playlist, content.account?.maxConnections, exceptTile = tile)
+        if (busy) Log.i(TAG_BACKUP, "Reserva: a conta dela atingiu o limite de ligações")
         val matcher = content?.let { matcherFor(it) } ?: ChannelMatch.Matcher(emptyList())
         val manual = backupManual(id)
         val variants = main.variants[channel.key].orEmpty()

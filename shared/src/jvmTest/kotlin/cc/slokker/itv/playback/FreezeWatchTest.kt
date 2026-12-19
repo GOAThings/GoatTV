@@ -49,6 +49,139 @@ class FreezeWatchTest {
 
     private fun playing(seconds: Int = 15) = Engine().also { e -> e.run(seconds) }
 
+    private fun stalled() = playing().apply {
+        video = false
+        sound = false
+        data = false
+        buffering = true
+        assertEquals(FreezeWatch.NONE to 0, run(12))
+        data = true
+    }
+
+    @Test fun demuxResumesWithoutEitherOutput() {
+        val e = stalled()
+        assertEquals(false, e.watch.recovering(e.now))
+        assertEquals(FreezeWatch.NONE, e.second())
+        assertEquals(true, e.watch.recovering(e.now))
+        assertEquals(FreezeWatch.NO_OUTPUT to 8, e.run(12))
+        assertEquals(false, e.watch.recovering(e.now))
+        assertEquals(FreezeWatch.NONE to 0, e.run(12))
+    }
+
+    @Test fun renewedSilenceHandsBackToStallTimer() {
+        val e = stalled()
+        e.second()
+        e.data = false
+        assertEquals(FreezeWatch.NONE to 0, e.run(12))
+        assertEquals(false, e.watch.recovering(e.now))
+    }
+
+    @Test fun recoveryWindowEndsOnPlaybackOrReset() {
+        val e = stalled()
+        e.second()
+        e.buffering = false
+        e.sound = true
+        e.video = true
+        assertEquals(FreezeWatch.NONE, e.second())
+        assertEquals(false, e.watch.recovering(e.now))
+        val other = stalled()
+        other.second()
+        other.watch.reset()
+        assertEquals(false, other.watch.recovering(other.now))
+    }
+
+    @Test fun firstSampleIsNotProofThatAudioReachedTheOutput() {
+        val e = playing()
+        e.data = false
+        e.run(11)
+        e.data = true
+        e.video = false
+        e.sound = false
+        e.buffering = true
+        assertEquals(FreezeWatch.NONE, e.second())
+        e.sound = true
+        assertEquals(FreezeWatch.VIDEO to 7, e.run(10))
+    }
+
+    @Test fun recoveryRequiresThreeContinuousSecondsOfBothOutputs() {
+        val e = playing()
+        assertEquals(true, e.watch.stablePair())
+        e.sound = false
+        e.second()
+        assertEquals(false, e.watch.stablePair())
+        e.sound = true
+        e.run(3)
+        assertEquals(false, e.watch.stablePair())
+        e.second()
+        assertEquals(true, e.watch.stablePair())
+        e.hold = true
+        e.second()
+        assertEquals(false, e.watch.stablePair())
+        e.watch.reset()
+        assertEquals(false, e.watch.hadBothTracks())
+    }
+
+    @Test fun queuedFramesAlmostBridgeTheOutage() {
+        val e = playing()
+        e.data = false
+        assertEquals(FreezeWatch.NONE to 0, e.run(11))
+        e.video = false
+        e.sound = false
+        assertEquals(FreezeWatch.NONE, e.second())
+        e.buffering = true
+        e.data = true
+        e.sound = true
+        assertEquals(FreezeWatch.VIDEO to 7, e.run(10))
+    }
+
+    @Test fun queuedPlaybackThenNullPacketsDoNotShortenVideoDeadline() {
+        val e = playing()
+        e.data = false
+        assertEquals(FreezeWatch.NONE to 0, e.run(10))
+        e.data = true
+        e.demux = false
+        e.video = false
+        e.sound = false
+        e.buffering = true
+        assertEquals(FreezeWatch.NONE, e.second())
+        e.demux = true
+        e.sound = true
+        assertEquals(FreezeWatch.NONE to 0, e.run(6))
+        e.video = true
+        e.buffering = false
+        assertEquals(FreezeWatch.NONE to 0, e.run(10))
+    }
+
+    @Test fun onlyAudioReturnsAfterStall() {
+        val e = stalled()
+        e.sound = true
+        assertEquals(FreezeWatch.VIDEO to 7, e.run(60))
+    }
+
+    @Test fun onlyVideoReturnsAfterStall() {
+        val e = stalled()
+        e.video = true
+        e.buffering = false
+        assertEquals(FreezeWatch.AUDIO to 9, e.run(60))
+    }
+
+    @Test fun delayedVideoAfterStallDoesNotReconnect() {
+        val e = stalled()
+        e.sound = true
+        assertEquals(FreezeWatch.NONE to 0, e.run(6))
+        e.video = true
+        e.buffering = false
+        assertEquals(FreezeWatch.NONE to 0, e.run(60))
+    }
+
+    @Test fun intermittentAudioDoesNotProveVideoFreeze() {
+        val e = stalled()
+        repeat(30) {
+            e.sound = it % 4 == 0
+            assertEquals(FreezeWatch.NONE, e.second())
+        }
+    }
+
     @Test fun healthyChannelNeverTriggers() {
         assertEquals(FreezeWatch.NONE to 0, playing().run(600))
     }
@@ -139,6 +272,37 @@ class FreezeWatchTest {
         assertEquals(FreezeWatch.NONE, e.second())
         e.data = false
         assertEquals(FreezeWatch.NONE to 0, e.run(30))
+    }
+
+    @Test fun networkGapDoesNotCountAsUndecodableData() {
+        val e = playing()
+        e.video = false
+        e.sound = false
+        e.buffering = true
+        e.demux = false
+        assertEquals(FreezeWatch.NONE, e.second())
+        e.data = false
+        assertEquals(FreezeWatch.NONE to 0, e.run(10))
+        // Os primeiros bytes podem chegar antes da primeira amostra depois da falha.
+        e.data = true
+        assertEquals(FreezeWatch.NONE, e.second())
+        e.demux = true
+        e.video = true
+        e.sound = true
+        e.buffering = false
+        assertEquals(FreezeWatch.NONE to 0, e.run(15))
+    }
+
+    @Test fun sustainedUndecodableDataStillTriggersAfterNetworkGap() {
+        val e = playing()
+        e.video = false
+        e.sound = false
+        e.demux = false
+        assertEquals(FreezeWatch.NONE, e.second())
+        e.data = false
+        assertEquals(FreezeWatch.NONE to 0, e.run(10))
+        e.data = true
+        assertEquals(FreezeWatch.UNDECODABLE to 5, e.run(10))
     }
 
     @Test fun playlistNotAdvancingTriggers() {

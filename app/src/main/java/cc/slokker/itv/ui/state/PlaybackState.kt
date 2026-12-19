@@ -163,15 +163,17 @@ class PlaybackState(
 
     // ---- Segundo canal -------------------------------------------------------------------------
 
+    internal fun replacedExtraSlot(slot: Int?): Int? {
+        val list = _extras.value
+        return slot?.takeIf { it in list.indices } ?: list.lastIndex.takeIf { list.size >= MAX_EXTRAS }
+    }
+
     /** Abre [channel] num canal extra: no lugar [slot], ou num lugar novo (null; se já houver o máximo, no último). */
     fun openExtra(content: PlaylistContent, channel: Channel, groupId: String, slot: Int? = null) {
         val view = SecondView(content, channel, catalogFor(content).channelsOf(groupId).ifEmpty { listOf(channel) })
         val list = _extras.value
-        _extras.value = when {
-            slot != null && slot in list.indices -> list.toMutableList().also { it[slot] = view }
-            list.size < MAX_EXTRAS -> list + view
-            else -> list.dropLast(1) + view
-        }
+        val replacing = replacedExtraSlot(slot)
+        _extras.value = if (replacing == null) list + view else list.toMutableList().also { it[replacing] = view }
     }
 
     /** ↑/↓ no canal extra [slot] (dá a volta nas pontas, como o principal). */

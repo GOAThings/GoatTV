@@ -169,7 +169,7 @@ internal class GoatCoreMediaPlayer(
         return cc.slokker.itv.ui.player.engine.FreezeSample(
             videoFrames = s.framesRendered.toLong(),
             videoPtsMs = c.shownPtsMs,
-            audioFrames = s.audioFrames.toLong(),
+            audioFrames = c.playedAudioFrames,
             bytes = s.bytesRead,
             samples = s.samples,
             // Sem vídeo de propósito (só o som, com a app em segundo plano): a imagem parada não é um canal congelado.

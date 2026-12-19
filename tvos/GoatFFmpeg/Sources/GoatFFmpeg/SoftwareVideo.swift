@@ -13,7 +13,7 @@ import GoatCore
 /// largura para 4:3 ou 16:9), e sai em CMSampleBuffer já descodificado, para o mesmo AVSampleBufferDisplayLayer.
 ///
 /// Não é seguro entre threads: quem usa chama tudo da mesma fila.
-final class SoftwareVideo {
+public final class SoftwareVideo {
     private var codec: UnsafeMutablePointer<AVCodecContext>?
     private var packet: UnsafeMutablePointer<AVPacket>?
     private var frame: UnsafeMutablePointer<AVFrame>?
@@ -23,17 +23,46 @@ final class SoftwareVideo {
     private var sink: UnsafeMutablePointer<AVFilterContext>?
     /// O que o filtro espera (tamanho, formato dos pixels, proporção): outro, e ele refaz-se.
     private var graphKey: [Int32] = []
+    /// A cadeia de filtros não se fez: não sai imagem nenhuma.
+    public private(set) var broken = false
     private var format: CMVideoFormatDescription?
     private var formatKey: [Int32] = []
     /// Definições → Desentrelaçar ("yadif2x", "yadif" ou "off", como no Android).
     private let deinterlace: String
 
-    /// nil se o FFmpeg da app não tiver o descodificador.
-    init?(deinterlace: String = "yadif2x") {
+    /// O MPEG-2 de um TS. nil se o FFmpeg da app não tiver o descodificador.
+    public convenience init?(deinterlace: String = "yadif2x") {
+        self.init(deinterlace: deinterlace, id: AV_CODEC_ID_MPEG2VIDEO, threads: 2) { _ in }
+    }
+
+    /// Uma faixa que o FFmpeg separou (ver FFmpegInput).
+    public convenience init?(deinterlace: String, stream: FFmpegStream) {
+        self.init(deinterlace: deinterlace, id: stream.parameters.pointee.codec_id, threads: 4) {
+            avcodec_parameters_to_context($0, stream.parameters)
+        }
+    }
+
+    /// O H.264 ou o HEVC que o descodificador da Apple recusou, com a configuração de [format].
+    public convenience init?(deinterlace: String, format: CMFormatDescription) {
+        let hevc = CMFormatDescriptionGetMediaSubType(format) == kCMVideoCodecType_HEVC
+        guard let atoms = CMFormatDescriptionGetExtension(format, extensionKey: kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms) as? [String: Any],
+              let config = atoms[hevc ? "hvcC" : "avcC"] as? Data else { return nil }
+        self.init(deinterlace: deinterlace, id: hevc ? AV_CODEC_ID_HEVC : AV_CODEC_ID_H264, threads: 4) { ctx in
+            guard let extra = av_mallocz(config.count + Int(AV_INPUT_BUFFER_PADDING_SIZE)) else { return }
+            config.copyBytes(to: extra.assumingMemoryBound(to: UInt8.self), count: config.count)
+            ctx.pointee.extradata = extra.assumingMemoryBound(to: UInt8.self)
+            ctx.pointee.extradata_size = Int32(config.count)
+        }
+    }
+
+    private init?(deinterlace: String, id: AVCodecID, threads: Int32, setUp: (UnsafeMutablePointer<AVCodecContext>) -> Void) {
         self.deinterlace = deinterlace
-        guard let decoder = avcodec_find_decoder(AV_CODEC_ID_MPEG2VIDEO), let ctx = avcodec_alloc_context3(decoder) else { return nil }
+        // O AV1 do próprio FFmpeg só anda com hardware: o que descodifica é o dav1d.
+        let found = id == AV_CODEC_ID_AV1 ? avcodec_find_decoder_by_name("libdav1d") : avcodec_find_decoder(id)
+        guard let decoder = found, let ctx = avcodec_alloc_context3(decoder) else { return nil }
+        setUp(ctx)
         ctx.pointee.pkt_timebase = AVRational(num: 1, den: 90_000)
-        ctx.pointee.thread_count = 2
+        ctx.pointee.thread_count = threads
         var c: UnsafeMutablePointer<AVCodecContext>? = ctx
         guard avcodec_open2(ctx, decoder, nil) >= 0 else {
             avcodec_free_context(&c)
@@ -54,7 +83,7 @@ final class SoftwareVideo {
     }
 
     /// Descodifica uma imagem; devolve as que ficaram prontas (pela ordem em que se mostram; 0, 1 ou 2 por imagem).
-    func decode(_ v: CodedVideo) -> [CMSampleBuffer] {
+    public func decode(_ v: CodedVideo) -> [CMSampleBuffer] {
         guard let codec, let packet, let frame else { return [] }
         guard av_new_packet(packet, Int32(v.data.count)) >= 0 else { return [] }
         v.data.withUnsafeBytes { raw in
@@ -75,7 +104,7 @@ final class SoftwareVideo {
     }
 
     /// Outra ligação ou um salto: o que estava no descodificador e no filtro já não serve.
-    func reset() {
+    public func reset() {
         if let codec { avcodec_flush_buffers(codec) }
         source = nil
         sink = nil
@@ -93,10 +122,11 @@ final class SoftwareVideo {
             sink = nil
             avfilter_graph_free(&graph)
             graphKey = key
-            guard buildGraph(f) else { return }
+            broken = !buildGraph(f)
         }
         guard let source, let sink, let filtered else { return }
         if frame.pointee.pts == Int64.min { frame.pointee.pts = frame.pointee.best_effort_timestamp }
+        guard frame.pointee.pts != Int64.min else { return }
         guard av_buffersrc_add_frame(source, frame) >= 0 else { return }
         let base = av_buffersink_get_time_base(sink)
         while av_buffersink_get_frame(sink, filtered) >= 0 {
@@ -139,9 +169,9 @@ final class SoftwareVideo {
         case "yadif": bwdif = "bwdif=mode=send_frame:parity=auto:deint=interlaced,"
         default: bwdif = "bwdif=mode=send_field:parity=auto:deint=interlaced,"
         }
-        let chain = bwdif + "scale=w='trunc(iw*sar/2)*2':h=ih,setsar=1,format=nv12"
+        // Só filtros que o FFmpegBuild traz (o setsar não vem: com ele, a cadeia não se fazia e não saía imagem nenhuma).
+        let chain = bwdif + "scale=w='trunc(iw*sar/2)*2':h=ih,format=" + (Self.deep(f.format) ? "p010le" : "nv12")
         guard avfilter_graph_parse_ptr(g, chain, &inputs, &outputs, nil) >= 0, avfilter_graph_config(g, nil) >= 0 else {
-            DebugLog.add("GoatCore: MPEG-2 filter did not build")
             avfilter_graph_free(&graph)
             return false
         }
@@ -150,25 +180,40 @@ final class SoftwareVideo {
         return true
     }
 
+    /// Mais de 8 bits por cor (o HDR): sai em P010, com a cor que o vídeo diz.
+    private static func deep(_ format: Int32) -> Bool {
+        guard let d = av_pix_fmt_desc_get(AVPixelFormat(format)) else { return false }
+        return d.pointee.comp.0.depth > 8
+    }
+
     // MARK: Para o ecrã
 
     private func sampleBuffer(_ f: UnsafeMutablePointer<AVFrame>, pts: Int64) -> CMSampleBuffer? {
         let w = Int(f.pointee.width), h = Int(f.pointee.height)
         guard w > 0, h > 0, let y = f.pointee.data.0, let uv = f.pointee.data.1 else { return nil }
+        let deep = Self.deep(f.pointee.format), bytes = deep ? 2 : 1
         var pixel: CVPixelBuffer?
         let attrs = [kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any]()] as CFDictionary
-        guard CVPixelBufferCreate(nil, w, h, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, attrs, &pixel) == kCVReturnSuccess,
+        guard CVPixelBufferCreate(nil, w, h, deep ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, attrs, &pixel) == kCVReturnSuccess,
               let pixel else { return nil }
         CVPixelBufferLockBaseAddress(pixel, [])
-        copyPlane(from: y, stride: Int(f.pointee.linesize.0), rows: h, bytes: w, to: pixel, plane: 0)
-        copyPlane(from: uv, stride: Int(f.pointee.linesize.1), rows: (h + 1) / 2, bytes: (w + 1) / 2 * 2, to: pixel, plane: 1)
+        copyPlane(from: y, stride: Int(f.pointee.linesize.0), rows: h, bytes: w * bytes, to: pixel, plane: 0)
+        copyPlane(from: uv, stride: Int(f.pointee.linesize.1), rows: (h + 1) / 2, bytes: (w + 1) / 2 * 2 * bytes, to: pixel, plane: 1)
         CVPixelBufferUnlockBaseAddress(pixel, [])
         // A cor do SD (BT.601) ou do HD (BT.709), para o ecrã converter bem.
         let sd = h <= 576
         CVBufferSetAttachment(pixel, kCVImageBufferYCbCrMatrixKey, sd ? kCVImageBufferYCbCrMatrix_ITU_R_601_4 : kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
         CVBufferSetAttachment(pixel, kCVImageBufferColorPrimariesKey, sd ? kCVImageBufferColorPrimaries_EBU_3213 : kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
         CVBufferSetAttachment(pixel, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2, .shouldPropagate)
-        let key: [Int32] = [Int32(w), Int32(h), sd ? 1 : 0]
+        let transfer = f.pointee.color_trc
+        let pq = transfer == AVCOL_TRC_SMPTE2084, hlg = transfer == AVCOL_TRC_ARIB_STD_B67
+        if pq || hlg {
+            CVBufferSetAttachment(pixel, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_2020, .shouldPropagate)
+            CVBufferSetAttachment(pixel, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_2020, .shouldPropagate)
+            CVBufferSetAttachment(pixel, kCVImageBufferTransferFunctionKey,
+                                  pq ? kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ : kCVImageBufferTransferFunction_ITU_R_2100_HLG, .shouldPropagate)
+        }
+        let key: [Int32] = [Int32(w), Int32(h), sd ? 1 : 0, deep ? 1 : 0, pq ? 2 : hlg ? 1 : 0]
         if format == nil || key != formatKey {
             var created: CMVideoFormatDescription?
             CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: pixel, formatDescriptionOut: &created)

@@ -66,7 +66,7 @@
     <string name="second_pick_playlist">Pick a playlist</string>
     <string name="second_pick_group">Pick a group</string>
     <string name="second_pick_channel">Pick a channel</string>
-    <string name="second_one_connection">Only 1 connection, already in use</string>
+    <string name="second_one_connection">Connection limit reached</string>
     <string name="second_needs_other">To watch two channels you need another playlist (or a plan with 2+ connections).</string>
     <string name="current_playlist">Current playlist</string>
     <string name="swap_channels">Swap</string>

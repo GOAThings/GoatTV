@@ -65,7 +65,7 @@
     <string name="second_pick_playlist">재생목록 선택</string>
     <string name="second_pick_group">그룹 선택</string>
     <string name="second_pick_channel">채널 선택</string>
-    <string name="second_one_connection">연결이 1개뿐이며 이미 사용 중이에요</string>
+    <string name="second_one_connection">연결 한도에 도달했습니다</string>
     <string name="second_needs_other">두 채널을 보려면 다른 재생목록(또는 연결 2개 이상인 요금제)이 필요해요.</string>
     <string name="current_playlist">현재 재생목록</string>
     <string name="swap_channels">바꾸기</string>

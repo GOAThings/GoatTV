@@ -160,9 +160,15 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           GH_TOKEN: ${{ github.token }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           pip3 install --quiet --break-system-packages pyjwt cryptography
           NUMBER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" build/GoatTV.xcarchive/Products/Applications/GoatTV.app/Info.plist)
+          # "[internal]" in the commit message: only the team's own devices, no beta review, no public group.
+          case "$COMMIT_MSG" in *"[internal]"*)
+            python3 scripts/testflight-submit.py systems.thegoat.goattv ${{ matrix.platform == 'tvos' && 'TV_OS' || 'IOS' }} "$NUMBER" internal-notes.txt --internal
+            exit ;;
+          esac
           # "What to Test": the latest release's notes, without the Markdown.
           gh release view --json body --jq .body 2>/dev/null | sed -E 's/\*\*//g; s/^- /• /' > build/whats-new.txt || true
           python3 scripts/testflight-submit.py systems.thegoat.goattv ${{ matrix.platform == 'tvos' && 'TV_OS' || 'IOS' }} "$NUMBER" build/whats-new.txt

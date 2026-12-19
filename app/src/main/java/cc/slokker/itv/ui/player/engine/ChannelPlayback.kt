@@ -169,6 +169,8 @@ internal class ChannelPlayback(
 
     /** O canal "congelado" (a imagem ou o som parados com a ligação a dar; ver [FreezeWatch] e [checkFreeze]). */
     private val freezeWatch = FreezeWatch()
+    private var verifying: PlaybackRequest? = null
+    private var verificationSince = -1L
 
     /** As vezes que congelou (à segunda em pouco tempo, como as paragens, vai-se aos failovers). */
     private val freezes = StallCounter()
@@ -331,6 +333,7 @@ internal class ChannelPlayback(
         countPendingDrop()
         held = false
         this.request = request
+        verifying = null
         journal("Open", request)
         resumeJob?.cancel()
         resumeJob = if (request.catchup?.recording == null) null else scope.launch {
@@ -396,6 +399,7 @@ internal class ChannelPlayback(
         countPendingDrop()
         val origin = BackupOrigin(main, error, mainFormat, backup.mainName, backup.backupName, backup.sameList, backups.drop(1), failed, backup.label, quiet)
         val req = backup.request.asBackup(origin)
+        verifying = null
         held = false
         request = req
         candidates = req.candidates
@@ -525,6 +529,8 @@ internal class ChannelPlayback(
         ZapTrace.mark("O", "${candidate.format} #$index${if (ring) " ring" else ""}")
         // Uma ligação nova: o FreezeWatch recomeça (com o tempo de arranque).
         freezeWatch.reset()
+        verificationSince = -1L
+        if (!engine.watchesFreeze) verifying = null
         engine.open(
             candidate, req.channel,
             OpenOptions(
@@ -661,7 +667,22 @@ internal class ChannelPlayback(
         stallJob?.cancel()
         val req = request ?: return
         stallJob = scope.launch {
+            var previous = if (source.watchesFreeze) source.freezeSample() else null
             wait(PlaybackRules.STALL_MS)
+            // Deixa o detetor distinguir uma recuperação parcial de uma paragem da rede.
+            // Mesmo com cortes sucessivos, nunca prolongar indefinidamente o mesmo alarme.
+            val deadline = now() + FreezeWatch.AUDIO_MISSING_MS + FreezeWatch.RECENT_MS
+            while (source === engine && request === req && buffering && source.watchesFreeze && now() < deadline) {
+                // Durante a ocultação de erros o FreezeWatch recomeça as contas. Confirmar
+                // diretamente se continuam a entrar dados e a sair blocos de som.
+                val current = source.freezeSample()
+                val before = previous
+                val audioProgress = current != null && before != null && current.hasVideo && current.hasAudio &&
+                    !current.paused && current.bytes > before.bytes && current.audioFrames > before.audioFrames
+                if (!audioProgress && !freezeWatch.recovering(now())) break
+                previous = current
+                wait(FREEZE_TICK_MS)
+            }
             if (source !== engine || request !== req || !buffering) return@launch
             onStall(req)
         }
@@ -775,7 +796,48 @@ internal class ChannelPlayback(
             // A playlist só conta num HLS (a do leitor do canal principal, a ler diretamente ou pelo anel).
             if (currentCandidate?.isHls == true) sample.playlistStuckMs else -1L, sample.playlistTargetMs,
         )
-        if (kind != FreezeWatch.NONE) onFreeze(req, kind)
+        if (kind != FreezeWatch.NONE) {
+            onFreeze(req, kind)
+        } else if (verifying === req) {
+            val t = now()
+            when {
+                hold || !sample.hasVideo -> verificationSince = -1L
+                freezeWatch.stablePair() -> {
+                    verifying = null
+                    host.onMainPlaying(req)
+                    journal("Playback recovered", req)
+                }
+                verificationSince < 0 -> verificationSince = t
+                t - verificationSince >= PlaybackRules.STALL_MS -> {
+                    stallJob?.cancel()
+                    recoveryIncomplete(req)
+                }
+            }
+        }
+    }
+
+    /**
+     * Voltou a ligar e a imagem e o som não andam juntos: dá o primeiro failover. Sem nenhum, fica como está (voltar a
+     * ligar outra vez cortava, em ciclo, um canal que ainda tem imagem, ou som); se tudo parar, a paragem trata disso.
+     */
+    private fun recoveryIncomplete(req: PlaybackRequest) {
+        journal("Recovery incomplete", req)
+        if (!canFailOver(req)) {
+            verifying = null
+            host.onMainPlaying(req)
+            return
+        }
+        backupJob = scope.launch {
+            val backups = runCatching { host.backupsFor(req) }.getOrDefault(emptyList())
+            if (request !== req) return@launch
+            verifying = null
+            if (backups.isEmpty()) {
+                host.onMainPlaying(req)
+                return@launch
+            }
+            recordDrop()
+            openBackup(backups, null)
+        }
     }
 
     /**
@@ -794,7 +856,7 @@ internal class ChannelPlayback(
 
     /** Preso ou congelado: volta a ligar, ou ([failover]) dá o primeiro failover (sem nenhum, volta a ligar). */
     private fun recover(req: PlaybackRequest, failover: Boolean) {
-        if (failover) {
+        if (failover || (verifying === req && canFailOver(req))) {
             backupJob = scope.launch {
                 val backups = runCatching { host.backupsFor(req) }.getOrDefault(emptyList())
                 if (request !== req) return@launch
@@ -822,6 +884,10 @@ internal class ChannelPlayback(
 
     /** Caiu a meio: volta a ligar daqui a [delayMs], outra vez pelo primeiro formato (a cápsula conta as tentativas). */
     private fun reconnectIn(delayMs: Long) {
+        val req = request
+        if (req != null && req.live && req.backup == null && engine?.watchesFreeze == true && freezeWatch.hadBothTracks()) {
+            verifying = req
+        }
         reconnects++
         sessionReconnects++
         retryDelayMs = delayMs
@@ -886,7 +952,8 @@ internal class ChannelPlayback(
             // O formato da reserva é de outra conta: não se aprende.
             val backup = request?.backup
             if (policy.learnFormat && attempt > 0 && candidate != null && live && !fellBackOnRefusal && backup == null) host.onFormatWorked(candidate.format)
-            if (backup != null) host.onBackupPlaying(backup) else if (live) request?.let(host::onMainPlaying)
+            if (backup != null) host.onBackupPlaying(backup)
+            else if (live && verifying == null) request?.let(host::onMainPlaying)
         }
     }
 

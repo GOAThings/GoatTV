@@ -17,6 +17,7 @@ enum CoreTests {
         ("goatCoreH264Aac", goatCoreH264Aac),
         ("goatCoreHevcAc3", goatCoreHevcAc3),
         ("goatCoreEac3", goatCoreEac3),
+        ("goatCoreLevelsDecodedAudio", goatCoreLevelsDecodedAudio),
         ("goatCoreMpeg2IsReported", goatCoreMpeg2IsReported),
         ("goatCoreMpeg2GoesToSoftware", goatCoreMpeg2GoesToSoftware),
         ("goatCoreJoinsMidStream", goatCoreJoinsMidStream),

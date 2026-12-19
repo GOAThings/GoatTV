@@ -1,0 +1,5 @@
+Test build for our own devices.
+• Channels with formats the player could not open before (FLV, MKV, VP9, AV1, MPEG-4, DTS) now play without switching player.
+• Older SD channels (MPEG-2) show a picture again.
+• A channel whose sound is rejected by the system is decoded in the app instead of reconnecting in a loop.
+Please also check normal channels, Picture in Picture and changing channels quickly.
