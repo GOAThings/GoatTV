@@ -8,8 +8,10 @@ options:
 packages:
   GoatCore:
     path: GoatCore
+  GoatFFmpeg:
+    path: GoatFFmpeg
   # O FFmpeg (as AetherLib*.framework dinâmicas, LGPL): o descodificador de vídeo por software do GoatCore
-  # (GoatTV/Player/SoftwareVideo.swift), para o vídeo que a box não descodifica.
+  # (GoatFFmpeg/…/SoftwareVideo.swift), para o vídeo que a box não descodifica.
   FFmpegBuild:
     url: https://github.com/superuser404notfound/FFmpegBuild
     exactVersion: 3.14.0
@@ -28,6 +30,7 @@ targets:
     dependencies:
       # Com o núcleo partilhado com o Android lá dentro (GoatCore/Package.swift).
       - package: GoatCore
+      - package: GoatFFmpeg
       # O FFmpeg do descodificador por software (ver SoftwareVideo.swift).
       - package: FFmpegBuild
         products: [AetherLibavcodec, AetherLibavformat, AetherLibavutil, AetherLibswresample, AetherLibswscale,

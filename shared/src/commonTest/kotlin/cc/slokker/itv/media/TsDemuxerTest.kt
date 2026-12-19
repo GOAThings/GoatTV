@@ -165,6 +165,32 @@ class TsDemuxerTest {
         assertEquals(Codec.UNKNOWN to TrackKind.DATA, tracks.getValue(0x10A).let { it.codec to it.kind })
     }
 
+    /** O que só um descodificador geral conhece diz se é imagem ou som; os dados (SCTE-35) e os formatos conhecidos, não. */
+    @Test
+    fun foreignFormatsSayWhatTheyAre() {
+        val c = demux(
+            pat(0x1000),
+            pmt(
+                0x1000, 0,
+                Es(0x10, 0x100),
+                Es(0xEA, 0x101),
+                Es(0x8A, 0x102),
+                Es(0x06, 0x103, byteArrayOf(0x05, 4) + "Opus".encodeToByteArray()),
+                Es(0x06, 0x104, byteArrayOf(0x7B, 1, 0)),
+                Es(0x86, 0x105),
+                Es(0x1B, 0x106),
+            ),
+        )
+        val foreign = c.tracks.single().associate { it.pid to it.foreign }
+        assertEquals(TrackKind.VIDEO, foreign.getValue(0x100))
+        assertEquals(TrackKind.VIDEO, foreign.getValue(0x101))
+        assertEquals(TrackKind.AUDIO, foreign.getValue(0x102))
+        assertEquals(TrackKind.AUDIO, foreign.getValue(0x103))
+        assertEquals(TrackKind.AUDIO, foreign.getValue(0x104))
+        assertEquals(null, foreign.getValue(0x105))
+        assertEquals(null, foreign.getValue(0x106))
+    }
+
     @Test
     fun videoAndAudioUnitsWithTimestamps() {
         val frame1 = bytes(5000, 1)

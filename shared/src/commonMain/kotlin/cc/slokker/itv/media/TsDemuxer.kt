@@ -23,7 +23,11 @@ data class TsTrack(
     val channels: Int = 0,
     /** Só no áudio vindo de um HLS: o NAME da faixa, para quando a língua não vem (ver [TsMuxer]). */
     val name: String? = null,
-)
+) {
+    /** Num [Codec.UNKNOWN] que um descodificador geral (FFmpeg) conhece: se é vídeo (VC-1, MPEG-4, AV1) ou som (DTS, Opus). */
+    var foreign: TrackKind? = null
+        internal set
+}
 
 /**
  * Uma unidade de uma faixa (um PES inteiro: uma imagem, um ou mais blocos de áudio, uma legenda). [pts] e [dts] no
@@ -487,6 +491,12 @@ class TsDemuxer(private val listener: TsListener) {
         var role = AudioRole.MAIN
         var channels = 0
         var name: String? = null
+        // 0x10 MPEG-4 parte 2, 0xEA VC-1, 0x8A DTS. Os 0x80–0x87 não: no DVB e no ATSC são outras coisas (o 0x86 é SCTE-35).
+        var foreign = when (type) {
+            0x10, 0xEA -> TrackKind.VIDEO
+            0x8A -> TrackKind.AUDIO
+            else -> null
+        }
         var codec = when (type) {
             0x1B -> Codec.H264
             0x24 -> Codec.HEVC
@@ -535,6 +545,8 @@ class TsDemuxer(private val listener: TsListener) {
                     channels = d[body].toInt() and 0xFF
                     if (length > 1) name = d.decodeToString(body + 1, body + length).takeIf { it.isNotBlank() }
                 }
+                // DVB: o descritor do DTS.
+                0x7B -> if (type == 0x06) foreign = TrackKind.AUDIO
                 0x59 -> if (type == 0x06) {
                     codec = Codec.DVB_SUBTITLE
                     if (length >= 3) language = text(d, body, 3)
@@ -555,6 +567,8 @@ class TsDemuxer(private val listener: TsListener) {
                     "ID3 " -> Codec.ID3
                     // As legendas WebVTT de um HLS que o motor passou a TS (ver WebVtt).
                     "WVTT" -> Codec.WEBVTT
+                    "VC-1", "AV01" -> codec.also { foreign = TrackKind.VIDEO }
+                    "DTS1", "DTS2", "DTS3", "Opus" -> codec.also { foreign = TrackKind.AUDIO }
                     else -> codec
                 }
             }
@@ -567,6 +581,7 @@ class TsDemuxer(private val listener: TsListener) {
             Codec.ID3, Codec.UNKNOWN -> TrackKind.DATA
         }
         return TsTrack(pid, type, codec, kind, language?.lowercase()?.takeIf { it.isNotBlank() && it.all { c -> c in 'a'..'z' } }, config, role, channels, name)
+            .also { if (codec == Codec.UNKNOWN) it.foreign = foreign }
     }
 
     private fun text(d: ByteArray, from: Int, n: Int): String = CharArray(n) { (d[from + it].toInt() and 0xFF).toChar() }.concatToString()

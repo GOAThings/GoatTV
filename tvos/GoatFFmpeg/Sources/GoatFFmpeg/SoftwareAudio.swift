@@ -10,7 +10,7 @@ import GoatCore
 /// blocos estragados e segue; ao leitor só chega PCM.
 ///
 /// Não é seguro entre threads: quem usa chama tudo da mesma fila.
-final class SoftwareAudio {
+public final class SoftwareAudio {
     private var codec: UnsafeMutablePointer<AVCodecContext>?
     private var packet: UnsafeMutablePointer<AVPacket>?
     private var frame: UnsafeMutablePointer<AVFrame>?
@@ -18,11 +18,20 @@ final class SoftwareAudio {
     private var output: AVAudioFormat?
     /// Blocos seguidos sem sair som nenhum.
     private var silent = 0
+    /// Onde acabou o último bloco.
+    private var next: CMTime?
     private static let maxSilent = 100
 
-    init() {
+    /// O som comprimido do MediaPipeline: o descodificador abre-se pelo formato dos blocos.
+    public init() {
         packet = av_packet_alloc()
         frame = av_frame_alloc()
+    }
+
+    /// Uma faixa que o FFmpeg separou (ver FFmpegInput).
+    public convenience init(stream: FFmpegStream) {
+        self.init()
+        open(stream.parameters.pointee.codec_id) { avcodec_parameters_to_context($0, stream.parameters) }
     }
 
     deinit {
@@ -32,27 +41,39 @@ final class SoftwareAudio {
     }
 
     /// O bloco comprimido [b] em PCM (vazio enquanto não sai nada); nil se este som também aqui não se descodifica.
-    func decode(_ b: CMSampleBuffer) -> [CMSampleBuffer]? {
+    public func decode(_ b: CMSampleBuffer) -> [CMSampleBuffer]? {
         guard let fd = CMSampleBufferGetFormatDescription(b) else { return [] }
         if source.map({ !CFEqual($0, fd) }) ?? true {
             source = fd
             silent = 0
             open(fd)
         }
-        guard let codec, let packet, let frame else { return nil }
+        guard codec != nil else { return nil }
         guard let block = CMSampleBufferGetDataBuffer(b) else { return [] }
-        let size = CMBlockBufferGetDataLength(block)
-        guard size > 0, av_new_packet(packet, Int32(size)) >= 0 else { return [] }
-        let copied = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: size, destination: packet.pointee.data)
-        let sent = copied == noErr ? avcodec_send_packet(codec, packet) : -1
+        var data = Data(count: CMBlockBufferGetDataLength(block))
+        let copied = data.withUnsafeMutableBytes { raw in
+            raw.baseAddress.map { CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: raw.count, destination: $0) } ?? -1
+        }
+        return copied == noErr ? decode(data, time: CMSampleBufferGetPresentationTimeStamp(b)) : []
+    }
+
+    /// O mesmo, com os bytes de um pacote e o tempo dele.
+    public func decode(_ data: Data, time start: CMTime) -> [CMSampleBuffer]? {
+        guard let codec, let packet, let frame else { return nil }
+        guard !data.isEmpty, av_new_packet(packet, Int32(data.count)) >= 0 else { return [] }
+        data.copyBytes(to: packet.pointee.data, count: data.count)
+        let sent = avcodec_send_packet(codec, packet)
         av_packet_unref(packet)
         var out: [CMSampleBuffer] = []
-        var time = CMSampleBufferGetPresentationTimeStamp(b)
+        // Os tempos de um contentor são arredondados: um bloco a menos de 40 ms do fim do anterior segue-o sem buraco.
+        var time = start
+        if let next, start.isValid, abs((start - next).seconds) < 0.04 { time = next }
         if sent >= 0 {
             while avcodec_receive_frame(codec, frame) >= 0 {
                 if let pcm = interleaved(frame), let s = AudioLeveling.sampleBuffer(pcm, time: time) {
                     out.append(s)
                     time = time + CMTime(value: CMTimeValue(pcm.frameLength), timescale: CMTimeScale(pcm.format.sampleRate))
+                    next = time
                 }
                 av_frame_unref(frame)
             }
@@ -62,24 +83,32 @@ final class SoftwareAudio {
     }
 
     /// Outra faixa ou um salto: o que estava no descodificador já não serve.
-    func reset() {
+    public func reset() {
         if let codec { avcodec_flush_buffers(codec) }
         silent = 0
+        next = nil
     }
 
     private func open(_ fd: CMFormatDescription) {
         avcodec_free_context(&codec)
-        guard let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(fd)?.pointee, let id = Self.codecId(asbd.mFormatID),
-              let decoder = avcodec_find_decoder(id), let ctx = avcodec_alloc_context3(decoder) else { return }
-        ctx.pointee.sample_rate = Int32(asbd.mSampleRate)
-        // A configuração do AAC (o AudioSpecificConfig); os outros dizem tudo em cada bloco.
-        var size = 0
-        if let cookie = CMAudioFormatDescriptionGetMagicCookie(fd, sizeOut: &size), size > 0,
-           let extra = av_mallocz(size + Int(AV_INPUT_BUFFER_PADDING_SIZE)) {
-            memcpy(extra, cookie, size)
-            ctx.pointee.extradata = extra.assumingMemoryBound(to: UInt8.self)
-            ctx.pointee.extradata_size = Int32(size)
+        guard let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(fd)?.pointee, let id = Self.codecId(asbd.mFormatID) else { return }
+        open(id) { ctx in
+            ctx.pointee.sample_rate = Int32(asbd.mSampleRate)
+            // A configuração do AAC (o AudioSpecificConfig); os outros dizem tudo em cada bloco.
+            var size = 0
+            if let cookie = CMAudioFormatDescriptionGetMagicCookie(fd, sizeOut: &size), size > 0,
+               let extra = av_mallocz(size + Int(AV_INPUT_BUFFER_PADDING_SIZE)) {
+                memcpy(extra, cookie, size)
+                ctx.pointee.extradata = extra.assumingMemoryBound(to: UInt8.self)
+                ctx.pointee.extradata_size = Int32(size)
+            }
         }
+    }
+
+    private func open(_ id: AVCodecID, setUp: (UnsafeMutablePointer<AVCodecContext>) -> Void) {
+        guard let decoder = avcodec_find_decoder(id), let ctx = avcodec_alloc_context3(decoder) else { return }
+        setUp(ctx)
+        ctx.pointee.pkt_timebase = AVRational(num: 1, den: 90_000)
         var c: UnsafeMutablePointer<AVCodecContext>? = ctx
         guard avcodec_open2(ctx, decoder, nil) >= 0 else {
             avcodec_free_context(&c)
@@ -116,23 +145,29 @@ final class SoftwareAudio {
         guard let output, let buffer = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: AVAudioFrameCount(samples)),
               let target = buffer.floatChannelData?[0] else { return nil }
         buffer.frameLength = AVAudioFrameCount(samples)
-        let format = f.format
-        let planar = format == AV_SAMPLE_FMT_FLTP.rawValue || format == AV_SAMPLE_FMT_S16P.rawValue
-        let float = format == AV_SAMPLE_FMT_FLTP.rawValue || format == AV_SAMPLE_FMT_FLT.rawValue
-        guard float || format == AV_SAMPLE_FMT_S16P.rawValue || format == AV_SAMPLE_FMT_S16.rawValue else { return nil }
-        for (to, from) in order.enumerated() {
-            guard let plane = planes[planar ? from : 0] else { return nil }
-            let start = planar ? 0 : from, step = planar ? 1 : inputs
-            if float {
-                plane.withMemoryRebound(to: Float.self, capacity: samples * step) { p in
-                    for i in 0..<samples { target[i * order.count + to] = p[start + i * step] }
-                }
-            } else {
-                plane.withMemoryRebound(to: Int16.self, capacity: samples * step) { p in
-                    for i in 0..<samples { target[i * order.count + to] = Float(p[start + i * step]) / 32_768 }
+        let format = AVSampleFormat(f.format)
+        let planar = av_sample_fmt_is_planar(format) != 0
+        let packed = av_get_packed_sample_fmt(format)
+        func copy<T>(_ type: T.Type, _ value: (T) -> Float) -> Bool {
+            for (to, from) in order.enumerated() {
+                guard let plane = planes[planar ? from : 0] else { return false }
+                let start = planar ? 0 : from, step = planar ? 1 : inputs
+                plane.withMemoryRebound(to: T.self, capacity: samples * step) { p in
+                    for i in 0..<samples { target[i * order.count + to] = value(p[start + i * step]) }
                 }
             }
+            return true
         }
+        let copied: Bool
+        switch packed {
+        case AV_SAMPLE_FMT_FLT: copied = copy(Float.self) { $0 }
+        case AV_SAMPLE_FMT_DBL: copied = copy(Double.self) { Float($0) }
+        case AV_SAMPLE_FMT_S16: copied = copy(Int16.self) { Float($0) / 32_768 }
+        case AV_SAMPLE_FMT_S32: copied = copy(Int32.self) { Float($0) / 2_147_483_648 }
+        case AV_SAMPLE_FMT_U8: copied = copy(UInt8.self) { (Float($0) - 128) / 128 }
+        default: copied = false
+        }
+        guard copied else { return nil }
         return buffer
     }
 }

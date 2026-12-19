@@ -1,6 +1,7 @@
 import AVFoundation
 import AVKit
 import GoatCore
+import GoatFFmpeg
 import UIKit
 import os
 
@@ -859,19 +860,19 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             pipeline.onAfd = { [weak self] pts, code in self?.afd(code, pts: pts) }
         }
         pipeline.onInterlacedVideo = { [weak self] b, bottomFirst, progressive in
-            self?.interlacedVideo(b, bottomFirst: bottomFirst, progressive: progressive)
+            if self?.ffmpeg == nil { self?.interlacedVideo(b, bottomFirst: bottomFirst, progressive: progressive) }
         }
         pipeline.onTracks = { [weak self] tracks in
-            guard let self else { return }
+            guard let self, self.ffmpeg == nil else { return }
             self.zapMark("tracks", tracks.map(\.codec).joined(separator: " ") + " (\(self.pipeline.replayedPackets) early packets replayed)")
             self.hasVideo = tracks.contains { $0.kind == .video }
             self.hasAudio = tracks.contains { $0.kind == .audio }
             self.onEvent?(.tracks(tracks))
         }
-        pipeline.onVideo = { [weak self] b in self?.compressedVideo(b) }
-        pipeline.onCodedVideo = { [weak self] v in self?.codedVideo(v) }
-        pipeline.onAudio = { [weak self] b in self?.audioSample(b) }
-        pipeline.onUnsupported = { [weak self] what in self?.fail("unsupported \(what)") }
+        pipeline.onVideo = { [weak self] b in if self?.ffmpeg == nil { self?.compressedVideo(b) } }
+        pipeline.onCodedVideo = { [weak self] v in if self?.ffmpeg == nil { self?.codedVideo(v) } }
+        pipeline.onAudio = { [weak self] b in if self?.ffmpeg == nil { self?.audioSample(b) } }
+        pipeline.onUnsupported = { [weak self] what in self?.openFFmpeg(what) }
         pipeline.onTextTracks = { [weak self] list in self?.onEvent?(.textTracks(list)) }
         pipeline.onVideoDetails = { [weak self] details in self?.onEvent?(.videoDetails(details)) }
         pipeline.onText = { [weak self] pts, text in
@@ -957,7 +958,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             self.queue.async {
                 guard !self.closed else { return }
                 self.zapMark("first byte")
-                self.pipeline.feed(data)
+                self.ingest(data)
             }
         }
         reader.onEnd = { [weak self] error in
@@ -969,9 +970,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
                     self.fail("\(error)")
                     return
                 }
-                self.pipeline.flush()
-                self.inputEnded = true
-                if self.startTime == nil { self.finish() }
+                self.endInput()
             }
         }
         hls = reader
@@ -1001,12 +1000,10 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             return
         }
         guard let data = try? file.read(upToCount: 256 * 1024), !data.isEmpty else {
-            pipeline.flush()
-            inputEnded = true
-            if startTime == nil { finish() }
+            endInput()
             return
         }
-        pipeline.feed(data)
+        ingest(data)
         queue.async { self.pumpFile() }
     }
 
@@ -1034,6 +1031,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
     /// Fecha já a ligação (o fornecedor pode só deixar uma de cada vez); o que ainda estiver na fila não chega ao leitor.
     func cancel() {
         stopped.withLock { $0 = true }
+        queue.async { self.ffmpeg?.stop() }
         urlSessionLock.withLock { $0?.invalidateAndCancel() }
         queue.async {
             self.cancelled = true
@@ -1041,7 +1039,10 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             self.heldTimer?.cancel()
             self.heldTimer = nil
             self.held = []
+            self.heldCoded = []
             self.parked = []
+            self.early = []
+            self.ffmpeg?.stop()
             try? self.file?.close()
             self.file = nil
             self.hls?.stop()
@@ -1059,6 +1060,9 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
     func selectAudio(_ pid: Int) {
         queue.async {
             self.pipeline.audioPid = pid
+            if let stream = self.ffmpegStreams.first(where: { $0.kind == .audio && $0.index == pid }) {
+                self.ffmpegAudio = (pid, SoftwareAudio(stream: stream))
+            }
             self.audio.flush()
             self.leveling?.reset()
             self.softwareAudio?.reset()
@@ -1102,7 +1106,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
         guard !closed else { return }
         noteBytes(data.count)
         zapMark("first byte")
-        pipeline.feed(data)
+        ingest(data)
     }
 
     /// O servidor passou a ligação para outro endereço: segue-se (como antes), e conta-se.
@@ -1114,13 +1118,11 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard !cancelled else { return }
-        pipeline.flush()
         if let error {
+            pipeline.flush()
             fail("network: \(error.localizedDescription)")
         } else {
-            // O fim conta quando o que está no leitor acabar de passar (ver [checkBuffer]).
-            inputEnded = true
-            if startTime == nil { finish() }
+            endInput()
         }
     }
 
@@ -1138,7 +1140,110 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
         watch?.cancel()
         urlSessionLock.withLock { $0?.invalidateAndCancel() }
         hls?.stop()
+        ffmpeg?.stop()
         onEvent?(.failed(why))
+    }
+
+    // MARK: O caminho geral (FFmpeg)
+
+    /// O FFmpeg a separar o stream, quando é um contentor ou um formato que o núcleo partilhado não lê (ver FFmpegInput).
+    private var ffmpeg: FFmpegInput?
+    private var ffmpegStreams: [FFmpegStream] = []
+    private var ffmpegVideo: FFmpegStream?
+    private var ffmpegAudio: (index: Int, decoder: SoftwareAudio)?
+    private var ffmpegSamples: Int64 = 0
+    /// O início do stream, até o canal estar a dar: se o FFmpeg tiver de o abrir, precisa dos cabeçalhos.
+    private var early: [Data] = []
+    private var earlyBytes = 0
+    private static let maxEarly = 8 << 20
+
+    /// O que chegou da rede ou do ficheiro.
+    private func ingest(_ data: Data) {
+        if let ffmpeg { return ffmpeg.feed(data) }
+        if earlyBytes >= 0 {
+            early.append(data)
+            earlyBytes += data.count
+            if earlyBytes > Self.maxEarly || startTime != nil && (!hasAudio || lastAudio.isValid) {
+                early = []
+                earlyBytes = -1
+            }
+        }
+        pipeline.feed(data)
+    }
+
+    /// O stream acabou de chegar. O fim conta quando o que está no leitor acabar de passar (ver [checkBuffer]).
+    private func endInput() {
+        if ffmpeg == nil { pipeline.flush() }
+        if let ffmpeg { return ffmpeg.finish() }
+        inputEnded = true
+        if startTime == nil { finish() }
+    }
+
+    /// O núcleo partilhado não toca este stream ([what]): abre-o o FFmpeg, com os mesmos bytes e a mesma ligação. Um
+    /// cifrado sem a chave não: saía só lixo.
+    private func openFFmpeg(_ what: String) {
+        guard !closed, ffmpeg == nil else { return }
+        guard !what.contains("encrypted"), !what.contains("DRM") else { return fail("unsupported \(what)") }
+        DebugLog.add("GoatCore: \(what), opening with FFmpeg")
+        let input = FFmpegInput(queue: queue)
+        let hold = self.hold
+        input.shouldWait = { hold.withLock { $0 } }
+        input.onStreams = { [weak self] in self?.ffmpegOpened($0, what) }
+        input.onPacket = { [weak self] in self?.ffmpegPacket($0) }
+        input.onEnd = { [weak self] why in
+            guard let self, !self.closed else { return }
+            if why != nil || self.startTime == nil { return self.fail("unsupported \(what) (\(why ?? "nothing to play"))") }
+            self.inputEnded = true
+        }
+        ffmpeg = input
+        for d in early { input.feed(d) }
+        early = []
+        input.start()
+    }
+
+    private func ffmpegOpened(_ streams: [FFmpegStream], _ what: String) {
+        guard !closed else { return }
+        ffmpegStreams = streams
+        ffmpegVideo = streams.first { $0.kind == .video }
+        let sound = streams.filter { $0.kind == .audio }
+        let chosen = sound.first { $0.index == pipeline.audioPid } ?? sound.first
+        ffmpegAudio = chosen.map { ($0.index, SoftwareAudio(stream: $0)) }
+        hasVideo = ffmpegVideo != nil
+        hasAudio = chosen != nil
+        DebugLog.add("GoatCore: FFmpeg found " + streams.map(\.codec).joined(separator: ", "))
+        if let video = ffmpegVideo {
+            let deinterlace = self.deinterlace
+            software = nil
+            softwareFailed = false
+            makeSoftware = { SoftwareVideo(deinterlace: deinterlace, stream: video) }
+        }
+        onEvent?(.tracks(streams.filter { $0.kind == .audio || $0.index == ffmpegVideo?.index }.map {
+            MediaTrack(index: $0.index, codec: $0.codec, kind: $0.kind == .video ? .video : .audio, language: $0.language,
+                       channels: $0.channels, sampleRate: $0.sampleRate)
+        }))
+    }
+
+    private func ffmpegPacket(_ p: FFmpegPacket) {
+        guard !closed else { return }
+        if let video = ffmpegVideo, p.stream == video.index {
+            ffmpegSamples += 1
+            if let format = video.hardwareFormat {
+                if let b = p.sample(format) { compressedVideo(b) }
+            } else {
+                codedVideo(CodedVideo(data: p.data, pts: p.pts, dts: p.dts, keyframe: p.keyframe))
+            }
+        } else if let sound = ffmpegAudio, p.stream == sound.index {
+            ffmpegSamples += 1
+            if audio.status == .failed {
+                recoveries += 1
+                guard recoveries <= 20 else { return fail("audio renderer: \(Self.describe(audio.error))") }
+                replaceAudioRenderer()
+            }
+            guard let decoded = sound.decoder.decode(p.data, time: CMTime(value: p.pts, timescale: 90_000)) else {
+                return fail("unsupported audio in FFmpeg")
+            }
+            for pcm in decoded { enqueueAudio(pcm) }
+        }
     }
 
     // MARK: Só o som
@@ -1181,6 +1286,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
         DebugLog.add(off ? "GoatCore: video off (sound only)" : "GoatCore: video on")
         // Em qualquer dos sentidos, o que a camada e os descodificadores tinham já não serve.
         held = []
+        heldCoded = []
         heldLast = .invalid
         heldTimer?.cancel()
         heldTimer = nil
@@ -1228,8 +1334,14 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
 
     private var closed: Bool { cancelled || stopped.withLock { $0 } }
 
-    /// O MPEG-2, descodificado aqui pelo FFmpeg (ver SoftwareVideo).
+    /// O vídeo descodificado aqui pelo FFmpeg (ver SoftwareVideo): o MPEG-2, o que só o FFmpeg separa (ver [openFFmpeg]) e
+    /// o que o descodificador da Apple recusou (ver [rescueVideo]).
     private var software: SoftwareVideo?
+    private lazy var makeSoftware: () -> SoftwareVideo? = { [deinterlace = self.deinterlace] in SoftwareVideo(deinterlace: deinterlace) }
+    /// As imagens comprimidas para ele, à espera da hora (as descodificadas ocupam muita memória, ver [held]).
+    private var heldCoded: [CodedVideo] = []
+    private static let softwareAhead = 0.6
+    private var releasing = false
     private var softwareFailed = false
 
     /// Definições → Desentrelaçar, para o MPEG-2 (o bwdif do SoftwareVideo) e o H.264 entrelaçado (InterlacedVideo).
@@ -1284,6 +1396,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
     /// O vídeo comprimido, direto para a camada. Se até aqui passava pela GPU (os ajustes voltaram ao 0), primeiro
     /// saem as imagens que lá estavam à espera.
     private func compressedVideo(_ b: CMSampleBuffer) {
+        if rescued { return rescuedVideo(b) }
         if videoOff { return park(.compressed(b)) }
         if processing {
             probeLock.withLock {
@@ -1300,6 +1413,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
 
     private func interlacedVideo(_ b: CMSampleBuffer, bottomFirst: Bool, progressive: Bool) {
         guard !closed else { return }
+        if rescued { return rescuedVideo(b) }
         if videoOff { return park(.interlaced(b, bottomFirst: bottomFirst, progressive: progressive)) }
         // Wait for their time (see [held]), with or without upscaling: a decoded 1080 frame is ~3 MB, and at 50 frames/s
         // 20 s ahead is ~3 GB, enough for tvOS to kill the app. The first frame (clock still stopped) doesn't wait.
@@ -1308,27 +1422,34 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             held.append((sample: b, bottomFirst: bottomFirst, progressive: progressive))
             let pts = CMSampleBufferGetPresentationTimeStamp(b)
             if pts.isValid, !heldLast.isValid || pts > heldLast { heldLast = pts }
-            if heldTimer == nil {
-                let t = DispatchSource.makeTimerSource(queue: queue)
-                t.schedule(deadline: .now() + 0.02, repeating: 0.02)
-                t.setEventHandler { [weak self] in self?.releaseHeld(all: false) }
-                t.resume()
-                heldTimer = t
-            }
+            startHeldTimer()
             releaseHeld(all: false)
             return
         }
         decodeOnGPU(b, bottomFirst: bottomFirst, progressive: progressive)
     }
 
+    private func startHeldTimer() {
+        guard heldTimer == nil else { return }
+        let t = DispatchSource.makeTimerSource(queue: queue)
+        t.schedule(deadline: .now() + 0.02, repeating: 0.02)
+        t.setEventHandler { [weak self] in self?.releaseHeld(all: false) }
+        t.resume()
+        heldTimer = t
+    }
+
     /// As imagens à espera cuja hora está a menos de [upscaleAhead] (ou todas, com [all]) vão para o [interlaced].
     private func releaseHeld(all: Bool) {
         guard !closed else {
             held = []
+            heldCoded = []
             heldTimer?.cancel()
             heldTimer = nil
             return
         }
+        guard !releasing else { return }
+        releasing = true
+        defer { releasing = false }
         let now = synchronizer.currentTime()
         while let first = held.first {
             let pts = CMSampleBufferGetPresentationTimeStamp(first.sample)
@@ -1336,7 +1457,13 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             held.removeFirst()
             decodeOnGPU(first.sample, bottomFirst: first.bottomFirst, progressive: first.progressive)
         }
-        if held.isEmpty { heldLast = .invalid }
+        while let first = heldCoded.first {
+            let pts = CMTime(value: first.pts, timescale: 90_000)
+            if !all, running, now.isValid, (pts - now).seconds > Self.softwareAhead { break }
+            heldCoded.removeFirst()
+            decodeInSoftware(first)
+        }
+        if held.isEmpty, heldCoded.isEmpty { heldLast = .invalid }
     }
 
     private func decodeOnGPU(_ b: CMSampleBuffer, bottomFirst: Bool, progressive: Bool) {
@@ -1374,15 +1501,80 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
     private func codedVideo(_ v: CodedVideo) {
         guard !closed, !softwareFailed else { return }
         if videoOff { return park(.coded(v)) }
+        heldCoded.append(v)
+        let pts = CMTime(value: v.pts, timescale: 90_000)
+        if !heldLast.isValid || pts > heldLast { heldLast = pts }
+        startHeldTimer()
+        releaseHeld(all: false)
+    }
+
+    private func decodeInSoftware(_ v: CodedVideo) {
+        guard !closed, !softwareFailed else { return }
         if software == nil {
-            software = SoftwareVideo(deinterlace: deinterlace)
+            software = makeSoftware()
             if software == nil {
                 softwareFailed = true
-                fail("unsupported video MPEG2_VIDEO")
+                fail("unsupported video \(ffmpegVideo?.codec ?? "")")
                 return
             }
         }
         for b in software?.decode(v) ?? [] { video(b) }
+    }
+
+    /// O descodificador da Apple recusou este vídeo: passou a ser descodificado pelo FFmpeg (ver [rescueVideo]).
+    private var rescued = false
+    private var rescueFormat: CMFormatDescription?
+    private var videoFailedMs: Int64 = -10_000
+    /// As imagens comprimidas que foram para a camada e ainda não se viram, desde a imagem-chave da que está no ecrã.
+    private var recentCompressed: [CMSampleBuffer] = []
+    private static let maxRescueLines = 1_088
+
+    /// A camada falhou com [b]. Da segunda vez em poucos segundos, o vídeo passa para o FFmpeg, sem voltar a ligar. Só até
+    /// 1080 linhas: o 4K em software não acompanhava. false = trata-se como uma interrupção.
+    private func rescueVideo(_ b: CMSampleBuffer) -> Bool {
+        guard !rescued, CMSampleBufferGetImageBuffer(b) == nil, let format = CMSampleBufferGetFormatDescription(b),
+              CMVideoFormatDescriptionGetDimensions(format).height <= Self.maxRescueLines else { return false }
+        // Uma interrupção do sistema (Picture in Picture, segundo plano) também dá a camada como falhada: não é do formato.
+        guard (display.error as NSError?)?.code != AVError.Code.operationInterrupted.rawValue else { return false }
+        let now = ProbeCounters.nowMs()
+        let again = now - videoFailedMs < 6_000
+        videoFailedMs = now
+        guard again else { return false }
+        DebugLog.add("GoatCore: the system decoder rejects this video (\(Self.describe(display.error))), decoding it in the app")
+        rescued = true
+        display.flush()
+        waitSync = false
+        recentVideo.removeAll()
+        let waiting = recentCompressed + [b]
+        recentCompressed = []
+        for w in waiting { rescuedVideo(w) }
+        return true
+    }
+
+    private func rescuedVideo(_ b: CMSampleBuffer) {
+        guard let format = CMSampleBufferGetFormatDescription(b), let block = CMSampleBufferGetDataBuffer(b) else { return }
+        if rescueFormat.map({ !CFEqual($0, format) }) ?? true {
+            rescueFormat = format
+            software = nil
+            makeSoftware = { [deinterlace = self.deinterlace] in SoftwareVideo(deinterlace: deinterlace, format: format) }
+        }
+        var data = Data(count: CMBlockBufferGetDataLength(block))
+        let copied = data.withUnsafeMutableBytes { raw in
+            raw.baseAddress.map { CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: raw.count, destination: $0) } ?? -1
+        }
+        func ticks(_ t: CMTime) -> Int64 { CMTimeConvertScale(t, timescale: 90_000, method: .roundTowardZero).value }
+        let pts = CMSampleBufferGetPresentationTimeStamp(b), dts = CMSampleBufferGetDecodeTimeStamp(b)
+        guard copied == noErr, pts.isValid else { return }
+        codedVideo(CodedVideo(data: data, pts: ticks(pts), dts: ticks(dts.isValid ? dts : pts), keyframe: Self.isSync(b)))
+    }
+
+    private func rememberCompressed(_ b: CMSampleBuffer) {
+        let now = synchronizer.currentTime()
+        if Self.isSync(b), now.isValid, let key = recentCompressed.lastIndex(where: {
+            Self.isSync($0) && CMSampleBufferGetPresentationTimeStamp($0) <= now
+        }), key > 0 { recentCompressed.removeFirst(key) }
+        recentCompressed.append(b)
+        if recentCompressed.count > Self.maxRecent { recentCompressed.removeFirst() }
     }
 
     /// O ecrã foi interrompido (a passagem do Picture in Picture para a app, ou ao contrário): esvazia-se e retoma na
@@ -1392,7 +1584,10 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
 
     private func video(_ b: CMSampleBuffer) {
         guard !closed else { return }
+        let compressed = CMSampleBufferGetImageBuffer(b) == nil
+        if compressed, rescued { return rescuedVideo(b) }
         if display.status == .failed || display.requiresFlushToResumeDecoding {
+            if display.status == .failed, rescueVideo(b) { return }
             recoveries += 1
             guard recoveries <= 20 else {
                 fail("video renderer: \(display.error?.localizedDescription ?? "?")")
@@ -1417,6 +1612,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             }
         }
         display.enqueue(b)
+        if compressed { rememberCompressed(b) }
         remember(b)
         let pts = CMSampleBufferGetPresentationTimeStamp(b)
         if cropper != nil { measureBars(b, pts: pts) }
@@ -1636,7 +1832,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
         }
         let shown = hasVideo ? reached(ahead) : -1
         let played = reached(lastAudio)
-        let samples = pipeline.samples
+        let samples = pipeline.samples + ffmpegSamples
         let concealing = pipeline.concealing
         let waiting = stalled
         // Sem vídeo de propósito (só o som, em segundo plano): para o FreezeWatch é como uma rádio.

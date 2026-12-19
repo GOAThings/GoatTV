@@ -76,6 +76,9 @@ final class InterlacedVideo {
     /// O que o VideoToolbox já deu (pode ser noutra thread), à espera de ir por ordem.
     private let decodedLock = NSLock()
     private var decoded: [(pts: CMTime, image: CVPixelBuffer)] = []
+    /// Imagens seguidas que deram erro.
+    private var failed = 0
+    private static let maxFailed = 50
     /// Descodificadas, pela ordem em que se mostram (com imagens B, a de descodificação é outra).
     private var pending: [(pts: CMTime, image: CVPixelBuffer)] = []
     /// Como foi captada cada imagem que entrou (pelo PTS, 90 kHz).
@@ -126,12 +129,24 @@ final class InterlacedVideo {
             }
         }
         guard let session else { return nil }
+        decodedLock.lock()
+        let hopeless = failed >= Self.maxFailed
+        decodedLock.unlock()
+        // Aceitou o formato mas não descodifica nenhuma imagem: quem usa segue por outro caminho.
+        if hopeless { return nil }
         let pts = CMSampleBufferGetPresentationTimeStamp(sample)
         if pts.isValid { scans[Self.ticks(pts)] = (bottomFirst, progressive) }
         let status = VTDecompressionSessionDecodeFrame(session, sampleBuffer: sample, flags: [._EnableTemporalProcessing],
                                                        infoFlagsOut: nil) { [weak self] result, _, image, time, _ in
-            guard result == noErr, let image, time.isValid, let self else { return }
+            guard let self else { return }
+            guard result == noErr, let image, time.isValid else {
+                self.decodedLock.lock()
+                if result != noErr { self.failed += 1 }
+                self.decodedLock.unlock()
+                return
+            }
             self.decodedLock.lock()
+            self.failed = 0
             self.decoded.append((time, image))
             self.decodedLock.unlock()
         }

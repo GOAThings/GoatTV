@@ -53,12 +53,20 @@ class StreamDemuxer(private val listener: TsListener) {
         }
     }
 
-    /** Matroska/WebM (o EBML) ou FLV: contentores que outro motor lê. */
+    /** Matroska/WebM (o EBML), FLV, Ogg, FLAC, AVI/WAV, ASF ou MPEG-PS: contentores que outro motor lê. */
     private fun otherContainer(d: ByteArray): String? = when {
         d.size >= 4 && d[0] == 0x1A.toByte() && d[1] == 0x45.toByte() && d[2] == 0xDF.toByte() && d[3] == 0xA3.toByte() -> "Matroska/WebM"
         d.size >= 4 && d[0] == 0x46.toByte() && d[1] == 0x4C.toByte() && d[2] == 0x56.toByte() && d[3] == 0x01.toByte() -> "FLV"
+        starts(d, 0x4F, 0x67, 0x67, 0x53) -> "Ogg"
+        starts(d, 0x66, 0x4C, 0x61, 0x43) -> "FLAC"
+        starts(d, 0x52, 0x49, 0x46, 0x46) -> "RIFF (AVI/WAV)"
+        starts(d, 0x30, 0x26, 0xB2, 0x75) -> "ASF"
+        starts(d, 0x00, 0x00, 0x01, 0xBA) && !hasTsSync(d) -> "MPEG-PS"
         else -> null
     }
+
+    private fun starts(d: ByteArray, vararg magic: Int): Boolean =
+        d.size >= magic.size && magic.indices.all { d[it] == magic[it].toByte() }
 
     /** Há quatro 0x47 seguidos à distância de um pacote, a começar algures no primeiro: é um TS. */
     private fun hasTsSync(d: ByteArray): Boolean {

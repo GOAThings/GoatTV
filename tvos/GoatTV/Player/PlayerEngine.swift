@@ -838,6 +838,12 @@ final class PlayerEngine: NSObject {
             // Uma recusa de "ocupado" (403, 503…) já foi tentada uns 3 s pelo gravador (ver OpenRetry): é este formato
             // que o fornecedor recusa neste canal. Passa-se ao outro, mas sem o aprender para a conta (FormatFallback).
             if OpenRetry.isRefusal(status) { DebugLog.add("Player: refused (HTTP \(status.map(String.init) ?? "-")), trying the next form") }
+            if backend == .goatcore, attempts[index + 1].backend != .goatcore {
+                // O motor próprio não o tocou: fica no diário o porquê, para o relatório dizer que formato falta.
+                let why = goatCorePlayback?.failure ?? (noAnswer ? "no answer" : "?")
+                DebugLog.add("Player: GoatCore could not play it (\(why)), trying \(attempts[index + 1].backend)")
+                if why.hasPrefix("unsupported") { journal("Fallback", "\(attempts[index + 1].backend): \(why)") }
+            }
             _ = fallback.next(after: status, count: attempts.count)
             open()
         case .failover:
