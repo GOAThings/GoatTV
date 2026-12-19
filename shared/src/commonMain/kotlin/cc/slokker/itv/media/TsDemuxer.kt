@@ -491,10 +491,11 @@ class TsDemuxer(private val listener: TsListener) {
         var role = AudioRole.MAIN
         var channels = 0
         var name: String? = null
-        // 0x10 MPEG-4 parte 2, 0xEA VC-1, 0x8A DTS. Os 0x80–0x87 não: no DVB e no ATSC são outras coisas (o 0x86 é SCTE-35).
+        // 0x10 MPEG-4 parte 2, 0xEA VC-1, 0x82 e 0x8A DTS (o 0x82 é o do Blu-ray e do ffmpeg). Os outros
+        // 0x80–0x87 não: no DVB e no ATSC são outras coisas (o 0x86 é SCTE-35).
         var foreign = when (type) {
             0x10, 0xEA -> TrackKind.VIDEO
-            0x8A -> TrackKind.AUDIO
+            0x82, 0x8A -> TrackKind.AUDIO
             else -> null
         }
         var codec = when (type) {

@@ -179,6 +179,7 @@ class TsDemuxerTest {
                 Es(0x06, 0x104, byteArrayOf(0x7B, 1, 0)),
                 Es(0x86, 0x105),
                 Es(0x1B, 0x106),
+                Es(0x82, 0x107),
             ),
         )
         val foreign = c.tracks.single().associate { it.pid to it.foreign }
@@ -189,6 +190,7 @@ class TsDemuxerTest {
         assertEquals(TrackKind.AUDIO, foreign.getValue(0x104))
         assertEquals(null, foreign.getValue(0x105))
         assertEquals(null, foreign.getValue(0x106))
+        assertEquals(TrackKind.AUDIO, foreign.getValue(0x107))
     }
 
     @Test

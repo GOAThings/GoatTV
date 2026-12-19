@@ -1519,6 +1519,10 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             }
         }
         for b in software?.decode(v) ?? [] { video(b) }
+        if software?.broken == true {
+            softwareFailed = true
+            fail("unsupported video \(ffmpegVideo?.codec ?? "") (filter)")
+        }
     }
 
     /// O descodificador da Apple recusou este vídeo: passou a ser descodificado pelo FFmpeg (ver [rescueVideo]).

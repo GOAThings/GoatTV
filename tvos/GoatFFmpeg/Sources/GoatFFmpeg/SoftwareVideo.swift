@@ -23,6 +23,8 @@ public final class SoftwareVideo {
     private var sink: UnsafeMutablePointer<AVFilterContext>?
     /// O que o filtro espera (tamanho, formato dos pixels, proporção): outro, e ele refaz-se.
     private var graphKey: [Int32] = []
+    /// A cadeia de filtros não se fez: não sai imagem nenhuma.
+    public private(set) var broken = false
     private var format: CMVideoFormatDescription?
     private var formatKey: [Int32] = []
     /// Definições → Desentrelaçar ("yadif2x", "yadif" ou "off", como no Android).
@@ -120,7 +122,7 @@ public final class SoftwareVideo {
             sink = nil
             avfilter_graph_free(&graph)
             graphKey = key
-            guard buildGraph(f) else { return }
+            broken = !buildGraph(f)
         }
         guard let source, let sink, let filtered else { return }
         if frame.pointee.pts == Int64.min { frame.pointee.pts = frame.pointee.best_effort_timestamp }
@@ -167,7 +169,8 @@ public final class SoftwareVideo {
         case "yadif": bwdif = "bwdif=mode=send_frame:parity=auto:deint=interlaced,"
         default: bwdif = "bwdif=mode=send_field:parity=auto:deint=interlaced,"
         }
-        let chain = bwdif + "scale=w='trunc(iw*sar/2)*2':h=ih,setsar=1,format=" + (Self.deep(f.format) ? "p010le" : "nv12")
+        // Só filtros que o FFmpegBuild traz (o setsar não vem: com ele, a cadeia não se fazia e não saía imagem nenhuma).
+        let chain = bwdif + "scale=w='trunc(iw*sar/2)*2':h=ih,format=" + (Self.deep(f.format) ? "p010le" : "nv12")
         guard avfilter_graph_parse_ptr(g, chain, &inputs, &outputs, nil) >= 0, avfilter_graph_config(g, nil) >= 0 else {
             avfilter_graph_free(&graph)
             return false
