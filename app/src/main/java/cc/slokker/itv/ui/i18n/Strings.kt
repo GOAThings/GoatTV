@@ -1340,6 +1340,7 @@ class Strings(context: Context) {
             "en" to "English", "es" to "Español", "pt-PT" to "Português (PT)", "pt-BR" to "Português (BR)",
             "fr" to "Français", "de" to "Deutsch", "it" to "Italiano", "ru" to "Русский", "tr" to "Türkçe",
             "id" to "Indonesia", "hi" to "हिन्दी", "ar" to "العربية", "zh-CN" to "简体中文", "ja" to "日本語", "ko" to "한국어",
+            "pl" to "Polski", "nl" to "Nederlands", "ro" to "Română", "uk" to "Українська", "el" to "Ελληνικά", "sv" to "Svenska",
         )
 
         /** "auto" ou um código de [LANGUAGES]; o antigo "pt" passa a pt-PT e o resto desconhecido a "auto". */
