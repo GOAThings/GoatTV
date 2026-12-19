@@ -2557,7 +2557,8 @@ final class AppModel {
         uname(&machine)
         let model = withUnsafeBytes(of: machine.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
         let device = "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion) · \(model)"
-        let header = "GoatTV \(appVersion) · \(device)\n" +
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+        let header = "GoatTV \(appVersion) (\(build)) · \(device)\n" +
             "Account: \(hasAccount ? "yes" : "no") · playlists: \(playlists.isEmpty ? "none" : playlists.map(\.type.rawValue).joined(separator: ", "))"
         var addresses: [String] = playlists.flatMap { [$0.server, $0.url, $0.epgUrl].compactMap { $0 } }
         if let guide = content?.guideUrl { addresses.append(guide) }

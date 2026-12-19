@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreMedia
 import Foundation
 import VideoToolbox
@@ -148,6 +149,20 @@ extension CoreTests {
         try expect(r.audio.count, 63)
         let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(CMSampleBufferGetFormatDescription(r.audio[0])!)!.pointee
         try expect(asbd.mFormatID, kAudioFormatEnhancedAC3)
+    }
+
+    /// O som que a app já descodificou (quando o leitor da Apple não o toca) também se nivela: sai com as mesmas amostras
+    /// e o mesmo tempo.
+    static func goatCoreLevelsDecodedAudio() throws {
+        let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 2, interleaved: true)!
+        let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 1024)!
+        pcm.frameLength = 1024
+        for i in 0..<2048 { pcm.floatChannelData![0][i] = 0.1 }
+        let time = CMTime(value: 4_800, timescale: 48_000)
+        let sample = AudioLeveling.sampleBuffer(pcm, time: time)!
+        let out = AudioLeveling(mode: "level", channel: "test", passthrough: false)!.process(sample)
+        try expect(out.map(CMSampleBufferGetNumSamples), 1024)
+        try expect(out.map(CMSampleBufferGetPresentationTimeStamp), time)
     }
 
     /// Com quem descodifique o MPEG-2 (a app, pelo FFmpeg), ele sai comprimido: a começar numa imagem-chave com o

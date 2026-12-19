@@ -423,6 +423,9 @@ final class GoatCorePlayback: NSObject {
             guard !reportedPlaying else { return }
             reportedPlaying = true
             onEvent?(.playing)
+        case .audioRenderer(let fresh):
+            audioRenderer = fresh
+            fresh.isMuted = muted
         case .httpStatus(let code):
             httpStatus = code
         case .origin(let pts):
@@ -723,6 +726,8 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
         /// Cortar as barras pretas: a parte do quadro com imagem a partir deste tempo.
         case crop(CMTime, VideoCrop)
         case httpStatus(Int)
+        /// O leitor de som falhou e há outro no lugar dele.
+        case audioRenderer(AVSampleBufferAudioRenderer)
         case failed(String)
         case ended
     }
@@ -753,7 +758,8 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
     var audioDelay: CMTime = .zero
 
     private let display: AVSampleBufferDisplayLayer
-    private let audio: AVSampleBufferAudioRenderer
+    /// Só na fila (ver [replaceAudioRenderer]).
+    private var audio: AVSampleBufferAudioRenderer
     private let synchronizer: AVSampleBufferRenderSynchronizer
     private let queue = DispatchQueue(label: "cc.slokker.goattv.goatcore", qos: .userInteractive)
     private let pipeline = MediaPipeline()
@@ -1055,6 +1061,8 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             self.pipeline.audioPid = pid
             self.audio.flush()
             self.leveling?.reset()
+            self.softwareAudio?.reset()
+            self.recentAudio = []
             self.lastAudio = .invalid
         }
     }
@@ -1462,19 +1470,101 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
         return (first[kCMSampleAttachmentKey_NotSync] as? Bool) != true
     }
 
+    /// Quando chegou o primeiro som desta abertura, e quando o leitor de som falhou pela última vez.
+    private var firstAudioMs: Int64 = -1
+    private var audioFailedMs: Int64 = -10_000
+    /// O som descodificado pela app, depois de o leitor da Apple não o tocar (ver [recoverAudio]).
+    private var softwareAudio: SoftwareAudio?
+    /// Os blocos comprimidos que ainda não se ouviram: se o leitor falhar, voltam a dar-se ao novo.
+    private var recentAudio: [CMSampleBuffer] = []
+
+    /// O erro com o domínio e o código (o texto da Apple não diz nada), e o que está por baixo dele.
+    private static func describe(_ error: Error?) -> String {
+        guard let e = error as NSError? else { return "no error" }
+        let under = (e.userInfo[NSUnderlyingErrorKey] as? NSError).map { " (\($0.domain) \($0.code))" } ?? ""
+        return "\(e.domain) \(e.code)\(under)"
+    }
+
+    /// O formato de um bloco de som: "aac  48000 Hz 2 ch".
+    private static func describe(_ b: CMSampleBuffer) -> String {
+        guard let f = CMSampleBufferGetFormatDescription(b),
+              let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(f)?.pointee else { return "unknown audio" }
+        let id = asbd.mFormatID
+        let code = String([24, 16, 8, 0].map { Character(UnicodeScalar(UInt8((id >> UInt32($0)) & 0xff))) })
+        return "\(code) \(Int(asbd.mSampleRate)) Hz \(asbd.mChannelsPerFrame) ch"
+    }
+
     private func audioSample(_ b: CMSampleBuffer) {
-        guard !closed else { return }
-        if audio.status == .failed {
-            // Interrompido (a passagem do PiP, uma chamada): esvazia-se e continua; muitas vezes seguidas, é avaria.
-            recoveries += 1
-            guard recoveries <= 20 else {
-                fail("audio renderer: \(audio.error?.localizedDescription ?? "?")")
-                return
+        guard !closed, !cancelled else { return }
+        if firstAudioMs < 0 { firstAudioMs = ProbeCounters.nowMs() }
+        if audio.status == .failed, !recoverAudio(b) { return }
+        if softwareAudio == nil {
+            let now = synchronizer.currentTime()
+            if startTime != nil, let next = recentAudio.firstIndex(where: { CMSampleBufferGetPresentationTimeStamp($0) >= now }) {
+                recentAudio.removeFirst(next)
             }
-            DebugLog.add("GoatCore: audio renderer interrupted, resuming")
+            recentAudio.append(b)
+            if recentAudio.count > Self.maxRecent { recentAudio.removeFirst() }
+        }
+        playAudio(b)
+    }
+
+    /// O leitor de som falhou. Uma vez, é uma interrupção (a passagem do PiP, uma chamada): esvazia-se e continua. Outra
+    /// logo a seguir, é este som que ele não toca: um leitor novo, e o som passa a ser descodificado pela app, sem voltar
+    /// a ligar nem mexer na imagem. false = desistiu.
+    private func recoverAudio(_ b: CMSampleBuffer) -> Bool {
+        let now = ProbeCounters.nowMs()
+        let again = now - audioFailedMs < 1_000
+        audioFailedMs = now
+        recoveries += 1
+        if !again { DebugLog.add("GoatCore: audio renderer failed: \(Self.describe(audio.error)); \(Self.describe(b))") }
+        guard recoveries <= 20 else {
+            // Logo a abrir, voltar a ligar dava o mesmo: passa ao motor seguinte (ver PlayerEngine.goatCoreEvent).
+            let start = now - firstAudioMs < 10_000
+            fail("\(start ? "unsupported " : "")audio renderer: \(audio.error?.localizedDescription ?? "?")")
+            return false
+        }
+        if softwareAudio != nil {
+            replaceAudioRenderer()
+            leveling?.reset()
+        } else if again {
+            DebugLog.add("GoatCore: decoding the audio in the app")
+            softwareAudio = SoftwareAudio()
+            replaceAudioRenderer()
+            leveling?.reset()
+            let waiting = recentAudio
+            recentAudio = []
+            for old in waiting { playAudio(old) }
+        } else {
             audio.flush()
             leveling?.reset()
         }
+        return !cancelled
+    }
+
+    /// Um leitor de som novo no mesmo relógio: um que falhou pode não voltar a tocar, mesmo esvaziado.
+    private func replaceAudioRenderer() {
+        let fresh = AVSampleBufferAudioRenderer()
+        fresh.isMuted = audio.isMuted
+        synchronizer.removeRenderer(audio, at: synchronizer.currentTime(), completionHandler: nil)
+        synchronizer.addRenderer(fresh)
+        audio = fresh
+        onEvent?(.audioRenderer(fresh))
+    }
+
+    private func playAudio(_ b: CMSampleBuffer) {
+        guard let softwareAudio else {
+            enqueueAudio(b)
+            return
+        }
+        guard let decoded = softwareAudio.decode(b) else {
+            fail("unsupported audio \(Self.describe(b))")
+            return
+        }
+        for pcm in decoded { enqueueAudio(pcm) }
+    }
+
+    private func enqueueAudio(_ b: CMSampleBuffer) {
         var b = b
         if let leveling {
             // Nivelado (já em PCM); nil enquanto o descodificador ainda não deu som.

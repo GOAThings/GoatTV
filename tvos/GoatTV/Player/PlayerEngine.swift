@@ -1077,11 +1077,19 @@ final class PlayerEngine: NSObject {
         if let lastHTTPStatus { return lastHTTPStatus }
         switch backend {
         case .apple: return appleHTTPStatus
-        case .goatcore: return goatCorePlayback?.httpStatus
+        case .goatcore: return goatCoreHTTPStatus
         case .vlc:
             guard let status = timeshift.httpStatus, !(200..<300).contains(status) else { return nil }
             return status
         }
+    }
+
+    /// O do GoatCore. Pelo anel, um 502 é só o servidor local a dizer que a ligação falhou: o código do fornecedor (um
+    /// 404, um 407…) está no gravador. Sem isto, um canal recusado contava como o fornecedor todo em baixo.
+    private var goatCoreHTTPStatus: Int? {
+        let own = goatCorePlayback?.httpStatus
+        guard own == 502, let real = timeshift.httpStatus, !(200..<300).contains(real) else { return own }
+        return real
     }
 
     /// O código HTTP do último erro do leitor da Apple.
@@ -1490,10 +1498,19 @@ final class PlayerEngine: NSObject {
         case .failed, .ended:
             // Pelo anel pode ser só o fim de uma ligação (há outra a seguir): continua no sítio certo.
             if continueRing() { return }
-            lastHTTPStatus = goatCorePlayback?.httpStatus
+            lastHTTPStatus = goatCoreHTTPStatus
             if let why = goatCorePlayback?.failure, why.contains("DRM:") { drmFailure = why }
             DebugLog.add("Player: GoatCore \(event == .ended ? "ended" : "failed") (HTTP \(lastHTTPStatus.map(String.init) ?? "-"))")
-            if state == .playing { fail() } else { next() }
+            if state == .playing, goatCorePlayback?.failure?.hasPrefix("unsupported") == true, index + 1 < attempts.count {
+                // Começou a dar, mas há nele um som ou uma imagem que este motor não toca: voltar a ligar dava o mesmo.
+                // Passa ao seguinte, como se não tivesse chegado a abrir.
+                state = .opening
+                afterFailure(started: false)
+            } else if state == .playing {
+                fail()
+            } else {
+                next()
+            }
         }
     }
 

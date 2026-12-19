@@ -56,6 +56,14 @@ public final class AudioLeveling {
         guard let fd = CMSampleBufferGetFormatDescription(b) else { return b }
         if source.map({ !CFEqual($0, fd) }) ?? true { setUp(fd) }
         guard let converter, let input, let output, let leveler else { return b }
+        if input.streamDescription.pointee.mFormatID == kAudioFormatLinearPCM {
+            // Já descodificado (o som que a app descodifica): só falta nivelar.
+            let frames = CMSampleBufferGetNumSamples(b)
+            guard frames > 0, let pcm = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: AVAudioFrameCount(frames)) else { return nil }
+            pcm.frameLength = AVAudioFrameCount(frames)
+            guard CMSampleBufferCopyPCMDataIntoAudioBufferList(b, at: 0, frameCount: Int32(frames), into: pcm.mutableAudioBufferList) == noErr else { return nil }
+            return levelled(pcm, output: output, leveler: leveler, time: CMSampleBufferGetPresentationTimeStamp(b))
+        }
         // Um pacote por bloco (é assim que o MediaPipeline os faz).
         guard CMSampleBufferGetNumSamples(b) == 1, let block = CMSampleBufferGetDataBuffer(b) else { return nil }
         let size = CMBlockBufferGetDataLength(block)
@@ -84,6 +92,10 @@ public final class AudioLeveling {
             converter.reset()
             return nil
         }
+        return levelled(pcm, output: output, leveler: leveler, time: CMSampleBufferGetPresentationTimeStamp(b))
+    }
+
+    private func levelled(_ pcm: AVAudioPCMBuffer, output: AVAudioFormat, leveler: AppleAudioLeveler, time: CMTime) -> CMSampleBuffer? {
         guard pcm.frameLength > 0, let samples = pcm.floatChannelData?[0] else { return nil }
         // As vozes e o nivelamento, no próprio PCM (intercalado: um só bloco de floats).
         let bytes = Int(pcm.frameLength) * Int(output.streamDescription.pointee.mBytesPerFrame)
@@ -91,7 +103,6 @@ public final class AudioLeveling {
         scratch.replaceBytes(in: NSRange(location: 0, length: bytes), withBytes: samples)
         leveler.process(data: scratch)
         var result = pcm
-        var format = output
         if let mixed {
             // Misturado para estéreo: o resultado está no início do bloco, com 2 canais.
             guard let stereo = AVAudioPCMBuffer(pcmFormat: mixed, frameCapacity: pcm.frameLength),
@@ -99,19 +110,23 @@ public final class AudioLeveling {
             stereo.frameLength = pcm.frameLength
             memcpy(target, scratch.mutableBytes, Int(pcm.frameLength) * Int(mixed.streamDescription.pointee.mBytesPerFrame))
             result = stereo
-            format = mixed
         } else {
             memcpy(samples, scratch.mutableBytes, bytes)
         }
+        return Self.sampleBuffer(result, time: time)
+    }
+
+    /// O PCM num CMSampleBuffer, para o AVSampleBufferAudioRenderer.
+    public static func sampleBuffer(_ pcm: AVAudioPCMBuffer, time: CMTime) -> CMSampleBuffer? {
         var out: CMSampleBuffer?
         guard CMAudioSampleBufferCreateWithPacketDescriptions(
             allocator: kCFAllocatorDefault, dataBuffer: nil, dataReady: false, makeDataReadyCallback: nil, refcon: nil,
-            formatDescription: format.formatDescription, sampleCount: CMItemCount(result.frameLength),
-            presentationTimeStamp: CMSampleBufferGetPresentationTimeStamp(b), packetDescriptions: nil, sampleBufferOut: &out
+            formatDescription: pcm.format.formatDescription, sampleCount: CMItemCount(pcm.frameLength),
+            presentationTimeStamp: time, packetDescriptions: nil, sampleBufferOut: &out
         ) == noErr, let out else { return nil }
         guard CMSampleBufferSetDataBufferFromAudioBufferList(out, blockBufferAllocator: kCFAllocatorDefault,
                                                              blockBufferMemoryAllocator: kCFAllocatorDefault, flags: 0,
-                                                             bufferList: result.audioBufferList) == noErr else { return nil }
+                                                             bufferList: pcm.audioBufferList) == noErr else { return nil }
         _ = CMSampleBufferSetDataReady(out)
         return out
     }
@@ -177,7 +192,7 @@ public final class AudioLeveling {
     /// partilhado espera: 3 = L R C; 5 = L R C Ls Rs; 6 = L R C LFE Ls Rs; 8 = L R C LFE Ls Rs Rls Rrs. O conversor
     /// reordena o que o descodificador dá (o AAC dá C L R Ls Rs LFE, o AC-3 L C R Ls Rs LFE) para ela. Com 4 ou 7
     /// canais não se sabe quais são: nil.
-    private static func layout(channels: Int) -> AVAudioChannelLayout? {
+    public static func layout(channels: Int) -> AVAudioChannelLayout? {
         switch channels {
         case 3: return AVAudioChannelLayout(layoutTag: kAudioChannelLayoutTag_MPEG_3_0_A)
         case 5: return AVAudioChannelLayout(layoutTag: kAudioChannelLayoutTag_MPEG_5_0_A)

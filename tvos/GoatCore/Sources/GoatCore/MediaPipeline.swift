@@ -656,7 +656,12 @@ public final class MediaPipeline {
         default:
             return nil
         }
-        let cookie = AppleMedia.shared.data(bytes: f.config) as Data
+        var cookie = AppleMedia.shared.data(bytes: f.config) as Data
+        // O ADTS com 0 canais (vêm descritos dentro dos blocos): a configuração dizia 0 e o formato 2, e o descodificador
+        // pode recusar a contradição. Ficam os do formato.
+        if f.codec.name == "AAC_ADTS", cookie.count == 2, cookie[1] & 0x78 == 0, (1...6).contains(f.channels) {
+            cookie[1] |= UInt8(f.channels) << 3
+        }
         var format: CMAudioFormatDescription?
         let status = cookie.withUnsafeBytes { raw in
             CMAudioFormatDescriptionCreate(allocator: nil, asbd: &asbd, layoutSize: 0, layout: nil,
