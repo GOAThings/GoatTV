@@ -30,6 +30,17 @@ class RecordingPlanTest {
         RecordingPlan.decide(r, w, now, watching, busy, answer)
 
     @Test
+    fun alarmAllowanceChangesEligibilityWithoutExpiringTheWindowEarly() {
+        val allowance = RecordingPlan.ALARM_SLACK_MS
+        val short = RecordingPlan.Window(start, start + 10_000)
+        fun at(now: Long) = RecordingPlan.decide(rec(), short, now, null, emptyList(), null, allowance)
+        assertEquals(Decision.Wait, at(short.fromMs - allowance - 1))
+        assertEquals(Decision.Start, at(short.fromMs - allowance))
+        assertEquals(Decision.Start, at(short.toMs - 1))
+        assertEquals(Decision.Expired, at(short.toMs))
+    }
+
+    @Test
     fun margens() {
         assertEquals(start - 2 * min, w.fromMs)
         assertEquals(start + 35 * min, w.toMs)

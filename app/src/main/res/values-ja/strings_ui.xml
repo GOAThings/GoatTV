@@ -65,7 +65,7 @@
     <string name="second_pick_playlist">プレイリストを選択</string>
     <string name="second_pick_group">グループを選択</string>
     <string name="second_pick_channel">チャンネルを選択</string>
-    <string name="second_one_connection">接続は1つだけで、すでに使用中です</string>
+    <string name="second_one_connection">接続数の上限に達しました</string>
     <string name="second_needs_other">2つのチャンネルを見るには、別のプレイリスト（または2接続以上のプラン）が必要です。</string>
     <string name="current_playlist">現在のプレイリスト</string>
     <string name="swap_channels">入れ替え</string>

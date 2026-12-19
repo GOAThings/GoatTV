@@ -65,7 +65,7 @@
     <string name="second_pick_playlist">Choisissez une playlist</string>
     <string name="second_pick_group">Choisissez un groupe</string>
     <string name="second_pick_channel">Choisissez une chaîne</string>
-    <string name="second_one_connection">Une seule connexion, déjà utilisée</string>
+    <string name="second_one_connection">Limite de connexions atteinte</string>
     <string name="second_needs_other">Pour regarder deux chaînes, il faut une autre playlist (ou un abonnement avec 2 connexions ou plus).</string>
     <string name="current_playlist">Playlist actuelle</string>
     <string name="swap_channels">Inverser</string>

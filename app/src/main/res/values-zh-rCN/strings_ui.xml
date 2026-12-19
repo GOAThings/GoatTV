@@ -65,7 +65,7 @@
     <string name="second_pick_playlist">选择播放列表</string>
     <string name="second_pick_group">选择分组</string>
     <string name="second_pick_channel">选择频道</string>
-    <string name="second_one_connection">只有 1 个连接，且已在使用中</string>
+    <string name="second_one_connection">已达到连接数上限</string>
     <string name="second_needs_other">要同时观看两个频道，需要另一个播放列表（或支持 2 个以上连接的套餐）。</string>
     <string name="current_playlist">当前播放列表</string>
     <string name="swap_channels">交换</string>

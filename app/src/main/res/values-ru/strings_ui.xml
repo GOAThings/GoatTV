@@ -65,7 +65,7 @@
     <string name="second_pick_playlist">Выберите плейлист</string>
     <string name="second_pick_group">Выберите группу</string>
     <string name="second_pick_channel">Выберите канал</string>
-    <string name="second_one_connection">Только 1 подключение, и оно уже занято</string>
+    <string name="second_one_connection">Достигнут лимит подключений</string>
     <string name="second_needs_other">Чтобы смотреть два канала, нужен другой плейлист (или тариф с 2+ подключениями).</string>
     <string name="current_playlist">Текущий плейлист</string>
     <string name="swap_channels">Поменять местами</string>

@@ -65,7 +65,7 @@
     <string name="second_pick_playlist">Playlist auswählen</string>
     <string name="second_pick_group">Gruppe auswählen</string>
     <string name="second_pick_channel">Sender auswählen</string>
-    <string name="second_one_connection">Nur 1 Verbindung, bereits in Gebrauch</string>
+    <string name="second_one_connection">Verbindungslimit erreicht</string>
     <string name="second_needs_other">Für zwei Sender brauchst du eine weitere Playlist (oder ein Abo mit 2 oder mehr Verbindungen).</string>
     <string name="current_playlist">Aktuelle Playlist</string>
     <string name="swap_channels">Tauschen</string>
