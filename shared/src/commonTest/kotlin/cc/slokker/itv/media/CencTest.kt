@@ -160,6 +160,47 @@ class CencTest {
     }
 
     @Test
+    fun censPatternInOneCounter() {
+        val clear = picture(400, 3)
+        val iv = hex("1111111111111111")
+        val st = Aes.CtrState(iv + ByteArray(8))
+        val e = clear.copyOf()
+        // 1 bloco cifrado, 9 em claro; o contador só anda nos cifrados.
+        for (at in 5 until 5 + 320 step 160) Aes(key).ctr(st, e, at, 16)
+        val bytes = init("cens", 1, 0x19, 8, null) + segment(listOf(e), listOf(iv), listOf(listOf(5 to 320, 79 to 0)))
+        Cenc({ key }).process(bytes)
+        val (demuxer, samples) = demux(bytes)
+        assertNull(demuxer.unsupported)
+        val out = samples.single().data
+        assertContentEquals(clear.copyOfRange(4, clear.size), out.copyOfRange(out.size - 400, out.size))
+    }
+
+    @Test
+    fun cbc1ChainsAcrossSubsamples() {
+        val clear = picture(400, 3)
+        val iv = hex("000102030405060708090a0b0c0d0e0f")
+        val e = clear.copyOf()
+        val chain = iv.copyOf()
+        val subs = listOf(5 to 160, 15 to 160, 64 to 0)
+        var p = 0
+        for ((c, n) in subs) {
+            p += c
+            repeat(n / 16) {
+                for (j in 0 until 16) e[p + j] = (e[p + j].toInt() xor chain[j].toInt()).toByte()
+                Aes(key).encryptBlock(e, p, e, p)
+                e.copyInto(chain, 0, p, p + 16)
+                p += 16
+            }
+        }
+        val bytes = init("cbc1", 0, 0, 16, null) + segment(listOf(e), listOf(iv), listOf(subs))
+        Cenc({ key }).process(bytes)
+        val (demuxer, samples) = demux(bytes)
+        assertNull(demuxer.unsupported)
+        val out = samples.single().data
+        assertContentEquals(clear.copyOfRange(4, clear.size), out.copyOfRange(out.size - 400, out.size))
+    }
+
+    @Test
     fun withoutTheKeyItStaysEncrypted() {
         val bytes = init("cenc", 0, 0, 8, null) + segment(listOf(picture(40, 1)), listOf(hex("1111111111111111")), listOf(listOf(5 to 39)))
         val asked = ArrayList<Set<String>>()

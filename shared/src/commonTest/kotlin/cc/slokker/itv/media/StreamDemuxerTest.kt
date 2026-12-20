@@ -35,9 +35,9 @@ class StreamDemuxerTest {
     }
 
     @Test
-    fun matroskaEFlvNaoSeLeem() {
+    fun matroskaNaoSeLeEFlvSim() {
         assertEquals("Matroska/WebM", unsupported(byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte()) + ByteArray(60)))
-        assertEquals("FLV", unsupported("FLV".encodeToByteArray() + byteArrayOf(1, 5, 0, 0, 0, 9) + ByteArray(60)))
+        assertNull(unsupported("FLV".encodeToByteArray() + byteArrayOf(1, 5, 0, 0, 0, 9) + ByteArray(60)))
     }
 
     @Test

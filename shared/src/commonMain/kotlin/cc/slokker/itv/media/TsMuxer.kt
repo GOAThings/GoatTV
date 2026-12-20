@@ -218,18 +218,18 @@ class TsMuxer(private val out: (ByteArray) -> Unit) : TsListener {
 }
 
 /**
- * Um stream de um canal sempre em TS: se os primeiros bytes forem de um MP4 fragmentado, sai remultiplexado pelo
+ * Um stream de um canal sempre em TS: se os primeiros bytes forem de um MP4 fragmentado ou de um FLV, sai remultiplexado pelo
  * [TsMuxer]; se forem TS (ou outra coisa), sai como vem. Um fMP4 que não se toque (cifrado) também sai como vem, do
  * princípio, para quem lê decidir como dantes.
  */
 class TsRemuxer(private val out: (ByteArray) -> Unit) {
     private var head = ByteArray(0)
     private var decided = false
-    private var demuxer: Mp4Demuxer? = null
+    private var demuxer: StreamDemuxer? = null
     private var held: ArrayList<ByteArray>? = ArrayList()
     private var emitted = false
 
-    /** É um fMP4 a ser convertido (sabe-se ao fim de 8 bytes). */
+    /** É um fMP4 ou um FLV a ser convertido (sabe-se ao fim de 8 bytes). */
     val remuxing: Boolean get() = demuxer != null
 
     fun feed(data: ByteArray, off: Int, len: Int) {
@@ -240,13 +240,13 @@ class TsRemuxer(private val out: (ByteArray) -> Unit) {
             decided = true
             val bytes = head
             head = ByteArray(0)
-            if (!Mp4Demuxer.looksLike(bytes, bytes.size)) {
+            if (!Mp4Demuxer.looksLike(bytes, bytes.size) && !FlvDemuxer.looksLike(bytes, bytes.size)) {
                 held = null
                 out(bytes)
                 return
             }
             val muxer = TsMuxer { emitted = true; out(it) }
-            demuxer = Mp4Demuxer(muxer)
+            demuxer = StreamDemuxer(muxer)
             mp4(bytes, 0, bytes.size)
             return
         }

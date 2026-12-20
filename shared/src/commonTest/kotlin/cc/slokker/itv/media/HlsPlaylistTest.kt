@@ -57,7 +57,11 @@ class HlsPlaylistTest {
     @Test
     fun unsupportedKinds() {
         val sample = HlsPlaylist.parse("#EXTM3U\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"k\"\n#EXTINF:4,\na.ts", "http://h/x.m3u8")
-        assertEquals("encrypted (SAMPLE-AES)", sample.unsupported)
+        // A chave vem às claras (sem KEYFORMAT): decifra-se. Só com DRM é que não.
+        assertNull(sample.unsupported)
+        assertEquals(true, sample.segments.single().key?.samples)
+        val drm = HlsPlaylist.parse("#EXTM3U\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"skd://k\",KEYFORMAT=\"com.apple.streamingkeydelivery\"\n#EXTINF:4,\na.ts", "http://h/x.m3u8")
+        assertEquals("encrypted (SAMPLE-AES, DRM key)", drm.unsupported)
         assertNull(HlsPlaylist.parse("#EXTM3U\n#EXT-X-KEY:METHOD=NONE\n#EXTINF:4,\na.ts", "http://h/x.m3u8").unsupported)
     }
 

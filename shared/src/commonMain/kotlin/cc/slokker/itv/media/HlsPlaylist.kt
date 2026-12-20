@@ -38,8 +38,11 @@ class HlsVariant(
     val audioUri: String? get() = audio.firstOrNull()?.uri
 }
 
-/** A chave AES-128 de um segmento: o endereço dela e o vetor inicial (16 bytes; sem `IV`, o número de sequência). */
-class HlsKey(val uri: String, val iv: ByteArray)
+/**
+ * A chave de um segmento: o endereço dela e o vetor inicial (16 bytes; sem `IV`, o número de sequência). [samples]:
+ * só as imagens e o som vêm cifrados (SAMPLE-AES, ver [HlsSampleCipher]), e não o segmento inteiro (AES-128).
+ */
+class HlsKey(val uri: String, val iv: ByteArray, val samples: Boolean = false)
 
 /** Um pedaço de um endereço: [length] bytes a partir de [offset] ([length] -1 = o ficheiro todo). */
 class HlsRange(val uri: String, val offset: Long, val length: Long) {
@@ -63,13 +66,15 @@ class HlsSegment(
      * tempo (ms) e o seguinte começa onde este acaba (ver DashManifest).
      */
     val next: Long = sequence + 1,
+    /** DASH com um ficheiro só (SegmentBase): onde está o índice (`sidx`) dele. Quem lê abre-o com [DashIndex.expand]. */
+    val index: HlsRange? = null,
 ) {
     val uri: String get() = range.uri
 }
 
 /**
  * Uma playlist HLS lida: ou principal ([variants]), ou de segmentos ([segments]). [unsupported] diz porque é que o
- * motor não a toca (cifra que não é AES-128 por segmento: SAMPLE-AES…), e então outro motor fica com ela.
+ * motor não a toca (um TS com FairPlay, cuja chave só existe dentro do sistema da Apple…).
  */
 class HlsPlaylist(
     val variants: List<HlsVariant>,
@@ -126,6 +131,11 @@ class HlsPlaylist(
             // A chave em vigor: o endereço e o IV dito (null = o número de sequência).
             var keyUri: String? = null
             var keyIv: ByteArray? = null
+            var keySamples = false
+            // Várias EXT-X-KEY seguidas são a mesma chave em formatos diferentes (às claras, FairPlay, Widevine…): serve a
+            // que vier às claras. [drmOnly]: até agora só houve das outras (o nome da cifra, para o dizer).
+            var keyGroup = false
+            var drmOnly: String? = null
             var map: HlsRange? = null
             // EXT-X-BYTERANGE do próximo segmento, e onde acabou o último pedaço (para os que não dizem o início).
             var pendingRange: LongArray? = null
@@ -161,14 +171,21 @@ class HlsPlaylist(
                     line.startsWith("#EXT-X-BYTERANGE:") -> pendingRange = byteRange(line.substringAfter(':'))
                     line.startsWith("#EXT-X-KEY:") -> {
                         val a = attributes(line.substringAfter(':'))
-                        when (val method = a["METHOD"]) {
-                            null, "NONE" -> { keyUri = null; keyIv = null }
-                            "AES-128" -> {
+                        if (!keyGroup) { keyUri = null; keyIv = null; keySamples = false; drmOnly = null }
+                        keyGroup = true
+                        val method = a["METHOD"]
+                        val clear = a["KEYFORMAT"]?.equals("identity", ignoreCase = true) ?: true
+                        when {
+                            method == null || method == "NONE" -> { keyUri = null; keyIv = null; drmOnly = null }
+                            !clear || a["URI"]?.startsWith("skd:") == true -> if (keyUri == null) drmOnly = method
+                            method == "AES-128" || method.startsWith("SAMPLE-AES") -> {
                                 val uri = a["URI"]
-                                if (uri == null) unsupported = unsupported ?: "AES-128 without a key URI"
+                                if (uri == null) unsupported = unsupported ?: "$method without a key URI"
                                 keyUri = uri?.let { resolve(base, it) }
                                 keyIv = a["IV"]?.let { hex(it) }
-                                if (a["IV"] != null && keyIv == null) unsupported = unsupported ?: "AES-128 with a bad IV"
+                                keySamples = method != "AES-128"
+                                drmOnly = null
+                                if (a["IV"] != null && keyIv == null) unsupported = unsupported ?: "$method with a bad IV"
                             }
                             else -> unsupported = unsupported ?: "encrypted ($method)"
                         }
@@ -185,7 +202,10 @@ class HlsPlaylist(
                         pendingVariant = null
                     }
                     pendingDuration >= 0 -> {
-                        val key = keyUri?.let { HlsKey(it, keyIv ?: sequenceIv(sequence)) }
+                        val key = keyUri?.let { HlsKey(it, keyIv ?: sequenceIv(sequence), keySamples) }
+                        keyGroup = false
+                        // Só com a chave de um DRM: num fMP4 ainda pode haver chave (as ClearKey do canal, ver [Cenc]); num TS não.
+                        if (key == null && map == null) drmOnly?.let { unsupported = unsupported ?: "encrypted ($it, DRM key)" }
                         val uri = resolve(base, line)
                         val range = pendingRange?.let { r ->
                             val offset = if (r[1] >= 0) r[1] else if (uri == lastUri) lastEnd else 0

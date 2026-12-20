@@ -221,9 +221,14 @@ object DashManifest {
         if (template != null) return fromTemplate(template, base, id, bandwidth, period, endMs, clock, out)
         val list = rep.child("SegmentList") ?: set.child("SegmentList") ?: period.node.child("SegmentList")
         if (list != null) return fromList(list, base, period, out)
-        // Um ficheiro só (SegmentBase, legendas num ficheiro): é VOD, que a GoatTV não tem.
-        if (rep.child("SegmentBase") != null || set.child("SegmentBase") != null || period.node.child("SegmentBase") != null) return "DASH SegmentBase"
-        return "DASH without segment information"
+        // Um ficheiro só: com o índice (SegmentBase) lê-se aos pedaços dele ([DashIndex]); sem ele (as legendas), de uma vez.
+        val single = rep.child("SegmentBase") ?: set.child("SegmentBase") ?: period.node.child("SegmentBase")
+        if (single == null && rep.child("BaseURL") == null) return "DASH without segment information"
+        val seconds = endMs?.let { (it - period.startMs) / 1000.0 }?.takeIf { it > 0 } ?: 1.0
+        val index = single?.get("indexRange")?.let { range(base, it) }?.takeIf { it.length > 0 }
+        val map = if (index == null) null else single.child("Initialization")?.get("range")?.let { range(base, it) } ?: HlsRange(base, 0, index.offset).takeIf { index.offset > 0 }
+        out += HlsSegment(HlsRange(base, 0, -1), period.startMs, seconds, false, null, map, period.startMs + (seconds * 1000).toLong(), index)
+        return null
     }
 
     /**
@@ -432,6 +437,52 @@ object DashManifest {
     private const val MAX_SEGMENTS = 20_000
 }
 
+
+/** O índice (`sidx`) de um ficheiro DASH inteiro (SegmentBase): onde começa, quanto tem e quanto dura cada pedaço. */
+object DashIndex {
+    /** [segment] (com [HlsSegment.index]) nos pedaços que o índice em [data] diz; ele próprio se não se perceber. */
+    fun expand(segment: HlsSegment, data: ByteArray): List<HlsSegment> {
+        val at = segment.index ?: return listOf(segment)
+        var box = 0
+        while (box + 8 <= data.size && data.decodeToString(box + 4, box + 8) != "sidx") {
+            val size = CodecData.u32(data, box)
+            if (size < 8 || box + size > data.size) return listOf(segment)
+            box += size.toInt()
+        }
+        if (box + 32 > data.size) return listOf(segment)
+        val v1 = data[box + 8].toInt() == 1
+        val timescale = CodecData.u32(data, box + 16).takeIf { it > 0 } ?: return listOf(segment)
+        var p = box + 20
+        val offset = if (v1) {
+            (CodecData.u32(data, p + 8) shl 32 or CodecData.u32(data, p + 12)).also { p += 16 }
+        } else {
+            CodecData.u32(data, p + 4).also { p += 8 }
+        }
+        if (p + 4 > data.size) return listOf(segment)
+        val count = CodecData.u16(data, p + 2)
+        p += 4
+        // Os pedaços contam-se do fim do índice.
+        var from = at.offset + box + CodecData.u32(data, box) + offset
+        var ticks = 0L
+        val out = ArrayList<HlsSegment>(count)
+        repeat(count) {
+            if (p + 12 > data.size) return listOf(segment)
+            val reference = CodecData.u32(data, p)
+            // Um índice de índices: lê-se o ficheiro de uma vez.
+            if (reference and 0x80000000L != 0L) return listOf(segment)
+            val duration = CodecData.u32(data, p + 4)
+            val start = segment.sequence + ticks * 1000 / timescale
+            ticks += duration
+            out += HlsSegment(
+                HlsRange(at.uri, from, reference), start, duration.toDouble() / timescale, segment.discontinuity && out.isEmpty(), null,
+                segment.map, segment.sequence + ticks * 1000 / timescale,
+            )
+            from += reference
+            p += 12
+        }
+        return out.ifEmpty { listOf(segment) }
+    }
+}
 
 /** O `UTCTiming` de um MPD (ver [DashManifest.timing]): [kind] "direct" ou "http", e o valor. */
 class DashTiming(val kind: String, val value: String)
