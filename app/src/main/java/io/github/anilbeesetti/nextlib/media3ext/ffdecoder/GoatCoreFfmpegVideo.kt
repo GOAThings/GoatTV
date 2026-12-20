@@ -81,19 +81,8 @@ class GoatCoreFfmpegVideo(mime: String, csd: List<ByteArray>) : SoftVideo {
         synchronized(pending) { pending.clear() }
     }
 
-    /**
-     * Fecha o descodificador. O SimpleDecoder espera pela thread dele com join(): numa thread interrompida (o GoatCore
-     * pára as suas assim) o join volta logo e o FFmpeg era fechado a meio de uma imagem (SIGABRT ao mudar de canal).
-     * Espera-se com a interrupção posta de lado, e repõe-se no fim.
-     */
-    override fun release() {
-        val interrupted = Thread.interrupted()
-        try {
-            decoder.release()
-        } finally {
-            if (interrupted) Thread.currentThread().interrupt()
-        }
-    }
+    /** Fecha o descodificador, sem a interrupção da thread o cortar a meio (ver [uninterrupted]). */
+    override fun release() = uninterrupted { decoder.release() }
 
     companion object {
         private const val INPUT_BUFFERS = 8
