@@ -1031,7 +1031,9 @@ internal class ChannelPlayback(
     /** Não arrancou: mostra o erro (primeiro "a analisar") e tenta mais umas vezes, sem martelar o servidor. */
     private fun showFailure(error: PlaybackException, req: PlaybackRequest, delayMs: Long?, backupFailed: String?, format: String?) {
         freeze = null
-        val retry = delayMs != null && retries < policy.maxStartRetries
+        // Um formato que não se toca dava o mesmo erro outra vez (OK tenta na mesma).
+        val hopeless = error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
+        val retry = delayMs != null && !hopeless && retries < policy.maxStartRetries
         if (retry) retries++
         val shown = PlaybackFailure(
             error,

@@ -353,6 +353,9 @@ final class AppModel {
         let retries = player.retries
         let http = player.lastHTTPStatus
         let drm = player.drmFailure
+        // Respondeu, mas não se tocou: um formato que não há, ou algo que não se leu.
+        let badFormat = http == nil && player.formatFailure != nil
+        let unsupported = player.formatUnsupported
         let inCatchup = catchup != nil
         Task { [weak self] in
             let connections = playlist.type == .xtream ? await loader.connections(playlist) : nil
@@ -375,6 +378,8 @@ final class AppModel {
                 case 400...499: info = self.strings.errChannelRefused(http)
                 default: info = self.strings.errCantPlay
                 }
+            } else if badFormat {
+                info = unsupported ? self.strings.errUnsupportedFormat : self.strings.errStreamFormat(self.prefs.streamFormat)
             } else if playlist.type == .xtream {
                 info = self.strings.errAccountBusy(limit: limit, sure: false)
             } else {

@@ -127,6 +127,11 @@ extension Strings {
                           r("err_stream_format_5")])
     }
 
+    /// Um formato que o GoatTV não toca: nenhuma definição o resolve.
+    var errUnsupportedFormat: ErrorInfo {
+        ErrorInfo(title: r("err_cant_play"), cause: r("err_unsupported_format"), fixes: [r("err_video_decoder_6"), r("err_stream_format_5")])
+    }
+
     /// Um canal cifrado (DRM) que não se toca; [why] é a mensagem do GoatCore (diz se é Widevine, PlayReady…).
     func errDrm(_ why: String) -> ErrorInfo {
         // Na Apple não há Widevine (só FairPlay): não é "ainda", é nunca.

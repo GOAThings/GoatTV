@@ -386,7 +386,7 @@ internal class MediaFeed(private val input: GeneralInput, private val sink: Sink
         val video = sure.maxByOrNull { (g, ids) -> ids.maxOf { pixels(g.getFormat(it)) } } ?: videos.mapNotNull { g ->
             (0 until g.length).filter { hasDecoder(g.getFormat(it)) }.minByOrNull { pixels(g.getFormat(it)) }?.let { g to intArrayOf(it) }
         }.firstOrNull()
-        if (video == null && videos.isNotEmpty()) throw UnsupportedStream("unsupported video ${videos.first().getFormat(0).sampleMimeType}")
+        if (video == null && videos.isNotEmpty()) throw UnsupportedFormat("unsupported video ${videos.first().getFormat(0).sampleMimeType}")
         video?.let { (g, ids) -> out += Slot(track(VIDEO_PID, g.getFormat(ids.first()), TrackKind.VIDEO), g, ids) }
         groups.filter { it.type == C.TRACK_TYPE_AUDIO }.take(MAX_TRACKS).forEachIndexed { i, g ->
             // As qualidades do mesmo som: a melhor que toca (o som pesa pouco ao lado da imagem).

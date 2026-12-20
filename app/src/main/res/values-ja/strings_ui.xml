@@ -266,6 +266,7 @@
     <string name="err_drm_license">ライセンスサーバーがロックを解除しませんでした。</string>
     <string name="err_drm_widevine_apple">Widevine を使用しており、Apple TV と iPhone では対応していません。</string>
     <string name="err_drm_ask">チャンネルのキー（ClearKey）を含むプレイリストをプロバイダーに依頼してください。</string>
+    <string name="err_unsupported_format">GoatTV が再生できない映像または音声の形式を使用しています。</string>
     <string name="err_video_decoder">このデバイスではこの映像を再生できません</string>
     <string name="err_video_decoder_2">このチャンネルは、ソフトウェアデコーダーが対応していない %1$s を使用しています（例：古いデバイスでの 4K や HEVC）。</string>
     <string name="err_video_decoder_3">このチャンネルは、デバイスのデコーダーが対応していない %1$s を使用しています（例：古いデバイスでの 4K や HEVC）。</string>

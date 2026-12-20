@@ -473,7 +473,9 @@ internal class GoatCoreMediaPlayer(
                     // Cifrado sem a chave, ou o servidor das licenças recusou: é o erro do DRM.
                     why.startsWith("DRM:") -> PlaybackException.ERROR_CODE_DRM_CONTENT_ERROR
                     cause is androidx.media3.exoplayer.source.BehindLiveWindowException -> PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW
-                    unsupported -> PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
+                    cause is cc.slokker.itv.ui.player.goatcore.UnsupportedFormat -> PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
+                    // Não se leu o que veio (uma página de erro, um stream estragado): pode ser passageiro.
+                    unsupported -> PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
                     cause is HttpDataSource.InvalidResponseCodeException -> PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
                     cause is IOException -> PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
                     else -> PlaybackException.ERROR_CODE_UNSPECIFIED

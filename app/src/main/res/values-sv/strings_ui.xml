@@ -266,6 +266,7 @@
     <string name="err_drm_license">Licensservern låste inte upp den.</string>
     <string name="err_drm_widevine_apple">Den använder Widevine, som inte stöds på Apple TV och iPhone.</string>
     <string name="err_drm_ask">Be leverantören om en spellista med kanalernas nycklar (ClearKey).</string>
+    <string name="err_unsupported_format">Den använder ett video- eller ljudformat som GoatTV inte kan spela.</string>
     <string name="err_video_decoder">Enheten kan inte spela den här videon</string>
     <string name="err_video_decoder_2">Kanalen använder %1$s som programvaruavkodaren inte stöder (t.ex. 4K eller HEVC på en äldre enhet).</string>
     <string name="err_video_decoder_3">Kanalen använder %1$s som enhetens avkodare inte stöder (t.ex. 4K eller HEVC på en äldre enhet).</string>

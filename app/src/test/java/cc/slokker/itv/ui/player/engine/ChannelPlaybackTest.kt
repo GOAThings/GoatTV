@@ -219,6 +219,18 @@ class ChannelPlaybackTest {
     }
 
     @Test
+    fun umFormatoQueNaoSeTocaNaoVoltaATentarSozinho() {
+        val p = playback()
+        p.tuneNow(live(ts))
+        p.onError(engine, error(PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED))
+        assertEquals(0, p.failure?.retry)
+        time.advance(60_000)
+        assertEquals(1, engine.opened.size)
+        p.retry()
+        assertEquals(2, engine.opened.size)
+    }
+
+    @Test
     fun voltarALigarRecomecaSemprePeloPrimeiroFormato() {
         val p = playback()
         p.tuneNow(live())

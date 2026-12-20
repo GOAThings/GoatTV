@@ -49,6 +49,13 @@ final class PlayerEngine: NSObject {
     private(set) var lastHTTPStatus: Int?
     /// O GoatCore não decifrou o canal (DRM sem a chave, Widevine…): a mensagem dele, para o cartão do erro.
     private(set) var drmFailure: String?
+    /// A última tentativa respondeu, mas o GoatCore não tocou o que veio: a mensagem dele, para o cartão do erro.
+    private(set) var formatFailure: String?
+    /// Sabe-se que formato é, e nem o FFmpeg tem descodificador para ele: tentar outra vez dava o mesmo.
+    var formatUnsupported: Bool {
+        guard let formatFailure else { return false }
+        return formatFailure.hasPrefix("unsupported video ") && !formatFailure.hasSuffix("(filter)")
+    }
 
     /// Não abriu (ou caiu): quem usa o leitor explica o erro.
     @ObservationIgnored var onFailed: (() -> Void)?
@@ -567,6 +574,7 @@ final class PlayerEngine: NSObject {
             fail()
             return
         }
+        formatFailure = nil
         stopBackends()
         resetTrackChoice()
         let attempt = attempts[index]
@@ -901,7 +909,8 @@ final class PlayerEngine: NSObject {
         state = .failed
         hideFreeze()
         // Sem nada para abrir (o catch-up do Stalker sem gravação deste programa): diz-se, sem voltar a tentar.
-        let again = reconnectSeconds > 0 && retries < Self.maxStartRetries && (!attempts.isEmpty || linkResolver != nil)
+        let hopeless = formatUnsupported && !backupFailed
+        let again = reconnectSeconds > 0 && !hopeless && retries < Self.maxStartRetries && (!attempts.isEmpty || linkResolver != nil)
         if again { retries += 1 }
         onFailed?()
         if again { scheduleRetry() }
@@ -1177,6 +1186,7 @@ final class PlayerEngine: NSObject {
             if continueRing() { return }
             lastHTTPStatus = goatCoreHTTPStatus
             if let why = goatCorePlayback?.failure, why.contains("DRM:") { drmFailure = why }
+            formatFailure = goatCorePlayback?.failure.flatMap { $0.hasPrefix("unsupported") ? $0 : nil }
             DebugLog.add("Player: GoatCore \(event == .ended ? "ended" : "failed") (HTTP \(lastHTTPStatus.map(String.init) ?? "-"))")
             if state == .playing, goatCorePlayback?.failure?.hasPrefix("unsupported") == true, index + 1 < attempts.count {
                 // Começou a dar, mas há nele um som ou uma imagem que este motor não toca: voltar a ligar dava o mesmo.

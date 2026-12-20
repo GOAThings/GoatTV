@@ -539,7 +539,7 @@ class GoatCorePlayer(
     fun stop() {
         if (running) {
             Log.i(TAG, "stop after ${SystemClock.elapsedRealtime() - openedAt} ms: units=${stats.videoUnits} shown=${stats.framesRendered} " +
-                "late=${stats.framesLate} audio=${stats.audioFrames} jumps=${stats.jumps} concealed=${stats.concealed} decoderErrors=${stats.decoderErrors} " +
+                "late=${stats.framesLate}${synchronized(lateRuns) { lateRuns.joinToString("") { " [${it[0]}-${it[1]}ms x${it[2]}]" } }} audio=${stats.audioFrames} jumps=${stats.jumps} concealed=${stats.concealed} decoderErrors=${stats.decoderErrors} " +
                 "configured=${stats.configured} in=${stats.codecInputs} out=${stats.codecOutputs} formats=${stats.codecFormatChanges} " +
                 "video=${threads.getOrNull(1)?.state}" +
                 nal?.let { " interlaced=${it.interlaced} frames=${it.frames} fieldPairs=${it.fieldPairs} loneFields=${it.loneFields}" }.orEmpty())
@@ -624,6 +624,9 @@ class GoatCorePlayer(
         return when {
             causes.any { it is androidx.media3.exoplayer.drm.DrmSession.DrmSessionException } -> UnsupportedStream("DRM: ${causes.last().message}")
             e is UnsupportedStream -> e
+            // Conhece-se o contentor e nenhum leitor o abre (o ASF): não é um engano da ligação.
+            why is UnsupportedFormat && e is androidx.media3.exoplayer.source.UnrecognizedInputFormatException ->
+                UnsupportedFormat(why.message.orEmpty())
             e is androidx.media3.common.ParserException || e is androidx.media3.exoplayer.source.UnrecognizedInputFormatException ->
                 UnsupportedStream(why?.message ?: e.message ?: "unsupported stream")
             else -> e
@@ -792,12 +795,12 @@ class GoatCorePlayer(
                 }
                 demuxer.feed(buf, 0, n)
                 mp4Input = demuxer.isMp4
-                demuxer.unsupported?.let { throw UnsupportedStream(it) }
+                demuxer.unsupported?.let { throw UnsupportedFormat(it) }
             }
         }
         out?.close()
         demuxer.flush()
-        demuxer.unsupported?.let { throw UnsupportedStream(it) }
+        demuxer.unsupported?.let { throw UnsupportedFormat(it) }
     }
 
     /** Espera que as filas saiam (em pausa, espera); sem sair nada durante [DRAIN_STALL_MS] a dar, desiste. */
@@ -846,9 +849,9 @@ class GoatCorePlayer(
                     mpeg2 = Mpeg2Reader()
                     videoMime = MediaFormat.MIMETYPE_VIDEO_MPEG2
                 } else {
-                    throw UnsupportedStream("no video decoder for MPEG-2")
+                    throw UnsupportedFormat("no video decoder for MPEG-2")
                 }
-                else -> throw UnsupportedStream("unsupported video ${video.codec}")
+                else -> throw UnsupportedFormat("unsupported video ${video.codec}")
             }
             videoKnown = video.codec == Codec.H264 || video.codec == Codec.HEVC || mpeg2 != null
         }
@@ -1780,6 +1783,7 @@ class GoatCorePlayer(
         val late = videoNowUs() - ptsUs
         if (late > 50_000 || videoOff) {
             stats.framesLate++
+            if (!videoOff) lateAt(SystemClock.elapsedRealtime() - openedAt)
             drop()
         } else {
             stats.framesRendered++
@@ -1787,6 +1791,19 @@ class GoatCorePlayer(
             lastOutputAt = SystemClock.elapsedRealtime()
             lastShownPtsUs = ptsUs
             if (!firstFrameReported) firstFrame()
+        }
+    }
+
+    /** Quando saltaram as imagens atrasadas (ms desde que se abriu, por grupos seguidos): só a abrir, ou sempre. */
+    private val lateRuns = java.util.Collections.synchronizedList(ArrayList<LongArray>())
+
+    private fun lateAt(ms: Long) {
+        val last = lateRuns.lastOrNull()
+        if (last != null && ms - last[1] < 500) {
+            last[1] = ms
+            last[2]++
+        } else if (lateRuns.size < 20) {
+            lateRuns += longArrayOf(ms, ms, 1)
         }
     }
 

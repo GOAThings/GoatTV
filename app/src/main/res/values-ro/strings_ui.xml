@@ -266,6 +266,7 @@
     <string name="err_drm_license">Serverul de licențe nu l-a deblocat.</string>
     <string name="err_drm_widevine_apple">Folosește Widevine, care nu este compatibil cu Apple TV și iPhone.</string>
     <string name="err_drm_ask">Cere furnizorului un playlist cu cheile canalelor (ClearKey).</string>
+    <string name="err_unsupported_format">Folosește un format video sau audio pe care GoatTV nu îl poate reda.</string>
     <string name="err_video_decoder">Acest dispozitiv nu poate reda acest video</string>
     <string name="err_video_decoder_2">Canalul folosește %1$s, iar decodorul software nu acceptă acest lucru (de ex. 4K sau HEVC pe un dispozitiv mai vechi).</string>
     <string name="err_video_decoder_3">Canalul folosește %1$s, iar decodorul dispozitivului nu acceptă acest lucru (de ex. 4K sau HEVC pe un dispozitiv mai vechi).</string>

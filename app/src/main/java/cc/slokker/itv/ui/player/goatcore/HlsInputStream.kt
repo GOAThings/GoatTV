@@ -37,6 +37,9 @@ import javax.crypto.spec.SecretKeySpec
 /** Um stream que este motor não toca (o leitor passa a outro). */
 open class UnsupportedStream(why: String) : IOException(why)
 
+/** Sabe-se que formato é, e não se toca (um ASF, um vídeo sem descodificador): tentar outra vez dá o mesmo. */
+class UnsupportedFormat(why: String) : UnsupportedStream(why)
+
 /** A resposta não é uma playlist HLS (uma rádio, um TS…): o canal passa logo ao formato seguinte, não a outro motor. */
 class NotHlsPlaylist : UnsupportedStream("not an HLS playlist")
 
