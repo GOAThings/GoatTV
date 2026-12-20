@@ -99,6 +99,19 @@ fail:
     return 0;
 }
 
+// O nome do contentor, se [head] (o início do stream) é de certeza de um que se lê aqui.
+JNIEXPORT jstring FN(probe)(JNIEnv *env, jclass c, jbyteArray head) {
+    jsize size = (*env)->GetArrayLength(env, head);
+    uint8_t *buf = av_mallocz((size_t) size + AVPROBE_PADDING_SIZE);
+    if (!buf) return NULL;
+    (*env)->GetByteArrayRegion(env, head, 0, size, (jbyte *) buf);
+    AVProbeData data = {.filename = "", .buf = buf, .buf_size = size};
+    int score = AVPROBE_SCORE_EXTENSION;
+    const AVInputFormat *f = av_probe_input_format2(&data, 1, &score);
+    av_free(buf);
+    return f ? (*env)->NewStringUTF(env, f->name) : NULL;
+}
+
 JNIEXPORT void FN(inputClose)(JNIEnv *env, jclass c, jlong h) { close_input(env, (Input *) (intptr_t) h); }
 
 JNIEXPORT jint FN(inputStreams)(JNIEnv *env, jclass c, jlong h) { return (jint) ((Input *) (intptr_t) h)->fmt->nb_streams; }
