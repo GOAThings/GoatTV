@@ -2,7 +2,6 @@ import AVFoundation
 import AVKit
 import GoatCore
 import GoatFFmpeg
-import GoatShared
 import UIKit
 import os
 

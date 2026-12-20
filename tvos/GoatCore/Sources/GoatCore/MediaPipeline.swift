@@ -55,6 +55,9 @@ public struct TextTrack: Equatable, Sendable {
     public static let captions = 0x7FFF_FFF0
 }
 
+/// O relógio seguido de um TS, para a app (que não importa o núcleo partilhado: há nomes iguais nos dois).
+public typealias TsClock = GoatShared.TsClock
+
 extension TextTrack {
     /// Umas legendas em texto de um ficheiro aberto pelo FFmpeg.
     public init(index: Int, language: String?, hearingImpaired: Bool) {
