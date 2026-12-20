@@ -17,6 +17,12 @@ if ! /usr/libexec/java_home -v 17+ > /dev/null 2>&1; then
   export JAVA_HOME="$JDK/Contents/Home" PATH="$JDK/Contents/Home/bin:$PATH"
 fi
 
+# Numa máquina virtual o `uname -m` pode dar o nome do processador, que o Gradle não reconhece: aí vai pelo Java.
+case "$(uname -m)" in
+  arm64|x86_64) ;;
+  *) export GRADLE_OPTS="$GRADLE_OPTS -Dorg.gradle.native=false" ;;
+esac
+
 if [ ! -d GoatCore/Frameworks/GoatShared.xcframework ] || [ "$1" = "--shared" ]; then
   step "Shared core (slow the first time)"
   GOATSHARED_SLICES=iossimx64 scripts/build-shared.sh
