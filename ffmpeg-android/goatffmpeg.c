@@ -1,6 +1,7 @@
 // O FFmpeg da GoatTV no Android para o que nem o Media3 nem o FFmpeg do nextlib tocam: lê um contentor qualquer pelos
 // bytes que o Kotlin lhe dá (nunca abre ligações nem ficheiros) e descodifica os formatos antigos (WMV, VC-1, Sorenson,
 // RealVideo…). Ver GoatFfmpeg.kt, que é quem chama isto, e build.sh, que o compila.
+#include <android/log.h>
 #include <android/native_window_jni.h>
 #include <jni.h>
 #include <string.h>
@@ -191,6 +192,8 @@ typedef struct {
     SwrContext *swr;
     AVChannelLayout layout;
     int format, rate;
+    // O ecrã não aceita o YV12 (ver frameRender): as imagens vão em RGB.
+    int rgb;
 } Decoder;
 
 static void close_decoder(Decoder *d) {
@@ -293,38 +296,54 @@ JNIEXPORT void FN(frameFree)(JNIEnv *env, jclass c, jlong frame) {
     av_frame_free(&f);
 }
 
+static void to_window(Decoder *d, AVFrame *f, int w, int h, enum AVPixelFormat format, uint8_t *dst[4], int lines[4]) {
+    int full = f->color_range == AVCOL_RANGE_JPEG || f->format == AV_PIX_FMT_YUVJ420P || f->format == AV_PIX_FMT_YUVJ422P || f->format == AV_PIX_FMT_YUVJ444P;
+    if (f->format == format && !full) {
+        av_image_copy(dst, lines, (const uint8_t **) f->data, f->linesize, format, w, h);
+        return;
+    }
+    d->sws = sws_getCachedContext(d->sws, w, h, f->format, w, h, format, SWS_BILINEAR, NULL, NULL, NULL);
+    if (!d->sws) return;
+    const int *table = sws_getCoefficients(h >= 720 ? SWS_CS_ITU709 : SWS_CS_ITU601);
+    sws_setColorspaceDetails(d->sws, table, full, table, format == AV_PIX_FMT_RGBA, 0, 1 << 16, 1 << 16);
+    sws_scale(d->sws, (const uint8_t *const *) f->data, f->linesize, 0, h, dst, lines);
+}
+
+// Desenha em YV12 (o que a GPU converte sem custo); num aparelho que não o dê com linhas que sirvam, em RGB.
 JNIEXPORT jboolean FN(frameRender)(JNIEnv *env, jclass c, jlong h, jlong frame, jobject surface) {
     Decoder *d = (Decoder *) (intptr_t) h;
     AVFrame *f = (AVFrame *) (intptr_t) frame;
     int w = f->width & ~1, height = f->height & ~1;
     ANativeWindow *win = ANativeWindow_fromSurface(env, surface);
     if (!win) return JNI_FALSE;
-    ANativeWindow_Buffer b;
-    if (ANativeWindow_setBuffersGeometry(win, w, height, WINDOW_YV12) < 0 || ANativeWindow_lock(win, &b, NULL) < 0) {
-        ANativeWindow_release(win);
-        return JNI_FALSE;
-    }
     jboolean ok = JNI_FALSE;
-    if (b.format == WINDOW_YV12 && b.width >= w && b.height >= height) {
-        // YV12: Y, V, U, com as linhas da cor alinhadas a 16.
-        int chroma = FFALIGN(b.stride / 2, 16);
-        uint8_t *y = b.bits, *v = y + b.stride * b.height, *u = v + chroma * (b.height / 2);
-        uint8_t *dst[4] = {y, u, v, NULL};
-        int lines[4] = {b.stride, chroma, chroma, 0};
-        int full = f->color_range == AVCOL_RANGE_JPEG || f->format == AV_PIX_FMT_YUVJ420P || f->format == AV_PIX_FMT_YUVJ422P || f->format == AV_PIX_FMT_YUVJ444P;
-        if (f->format == AV_PIX_FMT_YUV420P && !full) {
-            av_image_copy(dst, lines, (const uint8_t **) f->data, f->linesize, AV_PIX_FMT_YUV420P, w, height);
-            ok = JNI_TRUE;
-        } else {
-            d->sws = sws_getCachedContext(d->sws, w, height, f->format, w, height, AV_PIX_FMT_YUV420P, SWS_BILINEAR, NULL, NULL, NULL);
-            if (d->sws) {
-                const int *table = sws_getCoefficients(height >= 720 ? SWS_CS_ITU709 : SWS_CS_ITU601);
-                sws_setColorspaceDetails(d->sws, table, full, table, 0, 0, 1 << 16, 1 << 16);
-                ok = sws_scale(d->sws, (const uint8_t *const *) f->data, f->linesize, 0, height, dst, lines) > 0;
+    for (int tries = 0; tries < 2 && !ok; tries++) {
+        int format = d->rgb ? WINDOW_FORMAT_RGBX_8888 : WINDOW_YV12;
+        ANativeWindow_Buffer b;
+        int locked = ANativeWindow_setBuffersGeometry(win, w, height, format) >= 0 && ANativeWindow_lock(win, &b, NULL) >= 0;
+        // Uma superfície já largada também não se tranca: isso não é culpa do formato.
+        if (!locked && d->rgb) break;
+        if (locked && b.bits && b.format == format && b.stride >= w && b.height >= height) {
+            if (d->rgb) {
+                uint8_t *dst[4] = {b.bits, NULL, NULL, NULL};
+                int lines[4] = {b.stride * 4, 0, 0, 0};
+                to_window(d, f, w, height, AV_PIX_FMT_RGBA, dst, lines);
+            } else {
+                // Y, V, U, com as linhas da cor alinhadas a 16.
+                int chroma = FFALIGN(b.stride / 2, 16);
+                uint8_t *y = b.bits, *v = y + b.stride * b.height, *u = v + chroma * (b.height / 2);
+                uint8_t *dst[4] = {y, u, v, NULL};
+                int lines[4] = {b.stride, chroma, chroma, 0};
+                to_window(d, f, w, height, AV_PIX_FMT_YUV420P, dst, lines);
             }
+            ok = JNI_TRUE;
+        } else if (!d->rgb) {
+            __android_log_print(ANDROID_LOG_INFO, "GoatCore", "ffmpeg: no YV12 window (locked %d, format %d, %dx%d, stride %d), RGB instead",
+                                locked, locked ? b.format : 0, locked ? b.width : 0, locked ? b.height : 0, locked ? b.stride : 0);
+            d->rgb = 1;
         }
+        if (locked) ANativeWindow_unlockAndPost(win);
     }
-    ANativeWindow_unlockAndPost(win);
     ANativeWindow_release(win);
     return ok;
 }
