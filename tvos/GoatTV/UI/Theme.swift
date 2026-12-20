@@ -95,11 +95,11 @@ struct Glass: ViewModifier {
                 .background(Theme.shadowCard, in: shape)
                 .overlay(shape.strokeBorder(Color.white.opacity(0.07), lineWidth: 1))
         } else if #available(iOS 26, tvOS 26, *), model.prefs.glassBlur {
-            // O vidro a sério: o Liquid Glass transparente, com o vídeo nítido e dobrado só na borda. Não escurece nada
-            // sozinho, por isso leva o mesmo véu do vidro limpo.
+            // O vidro a sério: o Liquid Glass normal da Apple, que desfoca um pouco e dobra a borda (o transparente parecia
+            // só o véu do vidro limpo). Já escurece sozinho, por isso o véu vai a metade: com ele todo, perdia o brilho.
             content
-                .background(Theme.hex(0x0A0D16).opacity(opacity / 100), in: shape)
-                .background(Color.clear.glassEffect(.clear, in: shape))
+                .background(Theme.hex(0x0A0D16).opacity(opacity / 100 * 0.5), in: shape)
+                .background(SystemGlass(shape: shape))
         } else {
             // Vidro limpo: só o véu, na opacidade escolhida, sobre o vídeo nítido (como no Android).
             content

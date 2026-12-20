@@ -234,7 +234,7 @@ fun Modifier.glass(
             val layer = obtainGraphicsLayer().apply { compositingStrategy = CompositingStrategy.Offscreen }
             var recorded: List<Any?>? = null
             // A lente só existe onde há vidro a sério (Android 13+) e numa forma com cantos conhecidos.
-            val lens = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && outline !is Outline.Generic) GlassLens(LENS_BEZEL.toPx()) else null
+            val lens = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && outline !is Outline.Generic) GlassLens(LENS_BEZEL.toPx(), LENS_FROST.toPx()) else null
             onDrawBehind {
                 if (shadow != null) drawImage(shadow, Offset(-shadowPad, -shadowPad))
                 val image = backdrop?.image?.takeIf { backdrop.blur }
@@ -266,7 +266,10 @@ fun Modifier.glass(
 }
 
 /** A largura da borda do painel onde o vidro dobra a imagem. */
-private val LENS_BEZEL = 26.dp
+private val LENS_BEZEL = 20.dp
+
+/** Quanto o vidro a sério desfoca o vídeo no meio do painel: pouco, percebe-se o que está por trás e ainda parece vidro. */
+private val LENS_FROST = 4.dp
 
 /** O vidro em si (dentro da camada de [glass]): a lente na borda, o véu, o reflexo do topo e o contorno. */
 private fun DrawScope.drawGlass(
@@ -289,16 +292,15 @@ private fun DrawScope.drawGlass(
     val opacity = (backdrop?.opacity ?: DEFAULT_GLASS_OPACITY).let { if (notice) maxOf(it, NOTICE_MIN_OPACITY) else it }
 
                 clipPath(path) {
-                    // O vídeo vê-se nítido por trás, com o véu da opacidade escolhida por cima (estilo TiviMate); o vidro a
-                    // sério dobra-o também na borda.
-                    val lensed = lens != null && image != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    // O vidro limpo é só o véu da opacidade escolhida, com o vídeo nítido por trás (estilo TiviMate); o vidro
+                    // a sério desfoca-o um pouco e dobra-o na borda.
                     val clear = !video.isEmpty
-                    if (clear && lensed) lens.draw(
+                    val veil = if (clear) tint ?: GlassTint.copy(alpha = opacity) else fallbackTint
+                    if (clear && lens != null && image != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) lens.draw(
                         drawContext.canvas.nativeCanvas, image.asAndroidBitmap(), size.width, size.height,
                         (outline as? Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f,
-                        video.left - origin.x, video.top - origin.y, video.width, video.height,
-                    )
-                    drawRect(if (clear) tint ?: GlassTint.copy(alpha = opacity) else fallbackTint)
+                        video.left - origin.x, video.top - origin.y, video.width, video.height, veil.toArgb(),
+                    ) else drawRect(veil)
                     drawRect(highlight)
                 }
                 drawOutline(outline, rim, style = stroke)
