@@ -56,6 +56,7 @@ jobs:
       - name: Compilar
         run: |
           set -o pipefail
+          mkdir -p build
           xcodebuild -project GoatTV.xcodeproj -scheme GoatTV -configuration Release \
             -sdk appletvos -destination 'generic/platform=tvOS' -derivedDataPath build/dd \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
