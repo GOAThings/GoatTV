@@ -37,7 +37,9 @@ object M3uParser {
         // O `#EXTM3U` também pode dizer o catch-up de todos os canais (catchup, catchup-days, catchup-source…).
         private var header: Map<String, String> = emptyMap()
 
-        private var pending: Extinf? = null
+        // A linha #EXTINF do canal que vem: lida só quando o URL mostra que não é filme nem série (as listas m3u_plus trazem
+        // centenas de milhares deles, e ler os atributos de cada um demorava quase um minuto numa TV).
+        private var pending: String? = null
         // O número do canal anterior: um canal sem tvg-chno fica com o seguinte (sem nenhum, 1, 2, 3…).
         private var lastNum = 0
         private var group: String? = null
@@ -55,16 +57,23 @@ object M3uParser {
                         ?.split(',')?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
                 }
                 line.startsWith("#EXTINF") -> {
-                    pending = parseExtinf(line)
+                    pending = line
                     group = null
                 }
                 line.startsWith("#EXTGRP:") -> group = line.substringAfter(':').trim()
                 line.startsWith("#") -> props.line(line)
                 else -> {
+                    // Um filme ou uma série sem cabeçalhos no URL: sai já, sem montar nada (são quase todas as linhas de uma m3u_plus).
+                    if ('|' !in line && isVod(line)) {
+                        props.reset()
+                        pending = null
+                        return
+                    }
                     val stream = props.take(line)
-                    val info = pending ?: return
+                    val extinf = pending ?: return
                     pending = null
                     if (isVod(stream.url)) return
+                    val info = parseExtinf(extinf)
 
                     // group-title; vazio ou em falta, o último #EXTGRP deste canal; sem nenhum, "Outros" (como o site).
                     val category = info.attrs["group-title"]?.trim()?.takeIf { it.isNotEmpty() }
