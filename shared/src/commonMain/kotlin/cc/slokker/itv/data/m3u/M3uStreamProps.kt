@@ -56,11 +56,16 @@ class M3uStreamProps {
             kodi[k]?.let { query(it) }?.forEach { (h, v) -> header(h, v) }
         }
         val stream = Stream(url, userAgent, referrer, headers.toMap().ifEmpty { null }, drm())
+        reset()
+        return stream
+    }
+
+    /** Esquece o que se juntou para o canal (um filme ou uma série que a lista não guarda). */
+    fun reset() {
         userAgent = null
         referrer = null
         headers.clear()
         kodi.clear()
-        return stream
     }
 
     class Stream(val url: String, val userAgent: String?, val referrer: String?, val headers: Map<String, String>?, val drm: StreamDrm?)

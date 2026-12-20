@@ -1,6 +1,8 @@
 package cc.slokker.itv
 
 import android.content.Context
+import android.os.SystemClock
+import android.util.Log
 import cc.slokker.itv.data.CacheStore
 import cc.slokker.itv.data.EpgRepository
 import cc.slokker.itv.data.HomeScreen
@@ -13,6 +15,7 @@ import cc.slokker.itv.data.ChannelMemoryStore
 import cc.slokker.itv.data.ProHealthStore
 import cc.slokker.itv.data.SourceHistoryStore
 import cc.slokker.itv.data.SessionStore
+import cc.slokker.itv.data.SourceException
 import cc.slokker.itv.data.Updater
 import cc.slokker.itv.data.api.BACKEND_URL
 import cc.slokker.itv.data.api.BackendApi
@@ -24,6 +27,7 @@ import cc.slokker.itv.data.xtream.XtreamSource
 import cc.slokker.itv.recording.RecordingManager
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -43,6 +47,8 @@ const val IPTV_USER_AGENT = "VLC/3.0.20 LibVLC/3.0.20"
 
 /** O logout no servidor é só um aviso: não vale a pena esperar mais do que isto. */
 private const val LOGOUT_TIMEOUT_MS = 5_000L
+
+private const val TAG = "GoatTV"
 
 /** Dependências da app (injeção manual). */
 class AppContainer(context: Context) {
@@ -173,7 +179,26 @@ class AppContainer(context: Context) {
     val recordings = RecordingManager(context)
     val recordingResume = cc.slokker.itv.data.recording.RecordingResume(context)
 
-    suspend fun loadPlaylist(playlist: Playlist): PlaylistContent = try {
+    /** O registo diz quanto demorou ou porque falhou, sem endereços nem nomes: sem isto um relatório não explica nada. */
+    suspend fun loadPlaylist(playlist: Playlist): PlaylistContent {
+        val started = SystemClock.elapsedRealtime()
+        fun ms() = SystemClock.elapsedRealtime() - started
+        Log.i(TAG, "Lista: a pedir (${playlist.type.name.lowercase()})")
+        return try {
+            fetchPlaylist(playlist).also { Log.i(TAG, "Lista: ${it.channels.size} canais em ${ms()} ms") }
+        } catch (e: CancellationException) {
+            Log.i(TAG, "Lista: cancelada ao fim de ${ms()} ms")
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Lista: falhou ao fim de ${ms()} ms: ${(e as? SourceException)?.reason ?: e.rootName()}")
+            throw e
+        }
+    }
+
+    /** O tipo do erro de origem (a mensagem pode trazer o endereço do servidor). */
+    private fun Throwable.rootName(): String = generateSequence(this) { it.cause }.take(5).last().javaClass.name
+
+    private suspend fun fetchPlaylist(playlist: Playlist): PlaylistContent = try {
         when (playlist.type) {
             PlaylistType.XTREAM -> xtream.load(playlist)
             PlaylistType.M3U -> m3u.load(playlist)
