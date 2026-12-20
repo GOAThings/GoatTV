@@ -111,8 +111,8 @@ internal fun BoxScope.ErrorCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                StatusText(info.detail, status, retry, maxRetries, retrySeconds)
-                Spacer(Modifier.weight(1f))
+                // Fica com o que sobra dos atalhos: um detalhe comprido corta-se ele, e não os empurra para fora.
+                StatusText(info.detail, status, retry, maxRetries, retrySeconds, Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Key("OK", s.retry)
                     Key("↑ ↓", s.changeChannel)
@@ -130,7 +130,7 @@ internal fun BoxScope.ErrorCard(
  * cartão todo, vidro incluído, refazia-se e perdia um frame por segundo no SHIELD).
  */
 @Composable
-private fun StatusText(detail: String?, status: String?, retry: Int, maxRetries: Int, retrySeconds: Int) {
+private fun StatusText(detail: String?, status: String?, retry: Int, maxRetries: Int, retrySeconds: Int, modifier: Modifier) {
     val s = LocalStrings.current
     val deadline = remember(retry) { SystemClock.elapsedRealtime() + retrySeconds * 1_000L }
     val secondsLeft by produceState(retrySeconds, deadline) {
@@ -153,7 +153,8 @@ private fun StatusText(detail: String?, status: String?, retry: Int, maxRetries:
         fontSize = if (line != null) 13.sp else 10.sp,
         maxLines = 1,
         softWrap = false,
-        modifier = Modifier.graphicsLayer { },
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = modifier.graphicsLayer { },
     )
 }
 

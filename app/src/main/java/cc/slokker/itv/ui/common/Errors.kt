@@ -68,7 +68,7 @@ fun explainPlaybackError(
         error.errorCode in 4000..4999 -> s.errVideoDecoder(codecName(mime), prefs.decoder == Prefs.Decoder.SOFTWARE)
         else -> s.errCantPlay
     }
-    val code = listOfNotNull(error.errorCodeName, httpCode?.let { "HTTP $it" }).joinToString(" · ")
+    val code = listOfNotNull(error.errorCodeName.removePrefix("ERROR_CODE_"), httpCode?.let { "HTTP $it" }).joinToString(" · ")
     return info.copy(detail = s.technical(code))
 }
 
