@@ -18,12 +18,15 @@ kotlin {
     val xcf = XCFramework("GoatShared")
     val slices = System.getenv("GOATSHARED_SLICES")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet()
     fun wanted(name: String) = slices == null || name in slices
+    fun asked(name: String) = slices != null && name in slices
     listOfNotNull(
         if (wanted("tvos")) tvosArm64() else null,
         if (wanted("tvossim")) tvosSimulatorArm64() else null,
         if (wanted("ios")) iosArm64() else null,
         if (wanted("iossim")) iosSimulatorArm64() else null,
         if (wanted("macos")) macosArm64() else null,
+        // Os simuladores de um Mac Intel: só quando pedidos pelo nome (ver tvos/scripts/run-simulator.sh).
+        if (asked("iossimx64")) iosX64() else null,
     ).forEach { target ->
         target.binaries.framework {
             baseName = "GoatShared"

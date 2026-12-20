@@ -1,0 +1,50 @@
+#!/bin/bash
+# Compila a GoatTV de iPhone e abre-a no simulador de um Mac Intel, com os canais de demonstração (UITests/Demo).
+# Não usa contas, certificados nem chaves. Descarrega o Java se o Mac não o tiver.
+set -eo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build
+step() { echo; echo "== $(date +%H:%M:%S) $1"; }
+
+if ! /usr/libexec/java_home -v 17+ > /dev/null 2>&1; then
+  JDK="$HOME/.goat-jdk"
+  if [ ! -x "$JDK/Contents/Home/bin/java" ]; then
+    step "Java"
+    curl -fsSL --retry 3 -o /tmp/jdk.tar.gz "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_mac_hotspot_21.0.13.1_2.tar.gz"
+    echo "1b5eff1741bb83d32e2e19aade71452bb42e40f047c01d3e178d438304c9a26d  /tmp/jdk.tar.gz" | shasum -a 256 -c -
+    mkdir -p "$JDK" && tar -xzf /tmp/jdk.tar.gz -C "$JDK" --strip-components 1
+  fi
+  export JAVA_HOME="$JDK/Contents/Home" PATH="$JDK/Contents/Home/bin:$PATH"
+fi
+
+if [ ! -d GoatCore/Frameworks/GoatShared.xcframework ] || [ "$1" = "--shared" ]; then
+  step "Shared core (slow the first time)"
+  GOATSHARED_SLICES=iossimx64 scripts/build-shared.sh
+fi
+
+step "Project"
+[ -x /tmp/xcodegen/xcodegen/bin/xcodegen ] || scripts/fetch-xcodegen.sh
+/tmp/xcodegen/xcodegen/bin/xcodegen generate --spec iphone.yml
+
+step "Simulator"
+sim() { xcrun simctl list devices "$1" | grep iPhone | grep -oE '[0-9A-F-]{36}' | head -1 || true; }
+SIM=$(sim booted)
+[ -n "$SIM" ] || SIM=$(sim available)
+[ -n "$SIM" ] || { echo "No iPhone simulator installed"; exit 1; }
+open "$(xcode-select -p)/Applications/Simulator.app"
+xcrun simctl bootstatus "$SIM" -b
+
+step "App"
+xcodebuild -project GoatTVPhone.xcodeproj -scheme GoatTV -configuration Debug -sdk iphonesimulator \
+  -destination "id=$SIM" -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build > build/sim.log 2>&1 \
+  || { grep -A3 "error:" build/sim.log | head -40; tail -15 build/sim.log; exit 1; }
+
+step "Demo channels"
+mkdir -p build/demo && cp -R UITests/Demo/. build/demo/
+xcrun python3 UITests/Demo/make-guide.py build/demo
+curl -fs -o /dev/null http://127.0.0.1:8765/demo.m3u \
+  || (cd build/demo && nohup xcrun python3 -m http.server 8765 --bind 127.0.0.1 > /dev/null 2>&1 &)
+sleep 3
+xcrun simctl install "$SIM" build/sim/Build/Products/Debug-iphonesimulator/GoatTV.app
+xcrun simctl launch "$SIM" cc.slokker.goattv.phone -UITestPlaylist http://127.0.0.1:8765/demo.m3u
+step "DONE"
