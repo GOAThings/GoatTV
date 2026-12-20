@@ -268,8 +268,8 @@ fun Modifier.glass(
 /** A largura da borda do painel onde o vidro dobra a imagem. */
 private val LENS_BEZEL = 20.dp
 
-/** Quanto o vidro a sério desfoca o vídeo no meio do painel: as formas reconhecem-se, as letras do vídeo não. */
-private val LENS_FROST = 9.dp
+/** Quanto o vidro a sério desfoca o vídeo no meio do painel: pouco, percebe-se o que está por trás e ainda parece vidro. */
+private val LENS_FROST = 4.dp
 
 /** O vidro em si (dentro da camada de [glass]): a lente na borda, o véu, o reflexo do topo e o contorno. */
 private fun DrawScope.drawGlass(
