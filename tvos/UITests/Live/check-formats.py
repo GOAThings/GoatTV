@@ -21,7 +21,7 @@ bad = 0
 for name in names:
     text = parts[name]
     played = any("Player: playing" in l for l in text)
-    trouble = [l.strip()[-160:] for l in text if re.search(r"Player: (failed|GoatCore (failed|ended)|no picture|live stuck)|GoatFreeze:|did not open it|closed unexpectedly", l)]
+    trouble = [l.strip()[-160:] for l in text if re.search(r"Player: (failed|GoatCore (failed|ended)|no picture|live stuck)|GoatFreeze:|did not open it", l)]
     print(f"{'PLAYS' if played and not trouble else 'TROUBLE' if played else 'FAILS'}  {name}")
     for l in trouble:
         print("       ", l)

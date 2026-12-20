@@ -122,7 +122,7 @@ final class GoatTVUITests: XCTestCase {
         // Gravar agora (OK → Gravar): copia do anel desta ligação; o leitor e a gravação usam a mesma (o servidor conta as
         // ligações e o workflow falha com mais de uma).
         press(.select, wait: 2)
-        if focus("hud:record", .right) { press(.select, wait: 4) }
+        if focusHud("hud:record") { press(.select, wait: 4) }
         shot("rec-started")
         XCTAssertTrue(recPill.waitForExistence(timeout: 5), "sem a cápsula da gravação")
         press(.menu, wait: 10); shot("rec-watching")
@@ -141,7 +141,7 @@ final class GoatTVUITests: XCTestCase {
 
         // O painel das gravações (OK → Gravações) e ver a gravação, com a barra e o "GRAVADO".
         press(.select, wait: 2)
-        if focus("hud:recordings", .right) { press(.select, wait: 3) }
+        if focusHud("hud:recordings") { press(.select, wait: 3) }
         shot("rec-panel")
         press(.select, wait: 10); shot("rec-playback")
         XCTAssertTrue(app.staticTexts["RECORDED"].exists, "a ver a gravação sem o \"RECORDED\"")
@@ -151,7 +151,7 @@ final class GoatTVUITests: XCTestCase {
 
         // Parar a gravação (OK → Parar a gravação).
         press(.select, wait: 2)
-        if focus("hud:record", .right) { press(.select, wait: 4) }
+        if focusHud("hud:record") { press(.select, wait: 4) }
         press(.menu, wait: 3); shot("rec-stopped")
         XCTAssertFalse(recPill.exists, "a cápsula da gravação ficou depois de parar")
 
@@ -239,6 +239,14 @@ final class GoatTVUITests: XCTestCase {
         XCTFail("Sem foco em \(id)")
         shot("missing-\(id)")
         return false
+    }
+
+    /// Um botão da barra do player: com a pausa do direto a barra abre na linha do tempo, e os botões ficam ↓ dela.
+    private func focusHud(_ id: String) -> Bool {
+        let bar = app.buttons["hud:bar"]
+        if bar.waitForExistence(timeout: 2), bar.hasFocus { press(.down, wait: 0.5) }
+        shot("hud-buttons")
+        return focus(id, .left, steps: 7)
     }
 
     /// O ⚙ no cabeçalho dos grupos: ↑ chega ao cabeçalho (ao botão das gravações, ao lado) e → ao ⚙.

@@ -575,7 +575,8 @@ final class AppModel {
         guard screen == .starting else { return }
         if CrashCapture.crashedLastTime, let crash = CrashCapture.lastCrash {
             DebugLog.add("Last run closed unexpectedly: " + (crash.split(separator: "\n").first.map(String.init) ?? ""))
-            crashPrompt = true
+            // Os testes de interface fecham a app à força entre si: aí o cartão só tapava o ecrã.
+            crashPrompt = UserDefaults.standard.string(forKey: "UITestPlaylist") == nil
         }
         startLiveConfig()
         #if DEBUG
