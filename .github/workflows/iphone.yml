@@ -1,6 +1,6 @@
 name: iPhone
 
-# A app de iPhone (tvos/iphone.yml): compila, faz a IPA sem assinatura e tira prints no simulador.
+# A app de iPhone (tvos/iphone.yml): compila e tira prints no simulador.
 on:
   workflow_dispatch:
   push:
@@ -51,16 +51,6 @@ jobs:
       - name: Erros
         if: failure()
         run: grep -E "error:" -A3 build/xcodebuild.log | head -120 || tail -80 build/xcodebuild.log
-      - name: IPA
-        run: |
-          mkdir -p build/ipa/Payload
-          cp -R build/dd/Build/Products/Release-iphoneos/GoatTV.app build/ipa/Payload/
-          cd build/ipa && zip -qry ../GoatTV-iPhone.ipa Payload
-      - uses: actions/upload-artifact@v4
-        with:
-          name: GoatTV-iPhone-ipa
-          path: tvos/build/GoatTV-iPhone.ipa
-          retention-days: 30
       - name: Prints no simulador
         run: |
           set -x
