@@ -1031,6 +1031,8 @@ internal class ChannelPlayback(
     /** Não arrancou: mostra o erro (primeiro "a analisar") e tenta mais umas vezes, sem martelar o servidor. */
     private fun showFailure(error: PlaybackException, req: PlaybackRequest, delayMs: Long?, backupFailed: String?, format: String?) {
         freeze = null
+        // Já se sabe o que aconteceu: o relógio do "sem resposta" voltava a abrir o canal por trás do cartão.
+        openJob?.cancel()
         // Um formato que não se toca dava o mesmo erro outra vez (OK tenta na mesma).
         val hopeless = error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
         val retry = delayMs != null && !hopeless && retries < policy.maxStartRetries
