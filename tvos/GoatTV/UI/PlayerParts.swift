@@ -63,6 +63,7 @@ struct ChannelRow: View {
     }
 }
 
+#if os(tvOS)
 /// O guia de um canal ao lado da lista (→ num canal), como o ChannelEpgPanel do Android: os programas por ordem (com as
 /// últimas 6 horas, para o catch-up), separados por dia, com o foco no que está a dar.
 /// OK: o que está a dar vê o canal; o que já passou vê em catch-up (se houver); o que ainda vai dar marca um lembrete.
@@ -210,6 +211,8 @@ struct ChannelGuidePanel<Focus: Hashable>: View {
         }
     }
 }
+#endif
+
 
 func hhmm(_ date: Date) -> String {
     date.formatted(date: .omitted, time: .shortened)

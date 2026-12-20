@@ -41,6 +41,8 @@ struct PlayerScreen: View {
         case side(Int)
         /// Um programa no guia do canal ao lado da lista (pelo início).
         case programme(Int64)
+        /// Um botão do aviso das paragens (NetHintCard).
+        case net(String)
     }
 
     /// O tema dos painéis (ver Prefs.PanelLook).
@@ -55,6 +57,8 @@ struct PlayerScreen: View {
     @State private var showGuide = false
     /// O canal do guia ao lado da lista (→ num canal): fica o mesmo enquanto o foco anda nos programas.
     @State private var guideChannel: Channel?
+    /// O aviso "este canal está sempre a parar" está à vista (uma vez por canal, 30 s, como no Android).
+    @State private var netHint = false
     @State private var playlistMenu = false
     /// Com os grupos abertos, os canais esbatidos ao lado são os do grupo com foco (mostrados ao parar nele).
     @State private var activity = 0
@@ -206,6 +210,23 @@ struct PlayerScreen: View {
             if let notice = model.sourceNotice, panel == .none, !hud, !tvGuide {
                 SourceNotice(message: notice)
                     .transition(.opacity)
+            }
+
+            // Ligação → Gráfico no vídeo: a velocidade e o buffer num canto (como no Android).
+            if model.prefs.netGraph, !tvGuide, panel == .none, let channel = model.current {
+                NetGraphCard(st: model.net.state, channel: channel.name)
+                    .padding(.leading, 96)
+                    .padding(.top, 54)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .allowsHitTesting(false)
+            }
+
+            if netHint, panel == .none, !tvGuide {
+                NetHintCard(st: model.net.state, actions: netHintActions, focus: $focus, focusValue: { Focus.net($0) })
+                    .padding(.bottom, 64)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    .onExitCommand { closeNetHint() }
             }
 
             if tvGuide, let playing = model.current {
@@ -580,6 +601,32 @@ struct PlayerScreen: View {
         .animation(.easeOut(duration: 0.18), value: model.recordings.prompt?.id)
         .animation(.easeOut(duration: 0.18), value: model.recordings.active.first?.id)
         .animation(.easeOut(duration: 0.4), value: model.sourceNotice)
+        .animation(.easeOut(duration: 0.25), value: netHint)
+        // A ligação do canal a dar, de segundo a segundo (a página Ligação, o gráfico e o aviso das paragens).
+        .task(id: model.current?.key) {
+            model.net.reset()
+            while !Task.isCancelled {
+                model.net.sample(model.player.netSample())
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+        // "Este canal está sempre a parar": uma vez por canal, quando nada está aberto por cima, durante 30 s.
+        .task(id: "\(model.current?.key ?? "")|\(model.prefs.netWarnings)") {
+            netHint = false
+            guard model.prefs.netWarnings else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                if model.net.state.needsHint, panel == .none, !tvGuide, !hud { break }
+            }
+            guard !Task.isCancelled else { return }
+            netHint = true
+            try? await Task.sleep(for: .milliseconds(120))
+            if let first = netHintActions.first { focus = .net(first.id) }
+            try? await Task.sleep(for: .seconds(30))
+            if !Task.isCancelled, netHint { closeNetHint() }
+        }
+        // Guia, Definições ou painéis por cima: o aviso sai (não fica escondido à espera).
+        .onChange(of: panel) { _, now in if now != .none { netHint = false } }
         // Um cartão de gravação que aparece fecha o que estiver aberto por cima do vídeo (fica ele com o foco).
         .onChange(of: model.switchPrompt?.id) { _, id in
             guard id != nil else { return focusLater(.surface) }
@@ -1168,6 +1215,49 @@ struct PlayerScreen: View {
         activity += 1
     }
 
+    /// Os botões do aviso das paragens (como o netHintActions do Android); cada um fecha o aviso.
+    private var netHintActions: [NetHintAction] {
+        let s = model.strings
+        var list: [NetHintAction] = []
+        // Buffer maior.
+        let bigger: String? = {
+            switch model.prefs.buffer {
+            case Prefs.Buffer.live: return Prefs.Buffer.small
+            case Prefs.Buffer.small: return Prefs.Buffer.normal
+            case Prefs.Buffer.normal: return Prefs.Buffer.large
+            default: return nil
+            }
+        }()
+        if let bigger {
+            list.append(NetHintAction(id: "buffer", icon: "square.stack.3d.down.right", text: s.r("net_bigger_buffer")) {
+                closeNetHint()
+                model.setPref("buffer", .string(bigger))
+            })
+        }
+        // O outro formato (TS ⇄ HLS), quando é mesmo outro endereço; o canal volta a abrir por ele.
+        if let other = model.player.otherFormat, model.catchup == nil {
+            list.append(NetHintAction(id: "format", icon: "arrow.left.arrow.right", text: s.r("net_try_format", other == StreamFormat.hls ? "HLS" : "TS")) {
+                closeNetHint()
+                model.setPref("stream_format", .string(other))
+                if let channel = model.current { model.play(channel, force: true) }
+            })
+        }
+        list.append(NetHintAction(id: "details", icon: "info.circle", text: s.r("net_details")) {
+            closeNetHint()
+            openSettings(.connection)
+        })
+        list.append(NetHintAction(id: "dont", icon: "xmark", text: s.r("net_dont_show")) {
+            closeNetHint()
+            model.setPref("net_warnings", .bool(false))
+        })
+        return list
+    }
+
+    private func closeNetHint() {
+        netHint = false
+        if case .net? = focus { focusLater(.surface) }
+    }
+
     /// ← ou Voltar no guia do canal: volta à lista, no canal de onde se veio.
     private func closeChannelGuide() {
         let uid = guideChannel?.uid
@@ -1483,6 +1573,8 @@ struct PlayerScreen: View {
         case SideActions.refreshGuide: model.refreshEpg()
         case SideActions.reloadChannels: model.reloadPlaylist()
         case SideActions.reconnect: model.retryPlayback()
+        // Como no Android: abre as Definições já na página Ligação.
+        case "connection": openSettings(.connection)
         case SideActions.aspect:
             let next = SideActions.next(SideActions.aspects, after: model.channelAspect)
             model.setChannelAspect(next)

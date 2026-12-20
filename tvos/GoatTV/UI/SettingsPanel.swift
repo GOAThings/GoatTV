@@ -14,6 +14,8 @@ struct SettingsPanel: View {
         /// A qualidade do HLS a dar: Automático ou uma fixa até mudar de canal (só com mais de uma).
         case hlsQuality
         case streamInfo
+        /// A ligação do canal a dar: o veredicto, os números e o que experimentar (como no Android).
+        case connection
         /// "Testar este canal" (observa o canal a dar uns segundos e diz de quem é o problema).
         case channelTest
         /// "Testar esta lista": a lista e o guia da lista [id] respondem?
@@ -119,17 +121,22 @@ struct SettingsPanel: View {
         case action(String, String, subtitle: String? = nil, () -> Void)
         case info(String, String, String)
         case header(String, String)
+        /// O veredicto da ligação no topo da página Ligação (não tem foco).
+        case netCard(String)
+        /// Um número com a explicação por baixo; [warn] pinta-o de âmbar.
+        case stat(String, String, String, subtitle: String?, icon: String, warn: Bool)
 
         var id: String {
             switch self {
             case .nav(let id, _, _, _, _), .toggle(let id, _, _, _, _), .eye(let id, _, _, _), .check(let id, _, _, _, _, _),
-                 .logoCheck(let id, _, _, _, _, _), .action(let id, _, _, _), .info(let id, _, _), .header(let id, _):
+                 .logoCheck(let id, _, _, _, _, _), .action(let id, _, _, _), .info(let id, _, _), .header(let id, _), .netCard(let id), .stat(let id, _, _, _, _, _):
                 return id
             }
         }
 
         var focusable: Bool {
             if case .header = self { return false }
+            if case .netCard = self { return false }
             return true
         }
     }
@@ -673,6 +680,22 @@ struct SettingsPanel: View {
             }
             .buttonStyle(FillRowStyle(sliding: true))
             .focused($focus, equals: id)
+        case .netCard:
+            NetVerdictCard(st: model.net.state)
+        case .stat(let id, let title, let value, let subtitle, let icon, let warn):
+            Button {} label: {
+                HStack(spacing: 22) {
+                    Image(systemName: icon).font(.system(size: 28, weight: .semibold)).frame(width: 44).opacity(0.85)
+                    RowContent(title: title, subtitle: subtitle) {
+                        if !value.isEmpty {
+                            Text(value).font(Fonts.rowValue.monospacedDigit()).lineLimit(1)
+                                .modifier(WarnTint(on: warn))
+                        }
+                    }
+                }
+            }
+            .buttonStyle(FillRowStyle(sliding: true))
+            .focused($focus, equals: id)
         }
     }
 
@@ -686,6 +709,7 @@ struct SettingsPanel: View {
         case .subtitles: return s.t("Subtitles", "Legendas")
         case .hlsQuality: return s.r("hls_quality")
         case .streamInfo: return s.t("Stream info", "Informação do stream")
+        case .connection: return s.r("connection")
         case .channelTest: return s.r("probe_test_channel")
         case .listTest: return s.r("probe_test_list")
         case .general: return s.t("General", "Geral")
@@ -744,6 +768,53 @@ struct SettingsPanel: View {
     }
 
     // MARK: Páginas
+
+    /// A página Ligação (como no Android): o veredicto, os números deste segundo, a rede e, com um problema, o que
+    /// experimentar. Os números vêm do NetMonitor, que o PlayerScreen mede de segundo a segundo.
+    private func connectionItems() -> [Item] {
+        let net = model.net.state
+        let problem = net.verdict == .slow || net.verdict == .gaps || net.verdict == .slowReply
+        var list: [Item] = [.netCard("verdict"), .header("hnow", s.r("net_right_now"))]
+        list.append(.stat("speed", s.r("net_speed"), net.gettingKbps.map { s.r("net_mbit", mbps($0)) } ?? "—",
+                          subtitle: s.r("net_speed_sub"), icon: "arrow.down.circle", warn: net.verdict == .slow))
+        let v = model.player.hudStream
+        let codec: String = {
+            let c = v.videoCodec.lowercased()
+            if c.contains("264") || c.contains("avc") { return "H.264" }
+            if c.contains("265") || c.contains("hevc") { return "H.265" }
+            if c.contains("mpeg2") || c.contains("mp2v") { return "MPEG-2" }
+            return v.videoCodec.uppercased()
+        }()
+        let videoInfo = [v.height > 0 ? "\(v.height)p" : nil, codec.isEmpty ? nil : codec,
+                         v.fps > 0 ? String(format: "%.0f fps", v.fps) : nil].compactMap { $0 }.joined(separator: " · ")
+        list.append(.stat("needs", s.r("net_needs"), net.needsKbps.map { s.r("net_mbit", mbps($0)) } ?? "—",
+                          subtitle: videoInfo.isEmpty ? nil : videoInfo, icon: "play.circle", warn: false))
+        list.append(.stat("ahead", s.r("net_ahead"), "\(net.bufferMs / 1000) s", subtitle: s.r("net_ahead_sub"),
+                          icon: "square.stack.3d.down.right", warn: false))
+        list.append(.stat("reply", s.r("net_reply"), net.replyMs.map { "\($0) ms" } ?? "—", subtitle: s.r("net_reply_sub"),
+                          icon: "clock", warn: net.verdict == .slowReply))
+        list.append(.stat("stops", s.r("net_stops"), "\(net.stops)", subtitle: s.r("net_stops_sub"), icon: "pause.circle",
+                          warn: net.stops > 0))
+        list.append(.header("htv", s.r("net_this_tv")))
+        list.append(.stat("link", s.r("net_network"), s.netLink(net.link), subtitle: nil, icon: net.link.icon, warn: false))
+        if problem {
+            list.append(.header("htry", s.r("net_try")))
+            if net.link.wifi {
+                list.append(.stat("cable", s.r("net_use_cable"), "", subtitle: s.r("net_use_cable_sub"), icon: "cable.connector", warn: false))
+            }
+            list.append(pickItem("buffer", subtitle: s.r("net_buffer_sub")))
+            // Só nas listas Xtream o servidor dá os dois formatos de cada canal.
+            if model.content?.playlist.type == .xtream { list.append(pickItem("stream_format", subtitle: s.r("net_format_sub"))) }
+        }
+        list.append(.header("hopt", s.r("net_options")))
+        list.append(.toggle("net_graph", s.r("net_graph"), model.prefs.netGraph, subtitle: s.r("net_graph_sub")) {
+            model.setPref("net_graph", .bool($0))
+        })
+        list.append(.toggle("net_warnings", s.r("net_warnings"), model.prefs.netWarnings, subtitle: s.r("net_warnings_sub")) {
+            model.setPref("net_warnings", .bool($0))
+        })
+        return list
+    }
 
     /// O painel "Testar este canal": a frase do veredicto e os números dos 10 segundos (as chaves probe_* do Android).
     private func channelTestItems() -> [Item] {
@@ -835,6 +906,7 @@ struct SettingsPanel: View {
                 .nav("subs", s.t("Subtitles", "Legendas"), value: trackName(player.subtitleTracks, player.currentSubtitle), to: .subtitles),
                 pickItem("aspect"),
                 .nav("info", s.t("Stream info", "Informação do stream"), subtitle: s.r("stats_info_sub"), to: .streamInfo),
+                .nav("net", s.r("connection"), value: s.netShort(model.net.state.verdict), to: .connection),
             ]
             // Com várias listas de favoritos, uma linha por lista logo a seguir ao Favorito (aqui marca-se, não se pergunta).
             if prefs.favoriteListsOn {
@@ -900,6 +972,9 @@ struct SettingsPanel: View {
         case .streamInfo:
             // Os números do canal a dar, de segundo a segundo (ver StreamStatsMonitor e o .task do body).
             return streamStats.rows.map { Item.info($0.key, s.r($0.key), $0.value) }
+
+        case .connection:
+            return connectionItems()
 
         case .channelTest:
             return channelTestItems()
@@ -2055,5 +2130,13 @@ struct SettingsPanel: View {
         default:
             return (key, [], nil)
         }
+    }
+}
+
+/// O valor de uma linha da página Ligação em âmbar quando conta um problema (sem ele, a cor da linha).
+private struct WarnTint: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.foregroundStyle(Theme.warning) } else { content.opacity(0.82) }
     }
 }

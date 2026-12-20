@@ -1115,6 +1115,22 @@ final class PlayerEngine: NSObject {
             unsupported: g.failure?.hasPrefix("unsupported") == true)
     }
 
+    /// Para o NetMonitor (a página Ligação, o gráfico e o aviso das paragens): o que o GoatCore mediu neste segundo.
+    func netSample() -> NetSample? {
+        guard let g = goatCorePlayback, state != .idle else { return nil }
+        let c = g.probe
+        return NetSample(bytes: g.probeTotalBytes, bufferMs: max(0, c.bufferMs), replyMs: c.firstByteMs,
+                         playing: state == .playing && !paused, paused: paused, reconnects: reconnects)
+    }
+
+    /// O outro formato do canal a dar (TS ⇄ HLS), quando é mesmo outro endereço: num link sem extensão o "outro" é o
+    /// mesmo URL, que já falhou nesse formato. Para o aviso das paragens.
+    var otherFormat: String? {
+        guard attempts.indices.contains(index) else { return nil }
+        let now = attempts[index]
+        return attempts.first { $0.format != now.format && $0.url != now.url }?.format
+    }
+
     /// A fonte que está a dar no historial de fiabilidade (SourceHistory.key: "lista|canal"), ou nil.
     var playingSourceKey: String? { openedSource }
 

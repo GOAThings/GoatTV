@@ -52,6 +52,7 @@ enum SideActions {
         case hlsQuality: return "dial.medium"
         case nextTheme: return "paintpalette"
         case lockAgain: return "lock.fill"
+        case "connection": return "wifi"
         case "audio": return "speaker.wave.2.fill"
         case "subtitles": return "captions.bubble.fill"
         case "previous": return "clock.arrow.circlepath"

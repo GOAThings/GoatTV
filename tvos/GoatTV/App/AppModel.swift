@@ -130,6 +130,8 @@ final class AppModel {
     /// O failover que está a abrir é por a fonte da principal ter um historial mau (e não por ter falhado): sem aviso.
     @ObservationIgnored var failoverQuiet = false
     var failoversFailed: [String] = []
+    /// A ligação do canal a dar (a página Ligação, o gráfico e o aviso das paragens); medida pelo PlayerScreen.
+    @ObservationIgnored let net = NetMonitor()
     /// "A lista X não responde. A dar da Y.": na TV, a linha no topo durante 5 s (SourceNotice, como no Android).
     var sourceNotice: String?
     @ObservationIgnored var sourceNoticeTask: Task<Void, Never>?
@@ -1032,7 +1034,7 @@ final class AppModel {
 
     /// Os botões laterais (Definições → Aspeto → Botões laterais) que esta app sabe fazer: "Ligação" e "Guardar
     /// imagem" só existem no Android (escolhidos lá, aqui não aparecem na coluna).
-    static let sideButtonsAndroidOnly: Set<String> = ["connection", "save_picture"]
+    static let sideButtonsAndroidOnly: Set<String> = ["save_picture"]
     static let sideButtonsMax = 4
 
     var sideButtons: [String] { prefs.sideButtons.filter { !Self.sideButtonsAndroidOnly.contains($0) } }
