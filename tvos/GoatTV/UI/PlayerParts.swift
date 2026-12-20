@@ -63,46 +63,151 @@ struct ChannelRow: View {
     }
 }
 
-/// Os programas do canal com foco na lista (→), a partir do que está a dar.
-struct ChannelGuidePanel: View {
+/// O guia de um canal ao lado da lista (→ num canal), como o ChannelEpgPanel do Android: os programas por ordem (com as
+/// últimas 6 horas, para o catch-up), separados por dia, com o foco no que está a dar.
+/// OK: o que está a dar vê o canal; o que já passou vê em catch-up (se houver); o que ainda vai dar marca um lembrete.
+/// Manter OK num programa que não acabou: gravar, gravar a série ou desmarcar (a tecla Menu do Android). ← ou Voltar
+/// regressa à lista.
+struct ChannelGuidePanel<Focus: Hashable>: View {
     @Environment(AppModel.self) private var model
     let channel: Channel
     let now: Int64
+    let focus: FocusState<Focus?>.Binding
+    /// O valor de foco de cada programa (pelo início).
+    let focusValue: (Int64) -> Focus
+    let onPlay: () -> Void
+    let onCatchup: (EpgEntry) -> Void
+    let onBack: () -> Void
+
+    /// Quanto do que já passou se mostra (para o catch-up).
+    private static var pastShownMs: Int64 { 6 * 3_600_000 }
 
     var body: some View {
         let _ = model.guideVersion
-        let list = model.programmes(for: channel).filter { $0.endMs > now }.prefix(14)
+        let s = model.strings
+        let shown = model.programmes(for: channel).filter { $0.endMs > now - Self.pastShownMs }
+        let current = shown.firstIndex { $0.endMs > now } ?? 0
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 16) {
                 if model.prefs.showLogos {
                     ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 84, height: 52))
                 }
-                Text(channel.name).font(.title3.bold()).lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(channel.name).font(Fonts.panelTitle).lineLimit(1)
+                    Text(s.t("TV guide", "Guia TV")).font(Fonts.panelSubtitle).foregroundStyle(Theme.textDim)
+                }
             }
-            .padding(.bottom, 8)
-            if list.isEmpty {
-                Text(model.strings.noGuideInfo).foregroundStyle(Theme.textFaint)
-            }
-            ForEach(Array(list.enumerated()), id: \.offset) { _, entry in
-                let on = entry.isOn(at: now)
-                HStack(alignment: .firstTextBaseline, spacing: 18) {
-                    Text(hhmm(entry.start)).font(.callout.monospacedDigit()).foregroundStyle(on ? Theme.text : Theme.textFaint)
-                        .frame(width: 100, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(entry.title).font(on ? .headline : .callout).lineLimit(1)
-                        // O episódio e o género que o guia disser (como no painel do Android).
-                        if let line = entry.info?.line { Text(line).font(.goat(.footnote)).foregroundStyle(Theme.textDim).lineLimit(1) }
-                        if on { ProgressLine(value: entry.progress(now: now), height: 3) }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 4)
+            if shown.isEmpty {
+                Text(s.noGuideInfo).font(Fonts.rowSubtitle).foregroundStyle(Theme.textDim).padding(.horizontal, 16)
+                // Algo com foco, para as teclas continuarem a funcionar aqui.
+                Button(action: onPlay) { RowContent(title: s.r("watch")) }
+                    .buttonStyle(RowButtonStyle(outline: outline, sliding: true))
+                    .focused(focus, equals: focusValue(0))
+                    .slidingHighlight(outline: outline)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical, showsIndicators: false) {
+                        LazyVStack(alignment: .leading, spacing: 6) {
+                            ForEach(Array(shown.enumerated()), id: \.element.startMs) { i, e in
+                                // Separador quando muda o dia (Hoje, Amanhã…).
+                                if i == 0 || GuideView.dayLabel(s, shown[i - 1].startMs) != GuideView.dayLabel(s, e.startMs) {
+                                    Text(GuideView.dayLabel(s, e.startMs).capitals)
+                                        .font(Fonts.section)
+                                        .foregroundStyle(Theme.textFaint)
+                                        .padding(.horizontal, 18)
+                                        .padding(.top, 12)
+                                }
+                                row(e)
+                                    .id(e.startMs)
+                            }
+                        }
+                        .slidingHighlight(outline: outline)
+                        .padding(.vertical, 8)
+                        .padding(.horizontal, 6)
+                    }
+                    .task(id: channel.key) {
+                        guard current < shown.count else { return }
+                        let start = shown[current].startMs
+                        proxy.scrollTo(start, anchor: .center)
+                        try? await Task.sleep(for: .milliseconds(80))
+                        focus.wrappedValue = focusValue(start)
                     }
                 }
             }
             Spacer(minLength: 0)
         }
-        .padding(30)
-        .frame(width: 620)
+        .padding(.vertical, 28)
+        .padding(.horizontal, 16)
+        .frame(width: model.panelPoints(model.prefs.panelWidth + 60))
         .frame(maxHeight: .infinity, alignment: .top)
-        .glass()
-        .padding(.leading, 20)
+        .panelBackground()
+        .focusSection()
+        .onMoveCommand { if $0 == .left { onBack() } }
+        .onExitCommand(perform: onBack)
+        // Sem guia completo deste canal: pede o EPG curto (Xtream).
+        .task(id: channel.key) { if shown.isEmpty { model.requestShortEpg(channel) } }
+    }
+
+    private var outline: AnyShapeStyle { Theme.outline(model.prefs.outlineColor, accent: model.prefs.accent) }
+
+    private func row(_ e: EpgEntry) -> some View {
+        let s = model.strings
+        let live = e.isOn(at: now)
+        var icon: String?
+        if e.endMs > now {
+            switch model.recordMark(channel, e) {
+            case .series: icon = "record.circle.fill"
+            case .one: icon = "record.circle"
+            case .unmarked: if e.startMs > now, model.hasReminder(channel, e) { icon = "bell.fill" }
+            }
+        } else if model.canCatchup(channel, e) {
+            icon = "clock.arrow.circlepath"
+        }
+        // A hora do fim (no que está a dar) e o episódio e o género que o guia disser.
+        let subtitle = [live ? s.r("on_now", hhmm(e.end)) : nil, e.info?.line].compactMap { $0 }.joined(separator: " · ")
+        return Button { act(e) } label: {
+            HStack(spacing: 18) {
+                Text(hhmm(e.start)).font(Fonts.rowValue.monospacedDigit()).opacity(0.85).frame(width: 96, alignment: .leading)
+                RowContent(title: e.title, subtitle: subtitle.isEmpty ? nil : subtitle) {
+                    if let icon { Image(systemName: icon).font(.system(size: 24)) }
+                }
+            }
+            .background(alignment: .leading) {
+                // O programa a dar tem um fundo claro (a linha "selecionada" do Android).
+                if live { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.08)).padding(-10) }
+            }
+        }
+        .buttonStyle(RowButtonStyle(outline: outline, sliding: true))
+        .focused(focus, equals: focusValue(e.startMs))
+        .contextMenu {
+            if e.endMs > nowMs() {
+                switch model.recordMark(channel, e) {
+                case .unmarked:
+                    Button(s.r("record")) { model.recordProgramme(channel, e) }
+                    Button(s.r("record_series")) { model.recordSeries(channel, e) }
+                case .one:
+                    Button(s.r("record_series")) { model.recordSeries(channel, e) }
+                    Button(s.r("cancel_recording"), role: .destructive) { model.cancelRecordMark(channel, e) }
+                case .series:
+                    Button(s.r("cancel_series"), role: .destructive) { model.cancelRecordMark(channel, e) }
+                }
+            }
+        }
+    }
+
+    private func act(_ e: EpgEntry) {
+        let t = nowMs()
+        if e.isOn(at: t) {
+            onPlay()
+        } else if e.startMs > t {
+            model.toggleReminder(channel, e)
+        } else if model.canCatchup(channel, e) {
+            onCatchup(e)
+        } else {
+            model.showToast(model.strings.t("This programme isn't available on catch-up", "Este programa não está disponível em catch-up"))
+        }
     }
 }
 

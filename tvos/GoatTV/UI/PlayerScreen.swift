@@ -39,6 +39,8 @@ struct PlayerScreen: View {
         case hud(String)
         /// Um botão lateral da coluna dos grupos (o índice).
         case side(Int)
+        /// Um programa no guia do canal ao lado da lista (pelo início).
+        case programme(Int64)
     }
 
     /// O tema dos painéis (ver Prefs.PanelLook).
@@ -51,6 +53,8 @@ struct PlayerScreen: View {
     @State private var zapToken = 0
     @State private var browseGroup = SpecialCategory.all
     @State private var showGuide = false
+    /// O canal do guia ao lado da lista (→ num canal): fica o mesmo enquanto o foco anda nos programas.
+    @State private var guideChannel: Channel?
     @State private var playlistMenu = false
     /// Com os grupos abertos, os canais esbatidos ao lado são os do grupo com foco (mostrados ao parar nele).
     @State private var activity = 0
@@ -303,8 +307,15 @@ struct PlayerScreen: View {
             if panel == .channels || panel == .groups || isPin {
                 HStack(alignment: .top, spacing: 20) {
                     sidePanel
-                    if panel == .channels, showGuide, let channel = focusedChannel {
-                        ChannelGuidePanel(channel: channel, now: now)
+                    if panel == .channels, showGuide, let channel = guideChannel ?? focusedChannel {
+                        ChannelGuidePanel(channel: channel, now: now, focus: $focus, focusValue: { Focus.programme($0) }, onPlay: {
+                            model.play(channel, from: browseGroup)
+                            closePanel()
+                        }, onCatchup: { e in
+                            closePanel()
+                            model.playCatchup(channel, e)
+                            showCatchupBar()
+                        }, onBack: closeChannelGuide)
                             .transition(.opacity)
                     }
                     // Com os grupos abertos, os canais saem (só os grupos no ecrã), como no Android.
@@ -1137,10 +1148,22 @@ struct PlayerScreen: View {
         activity += 1
     }
 
+    /// ← ou Voltar no guia do canal: volta à lista, no canal de onde se veio.
+    private func closeChannelGuide() {
+        let uid = guideChannel?.uid
+        showGuide = false
+        guideChannel = nil
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(60))
+            if let uid { focus = .channel(uid) }
+        }
+    }
+
     private func closePanel() {
         panel = .none
         typing = false
         showGuide = false
+        guideChannel = nil
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(60))
             focus = .surface
@@ -1217,6 +1240,7 @@ struct PlayerScreen: View {
                 showChannels(of: browseGroup)
             } else if showGuide {
                 showGuide = false
+                guideChannel = nil
             } else {
                 closePanel()
             }
@@ -1293,7 +1317,11 @@ struct PlayerScreen: View {
             }
             .onMoveCommand { direction in
                 if direction == .left { showGroups() }
-                if direction == .right { showGuide = true }
+                if direction == .right, let channel = focusedChannel {
+                    // Como no Android: → abre o guia deste canal e o foco passa para lá.
+                    guideChannel = channel
+                    showGuide = true
+                }
             }
             .task(id: browseGroup) {
                 // Abre no canal a dar (se estiver neste grupo), senão no primeiro.
@@ -1662,6 +1690,7 @@ struct PlayerScreen: View {
 
     private func showGroups() {
         showGuide = false
+        guideChannel = nil
         panel = .groups
         activity += 1
     }
