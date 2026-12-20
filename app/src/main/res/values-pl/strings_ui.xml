@@ -140,7 +140,7 @@
     <string name="reminder_removed">Usunięto przypomnienie</string>
     <string name="reminder_switch">Przypomnienia same zmieniają kanał</string>
     <string name="reminder_switch_sub">Gdy program się zacznie, kanał zmieni się po 10 s, chyba że odrzucisz przypomnienie</string>
-    <string name="back_key">Przycisk Wstecz w odtwarzaczu</string>
+    <string name="back_key">Przycisk Wstecz</string>
     <string name="back_opens_guide">Otwiera program TV</string>
     <string name="back_exits">Zamyka aplikację</string>
     <string name="protect_settings">Chroń Ustawienia</string>
@@ -365,7 +365,7 @@
     <string name="behind_switch_text">Zmiana kanału usunie wstrzymany lub cofnięty fragment.</string>
     <string name="behind_switch_go">Zmień kanał</string>
     <string name="behind_switch_stay">Zostań tutaj</string>
-    <string name="reconnect">Połącz ponownie po zerwaniu strumienia</string>
+    <string name="reconnect">Połącz ponownie po zerwaniu</string>
     <string name="no">Nie</string>
     <string name="after_seconds">Po %1$s s</string>
     <string name="up_down_keys">Klawisze ↑/↓ w odtwarzaczu</string>
@@ -535,7 +535,7 @@
     <string name="auto_start">Uruchamiaj z urządzeniem</string>
     <string name="auto_start_sub">Otwiera GoatTV po włączeniu urządzenia. Może nie działać na każdym urządzeniu.</string>
     <string name="overlay_needed">Wymaga zgody „Wyświetlanie nad innymi aplikacjami”. Jeśli urządzenie nie ma takiego ekranu: adb shell appops set cc.slokker.itv SYSTEM_ALERT_WINDOW allow</string>
-    <string name="exit_confirm">Potwierdzaj wyjście drugim naciśnięciem Wstecz</string>
+    <string name="exit_confirm">Potwierdzaj wyjście</string>
     <string name="user_agent">User-Agent</string>
     <string name="user_agent_default">Domyślnie</string>
     <string name="user_agent_sub">Dla dostawców, którzy blokują domyślny. Puste pole go przywraca.</string>

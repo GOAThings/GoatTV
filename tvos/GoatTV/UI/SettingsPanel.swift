@@ -600,7 +600,7 @@ struct SettingsPanel: View {
     private func row(_ item: Item) -> some View {
         switch item {
         case .header(_, let text):
-            Text(text.uppercased())
+            Text(text.capitals)
                 .font(Fonts.section)
                 .foregroundStyle(Theme.textFaint)
                 .padding(.horizontal, 24)

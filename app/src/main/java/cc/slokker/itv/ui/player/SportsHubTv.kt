@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.i18n.capitals
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -104,7 +105,7 @@ fun SportsHubTv(vm: AppViewModel, onPlayed: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(s.sportsHub.uppercase(), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, modifier = Modifier.padding(end = 8.dp))
+            Text(s.sportsHub.capitals(), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, modifier = Modifier.padding(end = 8.dp))
             LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
                 item(key = "all") {
                     Chip(s.sportsAll, selected = sport == null, modifier = Modifier.focusRequester(chipFocus)) { sport = null; featuredId = null }
@@ -139,9 +140,9 @@ fun SportsHubTv(vm: AppViewModel, onPlayed: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (live > 0) {
                             Box(Modifier.size(7.dp).clip(CircleShape).background(LiveRed))
-                            Text("${s.sportsLive.uppercase()} · $live", Modifier.padding(start = 6.dp, end = 18.dp), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = LiveText)
+                            Text("${s.sportsLive.capitals()} · $live", Modifier.padding(start = 6.dp, end = 18.dp), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = LiveText)
                         }
-                        Text(s.sportsNext.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Dim)
+                        Text(s.sportsNext.capitals(), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Dim)
                     }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
                         items(games.take(MAX_CARDS), key = { it.id }) { g ->
@@ -151,7 +152,7 @@ fun SportsHubTv(vm: AppViewModel, onPlayed: () -> Unit) {
                             }
                         }
                     }
-                    Text(s.sportsChannels.uppercase(), Modifier.padding(top = 4.dp), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Dim)
+                    Text(s.sportsChannels.capitals(), Modifier.padding(top = 4.dp), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Dim)
                     val byKey = content?.byKey.orEmpty()
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
                         items(result.channels.take(MAX_CHANNELS), key = { it.key }) { c ->
@@ -189,7 +190,7 @@ private fun Featured(
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val badge = if (live) s.sportsLive.uppercase() else whenText(game.startMs, now, s).uppercase()
+            val badge = if (live) s.sportsLive.capitals() else whenText(game.startMs, now, s).capitals()
             Text(
                 badge, Modifier.clip(RoundedCornerShape(5.dp)).background(if (live) LiveRed else Color.White.copy(alpha = 0.18f)).padding(horizontal = 8.dp, vertical = 3.dp),
                 fontSize = 11.sp, fontWeight = FontWeight.ExtraBold,
@@ -241,7 +242,7 @@ internal fun TeamBadge(name: String, size: Int) {
 private fun WherePanel(game: SportsGame, vm: AppViewModel, s: Strings, focus: FocusRequester, modifier: Modifier, onPick: (SportsChannel) -> Unit) {
     val content by vm.content.collectAsStateWithLifecycle()
     Column(modifier.clip(PanelShape).background(HubPanel).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(s.sportsWhere.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Dim)
+        Text(s.sportsWhere.capitals(), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Dim)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(game.channels, key = { it.key }) { c ->
                 val ch = content?.byKey?.get(c.key) ?: return@items
@@ -269,7 +270,7 @@ private fun GameCard(game: SportsGame, now: Long, s: Strings, onFocus: () -> Uni
     HubSurface(onClick = onClick, modifier = Modifier.width(176.dp).height(84.dp).onFocusChanged { if (it.isFocused) onFocus() }) {
         Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val label = if (live) "${s.sportName(game.sport)} · ${s.sportsLive}" else "${whenText(game.startMs, now, s)} · ${s.sportName(game.sport)}"
-            Text(label.uppercase(), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = if (live) LiveText else NextText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label.capitals(), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = if (live) LiveText else NextText, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(game.title, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.weight(1f))
             Text(game.channels.first().name, fontSize = 10.sp, color = LocalContentColor.current.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis)

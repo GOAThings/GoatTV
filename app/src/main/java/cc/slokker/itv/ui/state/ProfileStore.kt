@@ -119,8 +119,10 @@ class ProfileStore(
         _recents.value = parseKeyLists(settings.get(ProfileKeys.RECENT_CHANNELS))
         _streamFormat.value = settings.string(ProfileKeys.STREAM_FORMAT)
             ?.takeIf { it == StreamFormat.TS || it == StreamFormat.HLS }
-        _prefs.value = Prefs.from(settings)
-        onLanguage(_prefs.value.language)
+        // A língua primeiro: quem observa as definições lê logo os textos (AppViewModel.strings).
+        val updated = Prefs.from(settings)
+        onLanguage(updated.language)
+        _prefs.value = updated
     }
 
     // ---- O que a app guarda no settings (ProfileKeys) ------------------------------------------
@@ -184,8 +186,10 @@ class ProfileStore(
     /** Muda várias definições de uma vez (uma só gravação), como [setPref]. */
     fun setPrefs(values: Map<String, Any?>) {
         values.forEach { (key, value) -> Prefs.put(settings, key, value) }
-        _prefs.value = Prefs.from(settings)
-        onLanguage(_prefs.value.language)
+        // A língua primeiro: quem observa as definições lê logo os textos (AppViewModel.strings).
+        val updated = Prefs.from(settings)
+        onLanguage(updated.language)
+        _prefs.value = updated
         save()
     }
 

@@ -518,7 +518,7 @@
     <string name="playlist_refresh">Actualizează playlisturile</string>
     <string name="epg_refresh">Actualizează ghidul TV</string>
     <string name="updates">Actualizări automate</string>
-    <string name="on_app_open">La fiecare deschidere a aplicației</string>
+    <string name="on_app_open">La deschiderea aplicației</string>
     <string name="every_hours">La fiecare %1$s h</string>
     <string name="epg_refreshing">Se actualizează ghidul TV…</string>
     <string name="epg_refresh_failed">Ghidul TV nu s-a putut actualiza</string>

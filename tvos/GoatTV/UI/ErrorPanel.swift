@@ -174,7 +174,7 @@ struct ErrorPanel<Footer: View>: View {
                 }
             }
             if !info.fixes.isEmpty {
-                Text(model.strings.r("how_to_fix").uppercased())
+                Text(model.strings.r("how_to_fix").capitals)
                     .font(.goat(size: 20, weight: .bold))
                     .foregroundStyle(Theme.textFaint)
                     .padding(.top, 40)

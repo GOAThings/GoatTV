@@ -140,7 +140,7 @@
     <string name="reminder_removed">Нагадування видалено</string>
     <string name="reminder_switch">Нагадування самі перемикають канал</string>
     <string name="reminder_switch_sub">Коли передача почнеться, канал перемкнеться через 10 с, якщо ви не відхилите нагадування</string>
-    <string name="back_key">Кнопка «Назад» у плеєрі</string>
+    <string name="back_key">Кнопка «Назад»</string>
     <string name="back_opens_guide">Відкриває телепрограму</string>
     <string name="back_exits">Закриває застосунок</string>
     <string name="protect_settings">Захистити Налаштування</string>
@@ -365,7 +365,7 @@
     <string name="behind_switch_text">Якщо змінити канал, частину на паузі чи перемотану буде видалено.</string>
     <string name="behind_switch_go">Змінити канал</string>
     <string name="behind_switch_stay">Залишитися тут</string>
-    <string name="reconnect">З’єднатися знову, якщо потік обірветься</string>
+    <string name="reconnect">Відновлювати після обриву</string>
     <string name="no">Ні</string>
     <string name="after_seconds">Через %1$s с</string>
     <string name="up_down_keys">Клавіші ↑/↓ у плеєрі</string>
@@ -379,7 +379,7 @@
     <string name="zap_delay">Затримка перемикання</string>
     <string name="zap_delay_sub">Автоматично: одне натискання перемикає одразу; якщо гортати швидко, відкриється канал, на якому ви зупинитеся</string>
     <string name="seconds_short">%1$s с</string>
-    <string name="on_startup">Коли застосунок відкривається</string>
+    <string name="on_startup">Після запуску</string>
     <string name="startup_last">Останній канал</string>
     <string name="startup_list">Останній канал із відкритим списком</string>
     <string name="language">Мова</string>
@@ -518,7 +518,7 @@
     <string name="playlist_refresh">Оновлення плейлистів</string>
     <string name="epg_refresh">Оновлення телепрограми</string>
     <string name="updates">Автоматичні оновлення</string>
-    <string name="on_app_open">Щоразу, коли відкривається застосунок</string>
+    <string name="on_app_open">Під час запуску</string>
     <string name="every_hours">Кожні %1$s год</string>
     <string name="epg_refreshing">Оновлення телепрограми…</string>
     <string name="epg_refresh_failed">Не вдалося оновити телепрограму</string>
@@ -535,7 +535,7 @@
     <string name="auto_start">Запускати разом із пристроєм</string>
     <string name="auto_start_sub">Відкриває GoatTV після ввімкнення пристрою. Може працювати не на всіх пристроях.</string>
     <string name="overlay_needed">Потрібен дозвіл «Показ поверх інших застосунків». Якщо на пристрої немає такого екрана: adb shell appops set cc.slokker.itv SYSTEM_ALERT_WINDOW allow</string>
-    <string name="exit_confirm">Підтверджувати вихід повторним «Назад»</string>
+    <string name="exit_confirm">Підтверджувати вихід</string>
     <string name="user_agent">User-Agent</string>
     <string name="user_agent_default">Типово</string>
     <string name="user_agent_sub">Для провайдерів, які блокують типовий. Порожнє поле його повертає.</string>
@@ -1017,7 +1017,7 @@
     <string name="mobile_data_quality_sub">Через мобільні дані канали HLS із кількома якостями використовують «Заощадження даних» (до 720p), щоб берегти ваш пакет. У Wi-Fi повертається звичайна якість. На звичайні канали TS це не впливає</string>
     <string name="mobile_data_quality_auto">Заощаджувати дані</string>
     <string name="mobile_data_quality_same">Як у Wi-Fi</string>
-    <string name="buffer_auto">Автоматично (за станом з’єднання)</string>
+    <string name="buffer_auto">Автоматично (за з’єднанням)</string>
     <string name="stats_info_sub">Кодеки, бітрейт, буфер і пропущені кадри, оновлюються щосекунди</string>
     <string name="stats_engine">Рушій плеєра</string>
     <string name="stats_source">Джерело</string>

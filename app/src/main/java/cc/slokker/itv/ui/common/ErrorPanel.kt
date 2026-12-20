@@ -139,7 +139,7 @@ fun KeyHint(key: String, label: String) {
             Text(key, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))
         }
         Spacer(Modifier.width(8.dp))
-        Text(label, color = ItvColors.TextDim, style = MaterialTheme.typography.bodyMedium)
+        Text(label, color = ItvColors.TextDim, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -480,7 +480,7 @@ struct PhoneSearch: View {
     }
 
     private func caption(_ text: String) -> some View {
-        Text(text.uppercased()).font(.caption.weight(.bold)).tracking(0.6).foregroundStyle(Theme.textFaint)
+        Text(text.capitals).font(.caption.weight(.bold)).tracking(0.6).foregroundStyle(Theme.textFaint)
             .padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 8)
     }
 

@@ -1070,7 +1070,7 @@
     <string name="subscription_until">Till %1$s</string>
     <string name="subscription_trial_until">Provperiod till %1$s</string>
     <string name="subscription_ends">%1$s: abonnemanget upphör %2$s</string>
-    <string name="recording_location">Plats för inspelningar</string>
+    <string name="recording_location">Inspelningsplats</string>
     <string name="recording_location_sub">Var nya inspelningar sparas. Inspelningar som redan finns på annan plats är kvar i listan.</string>
     <string name="storage_this_device">Den här enheten</string>
     <string name="storage_usb">USB-enhet</string>

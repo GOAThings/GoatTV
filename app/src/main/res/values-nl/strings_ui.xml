@@ -365,7 +365,7 @@
     <string name="behind_switch_text">Als je van zender wisselt, wordt het gepauzeerde of teruggespoelde deel gewist.</string>
     <string name="behind_switch_go">Van zender wisselen</string>
     <string name="behind_switch_stay">Hier blijven</string>
-    <string name="reconnect">Opnieuw verbinden als de stream wegvalt</string>
+    <string name="reconnect">Opnieuw verbinden na wegvallen</string>
     <string name="no">Nee</string>
     <string name="after_seconds">Na %1$s s</string>
     <string name="up_down_keys">Toetsen ↑/↓ in de speler</string>

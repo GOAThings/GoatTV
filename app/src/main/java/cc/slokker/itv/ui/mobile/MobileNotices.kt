@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.mobile
 
+import cc.slokker.itv.ui.i18n.capitals
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -153,7 +154,7 @@ private fun UpdateSheetContent(release: AppRelease, state: UpdateState, onUpdate
             AppIconImage(size = 54.dp, corner = 14.dp)
             Spacer(Modifier.width(14.dp))
             Column {
-                Text(s.updateReadyLabel.uppercase(), color = ItvColors.TextDim, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text(s.updateReadyLabel.capitals(), color = ItvColors.TextDim, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 Text(s.updateWhatsNew(release.version), color = ItvColors.Text, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
             }
         }

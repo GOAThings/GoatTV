@@ -1738,7 +1738,7 @@ struct Hud<Bar: View, Buttons: View>: View {
                 Spacer(minLength: 24)
                 if let next = pair.next {
                     VStack(alignment: .trailing, spacing: 6) {
-                        Text("\(model.strings.next.uppercased()) · \(hhmm(next.start))")
+                        Text("\(model.strings.next.capitals) · \(hhmm(next.start))")
                             .font(.goat(size: 22, weight: .semibold))
                             .foregroundStyle(Theme.textFaint)
                         Text(next.title).font(.goat(size: 28, weight: .semibold)).lineLimit(1)

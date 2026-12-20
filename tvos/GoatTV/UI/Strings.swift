@@ -174,6 +174,16 @@ struct Strings {
     func saveFailed(_ code: Int) -> String { t("Couldn't save to the account (%@).", "Não foi possível gravar na conta (%@).", "\(code)") }
 }
 
+extension String {
+    /// Maiúsculas para títulos: como `uppercased()`, mas em grego sem os acentos ("Ήχος" → "ΗΧΟΣ"), como se escreve.
+    var capitals: String {
+        let upper = uppercased()
+        guard upper.unicodeScalars.contains(where: { (0x370...0x3FF).contains($0.value) }) else { return upper }
+        let plain: [Character: Character] = ["Ά": "Α", "Έ": "Ε", "Ή": "Η", "Ί": "Ι", "Ό": "Ο", "Ύ": "Υ", "Ώ": "Ω"]
+        return String(upper.map { plain[$0] ?? $0 })
+    }
+}
+
 /// Os textos do GoatTV Android (Resources/android_strings.json, gerado por scripts/import-android-strings.py).
 enum AndroidStrings {
     static let table: [String: [String: String]] = {

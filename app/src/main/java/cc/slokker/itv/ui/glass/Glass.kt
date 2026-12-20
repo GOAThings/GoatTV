@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.glass
 
+import cc.slokker.itv.ui.i18n.capitals
 import kotlinx.coroutines.delay
 import android.os.SystemClock
 import androidx.compose.runtime.produceState
@@ -794,7 +795,7 @@ fun GlassChipButton(icon: ImageVector, text: String, onClick: () -> Unit, modifi
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
-        text.uppercase(),
+        text.capitals(),
         modifier = modifier.fillMaxWidth().padding(start = 12.dp, top = 12.dp, bottom = 4.dp),
         style = MaterialTheme.typography.labelSmall,
         color = ItvColors.TextFaint,

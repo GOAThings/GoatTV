@@ -138,10 +138,10 @@
     <string name="dismiss">απόρριψη</string>
     <string name="reminder_set">Ορίστηκε υπενθύμιση: %1$s</string>
     <string name="reminder_removed">Η υπενθύμιση καταργήθηκε</string>
-    <string name="reminder_switch">Οι υπενθυμίσεις αλλάζουν κανάλι μόνες τους</string>
+    <string name="reminder_switch">Αυτόματη αλλαγή στην υπενθύμιση</string>
     <string name="reminder_switch_sub">Όταν αρχίσει το πρόγραμμα, το κανάλι αλλάζει μετά από 10 δ., εκτός αν απορρίψετε την υπενθύμιση</string>
-    <string name="back_key">Κουμπί Πίσω στο πρόγραμμα αναπαραγωγής</string>
-    <string name="back_opens_guide">Ανοίγει τον οδηγό τηλεόρασης</string>
+    <string name="back_key">Κουμπί Πίσω</string>
+    <string name="back_opens_guide">Ανοίγει τον οδηγό</string>
     <string name="back_exits">Κλείνει την εφαρμογή</string>
     <string name="protect_settings">Προστασία Ρυθμίσεων</string>
     <string name="protect_settings_sub">Ζητά το PIN για να ανοίξουν οι Ρυθμίσεις</string>
@@ -368,7 +368,7 @@
     <string name="reconnect">Επανασύνδεση αν πέσει η ροή</string>
     <string name="no">Όχι</string>
     <string name="after_seconds">Μετά από %1$s δ.</string>
-    <string name="up_down_keys">Πλήκτρα ↑/↓ στην αναπαραγωγή</string>
+    <string name="up_down_keys">Πλήκτρα ↑/↓</string>
     <string name="up_down_zap">Αλλαγή καναλιού</string>
     <string name="up_down_list">Άνοιγμα της λίστας</string>
     <string name="reverse_up_down">Αντιστροφή ↑/↓</string>
@@ -518,7 +518,7 @@
     <string name="playlist_refresh">Ενημέρωση λιστών</string>
     <string name="epg_refresh">Ενημέρωση οδηγού τηλεόρασης</string>
     <string name="updates">Αυτόματες ενημερώσεις</string>
-    <string name="on_app_open">Κάθε φορά που ανοίγει η εφαρμογή</string>
+    <string name="on_app_open">Στο άνοιγμα της εφαρμογής</string>
     <string name="every_hours">Κάθε %1$s ώρες</string>
     <string name="epg_refreshing">Ενημέρωση του οδηγού τηλεόρασης…</string>
     <string name="epg_refresh_failed">Δεν ήταν δυνατή η ενημέρωση του οδηγού</string>
@@ -1011,7 +1011,7 @@
     <string name="mobile_data_quality_sub">Με δεδομένα κινητής, τα κανάλια HLS με πολλές ποιότητες χρησιμοποιούν την Εξοικονόμηση δεδομένων (έως 720p) για να μην ξοδεύεται το πακέτο σας. Με Wi-Fi επιστρέφει η συνηθισμένη ποιότητα. Τα απλά κανάλια TS δεν επηρεάζονται</string>
     <string name="mobile_data_quality_auto">Εξοικονόμηση δεδομένων</string>
     <string name="mobile_data_quality_same">Ίδια με το Wi-Fi</string>
-    <string name="buffer_auto">Αυτόματα (προσαρμόζεται στη σύνδεση)</string>
+    <string name="buffer_auto">Αυτόματα (κατά τη σύνδεση)</string>
     <string name="stats_info_sub">Codec, ρυθμός bit, buffer και χαμένα καρέ, με ενημέρωση κάθε δευτερόλεπτο</string>
     <string name="stats_engine">Μηχανή αναπαραγωγής</string>
     <string name="stats_source">Πηγή</string>

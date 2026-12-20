@@ -63,7 +63,7 @@ struct SportsHubView: View {
 
     private func topBar(_ s: Strings) -> some View {
         HStack(spacing: 14) {
-            Text(s.r("sports_hub").uppercased()).font(.goat(size: 26, weight: .heavy)).tracking(2).padding(.trailing, 10)
+            Text(s.r("sports_hub").capitals).font(.goat(size: 26, weight: .heavy)).tracking(2).padding(.trailing, 10)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 14) {
                     chip(s.r("sports_all"), id: "chip:all", selected: sport == nil) { sport = nil; featuredId = nil }
@@ -93,7 +93,7 @@ struct SportsHubView: View {
         let live = game.isLive(now)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 14) {
-                Text(live ? s.r("sports_live").uppercased() : SportsUI.when(game.startMs, now: now, s).uppercased())
+                Text(live ? s.r("sports_live").capitals : SportsUI.when(game.startMs, now: now, s).capitals)
                     .font(.goat(size: 20, weight: .heavy))
                     .padding(.horizontal, 14).padding(.vertical, 6)
                     .background(live ? SportsUI.liveRed : Color.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 8))
@@ -146,7 +146,7 @@ struct SportsHubView: View {
 
     private func wherePanel(_ game: SportsGameInfo, _ s: Strings) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(s.r("sports_where").uppercased()).font(.goat(size: 20, weight: .heavy)).foregroundStyle(SportsUI.dim)
+            Text(s.r("sports_where").capitals).font(.goat(size: 20, weight: .heavy)).foregroundStyle(SportsUI.dim)
             ScrollView(.vertical, showsIndicators: false) {
                 LazyVStack(spacing: 8) {
                     ForEach(game.channels, id: \.key) { c in
@@ -181,9 +181,9 @@ struct SportsHubView: View {
             HStack(spacing: 10) {
                 if live > 0 {
                     Circle().fill(SportsUI.liveRed).frame(width: 12, height: 12)
-                    Text("\(s.r("sports_live").uppercased()) · \(live)").foregroundStyle(SportsUI.liveText).padding(.trailing, 26)
+                    Text("\(s.r("sports_live").capitals) · \(live)").foregroundStyle(SportsUI.liveText).padding(.trailing, 26)
                 }
-                Text(s.r("sports_next").uppercased()).foregroundStyle(SportsUI.dim)
+                Text(s.r("sports_next").capitals).foregroundStyle(SportsUI.dim)
             }
             .font(.goat(size: 20, weight: .heavy))
             ScrollView(.horizontal, showsIndicators: false) {
@@ -200,7 +200,7 @@ struct SportsHubView: View {
             .onChange(of: focus) { _, f in
                 if let f, f.hasPrefix("game:") { featuredId = String(f.dropFirst(5)) }
             }
-            Text(s.r("sports_channels").uppercased()).font(.goat(size: 20, weight: .heavy)).foregroundStyle(SportsUI.dim)
+            Text(s.r("sports_channels").capitals).font(.goat(size: 20, weight: .heavy)).foregroundStyle(SportsUI.dim)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 16) {
                     ForEach((hub?.channels ?? []).prefix(40), id: \.key) { c in
@@ -232,7 +232,7 @@ struct SportsHubView: View {
         let live = g.isLive(now)
         let label = live ? "\(SportsUI.sportName(g.sport, s)) · \(s.r("sports_live"))" : "\(SportsUI.when(g.startMs, now: now, s)) · \(SportsUI.sportName(g.sport, s))"
         return VStack(alignment: .leading, spacing: 4) {
-            Text(label.uppercased()).font(.goat(size: 16, weight: .heavy)).foregroundStyle(live ? SportsUI.liveText : SportsUI.nextText).lineLimit(1)
+            Text(label.capitals).font(.goat(size: 16, weight: .heavy)).foregroundStyle(live ? SportsUI.liveText : SportsUI.nextText).lineLimit(1)
             Text(g.title).font(.goat(size: 24, weight: .bold)).lineLimit(2)
             Spacer(minLength: 0)
             Text(g.channels.first?.name ?? "").font(.goat(size: 18)).opacity(0.65).lineLimit(1)

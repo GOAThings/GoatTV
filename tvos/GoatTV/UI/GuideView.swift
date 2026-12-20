@@ -397,24 +397,10 @@ struct GuideView: View {
                         .foregroundStyle(Theme.textDim)
                         .lineLimit(1)
                 }
-                HStack(spacing: 34) {
-                    if onRefresh {
-                        KeyHint(key: "OK", label: s.r("refresh_epg_sub"))
-                    } else if onHeader {
-                        KeyHint(key: "← →", label: s.t("Change group", "Mudar de grupo"))
-                        // ↑ chega logo ao botão de atualizar, por muitos grupos que haja.
-                        KeyHint(key: "↑", label: s.r("refresh_epg"))
-                    } else if live {
-                        KeyHint(key: "OK", label: s.t("Watch", "Ver"))
-                    } else if let e, e.startMs > now {
-                        KeyHint(key: "OK", label: model.hasReminder(ch, e) ? s.t("Remove reminder", "Tirar lembrete") : s.t("Remind me", "Lembrar"))
-                    } else if let e, model.canCatchup(ch, e) {
-                        KeyHint(key: "OK", label: s.t("Watch on catch-up", "Ver em catch-up"))
-                    } else {
-                        Text(s.t("Not available on catch-up", "Sem catch-up")).font(.goat(size: 25)).foregroundStyle(Theme.textFaint)
-                    }
-                    if !onHeader, let e, e.endMs > now { KeyHint(key: s.t("Hold OK", "Manter OK"), label: s.r("record")) }
-                    if !onHeader { KeyHint(key: "▶︎❚❚", label: s.t("Back to now", "Voltar a agora")) }
+                // Numa só linha: a última dica só aparece se couber (línguas com palavras longas), em vez de ficar espremida.
+                ViewThatFits(in: .horizontal) {
+                    hints(ch, e, live: live, backToNow: true)
+                    hints(ch, e, live: live, backToNow: false)
                 }
                 .padding(.top, 8)
             }
@@ -426,6 +412,30 @@ struct GuideView: View {
                     .frame(width: 880, alignment: .bottomLeading)
                     .padding(.trailing, 40)
             }
+        }
+    }
+
+    /// O que as teclas fazem no programa escolhido.
+    private func hints(_ ch: Channel, _ e: EpgEntry?, live: Bool, backToNow: Bool) -> some View {
+        let s = model.strings
+        return HStack(spacing: 34) {
+            if onRefresh {
+                KeyHint(key: "OK", label: s.r("refresh_epg_sub"))
+            } else if onHeader {
+                KeyHint(key: "← →", label: s.t("Change group", "Mudar de grupo"))
+                // ↑ chega logo ao botão de atualizar, por muitos grupos que haja.
+                KeyHint(key: "↑", label: s.r("refresh_epg"))
+            } else if live {
+                KeyHint(key: "OK", label: s.t("Watch", "Ver"))
+            } else if let e, e.startMs > now {
+                KeyHint(key: "OK", label: model.hasReminder(ch, e) ? s.t("Remove reminder", "Tirar lembrete") : s.t("Remind me", "Lembrar"))
+            } else if let e, model.canCatchup(ch, e) {
+                KeyHint(key: "OK", label: s.t("Watch on catch-up", "Ver em catch-up"))
+            } else {
+                Text(s.t("Not available on catch-up", "Sem catch-up")).font(.goat(size: 25)).foregroundStyle(Theme.textFaint)
+            }
+            if !onHeader, let e, e.endMs > now { KeyHint(key: s.t("Hold OK", "Manter OK"), label: s.r("record")) }
+            if !onHeader, backToNow { KeyHint(key: "▶︎❚❚", label: s.t("Back to now", "Voltar a agora")) }
         }
     }
 
@@ -661,7 +671,7 @@ struct KeyHint: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 4)
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.white.opacity(0.4), lineWidth: 2))
-            Text(label).font(.goat(size: 25)).foregroundStyle(Theme.textDim)
+            Text(label).font(.goat(size: 25)).foregroundStyle(Theme.textDim).lineLimit(1)
         }
     }
 }
