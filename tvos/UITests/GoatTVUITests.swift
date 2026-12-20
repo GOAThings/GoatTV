@@ -1,5 +1,4 @@
-        for _ in 0..<2 where !(gear.hasFocus || recordings.hasFocus) { press(.left, wait: 0.5) }
-        for _ in 0..<4 where !gear.hasFocus { press(.down, wait: 0.35) }import os
+import os
 import XCTest
 
 /// Uma volta pela app no simulador com o comando virtual, com um screenshot a cada passo (vão para o
@@ -278,8 +277,8 @@ final class GoatTVUITests: XCTestCase {
             XCTFail("gear não existe")
             return false
         }
-        for _ in 0..<25 where !(gear.hasFocus || recordings.hasFocus) { press(.up, wait: 0.35) }
-        for _ in 0..<4 where !gear.hasFocus { press(.right, wait: 0.35) }
+        for _ in 0..<2 where !(gear.hasFocus || recordings.hasFocus) { press(.left, wait: 0.5) }
+        for _ in 0..<4 where !gear.hasFocus { press(.down, wait: 0.35) }
         if gear.hasFocus { return true }
         XCTFail("Sem foco em gear")
         shot("missing-gear")
