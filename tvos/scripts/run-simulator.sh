@@ -17,20 +17,24 @@ if ! /usr/libexec/java_home -v 17+ > /dev/null 2>&1; then
   export JAVA_HOME="$JDK/Contents/Home" PATH="$JDK/Contents/Home/bin:$PATH"
 fi
 
-# O núcleo partilhado. Numa máquina virtual o `uname -m` pode dar o nome do processador, que o Gradle não reconhece: aí o
-# Java corre com um uname() que responde x86_64. Tem de ser o java diretamente, porque o /bin/sh do gradlew tira o DYLD_*.
+# O núcleo partilhado. O Gradle tira a arquitetura da marca do processador e só conhece Intel e Apple: num Mac virtual com
+# AMD, o Java corre com essa pergunta desviada para hw.machine (x86_64). Tem de ser o java diretamente, porque o /bin/sh
+# do gradlew tira o DYLD_*.
 shared() {
   export GOATSHARED_SLICES=iossimx64
-  case "$(uname -m)" in arm64|x86_64) scripts/build-shared.sh; return ;; esac
-  cat > build/uname.c <<'C'
+  case "$(sysctl -n machdep.cpu.brand_string)" in Intel*|Apple*) scripts/build-shared.sh; return ;; esac
+  cat > build/cpu.c <<'C'
 #include <string.h>
-#include <sys/utsname.h>
-static int x64_uname(struct utsname *u) { int r = uname(u); if (r == 0) strcpy(u->machine, "x86_64"); return r; }
-__attribute__((used, section("__DATA,__interpose"))) static struct { const void *to, *from; } swap = { x64_uname, uname };
+#include <sys/types.h>
+#include <sys/sysctl.h>
+static int cpu_mib(const char *name, int *mib, size_t *len) {
+  return sysctlnametomib(strcmp(name, "machdep.cpu.brand_string") == 0 ? "hw.machine" : name, mib, len);
+}
+__attribute__((used, section("__DATA,__interpose")))
+static struct { const void *to, *from; } swap = { cpu_mib, sysctlnametomib };
 C
-  xcrun clang -arch x86_64 -dynamiclib -o build/uname.dylib build/uname.c
-  [ ! -f ~/.gradle/gradle.properties ] || sed -i '' '/^org.gradle.native=/d' ~/.gradle/gradle.properties
-  local java="${JAVA_HOME:-$(/usr/libexec/java_home -v 17+)}/bin/java" lib="$PWD/build/uname.dylib"
+  xcrun clang -arch x86_64 -dynamiclib -o build/cpu.dylib build/cpu.c
+  local java="${JAVA_HOME:-$(/usr/libexec/java_home -v 17+)}/bin/java" lib="$PWD/build/cpu.dylib"
   (cd .. && DYLD_INSERT_LIBRARIES="$lib" "$java" -jar gradle/wrapper/gradle-wrapper.jar --stacktrace \
     --configure-on-demand --no-configuration-cache :shared:assembleGoatSharedReleaseXCFramework) > build/shared.log 2>&1 \
     || { grep -vE '^\s+at (java|jdk|sun)' build/shared.log | tail -35; return 1; }
