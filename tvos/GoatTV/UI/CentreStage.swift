@@ -529,7 +529,7 @@ private struct RetryLine: View {
 }
 
 /// Uma faixa no menu das faixas (o nome, um detalhe opcional e se é a que está a dar).
-struct TrackChoice: Identifiable {
+struct TrackRow: Identifiable {
     let id: String
     let label: String
     var details: String? = nil
@@ -545,7 +545,7 @@ struct TrackChoice: Identifiable {
 struct TrackPicker<Focus: Hashable>: View {
     @Environment(AppModel.self) private var model
     let title: String
-    let options: [TrackChoice]
+    let options: [TrackRow]
     let subtitleLook: Bool
     let focus: FocusState<Focus?>.Binding
     let focusValue: (String) -> Focus

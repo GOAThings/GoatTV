@@ -1278,16 +1278,16 @@ struct PlayerScreen: View {
     }
 
     /// As faixas do menu: as de áudio, ou "Desligadas" e as legendas.
-    private func trackChoices(_ kind: TrackKind) -> [TrackChoice] {
+    private func trackChoices(_ kind: TrackKind) -> [TrackRow] {
         let player = model.player
         switch kind {
         case .audio:
             return player.audioTracks.map { t in
-                TrackChoice(id: "a\(t.id)", label: t.name, selected: t.id == player.currentAudio) { player.selectAudio(t.id) }
+                TrackRow(id: "a\(t.id)", label: t.name, selected: t.id == player.currentAudio) { player.selectAudio(t.id) }
             }
         case .subtitles:
             return player.subtitleTracks.map { t in
-                TrackChoice(id: "s\(t.id)", label: t.id < 0 ? model.strings.r("subtitles_off") : t.name,
+                TrackRow(id: "s\(t.id)", label: t.id < 0 ? model.strings.r("subtitles_off") : t.name,
                             selected: t.id == player.currentSubtitle) { player.selectSubtitle(t.id) }
             }
         }
