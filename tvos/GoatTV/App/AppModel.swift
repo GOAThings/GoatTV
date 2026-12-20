@@ -130,6 +130,9 @@ final class AppModel {
     /// O failover que está a abrir é por a fonte da principal ter um historial mau (e não por ter falhado): sem aviso.
     @ObservationIgnored var failoverQuiet = false
     var failoversFailed: [String] = []
+    /// "A lista X não responde. A dar da Y.": na TV, a linha no topo durante 5 s (SourceNotice, como no Android).
+    var sourceNotice: String?
+    @ObservationIgnored var sourceNoticeTask: Task<Void, Never>?
     @ObservationIgnored private var secondContents: [String: PlaylistContent] = [:]
     /// A última vista de cada lista do segundo canal (ou da reserva), para não a refazer a cada pedido.
     @ObservationIgnored private var secondViews: [String: (options: ContentView.Options, content: PlaylistContent)] = [:]

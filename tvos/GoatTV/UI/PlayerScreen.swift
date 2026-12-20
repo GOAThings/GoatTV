@@ -202,6 +202,12 @@ struct PlayerScreen: View {
 
             playerStatus
 
+            // "A dar da reserva": a linha no topo, como a de sintonizar (esvazia-se enquanto o aviso dura), como no Android.
+            if let notice = model.sourceNotice, panel == .none, !hud, !tvGuide {
+                SourceNotice(message: notice)
+                    .transition(.opacity)
+            }
+
             if tvGuide, let playing = model.current {
                 GuideView(
                     playing: playing,
@@ -573,6 +579,7 @@ struct PlayerScreen: View {
         .animation(.easeOut(duration: 0.18), value: model.switchPrompt?.id)
         .animation(.easeOut(duration: 0.18), value: model.recordings.prompt?.id)
         .animation(.easeOut(duration: 0.18), value: model.recordings.active.first?.id)
+        .animation(.easeOut(duration: 0.4), value: model.sourceNotice)
         // Um cartão de gravação que aparece fecha o que estiver aberto por cima do vídeo (fica ele com o foco).
         .onChange(of: model.switchPrompt?.id) { _, id in
             guard id != nil else { return focusLater(.surface) }
@@ -925,9 +932,21 @@ struct PlayerScreen: View {
             // no canto direito, a cápsula passa para a esquerda. Na pausa do direto quem volta a ligar é o gravador,
             // com o vídeo a dar do disco: a cápsula não tapa a da pausa.
             let player = model.player
+            if model.extras.isEmpty {
+                // Como no Android: a sintonizar e a voltar a ligar, a linha no topo; os failovers ao centro.
+                let name = model.current?.name ?? ""
+                Group {
+                    if !player.wasPlaying, let chain = model.failoverChain {
+                        FailoverStage(channel: name, labels: chain.labels, active: chain.active, position: chain.position, total: chain.total)
+                    } else {
+                        ConnectingLine(channel: name, reconnecting: player.wasPlaying, attempt: player.reconnects,
+                                       nextTryAt: player.nextTryAt, waitSeconds: player.retryDelay)
+                    }
+                }
+                .id("\(model.current?.key ?? "")|\(player.wasPlaying)|\(model.failoverChain != nil)")
+            } else {
             VStack {
                 HStack {
-                    if model.extras.isEmpty { Spacer() }
                     TuningPill(channel: model.current?.name ?? "", reconnecting: player.wasPlaying, attempt: player.reconnects,
                                nextTryAt: player.nextTryAt, waitSeconds: player.retryDelay, failover: model.failoverConnecting)
                     if !model.extras.isEmpty { Spacer() }
@@ -939,6 +958,7 @@ struct PlayerScreen: View {
             .padding(.horizontal, 64)
             .ignoresSafeArea()
             .allowsHitTesting(false)
+            }
         }
     }
 

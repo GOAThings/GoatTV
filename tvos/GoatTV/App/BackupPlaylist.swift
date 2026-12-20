@@ -436,6 +436,30 @@ extension AppModel {
         return (now.label, total > 1 ? strings.r("backup_position", "\(position)", "\(total)") : nil)
     }
 
+    /// A cadeia das fontes para o centro do ecrã (FailoverStage): a principal, as que falharam, a que se está a tentar e
+    /// as que faltam; [active] é a que se está a tentar.
+    var failoverChain: (labels: [String], active: Int, position: Int, total: Int)? {
+        guard failoverConnecting != nil, let now = failoverNow, let content else { return nil }
+        let main = (proMode ? proFailedFrom : nil) ?? content.playlist.name
+        let position = failoversFailed.count + 1
+        return ([main] + failoversFailed + [now.label] + failoverQueue.map(\.label), position, position, position + failoverQueue.count)
+    }
+
+    /// O aviso de que um failover está a dar: na TV a linha no topo (como no Android), no iPhone o aviso de sempre.
+    func showSourceNotice(_ message: String) {
+        #if os(tvOS)
+        sourceNotice = message
+        sourceNoticeTask?.cancel()
+        sourceNoticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled else { return }
+            self?.sourceNotice = nil
+        }
+        #else
+        showToast(message)
+        #endif
+    }
+
     /// Um failover começou a dar: o aviso ("<lista> não responde. A dar da <reserva>.", ou o canal da própria lista).
     func backupPlaying() {
         guard let content, let stream = failoverNow else { return }
@@ -443,11 +467,11 @@ extension AppModel {
         if failoverQuiet {
             failoverQuiet = false
         } else if let failed = proBackupPlaying() {
-            showToast(strings.r("pro_source_failed", failed, stream.label))
+            showSourceNotice(strings.r("pro_source_failed", failed, stream.label))
         } else if stream.sameList {
-            showToast(strings.r("backup_playing_channel", current?.name ?? "", stream.channel.name))
+            showSourceNotice(strings.r("backup_playing_channel", current?.name ?? "", stream.channel.name))
         } else {
-            showToast(strings.r("backup_playing", (proMode ? proFailedFrom : nil) ?? content.playlist.name, stream.playlist.name))
+            showSourceNotice(strings.r("backup_playing", (proMode ? proFailedFrom : nil) ?? content.playlist.name, stream.playlist.name))
         }
     }
 
