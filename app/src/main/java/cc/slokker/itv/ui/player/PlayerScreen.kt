@@ -792,7 +792,7 @@ fun PlayerScreen(vm: AppViewModel) {
         }
     }
 
-    // Fundo do vidro: miniatura desfocada do vídeo, renovada enquanto houver painéis à vista.
+    // Fundo do vidro: cópia do vídeo para a lente da borda, renovada enquanto houver painéis à vista.
     // O guia não usa vidro (o vídeo fica pequeno, no canto).
     // Num derivedStateOf: o "a sintonizar" e a pausa do direto mudam quando o canal arranca, e lidos aqui recompunham o
     // ecrã inteiro (com a informação à vista, que é o que acontece ao arrancar, a resposta nem muda).
@@ -1287,7 +1287,8 @@ fun PlayerScreen(vm: AppViewModel) {
                 }
             }
 
-            AnimatedVisibility(panel != Panel.None, enter = fadeIn(), exit = fadeOut()) {
+            // Não com o vidro a sério: a borda dobra o vídeo sem este escurecido, e o meio ficava mais escuro do que ela.
+            AnimatedVisibility(panel != Panel.None && !(realGlass && prefs.panelStyle == Prefs.PanelStyles.GLASS), enter = fadeIn(), exit = fadeOut()) {
                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.6f), 0.6f to Color.Transparent)))
             }
 

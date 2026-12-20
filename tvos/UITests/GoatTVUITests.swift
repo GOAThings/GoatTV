@@ -87,7 +87,7 @@ final class GoatTVUITests: XCTestCase {
         press(.select, wait: 10); shot("opened-from-top-shelf")
     }
 
-    /// O vidro a sério (Definições → Aspeto → Estilo do vidro → Fosco) por cima do vídeo: a lista, o HUD e as Definições.
+    /// O vidro a sério (Definições → Aspeto → Vidro → Real) por cima do vídeo: a lista, o HUD e as Definições.
     func testGlass() {
         app.launch()
         pause(20)
@@ -96,7 +96,7 @@ final class GoatTVUITests: XCTestCase {
         guard focusGear() else { return shot("no-gear") }
         press(.select, wait: 2)
         open("appearance"); open("glass_blur"); shot("glass-options")
-        // O Fosco é a primeira opção.
+        // O Real é a primeira opção.
         for _ in 0..<3 { press(.up, wait: 0.4) }
         press(.select, wait: 2); shot("glass-settings")
         for _ in 0..<4 where !app.buttons["channel:lumen"].exists { press(.menu, wait: 1) }

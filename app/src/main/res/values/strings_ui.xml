@@ -569,7 +569,7 @@
     <string name="accent_name_6">GoatTV (blue)</string>
     <string name="glass_opacity">Glass opacity</string>
     <string name="glass_style">Glass</string>
-    <string name="glass_frosted">Frosted</string>
+    <string name="glass_frosted">Real</string>
     <string name="glass_clear">Clear</string>
     <string name="manage_groups">Groups</string>
     <string name="manage_groups_sub">Hide and reorder</string>

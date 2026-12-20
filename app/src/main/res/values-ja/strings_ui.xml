@@ -568,7 +568,7 @@
     <string name="accent_name_6">GoatTV（ブルー）</string>
     <string name="glass_opacity">ガラスの不透明度</string>
     <string name="glass_style">ガラス</string>
-    <string name="glass_frosted">すりガラス</string>
+    <string name="glass_frosted">リアル</string>
     <string name="glass_clear">クリア</string>
     <string name="manage_groups">グループ</string>
     <string name="manage_groups_sub">非表示と並べ替え</string>

@@ -568,7 +568,7 @@
     <string name="accent_name_6">GoatTV（蓝色）</string>
     <string name="glass_opacity">玻璃不透明度</string>
     <string name="glass_style">玻璃</string>
-    <string name="glass_frosted">磨砂</string>
+    <string name="glass_frosted">真实</string>
     <string name="glass_clear">透明</string>
     <string name="manage_groups">分组</string>
     <string name="manage_groups_sub">隐藏和排序</string>

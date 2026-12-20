@@ -492,7 +492,7 @@ object SettingsCatalog {
         },
         tv = Place(TvPage.APPEARANCE, 30, TvSection.PANELS_COLOUR),
     )
-    /** Fosco: o vídeo desfocado por trás dos painéis; Limpo: um véu liso sobre o vídeo nítido (mais leve para a GPU). */
+    /** Real: vidro transparente, que dobra o vídeo na borda dos painéis; Limpo: só um véu liso sobre o vídeo (mais leve para a GPU). */
     val GLASS_BLUR = Setting.Choice(
         Prefs.Key.GLASS_BLUR, { it.glassStyle },
         options = { s -> listOf(true to s.glassFrosted, false to s.glassClear) },

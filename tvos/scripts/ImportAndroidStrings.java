@@ -24,6 +24,8 @@ public class ImportAndroidStrings {
         LANGS.put("values-it", "it"); LANGS.put("values-ru", "ru"); LANGS.put("values-tr", "tr");
         LANGS.put("values-in", "id"); LANGS.put("values-hi", "hi"); LANGS.put("values-ar", "ar");
         LANGS.put("values-zh-rCN", "zh-CN"); LANGS.put("values-ja", "ja"); LANGS.put("values-ko", "ko");
+        LANGS.put("values-pl", "pl"); LANGS.put("values-nl", "nl"); LANGS.put("values-ro", "ro");
+        LANGS.put("values-uk", "uk"); LANGS.put("values-el", "el"); LANGS.put("values-sv", "sv");
     }
 
     private static final Pattern STRING = Pattern.compile("<string name=\"([a-z0-9_]+)\"[^>]*>(.*?)</string>", Pattern.DOTALL);

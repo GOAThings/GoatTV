@@ -1030,7 +1030,7 @@ struct SettingsPanel: View {
             // No tema Sombra não há vidro; e com o foco suave também não há contorno (o seletor branco ainda o usa
             // nas Definições).
             if prefs.panelLook != Prefs.PanelLook.shadow { list.append(pickItem("outline_color")) }
-            if prefs.panelStyle == Prefs.PanelLook.glass { list.append(contentsOf: [pickItem("glass_blur"), pickItem("glass_opacity")]) }
+            if prefs.panelStyle == Prefs.PanelLook.glass { list.append(contentsOf: (RealGlass.available ? [pickItem("glass_blur")] : []) + [pickItem("glass_opacity")]) }
             list.append(pickItem("panel_timeout"))
             return list
 
