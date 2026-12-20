@@ -1,4 +1,5 @@
-import os
+        for _ in 0..<2 where !(gear.hasFocus || recordings.hasFocus) { press(.left, wait: 0.5) }
+        for _ in 0..<4 where !gear.hasFocus { press(.down, wait: 0.35) }import os
 import XCTest
 
 /// Uma volta pela app no simulador com o comando virtual, com um screenshot a cada passo (vão para o
@@ -270,7 +271,7 @@ final class GoatTVUITests: XCTestCase {
         return focus(id, .left, steps: 7)
     }
 
-    /// O ⚙ no cabeçalho dos grupos: ↑ chega ao cabeçalho (ao botão das gravações, ao lado) e → ao ⚙.
+    /// O ⚙ na coluna à esquerda dos grupos, por baixo do botão das gravações: ← chega à coluna e ↓ ao ⚙.
     private func focusGear() -> Bool {
         let gear = app.buttons["gear"], recordings = app.buttons["recordings"]
         guard gear.waitForExistence(timeout: 3) else {
