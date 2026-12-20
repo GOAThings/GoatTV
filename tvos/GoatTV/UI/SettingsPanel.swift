@@ -1029,7 +1029,7 @@ struct SettingsPanel: View {
             ]
             // No tema Sombra não há vidro; e com o foco suave também não há contorno (o seletor branco ainda o usa
             // nas Definições).
-            if prefs.panelLook != Prefs.PanelLook.shadow { list.append(pickItem("outline_color")) }
+            if prefs.panelLook != Prefs.PanelLook.shadow { list.append(contentsOf: [pickItem("selector_style"), pickItem("outline_color")]) }
             if prefs.panelStyle == Prefs.PanelLook.glass { list.append(contentsOf: (RealGlass.available ? [pickItem("glass_blur")] : []) + [pickItem("glass_opacity")]) }
             list.append(pickItem("panel_timeout"))
             return list
@@ -1974,13 +1974,20 @@ struct SettingsPanel: View {
                     names.map { o(.string($0.0), $0.1, AnyShapeStyle(Theme.accent($0.0))) },
                     .string(p.accent))
         case "outline_color":
-            let names: [(String, String)] = [("white", s.t("White", "Branco")), ("accent", s.t("Accent colour", "Cor de destaque")),
+            let names: [(String, String)] = [("default", s.r("color_default")), ("white", s.t("White", "Branco")),
+                                              ("accent", s.t("Accent colour", "Cor de destaque")),
                                               ("blue", s.t("Blue", "Azul")), ("violet", s.t("Violet", "Violeta")), ("pink", s.t("Pink", "Rosa")),
                                               ("red", s.t("Red", "Vermelho")), ("orange", s.t("Orange", "Laranja")),
                                               ("yellow", s.t("Yellow", "Amarelo")), ("green", s.t("Green", "Verde"))]
+            // A amostra mostra o seletor em uso: a cor da barra de luz ou a do contorno ("default" = azul Goat / branco).
+            let rail = p.selectorStyle == Prefs.SelectorStyle.rail
             return (s.t("Selector colour", "Cor do seletor"),
-                    names.map { o(.string($0.0), $0.1, Theme.outline($0.0, accent: p.accent)) },
+                    names.map { o(.string($0.0), $0.1, rail ? AnyShapeStyle(Theme.railColor($0.0, accent: p.accent)) : Theme.outline($0.0, accent: p.accent)) },
                     .string(p.outlineColor))
+        case "selector_style":
+            return (s.r("selector_style"),
+                    [o(.string(Prefs.SelectorStyle.rail), s.r("selector_rail")), o(.string(Prefs.SelectorStyle.outline), s.r("selector_outline"))],
+                    .string(p.selectorStyle))
         case "ui_scale":
             return (s.r("ui_scale"), stride(from: 80, through: 120, by: 5).map { o(n($0), "\($0)%") }, n(p.uiScale))
         case "text_size":

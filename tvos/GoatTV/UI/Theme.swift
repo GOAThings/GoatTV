@@ -69,6 +69,37 @@ enum Theme {
         }
     }
 
+    /// Goat blue: a cor da barra de luz por omissão (como RailGoatBlue no Android).
+    static let railGoatBlue = hex(0x7A93F8)
+
+    /// A cor da barra de luz para a cor do seletor escolhida ("default" = azul Goat; "accent" = a primeira cor do destaque).
+    static func railColor(_ id: String, accent accentId: String) -> Color {
+        switch id {
+        case "accent": return accentStart(accentId)
+        case "blue": return hex(0x7DD3FC)
+        case "violet": return hex(0xC4B5FD)
+        case "pink": return hex(0xF9A8D4)
+        case "red": return hex(0xFCA5A5)
+        case "orange": return hex(0xFDBA74)
+        case "yellow": return hex(0xFDE047)
+        case "green": return hex(0x86EFAC)
+        case "white": return .white
+        default: return railGoatBlue
+        }
+    }
+
+    /// A primeira cor de cada destaque (as mesmas de [accent]).
+    static func accentStart(_ id: String) -> Color {
+        switch id {
+        case "violet": return hex(0xA78BFA)
+        case "mint": return hex(0x34D399)
+        case "sunset": return hex(0xFB923C)
+        case "gold": return hex(0xFDE68A)
+        case "white": return .white
+        default: return sky
+        }
+    }
+
     static func hex(_ v: UInt32) -> Color {
         Color(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
     }
@@ -174,6 +205,7 @@ struct RowButtonStyle: ButtonStyle {
         let sliding: Bool
         @Environment(\.isFocused) private var focused
         @Environment(\.panelLook) private var look
+        @Environment(\.rail) private var rail
 
         var body: some View {
             if sliding {
@@ -185,9 +217,28 @@ struct RowButtonStyle: ButtonStyle {
                     .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(look == Prefs.PanelLook.solid ? Theme.solidRow : .clear))
                     .contentShape(Rectangle())
                     .rowFocusAnchor(focused)
+            } else if let rail {
+                railRow(rail)
             } else {
                 plain
             }
+        }
+
+        /// Com a barra de luz: a barra por trás da linha com foco, sem contorno nem a linha crescer.
+        private func railRow(_ rail: Color) -> some View {
+            configuration.label
+                .padding(.horizontal, 18)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    if focused {
+                        RailHighlight(color: rail)
+                    } else {
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(configuration.isPressed ? Color.white.opacity(0.2) : (look == Prefs.PanelLook.solid ? Theme.solidRow : .clear))
+                    }
+                }
+                .animation(.easeOut(duration: 0.12), value: focused)
         }
 
         private var plain: some View {
@@ -315,6 +366,7 @@ struct FillRowStyle: ButtonStyle {
         let sliding: Bool
         @Environment(\.isFocused) private var focused
         @Environment(\.panelLook) private var look
+        @Environment(\.rail) private var rail
 
         /// Tema Sombra suave: o foco é um fundo claro e o item atual não leva fundo (pareceria um segundo foco).
         private var soft: Bool { look == Prefs.PanelLook.shadow }
@@ -332,9 +384,29 @@ struct FillRowStyle: ButtonStyle {
                     )
                     .contentShape(Rectangle())
                     .rowFocusAnchor(focused)
+            } else if let rail {
+                railRow(rail)
             } else {
                 plain
             }
+        }
+
+        /// Com a barra de luz: o texto fica branco e a barra vai por trás (a linha atual mantém o fundo claro).
+        private func railRow(_ rail: Color) -> some View {
+            configuration.label
+                .foregroundStyle(Theme.text)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    if focused {
+                        RailHighlight(color: rail, radius: 16)
+                    } else {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(selected ? Color.white.opacity(0.16) : (look == Prefs.PanelLook.solid ? Theme.solidRow : .clear))
+                    }
+                }
+                .animation(.easeOut(duration: 0.12), value: focused)
         }
 
         private var plain: some View {
@@ -399,6 +471,8 @@ struct SwitchMark: View {
 extension EnvironmentValues {
     /// O aspeto dos painéis (Prefs.panelLook): vidro, sombra, ou sombra com o seletor branco.
     @Entry var panelLook: String = Prefs.PanelLook.glass
+    /// A cor da barra de luz das listas (Definições → Aspeto → Seletor), ou nil para o contorno (sempre no tema Sombra).
+    @Entry var rail: Color? = nil
 
     /// Os painéis do player fecham sozinhos sem mexer: cada tecla lá dentro avisa (true enquanto se escreve num
     /// campo, para não fechar a meio).
@@ -522,6 +596,38 @@ struct RowFocusKey: PreferenceKey {
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
 }
 
+/// A barra de luz (como drawRail no Android): sem caixa, uma faixa suave da cor a desvanecer para a direita e uma barra
+/// curta a brilhar na borda esquerda. Duas formas e um gradiente por trás do texto: o seletor mais leve de mover.
+struct RailHighlight: View {
+    let color: Color
+    var radius: CGFloat = 18
+
+    var body: some View {
+        GeometryReader { geo in
+            let h = geo.size.height
+            let bar = h * 0.56
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(LinearGradient(stops: [
+                        .init(color: color.opacity(0.42), location: 0),
+                        .init(color: color.opacity(0.14), location: 0.45),
+                        .init(color: color.opacity(0), location: 0.85),
+                    ], startPoint: .leading, endPoint: .trailing))
+                // O brilho à volta da barra.
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(color.opacity(0.35))
+                    .frame(width: 18, height: bar + 12)
+                    .offset(y: (h - bar) / 2 - 6)
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(color.mix(with: .white, by: 0.25))
+                    .frame(width: 12, height: bar)
+                    .offset(y: (h - bar) / 2)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        }
+    }
+}
+
 /// Como no Android (e na Apple TV): um só destaque que desliza de linha em linha em vez de cada linha acender e apagar.
 private let highlightSpring = Animation.spring(response: 0.28, dampingFraction: 1)
 
@@ -531,9 +637,25 @@ struct SlidingHighlight: ViewModifier {
     let outline: AnyShapeStyle
     let radius: CGFloat
     @Environment(\.panelLook) private var look
+    @Environment(\.rail) private var rail
 
     func body(content: Content) -> some View {
-        if look == Prefs.PanelLook.shadow {
+        if let rail {
+            // A barra de luz: um só seletor em todas as listas, também nos grupos (sem a placa branca), como no Android.
+            content
+                .backgroundPreferenceValue(RowFocusKey.self) { anchor in
+                    GeometryReader { geo in
+                        if let anchor {
+                            let r = geo[anchor]
+                            RailHighlight(color: rail, radius: radius)
+                                .frame(width: r.width, height: r.height)
+                                .offset(x: r.minX, y: r.minY)
+                                .animation(highlightSpring, value: r)
+                        }
+                    }
+                    .allowsHitTesting(false)
+                }
+        } else if look == Prefs.PanelLook.shadow {
             // Tema Sombra suave: só um fundo claro por baixo da linha, sem placa nem contorno.
             content
                 .backgroundPreferenceValue(RowFocusKey.self) { anchor in
