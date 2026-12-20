@@ -47,14 +47,14 @@ On the TV, open the [Downloader](https://www.aftvnews.com/downloader/) app and e
 
 Once installed, the app finds new versions by itself (Settings → Update).
 
-### Apple TV
+### Apple TV and iPhone
 
-Latest version: https://github.com/GOAThings/GoatTV/releases/latest/download/GoatTV.ipa
+On TestFlight: https://testflight.apple.com/join/QJ7WvzeV (tvOS 18 or iOS 18, or newer).
 
-The IPA is unsigned: sign it with your own certificate and sideload it (tvOS 18 or newer). The app tells you
-when a newer version is out (Settings → Update), but you install it the same way again.
+TestFlight tells you when there is a new version.
 
-Both apps share the same GOAT account, playlists, favourites and settings.
+
+All the apps share the same GOAT account, playlists, favourites and settings.
 
 ## Build
 
