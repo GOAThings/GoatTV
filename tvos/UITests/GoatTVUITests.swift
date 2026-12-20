@@ -277,6 +277,8 @@ final class GoatTVUITests: XCTestCase {
             XCTFail("gear não existe")
             return false
         }
+        // Só das primeiras linhas se chega à coluna com ←: primeiro os Favoritos ("Todos" é o terceiro).
+        for _ in 0..<2 { press(.up, wait: 0.4) }
         for _ in 0..<2 where !(gear.hasFocus || recordings.hasFocus) { press(.left, wait: 0.5) }
         for _ in 0..<4 where !gear.hasFocus { press(.down, wait: 0.35) }
         if gear.hasFocus { return true }
