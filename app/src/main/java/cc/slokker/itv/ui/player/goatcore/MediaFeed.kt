@@ -68,7 +68,18 @@ internal class MediaSetup(val format: Format, val session: DrmSession?) {
     @Volatile var secure = false
         private set
 
-    /** Na thread da sessão, com as chaves já abertas e antes de entregar a primeira amostra ao descodificador. */
+    /**
+     * A sessão já abriu: na primeira vez num aparelho, o Widevine ainda o regista na Google, e o início em claro de um
+     * canal lê-se antes disso. Lança o que a sessão não conseguiu.
+     */
+    fun sessionOpen(): Boolean {
+        val s = session ?: return true
+        if (cryptoConfig != null) return true
+        s.error?.let { throw it }
+        return s.state == DrmSession.STATE_OPENED || s.state == DrmSession.STATE_OPENED_WITH_KEYS
+    }
+
+    /** Na thread da sessão, com ela já aberta ([sessionOpen]) e antes de entregar a primeira amostra ao descodificador. */
     fun keysReady() {
         if (session == null || cryptoConfig != null) return
         cryptoConfig = session.cryptoConfig as? FrameworkCryptoConfig
@@ -478,6 +489,7 @@ internal class MediaFeed(private val input: GeneralInput, private val sink: Sink
 
     private fun readOne(s: Slot): Boolean {
         val stream = s.stream ?: return false
+        if (s.setup?.sessionOpen() == false) return false
         holder.clear()
         buffer.clear()
         when (stream.readData(holder, buffer, 0)) {

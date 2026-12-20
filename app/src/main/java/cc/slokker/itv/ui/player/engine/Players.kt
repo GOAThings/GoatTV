@@ -4,6 +4,7 @@ package cc.slokker.itv.ui.player.engine
 
 import cc.slokker.itv.ui.player.goatcore.AudioOutputs
 import cc.slokker.itv.ui.player.goatcore.LiveSocketDataSource
+import cc.slokker.itv.ui.player.goatcore.PsAudioStartExtractors
 import cc.slokker.itv.ui.player.goatcore.UdpTsDataSource
 import android.content.Context
 import android.media.MediaFormat
@@ -48,6 +49,7 @@ import androidx.media3.exoplayer.util.EventLogger
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import cc.slokker.itv.BuildConfig
@@ -434,12 +436,12 @@ internal fun providerHttp(userAgent: String, referrer: String?, transfer: Transf
 }
 
 /** Extratores para streams progressivas (.ts e o resto). */
-private fun tsExtractors() = DefaultExtractorsFactory().setTsExtractorFlags(
+private fun tsExtractors(): ExtractorsFactory = PsAudioStartExtractors(DefaultExtractorsFactory().setTsExtractorFlags(
     DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
         DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS or
         // O DTS dentro de um TS (0x82): o GoatCore só cá vem com ele quando o nosso leitor o viu.
         DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS,
-)
+))
 
 /**
  * Um canal com Widevine ou PlayReady ([drm], da lista): o DASH (ou o HLS) do ExoPlayer com o DRM do sistema
