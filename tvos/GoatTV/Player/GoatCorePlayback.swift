@@ -821,6 +821,9 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
     private var containerStartMs: Int64 = 0
     /// O stream acabou de chegar: o fim conta quando o relógio chegar ao último que está no leitor.
     private var inputEnded = false
+    /// Quando chegaram os últimos dados da ligação (ou se abriu, ou se voltou a ler); ver [checkNetwork].
+    private var lastArrival = DispatchTime.now()
+    private static let silenceSeconds = 15.0
     private static let maxAheadSeconds = 20.0
     private static let resumeAheadSeconds = 10.0
 
@@ -1076,19 +1079,34 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
         probeLock.withLock { $0 = ProbeCounters(host: url.host ?? "", openedAt: ProbeCounters.nowMs()) }
         let config = URLSessionConfiguration.default
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        config.timeoutIntervalForRequest = 15
+        // Quem conta o tempo sem dados é o [checkNetwork]: o da URLSession também contava com a ligação em pausa (muito à
+        // frente, depois de recuar no direto) e dava por caída uma que estava bem.
+        config.timeoutIntervalForRequest = 24 * 60 * 60
+        config.timeoutIntervalForResource = 7 * 24 * 60 * 60
         config.httpMaximumConnectionsPerHost = 1
         let delegateQueue = OperationQueue()
         delegateQueue.underlyingQueue = queue
         delegateQueue.maxConcurrentOperationCount = 1
         let s = URLSession(configuration: config, delegate: self, delegateQueue: delegateQueue)
-        urlSessionLock.withLock { $0 = s }
         var request = URLRequest(url: url)
         for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
         if position > 0 { request.setValue("bytes=\(position)-", forHTTPHeaderField: "Range") }
+        // O pedido cria-se antes de o [cancel] (de outra thread) poder invalidar a sessão: depois disso fechava a app.
         let t = s.dataTask(with: request)
+        urlSessionLock.withLock { $0 = s }
+        // O [cancel] veio entretanto e não viu esta sessão.
+        if stopped.withLock({ $0 }) { s.invalidateAndCancel() }
         task = t
+        lastArrival = .now()
         t.resume()
+    }
+
+    /// Sem dados da ligação há [silenceSeconds] (nem a resposta), sem ser por se ter parado de ler: caiu.
+    private func checkNetwork() {
+        guard task != nil, !suspended, !streamOver, !cancelled,
+              DispatchTime.now() > lastArrival + Self.silenceSeconds else { return }
+        pipeline.flush()
+        fail("network: no data for \(Int(Self.silenceSeconds)) s")
     }
 
     /// Fecha já a ligação (o fornecedor pode só deixar uma de cada vez); o que ainda estiver na fila não chega ao leitor.
@@ -1176,6 +1194,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         guard !closed, dataTask === task else { return }
+        lastArrival = .now()
         noteBytes(data.count)
         zapMark("first byte")
         ingest(data)
@@ -2102,6 +2121,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
     }
 
     private func checkBuffer() {
+        checkNetwork()
         guard running, !cancelled else { return }
         let now = synchronizer.currentTime()
         // O vídeo à espera do aumento (ver [held]) conta como já estando no leitor.
@@ -2143,6 +2163,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             task?.suspend()
         } else if suspended, lead < Self.resumeAheadSeconds {
             suspended = false
+            lastArrival = .now()
             task?.resume()
         }
         if inputEnded {

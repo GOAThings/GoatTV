@@ -13,11 +13,15 @@ for line in open(sys.argv[1], errors="replace"):
         parts[mark[1]] = []
     elif names:
         parts[names[-1]].append(line)
+        # O canal que se abriu é mesmo este (um cartão no ecrã ou um canal em falta na lista trocava-os).
+        opened = re.search(r'Journal: Open "([^"]+)"', line)
+        if opened and opened[1] != names[-1]:
+            parts[names[-1]].append(f"opened {opened[1]} instead: did not open it")
 bad = 0
 for name in names:
     text = parts[name]
     played = any("Player: playing" in l for l in text)
-    trouble = [l.strip()[-160:] for l in text if re.search(r"Player: (failed|GoatCore (failed|ended)|no picture|live stuck)|GoatFreeze:|did not open it", l)]
+    trouble = [l.strip()[-160:] for l in text if re.search(r"Player: (failed|GoatCore (failed|ended)|no picture|live stuck)|GoatFreeze:|did not open it|closed unexpectedly", l)]
     print(f"{'PLAYS' if played and not trouble else 'TROUBLE' if played else 'FAILS'}  {name}")
     for l in trouble:
         print("       ", l)

@@ -175,6 +175,7 @@ final class GoatTVUITests: XCTestCase {
         press(.down, wait: 20); shot("mp4-direct")
         XCTAssertNil(behind(), "MP4: atrás do direto")
         XCTAssertFalse(app.otherElements["timeshiftBar"].exists, "MP4: com a barra da pausa do direto")
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
     }
 
     /// Um canal de cada formato (UITests/Live/make-formats.sh), ↓ até ao último: o workflow lê no registo da app se cada um
@@ -191,6 +192,7 @@ final class GoatTVUITests: XCTestCase {
             if i == 0 { app.launch() } else { press(.down) }
             pause(i == 0 ? 25 : 16)
             shot("format-\(name)")
+            XCTAssertEqual(app.state, .runningForeground, "a app fechou em \(name)")
         }
     }
 

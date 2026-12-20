@@ -31,6 +31,18 @@ extension CoreTests {
         try expect(LiveSocketReader.payload(full), ts, "RTP com tudo")
     }
 
+    /// Sair de um canal HLS a meio da espera entre duas leituras da playlist: a leitura seguinte dá um erro (fechava a app,
+    /// com um pedido numa sessão já invalidada).
+    static func playlistAfterStop() throws {
+        let uri = "http://127.0.0.1:9/live.m3u8"
+        guard let url = URL(string: uri) else { throw Failure(description: "endereço") }
+        let reader = HlsReader(url: url, headers: [:])
+        reader.stop()
+        var failed = false
+        do { _ = try reader.text(uri) } catch { failed = true }
+        try expect(failed, true)
+    }
+
     static func udpChannel() throws {
         let packet = Data([0x47, 0x40, 0x11, 0x10] + [UInt8](repeating: 0x5A, count: 184))
         let port = 45_000 + Int.random(in: 0..<5_000)

@@ -320,21 +320,31 @@ public final class HlsReader: StreamReader, @unchecked Sendable {
         for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
         let done = DispatchSemaphore(value: 0)
         let box = OSAllocatedUnfairLock<Result<Data, Error>?>(initialState: nil)
-        session.dataTask(with: request) { data, response, error in
-            let result: Result<Data, Error>
-            if let error {
-                result = .failure(Failure.network(error.localizedDescription))
-            } else if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                result = .failure(Failure.http(http.statusCode))
-            } else {
-                result = .success(data ?? Data())
+        try open { session in
+            session.dataTask(with: request) { data, response, error in
+                let result: Result<Data, Error>
+                if let error {
+                    result = .failure(Failure.network(error.localizedDescription))
+                } else if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                    result = .failure(Failure.http(http.statusCode))
+                } else {
+                    result = .success(data ?? Data())
+                }
+                box.withLock { $0 = result }
+                done.signal()
             }
-            box.withLock { $0 = result }
-            done.signal()
-        }.resume()
+        }
         done.wait()
         guard let result = box.withLock({ $0 }) else { throw Failure.network("no answer") }
         return try result.get()
+    }
+
+    /// Começa um pedido, se o leitor ainda não parou. Com o [stopped] fechado: um pedido criado numa sessão já invalidada
+    /// fecha a app, e o [stop] vem de outra thread (a meio da espera entre duas leituras da playlist, por exemplo).
+    private func open(_ make: (URLSession) -> URLSessionDataTask) throws {
+        let task = stopped.withLockUnchecked { $0 ? nil : make(session) }
+        guard let task else { throw Failure.network("closed") }
+        task.resume()
     }
 
     /// Um segmento de [duration] s chegou em [seconds]: a rede não chega (mais do que dura, ou mais de 80 % duas
@@ -527,43 +537,68 @@ public final class HlsReader: StreamReader, @unchecked Sendable {
 
     /// Uma playlist. Se os primeiros bytes não são "#EXTM3U" (uma rádio MP3/AAC sem extensão, um TS…) desiste-se
     /// logo, em vez de esperar pelo fim de um direto que não acaba; o canal passa ao formato seguinte.
-    private func text(_ uri: String) throws -> String {
+    func text(_ uri: String) throws -> String {
         guard let u = URL(string: HlsPlaylist.companion.fetchUrl(uri: uri)) else { throw Failure.network("bad URL") }
         var request = URLRequest(url: u)
         for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
-        let req = request
-        let session = self.session
-        let done = DispatchSemaphore(value: 0)
-        let box = OSAllocatedUnfairLock<Result<Data, Error>?>(initialState: nil)
-        let task = Task {
-            let result: Result<Data, Error>
-            do {
-                let (bytes, response) = try await session.bytes(for: req)
-                if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                    throw Failure.http(http.statusCode)
-                }
-                var data = Data()
-                for try await byte in bytes {
-                    data.append(byte)
-                    if data.count == HlsReader.sniffBytes, !HlsReader.looksLikePlaylist(data), !HlsReader.looksLikeXml(data) {
-                        throw Failure.notPlaylist
-                    }
-                    if data.count > HlsReader.maxPlaylistBytes { throw Failure.network("HLS playlist too big") }
-                }
-                guard HlsReader.looksLikePlaylist(data) || HlsReader.looksLikeXml(data) else { throw Failure.notPlaylist }
-                result = .success(data)
-            } catch let failure as Failure {
-                result = .failure(failure)
-            } catch {
-                result = .failure(Failure.network(error.localizedDescription))
+        let download = PlaylistDownload()
+        try open { session in
+            let task = session.dataTask(with: request)
+            task.delegate = download
+            return task
+        }
+        return String(decoding: try download.wait(), as: UTF8.self)
+    }
+
+    /// O corpo de uma playlist, que para assim que se vê que não é uma (ver [text]). Os avisos chegam um de cada vez; o
+    /// semáforo separa-os de quem espera.
+    private final class PlaylistDownload: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+        private var body = Data()
+        private var checked = false
+        private var failure: Failure?
+        private let done = DispatchSemaphore(value: 0)
+
+        func wait() throws -> Data {
+            done.wait()
+            if let failure { throw failure }
+            return body
+        }
+
+        private static func isPlaylist(_ data: Data) -> Bool {
+            HlsReader.looksLikePlaylist(data) || HlsReader.looksLikeXml(data)
+        }
+
+        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                failure = .http(http.statusCode)
+                completionHandler(.cancel)
+                return
             }
-            box.withLock { $0 = result }
+            completionHandler(.allow)
+        }
+
+        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+            guard failure == nil else { return }
+            body.append(data)
+            if !checked, body.count >= HlsReader.sniffBytes {
+                checked = true
+                if !Self.isPlaylist(body) { failure = .notPlaylist }
+            }
+            if body.count > HlsReader.maxPlaylistBytes { failure = .network("HLS playlist too big") }
+            if failure != nil { dataTask.cancel() }
+        }
+
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            if failure == nil {
+                if let error {
+                    failure = .network(error.localizedDescription)
+                } else if !Self.isPlaylist(body) {
+                    failure = .notPlaylist
+                }
+            }
             done.signal()
         }
-        done.wait()
-        task.cancel()
-        guard let result = box.withLock({ $0 }) else { throw Failure.network("no answer") }
-        return String(decoding: try result.get(), as: UTF8.self)
     }
 
     static let sniffBytes = 64
@@ -602,18 +637,20 @@ public final class HlsReader: StreamReader, @unchecked Sendable {
         }
         let done = DispatchSemaphore(value: 0)
         let box = OSAllocatedUnfairLock<Result<Data, Error>?>(initialState: nil)
-        session.dataTask(with: request) { data, response, error in
-            let result: Result<Data, Error>
-            if let error {
-                result = .failure(Failure.network(error.localizedDescription))
-            } else if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                result = .failure(Failure.http(http.statusCode))
-            } else {
-                result = .success(data ?? Data())
+        try open { session in
+            session.dataTask(with: request) { data, response, error in
+                let result: Result<Data, Error>
+                if let error {
+                    result = .failure(Failure.network(error.localizedDescription))
+                } else if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                    result = .failure(Failure.http(http.statusCode))
+                } else {
+                    result = .success(data ?? Data())
+                }
+                box.withLock { $0 = result }
+                done.signal()
             }
-            box.withLock { $0 = result }
-            done.signal()
-        }.resume()
+        }
         done.wait()
         guard let result = box.withLock({ $0 }) else { throw Failure.network("no answer") }
         return try result.get()

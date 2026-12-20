@@ -61,6 +61,7 @@ enum CoreTests {
         ("udpAddresses", udpAddresses),
         ("rtpPayloads", rtpPayloads),
         ("udpChannel", udpChannel),
+        ("playlistAfterStop", playlistAfterStop),
         ("pinAttempts", pinAttempts),
         ("providerOutage", providerOutage),
         ("epgFailure", epgFailure),

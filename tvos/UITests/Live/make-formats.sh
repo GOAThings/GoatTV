@@ -23,6 +23,10 @@ ff "${picture[@]}" -c:v wmv2 -b:v 1M -c:a wmav2 -f asf movie.wmv
 ff "${picture[@]}" -c:v mpeg2video -b:v 2M -c:a mp2 -f vob movie.mpg
 ff -f lavfi -i sine=frequency=440:sample_rate=44100 -t 90 -c:a libmp3lame radio.mp3
 
+# Com .mp4 ou .mkv no fim a lista toma-os por filmes, que a app não mostra: aqui são canais sem extensão.
+cp index-at-the-end.mp4 index-at-the-end
+cp hevc-ac3-srt.mkv hevc-ac3-srt
+
 cat > mediamtx.yml <<YML
 rtmpAddress: 127.0.0.1:1935
 rtspAddress: 127.0.0.1:8554
@@ -48,8 +52,8 @@ rtsp rtsp://127.0.0.1:8554/cam
 hls-dts $h/hls-dts.m3u8
 hls-aes $h/hls-aes.m3u8
 dash-vp9-opus $h/dash-vp9.mpd
-mp4-index-at-the-end $h/index-at-the-end.mp4
-mkv-hevc-ac3-srt $h/hevc-ac3-srt.mkv
+mp4-index-at-the-end $h/index-at-the-end
+mkv-hevc-ac3-srt $h/hevc-ac3-srt
 wmv $h/movie.wmv
 mpeg2-ps $h/movie.mpg
 mp3 $h/radio.mp3
