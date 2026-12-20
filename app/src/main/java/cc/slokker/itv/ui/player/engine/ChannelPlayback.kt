@@ -103,12 +103,6 @@ internal class ChannelPlayback(
     /** Tira a imagem para [freeze] (null = definição desligada ou sem imagem). */
     var freezeCapture: (suspend () -> ImageBitmap?)? = null
 
-    /**
-     * Canal que toca com o ExoPlayer (só nesse; ao mudar de canal volta o GoatCore): com Widevine/PlayReady (a lista
-     * diz), ou que o GoatCore não toca (o formato, RTSP/RTMP, um vídeo que nem o FFmpeg dele descodifica).
-     */
-    var exoFor by mutableStateOf<String?>(null)
-        private set
 
     var request: PlaybackRequest? = null
         private set
@@ -205,11 +199,6 @@ internal class ChannelPlayback(
 
     val currentCandidate: StreamCandidate? get() = candidates.getOrNull(attempt)
 
-    /** O motor para [prefsEngine] no canal [channelKey]: o ExoPlayer num canal que passou para ele. */
-    fun engineFor(channelKey: String?, prefsEngine: String): String = when {
-        channelKey != null && exoFor == channelKey -> Prefs.Engine.EXO
-        else -> prefsEngine
-    }
 
     /** Catch-up: onde vai o vídeo, em ms desde o início do programa; null em direto. */
     fun programmePositionMs(): Long? {
@@ -324,11 +313,7 @@ internal class ChannelPlayback(
     }
 
     private fun open(request: PlaybackRequest) {
-        // Widevine/PlayReady: só o ExoPlayer (o DRM do sistema). O player recria-se e o canal volta a abrir com ele.
-        if (systemDrm(request.channel.drm) && engine?.isExo != true && exoFor != request.shownKey && policy.exoFallback) {
-            exoFor = request.shownKey
-            return
-        }
+
         flushWatched()
         countPendingDrop()
         held = false
@@ -899,13 +884,6 @@ internal class ChannelPlayback(
         }
     }
 
-    /** O GoatCore não toca este canal: o ExoPlayer talvez sim (o player recria-se, e o canal volta a abrir). */
-    private fun useExo(engine: StreamEngine) {
-        // A chave do ecrã: o player recria-se com o ExoPlayer para o canal da lista principal (e volta a passar à reserva).
-        val key = request?.shownKey ?: return
-        if (!policy.exoFallback || engine.isExo || exoFor == key) return
-        exoFor = key
-    }
 
     // ---- Eventos do player ----------------------------------------------------------------------
 
@@ -1017,8 +995,7 @@ internal class ChannelPlayback(
         when {
             // Muito comum em live: voltar ao ponto em direto.
             error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> source.restartAtLive()
-            // O GoatCore não toca o canal (nem com o FFmpeg dele): o ExoPlayer talvez sim (outros formatos, RTSP/RTMP).
-            policy.exoFallback && !source.isExo && isDecoderError(error.errorCode) -> useExo(source)
+
             // Catch-up caiu a meio (e não há outro formato por tentar): pede de novo a partir de onde ia.
             wasPlaying && !req.live && (ready || attempt + 1 >= candidates.size) -> {
                 val position = programmePositionMs() ?: 0L
@@ -1096,5 +1073,3 @@ internal class ChannelPlayback(
     }
 }
 
-/** O DRM do sistema (Widevine, PlayReady): o GoatCore não o decifra, só o ExoPlayer com o MediaDrm. */
-internal fun systemDrm(drm: StreamDrm?): Boolean = drm?.system == StreamDrm.WIDEVINE || drm?.system == StreamDrm.PLAYREADY

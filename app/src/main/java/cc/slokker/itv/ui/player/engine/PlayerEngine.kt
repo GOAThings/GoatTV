@@ -62,7 +62,7 @@ internal class PlayerEngine(
         (player as? GoatCoreMediaPlayer)?.atLive = { timeshift?.atLive ?: true }
     }
 
-    override val isExo: Boolean get() = player is ExoPlayer
+
     override val supportsRing: Boolean get() = player is ExoPlayer || player is GoatCoreMediaPlayer
     override val idle: Boolean get() = player.playbackState == Player.STATE_IDLE
     override val positionMs: Long get() = player.currentPosition
@@ -133,7 +133,7 @@ internal class PlayerEngine(
 
 /**
  * O [ChannelPlayback] de um ecrã, com o player criado conforme as definições (recriado quando muda uma das do
- * [PlayerBuild], ou quando o canal [channelKey] passa para o ExoPlayer). [enabled] false: sem player (segundo canal
+ * [PlayerBuild]). [enabled] false: sem player (segundo canal
  * fechado). O canal abre-se com [ChannelPlayback.tune], num efeito com o [ChannelPlayback.player] nas chaves.
  */
 @Composable
@@ -141,14 +141,9 @@ internal fun rememberChannelPlayback(
     policy: PlaybackPolicy,
     host: PlaybackHost,
     prefs: Prefs,
-    channelKey: String?,
     enabled: Boolean = true,
     net: NetMonitor? = null,
-    /**
-     * Uma gravação usa a ligação deste canal: um player que leia o anel dela (o ExoPlayer ou o GoatCore, os
-     * dois leem). [ringHls]: o anel é de um HLS, que só o GoatCore lê.
-     */
-    ringOnly: Boolean = false,
+    /** Uma gravação usa a ligação deste canal e o anel dela é de um HLS, que só o GoatCore lê. */
     ringHls: Boolean = false,
     captureFreeze: suspend () -> ImageBitmap? = { null },
 ): ChannelPlayback {
@@ -164,14 +159,9 @@ internal fun rememberChannelPlayback(
             gate = if (policy.timeshift) StreamGate.MAIN else StreamGate(),
         ).also { it.freezeCapture = { latestCapture() } }
     }
-    // O motor é sempre o GoatCore; o ExoPlayer só para um canal que ele não toque (ver ChannelPlayback.exoFor). A definição
-    // antiga (prefs.engine) já não conta; no debug, DebugEngine escolhe outro para comparar.
-    val chosen = playback.engineFor(channelKey, DebugEngine.override ?: Prefs.Engine.GOATCORE)
-    val engineName = when {
-        !ringOnly -> chosen
-        ringHls -> Prefs.Engine.GOATCORE
-        else -> chosen
-    }
+    // O motor é sempre o GoatCore, para todos os canais. A definição antiga (prefs.engine) já não conta; no debug,
+    // DebugEngine escolhe o ExoPlayer para comparar.
+    val engineName = if (ringHls) Prefs.Engine.GOATCORE else DebugEngine.override ?: Prefs.Engine.GOATCORE
     // Os ajustes da imagem: só na imagem principal, e só o "há ou não há" obriga a outro player (os valores mudam com
     // o canal a dar).
     val look = if (policy.picture) PictureLook.of(prefs) else PictureLook()

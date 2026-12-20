@@ -13,6 +13,7 @@ import androidx.media3.datasource.DataSourceInputStream
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
 import cc.slokker.itv.media.Cenc
+import cc.slokker.itv.media.DashIndex
 import cc.slokker.itv.media.DashManifest
 import cc.slokker.itv.media.HlsMerger
 import cc.slokker.itv.media.HlsPlaylist
@@ -20,6 +21,7 @@ import cc.slokker.itv.media.HlsQuality
 import cc.slokker.itv.media.HlsQualityPlan
 import cc.slokker.itv.media.HlsRendition
 import cc.slokker.itv.media.HlsRange
+import cc.slokker.itv.media.HlsSampleCipher
 import cc.slokker.itv.media.HlsSegment
 import cc.slokker.itv.media.HlsVariant
 import cc.slokker.itv.media.StreamKeys
@@ -38,12 +40,14 @@ open class UnsupportedStream(why: String) : IOException(why)
 /** A resposta não é uma playlist HLS (uma rádio, um TS…): o canal passa logo ao formato seguinte, não a outro motor. */
 class NotHlsPlaylist : UnsupportedStream("not an HLS playlist")
 
+/** O canal tem uma imagem ou um som que o núcleo não separa (o resto dele, sim). */
+class ForeignTracks(why: String) : UnsupportedStream(why)
+
 /**
  * Um canal HLS lido como um só stream: a playlist (a principal escolhe a qualidade pelo [HlsQualityControl]) e os segmentos, um
  * atrás do outro, pela mesma ligação do resto ([source], uma de cada vez). Num direto começa três segmentos antes do
  * fim e vai relendo a playlist. Nos fMP4, o segmento de inicialização vai à frente sempre que muda (fica um MP4
- * fragmentado seguido). Os segmentos cifrados com AES-128 decifram-se aqui; as outras cifras (SAMPLE-AES…) não:
- * [UnsupportedStream]. Com o áudio numa playlist à parte, lê-se um segmento de cada, à vez, e sai um TS só com os dois
+ * fragmentado seguido). Os segmentos cifrados com AES-128 ou SAMPLE-AES (com a chave às claras) decifram-se aqui. Com o áudio numa playlist à parte, lê-se um segmento de cada, à vez, e sai um TS só com os dois
  * ([HlsMerger]). Um manifesto DASH (.mpd) lê-se igual (ver DashManifest), e o fMP4 com CENC decifra-se aqui ([Cenc])
  * com as chaves ClearKey do canal ([StreamKeys]), pedidas ao servidor de licenças se a lista o disser.
  */
@@ -215,7 +219,7 @@ class HlsInputStream(
             playlist.unsupported?.let { throw UnsupportedStream("HLS: $it") }
             targetMs = (playlist.targetDuration * 1000).toLong().coerceIn(1_000, 20_000)
             ended = playlist.ended
-            val segments = playlist.segments
+            val segments = playlist.segments.flatMap(::indexed)
             if (nextSequence == Long.MIN_VALUE && segments.isNotEmpty()) {
                 nextSequence = segments[firstSegment(segments)].sequence
             }
@@ -230,6 +234,20 @@ class HlsInputStream(
             lastReload = SystemClock.elapsedRealtime()
             if (main) liveCheck?.reloaded(lastReload, pending.size - before, targetMs, live = !ended)
         }
+
+        /** Os índices (sidx) já lidos: uma playlist que se relê não os volta a pedir. */
+        private val expanded = HashMap<String, List<HlsSegment>>()
+
+        /** Um DASH num só ficheiro com índice (SegmentBase): os pedaços que o índice diz, em vez do ficheiro inteiro. */
+        private fun indexed(segment: HlsSegment): List<HlsSegment> {
+            val index = segment.index ?: return listOf(segment)
+            return expanded.getOrPut("${index.uri}@${index.offset}#${segment.sequence}") {
+                DashIndex.expand(segment, open(index).use { it.readBytes() })
+            }
+        }
+
+        /** As amostras cifradas por dentro (SAMPLE-AES) desta faixa. */
+        private val samples = HlsSampleCipher()
 
         /** Por onde começar: num VOD o do ponto pedido; num direto três antes do fim (o áudio, à mesma distância). */
         private fun firstSegment(segments: List<HlsSegment>): Int {
@@ -288,7 +306,8 @@ class HlsInputStream(
                     open(m).use { it.readBytes() }
                 }
                 // A chave lê-se antes de abrir o segmento: uma ligação de cada vez.
-                val cipher = segment.key?.let { key ->
+                val sampleKey = segment.key?.takeIf { it.samples }?.let { keyFor(it.uri) }
+                val cipher = segment.key?.takeIf { !it.samples }?.let { key ->
                     Cipher.getInstance("AES/CBC/PKCS5Padding").apply {
                         init(Cipher.DECRYPT_MODE, SecretKeySpec(keyFor(key.uri), "AES"), IvParameterSpec(key.iv))
                     }
@@ -299,7 +318,11 @@ class HlsInputStream(
                 if (main) measured(raw.size, SystemClock.elapsedRealtime() - started, segment.duration)
                 seconds += segment.duration
                 val data = cipher?.doFinal(raw) ?: raw
-                val out = if (map != null) map + data else data
+                var out = if (map != null) map + data else data
+                if (sampleKey != null) {
+                    out = samples.process(out, sampleKey, segment.key!!.iv)
+                    samples.unsupported?.let { throw UnsupportedStream(it) }
+                }
                 // CENC (DASH ou HLS em fMP4): decifra-se no lugar; sem a chave, o stream não toca.
                 cenc.process(out)
                 cenc.unsupported?.let { throw UnsupportedStream(it) }

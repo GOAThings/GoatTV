@@ -148,7 +148,7 @@ internal fun rememberSecondPlayback(
 ): ChannelPlayback? {
     val latestPrefs by rememberUpdatedState(prefs)
     val host = remember { SecondPlaybackHost(vm, slot) { latestPrefs } }
-    val playback = rememberChannelPlayback(PlaybackPolicy.SECOND, host, prefs, channelKey = null, enabled = second != null)
+    val playback = rememberChannelPlayback(PlaybackPolicy.SECOND, host, prefs, enabled = second != null)
     val player = playback.player
     val latestOnVideoSize by rememberUpdatedState(onVideoSize)
 

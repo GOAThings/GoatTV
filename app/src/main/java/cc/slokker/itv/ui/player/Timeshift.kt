@@ -114,11 +114,24 @@ internal class Timeshift(context: Context) {
         return s.sourceAt(offset)
     }
 
-    /** Como [open], para o motor GoatCore: o endereço no anel e a fonte que o lê (ver [GoatCoreMediaPlayer.setStream]). */
-    fun openRing(candidate: StreamCandidate, direct: DataSource.Factory, gate: StreamGate, reconnectMs: Long): Pair<String, DataSource.Factory>? {
+    /**
+     * Como [open], para o motor GoatCore: o anel (ver [GoatCoreMediaPlayer.setStream]); false sem ele. [playlist]: o mesmo
+     * canal diretamente do servidor, para um HLS que o leitor do núcleo não passa a TS (aí não há anel).
+     */
+    fun openRing(
+        player: GoatCoreMediaPlayer,
+        candidate: StreamCandidate,
+        direct: DataSource.Factory,
+        gate: StreamGate,
+        extractors: ExtractorsFactory,
+        reconnectMs: Long,
+        playlist: () -> MediaSource,
+    ): Boolean {
         // O GoatCore lê o HLS como um stream seguido (HlsDataSource): o anel grava-o como um .ts.
-        val (s, offset) = openSession(candidate, direct, gate, DefaultExtractorsFactory(), reconnectMs, hlsAsStream = true) ?: return null
-        return s.dataAt(offset)
+        val (s, offset) = openSession(candidate, direct, gate, extractors, reconnectMs, hlsAsStream = true) ?: return false
+        if (candidate.isHls) s.playlist = playlist
+        s.play(player, offset, levelKey = candidate.url)
+        return true
     }
 
     private fun openSession(
@@ -307,8 +320,7 @@ internal class Timeshift(context: Context) {
         if (player is ExoPlayer) {
             player.setMediaSource(s.sourceAt(entry.offset))
         } else if (player is GoatCoreMediaPlayer) {
-            val (url, source) = s.dataAt(entry.offset)
-            player.setStream(url, source, hls = false)
+            s.play(player, entry.offset)
         }
         player.prepare()
         player.play()
@@ -327,9 +339,14 @@ internal class Timeshift(context: Context) {
         @Volatile var end = 0
         @Volatile var endAt = 0L
 
-        /** O anel a partir de [offset] para o motor GoatCore: o endereço e a fonte (a mesma que o ExoPlayer lê). */
-        fun dataAt(offset: Long): Pair<String, DataSource.Factory> =
-            "timeshift://ring/${feed.id}?at=$offset" to DataSource.Factory { RingDataSource(this) }
+        /** Ver [openRing]. */
+        var playlist: (() -> MediaSource)? = null
+
+        /** O anel a partir de [offset] no motor GoatCore; o que o núcleo não ler, pelo caminho geral, também do anel. */
+        fun play(player: GoatCoreMediaPlayer, offset: Long, levelKey: String? = null) = player.setStream(
+            "timeshift://ring/${feed.id}?at=$offset", DataSource.Factory { RingDataSource(this) }, hls = false, levelKey = levelKey,
+            general = { playlist?.takeIf { ring.isTs != true || notTs }?.invoke() ?: sourceAt(offset) },
+        )
 
         fun sourceAt(offset: Long): MediaSource =
             ProgressiveMediaSource.Factory({ RingDataSource(this) }, extractors)

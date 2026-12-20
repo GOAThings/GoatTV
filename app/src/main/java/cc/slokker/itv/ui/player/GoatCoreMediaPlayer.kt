@@ -28,6 +28,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSourceInputStream
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.source.MediaSource
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.media.AutoCrop
 import cc.slokker.itv.media.Codec
@@ -49,9 +50,11 @@ import java.io.IOException
  * O motor próprio ([GoatCorePlayer], experimental) com a interface [Player] do Media3, como o ExoPlayer: o resto do
  * leitor (tentativas, failovers, reconexão) não precisa de saber qual está a tocar. A ligação ao fornecedor é a mesma
  * fonte HTTP do ExoPlayer (com o portão de uma ligação de cada vez), por isso os erros HTTP chegam como chegam do
- * ExoPlayer. Um formato que este motor ou o aparelho não toca (nem com o FFmpeg) é um erro de descodificação: o leitor passa ao ExoPlayer.
+ * ExoPlayer. Um formato que o núcleo partilhado não lê abre-se pelo caminho geral do mesmo motor (ver MediaFeed); o que
+ * nem assim se toca neste aparelho é um erro de descodificação, e o leitor passa ao outro formato ou aos failovers.
  */
 internal class GoatCoreMediaPlayer(
+    private val appContext: android.content.Context,
     /** Vídeo por software (ver [GoatCorePlayer]). */
     private val softwareVideo: Boolean,
     /** Só no debug (ver DebugEngine.capture). */
@@ -141,6 +144,14 @@ internal class GoatCoreMediaPlayer(
     var primary = false
 
     private var source: DataSource.Factory? = null
+
+    /** O mesmo canal pelo caminho geral do motor (contentores e DRM que o núcleo partilhado não lê), ou null; e se só abre por ele. */
+    private var general: (() -> MediaSource)? = null
+    private var generalOnly = false
+
+    /** O canal ([levelKey]) que já se viu só abrir pelo caminho geral: ao voltar a abrir, vai-se logo por ele. */
+    private var generalKey: String? = null
+
     /** O canal, para o ganho do nivelamento (ver [setStream]). */
     private var levelKey = ""
     private var uri: Uri? = null
@@ -378,11 +389,22 @@ internal class GoatCoreMediaPlayer(
     /**
      * A stream a tocar: [source] é a ligação (a do ExoPlayer, com o portão); começa com [prepare]. [startMs]: num TS
      * gravado, o ponto onde começar. [levelKey]: o canal para o nivelamento do volume (o anel da pausa tem outro
-     * endereço; sem ele, um salto no anel fica com o canal que já estava).
+     * endereço; sem ele, um salto no anel fica com o canal que já estava). [general]: o mesmo stream para o caminho geral
+     * do motor, se o núcleo não o souber ler; [generalOnly]: só por ele (o DRM do sistema).
      */
-    fun setStream(url: String, source: DataSource.Factory, hls: Boolean, startMs: Long = 0L, levelKey: String? = null) {
+    fun setStream(
+        url: String,
+        source: DataSource.Factory,
+        hls: Boolean,
+        startMs: Long = 0L,
+        levelKey: String? = null,
+        generalOnly: Boolean = false,
+        general: (() -> MediaSource)? = null,
+    ) {
         stopCore()
         this.source = source
+        this.general = general
+        this.generalOnly = generalOnly
         this.uri = Uri.parse(url)
         this.levelKey = levelKey ?: if (url.startsWith("timeshift:")) this.levelKey else url
         this.hls = hls
@@ -438,6 +460,7 @@ internal class GoatCoreMediaPlayer(
 
             override fun onTracks(tracks: List<TsTrack>) = post(g) {
                 tsTracks = tracks
+                if (core?.general == true) generalKey = levelKey else if (generalKey == levelKey) generalKey = null
                 val url = uri?.toString()
                 if (cc.slokker.itv.playback.RadioRules.audioOnlyTracks(tracks)) audioOnlyUrl = url else if (audioOnlyUrl == url) audioOnlyUrl = null
                 this@GoatCoreMediaPlayer.tracks = tracksOf(tracks)
@@ -445,15 +468,18 @@ internal class GoatCoreMediaPlayer(
 
             override fun onError(why: String, unsupported: Boolean, cause: Throwable?) = post(g) {
                 val code = when {
-                    // Pediu-se como HLS e não é: o outro formato (ts ⇄ m3u8) no GoatCore, não o ExoPlayer.
+                    // Pediu-se como HLS e não é: o outro formato (ts ⇄ m3u8).
                     cause is cc.slokker.itv.ui.player.goatcore.NotHlsPlaylist -> PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED
-                    // Cifrado sem a chave (ou Widevine): é o erro do DRM (o Widevine vai pelo ExoPlayer antes de abrir).
+                    // Cifrado sem a chave, ou o servidor das licenças recusou: é o erro do DRM.
                     why.startsWith("DRM:") -> PlaybackException.ERROR_CODE_DRM_CONTENT_ERROR
+                    cause is androidx.media3.exoplayer.source.BehindLiveWindowException -> PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW
                     unsupported -> PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
                     cause is HttpDataSource.InvalidResponseCodeException -> PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
                     cause is IOException -> PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
                     else -> PlaybackException.ERROR_CODE_UNSPECIFIED
                 }
+                // Da próxima tenta-se outra vez como sempre, pelo núcleo.
+                if (generalKey == levelKey) generalKey = null
                 fail(PlaybackException("GoatCore: $why", cause, code))
             }
 
@@ -501,13 +527,23 @@ internal class GoatCoreMediaPlayer(
         player.setPaused(!playWhenReady)
         // HLS: os segmentos TS um atrás do outro (ver HlsInputStream); o resto é o stream direto.
         val from = startMs
-        player.open {
-            if (hls) return@open cc.slokker.itv.ui.player.goatcore.HlsInputStream(factory, uri.toString(), from, onStart = { offsetMs = it }, primary = primary)
+        val general = general?.let { make ->
+            cc.slokker.itv.ui.player.goatcore.GeneralInput(appContext, from, onStart = { offsetMs = it }) {
+                // O que o núcleo tenha visto do início do ficheiro já não conta.
+                firstPts = -1L
+                offsetMs = 0L
+                make()
+            }
+        }
+        val straight = general != null && (generalOnly || generalKey == levelKey)
+        val read: () -> java.io.InputStream = read@{
+            if (hls) return@read cc.slokker.itv.ui.player.goatcore.HlsInputStream(factory, uri.toString(), from, onStart = { offsetMs = it }, primary = primary)
             // Num ficheiro com ponto de partida: o byte onde ele fica (sem dar, do início).
             val plan = if (from > 0) runCatching { TsSeek.plan(factory, uri, from) }.onFailure { android.util.Log.w("GoatCore", "seek: ${it.message}") }.getOrNull() else null
             plan?.let { firstPts = it.firstPts }
             DataSourceInputStream(factory.createDataSource(), DataSpec.Builder().setUri(uri).setPosition(plan?.position ?: 0).build()).also { it.open() }
         }
+        player.open(if (straight) null else read, general)
         playbackState = Player.STATE_BUFFERING
     }
 
@@ -640,7 +676,7 @@ internal class GoatCoreMediaPlayer(
         }
     }
 
-    /** Um endereço que o motor não lê (RTMP, RTSP, UDP…): falha já como formato não suportado, e o ExoPlayer fica com ele. */
+    /** Um endereço de um protocolo que nada aqui lê (mms, srt…): falha já como formato não suportado. */
     fun unsupported(why: String) {
         stopCore()
         fail(PlaybackException("GoatCore: $why", null, PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED))
@@ -687,7 +723,7 @@ internal class GoatCoreMediaPlayer(
         val audioTracks = list.filter { it.kind == TrackKind.AUDIO }
         fun channelsOf(t: TsTrack) = core?.channelsOf(t.pid)?.takeIf { it > 0 } ?: t.channels
         val audioLabels = AudioTrackLabel.labels(
-            audioTracks.map { t -> AudioLabelInput(label(t.language ?: t.name).orEmpty(), t.role, channelsOf(t), codecName(t.codec)) },
+            audioTracks.map { t -> AudioLabelInput(label(t.language ?: t.name).orEmpty(), t.role, channelsOf(t), codecName(t)) },
             strings.audioLabelWords,
         ).withIndex().associate { (i, l) -> audioTracks[i].pid to l }
         val groups = list.filter { it.kind == TrackKind.VIDEO || it.kind == TrackKind.AUDIO || it.codec == Codec.DVB_SUBTITLE || it.codec == Codec.WEBVTT }.map { t ->
@@ -695,9 +731,9 @@ internal class GoatCoreMediaPlayer(
             val info = videoInfo.takeIf { t.kind == TrackKind.VIDEO }
             val format = (info?.let { videoFormat(it) } ?: Format.Builder())
                 .setId(id)
-                .setSampleMimeType(mimeOf(t.codec))
+                .setSampleMimeType(core?.mediaFormat(t.pid)?.sampleMimeType?.takeIf { t.kind != TrackKind.SUBTITLE } ?: mimeOf(t.codec))
                 .setLanguage(t.language)
-                .setLabel(if (t.kind == TrackKind.AUDIO) audioLabels[t.pid] else label(t.language))
+                .setLabel(if (t.kind == TrackKind.AUDIO) audioLabels[t.pid] else label(t.language) ?: t.name)
                 .apply {
                     if (t.kind == TrackKind.AUDIO) {
                         channelsOf(t).takeIf { it > 0 }?.let { setChannelCount(it) }
@@ -705,7 +741,7 @@ internal class GoatCoreMediaPlayer(
                     }
                 }
                 .build()
-            val supported = t.kind != TrackKind.AUDIO || GoatCorePlayer.playable(t.codec, passthrough)
+            val supported = t.kind != TrackKind.AUDIO || core?.playable(t) ?: GoatCorePlayer.playable(t.codec, passthrough)
             val selected = t.kind == TrackKind.VIDEO || t.pid == playing || (t.kind == TrackKind.SUBTITLE && t.pid == chosenText)
             Tracks.Group(TrackGroup(id, format), false, intArrayOf(if (supported) C.FORMAT_HANDLED else C.FORMAT_UNSUPPORTED_TYPE), booleanArrayOf(selected))
         }
@@ -744,12 +780,21 @@ internal class GoatCoreMediaPlayer(
         else -> 0
     }
 
-    private fun codecName(codec: Codec): String = when (codec) {
+    private fun codecName(t: TsTrack): String = when (t.codec) {
         Codec.AAC_ADTS, Codec.AAC_LATM -> "AAC"
         Codec.AC3 -> "AC-3"
         Codec.EAC3 -> "E-AC-3"
-        Codec.MPEG_AUDIO -> "MP2"
-        else -> ""
+        Codec.MPEG_AUDIO -> if (core?.mediaFormat(t.pid)?.sampleMimeType == MimeTypes.AUDIO_MPEG) "MP3" else "MP2"
+        else -> when (val mime = core?.mediaFormat(t.pid)?.sampleMimeType) {
+            null -> ""
+            MimeTypes.AUDIO_DTS -> "DTS"
+            MimeTypes.AUDIO_DTS_HD, MimeTypes.AUDIO_DTS_EXPRESS -> "DTS-HD"
+            MimeTypes.AUDIO_TRUEHD -> "TrueHD"
+            MimeTypes.AUDIO_RAW -> "PCM"
+            MimeTypes.AUDIO_OPUS -> "Opus"
+            MimeTypes.AUDIO_VORBIS -> "Vorbis"
+            else -> mime.substringAfter('/').removePrefix("x-").uppercase()
+        }
     }
 
     /** Um Format com o que o SPS diz (para o selo HDR, o AFR e a decisão de converter para SDR). */
