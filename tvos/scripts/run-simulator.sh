@@ -85,6 +85,8 @@ xcodebuild -project $PROJECT -scheme GoatTV -configuration $CONFIG -sdk $SDK \
 
 step "Demo channels"
 mkdir -p build/demo && cp -R UITests/Demo/. build/demo/
+# O simulador descodifica no processador do Mac virtual, que não aguenta os 1080p a 60 fps da Mux: fica a versão de 720p.
+sed -i "" "s|x36xhzz/x36xhzz.m3u8|x36xhzz/url_0/193039199_mp4_h264_aac_hd_7.m3u8|" build/demo/demo.m3u
 xcrun python3 UITests/Demo/make-guide.py build/demo
 curl -fs -o /dev/null http://127.0.0.1:8765/demo.m3u \
   || (cd build/demo && nohup xcrun python3 -m http.server 8765 --bind 127.0.0.1 > /dev/null 2>&1 &)
