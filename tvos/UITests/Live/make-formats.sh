@@ -42,7 +42,9 @@ paths:
 YML
 nohup mediamtx mediamtx.yml > mediamtx.log 2>&1 &
 sleep 3
-nohup ffmpeg -hide_banner -loglevel error -re -stream_loop -1 -i live.ts -c copy -f flv rtmp://127.0.0.1:1935/cam > rtmp.log 2>&1 &
+# Sem ser em ciclo: na volta os tempos baralham o mediamtx ("too many reordered frames"), que corta a ligação.
+nohup ffmpeg -hide_banner -loglevel error -re -f lavfi -i testsrc2=size=640x360:rate=25 -re -f lavfi -i sine=frequency=440:sample_rate=48000 \
+  "${x264[@]}" -bf 0 -c:a aac -ac 2 -f flv rtmp://127.0.0.1:1935/cam > rtmp.log 2>&1 &
 nohup ffmpeg -hide_banner -loglevel error -re -stream_loop -1 -i live.ts -c copy -f mpegts "udp://127.0.0.1:5004?pkt_size=1316" > udp.log 2>&1 &
 nohup python3 "$here/files.py" . 8768 > files.log 2>&1 &
 
