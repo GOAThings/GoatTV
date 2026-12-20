@@ -965,13 +965,9 @@ struct PlayerScreen: View {
         // O erro sai da frente enquanto há outra coisa por cima (um painel, as Definições, a barra completa): os painéis
         // deixam ver o que está por trás e os textos misturavam-se. Volta quando isso fecha (como no Android).
         if let error = model.playbackError, model.player.state == .failed, !tvGuide, panel == .none, !hud {
-            ErrorPanel(info: error, status: model.playbackStatus) {
-                HStack(spacing: 40) {
-                    KeyHint(key: "OK", label: s.r("retry"))
-                    KeyHint(key: "↑ ↓", label: s.r("change_channel"))
-                    KeyHint(key: "←", label: s.r("channel_list_hint"))
-                }
-            }
+            // O cartão compacto do Android: o "!" vermelho, os passos e, em baixo, a próxima tentativa a contar.
+            PlayerErrorCard(info: error, status: model.playbackStatus, retry: model.playbackRetry,
+                            maxRetries: PlayerEngine.maxStartRetries, retrySeconds: model.prefs.reconnectSeconds)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .allowsHitTesting(false)
         } else if model.player.state == .opening || (model.player.reconnects > 0 && !tsShifted), !tvGuide {

@@ -49,6 +49,7 @@ private struct LightLine: View {
     let from: CGFloat
     let to: CGFloat
     let fadeStart: Bool
+    var height: CGFloat = Stage.lineHeight
 
     var body: some View {
         GeometryReader { geo in
@@ -65,7 +66,7 @@ private struct LightLine: View {
                             .init(color: .clear, location: 1),
                         ], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5))
                         .frame(width: fadeStart ? len : len * 2, height: 72)
-                        .offset(x: fadeStart ? x0 : x0 - len, y: Stage.lineHeight / 2 - 36)
+                        .offset(x: fadeStart ? x0 : x0 - len, y: height / 2 - 36)
                         .drawingGroup()
                     Rectangle()
                         .fill(LinearGradient(stops: [
@@ -74,12 +75,12 @@ private struct LightLine: View {
                             .init(color: Stage.blue, location: 1 - soft),
                             .init(color: Stage.blue.opacity(0), location: 1),
                         ], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: len, height: Stage.lineHeight)
+                        .frame(width: len, height: height)
                         .offset(x: x0)
                 }
             }
         }
-        .frame(height: Stage.lineHeight)
+        .frame(height: height)
     }
 }
 
@@ -382,5 +383,147 @@ private struct ChainLink: View {
             }
         }
         .frame(width: 128, height: 24)
+    }
+}
+
+private let errorRed = Color(red: 0xF2 / 255, green: 0x77 / 255, blue: 0x7E / 255)
+
+/**
+ * O erro do canal ao centro ("Compact card", como no Android): o vídeo escurece um pouco e, no cartão, o "!" vermelho,
+ * o que foi e porquê, os passos numerados e, numa barra em baixo, a próxima tentativa (a contar para trás) ou o detalhe
+ * técnico, e as teclas. A voltar a tentar sozinho, uma linha azul no fundo do cartão enche-se até à tentativa.
+ */
+struct PlayerErrorCard: View {
+    @Environment(AppModel.self) private var model
+    let info: ErrorInfo
+    let status: String?
+    /// A tentativa à espera (0 = não volta a tentar sozinho).
+    let retry: Int
+    let maxRetries: Int
+    let retrySeconds: Int
+
+    var body: some View {
+        let s = model.strings
+        ZStack {
+            Color.black.opacity(0.35).ignoresSafeArea()
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top, spacing: 26) {
+                    Text("!")
+                        .font(.goat(size: 36, weight: .heavy))
+                        .foregroundStyle(errorRed)
+                        .frame(width: 64, height: 64)
+                        .background(Circle().fill(errorRed.opacity(0.16)))
+                        .overlay(Circle().strokeBorder(errorRed.opacity(0.65), lineWidth: 3))
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(info.title).font(.goat(size: 38, weight: .bold)).fixedSize(horizontal: false, vertical: true)
+                        if let cause = info.cause {
+                            Text(cause).font(.goat(size: 28)).foregroundStyle(Theme.textDim)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.top, 6)
+                        }
+                        if !info.fixes.isEmpty {
+                            VStack(alignment: .leading, spacing: 10) {
+                                ForEach(Array(info.fixes.enumerated()), id: \.offset) { i, fix in
+                                    HStack(alignment: .firstTextBaseline, spacing: 0) {
+                                        Text("\(i + 1)").font(.goat(size: 26, weight: .bold)).foregroundStyle(Stage.soft)
+                                            .frame(width: 34, alignment: .leading)
+                                        Text(fix).font(.goat(size: 26)).fixedSize(horizontal: false, vertical: true)
+                                    }
+                                }
+                            }
+                            .padding(.top, 26)
+                        }
+                    }
+                }
+                .padding(.horizontal, 52)
+                .padding(.top, 44)
+                .padding(.bottom, 32)
+                Rectangle().fill(Color.white.opacity(0.08)).frame(height: 2)
+                ZStack(alignment: .bottomLeading) {
+                    HStack(spacing: 32) {
+                        ErrorStatusText(detail: info.detail, status: status, retry: retry, maxRetries: maxRetries, retrySeconds: retrySeconds)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        HStack(spacing: 24) {
+                            ErrorKey(key: "OK", label: s.r("retry"))
+                            ErrorKey(key: "↑ ↓", label: s.r("change_channel"))
+                            ErrorKey(key: "←", label: s.r("channel_list_hint"))
+                        }
+                        .fixedSize()
+                    }
+                    .padding(.horizontal, 52)
+                    .padding(.vertical, 22)
+                    if retry > 0, retrySeconds > 0 {
+                        RetryLine(retry: retry, seconds: retrySeconds)
+                    }
+                }
+            }
+            .frame(minWidth: 960, maxWidth: 1160, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .glass(radius: 36, notice: true)
+            .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
+        }
+    }
+}
+
+/// A linha da esquerda na barra do cartão: a próxima tentativa a contar para trás, o estado ou o detalhe técnico. A
+/// contagem vive só aqui, para que só este texto se refaça a cada segundo (como no Android).
+private struct ErrorStatusText: View {
+    @Environment(AppModel.self) private var model
+    let detail: String?
+    let status: String?
+    let retry: Int
+    let maxRetries: Int
+    let retrySeconds: Int
+    @State private var deadline = Date()
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            let left = max(0, Int(ceil(deadline.timeIntervalSince(ctx.date))))
+            let line = retry > 0 ? model.strings.r("retry_in", "\(retry)", "\(maxRetries)", "\(left)") : status
+            Text((line ?? detail) ?? "")
+                .font(.goat(size: line != nil ? 26 : 20, weight: retry > 0 ? .semibold : .regular))
+                .foregroundStyle(retry > 0 ? Stage.soft : (line != nil ? Theme.textDim : Theme.textFaint))
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+        .onAppear { deadline = Date().addingTimeInterval(Double(retrySeconds)) }
+        .onChange(of: retry) { _, _ in deadline = Date().addingTimeInterval(Double(retrySeconds)) }
+    }
+}
+
+/// Atalho do comando, à medida do cartão: a tecla num chip e o que faz.
+private struct ErrorKey: View {
+    let key: String
+    let label: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(key)
+                .font(.goat(size: 22, weight: .semibold))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 2)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.06)))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.white.opacity(0.22), lineWidth: 2))
+            Text(label).font(.goat(size: 24)).foregroundStyle(Theme.textDim).lineLimit(1)
+        }
+    }
+}
+
+/// A linha no fundo do cartão: enche-se até à próxima tentativa (recomeça a cada tentativa).
+private struct RetryLine: View {
+    let retry: Int
+    let seconds: Int
+    @State private var fill: CGFloat = 0
+
+    var body: some View {
+        LightLine(from: 0, to: fill, fadeStart: false, height: 5)
+            .frame(maxWidth: .infinity)
+            .onAppear { start() }
+            .onChange(of: retry) { _, _ in start() }
+    }
+
+    private func start() {
+        fill = 0
+        withAnimation(.linear(duration: Double(seconds))) { fill = 1 }
     }
 }

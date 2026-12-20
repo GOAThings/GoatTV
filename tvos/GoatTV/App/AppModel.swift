@@ -318,6 +318,7 @@ final class AppModel {
         player.onPlaying = { [weak self] in
             self?.playbackError = nil
             self?.playbackStatus = nil
+            self?.playbackRetry = 0
             // Voltou a ligar mas ainda falta confirmar a imagem e o som: espera-se por [onRecovered].
             if self?.player.recoveryPending == false { self?.mainPlaying() }
         }
@@ -344,6 +345,8 @@ final class AppModel {
     /// O erro do canal a dar (explicado como no Android) e a linha de estado ("Nova tentativa (1/3) em 5 s…").
     private(set) var playbackError: ErrorInfo?
     private(set) var playbackStatus: String?
+    /// A tentativa à espera no cartão de erro (0 = não volta a tentar sozinho), para a contagem e a linha que se enche.
+    private(set) var playbackRetry = 0
 
     /// O canal não abriu: explica porquê (pergunta ao servidor Xtream se a conta está ocupada antes de o dizer).
     private func explainPlaybackFailure() {
@@ -352,6 +355,7 @@ final class AppModel {
         guard let content else { return }
         playbackError = ErrorInfo(title: strings.r("cant_open_channel").trimmingCharacters(in: CharacterSet(charactersIn: ".")))
         playbackStatus = strings.r("analysing_error")
+        playbackRetry = 0
         let playlist = current.flatMap { streamSource($0)?.content.playlist } ?? content.playlist
         let loader = self.loader
         let retrying = player.state == .failed && player.retries > 0 && player.retries <= PlayerEngine.maxStartRetries && prefs.reconnectSeconds > 0
@@ -400,6 +404,7 @@ final class AppModel {
             self.playbackStatus = retrying
                 ? self.strings.r("retry_in", "\(retries)", "\(PlayerEngine.maxStartRetries)", "\(self.prefs.reconnectSeconds)")
                 : nil
+            self.playbackRetry = retrying ? retries : 0
         }
     }
 
@@ -407,6 +412,7 @@ final class AppModel {
     func retryPlayback() {
         playbackError = nil
         playbackStatus = nil
+        playbackRetry = 0
         player.retryNow()
     }
 
@@ -1660,6 +1666,7 @@ final class AppModel {
         remoteStopped = false
         playbackError = nil
         playbackStatus = nil
+        playbackRetry = 0
         if let current, current.key != channel.key, remember, Date().timeIntervalSince(playingSince) >= Self.watchedSeconds {
             previous = current
         }
