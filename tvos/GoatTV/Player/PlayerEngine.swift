@@ -1336,6 +1336,32 @@ extension PlayerEngine {
         return h > 0 ? "\(h)p" : nil
     }
 
+    /// O que o HUD mostra da stream em etiquetas (como qualityBadges no Android): imagem, cadência, HDR, formatos.
+    struct HudStream {
+        var height = 0
+        var fps: Double = 0
+        var hdr: String?
+        var videoCodec = ""
+        var audioCodec = ""
+        var audioChannels = 0
+    }
+
+    var hudStream: HudStream {
+        var h = HudStream()
+        guard let g = goatCorePlayback else { return h }
+        h.height = g.videoHeight
+        if let d = g.videoDetails {
+            if d.height > 0 { h.height = d.height }
+            h.fps = d.fps
+            h.hdr = d.hdr10 ? "HDR10" : (d.hlg ? "HLG" : nil)
+        }
+        h.videoCodec = g.tracks.first { $0.kind == .video }?.codec ?? ""
+        let audio = g.audioTracks.first { $0.pid == (g.selectedAudio ?? g.audioTracks.first?.pid) }
+        h.audioCodec = audio?.codec ?? ""
+        h.audioChannels = audio?.channels ?? 0
+        return h
+    }
+
     // MARK: Escolha automática das faixas
 
     /// Uma faixa como a escolha automática a vê, com o id do motor.

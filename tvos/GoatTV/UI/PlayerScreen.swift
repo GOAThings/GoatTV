@@ -1002,9 +1002,11 @@ struct PlayerScreen: View {
                 WideProgress(value: value)
             }
         }) {
-            // Os botões passam para os lados quando não cabem (o foco faz deslizar).
+            // Como no Android: todos os botões numa só barra clara de cantos de painel; sem foco são só ícone e texto.
+            // Passam para os lados quando não cabem (o foco faz deslizar).
             ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 14) {
+            HStack(spacing: 4) {
+                // Como num player: faixas e imagem primeiro, depois o resto (a mesma ordem do Android).
                 chip("audio", "speaker.wave.2.fill", s.t("Audio", "Áudio")) { openSettings(.audio) }
                 chip("subtitles", "captions.bubble.fill", s.t("Subtitles", "Legendas")) { openSettings(.subtitles) }
                 chip("aspect", "aspectratio", aspectLabel) {
@@ -1017,21 +1019,49 @@ struct PlayerScreen: View {
                     model.setChannelAspect(next)
                 }
                 // Pausar o direto é na barra de progresso, por cima (OK nela), ou com Play/Pausa no comando.
-                // Gravar o programa a dar (do anel da pausa do direto), ou parar a gravação deste canal.
+                // Gravar o programa a dar (do anel da pausa do direto, por isso só com ela), ou parar a gravação.
                 if model.recordingOf(channel) != nil {
                     chip("record", "stop.circle.fill", s.r("stop_recording")) { model.stopRecording(channel) }
-                } else {
+                } else if tsActive {
                     chip("record", "record.circle", s.r("record")) { model.recordNow(channel) }
                 }
-                chip("recordings", "film.stack", s.r("recordings")) {
-                    hud = false
-                    panel = .recordings
+                if model.extras.isEmpty {
+                    chip("second", "rectangle.inset.topright.filled", s.t("Second channel", "Segundo canal")) {
+                        hud = false
+                        pickerSlot = nil
+                        panel = .second
+                    }
+                } else {
+                    // O canal com foco passa para a imagem grande (se já lá está, troca com o seguinte).
+                    chip("swapdual", "arrow.left.arrow.right", s.t("Swap channels", "Trocar canais")) {
+                        let o = order
+                        bigTile = focusTile != o[0] ? focusTile : o[1]
+                    }
+                    chip("layout", split ? "rectangle.inset.topright.filled" : "rectangle.split.2x2",
+                         split ? s.t("Picture in picture", "Imagem na imagem") : s.t("Split screen", "Ecrã dividido")) { split.toggle() }
+                    if model.extras.count < AppModel.maxExtras {
+                        chip("addchannel", "plus.rectangle.on.rectangle", s.r("add_channel")) {
+                            hud = false
+                            pickerSlot = nil
+                            panel = .second
+                        }
+                    }
+                    chip("changesecond", "rectangle.2.swap", s.r("change_this_channel")) {
+                        hud = false
+                        pickerSlot = focusTile > 0 ? focusTile - 1 : model.extras.count - 1
+                        panel = .second
+                    }
+                    chip("closesecond", "xmark", s.r("close_this_channel")) { closeFocusedExtra() }
                 }
                 chip("search", "magnifyingglass", s.t("Search", "Pesquisar")) {
                     hud = false
                     panel = .search
                 }
                 chip("tvguide", "calendar", s.t("TV guide", "Guia TV")) { openGuide() }
+                chip("recordings", "film.stack", s.r("recordings")) {
+                    hud = false
+                    panel = .recordings
+                }
                 // Trocar o guia deste canal por outro (só com conta; sem conta explica porquê).
                 chip("epgchannel", "list.bullet.rectangle.portrait", s.r("epg_guide_channel")) {
                     if model.hasAccount {
@@ -1059,42 +1089,19 @@ struct PlayerScreen: View {
                         focusLater(.surface)
                     }
                 }
-                if model.extras.isEmpty {
-                    chip("second", "rectangle.inset.topright.filled", s.t("Second channel", "Segundo canal")) {
-                        hud = false
-                        pickerSlot = nil
-                        panel = .second
-                    }
-                } else {
-                    if model.extras.count < AppModel.maxExtras {
-                        chip("addchannel", "plus.rectangle.on.rectangle", s.r("add_channel")) {
-                            hud = false
-                            pickerSlot = nil
-                            panel = .second
-                        }
-                    }
-                    // O canal com foco passa para a imagem grande (se já lá está, troca com o seguinte).
-                    chip("swapdual", "arrow.left.arrow.right", s.t("Swap channels", "Trocar canais")) {
-                        let o = order
-                        bigTile = focusTile != o[0] ? focusTile : o[1]
-                    }
-                    chip("layout", split ? "rectangle.inset.topright.filled" : "rectangle.split.2x2",
-                         split ? s.t("Picture in picture", "Imagem na imagem") : s.t("Split screen", "Ecrã dividido")) { split.toggle() }
-                    chip("changesecond", "rectangle.2.swap", s.r("change_this_channel")) {
-                        hud = false
-                        pickerSlot = focusTile > 0 ? focusTile - 1 : model.extras.count - 1
-                        panel = .second
-                    }
-                    chip("closesecond", "xmark", s.r("close_this_channel")) { closeFocusedExtra() }
-                }
+                // (Guardar imagem fica só no Android: a Apple TV não tem Fotografias onde a guardar.)
                 chip("sleep", "moon.zzz.fill", model.sleepAt.map { s.t("Off in %@ min", "Desliga em %@ min", "\(Int($0.timeIntervalSinceNow / 60) + 1)") } ?? s.t("Sleep timer", "Temporizador")) {
                     hud = false
                     panel = .sleep
                 }
+                // O comando da Apple TV não tem tecla de menu: as Definições ficam no fim da barra.
                 chip("settings", "gearshape.fill", s.t("Settings", "Definições")) { openSettings(.root) }
             }
-            .padding(.vertical, 14)
-            .padding(.horizontal, 10)
+            .padding(10)
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.14)))
+            // Margem para o botão com foco (cresce um pouco) não ficar cortado nas pontas.
+            .padding(.vertical, 8)
+            .padding(.horizontal, 8)
             }
         }
         .focusSection()
@@ -1108,7 +1115,7 @@ struct PlayerScreen: View {
         }) {
             Label(title, systemImage: icon)
         }
-        .buttonStyle(ChipButtonStyle())
+        .buttonStyle(HudChipStyle())
         .focused($focus, equals: .hud(id))
         .accessibilityIdentifier("hud:" + id)
     }
@@ -1711,7 +1718,7 @@ struct Hud<Bar: View, Buttons: View>: View {
     var body: some View {
         let _ = model.guideVersion
         let pair = Guide.nowNext(model.programmes(for: channel), now: now)
-        let badges = [model.player.resolution, model.player.format.map { $0 == StreamFormat.dash ? "DASH" : $0 == StreamFormat.hls ? "HLS" : "TS" }].compactMap { $0 }
+        let badges = Hud.badges(model.player.hudStream, container: model.player.format, strings: model.strings)
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .bottom, spacing: 40) {
                 if model.prefs.showLogos {
@@ -1765,6 +1772,61 @@ struct Hud<Bar: View, Buttons: View>: View {
                                    .init(color: .black.opacity(0.82), location: 0.75), .init(color: .black.opacity(0.9), location: 1)],
                            startPoint: .top, endPoint: .bottom)
         )
+    }
+}
+
+extension Hud {
+    /// As etiquetas da stream no HUD, as mesmas do Android (qualityBadges): "1080p", "50 fps", "HDR10", "H.264",
+    /// "Dolby Digital 5.1", "TS".
+    static func badges(_ h: PlayerEngine.HudStream, container: String?, strings s: Strings) -> [String] {
+        var list: [String] = []
+        if h.height > 0 {
+            switch h.height {
+            case 2000...: list.append("4K")
+            case 1400...: list.append("1440p")
+            case 1000...: list.append("1080p")
+            case 700...: list.append("720p")
+            default: list.append("\(h.height)p")
+            }
+        }
+        if h.fps > 0 {
+            let whole = h.fps.rounded() == h.fps || h.fps > 100
+            list.append(whole ? String(format: "%.0f fps", h.fps) : String(format: "%.2f fps", h.fps).replacingOccurrences(of: ".00", with: ""))
+        }
+        if let hdr = h.hdr { list.append(hdr) }
+        switch h.videoCodec {
+        case "H264": list.append("H.264")
+        case "HEVC": list.append("H.265")
+        case "MPEG2_VIDEO": list.append("MPEG-2")
+        case "": break
+        default: list.append(h.videoCodec)
+        }
+        let audioName: String?
+        switch h.audioCodec {
+        case "AAC_ADTS", "AAC_LATM": audioName = "AAC"
+        case "AC3": audioName = "Dolby Digital"
+        case "EAC3": audioName = "Dolby Digital Plus"
+        case "MPEG_AUDIO": audioName = "MP2"
+        default: audioName = nil
+        }
+        let channels: String?
+        switch h.audioChannels {
+        case ...0: channels = nil
+        case 1: channels = s.r("mono")
+        case 2: channels = s.r("stereo")
+        case 6: channels = "5.1"
+        case 8: channels = "7.1"
+        default: channels = s.r("channels_audio", "\(h.audioChannels)")
+        }
+        let audio = [audioName, channels].compactMap { $0 }.joined(separator: " ")
+        if !audio.isEmpty { list.append(audio) }
+        switch container {
+        case StreamFormat.dash: list.append("DASH")
+        case StreamFormat.hls: list.append("HLS")
+        case nil: break
+        default: list.append("TS")
+        }
+        return list
     }
 }
 
@@ -1887,6 +1949,32 @@ struct ChipButtonStyle: ButtonStyle {
                 .padding(.vertical, 14)
                 // Cantos como os dos painéis (em cápsula eram mais redondos do que o resto, como no Android).
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(focused ? Color.white : Color.white.opacity(0.1)))
+                .scaleEffect(focused ? 1.05 : 1)
+                .animation(.easeOut(duration: 0.12), value: focused)
+        }
+    }
+}
+
+/// Botão da barra do HUD (como o GlassChipButton do Android): sem foco só ícone e texto, sem fundo (a barra clara por
+/// trás é que os junta); com foco, branco com o texto escuro. Cantos de controlo, paralelos aos da barra.
+struct HudChipStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Chip(configuration: configuration)
+    }
+
+    private struct Chip: View {
+        let configuration: Configuration
+        @Environment(\.isFocused) private var focused
+
+        var body: some View {
+            configuration.label
+                .font(.goat(size: 25, weight: .semibold))
+                .foregroundStyle(focused ? Color.black : Color.white.opacity(0.85))
+                .padding(.leading, 28)
+                .padding(.trailing, 34)
+                .padding(.vertical, 16)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(focused ? Color.white : (configuration.isPressed ? Color.white.opacity(0.8) : .clear)))
                 .scaleEffect(focused ? 1.05 : 1)
                 .animation(.easeOut(duration: 0.12), value: focused)
         }
