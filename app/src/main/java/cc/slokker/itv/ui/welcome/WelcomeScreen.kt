@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.welcome
 
+import cc.slokker.itv.ui.i18n.capitals
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -97,7 +98,7 @@ private fun Choice(title: String, badge: String?, body: String, onClick: () -> U
         Column(Modifier.padding(20.dp)) {
             if (badge != null) {
                 Text(
-                    badge.uppercase(),
+                    badge.capitals(),
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White,
                     modifier = Modifier

@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.mobile
 
+import cc.slokker.itv.ui.i18n.capitals
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -123,7 +124,7 @@ internal fun PinDialog(title: String, onClose: (() -> Unit)?, rejected: () -> St
 internal fun Section(title: String?, rows: @Composable () -> Unit) {
     Column {
         if (title != null) {
-            Text(title.uppercase(), color = ItvColors.TextFaint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp, modifier = Modifier.padding(start = 20.dp, bottom = 8.dp))
+            Text(title.capitals(), color = ItvColors.TextFaint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp, modifier = Modifier.padding(start = 20.dp, bottom = 8.dp))
         }
         // Num cartão, como nas Definições da TV. A linha por baixo da última fila fica de fora.
         Column(

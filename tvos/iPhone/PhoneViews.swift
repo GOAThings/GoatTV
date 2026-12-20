@@ -102,7 +102,7 @@ private struct PhoneWelcome: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 4) {
                 if let badge {
-                    Text(badge.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(.white)
+                    Text(badge.capitals).font(.caption2.weight(.semibold)).foregroundStyle(.white)
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: 6))
                         .padding(.bottom, 6)
@@ -1066,7 +1066,7 @@ private struct PlaybackErrorSheet: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(info.title).font(.title3.bold())
                 if let cause = info.cause { Text(cause).foregroundStyle(Theme.textDim) }
-                Text(s.r("how_to_fix").uppercased()).font(.caption.weight(.bold)).foregroundStyle(Theme.textFaint).padding(.top, 8)
+                Text(s.r("how_to_fix").capitals).font(.caption.weight(.bold)).foregroundStyle(Theme.textFaint).padding(.top, 8)
                 ForEach(Array(info.fixes.enumerated()), id: \.offset) { i, fix in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text("\(i + 1)").font(.footnote.weight(.semibold))
@@ -2248,7 +2248,7 @@ private struct MenuTab: View {
     private func section<Rows: View>(_ title: String?, @ViewBuilder rows: () -> Rows) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if let title {
-                Text(title.uppercased()).font(.caption.weight(.bold)).tracking(0.6).foregroundStyle(Theme.textFaint).padding(.leading, 20)
+                Text(title.capitals).font(.caption.weight(.bold)).tracking(0.6).foregroundStyle(Theme.textFaint).padding(.leading, 20)
             }
             // Num cartão, como nas Definições da TV. A linha por baixo da última fila fica de fora.
             VStack(spacing: 0) { rows() }.padding(.bottom, -0.5)

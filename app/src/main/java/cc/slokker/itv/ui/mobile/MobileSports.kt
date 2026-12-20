@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.mobile
 
+import cc.slokker.itv.ui.i18n.capitals
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -145,7 +146,7 @@ private fun FeaturedCard(game: SportsGame, now: Long, onWatch: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val badge = if (live) s.sportsLive.uppercase() else whenText(game.startMs, now, s).uppercase()
+            val badge = if (live) s.sportsLive.capitals() else whenText(game.startMs, now, s).capitals()
             Text(
                 badge, Modifier.clip(RoundedCornerShape(5.dp)).background(if (live) LiveRed else Color.White.copy(alpha = 0.18f)).padding(horizontal = 7.dp, vertical = 2.dp),
                 color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold,
@@ -222,7 +223,7 @@ private fun HubChip(text: String, selected: Boolean, accent: Color, onClick: () 
 
 @Composable
 private fun HubLabel(text: String, color: Color = ItvColors.TextFaint) {
-    Text(text.uppercase(), Modifier.padding(top = 4.dp), color = color, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.6.sp)
+    Text(text.capitals(), Modifier.padding(top = 4.dp), color = color, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.6.sp)
 }
 
 @Composable

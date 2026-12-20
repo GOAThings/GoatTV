@@ -8,7 +8,8 @@ import json, os, re, sys, html
 
 LANGS = {"values": "en", "values-es": "es", "values-pt-rPT": "pt-PT", "values-pt-rBR": "pt-BR", "values-fr": "fr",
          "values-de": "de", "values-it": "it", "values-ru": "ru", "values-tr": "tr", "values-in": "id", "values-hi": "hi",
-         "values-ar": "ar", "values-zh-rCN": "zh-CN", "values-ja": "ja", "values-ko": "ko"}
+         "values-ar": "ar", "values-zh-rCN": "zh-CN", "values-ja": "ja", "values-ko": "ko",
+         "values-pl": "pl", "values-nl": "nl", "values-ro": "ro", "values-uk": "uk", "values-el": "el", "values-sv": "sv"}
 
 def clean(text):
     text = text.strip()

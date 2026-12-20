@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.mobile
 
+import cc.slokker.itv.ui.i18n.capitals
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,7 +53,7 @@ private fun ChoiceCard(title: String, body: String, badge: String?, onClick: () 
     Column(Modifier.fillMaxWidth().clip(PhoneShapes.Card).background(PhoneColors.Card).clickable(onClick = onClick).padding(18.dp)) {
         if (badge != null) {
             Text(
-                badge.uppercase(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                badge.capitals(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.background(LocalAccent.current.brush, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
             )
             Spacer(Modifier.height(10.dp))

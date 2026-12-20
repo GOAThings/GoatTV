@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.i18n.capitals
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -76,7 +77,7 @@ internal fun UpdateCard(release: AppRelease, state: UpdateState, hold: Float, hi
             Spacer(Modifier.width(10.dp))
             Column {
                 Text(
-                    s.updateReadyLabel.uppercase(),
+                    s.updateReadyLabel.capitals(),
                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold),
                     color = ItvColors.TextDim,
                 )

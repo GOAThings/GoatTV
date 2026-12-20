@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -584,7 +586,9 @@ private fun GuideHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot
                 )
             }
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Numa só linha: uma dica que não caiba (línguas com palavras longas) não aparece, em vez de ficar espremida.
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), itemVerticalAlignment = Alignment.CenterVertically, maxLines = 1) {
                 when {
                     onRefresh -> KeyHint("OK", s.refreshEpgSub)
                     // ↑ chega logo ao botão de atualizar, por muitos grupos que haja.

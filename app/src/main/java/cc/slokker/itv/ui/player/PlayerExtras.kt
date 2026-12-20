@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.i18n.capitals
 import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.focus.onFocusChanged
@@ -363,7 +364,7 @@ internal fun TimeshiftBar(channel: String, behindMs: Long, windowMs: Long, pendi
                     .padding(horizontal = 10.dp, vertical = 3.dp),
             ) {
                 Text(
-                    if (live) s.playerLive.uppercase() else "−" + formatDuration(behind),
+                    if (live) s.playerLive.capitals() else "−" + formatDuration(behind),
                     color = Color.White,
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold).tabular,
                 )

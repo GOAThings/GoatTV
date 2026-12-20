@@ -21,7 +21,7 @@ class StringCatalogTest {
     private val res = File(root, "app/src/main/res")
     private val base = catalog("values")
 
-    /** Pastas `values-*` com strings_ui.xml (as 15 línguas e o `values-pt`, que é o mesmo pt-PT). */
+    /** Pastas `values-*` com strings_ui.xml (as 21 línguas e o `values-pt`, que é o mesmo pt-PT). */
     private val localeFolders = res.listFiles()!!.filter { it.name.startsWith("values-") && File(it, FILE).exists() }.map { it.name }.sorted()
 
     @Test

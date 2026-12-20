@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.mobile
 
+import cc.slokker.itv.ui.i18n.capitals
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -228,7 +229,7 @@ private fun ContinueCard(vm: AppViewModel, channel: Channel, first: Boolean, onC
             }
             if (overline != null) {
                 Text(
-                    overline.uppercase(),
+                    overline.capitals(),
                     color = ItvColors.TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )

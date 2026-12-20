@@ -178,7 +178,7 @@ private struct ContinueCard: View {
                     .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 Spacer(minLength: 0)
                 if let overline {
-                    Text(overline.uppercased())
+                    Text(overline.capitals)
                         .font(.goat(size: 12, weight: .semibold)).tracking(0.5).foregroundStyle(Theme.textDim).lineLimit(1)
                 }
                 Text(current?.title ?? channel.name).font(.goat(size: 24, weight: .heavy)).lineLimit(1).padding(.top, 2)

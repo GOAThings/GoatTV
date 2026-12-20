@@ -8,6 +8,7 @@ struct Strings {
         ("en", "English"), ("es", "Español"), ("pt-PT", "Português (PT)"), ("pt-BR", "Português (BR)"),
         ("fr", "Français"), ("de", "Deutsch"), ("it", "Italiano"), ("ru", "Русский"), ("tr", "Türkçe"),
         ("id", "Indonesia"), ("hi", "हिन्दी"), ("ar", "العربية"), ("zh-CN", "简体中文"), ("ja", "日本語"), ("ko", "한국어"),
+        ("pl", "Polski"), ("nl", "Nederlands"), ("ro", "Română"), ("uk", "Українська"), ("el", "Ελληνικά"), ("sv", "Svenska"),
     ]
 
     /// O código em uso (um de [languages]).
@@ -61,8 +62,8 @@ struct Strings {
         return Strings.fill(text, args)
     }
 
-    /// Um plural do Android (`streams_limit`), com a forma da língua (as regras do Android/CLDR para o russo e o
-    /// árabe; nas outras, "one" com 1, senão "other"). Uma forma que a língua não tenha cai no "other".
+    /// Um plural do Android (`streams_limit`), com a forma da língua (as regras do Android/CLDR para o russo, o ucraniano,
+    /// o polaco, o romeno e o árabe; nas outras, "one" com 1, senão "other"). Uma forma que a língua não tenha cai no "other".
     func plural(_ key: String, _ n: Int) -> String {
         let table = AndroidStrings.table[lang] ?? AndroidStrings.table["en"] ?? [:]
         let text = table[key + "_" + Strings.pluralCategory(lang, n)] ?? table[key + "_other"] ?? table[key + "_one"] ?? key
@@ -72,10 +73,17 @@ struct Strings {
     static func pluralCategory(_ lang: String, _ n: Int) -> String {
         let n10 = n % 10, n100 = n % 100
         switch lang {
-        case "ru":
+        case "ru", "uk":
             if n10 == 1 && n100 != 11 { return "one" }
             if (2...4).contains(n10) && !(12...14).contains(n100) { return "few" }
             return "many"
+        case "pl":
+            if n == 1 { return "one" }
+            if (2...4).contains(n10) && !(12...14).contains(n100) { return "few" }
+            return "many"
+        case "ro":
+            if n == 1 { return "one" }
+            return n == 0 || (1...19).contains(n100) ? "few" : "other"
         case "ar":
             if n == 0 { return "zero" }
             if n == 1 { return "one" }
@@ -173,6 +181,16 @@ struct Strings {
     var streamFailed: String { t("This channel isn't working right now. Trying again…", "Este canal não está a dar agora. A tentar de novo…") }
     var saveOffline: String { t("No internet: the change wasn't saved to the account.", "Sem internet: a alteração não ficou gravada na conta.") }
     func saveFailed(_ code: Int) -> String { t("Couldn't save to the account (%@).", "Não foi possível gravar na conta (%@).", "\(code)") }
+}
+
+extension String {
+    /// Maiúsculas para títulos: como `uppercased()`, mas em grego sem os acentos ("Ήχος" → "ΗΧΟΣ"), como se escreve.
+    var capitals: String {
+        let upper = uppercased()
+        guard upper.unicodeScalars.contains(where: { (0x370...0x3FF).contains($0.value) }) else { return upper }
+        let plain: [Character: Character] = ["Ά": "Α", "Έ": "Ε", "Ή": "Η", "Ί": "Ι", "Ό": "Ο", "Ύ": "Υ", "Ώ": "Ω"]
+        return String(upper.map { plain[$0] ?? $0 })
+    }
 }
 
 /// Os textos do GoatTV Android (Resources/android_strings.json, gerado por scripts/import-android-strings.py).

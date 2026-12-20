@@ -95,7 +95,7 @@ struct PhoneSports: View {
         let live = game.isLive(now)
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
-                Text(live ? s.r("sports_live").uppercased() : SportsUI.when(game.startMs, now: now, s).uppercased())
+                Text(live ? s.r("sports_live").capitals : SportsUI.when(game.startMs, now: now, s).capitals)
                     .font(.caption.weight(.heavy)).foregroundStyle(.white)
                     .padding(.horizontal, 7).padding(.vertical, 2)
                     .background(live ? SportsUI.liveRed : Color.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 5))
@@ -170,7 +170,7 @@ struct PhoneSports: View {
     }
 
     private func label(_ text: String, color: Color = Theme.textFaint) -> some View {
-        Text(text.uppercased()).font(.caption.weight(.heavy)).foregroundStyle(color).padding(.top, 4)
+        Text(text.capitals).font(.caption.weight(.heavy)).foregroundStyle(color).padding(.top, 4)
     }
 
     private func note(_ text: String) -> some View {

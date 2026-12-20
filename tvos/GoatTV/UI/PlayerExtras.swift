@@ -164,7 +164,7 @@ struct TimeshiftBar: View {
         let now = Date()
         VStack(alignment: .leading, spacing: 22) {
             HStack(spacing: 22) {
-                Text(live ? s.r("player_live").uppercased() : behindLabel(behind))
+                Text(live ? s.r("player_live").capitals : behindLabel(behind))
                     .font(.goat(size: 21, weight: .heavy).monospacedDigit())
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
