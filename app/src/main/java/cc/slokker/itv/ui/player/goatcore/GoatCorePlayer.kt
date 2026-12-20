@@ -1226,6 +1226,20 @@ class GoatCorePlayer(
     /** A imagem-chave já tirada da fila que pediu outro descodificador (o formato mudou a meio): é a primeira do seguinte. */
     private var carriedVideo: VideoUnit? = null
 
+    /**
+     * O que o descodificador do aparelho já recebeu sem dar nenhuma imagem: se ele recusar o vídeo, o FFmpeg recomeça
+     * daí ([replayVideo]), em vez de esperar pela imagem-chave seguinte (num canal com uma de 10 em 10 s, a imagem
+     * ficava parada esse tempo). null depois da primeira imagem (já não muda de descodificador), ou com demasiadas.
+     */
+    private var triedVideo: ArrayList<VideoUnit>? = null
+
+    /** As imagens já tiradas da fila que o descodificador seguinte ainda vai receber, antes das da fila. */
+    private val replayVideo = java.util.ArrayDeque<VideoUnit>()
+
+    /** A próxima imagem para descodificar: as de [replayVideo] primeiro. [waitMs]: quanto esperar pela fila. */
+    private fun nextVideo(waitMs: Long): VideoUnit? =
+        replayVideo.pollFirst() ?: takenVideo(if (waitMs > 0) videoQueue.poll(waitMs, TimeUnit.MILLISECONDS) else videoQueue.poll())
+
     /** A imagem [unit] noutra qualidade do mesmo vídeo: com os parâmetros novos à frente, o descodificador reconfigura-se. */
     private fun reconfigured(unit: VideoUnit): VideoUnit {
         val sets = unit.setup?.inBand() ?: return unit
@@ -1258,11 +1272,12 @@ class GoatCorePlayer(
             while (true) {
                 if (videoOff) {
                     carriedVideo = null
+                    replayVideo.clear()
                     return true
                 }
                 val carried = carriedVideo
                 carriedVideo = null
-                val unit = carried ?: takenVideo(videoQueue.poll(10, TimeUnit.MILLISECONDS))
+                val unit = carried ?: nextVideo(10)
                 if (unit == null) {
                     if (earlyMime == null && videoKnown) {
                         waitPrevious()
@@ -1281,6 +1296,8 @@ class GoatCorePlayer(
             zap("previous engine") { "waited ${SystemClock.elapsedRealtime() - waitStart} ms" }
             setup = first.setup
             val mime = setup?.mime ?: videoMime
+            // Já antes de configurar: recusar logo aí é o mais habitual.
+            triedVideo = if (first.crypto == null) arrayListOf(first) else null
             // Sem descodificador no aparelho para este vídeo, ou o dele não deu imagem: o FFmpeg da app.
             if (setup?.encrypted != true && (ffmpegVideo || (!hasDecoder(mime) && SoftDecoders.playsVideo(mime)))) {
                 codec?.let { runCatching { it.release() } }
@@ -1345,7 +1362,7 @@ class GoatCorePlayer(
             while (running) {
                 if (videoOff) return true
                 // Entrada: uma unidade por vez, sem bloquear a saída (a espera é a da saída; esperar na fila alocava).
-                var unit = pending ?: if (leavingSince == 0L) takenVideo(videoQueue.poll()) else null
+                var unit = pending ?: if (leavingSince == 0L) nextVideo(0) else null
                 val next = unit?.setup
                 val using = setup
                 if (unit != null && next != null && using != null && next !== using) {
@@ -1370,6 +1387,7 @@ class GoatCorePlayer(
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0 || (!paused && SystemClock.elapsedRealtime() - leavingSince > 3_000)) return true
                 }
                 if (unit != null) {
+                    triedVideo?.let { if (it.last() !== unit) it += unit; if (it.size > MAX_TRIED_UNITS) triedVideo = null }
                     val i = c.dequeueInputBuffer(5_000)
                     if (i >= 0) {
                         submit(c, i, unit.data, unit.crypto, unit.ptsUs, if (unit.keyframe) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
@@ -1393,6 +1411,7 @@ class GoatCorePlayer(
                     c.releaseOutputBuffer(o, false)
                 } else if (o >= 0) {
                     stats.codecOutputs++
+                    triedVideo = null
                     if (stats.codecOutputs == 1) zap("decoded") { "after ${stats.codecInputs} inputs" }
                     render(c, o, info.presentationTimeUs)
                 } else if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
@@ -1426,6 +1445,9 @@ class GoatCorePlayer(
             if (unsupported && running && !ffmpegVideo && setup?.encrypted != true && SoftDecoders.playsVideo(setup?.mime ?: videoMime)) {
                 Log.i(TAG, "video: ${codec?.name ?: "no decoder"} cannot play ${videoMime} (${e.javaClass.simpleName} ${e.message}), ffmpeg instead")
                 ffmpegVideo = true
+                // À frente do que ainda lá estiver (nada, em geral).
+                triedVideo?.asReversed()?.forEach { replayVideo.addFirst(it) }
+                triedVideo = null
                 return true
             }
             fail("video decoder: ${e.javaClass.simpleName} ${e.message}", unsupported = unsupported, cause = e)
@@ -1487,7 +1509,7 @@ class GoatCorePlayer(
             var height = 0
             while (running) {
                 if (videoOff) return true
-                val unit = pending ?: takenVideo(videoQueue.poll(5, TimeUnit.MILLISECONDS))
+                val unit = pending ?: nextVideo(5)
                 if (unit != null && unit.setup !== first.setup) {
                     // Outro formato (ou outra qualidade): recomeça-se nesta imagem-chave.
                     carriedVideo = unit
@@ -2770,6 +2792,9 @@ class GoatCorePlayer(
 
         /** Sem imagem ([videoOff]): até quantas imagens ficam na fila (a fila leva 600 e, cheia, pára a rede). */
         private const val VIDEO_PARKED_UNITS = 400
+
+        /** Quantas imagens se guardam à espera da primeira do descodificador do aparelho ([triedVideo]). */
+        private const val MAX_TRIED_UNITS = 64
 
         /** A marca na fila do som: mudou a faixa. */
         private val MARK = AudioUnit(ByteArray(0), -1, null)

@@ -6,6 +6,7 @@ import android.view.Surface
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.decoder.VideoDecoderOutputBuffer
 import cc.slokker.itv.ui.player.goatcore.SoftVideo
@@ -24,7 +25,7 @@ import java.util.TreeSet
 class GoatCoreFfmpegVideo(mime: String, csd: List<ByteArray>) : SoftVideo {
     private val decoder = FfmpegVideoDecoder(
         INPUT_BUFFERS, OUTPUT_BUFFERS, INITIAL_INPUT_SIZE, THREADS,
-        Format.Builder().setSampleMimeType(mime).setInitializationData(csd).build(),
+        Format.Builder().setSampleMimeType(mime).setInitializationData(parameters(mime, csd)).build(),
     ).apply { setOutputMode(C.VIDEO_OUTPUT_MODE_SURFACE_YUV) }
 
     /** As horas das imagens que entraram e ainda não saíram. */
@@ -100,6 +101,30 @@ class GoatCoreFfmpegVideo(mime: String, csd: List<ByteArray>) : SoftVideo {
         private const val INITIAL_INPUT_SIZE = 512 * 1024
         private const val MAX_PENDING = 32
         private val THREADS = Runtime.getRuntime().availableProcessors().coerceIn(1, 8)
+
+        /**
+         * Os parâmetros como o nextlib os lê: em H.264 sempre dois (os SPS e os PPS), em HEVC sempre um. Um ASF ou um
+         * AVI traz os dois juntos, ou nenhum (vêm nas imagens), e o nextlib falhava ao procurar o segundo.
+         */
+        internal fun parameters(mime: String, csd: List<ByteArray>): List<ByteArray> = when {
+            mime == MimeTypes.VIDEO_H264 && csd.size != 2 -> {
+                val nals = csd.flatMap(::nals)
+                listOf(7, 8).map { type -> nals.filter { (it[4].toInt() and 0x1F) == type }.fold(ByteArray(0)) { a, b -> a + b } }
+            }
+            mime == MimeTypes.VIDEO_H265 && csd.isEmpty() -> listOf(ByteArray(0))
+            else -> csd
+        }
+
+        /** Os NAL de [data] (Annex B), cada um com um código de início de 4 bytes. */
+        private fun nals(data: ByteArray): List<ByteArray> {
+            val starts = (0..data.size - 4).filter { data[it].toInt() == 0 && data[it + 1].toInt() == 0 && data[it + 2].toInt() == 1 }
+            return starts.mapIndexed { n, at ->
+                // O zero antes do código seguinte é dele (código de 4 bytes), e não deste NAL.
+                var end = starts.getOrNull(n + 1) ?: data.size
+                while (n + 1 < starts.size && end > at + 4 && data[end - 1].toInt() == 0) end--
+                byteArrayOf(0, 0, 0, 1) + data.copyOfRange(at + 3, end)
+            }
+        }
 
         /** O FFmpeg da app descodifica o vídeo [mime]? */
         fun supports(mime: String): Boolean = runCatching { FfmpegLibrary.isAvailable() && FfmpegLibrary.supportsFormat(mime) }.getOrDefault(false)
