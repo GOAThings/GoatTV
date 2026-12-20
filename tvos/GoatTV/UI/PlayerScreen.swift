@@ -1393,6 +1393,8 @@ struct PlayerScreen: View {
             }
         }
         .padding(.top, 4)
+        // A altura toda do painel: com a secção só do tamanho dos botões, ← nas linhas de baixo não a encontrava.
+        .frame(maxHeight: .infinity, alignment: .top)
         .focusSection()
     }
 
