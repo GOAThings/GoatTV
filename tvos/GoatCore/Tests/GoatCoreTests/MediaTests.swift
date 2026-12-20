@@ -181,7 +181,7 @@ extension CoreTests {
         try expect(r.audio.count, 84)
     }
 
-    /// Sem ele, diz que não toca (para o leitor passar ao VLC), e o áudio MP2 sai na mesma.
+    /// Sem ele, diz que não toca (para o FFmpeg o abrir), e o áudio MP2 sai na mesma.
     static func goatCoreMpeg2IsReported() throws {
         let r = try run("mpeg2_mp2")
         try expect(r.unsupported, ["video MPEG2_VIDEO"])

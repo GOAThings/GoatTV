@@ -50,8 +50,6 @@ targets:
       - package: FFmpegBuild
         products: [AetherLibavcodec, AetherLibavformat, AetherLibavutil, AetherLibswresample, AetherLibswscale,
                    AetherLibavfilter, AetherLibdav1d, AetherLibzimg, AetherLibzvbi]
-      - framework: Frameworks/MobileVLCKit.xcframework
-        embed: true
       - sdk: libc++.tbd
       - sdk: libxml2.tbd
       - sdk: libz.tbd

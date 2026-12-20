@@ -49,7 +49,7 @@ public struct Prefs: Equatable, Sendable {
     /// iPhone: com a app em segundo plano ou o ecrã bloqueado, qualquer canal continua só com o som (a imagem pára, a
     /// ligação fica). No Apple TV não se aplica.
     public var backgroundAudio = false
-    /// Desentrelaçar no VLC (só tvOS): "yadif2x", "yadif" ou "off".
+    /// Desentrelaçar: "yadif2x", "yadif" ou "off".
     public var deinterlace = "yadif2x"
     /// Passthrough de áudio (Dolby/DTS para o recetor ou a TV).
     public var audioPassthrough = true
@@ -59,7 +59,7 @@ public struct Prefs: Equatable, Sendable {
     public var timeshift = true
     /// Em pausa ou atrás do direto, mudar de canal pergunta primeiro (o que está guardado perde-se).
     public var protectPaused = true
-    /// Atraso do som em ms (sincronia labial): + o som mais tarde, − mais cedo. Só no VLC (o AVPlayer não deixa).
+    /// Atraso do som em ms (sincronia labial): + o som mais tarde, − mais cedo. 
     public var audioDelayMs = 0
     /// As opções do atraso do som (as mesmas do Android).
     public static let audioDelayOptions = [-300, -200, -150, -100, -50, 0, 50, 100, 150, 200, 300, 400, 500]
@@ -195,7 +195,7 @@ public struct Prefs: Equatable, Sendable {
         public static let live = "live", small = "small", normal = "normal", large = "large"
         /// Automático: o GoatCore adapta-se à ligação (ver AdaptiveBuffer); os outros motores ficam com o normal.
         public static let auto = "auto"
-        /// O buffer de rede do VLC, em ms (o automático é o normal).
+        /// O buffer de rede, em ms (o automático é o normal).
         public static func milliseconds(_ b: String) -> Int {
             switch b {
             case live: return 500

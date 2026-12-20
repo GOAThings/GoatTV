@@ -1,3 +1,4 @@
+import os
 import XCTest
 
 /// Uma volta pela app no simulador com o comando virtual, com um screenshot a cada passo (vão para o
@@ -70,8 +71,8 @@ final class GoatTVUITests: XCTestCase {
         open("audio_language"); shot("audio-languages")
         press(.menu, wait: 1)
         for _ in 0..<2 { press(.menu, wait: 1) }
-        press(.down, wait: 10); shot("vlc-playing")
-        press(.select, wait: 2); shot("vlc-hud")
+        press(.down, wait: 10); shot("second-channel")
+        press(.select, wait: 2); shot("second-hud")
         press(.menu, wait: 1.5)
         // A passar canais depressa (atraso automático): a informação segue cada tecla, o canal abre onde se parar.
         press(.down, wait: 0.2); press(.down, wait: 0.2); shot("zap-flipping")
@@ -101,7 +102,7 @@ final class GoatTVUITests: XCTestCase {
         let paused = behind() ?? -1
         XCTAssertTrue((5...14).contains(paused), "8 s em pausa, mas vai \(paused) s atrás")
 
-        // ← recua 10 s: primeiro por confirmar, depois o salto (o VLC reabre noutro ponto do anel).
+        // ← recua 10 s: primeiro por confirmar, depois o salto (o leitor reabre noutro ponto do anel).
         press(.left, wait: 0.5); shot("ts-rewind-pending")
         pause(9); shot("ts-rewound")
         let rewound = behind() ?? -1
@@ -154,7 +155,7 @@ final class GoatTVUITests: XCTestCase {
         press(.menu, wait: 3); shot("rec-stopped")
         XCTAssertFalse(recPill.exists, "a cápsula da gravação ficou depois de parar")
 
-        // ↓ o canal HLS ao vivo: a janela do próprio leitor da Apple (sem disco).
+        // ↓ o canal HLS ao vivo: a pausa do direto com o gravador.
         press(.down, wait: 25); shot("hls-live")
         XCTAssertNil(behind(), "HLS: atrás do direto sem se ter pausado")
         press(.playPause, wait: 10); shot("hls-paused")
@@ -169,11 +170,28 @@ final class GoatTVUITests: XCTestCase {
         press(.menu, wait: 8); shot("hls-back-live")
         XCTAssertNil(behind(), "HLS: ainda atrás do direto depois de Voltar")
 
-        // ↓ um MP4 num endereço .ts: não é TS, o VLC abre-o diretamente (sem pausa do direto), depois de o gravador
+        // ↓ um MP4 num endereço .ts: não é TS, abre-se diretamente (sem pausa do direto), depois de o gravador
         // largar a ligação.
         press(.down, wait: 20); shot("mp4-direct")
         XCTAssertNil(behind(), "MP4: atrás do direto")
         XCTAssertFalse(app.otherElements["timeshiftBar"].exists, "MP4: com a barra da pausa do direto")
+    }
+
+    /// Um canal de cada formato (UITests/Live/make-formats.sh), ↓ até ao último: o workflow lê no registo da app se cada um
+    /// tocou (check-formats.py), pelas marcas FORMAT daqui.
+    func testFormats() throws {
+        try XCTSkipIf(ProcessInfo.processInfo.environment["FORMATS_TEST"] != "1", "Só com os canais do workflow timeshift-sim")
+        let url = try XCTUnwrap(URL(string: "http://127.0.0.1:8768/formats.m3u"))
+        let names = try String(contentsOf: url, encoding: .utf8).split(separator: "\n").filter { $0.hasPrefix("#EXTINF") }
+            .compactMap { $0.split(separator: ",").last.map(String.init) }
+        let log = Logger(subsystem: "cc.slokker.goattv", category: "test")
+        app.launchArguments = ["-UITestPlaylist", url.absoluteString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        for (i, name) in names.enumerated() {
+            log.info("FORMAT \(name, privacy: .public)")
+            if i == 0 { app.launch() } else { press(.down) }
+            pause(i == 0 ? 25 : 16)
+            shot("format-\(name)")
+        }
     }
 
     /// A cápsula da gravação no canto.

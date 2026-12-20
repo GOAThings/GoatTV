@@ -35,9 +35,6 @@ targets:
       - package: FFmpegBuild
         products: [AetherLibavcodec, AetherLibavformat, AetherLibavutil, AetherLibswresample, AetherLibswscale,
                    AetherLibavfilter, AetherLibdav1d, AetherLibzimg, AetherLibzvbi]
-      # VLC para tvOS (LGPL): descarregado por scripts/fetch-vlckit.sh, não vai para o git.
-      - framework: Frameworks/TVVLCKit.xcframework
-        embed: true
       - sdk: libc++.tbd
       - sdk: libxml2.tbd
       - sdk: libz.tbd

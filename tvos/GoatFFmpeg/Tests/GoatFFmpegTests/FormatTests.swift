@@ -105,7 +105,7 @@ final class FormatTests: XCTestCase {
 
     /// Os formatos que o núcleo partilhado entrega ao FFmpeg dizem-se não suportados; os que ele toca, não.
     func testPipelineHandsOver() throws {
-        for (name, handed) in [("h264_aac.flv", true), ("vorbis.ogg", true), ("wmv2_wma2.asf", true), ("mpeg2_mp2.mpg", true),
+        for (name, handed) in [("h264_aac.flv", false), ("vorbis.ogg", true), ("wmv2_wma2.asf", true), ("mpeg2_mp2.mpg", true),
                                ("mpeg4_mp3.avi", true), ("mpeg4_mp2.ts", true), ("h264_dts.ts", true), ("aac51.ts", false)] {
             let pipeline = MediaPipeline()
             var why: String?

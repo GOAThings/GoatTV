@@ -22,6 +22,9 @@ class StreamDemuxer(private val listener: TsListener) {
     /** É um MP4 (já se sabe quando houver 8 bytes)? */
     val isMp4: Boolean get() = mp4 != null
 
+    /** É um MPEG-TS? */
+    val isTs: Boolean get() = ts != null
+
     /** Num TS, os pacotes guardados antes do PMT que se leram depois dele (ver [TsDemuxer.replayedPackets]). */
     val replayedPackets: Int get() = ts?.replayedPackets ?: 0
 
