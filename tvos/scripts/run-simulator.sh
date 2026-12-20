@@ -17,18 +17,31 @@ if ! /usr/libexec/java_home -v 17+ > /dev/null 2>&1; then
   export JAVA_HOME="$JDK/Contents/Home" PATH="$JDK/Contents/Home/bin:$PATH"
 fi
 
-# Numa máquina virtual o `uname -m` pode dar o nome do processador, que o Gradle não reconhece: aí vai pelo Java.
-case "$(uname -m)" in
-  arm64|x86_64) ;;
-  *) export GRADLE_OPTS="$GRADLE_OPTS -Dorg.gradle.native=false"
-     # O processo de fundo do Gradle só o lê daqui.
-     mkdir -p ~/.gradle
-     grep -qs '^org.gradle.native=' ~/.gradle/gradle.properties || echo 'org.gradle.native=false' >> ~/.gradle/gradle.properties ;;
-esac
+# O núcleo partilhado. Numa máquina virtual o `uname -m` pode dar o nome do processador, que o Gradle não reconhece: aí o
+# Java corre com um uname() que responde x86_64. Tem de ser o java diretamente, porque o /bin/sh do gradlew tira o DYLD_*.
+shared() {
+  export GOATSHARED_SLICES=iossimx64
+  case "$(uname -m)" in arm64|x86_64) scripts/build-shared.sh; return ;; esac
+  cat > build/uname.c <<'C'
+#include <string.h>
+#include <sys/utsname.h>
+static int x64_uname(struct utsname *u) { int r = uname(u); if (r == 0) strcpy(u->machine, "x86_64"); return r; }
+__attribute__((used, section("__DATA,__interpose"))) static struct { const void *to, *from; } swap = { x64_uname, uname };
+C
+  xcrun clang -arch x86_64 -dynamiclib -o build/uname.dylib build/uname.c
+  [ ! -f ~/.gradle/gradle.properties ] || sed -i '' '/^org.gradle.native=/d' ~/.gradle/gradle.properties
+  local java="${JAVA_HOME:-$(/usr/libexec/java_home -v 17+)}/bin/java" lib="$PWD/build/uname.dylib"
+  (cd .. && DYLD_INSERT_LIBRARIES="$lib" "$java" -jar gradle/wrapper/gradle-wrapper.jar --stacktrace \
+    --configure-on-demand --no-configuration-cache :shared:assembleGoatSharedReleaseXCFramework) > build/shared.log 2>&1 \
+    || { grep -vE '^\s+at (java|jdk|sun)' build/shared.log | tail -35; return 1; }
+  mkdir -p GoatCore/Frameworks
+  rm -rf GoatCore/Frameworks/GoatShared.xcframework
+  cp -R ../shared/build/XCFrameworks/release/GoatShared.xcframework GoatCore/Frameworks/
+}
 
 if [ ! -d GoatCore/Frameworks/GoatShared.xcframework ] || [ "$1" = "--shared" ]; then
   step "Shared core (slow the first time)"
-  GOATSHARED_SLICES=iossimx64 scripts/build-shared.sh
+  shared
 fi
 
 step "Project"
