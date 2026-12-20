@@ -2,9 +2,10 @@
 """Uma pasta por HTTP com Range (o http.server do Python não o faz), para o teste dos formatos (timeshift-sim.yml).
 
 Uso: files.py <pasta> <porta>
-/plain/<ficheiro> dá o ficheiro como um stream sem tamanho nem tipo, como um endereço que não diz o que é.
+/plain/<ficheiro> dá o ficheiro como um direto sem tamanho nem tipo, como um endereço que não diz o que é: uns 8 s de uma
+vez e o resto ao ritmo real (os ficheiros são de 90 s).
 """
-import os, re, sys
+import os, re, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 root, port = os.path.abspath(sys.argv[1]), int(sys.argv[2])
@@ -37,7 +38,11 @@ class Files(BaseHTTPRequestHandler):
         with open(path, "rb") as f:
             f.seek(first)
             left = last - first + 1
+            began, sent = time.monotonic(), 0
             while left > 0:
+                if plain:
+                    time.sleep(max(0, sent / (size / 90) - 8 - (time.monotonic() - began)))
+                    sent += 65536
                 data = f.read(min(left, 65536))
                 if not data:
                     break
