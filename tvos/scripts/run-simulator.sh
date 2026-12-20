@@ -20,7 +20,10 @@ fi
 # Numa máquina virtual o `uname -m` pode dar o nome do processador, que o Gradle não reconhece: aí vai pelo Java.
 case "$(uname -m)" in
   arm64|x86_64) ;;
-  *) export GRADLE_OPTS="$GRADLE_OPTS -Dorg.gradle.native=false" ;;
+  *) export GRADLE_OPTS="$GRADLE_OPTS -Dorg.gradle.native=false"
+     # O processo de fundo do Gradle só o lê daqui.
+     mkdir -p ~/.gradle
+     grep -qs '^org.gradle.native=' ~/.gradle/gradle.properties || echo 'org.gradle.native=false' >> ~/.gradle/gradle.properties ;;
 esac
 
 if [ ! -d GoatCore/Frameworks/GoatShared.xcframework ] || [ "$1" = "--shared" ]; then
