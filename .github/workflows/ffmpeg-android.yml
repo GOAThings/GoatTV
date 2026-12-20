@@ -1,0 +1,25 @@
+name: Android FFmpeg
+
+# Compila o libgoatffmpeg.so da app Android (ver ffmpeg-android/build.sh). O resultado não vai sozinho para a app:
+# descarrega-se daqui e guarda-se em app/src/main/jniLibs (arm64-v8a e armeabi-v7a; os x86 são só para emuladores).
+on:
+  workflow_dispatch:
+  push:
+    paths: ["ffmpeg-android/**", ".github/workflows/ffmpeg-android.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar
+        run: ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}" ffmpeg-android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: goatffmpeg
+          path: ffmpeg-android/out
+          retention-days: 14

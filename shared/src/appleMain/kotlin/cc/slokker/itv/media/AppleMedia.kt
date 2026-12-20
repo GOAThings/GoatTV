@@ -46,6 +46,9 @@ object AppleMedia {
         sets.firstOrNull { it.isNotEmpty() && (it[0].toInt() and 0x1F) == 7 }?.let { VideoInfo.h264(it) }
     }
 
+    /** Um DASH com um ficheiro só: [segment] nos pedaços que o índice em [data] diz (ver [DashIndex]). */
+    fun expandIndex(segment: HlsSegment, data: NSData): List<HlsSegment> = DashIndex.expand(segment, bytes(data))
+
     /** O IV de [key] (16 bytes) para o CommonCrypto. */
     fun iv(key: HlsKey): NSData = data(key.iv)
 

@@ -10,6 +10,9 @@ import cc.slokker.itv.ui.theme.LocalPanelStyle
 import cc.slokker.itv.data.Prefs
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
+import android.os.Build
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.drawBehind
@@ -57,9 +60,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -84,7 +84,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
@@ -102,15 +101,11 @@ import cc.slokker.itv.ui.theme.TvSafePadding
 import kotlin.math.roundToInt
 
 /**
- * O que está por trás do vidro: uma miniatura desfocada do vídeo e onde o vídeo está no ecrã.
- * O Android só tem blur de fundo nativo a partir do 12; assim funciona em qualquer box (Android 7+).
+ * O que está por trás do vidro: uma cópia do vídeo, para o vidro a sério o dobrar na borda, e onde o vídeo está no ecrã.
  */
 @Stable
 class GlassBackdrop {
     var image by mutableStateOf<ImageBitmap?>(null)
-
-    /** O brilho (0–1) do vídeo numa grelha de [LUMA_COLS]×[LUMA_ROWS]: o véu escurece nas cenas claras. */
-    var luma by mutableStateOf<FloatArray?>(null)
 
     /** A cor média do vídeo, para o contorno do vidro apanhar a cena. */
     var average by mutableStateOf(Color.White)
@@ -119,10 +114,10 @@ class GlassBackdrop {
     /** Parado de propósito (o Centre stage tapa o vídeo, que nem anda): poupa as cópias, que no Android 11 prendem ~30 ms. */
     @Volatile var hold = false
 
-    /** Opacidade do véu escuro sobre o fundo desfocado (definição "Opacidade do vidro"). */
+    /** Opacidade do véu escuro sobre o vídeo (definição "Opacidade do vidro"). */
     var opacity by mutableFloatStateOf(DEFAULT_GLASS_OPACITY)
 
-    /** Sem desfocagem (definição "glass_blur" desligada): só o véu translúcido sobre o vídeo nítido, sem cópias. */
+    /** O vidro a sério, com a lente na borda (definição "glass_blur"); sem ele, só o véu translúcido sobre o vídeo, sem cópias. */
     var blur by mutableStateOf(false)
 }
 
@@ -130,21 +125,6 @@ const val DEFAULT_GLASS_OPACITY = 0.6f
 
 /** O véu mínimo dos avisos: abaixo disto o texto pequeno lia-se mal; acima, acompanham a opacidade dos painéis. */
 const val NOTICE_MIN_OPACITY = 0.75f
-
-const val LUMA_COLS = 16
-const val LUMA_ROWS = 9
-
-/**
- * O véu conforme o que está por trás: nunca passa da definição "Opacidade do vidro" ([base]), para o vídeo se ver
- * sempre através do vidro (escurecer nas cenas claras fazia dele um bloco de cor); numa cena escura fica mais leve.
- */
-fun adaptiveVeil(base: Float, luma: Float): Float {
-    if (base >= 0.95f) return base
-    return (base + (luma - VEIL_PIVOT) * VEIL_GAIN).coerceIn(base - 0.15f, base)
-}
-
-private const val VEIL_PIVOT = 0.35f
-private const val VEIL_GAIN = 0.5f
 
 /**
  * A sombra por fora dos painéis grandes: uma só sombra desfocada, feita uma vez numa imagem quando o painel muda de
@@ -180,9 +160,6 @@ val LocalGlassBackdrop = staticCompositionLocalOf<GlassBackdrop?> { null }
 
 private val GlassTint = Color(0xFF0A0D16)
 
-/** Cores mais vivas por trás do vidro ("vibrancy"). */
-private val Vibrancy = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.7f) })
-
 /** O fundo da linha com foco no estilo Sombra (sem placa branca nem contorno). */
 val ShadowFocusFill = Color.White.copy(alpha = 0.22f)
 
@@ -198,7 +175,7 @@ private val SolidFrameBottom = Color(0xF0121519)
 private val SolidRow = Color(0x14FFFFFF)
 
 /**
- * Vidro líquido: fundo desfocado, véu escuro, reflexo de luz no topo e contorno fino.
+ * Vidro líquido: transparente, com a borda a dobrar o vídeo, véu escuro, reflexo de luz no topo e contorno fino.
  * Sem fundo disponível (antes do primeiro frame, ou fora do player) fica um vidro fumado.
  * No estilo Sombra (sem [tint]) é um cartão escuro sólido com um contorno muito leve.
  */
@@ -256,6 +233,8 @@ fun Modifier.glass(
             // SHIELD quente (a GPU abranda) era isso que a deixava abaixo dos 60 fps.
             val layer = obtainGraphicsLayer().apply { compositingStrategy = CompositingStrategy.Offscreen }
             var recorded: List<Any?>? = null
+            // A lente só existe onde há vidro a sério (Android 13+) e numa forma com cantos conhecidos.
+            val lens = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && outline !is Outline.Generic) GlassLens(LENS_BEZEL.toPx()) else null
             onDrawBehind {
                 if (shadow != null) drawImage(shadow, Offset(-shadowPad, -shadowPad))
                 val image = backdrop?.image?.takeIf { backdrop.blur }
@@ -270,23 +249,26 @@ fun Modifier.glass(
                 }
                 // Tudo o que o desenho do vidro usa; as duas imagens do fundo alternam a cada cópia, por isso uma
                 // cópia nova muda sempre a chave.
-                val key = listOf(image, video, origin, scene, backdrop?.opacity, backdrop?.luma, backdrop?.blur, notice, size)
+                val key = listOf(image, video, origin, scene, backdrop?.opacity, backdrop?.blur, notice, size)
                 if (key != recorded) {
                     recorded = key
                     val brush = rim
                     layer.record(IntSize(size.width.roundToInt(), size.height.roundToInt())) {
-                        drawGlass(path, outline, image, video, origin, highlight, brush, stroke, tint, fallbackTint, backdrop, notice)
+                        drawGlass(path, outline, image, video, origin, highlight, brush, stroke, tint, fallbackTint, backdrop, notice, lens)
                     }
                 }
                 drawLayer(layer)
             }
         }
-        // O conteúdo vai para uma camada própria: quando o fundo desfocado muda (várias vezes por segundo)
+        // O conteúdo vai para uma camada própria: quando a cópia do vídeo muda (várias vezes por segundo)
         // só o vidro é redesenhado, não as linhas, o texto e os logos que estão por cima.
         .graphicsLayer()
 }
 
-/** O vidro em si (dentro da camada de [glass]): o fundo desfocado, o véu, o reflexo do topo e o contorno. */
+/** A largura da borda do painel onde o vidro dobra a imagem. */
+private val LENS_BEZEL = 26.dp
+
+/** O vidro em si (dentro da camada de [glass]): a lente na borda, o véu, o reflexo do topo e o contorno. */
 private fun DrawScope.drawGlass(
     path: Path,
     outline: Outline,
@@ -300,138 +282,40 @@ private fun DrawScope.drawGlass(
     fallbackTint: Color,
     backdrop: GlassBackdrop?,
     notice: Boolean,
+    lens: GlassLens?,
 ) {
     // Os avisos (atualização, rede, erros, lembretes) nunca descem dos 75%, para o texto pequeno se ler mesmo
     // com folhagem ou céu claro por trás; com os painéis acima disso, acompanham-nos.
     val opacity = (backdrop?.opacity ?: DEFAULT_GLASS_OPACITY).let { if (notice) maxOf(it, NOTICE_MIN_OPACITY) else it }
 
                 clipPath(path) {
-                    if (image != null && !video.isEmpty) {
-                        // Com barras (um filme em 2.4:1, ou 4:3), o painel passa para lá da imagem: o fundo desfocado
-                        // estica-se até cobrir o painel todo, senão ficava às faixas (escuro, desfocado, escuro).
-                        val left = minOf(video.left, origin.x)
-                        val top = minOf(video.top, origin.y)
-                        val right = maxOf(video.right, origin.x + size.width)
-                        val bottom = maxOf(video.bottom, origin.y + size.height)
-                        drawImage(
-                            image = image,
-                            srcSize = IntSize(image.width, image.height),
-                            dstOffset = IntOffset((left - origin.x).roundToInt(), (top - origin.y).roundToInt()),
-                            dstSize = IntSize((right - left).roundToInt(), (bottom - top).roundToInt()),
-                            filterQuality = FilterQuality.Low,
-                            colorFilter = Vibrancy,
-                        )
-                        val veil = tint ?: GlassTint.copy(
-                            alpha = adaptiveVeil(
-                                opacity,
-                                lumaBehind(backdrop?.luma, origin, size, left, top, right, bottom),
-                            ),
-                        )
-                        drawRect(veil)
-                    } else {
-                        // Sem desfocagem (estilo TiviMate): o véu da opacidade escolhida, e o vídeo vê-se nítido por trás.
-                        val clear = backdrop?.blur == false && !video.isEmpty
-                        drawRect(if (clear) tint ?: GlassTint.copy(alpha = opacity) else fallbackTint)
-                        // Nítido, um oráculo branco (as legendas de rodapé dos noticiários) lia-se tão bem como as linhas
-                        // por cima dele: nessas faixas o véu fica mais escuro, só onde o vídeo é claro.
-                        if (clear && tint == null) brightRowsScrim(backdrop?.luma, origin, size, video, opacity)
-                    }
+                    // O vídeo vê-se nítido por trás, com o véu da opacidade escolhida por cima (estilo TiviMate); o vidro a
+                    // sério dobra-o também na borda.
+                    val lensed = lens != null && image != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    val clear = !video.isEmpty
+                    if (clear && lensed) lens.draw(
+                        drawContext.canvas.nativeCanvas, image.asAndroidBitmap(), size.width, size.height,
+                        (outline as? Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f,
+                        video.left - origin.x, video.top - origin.y, video.width, video.height,
+                    )
+                    drawRect(if (clear) tint ?: GlassTint.copy(alpha = opacity) else fallbackTint)
                     drawRect(highlight)
                 }
                 drawOutline(outline, rim, style = stroke)
 }
 
-/**
- * Com o vidro nítido, escurece as faixas do painel ([origin], [size]) que estão por cima de partes claras do vídeo
- * ([video], medido em [luma], [LUMA_COLS]×[LUMA_ROWS]): em cada linha da grelha conta a zona mais clara por trás do
- * painel, e o véu total sobe de [base] até [BRIGHT_MAX_VEIL] conforme ela. Um degradê vertical entre as linhas (sem
- * degraus); nas cenas escuras não muda nada.
- */
-private fun DrawScope.brightRowsScrim(luma: FloatArray?, origin: Offset, size: Size, video: Rect, base: Float) {
-    if (luma == null || luma.size != LUMA_COLS * LUMA_ROWS || video.width <= 0f || video.height <= 0f || base >= BRIGHT_MAX_VEIL) return
-    val c0 = (((origin.x - video.left) / video.width) * LUMA_COLS).toInt().coerceIn(0, LUMA_COLS - 1)
-    val c1 = (((origin.x + size.width - 1 - video.left) / video.width) * LUMA_COLS).toInt().coerceIn(0, LUMA_COLS - 1)
-    val stops = ArrayList<Pair<Float, Color>>(LUMA_ROWS + 2)
-    var any = false
-    for (r in 0 until LUMA_ROWS) {
-        var max = 0f
-        for (c in c0..c1) max = maxOf(max, luma[r * LUMA_COLS + c])
-        val total = (base + (max - BRIGHT_PIVOT) * BRIGHT_GAIN).coerceIn(base, BRIGHT_MAX_VEIL)
-        // O que falta por cima do véu que já lá está: 1 − (1 − total) / (1 − base).
-        val extra = 1f - (1f - total) / (1f - base)
-        if (extra > 0.01f) any = true
-        val y = video.top + (r + 0.5f) * video.height / LUMA_ROWS - origin.y
-        stops += (y / size.height) to GlassTint.copy(alpha = extra)
+/** A cor média de [pixels]. */
+fun averageColor(pixels: IntArray): Color {
+    var r = 0L
+    var g = 0L
+    var b = 0L
+    for (p in pixels) {
+        r += (p shr 16) and 0xFF
+        g += (p shr 8) and 0xFF
+        b += p and 0xFF
     }
-    if (!any) return
-    val inside = stops.filter { it.first in 0f..1f }
-    val first = stops.lastOrNull { it.first < 0f } ?: stops.first()
-    val last = stops.firstOrNull { it.first > 1f } ?: stops.last()
-    val all = (listOf(0f to first.second) + inside + listOf(1f to last.second)).toTypedArray()
-    drawRect(Brush.verticalGradient(*all))
-}
-
-/** O brilho (0–1, já desfocado) a partir do qual o véu escurece, quanto sobe e até onde. */
-private const val BRIGHT_PIVOT = 0.42f
-private const val BRIGHT_GAIN = 1.4f
-private const val BRIGHT_MAX_VEIL = 0.88f
-
-/**
- * O brilho médio da parte do vídeo que está por trás do painel ([origin], [size]), a partir da grelha [luma]. O vídeo
- * (esticado até [left]…[bottom], como o fundo) ocupa a grelha toda. Sem grelha, um valor do meio.
- */
-private fun lumaBehind(luma: FloatArray?, origin: Offset, size: Size, left: Float, top: Float, right: Float, bottom: Float): Float {
-    if (luma == null || luma.size != LUMA_COLS * LUMA_ROWS || right <= left || bottom <= top) return 0.35f
-    fun col(x: Float) = ((x - left) / (right - left) * LUMA_COLS).toInt().coerceIn(0, LUMA_COLS - 1)
-    fun row(y: Float) = ((y - top) / (bottom - top) * LUMA_ROWS).toInt().coerceIn(0, LUMA_ROWS - 1)
-    val c0 = col(origin.x)
-    val c1 = col(origin.x + size.width - 1)
-    val r0 = row(origin.y)
-    val r1 = row(origin.y + size.height - 1)
-    var sum = 0f
-    for (r in r0..r1) for (c in c0..c1) sum += luma[r * LUMA_COLS + c]
-    return sum / ((r1 - r0 + 1) * (c1 - c0 + 1))
-}
-
-/**
- * Mede [pixels] (w×h, já desfocados) numa grelha de [LUMA_COLS]×[LUMA_ROWS] de brilhos, escrita em [out], e devolve a
- * cor média. Sem alocações (corre a cada cópia do vídeo).
- */
-fun measureBackdrop(pixels: IntArray, w: Int, h: Int, out: FloatArray): Color {
-    var tr = 0L
-    var tg = 0L
-    var tb = 0L
-    for (gr in 0 until LUMA_ROWS) for (gc in 0 until LUMA_COLS) {
-        val x0 = gc * w / LUMA_COLS
-        val x1 = (gc + 1) * w / LUMA_COLS
-        val y0 = gr * h / LUMA_ROWS
-        val y1 = (gr + 1) * h / LUMA_ROWS
-        var r = 0L
-        var g = 0L
-        var b = 0L
-        // Um pixel em cada dois chega (a imagem já está desfocada).
-        var n = 0
-        var y = y0
-        while (y < y1) {
-            var x = x0
-            while (x < x1) {
-                val p = pixels[y * w + x]
-                r += (p shr 16) and 0xFF
-                g += (p shr 8) and 0xFF
-                b += p and 0xFF
-                n++
-                x += 2
-            }
-            y += 2
-        }
-        if (n == 0) n = 1
-        out[gr * LUMA_COLS + gc] = (0.2126f * r + 0.7152f * g + 0.0722f * b) / (n * 255f)
-        tr += r / n
-        tg += g / n
-        tb += b / n
-    }
-    val cells = LUMA_COLS * LUMA_ROWS * 255f
-    return Color(tr / cells, tg / cells, tb / cells)
+    val n = pixels.size * 255f
+    return Color(r / n, g / n, b / n)
 }
 
 /** O vaivém das manchas da aurora (ida ou volta) e o passo entre posições. */
@@ -800,48 +684,4 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.labelSmall,
         color = ItvColors.TextFaint,
     )
-}
-
-/**
- * Desfocagem rápida (3 passagens de box blur ≈ gaussiano) de [src] para [dst], do mesmo tamanho.
- * [a] e [b] são arrays de trabalho com width×height posições, reutilizados entre frames (sem lixo para o GC).
- */
-fun blurInto(src: Bitmap, dst: Bitmap, a: IntArray, b: IntArray, radius: Int = 3) {
-    val w = src.width
-    val h = src.height
-    src.getPixels(a, 0, w, 0, 0, w, h)
-    repeat(3) {
-        boxPass(a, b, w, h, radius, horizontal = true)
-        boxPass(b, a, w, h, radius, horizontal = false)
-    }
-    dst.setPixels(a, 0, w, 0, 0, w, h)
-}
-
-private fun boxPass(input: IntArray, output: IntArray, w: Int, h: Int, r: Int, horizontal: Boolean) {
-    val lines = if (horizontal) h else w
-    val len = if (horizontal) w else h
-    val window = 2 * r + 1
-    for (line in 0 until lines) {
-        fun idx(i: Int): Int {
-            val c = i.coerceIn(0, len - 1)
-            return if (horizontal) line * w + c else c * w + line
-        }
-        var sr = 0
-        var sg = 0
-        var sb = 0
-        for (i in -r..r) {
-            val p = input[idx(i)]
-            sr += (p shr 16) and 0xFF
-            sg += (p shr 8) and 0xFF
-            sb += p and 0xFF
-        }
-        for (i in 0 until len) {
-            output[idx(i)] = (0xFF shl 24) or ((sr / window) shl 16) or ((sg / window) shl 8) or (sb / window)
-            val add = input[idx(i + r + 1)]
-            val sub = input[idx(i - r)]
-            sr += ((add shr 16) and 0xFF) - ((sub shr 16) and 0xFF)
-            sg += ((add shr 8) and 0xFF) - ((sub shr 8) and 0xFF)
-            sb += (add and 0xFF) - (sub and 0xFF)
-        }
-    }
 }

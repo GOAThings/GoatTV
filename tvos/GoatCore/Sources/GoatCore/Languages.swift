@@ -30,7 +30,7 @@ public enum Languages {
 public struct TrackInfo: Equatable, Sendable {
     /// A língua que o stream diz ("pt", "por", "qaa"…).
     public var language: String?
-    /// A etiqueta (o nome HLS, ou a descrição do VLC: "Faixa 1 - [Portuguese]").
+    /// A etiqueta (o nome HLS, ou uma descrição como "Faixa 1 - [Portuguese]").
     public var label: String?
     public var channels: Int
     public var supported: Bool

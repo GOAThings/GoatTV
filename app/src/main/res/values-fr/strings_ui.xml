@@ -266,6 +266,7 @@
     <string name="err_drm_license">Le serveur de licences ne l\'a pas déverrouillée.</string>
     <string name="err_drm_widevine_apple">Elle utilise Widevine, que l\'Apple TV et l\'iPhone ne prennent pas en charge.</string>
     <string name="err_drm_ask">Demandez à votre fournisseur une playlist avec les clés des chaînes (ClearKey).</string>
+    <string name="err_unsupported_format">Elle utilise un format vidéo ou audio que GoatTV ne sait pas lire.</string>
     <string name="err_video_decoder">Cet appareil ne peut pas lire cette vidéo</string>
     <string name="err_video_decoder_2">La chaîne utilise %1$s que le décodeur logiciel ne prend pas en charge (ex. 4K ou HEVC sur un appareil plus ancien).</string>
     <string name="err_video_decoder_3">La chaîne utilise %1$s que le décodeur de l\'appareil ne prend pas en charge (ex. 4K ou HEVC sur un appareil plus ancien).</string>
@@ -567,7 +568,7 @@
     <string name="accent_name_6">GoatTV (bleu)</string>
     <string name="glass_opacity">Opacité du verre</string>
     <string name="glass_style">Verre</string>
-    <string name="glass_frosted">Dépoli</string>
+    <string name="glass_frosted">Réel</string>
     <string name="glass_clear">Transparent</string>
     <string name="manage_groups">Groupes</string>
     <string name="manage_groups_sub">Masquer et réorganiser</string>

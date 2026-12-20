@@ -21,8 +21,8 @@ android {
         // As bibliotecas AndroidX atuais (Compose, Media3, tv-material) exigem minSdk 23.
         minSdk = 23
         targetSdk = 35
-        versionCode = 85
-        versionName = "0.27.0"
+        versionCode = 86
+        versionName = "0.28.0"
         // As boxes de TV são ARM. Sem x86 (só emuladores): o FFmpeg traz bibliotecas nativas por arquitetura.
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -103,11 +103,10 @@ dependencies {
 
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.hls)
-    // Os canais com Widevine/PlayReady: o ExoPlayer com o DRM do sistema (o GoatCore decifra só o ClearKey).
+    // O DASH e o DRM do sistema (Widevine/PlayReady): o GoatCore usa os leitores do Media3 (ver MediaFeed) e descodifica ele.
     implementation(libs.media3.exoplayer.dash)
-    // Os endereços rtsp:// e rtmp:// (o GoatCore só lê HTTP, UDP e RTP): o ExoPlayer com os módulos oficiais do Media3.
+    // O RTSP que o núcleo partilhado não passa a TS (outros formatos); o RTMP é todo do núcleo.
     implementation(libs.media3.exoplayer.rtsp)
-    implementation(libs.media3.datasource.rtmp)
     implementation(libs.media3.ui)
     // A sessão de media: teclas de media, "OK Google, pausa", e a notificação da rádio no telemóvel.
     implementation(libs.media3.session)

@@ -498,15 +498,16 @@ class TsDemuxer(private val listener: TsListener) {
             0x82, 0x8A -> TrackKind.AUDIO
             else -> null
         }
+        // 0xDB, 0xCF, 0xC1 e 0xC2: os mesmos, com as amostras cifradas (o SAMPLE-AES do HLS, ver [SampleAes]).
         var codec = when (type) {
-            0x1B -> Codec.H264
+            0x1B, 0xDB -> Codec.H264
             0x24 -> Codec.HEVC
             0x01, 0x02 -> Codec.MPEG2_VIDEO
-            0x0F -> Codec.AAC_ADTS
+            0x0F, 0xCF -> Codec.AAC_ADTS
             0x11 -> Codec.AAC_LATM
             0x03, 0x04 -> Codec.MPEG_AUDIO
-            0x81 -> Codec.AC3
-            0x87 -> Codec.EAC3
+            0x81, 0xC1 -> Codec.AC3
+            0x87, 0xC2 -> Codec.EAC3
             0x15 -> Codec.ID3
             else -> Codec.UNKNOWN
         }

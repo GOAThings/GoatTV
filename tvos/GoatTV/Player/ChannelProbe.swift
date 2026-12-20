@@ -29,7 +29,7 @@ final class ChannelProbe {
         /// Os segundos já observados.
         case running(Int)
         case done(StreamProbeRules.Report)
-        /// O motor a tocar não deixa medir (o VLC, o da Apple, o experimental).
+        /// O motor a tocar não deixa medir.
         case unsupported
     }
 

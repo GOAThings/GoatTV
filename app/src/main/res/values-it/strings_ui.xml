@@ -266,6 +266,7 @@
     <string name="err_drm_license">Il server delle licenze non l\'ha sbloccato.</string>
     <string name="err_drm_widevine_apple">Usa Widevine, che Apple TV e iPhone non supportano.</string>
     <string name="err_drm_ask">Chiedi al tuo fornitore una playlist con le chiavi dei canali (ClearKey).</string>
+    <string name="err_unsupported_format">Usa un formato video o audio che GoatTV non riesce a riprodurre.</string>
     <string name="err_video_decoder">Questo dispositivo non può riprodurre questo video</string>
     <string name="err_video_decoder_2">Il canale usa %1$s che il decoder software non supporta (es. 4K o HEVC su un dispositivo più vecchio).</string>
     <string name="err_video_decoder_3">Il canale usa %1$s che il decoder del dispositivo non supporta (es. 4K o HEVC su un dispositivo più vecchio).</string>
@@ -567,7 +568,7 @@
     <string name="accent_name_6">GoatTV (blu)</string>
     <string name="glass_opacity">Opacità del vetro</string>
     <string name="glass_style">Vetro</string>
-    <string name="glass_frosted">Satinato</string>
+    <string name="glass_frosted">Reale</string>
     <string name="glass_clear">Trasparente</string>
     <string name="manage_groups">Gruppi</string>
     <string name="manage_groups_sub">Nascondi e riordina</string>

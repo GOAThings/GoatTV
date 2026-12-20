@@ -66,7 +66,7 @@ struct PhoneRoot: View {
             if let toast = model.toast {
                 VStack {
                     Text(toast).font(.goat(.subheadline)).padding(.horizontal, 18).padding(.vertical, 10)
-                        .background(.ultraThinMaterial, in: Capsule())
+                        .background(SystemGlass(shape: Capsule()))
                     Spacer()
                 }
                 .padding(.top, 8)
@@ -615,7 +615,7 @@ private struct VideoPane: View {
             }
             if model.playbackError != nil, model.player.state == .failed {
                 // O erro explicado fica por cima de tudo (mais abaixo): aqui não há nada a carregar.
-            } else if !controls, model.player.frozen || (model.player.state == .playing && !model.player.hasPicture) {
+            } else if !controls, (model.player.state == .playing && !model.player.hasPicture) {
                 ProgressView().tint(.white)
             } else if !controls, model.player.state != .playing, model.player.reconnects == 0, let current = model.current {
                 // A abrir: que está a carregar, e o quê (a voltar a ligar diz-o a pílula, mais abaixo).
@@ -728,7 +728,7 @@ private struct VideoPane: View {
                     if canSeek { seekButton("gobackward.30", -seekStep) }
                     // A abrir, a pausa não faz nada: fica o indicador no lugar dela, sem mexer nos outros botões. Na pausa
                     // do direto, continuar é do sítio onde parou (o disco continuou a gravar).
-                    if model.player.frozen || model.player.state == .opening || (model.player.state == .playing && !model.player.hasPicture) {
+                    if model.player.state == .opening || (model.player.state == .playing && !model.player.hasPicture) {
                         ProgressView().tint(.white).frame(width: 60, height: 60)
                     } else {
                         Button {
@@ -2151,7 +2151,6 @@ private struct MenuTab: View {
             }
             section(s.t("Advanced", "Avançado")) {
                 pick(s.t("Stream format", "Formato do stream"), "stream_format", p.streamFormat.map { .string($0) }, formatOptions)
-                pick(s.t("Video decoder (VLC)", "Descodificador de vídeo (VLC)"), "decoder", p.decoder, [("hw", "Hardware"), ("sw", s.t("Software (compatibility)", "Software (compatibilidade)"))])
                 pick(s.r("deinterlace"), "deinterlace", p.deinterlace, [("yadif2x", s.r("deinterlace_smooth")), ("yadif", s.r("deinterlace_normal")), ("off", s.r("off"))])
                 MenuRow(s.r("user_agent"), value: p.userAgent.isEmpty ? s.r("user_agent_default") : p.userAgent, chevron: true) {
                     agentText = p.userAgent

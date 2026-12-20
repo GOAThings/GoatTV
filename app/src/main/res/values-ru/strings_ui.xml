@@ -266,6 +266,7 @@
     <string name="err_drm_license">Сервер лицензий не разблокировал его.</string>
     <string name="err_drm_widevine_apple">Он использует Widevine, который Apple TV и iPhone не поддерживают.</string>
     <string name="err_drm_ask">Попросите у провайдера плейлист с ключами каналов (ClearKey).</string>
+    <string name="err_unsupported_format">Он использует формат видео или звука, который GoatTV не поддерживает.</string>
     <string name="err_video_decoder">Устройство не может воспроизвести это видео</string>
     <string name="err_video_decoder_2">Канал использует %1$s, который программный декодер не поддерживает (например, 4K или HEVC на старом устройстве).</string>
     <string name="err_video_decoder_3">Канал использует %1$s, который декодер устройства не поддерживает (например, 4K или HEVC на старом устройстве).</string>
@@ -567,7 +568,7 @@
     <string name="accent_name_6">GoatTV (синий)</string>
     <string name="glass_opacity">Прозрачность стекла</string>
     <string name="glass_style">Стекло</string>
-    <string name="glass_frosted">Матовое</string>
+    <string name="glass_frosted">Настоящее</string>
     <string name="glass_clear">Прозрачное</string>
     <string name="manage_groups">Группы</string>
     <string name="manage_groups_sub">Скрыть и упорядочить</string>

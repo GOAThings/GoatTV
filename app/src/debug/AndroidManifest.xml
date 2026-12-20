@@ -7,5 +7,11 @@
             android:exported="true"
             android:screenOrientation="landscape"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+        <!-- Só no debug: abre endereços como o leitor (ver StreamLabActivity). -->
+        <activity
+            android:name="cc.slokker.itv.lab.StreamLabActivity"
+            android:exported="true"
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
     </application>
 </manifest>

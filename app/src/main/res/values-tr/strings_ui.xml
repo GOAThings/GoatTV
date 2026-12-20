@@ -266,6 +266,7 @@
     <string name="err_drm_license">Lisans sunucusu kanalın kilidini açmadı.</string>
     <string name="err_drm_widevine_apple">Widevine kullanıyor; Apple TV ve iPhone bunu desteklemiyor.</string>
     <string name="err_drm_ask">Sağlayıcınızdan kanal anahtarlarını (ClearKey) içeren bir liste isteyin.</string>
+    <string name="err_unsupported_format">GoatTV\'nin oynatamadığı bir video veya ses biçimi kullanıyor.</string>
     <string name="err_video_decoder">Bu cihaz bu videoyu oynatamıyor</string>
     <string name="err_video_decoder_2">Kanal, yazılım kod çözücünün desteklemediği %1$s kullanıyor (ör. eski bir cihazda 4K veya HEVC).</string>
     <string name="err_video_decoder_3">Kanal, cihazın kod çözücüsünün desteklemediği %1$s kullanıyor (ör. eski bir cihazda 4K veya HEVC).</string>
@@ -567,7 +568,7 @@
     <string name="accent_name_6">GoatTV (mavi)</string>
     <string name="glass_opacity">Cam opaklığı</string>
     <string name="glass_style">Cam</string>
-    <string name="glass_frosted">Buzlu</string>
+    <string name="glass_frosted">Gerçek</string>
     <string name="glass_clear">Şeffaf</string>
     <string name="manage_groups">Gruplar</string>
     <string name="manage_groups_sub">Gizle ve yeniden sırala</string>

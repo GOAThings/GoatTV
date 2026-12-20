@@ -68,6 +68,7 @@ import cc.slokker.itv.data.kind
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.ItvIcons
+import cc.slokker.itv.ui.glass.RealGlass
 import cc.slokker.itv.ui.i18n.I18n
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.i18n.maskEmail
@@ -653,6 +654,7 @@ private fun prefPageItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
     val values = SettingValues(prefs, format)
     val s = LocalStrings.current
     val context = LocalContext.current
+    val realGlass = remember { RealGlass.available(context) }
     val push = nav.push
     return when (route) {
         Route.Picture -> {
@@ -750,7 +752,9 @@ private fun prefPageItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
             // No tema Sombra não há vidro; e com o foco suave também não há contorno (o seletor branco ainda o usa
             // nas Definições).
             when (item.key) {
-                Prefs.Key.GLASS_OPACITY, Prefs.Key.GLASS_BLUR -> prefs.panelStyle == Prefs.PanelStyles.SHADOW || prefs.panelStyle == Prefs.PanelStyles.SOLID
+                Prefs.Key.GLASS_OPACITY -> prefs.panelStyle == Prefs.PanelStyles.SHADOW || prefs.panelStyle == Prefs.PanelStyles.SOLID
+                // Sem vidro a sério neste aparelho não há nada a escolher: é sempre o limpo.
+                Prefs.Key.GLASS_BLUR -> prefs.panelStyle == Prefs.PanelStyles.SHADOW || prefs.panelStyle == Prefs.PanelStyles.SOLID || !realGlass
                 Prefs.Key.OUTLINE_COLOR -> prefs.panelLook == Prefs.PanelStyles.SHADOW
                 Prefs.Key.SELECTOR_STYLE -> Prefs.PanelStyles.isShadow(prefs.panelLook)
                 else -> false

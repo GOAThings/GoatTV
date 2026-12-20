@@ -33,11 +33,6 @@ jobs:
           GOATSHARED_SLICES: "ios,iossim"
       - name: XcodeGen
         run: scripts/fetch-xcodegen.sh
-      - uses: actions/cache@v4
-        with:
-          path: tvos/build/mobilevlckit.tar.xz
-          key: mobilevlckit-3.7.5
-      - run: scripts/fetch-mobilevlckit.sh
       - run: /tmp/xcodegen/xcodegen/bin/xcodegen generate --spec iphone.yml
       - name: Compilar para o iPhone
         run: |

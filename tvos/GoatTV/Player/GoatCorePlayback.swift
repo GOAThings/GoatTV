@@ -220,7 +220,7 @@ final class GoatCoreView: UIView {
 ///
 /// Quem decide o que abrir, as tentativas, a reconexão e a pausa do direto é o PlayerEngine;
 /// aqui só se abre, se fecha e se conta o que acontece. Um formato que ainda não toca (vídeo MPEG-2) é uma falha, e o
-/// PlayerEngine passa ao VLC.
+/// PlayerEngine passa ao formato seguinte do canal.
 @MainActor
 final class GoatCorePlayback: NSObject {
     enum Event: Equatable {
@@ -774,8 +774,8 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
         probeLock.withLock {
             $0.bytes += Int64(count)
             if $0.firstByteMs < 0, $0.openedAt > 0 { $0.firstByteMs = ProbeCounters.nowMs() - $0.openedAt }
-            // Um HLS não diz o código de cada segmento aqui: se chegam bytes, respondeu bem.
-            if $0.hls, $0.status < 0 { $0.status = 200 }
+            // Um HLS não diz o código de cada segmento aqui, e um RTSP ou UDP não tem: se chegam bytes, respondeu bem.
+            if $0.status < 0 { $0.status = 200 }
         }
     }
     private let urlSessionLock = OSAllocatedUnfairLock<URLSession?>(initialState: nil)
@@ -809,9 +809,21 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
     }
     /// O mesmo, para o leitor do HLS (que corre noutra thread).
     private let hold = OSAllocatedUnfairLock(initialState: false)
-    private var hls: HlsReader?
+    /// Quem lê o canal quando não é uma ligação HTTP seguida: um HLS, ou um RTMP, RTSP ou UDP.
+    private var reader: StreamReader?
+    /// O que se abriu, para o abrir outra vez de outra maneira (ver [reopen]).
+    private var opened: (url: URL, headers: [String: String], startMs: Int64)?
+    /// Já se viu que o endereço não é uma playlist, ou que é: não se troca mais de uma vez.
+    private var sniffed = false
+    /// O tamanho do ficheiro, se o servidor deixa ler de onde se quiser (0 = não deixa, ou é um direto).
+    private var seekableLength: Int64 = 0
+    /// O ponto onde começar num ficheiro que não é um TS (esse já abre no sítio, ver TsSeek).
+    private var containerStartMs: Int64 = 0
     /// O stream acabou de chegar: o fim conta quando o relógio chegar ao último que está no leitor.
     private var inputEnded = false
+    /// Quando chegaram os últimos dados da ligação (ou se abriu, ou se voltou a ler); ver [checkNetwork].
+    private var lastArrival = DispatchTime.now()
+    private static let silenceSeconds = 15.0
     private static let maxAheadSeconds = 20.0
     private static let resumeAheadSeconds = 10.0
 
@@ -860,18 +872,17 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             pipeline.onAfd = { [weak self] pts, code in self?.afd(code, pts: pts) }
         }
         pipeline.onInterlacedVideo = { [weak self] b, bottomFirst, progressive in
-            if self?.ffmpeg == nil { self?.interlacedVideo(b, bottomFirst: bottomFirst, progressive: progressive) }
+            if self?.generalVideo == false { self?.interlacedVideo(b, bottomFirst: bottomFirst, progressive: progressive) }
         }
         pipeline.onTracks = { [weak self] tracks in
-            guard let self, self.ffmpeg == nil else { return }
+            guard let self else { return }
             self.zapMark("tracks", tracks.map(\.codec).joined(separator: " ") + " (\(self.pipeline.replayedPackets) early packets replayed)")
-            self.hasVideo = tracks.contains { $0.kind == .video }
-            self.hasAudio = tracks.contains { $0.kind == .audio }
-            self.onEvent?(.tracks(tracks))
+            self.pipelineTracks = tracks
+            self.publishTracks()
         }
-        pipeline.onVideo = { [weak self] b in if self?.ffmpeg == nil { self?.compressedVideo(b) } }
-        pipeline.onCodedVideo = { [weak self] v in if self?.ffmpeg == nil { self?.codedVideo(v) } }
-        pipeline.onAudio = { [weak self] b in if self?.ffmpeg == nil { self?.audioSample(b) } }
+        pipeline.onVideo = { [weak self] b in if self?.generalVideo == false { self?.compressedVideo(b) } }
+        pipeline.onCodedVideo = { [weak self] v in if self?.generalVideo == false { self?.codedVideo(v) } }
+        pipeline.onAudio = { [weak self] b in if self?.generalAudio == false { self?.audioSample(b) } }
         pipeline.onUnsupported = { [weak self] what in self?.openFFmpeg(what) }
         pipeline.onTextTracks = { [weak self] list in self?.onEvent?(.textTracks(list)) }
         pipeline.onVideoDetails = { [weak self] details in self?.onEvent?(.videoDetails(details)) }
@@ -892,6 +903,11 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             self.zapMark("open")
             self.startWatch()
         }
+        queue.async { self.opened = (url, headers, startMs) }
+        if LiveSocketReader.handles(url) {
+            queue.async { self.openLive(url, headers: headers) }
+            return
+        }
         if hls {
             queue.async { self.openHls(url, headers: headers, startMs: startMs) }
             return
@@ -909,7 +925,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             let plan = Self.plan(url, headers: headers, startMs: startMs)
             self.queue.async {
                 guard !self.closed else { return }
-                if let plan { self.onEvent?(.origin(plan.firstPts)) }
+                if let plan { self.onEvent?(.origin(plan.firstPts)) } else { self.containerStartMs = startMs }
                 self.connect(url, headers: headers, from: plan?.position ?? 0)
             }
         }
@@ -942,14 +958,41 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
         }
     }
 
-    /// Um HLS: a playlist e os segmentos pelo HlsReader, que espera enquanto há muito à frente.
-    private func openHls(_ url: URL, headers: [String: String], startMs: Int64) {
+    /// Um RTMP, RTSP, UDP ou RTP: a ligação é do LiveSocketReader.
+    private func openLive(_ url: URL, headers: [String: String]) {
+        guard !closed else { return }
+        sniffed = true
+        probeLock.withLock { $0 = ProbeCounters(host: url.host ?? "", openedAt: ProbeCounters.nowMs()) }
+        let agent = headers.first { $0.key.caseInsensitiveCompare("User-Agent") == .orderedSame }?.value
+        run(LiveSocketReader(url: url, userAgent: agent ?? ""))
+    }
+
+    /// Um HLS: a playlist e os segmentos pelo HlsReader, que espera enquanto há muito à frente. [separate]: o vídeo e os
+    /// sons à parte vão cada um para o seu FFmpeg (um formato que não passa para um TS).
+    private func openHls(_ url: URL, headers: [String: String], startMs: Int64, separate: Bool = false) {
         guard !closed else { return }
         probeLock.withLock { $0 = ProbeCounters(host: url.host ?? "", hls: true, openedAt: ProbeCounters.nowMs()) }
         let reader = HlsReader(url: url, headers: headers)
         reader.startMs = startMs
         reader.primary = primary
         reader.onStart = { [weak self] ms in self?.onEvent?(.offset(ms)) }
+        if separate {
+            reader.separate = true
+            reader.holdQuality = true
+            reader.onLanes = { [weak self] languages in
+                guard let self else { return }
+                self.queue.async { self.openLanes(languages) }
+            }
+            reader.onLane = { [weak self] lane, data in
+                guard let self else { return }
+                self.noteBytes(data.count)
+                self.queue.async { if !self.closed, lane < self.inputs.count { self.inputs[lane].feed(data) } }
+            }
+        }
+        run(reader)
+    }
+
+    private func run(_ reader: StreamReader) {
         let hold = self.hold
         reader.shouldWait = { hold.withLock { $0 } }
         reader.onData = { [weak self] data in
@@ -966,6 +1009,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             self.queue.async {
                 guard !self.closed else { return }
                 if let error {
+                    if let f = error as? HlsReader.Failure, self.reopen(f) { return }
                     if let f = error as? HlsReader.Failure, case .http(let code) = f { self.onEvent?(.httpStatus(code)) }
                     self.fail("\(error)")
                     return
@@ -973,8 +1017,30 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
                 self.endInput()
             }
         }
-        hls = reader
+        self.reader = reader
         reader.start()
+    }
+
+    /// O HlsReader não serve assim: o endereço não é uma playlist (abre-se como um stream seguido), ou os formatos não se
+    /// juntam num TS (abre-se com cada lado à parte). false = é mesmo um erro.
+    private func reopen(_ failure: HlsReader.Failure) -> Bool {
+        guard let opened, inputs.isEmpty else { return false }
+        switch failure {
+        case .notPlaylist where !sniffed:
+            sniffed = true
+            DebugLog.add("GoatCore: not a playlist, opening it as a stream")
+            reader?.stop()
+            reader = nil
+            containerStartMs = opened.startMs
+            connect(opened.url, headers: opened.headers, from: 0)
+            return true
+        case .separate(let why):
+            DebugLog.add("GoatCore: \(why) in separate tracks, opening each with FFmpeg")
+            reader?.stop()
+            openHls(opened.url, headers: opened.headers, startMs: opened.startMs, separate: true)
+            return true
+        default: return false
+        }
     }
 
     /// Uma gravação no disco: lê-se aos bocados na fila (ver [pumpFile]), a começar no ponto pedido.
@@ -987,7 +1053,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
                 try handle.seek(toOffset: UInt64(at))
                 return try handle.read(upToCount: n) ?? Data()
             }
-            if let plan { onEvent?(.origin(plan.firstPts)) }
+            if let plan { onEvent?(.origin(plan.firstPts)) } else { containerStartMs = startMs }
             try? handle.seek(toOffset: UInt64(plan?.position ?? 0))
         }
         pumpFile()
@@ -1013,25 +1079,40 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
         probeLock.withLock { $0 = ProbeCounters(host: url.host ?? "", openedAt: ProbeCounters.nowMs()) }
         let config = URLSessionConfiguration.default
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        config.timeoutIntervalForRequest = 15
+        // Quem conta o tempo sem dados é o [checkNetwork]: o da URLSession também contava com a ligação em pausa (muito à
+        // frente, depois de recuar no direto) e dava por caída uma que estava bem.
+        config.timeoutIntervalForRequest = 24 * 60 * 60
+        config.timeoutIntervalForResource = 7 * 24 * 60 * 60
         config.httpMaximumConnectionsPerHost = 1
         let delegateQueue = OperationQueue()
         delegateQueue.underlyingQueue = queue
         delegateQueue.maxConcurrentOperationCount = 1
         let s = URLSession(configuration: config, delegate: self, delegateQueue: delegateQueue)
-        urlSessionLock.withLock { $0 = s }
         var request = URLRequest(url: url)
         for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
         if position > 0 { request.setValue("bytes=\(position)-", forHTTPHeaderField: "Range") }
+        // O pedido cria-se antes de o [cancel] (de outra thread) poder invalidar a sessão: depois disso fechava a app.
         let t = s.dataTask(with: request)
+        urlSessionLock.withLock { $0 = s }
+        // O [cancel] veio entretanto e não viu esta sessão.
+        if stopped.withLock({ $0 }) { s.invalidateAndCancel() }
         task = t
+        lastArrival = .now()
         t.resume()
+    }
+
+    /// Sem dados da ligação há [silenceSeconds] (nem a resposta), sem ser por se ter parado de ler: caiu.
+    private func checkNetwork() {
+        guard task != nil, !suspended, !streamOver, !cancelled,
+              DispatchTime.now() > lastArrival + Self.silenceSeconds else { return }
+        pipeline.flush()
+        fail("network: no data for \(Int(Self.silenceSeconds)) s")
     }
 
     /// Fecha já a ligação (o fornecedor pode só deixar uma de cada vez); o que ainda estiver na fila não chega ao leitor.
     func cancel() {
         stopped.withLock { $0 = true }
-        queue.async { self.ffmpeg?.stop() }
+        queue.async { self.inputs.forEach { $0.stop() } }
         urlSessionLock.withLock { $0?.invalidateAndCancel() }
         queue.async {
             self.cancelled = true
@@ -1042,26 +1123,30 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             self.heldCoded = []
             self.parked = []
             self.early = []
-            self.ffmpeg?.stop()
+            self.waitingPackets = []
+            self.inputs.forEach { $0.stop() }
             try? self.file?.close()
             self.file = nil
-            self.hls?.stop()
-            self.hls = nil
+            self.reader?.stop()
+            self.reader = nil
             self.leveling?.finish()
         }
     }
 
     /// Outras legendas ([TextTrack.key], nil = nenhumas): as que já passaram pelo leitor descodificam-se logo.
     func selectText(_ key: Int?) {
-        queue.async { self.pipeline.selectText(key) }
+        queue.async {
+            self.pipeline.selectText(key)
+            self.selectFileText(key)
+        }
     }
 
     /// Outra faixa de áudio: o som que já estava no leitor sai, e o novo entra a partir de agora.
     func selectAudio(_ pid: Int) {
         queue.async {
             self.pipeline.audioPid = pid
-            if let stream = self.ffmpegStreams.first(where: { $0.kind == .audio && $0.index == pid }) {
-                self.ffmpegAudio = (pid, SoftwareAudio(stream: stream))
+            if let track = self.ffmpegTracks.first(where: { $0.stream.kind == .audio && $0.id == pid }) {
+                self.ffmpegAudio = (pid, SoftwareAudio(stream: track.stream))
             }
             self.audio.flush()
             self.leveling?.reset()
@@ -1099,11 +1184,17 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             completionHandler(.cancel)
             return
         }
+        if let http = response as? HTTPURLResponse, http.statusCode == 200, http.expectedContentLength > 0,
+           http.value(forHTTPHeaderField: "Accept-Ranges")?.lowercased().contains("bytes") == true,
+           http.value(forHTTPHeaderField: "Content-Encoding") == nil {
+            seekableLength = http.expectedContentLength
+        }
         completionHandler(.allow)
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        guard !closed else { return }
+        guard !closed, dataTask === task else { return }
+        lastArrival = .now()
         noteBytes(data.count)
         zapMark("first byte")
         ingest(data)
@@ -1117,7 +1208,8 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        guard !cancelled else { return }
+        // Uma ligação que já se trocou por outra (ver [openFFmpeg] e [ingest]) não conta.
+        guard !cancelled, task === self.task else { return }
         if let error {
             pipeline.flush()
             fail("network: \(error.localizedDescription)")
@@ -1138,20 +1230,61 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
         guard !cancelled else { return }
         cancelled = true
         watch?.cancel()
-        urlSessionLock.withLock { $0?.invalidateAndCancel() }
-        hls?.stop()
-        ffmpeg?.stop()
+        dropConnection()
+        reader?.stop()
+        inputs.forEach { $0.stop() }
         onEvent?(.failed(why))
+    }
+
+    /// Fecha a ligação HTTP desta sessão (o que ainda vier dela não conta).
+    private func dropConnection() {
+        task = nil
+        urlSessionLock.withLock {
+            $0?.invalidateAndCancel()
+            $0 = nil
+        }
     }
 
     // MARK: O caminho geral (FFmpeg)
 
-    /// O FFmpeg a separar o stream, quando é um contentor ou um formato que o núcleo partilhado não lê (ver FFmpegInput).
-    private var ffmpeg: FFmpegInput?
-    private var ffmpegStreams: [FFmpegStream] = []
-    private var ffmpegVideo: FFmpegStream?
+    /// O FFmpeg a separar o stream, quando é um contentor ou um formato que o núcleo partilhado não lê (ver FFmpegInput):
+    /// um, ou um por cada lado de um HLS com o som à parte ([openLanes]).
+    private var inputs: [FFmpegInput] = []
+    /// A imagem e o som que vêm de lá. Num TS só vem o que o núcleo não toca: o resto (a imagem pelo hardware, o AC-3, o
+    /// teletexto) continua a sair do pipeline.
+    private var generalVideo = false
+    private var generalAudio = false
+    /// Uma faixa de lá: o número dela aqui (o do lado × 1000 + o do FFmpeg) e a língua, que num HLS é a playlist que diz.
+    private struct GeneralTrack {
+        let id: Int
+        let stream: FFmpegStream
+        let language: String?
+    }
+    private var pipelineTracks: [MediaTrack] = []
+    private var ffmpegTracks: [GeneralTrack] = []
+    private var ffmpegVideo: GeneralTrack?
     private var ffmpegAudio: (index: Int, decoder: SoftwareAudio)?
     private var ffmpegSamples: Int64 = 0
+    /// Os que ainda não disseram que faixas têm (até lá, os pacotes esperam), e os que ainda não acabaram.
+    private var lanesOpening = 0
+    private var lanesOpen = 0
+    /// Não vem mais nada da rede ou do ficheiro.
+    private var streamOver = false
+    private var waitingPackets: [(lane: Int, packet: FFmpegPacket)] = []
+    /// Num TS com o som do FFmpeg: a primeira imagem já cá está, mas o relógio espera por ele.
+    private var waitingStart: CMTime?
+    /// Num TS, os tempos do FFmpeg seguem o mesmo relógio que os do pipeline (os saltos, a volta dos 33 bits).
+    private var generalTs = false
+    private var videoClock = TsClock()
+    private var audioClock = TsClock()
+    /// O ficheiro em HTTP que o FFmpeg lê, e os bytes que já se contavam antes dele.
+    private var httpSource: HttpByteSource?
+    private var bytesBefore: Int64 = 0
+    /// As falas das legendas de texto dos últimos minutos, a faixa escolhida e quando sai a fala que está no ecrã.
+    private var fileText: [(track: Int, start: Int64, end: Int64, text: String)] = []
+    private var fileTextTrack: Int?
+    private var fileTextEnd: Int64?
+    private static let maxFileText = 600
     /// O início do stream, até o canal estar a dar: se o FFmpeg tiver de o abrir, precisa dos cabeçalhos.
     private var early: [Data] = []
     private var earlyBytes = 0
@@ -1159,7 +1292,22 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
 
     /// O que chegou da rede ou do ficheiro.
     private func ingest(_ data: Data) {
-        if let ffmpeg { return ffmpeg.feed(data) }
+        if let input = inputs.first {
+            // As legendas e o que o pipeline toca continuam a sair dele.
+            if generalTs { pipeline.feed(data) }
+            input.feed(data)
+            return
+        }
+        if !sniffed, reader == nil, file == nil, data.count >= 8 {
+            sniffed = true
+            // Um endereço que não diz que é uma playlist (nem um MPD), mas é.
+            if let opened, HlsReader.looksLikePlaylist(data) || HlsReader.looksLikeDash(data) {
+                DebugLog.add("GoatCore: it is a playlist, opening it as HLS")
+                dropConnection()
+                openHls(opened.url, headers: opened.headers, startMs: opened.startMs)
+                return
+            }
+        }
         if earlyBytes >= 0 {
             early.append(data)
             earlyBytes += data.count
@@ -1173,8 +1321,9 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
 
     /// O stream acabou de chegar. O fim conta quando o que está no leitor acabar de passar (ver [checkBuffer]).
     private func endInput() {
-        if ffmpeg == nil { pipeline.flush() }
-        if let ffmpeg { return ffmpeg.finish() }
+        streamOver = true
+        if inputs.isEmpty || generalTs { pipeline.flush() }
+        if lanesOpen > 0 { return inputs.forEach { $0.finish() } }
         inputEnded = true
         if startTime == nil { finish() }
     }
@@ -1182,57 +1331,203 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
     /// O núcleo partilhado não toca este stream ([what]): abre-o o FFmpeg, com os mesmos bytes e a mesma ligação. Um
     /// cifrado sem a chave não: saía só lixo.
     private func openFFmpeg(_ what: String) {
-        guard !closed, ffmpeg == nil else { return }
+        guard !closed, inputs.isEmpty else { return }
         guard !what.contains("encrypted"), !what.contains("DRM") else { return fail("unsupported \(what)") }
         DebugLog.add("GoatCore: \(what), opening with FFmpeg")
-        let input = FFmpegInput(queue: queue)
-        let hold = self.hold
-        input.shouldWait = { hold.withLock { $0 } }
-        input.onStreams = { [weak self] in self?.ffmpegOpened($0, what) }
-        input.onPacket = { [weak self] in self?.ffmpegPacket($0) }
-        input.onEnd = { [weak self] why in
-            guard let self, !self.closed else { return }
-            if why != nil || self.startTime == nil { return self.fail("unsupported \(what) (\(why ?? "nothing to play"))") }
-            self.inputEnded = true
+        generalTs = pipeline.isTs
+        generalVideo = !generalTs || what.hasPrefix("video") || !pipeline.hasVideo
+        generalAudio = !generalTs || what.hasPrefix("audio") || !pipeline.hasAudio
+        (reader as? HlsReader)?.holdQuality = true
+        // Um ficheiro: o FFmpeg lê-o de onde precisar (o índice de um MP4 pode estar no fim), e começa no ponto pedido.
+        var source: ByteSource?
+        if !generalTs, reader == nil, let opened {
+            if file != nil {
+                source = try? FileByteSource(opened.url)
+                if source != nil {
+                    try? file?.close()
+                    file = nil
+                }
+            } else if seekableLength > 0 {
+                var head = Data()
+                for d in early { head.append(d) }
+                // Uma ligação de cada vez: a seguinte abre quando o que já chegou não bastar.
+                dropConnection()
+                let http = HttpByteSource(opened.url, headers: opened.headers, length: seekableLength, head: head)
+                bytesBefore = probe.bytes
+                httpSource = http
+                source = http
+            }
         }
-        ffmpeg = input
-        for d in early { input.feed(d) }
+        let input = FFmpegInput(queue: queue, source: source, startMs: containerStartMs)
+        if source == nil { for d in early { input.feed(d) } }
         early = []
-        input.start()
+        open([input], languages: [nil], what)
     }
 
-    private func ffmpegOpened(_ streams: [FFmpegStream], _ what: String) {
-        guard !closed else { return }
-        ffmpegStreams = streams
-        ffmpegVideo = streams.first { $0.kind == .video }
-        let sound = streams.filter { $0.kind == .audio }
-        let chosen = sound.first { $0.index == pipeline.audioPid } ?? sound.first
-        ffmpegAudio = chosen.map { ($0.index, SoftwareAudio(stream: $0)) }
-        hasVideo = ffmpegVideo != nil
-        hasAudio = chosen != nil
-        DebugLog.add("GoatCore: FFmpeg found " + streams.map(\.codec).joined(separator: ", "))
+    /// Um HLS com o vídeo e os sons à parte, em formatos que não se juntam num TS: um FFmpeg para cada.
+    private func openLanes(_ languages: [String?]) {
+        guard !closed, inputs.isEmpty else { return }
+        generalVideo = true
+        generalAudio = true
+        let all: [String?] = [nil] + languages
+        open(all.map { _ in FFmpegInput(queue: queue) }, languages: all, "HLS with separate tracks")
+    }
+
+    private func open(_ list: [FFmpegInput], languages: [String?], _ what: String) {
+        inputs = list
+        lanesOpening = list.count
+        lanesOpen = list.count
+        let hold = self.hold
+        let video = generalVideo, audio = generalAudio, text = !generalTs
+        for (lane, input) in list.enumerated() {
+            var found = false
+            input.shouldWait = { hold.withLock { $0 } }
+            input.wants = { kind in
+                switch kind {
+                case .video: video
+                case .audio: audio
+                case .text: text
+                }
+            }
+            input.onOrigin = { [weak self] in self?.onEvent?(.origin($0)) }
+            input.onStreams = { [weak self] streams in
+                guard let self, !self.closed else { return }
+                found = true
+                self.ffmpegTracks += streams.map {
+                    GeneralTrack(id: lane * 1000 + $0.index, stream: $0, language: $0.language ?? languages[lane])
+                }
+                self.laneOpened()
+            }
+            input.onPacket = { [weak self] in self?.ffmpegPacket($0, lane) }
+            input.onEnd = { [weak self] why in
+                guard let self, !self.closed else { return }
+                self.lanesOpen -= 1
+                if !found {
+                    DebugLog.add("GoatCore: FFmpeg did not open it: \(why ?? "nothing to play")")
+                    self.laneOpened()
+                }
+                guard self.lanesOpen == 0 else { return }
+                // Num TS, o que o núcleo toca continua mesmo que o resto não abra.
+                if self.generalTs, !(self.generalVideo && self.generalAudio) {
+                    guard self.streamOver else { return }
+                    self.inputEnded = true
+                    if self.startTime == nil { self.finish() }
+                    return
+                }
+                if let why, why.hasPrefix("network") || why.hasPrefix("HTTP") { return self.fail(why) }
+                if why != nil || self.startTime == nil { return self.fail("unsupported \(what) (\(why ?? "nothing to play"))") }
+                self.inputEnded = true
+            }
+            input.start()
+        }
+    }
+
+    /// Mais um FFmpeg disse que faixas tem (ou que não abre): com todos, escolhem-se e sai o que esperava.
+    private func laneOpened() {
+        lanesOpening -= 1
+        guard lanesOpening == 0 else { return }
+        ffmpegVideo = ffmpegTracks.first { $0.stream.kind == .video }
+        let sound = ffmpegTracks.filter { $0.stream.kind == .audio }
+        let chosen = sound.first { $0.id == pipeline.audioPid } ?? sound.first
+        ffmpegAudio = chosen.map { ($0.id, SoftwareAudio(stream: $0.stream)) }
+        if !ffmpegTracks.isEmpty { DebugLog.add("GoatCore: FFmpeg found " + ffmpegTracks.map(\.stream.codec).joined(separator: ", ")) }
         if let video = ffmpegVideo {
             let deinterlace = self.deinterlace
             software = nil
             softwareFailed = false
-            makeSoftware = { SoftwareVideo(deinterlace: deinterlace, stream: video) }
+            makeSoftware = { SoftwareVideo(deinterlace: deinterlace, stream: video.stream) }
         }
-        onEvent?(.tracks(streams.filter { $0.kind == .audio || $0.index == ffmpegVideo?.index }.map {
-            MediaTrack(index: $0.index, codec: $0.codec, kind: $0.kind == .video ? .video : .audio, language: $0.language,
-                       channels: $0.channels, sampleRate: $0.sampleRate)
-        }))
+        publishTracks()
+        let texts = ffmpegTracks.filter { $0.stream.kind == .text }
+        if !texts.isEmpty {
+            onEvent?(.textTracks(texts.map { TextTrack(index: $0.id, language: $0.language, hearingImpaired: $0.stream.hearingImpaired) }))
+        }
+        let waiting = waitingPackets
+        waitingPackets = []
+        for w in waiting { ffmpegPacket(w.packet, w.lane) }
+        if let start = waitingStart {
+            waitingStart = nil
+            if startTime == nil { begin(at: start) }
+        }
     }
 
-    private func ffmpegPacket(_ p: FFmpegPacket) {
+    /// As faixas do canal: as do pipeline que ele toca e as que vêm do FFmpeg.
+    private func publishTracks() {
+        var list = pipelineTracks.filter { t in
+            switch t.kind {
+            case .video: !generalVideo
+            case .audio: !generalAudio
+            default: true
+            }
+        }
+        list += ffmpegTracks.filter { $0.stream.kind == .audio || $0.id == ffmpegVideo?.id }.map {
+            MediaTrack(index: $0.id, codec: $0.stream.codec, kind: $0.stream.kind == .video ? .video : .audio, language: $0.language,
+                       channels: $0.stream.channels, sampleRate: $0.stream.sampleRate)
+        }
+        hasVideo = list.contains { $0.kind == .video }
+        hasAudio = list.contains { $0.kind == .audio }
+        onEvent?(.tracks(list))
+    }
+
+    /// Os tempos de um pacote de um TS no relógio seguido do pipeline (ver TsClock).
+    private func timed(_ p: FFmpegPacket, _ clock: TsClock) -> FFmpegPacket {
+        guard generalTs else { return p }
+        let pts = clock.unwrap(ts: p.pts & (1 << 33 - 1))
+        return FFmpegPacket(stream: p.stream, data: p.data, pts: pts, dts: pts - (p.pts - p.dts), keyframe: p.keyframe, duration: p.duration)
+    }
+
+    /// Uma fala das legendas de texto: guarda-se, e mostra-se se for a faixa escolhida.
+    private func fileTextPacket(_ p: FFmpegPacket, _ track: GeneralTrack) {
+        let text = track.stream.text(p)
+        let end = p.pts + (p.duration > 0 ? p.duration : 5 * 90_000)
+        fileText.append((track.id, p.pts, end, text))
+        if fileText.count > Self.maxFileText { fileText.removeFirst(fileText.count - Self.maxFileText) }
+        if track.id == fileTextTrack { showFileText(p.pts, end, text) }
+    }
+
+    private func showFileText(_ start: Int64, _ end: Int64, _ text: String) {
+        // A fala seguinte toma o lugar da que ainda lá estava.
+        clearFileText(before: start)
+        onEvent?(.text(CMTime(value: start, timescale: 90_000), text))
+        fileTextEnd = end
+    }
+
+    /// A fala no ecrã sai, se acaba antes de [time].
+    private func clearFileText(before time: Int64) {
+        guard let end = fileTextEnd, end <= time else { return }
+        fileTextEnd = nil
+        onEvent?(.text(CMTime(value: end, timescale: 90_000), ""))
+    }
+
+    private func selectFileText(_ key: Int?) {
+        fileTextTrack = ffmpegTracks.contains { $0.stream.kind == .text && $0.id == key } ? key : nil
+        fileTextEnd = nil
+        guard let track = fileTextTrack else { return }
+        let now = synchronizer.currentTime()
+        let from = now.isValid ? CMTimeConvertScale(now, timescale: 90_000, method: .roundTowardZero).value : 0
+        for t in fileText where t.track == track && t.end > from { showFileText(t.start, t.end, t.text) }
+    }
+
+    private func ffmpegPacket(_ packet: FFmpegPacket, _ lane: Int) {
         guard !closed else { return }
-        if let video = ffmpegVideo, p.stream == video.index {
+        guard lanesOpening == 0 else {
+            waitingPackets.append((lane, packet))
+            return
+        }
+        let id = lane * 1000 + packet.stream
+        if let video = ffmpegVideo, id == video.id {
+            let p = timed(packet, videoClock)
             ffmpegSamples += 1
-            if let format = video.hardwareFormat {
+            clearFileText(before: p.dts)
+            if let format = video.stream.hardwareFormat {
                 if let b = p.sample(format) { compressedVideo(b) }
             } else {
                 codedVideo(CodedVideo(data: p.data, pts: p.pts, dts: p.dts, keyframe: p.keyframe))
             }
-        } else if let sound = ffmpegAudio, p.stream == sound.index {
+        } else if let text = ffmpegTracks.first(where: { $0.id == id && $0.stream.kind == .text }) {
+            fileTextPacket(packet, text)
+        } else if let sound = ffmpegAudio, id == sound.index {
+            let p = timed(packet, audioClock)
             ffmpegSamples += 1
             if audio.status == .failed {
                 recoveries += 1
@@ -1450,16 +1745,18 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
         guard !releasing else { return }
         releasing = true
         defer { releasing = false }
-        let now = synchronizer.currentTime()
+        // À espera do som (ver [waitingStart]) conta como parado na primeira imagem.
+        let now = waitingStart ?? synchronizer.currentTime()
+        let counting = running || waitingStart != nil
         while let first = held.first {
             let pts = CMSampleBufferGetPresentationTimeStamp(first.sample)
-            if !all, running, now.isValid, pts.isValid, (pts - now).seconds > Self.upscaleAhead { break }
+            if !all, counting, now.isValid, pts.isValid, (pts - now).seconds > Self.upscaleAhead { break }
             held.removeFirst()
             decodeOnGPU(first.sample, bottomFirst: first.bottomFirst, progressive: first.progressive)
         }
         while let first = heldCoded.first {
             let pts = CMTime(value: first.pts, timescale: 90_000)
-            if !all, running, now.isValid, (pts - now).seconds > Self.softwareAhead { break }
+            if !all, counting, now.isValid, (pts - now).seconds > Self.softwareAhead { break }
             heldCoded.removeFirst()
             decodeInSoftware(first)
         }
@@ -1514,14 +1811,14 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             software = makeSoftware()
             if software == nil {
                 softwareFailed = true
-                fail("unsupported video \(ffmpegVideo?.codec ?? "")")
+                fail("unsupported video \(ffmpegVideo?.stream.codec ?? "")")
                 return
             }
         }
         for b in software?.decode(v) ?? [] { video(b) }
         if software?.broken == true {
             softwareFailed = true
-            fail("unsupported video \(ffmpegVideo?.codec ?? "") (filter)")
+            fail("unsupported video \(ffmpegVideo?.stream.codec ?? "") (filter)")
         }
     }
 
@@ -1801,6 +2098,10 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
     /// O relógio começa no primeiro tempo que se pode mostrar: o vídeo na primeira imagem-chave (o pipeline só as
     /// manda depois de ter os parâmetros), o som anterior a ele o leitor salta.
     private func begin(at time: CMTime) {
+        if lanesOpening > 0 {
+            if waitingStart == nil { waitingStart = time }
+            return
+        }
         startTime = time
         running = true
         synchronizer.setRate(userPaused ? 0 : rate, time: time)
@@ -1820,6 +2121,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
     }
 
     private func checkBuffer() {
+        checkNetwork()
         guard running, !cancelled else { return }
         let now = synchronizer.currentTime()
         // O vídeo à espera do aumento (ver [held]) conta como já estando no leitor.
@@ -1842,7 +2144,9 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
         // Sem vídeo de propósito (só o som, em segundo plano): para o FreezeWatch é como uma rádio.
         let video = hasVideo && !videoOff
         let sound = hasAudio
+        let arrived = httpSource.map { bytesBefore + $0.bytes }
         probeLock.withLock {
+            if let arrived { $0.bytes = arrived }
             if lead.isFinite { $0.bufferMs = Int64(max(0, lead) * 1000) }
             $0.concealed = concealed
             $0.videoShownMs = shown
@@ -1859,6 +2163,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             task?.suspend()
         } else if suspended, lead < Self.resumeAheadSeconds {
             suspended = false
+            lastArrival = .now()
             task?.resume()
         }
         if inputEnded {

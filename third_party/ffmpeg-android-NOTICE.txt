@@ -1,0 +1,11 @@
+FFmpeg in the Android app
+=========================
+
+libgoatffmpeg.so (app/src/main/jniLibs) reads and decodes the old formats that neither Media3 nor
+nextlib's FFmpeg can (WMV, VC-1, Sorenson, RealVideo, WMA and others).
+
+FFmpeg n8.1.4
+  https://github.com/FFmpeg/FFmpeg
+  LGPL-2.1-or-later (built without --enable-gpl and without --enable-nonfree, source unmodified).
+  The build script, the options and the bridge to the app are in ffmpeg-android/; the library is
+  built by .github/workflows/ffmpeg-android.yml and can be rebuilt and replaced from there.

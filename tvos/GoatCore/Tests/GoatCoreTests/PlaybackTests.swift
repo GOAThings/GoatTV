@@ -137,35 +137,6 @@ extension CoreTests {
         try expect(FrameRate.snap(23.98), 23.976)
     }
 
-    static func frameRateCounter() throws {
-        /// [fps] imagens por segundo lidas de [stepMs] em [stepMs] ms, com o contador a andar aos saltos de 1 s.
-        func measure(_ fps: Double, seconds: Int = 4, stepMs: Int64 = 250, coarse: Bool = false) -> Double? {
-            var c = FrameRate.Counter()
-            var last: Double?
-            var t: Int64 = 0
-            while t <= Int64(seconds) * 1000 {
-                let shownAt = coarse ? (t / 1000) * 1000 : t
-                let frames = 1 + Int(Double(shownAt) * fps / 1000)
-                if let v = c.add(ms: 5_000 + t, frames: frames) { last = v }
-                t += stepMs
-            }
-            return last
-        }
-        try expect(measure(25), 25)
-        try expect(measure(50), 50)
-        try expect(measure(30_000 / 1001), 29.97)
-        try expect(measure(30), 29.97, "a contagem não separa 30 de 29,97: fica a da TV")
-        try expect(measure(24), 23.976)
-        try expect(measure(25, coarse: true), 25)
-        try expect(measure(25, seconds: 2), nil, "ainda sem tempo que chegue")
-        // Sem imagens, ou um contador que volta atrás (outro canal), recomeça.
-        var c = FrameRate.Counter()
-        try expect(c.add(ms: 0, frames: 0), nil)
-        _ = c.add(ms: 100, frames: 500)
-        try expect(c.add(ms: 3_000, frames: 10), nil)
-        try expect(FrameRate.snapCounted(15), nil)
-    }
-
     static func afrSessionModes() throws {
         var off = AfrSession()
         try expect(off.onFps(mode: Prefs.AfrMode.off, fps: 25), nil)

@@ -55,7 +55,7 @@ class ChannelPlaybackTest {
     }
 
     /** Um player de mentira: regista o que se abriu e por que ordem. */
-    private class FakeEngine(override val isExo: Boolean = false) : StreamEngine {
+    private class FakeEngine : StreamEngine {
         val log = mutableListOf<String>()
         val opened = mutableListOf<StreamCandidate>()
         var lastOptions: OpenOptions? = null
@@ -216,6 +216,18 @@ class ChannelPlaybackTest {
         assertEquals(5, engine.opened.size)
         p.onError(engine, ioError)
         assertEquals(1, p.failure?.retry)
+    }
+
+    @Test
+    fun umFormatoQueNaoSeTocaNaoVoltaATentarSozinho() {
+        val p = playback()
+        p.tuneNow(live(ts))
+        p.onError(engine, error(PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED))
+        assertEquals(0, p.failure?.retry)
+        time.advance(60_000)
+        assertEquals(1, engine.opened.size)
+        p.retry()
+        assertEquals(2, engine.opened.size)
     }
 
     @Test
@@ -569,31 +581,16 @@ class ChannelPlaybackTest {
     }
 
     @Test
-    fun erroDeDescodificadorPassaParaOExoPlayer() {
+    fun erroDeDescodificadorSegueParaOOutroFormato() {
         val p = playback()
         p.tuneNow(live())
+        // O motor é só um: o que ele não toca tenta-se no outro formato, como qualquer falha ao abrir.
         p.onError(engine, error(PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED))
-        assertEquals("k1", p.exoFor)
-        assertEquals(Prefs.Engine.EXO, p.engineFor("k1", Prefs.Engine.GOATCORE))
-        assertEquals(Prefs.Engine.GOATCORE, p.engineFor("outro", Prefs.Engine.GOATCORE))
-        // Não abriu o outro formato: o canal volta a abrir com o ExoPlayer (player novo).
-        assertEquals(1, engine.opened.size)
-        val exo = FakeEngine(isExo = true)
-        p.attach(exo)
-        p.detach(engine)
-        p.tuneNow(live())
-        assertEquals(listOf(ts), exo.opened)
-        // No ExoPlayer, um erro destes já não muda de player: segue para o outro formato.
-        p.onError(exo, error(PlaybackException.ERROR_CODE_DECODING_FAILED))
-        assertEquals(listOf(ts, hls), exo.opened)
+        assertEquals(listOf(ts, hls), engine.opened)
     }
 
     @Test
-    fun outrosErrosNaoPassamParaOExoPlayer() {
-        val p = playback()
-        p.tuneNow(live())
-        p.onError(engine, ioError)
-        assertNull(p.exoFor)
+    fun errosDeDescodificador() {
         // O conjunto é o da TV: 4006 (recursos do descodificador recuperados) não conta.
         assertFalse(isDecoderError(4006))
         assertTrue(isDecoderError(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED))
@@ -633,8 +630,6 @@ class ChannelPlaybackTest {
         p.onError(engine, ioError)
         p.onState(engine, Player.STATE_READY)
         assertEquals(listOf(StreamFormat.HLS), host.learned)
-        p.onError(engine, error(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED))
-        assertEquals("k1", p.exoFor)
     }
 
     @Test
@@ -648,9 +643,8 @@ class ChannelPlaybackTest {
             time.advance(3_000)
         }
         assertEquals(11, engine.opened.size)
-        // Sem mudar de motor nem formato guardado.
+        // Sem formato guardado.
         p.onError(engine, error(PlaybackException.ERROR_CODE_DECODING_FAILED))
-        assertNull(p.exoFor)
         p.onState(engine, Player.STATE_READY)
         assertTrue(host.learned.isEmpty())
     }

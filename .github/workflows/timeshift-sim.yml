@@ -3,8 +3,8 @@ name: Apple TV timeshift
 # Pausar o direto no simulador do Apple TV: um canal .ts ao vivo (gerado com o ffmpeg e dado ao ritmo real por
 # tvos/UITests/Live/live-ts.py, que dá a volta ao ficheiro 12 s depois de o canal abrir: o relógio do emissor salta
 # para trás, como quando um fornecedor reinicia o codificador), pausa, recua por cima desse salto, continua e volta ao
-# direto (GoatTVUITests.testTimeshift); depois um HLS ao vivo (a janela do leitor da Apple) e um MP4 num endereço .ts
-# (o gravador vê que não é TS e o VLC abre-o diretamente). Confirma também que o "fornecedor" do .ts nunca vê mais do que uma
+# direto (GoatTVUITests.testTimeshift); depois um HLS ao vivo  e um MP4 num endereço .ts
+# (o gravador vê que não é TS e o leitor abre-o diretamente). Confirma também que o "fornecedor" do .ts nunca vê mais do que uma
 # ligação. À mão, ou nos ramos timeshift-* (um workflow novo só se
 # pode lançar à mão depois de estar no main).
 on:
@@ -16,7 +16,7 @@ on:
 jobs:
   simulator:
     runs-on: macos-26
-    timeout-minutes: 50
+    timeout-minutes: 70
     defaults:
       run:
         working-directory: tvos
@@ -39,12 +39,6 @@ jobs:
           GOATSHARED_SLICES: "tvossim"
       - name: XcodeGen
         run: scripts/fetch-xcodegen.sh
-      - uses: actions/cache@v4
-        with:
-          path: tvos/build/tvvlckit.tar.xz
-          key: tvvlckit-3.7.4
-      - name: TVVLCKit
-        run: scripts/fetch-vlckit.sh
       - name: Gerar o projeto
         run: /tmp/xcodegen/xcodegen/bin/xcodegen generate --spec project.yml
       - name: Canal ao vivo
@@ -61,7 +55,7 @@ jobs:
           ls -la build/live
           printf '#EXTM3U\n#EXTINF:-1 tvg-id="live" group-title="Live",Live TS\nhttp://127.0.0.1:8766/live.ts\n#EXTINF:-1 tvg-id="hls" group-title="Live",Live HLS\nhttp://127.0.0.1:8765/hls/live.m3u8\n#EXTINF:-1 tvg-id="mp4" group-title="Live",Clip MP4\nhttp://127.0.0.1:8767/clip.ts\n' > build/live/live.m3u
           (cd build/live && nohup python3 -m http.server 8765 --bind 127.0.0.1 > /dev/null 2>&1 &)
-          # O MP4 com o tipo certo (video/mp4): com video/mp2t o VLC usava à força o leitor de TS e nem diretamente abria.
+          # O MP4 com o tipo certo (video/mp4), como um servidor a sério o dá.
           (cd build/live/clip && nohup python3 -c "import http.server as h; H = h.SimpleHTTPRequestHandler; H.extensions_map['.ts'] = 'video/mp4'; h.ThreadingHTTPServer(('127.0.0.1', 8767), H).serve_forever()" > /dev/null 2>&1 &)
           nohup python3 UITests/Live/live-ts.py build/live/loop.ts 8766 build/live 120 12 > build/live/server.log 2>&1 &
       - name: Teste no simulador
@@ -77,11 +71,26 @@ jobs:
             -only-testing:GoatTVUITests/GoatTVUITests/testTimeshift CODE_SIGNING_ALLOWED=NO 2>&1 \
             | tee build/test.log | grep -E "error:|Test Case|XCTAssert|failed|skipped|TEST (SUCCEEDED|FAILED)" || true
           grep -q "TEST SUCCEEDED" build/test.log
+      # Um canal de cada formato: todos têm de tocar no GoatCore.
+      - name: Formatos
+        if: always()
+        run: |
+          set -o pipefail
+          command -v mediamtx || brew install mediamtx > /dev/null
+          bash UITests/Live/make-formats.sh build/formats
+          SIM=$(xcrun simctl list devices booted | grep -E 'Apple TV' | tail -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          nohup xcrun simctl spawn "$SIM" log stream --level info --style compact --predicate 'subsystem == "cc.slokker.goattv"' > build/formats.log 2>&1 &
+          sleep 3
+          TEST_RUNNER_FORMATS_TEST=1 xcodebuild test -project GoatTV.xcodeproj -scheme GoatTV -configuration Debug \
+            -destination "id=$SIM" -derivedDataPath build/dd -resultBundlePath build/formats.xcresult \
+            -only-testing:GoatTVUITests/GoatTVUITests/testFormats CODE_SIGNING_ALLOWED=NO 2>&1 \
+            | tee build/formats-test.log | grep -E "error:|Test Case|XCTAssert|failed|skipped|TEST (SUCCEEDED|FAILED)" || true
+          python3 UITests/Live/check-formats.py build/formats.log
       - name: Registo da app e ligações ao fornecedor
         if: always()
         run: |
           grep -E "Timeshift|Player" build/app.log | tail -120 || true
-          # O MP4 passou pelo gravador, que viu que não era TS e o entregou ao VLC.
+          # O MP4 passou pelo gravador, que viu que não era TS e o deixou ao leitor.
           grep -q "not a TS stream" build/app.log
           echo "--- servidor"
           cat build/live/server.log || true
@@ -92,6 +101,7 @@ jobs:
         run: |
           mkdir -p build/shots
           xcrun xcresulttool export attachments --path build/timeshift.xcresult --output-path build/shots || true
+          xcrun xcresulttool export attachments --path build/formats.xcresult --output-path build/format-shots || true
           ls build/shots | head -40
       - uses: actions/upload-artifact@v4
         if: always()
@@ -99,7 +109,11 @@ jobs:
           name: timeshift-simulator
           path: |
             tvos/build/shots
+            tvos/build/format-shots
             tvos/build/app.log
             tvos/build/test.log
+            tvos/build/formats.log
+            tvos/build/formats-test.log
+            tvos/build/formats/*.log
             tvos/build/live/server.log
           retention-days: 14

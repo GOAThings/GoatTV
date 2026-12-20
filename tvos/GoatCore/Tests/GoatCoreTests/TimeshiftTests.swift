@@ -6,7 +6,7 @@ import Glibc
 #endif
 @testable import GoatCore
 
-/// A pausa do direto: os mesmos casos do GoatTV Android (TimeshiftRingTest) e o servidor local que dá o anel ao VLC.
+/// A pausa do direto: os mesmos casos do GoatTV Android (TimeshiftRingTest) e o servidor local que dá o anel ao leitor.
 extension CoreTests {
     /// O relógio dos testes (só anda quando se manda).
     private final class TestClock {
@@ -463,7 +463,7 @@ extension CoreTests {
 
     // MARK: RingServer
 
-    /// Um pedido ao servidor local, como o VLC: devolve o cabeçalho e os bytes do corpo até [max] (ou até fechar).
+    /// Um pedido ao servidor local, como o leitor: devolve o cabeçalho e os bytes do corpo até [max] (ou até fechar).
     private final class RingClient {
         let fd: Int32
 
@@ -600,7 +600,7 @@ extension CoreTests {
         let client = try RingClient(port: port, path: url.path + "?" + (url.query ?? ""))
         _ = client.head()
         try expect(client.read(a.count), a)
-        // À espera no direto; ao parar, a resposta acaba (o VLC vê o fim) em vez de ficar presa.
+        // À espera no direto; ao parar, a resposta acaba (o leitor vê o fim) em vez de ficar presa.
         let started = Date()
         server.stop()
         try expect(client.read(1), [])

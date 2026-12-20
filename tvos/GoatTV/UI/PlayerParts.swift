@@ -138,7 +138,7 @@ func behindLabel(_ ms: Int64) -> String {
     return "−" + (h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec))
 }
 
-/// O vídeo do VLC dentro do SwiftUI.
+/// O vídeo dentro do SwiftUI.
 struct VideoSurface: UIViewRepresentable {
     let view: UIView
 
@@ -156,7 +156,7 @@ struct VideoSurface: UIViewRepresentable {
 }
 
 /// Segura a vista do vídeo, que é sempre a mesma (o ecrã grande e o mini-leitor do telemóvel passam-na de um para o
-/// outro). Só lhe dá tamanho quando já tem: a 0×0, enquanto mudava de sítio, o VLC deixava de desenhar.
+/// outro). Só lhe dá tamanho quando já tem: a 0×0, enquanto mudava de sítio, deixava de desenhar.
 final class VideoContainer: UIView {
     weak var video: UIView?
 

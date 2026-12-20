@@ -198,11 +198,10 @@ extension AppModel {
             content = await backupContent(backup)
             if content == nil { DebugLog.add("Backup: \(backup.name) channels did not load") }
         }
-        // A reserva só se abre se a conta dela tiver uma ligação livre (os outros canais no ecrã podem estar nela).
+        // A reserva só se abre se a conta dela tiver uma ligação livre (outro canal no ecrã ou uma gravação podem usá-la).
         var busy = false
-        if let backup, let limit = content?.account?.maxConnections, limit > 0,
-           tiles(except: tile).filter({ sameAccount($0.playlist, backup) }).count >= limit {
-            DebugLog.add("Backup: another channel on screen already uses its account")
+        if let backup, !connectionFree(backup, limit: content?.account?.maxConnections, except: tile) {
+            DebugLog.add("Backup: another channel or a recording already uses its account")
             busy = true
         }
         let m: ChannelMatcher

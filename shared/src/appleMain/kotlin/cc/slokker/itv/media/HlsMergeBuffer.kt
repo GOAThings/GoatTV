@@ -18,6 +18,9 @@ class HlsMergeBuffer(audioInVideo: Boolean) {
     /** Porque é que um dos lados não se toca (um fMP4 cifrado…), ou null. */
     val unsupported: String? get() = merger.unsupported
 
+    /** Um formato que não passa para o TS: cada lado vai à parte (ver [HlsMerger.foreign]). */
+    val foreign: String? get() = merger.foreign
+
     fun video(data: NSData): NSData {
         merger.video(AppleMedia.bytes(data))
         return take()

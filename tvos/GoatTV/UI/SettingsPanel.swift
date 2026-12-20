@@ -916,7 +916,7 @@ struct SettingsPanel: View {
             ]
 
         case .picture:
-            // A ordem do Android TV (SettingsCatalog, página da imagem); o desentrelaçamento é só do VLC no Apple TV.
+            // A ordem do Android TV (SettingsCatalog, página da imagem).
             // O AFR precisa de "Igualar a frame rate" ligado no Apple TV: desligado, a linha diz onde o ligar.
             let afrHint = prefs.afrMode != Prefs.AfrMode.off && model.player.displayMatchingEnabled == false
                 ? s.t("Turn on Match Frame Rate in the Apple TV settings (Video and Audio → Match Content)",
@@ -950,7 +950,7 @@ struct SettingsPanel: View {
                 // Esquece as fontes que falharam: os canais voltam a abrir primeiro pela lista principal.
                 .action("failovers_clear", s.r("failovers_clear"), subtitle: s.r("failovers_clear_sub")) { model.clearFailovers() },
                 .header("hadv", s.r("settings_advanced")),
-                pickItem("stream_format"), pickItem("decoder"),
+                pickItem("stream_format"),
                 .nav("ua", "User-Agent", value: prefs.userAgent.isEmpty ? s.t("Default", "Predefinido") : prefs.userAgent,
                      subtitle: s.t("For providers that block the default one", "Para fornecedores que bloqueiam o predefinido"), to: .userAgent),
             ]
@@ -1030,7 +1030,7 @@ struct SettingsPanel: View {
             // No tema Sombra não há vidro; e com o foco suave também não há contorno (o seletor branco ainda o usa
             // nas Definições).
             if prefs.panelLook != Prefs.PanelLook.shadow { list.append(pickItem("outline_color")) }
-            if prefs.panelStyle == Prefs.PanelLook.glass { list.append(contentsOf: [pickItem("glass_blur"), pickItem("glass_opacity")]) }
+            if prefs.panelStyle == Prefs.PanelLook.glass { list.append(contentsOf: (RealGlass.available ? [pickItem("glass_blur")] : []) + [pickItem("glass_opacity")]) }
             list.append(pickItem("panel_timeout"))
             return list
 
@@ -1455,8 +1455,7 @@ struct SettingsPanel: View {
         case .licenses:
             return [
                 .info("goattv", "GoatTV", "GPL-3.0"),
-                .info("vlc", "VLC (TVVLCKit)", "LGPL-2.1"),
-                // O motor experimental (Definições → Player) e o que ele traz.
+                // O que o motor (o GoatCore) traz.
                 .info("ffmpeg", "FFmpeg (FFmpegBuild)", "LGPL-2.1"),
                 .info("dovi", "libdovi", "MIT"),
             ]
@@ -1897,10 +1896,6 @@ struct SettingsPanel: View {
             return (s.t("When the app opens", "Ao abrir a app"),
                     [o("last", s.t("Last channel", "Último canal")), o("list", s.t("Last channel with the list open", "Último canal com a lista aberta"))],
                     .string(p.startup))
-        case "decoder":
-            return (s.t("Video decoder (VLC)", "Descodificador de vídeo (VLC)"),
-                    [o("hw", s.t("Hardware", "Hardware")), o("sw", s.t("Software (compatibility)", "Software (compatibilidade)"))],
-                    .string(p.decoder))
         case "deinterlace":
             return (s.r("deinterlace"),
                     [o("yadif2x", s.r("deinterlace_smooth")), o("yadif", s.r("deinterlace_normal")), o("off", s.r("off"))],

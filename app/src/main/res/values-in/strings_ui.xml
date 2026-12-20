@@ -266,6 +266,7 @@
     <string name="err_drm_license">Server lisensi tidak membukanya.</string>
     <string name="err_drm_widevine_apple">Saluran ini memakai Widevine, yang tidak didukung Apple TV dan iPhone.</string>
     <string name="err_drm_ask">Minta penyedia Anda playlist dengan kunci saluran (ClearKey).</string>
+    <string name="err_unsupported_format">Saluran ini memakai format video atau audio yang tidak bisa diputar GoatTV.</string>
     <string name="err_video_decoder">Perangkat ini tidak dapat memutar video ini</string>
     <string name="err_video_decoder_2">Saluran memakai %1$s yang tidak didukung decoder software (mis. 4K atau HEVC di perangkat lama).</string>
     <string name="err_video_decoder_3">Saluran memakai %1$s yang tidak didukung decoder perangkat (mis. 4K atau HEVC di perangkat lama).</string>
@@ -567,7 +568,7 @@
     <string name="accent_name_6">GoatTV (biru)</string>
     <string name="glass_opacity">Opasitas kaca</string>
     <string name="glass_style">Kaca</string>
-    <string name="glass_frosted">Buram</string>
+    <string name="glass_frosted">Asli</string>
     <string name="glass_clear">Bening</string>
     <string name="manage_groups">Grup</string>
     <string name="manage_groups_sub">Sembunyikan dan urutkan ulang</string>

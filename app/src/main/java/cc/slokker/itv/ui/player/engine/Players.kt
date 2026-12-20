@@ -3,6 +3,9 @@
 package cc.slokker.itv.ui.player.engine
 
 import cc.slokker.itv.ui.player.goatcore.AudioOutputs
+import cc.slokker.itv.ui.player.goatcore.LiveSocketDataSource
+import cc.slokker.itv.ui.player.goatcore.AnyFormatExtractors
+import cc.slokker.itv.ui.player.goatcore.PsAudioStartExtractors
 import cc.slokker.itv.ui.player.goatcore.UdpTsDataSource
 import android.content.Context
 import android.media.MediaFormat
@@ -35,9 +38,10 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
+import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
-import androidx.media3.datasource.rtmp.RtmpDataSource
+
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import androidx.media3.exoplayer.source.MediaSource
@@ -46,6 +50,7 @@ import androidx.media3.exoplayer.util.EventLogger
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import cc.slokker.itv.BuildConfig
@@ -77,7 +82,7 @@ internal fun buildPlayer(context: Context, prefs: Prefs, picture: PictureLook = 
     if (prefs.engine == Prefs.Engine.GOATCORE) {
         val capture = if (DebugEngine.capture) java.io.File(context.cacheDir, "goatcore.ts") else null
         val appContext = context.applicationContext
-        return GoatCoreMediaPlayer(softwareVideo, capture, passthrough = prefs.audioPassthrough, needsSdr = { f -> HdrType.needsSdr(appContext, f, prefs.hdr) },
+        return GoatCoreMediaPlayer(appContext, softwareVideo, capture, passthrough = prefs.audioPassthrough, needsSdr = { f -> HdrType.needsSdr(appContext, f, prefs.hdr) },
             udp = UdpTsDataSource.Factory(appContext), audioLevel = prefs.audioLevel, deinterlace = prefs.deinterlace,
             audioDelayMs = prefs.audioDelayMs, audioDelayAuto = prefs.audioDelayAuto,
             audioVoices = prefs.audioVoices == Prefs.AudioVoices.ON, stereoOutput = { AudioOutputs.stereoOnly(appContext) }, upscale = prefs.upscale,
@@ -326,34 +331,44 @@ internal fun Player.loadStream(
             // O buffer automático no direto: o nível aprendido é do fornecedor deste endereço (não do anel).
             adaptiveUrl = candidate.url.takeIf { adaptive }
             adaptiveDips = !candidate.isHls
-            if (candidate.isLocal) return setStream(candidate.url, FileDataSource.Factory(), hls = false, startMs = startMs)
+            if (candidate.isLocal) return setStream(candidate.url, FileDataSource.Factory(), hls = false, startMs = startMs) { progressive(candidate, FileDataSource.Factory()) }
             val scheme = candidate.url.substringBefore("://", "").lowercase()
             // As listas das operadoras (multicast): o TS vem em pacotes UDP ou RTP.
             val udp = udp
-            if (udp != null && UdpTsDataSource.handles(scheme)) return setStream(candidate.url, udp, hls = false)
+            if (udp != null && UdpTsDataSource.handles(scheme)) return setStream(candidate.url, udp, hls = false) { progressive(candidate, udp) }
+            // RTSP e RTMP, sem o anel da pausa. O RTSP com um formato que o núcleo não põe em TS vai pelo leitor do Media3.
+            if (LiveSocketDataSource.handles(candidate.url)) {
+                val agent = channel?.userAgent ?: userAgent
+                val live = LiveSocketDataSource.Factory(agent)
+                return setStream(candidate.url, live, hls = false) {
+                    if (scheme.startsWith("rtsp")) RtspMediaSource.Factory().setForceUseRtpTcp(true).setUserAgent(agent).createMediaSource(MediaItem.fromUri(candidate.url)) else progressive(candidate, live)
+                }
+            }
             if (scheme != "http" && scheme != "https") {
                 setStream(candidate.url, FileDataSource.Factory(), hls = false)
                 return unsupported("$scheme:// stream")
             }
             val direct = httpFactory(channel, userAgent, transfer)
-            // A pausa do direto: a ligação é do gravador e o motor lê o anel (como o ExoPlayer, ver Timeshift).
-            timeshift?.openRing(candidate, direct, gate ?: StreamGate(), reconnectMs)?.let { (url, source) ->
-                return setStream(url, source, hls = false, levelKey = candidate.url)
+            // Para o caminho geral: uma playlist abre várias ligações ao mesmo tempo, um ficheiro só uma.
+            fun http() = gate?.factory(direct, exclusive = !candidate.isHls) ?: direct
+            // Widevine/PlayReady: o DRM do sistema, sem o anel da pausa (gravava-se cifrado).
+            channel?.drm?.takeIf { systemDrm(it) }?.let { drm ->
+                return setStream(candidate.url, direct, candidate.isHls, startMs, generalOnly = true) { drmMediaSource(candidate, nearLive, http(), direct, drm) }
             }
-            // O resto pela mesma ligação do ExoPlayer, uma de cada vez.
-            setStream(candidate.url, gate?.factory(direct, exclusive = true) ?: direct, candidate.isHls, startMs)
+            // A pausa do direto: a ligação é do gravador e o motor lê o anel (ver Timeshift).
+            if (timeshift?.openRing(this, candidate, direct, gate ?: StreamGate(), tsExtractors(), reconnectMs) { mediaSourceFor(candidate, nearLive, http()) } == true) return
+            // O resto por uma ligação de cada vez.
+            setStream(candidate.url, gate?.factory(direct, exclusive = true) ?: direct, candidate.isHls, startMs) { mediaSourceFor(candidate, nearLive, http()) }
         }
+        // Só no debug, para comparar (ver DebugEngine).
         is ExoPlayer -> {
-            // RTSP e RTMP (o GoatCore só lê HTTP, UDP e RTP): pelos módulos do Media3, sem o anel da pausa.
-            when (candidate.url.substringBefore("://", "").lowercase()) {
-                "rtsp" -> return setMediaSource(
-                    RtspMediaSource.Factory().setUserAgent(channel?.userAgent ?: userAgent).createMediaSource(MediaItem.fromUri(candidate.url)),
-                )
-                "rtmp" -> return setMediaSource(ProgressiveMediaSource.Factory(RtmpDataSource.Factory()).createMediaSource(MediaItem.fromUri(candidate.url)))
+            if (candidate.url.startsWith("rtsp", ignoreCase = true)) {
+                return setMediaSource(RtspMediaSource.Factory().setForceUseRtpTcp(true).setUserAgent(channel?.userAgent ?: userAgent).createMediaSource(MediaItem.fromUri(candidate.url)))
             }
+            if (LiveSocketDataSource.handles(candidate.url)) return setMediaSource(progressive(candidate, LiveSocketDataSource.Factory(channel?.userAgent ?: userAgent)))
             // Uma gravação no disco (ver Recordings): lê-se o ficheiro, sem ligação ao fornecedor.
             if (candidate.isLocal) {
-                val source = ProgressiveMediaSource.Factory(FileDataSource.Factory(), tsExtractors()).createMediaSource(MediaItem.fromUri(candidate.url))
+                val source = progressive(candidate, FileDataSource.Factory())
                 if (startMs > 0) setMediaSource(source, startMs) else setMediaSource(source)
                 return
             }
@@ -422,10 +437,12 @@ internal fun providerHttp(userAgent: String, referrer: String?, transfer: Transf
 }
 
 /** Extratores para streams progressivas (.ts e o resto). */
-private fun tsExtractors() = DefaultExtractorsFactory().setTsExtractorFlags(
+private fun tsExtractors(): ExtractorsFactory = AnyFormatExtractors(PsAudioStartExtractors(DefaultExtractorsFactory().setTsExtractorFlags(
     DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
-        DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS,
-)
+        DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS or
+        // O DTS dentro de um TS (0x82): o GoatCore só cá vem com ele quando o nosso leitor o viu.
+        DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS,
+)))
 
 /**
  * Um canal com Widevine ou PlayReady ([drm], da lista): o DASH (ou o HLS) do ExoPlayer com o DRM do sistema
@@ -455,6 +472,13 @@ private fun drmMediaSource(candidate: StreamCandidate, nearLive: Boolean, http: 
     }
 }
 
+/** O Widevine e o PlayReady: quem os decifra é o sistema (o MediaDrm); o ClearKey decifra-o o núcleo partilhado. */
+internal fun systemDrm(drm: StreamDrm?): Boolean = drm?.system == StreamDrm.WIDEVINE || drm?.system == StreamDrm.PLAYREADY
+
+/** Um stream seguido (um ficheiro, ou uma ligação que não é HTTP) lido pelos extratores do Media3. */
+private fun progressive(candidate: StreamCandidate, source: DataSource.Factory): MediaSource =
+    ProgressiveMediaSource.Factory(source, tsExtractors()).createMediaSource(MediaItem.fromUri(candidate.url))
+
 /** [nearLive]: nas streams HLS, tocar o mais perto possível do direto. */
 private fun mediaSourceFor(candidate: StreamCandidate, nearLive: Boolean, http: DataSource.Factory): MediaSource {
     val item = MediaItem.Builder()
@@ -465,8 +489,12 @@ private fun mediaSourceFor(candidate: StreamCandidate, nearLive: Boolean, http: 
             }
         }
         .build()
-    return if (candidate.isHls) {
-        HlsMediaSource.Factory(http).createMediaSource(item)
+    return if (candidate.format == StreamFormat.DASH || candidate.url.substringBefore('?').endsWith(".mpd", ignoreCase = true)) {
+        DashMediaSource.Factory(http).createMediaSource(item)
+    } else if (candidate.isHls) {
+        // O DTS em TS, e as legendas fechadas que a lista não anuncia.
+        HlsMediaSource.Factory(http).setExtractorFactory(DefaultHlsExtractorFactory(DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS, true))
+            .createMediaSource(item)
     } else {
         // Recusas "ocupado" do fornecedor: tentativas rápidas (ver OpenRetry); o resto como no Media3.
         ProgressiveMediaSource.Factory(http, tsExtractors()).setLoadErrorHandlingPolicy(OpenRetry.Policy()).createMediaSource(item)

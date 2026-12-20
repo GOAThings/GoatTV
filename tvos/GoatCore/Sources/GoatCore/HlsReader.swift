@@ -12,16 +12,22 @@ import os
 /// - com o áudio numa playlist à parte, lê-se um segmento de cada, à vez, e sai um TS só com os dois (HlsMerger).
 /// - um manifesto DASH (.mpd) lê-se igual (o DashManifest do núcleo partilhado), e o fMP4 com CENC decifra-se com as
 ///   chaves ClearKey do canal (GoatShared.AppleCenc / StreamKeys), pedidas ao servidor de licenças se a lista o disser.
-/// As outras cifras (SAMPLE-AES…) dão [Failure.unsupported] e o leitor passa a outro motor.
-public final class HlsReader: @unchecked Sendable {
+/// - o SAMPLE-AES (só as amostras cifradas) decifra-se no núcleo partilhado (AppleSampleCipher).
+/// Uma cifra sem chave para dar (FairPlay) dá [Failure.unsupported].
+public final class HlsReader: StreamReader, @unchecked Sendable {
     public enum Failure: Error, CustomStringConvertible {
         case unsupported(String)
+        /// O endereço não é uma playlist: abre-se como um stream seguido.
+        case notPlaylist
+        /// Um formato que não cabe no TS em que se juntam o vídeo e o som à parte: abre-se outra vez com [separate].
+        case separate(String)
         case http(Int)
         case network(String)
 
         public var description: String {
             switch self {
-            case .unsupported(let why): "unsupported HLS: \(why)"
+            case .unsupported(let why), .separate(let why): "unsupported HLS: \(why)"
+            case .notPlaylist: "network: not an HLS playlist"
             case .http(let code): "HTTP \(code)"
             case .network(let why): "network: \(why)"
             }
@@ -40,6 +46,19 @@ public final class HlsReader: @unchecked Sendable {
     public var startMs: Int64 = 0
     /// O canal principal: tem o menu da qualidade e a escolha à mão (ver HlsQualityControl); o segundo canal não.
     public var primary = false
+    /// O vídeo e cada áudio à parte entregam-se em separado, por [onLane] (0 = o vídeo, depois os sons pela ordem de
+    /// [onLanes], que chega antes com a língua de cada um), para o caminho geral os abrir: um formato que não passa para
+    /// o TS (VP9, AV1, Opus…; ver Failure.separate). Sem legendas à parte.
+    public var separate = false
+    public var onLanes: (([String?]) -> Void)?
+    public var onLane: ((Int, Data) -> Void)?
+    private var announced = false
+    /// Não muda sozinho de qualidade: o FFmpeg não segue bem um fMP4 que muda de configuração a meio.
+    public var holdQuality: Bool {
+        get { hold.withLock { $0 } }
+        set { hold.withLock { $0 = newValue } }
+    }
+    private let hold = OSAllocatedUnfairLock(initialState: false)
 
     private let url: URL
     private let headers: [String: String]
@@ -104,6 +123,10 @@ public final class HlsReader: @unchecked Sendable {
         var liveOffsetMs: Int64 = -1
         /// O CENC dos segmentos fMP4 desta faixa (as chaves do canal); criado no primeiro segmento.
         var cenc: GoatShared.AppleCenc?
+        /// As amostras cifradas por dentro (SAMPLE-AES) desta faixa.
+        lazy var samples = GoatShared.AppleSampleCipher()
+        /// Um DASH com um ficheiro só: os pedaços dele, já lidos do índice.
+        var expanded: [String: [HlsSegment]] = [:]
 
         init(_ url: String, main: Bool, language: String? = nil, rendition: GoatShared.HlsRendition? = nil) {
             mediaUrl = url
@@ -155,11 +178,13 @@ public final class HlsReader: @unchecked Sendable {
 
     /// O pedaço seguinte do stream: um segmento (ou, com o áudio à parte, o que os dois já juntaram); nil no fim.
     private func nextChunk() throws -> Data? {
+        if separate { return try nextSeparate() }
         guard let merger else {
             guard let data = try next(video) else { return nil }
             // A playlist principal pode ter dito agora que o áudio vem à parte: este já vai pelo junta-dois.
             if let merger = self.merger {
                 let out = merger.video(data: data)
+                try check(merger)
                 if out.isEmpty { return try nextChunk() }
                 return out
             }
@@ -190,10 +215,33 @@ public final class HlsReader: @unchecked Sendable {
                     out = merger.audio(data: d, lane: Int32(i), language: lane.language)
                 }
             }
-            if let why = merger.unsupported { throw Failure.unsupported(why) }
+            try check(merger)
             if !out.isEmpty { return out }
         }
         return nil
+    }
+
+    /// Cada lado à parte (ver [separate]): o que vai mais atrás lê o segmento seguinte. nil no fim de todos.
+    private func nextSeparate() throws -> Data? {
+        let lanes = [video] + audios
+        guard let at = lanes.indices.filter({ !lanes[$0].isDone }).min(by: { lanes[$0].seconds < lanes[$1].seconds }) else { return nil }
+        if let data = try next(lanes[at]), !isStopped {
+            // Só depois da playlist principal se sabe que sons há à parte.
+            if !announced {
+                announced = true
+                onLanes?(audios.map(\.language))
+            }
+            onLane?(at, data)
+        }
+        return isStopped ? nil : Data()
+    }
+
+    private func check(_ merger: GoatShared.HlsMergeBuffer) throws {
+        if let why = merger.unsupported {
+            if why.contains("encrypted") { throw Failure.unsupported(why) }
+            throw Failure.separate(why)
+        }
+        if let why = merger.foreign { throw Failure.separate(why) }
     }
 
     /// O segmento seguinte de [lane] (com o init segment à frente, se mudou), decifrado; nil no fim de um VOD.
@@ -221,15 +269,19 @@ public final class HlsReader: @unchecked Sendable {
             var data = try fetch(segment.range.uri, offset: segment.range.offset, length: segment.range.length)
             if lane.main { measured(bytes: data.count, seconds: Date().timeIntervalSince(started), duration: segment.duration) }
             lane.seconds += segment.duration
-            if let key = segment.key {
-                // A chave lê-se antes de o segmento seguinte abrir: uma ligação de cada vez.
-                let bytes = try keyFor(key.uri)
+            // A chave lê-se antes de o segmento seguinte abrir: uma ligação de cada vez.
+            let bytes = try segment.key.map { try keyFor($0.uri) }
+            if let key = segment.key, !key.samples, let bytes {
                 guard let plain = Self.decrypt(data, key: bytes, iv: AppleMedia.shared.iv(key: key) as Data) else {
                     throw Failure.network("AES-128 decrypt")
                 }
                 data = plain
             }
-            let out = map.map { $0 + data } ?? data
+            var out = map.map { $0 + data } ?? data
+            if let key = segment.key, key.samples, let bytes {
+                out = lane.samples.process(segment: out, key: key, bytes: bytes)
+                if let why = lane.samples.problem() { throw Failure.unsupported(why) }
+            }
             return try decrypted(out, lane)
         }
         return nil
@@ -268,27 +320,37 @@ public final class HlsReader: @unchecked Sendable {
         for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
         let done = DispatchSemaphore(value: 0)
         let box = OSAllocatedUnfairLock<Result<Data, Error>?>(initialState: nil)
-        session.dataTask(with: request) { data, response, error in
-            let result: Result<Data, Error>
-            if let error {
-                result = .failure(Failure.network(error.localizedDescription))
-            } else if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                result = .failure(Failure.http(http.statusCode))
-            } else {
-                result = .success(data ?? Data())
+        try open { session in
+            session.dataTask(with: request) { data, response, error in
+                let result: Result<Data, Error>
+                if let error {
+                    result = .failure(Failure.network(error.localizedDescription))
+                } else if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                    result = .failure(Failure.http(http.statusCode))
+                } else {
+                    result = .success(data ?? Data())
+                }
+                box.withLock { $0 = result }
+                done.signal()
             }
-            box.withLock { $0 = result }
-            done.signal()
-        }.resume()
+        }
         done.wait()
         guard let result = box.withLock({ $0 }) else { throw Failure.network("no answer") }
         return try result.get()
     }
 
+    /// Começa um pedido, se o leitor ainda não parou. Com o [stopped] fechado: um pedido criado numa sessão já invalidada
+    /// fecha a app, e o [stop] vem de outra thread (a meio da espera entre duas leituras da playlist, por exemplo).
+    private func open(_ make: (URLSession) -> URLSessionDataTask) throws {
+        let task = stopped.withLockUnchecked { $0 ? nil : make(session) }
+        guard let task else { throw Failure.network("closed") }
+        task.resume()
+    }
+
     /// Um segmento de [duration] s chegou em [seconds]: a rede não chega (mais do que dura, ou mais de 80 % duas
     /// vezes) → a qualidade que caiba; folga grande quatro vezes seguidas → uma acima. Como no Android.
     private func measured(bytes: Int, seconds: Double, duration: Double) {
-        guard variants.count > 1, duration > 0, let plan, !plan.fixed else { return }
+        guard variants.count > 1, duration > 0, let plan, !plan.fixed, !holdQuality else { return }
         let lowest = Int(plan.lowest), highest = Int(plan.highest)
         let ratio = seconds / duration
         let bps = Double(bytes) * 8 / max(seconds, 0.001)
@@ -315,6 +377,7 @@ public final class HlsReader: @unchecked Sendable {
         guard v != planVersion, !variants.isEmpty else { return false }
         planVersion = v
         let p = control.plan(url: url.absoluteString, variants: variants, primary: primary)
+        if holdQuality, !p.fixed { return false }
         plan = p
         if primary { control.publish(owner: self, url: url.absoluteString, variants: variants, level: level) }
         let start = Int(p.start)
@@ -368,7 +431,7 @@ public final class HlsReader: @unchecked Sendable {
         if let why = playlist.unsupported { throw Failure.unsupported(why) }
         lane.targetMs = min(max(Int64(playlist.targetDuration * 1000), 1_000), 20_000)
         lane.ended = playlist.ended
-        let segments = playlist.segments
+        let segments = try playlist.segments.flatMap { try indexed($0, lane) }
         if lane.nextSequence == Int64.min, !segments.isEmpty {
             lane.nextSequence = segments[firstSegment(lane, segments)].sequence
         }
@@ -388,6 +451,17 @@ public final class HlsReader: @unchecked Sendable {
             check.reloaded(nowMs: Int64(DispatchTime.now().uptimeNanoseconds / 1_000_000), added: Int32(lane.pending.count - before),
                            targetMs: lane.targetMs, live: !lane.ended)
         }
+    }
+
+    /// Um DASH com um ficheiro só (SegmentBase): os pedaços que o índice dele diz, lidos uma vez.
+    private func indexed(_ segment: HlsSegment, _ lane: Lane) throws -> [HlsSegment] {
+        guard let index = segment.index else { return [segment] }
+        let name = "\(index.uri)@\(index.offset)#\(segment.sequence)"
+        if let known = lane.expanded[name] { return known }
+        let data = try fetch(index.uri, offset: index.offset, length: index.length)
+        let pieces = AppleMedia.shared.expandIndex(segment: segment, data: data)
+        lane.expanded[name] = pieces
+        return pieces
     }
 
     /// Por onde começar: num VOD o do ponto pedido; num direto três antes do fim (o áudio, à mesma distância).
@@ -463,54 +537,84 @@ public final class HlsReader: @unchecked Sendable {
 
     /// Uma playlist. Se os primeiros bytes não são "#EXTM3U" (uma rádio MP3/AAC sem extensão, um TS…) desiste-se
     /// logo, em vez de esperar pelo fim de um direto que não acaba; o canal passa ao formato seguinte.
-    private func text(_ uri: String) throws -> String {
+    func text(_ uri: String) throws -> String {
         guard let u = URL(string: HlsPlaylist.companion.fetchUrl(uri: uri)) else { throw Failure.network("bad URL") }
         var request = URLRequest(url: u)
         for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
-        let req = request
-        let session = self.session
-        let done = DispatchSemaphore(value: 0)
-        let box = OSAllocatedUnfairLock<Result<Data, Error>?>(initialState: nil)
-        let task = Task {
-            let result: Result<Data, Error>
-            do {
-                let (bytes, response) = try await session.bytes(for: req)
-                if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                    throw Failure.http(http.statusCode)
-                }
-                var data = Data()
-                for try await byte in bytes {
-                    data.append(byte)
-                    if data.count == HlsReader.sniffBytes, !HlsReader.looksLikePlaylist(data), !HlsReader.looksLikeXml(data) {
-                        throw Failure.network("not an HLS playlist")
-                    }
-                    if data.count > HlsReader.maxPlaylistBytes { throw Failure.network("HLS playlist too big") }
-                }
-                guard HlsReader.looksLikePlaylist(data) || HlsReader.looksLikeXml(data) else { throw Failure.network("not an HLS playlist") }
-                result = .success(data)
-            } catch let failure as Failure {
-                result = .failure(failure)
-            } catch {
-                result = .failure(Failure.network(error.localizedDescription))
+        let download = PlaylistDownload()
+        try open { session in
+            let task = session.dataTask(with: request)
+            task.delegate = download
+            return task
+        }
+        return String(decoding: try download.wait(), as: UTF8.self)
+    }
+
+    /// O corpo de uma playlist, que para assim que se vê que não é uma (ver [text]). Os avisos chegam um de cada vez; o
+    /// semáforo separa-os de quem espera.
+    private final class PlaylistDownload: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+        private var body = Data()
+        private var checked = false
+        private var failure: Failure?
+        private let done = DispatchSemaphore(value: 0)
+
+        func wait() throws -> Data {
+            done.wait()
+            if let failure { throw failure }
+            return body
+        }
+
+        private static func isPlaylist(_ data: Data) -> Bool {
+            HlsReader.looksLikePlaylist(data) || HlsReader.looksLikeXml(data)
+        }
+
+        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                failure = .http(http.statusCode)
+                completionHandler(.cancel)
+                return
             }
-            box.withLock { $0 = result }
+            completionHandler(.allow)
+        }
+
+        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+            guard failure == nil else { return }
+            body.append(data)
+            if !checked, body.count >= HlsReader.sniffBytes {
+                checked = true
+                if !Self.isPlaylist(body) { failure = .notPlaylist }
+            }
+            if body.count > HlsReader.maxPlaylistBytes { failure = .network("HLS playlist too big") }
+            if failure != nil { dataTask.cancel() }
+        }
+
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            if failure == nil {
+                if let error {
+                    failure = .network(error.localizedDescription)
+                } else if !Self.isPlaylist(body) {
+                    failure = .notPlaylist
+                }
+            }
             done.signal()
         }
-        done.wait()
-        task.cancel()
-        guard let result = box.withLock({ $0 }) else { throw Failure.network("no answer") }
-        return String(decoding: try result.get(), as: UTF8.self)
     }
 
     static let sniffBytes = 64
     static let maxPlaylistBytes = 8 << 20
 
     /// O início de uma playlist HLS: "#EXTM3U", depois de um BOM ou de espaços (o mesmo que HlsPlaylist.looksLikePlaylist).
-    static func looksLikePlaylist(_ data: Data) -> Bool {
+    public static func looksLikePlaylist(_ data: Data) -> Bool {
         var bytes = [UInt8](data.prefix(sniffBytes + 16))
         if bytes.starts(with: [0xEF, 0xBB, 0xBF]) { bytes.removeFirst(3) }
         while let first = bytes.first, first == 0x20 || first == 0x09 || first == 0x0D || first == 0x0A { bytes.removeFirst() }
         return bytes.starts(with: Array("#EXTM3U".utf8))
+    }
+
+    /// Um manifesto DASH, pelo início do ficheiro.
+    public static func looksLikeDash(_ data: Data) -> Bool {
+        looksLikeXml(data) && String(decoding: data.prefix(4096), as: UTF8.self).contains("<MPD")
     }
 
     /// O início de um XML (um manifesto DASH; o DashManifest confirma que é um MPD).
@@ -533,18 +637,20 @@ public final class HlsReader: @unchecked Sendable {
         }
         let done = DispatchSemaphore(value: 0)
         let box = OSAllocatedUnfairLock<Result<Data, Error>?>(initialState: nil)
-        session.dataTask(with: request) { data, response, error in
-            let result: Result<Data, Error>
-            if let error {
-                result = .failure(Failure.network(error.localizedDescription))
-            } else if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                result = .failure(Failure.http(http.statusCode))
-            } else {
-                result = .success(data ?? Data())
+        try open { session in
+            session.dataTask(with: request) { data, response, error in
+                let result: Result<Data, Error>
+                if let error {
+                    result = .failure(Failure.network(error.localizedDescription))
+                } else if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                    result = .failure(Failure.http(http.statusCode))
+                } else {
+                    result = .success(data ?? Data())
+                }
+                box.withLock { $0 = result }
+                done.signal()
             }
-            box.withLock { $0 = result }
-            done.signal()
-        }.resume()
+        }
         done.wait()
         guard let result = box.withLock({ $0 }) else { throw Failure.network("no answer") }
         return try result.get()

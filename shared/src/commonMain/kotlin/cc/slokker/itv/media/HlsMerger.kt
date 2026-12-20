@@ -155,6 +155,8 @@ class HlsMerger(private val audioInVideo: Boolean = false, out: (ByteArray) -> U
     /** Uma faixa de áudio à parte: o demuxer dela (escolhido pelo primeiro segmento) e até onde já chegou. */
     private inner class AudioSide(val index: Int, val language: String?) : TsListener {
         var tracks: List<TsTrack> = emptyList()
+        /** Como vêm, com as que não se tocam (ver [foreign]). */
+        var found: List<TsTrack> = emptyList()
         var at = Long.MIN_VALUE
         var stream: StreamDemuxer? = null
         var packed: PackedAudioDemuxer? = null
@@ -170,6 +172,7 @@ class HlsMerger(private val audioInVideo: Boolean = false, out: (ByteArray) -> U
         }
 
         override fun onTracks(tracks: List<TsTrack>) {
+            found = tracks
             this.tracks = tracks.filter { it.kind == TrackKind.AUDIO }.map(::mapped)
             publishTracks()
         }
@@ -237,6 +240,18 @@ class HlsMerger(private val audioInVideo: Boolean = false, out: (ByteArray) -> U
 
     /** Porque é que um dos lados não se toca (um fMP4 cifrado…), ou null. */
     val unsupported: String? get() = videoDemuxer.unsupported ?: sides.firstNotNullOfOrNull { it.stream?.unsupported }
+
+    /**
+     * Um formato que não passa para o TS (VP9, AV1, Opus, DTS…) e sem outra faixa do mesmo género que toque, ou null:
+     * quem lê tem de entregar cada lado à parte ao caminho geral.
+     */
+    val foreign: String?
+        get() = strange(videoTracks, TrackKind.VIDEO) ?: if (audioInVideo) strange(videoTracks, TrackKind.AUDIO) else sides.firstOrNull()?.let { strange(it.found, TrackKind.AUDIO) }
+
+    private fun strange(tracks: List<TsTrack>, kind: TrackKind): String? {
+        if (tracks.any { it.kind == kind && it.codec != Codec.UNKNOWN }) return null
+        return tracks.firstOrNull { it.codec == Codec.UNKNOWN && (it.kind == kind || it.foreign == kind) }?.let { "${kind.name.lowercase()} type ${it.streamType}" }
+    }
 
     /** O tempo da amostra, sempre a crescer (os 33 bits dão a volta ao fim de 26 h). */
     private fun queue(track: TsTrack, sample: TsSample): Long {

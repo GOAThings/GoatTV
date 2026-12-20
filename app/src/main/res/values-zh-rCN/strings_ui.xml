@@ -266,6 +266,7 @@
     <string name="err_drm_license">许可证服务器没有解锁它。</string>
     <string name="err_drm_widevine_apple">它使用 Widevine，Apple TV 和 iPhone 不支持。</string>
     <string name="err_drm_ask">请向提供商索取包含频道密钥（ClearKey）的播放列表。</string>
+    <string name="err_unsupported_format">它使用的视频或音频格式 GoatTV 无法播放。</string>
     <string name="err_video_decoder">此设备无法播放此视频</string>
     <string name="err_video_decoder_2">此频道使用了软件解码器不支持的 %1$s（例如旧设备上的 4K 或 HEVC）。</string>
     <string name="err_video_decoder_3">此频道使用了设备解码器不支持的 %1$s（例如旧设备上的 4K 或 HEVC）。</string>
@@ -567,7 +568,7 @@
     <string name="accent_name_6">GoatTV（蓝色）</string>
     <string name="glass_opacity">玻璃不透明度</string>
     <string name="glass_style">玻璃</string>
-    <string name="glass_frosted">磨砂</string>
+    <string name="glass_frosted">真实</string>
     <string name="glass_clear">透明</string>
     <string name="manage_groups">分组</string>
     <string name="manage_groups_sub">隐藏和排序</string>

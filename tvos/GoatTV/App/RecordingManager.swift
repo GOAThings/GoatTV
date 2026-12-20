@@ -59,6 +59,8 @@ final class RecordingManager {
     /// canal depois, pelo anel dela.
     @ObservationIgnored var beforeOwnFeed: (() -> Void)?
     @ObservationIgnored var afterOwnFeed: (() -> Void)?
+    /// A conta tem uma ligação livre para esta marcada? ([switching]: o leitor muda para o canal dela e larga a sua.)
+    @ObservationIgnored var canOpenSource: ((_ r: ScheduledRecording, _ switching: Bool) -> Bool)?
 
     let files: RecordingFiles
 
@@ -81,6 +83,7 @@ final class RecordingManager {
     @ObservationIgnored private var switched: Set<String> = []
     /// Quando uma marcada do canal a ver chegou à hora sem o leitor ainda ter a ligação (acabou de mudar para ele).
     @ObservationIgnored private var waitingPlayer: [String: Int64] = [:]
+    @ObservationIgnored private var connectionWait = RecordingConnectionWait()
     @ObservationIgnored private var ticker: Task<Void, Never>?
     /// As fichas escrevem-se por ordem, fora da thread principal.
     private let disk = DispatchQueue(label: "recordings-disk")
@@ -274,6 +277,16 @@ final class RecordingManager {
         active.first { $0.playlistId == playlistId && $0.channelKey == channelKey }
     }
 
+    /// O endereço do anel da gravação a decorrer deste canal (o leitor lê do mesmo: é uma só ligação).
+    func ringURL(_ playlistId: String?, _ channelKey: String) -> String? {
+        running.values.first { $0.info.playlistId == playlistId && $0.info.channelKey == channelKey }?.feed.url
+    }
+
+    /// A lista e o endereço de cada gravação a decorrer.
+    var connections: [(playlistId: String, url: String)] {
+        running.values.compactMap { r in r.info.playlistId.map { (playlistId: $0, url: r.feed.url) } }
+    }
+
     // MARK: Marcadas
 
     private func updateSchedule(_ change: (inout Schedule) -> Void) {
@@ -281,6 +294,9 @@ final class RecordingManager {
         change(&next)
         guard next != schedule else { return }
         schedule = next
+        let ids = Set(next.recordings.map(\.id))
+        connectionWait.retain(ids)
+        waitingPlayer = waitingPlayer.filter { ids.contains($0.key) }
         UserDefaults.standard.set(next.json.encoded(), forKey: Self.scheduleKey)
     }
 
@@ -393,10 +409,17 @@ final class RecordingManager {
             switch RecordingPlan.decide(r, w, now: now, watching: watching, busy: busy, answer: answers[r.id]) {
             case .wait: break
             case .prompt: if next == nil { next = r }
-            case .switchChannel: if switched.insert(r.id).inserted { onSwitch?(r) }
+            case .switchChannel:
+                guard !switched.contains(r.id) else { break }
+                // Sem ligação livre (um canal extra tem-na), tenta na volta seguinte, até a hora acabar.
+                let allowed = r.url.flatMap({ ChannelFeed.find($0) }) != nil || canOpenSource?(r, true) != false
+                if connectionWait.admit(r.id, hasRoom: allowed) {
+                    switched.insert(r.id)
+                    onSwitch?(r)
+                }
             case .start: startScheduled(r, w, now: now)
             case .skip(let reason): skip(r, reason)
-            case .expired: skip(r, nil)
+            case .expired: skip(r, connectionWait.expiryReason(r.id))
             }
         }
         if prompt?.id != next?.id { prompt = next }
@@ -428,6 +451,7 @@ final class RecordingManager {
                 shared.release(.recording)
                 return
             }
+            _ = connectionWait.admit(r.id, hasRoom: true)
             waitingPlayer.removeValue(forKey: r.id)
             return start(shared, meta, w, offset: range.startOffset, mediaStart: range.startMediaMs, mediaEnd: range.endMediaMs, fileStart: range.fileStartMs)
         }
@@ -438,6 +462,7 @@ final class RecordingManager {
             waitingPlayer[r.id] = since
             if now - since < Self.playerWaitMs { return }
         }
+        guard connectionWait.admit(r.id, hasRoom: canOpenSource?(r, false) != false) else { return }
         waitingPlayer.removeValue(forKey: r.id)
         guard RecordingSpace.canStart(free: freeBytes(), bytesPerSecond: nil) else { return skip(r, RecordingPlan.skipSpace) }
         beforeOwnFeed?()

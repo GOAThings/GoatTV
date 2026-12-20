@@ -62,12 +62,13 @@ fun explainPlaybackError(
         error.errorCode in 3000..3999 -> s.errStreamFormat(format)
         // Cifrado (DRM): o sistema vem na mensagem do motor (StreamKeys.why).
         error.errorCode in 6000..6999 -> s.errDrm(error.message.orEmpty())
+        error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED -> s.errUnsupportedFormat
         error.errorCode in 5000..5999 || mime?.startsWith("audio/") == true ->
             s.errAudio(codecName(mime), prefs.audioPassthrough, prefs.audioDecoder == Prefs.Decoder.SOFTWARE)
         error.errorCode in 4000..4999 -> s.errVideoDecoder(codecName(mime), prefs.decoder == Prefs.Decoder.SOFTWARE)
         else -> s.errCantPlay
     }
-    val code = listOfNotNull(error.errorCodeName, httpCode?.let { "HTTP $it" }).joinToString(" · ")
+    val code = listOfNotNull(error.errorCodeName.removePrefix("ERROR_CODE_"), httpCode?.let { "HTTP $it" }).joinToString(" · ")
     return info.copy(detail = s.technical(code))
 }
 

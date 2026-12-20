@@ -26,3 +26,7 @@ keystore.properties
 
 # Local release scripts, not part of the source.
 /scripts
+
+# Só para emuladores (ver ffmpeg-android/build.sh).
+/app/src/main/jniLibs/x86
+/app/src/main/jniLibs/x86_64

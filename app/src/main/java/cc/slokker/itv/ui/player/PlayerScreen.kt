@@ -91,6 +91,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.GlassBackdrop
+import cc.slokker.itv.ui.glass.RealGlass
 import cc.slokker.itv.ui.glass.LocalGlassBackdrop
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -163,7 +164,7 @@ fun PlayerScreen(vm: AppViewModel) {
     val recordingRing by vm.recordingRing.collectAsStateWithLifecycle()
     val recordingSchedule by vm.recordingSchedule.collectAsStateWithLifecycle()
     val ringRecording = recordingRing?.let { it.playlistId == data.playlist.id && it.channelKey == current.key } == true
-    val playback = rememberChannelPlayback(PlaybackPolicy.TV, host, prefs, current.key, net = vm.net, ringOnly = ringRecording, ringHls = ringRecording && vm.recordingRingIsHls()) {
+    val playback = rememberChannelPlayback(PlaybackPolicy.TV, host, prefs, net = vm.net, ringHls = ringRecording && vm.recordingRingIsHls()) {
         if (latestPrefs.freezeFrame) videoView?.capture(FREEZE_WIDTH, FREEZE_HEIGHT)?.asImageBitmap() else null
     }
     val player = checkNotNull(playback.player)
@@ -776,7 +777,9 @@ fun PlayerScreen(vm: AppViewModel) {
     }
 
     LaunchedEffect(prefs.glassOpacity) { backdrop.opacity = prefs.glassOpacity / 100f }
-    LaunchedEffect(prefs.glassBlur) { backdrop.blur = prefs.glassBlur }
+    // O vidro a sério só onde o aparelho o faz bem; nos outros, o limpo (sem mexer na escolha, que é da conta).
+    val realGlass = prefs.glassBlur && remember { RealGlass.available(context) }
+    LaunchedEffect(realGlass) { backdrop.blur = realGlass }
 
     if (PLAYER_LOGS) {
         LaunchedEffect(player) {
@@ -789,7 +792,7 @@ fun PlayerScreen(vm: AppViewModel) {
         }
     }
 
-    // Fundo do vidro: miniatura desfocada do vídeo, renovada enquanto houver painéis à vista.
+    // Fundo do vidro: cópia do vídeo para a lente da borda, renovada enquanto houver painéis à vista.
     // O guia não usa vidro (o vídeo fica pequeno, no canto).
     // Num derivedStateOf: o "a sintonizar" e a pausa do direto mudam quando o canal arranca, e lidos aqui recompunham o
     // ecrã inteiro (com a informação à vista, que é o que acontece ao arrancar, a resposta nem muda).
@@ -803,7 +806,7 @@ fun PlayerScreen(vm: AppViewModel) {
         }
     }
     // Sem desfocagem não há cópias do vídeo: o vidro é só o véu (estilo TiviMate).
-    GlassBackdropEffect(glassVisible && prefs.glassBlur, videoView, backdrop, prefs.glassOpacity, lastInput, player)
+    GlassBackdropEffect(glassVisible && realGlass, videoView, backdrop, prefs.glassOpacity, lastInput, player)
 
     // A informação esconde-se 4 s depois de o canal arrancar (fica enquanto sintoniza ou há erro).
     // A barra completa (OK) tem botões: fica enquanto se mexe no comando.
@@ -1284,7 +1287,8 @@ fun PlayerScreen(vm: AppViewModel) {
                 }
             }
 
-            AnimatedVisibility(panel != Panel.None, enter = fadeIn(), exit = fadeOut()) {
+            // Não com o vidro a sério: a borda dobra o vídeo sem este escurecido, e o meio ficava mais escuro do que ela.
+            AnimatedVisibility(panel != Panel.None && !(realGlass && prefs.panelStyle == Prefs.PanelStyles.GLASS), enter = fadeIn(), exit = fadeOut()) {
                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.6f), 0.6f to Color.Transparent)))
             }
 

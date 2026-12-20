@@ -635,7 +635,7 @@ struct PlayerScreen: View {
             try? await Task.sleep(for: .seconds(5))
             if !Task.isCancelled { catchupBar = false }
         }
-        // Na pausa do direto o mesmo, mas o salto é no disco (o VLC recomeça nesse ponto do anel).
+        // Na pausa do direto o mesmo, mas o salto é no disco (o leitor recomeça nesse ponto do anel).
         .task(id: tsSeekToken) {
             guard let target = tsPending else { return }
             try? await Task.sleep(for: .milliseconds(900))
@@ -1393,6 +1393,8 @@ struct PlayerScreen: View {
             }
         }
         .padding(.top, 4)
+        // A altura toda do painel: com a secção só do tamanho dos botões, ← nas linhas de baixo não a encontrava.
+        .frame(maxHeight: .infinity, alignment: .top)
         .focusSection()
     }
 

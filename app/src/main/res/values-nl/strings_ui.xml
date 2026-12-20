@@ -266,6 +266,7 @@
     <string name="err_drm_license">De licentieserver gaf de zender niet vrij.</string>
     <string name="err_drm_widevine_apple">De zender gebruikt Widevine, en dat werkt niet op Apple TV en iPhone.</string>
     <string name="err_drm_ask">Vraag je aanbieder om een afspeellijst met de sleutels van de zenders (ClearKey).</string>
+    <string name="err_unsupported_format">De zender gebruikt een video- of audioformaat dat GoatTV niet kan afspelen.</string>
     <string name="err_video_decoder">Dit apparaat kan deze video niet afspelen</string>
     <string name="err_video_decoder_2">De zender gebruikt %1$s, en dat kan de softwaredecoder niet aan (bijv. 4K of HEVC op een ouder apparaat).</string>
     <string name="err_video_decoder_3">De zender gebruikt %1$s, en dat kan de decoder van het apparaat niet aan (bijv. 4K of HEVC op een ouder apparaat).</string>
@@ -566,7 +567,7 @@
     <string name="accent_name_6">GoatTV (blauw)</string>
     <string name="glass_opacity">Dekking van het glas</string>
     <string name="glass_style">Glas</string>
-    <string name="glass_frosted">Mat</string>
+    <string name="glass_frosted">Echt</string>
     <string name="glass_clear">Helder</string>
     <string name="manage_groups">Groepen</string>
     <string name="manage_groups_sub">Verbergen en ordenen</string>

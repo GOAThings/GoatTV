@@ -55,6 +55,16 @@ public struct TextTrack: Equatable, Sendable {
     public static let captions = 0x7FFF_FFF0
 }
 
+/// O relógio seguido de um TS, para a app (que não importa o núcleo partilhado: há nomes iguais nos dois).
+public typealias TsClock = GoatShared.TsClock
+
+extension TextTrack {
+    /// Umas legendas em texto de um ficheiro aberto pelo FFmpeg.
+    public init(index: Int, language: String?, hearingImpaired: Bool) {
+        self.init(pid: index, page: 0, language: language, hearingImpaired: hearingImpaired, isWebVtt: true)
+    }
+}
+
 /// O vídeo do canal pelo SPS: o tamanho, a cadência (0 se não disser), o HDR e a descrição do formato (que leva a cor
 /// do VUI: é com ela que a TV muda para HDR).
 public struct VideoDetails: @unchecked Sendable {
@@ -250,6 +260,11 @@ public final class MediaPipeline {
     public func feed(_ data: Data) {
         if let why = AppleMedia.shared.feedStream(demuxer: demuxer, data: data) { unsupported(why) }
     }
+
+    /// É um MPEG-TS, e as faixas que este motor toca (um TS com um som ou uma imagem que só o FFmpeg conhece fica com o resto).
+    public var isTs: Bool { demuxer.isTs }
+    public var hasVideo: Bool { nal != nil || mpeg2 != nil }
+    public var hasAudio: Bool { tracks.contains { $0.kind == .audio } }
 
     /// O fim do stream: o que estava a meio sai.
     public func flush() { demuxer.flush() }

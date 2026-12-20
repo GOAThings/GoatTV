@@ -74,14 +74,6 @@ jobs:
       - name: XcodeGen
         if: steps.want.outputs.run == 'true'
         run: scripts/fetch-xcodegen.sh
-      - uses: actions/cache@v4
-        if: steps.want.outputs.run == 'true'
-        with:
-          path: ${{ matrix.platform == 'tvos' && 'tvos/build/tvvlckit.tar.xz' || 'tvos/build/mobilevlckit.tar.xz' }}
-          key: ${{ matrix.platform == 'tvos' && 'tvvlckit-3.7.4' || 'mobilevlckit-3.7.5' }}
-      - name: VLCKit
-        if: steps.want.outputs.run == 'true'
-        run: ${{ matrix.platform == 'tvos' && 'scripts/fetch-vlckit.sh' || 'scripts/fetch-mobilevlckit.sh' }}
       - name: Project
         if: steps.want.outputs.run == 'true'
         run: |
@@ -120,7 +112,7 @@ jobs:
           if [ -d "$APP/PlugIns/TopShelf.appex" ]; then
             codesign --force --sign - --entitlements TopShelf/TopShelf.entitlements "$APP/PlugIns/TopShelf.appex"
           fi
-          for f in "$APP"/Frameworks/*; do codesign --force --sign - "$f"; done
+          for f in "$APP"/Frameworks/*; do [ -e "$f" ] || continue; codesign --force --sign - "$f"; done
           if [ -f GoatTV/GoatTV.entitlements ] && [ "${{ matrix.platform }}" = tvos ]; then
             codesign --force --sign - --entitlements GoatTV/GoatTV.entitlements "$APP"
           else

@@ -5,21 +5,20 @@ import Observation
 /// "Pausar o direto": pausar, recuar e voltar ao direto em qualquer canal, mesmo sem catch-up no servidor (o
 /// Timeshift do GoatTV Android).
 ///
-/// Streams .ts (o normal no Xtream, e o que o VLC abre): a única ligação ao servidor passa a ser a do
-/// [TimeshiftRecorder], que escreve tudo num anel em disco ([TimeshiftRing], na cache da app); o VLC lê do anel por
-/// um servidor HTTP em 127.0.0.1 ([RingServer]) e nunca abre uma ligação sua — o fornecedor só deixa uma de cada vez.
-/// Em direto o VLC lê logo atrás da escrita; em pausa a escrita continua. Recuar ou avançar é reabrir o VLC noutro
-/// ponto do anel (o TS ao vivo não tem índice para o VLC saltar sozinho); o índice do anel diz onde fica cada instante.
+/// A única ligação ao servidor passa a ser a do [TimeshiftRecorder], que escreve tudo num anel em disco
+/// ([TimeshiftRing], na cache da app); o GoatCore lê do anel por um servidor HTTP em 127.0.0.1 ([RingServer]) e nunca
+/// abre uma ligação sua — o fornecedor só deixa uma de cada vez. Um HLS também: o gravador lê os segmentos seguidos.
+/// Em direto lê-se logo atrás da escrita; em pausa a escrita continua. Recuar ou avançar é reabrir o leitor noutro
+/// ponto do anel (o TS ao vivo não tem índice); o índice do anel diz onde fica cada instante.
 ///
 /// Guarda-se só o programa que se está a ver (pelo guia): ao passar para o seguinte, o anterior sai do anel; ao
 /// mudar de canal ou sair, o anel é apagado. Sem guia, os últimos [noEpgAgeMs].
 ///
-/// HLS no leitor da Apple: cada bocado é um pedido à parte e a lista do servidor já guarda uns segundos ou minutos;
-/// usa-se essa janela do próprio AVPlayer (sem disco), quando tem pelo menos [hlsMinWindowMs]. HLS no VLC, catch-up,
-/// o segundo canal ou a definição desligada: nada disto existe (o leitor abre o stream como sempre).
+/// O que não é TS nem se passa a TS, um RTMP, RTSP ou UDP, o catch-up, o segundo canal ou a definição desligada: nada
+/// disto existe (o leitor abre o stream como sempre).
 ///
-/// Quem faz os saltos é o PlayerEngine (reabre o VLC ou faz seek no AVPlayer); aqui fica o estado ([available],
-/// [behindMs]…), atualizado de meio em meio segundo, e as contas de onde ir.
+/// Quem faz os saltos é o PlayerEngine (reabre o leitor); aqui fica o estado ([available], [behindMs]…), atualizado de
+/// meio em meio segundo, e as contas de onde ir.
 @MainActor
 @Observable
 final class Timeshift {
@@ -54,20 +53,14 @@ final class Timeshift {
     @ObservationIgnored private var baselineMs: Int64 = 0
     @ObservationIgnored private var session: Session?
     @ObservationIgnored private var generation = 0
-    /// HLS no leitor da Apple: o direto e o mais antigo da janela dele, na última atualização (ms do AVPlayer).
-    @ObservationIgnored private(set) var hls = false
-    @ObservationIgnored private var hlsLive: Int64 = 0
-    /// O último fim da janela do HLS que se viu, e quando (ver [updateHls]).
-    @ObservationIgnored private var hlsSeenEnd: Int64?
-    @ObservationIgnored private var hlsSeenAt: Int64 = 0
 
     /// Um canal aberto pelo anel: a ligação do canal (partilhada com uma gravação, ver ChannelFeed) e a porta local por
-    /// onde o VLC a lê.
+    /// onde o leitor a lê.
     private final class Session {
         let id: Int
         let feed: ChannelFeed
         let server: RingServer
-        /// Tempo do vídeo (no anel) onde começou a leitura atual do VLC.
+        /// Tempo do vídeo (no anel) onde começou a leitura atual.
         var startMediaMs: Int64 = 0
 
         init(id: Int, feed: ChannelFeed, server: RingServer) {
@@ -79,7 +72,7 @@ final class Timeshift {
         var ring: TimeshiftRing { feed.ring }
     }
 
-    /// O VLC está a ler do anel (a ligação é do anel).
+    /// O leitor está a ler do anel (a ligação é do anel).
     var usesRing: Bool { session != nil }
     /// A ligação do canal a dar pelo anel (para gravar o que se está a ver).
     var feed: ChannelFeed? { session.flatMap { $0.feed.isClosed ? nil : $0.feed } }
@@ -88,7 +81,7 @@ final class Timeshift {
 
     // MARK: Abrir e fechar
 
-    /// Abre [url] pelo anel e devolve o endereço local para o VLC, ou nil para abrir como sempre (pouco espaço
+    /// Abre [url] pelo anel e devolve o endereço local para o leitor, ou nil para abrir como sempre (pouco espaço
     /// livre, sem porta). [reconnectSeconds]: de quanto em quanto tempo o gravador volta a ligar se a ligação cair.
     /// Se a ligação deste canal já está aberta (uma gravação dele), o leitor lê dela, uns segundos atrás do direto.
     @MainActor
@@ -132,11 +125,6 @@ final class Timeshift {
         return server.url(at: entry.offset)
     }
 
-    /// HLS no leitor da Apple: a janela dele (ver [updateHls]).
-    func openHls() {
-        clear()
-        hls = true
-    }
 
     /// O leitor larga o anel (outro canal, catch-up, app em segundo plano): sem uma gravação a segurá-la, a ligação
     /// fecha e o anel apaga-se.
@@ -146,11 +134,9 @@ final class Timeshift {
             s.feed.release(.player)
         }
         session = nil
-        hls = false
         seeking = false
         following = true
         baselineMs = 0
-        hlsSeenEnd = nil
         unavailable()
     }
 
@@ -162,13 +148,11 @@ final class Timeshift {
         await ChannelFeed.waitClosed()
     }
 
-    /// Um relógio que só anda para a frente (o do vídeo não pode recuar se a hora do aparelho mudar).
-    private static let clock: () -> Int64 = { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
 
     // MARK: Estado
 
-    /// Atualiza o estado com o VLC a ler do anel; chamar de meio em meio segundo. [positionMs]: quanto vídeo o VLC já
-    /// mostrou desde que começou a ler (ver PlayerEngine.ringPlayedMs). [settled]: a dar normalmente (não a abrir nem
+    /// Atualiza o estado com o leitor a ler do anel; chamar de meio em meio segundo. [positionMs]: quanto vídeo já se
+    /// mostrou desde que começou a ler (ver PlayerEngine.ringPosition). [settled]: a dar normalmente (não a abrir nem
     /// a saltar).
     /// [programmeStart]: quando começou o programa do guia que dá a uma hora (ms desde 1970), ou nil sem guia.
     func update(positionMs: Int64?, paused: Bool, settled: Bool, programmeStart: (Int64) -> Int64?) {
@@ -188,23 +172,6 @@ final class Timeshift {
         if !available { available = true }
     }
 
-    /// O mesmo para o HLS no leitor da Apple: [end] e [oldest] são as pontas da janela que se pode ver, [position]
-    /// onde vai (tudo em ms do AVPlayer).
-    func updateHls(end: Int64, oldest: Int64, position: Int64, paused: Bool, settled: Bool) {
-        guard hls else { return }
-        // O fim da janela só anda quando o AVPlayer relê a lista (aos saltos, um bocado de cada vez; em pausa às vezes
-        // nem isso): o direto anda com o tempo real desde a última vez que o fim mudou.
-        let now = Self.clock()
-        if end != hlsSeenEnd {
-            hlsSeenEnd = end
-            hlsSeenAt = now
-        }
-        let live = end + (now - hlsSeenAt)
-        hlsLive = live
-        track(live: live, oldest: oldest, position: position, paused: paused, settled: settled, slack: Self.hlsLiveSlackMs)
-        let ok = live - oldest >= Self.hlsMinWindowMs
-        if available != ok { available = ok }
-    }
 
     private func track(live: Int64, oldest: Int64, position: Int64, paused: Bool, settled: Bool, slack: Int64) {
         let span = max(0, live - oldest)
@@ -240,7 +207,7 @@ final class Timeshift {
         return ring.entry(atOrBefore: ring.liveEdgeMs - baselineMs - behind)
     }
 
-    /// Para voltar ao direto: um pouco antes do fim, para o VLC arrancar logo (e apanhar um keyframe) com o que já
+    /// Para voltar ao direto: um pouco antes do fim, para o leitor arrancar logo (e apanhar um keyframe) com o que já
     /// está no disco.
     func liveEntry() -> TimeshiftRing.Entry? {
         guard let ring = session?.ring else { return nil }
@@ -254,7 +221,7 @@ final class Timeshift {
         return s.ring.entry(atOrBefore: oldest.mediaMs + Self.overrunMarginMs)
     }
 
-    /// O VLC chegou ao fim do que lia. Se foi o fim de uma ligação (havendo outra a seguir) ou o ponto já foi
+    /// O leitor chegou ao fim do que lia. Se foi o fim de uma ligação (havendo outra a seguir) ou o ponto já foi
     /// reescrito, onde continuar (e se continua a acompanhar o direto); nil se a ligação acabou de vez.
     func entryAfterEnd() -> (entry: TimeshiftRing.Entry, live: Bool)? {
         guard let s = session, let ending = s.server.takeEnding() else { return nil }
@@ -269,7 +236,7 @@ final class Timeshift {
         }
     }
 
-    /// O VLC vai ler a partir de [entry]: devolve o endereço local. [live]: é para acompanhar o direto.
+    /// O leitor vai ler a partir de [entry]: devolve o endereço local. [live]: é para acompanhar o direto.
     func prepare(at entry: TimeshiftRing.Entry, live: Bool) -> URL? {
         guard let s = session else { return nil }
         // O fim da leitura anterior já não conta.
@@ -278,22 +245,6 @@ final class Timeshift {
         seeking = true
         following = live
         return s.server.url(at: entry.offset)
-    }
-
-    // MARK: Para onde ir (HLS)
-
-    /// A posição do AVPlayer (ms) [behind] ms atrás do direto, e o salto começa.
-    func hlsPosition(behind: Int64) -> Int64 {
-        seeking = true
-        following = false
-        return hlsLive - baselineMs - behind
-    }
-
-    /// A posição do direto no AVPlayer (com o atraso com que ele próprio o dá), e o salto começa.
-    func hlsLivePosition() -> Int64 {
-        seeking = true
-        following = true
-        return hlsLive - baselineMs
     }
 
     // MARK: Limites (os do Android)
@@ -314,9 +265,6 @@ final class Timeshift {
     static let overrunMarginMs: Int64 = 15_000
     /// Atrás do direto, chegar a menos disto do atraso normal é estar outra vez no direto.
     static let liveSlackMs: Int64 = 3_000
-    static let hlsMinWindowMs: Int64 = 20_000
-    /// No HLS o fim da janela anda aos saltos (um bocado de cada vez, 6–10 s): a folga é maior.
-    static let hlsLiveSlackMs: Int64 = 10_000
     static let previousWaitMs = 3_000
 }
 
@@ -465,6 +413,13 @@ final class TimeshiftRecorder: NSObject, URLSessionDataDelegate, @unchecked Send
                         self.locked { self.status = code }
                     }
                     self.locked { self.hlsReader = nil }
+                    // Um formato que não passa para o TS, ou afinal não é um HLS: o leitor liga-se ele próprio.
+                    if let f = error as? HlsReader.Failure {
+                        switch f {
+                        case .separate, .notPlaylist: self.locked { self.notTsFlag = true }
+                        default: break
+                        }
+                    }
                     self.completed(error)
                 }
             }

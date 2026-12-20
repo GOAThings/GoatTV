@@ -2,7 +2,8 @@ package cc.slokker.itv.media
 
 /**
  * Decifra um MP4 fragmentado com Common Encryption (ISO/IEC 23001-7) quando se tem a chave (ClearKey): os esquemas
- * `cenc` (AES-CTR) e `cbcs` (AES-CBC aos padrões, com IV constante). Trabalha no próprio buffer e o tamanho não muda,
+ * `cenc` e `cens` (AES-CTR, o segundo aos padrões), `cbcs` (AES-CBC aos padrões, com IV constante) e `cbc1` (AES-CBC
+ * seguido). Trabalha no próprio buffer e o tamanho não muda,
  * por isso o resto do motor ([Mp4Demuxer], [TsRemuxer]…) lê um fMP4 normal:
  * - no `moov`, cada `encv`/`enca` volta ao formato original (o do `frma`) e o `sinf` passa a `free`;
  * - em cada `moof`, lê-se onde estão as amostras de cada faixa (`tfhd`/`trun`) e os IV e subsamples (`senc`, o `uuid`
@@ -13,6 +14,9 @@ package cc.slokker.itv.media
  * as chaves ao servidor de licenças). Um objeto por stream: guarda as faixas do último `moov` visto.
  */
 class Cenc(private val keyFor: (String) -> ByteArray?, private val prepare: (Set<String>) -> Unit = {}) {
+    /** O IV das amostras que não trazem nenhum (o da EXT-X-KEY de um HLS com SAMPLE-AES, ver [HlsSampleCipher]). */
+    internal var defaultIv: ByteArray? = null
+
     private class Track(
         val id: Int,
         val scheme: String,
@@ -40,7 +44,7 @@ class Cenc(private val keyFor: (String) -> ByteArray?, private val prepare: (Set
     /** Os KID das faixas cifradas do último `moov` (para pedir as chaves antes da primeira amostra). */
     val kids: Set<String> get() = tracks.values.filter { it.protected }.mapTo(LinkedHashSet()) { it.kid }
 
-    /** Um esquema que não se decifra (`cens`, `cbc1`…), se houver. */
+    /** Um esquema que não se conhece, se houver. */
     var unsupported: String? = null
         private set
 
@@ -98,12 +102,12 @@ class Cenc(private val keyFor: (String) -> ByteArray?, private val prepare: (Set
         trexSize = sizes
         unsupported = null
         for (t in found.values) {
-            if (t.protected && t.scheme != "cenc" && t.scheme != "cbcs") unsupported = "encrypted fMP4 (${t.scheme})"
+            if (t.protected && t.scheme !in SCHEMES) unsupported = "encrypted fMP4 (${t.scheme})"
         }
         val without = found.values.filter { it.protected && keyFor(it.kid) == null }.mapTo(LinkedHashSet()) { it.kid }
         if (without.isNotEmpty()) prepare(without)
         for (t in found.values) {
-            if (t.scheme != "cenc" && t.scheme != "cbcs") continue
+            if (t.scheme !in SCHEMES) continue
             // Só com a chave: sem ela, a entrada fica encv/enca e o demuxer diz porque não toca.
             if (t.protected && aesFor(t) == null) continue
             val f = t.format ?: continue
@@ -281,7 +285,7 @@ class Cenc(private val keyFor: (String) -> ByteArray?, private val prepare: (Set
                 sizes.map { n -> auxEntry(d, p.toInt(), p.toInt() + n, t).also { p += n } }
             }
             t.constantIv != null -> List(samples.size) { AuxInfo(t.constantIv, null, null) }
-            else -> null
+            else -> defaultIv?.let { iv -> List(samples.size) { AuxInfo(iv, null, null) } }
         }
         val info = aux ?: return
         for ((i, sample) in samples.withIndex()) {
@@ -301,7 +305,7 @@ class Cenc(private val keyFor: (String) -> ByteArray?, private val prepare: (Set
         val ivSize = t.ivSize
         for (i in 0 until n) {
             if (p + ivSize > to) break
-            val iv = if (ivSize > 0) d.copyOfRange(p, p + ivSize) else t.constantIv ?: ByteArray(16)
+            val iv = if (ivSize > 0) d.copyOfRange(p, p + ivSize) else t.constantIv ?: defaultIv ?: ByteArray(16)
             p += ivSize
             if (flags and 2 != 0) {
                 if (p + 2 > to) break
@@ -342,6 +346,11 @@ class Cenc(private val keyFor: (String) -> ByteArray?, private val prepare: (Set
         return AuxInfo(iv, clear, enc)
     }
 
+    /** As chaves mudaram: voltam a perguntar-se a [keyFor]. */
+    internal fun forgetKeys() {
+        for (t in tracks.values) t.aes = null
+    }
+
     private fun aesFor(t: Track): Aes? {
         t.aes?.let { return it }
         // Sem a chave, volta a perguntar-se no moof seguinte (pode ter chegado do servidor de licenças).
@@ -375,8 +384,40 @@ class Cenc(private val keyFor: (String) -> ByteArray?, private val prepare: (Set
             }
             return
         }
-        // cenc: um só fluxo CTR pela amostra, só nos bytes cifrados.
+        if (t.scheme == "cbc1") {
+            // cbc1: um só fluxo CBC pela amostra (o IV continua de um subsample para o seguinte), em blocos inteiros.
+            if (clear == null || enc == null) {
+                aes.cbcDecrypt(iv, d, at, size / 16)
+                return
+            }
+            var q = at
+            for (j in clear.indices) {
+                q += clear[j]
+                if (q + enc[j] > at + size) break
+                aes.cbcDecrypt(iv, d, q, enc[j] / 16)
+                q += enc[j]
+            }
+            return
+        }
+        // cenc: um só fluxo CTR pela amostra, só nos bytes cifrados (no cens, só os blocos que o padrão diz).
         val state = Aes.CtrState(iv)
+        if (t.scheme == "cens" && t.cryptBlocks > 0) {
+            var q = at
+            for (j in 0 until (clear?.size ?: 1)) {
+                q += clear?.get(j) ?: 0
+                var left = enc?.get(j) ?: size
+                if (q + left > at + size) break
+                while (left > 0) {
+                    val n = minOf(left, 16 * t.cryptBlocks)
+                    // Um bloco partido no fim fica às claras.
+                    if (n >= 16) aes.ctr(state, d, q, n / 16 * 16)
+                    val step = minOf(left, 16 * (t.cryptBlocks + t.skipBlocks))
+                    q += step
+                    left -= step
+                }
+            }
+            return
+        }
         if (clear == null || enc == null) {
             aes.ctr(state, d, at, size)
             return
@@ -431,6 +472,7 @@ class Cenc(private val keyFor: (String) -> ByteArray?, private val prepare: (Set
 
     companion object {
         private const val PIFF_SENC = "a2394f525a9b4f14a2446c427c648df4"
+        private val SCHEMES = setOf("cenc", "cens", "cbc1", "cbcs")
 
         /** [d] tem um `moov` nas caixas de topo (o segmento de inicialização vem à frente). */
         fun hasMoov(d: ByteArray): Boolean {

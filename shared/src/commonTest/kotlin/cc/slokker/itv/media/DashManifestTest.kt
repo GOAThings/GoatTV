@@ -136,10 +136,25 @@ class DashManifestTest {
     }
 
     @Test
-    fun segmentBaseIsVodAndStaysOut() {
-        // A GoatTV não tem VOD: um ficheiro só com o índice (SegmentBase) não se lê.
+    fun segmentBaseReadsTheIndex() {
+        // Um ficheiro só, com o índice (sidx) à frente: os pedaços são os que ele diz.
         val mpd = """<MPD type="static" mediaPresentationDuration="PT10S"><Period><AdaptationSet contentType="video"><Representation id="v" bandwidth="1"><BaseURL>v.mp4</BaseURL><SegmentBase indexRange="800-855"/></Representation></AdaptationSet></Period></MPD>"""
-        assertEquals("DASH SegmentBase", HlsPlaylist.parseAny(mpd, "https://x/a.mpd#goatdash=v0", 0).unsupported)
+        val p = HlsPlaylist.parseAny(mpd, "https://x/a.mpd#goatdash=v0", 0)
+        assertNull(p.unsupported)
+        val one = p.segments.single()
+        assertEquals(800L, one.index?.offset)
+        assertEquals(56L, one.index?.length)
+        assertEquals(0L, one.map?.offset)
+        assertEquals(800L, one.map?.length)
+        fun u32(v: Int) = byteArrayOf((v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte())
+        val sidx = u32(56) + "sidx".encodeToByteArray() + u32(0) + u32(1) + u32(1000) + u32(0) + u32(0) + u32(2) +
+            u32(5000) + u32(4000) + u32(0) + u32(7000) + u32(6000) + u32(0)
+        val parts = DashIndex.expand(one, sidx)
+        assertEquals(listOf(856L to 5000L, 5856L to 7000L), parts.map { it.range!!.offset to it.range!!.length })
+        assertEquals(listOf(4.0, 6.0), parts.map { it.duration })
+        assertEquals(parts[0].next, parts[1].sequence)
+        // Um índice que não se percebe: o ficheiro de uma vez.
+        assertEquals(listOf(one), DashIndex.expand(one, ByteArray(10)))
     }
 
     @Test

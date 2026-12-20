@@ -631,6 +631,13 @@ class Strings(context: Context) {
         listOf(s(R.string.err_drm_ask), s(R.string.err_stream_format_5)),
     )
 
+    /** Um formato que o GoatTV não toca (WMV…): nenhuma definição o resolve. */
+    val errUnsupportedFormat get() = ErrorInfo(
+        s(R.string.err_cant_play),
+        s(R.string.err_unsupported_format),
+        listOf(s(R.string.err_video_decoder_6), s(R.string.err_stream_format_5)),
+    )
+
     fun errVideoDecoder(codec: String?, software: Boolean) = ErrorInfo(
         s(R.string.err_video_decoder),
         if (software) {

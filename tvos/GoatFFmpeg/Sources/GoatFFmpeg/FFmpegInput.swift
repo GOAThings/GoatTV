@@ -3,10 +3,12 @@ import AetherLibavformat
 import AetherLibavutil
 import CoreMedia
 import Foundation
+import GoatCore
 
 /// Uma faixa de um stream aberto pelo FFmpeg (ver FFmpegInput).
 public final class FFmpegStream: @unchecked Sendable {
-    public enum Kind: Sendable { case video, audio }
+    /// [text]: legendas em texto (SRT, ASS, WebVTT, as do MP4); as em imagens não saem.
+    public enum Kind: Sendable { case video, audio, text }
 
     public let index: Int
     public let kind: Kind
@@ -15,6 +17,8 @@ public final class FFmpegStream: @unchecked Sendable {
     public let language: String?
     public let channels: Int
     public let sampleRate: Int
+    /// Legendas para surdos.
+    public let hearingImpaired: Bool
     /// O H.264 e o HEVC que o hardware pode descodificar (progressivo, com a configuração à parte); nil = pelo FFmpeg.
     public let hardwareFormat: CMVideoFormatDescription?
     let parameters: UnsafeMutablePointer<AVCodecParameters>
@@ -24,7 +28,12 @@ public final class FFmpegStream: @unchecked Sendable {
         parameters = copy
         avcodec_parameters_copy(copy, from)
         index = Int(s.pointee.index)
-        kind = from.pointee.codec_type == AVMEDIA_TYPE_VIDEO ? .video : .audio
+        kind = switch from.pointee.codec_type {
+        case AVMEDIA_TYPE_VIDEO: .video
+        case AVMEDIA_TYPE_SUBTITLE: .text
+        default: .audio
+        }
+        hearingImpaired = s.pointee.disposition & AV_DISPOSITION_HEARING_IMPAIRED != 0
         codec = String(cString: avcodec_get_name(from.pointee.codec_id)).uppercased()
         language = av_dict_get(s.pointee.metadata, "language", nil, 0)
             .flatMap { $0.pointee.value }.map { String(cString: $0).lowercased() }.flatMap { $0 == "und" ? nil : $0 }
@@ -36,6 +45,34 @@ public final class FFmpegStream: @unchecked Sendable {
     deinit {
         var p: UnsafeMutablePointer<AVCodecParameters>? = parameters
         avcodec_parameters_free(&p)
+    }
+
+    /// Os formatos de legendas em texto que [text] lê.
+    static func isText(_ id: AVCodecID) -> Bool {
+        [AV_CODEC_ID_SUBRIP, AV_CODEC_ID_TEXT, AV_CODEC_ID_WEBVTT, AV_CODEC_ID_ASS, AV_CODEC_ID_SSA, AV_CODEC_ID_MOV_TEXT].contains(id)
+    }
+
+    /// O texto de um pacote de uma faixa [Kind.text], sem a formatação.
+    public func text(_ p: FFmpegPacket) -> String {
+        var data = p.data
+        let id = parameters.pointee.codec_id
+        if id == AV_CODEC_ID_MOV_TEXT {
+            // 2 bytes com o tamanho do texto; a formatação vem depois dele.
+            guard data.count >= 2 else { return "" }
+            let b = [UInt8](data.prefix(2))
+            data = Data(data.dropFirst(2).prefix(Int(b[0]) << 8 | Int(b[1])))
+        }
+        var s = String(decoding: data, as: UTF8.self)
+        if id == AV_CODEC_ID_ASS || id == AV_CODEC_ID_SSA {
+            // "ordem,camada,estilo,nome,margens (3),efeito,texto"
+            let parts = s.split(separator: ",", maxSplits: 8, omittingEmptySubsequences: false)
+            s = parts.count == 9 ? String(parts[8]) : s
+            s = s.replacingOccurrences(of: "\\N", with: "\n").replacingOccurrences(of: "\\n", with: "\n").replacingOccurrences(of: "\\h", with: " ")
+        }
+        // As etiquetas do SRT e do WebVTT ("<i>") e as ordens do ASS ("{\an8}").
+        s = s.replacingOccurrences(of: "<[^>]*>|\\{\\\\[^}]*\\}", with: "", options: .regularExpression)
+        for (from, to) in [("&lt;", "<"), ("&gt;", ">"), ("&nbsp;", " "), ("&amp;", "&"), ("\r", ""), ("\0", "")] { s = s.replacingOccurrences(of: from, with: to) }
+        return s.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private static func hardware(_ p: AVCodecParameters) -> CMVideoFormatDescription? {
@@ -58,6 +95,17 @@ public struct FFmpegPacket: Sendable {
     public let pts: Int64
     public let dts: Int64
     public let keyframe: Bool
+    /// 0 = não diz.
+    public let duration: Int64
+
+    public init(stream: Int, data: Data, pts: Int64, dts: Int64, keyframe: Bool, duration: Int64 = 0) {
+        self.stream = stream
+        self.data = data
+        self.pts = pts
+        self.dts = dts
+        self.keyframe = keyframe
+        self.duration = duration
+    }
 
     /// O pacote para o descodificador da Apple.
     public func sample(_ format: CMVideoFormatDescription) -> CMSampleBuffer? {
@@ -84,15 +132,20 @@ public struct FFmpegPacket: Sendable {
     }
 }
 
-/// O caminho geral do GoatCore: os contentores e formatos que o núcleo partilhado não lê (FLV, Matroska, AVI, ASF, Ogg,
-/// um TS com DTS ou VC-1…) separados pelo FFmpeg. A ligação continua a ser da app: os bytes entram por [feed]. O FFmpeg
-/// lê numa thread própria; tudo o que sai chega na [queue].
+/// O caminho geral do GoatCore: os contentores e formatos que o núcleo partilhado não lê (Matroska, MP4 inteiro, AVI, ASF,
+/// Ogg, um TS com DTS ou VC-1…) separados pelo FFmpeg. A ligação continua a ser da app: os bytes entram por [feed], ou,
+/// num ficheiro, leem-se de um [ByteSource] (um MP4 com o índice no fim só assim se abre). O FFmpeg lê numa thread
+/// própria; tudo o que sai chega na [queue].
 public final class FFmpegInput: @unchecked Sendable {
-    /// As faixas de vídeo e de som (uma vez, antes dos pacotes).
+    /// Num ficheiro aberto a meio: o tempo do início dele (90 kHz), antes das faixas.
+    public var onOrigin: ((Int64) -> Void)?
+    /// As faixas de vídeo, de som e de legendas em texto (uma vez, antes dos pacotes).
     public var onStreams: (([FFmpegStream]) -> Void)?
     public var onPacket: ((FFmpegPacket) -> Void)?
     /// O stream acabou (nil), ou porque é que não se abre.
     public var onEnd: ((String?) -> Void)?
+    /// As faixas que interessam: as outras nem se leem (de um TS com DTS, o núcleo partilhado toca a imagem).
+    public var wants: (FFmpegStream.Kind) -> Bool = { _ in true }
     /// true: já há muito à frente, espera-se.
     public var shouldWait: () -> Bool = { false }
 
@@ -103,7 +156,18 @@ public final class FFmpegInput: @unchecked Sendable {
     private var ended = false
     private var stopped = false
 
-    public init(queue: DispatchQueue) { self.queue = queue }
+    /// O ficheiro, quando se pode ler de onde se quiser, e onde se vai nele (só na thread do FFmpeg).
+    private let source: ByteSource?
+    private var position: Int64 = 0
+    private let startMs: Int64
+    private var failure: String?
+
+    /// [source]: lê daqui em vez de esperar pelo [feed], a começar em [startMs].
+    public init(queue: DispatchQueue, source: ByteSource? = nil, startMs: Int64 = 0) {
+        self.queue = queue
+        self.source = source
+        self.startMs = startMs
+    }
 
     public func start() {
         let t = Thread { self.run() }
@@ -136,6 +200,7 @@ public final class FFmpegInput: @unchecked Sendable {
         chunks = []
         lock.broadcast()
         lock.unlock()
+        source?.close()
     }
 
     private var isStopped: Bool {
@@ -150,6 +215,19 @@ public final class FFmpegInput: @unchecked Sendable {
 
     /// Espera pelos bytes seguintes (na thread do FFmpeg).
     private func read(_ target: UnsafeMutablePointer<UInt8>, _ size: Int) -> Int32 {
+        if let source {
+            guard !isStopped else { return Self.eof }
+            do {
+                let data = try source.read(at: position, count: size)
+                guard !data.isEmpty else { return Self.eof }
+                data.copyBytes(to: target, count: data.count)
+                position += Int64(data.count)
+                return Int32(data.count)
+            } catch {
+                failure = "\(error)"
+                return Self.eof
+            }
+        }
         lock.lock()
         defer { lock.unlock() }
         while chunks.isEmpty, !ended, !stopped { lock.wait() }
@@ -164,13 +242,32 @@ public final class FFmpegInput: @unchecked Sendable {
         return Int32(n)
     }
 
+    /// O FFmpeg quer ir para outro ponto do ficheiro ([whence]: do início, daqui, do fim, ou só saber o tamanho).
+    private func seek(_ offset: Int64, _ whence: Int32) -> Int64 {
+        guard let source else { return -1 }
+        // AVSEEK_SIZE; o AVSEEK_FORCE (0x20000) pode vir junto.
+        if whence & 0x10000 != 0 { return source.length }
+        let target: Int64
+        switch whence & 0xFFFF {
+        case SEEK_SET: target = offset
+        case SEEK_CUR: target = position + offset
+        case SEEK_END: target = source.length + offset
+        default: return -1
+        }
+        guard target >= 0 else { return -1 }
+        position = target
+        return target
+    }
+
     private func emit(_ work: @escaping () -> Void) {
         queue.async { if !self.isStopped { work() } }
     }
 
     private func run() {
         let why = demux()
-        emit { self.onEnd?(why) }
+        let network = failure
+        source?.close()
+        emit { self.onEnd?(network ?? why) }
     }
 
     private func demux() -> String? {
@@ -180,7 +277,10 @@ public final class FFmpegInput: @unchecked Sendable {
         var io = avio_alloc_context(buffer.assumingMemoryBound(to: UInt8.self), Int32(Self.bufferSize), 0, opaque, { opaque, target, size in
             guard let opaque, let target else { return -541_478_725 }
             return Unmanaged<FFmpegInput>.fromOpaque(opaque).takeUnretainedValue().read(target, Int(size))
-        }, nil, nil)
+        }, nil, { opaque, offset, whence in
+            guard let opaque else { return -1 }
+            return Unmanaged<FFmpegInput>.fromOpaque(opaque).takeUnretainedValue().seek(offset, whence)
+        })
         guard io != nil else {
             av_free(buffer)
             return "memory"
@@ -190,7 +290,7 @@ public final class FFmpegInput: @unchecked Sendable {
             av_free(io?.pointee.buffer)
             avio_context_free(&io)
         }
-        io?.pointee.seekable = 0
+        io?.pointee.seekable = source == nil ? 0 : AVIO_SEEKABLE_NORMAL
         var context = avformat_alloc_context()
         guard let c = context else { return "memory" }
         c.pointee.pb = io
@@ -208,15 +308,24 @@ public final class FFmpegInput: @unchecked Sendable {
             guard let s = opened.pointee.streams[i], let p = s.pointee.codecpar else { continue }
             let type = p.pointee.codec_type
             // A capa de um ficheiro de som também é uma faixa de vídeo: não conta.
-            guard type == AVMEDIA_TYPE_AUDIO || type == AVMEDIA_TYPE_VIDEO && s.pointee.disposition & AV_DISPOSITION_ATTACHED_PIC == 0,
-                  let stream = FFmpegStream(s) else {
+            guard type == AVMEDIA_TYPE_AUDIO || type == AVMEDIA_TYPE_VIDEO && s.pointee.disposition & AV_DISPOSITION_ATTACHED_PIC == 0
+                    || type == AVMEDIA_TYPE_SUBTITLE && FFmpegStream.isText(p.pointee.codec_id),
+                  let stream = FFmpegStream(s), wants(stream.kind) else {
                 s.pointee.discard = AVDISCARD_ALL
                 continue
             }
             bases[i] = s.pointee.time_base
             list.append(stream)
         }
-        guard !list.isEmpty else { return "no picture or sound" }
+        guard list.contains(where: { $0.kind != .text }) else { return "no picture or sound" }
+        if source != nil, startMs > 0 {
+            // Em microssegundos (AV_TIME_BASE), desde o início do ficheiro.
+            let first = opened.pointee.start_time == Int64.min ? 0 : opened.pointee.start_time
+            if av_seek_frame(opened, -1, first + startMs * 1000, AVSEEK_FLAG_BACKWARD) >= 0 {
+                let origin = first * 9 / 100
+                emit { self.onOrigin?(origin) }
+            }
+        }
         let streams = list
         emit { self.onStreams?(streams) }
 
@@ -236,7 +345,8 @@ public final class FFmpegInput: @unchecked Sendable {
             let at = p.pts != Int64.min ? p.pts : p.dts
             guard let base = bases[Int(p.stream_index)], at != Int64.min, let bytes = p.data, p.size > 0 else { continue }
             let out = FFmpegPacket(stream: Int(p.stream_index), data: Data(bytes: bytes, count: Int(p.size)), pts: av_rescale_q(at, base, ticks),
-                                   dts: av_rescale_q(p.dts != Int64.min ? p.dts : at, base, ticks), keyframe: p.flags & AV_PKT_FLAG_KEY != 0)
+                                   dts: av_rescale_q(p.dts != Int64.min ? p.dts : at, base, ticks), keyframe: p.flags & AV_PKT_FLAG_KEY != 0,
+                                   duration: p.duration > 0 ? av_rescale_q(p.duration, base, ticks) : 0)
             emit { self.onPacket?(out) }
         }
         return nil

@@ -266,6 +266,7 @@
     <string name="err_drm_license">Ο διακομιστής αδειών δεν το ξεκλείδωσε.</string>
     <string name="err_drm_widevine_apple">Χρησιμοποιεί Widevine, που δεν υποστηρίζεται σε Apple TV και iPhone.</string>
     <string name="err_drm_ask">Ζητήστε από τον πάροχό σας λίστα με τα κλειδιά των καναλιών (ClearKey).</string>
+    <string name="err_unsupported_format">Χρησιμοποιεί μορφή βίντεο ή ήχου που το GoatTV δεν μπορεί να αναπαράγει.</string>
     <string name="err_video_decoder">Αυτή η συσκευή δεν μπορεί να αναπαράγει αυτό το βίντεο</string>
     <string name="err_video_decoder_2">Το κανάλι χρησιμοποιεί %1$s, που δεν υποστηρίζει ο αποκωδικοποιητής λογισμικού (π.χ. 4K ή HEVC σε παλιότερη συσκευή).</string>
     <string name="err_video_decoder_3">Το κανάλι χρησιμοποιεί %1$s, που δεν υποστηρίζει ο αποκωδικοποιητής της συσκευής (π.χ. 4K ή HEVC σε παλιότερη συσκευή).</string>
@@ -566,7 +567,7 @@
     <string name="accent_name_6">GoatTV (μπλε)</string>
     <string name="glass_opacity">Αδιαφάνεια γυαλιού</string>
     <string name="glass_style">Γυαλί</string>
-    <string name="glass_frosted">Θαμπό</string>
+    <string name="glass_frosted">Αληθινό</string>
     <string name="glass_clear">Διαφανές</string>
     <string name="manage_groups">Ομάδες</string>
     <string name="manage_groups_sub">Απόκρυψη και αλλαγή σειράς</string>

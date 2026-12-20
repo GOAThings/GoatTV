@@ -115,7 +115,7 @@ public struct AfrSession: @unchecked Sendable {
     }
 }
 
-/// As cadências de vídeo: aproximar uma medida das habituais e medir a do VLC pelas imagens mostradas.
+/// As cadências de vídeo: aproximar uma medida das habituais (as contas são as do núcleo partilhado).
 public enum FrameRate {
     /// As cadências de TV e de cinema (as do núcleo partilhado).
     public static var standard: [Double] { GoatShared.FrameRates.shared.STANDARD.map { $0.doubleValue } }
@@ -123,46 +123,4 @@ public enum FrameRate {
     /// A cadência habitual mais perto de [fps] (até 1 % de diferença); fora disso, [fps] como está (como no Android).
     public static func snap(_ fps: Double) -> Double { GoatShared.FrameRates.shared.snap(fps: fps) }
 
-    /// Uma medida por contagem (imagens num intervalo) não separa 29,97 de 30: entre as duas fica a da TV (29,97,
-    /// 59,94, 23,976), que é o que as emissões usam. Até [tolerance] de diferença; fora disso, nil.
-    public static func snapCounted(_ fps: Double, tolerance: Double = 0.03) -> Double? {
-        let snapped = GoatShared.FrameRates.shared.snapCounted(fps: fps, tolerance: tolerance)
-        return snapped > 0 ? snapped : nil
-    }
-
-    /// Mede a cadência do que o VLC mostra: o número de imagens mostradas (que só cresce) a cada leitura, com o
-    /// relógio. O VLC não dá o tempo de cada imagem (o Android mede pelos tempos de apresentação); aqui conta-se ao
-    /// longo de [windowMs] e aproxima-se das habituais. Um contador que volta atrás (outro canal, reabrir o anel)
-    /// recomeça a medida.
-    public struct Counter: Sendable {
-        private var first: (ms: Int64, frames: Int)?
-        private var last: (ms: Int64, frames: Int)?
-        public let windowMs: Int64
-
-        public init(windowMs: Int64 = 2_500) {
-            self.windowMs = windowMs
-        }
-
-        public mutating func reset() {
-            first = nil
-            last = nil
-        }
-
-        /// Mais uma leitura: [frames] imagens mostradas até [ms]. Devolve a cadência quando já há tempo que chegue.
-        public mutating func add(ms: Int64, frames: Int) -> Double? {
-            if let l = last, frames < l.frames || ms < l.ms { reset() }
-            // Enquanto não aparece a primeira imagem, a contagem ainda não começou.
-            guard frames > 0 else { return nil }
-            if first == nil {
-                first = (ms, frames)
-                last = (ms, frames)
-                return nil
-            }
-            // O contador anda aos saltos: conta-se só entre leituras em que mudou.
-            if frames != last!.frames { last = (ms, frames) }
-            guard let f = first, let l = last, l.ms - f.ms >= windowMs, l.frames > f.frames else { return nil }
-            let fps = Double(l.frames - f.frames) * 1000 / Double(l.ms - f.ms)
-            return snapCounted(fps)
-        }
-    }
 }

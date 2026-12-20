@@ -30,8 +30,7 @@ internal data class PlaybackPolicy(
     val alwaysRetry: Boolean,
     /** Pausar o direto (o anel do [cc.slokker.itv.ui.player.Timeshift]). */
     val timeshift: Boolean,
-    /** Canal que o GoatCore não toca (o formato, RTSP/RTMP, o vídeo): passa para o ExoPlayer (só nesse canal). */
-    val exoFallback: Boolean,
+
     /** O formato que funcionou depois de outro falhar fica na conta (só vale para a lista principal). */
     val learnFormat: Boolean,
     /** Alimenta a medição da ligação (a página Ligação e o aviso de paragens, só na TV). */
@@ -50,7 +49,7 @@ internal data class PlaybackPolicy(
     companion object {
         val TV = PlaybackPolicy(
             maxStartRetries = 3, reconnectFloorMs = 1_000L, alwaysRetry = false, timeshift = true,
-            exoFallback = true, learnFormat = true, diagnostics = true, passthrough = true,
+            learnFormat = true, diagnostics = true, passthrough = true,
             surroundDefault = true, subtitleLanguage = true, failover = true,
         )
 
@@ -58,13 +57,13 @@ internal data class PlaybackPolicy(
         val PHONE = TV.copy(diagnostics = false, surroundDefault = false)
 
         /**
-         * Os canais extra (imagem na imagem, ecrã dividido): sem pausa, sem mudar de motor, PCM, a tentar sempre de 3 em 3 s,
+         * Os canais extra (imagem na imagem, ecrã dividido): sem pausa, PCM, a tentar sempre de 3 em 3 s,
          * e com os failovers do canal (os da reserva só com uma ligação livre na conta dela).
          * O áudio segue a língua preferida (quando é o que se ouve); legendas não há.
          */
         val SECOND = PlaybackPolicy(
             maxStartRetries = Int.MAX_VALUE, reconnectFloorMs = 3_000L, alwaysRetry = true, timeshift = false,
-            exoFallback = false, learnFormat = false, diagnostics = false, passthrough = false,
+            learnFormat = false, diagnostics = false, passthrough = false,
             surroundDefault = false, subtitleLanguage = false, failover = true, picture = false,
         )
     }
@@ -321,10 +320,8 @@ internal data class OpenOptions(
 internal interface StreamEngine {
     /** O player do Media3 (para a imagem, as faixas e as definições); null nos testes. */
     val player: Player?
-    /** É o ExoPlayer (o motor de reserva, e o do DRM do sistema). */
-    val isExo: Boolean
 
-    /** Pode abrir pelo anel da pausa do direto (só o ExoPlayer). */
+    /** Pode abrir pelo anel da pausa do direto. */
     val supportsRing: Boolean
     val idle: Boolean
     val positionMs: Long

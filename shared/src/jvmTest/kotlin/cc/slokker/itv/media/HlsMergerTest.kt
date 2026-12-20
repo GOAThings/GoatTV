@@ -175,6 +175,20 @@ class HlsMergerTest {
         assertEquals("eng", merged.tracks.first { it.codec == Codec.WEBVTT }.language)
     }
 
+    /** Um lado com um som que o GoatCore não lê (DTS) diz-se, para o abrir o FFmpeg; com os que lê, não. */
+    @Test
+    fun sidesTheCoreCannotReadAreReported() {
+        val good = javaClass.getResourceAsStream("/mp4/h264_aac.ts")!!.readBytes()
+        val dts = java.io.File("../tvos/GoatFFmpeg/Tests/GoatFFmpegTests/Fixtures/h264_dts.ts").readBytes()
+        val merger = HlsMerger {}
+        merger.video(good)
+        assertEquals(null, merger.foreign)
+        merger.audio(dts, 0, "eng")
+        assertTrue(merger.foreign.orEmpty().startsWith("audio"), merger.foreign)
+        assertTrue(HlsMerger(audioInVideo = true) {}.apply { video(dts) }.foreign.orEmpty().startsWith("audio"))
+        assertEquals(null, HlsMerger(audioInVideo = true) {}.apply { video(good) }.foreign)
+    }
+
     /** Os blocos ADTS de um PES. */
     private fun adtsFrames(d: ByteArray): Int {
         var n = 0

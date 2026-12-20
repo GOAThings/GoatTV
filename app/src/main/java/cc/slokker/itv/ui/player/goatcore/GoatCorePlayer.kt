@@ -10,6 +10,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
+import androidx.media3.common.MimeTypes
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.media.Afd
 import cc.slokker.itv.media.AudioFrameReader
@@ -21,8 +22,6 @@ import cc.slokker.itv.media.OutputLatency
 import cc.slokker.itv.media.VoiceDownmix
 import cc.slokker.itv.media.Codec
 import cc.slokker.itv.media.Mpeg2Reader
-import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.GoatCoreFfmpegAudio
-import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.GoatCoreFfmpegVideo
 import cc.slokker.itv.media.NalReader
 import cc.slokker.itv.media.TrackKind
 import cc.slokker.itv.media.TsClock
@@ -192,9 +191,68 @@ class GoatCorePlayer(
     }
 
     /** [scan]: como foi captada ([SCAN_PROGRESSIVE], [SCAN_BOTTOM_FIRST]; 0 = entrelaçada, o campo de cima primeiro). */
-    private class VideoUnit(val data: ByteArray, val ptsUs: Long, val keyframe: Boolean, val scan: Int = SCAN_PROGRESSIVE, val afd: Int = Afd.NONE)
+    private class VideoUnit(
+        val data: ByteArray,
+        val ptsUs: Long,
+        val keyframe: Boolean,
+        val scan: Int = SCAN_PROGRESSIVE,
+        val afd: Int = Afd.NONE,
+        /** Só no caminho geral ([MediaFeed]): o formato, e como vem cifrada. */
+        val setup: MediaSetup? = null,
+        val crypto: MediaCodec.CryptoInfo? = null,
+    )
+
     /** Um bloco de som para o descodificador, com o formato da faixa; [MARK] diz "mudou a faixa". */
-    private class AudioUnit(val data: ByteArray, val ptsUs: Long, val format: cc.slokker.itv.media.AudioFormat?)
+    private class AudioUnit(
+        val data: ByteArray,
+        val ptsUs: Long,
+        val format: cc.slokker.itv.media.AudioFormat?,
+        /** Só no caminho geral, em vez do [format]. */
+        val setup: MediaSetup? = null,
+        val crypto: MediaCodec.CryptoInfo? = null,
+    )
+
+    /** O som a tocar, para quem o descodifica: do núcleo partilhado ou do caminho geral. */
+    private class Sound(
+        val mime: String,
+        val rate: Int,
+        val channels: Int,
+        val init: List<ByteArray>,
+        val name: String,
+        /** A codificação para o mandar em bruto (passthrough), se houver. */
+        val encoding: Int?,
+        val aac: Boolean,
+        val setup: MediaSetup? = null,
+        val mediaFormat: () -> MediaFormat,
+    ) {
+        val encrypted: Boolean get() = setup?.encrypted == true
+        val ffmpeg: Boolean get() = !encrypted && (isPcm || SoftDecoders.playsAudio(mime))
+        private val pcm = setup?.format?.pcmEncoding ?: -1
+        private val isPcm: Boolean get() = mime == MimeTypes.AUDIO_RAW && PcmDecoder.supports(pcm)
+
+        fun decoder(): SoundDecoder = if (isPcm) PcmDecoder(rate, channels, pcm) else SoftDecoders.audio(mime, rate, channels, init)
+
+        /** Este bloco é do mesmo som (o descodificador serve)? */
+        fun takes(unit: AudioUnit): Boolean = unit.setup === setup || (unit.setup != null && setup != null && setup.sameSound(unit.setup))
+    }
+
+    private fun soundOf(unit: AudioUnit): Sound? {
+        unit.setup?.let { s ->
+            val f = s.format
+            return Sound(
+                s.mime, f.sampleRate, f.channelCount, f.initializationData, s.mime.substringAfter('/'),
+                encodingOf(MediaFeed.codecOf(s.mime)).takeIf { !s.encrypted }, aac = s.mime == MimeTypes.AUDIO_AAC, setup = s,
+            ) { s.mediaFormat() }
+        }
+        val f = unit.format ?: return null
+        // O MP3 (as rádios) tem descodificador próprio; o MP2 (a TV) é o "audio/mpeg-L2".
+        val mime = (if (f.codec == Codec.MPEG_AUDIO && f.mpegLayer == 3) MediaFormat.MIMETYPE_AUDIO_MPEG else mimeOf(f.codec)) ?: return null
+        val aac = f.codec == Codec.AAC_ADTS || f.codec == Codec.AAC_LATM
+        val config = f.config
+        return Sound(mime, f.sampleRate, f.channels, listOfNotNull(config.takeIf { it.isNotEmpty() }), "${f.codec}", encodingOf(f.codec), aac) {
+            MediaFormat.createAudioFormat(mime, f.sampleRate, f.channels).also { if (aac) it.setByteBuffer("csd-0", java.nio.ByteBuffer.wrap(config)) }
+        }
+    }
 
     /** O que cada faixa de áudio tem dos últimos segundos (para mudar de faixa sem esperar pelo som que vem à frente). */
     private class AudioTrackState(val track: TsTrack) {
@@ -395,7 +453,12 @@ class GoatCorePlayer(
         videoOff = false
     }
 
-    fun open(input: () -> InputStream) {
+    /**
+     * Abre o canal: [input] é o stream que o núcleo partilhado lê (null: logo pelo caminho geral, um canal com o DRM do
+     * sistema). O que ele não souber ler abre-se outra vez por [general], com os mesmos descodificadores, relógio e ecrã.
+     */
+    fun open(input: (() -> InputStream)?, general: GeneralInput? = null) {
+        generalInput = general
         val net = Thread({ readLoop(input) }, "goatcore-net")
         // Prioridade de imagem e de som (como o ExoPlayer): o trabalho da app no arranque não lhes tira a CPU.
         val video = Thread({
@@ -474,7 +537,7 @@ class GoatCorePlayer(
     fun stop() {
         if (running) {
             Log.i(TAG, "stop after ${SystemClock.elapsedRealtime() - openedAt} ms: units=${stats.videoUnits} shown=${stats.framesRendered} " +
-                "late=${stats.framesLate} audio=${stats.audioFrames} jumps=${stats.jumps} concealed=${stats.concealed} decoderErrors=${stats.decoderErrors} " +
+                "late=${stats.framesLate}${synchronized(lateRuns) { lateRuns.joinToString("") { " [${it[0]}-${it[1]}ms x${it[2]}]" } }} audio=${stats.audioFrames} jumps=${stats.jumps} concealed=${stats.concealed} decoderErrors=${stats.decoderErrors} " +
                 "configured=${stats.configured} in=${stats.codecInputs} out=${stats.codecOutputs} formats=${stats.codecFormatChanges} " +
                 "video=${threads.getOrNull(1)?.state}" +
                 nal?.let { " interlaced=${it.interlaced} frames=${it.frames} fieldPairs=${it.fieldPairs} loneFields=${it.loneFields}" }.orEmpty())
@@ -492,38 +555,52 @@ class GoatCorePlayer(
 
     // ---- Rede e núcleo partilhado ------------------------------------------------------------
 
-    private fun readLoop(input: () -> InputStream) {
-        val demuxer = StreamDemuxer(object : TsListener {
-            override fun onTracks(tracks: List<TsTrack>) = tracksChanged(tracks)
-            override fun onSample(track: TsTrack, sample: TsSample) = sample(track, sample)
-        })
-        this.demuxer = demuxer
+    private var generalInput: GeneralInput? = null
+
+    /** O canal a dar vem pelo caminho geral. */
+    val general: Boolean get() = feeding
+
+    /** O canal a dar vai pelo caminho geral (ver [MediaFeed]); as faixas dele, pelo PID. */
+    @Volatile private var feeding = false
+    @Volatile private var mediaFormats: Map<Int, androidx.media3.common.Format> = emptyMap()
+    private var separateTracks = false
+
+    /** O caminho geral também não toca este canal: segue o que o núcleo souber ler dele (a imagem sem o som, ou o contrário). */
+    private var ignoreForeign = false
+
+    private fun readLoop(input: (() -> InputStream)?) {
         try {
-            val out = capture?.let { runCatching { java.io.FileOutputStream(it) }.getOrNull() }
-            var captured = 0L
-            zap("open")
-            // A ligação: a espera pela do canal anterior (o portão), o pedido e os cabeçalhos da resposta.
-            input().also { zap("connected") }.use { stream ->
-                val buf = ByteArray(64 * 1024)
-                while (running) {
-                    val n = stream.read(buf)
-                    if (n < 0) break
-                    if (n > 0) zap("first byte")
-                    stats.bytesRead += n
-                    if (out != null && captured < 12L * 1024 * 1024) {
-                        out.write(buf, 0, n)
-                        captured += n
-                    }
-                    demuxer.feed(buf, 0, n)
-                    mp4Input = demuxer.isMp4
-                    demuxer.unsupported?.let { throw UnsupportedStream(it) }
+            var why: UnsupportedStream? = null
+            if (input != null) {
+                try {
+                    readStream(input)
+                } catch (e: UnsupportedStream) {
+                    // Pedido como HLS sem o ser (tenta-se o outro formato), cifrado sem chave, ou já a dar: não é caso para o geral.
+                    if (generalInput == null || e is NotHlsPlaylist || e.message.orEmpty().startsWith("DRM:") || stats.samples > 0) throw e
+                    why = e
                 }
+                if (why == null) return ended()
+                Log.i(TAG, "general input: ${why.message}")
+                cc.slokker.itv.data.Journal.add("General input: ${why.message}")
+                startOver()
             }
-            out?.close()
-            demuxer.flush()
-            // O fim do ficheiro não é o fim do que se vê: as filas têm até uns 20 s (o fim de uma gravação também).
-            drain()
-            if (running) listener.onEnded()
+            val failure = try {
+                readGeneral(generalInput ?: return)
+                null
+            } catch (e: Exception) {
+                e
+            }
+            if (failure == null) return ended()
+            if (!running) return
+            if (why is ForeignTracks && input != null && stats.framesRendered == 0) {
+                Log.i(TAG, "general input failed (${failure.message}), playing the known tracks only")
+                startOver()
+                ignoreForeign = true
+                LiveSocketDataSource.knownOnly.set(true)
+                readStream(input)
+                return ended()
+            }
+            throw generalFailure(failure, why)
         } catch (e: InterruptedException) {
             // stop()
         } catch (e: UnsupportedStream) {
@@ -533,11 +610,203 @@ class GoatCorePlayer(
         }
     }
 
+    private fun ended() {
+        // O fim do ficheiro não é o fim do que se vê: as filas têm até uns 20 s (o fim de uma gravação também).
+        drain()
+        if (running) listener.onEnded()
+    }
+
+    /** O que correu mal no caminho geral, dito como no outro: formato que não se toca, DRM, ou a rede. */
+    private fun generalFailure(e: Exception, why: UnsupportedStream?): Exception {
+        val causes = generateSequence<Throwable>(e) { it.cause }.take(8).toList()
+        return when {
+            causes.any { it is androidx.media3.exoplayer.drm.DrmSession.DrmSessionException } -> UnsupportedStream("DRM: ${causes.last().message}")
+            e is UnsupportedStream -> e
+            // Conhece-se o contentor e nenhum leitor o abre (o ASF): não é um engano da ligação.
+            why is UnsupportedFormat && e is androidx.media3.exoplayer.source.UnrecognizedInputFormatException ->
+                UnsupportedFormat(why.message.orEmpty())
+            e is androidx.media3.common.ParserException || e is androidx.media3.exoplayer.source.UnrecognizedInputFormatException ->
+                UnsupportedStream(why?.message ?: e.message ?: "unsupported stream")
+            else -> e
+        }
+    }
+
+    /** Larga o que o primeiro leitor viu do canal, para outro o ler do início. */
+    private fun startOver() {
+        feeding = false
+        nal = null
+        mpeg2 = null
+        hevc = false
+        videoKnown = false
+        videoPid = -1
+        audioPid = -1
+        audioTracks.clear()
+        mediaFormats = emptyMap()
+        csd = emptyList()
+        videoInfo = null
+        recentText.clear()
+        demuxer = null
+        videoQueue.clear()
+        videoBytes.set(0)
+        audioQueue.clear()
+        lastQueuedPtsUs = Long.MIN_VALUE
+    }
+
+    // ---- O caminho geral ----
+
+    private fun readGeneral(input: GeneralInput) {
+        feeding = true
+        zap("open") { "general" }
+        MediaFeed(input, object : MediaFeed.Sink {
+            override val alive: Boolean get() = running
+            override val playedUs: Long get() = nowPtsUs()
+            override val audio: Int get() = audioPid
+            override val text: Int get() = textPid
+            override val videoFull: Boolean get() = videoBytes.get() > MAX_VIDEO_BYTES || videoQueue.remainingCapacity() < 2
+            override fun step() = applyRequests()
+            override val audioFull: Boolean get() = audioQueue.remainingCapacity() < 8
+
+            override fun bytes(count: Int) {
+                // De várias threads (uma por ligação): o número é só para mostrar.
+                stats.bytesRead += count
+            }
+
+            override fun tracks(tracks: List<TsTrack>, formats: Map<Int, androidx.media3.common.Format>, separate: Boolean) {
+                mediaFormats = formats
+                separateTracks = separate
+                allTracks = tracks
+                videoPid = tracks.firstOrNull { it.kind == TrackKind.VIDEO }?.pid ?: -1
+                val audios = tracks.filter { it.kind == TrackKind.AUDIO }
+                audioTracks.keys.retainAll(audios.map { it.pid }.toSet())
+                for (t in audios) audioTracks[t.pid] = AudioTrackState(t)
+                if (audioPid !in audioTracks) {
+                    val playable = audios.filter(::playable)
+                    audioPid = (playable.firstOrNull { (formats[it.pid]?.selectionFlags ?: 0) and androidx.media3.common.C.SELECTION_FLAG_DEFAULT != 0 }
+                        ?: playable.firstOrNull() ?: audios.firstOrNull())?.pid ?: -1
+                }
+                zap("tracks") { tracks.joinToString(" ") { formats[it.pid]?.sampleMimeType.orEmpty() } }
+                listener.onTracks(tracks)
+            }
+
+            override fun video(setup: MediaSetup, data: ByteArray, ptsUs: Long, keyframe: Boolean, crypto: MediaCodec.CryptoInfo?) =
+                feedVideo(setup, data, ptsUs, keyframe, crypto)
+
+            override fun audio(pid: Int, setup: MediaSetup, data: ByteArray, ptsUs: Long, crypto: MediaCodec.CryptoInfo?) =
+                feedAudio(pid, AudioUnit(data, ptsUs, null, setup, crypto))
+
+            override fun text(pid: Int, data: ByteArray, ptsUs: Long) {
+                val sample = TsSample(ptsUs * 9 / 100, -1, data, randomAccess = true, discontinuity = false)
+                remember(pid, sample)
+                if (pid == textPid) text(sample)
+            }
+        }).run()
+    }
+
+    private var feedSetup: MediaSetup? = null
+
+    private fun feedVideo(setup: MediaSetup, data: ByteArray, ptsUs: Long, keyframe: Boolean, crypto: MediaCodec.CryptoInfo?) {
+        if (setup !== feedSetup) {
+            feedSetup = setup
+            videoMime = setup.mime
+            hevc = setup.mime == MediaFormat.MIMETYPE_VIDEO_HEVC
+            feedInfo(setup)
+        }
+        stats.samples++
+        val clear = crypto == null
+        if (clear && (hevc || setup.mime == MediaFormat.MIMETYPE_VIDEO_AVC || setup.mime == MediaFormat.MIMETYPE_VIDEO_MPEG2)) {
+            captions(data, ptsUs * 9 / 100, mpeg2 = setup.mime == MediaFormat.MIMETYPE_VIDEO_MPEG2)
+        }
+        stats.videoUnits++
+        queueVideo(VideoUnit(data, ptsUs, keyframe, if (interlacedVideo) 0 else SCAN_PROGRESSIVE, if (clear) afdOf(data) else Afd.NONE, setup, crypto).also(::firstKey))
+    }
+
+    /** O que se sabe do vídeo: o SPS (H.264 e HEVC) e, no resto, o que o contentor diz. */
+    private fun feedInfo(setup: MediaSetup) {
+        val f = setup.format
+        interlacedVideo = false
+        if (hevc || setup.mime == MediaFormat.MIMETYPE_VIDEO_AVC) {
+            spsInfo(f.initializationData.flatMap(::nalsOf))
+            videoInfo?.let { interlacedVideo = it.interlaced }
+            if (videoInfo != null) return
+        }
+        val color = f.colorInfo
+        val ratio = f.pixelWidthHeightRatio.takeIf { it > 0f } ?: 1f
+        val info = VideoInfo(
+            width = f.width.coerceAtLeast(0),
+            height = f.height.coerceAtLeast(0),
+            fps = f.frameRate.coerceAtLeast(0f),
+            bitDepth = color?.lumaBitdepth?.takeIf { it > 0 } ?: if (color != null && androidx.media3.common.ColorInfo.isTransferHdr(color)) 10 else 8,
+            primaries = color?.let { androidx.media3.common.ColorInfo.colorSpaceToIsoColorPrimaries(it.colorSpace) } ?: 2,
+            transfer = color?.let { androidx.media3.common.ColorInfo.colorTransferToIsoTransferCharacteristics(it.colorTransfer) } ?: 2,
+            matrix = 2,
+            fullRange = color?.colorRange == androidx.media3.common.C.COLOR_RANGE_FULL,
+            sarWidth = (ratio * 10_000).toInt(),
+            sarHeight = 10_000,
+        )
+        videoInfo = info
+        listener.onVideoInfo(info)
+    }
+
+    private fun feedAudio(pid: Int, unit: AudioUnit) {
+        val state = audioTracks[pid] ?: return
+        val channels = unit.setup?.format?.channelCount ?: 0
+        if (channels > 0 && decodedChannels.put(pid, channels) != channels) listener.onTracks(allTracks)
+        if (pid == audioPid) stats.samples++
+        keep(state, unit)
+        if (pid == audioPid) audioQueue.put(unit)
+    }
+
+    /** Os últimos segundos de cada faixa ficam guardados (ver [switchAudio]). */
+    private fun keep(state: AudioTrackState, unit: AudioUnit) {
+        state.recent.addLast(unit)
+        while (state.recent.size > 1 && unit.ptsUs - state.recent.first().ptsUs > RECENT_AUDIO_US) state.recent.removeFirst()
+    }
+
+    private fun remember(pid: Int, sample: TsSample) {
+        val recent = recentText.getOrPut(pid) { ArrayDeque() }
+        recent.addLast(sample)
+        if (recent.size > RECENT_TEXT) recent.removeFirst()
+    }
+
+    // ---- O núcleo partilhado ----
+
+    private fun readStream(input: () -> InputStream) {
+        val demuxer = StreamDemuxer(object : TsListener {
+            override fun onTracks(tracks: List<TsTrack>) = tracksChanged(tracks)
+            override fun onSample(track: TsTrack, sample: TsSample) = sample(track, sample)
+        })
+        this.demuxer = demuxer
+        val out = capture?.let { runCatching { java.io.FileOutputStream(it) }.getOrNull() }
+        var captured = 0L
+        zap("open")
+        // A ligação: a espera pela do canal anterior (o portão), o pedido e os cabeçalhos da resposta.
+        input().also { zap("connected") }.use { stream ->
+            val buf = ByteArray(64 * 1024)
+            while (running) {
+                val n = stream.read(buf)
+                if (n < 0) break
+                if (n > 0) zap("first byte")
+                stats.bytesRead += n
+                if (out != null && captured < 12L * 1024 * 1024) {
+                    out.write(buf, 0, n)
+                    captured += n
+                }
+                demuxer.feed(buf, 0, n)
+                mp4Input = demuxer.isMp4
+                demuxer.unsupported?.let { throw UnsupportedFormat(it) }
+            }
+        }
+        out?.close()
+        demuxer.flush()
+        demuxer.unsupported?.let { throw UnsupportedFormat(it) }
+    }
+
     /** Espera que as filas saiam (em pausa, espera); sem sair nada durante [DRAIN_STALL_MS] a dar, desiste. */
     private fun drain() {
         var last = lastOutputAt
         var since = SystemClock.elapsedRealtime()
         while (running && (videoQueue.isNotEmpty() || audioQueue.isNotEmpty())) {
+            applyRequests()
             Thread.sleep(100)
             val now = SystemClock.elapsedRealtime()
             if (paused || lastOutputAt != last) {
@@ -561,19 +830,26 @@ class GoatCorePlayer(
         Log.i(TAG, "tracks " + tracks.joinToString { "${it.codec}${it.language?.let { l -> "/$l" } ?: ""}" })
         listener.onTracks(tracks)
         val video = tracks.firstOrNull { it.kind == TrackKind.VIDEO }
+        // Uma imagem, ou o único som, que o núcleo não separa (DTS, VC-1, MPEG-4, AV1…): o caminho geral lê-os.
+        if (generalInput != null && !ignoreForeign && stats.samples == 0L) {
+            val sound = tracks.any { it.kind == TrackKind.AUDIO && mimeOf(it.codec) != null && playable(it.codec) }
+            if (video == null && tracks.any { it.foreign == TrackKind.VIDEO }) throw ForeignTracks("a video format the shared core does not read")
+            if (!sound && tracks.any { it.foreign == TrackKind.AUDIO }) throw ForeignTracks("an audio format the shared core does not read")
+        }
         if (video != null && video.pid != videoPid) {
             videoPid = video.pid
             when (video.codec) {
                 Codec.H264 -> { nal = NalReader(hevc = false).apply { pairFields = false }; hevc = false; videoMime = MediaFormat.MIMETYPE_VIDEO_AVC }
                 Codec.HEVC -> { nal = NalReader(hevc = true); hevc = true; videoMime = MediaFormat.MIMETYPE_VIDEO_HEVC }
                 // O MPEG-2 (canais SD de cabo e satélite): muitas boxes têm descodificador de hardware para ele.
-                Codec.MPEG2_VIDEO -> if (hasDecoder(MediaFormat.MIMETYPE_VIDEO_MPEG2)) {
+                // Nas que não têm, descodifica o FFmpeg da app (ver [decodeVideo]).
+                Codec.MPEG2_VIDEO -> if (hasDecoder(MediaFormat.MIMETYPE_VIDEO_MPEG2) || SoftDecoders.playsVideo(MediaFormat.MIMETYPE_VIDEO_MPEG2)) {
                     mpeg2 = Mpeg2Reader()
                     videoMime = MediaFormat.MIMETYPE_VIDEO_MPEG2
                 } else {
-                    fail("no video decoder for MPEG-2", unsupported = true)
+                    throw UnsupportedFormat("no video decoder for MPEG-2")
                 }
-                else -> fail("unsupported video ${video.codec}", unsupported = true)
+                else -> throw UnsupportedFormat("unsupported video ${video.codec}")
             }
             videoKnown = video.codec == Codec.H264 || video.codec == Codec.HEVC || mpeg2 != null
         }
@@ -590,6 +866,15 @@ class GoatCorePlayer(
     /** Este som toca aqui: há descodificador, ou vai em bruto para a TV (passthrough). */
     private fun playable(codec: Codec): Boolean = Companion.playable(codec, passthrough)
 
+    /** Este som do canal toca aqui (também o do caminho geral, que o núcleo não conhece)? */
+    fun playable(track: TsTrack): Boolean {
+        val mime = mediaFormats[track.pid]?.sampleMimeType ?: return playable(track.codec)
+        return playsSound(mime) || (track.codec != Codec.UNKNOWN && playable(track.codec))
+    }
+
+    /** O formato da faixa [pid] no caminho geral, ou null. */
+    internal fun mediaFormat(pid: Int): androidx.media3.common.Format? = mediaFormats[pid]
+
     /** Passa a tocar a faixa de áudio [pid] (o menu, ou a língua preferida). */
     fun selectAudio(pid: Int) {
         requestedAudio = pid
@@ -598,11 +883,13 @@ class GoatCorePlayer(
     /** Na thread da rede: a faixa pedida passa a ser a que toca, a começar no som de agora (o que está guardado dela). */
     private fun switchAudio(pid: Int) {
         val state = audioTracks[pid] ?: return
-        if (!playable(state.track.codec)) {
+        if (!playable(state.track)) {
             Log.w(TAG, "no decoder for audio ${state.track.codec}, keeping the current track")
             return
         }
         Log.i(TAG, "audio track -> ${state.track.codec}${state.track.language?.let { "/$it" } ?: ""}")
+        // Faixas à parte (um DASH): a que se larga deixa de chegar, e a nova lê-se a partir de agora (ver MediaFeed).
+        if (feeding && separateTracks) audioTracks.values.forEach { it.recent.clear() }
         audioPid = pid
         val now = nowPtsUs()
         audioQueue.clear()
@@ -610,8 +897,8 @@ class GoatCorePlayer(
         for (u in state.recent) if (now == Long.MIN_VALUE || u.ptsUs >= now - 100_000) audioQueue.put(u)
     }
 
-    private fun sample(track: TsTrack, sample: TsSample) {
-        if (!running) return
+    /** Na thread da rede: as faixas que se pediram entretanto no menu. */
+    private fun applyRequests() {
         val requested = requestedAudio
         if (requested >= 0 && requested != audioPid) {
             requestedAudio = -1
@@ -620,16 +907,18 @@ class GoatCorePlayer(
         val text = requestedText
         if (text != NO_CHANGE) {
             requestedText = NO_CHANGE
+            if (feeding && separateTracks) recentText.clear()
             switchText(text)
         }
+    }
+
+    private fun sample(track: TsTrack, sample: TsSample) {
+        if (!running) return
+        applyRequests()
         if (track.codec == Codec.TELETEXT && track.pid == teletextPages.pid) {
             synchronized(teletextPages) { teletextPages.feed(track.pid, sample.data) }
         }
-        if (track.kind == TrackKind.SUBTITLE) {
-            val recent = recentText.getOrPut(track.pid) { ArrayDeque() }
-            recent.addLast(sample)
-            if (recent.size > RECENT_TEXT) recent.removeFirst()
-        }
+        if (track.kind == TrackKind.SUBTITLE) remember(track.pid, sample)
         if (track.pid == videoPid || track.pid == audioPid) stats.samples++
         when (track.pid) {
             videoPid -> video(sample)
@@ -823,6 +1112,14 @@ class GoatCorePlayer(
     /** Um PES de legendas DVB: data_identifier 0x20 e subtitle_stream_id 0x00, e o resto para o descodificador. */
     private fun text(sample: TsSample) {
         teletext?.let { teletext(it, sample); return }
+        if (feeding) {
+            // O caminho geral: as falas já vêm descodificadas (de qualquer formato), com a duração.
+            val at = sample.pts * 100 / 9
+            runCatching { cueDecoder.decode(at, sample.data, 0, sample.data.size) }.onSuccess { c ->
+                listener.onCues(at, c.cues, c.durationUs)
+            }.onFailure { Log.w(TAG, "subtitles: ${it.message}") }
+            return
+        }
         if (webVtt) {
             val clock = if (videoPid >= 0) videoClock else audioTracks[audioPid]?.clock ?: return
             val pts = clock.map(sample.pts).takeIf { it >= 0 }?.let { it * 100 / 9 } ?: return
@@ -857,6 +1154,8 @@ class GoatCorePlayer(
         listener.onCues(pts, cues, androidx.media3.common.C.TIME_UNSET)
     }
 
+    private val cueDecoder by lazy { androidx.media3.extractor.text.CueDecoder() }
+
     /** Os canais que cada faixa de áudio tem de facto (os blocos descodificados, não o que o PMT diz), por PID. */
     private val decodedChannels = java.util.concurrent.ConcurrentHashMap<Int, Int>()
 
@@ -873,9 +1172,8 @@ class GoatCorePlayer(
         for (frame in frames) {
             val pts = state.clock.unwrap(frame.pts)
             val unit = AudioUnit(frame.data, pts * 100 / 9, reader.format)
-            // Os últimos segundos de cada faixa ficam guardados; a que toca vai também para o descodificador.
-            state.recent.addLast(unit)
-            while (state.recent.size > 1 && unit.ptsUs - state.recent.first().ptsUs > RECENT_AUDIO_US) state.recent.removeFirst()
+            // A que toca vai também para o descodificador.
+            keep(state, unit)
             if (pid == audioPid) {
                 if (audioFormat != reader.format) reader.format?.let { Log.i(TAG, "audio ${it.codec} ${it.sampleRate} Hz ${it.channels} ch") }
                 audioFormat = reader.format
@@ -925,9 +1223,46 @@ class GoatCorePlayer(
         }
     }
 
-    /** Uma volta do descodificador do vídeo: true se parou por [videoOff] (a imagem saiu), false no fim ou numa falha. */
+    /** A imagem-chave já tirada da fila que pediu outro descodificador (o formato mudou a meio): é a primeira do seguinte. */
+    private var carriedVideo: VideoUnit? = null
+
+    /**
+     * O que o descodificador do aparelho já recebeu sem dar nenhuma imagem: se ele recusar o vídeo, o FFmpeg recomeça
+     * daí ([replayVideo]), em vez de esperar pela imagem-chave seguinte (num canal com uma de 10 em 10 s, a imagem
+     * ficava parada esse tempo). null depois da primeira imagem (já não muda de descodificador), ou com demasiadas.
+     */
+    private var triedVideo: ArrayList<VideoUnit>? = null
+
+    /** As imagens já tiradas da fila que o descodificador seguinte ainda vai receber, antes das da fila. */
+    private val replayVideo = java.util.ArrayDeque<VideoUnit>()
+
+    /** A próxima imagem para descodificar: as de [replayVideo] primeiro. [waitMs]: quanto esperar pela fila. */
+    private fun nextVideo(waitMs: Long): VideoUnit? =
+        replayVideo.pollFirst() ?: takenVideo(if (waitMs > 0) videoQueue.poll(waitMs, TimeUnit.MILLISECONDS) else videoQueue.poll())
+
+    /** A imagem [unit] noutra qualidade do mesmo vídeo: com os parâmetros novos à frente, o descodificador reconfigura-se. */
+    private fun reconfigured(unit: VideoUnit): VideoUnit {
+        val sets = unit.setup?.inBand() ?: return unit
+        // Numa imagem cifrada, o que se juntou conta como dados por cifrar.
+        unit.crypto?.let { if (it.numSubSamples > 0) it.numBytesOfClearData[0] += sets.size }
+        return VideoUnit(sets + unit.data, unit.ptsUs, unit.keyframe, unit.scan, unit.afd, unit.setup, unit.crypto)
+    }
+
+    private fun submit(c: MediaCodec, index: Int, data: ByteArray, crypto: MediaCodec.CryptoInfo?, ptsUs: Long, flags: Int) {
+        val b = c.getInputBuffer(index)!!
+        b.clear()
+        b.put(data)
+        if (crypto != null) c.queueSecureInputBuffer(index, 0, crypto, ptsUs, flags) else c.queueInputBuffer(index, 0, data.size, ptsUs, flags)
+    }
+
+    /**
+     * Uma volta do descodificador do vídeo: true se parou por [videoOff] (a imagem saiu) ou porque o formato mudou (ver
+     * [carriedVideo]), false no fim ou numa falha.
+     */
     private fun decodeVideo(): Boolean {
         var codec: MediaCodec? = null
+        var crypto: android.media.MediaCrypto? = null
+        var setup: MediaSetup? = null
         try {
             // A primeira imagem-chave com os parâmetros: é com ela que se configura. Enquanto não chega (o canal apanhado
             // a meio de um GOP: até segundos), o descodificador já se cria, mal o PMT diz o formato (e o do canal anterior
@@ -935,8 +1270,14 @@ class GoatCorePlayer(
             var first: VideoUnit
             var earlyMime: String? = null
             while (true) {
-                if (videoOff) return true
-                val unit = takenVideo(videoQueue.poll(10, TimeUnit.MILLISECONDS))
+                if (videoOff) {
+                    carriedVideo = null
+                    replayVideo.clear()
+                    return true
+                }
+                val carried = carriedVideo
+                carriedVideo = null
+                val unit = carried ?: nextVideo(10)
                 if (unit == null) {
                     if (earlyMime == null && videoKnown) {
                         waitPrevious()
@@ -953,15 +1294,23 @@ class GoatCorePlayer(
             val waitStart = SystemClock.elapsedRealtime()
             waitPrevious()
             zap("previous engine") { "waited ${SystemClock.elapsedRealtime() - waitStart} ms" }
-            val mime = videoMime
+            setup = first.setup
+            val mime = setup?.mime ?: videoMime
+            // Já antes de configurar: recusar logo aí é o mais habitual.
+            triedVideo = if (first.crypto == null) arrayListOf(first) else null
             // Sem descodificador no aparelho para este vídeo, ou o dele não deu imagem: o FFmpeg da app.
-            if (ffmpegVideo || (!hasDecoder(mime) && GoatCoreFfmpegVideo.supports(mime))) {
+            if (setup?.encrypted != true && (ffmpegVideo || (!hasDecoder(mime) && SoftDecoders.playsVideo(mime)))) {
                 codec?.let { runCatching { it.release() } }
                 codec = null
                 return decodeVideoFfmpeg(first, mime)
             }
-            val format = MediaFormat.createVideoFormat(mime, 1920, 1080)
-            if (mime == MediaFormat.MIMETYPE_VIDEO_MPEG2) {
+            val format = setup?.mediaFormat() ?: MediaFormat.createVideoFormat(mime, 1920, 1080)
+            if (setup != null) {
+                // Os parâmetros já vêm no formato; falta o tamanho da entrada (o habitual pode não chegar para uma imagem em 4K).
+                if (!format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
+                    format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, maxOf(setup.format.width * setup.format.height * 3 / 4, 1024 * 1024))
+                }
+            } else if (mime == MediaFormat.MIMETYPE_VIDEO_MPEG2) {
                 format.setByteBuffer("csd-0", java.nio.ByteBuffer.wrap(csd.first()))
             } else if (hevc) {
                 format.setByteBuffer("csd-0", java.nio.ByteBuffer.wrap(csd.fold(ByteArray(0)) { a, b -> a + b }))
@@ -985,34 +1334,63 @@ class GoatCorePlayer(
                 }
             }
             // O criado antes só serve se o formato não mudou entretanto (outro PMT).
-            val c = codec?.takeIf { earlyMime == mime } ?: run {
+            val made = setup
+            val c = codec?.takeIf { earlyMime == mime && made == null } ?: run {
                 codec?.let { runCatching { it.release() } }
                 codec = null
-                decoderFor(mime, softwareVideo).also { zap("decoder") { "${it.name}, created at the keyframe" } }
+                val context = generalInput?.context
+                (if (made != null && context != null) made.createDecoder(context, softwareVideo) else decoderFor(mime, softwareVideo))
+                    .also { zap("decoder") { "${it.name}, created at the keyframe" } }
             }
+            crypto = made?.crypto()
             codec = c
             // A partir daqui o descodificador vai desenhar na superfície: quem a larga ([setVideoOutput]) espera.
             videoParked = false
             if (videoOff) return true
-            deinterlacer = gpuStageFor(c.name)
-            c.configure(format, deinterlacer?.input ?: surface, null, 0)
-            hdrToSdr(c, format)
+            // Um vídeo protegido vai direto ao ecrã (a GPU não o pode ler).
+            deinterlacer = if (crypto == null) gpuStageFor(c.name) else null
+            c.configure(format, deinterlacer?.input ?: surface, crypto, 0)
+            if (crypto == null) hdrToSdr(c, format)
             c.start()
             stats.configured = true
             zap("configured") { "${c.name}${if (deinterlacer != null) " + gpu stage" else ""}" }
             var pending: VideoUnit? = first
             val info = MediaCodec.BufferInfo()
+            // O formato mudou para um que este descodificador não faz: saem as imagens que ainda tem, e abre-se outro.
+            var leavingSince = 0L
+            var lastSent = false
             while (running) {
                 if (videoOff) return true
                 // Entrada: uma unidade por vez, sem bloquear a saída (a espera é a da saída; esperar na fila alocava).
-                val unit = pending ?: takenVideo(videoQueue.poll())
+                var unit = pending ?: if (leavingSince == 0L) nextVideo(0) else null
+                val next = unit?.setup
+                val using = setup
+                if (unit != null && next != null && using != null && next !== using) {
+                    if (using.keepsDecoder(next)) {
+                        setup = next
+                        unit = reconfigured(unit)
+                    } else {
+                        carriedVideo = unit
+                        unit = null
+                        pending = null
+                        leavingSince = SystemClock.elapsedRealtime()
+                    }
+                }
+                if (leavingSince > 0) {
+                    if (!lastSent) {
+                        val i = c.dequeueInputBuffer(5_000)
+                        if (i >= 0) {
+                            c.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            lastSent = true
+                        }
+                    }
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0 || (!paused && SystemClock.elapsedRealtime() - leavingSince > 3_000)) return true
+                }
                 if (unit != null) {
+                    triedVideo?.let { if (it.last() !== unit) it += unit; if (it.size > MAX_TRIED_UNITS) triedVideo = null }
                     val i = c.dequeueInputBuffer(5_000)
                     if (i >= 0) {
-                        val b = c.getInputBuffer(i)!!
-                        b.clear()
-                        b.put(unit.data)
-                        c.queueInputBuffer(i, 0, unit.data.size, unit.ptsUs, if (unit.keyframe) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+                        submit(c, i, unit.data, unit.crypto, unit.ptsUs, if (unit.keyframe) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
                         if (deinterlacer != null) {
                             scans[unit.ptsUs] = unit.scan
                             // Sem saída para estas (descodificador parado, imagens que não sai): não cresce sem fim.
@@ -1029,8 +1407,11 @@ class GoatCorePlayer(
                     }
                 }
                 val o = c.dequeueOutputBuffer(info, 5_000)
-                if (o >= 0) {
+                if (o >= 0 && info.size == 0 && info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
+                    c.releaseOutputBuffer(o, false)
+                } else if (o >= 0) {
                     stats.codecOutputs++
+                    triedVideo = null
                     if (stats.codecOutputs == 1) zap("decoded") { "after ${stats.codecInputs} inputs" }
                     render(c, o, info.presentationTimeUs)
                 } else if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
@@ -1061,9 +1442,12 @@ class GoatCorePlayer(
             if (videoOff && running) return true
             val unsupported = !stats.configured || stats.codecOutputs == 0
             // O descodificador do aparelho não faz este vídeo: o FFmpeg da app talvez sim.
-            if (unsupported && running && !ffmpegVideo && GoatCoreFfmpegVideo.supports(videoMime)) {
+            if (unsupported && running && !ffmpegVideo && setup?.encrypted != true && SoftDecoders.playsVideo(setup?.mime ?: videoMime)) {
                 Log.i(TAG, "video: ${codec?.name ?: "no decoder"} cannot play ${videoMime} (${e.javaClass.simpleName} ${e.message}), ffmpeg instead")
                 ffmpegVideo = true
+                // À frente do que ainda lá estiver (nada, em geral).
+                triedVideo?.asReversed()?.forEach { replayVideo.addFirst(it) }
+                triedVideo = null
                 return true
             }
             fail("video decoder: ${e.javaClass.simpleName} ${e.message}", unsupported = unsupported, cause = e)
@@ -1071,6 +1455,7 @@ class GoatCorePlayer(
         } finally {
             runCatching { codec?.stop() }
             runCatching { codec?.release() }
+            runCatching { crypto?.release() }
             // Depois do descodificador: a superfície do ecrã fica livre para o canal seguinte.
             deinterlacer?.let { d ->
                 Log.i(TAG, "video gpu: ${d.deinterlaced} deinterlaced, ${d.passedThrough} as is")
@@ -1096,11 +1481,13 @@ class GoatCorePlayer(
      * aceitava o descodificador do sistema no canal seguinte), com os mesmos desentrelaçar, ajustes e corte de barras.
      */
     private fun decodeVideoFfmpeg(first: VideoUnit, mime: String): Boolean {
-        ffmpegVideo = true
-        var decoder: GoatCoreFfmpegVideo? = null
+        // Um formato que muda a meio volta a tentar o descodificador do aparelho; neste, não.
+        if (first.setup == null || hasDecoder(mime)) ffmpegVideo = true
+        var decoder: SoftVideo? = null
         try {
             // Os parâmetros como o descodificador do sistema os recebe: SPS e PPS (H.264), VPS+SPS+PPS (HEVC), o cabeçalho (MPEG-2).
             val init = when {
+                first.setup != null -> first.setup.format.initializationData
                 mime == MediaFormat.MIMETYPE_VIDEO_MPEG2 -> listOfNotNull(csd.firstOrNull())
                 hevc -> listOf(csd.fold(ByteArray(0)) { a, b -> a + b })
                 else -> listOf(
@@ -1108,7 +1495,7 @@ class GoatCorePlayer(
                     csd.filter { (it[4].toInt() and 0x1F) == 8 }.fold(ByteArray(0)) { a, b -> a + b },
                 )
             }.filter { it.isNotEmpty() }
-            val d = GoatCoreFfmpegVideo(mime, init)
+            val d = SoftDecoders.video(mime, init, first.setup?.format?.width ?: 0, first.setup?.format?.height ?: 0)
             decoder = d
             videoParked = false
             if (videoOff) return true
@@ -1122,7 +1509,12 @@ class GoatCorePlayer(
             var height = 0
             while (running) {
                 if (videoOff) return true
-                val unit = pending ?: takenVideo(videoQueue.poll(5, TimeUnit.MILLISECONDS))
+                val unit = pending ?: nextVideo(5)
+                if (unit != null && unit.setup !== first.setup) {
+                    // Outro formato (ou outra qualidade): recomeça-se nesta imagem-chave.
+                    carriedVideo = unit
+                    return true
+                }
                 if (unit != null) {
                     if (d.queue(unit.data, unit.ptsUs, unit.keyframe)) {
                         scans[unit.ptsUs] = unit.scan
@@ -1265,6 +1657,8 @@ class GoatCorePlayer(
                 videoPid < 0 -> ""
                 videoMime == MediaFormat.MIMETYPE_VIDEO_HEVC -> "HEVC"
                 videoMime == MediaFormat.MIMETYPE_VIDEO_MPEG2 -> "MPEG2_VIDEO"
+                // Os do caminho geral dizem-se pelo tipo da faixa.
+                videoMime != MediaFormat.MIMETYPE_VIDEO_AVC -> ""
                 else -> "H264"
             },
             video = videoInfo,
@@ -1409,6 +1803,7 @@ class GoatCorePlayer(
         val late = videoNowUs() - ptsUs
         if (late > 50_000 || videoOff) {
             stats.framesLate++
+            if (!videoOff) lateAt(SystemClock.elapsedRealtime() - openedAt)
             drop()
         } else {
             stats.framesRendered++
@@ -1416,6 +1811,19 @@ class GoatCorePlayer(
             lastOutputAt = SystemClock.elapsedRealtime()
             lastShownPtsUs = ptsUs
             if (!firstFrameReported) firstFrame()
+        }
+    }
+
+    /** Quando saltaram as imagens atrasadas (ms desde que se abriu, por grupos seguidos): só a abrir, ou sempre. */
+    private val lateRuns = java.util.Collections.synchronizedList(ArrayList<LongArray>())
+
+    private fun lateAt(ms: Long) {
+        val last = lateRuns.lastOrNull()
+        if (last != null && ms - last[1] < 500) {
+            last[1] = ms
+            last[2]++
+        } else if (lateRuns.size < 20) {
+            lateRuns += longArrayOf(ms, ms, 1)
         }
     }
 
@@ -1743,11 +2151,13 @@ class GoatCorePlayer(
             // Dentro do try: um stop() logo a seguir ao arranque interrompe esta espera (e fechava a app).
             waitPrevious()
             while (running) {
-                // Uma sessão por faixa: muda-se de faixa com uma marca na fila (ver switchAudio).
-                val unit = audioQueue.take()
+                // Uma sessão por faixa: muda-se de faixa com uma marca na fila (ver switchAudio), ou quando o formato muda.
+                val unit = carriedSound ?: audioQueue.take()
+                carriedSound = null
                 if (unit === MARK) continue
-                val f = unit.format ?: continue
-                if (!session(unit, f, first)) return
+                val s = soundOf(unit) ?: continue
+                audioFailed = false
+                if (!session(unit, s, first)) return
                 first = false
             }
         } catch (e: InterruptedException) {
@@ -1760,37 +2170,60 @@ class GoatCorePlayer(
         }
     }
 
+    /** O bloco de som que já é de outro formato: o primeiro da sessão seguinte. */
+    private var carriedSound: AudioUnit? = null
+
+    /** [unit] já não é deste som (mudou a faixa, ou o formato a meio): acaba a sessão. */
+    private fun endsSound(unit: AudioUnit?, s: Sound): Boolean {
+        if (unit == null || (unit !== MARK && s.takes(unit))) return false
+        if (unit !== MARK) carriedSound = unit
+        handOver()
+        return true
+    }
+
     /**
-     * Toca a faixa de [f] a começar em [firstUnit], até à marca de mudar de faixa (true) ou ao fim (false).
-     * [initial]: a primeira faixa do canal (sem descodificador, outro motor talvez o tenha).
+     * Toca a faixa de [s] a começar em [firstUnit], até à marca de mudar de faixa (true) ou ao fim (false).
+     * [initial]: a primeira faixa do canal.
      */
-    private fun session(firstUnit: AudioUnit, f: cc.slokker.itv.media.AudioFormat, initial: Boolean): Boolean {
+    private fun session(firstUnit: AudioUnit, s: Sound, initial: Boolean): Boolean {
         // Em bruto se a saída o aceitar; se a saída direta falhar (null), descodifica-se aqui (ver [PassthroughGuard]).
-        if (passthrough) encodingOf(f.codec)?.takeIf { PassthroughGuard.allowed(it) && directSupported(it, f.sampleRate) }
-            ?.let { enc -> bitstream(firstUnit, f, enc)?.let { return it } }
-        // O MP3 (as rádios) tem descodificador próprio; o MP2 (a TV) é o "audio/mpeg-L2".
-        val mime = (if (f.codec == Codec.MPEG_AUDIO && f.mpegLayer == 3) MediaFormat.MIMETYPE_AUDIO_MPEG else mimeOf(f.codec)) ?: return true
-        // Sem descodificador no aparelho (a SHIELD não tem AC-3), o FFmpeg da app (o mesmo do ExoPlayer).
-        if (!hasDecoder(mime) && GoatCoreFfmpegAudio.supports(mime)) return ffmpegSession(firstUnit, f, mime, initial)
-        val format = MediaFormat.createAudioFormat(mime, f.sampleRate, f.channels)
-        if (f.codec == Codec.AAC_ADTS || f.codec == Codec.AAC_LATM) format.setByteBuffer("csd-0", java.nio.ByteBuffer.wrap(f.config))
+        if (passthrough) s.encoding?.takeIf { PassthroughGuard.allowed(it) && directSupported(it, s.rate) }
+            ?.let { enc -> bitstream(firstUnit, s, enc)?.let { return it } }
+        // Sem descodificador no aparelho (a SHIELD não tem AC-3), ou com um que não faz este som: o FFmpeg da app.
+        if (hasDecoder(s.mime) || !s.ffmpeg) codecSession(firstUnit, s, initial)?.let { return it }
+        if (s.ffmpeg) ffmpegSession(firstUnit, s)?.let { return it }
+        return silence("no audio decoder for ${s.mime}", s)
+    }
+
+    /** Nada neste aparelho toca este som: num canal com imagem, ela segue sem ele (até se mudar de faixa). */
+    private fun silence(why: String, s: Sound): Boolean {
+        audioFailed = true
+        if (videoPid < 0) {
+            fail(why, unsupported = true)
+            return false
+        }
+        Log.w(TAG, "$why, playing without sound")
+        cc.slokker.itv.data.Journal.add("$why, playing without sound")
+        while (running) if (endsSound(audioQueue.take(), s)) return true
+        return false
+    }
+
+    /** [session] com o descodificador do aparelho; null se ele não faz este som (nem um bloco saiu). */
+    private fun codecSession(firstUnit: AudioUnit, s: Sound, initial: Boolean): Boolean? {
+        var crypto: android.media.MediaCrypto? = null
         val c = try {
-            MediaCodec.createDecoderByType(mime)
+            MediaCodec.createDecoderByType(s.mime)
         } catch (e: Exception) {
-            if (initial) {
-                // Sem descodificador para este som no aparelho: outro motor (o ExoPlayer) talvez o tenha.
-                audioFailed = true
-                fail("no audio decoder for $mime", unsupported = true)
-                return false
-            }
-            Log.w(TAG, "no audio decoder for $mime")
-            return true
+            Log.w(TAG, "no audio decoder for ${s.mime}")
+            return null
         }
         var track: AudioTrack? = null
-        var pcmRate = f.sampleRate
-        var pcmChannels = f.channels
+        var pcmRate = s.rate
+        var pcmChannels = s.channels
+        var decoded = false
         try {
-            c.configure(format, null, null, 0)
+            crypto = s.setup?.crypto()
+            c.configure(s.mediaFormat(), null, crypto, 0)
             c.start()
             val info = MediaCodec.BufferInfo()
             var pending: AudioUnit? = firstUnit
@@ -1810,17 +2243,11 @@ class GoatCorePlayer(
                         }
                     }
                 }
-                if (unit === MARK) {
-                    handOver()
-                    return true
-                }
+                if (endsSound(unit, s)) return true
                 if (unit != null) {
                     val i = c.dequeueInputBuffer(5_000)
                     if (i >= 0) {
-                        val b = c.getInputBuffer(i)!!
-                        b.clear()
-                        b.put(unit.data)
-                        c.queueInputBuffer(i, 0, unit.data.size, unit.ptsUs, 0)
+                        submit(c, i, unit.data, unit.crypto, unit.ptsUs, 0)
                         pending = null
                     } else {
                         pending = unit
@@ -1836,10 +2263,11 @@ class GoatCorePlayer(
                     track = newTrack(pcmRate, outChannels(pcmRate, pcmChannels))
                     if (audioBasePtsUs != Long.MIN_VALUE) audioBasePtsUs = Long.MIN_VALUE
                 } else if (o >= 0) {
+                    decoded = true
                     val t = track ?: newTrack(pcmRate, outChannels(pcmRate, pcmChannels)).also { track = it }
                     if (audioBasePtsUs == Long.MIN_VALUE && !startAudioAt(info.presentationTimeUs)) {
                         // Mais antigo do que a imagem que está a dar: salta-se.
-                        catchingUp = initial && stats.audioFrames == 0 && f.codec == Codec.AAC_ADTS
+                        catchingUp = initial && stats.audioFrames == 0 && s.aac
                         c.releaseOutputBuffer(o, false)
                         continue
                     }
@@ -1849,7 +2277,7 @@ class GoatCorePlayer(
                         audioTrack = t
                         t.setVolume(volume)
                         if (!paused) t.play()
-                        zap("audio") { "${f.codec}" }
+                        zap("audio") { s.name }
                     }
                     val buf = c.getOutputBuffer(o)!!
                     val pcm = ByteArray(info.size)
@@ -1867,7 +2295,11 @@ class GoatCorePlayer(
             throw e
         } catch (e: Exception) {
             stats.decoderErrors++
-            fail("audio decoder: ${e.javaClass.simpleName} ${e.message}", unsupported = initial && audioTrack == null, cause = e)
+            if (!decoded && running) {
+                Log.w(TAG, "audio: ${c.runCatching { name }.getOrNull()} cannot play ${s.mime} (${e.javaClass.simpleName} ${e.message})")
+                return null
+            }
+            fail("audio decoder: ${e.javaClass.simpleName} ${e.message}", cause = e)
             return false
         } finally {
             rememberLevel()
@@ -1876,34 +2308,31 @@ class GoatCorePlayer(
             runCatching { track?.release() }
             runCatching { c.stop() }
             runCatching { c.release() }
+            runCatching { crypto?.release() }
         }
     }
 
-    /** Como [session], com o FFmpeg a descodificar. */
-    private fun ffmpegSession(firstUnit: AudioUnit, f: cc.slokker.itv.media.AudioFormat, mime: String, initial: Boolean): Boolean {
+    /** Como [codecSession], com o FFmpeg da app a descodificar (ou sem nada a descodificar, no som sem compressão). */
+    private fun ffmpegSession(firstUnit: AudioUnit, s: Sound): Boolean? {
         val dec = try {
-            GoatCoreFfmpegAudio(mime, f.sampleRate, f.channels, f.config)
+            s.decoder()
         } catch (e: Exception) {
-            if (initial) {
-                audioFailed = true
-                fail("ffmpeg audio: ${e.message}", unsupported = true, cause = e)
-            }
-            return !initial
+            Log.w(TAG, "ffmpeg audio: ${e.message}")
+            return null
         }
-        Log.i(TAG, "audio ffmpeg ${f.codec} ${f.channels} ch")
+        Log.i(TAG, "audio ffmpeg ${s.name} ${s.channels} ch")
         var track: AudioTrack? = null
+        var decoded = false
         try {
             var pending: AudioUnit? = firstUnit
             while (running) {
                 val unit = pending ?: audioQueue.poll(5, TimeUnit.MILLISECONDS)
-                if (unit === MARK) {
-                    handOver()
-                    return true
-                }
+                if (endsSound(unit, s)) return true
                 pending = if (unit != null && !dec.queue(unit.data, unit.ptsUs)) unit else null
                 while (running) {
                     val (pcm, ptsUs) = dec.take() ?: break
                     if (pcm.isEmpty()) continue
+                    decoded = true
                     val t = track ?: newTrack(dec.sampleRate, outChannels(dec.sampleRate, dec.channels)).also { track = it }
                     if (audioTrack !== t) {
                         if (audioBasePtsUs == Long.MIN_VALUE && !startAudioAt(ptsUs)) continue
@@ -1911,7 +2340,7 @@ class GoatCorePlayer(
                         audioTrack = t
                         t.setVolume(volume)
                         if (!paused) t.play()
-                        zap("audio") { "${f.codec} ffmpeg" }
+                        zap("audio") { "${s.name} ffmpeg" }
                     }
                     t.write(pcm, 0, processPcm(pcm, dec.sampleRate, dec.channels))
                     audioClock.sample(t, dec.sampleRate)
@@ -1925,7 +2354,11 @@ class GoatCorePlayer(
             throw e
         } catch (e: Exception) {
             stats.decoderErrors++
-            fail("ffmpeg audio: ${e.javaClass.simpleName} ${e.message}", unsupported = initial && audioTrack == null, cause = e)
+            if (!decoded && running) {
+                Log.w(TAG, "ffmpeg audio: ${e.javaClass.simpleName} ${e.message}")
+                return null
+            }
+            fail("ffmpeg audio: ${e.javaClass.simpleName} ${e.message}", cause = e)
             return false
         } finally {
             rememberLevel()
@@ -2003,7 +2436,7 @@ class GoatCorePlayer(
      * imagem segue pelo relógio do sistema. A escrita não bloqueia: uma saída parada não prende esta thread (e com ela a
      * saída aberta) quando o canal fecha.
      */
-    private fun bitstream(firstUnit: AudioUnit, f: cc.slokker.itv.media.AudioFormat, encoding: Int): Boolean? {
+    private fun bitstream(firstUnit: AudioUnit, f: Sound, encoding: Int): Boolean? {
         var unit: AudioUnit? = firstUnit
         var opens = 0
         while (running) {
@@ -2074,13 +2507,13 @@ class GoatCorePlayer(
     private enum class DirectEnd { MARK, ENDED, DEAD, CHANGED }
 
     /** Abre a saída direta; null (e essa codificação fica a ser descodificada aqui) se não abrir. */
-    private fun openDirect(f: cc.slokker.itv.media.AudioFormat, encoding: Int): AudioTrack? {
+    private fun openDirect(f: Sound, encoding: Int): AudioTrack? {
         val mask = if (f.channels > 2) AudioFormat.CHANNEL_OUT_5POINT1 else AudioFormat.CHANNEL_OUT_STEREO
         PassthroughGuard.opening(encoding)
         val t = try {
             AudioTrack.Builder()
                 .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
-                .setAudioFormat(AudioFormat.Builder().setSampleRate(f.sampleRate).setChannelMask(mask).setEncoding(encoding).build())
+                .setAudioFormat(AudioFormat.Builder().setSampleRate(f.rate).setChannelMask(mask).setEncoding(encoding).build())
                 .setBufferSizeInBytes(64 * 1024)
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
@@ -2092,13 +2525,13 @@ class GoatCorePlayer(
         // Abriu (o que pendurou a SHIELD foi a abertura): a marca sai.
         PassthroughGuard.opened(encoding)
         routeLatency.watch(t)
-        audioRate = f.sampleRate
-        Log.i(TAG, "audio passthrough ${f.codec} ${f.channels} ch")
+        audioRate = f.rate
+        Log.i(TAG, "audio passthrough ${f.name} ${f.channels} ch")
         return t
     }
 
     /** Escreve o som em bruto em [t] até à marca de mudar de faixa, ao fim, ou até a saída morrer ou o HDMI mudar. */
-    private fun playDirect(t: AudioTrack, firstUnit: AudioUnit?, f: cc.slokker.itv.media.AudioFormat, encoding: Int, first: Boolean): DirectEnd {
+    private fun playDirect(t: AudioTrack, firstUnit: AudioUnit?, f: Sound, encoding: Int, first: Boolean): DirectEnd {
         val since = DirectOutput.changes
         var unit = firstUnit
         var started = false
@@ -2116,6 +2549,10 @@ class GoatCorePlayer(
                 unit = null
                 if (u == null) continue
                 if (u === MARK) return DirectEnd.MARK
+                if (!f.takes(u)) {
+                    carriedSound = u
+                    return DirectEnd.MARK
+                }
                 if (!started) {
                     if (!startAudioAt(u.ptsUs)) continue
                     started = true
@@ -2125,7 +2562,7 @@ class GoatCorePlayer(
                     bitstreamTrack = t
                     t.setVolume(volume)
                     if (!paused && speed == 1f) t.play()
-                    if (first) zap("audio") { "${f.codec} passthrough" }
+                    if (first) zap("audio") { "${f.name} passthrough" }
                 }
                 if (speed != 1f) continue
                 pending = java.nio.ByteBuffer.wrap(u.data)
@@ -2154,7 +2591,7 @@ class GoatCorePlayer(
             pending = null
             stuckSince = 0L
             // A latência que a saída declara (o carimbo aqui não serve): a imagem espera por ela (ver [videoOffsetUs]).
-            routeLatency.sample(t, f.sampleRate, -1, direct = true)
+            routeLatency.sample(t, f.rate, -1, direct = true)
             stats.audioFrames++
             if (videoPid < 0 || videoOff) lastOutputAt = SystemClock.elapsedRealtime()
         }
@@ -2197,7 +2634,8 @@ class GoatCorePlayer(
             1 -> AudioFormat.CHANNEL_OUT_MONO
             6 -> AudioFormat.CHANNEL_OUT_5POINT1
             8 -> AudioFormat.CHANNEL_OUT_7POINT1_SURROUND
-            else -> AudioFormat.CHANNEL_OUT_STEREO
+            // 3, 4, 5 e 7 canais: a disposição habitual de cada um.
+            else -> androidx.media3.common.util.Util.getAudioTrackChannelConfig(channels).takeIf { it != AudioFormat.CHANNEL_INVALID } ?: AudioFormat.CHANNEL_OUT_STEREO
         }
         val min = AudioTrack.getMinBufferSize(rate, mask, AudioFormat.ENCODING_PCM_16BIT)
         return AudioTrack.Builder()
@@ -2240,8 +2678,31 @@ class GoatCorePlayer(
         /** Este som toca neste aparelho: descodificador do sistema, o FFmpeg da app, ou em bruto pelo HDMI. */
         fun playable(codec: Codec, passthrough: Boolean): Boolean {
             val mime = mimeOf(codec) ?: return false
-            return hasDecoder(mime) || GoatCoreFfmpegAudio.supports(mime) ||
+            return hasDecoder(mime) || SoftDecoders.playsAudio(mime) ||
                 (passthrough && encodingOf(codec)?.let { PassthroughGuard.allowed(it) && directSupported(it, 48000) } == true)
+        }
+
+        /** O som do tipo [mime] descodifica-se aqui: pelo aparelho, pelo FFmpeg da app, ou já vem sem compressão. */
+        fun playsSound(mime: String): Boolean = mime == MimeTypes.AUDIO_RAW || hasDecoder(mime) || SoftDecoders.playsAudio(mime)
+
+        /** Os NAL de [data] (com códigos de início), sem eles. */
+        internal fun nalsOf(data: ByteArray): List<ByteArray> {
+            val starts = ArrayList<Int>()
+            var i = 0
+            while (i + 2 < data.size) {
+                if (data[i].toInt() == 0 && data[i + 1].toInt() == 0 && data[i + 2].toInt() == 1) {
+                    starts += i + 3
+                    i += 3
+                } else {
+                    i++
+                }
+            }
+            return starts.mapIndexed { n, from ->
+                var to = if (n + 1 < starts.size) starts[n + 1] - 3 else data.size
+                // O zero a mais de um código de início de quatro bytes.
+                while (n + 1 < starts.size && to > from && data[to - 1].toInt() == 0) to--
+                data.copyOfRange(from, to)
+            }
         }
 
         /** A codificação do AudioTrack para mandar [codec] em bruto (passthrough), ou null. */
@@ -2331,6 +2792,9 @@ class GoatCorePlayer(
 
         /** Sem imagem ([videoOff]): até quantas imagens ficam na fila (a fila leva 600 e, cheia, pára a rede). */
         private const val VIDEO_PARKED_UNITS = 400
+
+        /** Quantas imagens se guardam à espera da primeira do descodificador do aparelho ([triedVideo]). */
+        private const val MAX_TRIED_UNITS = 64
 
         /** A marca na fila do som: mudou a faixa. */
         private val MARK = AudioUnit(ByteArray(0), -1, null)

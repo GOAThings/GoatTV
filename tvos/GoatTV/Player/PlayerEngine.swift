@@ -4,20 +4,13 @@ import CoreMedia
 import Foundation
 import GoatCore
 import Observation
-#if os(tvOS)
-import TVVLCKit
-#else
-import MobileVLCKit
-#endif
 import UIKit
 
-/// O leitor de vídeo, com dois motores:
-/// - o da Apple (AVPlayer) para HLS: descodificação por hardware, HDR10, Dolby Vision, HLG e Dolby Atmos;
-/// - o VLC para o resto (`.ts`, MPEG-2, áudio MP2/DTS…), que é o que muitas listas IPTV dão.
-/// Tenta as formas de abrir o canal por ordem (ts ⇄ m3u8; num HLS, primeiro o da Apple e depois o VLC) e, se a
-/// stream cair, volta a ligar ao fim de uns segundos. Com "Igualar a frame rate", a TV muda para a cadência e o
-/// HDR do canal (Definições do Apple TV → Vídeo e áudio → Igualar conteúdo).
-/// Em direto, com "Pausar o direto", um .ts é gravado num anel em disco e o VLC lê-o de lá (ver Timeshift).
+/// O leitor de vídeo. O motor é um só, o GoatCore (ver GoatCorePlayback): toca tudo o que a app abre, sem nenhum outro
+/// de reserva (como no Android). Tenta as formas de abrir o canal por ordem (ts ⇄ m3u8) e, se a stream cair, volta a
+/// ligar ao fim de uns segundos. Com "Igualar a frame rate", a TV muda para a cadência e o HDR do canal (Definições do
+/// Apple TV → Vídeo e áudio → Igualar conteúdo).
+/// Em direto, com "Pausar o direto", o canal é gravado num anel em disco e o GoatCore lê-o de lá (ver Timeshift).
 @MainActor
 @Observable
 final class PlayerEngine: NSObject {
@@ -29,26 +22,15 @@ final class PlayerEngine: NSObject {
         case failed
     }
 
-    enum Backend: Equatable {
-        case vlc
-        case apple
-        /// O motor próprio (experimental, ver GoatCorePlayback).
-        case goatcore
-    }
 
     private(set) var state: State = .idle
     private(set) var paused = false
-    /// A última imagem do canal está parada no ecrã, à espera que volte a dar.
-    private(set) var frozen = false
-    /// O vídeo já tem imagem. No VLC, o som e o tempo chegam primeiro: a imagem espera pela primeira imagem completa.
+    /// O vídeo já tem imagem.
     private(set) var hasPicture = false
     /// O formato da forma que está a dar ("ts" ou "m3u8").
     private(set) var format: String?
-    /// O stream é só de som (uma rádio, ver RadioRules), pelas faixas do GoatCore; nil enquanto não se sabe (ou noutro
-    /// motor).
+    /// O stream é só de som (uma rádio, ver RadioRules), pelas faixas do GoatCore; nil enquanto não se sabe.
     private(set) var streamAudioOnly: Bool?
-    /// O motor que está a dar.
-    private(set) var backend: Backend = .vlc
     /// Já esteve a dar neste canal (então uma falha é a stream que caiu: volta a ligar sempre).
     private(set) var wasPlaying = false
     /// Tentativas falhadas de abrir o canal (no máximo [maxStartRetries], como no Android).
@@ -63,10 +45,17 @@ final class PlayerEngine: NSObject {
     /// Quando é a próxima tentativa de voltar a ligar (nil = a tentar agora) e quanto se espera por ela.
     private(set) var nextTryAt: Date?
     private(set) var retryDelay: TimeInterval = 0
-    /// O código HTTP da última falha, quando se sabe (leitor da Apple).
+    /// O código HTTP da última falha, quando se sabe.
     private(set) var lastHTTPStatus: Int?
     /// O GoatCore não decifrou o canal (DRM sem a chave, Widevine…): a mensagem dele, para o cartão do erro.
     private(set) var drmFailure: String?
+    /// A última tentativa respondeu, mas o GoatCore não tocou o que veio: a mensagem dele, para o cartão do erro.
+    private(set) var formatFailure: String?
+    /// Sabe-se que formato é, e nem o FFmpeg tem descodificador para ele: tentar outra vez dava o mesmo.
+    var formatUnsupported: Bool {
+        guard let formatFailure else { return false }
+        return formatFailure.hasPrefix("unsupported video ") && !formatFailure.hasSuffix("(filter)")
+    }
 
     /// Não abriu (ou caiu): quem usa o leitor explica o erro.
     @ObservationIgnored var onFailed: (() -> Void)?
@@ -77,6 +66,10 @@ final class PlayerEngine: NSObject {
     @ObservationIgnored var onFormatWorked: ((String) -> Void)?
     /// Começou a dar (ou voltou a dar depois de cair).
     @ObservationIgnored var onPlaying: (() -> Void)?
+    /// Confirmou-se que o direto da lista principal recuperou depois de voltar a ligar (ver [recovery]).
+    @ObservationIgnored var onRecovered: (() -> Void)?
+    /// Voltou a ligar e ainda não se confirmou que a imagem e o som andam juntos.
+    var recoveryPending: Bool { recovery.pending }
     /// O direto da lista principal não abriu depois das tentativas de sempre (os formatos, e os pedidos de cada um):
     /// devolve true se quem usa o leitor vai procurar o canal na lista de reserva (e chama depois [playBackup] ou
     /// [backupUnavailable]); false mostra o erro como sempre. Recebe o código HTTP da recusa, quando se sabe.
@@ -129,18 +122,13 @@ final class PlayerEngine: NSObject {
     @ObservationIgnored var reconnectSeconds = 5
     /// Buffer de rede em ms.
     @ObservationIgnored var cachingMs = 1500
-    /// O buffer automático (Prefs.Buffer.auto): no GoatCore, no direto (ver AdaptiveBuffer); os outros motores ficam
-    /// com o [cachingMs] do normal.
+    /// O buffer automático (Prefs.Buffer.auto), no direto (ver AdaptiveBuffer).
     @ObservationIgnored var adaptiveBuffer = false
-    /// Dolby/DTS seguem tal como vêm para o recetor ou a TV (no VLC; o da Apple trata disso sozinho).
+    /// Dolby/DTS seguem tal como vêm para o recetor ou a TV.
     @ObservationIgnored var passthrough = true
-    /// "exo" (o normal: o da Apple nos HLS, o VLC no resto) ou "vlc" (sempre o VLC). As mesmas chaves do Android.
-    @ObservationIgnored var engine = "exo"
-    /// Descodificar em software no VLC (para streams que o hardware não abre bem).
-    @ObservationIgnored var softwareDecoder = false
-    /// Desentrelaçar no VLC: "yadif2x" (50/60 imagens por segundo, mais suave), "yadif" ou "off".
+    /// Desentrelaçar: "yadif2x" (50/60 imagens por segundo, mais suave), "yadif" ou "off".
     @ObservationIgnored var deinterlace = "yadif2x"
-    /// O atraso do som (Prefs.audioDelayMs), no GoatCore e no VLC.
+    /// O atraso do som (Prefs.audioDelayMs).
     @ObservationIgnored var audioDelayMs = 0
     /// Vozes mais claras (Prefs.audioVoices), no GoatCore (ver AudioLeveling).
     @ObservationIgnored var audioVoices = false
@@ -163,29 +151,17 @@ final class PlayerEngine: NSObject {
     @ObservationIgnored var soundOnly = false {
         didSet { if soundOnly != oldValue { goatCorePlayback?.videoOff = soundOnly } }
     }
-    /// O motor a dar continua só com o som sem a imagem (só o GoatCore o faz).
-    var canPlaySoundOnly: Bool { backend == .goatcore }
-
-    /// A imagem que está no ecrã, sem nada da app por cima ("Guardar imagem", só no iPhone). nil se não houver, ou
-    /// noutro motor que não o GoatCore (o leitor da Apple e o VLC, a reserva automática). A resposta vem noutra thread.
+    /// A imagem que está no ecrã, sem nada da app por cima ("Guardar imagem", só no iPhone). nil se não houver. A
+    /// resposta vem noutra thread.
     func snapshot(_ completion: @escaping @Sendable (CGImage?) -> Void) {
-        guard backend == .goatcore, let goatCorePlayback else { return completion(nil) }
+        guard let goatCorePlayback else { return completion(nil) }
         goatCorePlayback.snapshot(completion)
     }
     /// A velocidade no catch-up e atrás do direto (1; 1,25; 1,5; 2): volta a 1 noutro canal e ao chegar ao direto.
     var speed: Float = 1 {
         didSet {
             guard speed != oldValue else { return }
-            // O relógio do anel conta o que já deu à velocidade antiga.
-            if let since = ringPlayingSince {
-                let now = Self.uptimeMs()
-                ringPlayedMs += Int64(Double(now - since) * Double(oldValue))
-                ringPlayingSince = now
-            }
-            vlc.rate = speed
             goatCorePlayback?.rate = speed
-            avPlayer.defaultRate = speed
-            if avPlayer.rate != 0 { avPlayer.rate = speed }
         }
     }
     /// Quando a TV muda de frame rate (e de HDR) para a do canal (`afr_mode`): desligado, só no primeiro canal ou em
@@ -245,15 +221,13 @@ final class PlayerEngine: NSObject {
     /// Só o leitor principal muda o modo da TV (o segundo canal não).
     @ObservationIgnored var controlsDisplay = true
     /// A qualidade do HLS a dar no leitor principal (ver HlsQualityControl): o menu "Qualidade" (só com mais de uma) e a
-    /// informação do stream. nil num TS, noutro motor ou no segundo canal.
+    /// informação do stream. nil num TS ou no segundo canal.
     private(set) var hlsQuality: HlsQualityControl.Now?
     @ObservationIgnored private var hlsQualityObserver: NSObjectProtocol?
     /// Mantém a última imagem do canal anterior até o novo começar.
     @ObservationIgnored var freezeFrame = true
     /// O tempo do leitor já é o do stream novo. Antes disso, é o do anterior.
     @ObservationIgnored private(set) var positionValid = false
-    @ObservationIgnored private var savingSnapshot = false
-    @ObservationIgnored private var movingSince: Date?
     /// O direto a dar mas com a posição parada (ver [watchProgress]).
     @ObservationIgnored private var stallTask: Task<Void, Never>?
     /// As vezes que o direto deste canal ficou preso (à segunda em pouco tempo, vai-se aos failovers).
@@ -261,6 +235,9 @@ final class PlayerEngine: NSObject {
     /// O canal "congelado" com a ligação a dar (ver [watchFreeze]) e as vezes que congelou (à segunda em pouco tempo,
     /// como as paragens, vai-se aos failovers).
     @ObservationIgnored private let freezeWatch = FreezeWatch()
+    @ObservationIgnored private var recovery = RecoveryCheck()
+    /// A procurar um failover com o canal ainda a dar (só voltou a imagem, ou só o som): sem nenhum, fica como está.
+    @ObservationIgnored private var searchingWhilePlaying = false
     @ObservationIgnored private let freezes = StallCounter()
     @ObservationIgnored private var freezeTask: Task<Void, Never>?
     /// Quando a ligação do canal caiu (uptime, ms), no último minuto (ver [dropped]).
@@ -280,7 +257,7 @@ final class PlayerEngine: NSObject {
 
     // MARK: Pausar o direto
 
-    /// O anel do canal a dar (ou a janela do HLS): pausar, recuar e voltar ao direto (ver Timeshift).
+    /// O anel do canal a dar: pausar, recuar e voltar ao direto (ver Timeshift).
     let timeshift = Timeshift()
     /// A pausa do direto vale para este leitor: o principal, com a definição ligada (o segundo canal não).
     @ObservationIgnored var timeshiftEnabled = false
@@ -292,12 +269,6 @@ final class PlayerEngine: NSObject {
     /// Onde começar dentro do vídeo pedido (ms; 0 = no início).
     @ObservationIgnored private var openStartMs: Int64 = 0
     @ObservationIgnored private var timeshiftTicker: Task<Void, Never>?
-    /// Quanto vídeo o VLC já mostrou desde que começou a ler o anel (ms), contado no relógio enquanto está a dar com
-    /// imagem: o tempo do próprio VLC segue o PCR do emissor, que pode saltar (codificador reiniciado, canais feitos de
-    /// ficheiros em ciclo), e vai à frente do que se vê quando lê do disco mais depressa do que em direto.
-    @ObservationIgnored private var ringPlayedMs: Int64 = 0
-    /// Desde quando (relógio do sistema, ms) está a dar sem parar; nil em pausa, a carregar ou ainda sem imagem.
-    @ObservationIgnored private var ringPlayingSince: Int64?
     /// À espera de que a ligação do gravador anterior feche, antes de o leitor abrir a sua.
     @ObservationIgnored private var openTask: Task<Void, Never>?
 
@@ -310,20 +281,7 @@ final class PlayerEngine: NSObject {
         return v
     }()
 
-    private let vlcView = UIView()
-    private let appleView = AppleVideoView()
-    /// A imagem congelada do canal anterior (por cima do vídeo, até o novo começar).
-    private let freezeView: UIImageView = {
-        let v = UIImageView()
-        v.contentMode = .scaleAspectFit
-        v.backgroundColor = .clear
-        v.isHidden = true
-        return v
-    }()
-    @ObservationIgnored private var videoOutput: AVPlayerItemVideoOutput?
     @ObservationIgnored private var pendingStart: Task<Void, Never>?
-    private let vlc = VLCMediaPlayer()
-    private let avPlayer = AVPlayer()
     /// O motor GoatCore, só criado na primeira vez que é preciso.
     @ObservationIgnored private var goatCorePlayback: GoatCorePlayback?
     private var goatCore: GoatCorePlayback {
@@ -332,7 +290,7 @@ final class PlayerEngine: NSObject {
         g.view.frame = view.bounds
         g.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         g.view.isHidden = true
-        view.insertSubview(g.view, belowSubview: freezeView)
+        view.insertSubview(g.view, at: 0)
         g.onEvent = { [weak self] event in self?.goatCoreEvent(event) }
         g.onTracks = { [weak self] in self?.goatCoreTracks() }
         g.onPipEnded = { [weak self] in self?.onPipEnded?() }
@@ -349,17 +307,9 @@ final class PlayerEngine: NSObject {
     @ObservationIgnored private var muted = false
     /// As escolhas à mão já repostas nesta abertura.
     @ObservationIgnored private var manualApplied: Set<TrackChoice.Kind> = []
-    @ObservationIgnored private var observers: [NSKeyValueObservation] = []
-    @ObservationIgnored private var notifications: [NSObjectProtocol] = []
 
-    private struct Attempt {
-        let candidate: StreamCandidate
-        let backend: Backend
-        /// A posição da forma na lista pedida (0 = o formato preferido).
-        let candidateIndex: Int
-    }
-
-    @ObservationIgnored private var attempts: [Attempt] = []
+    /// As formas de abrir o canal, por ordem (a primeira é o formato preferido).
+    @ObservationIgnored private var attempts: [StreamCandidate] = []
 
     /// Qual das [attempts] se está a abrir e se se chegou lá por uma recusa (então o formato não se aprende).
     @ObservationIgnored private var fallback = FormatFallback()
@@ -372,20 +322,6 @@ final class PlayerEngine: NSObject {
 
     override init() {
         super.init()
-        for v in [vlcView, appleView] {
-            v.frame = view.bounds
-            v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            v.backgroundColor = .black
-            view.addSubview(v)
-        }
-        freezeView.frame = view.bounds
-        freezeView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(freezeView)
-        appleView.isHidden = true
-        appleView.playerLayer.player = avPlayer
-        avPlayer.allowsExternalPlayback = false
-        vlc.delegate = self
-        vlc.drawable = vlcView
         hlsQualityObserver = NotificationCenter.default.addObserver(forName: HlsQualityControl.changed, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
@@ -414,28 +350,6 @@ final class PlayerEngine: NSObject {
 
     /// Stalker: cada tentativa pede um link novo ao portal (os antigos caducam).
     @ObservationIgnored private var linkResolver: (() async -> [StreamCandidate]?)?
-
-    private func makeAttempts(_ candidates: [StreamCandidate]) -> [Attempt] {
-        // GoatCore: abre tudo no motor próprio (o HLS também, como no Android) e, se não der (um formato que ainda não
-        // toca: MPEG-2, SAMPLE-AES…), o HLS no da Apple e o resto no VLC.
-        if engine == "goatcore" {
-            return candidates.enumerated().flatMap { i, c -> [Attempt] in
-                // Um canal com DRM (ou DASH): só o GoatCore o decifra e lê; o da Apple e o VLC não.
-                StreamHeaders.hasDrm(for: c.url) || c.format == StreamFormat.dash
-                    ? [Attempt(candidate: c, backend: .goatcore, candidateIndex: i)]
-                    : c.isHLS
-                    ? [Attempt(candidate: c, backend: .goatcore, candidateIndex: i), Attempt(candidate: c, backend: .apple, candidateIndex: i)]
-                    : [Attempt(candidate: c, backend: .goatcore, candidateIndex: i), Attempt(candidate: c, backend: .vlc, candidateIndex: i)]
-            }
-        }
-        // Normal: o HLS no da Apple (e depois no VLC), o resto no VLC.
-        return candidates.enumerated().flatMap { i, c -> [Attempt] in
-            if engine != "vlc" && c.isHLS {
-                return [Attempt(candidate: c, backend: .apple, candidateIndex: i), Attempt(candidate: c, backend: .vlc, candidateIndex: i)]
-            }
-            return [Attempt(candidate: c, backend: .vlc, candidateIndex: i)]
-        }
-    }
 
     /// O que está a dar, como vai para o diário do player ("\"CMTV HD\" (other version)"): quem abre põe-no. Vazio nos
     /// leitores sem diário (os quadros da vista múltipla).
@@ -470,6 +384,9 @@ final class PlayerEngine: NSObject {
         failedCounted.removeAll()
         mainRetried = false
         openedSource = live ? sourceKey : nil
+        recovery.cancel()
+        searchingWhilePlaying = false
+        freezeWatch.reset()
         openedKey = channelKey
         openedLive = live
         openedCandidates = candidates
@@ -493,14 +410,12 @@ final class PlayerEngine: NSObject {
         retry?.cancel()
         pendingStart?.cancel()
         positionValid = false
-        savingSnapshot = false
         let wasShowing = state == .playing
-        // Cada um vai numa opção do VLC ou num cabeçalho: só texto, sem nada que a possa partir em duas.
+        // Cada um vai num cabeçalho: só texto, sem nada que o possa partir em dois.
         let agent = userAgent.map(SafeInput.stripControl) ?? ""
         self.userAgent = agent.isEmpty ? iptvUserAgent : agent
         self.referrer = referrer.map(SafeInput.stripControl)
-        // Num HLS, primeiro o leitor da Apple e, se não abrir, o VLC com o mesmo endereço.
-        attempts = makeAttempts(candidates)
+        attempts = candidates
         fallback.restart()
         paused = false
         wasPlaying = false
@@ -530,39 +445,8 @@ final class PlayerEngine: NSObject {
             return
         }
         // A última imagem fica por cima até o canal novo começar.
-        switch backend {
-        case .apple:
-            showFreeze(appleSnapshot())
-            begin(after: pause)
-        case .vlc:
-            // Sem saída de vídeo (ainda a abrir, ou só som), o VLC lança uma exceção em vez de gravar a imagem.
-            guard vlc.hasVideoOut else {
-                begin(after: pause)
-                return
-            }
-            // O VLC grava a imagem num ficheiro; espera-se um instante antes de parar o canal antigo.
-            let path = NSTemporaryDirectory() + "goattv-freeze.png"
-            try? FileManager.default.removeItem(atPath: path)
-            vlc.saveVideoSnapshot(at: path, withWidth: 1280, andHeight: 720)
-            savingSnapshot = true
-            pendingStart = Task { [weak self] in
-                // A gravação demora: sem a imagem pronta, o ecrã ficava preto enquanto o canal novo abre.
-                var image: UIImage?
-                for _ in 0..<15 {
-                    try? await Task.sleep(for: .milliseconds(40))
-                    guard !Task.isCancelled else { return }
-                    image = UIImage(contentsOfFile: path)
-                    if image != nil { break }
-                }
-                guard let self else { return }
-                self.savingSnapshot = false
-                self.showFreeze(image)
-                self.begin(after: pause)
-            }
-        case .goatcore:
-            showFreezeView(goatCorePlayback?.view.snapshotView(afterScreenUpdates: false))
-            begin(after: pause)
-        }
+        showFreeze(goatCorePlayback?.view.snapshotView(afterScreenUpdates: false))
+        begin(after: pause)
     }
 
     /// Abre o pedido já, ou (a passar canais) depois de [pause] ms, com o canal anterior parado e a ligação largada.
@@ -614,38 +498,21 @@ final class PlayerEngine: NSObject {
         start()
     }
 
-    private func showFreeze(_ image: UIImage?) {
-        freezeView.image = image
-        freezeView.isHidden = image == nil
-        frozen = image != nil
-        if let image { view.bringSubviewToFront(freezeView); _ = image }
-    }
-
-    /// A última imagem do GoatCore: uma cópia do ecrã (não há ficheiro nem imagem a pedir ao motor).
+    /// A última imagem: uma cópia do ecrã (não há ficheiro nem imagem a pedir ao motor).
     @ObservationIgnored private var freezeCopy: UIView?
 
-    private func showFreezeView(_ copy: UIView?) {
+    private func showFreeze(_ copy: UIView?) {
         freezeCopy?.removeFromSuperview()
         freezeCopy = copy
         guard let copy else { return }
         copy.frame = view.bounds
         copy.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.insertSubview(copy, aboveSubview: freezeView)
+        view.addSubview(copy)
     }
 
     private func hideFreeze() {
         freezeCopy?.removeFromSuperview()
         freezeCopy = nil
-        freezeView.isHidden = true
-        freezeView.image = nil
-        frozen = false
-    }
-
-    private func appleSnapshot() -> UIImage? {
-        guard let output = videoOutput, let buffer = output.copyPixelBuffer(forItemTime: avPlayer.currentTime(), itemTimeForDisplay: nil) else { return nil }
-        let image = CIImage(cvPixelBuffer: buffer)
-        guard let cg = CIContext().createCGImage(image, from: image.extent) else { return nil }
-        return UIImage(cgImage: cg)
     }
 
     func stop() {
@@ -676,23 +543,13 @@ final class PlayerEngine: NSObject {
         timeshiftTicker?.cancel()
         // O anel apaga-se e a ligação do gravador fecha (outro canal, catch-up, erro, segundo plano).
         timeshift.clear()
-        observers.removeAll()
-        for n in notifications { NotificationCenter.default.removeObserver(n) }
-        notifications.removeAll()
-        vlc.stop()
         goatCorePlayback?.stop()
-        // O leitor da Apple fecha as ligações dele sozinho (e sem avisar quando): cancela-se já o que está a carregar.
-        (avPlayer.currentItem?.asset as? AVURLAsset)?.cancelLoading()
-        avPlayer.replaceCurrentItem(with: nil)
     }
 
     private func start() {
-        // Uma gravação deste canal: abre-se o endereço que ela grava (é a mesma ligação), num motor que leia o anel
-        // dela: o GoatCore; num .ts também o VLC (o leitor da Apple nunca).
+        // Uma gravação deste canal: abre-se o endereço que ela grava (é a mesma ligação), pelo anel dela.
         if index == 0, pausable, let feed = ChannelFeed.current, !feed.isClosed,
-           let i = attempts.firstIndex(where: { a in
-               a.candidate.url == feed.url && (a.backend == .goatcore || (a.backend != .apple && !a.candidate.isHLS))
-           }), i > 0 {
+           let i = attempts.firstIndex(where: { $0.url == feed.url }), i > 0 {
             fallback.restart(at: i)
         }
         guard let linkResolver, index == 0 else {
@@ -706,63 +563,35 @@ final class PlayerEngine: NSObject {
         pendingStart = Task { [weak self] in
             let list = await linkResolver()
             guard !Task.isCancelled, let self else { return }
-            self.attempts = self.makeAttempts(list ?? [])
+            self.attempts = list ?? []
             self.open()
         }
     }
 
     private func open() {
         watchdog?.cancel()
-        guard index < attempts.count, let url = URL(string: attempts[index].candidate.url) else {
+        guard index < attempts.count, let url = URL(string: attempts[index].url) else {
             fail()
             return
         }
+        formatFailure = nil
         stopBackends()
         resetTrackChoice()
         let attempt = attempts[index]
-        backend = attempt.backend
-        DebugLog.add("Player: opening \(attempt.candidate.format) with \(backend) (\(index + 1)/\(attempts.count))")
-        vlcView.isHidden = backend != .vlc
-        appleView.isHidden = backend != .apple
-        if backend == .goatcore { goatCore.view.isHidden = false } else { goatCorePlayback?.view.isHidden = true }
-        if backend != .goatcore { streamAudioOnly = nil }
+        DebugLog.add("Player: opening \(attempt.format) (\(index + 1)/\(attempts.count))")
+        goatCore.view.isHidden = false
         hasPicture = false
-        movingSince = nil
         state = .opening
-        switch backend {
-        case .vlc:
-            // Pausar o direto: a ligação é do gravador, o VLC lê do anel. Sem ele, o VLC liga-se ao servidor. O canal que
-            // uma gravação está a gravar abre sempre pelo anel dela (é a mesma ligação), mesmo sem a pausa do direto.
-            if pausable, timeshiftEnabled || ChannelFeed.find(attempt.candidate.url) != nil, !attempt.candidate.isHLS,
-               let local = timeshift.open(url, userAgent: userAgent, referrer: referrer, reconnectSeconds: reconnectSeconds) {
-                startVLC(local, ring: true)
-                startTimeshiftTicker()
-            } else {
-                whenConnectionFree { [weak self] in self?.startVLC(url) }
-            }
-        case .apple:
-            whenConnectionFree { [weak self] in
-                guard let self else { return }
-                self.startApple(url)
-                // HLS: a janela do próprio leitor da Apple, sem disco.
-                if self.pausable, self.timeshiftEnabled {
-                    self.timeshift.openHls()
-                    self.startTimeshiftTicker()
-                }
-            }
-        case .goatcore:
-            // Como no VLC: pausar o direto lê do anel (a ligação é do gravador), e o canal que uma gravação está a
-            // gravar abre sempre pelo anel dela.
-            // Um HLS também: o gravador lê os segmentos seguidos (HlsReader), os fMP4 passados a TS; só um fMP4 cifrado
-            // não é TS, e aí o GoatCore liga-se ele.
-            if pausable, timeshiftEnabled || ChannelFeed.find(attempt.candidate.url) != nil,
-               let local = timeshift.open(url, userAgent: userAgent, referrer: referrer, reconnectSeconds: reconnectSeconds,
-                                          hls: attempt.candidate.isHLS) {
-                startGoatCore(local, ring: true)
-                startTimeshiftTicker()
-            } else {
-                whenConnectionFree { [weak self] in self?.startGoatCore(url) }
-            }
+        // Pausar o direto lê do anel (a ligação é do gravador), e o canal que uma gravação está a gravar abre sempre pelo
+        // anel dela (é a mesma ligação), mesmo sem a pausa do direto.
+        // Um HLS também: o gravador lê os segmentos seguidos (HlsReader), os fMP4 passados a TS; o que não cabe num TS
+        // (ver HlsMerger.foreign) abre o GoatCore. Um RTMP, RTSP ou UDP não passa pelo anel, que só lê HTTP.
+        if pausable, !LiveSocketReader.handles(url), timeshiftEnabled || ChannelFeed.find(attempt.url) != nil,
+           let local = timeshift.open(url, userAgent: userAgent, referrer: referrer, reconnectSeconds: reconnectSeconds, hls: attempt.isHLS) {
+            startGoatCore(local, ring: true)
+            startTimeshiftTicker()
+        } else {
+            whenConnectionFree { [weak self] in self?.startGoatCore(url) }
         }
         // Se não começar a dar em 8 s (10 com o buffer grande), o servidor não respondeu: os failovers, ou a forma
         // seguinte (como no Android).
@@ -770,7 +599,7 @@ final class PlayerEngine: NSObject {
         watchdog = Task { [weak self] in
             try? await Task.sleep(for: .seconds(patience))
             guard !Task.isCancelled, let self, self.state == .opening else { return }
-            DebugLog.add("Player: no picture after \(Int(patience)) s (\(self.backend), waiting: \(self.avPlayer.reasonForWaitingToPlay?.rawValue ?? "-"))")
+            DebugLog.add("Player: no picture after \(Int(patience)) s")
             self.noAnswer()
         }
     }
@@ -816,8 +645,10 @@ final class PlayerEngine: NSObject {
         lastNoAnswer = noAnswer
         lastStarted = started
         if step != .nextFormat {
-            DebugLog.add("Player: failed (\(backend), was playing: \(wasPlaying), HTTP \(status.map(String.init) ?? "-")) → \(step)")
-            journal("Failed", "\(backend)" + (status.map { " HTTP \($0)" } ?? "") + " → \(step)")
+            DebugLog.add("Player: failed (was playing: \(wasPlaying), HTTP \(status.map(String.init) ?? "-")) → \(step)")
+            // O porquê do motor, quando é um formato que ele não toca: diz no relatório que formato falta.
+            let why = goatCorePlayback?.failure.flatMap { $0.hasPrefix("unsupported") ? " (\($0))" : nil } ?? ""
+            journal("Failed", (status.map { "HTTP \($0) " } ?? "") + "→ \(step)" + why)
             if lastHTTPStatus == nil { lastHTTPStatus = status }
             stopBackends()
         }
@@ -838,12 +669,8 @@ final class PlayerEngine: NSObject {
             // Uma recusa de "ocupado" (403, 503…) já foi tentada uns 3 s pelo gravador (ver OpenRetry): é este formato
             // que o fornecedor recusa neste canal. Passa-se ao outro, mas sem o aprender para a conta (FormatFallback).
             if OpenRetry.isRefusal(status) { DebugLog.add("Player: refused (HTTP \(status.map(String.init) ?? "-")), trying the next form") }
-            if backend == .goatcore, attempts[index + 1].backend != .goatcore {
-                // O motor próprio não o tocou: fica no diário o porquê, para o relatório dizer que formato falta.
-                let why = goatCorePlayback?.failure ?? (noAnswer ? "no answer" : "?")
-                DebugLog.add("Player: GoatCore could not play it (\(why)), trying \(attempts[index + 1].backend)")
-                if why.hasPrefix("unsupported") { journal("Fallback", "\(attempts[index + 1].backend): \(why)") }
-            }
+            // Fica no diário o porquê, para o relatório dizer que formato falta.
+            if let why = goatCorePlayback?.failure, why.hasPrefix("unsupported") { journal("Next format", why) }
             _ = fallback.next(after: status, count: attempts.count)
             open()
         case .failover:
@@ -861,6 +688,8 @@ final class PlayerEngine: NSObject {
             restoreMain()
             showFailure()
         case .reconnect:
+            // Tinha imagem e som: só recupera quando voltarem os dois.
+            if openedLive, !onBackup, freezeWatch.hadBothTracks { recovery.begin() }
             state = .opening
             reconnects += 1
             sessionReconnects += 1
@@ -887,7 +716,11 @@ final class PlayerEngine: NSObject {
                     since = Date()
                     continue
                 }
-                if Date().timeIntervalSince(since) >= PlaybackRules.stallSeconds {
+                let still = Date().timeIntervalSince(since)
+                if still >= PlaybackRules.stallSeconds {
+                    // Os dados voltaram: deixa o FreezeWatch dizer o que falta, sem prolongar indefinidamente.
+                    if still < PlaybackRules.stallSeconds + FreezeWatch.maxStallExtension,
+                       self.freezeWatch.recovering(ProbeCounters.nowMs()) { continue }
                     self.stalled()
                     return
                 }
@@ -910,27 +743,51 @@ final class PlayerEngine: NSObject {
     private func watchFreeze() {
         freezeTask?.cancel()
         freezeWatch.reset()
-        guard openedLive, backend == .goatcore else { return }
+        recovery.opened()
+        guard openedLive else { return }
         freezeTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
-                guard !Task.isCancelled, let self, self.state == .playing, self.openedLive, self.backend == .goatcore,
+                guard !Task.isCancelled, let self, self.state == .playing, self.openedLive,
                       let g = self.goatCorePlayback else { return }
                 let c = g.probe
                 let now = ProbeCounters.nowMs()
                 // A playlist só conta num HLS do leitor principal (o HlsReader dele, a ler diretamente ou pelo anel).
-                let hls = self.controlsDisplay && self.attempts.indices.contains(self.index) && self.attempts[self.index].candidate.isHLS
+                let hls = self.controlsDisplay && self.attempts.indices.contains(self.index) && self.attempts[self.index].isHLS
+                let hold = self.paused || !self.timeshift.atLive || c.concealing
+                let hasVideo = c.hasVideo && self.streamAudioOnly != true
                 let kind = self.freezeWatch.tick(
                     nowMs: now, videoFrames: -1, videoPtsMs: c.videoShownMs, audioFrames: c.audioPlayedMs, bytes: c.bytes,
-                    samples: c.samples, hasVideo: c.hasVideo && self.streamAudioOnly != true, hasAudio: c.hasAudio,
-                    hold: self.paused || !self.timeshift.atLive || c.concealing, buffering: c.waiting,
+                    samples: c.samples, hasVideo: hasVideo, hasAudio: c.hasAudio, hold: hold, buffering: c.waiting,
                     playlistStuckMs: hls ? FreezeWatch.playlistStuckMs(now) : -1, playlistTargetMs: FreezeWatch.playlistTargetMs)
                 if kind != .none {
                     self.frozeUp(kind)
                     return
                 }
+                switch self.recovery.tick(nowMs: now, hold: hold, hasVideo: hasVideo, stablePair: self.freezeWatch.stablePair,
+                                          limitMs: Int64(PlaybackRules.stallSeconds * 1000)) {
+                case .none: break
+                case .recovered:
+                    self.journal("Playback recovered")
+                    self.onRecovered?()
+                case .incomplete: self.recoveryIncomplete()
+                }
             }
         }
+    }
+
+    /// Voltou a ligar e a imagem e o som não andam juntos: dá o primeiro failover. Sem nenhum, fica como está (voltar a
+    /// ligar outra vez cortava, em ciclo, um canal que ainda tem imagem, ou som); se tudo parar, a paragem trata disso.
+    /// O canal continua a dar enquanto se procura ([playBackup] ou [backupUnavailable] respondem). Como no Android.
+    private func recoveryIncomplete() {
+        journal("Recovery incomplete")
+        guard canFailOver, let ask = onStartFailed else {
+            onRecovered?()
+            return
+        }
+        searchingWhilePlaying = true
+        backupAsked = true
+        if !ask(nil) { backupUnavailable() }
     }
 
     /// Congelou com a ligação a dar: volta a ligar à mesma fonte; se voltar a congelar pouco depois, os failovers (conta
@@ -947,7 +804,8 @@ final class PlayerEngine: NSObject {
 
     /// Preso ou congelado: volta a ligar, ou ([failover]) procura os failovers do canal.
     private func recover(failover: Bool) {
-        if failover, let ask = onStartFailed {
+        // Uma recuperação por confirmar que volta a falhar: não se insiste na mesma fonte.
+        if failover || (recovery.pending && canFailOver), let ask = onStartFailed {
             stopBackends()
             backupAsked = true
             lastNoAnswer = false
@@ -1051,7 +909,8 @@ final class PlayerEngine: NSObject {
         state = .failed
         hideFreeze()
         // Sem nada para abrir (o catch-up do Stalker sem gravação deste programa): diz-se, sem voltar a tentar.
-        let again = reconnectSeconds > 0 && retries < Self.maxStartRetries && (!attempts.isEmpty || linkResolver != nil)
+        let hopeless = formatUnsupported && !backupFailed
+        let again = reconnectSeconds > 0 && !hopeless && retries < Self.maxStartRetries && (!attempts.isEmpty || linkResolver != nil)
         if again { retries += 1 }
         onFailed?()
         if again { scheduleRetry() }
@@ -1077,18 +936,8 @@ final class PlayerEngine: NSObject {
         }
     }
 
-    /// O código HTTP com que o servidor recusou a tentativa atual, quando se sabe: o do leitor da Apple ou, pelo anel,
-    /// o do gravador (que é quem fala com o servidor).
-    private var currentHTTPStatus: Int? {
-        if let lastHTTPStatus { return lastHTTPStatus }
-        switch backend {
-        case .apple: return appleHTTPStatus
-        case .goatcore: return goatCoreHTTPStatus
-        case .vlc:
-            guard let status = timeshift.httpStatus, !(200..<300).contains(status) else { return nil }
-            return status
-        }
-    }
+    /// O código HTTP com que o servidor recusou a tentativa atual, quando se sabe.
+    private var currentHTTPStatus: Int? { lastHTTPStatus ?? goatCoreHTTPStatus }
 
     /// O do GoatCore. Pelo anel, um 502 é só o servidor local a dizer que a ligação falhou: o código do fornecedor (um
     /// 404, um 407…) está no gravador. Sem isto, um canal recusado contava como o fornecedor todo em baixo.
@@ -1098,17 +947,11 @@ final class PlayerEngine: NSObject {
         return real
     }
 
-    /// O código HTTP do último erro do leitor da Apple.
-    private var appleHTTPStatus: Int? {
-        guard let event = avPlayer.currentItem?.errorLog()?.events.last, event.errorStatusCode != 0 else { return nil }
-        return event.errorStatusCode
-    }
-
     /// Começou a dar: a forma que funcionou passa a ser a primeira (ao voltar a ligar, começa por ela).
     private func becamePlaying() {
         guard state != .playing else { return }
-        DebugLog.add("Player: playing (\(backend))")
-        journal("Playing", "\(backend)")
+        DebugLog.add("Player: playing")
+        journal("Playing")
         // Voltou a dar: uma queda à espera foi mesmo da fonte.
         countPendingDrop()
         watchdog?.cancel()
@@ -1127,30 +970,22 @@ final class PlayerEngine: NSObject {
         nextTryAt = nil
         lastHTTPStatus = nil
         onPlaying?()
-        // No VLC, "a dar" chega antes da primeira imagem: a imagem congelada sai quando o vídeo aparecer.
-        if backend == .apple {
-            positionValid = true
-            hasPicture = true
-            hideFreeze()
-            checkApplePicture()
-        } else if backend == .goatcore {
-            // O GoatCore só diz "a dar" com a primeira imagem já no ecrã.
-            positionValid = true
-            hasPicture = true
-            hideFreeze()
-        }
+        // O GoatCore só diz "a dar" com a primeira imagem já no ecrã.
+        positionValid = true
+        hasPicture = true
+        hideFreeze()
         let attempt = attempts.indices.contains(index) ? attempts[index] : nil
-        format = attempt?.candidate.format
+        format = attempt?.format
         // O outro formato é que deu (no direto, sem ser por uma recusa): fica a ser o preferido. A ordem das tentativas
         // não muda: ao voltar a ligar, começa-se sempre pela primeira (um .ts em baixo uns minutos volta a ser tentado
         // primeiro).
         // O formato da reserva é de outra conta: não se aprende.
-        if let attempt, !onBackup, fallback.learns(candidateIndex: attempt.candidateIndex, live: openedLive) {
-            onFormatWorked?(attempt.candidate.format)
+        if let attempt, !onBackup, fallback.learns(candidateIndex: index, live: openedLive) {
+            onFormatWorked?(attempt.format)
         }
         if onBackup { onBackupPlaying?() }
         applyAspect()
-        applyAudio()
+        goatCorePlayback?.isMuted = muted
         scheduleTrackChoice()
         startAfr()
     }
@@ -1162,6 +997,13 @@ final class PlayerEngine: NSObject {
     func playBackup(_ candidates: [StreamCandidate], userAgent: String?, referrer: String?, sourceKey: String? = nil,
                     linkResolver: (() async -> [StreamCandidate]?)? = nil) {
         guard openedKey != nil else { return }
+        if searchingWhilePlaying {
+            searchingWhilePlaying = false
+            // Parou-se o leitor enquanto se procurava.
+            if state == .idle { return }
+            recordDrop(keepWatching: false)
+        }
+        recovery.cancel()
         flushWatched()
         countPendingDrop()
         if !onBackup { mainSource = openedSource }
@@ -1177,7 +1019,7 @@ final class PlayerEngine: NSObject {
         self.userAgent = agent.isEmpty ? iptvUserAgent : agent
         self.referrer = referrer.map(SafeInput.stripControl)
         self.linkResolver = linkResolver
-        attempts = makeAttempts(candidates)
+        attempts = candidates
         fallback.restart()
         wasPlaying = false
         reconnects = 0
@@ -1196,6 +1038,13 @@ final class PlayerEngine: NSObject {
     /// A procura na reserva não deu (sem reserva, sem o canal ou na dúvida): decide-se outra vez, sem failovers (o
     /// outro formato, voltar a ligar ou o erro).
     func backupUnavailable() {
+        if searchingWhilePlaying {
+            // O canal ainda dá (ou entretanto já está a voltar a ligar): não se mexe.
+            searchingWhilePlaying = false
+            backupAsked = false
+            if state == .playing { onRecovered?() }
+            return
+        }
         guard state == .opening, !onBackup else { return }
         afterFailure(noAnswer: lastNoAnswer, started: lastStarted, failoverAllowed: false)
     }
@@ -1210,171 +1059,11 @@ final class PlayerEngine: NSObject {
         userAgent = main.userAgent
         referrer = main.referrer
         linkResolver = main.linkResolver
-        attempts = makeAttempts(main.candidates)
+        attempts = main.candidates
         fallback.restart()
     }
 
-    // MARK: VLC
-
-    /// [ring]: [url] é o anel local da pausa do direto (TS de certeza; no fim, quem reabre é o motor, não o VLC).
-    private func startVLC(_ url: URL, ring: Bool = false) {
-        let media = VLCMedia(url: url)
-        media.addOption(":network-caching=\(cachingMs)")
-        if ring {
-            media.addOption(":demux=ts")
-        } else {
-            media.addOption(":http-user-agent=\(userAgent)")
-            if let referrer, !referrer.isEmpty { media.addOption(":http-referrer=\(referrer)") }
-            media.addOption(":http-reconnect")
-            if openStartMs > 0 { media.addOption(":start-time=\(Double(openStartMs) / 1000)") }
-        }
-        if softwareDecoder { media.addOption(":codec=avcodec") }
-        if audioDelayMs != 0 { media.addOption(":audio-desync=\(audioDelayMs)") }
-        // A língua preferida (o libVLC entende ISO 639-1 e 639-2); as etiquetas e o surround escolhem-se depois
-        // ([chooseTracks]). Uma escolha feita à mão neste canal ganha.
-        let audio = audioLanguage.isEmpty ? (appLanguage ?? "") : audioLanguage
-        if !audio.isEmpty, !trackChoice.isManual(.audio) { media.addOption(":audio-language=\(audio)") }
-        if subtitlesByLanguage, !subtitleLanguage.isEmpty, !trackChoice.isManual(.text) { media.addOption(":sub-language=\(subtitleLanguage)") }
-        vlc.media = media
-        if deinterlace == "off" {
-            vlc.setDeinterlaceFilter(nil)
-        } else {
-            vlc.setDeinterlace(.auto, withFilter: deinterlace)
-        }
-        // O som chega antes da imagem: só se ouve quando ela aparecer.
-        vlc.audio?.isMuted = true
-        vlc.play()
-        // Cada stream novo (ex.: um salto no catch-up) começa a 1×: fica a velocidade escolhida.
-        if speed != 1 { vlc.rate = speed }
-    }
-
-    fileprivate func vlcStateChanged() {
-        guard backend == .vlc else { return }
-        switch vlc.state {
-        case .playing:
-            becamePlaying()
-        case .error:
-            DebugLog.add("Player: VLC error")
-            if continueRing() { return }
-            next()
-        case .ended:
-            // Uma stream em direto que "acaba" caiu: volta a ligar. Pelo anel pode ser só o fim de uma ligação (há outra
-            // a seguir) ou o ponto já ter sido reescrito: continua no sítio certo.
-            DebugLog.add("Player: VLC stream ended")
-            if continueRing() { return }
-            if state == .playing { fail() } else { next() }
-        default:
-            break
-        }
-    }
-
-    /// O estado lê-se depois de o VLC o mudar e o "playing" pode já ter passado: com o tempo a andar, está a dar.
-    /// Sem isto, o vídeo aparece mas para a app continua a abrir, e ao fim de 15 s fecha uma ligação que funcionava.
-    fileprivate func vlcTimeChanged() {
-        guard backend == .vlc, !savingSnapshot else { return }
-        if state == .playing {
-            positionValid = true
-            checkPicture()
-        }
-        guard state == .opening, vlc.isPlaying else { return }
-        DebugLog.add("Player: VLC time moving without a playing state")
-        becamePlaying()
-    }
-
-    private var picturesShown: Int { Int(vlc.media?.numberOfDisplayedPictures ?? 0) }
-
-    /// A imagem congelada e o silêncio ficam até o VLC desenhar a primeira imagem.
-    /// Se o canal só tiver som, ou se a imagem não chegar em 5 segundos, não se espera mais.
-    private func checkPicture() {
-        guard !hasPicture else { return }
-        let since = movingSince ?? Date()
-        movingSince = since
-        guard picturesShown > 0 || vlcAudioOnly || Date().timeIntervalSince(since) > 5 else { return }
-        hasPicture = true
-        timeshift.seeking = false
-        ringClock()
-        vlc.audio?.isMuted = muted
-        hideFreeze()
-    }
-
-    private var vlcAudioOnly: Bool {
-        let types = (vlc.media?.tracksInformation as? [[String: Any]] ?? []).compactMap { $0[VLCMediaTracksInformationType] as? String }
-        return types.contains(VLCMediaTracksInformationTypeAudio) && !types.contains(VLCMediaTracksInformationTypeVideo)
-    }
-
-    /// A frame rate e o tamanho do vídeo que o VLC está a dar.
-    private var vlcVideoInfo: (fps: Double, width: Int, height: Int)? {
-        guard let tracks = vlc.media?.tracksInformation as? [[String: Any]] else { return nil }
-        for t in tracks where (t[VLCMediaTracksInformationType] as? String) == VLCMediaTracksInformationTypeVideo {
-            let num = (t[VLCMediaTracksInformationFrameRate] as? NSNumber)?.doubleValue ?? 0
-            let den = (t[VLCMediaTracksInformationFrameRateDenominator] as? NSNumber)?.doubleValue ?? 0
-            let w = (t[VLCMediaTracksInformationVideoWidth] as? NSNumber)?.intValue ?? 0
-            let h = (t[VLCMediaTracksInformationVideoHeight] as? NSNumber)?.intValue ?? 0
-            guard num > 0, den > 0 else { continue }
-            return (num / den, w, h)
-        }
-        return nil
-    }
-
-    // MARK: Leitor da Apple
-
-    private func startApple(_ url: URL) {
-        var options: [String: Any] = [AVURLAssetHTTPUserAgentKey: userAgent]
-        if let referrer, !referrer.isEmpty { options["AVURLAssetHTTPHeaderFieldsKey"] = ["Referer": referrer] }
-        let item = AVPlayerItem(asset: AVURLAsset(url: url, options: options))
-        let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
-        item.add(output)
-        videoOutput = output
-        if cachingMs <= 500 { item.preferredForwardBufferDuration = 2 }
-        observers.append(item.observe(\.status, options: [.new]) { [weak self] item, _ in
-            Task { @MainActor in self?.appleStatus(item) }
-        })
-        observers.append(avPlayer.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
-            Task { @MainActor in
-                guard let self, player.currentItem === item, player.timeControlStatus == .playing else { return }
-                self.becamePlaying()
-            }
-        })
-        let center = NotificationCenter.default
-        notifications.append(center.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.appleFailed() }
-        })
-        notifications.append(center.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.appleFailed() }
-        })
-        avPlayer.isMuted = muted
-        avPlayer.replaceCurrentItem(with: item)
-        avPlayer.play()
-    }
-
-    /// Para o registo: há canais em que o leitor da Apple dá som sem imagem.
-    private func checkApplePicture() {
-        let item = avPlayer.currentItem
-        Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1.5))
-            guard let self, self.backend == .apple, self.state == .playing, self.avPlayer.currentItem === item else { return }
-            let size = item?.presentationSize ?? .zero
-            DebugLog.add("Player: picture ready \(self.appleView.playerLayer.isReadyForDisplay), size \(Int(size.width))x\(Int(size.height))")
-        }
-    }
-
-    private func appleStatus(_ item: AVPlayerItem) {
-        guard backend == .apple, item === avPlayer.currentItem else { return }
-        if item.status == .readyToPlay, openStartMs > 0, !item.duration.isIndefinite {
-            item.seek(to: CMTime(value: openStartMs, timescale: 1000), completionHandler: nil)
-        }
-        guard item.status == .failed else { return }
-        lastHTTPStatus = appleHTTPStatus
-        DebugLog.add("Player: AVPlayer item failed: \(item.error.map { "\($0)" } ?? "-")")
-        next()
-    }
-
-    private func appleFailed() {
-        guard backend == .apple else { return }
-        lastHTTPStatus = appleHTTPStatus
-        DebugLog.add("Player: AVPlayer stopped with an error (HTTP \(lastHTTPStatus.map(String.init) ?? "-"))")
-        if state == .playing { fail() } else { next() }
-    }
+    // MARK: GoatCore
 
     /// [atLive]: no anel, abre no direto (e não atrás dele, ao recuar na pausa do direto).
     private func startGoatCore(_ url: URL, ring: Bool = false, atLive: Bool = true) {
@@ -1399,12 +1088,12 @@ final class PlayerEngine: NSObject {
         g.upscale = controlsDisplay ? upscale : "off"
         g.adaptiveBuffer = adaptiveBuffer && openedLive
         g.adaptiveAtLive = atLive
-        g.adaptiveDips = !(attempts.indices.contains(index) && attempts[index].candidate.isHLS)
+        g.adaptiveDips = !(attempts.indices.contains(index) && attempts[index].isHLS)
         g.autoCrop = controlsDisplay && autoCrop
         g.videoOff = soundOnly
         // Um ficheiro aberto a meio (gravação, catch-up do Stalker): o ponto pedido; o anel tem o seu.
-        let hls = !ring && attempts.indices.contains(index) && attempts[index].candidate.isHLS
-        let channel = attempts.indices.contains(index) ? attempts[index].candidate.url : nil
+        let hls = !ring && attempts.indices.contains(index) && attempts[index].isHLS
+        let channel = attempts.indices.contains(index) ? attempts[index].url : nil
         probeOpens += 1
         g.open(url, headers: headers, startMs: ring ? 0 : openStartMs, hls: hls, channel: channel)
     }
@@ -1412,11 +1101,10 @@ final class PlayerEngine: NSObject {
     /// Quantas vezes o GoatCore abriu o canal (a reconexão abre outra vez): "Testar este canal" conta as da janela.
     @ObservationIgnored private var probeOpens = 0
 
-    /// Para "Testar este canal" (ver ChannelProbe): o que o GoatCore mediu do canal a dar, sem abrir nada. nil quando o
-    /// canal não toca pelo GoatCore (o VLC e os outros motores não contam).
+    /// Para "Testar este canal" (ver ChannelProbe): o que o GoatCore mediu do canal a dar, sem abrir nada.
     func probeSnapshot() -> ChannelProbeSnapshot? {
-        guard backend == .goatcore, let g = goatCorePlayback else { return nil }
-        let real = attempts.indices.contains(index) ? attempts[index].candidate.url : ""
+        guard let g = goatCorePlayback else { return nil }
+        let real = attempts.indices.contains(index) ? attempts[index].url : ""
         let video = g.tracks.first { $0.kind == .video }
         return ChannelProbeSnapshot(
             counters: g.probe, totalBytes: g.probeTotalBytes, opens: probeOpens,
@@ -1435,8 +1123,6 @@ final class PlayerEngine: NSObject {
     func statsMeasure(bitrate: StreamStatsRules.Bitrate) -> StreamStatsRules.Measure {
         var m = StreamStatsRules.Measure()
         m.engine = backendName
-        // O GoatCore é o motor; os outros só tocam o que ele não consegue.
-        m.fallback = backend != .goatcore
         m.reconnects = sessionReconnects
         m.container = format.map { $0 == StreamFormat.dash ? "DASH" : $0 == StreamFormat.hls ? "HLS" : "TS" } ?? ""
         if let q = hlsQuality, q.labels.count > 1, let label = q.label {
@@ -1444,13 +1130,8 @@ final class PlayerEngine: NSObject {
             m.hlsPinned = q.pinned >= 0
         }
         m.audioTrack = audioTracks.first { $0.id == currentAudio }?.name ?? ""
-        guard backend == .goatcore, let g = goatCorePlayback else {
+        guard let g = goatCorePlayback else {
             bitrate.clear()
-            if backend == .vlc, let info = vlcVideoInfo {
-                m.width = info.width
-                m.height = info.height
-                m.fps = Float(info.fps)
-            }
             return m
         }
         let c = g.probe
@@ -1483,13 +1164,12 @@ final class PlayerEngine: NSObject {
 
     /// As faixas do GoatCore: só som (sem vídeo) é uma rádio.
     private func goatCoreTracks() {
-        guard backend == .goatcore, let tracks = goatCorePlayback?.tracks, !tracks.isEmpty else { return }
+        guard let tracks = goatCorePlayback?.tracks, !tracks.isEmpty else { return }
         let value = !tracks.contains { $0.kind == .video } && tracks.contains { $0.kind == .audio }
         if streamAudioOnly != value { streamAudioOnly = value }
     }
 
     private func goatCoreEvent(_ event: GoatCorePlayback.Event) {
-        guard backend == .goatcore else { return }
         switch event {
         case .playing:
             // Depois de um salto na pausa do direto o canal continua "a dar": só volta a haver imagem.
@@ -1506,6 +1186,7 @@ final class PlayerEngine: NSObject {
             if continueRing() { return }
             lastHTTPStatus = goatCoreHTTPStatus
             if let why = goatCorePlayback?.failure, why.contains("DRM:") { drmFailure = why }
+            formatFailure = goatCorePlayback?.failure.flatMap { $0.hasPrefix("unsupported") ? $0 : nil }
             DebugLog.add("Player: GoatCore \(event == .ended ? "ended" : "failed") (HTTP \(lastHTTPStatus.map(String.init) ?? "-"))")
             if state == .playing, goatCorePlayback?.failure?.hasPrefix("unsupported") == true, index + 1 < attempts.count {
                 // Começou a dar, mas há nele um som ou uma imagem que este motor não toca: voltar a ligar dava o mesmo.
@@ -1529,11 +1210,10 @@ final class PlayerEngine: NSObject {
         guard controlsDisplay, afrMode != Prefs.AfrMode.off, displayManager != nil else { return }
         let since = Self.uptimeMs()
         afrTask = Task { [weak self] in
-            var counter = FrameRate.Counter()
             var usedFallback = false
             while !Task.isCancelled {
                 guard let self, self.state == .playing else { return }
-                if let fps = self.measuredFps(&counter) {
+                if let fps = self.measuredFps {
                     DebugLog.add("Player: frame rate \(fps) fps")
                     self.matchDisplay(fps: fps)
                     return
@@ -1562,61 +1242,26 @@ final class PlayerEngine: NSObject {
         }
     }
 
-    /// A cadência do canal a dar, quando já se sabe (nil = ainda não). No leitor da Apple com HDR automático conta só
-    /// que já se sabe: o pedido à TV vem do próprio stream, com o HDR.
-    private func measuredFps(_ counter: inout FrameRate.Counter) -> Double? {
-        switch backend {
-        case .apple:
-            guard let item = avPlayer.currentItem else { return nil }
-            let track = item.tracks.first { $0.assetTrack?.mediaType == .video }
-            let fps = Double(track?.currentVideoFrameRate ?? 0)
-            return fps > 1 ? FrameRate.snap(fps) : nil
-        case .goatcore:
-            // A que o SPS diz (como no Android).
-            guard let details = goatCorePlayback?.videoDetails, details.fps > 1 else { return nil }
-            var fps = FrameRate.snap(details.fps)
-            // Entrelaçado com o desentrelaçamento "suave": cada campo é uma imagem, 50/60 por segundo.
-            if deinterlace == "yadif2x", details.interlaced, abs(fps - 25) < 0.5 || abs(fps - 29.97) < 0.1 || abs(fps - 30) < 0.1 { fps *= 2 }
-            return fps
-        case .vlc:
-            // A que o stream diz (como no Android, a do formato ganha); sem ela, conta-se as imagens que o VLC mostra.
-            if let info = vlcVideoInfo, info.fps > 1 {
-                var fps = FrameRate.snap(info.fps)
-                // Emissões entrelaçadas (25/30 imagens) ficam a 50/60 com o desentrelaçamento "suave".
-                if deinterlace == "yadif2x", abs(fps - 25) < 0.5 || abs(fps - 29.97) < 0.1 || abs(fps - 30) < 0.1 { fps *= 2 }
-                return fps
-            }
-            guard hasPicture else { return nil }
-            return counter.add(ms: Self.uptimeMs(), frames: picturesShown)
-        }
+    /// A cadência do canal a dar, quando já se sabe (nil = ainda não): a que o SPS diz (como no Android).
+    private var measuredFps: Double? {
+        guard let details = goatCorePlayback?.videoDetails, details.fps > 1 else { return nil }
+        var fps = FrameRate.snap(details.fps)
+        // Entrelaçado com o desentrelaçamento "suave": cada campo é uma imagem, 50/60 por segundo.
+        if deinterlace == "yadif2x", details.interlaced, abs(fps - 25) < 0.5 || abs(fps - 29.97) < 0.1 || abs(fps - 30) < 0.1 { fps *= 2 }
+        return fps
     }
 
     #if os(tvOS)
-    /// Pede à TV a cadência [fps] (e, no leitor da Apple, o HDR do canal). Só funciona com "Igualar conteúdo" →
+    /// Pede à TV a cadência [fps] (e o HDR do canal). Só funciona com "Igualar conteúdo" →
     /// "Igualar a frame rate" ligado no Apple TV.
     private func matchDisplay(fps: Double) {
         guard controlsDisplay, let manager = displayManager, let target = afr.onFps(mode: afrMode, fps: fps) else { return }
-        switch backend {
-        case .apple:
-            guard let item = avPlayer.currentItem else { return }
-            let size = item.presentationSize
-            if hdr == "sdr" {
-                manager.preferredDisplayCriteria = Self.criteria(fps: target, width: Int(size.width), height: Int(size.height))
-            } else {
-                manager.preferredDisplayCriteria = item.asset.preferredDisplayCriteria
-            }
-        case .vlc:
-            // O VLC desenha sempre em SDR: só a frame rate.
-            let size = vlcVideoInfo
-            manager.preferredDisplayCriteria = Self.criteria(fps: target, width: size?.width ?? 1920, height: size?.height ?? 1080)
-        case .goatcore:
-            // A descrição do formato leva a cor do VUI: a TV muda também para HDR10/HLG (salvo "Converter para SDR").
-            guard let details = goatCorePlayback?.videoDetails else { return }
-            if hdr == "sdr" || !(details.hdr10 || details.hlg) {
-                manager.preferredDisplayCriteria = Self.criteria(fps: target, width: details.width, height: details.height)
-            } else {
-                manager.preferredDisplayCriteria = AVDisplayCriteria(refreshRate: Float(target), formatDescription: details.format)
-            }
+        // A descrição do formato leva a cor do VUI: a TV muda também para HDR10/HLG (salvo "Converter para SDR").
+        guard let details = goatCorePlayback?.videoDetails else { return }
+        if hdr == "sdr" || !(details.hdr10 || details.hlg) {
+            manager.preferredDisplayCriteria = Self.criteria(fps: target, width: details.width, height: details.height)
+        } else {
+            manager.preferredDisplayCriteria = AVDisplayCriteria(refreshRate: Float(target), formatDescription: details.format)
         }
     }
 
@@ -1653,62 +1298,30 @@ final class PlayerEngine: NSObject {
     #endif
 }
 
-/// A vista do leitor da Apple (a camada é a do vídeo).
-final class AppleVideoView: UIView {
-    override class var layerClass: AnyClass { AVPlayerLayer.self }
-    var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
-}
-
 // MARK: Faixas, imagem e controlo
 
 extension PlayerEngine {
     /// Onde vai o vídeo, em ms desde o início do que se pediu (no catch-up, desde o minuto pedido).
     var positionMs: Int64 {
-        switch backend {
-        case .vlc: return Int64(vlc.time.intValue)
-        case .apple:
-            let t = CMTimeGetSeconds(avPlayer.currentTime())
-            return t.isFinite ? Int64(t * 1000) : 0
-        case .goatcore:
-            let t = goatCorePlayback?.positionSeconds ?? 0
-            return t.isFinite ? Int64(t * 1000) : 0
-        }
+        let t = goatCorePlayback?.positionSeconds ?? 0
+        return t.isFinite ? Int64(t * 1000) : 0
     }
 
     /// Sem som (o canal sem foco quando há dois a dar).
     func setMuted(_ muted: Bool) {
         self.muted = muted
-        vlc.audio?.isMuted = muted
-        avPlayer.isMuted = muted
         goatCorePlayback?.isMuted = muted
-    }
-
-    private func applyAudio() {
-        switch backend {
-        case .vlc:
-            if muted { vlc.audio?.isMuted = true }
-            vlc.audio?.passthrough = passthrough
-        case .apple:
-            avPlayer.isMuted = muted
-        case .goatcore:
-            goatCorePlayback?.isMuted = muted
-        }
     }
 
     func togglePause() {
         guard state == .playing else { return }
         // Pausa do direto: se o ponto da pausa já saiu do anel, continua do mais antigo que há.
-        if paused, backend == .vlc || backend == .goatcore, let entry = timeshift.resumeEntry(positionMs: ringPosition) {
+        if paused, let entry = timeshift.resumeEntry(positionMs: ringPosition) {
             reopenRing(entry, live: false)
             return
         }
-        switch backend {
-        case .vlc: if paused { vlc.play() } else { vlc.pause() }
-        case .apple: if paused { avPlayer.play() } else { avPlayer.pause() }
-        case .goatcore: if paused { goatCorePlayback?.play() } else { goatCorePlayback?.pause() }
-        }
+        if paused { goatCorePlayback?.play() } else { goatCorePlayback?.pause() }
         paused.toggle()
-        ringClock()
     }
 
     /// Fixa a qualidade [index] do HLS a dar (de [hlsQuality]) até se mudar de canal; -1 volta ao Automático.
@@ -1719,18 +1332,13 @@ extension PlayerEngine {
 
     /// Altura do vídeo ("1080p"), quando já se sabe.
     var resolution: String? {
-        let h: Int
-        switch backend {
-        case .vlc: h = Int(vlc.videoSize.height)
-        case .apple: h = Int(avPlayer.currentItem?.presentationSize.height ?? 0)
-        case .goatcore: h = goatCorePlayback?.videoHeight ?? 0
-        }
+        let h = goatCorePlayback?.videoHeight ?? 0
         return h > 0 ? "\(h)p" : nil
     }
 
     // MARK: Escolha automática das faixas
 
-    /// Uma faixa como a escolha automática a vê, com o id do motor (o do VLC, ou a posição no grupo da Apple).
+    /// Uma faixa como a escolha automática a vê, com o id do motor.
     private struct TrackOption {
         let id: Int32
         let name: String
@@ -1831,147 +1439,36 @@ extension PlayerEngine {
         manualApplied.removeAll()
     }
 
-    private static let surroundTypes: Set<UInt32> = [0x6163_2D33, 0x6563_2D33] // 'ac-3', 'ec-3'
-
     private func audioOptions() -> [TrackOption] {
-        switch backend {
-        case .vlc:
-            let names = Dictionary(audioTracks.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
-            let current = vlc.currentAudioTrackIndex
-            return vlcTracks(VLCMediaTracksInformationTypeAudio).map { t in
-                let name = names[t.id] ?? t.description ?? ""
-                return TrackOption(id: t.id, name: name, info: TrackInfo(language: t.language, label: name, channels: t.channels, selected: t.id == current))
-            }
-        case .apple:
-            guard let group = appleGroup(.audible), let item = avPlayer.currentItem else { return [] }
-            let selected = item.currentMediaSelection.selectedMediaOption(in: group)
-            return group.options.enumerated().map { i, o in
-                // O leitor da Apple não diz quantos canais tem cada faixa: Dolby (AC-3/E-AC-3) é o surround.
-                let surround = o.mediaSubTypes.contains { Self.surroundTypes.contains($0.uint32Value) }
-                return TrackOption(id: Int32(i), name: o.displayName,
-                                   info: TrackInfo(language: o.extendedLanguageTag ?? o.locale?.identifier, label: o.displayName,
-                                                   channels: surround ? 6 : 2, supported: o.isPlayable, selected: o == selected))
-            }
-        case .goatcore:
-            return goatCoreAudio.map { t in
-                TrackOption(id: t.id, name: t.name,
-                            info: TrackInfo(language: t.language, label: t.name, channels: t.channels, selected: t.selected, codec: t.codec, detail: t.detail))
-            }
+        goatCoreAudio.map { t in
+            TrackOption(id: t.id, name: t.name,
+                        info: TrackInfo(language: t.language, label: t.name, channels: t.channels, selected: t.selected, codec: t.codec, detail: t.detail))
         }
     }
 
+    /// As legendas DVB (imagens), as páginas do teletexto e as de texto.
     private func subtitleOptions() -> [TrackOption] {
-        switch backend {
-        case .vlc:
-            let names = Dictionary(subtitleTracks.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
-            let current = vlc.currentVideoSubTitleIndex
-            return vlcTracks(VLCMediaTracksInformationTypeText).map { t in
-                let name = names[t.id] ?? t.description ?? ""
-                return TrackOption(id: t.id, name: name, info: TrackInfo(language: t.language, label: name, selected: t.id == current))
-            }
-        case .apple:
-            guard let group = appleGroup(.legible), let item = avPlayer.currentItem else { return [] }
-            let selected = item.currentMediaSelection.selectedMediaOption(in: group)
-            return group.options.enumerated().map { i, o in
-                TrackOption(id: Int32(i), name: o.displayName,
-                            info: TrackInfo(language: o.extendedLanguageTag ?? o.locale?.identifier, label: o.displayName,
-                                            supported: o.isPlayable, selected: o == selected,
-                                            forced: o.hasMediaCharacteristic(.containsOnlyForcedSubtitles)))
-            }
-        case .goatcore:
-            // As legendas DVB (imagens) e as páginas do teletexto.
-            return goatCoreText.map { t in
-                TrackOption(id: t.id, name: t.name,
-                            info: TrackInfo(language: t.language, label: t.name, selected: t.selected, codec: t.codec, detail: t.detail))
-            }
-        }
-    }
-
-    /// As faixas de [type] que o VLC conhece: o id, a língua, a descrição e (no áudio) os canais.
-    private func vlcTracks(_ type: String) -> [(id: Int32, language: String?, description: String?, channels: Int)] {
-        let infos = vlc.media?.tracksInformation as? [[String: Any]] ?? []
-        return infos.compactMap { t in
-            guard (t[VLCMediaTracksInformationType] as? String) == type,
-                  let id = (t[VLCMediaTracksInformationId] as? NSNumber)?.int32Value else { return nil }
-            return (id: id, language: t[VLCMediaTracksInformationLanguage] as? String,
-                    description: t[VLCMediaTracksInformationDescription] as? String,
-                    channels: (t[VLCMediaTracksInformationAudioChannelsNumber] as? NSNumber)?.intValue ?? 0)
+        goatCoreText.map { t in
+            TrackOption(id: t.id, name: t.name,
+                        info: TrackInfo(language: t.language, label: t.name, selected: t.selected, codec: t.codec, detail: t.detail))
         }
     }
 
     /// Linhas da "Informação do stream" (título, valor).
     var streamDetails: [(String, String)] {
         var rows: [(String, String)] = []
-        switch backend {
-        case .vlc:
-            let tracks = vlc.media?.tracksInformation as? [[String: Any]] ?? []
-            for t in tracks {
-                let type = t[VLCMediaTracksInformationType] as? String
-                let fourcc = (t[VLCMediaTracksInformationCodec] as? NSNumber)?.uint32Value ?? 0
-                let codec = fourcc == 0 ? "" : VLCMedia.codecName(forFourCC: fourcc, trackType: type ?? "")
-                if type == VLCMediaTracksInformationTypeVideo {
-                    let w = (t[VLCMediaTracksInformationVideoWidth] as? NSNumber)?.intValue ?? 0
-                    let h = (t[VLCMediaTracksInformationVideoHeight] as? NSNumber)?.intValue ?? 0
-                    let num = (t[VLCMediaTracksInformationFrameRate] as? NSNumber)?.doubleValue ?? 0
-                    let den = (t[VLCMediaTracksInformationFrameRateDenominator] as? NSNumber)?.doubleValue ?? 0
-                    var parts = [codec]
-                    if w > 0 { parts.append("\(w)×\(h)") }
-                    if num > 0, den > 0 { parts.append(String(format: "%.2f fps", num / den)) }
-                    rows.append(("video", parts.filter { !$0.isEmpty }.joined(separator: " · ")))
-                } else if type == VLCMediaTracksInformationTypeAudio {
-                    let ch = (t[VLCMediaTracksInformationAudioChannelsNumber] as? NSNumber)?.intValue ?? 0
-                    let rate = (t[VLCMediaTracksInformationAudioRate] as? NSNumber)?.intValue ?? 0
-                    var parts = [codec]
-                    if ch > 0 { parts.append(ch == 6 ? "5.1" : (ch == 8 ? "7.1" : "\(ch) ch")) }
-                    if rate > 0 { parts.append("\(rate / 1000) kHz") }
-                    rows.append(("audio", parts.filter { !$0.isEmpty }.joined(separator: " · ")))
-                }
+        let details = goatCorePlayback?.videoDetails
+        for t in goatCorePlayback?.tracks ?? [] where t.kind == .video || t.kind == .audio {
+            var parts = [t.codec + (t.language.map { " (\($0))" } ?? "")]
+            // O vídeo pelo SPS: o tamanho, a cadência e o HDR.
+            if t.kind == .video, let d = details {
+                parts.append("\(d.width)×\(d.height)")
+                if d.fps > 0 { parts.append(String(format: "%.2f fps", d.fps)) }
+                if d.hdr10 { parts.append("HDR10") } else if d.hlg { parts.append("HLG") }
             }
-        case .apple:
-            guard let item = avPlayer.currentItem else { break }
-            for track in item.tracks {
-                guard let asset = track.assetTrack else { continue }
-                let subtype = (asset.formatDescriptions.first).map { CMFormatDescriptionGetMediaSubType($0 as! CMFormatDescription) } ?? 0
-                let codec = Self.fourCC(subtype)
-                if asset.mediaType == .video {
-                    let size = item.presentationSize
-                    var parts = [codec, "\(Int(size.width))×\(Int(size.height))"]
-                    if track.currentVideoFrameRate > 0 { parts.append(String(format: "%.2f fps", track.currentVideoFrameRate)) }
-                    rows.append(("video", parts.joined(separator: " · ")))
-                } else if asset.mediaType == .audio {
-                    rows.append(("audio", codec))
-                }
-            }
-            if let event = item.accessLog()?.events.last, event.indicatedBitrate > 0 {
-                rows.append(("bitrate", String(format: "%.1f Mb/s", event.indicatedBitrate / 1_000_000)))
-            }
-        case .goatcore:
-            let details = goatCorePlayback?.videoDetails
-            for t in goatCorePlayback?.tracks ?? [] where t.kind == .video || t.kind == .audio {
-                var parts = [t.codec + (t.language.map { " (\($0))" } ?? "")]
-                // O vídeo pelo SPS: o tamanho, a cadência e o HDR.
-                if t.kind == .video, let d = details {
-                    parts.append("\(d.width)×\(d.height)")
-                    if d.fps > 0 { parts.append(String(format: "%.2f fps", d.fps)) }
-                    if d.hdr10 { parts.append("HDR10") } else if d.hlg { parts.append("HLG") }
-                }
-                rows.append((t.kind == .video ? "video" : "audio", parts.joined(separator: " · ")))
-            }
+            rows.append((t.kind == .video ? "video" : "audio", parts.joined(separator: " · ")))
         }
         return rows
-    }
-
-    private static func fourCC(_ code: FourCharCode) -> String {
-        let chars = [24, 16, 8, 0].map { Character(UnicodeScalar(UInt8((code >> $0) & 0xFF))) }
-        switch String(chars) {
-        case "avc1", "avc3": return "H.264"
-        case "hvc1", "hev1": return "HEVC"
-        case "dvh1", "dvhe": return "Dolby Vision"
-        case "mp4a": return "AAC"
-        case "ac-3": return "Dolby Digital"
-        case "ec-3": return "Dolby Digital Plus"
-        default: return String(chars).trimmingCharacters(in: .whitespaces)
-        }
     }
 
     /// As faixas de áudio do GoatCore como o menu as mostra (o id é o PID).
@@ -2029,50 +1526,20 @@ extension PlayerEngine {
         }
     }
 
-    /// O Picture in Picture do canal a dar, quando o motor o tem (o GoatCore, em todos os canais).
+    /// O Picture in Picture do canal a dar.
     var pictureInPicture: AVPictureInPictureController? {
-        guard backend == .goatcore, state == .playing else { return nil }
+        guard state == .playing else { return nil }
         return goatCorePlayback?.pictureInPicture
     }
 
     /// O motor em uso, para a informação do stream.
-    var backendName: String {
-        switch backend {
-        case .apple: return "Apple (AVPlayer)"
-        case .vlc: return "VLC"
-        case .goatcore: return "GoatCore"
-        }
-    }
+    var backendName: String { "GoatCore" }
 
     // MARK: Faixas
 
-    private func appleGroup(_ characteristic: AVMediaCharacteristic) -> AVMediaSelectionGroup? {
-        avPlayer.currentItem?.asset.mediaSelectionGroup(forMediaCharacteristic: characteristic)
-    }
+    var audioTracks: [Track] { goatCoreAudio.map { Track(id: $0.id, name: $0.name) } }
 
-    var audioTracks: [Track] {
-        switch backend {
-        case .vlc:
-            return tracks(names: vlc.audioTrackNames, ids: vlc.audioTrackIndexes).filter { $0.id >= 0 }
-        case .apple:
-            return (appleGroup(.audible)?.options ?? []).enumerated().map { Track(id: Int32($0.offset), name: $0.element.displayName) }
-        case .goatcore:
-            return goatCoreAudio.map { Track(id: $0.id, name: $0.name) }
-        }
-    }
-
-    var currentAudio: Int32 {
-        switch backend {
-        case .vlc: return vlc.currentAudioTrackIndex
-        case .apple:
-            guard let group = appleGroup(.audible), let item = avPlayer.currentItem,
-                  let selected = item.currentMediaSelection.selectedMediaOption(in: group),
-                  let i = group.options.firstIndex(of: selected) else { return -1 }
-            return Int32(i)
-        case .goatcore:
-            return goatCoreAudio.first { $0.selected }?.id ?? -1
-        }
-    }
+    var currentAudio: Int32 { goatCoreAudio.first { $0.selected }?.id ?? -1 }
 
     /// O menu das faixas: a escolha ganha às Definições até mudar de canal.
     /// Fica na memória do canal ([rememberChoice]); voltar à faixa de sempre limpa-a.
@@ -2089,47 +1556,19 @@ extension PlayerEngine {
         setAudio(id)
     }
 
-    private func setAudio(_ id: Int32) {
-        switch backend {
-        case .vlc: vlc.currentAudioTrackIndex = id
-        case .apple:
-            guard let group = appleGroup(.audible), group.options.indices.contains(Int(id)) else { return }
-            avPlayer.currentItem?.select(group.options[Int(id)], in: group)
-        case .goatcore:
-            goatCorePlayback?.selectAudio(pid: Int(id))
-        }
-    }
+    private func setAudio(_ id: Int32) { goatCorePlayback?.selectAudio(pid: Int(id)) }
 
-    /// O teletexto do canal a dar (só no GoatCore, que lê o TS; ver TeletextFeed); nil nos outros motores.
-    var teletextPages: TeletextFeed? { backend == .goatcore ? goatCorePlayback?.teletextPages : nil }
+    /// O teletexto do canal a dar (ver TeletextFeed).
+    var teletextPages: TeletextFeed? { goatCorePlayback?.teletextPages }
 
     /// Inclui "Desligadas" (id -1) em primeiro.
     var subtitleTracks: [Track] {
-        switch backend {
-        case .vlc:
-            return tracks(names: vlc.videoSubTitlesNames, ids: vlc.videoSubTitlesIndexes)
-        case .apple:
-            guard let group = appleGroup(.legible) else { return [] }
-            return [Track(id: -1, name: "")] + group.options.enumerated().map { Track(id: Int32($0.offset), name: $0.element.displayName) }
-        case .goatcore:
-            let tracks = goatCoreText
-            guard !tracks.isEmpty else { return [] }
-            return [Track(id: -1, name: "")] + tracks.map { Track(id: $0.id, name: $0.name) }
-        }
+        let tracks = goatCoreText
+        guard !tracks.isEmpty else { return [] }
+        return [Track(id: -1, name: "")] + tracks.map { Track(id: $0.id, name: $0.name) }
     }
 
-    var currentSubtitle: Int32 {
-        switch backend {
-        case .vlc: return vlc.currentVideoSubTitleIndex
-        case .apple:
-            guard let group = appleGroup(.legible), let item = avPlayer.currentItem,
-                  let selected = item.currentMediaSelection.selectedMediaOption(in: group),
-                  let i = group.options.firstIndex(of: selected) else { return -1 }
-            return Int32(i)
-        case .goatcore:
-            return goatCorePlayback?.selectedText.map { Int32(truncatingIfNeeded: $0) } ?? -1
-        }
-    }
+    var currentSubtitle: Int32 { goatCorePlayback?.selectedText.map { Int32(truncatingIfNeeded: $0) } ?? -1 }
 
     /// O menu das legendas (-1 = desligadas): a escolha ganha às Definições até mudar de canal.
     /// Fica na memória do canal ([rememberChoice]); voltar ao que as Definições davam limpa-a.
@@ -2146,48 +1585,12 @@ extension PlayerEngine {
         setSubtitle(id)
     }
 
-    private func setSubtitle(_ id: Int32) {
-        switch backend {
-        case .vlc: vlc.currentVideoSubTitleIndex = id
-        case .apple:
-            guard let group = appleGroup(.legible) else { return }
-            let option = group.options.indices.contains(Int(id)) ? group.options[Int(id)] : nil
-            avPlayer.currentItem?.select(option, in: group)
-        case .goatcore:
-            goatCorePlayback?.selectText(id < 0 ? nil : Int(id))
-        }
-    }
-
-    private func tracks(names: [Any], ids: [Any]) -> [Track] {
-        zip(names, ids).compactMap { name, id in
-            guard let n = id as? NSNumber else { return nil }
-            return Track(id: n.int32Value, name: (name as? String) ?? "\(n)")
-        }
-    }
+    private func setSubtitle(_ id: Int32) { goatCorePlayback?.selectText(id < 0 ? nil : Int(id)) }
 
     // MARK: Imagem
 
     /// Ajustar: o vídeo inteiro; zoom: enche o ecrã cortando as pontas; esticar: enche deformando.
-    func applyAspect() {
-        switch aspect {
-        case "zoom": appleView.playerLayer.videoGravity = .resizeAspectFill
-        case "fill": appleView.playerLayer.videoGravity = .resize
-        default: appleView.playerLayer.videoGravity = .resizeAspect
-        }
-        goatCorePlayback?.setAspect(aspect)
-        let ratio = "16:9"
-        switch aspect {
-        case "zoom":
-            vlc.videoAspectRatio = nil
-            vlc.videoCropGeometry = strdup(ratio)
-        case "fill":
-            vlc.videoCropGeometry = nil
-            vlc.videoAspectRatio = strdup(ratio)
-        default:
-            vlc.videoCropGeometry = nil
-            vlc.videoAspectRatio = nil
-        }
-    }
+    func applyAspect() { goatCorePlayback?.setAspect(aspect) }
 }
 
 // MARK: Pausar o direto
@@ -2199,8 +1602,6 @@ extension PlayerEngine {
         if behindMs <= Timeshift.liveSnapMs { return timeshiftGoLive() }
         if timeshift.usesRing {
             if let entry = timeshift.entry(behind: behindMs) { reopenRing(entry, live: false) }
-        } else if timeshift.hls, backend == .apple {
-            seekApple(to: timeshift.hlsPosition(behind: behindMs))
         }
     }
 
@@ -2213,45 +1614,22 @@ extension PlayerEngine {
             } else if paused {
                 togglePause()
             }
-        } else if timeshift.hls, backend == .apple {
-            seekApple(to: timeshift.hlsLivePosition())
         }
     }
 
-    /// O VLC (ou o GoatCore) volta a ler o anel a partir de [entry] (recuar, avançar, voltar ao direto, continuar
+    /// O GoatCore volta a ler o anel a partir de [entry] (recuar, avançar, voltar ao direto, continuar
     /// depois do fim de uma ligação). O canal continua "a dar": sem a cápsula de sintonizar, nem a imagem congelada.
     fileprivate func reopenRing(_ entry: TimeshiftRing.Entry, live: Bool) {
-        guard backend == .vlc || backend == .goatcore, let url = timeshift.prepare(at: entry, live: live) else { return }
+        guard let url = timeshift.prepare(at: entry, live: live) else { return }
         DebugLog.add("Player: timeshift jump (\(live ? "live" : "behind"))")
         watchdog?.cancel()
-        if backend == .goatcore {
-            ringPlayedMs = 0
-            ringPlayingSince = nil
-            paused = false
-            positionValid = false
-            hasPicture = false
-            startGoatCore(url, ring: true, atLive: live)
-            resetTrackChoice()
-            scheduleTrackChoice()
-            watchdog = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(15))
-                guard !Task.isCancelled, let self, self.state == .playing, !self.positionValid else { return }
-                DebugLog.add("Player: no picture after a timeshift jump")
-                self.fail()
-            }
-            return
-        }
-        vlc.stop()
-        ringPlayedMs = 0
-        ringPlayingSince = nil
         paused = false
         positionValid = false
         hasPicture = false
-        movingSince = nil
-        startVLC(url, ring: true)
+        startGoatCore(url, ring: true, atLive: live)
         resetTrackChoice()
         scheduleTrackChoice()
-        // Se o VLC não voltar a dar, é como se o canal tivesse caído (volta a ligar, no direto).
+        // Se não voltar a dar, é como se o canal tivesse caído (volta a ligar, no direto).
         watchdog = Task { [weak self] in
             try? await Task.sleep(for: .seconds(15))
             guard !Task.isCancelled, let self, self.state == .playing, !self.positionValid else { return }
@@ -2260,36 +1638,28 @@ extension PlayerEngine {
         }
     }
 
-    /// O VLC chegou ao fim do que lia no anel: se há onde continuar, continua (e devolve true).
+    /// Chegou ao fim do que lia no anel: se há onde continuar, continua (e devolve true).
     fileprivate func continueRing() -> Bool {
-        guard backend == .vlc || backend == .goatcore, timeshift.usesRing, let next = timeshift.entryAfterEnd() else { return false }
+        guard timeshift.usesRing, let next = timeshift.entryAfterEnd() else { return false }
         reopenRing(next.entry, live: next.live)
         return true
     }
 
-    /// O stream afinal não é TS: o gravador já largou a ligação; o VLC abre-o diretamente, sem a pausa do direto.
+    /// O stream afinal não é TS: o gravador já largou a ligação; o GoatCore larga o anel e abre-o diretamente, sem a
+    /// pausa do direto.
     fileprivate func openDirect() {
-        if backend == .goatcore, attempts.indices.contains(index), let url = URL(string: attempts[index].candidate.url) {
-            // O mesmo no GoatCore: larga o anel e liga-se ele (um HLS em fMP4 pelo HlsReader dele).
-            goatCorePlayback?.stop()
-            timeshiftTicker?.cancel()
-            timeshift.clear()
-            whenConnectionFree { [weak self] in self?.startGoatCore(url) }
-            return
-        }
-        guard backend == .vlc, attempts.indices.contains(index), let url = URL(string: attempts[index].candidate.url) else { return }
-        // O VLC larga primeiro o anel (o fim da resposta local já não lhe interessa); depois fecha-se o resto.
-        vlc.stop()
+        guard attempts.indices.contains(index), let url = URL(string: attempts[index].url) else { return }
+        goatCorePlayback?.stop()
         timeshiftTicker?.cancel()
         timeshift.clear()
-        whenConnectionFree { [weak self] in self?.startVLC(url) }
+        whenConnectionFree { [weak self] in self?.startGoatCore(url) }
     }
 
     /// Uma ligação de cada vez: se a do gravador da pausa do direto ainda está a fechar, espera por ela (até 3 s).
     fileprivate func whenConnectionFree(_ work: @escaping () -> Void) {
         // Uma ligação sua (sem anel): a do anel (o direto anterior, ou uma gravação) fecha primeiro. Um ficheiro do
         // disco (uma gravação a ver) não liga ao fornecedor; o segundo canal tem a sua.
-        let local = attempts.indices.contains(index) && URL(string: attempts[index].candidate.url)?.isFileURL == true
+        let local = attempts.indices.contains(index) && URL(string: attempts[index].url)?.isFileURL == true
         if ownsProviderConnection, !local { ChannelFeed.yieldConnection() }
         guard ownsProviderConnection, !local, timeshift.closing else { return work() }
         let attempt = index
@@ -2315,61 +1685,16 @@ extension PlayerEngine {
     private func updateTimeshift() {
         defer { if openedLive, timeshift.atLive, speed != 1 { speed = 1 } }
         if timeshift.usesRing {
-            guard backend == .vlc || backend == .goatcore else { return timeshift.unavailable() }
-            ringClock()
             timeshift.update(positionMs: ringPosition, paused: paused, settled: state == .playing && hasPicture && !timeshift.seeking,
                              programmeStart: programmeStart ?? { _ in nil })
-        } else if timeshift.hls, backend == .apple, let item = avPlayer.currentItem, item.duration.isIndefinite,
-                  let range = item.seekableTimeRanges.last?.timeRangeValue {
-            // Só um HLS em direto (sem duração): um filme em HLS já se pausa e anda como sempre.
-            let oldest = CMTimeGetSeconds(range.start)
-            let live = CMTimeGetSeconds(CMTimeRangeGetEnd(range))
-            let at = CMTimeGetSeconds(avPlayer.currentTime())
-            guard oldest.isFinite, live.isFinite, at.isFinite, state == .playing else { return timeshift.unavailable() }
-            timeshift.updateHls(end: Int64(live * 1000), oldest: Int64(oldest * 1000), position: Int64(at * 1000), paused: paused,
-                                settled: avPlayer.timeControlStatus == .playing && !timeshift.seeking)
         } else {
             timeshift.unavailable()
         }
     }
 
-    /// Quanto vídeo o VLC já mostrou desde que começou a ler o anel (ver [ringPlayedMs]). O GoatCore sabe-o pelo
-    /// relógio dele (que não conta as paragens à espera de dados nem os saltos do PCR).
-    private var ringPosition: Int64 {
-        if backend == .goatcore { return goatCorePlayback?.playedMs ?? 0 }
-        return ringPlayedMs + (ringPlayingSince.map { Int64(Double(Self.uptimeMs() - $0) * Double(speed)) } ?? 0)
-    }
-
-    /// Acerta o relógio do anel com o estado do VLC: conta só a dar, com imagem e sem pausa.
-    private func ringClock() {
-        let running = backend == .vlc && state == .playing && hasPicture && !paused && vlc.isPlaying
-        let now = Self.uptimeMs()
-        if running {
-            if ringPlayingSince == nil { ringPlayingSince = now }
-        } else if let since = ringPlayingSince {
-            ringPlayedMs += Int64(Double(now - since) * Double(speed))
-            ringPlayingSince = nil
-        }
-    }
+    /// Quanto vídeo já se mostrou desde que se começou a ler o anel: o relógio do GoatCore (que não conta as paragens à
+    /// espera de dados nem os saltos do PCR).
+    private var ringPosition: Int64 { goatCorePlayback?.playedMs ?? 0 }
 
     private static func uptimeMs() -> Int64 { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
-
-    /// HLS: salta no AVPlayer para [ms] (o tempo dele) e continua a dar.
-    private func seekApple(to ms: Int64) {
-        paused = false
-        avPlayer.seek(to: CMTime(value: max(0, ms), timescale: 1000)) { [weak self] _ in
-            Task { @MainActor in self?.timeshift.seeking = false }
-        }
-        avPlayer.play()
-    }
-}
-
-extension PlayerEngine: VLCMediaPlayerDelegate {
-    nonisolated func mediaPlayerStateChanged(_ aNotification: Notification) {
-        Task { @MainActor in self.vlcStateChanged() }
-    }
-
-    nonisolated func mediaPlayerTimeChanged(_ aNotification: Notification) {
-        Task { @MainActor in self.vlcTimeChanged() }
-    }
 }

@@ -19,7 +19,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.24.1"
-    CURRENT_PROJECT_VERSION: "84"
+    CURRENT_PROJECT_VERSION: "85"
 targets:
   GoatTV:
     type: application
@@ -53,8 +53,6 @@ targets:
       - package: FFmpegBuild
         products: [AetherLibavcodec, AetherLibavformat, AetherLibavutil, AetherLibswresample, AetherLibswscale,
                    AetherLibavfilter, AetherLibdav1d, AetherLibzimg, AetherLibzvbi]
-      - framework: Frameworks/MobileVLCKit.xcframework
-        embed: true
       - sdk: libc++.tbd
       - sdk: libxml2.tbd
       - sdk: libz.tbd

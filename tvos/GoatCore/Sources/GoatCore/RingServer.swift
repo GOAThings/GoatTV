@@ -5,12 +5,12 @@ import Darwin
 import Glibc
 #endif
 
-/// Serve um [TimeshiftRing] ao VLC por HTTP, só em 127.0.0.1: `GET /<segredo>/ring.ts?at=<posição>` dá o anel a partir
+/// Serve um [TimeshiftRing] ao leitor por HTTP, só em 127.0.0.1: `GET /<segredo>/ring.ts?at=<posição>` dá o anel a partir
 /// dessa posição e, no direto, fica à espera do que a ligação ao servidor for escrevendo (como o RingDataSource do
-/// GoatTV Android, que o ExoPlayer lê sem HTTP). O VLC nunca fala com o fornecedor: a única ligação é a do gravador.
+/// GoatTV Android, que o ExoPlayer lê sem HTTP). O leitor nunca fala com o fornecedor: a única ligação é a do gravador.
 ///
-/// Sockets BSD com uma thread por pedido (o VLC abre um de cada vez; dois por instantes ao saltar): o envio bloqueia
-/// quando o VLC está em pausa e não lê, que é o que se quer. O segredo no caminho é para mais nenhuma app do aparelho
+/// Sockets BSD com uma thread por pedido (o leitor abre um de cada vez; dois por instantes ao saltar): o envio bloqueia
+/// quando o leitor está em pausa e não lê, que é o que se quer. O segredo no caminho é para mais nenhuma app do aparelho
 /// ler o anel pela porta local. Uma resposta acaba no fim do segmento (`.boundary`), quando o ponto já foi reescrito
 /// (`.overrun`) ou quando não vem mais nada (`.end`): quem usa o servidor vê porquê em [takeEnding] e reabre o
 /// player no sítio certo.
@@ -41,7 +41,7 @@ public final class RingServer: @unchecked Sendable {
         secret = (0..<16).map { _ in String(format: "%02x", UInt8.random(in: 0...255, using: &rng)) }.joined()
     }
 
-    /// O endereço para o VLC ler o anel a partir de [offset].
+    /// O endereço para o leitor ler o anel a partir de [offset].
     public func url(at offset: Int64) -> URL {
         URL(string: "http://127.0.0.1:\(port)/\(secret)/ring.ts?at=\(max(0, offset))")!
     }
@@ -75,9 +75,9 @@ public final class RingServer: @unchecked Sendable {
         return port
     }
 
-    /// Fecha a porta e corta as respostas a meio (o VLC vê o fim do stream).
+    /// Fecha a porta e corta as respostas a meio (o leitor vê o fim do stream).
     public func stop() {
-        // Desbloqueia um envio parado (o VLC em pausa). Cada thread fecha o seu socket, mas só depois de o tirar
+        // Desbloqueia um envio parado (o leitor em pausa). Cada thread fecha o seu socket, mas só depois de o tirar
         // da lista (com o lock): assim nunca se corta um número de socket já reaproveitado.
         Glue.locked(lock) {
             stopped = true
@@ -149,7 +149,7 @@ public final class RingServer: @unchecked Sendable {
         }
         guard ring.isTs == true else {
             if ring.isTs == nil {
-                // A ligação ao servidor acabou sem dar nada: o VLC passa à forma seguinte de abrir o canal.
+                // A ligação ao servidor acabou sem dar nada: o leitor passa à forma seguinte de abrir o canal.
                 send(fd, "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
                 return
             }
@@ -226,7 +226,7 @@ public final class RingServer: @unchecked Sendable {
     #endif
     private static let shutBoth = Int32(SHUT_RDWR)
 
-    /// Escrever para um socket que o VLC já fechou não pode matar a app com um SIGPIPE.
+    /// Escrever para um socket que o leitor já fechou não pode matar a app com um SIGPIPE.
     static func noSigPipe(_ fd: Int32) {
         #if canImport(Darwin)
         var yes: Int32 = 1
@@ -256,7 +256,7 @@ public final class RingServer: @unchecked Sendable {
         return true
     }
 
-    /// O VLC fechou a ligação (ao saltar, ou ao mudar de canal). Ele não manda nada depois do pedido: se há algo
+    /// O leitor fechou a ligação (ao saltar, ou ao mudar de canal). Ele não manda nada depois do pedido: se há algo
     /// para ler, é o fim.
     static func peerClosed(_ fd: Int32) -> Bool {
         var byte: UInt8 = 0
