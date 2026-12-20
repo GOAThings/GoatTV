@@ -19,7 +19,7 @@ import java.util.Locale
 
 /**
  * Os textos da app. Estão em `strings_ui.xml`: o inglês em `res/values` e cada língua na sua pasta (`values-fr`…)
- * (as mesmas 15 do site). A língua é a escolhida nas Definições (por app, com o AppCompat) ou, em
+ * (as mesmas do site). A língua é a escolhida nas Definições (por app, com o AppCompat) ou, em
  * "Automático", a do sistema; uma que não exista cai no inglês.
  */
 class Strings(context: Context) {
