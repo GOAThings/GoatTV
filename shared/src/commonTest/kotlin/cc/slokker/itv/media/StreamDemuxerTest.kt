@@ -41,6 +41,13 @@ class StreamDemuxerTest {
     }
 
     @Test
+    fun osContentoresAntigosDizemSeLogo() {
+        assertEquals("ASF", unsupported(byteArrayOf(0x30, 0x26, 0xB2.toByte(), 0x75) + ByteArray(60)))
+        assertEquals("RealMedia", unsupported(".RMF".encodeToByteArray() + ByteArray(60)))
+        assertEquals("NUT", unsupported("nut/multimedia container".encodeToByteArray() + ByteArray(60)))
+    }
+
+    @Test
     fun umTsLeSe() {
         val packet = ByteArray(188).also { it[0] = 0x47; it[1] = 0x1F; it[2] = 0xFF.toByte(); it[3] = 0x10 }
         assertNull(unsupported(packet + packet + packet + packet + packet))

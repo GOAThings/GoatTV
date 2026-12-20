@@ -3,3 +3,8 @@
 
 # libVLC: o código nativo chama classes, métodos e campos Java pelo nome (o AAR não traz regras próprias).
 -keep class org.videolan.libvlc.** { *; }
+
+# O nosso FFmpeg (libgoatffmpeg.so): o código nativo liga-se pelos nomes e chama o Source.read.
+-keep class cc.slokker.itv.ui.player.goatcore.GoatFfmpeg { native <methods>; }
+-keep interface cc.slokker.itv.ui.player.goatcore.GoatFfmpeg$Source { *; }
+-keepclassmembers class * implements cc.slokker.itv.ui.player.goatcore.GoatFfmpeg$Source { int read(byte[], int); }

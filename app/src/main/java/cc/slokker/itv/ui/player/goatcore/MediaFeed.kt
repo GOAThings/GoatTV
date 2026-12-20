@@ -43,7 +43,6 @@ import cc.slokker.itv.media.AudioRole
 import cc.slokker.itv.media.Codec
 import cc.slokker.itv.media.TrackKind
 import cc.slokker.itv.media.TsTrack
-import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.GoatCoreFfmpegVideo
 
 /**
  * O caminho geral do motor: os contentores e os protocolos que o núcleo partilhado não lê (Matroska, AVI, MP4 inteiro,
@@ -227,7 +226,7 @@ internal class MediaFeed(private val input: GeneralInput, private val sink: Sink
                 try {
                     busy = step()
                 } catch (e: Throwable) {
-                    failure = e
+                    if (otherReader(e)) busy = true else failure = refused ?: e
                 }
             }
             if (!sink.alive || done || failure != null) {
@@ -265,9 +264,65 @@ internal class MediaFeed(private val input: GeneralInput, private val sink: Sink
         if (interrupted) Thread.currentThread().interrupt()
     }
 
+    /** O nosso FFmpeg a ler o canal em vez do Media3 (ver [otherReader]), e o que o Media3 não conseguiu. */
+    private var anyFormat = false
+    private var refused: Throwable? = null
+
+    /** O Media3 leu o contentor e só achou som: com o FFmpeg também a falhar, fica-se com ele. */
+    private var soundOnly = false
+
+    /** Falta a imagem, num contentor que costuma trazê-la: o FFmpeg pode conhecê-la. */
+    private class NoPicture(container: String) : Exception("only sound in $container")
+
+    /**
+     * O Media3 abriu o contentor e não lê o que lá vem (um FLV com Sorenson, um AVI com WMV, um VC-1 em TS): abre-se
+     * outra vez com o nosso FFmpeg, uma só vez. false = é mesmo uma falha.
+     */
+    private fun otherReader(e: Throwable): Boolean {
+        if (!sink.alive || lastUs != Long.MIN_VALUE || source !is androidx.media3.exoplayer.source.ProgressiveMediaSource) return false
+        if (anyFormat) {
+            if (!soundOnly || e is InterruptedException) return false
+            soundOnly = false
+            refused = null
+            anyFormat = false
+            Log.i(TAG, "general: ffmpeg found no picture either (${e.message}), the sound only")
+        } else {
+            val unread = e is UnsupportedStream || e is NoPicture ||
+                (e is androidx.media3.common.ParserException && e !is androidx.media3.exoplayer.source.UnrecognizedInputFormatException)
+            if (!unread || refused != null || pictureless || !GoatFfmpeg.available) return false
+            soundOnly = e is NoPicture
+            pictureless = soundOnly
+            refused = e
+            anyFormat = true
+            Log.i(TAG, "general: ffmpeg instead (${e.message})")
+        }
+        val src = source
+        period?.let { p -> runCatching { src?.releasePeriod(p) } }
+        period = null
+        runCatching { src?.releaseSource(caller) }
+        source = null
+        timeline = null
+        prepared = false
+        selected = false
+        slots = emptyList()
+        return true
+    }
+
+    /** Já se procurou a imagem com o FFmpeg: a seguir aceita-se o canal só com som. */
+    private var pictureless = false
+
+    private fun openSource(): MediaSource {
+        AnyFormatExtractors.only.set(anyFormat)
+        try {
+            return input.source()
+        } finally {
+            AnyFormatExtractors.only.remove()
+        }
+    }
+
     /** Um passo: abrir, escolher as faixas, carregar e ler. true se fez alguma coisa (há mais à espera). */
     private fun step(): Boolean {
-        val src = source ?: input.source().also {
+        val src = source ?: openSource().also {
             source = it
             it.prepareSource(caller, PlayerId("GoatCore"), counting)
         }
@@ -387,6 +442,10 @@ internal class MediaFeed(private val input: GeneralInput, private val sink: Sink
             (0 until g.length).filter { hasDecoder(g.getFormat(it)) }.minByOrNull { pixels(g.getFormat(it)) }?.let { g to intArrayOf(it) }
         }.firstOrNull()
         if (video == null && videos.isNotEmpty()) throw UnsupportedFormat("unsupported video ${videos.first().getFormat(0).sampleMimeType}")
+        if (videos.isEmpty() && (anyFormat && soundOnly || !anyFormat && !pictureless && GoatFfmpeg.available)) {
+            if (anyFormat) throw NoPicture("ffmpeg")
+            groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO }?.getFormat(0)?.containerMimeType?.takeIf { it in PICTURE_CONTAINERS }?.let { throw NoPicture(it) }
+        }
         video?.let { (g, ids) -> out += Slot(track(VIDEO_PID, g.getFormat(ids.first()), TrackKind.VIDEO), g, ids) }
         groups.filter { it.type == C.TRACK_TYPE_AUDIO }.take(MAX_TRACKS).forEachIndexed { i, g ->
             // As qualidades do mesmo som: a melhor que toca (o som pesa pouco ao lado da imagem).
@@ -420,7 +479,7 @@ internal class MediaFeed(private val input: GeneralInput, private val sink: Sink
 
     private fun playsVideo(f: Format): Boolean {
         val mime = MediaSetup(f, null).mime
-        if (f.drmInitData == null && GoatCoreFfmpegVideo.supports(mime)) return true
+        if (f.drmInitData == null && SoftDecoders.playsVideo(mime)) return true
         return runCatching {
             MediaCodecUtil.getDecoderInfosSoftMatch(MediaCodecSelector.DEFAULT, f, false, false).any { it.isFormatSupported(input.context, f) }
         }.getOrDefault(false)
@@ -540,6 +599,12 @@ internal class MediaFeed(private val input: GeneralInput, private val sink: Sink
         private const val MAX_TRACKS = 16
         private const val IDLE_MS = 10L
         private const val READ_SLICE_MS = 15L
+        /** Os contentores onde um canal só com som é de estranhar: o Media3 deixa cair, sem avisar, a imagem que não conhece. */
+        private val PICTURE_CONTAINERS = setOf(
+            MimeTypes.VIDEO_MATROSKA, MimeTypes.VIDEO_MP4, MimeTypes.VIDEO_QUICK_TIME, MimeTypes.VIDEO_AVI, MimeTypes.VIDEO_FLV, MimeTypes.VIDEO_MP2T, MimeTypes.VIDEO_PS,
+            // Com o som como única faixa que conhece, o Media3 chama-lhes contentores de som.
+            MimeTypes.AUDIO_MP4, MimeTypes.AUDIO_MATROSKA,
+        )
         private const val DISCONTINUITY_GAP_US = 40_000L
 
         /** O que os leitores guardam à frente do que já se tirou deles (além das filas do motor). */

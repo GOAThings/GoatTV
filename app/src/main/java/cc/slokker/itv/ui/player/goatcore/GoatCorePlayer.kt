@@ -22,8 +22,6 @@ import cc.slokker.itv.media.OutputLatency
 import cc.slokker.itv.media.VoiceDownmix
 import cc.slokker.itv.media.Codec
 import cc.slokker.itv.media.Mpeg2Reader
-import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.GoatCoreFfmpegAudio
-import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.GoatCoreFfmpegVideo
 import cc.slokker.itv.media.NalReader
 import cc.slokker.itv.media.TrackKind
 import cc.slokker.itv.media.TsClock
@@ -228,11 +226,11 @@ class GoatCorePlayer(
         val mediaFormat: () -> MediaFormat,
     ) {
         val encrypted: Boolean get() = setup?.encrypted == true
-        val ffmpeg: Boolean get() = !encrypted && (isPcm || GoatCoreFfmpegAudio.supports(mime))
+        val ffmpeg: Boolean get() = !encrypted && (isPcm || SoftDecoders.playsAudio(mime))
         private val pcm = setup?.format?.pcmEncoding ?: -1
         private val isPcm: Boolean get() = mime == MimeTypes.AUDIO_RAW && PcmDecoder.supports(pcm)
 
-        fun decoder(): SoundDecoder = if (isPcm) PcmDecoder(rate, channels, pcm) else GoatCoreFfmpegAudio(mime, rate, channels, init)
+        fun decoder(): SoundDecoder = if (isPcm) PcmDecoder(rate, channels, pcm) else SoftDecoders.audio(mime, rate, channels, init)
 
         /** Este bloco é do mesmo som (o descodificador serve)? */
         fun takes(unit: AudioUnit): Boolean = unit.setup === setup || (unit.setup != null && setup != null && setup.sameSound(unit.setup))
@@ -845,7 +843,7 @@ class GoatCorePlayer(
                 Codec.HEVC -> { nal = NalReader(hevc = true); hevc = true; videoMime = MediaFormat.MIMETYPE_VIDEO_HEVC }
                 // O MPEG-2 (canais SD de cabo e satélite): muitas boxes têm descodificador de hardware para ele.
                 // Nas que não têm, descodifica o FFmpeg da app (ver [decodeVideo]).
-                Codec.MPEG2_VIDEO -> if (hasDecoder(MediaFormat.MIMETYPE_VIDEO_MPEG2) || GoatCoreFfmpegVideo.supports(MediaFormat.MIMETYPE_VIDEO_MPEG2)) {
+                Codec.MPEG2_VIDEO -> if (hasDecoder(MediaFormat.MIMETYPE_VIDEO_MPEG2) || SoftDecoders.playsVideo(MediaFormat.MIMETYPE_VIDEO_MPEG2)) {
                     mpeg2 = Mpeg2Reader()
                     videoMime = MediaFormat.MIMETYPE_VIDEO_MPEG2
                 } else {
@@ -1284,7 +1282,7 @@ class GoatCorePlayer(
             setup = first.setup
             val mime = setup?.mime ?: videoMime
             // Sem descodificador no aparelho para este vídeo, ou o dele não deu imagem: o FFmpeg da app.
-            if (setup?.encrypted != true && (ffmpegVideo || (!hasDecoder(mime) && GoatCoreFfmpegVideo.supports(mime)))) {
+            if (setup?.encrypted != true && (ffmpegVideo || (!hasDecoder(mime) && SoftDecoders.playsVideo(mime)))) {
                 codec?.let { runCatching { it.release() } }
                 codec = null
                 return decodeVideoFfmpeg(first, mime)
@@ -1425,7 +1423,7 @@ class GoatCorePlayer(
             if (videoOff && running) return true
             val unsupported = !stats.configured || stats.codecOutputs == 0
             // O descodificador do aparelho não faz este vídeo: o FFmpeg da app talvez sim.
-            if (unsupported && running && !ffmpegVideo && setup?.encrypted != true && GoatCoreFfmpegVideo.supports(setup?.mime ?: videoMime)) {
+            if (unsupported && running && !ffmpegVideo && setup?.encrypted != true && SoftDecoders.playsVideo(setup?.mime ?: videoMime)) {
                 Log.i(TAG, "video: ${codec?.name ?: "no decoder"} cannot play ${videoMime} (${e.javaClass.simpleName} ${e.message}), ffmpeg instead")
                 ffmpegVideo = true
                 return true
@@ -1463,7 +1461,7 @@ class GoatCorePlayer(
     private fun decodeVideoFfmpeg(first: VideoUnit, mime: String): Boolean {
         // Um formato que muda a meio volta a tentar o descodificador do aparelho; neste, não.
         if (first.setup == null || hasDecoder(mime)) ffmpegVideo = true
-        var decoder: GoatCoreFfmpegVideo? = null
+        var decoder: SoftVideo? = null
         try {
             // Os parâmetros como o descodificador do sistema os recebe: SPS e PPS (H.264), VPS+SPS+PPS (HEVC), o cabeçalho (MPEG-2).
             val init = when {
@@ -1475,7 +1473,7 @@ class GoatCorePlayer(
                     csd.filter { (it[4].toInt() and 0x1F) == 8 }.fold(ByteArray(0)) { a, b -> a + b },
                 )
             }.filter { it.isNotEmpty() }
-            val d = GoatCoreFfmpegVideo(mime, init)
+            val d = SoftDecoders.video(mime, init, first.setup?.format?.width ?: 0, first.setup?.format?.height ?: 0)
             decoder = d
             videoParked = false
             if (videoOff) return true
@@ -2658,12 +2656,12 @@ class GoatCorePlayer(
         /** Este som toca neste aparelho: descodificador do sistema, o FFmpeg da app, ou em bruto pelo HDMI. */
         fun playable(codec: Codec, passthrough: Boolean): Boolean {
             val mime = mimeOf(codec) ?: return false
-            return hasDecoder(mime) || GoatCoreFfmpegAudio.supports(mime) ||
+            return hasDecoder(mime) || SoftDecoders.playsAudio(mime) ||
                 (passthrough && encodingOf(codec)?.let { PassthroughGuard.allowed(it) && directSupported(it, 48000) } == true)
         }
 
         /** O som do tipo [mime] descodifica-se aqui: pelo aparelho, pelo FFmpeg da app, ou já vem sem compressão. */
-        fun playsSound(mime: String): Boolean = mime == MimeTypes.AUDIO_RAW || hasDecoder(mime) || GoatCoreFfmpegAudio.supports(mime)
+        fun playsSound(mime: String): Boolean = mime == MimeTypes.AUDIO_RAW || hasDecoder(mime) || SoftDecoders.playsAudio(mime)
 
         /** Os NAL de [data] (com códigos de início), sem eles. */
         internal fun nalsOf(data: ByteArray): List<ByteArray> {

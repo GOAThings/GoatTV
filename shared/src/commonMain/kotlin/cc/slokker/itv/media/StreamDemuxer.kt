@@ -61,7 +61,7 @@ class StreamDemuxer(private val listener: TsListener) {
         }
     }
 
-    /** Matroska/WebM (o EBML), Ogg, FLAC, AVI/WAV, ASF ou MPEG-PS: contentores do caminho geral do motor. */
+    /** Matroska/WebM (o EBML), Ogg, FLAC, AVI/WAV, ASF, RealMedia, MPEG-PS e outros: contentores do caminho geral do motor. */
     private fun otherContainer(d: ByteArray): String? = when {
         d.size >= 4 && d[0] == 0x1A.toByte() && d[1] == 0x45.toByte() && d[2] == 0xDF.toByte() && d[3] == 0xA3.toByte() -> "Matroska/WebM"
 
@@ -69,6 +69,10 @@ class StreamDemuxer(private val listener: TsListener) {
         starts(d, 0x66, 0x4C, 0x61, 0x43) -> "FLAC"
         starts(d, 0x52, 0x49, 0x46, 0x46) -> "RIFF (AVI/WAV)"
         starts(d, 0x30, 0x26, 0xB2, 0x75) -> "ASF"
+        starts(d, 0x2E, 0x52, 0x4D, 0x46) -> "RealMedia"
+        starts(d, 0x06, 0x0E, 0x2B, 0x34) -> "MXF"
+        starts(d, 0x6E, 0x75, 0x74, 0x2F) -> "NUT"
+        starts(d, 0xB7, 0xD8, 0x00, 0x20) -> "WTV"
         starts(d, 0x00, 0x00, 0x01, 0xBA) && !hasTsSync(d) -> "MPEG-PS"
         else -> null
     }
