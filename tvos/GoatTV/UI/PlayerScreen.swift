@@ -665,7 +665,11 @@ struct PlayerScreen: View {
             zapCard = true
             zapToken += 1
         }
-        .onChange(of: focus) { _, _ in activity += 1 }
+        .onChange(of: focus) { old, new in
+            activity += 1
+            // ↓ da barra do programa vai ao primeiro botão (como no Android), e não ao que estiver por baixo do fim dela.
+            if old == .hud("bar"), case .hud(let id)? = new, id != "bar", id != "audio" { focus = .hud("audio") }
+        }
     }
 
     private var timers: some View {
@@ -788,6 +792,7 @@ struct PlayerScreen: View {
 
     /// OK no vídeo: no catch-up pausa; senão abre a barra com os botões.
     private func select() {
+        if trackPicker != nil { return closeTracks() }
         if sleepWarning != nil {
             model.setSleepTimer(nil)
             return
@@ -851,7 +856,14 @@ struct PlayerScreen: View {
 
     /// O Voltar com tudo fechado (como no Android): sai do catch-up ou volta ao direto; abre o guia; ou, à segunda,
     /// sai da app. nil deixa o Voltar para o sistema, que sai para o ecrã inicial.
+    private var settingsOpen: Bool {
+        if case .settings = panel { return true }
+        return false
+    }
+
     private var backAction: (() -> Void)? {
+        // O menu das faixas por cima: o Voltar fecha-o primeiro (mesmo que o foco lhe tenha fugido).
+        if trackPicker != nil { return { closeTracks() } }
         if model.catchup != nil { return { model.exitCatchup() } }
         if tsShifted { return { tsGoLive() } }
         if !model.extras.isEmpty { return { closeFocusedExtra() } }
@@ -917,6 +929,7 @@ struct PlayerScreen: View {
     }
 
     private func move(_ direction: MoveCommandDirection) {
+        if trackPicker != nil { return closeTracks() }
         if sleepWarning != nil {
             model.setSleepTimer(nil)
             return
@@ -995,7 +1008,8 @@ struct PlayerScreen: View {
                 Group {
                     if !player.wasPlaying, let chain = model.failoverChain {
                         FailoverStage(channel: name, labels: chain.labels, active: chain.active, position: chain.position, total: chain.total)
-                    } else {
+                    } else if !settingsOpen {
+                        // Com as Definições abertas a linha não fica por cima do cabeçalho delas.
                         ConnectingLine(channel: name, reconnecting: player.wasPlaying, attempt: player.reconnects,
                                        nextTryAt: player.nextTryAt, waitSeconds: player.retryDelay)
                     }

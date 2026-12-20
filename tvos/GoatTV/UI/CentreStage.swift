@@ -591,6 +591,8 @@ struct TrackPicker<Focus: Hashable>: View {
                     Button {
                         guard !opts.isEmpty else { return }
                         model.setPref(key, .string(opts[(at + 1) % opts.count].value))
+                        // A linha refaz-se com o valor novo: o foco fica nela.
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { focus.wrappedValue = focusValue(key) }
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(s.r(key)).font(Fonts.rowTitle).lineLimit(1)

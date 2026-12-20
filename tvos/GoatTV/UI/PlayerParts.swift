@@ -78,6 +78,8 @@ struct ChannelGuidePanel<Focus: Hashable>: View {
     let focusValue: (Int64) -> Focus
     let onPlay: () -> Void
     let onCatchup: (EpgEntry) -> Void
+    /// Um OK conta como uso: o painel não fecha sozinho logo a seguir (ex.: depois do aviso do catch-up).
+    @Environment(\.panelActivity) private var panelActivity
     let onBack: () -> Void
 
     /// Quanto do que já passou se mostra (para o catch-up).
@@ -170,7 +172,7 @@ struct ChannelGuidePanel<Focus: Hashable>: View {
         let subtitle = [live ? s.r("on_now", hhmm(e.end)) : nil, e.info?.line].compactMap { $0 }.joined(separator: " · ")
         return Button { act(e) } label: {
             HStack(spacing: 18) {
-                Text(hhmm(e.start)).font(Fonts.rowValue.monospacedDigit()).opacity(0.85).frame(width: 96, alignment: .leading)
+                Text(hhmm(e.start)).font(Fonts.rowValue.monospacedDigit()).opacity(0.85).lineLimit(1).frame(width: hhmm(e.start).count > 5 ? 150 : 96, alignment: .leading)
                 RowContent(title: e.title, subtitle: subtitle.isEmpty ? nil : subtitle) {
                     if let icon { Image(systemName: icon).font(.system(size: 24)) }
                 }
@@ -199,6 +201,7 @@ struct ChannelGuidePanel<Focus: Hashable>: View {
     }
 
     private func act(_ e: EpgEntry) {
+        panelActivity(false)
         let t = nowMs()
         if e.isOn(at: t) {
             onPlay()
