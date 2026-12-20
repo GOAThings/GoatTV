@@ -27,6 +27,8 @@ kotlin {
         if (wanted("macos")) macosArm64() else null,
         // Os simuladores de um Mac Intel: só quando pedidos pelo nome (ver tvos/scripts/run-simulator.sh).
         if (asked("iossimx64")) iosX64() else null,
+        @Suppress("DEPRECATION")
+        if (asked("tvossimx64")) tvosX64() else null,
     ).forEach { target ->
         target.binaries.framework {
             baseName = "GoatShared"

@@ -1,9 +1,17 @@
 #!/bin/bash
-# Compila a GoatTV de iPhone e abre-a no simulador de um Mac Intel, com os canais de demonstração (UITests/Demo).
+# Compila a GoatTV de iPhone (ou a de Apple TV, com "tv") e abre-a no simulador de um Mac Intel, com os canais de
+# demonstração (UITests/Demo): run-simulator.sh [tv] [--shared]. O --shared volta a compilar o núcleo em Kotlin.
 # Não usa contas, certificados nem chaves. Descarrega o Java se o Mac não o tiver.
 set -eo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build
+TV=; SHARED=
+for a in "$@"; do case "$a" in tv) TV=1 ;; --shared) SHARED=1 ;; *) echo "Unknown option: $a"; exit 1 ;; esac; done
+if [ -n "$TV" ]; then
+  SPEC=project.yml PROJECT=GoatTV.xcodeproj SDK=appletvsimulator DEVICE="Apple TV" APP=cc.slokker.goattv SLICE=tvossimx64 DD=build/sim-tv
+else
+  SPEC=iphone.yml PROJECT=GoatTVPhone.xcodeproj SDK=iphonesimulator DEVICE=iPhone APP=cc.slokker.goattv.phone SLICE=iossimx64 DD=build/sim
+fi
 step() { echo; echo "== $(date +%H:%M:%S) $1"; }
 
 if ! /usr/libexec/java_home -v 17+ > /dev/null 2>&1; then
@@ -21,7 +29,7 @@ fi
 # AMD, o Java corre com essa pergunta desviada para hw.machine (x86_64). Tem de ser o java diretamente, porque o /bin/sh
 # do gradlew tira o DYLD_*.
 shared() {
-  export GOATSHARED_SLICES=iossimx64
+  export GOATSHARED_SLICES=$SLICE
   case "$(sysctl -n machdep.cpu.brand_string)" in Intel*|Apple*) scripts/build-shared.sh; return ;; esac
   cat > build/cpu.c <<'C'
 #include <string.h>
@@ -43,26 +51,35 @@ C
   cp -R ../shared/build/XCFrameworks/release/GoatShared.xcframework GoatCore/Frameworks/
 }
 
-if [ ! -d GoatCore/Frameworks/GoatShared.xcframework ] || [ "$1" = "--shared" ]; then
+# Uma fatia de cada vez (cada uma demora minutos), guardadas em build/ para trocar entre o iPhone e a Apple TV.
+KEPT="build/shared-$SLICE.xcframework"
+if [ ! -d "$KEPT" ] || [ -n "$SHARED" ]; then
   step "Shared core (slow the first time)"
   shared
+  rm -rf "$KEPT" && cp -R GoatCore/Frameworks/GoatShared.xcframework "$KEPT"
 fi
+mkdir -p GoatCore/Frameworks
+rm -rf GoatCore/Frameworks/GoatShared.xcframework && cp -R "$KEPT" GoatCore/Frameworks/GoatShared.xcframework
 
 step "Project"
 [ -x /tmp/xcodegen/xcodegen/bin/xcodegen ] || scripts/fetch-xcodegen.sh
-/tmp/xcodegen/xcodegen/bin/xcodegen generate --spec iphone.yml
+/tmp/xcodegen/xcodegen/bin/xcodegen generate --spec $SPEC
+# A Apple TV pede um processador arm64, que este simulador não tem: sai só do Info.plist gerado aqui.
+[ -z "$TV" ] || plutil -remove UIRequiredDeviceCapabilities GoatTV/Info.plist
 
 step "Simulator"
-sim() { xcrun simctl list devices "$1" | grep iPhone | grep -oE '[0-9A-F-]{36}' | head -1 || true; }
+sim() { xcrun simctl list devices "$1" | grep "$DEVICE" | grep -oE '[0-9A-F-]{36}' | head -1 || true; }
 SIM=$(sim booted)
+# Um simulador de cada vez, pela memória.
+[ -n "$SIM" ] || xcrun simctl shutdown all || true
 [ -n "$SIM" ] || SIM=$(sim available)
-[ -n "$SIM" ] || { echo "No iPhone simulator installed"; exit 1; }
+[ -n "$SIM" ] || { echo "No $DEVICE simulator installed"; exit 1; }
 open "$(xcode-select -p)/Applications/Simulator.app"
 xcrun simctl bootstatus "$SIM" -b
 
 step "App"
-xcodebuild -project GoatTVPhone.xcodeproj -scheme GoatTV -configuration Debug -sdk iphonesimulator \
-  -destination "id=$SIM" -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build > build/sim.log 2>&1 \
+xcodebuild -project $PROJECT -scheme GoatTV -configuration Debug -sdk $SDK \
+  -destination "id=$SIM" -derivedDataPath $DD CODE_SIGNING_ALLOWED=NO build > build/sim.log 2>&1 \
   || { grep -A3 "error:" build/sim.log | head -40; tail -15 build/sim.log; exit 1; }
 
 step "Demo channels"
@@ -71,6 +88,6 @@ xcrun python3 UITests/Demo/make-guide.py build/demo
 curl -fs -o /dev/null http://127.0.0.1:8765/demo.m3u \
   || (cd build/demo && nohup xcrun python3 -m http.server 8765 --bind 127.0.0.1 > /dev/null 2>&1 &)
 sleep 3
-xcrun simctl install "$SIM" build/sim/Build/Products/Debug-iphonesimulator/GoatTV.app
-xcrun simctl launch "$SIM" cc.slokker.goattv.phone -UITestPlaylist http://127.0.0.1:8765/demo.m3u
+xcrun simctl install "$SIM" $DD/Build/Products/Debug-$SDK/GoatTV.app
+xcrun simctl launch "$SIM" $APP -UITestPlaylist http://127.0.0.1:8765/demo.m3u
 step "DONE"
