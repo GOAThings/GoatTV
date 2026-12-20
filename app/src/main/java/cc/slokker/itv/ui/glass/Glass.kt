@@ -10,6 +10,9 @@ import cc.slokker.itv.ui.theme.LocalPanelStyle
 import cc.slokker.itv.data.Prefs
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
+import android.os.Build
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.drawBehind
@@ -256,6 +259,8 @@ fun Modifier.glass(
             // SHIELD quente (a GPU abranda) era isso que a deixava abaixo dos 60 fps.
             val layer = obtainGraphicsLayer().apply { compositingStrategy = CompositingStrategy.Offscreen }
             var recorded: List<Any?>? = null
+            // A lente só existe onde há vidro a sério (Android 13+) e numa forma com cantos conhecidos.
+            val lens = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && outline !is Outline.Generic) GlassLens(LENS_BEZEL.toPx()) else null
             onDrawBehind {
                 if (shadow != null) drawImage(shadow, Offset(-shadowPad, -shadowPad))
                 val image = backdrop?.image?.takeIf { backdrop.blur }
@@ -275,7 +280,7 @@ fun Modifier.glass(
                     recorded = key
                     val brush = rim
                     layer.record(IntSize(size.width.roundToInt(), size.height.roundToInt())) {
-                        drawGlass(path, outline, image, video, origin, highlight, brush, stroke, tint, fallbackTint, backdrop, notice)
+                        drawGlass(path, outline, image, video, origin, highlight, brush, stroke, tint, fallbackTint, backdrop, notice, lens)
                     }
                 }
                 drawLayer(layer)
@@ -285,6 +290,9 @@ fun Modifier.glass(
         // só o vidro é redesenhado, não as linhas, o texto e os logos que estão por cima.
         .graphicsLayer()
 }
+
+/** A largura da borda do painel onde o vidro dobra a imagem. */
+private val LENS_BEZEL = 26.dp
 
 /** O vidro em si (dentro da camada de [glass]): o fundo desfocado, o véu, o reflexo do topo e o contorno. */
 private fun DrawScope.drawGlass(
@@ -300,6 +308,7 @@ private fun DrawScope.drawGlass(
     fallbackTint: Color,
     backdrop: GlassBackdrop?,
     notice: Boolean,
+    lens: GlassLens?,
 ) {
     // Os avisos (atualização, rede, erros, lembretes) nunca descem dos 75%, para o texto pequeno se ler mesmo
     // com folhagem ou céu claro por trás; com os painéis acima disso, acompanham-nos.
@@ -313,7 +322,11 @@ private fun DrawScope.drawGlass(
                         val top = minOf(video.top, origin.y)
                         val right = maxOf(video.right, origin.x + size.width)
                         val bottom = maxOf(video.bottom, origin.y + size.height)
-                        drawImage(
+                        if (lens != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) lens.draw(
+                            drawContext.canvas.nativeCanvas, image.asAndroidBitmap(), size.width, size.height,
+                            (outline as? Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f,
+                            left - origin.x, top - origin.y, right - left, bottom - top,
+                        ) else drawImage(
                             image = image,
                             srcSize = IntSize(image.width, image.height),
                             dstOffset = IntOffset((left - origin.x).roundToInt(), (top - origin.y).roundToInt()),

@@ -91,6 +91,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.GlassBackdrop
+import cc.slokker.itv.ui.glass.RealGlass
 import cc.slokker.itv.ui.glass.LocalGlassBackdrop
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -776,7 +777,9 @@ fun PlayerScreen(vm: AppViewModel) {
     }
 
     LaunchedEffect(prefs.glassOpacity) { backdrop.opacity = prefs.glassOpacity / 100f }
-    LaunchedEffect(prefs.glassBlur) { backdrop.blur = prefs.glassBlur }
+    // O vidro a sério só onde o aparelho o faz bem; nos outros, o limpo (sem mexer na escolha, que é da conta).
+    val realGlass = prefs.glassBlur && remember { RealGlass.available(context) }
+    LaunchedEffect(realGlass) { backdrop.blur = realGlass }
 
     if (PLAYER_LOGS) {
         LaunchedEffect(player) {
@@ -803,7 +806,7 @@ fun PlayerScreen(vm: AppViewModel) {
         }
     }
     // Sem desfocagem não há cópias do vídeo: o vidro é só o véu (estilo TiviMate).
-    GlassBackdropEffect(glassVisible && prefs.glassBlur, videoView, backdrop, prefs.glassOpacity, lastInput, player)
+    GlassBackdropEffect(glassVisible && realGlass, videoView, backdrop, prefs.glassOpacity, lastInput, player)
 
     // A informação esconde-se 4 s depois de o canal arrancar (fica enquanto sintoniza ou há erro).
     // A barra completa (OK) tem botões: fica enquanto se mexe no comando.

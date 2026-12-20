@@ -66,7 +66,7 @@ struct PhoneRoot: View {
             if let toast = model.toast {
                 VStack {
                     Text(toast).font(.goat(.subheadline)).padding(.horizontal, 18).padding(.vertical, 10)
-                        .background(.ultraThinMaterial, in: Capsule())
+                        .background(SystemGlass(shape: Capsule()))
                     Spacer()
                 }
                 .padding(.top, 8)

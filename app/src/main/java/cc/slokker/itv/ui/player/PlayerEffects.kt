@@ -180,8 +180,8 @@ private const val REMINDER_SWITCH_SECONDS = 10
 private const val BACKDROP_WIDTH = 192
 private const val BACKDROP_HEIGHT = 108
 
-/** O raio da desfocagem na cópia do vídeo (3 passagens). */
-private const val BACKDROP_BLUR = 4
+/** O raio da desfocagem na cópia do vídeo (3 passagens). Com mais, a dobra nas bordas do vidro não se via. */
+private const val BACKDROP_BLUR = 2
 private const val DEFAULT_BACKDROP_FPS = 30f
 
 /** Quanto tempo depois da última tecla o fundo do vidro espera, no mínimo, para voltar a acompanhar o vídeo. */

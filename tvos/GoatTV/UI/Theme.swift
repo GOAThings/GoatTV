@@ -96,10 +96,9 @@ struct Glass: ViewModifier {
                 .overlay(shape.strokeBorder(Color.white.opacity(0.07), lineWidth: 1))
         } else if model.prefs.glassBlur {
             content
-                // O material escuro da Apple já escurece: a tinta do Android (#0A0D16) vai mais leve para dar o mesmo.
+                // O vidro escuro da Apple já escurece: a tinta do Android (#0A0D16) vai mais leve para dar o mesmo.
                 .background(Theme.hex(0x0A0D16).opacity(opacity / 100 * 0.5), in: shape)
-                .background(.ultraThinMaterial, in: shape)
-                .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+                .background(SystemGlass(shape: shape, rim: true))
         } else {
             // Vidro limpo: só o véu, na opacidade escolhida, sobre o vídeo nítido (como no Android).
             content
@@ -115,6 +114,22 @@ struct Glass: ViewModifier {
     }
 
     static let noticeMinOpacity: Double = 75
+}
+
+/// O vidro do sistema, só o fundo: o Liquid Glass (que dobra a imagem nas bordas) no iOS e tvOS 26; antes dele, o
+/// material desfocado, com um contorno fino se [rim] (o Liquid Glass já traz o seu).
+struct SystemGlass<S: InsettableShape>: View {
+    let shape: S
+    var rim = false
+
+    var body: some View {
+        if #available(iOS 26, tvOS 26, *) {
+            Color.clear.glassEffect(.regular, in: shape)
+        } else {
+            shape.fill(.ultraThinMaterial)
+                .overlay { if rim { shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1) } }
+        }
+    }
 }
 
 /// O fundo dos painéis laterais (listas, Definições): vidro no tema Vidro; no Sombra nada (ficam por cima da sombra)

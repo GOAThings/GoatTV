@@ -87,6 +87,27 @@ final class GoatTVUITests: XCTestCase {
         press(.select, wait: 10); shot("opened-from-top-shelf")
     }
 
+    /// O vidro a sério (Definições → Aspeto → Estilo do vidro → Fosco) por cima do vídeo: a lista, o HUD e as Definições.
+    func testGlass() {
+        app.launch()
+        pause(20)
+        press(.left, wait: 2); shot("glass-clear")
+        press(.left, wait: 2)
+        guard focusGear() else { return shot("no-gear") }
+        press(.select, wait: 2)
+        open("appearance"); open("glass_blur"); shot("glass-options")
+        // O Fosco é a primeira opção.
+        for _ in 0..<3 { press(.up, wait: 0.4) }
+        press(.select, wait: 2); shot("glass-settings")
+        for _ in 0..<4 where !app.buttons["channel:lumen"].exists { press(.menu, wait: 1) }
+        pause(2)
+        if !app.buttons["channel:lumen"].exists { press(.left, wait: 3) }
+        shot("glass-real")
+        for _ in 0..<2 { press(.menu, wait: 1.5) }
+        press(.select, wait: 2); shot("glass-hud")
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
     /// Pausar o direto com um canal .ts ao vivo (UITests/Live/live-ts.py): Play/Pausa pausa, ← recua 10 s, OK pausa e
     /// continua, Voltar volta ao direto. Só no workflow timeshift-sim (TIMESHIFT_TEST=1), que serve esse canal.
     func testTimeshift() throws {

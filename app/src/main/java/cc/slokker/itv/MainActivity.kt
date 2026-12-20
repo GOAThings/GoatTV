@@ -97,7 +97,7 @@ class MainActivity : AppCompatActivity() {
             intent.getStringExtra("demo_pref")?.split("=", limit = 2)?.takeIf { it.size == 2 }?.let { (k, v) ->
                 lifecycleScope.launch {
                     kotlinx.coroutines.delay(4_000)
-                    vm.setPref(k, v)
+                    vm.setPref(k, v.toBooleanStrictOrNull() ?: v)
                 }
             }
             // O aviso de versão nova (ex.: --es demo_update 0.16.0), para ver o cartão sem publicar nada.
