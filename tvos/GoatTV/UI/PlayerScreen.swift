@@ -43,6 +43,8 @@ struct PlayerScreen: View {
         case programme(Int64)
         /// Um botão do aviso das paragens (NetHintCard).
         case net(String)
+        /// Uma linha do menu das faixas (TrackPicker).
+        case track(String)
     }
 
     /// O tema dos painéis (ver Prefs.PanelLook).
@@ -59,6 +61,9 @@ struct PlayerScreen: View {
     @State private var guideChannel: Channel?
     /// O aviso "este canal está sempre a parar" está à vista (uma vez por canal, 30 s, como no Android).
     @State private var netHint = false
+    /// O menu das faixas aberto ao centro (áudio ou legendas), como no Android.
+    @State private var trackPicker: TrackKind?
+    enum TrackKind { case audio, subtitles }
     @State private var playlistMenu = false
     /// Com os grupos abertos, os canais esbatidos ao lado são os do grupo com foco (mostrados ao parar nele).
     @State private var activity = 0
@@ -219,6 +224,15 @@ struct PlayerScreen: View {
                     .padding(.top, 54)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .allowsHitTesting(false)
+            }
+
+            if let kind = trackPicker, panel == .none, !tvGuide {
+                let s = model.strings
+                TrackPicker(title: kind == .audio ? s.t("Audio", "Áudio") : s.t("Subtitles", "Legendas"),
+                            options: trackChoices(kind), subtitleLook: kind == .subtitles,
+                            focus: $focus, focusValue: { Focus.track($0) }, onClose: { closeTracks() })
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .transition(.opacity)
             }
 
             if netHint, panel == .none, !tvGuide {
@@ -626,7 +640,7 @@ struct PlayerScreen: View {
             if !Task.isCancelled, netHint { closeNetHint() }
         }
         // Guia, Definições ou painéis por cima: o aviso sai (não fica escondido à espera).
-        .onChange(of: panel) { _, now in if now != .none { netHint = false } }
+        .onChange(of: panel) { _, now in if now != .none { netHint = false; trackPicker = nil } }
         // Um cartão de gravação que aparece fecha o que estiver aberto por cima do vídeo (fica ele com o foco).
         .onChange(of: model.switchPrompt?.id) { _, id in
             guard id != nil else { return focusLater(.surface) }
@@ -1081,8 +1095,8 @@ struct PlayerScreen: View {
             ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 4) {
                 // Como num player: faixas e imagem primeiro, depois o resto (a mesma ordem do Android).
-                chip("audio", "speaker.wave.2.fill", s.t("Audio", "Áudio")) { openSettings(.audio) }
-                chip("subtitles", "captions.bubble.fill", s.t("Subtitles", "Legendas")) { openSettings(.subtitles) }
+                chip("audio", "speaker.wave.2.fill", s.t("Audio", "Áudio")) { openTracks(.audio) }
+                chip("subtitles", "captions.bubble.fill", s.t("Subtitles", "Legendas")) { openTracks(.subtitles) }
                 chip("aspect", "aspectratio", aspectLabel) {
                     let next: String
                     switch model.channelAspect {
@@ -1247,6 +1261,36 @@ struct PlayerScreen: View {
             model.setPref("net_warnings", .bool(false))
         })
         return list
+    }
+
+    /// Abre o menu das faixas ao centro (fecha o HUD e os painéis, como no Android).
+    private func openTracks(_ kind: TrackKind) {
+        hud = false
+        zapCard = false
+        if panel != .none { closePanel() }
+        trackPicker = kind
+        activity += 1
+    }
+
+    private func closeTracks() {
+        trackPicker = nil
+        focusLater(.surface)
+    }
+
+    /// As faixas do menu: as de áudio, ou "Desligadas" e as legendas.
+    private func trackChoices(_ kind: TrackKind) -> [TrackChoice] {
+        let player = model.player
+        switch kind {
+        case .audio:
+            return player.audioTracks.map { t in
+                TrackChoice(id: "a\(t.id)", label: t.name, selected: t.id == player.currentAudio) { player.selectAudio(t.id) }
+            }
+        case .subtitles:
+            return player.subtitleTracks.map { t in
+                TrackChoice(id: "s\(t.id)", label: t.id < 0 ? model.strings.r("subtitles_off") : t.name,
+                            selected: t.id == player.currentSubtitle) { player.selectSubtitle(t.id) }
+            }
+        }
     }
 
     private func closeNetHint() {
@@ -1590,8 +1634,8 @@ struct PlayerScreen: View {
             model.player.selectHlsQuality(next)
             let name = next < 0 ? s.r("auto") : (q.options.first { $0.index == next }?.label ?? "")
             model.showToast(s.r("hls_quality") + ": " + name)
-        case "audio": openSettings(.audio)
-        case "subtitles": openSettings(.subtitles)
+        case "audio": openTracks(.audio)
+        case "subtitles": openTracks(.subtitles)
         case "previous":
             closePanel()
             model.playPrevious()

@@ -527,3 +527,90 @@ private struct RetryLine: View {
         withAnimation(.linear(duration: Double(seconds))) { fill = 1 }
     }
 }
+
+/// Uma faixa no menu das faixas (o nome, um detalhe opcional e se é a que está a dar).
+struct TrackChoice: Identifiable {
+    let id: String
+    let label: String
+    var details: String? = nil
+    let selected: Bool
+    let select: () -> Void
+}
+
+/**
+ * A escolha da faixa de áudio ou das legendas (no HUD), como no Android: um cartão de vidro ao centro, por cima do
+ * vídeo, com o foco na faixa que está a dar. Nas legendas, por baixo, o atalho do aspeto: o tamanho, o estilo e o
+ * sítio, e cada linha passa à opção seguinte sem fechar (as mesmas definições de Definições → Legendas).
+ */
+struct TrackPicker<Focus: Hashable>: View {
+    @Environment(AppModel.self) private var model
+    let title: String
+    let options: [TrackChoice]
+    let subtitleLook: Bool
+    let focus: FocusState<Focus?>.Binding
+    let focusValue: (String) -> Focus
+    let onClose: () -> Void
+
+    var body: some View {
+        let s = model.strings
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.goat(size: 40, weight: .semibold)).padding(.leading, 24).padding(.bottom, 16)
+            if options.isEmpty {
+                Text(s.r("no_tracks")).font(.goat(size: 28)).foregroundStyle(Theme.textDim).padding(24)
+                // Sem faixas, o foco fica num botão para fechar.
+                Button(action: onClose) { Text(s.r("close")).font(Fonts.rowTitle) }
+                    .buttonStyle(FillRowStyle())
+                    .focused(focus, equals: focusValue("close"))
+            }
+            ForEach(options) { o in
+                Button {
+                    o.select()
+                    onClose()
+                } label: {
+                    HStack(spacing: 20) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(o.label).font(Fonts.rowTitle).lineLimit(1)
+                            if let details = o.details, !details.isEmpty {
+                                Text(details).font(Fonts.rowSubtitle).opacity(0.7).lineLimit(1)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        if o.selected { Text("✓").font(.goat(size: 30, weight: .semibold)) }
+                    }
+                }
+                .buttonStyle(FillRowStyle(selected: o.selected))
+                .focused(focus, equals: focusValue(o.id))
+            }
+            if subtitleLook {
+                Spacer().frame(height: 16)
+                ForEach(["subtitle_size", "subtitle_style", "subtitle_position"], id: \.self) { key in
+                    let opts = s.subtitleLookOptions(key)
+                    let p = model.prefs
+                    let now = key == "subtitle_size" ? p.subtitleSize : key == "subtitle_style" ? p.subtitleStyle : p.subtitlePosition
+                    let at = opts.firstIndex { $0.value == now } ?? 0
+                    Button {
+                        guard !opts.isEmpty else { return }
+                        model.setPref(key, .string(opts[(at + 1) % opts.count].value))
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(s.r(key)).font(Fonts.rowTitle).lineLimit(1)
+                            if at < opts.count { Text(opts[at].label).font(Fonts.rowSubtitle).opacity(0.7).lineLimit(1) }
+                        }
+                    }
+                    .buttonStyle(FillRowStyle())
+                    .focused(focus, equals: focusValue(key))
+                }
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 32)
+        .frame(width: 840)
+        .glass(radius: 36)
+        .focusSection()
+        .onAppear {
+            let start = options.first { $0.selected }?.id ?? options.first?.id ?? "close"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { focus.wrappedValue = focusValue(start) }
+        }
+        .onExitCommand(perform: onClose)
+    }
+}

@@ -1,5 +1,6 @@
 import GoatCore
 import SwiftUI
+import UIKit
 
 /// As cores do GoatTV (as mesmas do Android).
 enum Theme {
@@ -290,8 +291,10 @@ struct ChannelLogo: View {
     let url: URL?
     let name: String
     var size = CGSize(width: 96, height: 60)
-    /// Por cima do vídeo (HUD, zapping): uma sombra suave com a forma do logótipo, para se separar da imagem.
+    /// Por cima do vídeo (HUD, zapping): uma sombra suave com a forma do logótipo, para se separar da imagem. Os escuros
+    /// sem fundo próprio levam antes um brilho claro (uma sombra escura não os salvava), como no Android.
     var shadow = false
+    @State private var dark = false
 
     var body: some View {
         ZStack {
@@ -300,7 +303,8 @@ struct ChannelLogo: View {
                     switch phase {
                     case .success(let image):
                         image.resizable().scaledToFit()
-                            .shadow(color: .black.opacity(shadow ? 0.7 : 0), radius: shadow ? 4 : 0, y: shadow ? 1 : 0)
+                            .shadow(color: shadow ? (dark ? .white.opacity(0.55) : .black.opacity(0.7)) : .clear,
+                                    radius: shadow ? 4 : 0, y: shadow && !dark ? 1 : 0)
                     default: initials
                     }
                 }
@@ -309,6 +313,10 @@ struct ChannelLogo: View {
             }
         }
         .frame(width: size.width, height: size.height)
+        .task(id: shadow ? url : nil) {
+            guard shadow, let url else { return }
+            dark = await LogoTone.isDark(url)
+        }
     }
 
     private var initials: some View {
@@ -730,5 +738,45 @@ extension View {
     /// Desenha o destaque da lista (ver [SlidingHighlight]); as linhas usam o estilo com `sliding: true`.
     func slidingHighlight(plate: Bool = false, outline: AnyShapeStyle = AnyShapeStyle(Color.white), radius: CGFloat = 18) -> some View {
         modifier(SlidingHighlight(plate: plate, outline: outline, radius: radius))
+    }
+}
+
+/// Se um logótipo é escuro e sem fundo próprio (como o isDarkLogo do Android): o brilho médio percebido só das partes
+/// não transparentes, numa cópia de 32×32. Com fundo próprio (quase tudo opaco) vê-se sempre. Mede-se uma vez por url.
+enum LogoTone {
+    @MainActor private static var known: [URL: Bool] = [:]
+
+    @MainActor static func isDark(_ url: URL) async -> Bool {
+        if let v = known[url] { return v }
+        guard let (data, _) = try? await URLSession.shared.data(from: url) else { return false }
+        let v = await Task.detached(priority: .utility) { measure(data) }.value
+        known[url] = v
+        return v
+    }
+
+    private static func measure(_ data: Data) -> Bool {
+        guard let image = UIImage(data: data)?.cgImage else { return false }
+        let side = 32
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buf -> Bool in
+            guard let ctx = CGContext(data: buf.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.interpolationQuality = .medium
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        guard drawn else { return false }
+        var opaque = 0
+        var light = 0.0
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            let a = Double(pixels[i + 3]) / 255
+            if a < 0.5 { continue }
+            opaque += 1
+            // As cores vêm multiplicadas pelo alfa: desfaz-se antes de medir.
+            let r = Double(pixels[i]) / 255 / a, g = Double(pixels[i + 1]) / 255 / a, b = Double(pixels[i + 2]) / 255 / a
+            light += (0.299 * r * r + 0.587 * g * g + 0.114 * b * b).squareRoot()
+        }
+        if opaque == 0 || Double(opaque) > Double(side * side) * 0.85 { return false }
+        return light / Double(opaque) < 0.38
     }
 }
