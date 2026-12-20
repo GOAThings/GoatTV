@@ -5,7 +5,8 @@ set -euo pipefail
 out="$1"; here="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$out"; cd "$out"
 ff() { ffmpeg -hide_banner -loglevel error -y "$@"; }
-picture=(-f lavfi -i testsrc2=size=640x360:rate=25 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 90)
+# A duração vai nas fontes: um -t antes de outro -i passava a ser dele, e o ficheiro nunca acabava.
+picture=(-f lavfi -i testsrc2=size=640x360:rate=25:duration=90 -f lavfi -i sine=frequency=440:sample_rate=48000:duration=90)
 x264=(-c:v libx264 -preset veryfast -g 50 -pix_fmt yuv420p)
 printf '1\n00:00:01,000 --> 00:01:20,000\nSubtitle inside the file\n' > text.srt
 
