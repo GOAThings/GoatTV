@@ -368,3 +368,93 @@ extension CoreTests {
                    RecordingState.failed)
     }
 }
+
+/// As ligações ao fornecedor e a recuperação de um direto (ProviderConnectionsTest, RecordingConnectionWaitTest e
+/// ChannelPlaybackTest do Android).
+extension CoreTests {
+    static func providerConnections() throws {
+        func list(_ id: String, _ type: PlaylistType = .xtream, server: String = "http://example.invalid", user: String = "viewer") -> Playlist {
+            Playlist(id: id, type: type, name: id, server: server, username: user)
+        }
+        let target = list("p1")
+        let same = list("p2", server: "http://EXAMPLE.invalid/", user: " viewer ")
+        try expect(target.sharesConnections(with: same), true)
+        try expect(target.sharesConnections(with: list("p3", user: "other")), false)
+        try expect(target.hasProviderRoom(limit: 1, open: []), true)
+        try expect(target.hasProviderRoom(limit: 1, open: [ProviderConnection(same, limit: nil)]), false)
+        try expect(target.hasProviderRoom(limit: 2, open: [ProviderConnection(same, limit: nil)]), true)
+        try expect(target.hasProviderRoom(limit: 1, open: [ProviderConnection(list("p3", user: "other"), limit: 1)]), true)
+        // Sem saber o limite tenta-se; o que outra lista da mesma conta diz vale, e ganha o menor.
+        try expect(target.hasProviderRoom(limit: nil, open: [ProviderConnection(same, limit: 0)]), true)
+        try expect(target.hasProviderRoom(limit: nil, open: [ProviderConnection(same, limit: 1)]), false)
+        try expect(target.hasProviderRoom(limit: 3, open: [ProviderConnection(same, limit: 1)]), false)
+        // Ver e gravar o mesmo canal é uma ligação; a gravação continua a usá-la depois de se deixar de o ver.
+        let watching = ProviderConnection(target, limit: 2, ringURL: "ring")
+        let recording = ProviderConnection(same, limit: nil, ringURL: "ring")
+        try expect(target.hasProviderRoom(limit: 2, open: [watching, recording]), true)
+        try expect(target.hasProviderRoom(limit: 2, open: [watching, recording, ProviderConnection(target, limit: 2)]), false)
+        try expect(target.hasProviderRoom(limit: 1, open: [recording]), false)
+        // Um portal Stalker só dá uma.
+        let portal = list("s", .stalker)
+        try expect(portal.hasProviderRoom(limit: nil, open: [ProviderConnection(portal, limit: nil)]), false)
+        try expect(portal.hasProviderRoom(limit: nil, open: []), true)
+    }
+
+    static func recordingConnectionWait() throws {
+        var wait = RecordingConnectionWait()
+        try expect(wait.admit("a", hasRoom: false), false)
+        try expect(wait.expiryReason("a"), RecordingPlan.skipConnectionLimit)
+        try expect(wait.expiryReason("a"), nil)
+        try expect(wait.admit("a", hasRoom: false), false)
+        try expect(wait.admit("a", hasRoom: true), true)
+        try expect(wait.expiryReason("a"), nil)
+        _ = wait.admit("cancelled", hasRoom: false)
+        _ = wait.admit("kept", hasRoom: false)
+        wait.retain(["kept"])
+        try expect(wait.expiryReason("cancelled"), nil)
+        try expect(wait.expiryReason("kept"), RecordingPlan.skipConnectionLimit)
+    }
+
+    /// Volta a ligar com a imagem e o som ([audioFrom]/[videoFrom]: o segundo em que cada um começa a andar, nil = nunca).
+    private static func recover(videoFrom: Int?, audioFrom: Int?, hold: ClosedRange<Int>? = nil) -> (RecoveryCheck.Outcome, Int) {
+        let freeze = FreezeWatch()
+        func tick(_ t: Int64, video: Int64, audio: Int64, hold: Bool) -> FreezeWatch.Kind {
+            freeze.tick(nowMs: t, videoFrames: -1, videoPtsMs: video, audioFrames: audio, bytes: t * 100, samples: t, hasVideo: true,
+                        hasAudio: true, hold: hold, buffering: false, playlistStuckMs: -1, playlistTargetMs: 6_000)
+        }
+        for s in 1...5 { _ = tick(Int64(s) * 1000, video: Int64(s) * 1000, audio: Int64(s) * 1000, hold: false) }
+        var check = RecoveryCheck()
+        if freeze.hadBothTracks { check.begin() }
+        freeze.reset()
+        check.opened()
+        for s in 1...40 {
+            let t = Int64(100 + s) * 1000
+            func at(_ from: Int?) -> Int64 { from.map { s >= $0 ? Int64(s) * 1000 : 0 } ?? 0 }
+            let held = hold?.contains(s) ?? false
+            if tick(t, video: at(videoFrom), audio: at(audioFrom), hold: held) != .none { return (.none, s) }
+            let outcome = check.tick(nowMs: t, hold: held, hasVideo: true, stablePair: freeze.stablePair, limitMs: 12_000)
+            if outcome != .none { return (outcome, s) }
+        }
+        return (.none, 40)
+    }
+
+    static func recoveryNeedsPictureAndSound() throws {
+        let both = recover(videoFrom: 1, audioFrom: 1)
+        try expect(both.0 == .recovered, true)
+        try expect(both.1 <= 6, true)
+        // O som chega uns segundos depois: conta na mesma.
+        try expect(recover(videoFrom: 1, audioFrom: 5).0 == .recovered, true)
+        // Só voltou a imagem: ao fim de 12 s não recuperou.
+        let pictureOnly = recover(videoFrom: 1, audioFrom: nil)
+        try expect(pictureOnly.0 == .incomplete, true)
+        try expect(pictureOnly.1, 13)
+        // Em pausa o prazo não conta.
+        try expect(recover(videoFrom: 1, audioFrom: nil, hold: 5...20).1, 33)
+        // Sem nada por confirmar, não diz nada.
+        var idle = RecoveryCheck()
+        try expect(idle.tick(nowMs: 99_000, hold: false, hasVideo: true, stablePair: true, limitMs: 12_000) == .none, true)
+        idle.begin()
+        idle.cancel()
+        try expect(idle.pending, false)
+    }
+}

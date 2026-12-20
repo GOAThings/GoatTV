@@ -77,6 +77,10 @@ final class PlayerEngine: NSObject {
     @ObservationIgnored var onFormatWorked: ((String) -> Void)?
     /// Começou a dar (ou voltou a dar depois de cair).
     @ObservationIgnored var onPlaying: (() -> Void)?
+    /// Confirmou-se que o direto da lista principal recuperou depois de voltar a ligar (ver [recovery]).
+    @ObservationIgnored var onRecovered: (() -> Void)?
+    /// Voltou a ligar e ainda não se confirmou que a imagem e o som andam juntos.
+    var recoveryPending: Bool { recovery.pending }
     /// O direto da lista principal não abriu depois das tentativas de sempre (os formatos, e os pedidos de cada um):
     /// devolve true se quem usa o leitor vai procurar o canal na lista de reserva (e chama depois [playBackup] ou
     /// [backupUnavailable]); false mostra o erro como sempre. Recebe o código HTTP da recusa, quando se sabe.
@@ -261,6 +265,9 @@ final class PlayerEngine: NSObject {
     /// O canal "congelado" com a ligação a dar (ver [watchFreeze]) e as vezes que congelou (à segunda em pouco tempo,
     /// como as paragens, vai-se aos failovers).
     @ObservationIgnored private let freezeWatch = FreezeWatch()
+    @ObservationIgnored private var recovery = RecoveryCheck()
+    /// A procurar um failover com o canal ainda a dar (só voltou a imagem, ou só o som): sem nenhum, fica como está.
+    @ObservationIgnored private var searchingWhilePlaying = false
     @ObservationIgnored private let freezes = StallCounter()
     @ObservationIgnored private var freezeTask: Task<Void, Never>?
     /// Quando a ligação do canal caiu (uptime, ms), no último minuto (ver [dropped]).
@@ -470,6 +477,9 @@ final class PlayerEngine: NSObject {
         failedCounted.removeAll()
         mainRetried = false
         openedSource = live ? sourceKey : nil
+        recovery.cancel()
+        searchingWhilePlaying = false
+        freezeWatch.reset()
         openedKey = channelKey
         openedLive = live
         openedCandidates = candidates
@@ -725,7 +735,11 @@ final class PlayerEngine: NSObject {
         vlcView.isHidden = backend != .vlc
         appleView.isHidden = backend != .apple
         if backend == .goatcore { goatCore.view.isHidden = false } else { goatCorePlayback?.view.isHidden = true }
-        if backend != .goatcore { streamAudioOnly = nil }
+        if backend != .goatcore {
+            streamAudioOnly = nil
+            // Só o GoatCore tem os contadores para confirmar a recuperação.
+            recovery.cancel()
+        }
         hasPicture = false
         movingSince = nil
         state = .opening
@@ -861,6 +875,8 @@ final class PlayerEngine: NSObject {
             restoreMain()
             showFailure()
         case .reconnect:
+            // Tinha imagem e som: só recupera quando voltarem os dois.
+            if openedLive, !onBackup, backend == .goatcore, freezeWatch.hadBothTracks { recovery.begin() }
             state = .opening
             reconnects += 1
             sessionReconnects += 1
@@ -887,7 +903,11 @@ final class PlayerEngine: NSObject {
                     since = Date()
                     continue
                 }
-                if Date().timeIntervalSince(since) >= PlaybackRules.stallSeconds {
+                let still = Date().timeIntervalSince(since)
+                if still >= PlaybackRules.stallSeconds {
+                    // Os dados voltaram: deixa o FreezeWatch dizer o que falta, sem prolongar indefinidamente.
+                    if self.backend == .goatcore, still < PlaybackRules.stallSeconds + FreezeWatch.maxStallExtension,
+                       self.freezeWatch.recovering(ProbeCounters.nowMs()) { continue }
                     self.stalled()
                     return
                 }
@@ -910,6 +930,7 @@ final class PlayerEngine: NSObject {
     private func watchFreeze() {
         freezeTask?.cancel()
         freezeWatch.reset()
+        recovery.opened()
         guard openedLive, backend == .goatcore else { return }
         freezeTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -920,17 +941,40 @@ final class PlayerEngine: NSObject {
                 let now = ProbeCounters.nowMs()
                 // A playlist só conta num HLS do leitor principal (o HlsReader dele, a ler diretamente ou pelo anel).
                 let hls = self.controlsDisplay && self.attempts.indices.contains(self.index) && self.attempts[self.index].candidate.isHLS
+                let hold = self.paused || !self.timeshift.atLive || c.concealing
+                let hasVideo = c.hasVideo && self.streamAudioOnly != true
                 let kind = self.freezeWatch.tick(
                     nowMs: now, videoFrames: -1, videoPtsMs: c.videoShownMs, audioFrames: c.audioPlayedMs, bytes: c.bytes,
-                    samples: c.samples, hasVideo: c.hasVideo && self.streamAudioOnly != true, hasAudio: c.hasAudio,
-                    hold: self.paused || !self.timeshift.atLive || c.concealing, buffering: c.waiting,
+                    samples: c.samples, hasVideo: hasVideo, hasAudio: c.hasAudio, hold: hold, buffering: c.waiting,
                     playlistStuckMs: hls ? FreezeWatch.playlistStuckMs(now) : -1, playlistTargetMs: FreezeWatch.playlistTargetMs)
                 if kind != .none {
                     self.frozeUp(kind)
                     return
                 }
+                switch self.recovery.tick(nowMs: now, hold: hold, hasVideo: hasVideo, stablePair: self.freezeWatch.stablePair,
+                                          limitMs: Int64(PlaybackRules.stallSeconds * 1000)) {
+                case .none: break
+                case .recovered:
+                    self.journal("Playback recovered")
+                    self.onRecovered?()
+                case .incomplete: self.recoveryIncomplete()
+                }
             }
         }
+    }
+
+    /// Voltou a ligar e a imagem e o som não andam juntos: dá o primeiro failover. Sem nenhum, fica como está (voltar a
+    /// ligar outra vez cortava, em ciclo, um canal que ainda tem imagem, ou som); se tudo parar, a paragem trata disso.
+    /// O canal continua a dar enquanto se procura ([playBackup] ou [backupUnavailable] respondem). Como no Android.
+    private func recoveryIncomplete() {
+        journal("Recovery incomplete")
+        guard canFailOver, let ask = onStartFailed else {
+            onRecovered?()
+            return
+        }
+        searchingWhilePlaying = true
+        backupAsked = true
+        if !ask(nil) { backupUnavailable() }
     }
 
     /// Congelou com a ligação a dar: volta a ligar à mesma fonte; se voltar a congelar pouco depois, os failovers (conta
@@ -947,7 +991,8 @@ final class PlayerEngine: NSObject {
 
     /// Preso ou congelado: volta a ligar, ou ([failover]) procura os failovers do canal.
     private func recover(failover: Bool) {
-        if failover, let ask = onStartFailed {
+        // Uma recuperação por confirmar que volta a falhar: não se insiste na mesma fonte.
+        if failover || (recovery.pending && canFailOver), let ask = onStartFailed {
             stopBackends()
             backupAsked = true
             lastNoAnswer = false
@@ -1162,6 +1207,13 @@ final class PlayerEngine: NSObject {
     func playBackup(_ candidates: [StreamCandidate], userAgent: String?, referrer: String?, sourceKey: String? = nil,
                     linkResolver: (() async -> [StreamCandidate]?)? = nil) {
         guard openedKey != nil else { return }
+        if searchingWhilePlaying {
+            searchingWhilePlaying = false
+            // Parou-se o leitor enquanto se procurava.
+            if state == .idle { return }
+            recordDrop(keepWatching: false)
+        }
+        recovery.cancel()
         flushWatched()
         countPendingDrop()
         if !onBackup { mainSource = openedSource }
@@ -1196,6 +1248,13 @@ final class PlayerEngine: NSObject {
     /// A procura na reserva não deu (sem reserva, sem o canal ou na dúvida): decide-se outra vez, sem failovers (o
     /// outro formato, voltar a ligar ou o erro).
     func backupUnavailable() {
+        if searchingWhilePlaying {
+            // O canal ainda dá (ou entretanto já está a voltar a ligar): não se mexe.
+            searchingWhilePlaying = false
+            backupAsked = false
+            if state == .playing { onRecovered?() }
+            return
+        }
         guard state == .opening, !onBackup else { return }
         afterFailure(noAnswer: lastNoAnswer, started: lastStarted, failoverAllowed: false)
     }

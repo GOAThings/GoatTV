@@ -401,6 +401,8 @@ public enum RecordingPlan {
     public static let skipBusy = "busy"
     public static let skipHls = "hls"
     public static let skipSpace = "space"
+    /// A conta não teve uma ligação livre até ao fim da hora (ver RecordingConnectionWait).
+    public static let skipConnectionLimit = "connection_limit"
 
     /// O que fazer agora ([now]) com [r], que grava em [w]. Sem resposta até à hora, muda-se para o canal da gravação
     /// (como uma box com um só sintonizador). Uma gravação de outro canal a decorrer ganha (a que já começou não se corta).

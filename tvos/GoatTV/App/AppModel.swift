@@ -313,8 +313,10 @@ final class AppModel {
         player.onPlaying = { [weak self] in
             self?.playbackError = nil
             self?.playbackStatus = nil
-            self?.mainPlaying()
+            // Voltou a ligar mas ainda falta confirmar a imagem e o som: espera-se por [onRecovered].
+            if self?.player.recoveryPending == false { self?.mainPlaying() }
         }
+        player.onRecovered = { [weak self] in self?.mainPlaying() }
         // Catch-up que caiu a meio: pede de novo a partir de onde ia.
         player.onDropped = { [weak self] in
             guard let self, let cu = self.catchup else { return false }
@@ -2095,38 +2097,45 @@ final class AppModel {
     // MARK: Segundo canal
 
     /// As duas listas usam a mesma conta do fornecedor (a mesma lista, ou o mesmo servidor e utilizador).
-    func sameAccount(_ a: Playlist, _ b: Playlist) -> Bool {
-        // Como no Android: uma barra no fim do servidor ou espaços no utilizador não fazem de uma conta duas.
-        func server(_ p: Playlist) -> String? {
-            p.server.map { s in
-                var t = s.trimmingCharacters(in: .whitespaces)
-                while t.hasSuffix("/") { t.removeLast() }
-                return t.lowercased()
-            }
-        }
-        return a.id == b.id || (a.type == .xtream && b.type == .xtream && server(a) == server(b) &&
-            a.username?.trimmingCharacters(in: .whitespaces) == b.username?.trimmingCharacters(in: .whitespaces))
-    }
+    func sameAccount(_ a: Playlist, _ b: Playlist) -> Bool { a.sharesConnections(with: b) }
 
     /// Pode-se abrir mais um canal de [playlist] ([replacing]: o lugar extra que vai mudar de canal e larga a sua ligação)?
     func secondAllowed(_ playlist: Playlist, replacing: Int? = nil) -> Bool {
-        connectionFree(playlist, tiles(except: replacing.map { $0 + 1 }))
+        connectionFree(playlist, limit: connectionLimit(playlist.id), except: replacing.map { $0 + 1 })
     }
 
-    /// As listas dos canais no ecrã: 0 é o principal, 1… os extra. [except]: um deles fica de fora (o que vai mudar de
-    /// canal, ou passar à reserva, e larga a sua ligação).
-    func tiles(except: Int? = nil) -> [PlaylistContent] {
-        let all = (content.map { [$0] } ?? []) + extras.map(\.content)
-        return all.enumerated().filter { $0.offset != except }.map(\.element)
+    /// O limite de ligações da lista [id], se já se leram os canais dela.
+    private func connectionLimit(_ id: String) -> Int? {
+        (content?.playlist.id == id ? content : secondContents[id])?.account?.maxConnections
     }
 
-    /// A conta de [playlist] tem uma ligação livre, com [open] já abertos? Só se limita quando o fornecedor diz o limite
-    /// (o max_connections da conta Xtream): há quem deixe várias, e sem saber deixa-se tentar (se recusar, o canal diz
-    /// "sem sinal" e tenta outra vez).
-    func connectionFree(_ playlist: Playlist, _ open: [PlaylistContent]) -> Bool {
-        let users = open.filter { sameAccount($0.playlist, playlist) }
-        guard !users.isEmpty, let limit = users.lazy.compactMap({ $0.account?.maxConnections }).first, limit > 0 else { return true }
-        return users.count < limit
+    /// A conta de [playlist] tem uma ligação livre? Contam os canais no ecrã (0 é o principal, 1… os extra) e as
+    /// gravações a decorrer; um canal a ver e a gravar usa o mesmo anel, conta uma vez. [except]: o canal que vai mudar,
+    /// ou passar à reserva, e larga a sua ligação. Só se limita quando o fornecedor diz o limite (o max_connections da
+    /// conta Xtream): há quem deixe várias, e sem saber deixa-se tentar (se recusar, o canal diz "sem sinal").
+    func connectionFree(_ playlist: Playlist, limit: Int?, except: Int? = nil) -> Bool {
+        var open: [ProviderConnection] = []
+        // Uma gravação do disco não usa a ligação (nem o leitor parado por não estar ninguém a ver).
+        if except != 0, let content, let current, catchup?.recording == nil, idlePhase != .stopped {
+            let ring = catchup == nil ? recordings.ringURL(content.playlist.id, current.key) : nil
+            open.append(ProviderConnection(content.playlist, limit: content.account?.maxConnections, ringURL: ring))
+        }
+        for (slot, v) in extras.enumerated() where slot + 1 != except {
+            open.append(ProviderConnection(v.content.playlist, limit: v.content.account?.maxConnections))
+        }
+        for r in recordings.connections {
+            let source = content?.playlist.id == r.playlistId ? content?.playlist : playlists.first { $0.id == r.playlistId }
+            guard let source else { continue }
+            open.append(ProviderConnection(source, limit: connectionLimit(r.playlistId), ringURL: r.url))
+        }
+        return playlist.hasProviderRoom(limit: limit, open: open)
+    }
+
+    /// Uma gravação marcada pode abrir a sua ligação ([switching]: no lugar do canal principal)?
+    private func canOpenScheduled(_ r: ScheduledRecording, switching: Bool) -> Bool {
+        if !switching, let v = recordings.watching, !(v.live && r.sameChannel(v.playlistId, v.channelKey)) { return false }
+        guard let playlist = playlists.first(where: { $0.id == r.playlistId }) else { return true }
+        return connectionFree(playlist, limit: connectionLimit(playlist.id), except: 0)
     }
 
     /// Os canais de [playlist] para escolher o segundo canal (a lista em uso, da cache, ou descarregados), com as opções dela.
@@ -2173,6 +2182,11 @@ final class AppModel {
 
     /// Abre um canal extra (ou, com [slot], muda o desse lugar).
     func openExtra(_ c: PlaylistContent, _ channel: Channel, groupId: String, slot: Int? = nil) {
+        // Uma gravação pode ter ficado com a ligação enquanto se escolhia o canal.
+        let replacing = slot.flatMap { extras.indices.contains($0) ? $0 + 1 : nil }
+        guard connectionFree(c.playlist, limit: c.account?.maxConnections, except: replacing) else {
+            return showToast(strings.r("second_one_connection"))
+        }
         let list = channelsForSecond(c, groupId)
         let zap = list.isEmpty ? [channel] : list
         if let slot, extras.indices.contains(slot) {
@@ -3388,6 +3402,8 @@ extension AppModel {
                 case RecordingPlan.skipUser: break
                 case RecordingPlan.skipHls: self.showToast(s.r("recording_hls_only"))
                 case RecordingPlan.skipSpace: self.showToast(s.r("recording_no_space"))
+                case RecordingPlan.skipConnectionLimit:
+                    self.showToast(s.r("recording_skipped", r.title) + " · " + s.r("second_one_connection"))
                 default: self.showToast(s.r("recording_skipped", r.title))
                 }
             }
@@ -3398,6 +3414,7 @@ extension AppModel {
             guard let self, let content = self.content, content.playlist.id == playlistId, let channel = content.byKey[key] else { return nil }
             return self.programmes(for: channel)
         }
+        recordings.canOpenSource = { [weak self] r, switching in self?.canOpenScheduled(r, switching: switching) ?? true }
         recordings.beforeOwnFeed = { [weak self] in self?.player.releaseForRecording() }
         recordings.afterOwnFeed = { [weak self] in self?.player.reopenAfterRecording() }
     }
