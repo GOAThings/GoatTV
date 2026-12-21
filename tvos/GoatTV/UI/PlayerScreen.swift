@@ -74,6 +74,9 @@ struct PlayerScreen: View {
     @State private var now = nowMs()
     /// O guia de TV em grelha (o vídeo encolhe para o canto).
     @State private var tvGuide = false
+    /// O guia com a imagem em cima já está montado: o vídeo pode começar a encolher (montar a grelha a meio da animação
+    /// fazia-a saltar).
+    @State private var stageOn = false
     /// O Sports Hub (painéis opacos por cima de tudo; o vídeo continua por trás).
     @State private var sportsHub = false
     /// O guia foi aberto pelo Voltar: fechá-lo conta como o 1.º Voltar para sair.
@@ -118,7 +121,9 @@ struct PlayerScreen: View {
     }
 
     /// O guia com a imagem em cima aberto: o vídeo encolhe para a janela dele.
-    private var stageOpen: Bool { tvGuide && StageColors.of(model.prefs) != nil }
+    private var stageOpen: Bool { stageOn && tvGuide && StageColors.of(model.prefs) != nil }
+    /// O guia à vista (o da imagem em cima só depois de montado).
+    private var guideShown: Bool { tvGuide && (stageOn || StageColors.of(model.prefs) == nil) }
     private var tileCount: Int { 1 + model.extras.count }
 
     /// Os canais pela ordem dos lugares: o da imagem grande primeiro, os outros pela ordem deles.
@@ -130,7 +135,7 @@ struct PlayerScreen: View {
     /// Onde fica o canal [tile] (0 = o principal). Com o guia aberto o principal continua em ecrã inteiro (o guia
     /// fica por cima, escurecido).
     private func box(of tile: Int) -> VideoBox {
-        if tvGuide || tileCount == 1 { return .full }
+        if guideShown || tileCount == 1 { return .full }
         let r = tileRects(tileCount, split: split)[order.firstIndex(of: tile) ?? 0]
         if r.width >= 1, r.height >= 1 { return .full }
         let w: CGFloat = 1920, h: CGFloat = 1080
@@ -206,7 +211,7 @@ struct PlayerScreen: View {
                     .allowsHitTesting(false)
             }
 
-            if !tvGuide {
+            if !guideShown {
                 ForEach(Array(model.extras.enumerated()), id: \.element.engine) { i, extra in
                     let p = model.player(of: extra)
                     videoView(p.view, box: box(of: i + 1), name: extra.channel.name, audible: focusTile == i + 1, status: extraStatus(p))
@@ -270,6 +275,8 @@ struct PlayerScreen: View {
                     },
                     onClose: { closeGuide(fromBack: guideFromBack) }
                 )
+                // Enquanto se monta fica quase invisível (a 0 não recebia o foco).
+                .opacity(guideShown ? 1 : 0.02)
                 .zIndex(1)
                 .transition(.opacity)
             }
@@ -587,6 +594,13 @@ struct PlayerScreen: View {
         layers
         // Só tem som o canal com foco.
         .onChange(of: focusTile) { _, _ in applyAudio() }
+        .onChange(of: tvGuide) { _, open in
+            guard open, StageColors.of(model.prefs) != nil else { stageOn = false; return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(80))
+                if tvGuide { withAnimation(.easeInOut(duration: 0.32)) { stageOn = true } }
+            }
+        }
         // Botão "Abrir um grupo" de outra lista: com ela no ecrã (e o canal dela a começar), abre o grupo.
         .onChange(of: model.content?.playlist.id) { _, id in
             guard let pending = model.pendingSideGroup, pending.playlist == id else { return }
@@ -1119,6 +1133,7 @@ struct PlayerScreen: View {
         }) {
             // Como no Android: todos os botões numa só barra clara de cantos de painel; sem foco são só ícone e texto.
             // Passam para os lados quando não cabem (o foco faz deslizar).
+            ScrollViewReader { bar in
             ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 4) {
                 // Como num player: faixas e imagem primeiro, depois o resto (a mesma ordem do Android).
@@ -1220,6 +1235,10 @@ struct PlayerScreen: View {
                 HudEdges(start: g.contentOffset.x > 2,
                          end: g.contentOffset.x + g.containerSize.width < g.contentSize.width - 2)
             } action: { _, now in hudEdges = now }
+            // O botão com foco vai para o meio: encostado à ponta ficava por baixo do esbatido.
+            .onChange(of: focus) { _, now in
+                if case .hud(let id)? = now { withAnimation(.easeOut(duration: 0.2)) { bar.scrollTo("hud:" + id, anchor: .center) } }
+            }
             .mask(HudEdgeFade(edges: hudEdges))
             // A barra fica parada, com as pontas redondas; só os botões deslizam dentro dela (com o fundo dentro do
             // ScrollView a ponta redonda saía do ecrã e a barra acabava num corte a direito).
@@ -1227,6 +1246,7 @@ struct PlayerScreen: View {
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .padding(.vertical, 4)
             .padding(.horizontal, 4)
+            }
         }
         .focusSection()
         .onExitCommand(perform: closeHud)
@@ -1242,6 +1262,7 @@ struct PlayerScreen: View {
         .buttonStyle(HudChipStyle())
         .focused($focus, equals: .hud(id))
         .accessibilityIdentifier("hud:" + id)
+        .id("hud:" + id)
     }
 
     // MARK: Painéis

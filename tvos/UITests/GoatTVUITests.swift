@@ -123,6 +123,10 @@ final class GoatTVUITests: XCTestCase {
         pickAppearance("guide_color", downs: 1)
         guide(open: true); shot("guide-grey")
         guide(open: false); shot("guide-closed")
+        // A barra de botões: o botão com foco não fica por baixo do esbatido da ponta.
+        pause(8); press(.select, wait: 2)
+        for _ in 0..<7 { press(.right, wait: 0.5) }
+        shot("hud-scrolled")
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
     }
 

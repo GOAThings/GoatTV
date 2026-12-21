@@ -746,7 +746,15 @@ private struct GuideRow: View {
         let noInfo = model.strings.noGuideInfo
         var list: [Cell] = []
         let visible = entries.filter { $0.endMs > windowStart && $0.startMs < windowEnd }
-        if visible.isEmpty, selected?.entry == nil {
+        if visible.isEmpty, let sel = selected, sel.entry == nil {
+            // À volta do bloco escolhido (por baixo dele, a placa branca saía cinzenta).
+            if sel.start > windowStart {
+                list.append(Cell(id: "before", title: noInfo, startLabel: nil, start: windowStart, end: min(sel.start, windowEnd), past: false, live: false, selected: false, icon: nil))
+            }
+            if sel.end < windowEnd {
+                list.append(Cell(id: "after", title: noInfo, startLabel: nil, start: max(sel.end, windowStart), end: windowEnd, past: false, live: false, selected: false, icon: nil))
+            }
+        } else if visible.isEmpty, selected?.entry == nil {
             list.append(Cell(id: "empty", title: noInfo, startLabel: nil, start: windowStart, end: windowEnd, past: false, live: false, selected: false, icon: nil))
         }
         for e in visible {
