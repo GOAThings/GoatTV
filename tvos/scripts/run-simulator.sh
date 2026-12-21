@@ -73,7 +73,7 @@ SIM=$(sim booted)
 # Um simulador de cada vez, pela memória.
 [ -n "$SIM" ] || xcrun simctl shutdown all || true
 [ -n "$SIM" ] || SIM=$(sim available)
-# A Apple TV de 1080p: o Mac virtual não tem placa gráfica e desenha cada imagem no processador, um quarto dos pontos do 4K.
+# A Apple TV de 1080p em vez da de 4K: um quarto dos pontos para o simulador desenhar, e a janela nunca mostra mais do que 1080p.
 [ -n "$SIM" ] || [ -z "$TV" ] || SIM=$(xcrun simctl create "$DEVICE" com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-1080p)
 [ -n "$SIM" ] || { echo "No $DEVICE simulator installed"; exit 1; }
 open "$(xcode-select -p)/Applications/Simulator.app"
