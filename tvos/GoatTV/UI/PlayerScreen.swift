@@ -777,7 +777,7 @@ struct PlayerScreen: View {
         }
         .buttonStyle(InvisibleButtonStyle())
         .focused($focus, equals: .surface)
-        .disabled(panel != .none || hud || tvGuide || sportsHub || reminder != nil || recordingCard || model.idlePhase == .stopped)
+        .disabled(panel != .none || hud || tvGuide || sportsHub || reminder != nil || recordingCard || model.idlePhase == .stopped || trackPicker != nil || netHint)
         .onMoveCommand(perform: move)
         .onPlayPauseCommand(perform: playPause)
         .onExitCommand(perform: backAction)
@@ -856,11 +856,6 @@ struct PlayerScreen: View {
 
     /// O Voltar com tudo fechado (como no Android): sai do catch-up ou volta ao direto; abre o guia; ou, à segunda,
     /// sai da app. nil deixa o Voltar para o sistema, que sai para o ecrã inicial.
-    private var settingsOpen: Bool {
-        if case .settings = panel { return true }
-        return false
-    }
-
     private var backAction: (() -> Void)? {
         // O menu das faixas por cima: o Voltar fecha-o primeiro (mesmo que o foco lhe tenha fugido).
         if trackPicker != nil { return { closeTracks() } }
@@ -1008,8 +1003,8 @@ struct PlayerScreen: View {
                 Group {
                     if !player.wasPlaying, let chain = model.failoverChain {
                         FailoverStage(channel: name, labels: chain.labels, active: chain.active, position: chain.position, total: chain.total)
-                    } else if !settingsOpen {
-                        // Com as Definições abertas a linha não fica por cima do cabeçalho delas.
+                    } else if panel == .none {
+                        // Com um painel aberto (lista, Definições) a linha não fica por cima do cabeçalho dele.
                         ConnectingLine(channel: name, reconnecting: player.wasPlaying, attempt: player.reconnects,
                                        nextTryAt: player.nextTryAt, waitSeconds: player.retryDelay)
                     }

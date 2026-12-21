@@ -304,7 +304,10 @@ struct ChannelLogo: View {
                     case .success(let image):
                         image.resizable().scaledToFit()
                             .shadow(color: shadow ? (dark ? .white.opacity(0.55) : .black.opacity(0.7)) : .clear,
-                                    radius: shadow ? 4 : 0, y: shadow && !dark ? 1 : 0)
+                                    radius: shadow ? (dark ? 12 : 4) : 0, y: shadow && !dark ? 1 : 0)
+                            // O brilho dos escuros: um segundo, mais perto, para se ver em cima de imagens claras (o do Android
+                            // desfoca-se numa cópia pequena e fica largo ao crescer).
+                            .shadow(color: shadow && dark ? .white.opacity(0.45) : .clear, radius: shadow && dark ? 4 : 0)
                     default: initials
                     }
                 }

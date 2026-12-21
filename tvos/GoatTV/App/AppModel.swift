@@ -353,9 +353,12 @@ final class AppModel {
         // Um jogo aberto no Sports Hub passa ao canal seguinte do jogo (país e língua primeiro).
         if sportsFallback() { return }
         guard let content else { return }
-        playbackError = ErrorInfo(title: strings.r("cant_open_channel").trimmingCharacters(in: CharacterSet(charactersIn: ".")))
-        playbackStatus = strings.r("analysing_error")
-        playbackRetry = 0
+        // Entre tentativas fica o cartão da anterior (não encolhe para "A ver o que se passa…" e volta a crescer).
+        if playbackError == nil {
+            playbackError = ErrorInfo(title: strings.r("cant_open_channel").trimmingCharacters(in: CharacterSet(charactersIn: ".")))
+            playbackStatus = strings.r("analysing_error")
+            playbackRetry = 0
+        }
         let playlist = current.flatMap { streamSource($0)?.content.playlist } ?? content.playlist
         let loader = self.loader
         let retrying = player.state == .failed && player.retries > 0 && player.retries <= PlayerEngine.maxStartRetries && prefs.reconnectSeconds > 0
