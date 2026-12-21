@@ -159,6 +159,7 @@ struct GuideView: View {
             }
         }
         .buttonStyle(InvisibleButtonStyle())
+        .accessibilityIdentifier("tvguide")
         .focused($focused)
         // Manter OK num programa que ainda não acabou: gravar, gravar a série ou desmarcar (a tecla Menu do Android;
         // o Siri Remote não a tem).

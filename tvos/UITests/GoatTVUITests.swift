@@ -112,18 +112,25 @@ final class GoatTVUITests: XCTestCase {
     func testGuideLook() {
         app.launch()
         pause(20)
-        press(.menu, wait: 3); shot("guide-classic")
-        press(.menu, wait: 1.5)
+        guide(open: true); shot("guide-classic")
+        guide(open: false)
         pickAppearance("guide_style", downs: 1)
-        press(.menu, wait: 3); shot("guide-black")
+        guide(open: true); shot("guide-black")
         press(.down, wait: 1); press(.right, wait: 1.5); shot("guide-black-moved")
         for _ in 0..<2 { press(.up, wait: 0.8) }
         shot("guide-black-groups")
-        press(.menu, wait: 1.5)
+        guide(open: false)
         pickAppearance("guide_color", downs: 1)
-        press(.menu, wait: 3); shot("guide-grey")
-        press(.menu, wait: 2); shot("guide-closed")
+        guide(open: true); shot("guide-grey")
+        guide(open: false); shot("guide-closed")
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
+    /// Voltar até o guia estar aberto (ou fechado): a informação do canal à vista gasta um Voltar.
+    private func guide(open: Bool) {
+        let guide = app.buttons["tvguide"]
+        for _ in 0..<4 where guide.exists != open { press(.menu, wait: 3) }
+        XCTAssertEqual(guide.exists, open, "guia")
     }
 
     private func pickAppearance(_ key: String, downs: Int) {
