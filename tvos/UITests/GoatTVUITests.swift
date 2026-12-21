@@ -127,6 +127,7 @@ final class GoatTVUITests: XCTestCase {
     }
 
     private func pickAppearance(_ key: String, downs: Int) {
+        pause(8)
         press(.left, wait: 2)
         press(.left, wait: 2)
         guard focusGear() else { return shot("no-gear") }
@@ -136,6 +137,8 @@ final class GoatTVUITests: XCTestCase {
         for _ in 0..<downs { press(.down, wait: 0.4) }
         press(.select, wait: 2); shot("appearance-\(key)")
         for _ in 0..<5 where app.buttons["guide_style"].exists || app.buttons["appearance"].exists || app.buttons["channel:lumen"].exists || app.buttons["group:Movies"].exists { press(.menu, wait: 1.2) }
+        // A informação do canal tem de sair: com ela à vista, Voltar só a esconde.
+        pause(8)
     }
 
     /// Pausar o direto com um canal .ts ao vivo (UITests/Live/live-ts.py): Play/Pausa pausa, ← recua 10 s, OK pausa e

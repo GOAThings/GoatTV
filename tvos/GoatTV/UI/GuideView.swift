@@ -290,7 +290,7 @@ struct GuideView: View {
             ZStack(alignment: .topLeading) {
                 // Com a imagem em cima: a linha da hora atual por trás dos blocos (só se vê entre as linhas).
                 if stage != nil, inWindow {
-                    Rectangle().fill(Theme.hex(0xF2777E)).frame(width: 3, height: geo.size.height - rulerHeight + 8).offset(x: nowX - 1, y: rulerHeight - 8)
+                    Rectangle().fill(Theme.hex(0xF2777E)).frame(width: 3, height: max(0, CGFloat(min(perPage, list.count)) * rowHeight - 2)).offset(x: nowX - 1, y: rulerHeight - 8)
                     Circle().fill(Theme.hex(0xF2777E)).frame(width: 12, height: 12).offset(x: nowX - 6, y: rulerHeight - 14)
                 }
                 VStack(alignment: .leading, spacing: 0) {
@@ -361,7 +361,7 @@ struct GuideView: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 24) {
                 if model.prefs.showLogos {
-                    ChannelLogo(url: model.logo(for: ch), name: ch.name, size: CGSize(width: 104, height: 64))
+                    ChannelLogo(url: model.logo(for: ch), name: ch.name, size: CGSize(width: 104, height: 64), shadow: true)
                 }
                 ChannelLine(channel: ch, size: 26)
             }
