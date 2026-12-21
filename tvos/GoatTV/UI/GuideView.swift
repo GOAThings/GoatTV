@@ -349,8 +349,10 @@ struct GuideView: View {
             // Com a imagem em cima: a linha da hora atual por trás de tudo (só se vê entre as linhas; a placa branca tapa-a).
             .background(alignment: .topLeading) {
                 if stage != nil, inWindow {
-                    Rectangle().fill(Theme.hex(0xF2777E)).frame(width: 3, height: max(0, CGFloat(min(perPage, list.count)) * rowHeight - 2)).offset(x: nowX - 1, y: rulerHeight - 8)
-                    Circle().fill(Theme.hex(0xF2777E)).frame(width: 12, height: 12).offset(x: nowX - 6, y: rulerHeight - 14)
+                    ZStack(alignment: .topLeading) {
+                        Rectangle().fill(Theme.hex(0xF2777E)).frame(width: 3, height: max(0, CGFloat(min(perPage, list.count)) * rowHeight - 2)).offset(x: nowX - 1, y: rulerHeight - 8)
+                        Circle().fill(Theme.hex(0xF2777E)).frame(width: 12, height: 12).offset(x: nowX - 6, y: rulerHeight - 14)
+                    }
                 }
             }
         }
