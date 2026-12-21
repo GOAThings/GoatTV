@@ -181,6 +181,8 @@ internal fun TvGuide(
     stage: StageColors? = null,
     /** Quanto a imagem já encolheu para a janela (0–1): o resto do guia aparece com ela. */
     stageProgress: () -> Float = { 1f },
+    /** false enquanto desaparece (a fechar): já não recebe o foco. */
+    active: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val s = LocalStrings.current
@@ -211,7 +213,7 @@ internal fun TvGuide(
     val rowHeight = if (stage != null) STAGE_ROW_HEIGHT else ROW_HEIGHT
     val listState = remember { guideListState((row - 2).coerceAtLeast(0)) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusWithRetry(focus) }
+    LaunchedEffect(active) { if (active) focusWithRetry(focus) }
 
     fun entriesOf(ch: Channel) = vm.guideEntries(ch)
 
@@ -1060,7 +1062,7 @@ internal fun Modifier.stageFit(progress: () -> Float) = graphicsLayer {
 /** Os textos e a grelha aparecem na segunda parte da transição (com a imagem ainda grande tapavam-na). */
 private fun Modifier.stageFadeIn(progress: () -> Float) = graphicsLayer {
     compositingStrategy = CompositingStrategy.ModulateAlpha
-    alpha = ((progress() - 0.4f) / 0.6f).coerceIn(0f, 1f)
+    alpha = ((progress() - 0.6f) / 0.4f).coerceIn(0f, 1f)
 }
 
 /** Os dois fundos lisos à volta do vídeo (que está por trás da janela): o buraco acompanha-o enquanto encolhe. */
@@ -1072,7 +1074,7 @@ internal fun Modifier.stageBackdrop(c: StageColors, progress: () -> Float): Modi
         val left = size.width * STAGE_VIDEO.x * p
         val top = size.height * STAGE_VIDEO.y * p
         hole.rewind()
-        hole.addRoundRect(RoundRect(Rect(left, top, left + size.width * s, top + size.height * s), CornerRadius(7.dp.toPx() * p)))
+        hole.addRoundRect(RoundRect(Rect(left, top, left + size.width * s, top + size.height * s), CornerRadius(PipCorner.toPx() * p)))
         val edge = size.height * STAGE_TOP
         clipPath(hole, ClipOp.Difference) {
             drawRect(c.top, Offset.Zero, Size(size.width, edge))

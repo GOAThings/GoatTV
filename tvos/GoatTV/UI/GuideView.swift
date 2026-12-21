@@ -35,7 +35,7 @@ struct StageColors {
 /// Onde fica o vídeo com este guia aberto, e onde começa o painel da grelha.
 enum StageLayout {
     static let video = CGRect(x: 1140, y: 40, width: 720, height: 405)
-    static let corner: CGFloat = 14
+    static let corner: CGFloat = 24
     static let scale: CGFloat = 720 / 1920
     static let sheetTop: CGFloat = 470
 }

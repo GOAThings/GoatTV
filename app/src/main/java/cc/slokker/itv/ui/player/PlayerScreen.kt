@@ -1310,7 +1310,8 @@ fun PlayerScreen(vm: AppViewModel) {
             if (guideStage != null && (stageOpen || stageVisible)) Spacer(Modifier.fillMaxSize().stageBackdrop(guideStage) { stageFit.value })
 
             // Guia de TV: por cima do vídeo, que continua em ecrã inteiro (escurecido por trás da grelha).
-            if (showGuide) {
+            // O da imagem em cima desvanece-se com a transição, em vez de desaparecer logo.
+            if (showGuide || (guideStage != null && stageVisible)) {
                 TvGuide(
                     vm = vm,
                     playing = current,
@@ -1326,6 +1327,7 @@ fun PlayerScreen(vm: AppViewModel) {
                     onRecord = { ch, entry -> vm.cycleRecording(ch, entry, timeshift.feed) },
                     stage = guideStage,
                     stageProgress = { stageFit.value },
+                    active = showGuide,
                 )
             }
 
