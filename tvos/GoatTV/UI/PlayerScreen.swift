@@ -63,6 +63,8 @@ struct PlayerScreen: View {
     @State private var netHint = false
     /// O menu das faixas aberto ao centro (áudio ou legendas), como no Android.
     @State private var trackPicker: TrackKind?
+    /// Que pontas da barra de botões do HUD têm botões escondidos (para as esbater).
+    @State private var hudEdges = HudEdges()
     enum TrackKind { case audio, subtitles }
     @State private var playlistMenu = false
     /// Com os grupos abertos, os canais esbatidos ao lado são os do grupo com foco (mostrados ao parar nele).
@@ -217,7 +219,7 @@ struct PlayerScreen: View {
                     .transition(.opacity)
             }
 
-            // Ligação → Gráfico no vídeo: a velocidade e o buffer num canto (como no Android).
+            // Ligação → Gráfico no vídeo: a velocidade e o buffer num canto.
             if model.prefs.netGraph, !tvGuide, panel == .none, let channel = model.current {
                 NetGraphCard(st: model.net.state, channel: channel.name)
                     .padding(.leading, 96)
@@ -929,7 +931,7 @@ struct PlayerScreen: View {
             model.setSleepTimer(nil)
             return
         }
-        // No catch-up e atrás do direto, ↑ ↓ mudam a velocidade (como no Android).
+        // No catch-up e atrás do direto, ↑ ↓ mudam a velocidade.
         if (model.catchup != nil || tsShifted), direction == .up || direction == .down {
             model.player.speed = direction == .up ? PlaybackSpeed.faster(model.player.speed) : PlaybackSpeed.slower(model.player.speed)
             showCatchupBar()
@@ -980,12 +982,12 @@ struct PlayerScreen: View {
         }
     }
 
-    /// "A sintonizar…" / "A voltar a ligar…" no canto, ou o erro explicado ao centro (como no Android).
+    /// "A sintonizar…" / "A voltar a ligar…" no canto, ou o erro explicado ao centro.
     @ViewBuilder
     private var playerStatus: some View {
         let s = model.strings
         // O erro sai da frente enquanto há outra coisa por cima (um painel, as Definições, a barra completa): os painéis
-        // deixam ver o que está por trás e os textos misturavam-se. Volta quando isso fecha (como no Android).
+        // deixam ver o que está por trás e os textos misturavam-se. Volta quando isso fecha.
         if let error = model.playbackError, model.player.state == .failed, !tvGuide, panel == .none, !hud {
             // O cartão compacto do Android: o "!" vermelho, os passos e, em baixo, a próxima tentativa a contar.
             PlayerErrorCard(info: error, status: model.playbackStatus, retry: model.playbackRetry,
@@ -1197,6 +1199,12 @@ struct PlayerScreen: View {
             // Margem para o botão com foco (cresce um pouco) não ficar cortado nas pontas.
             .padding(14)
             }
+            // Do lado onde há mais botões escondidos, os botões esbatem-se em vez de acabarem num corte.
+            .onScrollGeometryChange(for: HudEdges.self) { g in
+                HudEdges(start: g.contentOffset.x > 2,
+                         end: g.contentOffset.x + g.containerSize.width < g.contentSize.width - 2)
+            } action: { _, now in hudEdges = now }
+            .mask(HudEdgeFade(edges: hudEdges))
             // A barra fica parada, com as pontas redondas; só os botões deslizam dentro dela (com o fundo dentro do
             // ScrollView a ponta redonda saía do ecrã e a barra acabava num corte a direito).
             .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.14)))
@@ -1744,7 +1752,7 @@ struct PlayerScreen: View {
         }
     }
 
-    /// O menu das listas por baixo do ⇄ (como no Android).
+    /// O menu das listas por baixo do ⇄.
     private var playlistMenuView: some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(model.playlists) { playlist in
@@ -1834,7 +1842,7 @@ struct PlayerScreen: View {
                 .slidingHighlight(plate: true, radius: 16)
                 .padding(.vertical, 8)
                 .padding(.horizontal, 6)
-                // Com o menu das listas aberto por cima, os grupos escondem-se (como no Android).
+                // Com o menu das listas aberto por cima, os grupos escondem-se.
                 .opacity(playlistMenu && !shadowTheme ? 0 : 1)
             }
             .overlay(alignment: .topTrailing) {
@@ -2192,5 +2200,28 @@ struct IconButtonStyle: ButtonStyle {
                 .scaleEffect(focused ? 1.08 : 1)
                 .animation(.easeOut(duration: 0.12), value: focused)
         }
+    }
+}
+
+/// As pontas da barra de botões do HUD com botões escondidos para lá delas.
+struct HudEdges: Equatable {
+    var start = false
+    var end = false
+}
+
+/// A máscara da barra de botões: esbate a ponta (ou as pontas) com botões escondidos.
+private struct HudEdgeFade: View {
+    let edges: HudEdges
+    private let fade: CGFloat = 120
+
+    var body: some View {
+        HStack(spacing: 0) {
+            LinearGradient(colors: [edges.start ? .clear : .black, .black], startPoint: .leading, endPoint: .trailing)
+                .frame(width: fade)
+            Color.black
+            LinearGradient(colors: [.black, edges.end ? .clear : .black], startPoint: .leading, endPoint: .trailing)
+                .frame(width: fade)
+        }
+        .animation(.easeOut(duration: 0.2), value: edges)
     }
 }

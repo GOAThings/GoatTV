@@ -1,6 +1,7 @@
 package cc.slokker.itv.ui.player
 
 import android.view.KeyEvent as AndroidKeyEvent
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -8,6 +9,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -190,3 +199,29 @@ internal fun netHintActions(
     add(NetHintAction(ItvIcons.Info, s.netDetails) { onDismiss(); onDetails() })
     add(NetHintAction(ItvIcons.Close, s.netDontShow) { onDismiss(); vm.setPref(Prefs.Key.NET_WARNINGS, false) })
 }
+
+/**
+ * Esbate a ponta (ou as pontas) de uma fila que se desliza quando há mais para lá dela; numa ponta sem mais nada, nada
+ * muda. Vai antes do horizontalScroll: a máscara fica parada e o que desliza passa por baixo dela.
+ */
+private fun Modifier.fadeHiddenEdges(scroll: ScrollState): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val fade = 60.dp.toPx().coerceAtMost(size.width / 3)
+        if (scroll.value > 0) {
+            drawRect(
+                Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = 0f, endX = fade),
+                size = Size(fade, size.height),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+        if (scroll.value < scroll.maxValue) {
+            drawRect(
+                Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - fade, endX = size.width),
+                topLeft = Offset(size.width - fade, 0f),
+                size = Size(fade, size.height),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+    }
