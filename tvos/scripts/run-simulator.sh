@@ -1,13 +1,12 @@
 #!/bin/bash
 # Compila a GoatTV de iPhone (ou a de Apple TV, com "tv") e abre-a no simulador de um Mac Intel, com os canais de
-# demonstração (UITests/Demo): run-simulator.sh [tv] [--shared] [release]. O --shared volta a compilar o núcleo em Kotlin; o release compila
-# a app otimizada (mais lenta de compilar, mas o vídeo corre melhor no simulador, que descodifica no processador).
+# demonstração (UITests/Demo): run-simulator.sh [tv] [--shared]. O --shared volta a compilar o núcleo em Kotlin.
 # Não usa contas, certificados nem chaves. Descarrega o Java se o Mac não o tiver.
 set -eo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build
-TV=; SHARED=; CONFIG=Debug
-for a in "$@"; do case "$a" in tv) TV=1 ;; --shared) SHARED=1 ;; release) CONFIG=Release ;; *) echo "Unknown option: $a"; exit 1 ;; esac; done
+TV=; SHARED=
+for a in "$@"; do case "$a" in tv) TV=1 ;; --shared) SHARED=1 ;; *) echo "Unknown option: $a"; exit 1 ;; esac; done
 if [ -n "$TV" ]; then
   SPEC=project.yml PROJECT=GoatTV.xcodeproj SDK=appletvsimulator DEVICE="Apple TV" APP=cc.slokker.goattv SLICE=tvossimx64 DD=build/sim-tv
 else
@@ -79,8 +78,8 @@ open "$(xcode-select -p)/Applications/Simulator.app"
 xcrun simctl bootstatus "$SIM" -b
 
 step "App"
-xcodebuild -project $PROJECT -scheme GoatTV -configuration $CONFIG -sdk $SDK \
-  -destination "id=$SIM" -derivedDataPath $DD ONLY_ACTIVE_ARCH=YES ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO build > build/sim.log 2>&1 \
+xcodebuild -project $PROJECT -scheme GoatTV -configuration Debug -sdk $SDK \
+  -destination "id=$SIM" -derivedDataPath $DD CODE_SIGNING_ALLOWED=NO build > build/sim.log 2>&1 \
   || { grep -A3 "error:" build/sim.log | head -40; tail -15 build/sim.log; exit 1; }
 
 step "Demo channels"
@@ -91,6 +90,6 @@ xcrun python3 UITests/Demo/make-guide.py build/demo
 curl -fs -o /dev/null http://127.0.0.1:8765/demo.m3u \
   || (cd build/demo && nohup xcrun python3 -m http.server 8765 --bind 127.0.0.1 > /dev/null 2>&1 &)
 sleep 3
-xcrun simctl install "$SIM" $DD/Build/Products/$CONFIG-$SDK/GoatTV.app
+xcrun simctl install "$SIM" $DD/Build/Products/Debug-$SDK/GoatTV.app
 xcrun simctl launch "$SIM" $APP -UITestPlaylist http://127.0.0.1:8765/demo.m3u
 step "DONE"
