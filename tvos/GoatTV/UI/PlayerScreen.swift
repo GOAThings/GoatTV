@@ -1194,12 +1194,15 @@ struct PlayerScreen: View {
                 // O comando da Apple TV não tem tecla de menu: as Definições ficam no fim da barra.
                 chip("settings", "gearshape.fill", s.t("Settings", "Definições")) { openSettings(.root) }
             }
-            .padding(10)
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.14)))
             // Margem para o botão com foco (cresce um pouco) não ficar cortado nas pontas.
-            .padding(.vertical, 8)
-            .padding(.horizontal, 8)
+            .padding(14)
             }
+            // A barra fica parada, com as pontas redondas; só os botões deslizam dentro dela (com o fundo dentro do
+            // ScrollView a ponta redonda saía do ecrã e a barra acabava num corte a direito).
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.14)))
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .padding(.vertical, 4)
+            .padding(.horizontal, 4)
         }
         .focusSection()
         .onExitCommand(perform: closeHud)
