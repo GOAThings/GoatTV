@@ -799,7 +799,7 @@ struct PlayerScreen: View {
             model.setSleepTimer(nil)
             return
         }
-        if model.player.state == .failed {
+        if errorShown, model.playbackError != nil {
             model.retryPlayback()
             return
         }
@@ -858,6 +858,11 @@ struct PlayerScreen: View {
 
     /// O Voltar com tudo fechado (como no Android): sai do catch-up ou volta ao direto; abre o guia; ou, à segunda,
     /// sai da app. nil deixa o Voltar para o sistema, que sai para o ecrã inicial.
+    /// O cartão de erro do canal à vista: falhou, ou está a tentar outra vez sozinho depois de falhar.
+    private var errorShown: Bool {
+        model.player.state == .failed || (model.player.state == .opening && model.playbackRetry > 0 && model.playbackError != nil)
+    }
+
     private var backAction: (() -> Void)? {
         // O menu das faixas por cima: o Voltar fecha-o primeiro (mesmo que o foco lhe tenha fugido).
         if trackPicker != nil { return { closeTracks() } }
@@ -988,7 +993,8 @@ struct PlayerScreen: View {
         let s = model.strings
         // O erro sai da frente enquanto há outra coisa por cima (um painel, as Definições, a barra completa): os painéis
         // deixam ver o que está por trás e os textos misturavam-se. Volta quando isso fecha.
-        if let error = model.playbackError, model.player.state == .failed, !tvGuide, panel == .none, !hud {
+        // Entre tentativas (a abrir outra vez sozinho) o cartão fica, em vez de sumir e voltar a cada tentativa.
+        if let error = model.playbackError, errorShown, !tvGuide, panel == .none, !hud {
             // O cartão compacto do Android: o "!" vermelho, os passos e, em baixo, a próxima tentativa a contar.
             PlayerErrorCard(info: error, status: model.playbackStatus, retry: model.playbackRetry,
                             maxRetries: PlayerEngine.maxStartRetries, retrySeconds: model.prefs.reconnectSeconds)

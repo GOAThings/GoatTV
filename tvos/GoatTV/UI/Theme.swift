@@ -294,7 +294,9 @@ struct ChannelLogo: View {
     /// Por cima do vídeo (HUD, zapping): uma sombra suave com a forma do logótipo, para se separar da imagem. Os escuros
     /// sem fundo próprio levam antes um brilho claro (uma sombra escura não os salvava), como no Android.
     var shadow = false
-    @State private var dark = false
+    @State private var measured = false
+    /// Escuro: o que já se sabia deste url (logo ao aparecer) ou o que se acabou de medir.
+    private var dark: Bool { measured || (shadow && url.flatMap(LogoTone.cached) == true) }
 
     var body: some View {
         ZStack {
@@ -317,8 +319,9 @@ struct ChannelLogo: View {
         }
         .frame(width: size.width, height: size.height)
         .task(id: shadow ? url : nil) {
+            measured = false
             guard shadow, let url else { return }
-            dark = await LogoTone.isDark(url)
+            measured = await LogoTone.isDark(url)
         }
     }
 
@@ -749,12 +752,23 @@ extension View {
 enum LogoTone {
     @MainActor private static var known: [URL: Bool] = [:]
 
+    @MainActor private static var pending: [URL: Task<Bool, Never>] = [:]
+
+    /// Já medido (sem esperar): um logótipo que volta a aparecer nasce logo com o brilho certo.
+    @MainActor static func cached(_ url: URL) -> Bool? { known[url] }
+
     @MainActor static func isDark(_ url: URL) async -> Bool {
         if let v = known[url] { return v }
-        guard let (data, _) = try? await URLSession.shared.data(from: url) else { return false }
-        let v = await Task.detached(priority: .utility) { measure(data) }.value
-        known[url] = v
-        return v
+        // A medição corre à parte da vista: se ela sair do ecrã a meio (o cartão do zapping fecha), não se perde.
+        let task = pending[url] ?? Task { @MainActor in
+            let data = try? await URLSession.shared.data(from: url).0
+            let v = await Task.detached(priority: .utility) { data.map(measure) ?? false }.value
+            if data != nil { known[url] = v }
+            pending[url] = nil
+            return v
+        }
+        pending[url] = task
+        return await task.value
     }
 
     private static func measure(_ data: Data) -> Bool {

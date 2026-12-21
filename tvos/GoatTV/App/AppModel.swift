@@ -361,7 +361,7 @@ final class AppModel {
         }
         let playlist = current.flatMap { streamSource($0)?.content.playlist } ?? content.playlist
         let loader = self.loader
-        let retrying = player.state == .failed && player.retries > 0 && player.retries <= PlayerEngine.maxStartRetries && prefs.reconnectSeconds > 0
+        let retrying = player.state == .failed && player.willRetry && player.retries > 0 && prefs.reconnectSeconds > 0
         let retries = player.retries
         let http = player.lastHTTPStatus
         let drm = player.drmFailure

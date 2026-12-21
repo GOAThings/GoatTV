@@ -44,6 +44,8 @@ final class PlayerEngine: NSObject {
     @ObservationIgnored private(set) var sessionReconnects = 0
     /// Quando é a próxima tentativa de voltar a ligar (nil = a tentar agora) e quanto se espera por ela.
     private(set) var nextTryAt: Date?
+    /// Ao falhar a abrir: se ainda vai tentar outra vez sozinho (o cartão de erro conta os segundos só então).
+    private(set) var willRetry = false
     private(set) var retryDelay: TimeInterval = 0
     /// O código HTTP da última falha, quando se sabe.
     private(set) var lastHTTPStatus: Int?
@@ -912,6 +914,7 @@ final class PlayerEngine: NSObject {
         let hopeless = formatUnsupported && !backupFailed
         let again = reconnectSeconds > 0 && !hopeless && retries < Self.maxStartRetries && (!attempts.isEmpty || linkResolver != nil)
         if again { retries += 1 }
+        willRetry = again
         onFailed?()
         if again { scheduleRetry() }
     }
