@@ -8,7 +8,7 @@ mkdir -p build
 TV=; SHARED=
 for a in "$@"; do case "$a" in tv) TV=1 ;; --shared) SHARED=1 ;; *) echo "Unknown option: $a"; exit 1 ;; esac; done
 if [ -n "$TV" ]; then
-  SPEC=project.yml PROJECT=GoatTV.xcodeproj SDK=appletvsimulator DEVICE="Apple TV" APP=cc.slokker.goattv SLICE=tvossimx64 DD=build/sim-tv
+  SPEC=project.yml PROJECT=GoatTV.xcodeproj SDK=appletvsimulator DEVICE="GoatTV 1080p" APP=cc.slokker.goattv SLICE=tvossimx64 DD=build/sim-tv
 else
   SPEC=iphone.yml PROJECT=GoatTVPhone.xcodeproj SDK=iphonesimulator DEVICE=iPhone APP=cc.slokker.goattv.phone SLICE=iossimx64 DD=build/sim
 fi
@@ -73,6 +73,8 @@ SIM=$(sim booted)
 # Um simulador de cada vez, pela memória.
 [ -n "$SIM" ] || xcrun simctl shutdown all || true
 [ -n "$SIM" ] || SIM=$(sim available)
+# A Apple TV de 1080p: o Mac virtual não tem placa gráfica e desenha cada imagem no processador, um quarto dos pontos do 4K.
+[ -n "$SIM" ] || [ -z "$TV" ] || SIM=$(xcrun simctl create "$DEVICE" com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-1080p)
 [ -n "$SIM" ] || { echo "No $DEVICE simulator installed"; exit 1; }
 open "$(xcode-select -p)/Applications/Simulator.app"
 xcrun simctl bootstatus "$SIM" -b
