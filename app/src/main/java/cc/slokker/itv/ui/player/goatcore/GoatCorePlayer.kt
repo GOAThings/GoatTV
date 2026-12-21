@@ -223,6 +223,8 @@ class GoatCorePlayer(
         val encoding: Int?,
         val aac: Boolean,
         val setup: MediaSetup? = null,
+        /** O formato, no núcleo partilhado (no caminho geral é o [setup]). */
+        val format: cc.slokker.itv.media.AudioFormat? = null,
         val mediaFormat: () -> MediaFormat,
     ) {
         val encrypted: Boolean get() = setup?.encrypted == true
@@ -233,7 +235,9 @@ class GoatCorePlayer(
         fun decoder(): SoundDecoder = if (isPcm) PcmDecoder(rate, channels, pcm) else SoftDecoders.audio(mime, rate, channels, init)
 
         /** Este bloco é do mesmo som (o descodificador serve)? */
-        fun takes(unit: AudioUnit): Boolean = unit.setup === setup || (unit.setup != null && setup != null && setup.sameSound(unit.setup))
+        fun takes(unit: AudioUnit): Boolean =
+            if (setup == null && unit.setup == null) unit.format == format
+            else unit.setup === setup || (unit.setup != null && setup != null && setup.sameSound(unit.setup))
     }
 
     private fun soundOf(unit: AudioUnit): Sound? {
@@ -249,7 +253,7 @@ class GoatCorePlayer(
         val mime = (if (f.codec == Codec.MPEG_AUDIO && f.mpegLayer == 3) MediaFormat.MIMETYPE_AUDIO_MPEG else mimeOf(f.codec)) ?: return null
         val aac = f.codec == Codec.AAC_ADTS || f.codec == Codec.AAC_LATM
         val config = f.config
-        return Sound(mime, f.sampleRate, f.channels, listOfNotNull(config.takeIf { it.isNotEmpty() }), "${f.codec}", encodingOf(f.codec), aac) {
+        return Sound(mime, f.sampleRate, f.channels, listOfNotNull(config.takeIf { it.isNotEmpty() }), "${f.codec}", encodingOf(f.codec), aac, format = f) {
             MediaFormat.createAudioFormat(mime, f.sampleRate, f.channels).also { if (aac) it.setByteBuffer("csd-0", java.nio.ByteBuffer.wrap(config)) }
         }
     }
@@ -2166,6 +2170,7 @@ class GoatCorePlayer(
             // Um erro do som (o serviço de som do sistema a morrer, por exemplo) é um erro do canal, não fecha a app.
             fail("audio: ${e.javaClass.simpleName} ${e.message}", cause = e)
         } finally {
+            dropLeaving()
             audioTrack = null
         }
     }
@@ -2228,8 +2233,11 @@ class GoatCorePlayer(
             val info = MediaCodec.BufferInfo()
             var pending: AudioUnit? = firstUnit
             var catchingUp = false
+            var started = false
+            // O som mudou de formato a meio: até quando se espera pelo que o descodificador ainda tem.
+            var leavingUntil = 0L
             while (running) {
-                var unit = pending ?: audioQueue.poll(5, TimeUnit.MILLISECONDS)
+                var unit = if (leavingUntil > 0) null else pending ?: audioQueue.poll(5, TimeUnit.MILLISECONDS)
                 // Se o AAC arrancou atrasado, descodificar toda a fila pode nunca
                 // alcançar a imagem. Saltar até perto do relógio, sem perder MARK.
                 if (catchingUp && unit != null) {
@@ -2243,6 +2251,14 @@ class GoatCorePlayer(
                         }
                     }
                 }
+                if (unit != null && unit !== MARK && !s.takes(unit)) {
+                    carriedSound = unit
+                    unit = null
+                    pending = null
+                    leavingUntil = SystemClock.elapsedRealtime() + LEAVE_DRAIN_MS
+                    val i = c.dequeueInputBuffer(20_000)
+                    if (i >= 0) c.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                }
                 if (endsSound(unit, s)) return true
                 if (unit != null) {
                     val i = c.dequeueInputBuffer(5_000)
@@ -2254,7 +2270,13 @@ class GoatCorePlayer(
                     }
                 }
                 val o = c.dequeueOutputBuffer(info, 5_000)
+                if (leavingUntil > 0 && (o >= 0 && info.size == 0 || SystemClock.elapsedRealtime() > leavingUntil)) {
+                    leaveSound(track)
+                    track = null
+                    return true
+                }
                 if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    started = false
                     val out = c.outputFormat
                     if (audioTrack === track) audioTrack = null
                     track?.release()
@@ -2272,11 +2294,10 @@ class GoatCorePlayer(
                         continue
                     }
                     catchingUp = false
-                    if (audioTrack !== t) {
+                    if (!started) {
+                        started = true
                         audioBasePtsUs = info.presentationTimeUs
-                        audioTrack = t
-                        t.setVolume(volume)
-                        if (!paused) t.play()
+                        startSound(t)
                         zap("audio") { s.name }
                     }
                     val buf = c.getOutputBuffer(o)!!
@@ -2285,6 +2306,7 @@ class GoatCorePlayer(
                     buf.get(pcm)
                     c.releaseOutputBuffer(o, false)
                     t.write(pcm, 0, processPcm(pcm, pcmRate, pcmChannels))
+                    takeClock(t)
                     audioClock.sample(t, pcmRate)
                     stats.audioFrames++
                     if (videoPid < 0 || videoOff) lastOutputAt = SystemClock.elapsedRealtime()
@@ -2323,10 +2345,17 @@ class GoatCorePlayer(
         Log.i(TAG, "audio ffmpeg ${s.name} ${s.channels} ch")
         var track: AudioTrack? = null
         var decoded = false
+        var started = false
         try {
             var pending: AudioUnit? = firstUnit
             while (running) {
                 val unit = pending ?: audioQueue.poll(5, TimeUnit.MILLISECONDS)
+                if (unit != null && unit !== MARK && !s.takes(unit)) {
+                    carriedSound = unit
+                    leaveSound(track)
+                    track = null
+                    return true
+                }
                 if (endsSound(unit, s)) return true
                 pending = if (unit != null && !dec.queue(unit.data, unit.ptsUs)) unit else null
                 while (running) {
@@ -2334,15 +2363,15 @@ class GoatCorePlayer(
                     if (pcm.isEmpty()) continue
                     decoded = true
                     val t = track ?: newTrack(dec.sampleRate, outChannels(dec.sampleRate, dec.channels)).also { track = it }
-                    if (audioTrack !== t) {
+                    if (!started) {
                         if (audioBasePtsUs == Long.MIN_VALUE && !startAudioAt(ptsUs)) continue
+                        started = true
                         audioBasePtsUs = ptsUs
-                        audioTrack = t
-                        t.setVolume(volume)
-                        if (!paused) t.play()
+                        startSound(t)
                         zap("audio") { "${s.name} ffmpeg" }
                     }
                     t.write(pcm, 0, processPcm(pcm, dec.sampleRate, dec.channels))
+                    takeClock(t)
                     audioClock.sample(t, dec.sampleRate)
                     stats.audioFrames++
                     if (videoPid < 0 || videoOff) lastOutputAt = SystemClock.elapsedRealtime()
@@ -2609,11 +2638,51 @@ class GoatCorePlayer(
         var now = nowPtsUs()
         if (now == Long.MIN_VALUE) return true
         if (ptsUs < now - 40_000) return false
-        while (running && now != Long.MIN_VALUE && ptsUs - now > 10_000) {
-            Thread.sleep(minOf((ptsUs - now) / 1000, 50))
+        // A seguir a outro formato, a saída nova arranca mais cedo o que demora a ouvir-se: pega no fim da anterior.
+        val lead = 10_000 + if (leavingTrack != null) routeLatency.us else 0L
+        while (running && now != Long.MIN_VALUE && ptsUs - now > lead) {
+            Thread.sleep(minOf((ptsUs - now - lead) / 1000 + 1, 50))
             now = nowPtsUs()
         }
         return true
+    }
+
+    /** A saída do formato anterior, a acabar de tocar o que já tinha enquanto a nova arranca. */
+    private var leavingTrack: AudioTrack? = null
+
+    /**
+     * O som mudou de formato a meio (o canal trocou de emissão): [t] toca até ao fim o que já recebeu, e a imagem segue
+     * pelo relógio do sistema até a saída nova se ouvir. Ao contrário de [handOver], não se deita som fora.
+     */
+    private fun leaveSound(t: AudioTrack?) {
+        val now = nowPtsUs()
+        audioTrack = null
+        audioBasePtsUs = Long.MIN_VALUE
+        if (now != Long.MIN_VALUE) startWallClock(now)
+        dropLeaving()
+        leavingTrack = t
+        runCatching { t?.stop() }
+        Log.i(TAG, "audio format changed mid-stream, next sound in ${((carriedSound?.ptsUs ?: now) - now) / 1000} ms, head ${runCatching { t?.playbackHeadPosition }.getOrNull()} of ${stats.audioFrames} blocks")
+    }
+
+    private fun dropLeaving() {
+        runCatching { leavingTrack?.release() }
+        leavingTrack = null
+    }
+
+    /** Põe [t] a tocar; o relógio passa a ser o dela quando se começar a ouvir ([takeClock]). */
+    private fun startSound(t: AudioTrack) {
+        t.setVolume(volume)
+        if (leavingTrack == null || nowPtsUs() == Long.MIN_VALUE) audioTrack = t
+        if (!paused) t.play()
+        if (leavingTrack != null) Log.i(TAG, "audio resumes ${(nowPtsUs() + routeLatency.us - audioBasePtsUs) / 1000} ms late")
+    }
+
+    private fun takeClock(t: AudioTrack) {
+        if (audioTrack === t || nowPtsUs() < audioBasePtsUs) return
+        audioTrack = t
+        if (paused) runCatching { t.pause() } else if (t.playState != AudioTrack.PLAYSTATE_PLAYING) runCatching { t.play() }
+        dropLeaving()
     }
 
     /** Muda-se de faixa: até o som novo começar, a imagem segue pelo relógio do sistema a partir de agora. */
@@ -2676,6 +2745,9 @@ class GoatCorePlayer(
         private val levelGains = java.util.concurrent.ConcurrentHashMap<String, Float>()
 
         /** Este som toca neste aparelho: descodificador do sistema, o FFmpeg da app, ou em bruto pelo HDMI. */
+        /** Quanto se espera pelo som que o descodificador ainda tem quando o formato muda a meio. */
+        private const val LEAVE_DRAIN_MS = 300L
+
         fun playable(codec: Codec, passthrough: Boolean): Boolean {
             val mime = mimeOf(codec) ?: return false
             return hasDecoder(mime) || SoftDecoders.playsAudio(mime) ||
