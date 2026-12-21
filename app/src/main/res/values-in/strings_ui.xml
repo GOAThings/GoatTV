@@ -391,6 +391,12 @@
     <string name="selector_style">Pemilih</string>
     <string name="selector_rail">Garis cahaya</string>
     <string name="selector_outline">Garis tepi</string>
+    <string name="guide_style">Tampilan panduan TV</string>
+    <string name="guide_style_classic">Klasik</string>
+    <string name="guide_style_stage">Gambar di atas</string>
+    <string name="guide_color">Warna panduan</string>
+    <string name="guide_color_black">Hitam</string>
+    <string name="guide_color_grey">Abu-abu</string>
     <string name="color_default">Bawaan</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Bayangan</string>

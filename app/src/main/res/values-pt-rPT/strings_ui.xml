@@ -391,6 +391,12 @@
     <string name="selector_style">Seletor</string>
     <string name="selector_rail">Barra de luz</string>
     <string name="selector_outline">Contorno</string>
+    <string name="guide_style">Aspeto do guia TV</string>
+    <string name="guide_style_classic">Clássico</string>
+    <string name="guide_style_stage">Imagem em cima</string>
+    <string name="guide_color">Cor do guia</string>
+    <string name="guide_color_black">Preto</string>
+    <string name="guide_color_grey">Cinzento</string>
     <string name="color_default">Predefinida</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Sombra</string>

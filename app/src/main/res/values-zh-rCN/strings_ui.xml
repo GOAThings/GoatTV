@@ -391,6 +391,12 @@
     <string name="selector_style">选择框</string>
     <string name="selector_rail">光条</string>
     <string name="selector_outline">边框</string>
+    <string name="guide_style">电视指南外观</string>
+    <string name="guide_style_classic">经典</string>
+    <string name="guide_style_stage">画面在上方</string>
+    <string name="guide_color">指南颜色</string>
+    <string name="guide_color_black">黑色</string>
+    <string name="guide_color_grey">灰色</string>
     <string name="color_default">默认</string>
     <string name="panel_style">主题</string>
     <string name="panel_style_shadow">阴影</string>

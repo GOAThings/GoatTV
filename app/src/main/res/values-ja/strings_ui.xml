@@ -391,6 +391,12 @@
     <string name="selector_style">選択枠</string>
     <string name="selector_rail">ライトバー</string>
     <string name="selector_outline">枠線</string>
+    <string name="guide_style">番組表の表示</string>
+    <string name="guide_style_classic">クラシック</string>
+    <string name="guide_style_stage">映像を上に表示</string>
+    <string name="guide_color">番組表の色</string>
+    <string name="guide_color_black">ブラック</string>
+    <string name="guide_color_grey">グレー</string>
     <string name="color_default">デフォルト</string>
     <string name="panel_style">テーマ</string>
     <string name="panel_style_shadow">シャドウ</string>

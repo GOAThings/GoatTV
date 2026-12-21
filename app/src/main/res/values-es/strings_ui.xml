@@ -391,6 +391,12 @@
     <string name="selector_style">Selector</string>
     <string name="selector_rail">Barra de luz</string>
     <string name="selector_outline">Contorno</string>
+    <string name="guide_style">Aspecto de la guía</string>
+    <string name="guide_style_classic">Clásico</string>
+    <string name="guide_style_stage">Imagen arriba</string>
+    <string name="guide_color">Color de la guía</string>
+    <string name="guide_color_black">Negro</string>
+    <string name="guide_color_grey">Gris</string>
     <string name="color_default">Predeterminado</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Sombra</string>

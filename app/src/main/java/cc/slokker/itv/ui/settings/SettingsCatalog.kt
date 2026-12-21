@@ -505,6 +505,19 @@ object SettingsCatalog {
         read = { it.prefs.glassOpacity },
         tv = Place(TvPage.APPEARANCE, 40, TvSection.PANELS_COLOUR),
     )
+    /** O guia da TV: o clássico (por cima do vídeo) ou com a imagem em cima; a cor só aparece neste. */
+    val GUIDE_STYLE = Setting.Choice(
+        Prefs.Key.GUIDE_STYLE, { it.guideStyle },
+        options = { s -> Prefs.GuideStyles.IDS.map { it to s.guideStyleName(it) } },
+        read = { it.prefs.guideStyle },
+        tv = Place(TvPage.APPEARANCE, 44, TvSection.PANELS_COLOUR),
+    )
+    val GUIDE_COLOR = Setting.Choice(
+        Prefs.Key.GUIDE_COLOR, { it.guideColor },
+        options = { s -> Prefs.GuideColors.IDS.map { it to s.guideColorName(it) } },
+        read = { it.prefs.guideColor },
+        tv = Place(TvPage.APPEARANCE, 45, TvSection.PANELS_COLOUR),
+    )
     val PANEL_TIMEOUT = Setting.Choice(
         Prefs.Key.PANEL_TIMEOUT, { it.autoClosePanels },
         options = { s -> listOf(10, 15, 30).map { it to s.afterSeconds(it) } + listOf(0 to s.never) },
@@ -579,7 +592,7 @@ object SettingsCatalog {
         STREAM_FORMAT, BUFFER, HLS_QUALITY, DECODER, DEINTERLACE, ASPECT, AUTO_CROP, FREEZE_FRAME, TIMESHIFT, PROTECT_PAUSED, RECONNECT, FAILOVERS_CLEAR, AFR, AFR_FALLBACK, HDR, PASSTHROUGH,
         SURROUND, AUDIO_DELAY, AUDIO_DELAY_AUTO, AUDIO_LEVEL, AUDIO_VOICES, AUDIO_LANGUAGE, SUBTITLE_LANGUAGE, SUBTITLE_SIZE, SUBTITLE_STYLE, SUBTITLE_POSITION, PICTURE_BRIGHTNESS, PICTURE_CONTRAST, PICTURE_SATURATION, PICTURE_SHARPNESS, UPSCALE, PICTURE_RESET, AUDIO_DECODER, PIP, BACKGROUND_AUDIO, USER_AGENT, AUTO_START, EXIT_CONFIRM, IDLE_STOP, MOBILE_DATA_QUALITY, UP_DOWN, REVERSE_ZAP, ZAP_DELAY, KEY_RED, KEY_GREEN, KEY_YELLOW, KEY_BLUE, REMINDER_SWITCH, EPG_PAST, EPG_FUTURE, INFO_SECONDS, STARTUP, PHONE_STARTUP,
         BACK_ACTION, LANGUAGE, UI_SCALE, TEXT_SIZE, SHOW_NUMBERS, SHOW_LOGOS, LOGO_SOURCE, SORT, VISIBLE_GROUPS, FAVORITE_LISTS, PANEL_STYLE, SIDE_BUTTONS, PANEL_WIDTH,
-        ACCENT, SELECTOR_STYLE, OUTLINE_COLOR, GLASS_BLUR, GLASS_OPACITY, PANEL_TIMEOUT, EPG_REFRESH, PLAYLIST_REFRESH, EPG_OFFSET, CATCHUP_OFFSET,
+        ACCENT, SELECTOR_STYLE, OUTLINE_COLOR, GLASS_BLUR, GLASS_OPACITY, GUIDE_STYLE, GUIDE_COLOR, PANEL_TIMEOUT, EPG_REFRESH, PLAYLIST_REFRESH, EPG_OFFSET, CATCHUP_OFFSET,
         EPG_IN_LIST, RECORD_PADDING_BEFORE, RECORD_PADDING_AFTER, RECORD_STORAGE,
     )
 

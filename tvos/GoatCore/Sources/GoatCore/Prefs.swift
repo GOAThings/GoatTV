@@ -138,6 +138,10 @@ public struct Prefs: Equatable, Sendable {
     public var outlineColor = "default"
     /// O seletor das listas nos temas Vidro e Sólido (`selector_style`): "rail" (a barra de luz) ou "outline".
     public var selectorStyle = SelectorStyle.rail
+    /// O guia da TV (`guide_style`): "classic" (por cima do vídeo) ou "stage" (a imagem numa janela em cima).
+    public var guideStyle = GuideStyle.classic
+    /// A cor do guia com a imagem em cima (`guide_color`): "black" ou "grey".
+    public var guideColor = GuideColor.black
     /// Ligação: o gráfico da velocidade num canto do vídeo, e o aviso quando o canal está sempre a parar (como no Android).
     public var netGraph = false
     public var netWarnings = true
@@ -197,6 +201,8 @@ public struct Prefs: Equatable, Sendable {
     }
 
     public enum SelectorStyle { public static let rail = "rail", outline = "outline" }
+    public enum GuideStyle { public static let classic = "classic", stage = "stage" }
+    public enum GuideColor { public static let black = "black", grey = "grey" }
 
     /// As listas usam a barra de luz (o tema Sombra tem o seu foco e nunca a usa).
     public var usesRail: Bool { selectorStyle == SelectorStyle.rail && panelStyle != PanelLook.shadow }
@@ -384,6 +390,8 @@ public struct Prefs: Equatable, Sendable {
         sideButtons = p.sideButtons
         outlineColor = p.outlineColor
         selectorStyle = p.selectorStyle
+        guideStyle = p.guideStyle
+        guideColor = p.guideColor
         netGraph = p.netGraph
         netWarnings = p.netWarnings
         panelStyle = p.panelStyle

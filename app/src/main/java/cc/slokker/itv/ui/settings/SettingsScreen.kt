@@ -757,6 +757,7 @@ private fun prefPageItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
                 Prefs.Key.GLASS_BLUR -> prefs.panelStyle == Prefs.PanelStyles.SHADOW || prefs.panelStyle == Prefs.PanelStyles.SOLID || !realGlass
                 Prefs.Key.OUTLINE_COLOR -> prefs.panelLook == Prefs.PanelStyles.SHADOW
                 Prefs.Key.SELECTOR_STYLE -> Prefs.PanelStyles.isShadow(prefs.panelLook)
+                Prefs.Key.GUIDE_COLOR -> prefs.guideStyle != Prefs.GuideStyles.STAGE
                 else -> false
             }
         }

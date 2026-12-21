@@ -391,6 +391,12 @@
     <string name="selector_style">Seçici</string>
     <string name="selector_rail">Işık çubuğu</string>
     <string name="selector_outline">Çerçeve</string>
+    <string name="guide_style">TV rehberi görünümü</string>
+    <string name="guide_style_classic">Klasik</string>
+    <string name="guide_style_stage">Görüntü üstte</string>
+    <string name="guide_color">Rehber rengi</string>
+    <string name="guide_color_black">Siyah</string>
+    <string name="guide_color_grey">Gri</string>
     <string name="color_default">Varsayılan</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Gölge</string>

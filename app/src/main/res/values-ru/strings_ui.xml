@@ -391,6 +391,12 @@
     <string name="selector_style">Выделение</string>
     <string name="selector_rail">Световая полоса</string>
     <string name="selector_outline">Рамка</string>
+    <string name="guide_style">Вид телегида</string>
+    <string name="guide_style_classic">Классический</string>
+    <string name="guide_style_stage">Видео сверху</string>
+    <string name="guide_color">Цвет телегида</string>
+    <string name="guide_color_black">Чёрный</string>
+    <string name="guide_color_grey">Серый</string>
     <string name="color_default">По умолчанию</string>
     <string name="panel_style">Тема</string>
     <string name="panel_style_shadow">Тень</string>

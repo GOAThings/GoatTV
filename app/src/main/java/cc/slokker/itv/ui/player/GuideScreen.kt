@@ -108,6 +108,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.util.lerp
+import cc.slokker.itv.data.Prefs
+import cc.slokker.itv.data.minutesLeft
 import androidx.compose.ui.graphics.drawscope.scale
 import java.util.Calendar
 import cc.slokker.itv.ui.theme.tabular
@@ -169,6 +177,10 @@ internal fun TvGuide(
     onPlay: (Channel, String) -> Unit,
     onCatchup: (Channel, EpgEntry) -> Unit,
     onRecord: (Channel, EpgEntry) -> Unit = { _, _ -> },
+    /** Com a imagem numa janela em cima (Definições → Aspeto): as cores; null = o guia clássico. */
+    stage: StageColors? = null,
+    /** Quanto a imagem já encolheu para a janela (0–1): o resto do guia aparece com ela. */
+    stageProgress: () -> Float = { 1f },
     modifier: Modifier = Modifier,
 ) {
     val s = LocalStrings.current
@@ -188,7 +200,7 @@ internal fun TvGuide(
     val channels = remember(data, group, prefs.sort, prefs.hiddenGroups, prefs.hiddenChannels, prefs.channelOrder) { vm.channelsOf(group) }
     var row by remember(channels) { mutableIntStateOf(channels.indexOfFirst { it.key == playing.key }.coerceAtLeast(0)) }
     val opened = remember { System.currentTimeMillis() }
-    var windowStart by remember { mutableLongStateOf(floorHalfHour(opened)) }
+    var windowStart by remember { mutableLongStateOf(floorHalfHour(opened) - if (stage != null) HALF_HOUR else 0) }
     var focusTime by remember { mutableLongStateOf(opened) }
     var onHeader by remember { mutableStateOf(false) }
     // No topo, o botão de atualizar o guia (ao lado da hora): ↑ dos grupos, ou → no último grupo.
@@ -196,6 +208,7 @@ internal fun TvGuide(
     // Até onde o guia guarda programas (Definições → Guia).
     val minTime = floorHalfHour(opened - prefs.epgPastHours * 3600_000L)
     val maxTime = opened + prefs.epgFutureHours * 3600_000L
+    val rowHeight = if (stage != null) STAGE_ROW_HEIGHT else ROW_HEIGHT
     val listState = remember { guideListState((row - 2).coerceAtLeast(0)) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusWithRetry(focus) }
@@ -253,26 +266,7 @@ internal fun TvGuide(
     Box(
         modifier
             .fillMaxSize()
-            .background(GuideScrim)
-            .drawBehind {
-                // O lado do logótipo e do programa, escurecido como o canto do zapping (o vídeo aí é claro).
-                val center = Offset(0f, HERO_CENTER.toPx())
-                val ry = HERO_HEIGHT.toPx() * 1.5f
-                scale(scaleX = size.width * 0.55f / ry, scaleY = 1f, pivot = center) {
-                    drawCircle(
-                        Brush.radialGradient(
-                            0f to Color.Black.copy(alpha = 0.6f),
-                            0.45f to Color.Black.copy(alpha = 0.35f),
-                            0.75f to Color.Black.copy(alpha = 0.1f),
-                            1f to Color.Transparent,
-                            center = center,
-                            radius = ry,
-                        ),
-                        radius = ry,
-                        center = center,
-                    )
-                }
-            }
+            .then(if (stage != null) Modifier.stageFadeIn(stageProgress) else Modifier.classicBackground())
             .focusRequester(focus)
             .focusable()
             .onKeyEvent { e ->
@@ -350,16 +344,16 @@ internal fun TvGuide(
                     // Volta à hora atual.
                     AndroidKeyEvent.KEYCODE_INFO, AndroidKeyEvent.KEYCODE_0 -> {
                         val t = System.currentTimeMillis()
-                        windowStart = floorHalfHour(t)
+                        windowStart = floorHalfHour(t) - if (stage != null) HALF_HOUR else 0
                         focusTime = t
                         true
                     }
                     else -> false
                 }
             }
-            .padding(horizontal = 28.dp, vertical = 20.dp),
+            .then(if (stage == null) Modifier.padding(horizontal = 28.dp, vertical = 20.dp) else Modifier),
     ) {
-        Column(Modifier.fillMaxSize()) {
+        val tabsRow: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GroupTabs(tabs, group, onHeader && !onRefresh, Modifier.weight(1f))
                 // Sem este espaço, o último separador ficava encostado ao relógio (com muitos grupos, no Modo TV Pro).
@@ -368,20 +362,16 @@ internal fun TvGuide(
                 Spacer(Modifier.width(16.dp))
                 Text(formatTime(now), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, shadow = TextShadow).tabular)
             }
-            Box(Modifier.fillMaxWidth().height(HERO_HEIGHT).padding(start = 20.dp, bottom = 10.dp), contentAlignment = Alignment.BottomStart) {
-                val shown = hero
-                if (shown != null) {
-                    GuideHero(vm, s, shown.first, shown.second, now, onHeader, prefs.showLogos, prefs.showNumbers, marks, onRefresh)
-                } else {
-                    Text(s.noChannelsInGroup, color = ItvColors.TextDim, style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+        }
+        val grid: @Composable (Modifier) -> Unit = { gridModifier ->
+            BoxWithConstraints(gridModifier) {
                 val timelineWidth = maxWidth - CHANNEL_COLUMN
                 val dpPerMs = timelineWidth.value / WINDOW_MS
                 fun x(t: Long): Dp = ((t - windowStart) * dpPerMs).dp
                 // Linha da hora atual (a etiqueta com a hora fica na régua).
-                if (now in windowStart until windowStart + WINDOW_MS) {
+                if (stage != null && now in windowStart until windowStart + WINDOW_MS) {
+                    Spacer(Modifier.matchParentSize().graphicsLayer().stageNowLine(listState) { CHANNEL_COLUMN + x(now) })
+                } else if (now in windowStart until windowStart + WINDOW_MS) {
                     Box(
                         Modifier
                             .offset(x = CHANNEL_COLUMN + x(now) - 1.dp, y = RULER_HEIGHT)
@@ -409,7 +399,7 @@ internal fun TvGuide(
                 // redesenhar os textos das linhas todas.
                 Spacer(Modifier.matchParentSize().graphicsLayer().guidePlate(plateTarget))
                 Column(Modifier.graphicsLayer()) {
-                    TimeRuler(windowStart, timelineWidth, now, s)
+                    TimeRuler(windowStart, timelineWidth, now, s, stage != null)
                     CompositionLocalProvider(LocalBringIntoViewSpec provides GuideScrollSpec) {
                         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                             itemsIndexed(channels, key = { _, ch -> ch.uid }) { index, ch ->
@@ -426,6 +416,8 @@ internal fun TvGuide(
                                 GuideRow(
                                     modifier = Modifier.bringIntoViewRequester(bring),
                                     vm = vm,
+                                    height = rowHeight,
+                                    stage = stage,
                                     channel = ch,
                                     entries = entries,
                                     selectedSlot = if (index == row && !onHeader) selectedSlot else null,
@@ -444,8 +436,62 @@ internal fun TvGuide(
                 }
             }
         }
+        if (stage != null) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val top = maxHeight * STAGE_TOP
+                val heroWidth = maxWidth * STAGE_VIDEO.x
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.width(heroWidth).height(top).padding(start = 36.dp, top = 22.dp, end = 28.dp, bottom = 14.dp)) {
+                        val shown = hero
+                        if (shown != null) {
+                            StageHero(vm, s, shown.first, shown.second, now, onHeader, prefs.showLogos, prefs.showNumbers, marks, onRefresh)
+                        } else {
+                            Text(s.noChannelsInGroup, color = ItvColors.TextDim, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                    Box(Modifier.padding(start = 28.dp, end = 36.dp, top = 10.dp)) { tabsRow() }
+                    grid(Modifier.fillMaxWidth().weight(1f).padding(start = 28.dp, end = 28.dp, bottom = 6.dp))
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                tabsRow()
+            Box(Modifier.fillMaxWidth().height(HERO_HEIGHT).padding(start = 20.dp, bottom = 10.dp), contentAlignment = Alignment.BottomStart) {
+                val shown = hero
+                if (shown != null) {
+                    GuideHero(vm, s, shown.first, shown.second, now, onHeader, prefs.showLogos, prefs.showNumbers, marks, onRefresh)
+                } else {
+                    Text(s.noChannelsInGroup, color = ItvColors.TextDim, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+                grid(Modifier.fillMaxWidth().weight(1f))
+            }
+        }
     }
 }
+
+/** O fundo do guia clássico: o vídeo escurecido, mais do lado do logótipo e do programa (o vídeo aí é claro). */
+private fun Modifier.classicBackground() = background(GuideScrim).drawBehind {
+
+                // O lado do logótipo e do programa, escurecido como o canto do zapping (o vídeo aí é claro).
+                val center = Offset(0f, HERO_CENTER.toPx())
+                val ry = HERO_HEIGHT.toPx() * 1.5f
+                scale(scaleX = size.width * 0.55f / ry, scaleY = 1f, pivot = center) {
+                    drawCircle(
+                        Brush.radialGradient(
+                            0f to Color.Black.copy(alpha = 0.6f),
+                            0.45f to Color.Black.copy(alpha = 0.35f),
+                            0.75f to Color.Black.copy(alpha = 0.1f),
+                            1f to Color.Transparent,
+                            center = center,
+                            radius = ry,
+                        ),
+                        radius = ry,
+                        center = center,
+                    )
+                }
+}
+
 
 /** Escurecido do guia: o vídeo vê-se em cima (por trás dos grupos e do programa) e quase nada por trás da grelha. */
 private val GuideScrim = Brush.verticalGradient(
@@ -586,35 +632,7 @@ private fun GuideHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot
                 )
             }
             Spacer(Modifier.height(8.dp))
-            // Numa só linha: uma dica que não caiba (línguas com palavras longas) não aparece, em vez de ficar espremida.
-            @OptIn(ExperimentalLayoutApi::class)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), itemVerticalAlignment = Alignment.CenterVertically, maxLines = 1) {
-                when {
-                    onRefresh -> KeyHint("OK", s.refreshEpgSub)
-                    // ↑ chega logo ao botão de atualizar, por muitos grupos que haja.
-                    onHeader -> {
-                        KeyHint("← →", s.changeGroup)
-                        KeyHint("↑", s.refreshEpg)
-                    }
-                    live -> KeyHint("OK", s.watch)
-                    e!!.startMs > now -> KeyHint("OK", if (vm.hasReminder(channel, e)) s.removeReminder else s.setReminder)
-                    vm.canCatchup(channel, e) -> KeyHint("OK", s.watchCatchup)
-                    else -> Text(s.noCatchup, color = ItvColors.TextFaint, style = MaterialTheme.typography.bodyMedium)
-                }
-                // Gravar (o que ainda não acabou): o que o Menu faz a seguir.
-                if (!onHeader && e != null && e.endMs > now) {
-                    val mark = remember(e, marks) { vm.recordMark(channel, e) }
-                    KeyHint(
-                        "≡",
-                        when (mark) {
-                            AppViewModel.RecordMark.NONE -> s.record
-                            AppViewModel.RecordMark.ONE -> s.recordSeries
-                            AppViewModel.RecordMark.SERIES -> s.cancelRecording
-                        },
-                    )
-                }
-                if (!onHeader) KeyHint("0", s.backToNow)
-            }
+            GuideHints(vm, s, channel, e, live, now, onHeader, marks, onRefresh)
         }
         // O que o guia diz do programa (episódio, género, descrição, imagem), à direita, onde há espaço.
         val info = e?.info
@@ -622,6 +640,84 @@ private fun GuideHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot
             Spacer(Modifier.width(24.dp))
             ProgrammeDetails(info, Modifier.width(440.dp).padding(end = 20.dp))
         }
+    }
+}
+
+/** O que as teclas fazem no programa escolhido. Numa só linha: uma dica que não caiba (línguas com palavras longas) não aparece, em vez de ficar espremida. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GuideHints(vm: AppViewModel, s: Strings, channel: Channel, e: EpgEntry?, live: Boolean, now: Long, onHeader: Boolean, marks: Int, onRefresh: Boolean) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), itemVerticalAlignment = Alignment.CenterVertically, maxLines = 1) {
+        when {
+            onRefresh -> KeyHint("OK", s.refreshEpgSub)
+            // ↑ chega logo ao botão de atualizar, por muitos grupos que haja.
+            onHeader -> {
+                KeyHint("← →", s.changeGroup)
+                KeyHint("↑", s.refreshEpg)
+            }
+            live -> KeyHint("OK", s.watch)
+            e!!.startMs > now -> KeyHint("OK", if (vm.hasReminder(channel, e)) s.removeReminder else s.setReminder)
+            vm.canCatchup(channel, e) -> KeyHint("OK", s.watchCatchup)
+            else -> Text(s.noCatchup, color = ItvColors.TextFaint, style = MaterialTheme.typography.bodyMedium)
+        }
+        // Gravar (o que ainda não acabou): o que o Menu faz a seguir.
+        if (!onHeader && e != null && e.endMs > now) {
+            val mark = remember(e, marks) { vm.recordMark(channel, e) }
+            KeyHint(
+                "≡",
+                when (mark) {
+                    AppViewModel.RecordMark.NONE -> s.record
+                    AppViewModel.RecordMark.ONE -> s.recordSeries
+                    AppViewModel.RecordMark.SERIES -> s.cancelRecording
+                },
+            )
+        }
+        if (!onHeader) KeyHint("0", s.backToNow)
+    }
+}
+
+/** O programa escolhido no guia com a imagem em cima, à esquerda da janela do vídeo. */
+@Composable
+private fun StageHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot, now: Long, onHeader: Boolean, showLogos: Boolean, showNumbers: Boolean, marks: Int, onRefresh: Boolean) {
+    val e = slot.entry
+    val live = e == null || e.isOn(now)
+    Column(Modifier.fillMaxSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (showLogos) {
+                HudLogo(channel, Modifier.size(width = 52.dp, height = 32.dp))
+                Spacer(Modifier.width(12.dp))
+            }
+            ChannelLine(channel, isFavorite = false, showNumber = showNumbers)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            e?.title ?: s.noGuideInfo,
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (e != null) {
+            val times = if (live) {
+                "${formatTime(e.startMs)} — ${formatTime(e.endMs)}  ·  ${s.minutesLeft(e.minutesLeft(now))}"
+            } else {
+                "${dayLabel(s, e.startMs)} ${formatTime(e.startMs)} — ${formatTime(e.endMs)}  ·  ${s.minutes(((e.endMs - e.startMs) / 60_000).toInt())}"
+            }
+            Text(
+                listOfNotNull(times, e.info?.let(EpgInfoRules::line)).joinToString("  ·  "),
+                style = MaterialTheme.typography.bodyMedium.tabular,
+                color = ItvColors.TextDim,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        // A descrição fica com o espaço que sobrar entre as horas e as teclas.
+        Box(Modifier.weight(1f).padding(top = 6.dp)) {
+            e?.info?.summary?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        GuideHints(vm, s, channel, e, live, now, onHeader, marks, onRefresh)
     }
 }
 
@@ -650,7 +746,7 @@ private fun ProgrammeDetails(info: EpgInfo, modifier: Modifier) {
 }
 
 @Composable
-private fun TimeRuler(windowStart: Long, timelineWidth: Dp, now: Long, s: Strings) {
+private fun TimeRuler(windowStart: Long, timelineWidth: Dp, now: Long, s: Strings, dot: Boolean = false) {
     Row(Modifier.fillMaxWidth().height(RULER_HEIGHT)) {
         Box(Modifier.width(CHANNEL_COLUMN).fillMaxHeight().padding(start = 16.dp), contentAlignment = Alignment.CenterStart) {
             Text(dayLabel(s, windowStart), style = MaterialTheme.typography.labelLarge, color = ItvColors.TextDim)
@@ -661,7 +757,7 @@ private fun TimeRuler(windowStart: Long, timelineWidth: Dp, now: Long, s: String
             val showNow = now in windowStart until windowStart + WINDOW_MS
             for (i in 0 until 4) {
                 // A hora que fica por baixo da etiqueta vermelha não se mostra.
-                if (showNow && (step * i + 24.dp - nowX).value.let { kotlin.math.abs(it) } < 60f) continue
+                if (showNow && !dot && (step * i + 24.dp - nowX).value.let { kotlin.math.abs(it) } < 60f) continue
                 Text(
                     formatTime(windowStart + i * HALF_HOUR),
                     style = MaterialTheme.typography.labelLarge.tabular,
@@ -670,7 +766,7 @@ private fun TimeRuler(windowStart: Long, timelineWidth: Dp, now: Long, s: String
                 )
             }
             // A hora atual, numa etiqueta por cima da linha vermelha.
-            if (now in windowStart until windowStart + WINDOW_MS) {
+            if (!dot && now in windowStart until windowStart + WINDOW_MS) {
                 val x = timelineWidth * ((now - windowStart).toFloat() / WINDOW_MS)
                 Text(
                     formatTime(now),
@@ -694,6 +790,8 @@ private fun TimeRuler(windowStart: Long, timelineWidth: Dp, now: Long, s: String
 @Composable
 private fun GuideRow(
     vm: AppViewModel,
+    height: Dp,
+    stage: StageColors?,
     channel: Channel,
     entries: List<EpgEntry>,
     selectedSlot: Slot?,
@@ -710,14 +808,14 @@ private fun GuideRow(
     modifier: Modifier = Modifier,
 ) {
     val rowSelected = selectedSlot != null
-    Row(modifier.fillMaxWidth().height(ROW_HEIGHT).padding(vertical = ROW_GAP)) {
+    Row(modifier.fillMaxWidth().height(height).padding(vertical = ROW_GAP)) {
         Row(
             Modifier
                 .width(CHANNEL_COLUMN)
                 .fillMaxHeight()
                 .padding(end = 8.dp)
                 .clip(RoundedCornerShape(CELL_RADIUS))
-                .background(if (rowSelected) Color.White.copy(alpha = 0.08f) else Color.Transparent)
+                .background(if (rowSelected) Color.White.copy(alpha = stage?.selected ?: 0.08f) else Color.Transparent)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -745,7 +843,7 @@ private fun GuideRow(
                 Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(GoatPalette.Live))
             }
         }
-        GuideTimeline(vm, channel, entries, selectedSlot, windowStart, now, reminders, Modifier.width(timelineWidth).fillMaxHeight())
+        GuideTimeline(vm, channel, entries, selectedSlot, windowStart, now, reminders, stage, Modifier.width(timelineWidth).fillMaxHeight())
     }
 }
 
@@ -784,6 +882,7 @@ private fun GuideTimeline(
     windowStart: Long,
     now: Long,
     reminders: Int,
+    stage: StageColors?,
     modifier: Modifier,
 ) {
     val noInfo = LocalStrings.current.noGuideInfo
@@ -837,6 +936,7 @@ private fun GuideTimeline(
             // O escolhido não tem fundo aqui: é a placa branca que desliza por trás da grelha.
             if (!c.selected) drawRoundRect(
                 when {
+                    stage != null -> Color.White.copy(alpha = if (c.past) stage.past else stage.cell)
                     c.live -> Color.White.copy(alpha = 0.1f)
                     c.past -> Color.White.copy(alpha = 0.025f)
                     else -> Color.White.copy(alpha = 0.06f)
@@ -846,7 +946,7 @@ private fun GuideTimeline(
                 radius,
             )
             // O que está a dar: quanto já passou, numa barra fina em baixo.
-            if (c.live && !c.selected && c.entryStart != null) {
+            if (stage == null && c.live && !c.selected && c.entryStart != null) {
                 val barY = size.height - 6.dp.toPx()
                 val barW = width - pad * 2
                 val p = ((now - c.entryStart).toFloat() / (c.entryEnd - c.entryStart)).coerceIn(0f, 1f)
@@ -886,7 +986,7 @@ private fun GuideTimeline(
                 constraints = Constraints(maxWidth = maxWidth),
             )
             // No que está a dar a barra já diz onde vai: a hora de início sairia por cima dela.
-            val timeLayout = if (c.startMs != null && !c.live && width > 90.dp.toPx()) {
+            val timeLayout = if (stage == null && c.startMs != null && !c.live && width > 90.dp.toPx()) {
                 measurer.measure(
                     formatTime(c.startMs),
                     time.copy(
@@ -919,4 +1019,79 @@ private fun floorHalfHour(t: Long): Long {
     c.set(Calendar.SECOND, 0)
     c.set(Calendar.MILLISECOND, 0)
     return c.timeInMillis
+}
+
+// ---- O guia com a imagem em cima ----
+
+/** As cores do guia com a imagem em cima: o fundo de cima, o painel da grelha e o branco (alfa) dos blocos. */
+internal class StageColors(val top: Color, val sheet: Color, val edge: Color, val cell: Float, val past: Float, val selected: Float) {
+    companion object {
+        private val Black = StageColors(Color.Black, Color(0xFF0B0B0B), Color(0xFF1C1C1C), 0.075f, 0.033f, 0.13f)
+        private val Grey = StageColors(Color(0xFF262626), Color(0xFF303030), Color(0xFF3D3D3D), 0.087f, 0.04f, 0.165f)
+
+        /** null = o guia clássico. */
+        fun of(prefs: Prefs) = when {
+            prefs.guideStyle != Prefs.GuideStyles.STAGE -> null
+            prefs.guideColor == Prefs.GuideColors.GREY -> Grey
+            else -> Black
+        }
+    }
+}
+
+/** Onde fica o vídeo (em frações do ecrã) com este guia aberto. */
+internal val STAGE_VIDEO = TileRect(0.59375f, 40f / 1080, 0.375f, 0.375f)
+/** Onde começa o painel da grelha (fração da altura). */
+private const val STAGE_TOP = 470f / 1080
+private val STAGE_ROW_HEIGHT = 38.dp
+
+internal const val STAGE_TRANSITION_MS = 320
+
+/** O vídeo entre o ecrã inteiro (0) e a janela (1), só por transformação. */
+internal fun Modifier.stageFit(progress: () -> Float) = graphicsLayer {
+    val p = progress()
+    val s = lerp(1f, STAGE_VIDEO.w, p)
+    transformOrigin = TransformOrigin(0f, 0f)
+    scaleX = s
+    scaleY = s
+    translationX = size.width * STAGE_VIDEO.x * p
+    translationY = size.height * STAGE_VIDEO.y * p
+}
+
+/** Os textos e a grelha aparecem na segunda parte da transição (com a imagem ainda grande tapavam-na). */
+private fun Modifier.stageFadeIn(progress: () -> Float) = graphicsLayer {
+    compositingStrategy = CompositingStrategy.ModulateAlpha
+    alpha = ((progress() - 0.4f) / 0.6f).coerceIn(0f, 1f)
+}
+
+/** Os dois fundos lisos à volta do vídeo (que está por trás da janela): o buraco acompanha-o enquanto encolhe. */
+internal fun Modifier.stageBackdrop(c: StageColors, progress: () -> Float): Modifier {
+    val hole = Path()
+    return drawBehind {
+        val p = progress()
+        val s = lerp(1f, STAGE_VIDEO.w, p)
+        val left = size.width * STAGE_VIDEO.x * p
+        val top = size.height * STAGE_VIDEO.y * p
+        hole.rewind()
+        hole.addRoundRect(RoundRect(Rect(left, top, left + size.width * s, top + size.height * s), CornerRadius(7.dp.toPx() * p)))
+        val edge = size.height * STAGE_TOP
+        clipPath(hole, ClipOp.Difference) {
+            drawRect(c.top, Offset.Zero, Size(size.width, edge))
+            drawRect(c.sheet, Offset(0f, edge), Size(size.width, size.height - edge))
+            drawRect(c.edge, Offset(0f, edge), Size(size.width, 1.dp.toPx()))
+        }
+    }
+}
+
+/** A linha da hora atual só nos intervalos entre as linhas (nunca por cima dos títulos), com um ponto no cimo. */
+private fun Modifier.stageNowLine(list: LazyListState, x: () -> Dp) = drawBehind {
+    val cx = x().toPx()
+    val w = 1.5.dp.toPx()
+    val ruler = RULER_HEIGHT.toPx()
+    val gap = ROW_GAP.toPx()
+    drawCircle(GoatPalette.Live, 3.dp.toPx(), Offset(cx, ruler - 4.dp.toPx()))
+    drawRect(GoatPalette.Live, Offset(cx - w / 2, ruler - 4.dp.toPx()), Size(w, 4.dp.toPx()))
+    for (item in list.layoutInfo.visibleItemsInfo) {
+        val bottom = ruler + item.offset + item.size
+        if (item.offset + item.size > 0 && bottom + gap < size.height - gap) drawRect(GoatPalette.Live, Offset(cx - w / 2, bottom - gap), Size(w, gap * 2))
+    }
 }

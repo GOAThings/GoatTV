@@ -1106,6 +1106,9 @@ struct SettingsPanel: View {
             // nas Definições).
             if prefs.panelLook != Prefs.PanelLook.shadow { list.append(contentsOf: [pickItem("selector_style"), pickItem("outline_color")]) }
             if prefs.panelStyle == Prefs.PanelLook.glass { list.append(contentsOf: (RealGlass.available ? [pickItem("glass_blur")] : []) + [pickItem("glass_opacity")]) }
+            // A cor é só do guia com a imagem em cima.
+            list.append(pickItem("guide_style"))
+            if prefs.guideStyle == Prefs.GuideStyle.stage { list.append(pickItem("guide_color")) }
             list.append(pickItem("panel_timeout"))
             return list
 
@@ -2059,6 +2062,14 @@ struct SettingsPanel: View {
             return (s.t("Selector colour", "Cor do seletor"),
                     names.map { o(.string($0.0), $0.1, rail ? AnyShapeStyle(Theme.railColor($0.0, accent: p.accent)) : Theme.outline($0.0, accent: p.accent)) },
                     .string(p.outlineColor))
+        case "guide_style":
+            return (s.r("guide_style"),
+                    [o(.string(Prefs.GuideStyle.classic), s.r("guide_style_classic")), o(.string(Prefs.GuideStyle.stage), s.r("guide_style_stage"))],
+                    .string(p.guideStyle))
+        case "guide_color":
+            return (s.r("guide_color"),
+                    [o(.string(Prefs.GuideColor.black), s.r("guide_color_black")), o(.string(Prefs.GuideColor.grey), s.r("guide_color_grey"))],
+                    .string(p.guideColor))
         case "selector_style":
             return (s.r("selector_style"),
                     [o(.string(Prefs.SelectorStyle.rail), s.r("selector_rail")), o(.string(Prefs.SelectorStyle.outline), s.r("selector_outline"))],

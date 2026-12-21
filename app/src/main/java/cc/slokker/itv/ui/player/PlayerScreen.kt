@@ -2,6 +2,9 @@
 
 package cc.slokker.itv.ui.player
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
@@ -1230,12 +1233,23 @@ fun PlayerScreen(vm: AppViewModel) {
                     }
                 },
         ) {
+            val guideStage = StageColors.of(prefs)
+            // 0 = o vídeo em ecrã inteiro, 1 = na janela do guia. O vídeo encolhe por transformação (não se mede outra vez nem
+            // se refaz a superfície), por isso continua a dar sem falhas durante a transição.
+            val stageOpen = showGuide && guideStage != null
+            val stageFit = remember { Animatable(0f) }
+            LaunchedEffect(stageOpen) {
+                // O primeiro frame do guia é pesado (monta a grelha): a imagem só começa a andar depois dele.
+                if (stageOpen) repeat(2) { withFrameNanos { } }
+                stageFit.animateTo(if (stageOpen) 1f else 0f, tween(STAGE_TRANSITION_MS, easing = FastOutSlowInEasing))
+            }
+            val stageVisible by remember { derivedStateOf { stageFit.value > 0f } }
             val multi = extras.isNotEmpty() && !showGuide
             val split = multi && dualLayout == DualLayout.SPLIT
             val rects = if (multi) tileRects(tileCount, dualLayout) else listOf(TileRect(0f, 0f, 1f, 1f))
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val tileModifiers = rects.map { r -> Modifier.offset(maxWidth * r.x, maxHeight * r.y).size(maxWidth * r.w, maxHeight * r.h) }
-                Box(tileModifiers[0]) {
+                Box(tileModifiers[0].then(if (guideStage != null) Modifier.stageFit { stageFit.value } else Modifier)) {
                     AndroidView(
                         factory = { ctx ->
                             VideoView(ctx).also { view ->
@@ -1292,6 +1306,9 @@ fun PlayerScreen(vm: AppViewModel) {
                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.6f), 0.6f to Color.Transparent)))
             }
 
+            // O fundo do guia com a imagem em cima: abre e fecha à volta do vídeo.
+            if (guideStage != null && (stageOpen || stageVisible)) Spacer(Modifier.fillMaxSize().stageBackdrop(guideStage) { stageFit.value })
+
             // Guia de TV: por cima do vídeo, que continua em ecrã inteiro (escurecido por trás da grelha).
             if (showGuide) {
                 TvGuide(
@@ -1307,6 +1324,8 @@ fun PlayerScreen(vm: AppViewModel) {
                         showGuide = false
                     },
                     onRecord = { ch, entry -> vm.cycleRecording(ch, entry, timeshift.feed) },
+                    stage = guideStage,
+                    stageProgress = { stageFit.value },
                 )
             }
 

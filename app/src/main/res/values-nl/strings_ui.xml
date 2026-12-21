@@ -391,6 +391,12 @@
     <string name="selector_style">Selectie</string>
     <string name="selector_rail">Lichtbalk</string>
     <string name="selector_outline">Omlijning</string>
+    <string name="guide_style">Uiterlijk van tv-gids</string>
+    <string name="guide_style_classic">Klassiek</string>
+    <string name="guide_style_stage">Beeld bovenaan</string>
+    <string name="guide_color">Kleur van de gids</string>
+    <string name="guide_color_black">Zwart</string>
+    <string name="guide_color_grey">Grijs</string>
     <string name="color_default">Standaard</string>
     <string name="panel_style">Thema</string>
     <string name="panel_style_shadow">Schaduw</string>

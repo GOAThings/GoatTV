@@ -391,6 +391,12 @@
     <string name="selector_style">Selettore</string>
     <string name="selector_rail">Barra luminosa</string>
     <string name="selector_outline">Contorno</string>
+    <string name="guide_style">Aspetto della guida TV</string>
+    <string name="guide_style_classic">Classico</string>
+    <string name="guide_style_stage">Immagine in alto</string>
+    <string name="guide_color">Colore della guida</string>
+    <string name="guide_color_black">Nero</string>
+    <string name="guide_color_grey">Grigio</string>
     <string name="color_default">Predefinito</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Ombra</string>

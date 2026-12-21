@@ -117,6 +117,8 @@ struct PlayerScreen: View {
         static let full = VideoBox()
     }
 
+    /// O guia com a imagem em cima aberto: o vídeo encolhe para a janela dele.
+    private var stageOpen: Bool { tvGuide && StageColors.of(model.prefs) != nil }
     private var tileCount: Int { 1 + model.extras.count }
 
     /// Os canais pela ordem dos lugares: o da imagem grande primeiro, os outros pela ordem deles.
@@ -145,13 +147,13 @@ struct PlayerScreen: View {
         }
     }
 
-    private func videoView(_ view: UIView, box: VideoBox, name: String?, audible: Bool, status: String? = nil) -> some View {
+    private func videoView(_ view: UIView, box: VideoBox, name: String?, audible: Bool, status: String? = nil, inStage: Bool = false) -> some View {
         let small = box.size != nil
         // Mais arredondado no dividido (canais maiores), como no Android.
         let corner: CGFloat = split ? 30 : 18
         return VideoSurface(view: view)
             .frame(width: box.size?.width, height: box.size?.height)
-            .clipShape(RoundedRectangle(cornerRadius: small ? corner : 0, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: small ? corner : (inStage ? StageLayout.corner / StageLayout.scale : 0), style: .continuous))
             .overlay {
                 if small, !tvGuide {
                     RoundedRectangle(cornerRadius: corner, style: .continuous)
@@ -182,6 +184,7 @@ struct PlayerScreen: View {
             .padding(.leading, box.leading)
             .padding(.trailing, box.trailing)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: box.alignment)
+            .modifier(StageFit(on: inStage))
             .ignoresSafeArea()
             .zIndex(box.z)
     }
@@ -191,13 +194,14 @@ struct PlayerScreen: View {
     private var layers: some View {
         ZStack(alignment: .topLeading) {
             // O vídeo: em ecrã inteiro, pequeno no canto com o guia aberto, ou com o segundo canal ao lado.
-            videoView(model.player.view, box: box(of: 0), name: model.current?.name, audible: tileCount == 1 || focusTile == 0)
+            videoView(model.player.view, box: box(of: 0), name: model.current?.name, audible: tileCount == 1 || focusTile == 0, inStage: stageOpen)
 
             // Uma rádio (só som): o logótipo, o nome e o programa no lugar da imagem preta (com o principal em grande).
-            if model.isRadio, box(of: 0).size == nil, model.player.state != .failed, let channel = model.current {
+            if model.isRadio, tvGuide || box(of: 0).size == nil, model.player.state != .failed, let channel = model.current {
                 RadioView(channel: channel, logo: model.logo(for: channel), programme: model.currentProgramme,
                           label: model.strings.r("radio_label"), playing: model.player.state == .playing && !model.player.paused,
                           accent: model.prefs.accent)
+                    .modifier(StageFit(on: stageOpen))
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
             }
@@ -245,9 +249,15 @@ struct PlayerScreen: View {
                     .onExitCommand { closeNetHint() }
             }
 
+            // O fundo do guia com a imagem em cima: fecha-se à volta do vídeo enquanto ele encolhe (e abre ao sair).
+            if let c = StageColors.of(model.prefs) {
+                StageBackdrop(colors: c, open: stageOpen).zIndex(0.9)
+            }
+
             if tvGuide, let playing = model.current {
                 GuideView(
                     playing: playing,
+                    stage: StageColors.of(model.prefs),
                     startGroup: model.groupId,
                     onPlay: { channel, group in
                         model.play(channel, from: group)
@@ -2019,7 +2029,7 @@ extension Hud {
         let channels: String?
         switch h.audioChannels {
         case ...0: channels = nil
-        case 1: channels = s.r("mono")
+        case 1: channels = s.r("audio_label_mono")
         case 2: channels = s.r("stereo")
         case 6: channels = "5.1"
         case 8: channels = "7.1"

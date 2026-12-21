@@ -108,6 +108,36 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
     }
 
+    /// O guia com a imagem em cima (Definições → Aspeto): o clássico, o preto e o cinzento.
+    func testGuideLook() {
+        app.launch()
+        pause(20)
+        press(.menu, wait: 3); shot("guide-classic")
+        press(.menu, wait: 1.5)
+        pickAppearance("guide_style", downs: 1)
+        press(.menu, wait: 3); shot("guide-black")
+        press(.down, wait: 1); press(.right, wait: 1.5); shot("guide-black-moved")
+        for _ in 0..<2 { press(.up, wait: 0.8) }
+        shot("guide-black-groups")
+        press(.menu, wait: 1.5)
+        pickAppearance("guide_color", downs: 1)
+        press(.menu, wait: 3); shot("guide-grey")
+        press(.menu, wait: 2); shot("guide-closed")
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
+    private func pickAppearance(_ key: String, downs: Int) {
+        press(.left, wait: 2)
+        press(.left, wait: 2)
+        guard focusGear() else { return shot("no-gear") }
+        press(.select, wait: 2)
+        open("appearance"); open(key)
+        for _ in 0..<3 { press(.up, wait: 0.4) }
+        for _ in 0..<downs { press(.down, wait: 0.4) }
+        press(.select, wait: 2); shot("appearance-\(key)")
+        for _ in 0..<5 where app.buttons["guide_style"].exists || app.buttons["appearance"].exists || app.buttons["channel:lumen"].exists || app.buttons["group:Movies"].exists { press(.menu, wait: 1.2) }
+    }
+
     /// Pausar o direto com um canal .ts ao vivo (UITests/Live/live-ts.py): Play/Pausa pausa, ← recua 10 s, OK pausa e
     /// continua, Voltar volta ao direto. Só no workflow timeshift-sim (TIMESHIFT_TEST=1), que serve esse canal.
     func testTimeshift() throws {

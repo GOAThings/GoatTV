@@ -391,6 +391,12 @@
     <string name="selector_style">Zaznaczenie</string>
     <string name="selector_rail">Pasek światła</string>
     <string name="selector_outline">Obrys</string>
+    <string name="guide_style">Wygląd przewodnika TV</string>
+    <string name="guide_style_classic">Klasyczny</string>
+    <string name="guide_style_stage">Obraz u góry</string>
+    <string name="guide_color">Kolor przewodnika</string>
+    <string name="guide_color_black">Czarny</string>
+    <string name="guide_color_grey">Szary</string>
     <string name="color_default">Domyślnie</string>
     <string name="panel_style">Motyw</string>
     <string name="panel_style_shadow">Cień</string>

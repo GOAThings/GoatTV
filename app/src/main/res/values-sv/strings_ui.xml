@@ -391,6 +391,12 @@
     <string name="selector_style">Markör</string>
     <string name="selector_rail">Ljuslist</string>
     <string name="selector_outline">Kontur</string>
+    <string name="guide_style">Tv-guidens utseende</string>
+    <string name="guide_style_classic">Klassisk</string>
+    <string name="guide_style_stage">Bild överst</string>
+    <string name="guide_color">Guidens färg</string>
+    <string name="guide_color_black">Svart</string>
+    <string name="guide_color_grey">Grå</string>
     <string name="color_default">Standard</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Skugga</string>
