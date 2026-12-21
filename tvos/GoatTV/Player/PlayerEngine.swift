@@ -44,6 +44,8 @@ final class PlayerEngine: NSObject {
     @ObservationIgnored private(set) var sessionReconnects = 0
     /// Quando é a próxima tentativa de voltar a ligar (nil = a tentar agora) e quanto se espera por ela.
     private(set) var nextTryAt: Date?
+    /// Ao falhar a abrir: se ainda vai tentar outra vez sozinho (o cartão de erro conta os segundos só então).
+    private(set) var willRetry = false
     private(set) var retryDelay: TimeInterval = 0
     /// O código HTTP da última falha, quando se sabe.
     private(set) var lastHTTPStatus: Int?
@@ -912,6 +914,7 @@ final class PlayerEngine: NSObject {
         let hopeless = formatUnsupported && !backupFailed
         let again = reconnectSeconds > 0 && !hopeless && retries < Self.maxStartRetries && (!attempts.isEmpty || linkResolver != nil)
         if again { retries += 1 }
+        willRetry = again
         onFailed?()
         if again { scheduleRetry() }
     }
@@ -1113,6 +1116,22 @@ final class PlayerEngine: NSObject {
             audio: g.tracks.filter { $0.kind == .audio }.map { ChannelProbe.readable($0.codec) },
             showing: state == .playing && hasPicture,
             unsupported: g.failure?.hasPrefix("unsupported") == true)
+    }
+
+    /// Para o NetMonitor (a página Ligação, o gráfico e o aviso das paragens): o que o GoatCore mediu neste segundo.
+    func netSample() -> NetSample? {
+        guard let g = goatCorePlayback, state != .idle else { return nil }
+        let c = g.probe
+        return NetSample(bytes: g.probeTotalBytes, bufferMs: max(0, c.bufferMs), replyMs: c.firstByteMs,
+                         playing: state == .playing && !paused, paused: paused, reconnects: reconnects)
+    }
+
+    /// O outro formato do canal a dar (TS ⇄ HLS), quando é mesmo outro endereço: num link sem extensão o "outro" é o
+    /// mesmo URL, que já falhou nesse formato. Para o aviso das paragens.
+    var otherFormat: String? {
+        guard attempts.indices.contains(index) else { return nil }
+        let now = attempts[index]
+        return attempts.first { $0.format != now.format && $0.url != now.url }?.format
     }
 
     /// A fonte que está a dar no historial de fiabilidade (SourceHistory.key: "lista|canal"), ou nil.
@@ -1334,6 +1353,32 @@ extension PlayerEngine {
     var resolution: String? {
         let h = goatCorePlayback?.videoHeight ?? 0
         return h > 0 ? "\(h)p" : nil
+    }
+
+    /// O que o HUD mostra da stream em etiquetas (como qualityBadges no Android): imagem, cadência, HDR, formatos.
+    struct HudStream {
+        var height = 0
+        var fps: Double = 0
+        var hdr: String?
+        var videoCodec = ""
+        var audioCodec = ""
+        var audioChannels = 0
+    }
+
+    var hudStream: HudStream {
+        var h = HudStream()
+        guard let g = goatCorePlayback else { return h }
+        h.height = g.videoHeight
+        if let d = g.videoDetails {
+            if d.height > 0 { h.height = d.height }
+            h.fps = d.fps
+            h.hdr = d.hdr10 ? "HDR10" : (d.hlg ? "HLG" : nil)
+        }
+        h.videoCodec = g.tracks.first { $0.kind == .video }?.codec ?? ""
+        let audio = g.audioTracks.first { $0.pid == (g.selectedAudio ?? g.audioTracks.first?.pid) }
+        h.audioCodec = audio?.codec ?? ""
+        h.audioChannels = audio?.channels ?? 0
+        return h
     }
 
     // MARK: Escolha automática das faixas
