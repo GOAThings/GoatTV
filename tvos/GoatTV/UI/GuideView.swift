@@ -289,11 +289,6 @@ struct GuideView: View {
             let inWindow = now >= windowStart && now < windowStart + windowMs
             let nowX = channelColumn + CGFloat(now - windowStart) / CGFloat(windowMs) * timelineWidth
             ZStack(alignment: .topLeading) {
-                // Com a imagem em cima: a linha da hora atual por trás dos blocos (só se vê entre as linhas).
-                if stage != nil, inWindow {
-                    Rectangle().fill(Theme.hex(0xF2777E)).frame(width: 3, height: max(0, CGFloat(min(perPage, list.count)) * rowHeight - 2)).offset(x: nowX - 1, y: rulerHeight - 8)
-                    Circle().fill(Theme.hex(0xF2777E)).frame(width: 12, height: 12).offset(x: nowX - 6, y: rulerHeight - 14)
-                }
                 VStack(alignment: .leading, spacing: 0) {
                     ruler(timelineWidth)
                     ZStack(alignment: .topLeading) {
@@ -314,7 +309,7 @@ struct GuideView: View {
                     }
                     .offset(y: -CGFloat(top) * rowHeight)
                     .animation(plateSpring, value: top)
-                    .frame(width: geo.size.width, height: max(0, geo.size.height - rulerHeight), alignment: .topLeading)
+                    .frame(width: geo.size.width, height: stage != nil ? CGFloat(perPage) * rowHeight : max(0, geo.size.height - rulerHeight), alignment: .topLeading)
                     .clipped()
                 }
                 // A linha da hora atual (a etiqueta com a hora fica na régua).
@@ -351,6 +346,13 @@ struct GuideView: View {
                 }
             }
             .compositingGroup()
+            // Com a imagem em cima: a linha da hora atual por trás de tudo (só se vê entre as linhas; a placa branca tapa-a).
+            .background(alignment: .topLeading) {
+                if stage != nil, inWindow {
+                    Rectangle().fill(Theme.hex(0xF2777E)).frame(width: 3, height: max(0, CGFloat(min(perPage, list.count)) * rowHeight - 2)).offset(x: nowX - 1, y: rulerHeight - 8)
+                    Circle().fill(Theme.hex(0xF2777E)).frame(width: 12, height: 12).offset(x: nowX - 6, y: rulerHeight - 14)
+                }
+            }
         }
     }
 
@@ -803,7 +805,7 @@ private struct GuideRow: View {
             .frame(width: width, height: rowHeight - 8, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: cellRadius, style: .continuous)
-                    .fill(stage.map { c.past ? $0.past : $0.cell } ?? Color.white.opacity(c.live ? 0.1 : (c.past ? 0.025 : 0.06)))
+                    .fill(stage.map { c.selected ? .clear : (c.past ? $0.past : $0.cell) } ?? Color.white.opacity(c.live ? 0.1 : (c.past ? 0.025 : 0.06)))
             )
             // O que está a dar: quanto já passou, numa barra fina em baixo.
             .overlay(alignment: .bottomLeading) {
