@@ -21,8 +21,8 @@ android {
         // As bibliotecas AndroidX atuais (Compose, Media3, tv-material) exigem minSdk 23.
         minSdk = 23
         targetSdk = 35
-        versionCode = 87
-        versionName = "0.28.1"
+        versionCode = 88
+        versionName = "0.28.2"
         // As boxes de TV são ARM. Sem x86 (só emuladores): o FFmpeg traz bibliotecas nativas por arquitetura.
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
