@@ -135,6 +135,24 @@ class XmltvTest {
     }
 
     @Test
+    fun `odd marks around CDATA, comments and empty tags are read right`() {
+        val titles = ArrayList<String>()
+        parser { titles += it }.parse(StringReader("<tv></><!-- a > b --- -->$programme<title>x <![CDATA[1]] & <b>]]]>y &lt;</title></programme></tv>"))
+        assertEquals(listOf("x 1]] & <b>]y <"), titles)
+    }
+
+    @Test
+    fun `attributes are found in any order, with either quote`() {
+        val got = ArrayList<String>()
+        XmltvParser({ id, names -> got += "$id $names" }, { ch, _, _ -> ch != "no" }, { ch, start, end, title, _ -> got += "$ch ${end - start} $title" })
+            .parse(StringReader("<channel x=\"1\" id = 'a&amp;b'><display-name lang=\"pt\"> Um </display-name><display-name/></channel>" +
+                "<programme clumpidx=\"0/1\" channel=\"no\" stop=\"20260101010000\" start=\"20260101000000\"><title>N</title></programme>" +
+                "<programme channel='a&amp;b' stop=\"20260101013000 +0100\" start=\"20260101000000\"><title>Mal</title></programme>" +
+                "<programme channel='a&amp;b' stop=\"20260101013000 +0000\" start=\"20260101000000\"><title>S</title><title>T</title></programme>"))
+        assertEquals(listOf("a&b [Um]", "a&b 1800000 Mal", "a&b 5400000 S"), got)
+    }
+
+    @Test
     fun `programme details are read only when asked`() {
         val xml = """
             <tv><programme start="20260101000000 +0000" stop="20260101010000 +0000" channel="c">

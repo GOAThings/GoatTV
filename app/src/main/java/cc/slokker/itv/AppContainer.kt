@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import cc.slokker.itv.data.CacheStore
+import cc.slokker.itv.data.Calm
+import cc.slokker.itv.data.SentIndexes
 import cc.slokker.itv.data.EpgRepository
 import cc.slokker.itv.data.HomeScreen
 import cc.slokker.itv.data.LiveWait
@@ -63,6 +65,9 @@ class AppContainer(context: Context) {
     val proHealth = ProHealthStore(context)
     val channelMemory = ChannelMemoryStore(context)
     val sourceHistory = SourceHistoryStore(context)
+
+    /** O índice de canais que esta TV já mandou à conta, por lista. */
+    val sentIndexes = SentIndexes(context)
 
     /**
      * Modo de teste (só em debug, `adb shell am start ... --ez test_mode true`):
@@ -201,10 +206,13 @@ class AppContainer(context: Context) {
     private fun Throwable.rootName(): String = generateSequence(this) { it.cause }.take(5).last().javaClass.name
 
     private suspend fun fetchPlaylist(playlist: Playlist): PlaylistContent = try {
-        when (playlist.type) {
-            PlaylistType.XTREAM -> xtream.load(playlist)
-            PlaylistType.M3U -> m3u.load(playlist)
-            PlaylistType.STALKER -> stalker.load(playlist)
+        // Fora da thread principal também o que vem depois da rede: montar uma lista de dezenas de milhares de canais.
+        Calm.io {
+            when (playlist.type) {
+                PlaylistType.XTREAM -> xtream.load(playlist)
+                PlaylistType.M3U -> m3u.load(playlist)
+                PlaylistType.STALKER -> stalker.load(playlist)
+            }
         }
     } finally {
         // As ligações que ficavam abertas à espera (keep-alive) contam no limite de ligações de muitos fornecedores:

@@ -1,6 +1,7 @@
 package cc.slokker.itv.data.xtream
 
 import cc.slokker.itv.ui.i18n.I18n
+import cc.slokker.itv.data.Calm
 import cc.slokker.itv.data.BadJson
 import cc.slokker.itv.data.CatchupRules
 import cc.slokker.itv.data.EpgEntry
@@ -10,10 +11,8 @@ import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.SafeInput
 import cc.slokker.itv.data.SourceException
 import cc.slokker.itv.data.XtreamAccount
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -88,7 +87,7 @@ class XtreamSource(private val http: OkHttpClient) {
         }
     }
 
-    private suspend fun <T> body(url: HttpUrl, read: (Reader) -> T): T = withContext(Dispatchers.IO) {
+    private suspend fun <T> body(url: HttpUrl, read: (Reader) -> T): T = Calm.io {
         http.newCall(Request.Builder().url(url).build()).execute().use { res ->
             if (!res.isSuccessful) throw SourceException(SourceException.Kind.HTTP, I18n.s.xtreamHttp(res.code), httpCode = res.code)
             SafeInput.outOfMemoryAsIo { LimitedReader(res.body.charStream(), SafeInput.MAX_PLAYLIST_BYTES).use(read) }

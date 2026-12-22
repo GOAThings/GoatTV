@@ -83,7 +83,7 @@ class PlaylistControllerTest {
         assertNull(lists.cached(playlist))
         val loaded = lists.download(playlist)
         assertEquals(1, lists.cached(playlist)?.channels?.first()?.num)
-        assertTrue(lists.hasCached(playlist))
+        assertTrue(lists.cachedAlone(playlist) != null)
         assertTrue(tracker.isChecked(RefreshTracker.Slot.PLAYLIST, "p1"))
         lists.show(loaded)
         assertSame(loaded, lists.content.value)
@@ -106,6 +106,29 @@ class PlaylistControllerTest {
         assertEquals(listOf(2 to false), refreshed)
         // Os canais novos também ficam na cache.
         assertEquals(2, runBlocking { lists.cached(playlist) }?.channels?.first()?.num)
+    }
+
+    @Test
+    fun `channels that did not change are not swapped, saved or sent again`() {
+        profile.rememberIndexHashes(ConfigResponse(null, null, listOf(PlaylistDto("p1", "m3u", "Lista", null, null, null, "u", null, indexHash = null)), null, null))
+        val first = runBlocking { lists.download(playlist) }
+        lists.show(first)
+        settle()
+        assertEquals(1, backend.calls.size)
+        val file = java.io.File(files.context.filesDir, "cache/playlist_p1.bin")
+        val before = file.readBytes()
+        // O fornecedor dá os mesmos canais, mais tarde.
+        version--
+        lists.refreshInBackground(playlist, notify = true)
+        settle()
+        assertEquals(2, loads.size)
+        assertSame(first, lists.content.value)
+        assertTrue(refreshed.isEmpty())
+        assertEquals(1, backend.calls.size)
+        assertEquals(listOf(s.playlistUpdated), toasts)
+        // Só a hora muda, no ecrã e no ficheiro.
+        assertEquals(first.fetchedAt, runBlocking { lists.cached(playlist) }?.fetchedAt)
+        assertEquals(before.drop(12), file.readBytes().drop(12))
     }
 
     @Test

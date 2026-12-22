@@ -36,6 +36,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 
 /**
@@ -116,7 +118,9 @@ class GuideController(
                         ?: ((epgCountryChannels(country) as? EpgResult.Ok)?.value?.channels ?: return@collectLatest)
                             .filter { it.icon != null }
                             .also { countryGuide = country to it }
-                    _countryLogos.value = "${content.playlist.id}:$country" to matchGuide(content.channels, guide).associate { (ch, g) -> ch.key to g.icon!! }
+                    // Numa lista grande são segundos a comparar nomes: fora da thread do ecrã.
+                    val logos = withContext(Dispatchers.Default) { matchGuide(content.channels, guide).associate { (ch, g) -> ch.key to g.icon!! } }
+                    _countryLogos.value = "${content.playlist.id}:$country" to logos
                 }
         }
     }
