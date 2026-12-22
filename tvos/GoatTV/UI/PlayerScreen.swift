@@ -353,6 +353,8 @@ struct PlayerScreen: View {
                     hudView(channel)
                 }
                 .ignoresSafeArea()
+                // À frente dos canais também enquanto sai (ao abrir o guia, a imagem do dividido tapava-a).
+                .zIndex(0.8)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
 
@@ -597,7 +599,14 @@ struct PlayerScreen: View {
         .onChange(of: tvGuide) { _, open in
             guard open, StageColors.of(model.prefs) != nil else { stageOn = false; return }
             Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(80))
+                // Montar a grelha ocupa a thread principal: espera-se por três voltas seguidas a tempo (no máximo 1 s).
+                let limit = ContinuousClock.now + .seconds(1)
+                var smooth = 0
+                while smooth < 3, ContinuousClock.now < limit {
+                    let before = ContinuousClock.now
+                    try? await Task.sleep(for: .milliseconds(16))
+                    smooth = ContinuousClock.now - before < .milliseconds(30) ? smooth + 1 : 0
+                }
                 if tvGuide { withAnimation(.easeInOut(duration: 0.32)) { stageOn = true } }
             }
         }
