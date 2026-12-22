@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -83,14 +84,17 @@ fun OldTvOpening(timeline: OpeningTimeline, sound: Boolean, skipped: Boolean, on
         done()
     }
     DisposableEffect(Unit) { onDispose { OpeningGate.set(1f) } }
-    AndroidView(
-        factory = { ctx ->
-            OpeningView(
-                ctx, timeline, time = clock::seconds,
-                onFirstFrame = { if (player != null) player.start() else clock.start() },
-                onFailed = { failed = true },
-            )
-        },
+    val picture = remember { OpeningPicture(timeline, clock::seconds, onFailed = { failed = true }) }
+    // Começa com as duas superfícies prontas (compilar a segunda a meio parava a primeira), no máximo ao fim de 0,6 s.
+    var pending by remember { mutableIntStateOf(2) }
+    LaunchedEffect(pending == 0) {
+        if (pending > 0) delay(600)
+        if (player != null) player.start() else clock.start()
+    }
+    var clearing by remember { mutableStateOf(false) }
+    AndroidView(factory = { ctx -> OpeningTexture(ctx, picture, onReady = { pending-- }, onShown = { clearing = true }) }, modifier = Modifier.fillMaxSize())
+    if (!clearing) AndroidView(
+        factory = { ctx -> OpeningSurface(ctx, picture, onReady = { pending-- }) },
         modifier = Modifier.fillMaxSize(),
     )
 }

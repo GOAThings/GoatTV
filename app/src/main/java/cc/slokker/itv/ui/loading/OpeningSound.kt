@@ -20,8 +20,11 @@ class OpeningSound(context: Context, private val timeline: OpeningTimeline, priv
 
     @Volatile private var mixer: OpeningMixer? = null
     @Volatile private var stopped = false
+    private var started = false
 
     fun start() {
+        if (started) return
+        started = true
         OpeningGate.playing(this)
         thread(name = "opening-sound") {
             Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
