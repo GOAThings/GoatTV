@@ -2,6 +2,7 @@ package cc.slokker.itv.ui.loading
 
 import android.content.Context
 import android.provider.Settings
+import android.util.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -51,6 +52,9 @@ object OpeningGate {
     /** O canal já dá (ou o player já mostra um erro). */
     val picture = MutableStateFlow(false)
 
+    /** Quando ([picture] a true, em nanoTime); só para o registo. */
+    @Volatile var pictureAt = 0L
+
     /** Por cima do player pede-se o PIN: não há canal para onde abrir. */
     val pin = MutableStateFlow(false)
 
@@ -98,6 +102,7 @@ fun TvOpening(timeline: OpeningTimeline, skipped: Boolean, onOpening: () -> Unit
             if (timeline.decided && !inWindow) inWindow = true
             if (timeline.decided && !told) {
                 told = true
+                Log.i("GoatTV", "opening ${timeline.style}: picture at ${OpeningGate.pictureAt.let { if (it == 0L) "-" else clock.seconds(it) }} s, out at $t s")
                 opening()
             }
             val moment = timeline.moment(t)

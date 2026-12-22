@@ -372,6 +372,7 @@ fun PlayerScreen(vm: AppViewModel) {
     // A abertura da app espera pela imagem do canal (numa rádio, por tocar; num erro, pelo cartão dele) ou pelo PIN.
     LaunchedEffect(playback) {
         snapshotFlow { playback.ready || playback.playing || playback.failure != null }.first { it }
+        cc.slokker.itv.ui.loading.OpeningGate.pictureAt = System.nanoTime()
         cc.slokker.itv.ui.loading.OpeningGate.picture.value = true
     }
     val pinAsked = pinFor != null || channelPin != null
