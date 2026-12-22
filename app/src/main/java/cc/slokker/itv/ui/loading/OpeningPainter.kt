@@ -137,7 +137,7 @@ internal class OpeningPainter(private val art: OpeningArt) {
         canvas.scale(zoom, zoom, W / 2, height / s / 2)
         dst.set(photo.place)
         picture.alpha = 255
-        canvas.drawBitmap(photo.video, null, dst, picture)
+        photo.video?.let { canvas.drawBitmap(it, null, dst, picture) }
         canvas.restore()
         if (photo.window != null && rest > 0f) {
             dst.set(0f, 0f, W, height / s)

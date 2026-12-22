@@ -376,6 +376,7 @@ fun PlayerScreen(vm: AppViewModel) {
         cc.slokker.itv.ui.loading.OpeningGate.picture.value = true
     }
     DisposableEffect(videoView) {
+        cc.slokker.itv.ui.loading.OpeningGate.place = videoView?.let { it::place }
         cc.slokker.itv.ui.loading.OpeningGate.channel = videoView?.let { view ->
             suspend {
                 // Um canal HDR ficava com as cores erradas na fotografia: abre-se para ele ao vivo.
@@ -383,7 +384,10 @@ fun PlayerScreen(vm: AppViewModel) {
                 if (transfer == androidx.media3.common.C.COLOR_TRANSFER_ST2084 || transfer == androidx.media3.common.C.COLOR_TRANSFER_HLG) null else view.photo()
             }
         }
-        onDispose { cc.slokker.itv.ui.loading.OpeningGate.channel = null }
+        onDispose {
+            cc.slokker.itv.ui.loading.OpeningGate.place = null
+            cc.slokker.itv.ui.loading.OpeningGate.channel = null
+        }
     }
     val pinAsked = pinFor != null || channelPin != null
     LaunchedEffect(pinAsked) { cc.slokker.itv.ui.loading.OpeningGate.pin.value = pinAsked }

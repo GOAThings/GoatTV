@@ -45,6 +45,7 @@ import kotlin.coroutines.resume
  */
 object OpeningChoice {
     private const val KEY = "style"
+    private const val MIRROR_FAILED = "mirror_failed"
     private fun store(context: Context) = context.getSharedPreferences("opening", Context.MODE_PRIVATE)
 
     fun read(context: Context): String = store(context).getString(KEY, null)?.takeIf { it in Prefs.Openings.IDS } ?: Prefs.Openings.DOORS
@@ -52,6 +53,10 @@ object OpeningChoice {
     fun remember(context: Context, style: String) {
         if (read(context) != style) store(context).edit().putString(KEY, style).apply()
     }
+
+    /** O descodificador desta box já não conseguiu passar da abertura para o ecrã (ver [OpeningMirror]). */
+    fun mirrorFailed(context: Context): Boolean = store(context).getBoolean(MIRROR_FAILED, false)
+    fun rememberMirrorFailed(context: Context) = store(context).edit().putBoolean(MIRROR_FAILED, true).apply()
 
     /** As animações do sistema desligadas (acessibilidade): só o logo, parado. */
     fun reduceMotion(context: Context): Boolean =
@@ -69,8 +74,17 @@ object OpeningGate {
     /** Por cima do player pede-se o PIN: não há canal para onde abrir. */
     val pin = MutableStateFlow(false)
 
-    /** Fotografa o canal: a imagem e onde está na janela. null sem player. */
-    var channel: (suspend () -> Pair<Bitmap, Rect>?)? = null
+    /** Fotografa o canal. null sem player. */
+    var channel: (suspend () -> Bitmap?)? = null
+
+    /** Onde o canal está na janela. */
+    var place: (() -> Rect?)? = null
+
+    /** A abertura mostra o canal a mexer-se: é aqui que o leitor desenha enquanto ela tapa o ecrã. */
+    @Volatile var mirror: OpeningMirror? = null
+
+    /** O descodificador desta box não passou da abertura para o ecrã: das próximas vezes, abre-se para a fotografia. */
+    var mirrorFailed: () -> Unit = {}
 
     /** Uma tecla com a abertura à vista (thread principal): true se foi para a saltar. */
     var onKey: (() -> Boolean)? = null
@@ -117,8 +131,11 @@ object OpeningGate {
     }
 }
 
-/** O ecrã de baixo parado: a imagem do canal, onde ela está, e o resto da janela por cima (a informação do canal). */
-internal class OpeningPhoto(val video: Bitmap, val place: Rect, val window: Bitmap?)
+/**
+ * O ecrã de baixo parado: a imagem do canal (null se a abertura o mostra a mexer-se, ver [OpeningMirror]), onde ela está, e
+ * o resto da janela por cima (a informação do canal).
+ */
+internal class OpeningPhoto(val video: Bitmap?, val place: Rect, val window: Bitmap?)
 
 /**
  * Fotografa o que está por baixo da abertura, com o canal já a dar. A SHIELD aumenta o vídeo e a app para 4K e junta-os na
@@ -127,7 +144,8 @@ internal class OpeningPhoto(val video: Bitmap, val place: Rect, val window: Bitm
  */
 internal suspend fun photograph(activity: Activity?): OpeningPhoto? {
     if (!introHasSurface || activity == null) return null
-    val (video, place) = OpeningGate.channel?.invoke() ?: return null
+    val place = OpeningGate.place?.invoke() ?: return null
+    val video = if (OpeningGate.mirror?.held == true) null else OpeningGate.channel?.invoke() ?: return null
     val root = activity.window.decorView
     if (root.width == 0 || root.height == 0) return null
     val shrink = minOf(1f, 1920f / root.width)
@@ -142,7 +160,7 @@ internal suspend fun photograph(activity: Activity?): OpeningPhoto? {
     // Do tamanho da janela para o da abertura (1920 de largura).
     val k = 1920f / root.width
     // Já na GPU quando se começar a abrir.
-    video.prepareToDraw()
+    video?.prepareToDraw()
     window?.prepareToDraw()
     return OpeningPhoto(video, Rect((place.left * k).toInt(), (place.top * k).toInt(), (place.right * k).toInt(), (place.bottom * k).toInt()), window)
 }
@@ -157,12 +175,12 @@ internal suspend fun photograph(activity: Activity?): OpeningPhoto? {
  *
  * A TV antiga tem a sua camada ([OldTvSurface]), que nunca deixa ver através dela: o que fica na janela é só o preto do fim.
  *
- * [sound]: a TV antiga com o som dela. [skipped]: uma tecla saltou-a. [onOpening]: o canal vai começar a ver-se. [onLanded]: as teclas já são para o ecrã de
+ * [mirror]: o canal a mexer-se dentro dela, em vez da fotografia (só a TV antiga). [sound]: a TV antiga com o som dela. [skipped]: uma tecla saltou-a. [onOpening]: o canal vai começar a ver-se. [onLanded]: as teclas já são para o ecrã de
  * baixo. [onDone]: já não há nada para mostrar.
  */
 @SuppressLint("NewApi") // A camada só existe com introHasSurface.
 @Composable
-internal fun TvOpening(timeline: OpeningTimeline, photo: () -> OpeningPhoto?, sound: Boolean, skipped: Boolean, onOpening: () -> Unit, onLanded: () -> Unit, onDone: () -> Unit) {
+internal fun TvOpening(timeline: OpeningTimeline, photo: () -> OpeningPhoto?, mirror: OpeningMirror?, sound: Boolean, skipped: Boolean, onOpening: () -> Unit, onLanded: () -> Unit, onDone: () -> Unit) {
     val context = LocalContext.current
     val resources = context.resources
     // Feitas na thread da superfície, que é a primeira a precisar delas.
@@ -185,12 +203,14 @@ internal fun TvOpening(timeline: OpeningTimeline, photo: () -> OpeningPhoto?, so
     LaunchedEffect(skipped) {
         if (!skipped) return@LaunchedEffect
         timeline.skip(clock.seconds().toDouble())
+        mirror?.land()
         player?.stop()
     }
     // A app saiu da frente: acaba já (e cala-se).
     LifecycleStartEffect(Unit) {
         onStopOrDispose {
             timeline.skip(clock.seconds().toDouble())
+            mirror?.land()
             player?.stop()
             OpeningGate.set(1f)
         }
@@ -204,12 +224,17 @@ internal fun TvOpening(timeline: OpeningTimeline, photo: () -> OpeningPhoto?, so
         var told2 = false
         var uncovered = 0
         while (true) {
-            val t = clock.seconds(withFrameNanos { it }).toDouble()
+            val nanos = withFrameNanos { it }
+            val t = clock.seconds(nanos).toDouble()
             if (t <= 0) continue
             timeline.step(t)
             started = true
             if (sound) OpeningGate.set(timeline.channelGain(t).toFloat())
-            val covers = timeline.covers(t)
+            if (mirror != null && !mirror.landing && timeline.lands(t)) mirror.land()
+            // O canal ainda só se vê dentro dela: fica até a primeira imagem dele estar mesmo a aparecer no ecrã.
+            val waits = mirror != null && timeline.photo && timeline.waits(t) &&
+                (if (mirror.landedAt == 0L) mirror.held || photo()?.video == null else nanos < mirror.landedAt - REMOVE_NANOS)
+            val covers = timeline.covers(t) || waits
             if (timeline.decided && !inWindow && (!covers || !timeline.photo || timeline.openAt < 0)) inWindow = true
             if (failed && timeline.skipAt < 0) timeline.skip(t)
             if (timeline.decided && !told) {
@@ -226,8 +251,9 @@ internal fun TvOpening(timeline: OpeningTimeline, photo: () -> OpeningPhoto?, so
             // Com a janela já a desenhar o mesmo há dois frames, a troca não se vê.
             if (!covers && ++uncovered > (if (timeline.photo) 2 else 0)) solid = false
             if (timeline.landed(t)) landed()
-            if (timeline.finished(t)) break
+            if (timeline.finished(t) && !waits) break
         }
+        if (mirror != null) Log.i("GoatTV", "opening: gone at ${clock.seconds()} s, the channel on the screen at ${mirror.landedAt.let { if (it == 0L) "-" else clock.seconds(it) }} s")
         OpeningGate.set(1f)
         done()
     }
@@ -244,7 +270,9 @@ internal fun TvOpening(timeline: OpeningTimeline, photo: () -> OpeningPhoto?, so
         }
         if (solid && timeline.oldTv) AndroidView({
             OldTvSurface(
-                it, timeline, clock, photo, until = { t -> !timeline.covers(t) },
+                it, timeline, clock, photo, mirror,
+                // Com o canal a mexer-se nela, continua até a tirarem.
+                until = { t -> !timeline.covers(t) && !(mirror != null && timeline.photo) },
                 onReady = { if (player != null) player.start() else clock.start() },
                 onFailed = {
                     failed = true
@@ -284,3 +312,6 @@ fun StillOpening(onDone: () -> Unit) {
 
 /** Se a superfície não chegar (o ecrã desligado…), o tempo começa a contar na mesma. */
 private const val CLOCK_MAX_MS = 1_000L
+
+/** Quanto demora a camada a sair do ecrã depois de se pedir. */
+private const val REMOVE_NANOS = 33_000_000L

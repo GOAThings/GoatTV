@@ -82,6 +82,20 @@ class OldTvTest {
         assertTrue(dark.finished(3.46))
     }
 
+    /** O canal a mexer-se dentro dela: vai para o ecrã um pouco antes do fim, e ela espera por ele, mas não para sempre. */
+    @Test
+    fun theChannelMovesToTheScreenJustBeforeTheEnd() {
+        val t = timeline().apply { veiled = true; photo = true; ready = true; step(1.96) }
+        assertFalse(t.lands(2.94))
+        assertTrue(t.lands(2.96))
+        assertTrue(t.waits(4.4))
+        assertFalse(t.waits(4.6))
+        assertTrue(timeline().apply { nothing = true; step(2.0) }.lands(2.25))
+        val skipped = timeline().apply { veiled = true; skip(1.0) }
+        assertTrue(skipped.lands(1.0))
+        assertFalse(skipped.waits(1.0))
+    }
+
     @Test
     fun aKeyEndsItAtOnce() {
         val t = timeline().apply { veiled = true }

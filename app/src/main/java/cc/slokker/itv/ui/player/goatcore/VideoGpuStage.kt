@@ -104,6 +104,7 @@ internal class VideoGpuStage(
 
     private var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
     private var context: EGLContext = EGL14.EGL_NO_CONTEXT
+    private var config: EGLConfig? = null
     private var window: EGLSurface = EGL14.EGL_NO_SURFACE
     private var external = 0
     private var parity = 0
@@ -212,7 +213,6 @@ internal class VideoGpuStage(
         val version = IntArray(2)
         check(EGL14.eglInitialize(display, version, 0, version, 1)) { "eglInitialize" }
         // A "IA" do aumento precisa do GLES 3.0: pede-se esse contexto primeiro; sem ele, o de sempre (GLES2).
-        var config: EGLConfig? = null
         if (upscale == cc.slokker.itv.data.Prefs.Upscale.AI && !Upscaler.broken) {
             config = chooseConfig(EGLExt.EGL_OPENGL_ES3_BIT_KHR)
             if (config != null) {
@@ -271,6 +271,26 @@ internal class VideoGpuStage(
             if (es3 && !halfFloat) Log.i(TAG, "upscale: $version has no half-float render targets, ai is not available (sharp instead)")
             upscaler = Upscaler(es3 && halfFloat)
         }
+    }
+
+    /** Daqui em diante desenha em [output] (a abertura da app acabou, ver OpeningMirror); lança se não conseguir. */
+    fun setOutput(output: Surface) {
+        val done = CountDownLatch(1)
+        var error: Throwable? = null
+        handler.post {
+            try {
+                val next = EGL14.eglCreateWindowSurface(display, config, output, intArrayOf(EGL14.EGL_NONE), 0)
+                check(next != null && next != EGL14.EGL_NO_SURFACE) { "eglCreateWindowSurface" }
+                check(EGL14.eglMakeCurrent(display, next, next, context)) { "eglMakeCurrent" }
+                EGL14.eglDestroySurface(display, window)
+                window = next
+            } catch (e: Throwable) {
+                error = e
+            }
+            done.countDown()
+        }
+        awaitUninterrupted(done)
+        error?.let { throw IllegalStateException(it) }
     }
 
     private fun chooseConfig(renderable: Int): EGLConfig? {

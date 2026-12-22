@@ -44,6 +44,7 @@ import cc.slokker.itv.media.VideoStart
 import cc.slokker.itv.media.ErrorConcealment
 import cc.slokker.itv.media.WebVtt
 import cc.slokker.itv.media.ZapStages
+import cc.slokker.itv.ui.loading.OpeningMirror
 import cc.slokker.itv.ui.player.engine.PLAYER_LOGS
 import cc.slokker.itv.ui.player.engine.ZapTrace
 import java.io.InputStream
@@ -1352,8 +1353,9 @@ class GoatCorePlayer(
             videoParked = false
             if (videoOff) return true
             // Um vídeo protegido vai direto ao ecrã (a GPU não o pode ler).
-            deinterlacer = if (crypto == null) gpuStageFor(c.name) else null
-            c.configure(format, deinterlacer?.input ?: surface, crypto, 0)
+            val out = if (crypto == null) output() else surface
+            deinterlacer = if (crypto == null) gpuStageFor(c.name, out) else null
+            c.configure(format, deinterlacer?.input ?: out, crypto, 0)
             if (crypto == null) hdrToSdr(c, format)
             c.start()
             stats.configured = true
@@ -1365,6 +1367,10 @@ class GoatCorePlayer(
             var lastSent = false
             while (running) {
                 if (videoOff) return true
+                if (reopenVideo) {
+                    reopenVideo = false
+                    return true
+                }
                 // Entrada: uma unidade por vez, sem bloquear a saída (a espera é a da saída; esperar na fila alocava).
                 var unit = pending ?: if (leavingSince == 0L) nextVideo(0) else null
                 val next = unit?.setup
@@ -1466,6 +1472,7 @@ class GoatCorePlayer(
                 runCatching { d.release() }
             }
             deinterlacer = null
+            mirror?.leave()
             videoParked = true
         }
         return false
@@ -1503,7 +1510,8 @@ class GoatCorePlayer(
             decoder = d
             videoParked = false
             if (videoOff) return true
-            val stage = gpuStageFor("ffmpeg") ?: VideoGpuStage(surface, Deinterlacing.NONE, InterlaceVerdict(), pictureLook = picture)
+            val out = output()
+            val stage = gpuStageFor("ffmpeg", out) ?: VideoGpuStage(out, Deinterlacing.NONE, InterlaceVerdict(), pictureLook = picture)
             deinterlacer = stage
             stats.configured = true
             zap("configured") { "ffmpeg ${d.name} + gpu stage" }
@@ -1513,6 +1521,10 @@ class GoatCorePlayer(
             var height = 0
             while (running) {
                 if (videoOff) return true
+                if (reopenVideo) {
+                    reopenVideo = false
+                    return true
+                }
                 val unit = pending ?: nextVideo(5)
                 if (unit != null && unit.setup !== first.setup) {
                     // Outro formato (ou outra qualidade): recomeça-se nesta imagem-chave.
@@ -1553,7 +1565,9 @@ class GoatCorePlayer(
                         cropChanged { frame(width, height, ratio) }
                     }
                     present(img.ptsUs, 0, show = { _ ->
-                        scanned(img.ptsUs, System.nanoTime())
+                        val at = System.nanoTime()
+                        land(null, at)
+                        scanned(img.ptsUs, at)
                         d.render(img, stage.input)
                     }, drop = {})
                 } finally {
@@ -1571,9 +1585,44 @@ class GoatCorePlayer(
             runCatching { decoder?.release() }
             deinterlacer?.let { runCatching { it.release() } }
             deinterlacer = null
+            mirror?.leave()
             videoParked = true
         }
         return false
+    }
+
+    /** A abertura da app que mostra o canal até acabar (ver [OpeningMirror]); null: já está no ecrã. Da thread do vídeo. */
+    private var mirror: OpeningMirror? = null
+
+    /** O descodificador não passou da abertura para o ecrã: abre-se outro, já no ecrã. */
+    private var reopenVideo = false
+
+    /** Onde o vídeo vai desenhar: na abertura, enquanto ela tapa o ecrã, ou no ecrã. O HDR e os 10 bits vão sempre para o ecrã. */
+    private fun output(): Surface {
+        val m = cc.slokker.itv.ui.loading.OpeningGate.mirror.also { mirror = it } ?: return surface
+        val info = videoInfo
+        if (info?.isHdr == true || (info?.bitDepth ?: 8) > 8 || forceToneMap) return surface
+        return if (m.take()) m.surface else surface
+    }
+
+    /** Antes de mostrar a imagem das [atNs]: com a abertura a acabar, daqui em diante vão para o ecrã, a começar nesta. */
+    private fun land(c: MediaCodec?, atNs: Long) {
+        val m = mirror ?: return
+        if (m.held) {
+            if (!m.landing || reopenVideo) return
+            try {
+                val stage = deinterlacer
+                if (stage != null) stage.setOutput(surface) else c?.setOutputSurface(surface)
+            } catch (e: Exception) {
+                Log.w(TAG, "opening: the decoder cannot move to the screen (${e.javaClass.simpleName} ${e.message}), opening another one")
+                cc.slokker.itv.ui.loading.OpeningGate.mirrorFailed()
+                reopenVideo = true
+                return
+            }
+            m.leave()
+        }
+        m.landed(atNs)
+        mirror = null
     }
 
     /** Entre o descodificador e o ecrã, nos canais entrelaçados e com ajustes da imagem (ver [gpuStageFor]). */
@@ -1694,7 +1743,7 @@ class GoatCorePlayer(
      *   preciso (InterlaceVerdict); o que se aprende de cada descodificador fica para os canais seguintes;
      * - os ajustes da imagem (Definições → Imagem) com algum fora do 0 (ver [PictureLook.applies]).
      */
-    private fun gpuStageFor(decoder: String): VideoGpuStage? {
+    private fun gpuStageFor(decoder: String, out: Surface): VideoGpuStage? {
         val info = videoInfo
         val bitDepth = info?.bitDepth ?: 8
         val hdr = info?.isHdr == true
@@ -1716,7 +1765,7 @@ class GoatCorePlayer(
         if (mode == Deinterlacing.NONE && !adjust && up == Prefs.Upscale.OFF && !cropping) return null
         val verdict = InterlaceVerdict(woven = known == Deinterlacing.DECODER_WOVEN || decoder in wovenDecoders)
         return runCatching {
-            VideoGpuStage(surface, mode, verdict, pictureLook = picture, onWoven = { wovenDecoders += decoder }, upscale = up, upscaleMemory = upscaleMemory,
+            VideoGpuStage(out, mode, verdict, pictureLook = picture, onWoven = { wovenDecoders += decoder }, upscale = up, upscaleMemory = upscaleMemory,
                 crop = if (cropping) ({ crop }) else null, onLuma = if (cropping) ::measureBars else null)
         }
             .onSuccess {
@@ -1758,6 +1807,7 @@ class GoatCorePlayer(
         RELEASE_AHEAD_US,
         // Sem hora marcada (a primeira imagem), vai com a dela (o tempo do vídeo em ns).
         show = { at ->
+            land(c, at ?: System.nanoTime())
             scanned(ptsUs, at ?: (ptsUs * 1000))
             if (at == null) c.releaseOutputBuffer(index, true) else c.releaseOutputBuffer(index, at)
         },
@@ -1805,7 +1855,8 @@ class GoatCorePlayer(
             early = ptsUs - clockNow(ptsUs)
         }
         val late = videoNowUs() - ptsUs
-        if (late > 50_000 || videoOff) {
+        // A primeira no ecrã depois da abertura sai mesmo atrasada: numa box que não acompanha o canal, ficava tudo preto.
+        if (late > 50_000 && mirror?.landing != true || videoOff) {
             stats.framesLate++
             if (!videoOff) lateAt(SystemClock.elapsedRealtime() - openedAt)
             drop()

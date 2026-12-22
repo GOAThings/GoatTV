@@ -64,6 +64,7 @@ import cc.slokker.itv.opening.OpeningTimeline
 import cc.slokker.itv.ui.loading.IntroCover
 import cc.slokker.itv.ui.loading.OpeningChoice
 import cc.slokker.itv.ui.loading.OpeningGate
+import cc.slokker.itv.ui.loading.OpeningMirror
 import cc.slokker.itv.ui.loading.OpeningPhoto
 import cc.slokker.itv.ui.loading.photograph
 import cc.slokker.itv.ui.loading.StillOpening
@@ -317,6 +318,19 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     val opening = remember { if (introDone || original || still) null else OpeningTimeline(style).apply { veiled = true } }
     /** A TV antiga com som: o do canal só entra com a imagem. */
     val openingSound = remember { (opening != null && style == Prefs.Openings.OLD_TV && introHasSurface).also { if (it) OpeningGate.hold() } }
+    /** A TV antiga mostra o canal a mexer-se por trás da chuva: o leitor desenha nela até ela acabar. */
+    val openingMirror = remember {
+        if (opening == null || !opening.oldTv || OpeningChoice.mirrorFailed(context)) null else OpeningMirror().also {
+            OpeningGate.mirror = it
+            OpeningGate.mirrorFailed = { OpeningChoice.rememberMirrorFailed(context.applicationContext) }
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            OpeningGate.mirror = null
+            openingMirror?.close()
+        }
+    }
     var openingGone by remember { mutableStateOf(opening == null) }
     var openingSkipped by remember { mutableStateOf(false) }
     val openingPhoto = remember { mutableStateOf<OpeningPhoto?>(null) }
@@ -453,6 +467,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
             if (!openingGone) TvOpening(
                 opening,
                 photo = { openingPhoto.value },
+                mirror = openingMirror,
                 sound = openingSound,
                 skipped = openingSkipped,
                 onOpening = { introStill = true },
@@ -461,6 +476,8 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
                     introDone = true
                     openingGone = true
                     openingPhoto.value = null
+                    OpeningGate.mirror = null
+                    openingMirror?.close()
                 },
             )
         } else AnimatedVisibility(visible = !introDone, enter = EnterTransition.None, exit = fadeOut(tween(450))) {

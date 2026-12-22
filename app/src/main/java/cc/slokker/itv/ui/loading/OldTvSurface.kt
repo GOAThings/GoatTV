@@ -6,11 +6,13 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.PixelFormat
+import android.graphics.SurfaceTexture
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLContext
 import android.opengl.EGLDisplay
 import android.opengl.EGLSurface
+import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.opengl.GLUtils
 import android.os.Handler
@@ -31,8 +33,9 @@ import java.nio.FloatBuffer
 /**
  * A abertura "TV antiga" ([OldTv]), desenhada pela GPU numa camada opaca com thread própria, como a das outras
  * ([IntroSurface]): na SHIELD, qualquer coisa que se mexa por cima do vídeo fica a 40 fps, e aqui fica a 60. Por isso a
- * chuva não se desfaz por cima do canal ao vivo: desfaz-se para a fotografia dele ([photo]), ou para preto sem ela, e só
- * depois a camada sai ([until]).
+ * chuva não se desfaz por cima do canal ao vivo: o canal desenha-se nesta mesma camada ([mirror]) e só no fim passa para o
+ * ecrã. Sem isso (HDR, protegido), desfaz-se para a fotografia dele ([photo]), ou para preto sem ela; e só depois a camada
+ * sai ([until]).
  *
  * [onReady]: já tem a cor da app no ecrã e está pronta a desenhar (na thread dela). [onFailed]: a GPU não a faz.
  */
@@ -42,6 +45,7 @@ internal class OldTvSurface(
     private val timeline: OpeningTimeline,
     private val clock: IntroClock,
     private val photo: () -> OpeningPhoto?,
+    private val mirror: OpeningMirror?,
     private val until: (Double) -> Boolean,
     private val onReady: () -> Unit,
     private val onFailed: () -> Unit,
@@ -88,6 +92,23 @@ internal class OldTvSurface(
 
         /** A fotografia vai para a GPU uma imagem por frame: 0 por mandar, 1 já o canal, 2 já tudo. */
         private var sent = 0
+        /** Há mesmo uma fotografia do canal (não se mexe). */
+        private var still = false
+
+        // As imagens do canal, copiadas mal chegam (o descodificador só guarda a última), cada uma com a hora de se ver.
+        private lateinit var take: Program
+        private val frames = IntArray(FRAMES)
+        private val targets = IntArray(FRAMES)
+        private val times = LongArray(FRAMES)
+        private var next = 0
+        private var shown = -1
+        private val turn = FloatArray(16)
+        /** O logo já não se vê: antes disso não vale a pena copiar as imagens do canal. */
+        private var raining = false
+        /** O que lá está de antes disso. */
+        private var waiting: SurfaceTexture? = null
+
+        private var attached = false
 
         @Volatile private var running = true
 
@@ -111,6 +132,11 @@ internal class OldTvSurface(
         fun stop() {
             running = false
             handler.post {
+                if (attached) runCatching {
+                    mirror?.texture?.setOnFrameAvailableListener(null)
+                    mirror?.texture?.detachFromGLContext()
+                }
+                attached = false
                 if (display != EGL14.EGL_NO_DISPLAY) {
                     EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
                     if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
@@ -135,9 +161,14 @@ internal class OldTvSurface(
                 GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
                 draw(copy, null, width, height)
             } else {
+                if (!raining) {
+                    raining = true
+                    waiting?.let(::keep)
+                }
                 send()
+                pick(nanos)
                 GLES20.glUseProgram(rain.id)
-                GLES20.glUniform1f(rain.at("photo"), if (sent == 2) 1f else 0f)
+                GLES20.glUniform1f(rain.at("photo"), if (sent == 2 && (shown >= 0 || still)) 1f else 0f)
                 GLES20.glUniform1f(rain.at("zoom"), timeline.photoZoom(t).toFloat())
                 GLES20.glUniform1f(rain.at("rest"), timeline.photoRest(t).toFloat())
                 draw(rain, f, width, height)
@@ -154,11 +185,49 @@ internal class OldTvSurface(
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3)
         }
 
+        /** O canal acabou de mandar uma imagem: guarda-se, com a hora dela. */
+        private fun receive(texture: SurfaceTexture) {
+            if (!running) return
+            try {
+                texture.updateTexImage()
+                if (raining) keep(texture) else waiting = texture
+            } catch (e: Exception) {
+                Log.w("GoatTV", "opening channel: ${e.message}")
+            }
+        }
+
+        private fun keep(texture: SurfaceTexture) {
+            texture.getTransformMatrix(turn)
+            val now = System.nanoTime()
+            // A primeira vem com a hora do vídeo, não a do relógio.
+            times[next] = texture.timestamp.takeIf { it in now - 1_000_000_000L..now + 1_000_000_000L } ?: now
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, targets[next])
+            GLES20.glUseProgram(take.id)
+            GLES20.glUniformMatrix4fv(take.at("turn"), 1, false, turn, 0)
+            draw(take, null, FRAME_WIDTH, FRAME_HEIGHT)
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+            next = (next + 1) % FRAMES
+        }
+
+        /** A imagem do canal que cabe a este frame: a mais nova cuja hora já chegou quando ele se vir. */
+        private fun pick(nanos: Long) {
+            val due = nanos + SEEN_AFTER
+            var best = -1
+            for (i in 0 until FRAMES) if (times[i] in 1..due && (best < 0 || times[i] > times[best])) best = i
+            if (best >= 0) shown = best
+            if (shown < 0) return
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0 + VIDEO)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, frames[shown])
+        }
+
         private fun send() {
             if (sent == 2 || !timeline.photo) return
             val shot = photo() ?: return
             if (sent++ == 0) {
-                texture(VIDEO, shot.video)
+                if (shot.video != null) {
+                    texture(VIDEO, shot.video)
+                    still = true
+                }
                 // Onde está o canal na camada (que tem 1920 de largura nas contas).
                 val p = shot.place
                 GLES20.glUseProgram(rain.id)
@@ -180,6 +249,38 @@ internal class OldTvSurface(
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id[0])
             for (k in intArrayOf(GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_TEXTURE_MAG_FILTER)) GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, k, filter)
             for (k in intArrayOf(GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_TEXTURE_WRAP_T)) GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, k, wrap)
+            return id[0]
+        }
+
+        private fun attach(mirror: OpeningMirror) {
+            take = Program(TAKE)
+            GLES20.glClearColor(0f, 0f, 0f, 1f)
+            for (i in 0 until FRAMES) {
+                frames[i] = newTexture(VIDEO, GLES20.GL_LINEAR, GLES20.GL_CLAMP_TO_EDGE)
+                GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, FRAME_WIDTH, FRAME_HEIGHT, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
+                targets[i] = target(frames[i])
+                GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+            }
+            val id = IntArray(1)
+            GLES20.glGenTextures(1, id, 0)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0 + CHANNEL)
+            mirror.texture.attachToGLContext(id[0])
+            attached = true
+            for (k in intArrayOf(GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_TEXTURE_MAG_FILTER)) GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, k, GLES20.GL_LINEAR)
+            for (k in intArrayOf(GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_TEXTURE_WRAP_T)) GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, k, GLES20.GL_CLAMP_TO_EDGE)
+            mirror.texture.setOnFrameAvailableListener(::receive, handler)
+            // O que já lá estiver (o canal pode chegar antes disto), até à mais nova.
+            repeat(FIRST_FRAMES) { mirror.texture.updateTexImage() }
+            if (mirror.texture.timestamp != 0L) waiting = mirror.texture
+        }
+
+        /** Um sítio fora do ecrã onde desenhar, que é a imagem [picture]. */
+        private fun target(picture: Int): Int {
+            val id = IntArray(1)
+            GLES20.glGenFramebuffers(1, id, 0)
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, id[0])
+            GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, picture, 0)
+            check(GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER) == GLES20.GL_FRAMEBUFFER_COMPLETE) { "no framebuffer" }
             return id[0]
         }
 
@@ -222,13 +323,10 @@ internal class OldTvSurface(
             )
             val picture = newTexture(SMALL, GLES20.GL_LINEAR, GLES20.GL_CLAMP_TO_EDGE)
             GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, SMALL_WIDTH, smallHeight, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
-            val id = IntArray(1)
-            GLES20.glGenFramebuffers(1, id, 0)
-            small = id[0]
-            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, small)
-            GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, picture, 0)
-            check(GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER) == GLES20.GL_FRAMEBUFFER_COMPLETE) { "no framebuffer" }
+            small = target(picture)
+            if (mirror != null && !mirror.landing) attach(mirror)
             // A primeira vez de cada programa a GPU prepara-o: faz-se já aqui, sem se ver.
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, small)
             val f = timeline.frame(0.0)
             for (p in arrayOf(logo, rain)) draw(p, f, 8, 8)
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
@@ -248,7 +346,7 @@ internal class OldTvSurface(
             GLES20.glGetProgramiv(id, GLES20.GL_LINK_STATUS, ok, 0)
             check(ok[0] == 1) { GLES20.glGetProgramInfoLog(id) }
             GLES20.glUseProgram(id)
-            for ((name, unit) in listOf("letters" to LETTERS, "noise" to NOISE, "picture" to SMALL, "video" to VIDEO, "window" to WINDOW)) GLES20.glUniform1i(at(name), unit)
+            for ((name, unit) in listOf("letters" to LETTERS, "noise" to NOISE, "picture" to SMALL, "video" to VIDEO, "window" to WINDOW, "channel" to CHANNEL)) GLES20.glUniform1i(at(name), unit)
         }
 
         fun at(name: String): Int = places.getOrPut(name) { GLES20.glGetUniformLocation(id, name) }
@@ -274,6 +372,16 @@ internal class OldTvSurface(
         const val SMALL = 2
         const val VIDEO = 3
         const val WINDOW = 4
+        const val CHANNEL = 5
+
+        /** O canal dentro da abertura: quantas imagens se guardam (chegam até 50 ms antes da hora), e o tamanho delas. */
+        const val FRAMES = 4
+        const val FIRST_FRAMES = 8
+        const val FRAME_WIDTH = 1920
+        const val FRAME_HEIGHT = 1080
+
+        /** Um frame vê-se cerca de dois depois de se começar a desenhar. */
+        const val SEEN_AFTER = 33_000_000L
 
         const val VERTEX = """attribute vec2 at;
 void main() { gl_Position = vec4(at, 0.0, 1.0); }"""
@@ -282,6 +390,17 @@ void main() { gl_Position = vec4(at, 0.0, 1.0); }"""
 uniform highp vec2 size;
 uniform sampler2D picture;
 void main() { gl_FragColor = vec4(texture2D(picture, gl_FragCoord.xy / size).rgb, 1.0); }"""
+
+        /** Uma imagem do descodificador, com a de cima da imagem em cima da textura (como uma fotografia). */
+        const val TAKE = """#extension GL_OES_EGL_image_external : require
+precision highp float;
+uniform vec2 size;
+uniform mat4 turn;
+uniform samplerExternalOES channel;
+void main() {
+  vec2 at = gl_FragCoord.xy / size;
+  gl_FragColor = vec4(texture2D(channel, (turn * vec4(at.x, 1.0 - at.y, 0.0, 1.0)).xy).rgb, 1.0);
+}"""
 
         /**
          * F são os números de [OldTv.frame], pela mesma ordem, e o desenho é em coordenadas de 1920×1080. O da Apple TV

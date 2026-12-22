@@ -104,6 +104,15 @@ class OpeningTimeline(val style: String) {
         else -> true
     }
 
+    /**
+     * Já é hora de o canal ir para o ecrã, quando a abertura o mostra a mexer-se: um pouco antes de ela sair (as imagens
+     * vão para o ecrã 50 ms antes da hora), ou já, se afinal não se abre para ele.
+     */
+    fun lands(t: Double): Boolean = skipAt >= 0 || fadeAt >= 0 && t >= fadeAt || openAt >= 0 && t >= openAt + photoLength - LAND_LEAD
+
+    /** A abertura acabou, mas ainda pode esperar que o canal chegue ao ecrã. */
+    fun waits(t: Double): Boolean = skipAt < 0 && openAt >= 0 && t < openAt + photoLength + MAX_LANDING
+
     /** O ecrã de baixo já está à vista: as teclas são para ele. */
     fun landed(t: Double): Boolean = finished(t) || style == Prefs.Openings.CORNER && openAt >= 0 && t >= openAt + MOVE
 
@@ -244,6 +253,9 @@ class OpeningTimeline(val style: String) {
         /** Na TV antiga, quanto antes de abrir se fotografa o canal (demora umas dezenas de ms). */
         private const val PHOTO_LEAD = 0.42
         private const val SKIP_LEAD = 0.06
+        private const val LAND_LEAD = 0.05
+        /** Um canal que pára mesmo no fim: até quando fica a última imagem dele. */
+        private const val MAX_LANDING = 1.5
         const val SKIP_FADE = 0.25
         const val FADE = 0.45
         /** Quanto se espera a mais por um canal lento, e pelas listas. */
