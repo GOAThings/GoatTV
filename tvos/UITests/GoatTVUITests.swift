@@ -108,6 +108,13 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
     }
 
+    /// A abertura nova até ao canal: um screenshot de cada meio segundo.
+    func testOpening() {
+        app.launch()
+        for _ in 0..<18 { shot("opening"); pause(0.25) }
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
     /// O guia com a imagem em cima (Definições → Aspeto): o clássico, o preto e o cinzento.
     func testGuideLook() {
         app.launch()

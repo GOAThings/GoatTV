@@ -1109,6 +1109,7 @@ struct SettingsPanel: View {
             // A cor é só do guia com a imagem em cima.
             list.append(pickItem("guide_style"))
             if prefs.guideStyle == Prefs.GuideStyle.stage { list.append(pickItem("guide_color")) }
+            list.append(pickItem("opening"))
             list.append(pickItem("panel_timeout"))
             return list
 
@@ -2062,6 +2063,11 @@ struct SettingsPanel: View {
             return (s.t("Selector colour", "Cor do seletor"),
                     names.map { o(.string($0.0), $0.1, rail ? AnyShapeStyle(Theme.railColor($0.0, accent: p.accent)) : Theme.outline($0.0, accent: p.accent)) },
                     .string(p.outlineColor))
+        case "opening":
+            return (s.r("opening"),
+                    [o(.string(Prefs.Opening.oldTv), s.r("opening_old_tv")), o(.string(Prefs.Opening.silent), s.r("opening_old_tv_silent")),
+                     o(.string(Prefs.Opening.original), s.r("opening_original")), o(.string(Prefs.Opening.off), s.r("opening_off"))],
+                    .string(p.opening))
         case "guide_style":
             return (s.r("guide_style"),
                     [o(.string(Prefs.GuideStyle.classic), s.r("guide_style_classic")), o(.string(Prefs.GuideStyle.stage), s.r("guide_style_stage"))],

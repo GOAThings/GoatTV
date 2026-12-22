@@ -139,6 +139,8 @@ public struct Prefs: Equatable, Sendable {
     /// O seletor das listas nos temas Vidro e Sólido (`selector_style`): "rail" (a barra de luz) ou "outline".
     public var selectorStyle = SelectorStyle.rail
     /// O guia da TV (`guide_style`): "classic" (por cima do vídeo) ou "stage" (a imagem numa janela em cima).
+    /// A abertura da app (`opening`): a TV antiga (com ou sem som), a original ou nenhuma.
+    public var opening = Opening.oldTv
     public var guideStyle = GuideStyle.classic
     /// A cor do guia com a imagem em cima (`guide_color`): "black" ou "grey".
     public var guideColor = GuideColor.black
@@ -201,6 +203,10 @@ public struct Prefs: Equatable, Sendable {
     }
 
     public enum SelectorStyle { public static let rail = "rail", outline = "outline" }
+    public enum Opening {
+        public static let oldTv = "old_tv", silent = "old_tv_silent", original = "original", off = "off"
+        public static let all = [oldTv, silent, original, off]
+    }
     public enum GuideStyle { public static let classic = "classic", stage = "stage" }
     public enum GuideColor { public static let black = "black", grey = "grey" }
 
@@ -390,6 +396,7 @@ public struct Prefs: Equatable, Sendable {
         sideButtons = p.sideButtons
         outlineColor = p.outlineColor
         selectorStyle = p.selectorStyle
+        opening = p.opening
         guideStyle = p.guideStyle
         guideColor = p.guideColor
         netGraph = p.netGraph

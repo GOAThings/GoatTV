@@ -5,7 +5,9 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppModel.self) private var model
     /// A abertura (o logo animado) só passa uma vez, ao abrir a app.
-    @State private var introDone = false
+    @State private var introDone = OpeningChoice.style == Prefs.Opening.off
+    private let opening = OpeningChoice.style
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -33,12 +35,25 @@ struct RootView: View {
                 ErrorScreen(info: info, addPlaylist: false)
             }
             if !introDone {
+                if opening == Prefs.Opening.original {
                 GoatLogoView(intro: true) {
                     withAnimation(.easeOut(duration: 0.45)) { introDone = true }
                 }
                 .transition(.opacity)
+                } else if reduceMotion {
+                    StillOpening { withAnimation(.easeOut(duration: 0.45)) { introDone = true } }.transition(.opacity)
+                } else {
+                    // Já acaba transparente: não precisa de se desvanecer.
+                    OldTvOpening(sound: opening == Prefs.Opening.oldTv) { introDone = true }
+                }
             }
             ToastView()
+        }
+        .onChange(of: model.prefs.opening, initial: true) { _, style in
+            if model.screen != .starting { OpeningChoice.remember(style) }
+        }
+        .onChange(of: model.screen) { _, screen in
+            if screen != .starting { OpeningChoice.remember(model.prefs.opening) }
         }
         // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
         .favoritePicker()
