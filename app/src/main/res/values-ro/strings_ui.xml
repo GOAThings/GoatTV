@@ -401,6 +401,8 @@
     <string name="opening_doors">Uși</string>
     <string name="opening_through">Prin litera T</string>
     <string name="opening_corner">Spre colț</string>
+    <string name="opening_old_tv">Televizor vechi</string>
+    <string name="opening_old_tv_silent">Televizor vechi, fără sunet</string>
     <string name="opening_original">Originală</string>
     <string name="opening_off">Dezactivată</string>
     <string name="color_default">Implicit</string>

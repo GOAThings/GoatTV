@@ -503,14 +503,16 @@ data class Prefs(
         val IDS = listOf(RAIL, OUTLINE)
     }
 
-    /** As portas, por dentro do T, o logo para o canto, a original (o logo a acender) ou nenhuma. */
+    /** As portas, por dentro do T, o logo para o canto, a TV antiga (com ou sem som), a original (o logo a acender) ou nenhuma. */
     object Openings {
         const val DOORS = "doors"
         const val THROUGH = "through"
         const val CORNER = "corner"
+        const val OLD_TV = "old_tv"
+        const val OLD_TV_SILENT = "old_tv_silent"
         const val ORIGINAL = "original"
         const val OFF = "off"
-        val IDS = listOf(DOORS, THROUGH, CORNER, ORIGINAL, OFF)
+        val IDS = listOf(DOORS, THROUGH, CORNER, OLD_TV, OLD_TV_SILENT, ORIGINAL, OFF)
     }
 
     object GuideStyles {

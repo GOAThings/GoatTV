@@ -83,8 +83,9 @@ internal object DirectOutput {
         Log.i(TAG, "direct output: $why")
     }
 
-    /** Está tudo calmo há [SETTLE_MS] (ou nunca mudou)? */
-    fun settled(): Boolean = lastChangeAt == 0L || SystemClock.elapsedRealtime() - lastChangeAt >= SETTLE_MS
+    /** Está tudo calmo há [SETTLE_MS] (ou nunca mudou), e a abertura da app já não tapa o canal? */
+    fun settled(): Boolean =
+        !cc.slokker.itv.ui.loading.OpeningGate.holding && (lastChangeAt == 0L || SystemClock.elapsedRealtime() - lastChangeAt >= SETTLE_MS)
 
     /** Espera até estar calmo, no máximo [maxMs] (ou até [keepWaiting] dizer que não). Devolve [settled]. */
     fun awaitSettled(maxMs: Long, keepWaiting: () -> Boolean = { true }): Boolean {

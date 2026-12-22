@@ -110,11 +110,11 @@ final class GoatTVUITests: XCTestCase {
 
     /// As aberturas até ao canal, 4 vezes mais devagar para as capturas as apanharem a meio.
     func testOpening() {
-        for style in ["doors", "through", "corner", "original", "off"] {
+        for style in ["doors", "through", "corner", "old_tv", "original", "off"] {
             let args = app.launchArguments
             app.launchArguments = args + ["-openingStyle", style, "-openingSlow", style == "original" ? "1" : "4"]
             app.launch()
-            for _ in 0..<(style == "off" ? 3 : style == "corner" ? 34 : 24) { shot("opening-" + style); pause(0.2) }
+            for _ in 0..<(style == "off" ? 3 : ["corner", "old_tv"].contains(style) ? 34 : 24) { shot("opening-" + style); pause(0.2) }
             XCTAssertEqual(app.state, .runningForeground, "a app fechou")
             app.terminate()
             app.launchArguments = args

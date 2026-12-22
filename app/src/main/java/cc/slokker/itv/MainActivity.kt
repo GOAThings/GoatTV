@@ -72,6 +72,7 @@ import cc.slokker.itv.ui.loading.awaitSmooth
 import cc.slokker.itv.ui.loading.SurfaceIntro
 import cc.slokker.itv.ui.loading.introHasSurface
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -303,13 +304,19 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     // A abertura passa uma vez por arranque (sobrevive a rodar/recriar a atividade); qualquer tecla salta-a.
     // Na TV há várias à escolha (Definições → Aspeto); no telemóvel é a original.
     val context = LocalContext.current
-    val style = remember { if (phone) Prefs.Openings.ORIGINAL else OpeningChoice.read(context) }
+    val style = remember {
+        val chosen = if (phone) Prefs.Openings.ORIGINAL else OpeningChoice.read(context)
+        // A TV antiga só existe numa camada própria (Android 8).
+        if (!introHasSurface && chosen in listOf(Prefs.Openings.OLD_TV, Prefs.Openings.OLD_TV_SILENT)) Prefs.Openings.DOORS else chosen
+    }
     val original = style == Prefs.Openings.ORIGINAL
     val still = remember { !original && OpeningChoice.reduceMotion(context) }
     LaunchedEffect(prefs.opening, screen) { if (!phone && screen != Screen.Starting) OpeningChoice.remember(context, prefs.opening) }
     var introDone by rememberSaveable { mutableStateOf(vm.noVideo || style == Prefs.Openings.OFF) }
     /** As que abrem para o canal (ver TvOpening); null na original, sem abertura ou com as animações desligadas. */
-    val opening = remember { if (introDone || original || still) null else OpeningTimeline(style) }
+    val opening = remember { if (introDone || original || still) null else OpeningTimeline(style).apply { veiled = true } }
+    /** A TV antiga com som: o do canal só entra com a imagem. */
+    val openingSound = remember { (opening != null && style == Prefs.Openings.OLD_TV && introHasSurface).also { if (it) OpeningGate.hold() } }
     var openingGone by remember { mutableStateOf(opening == null) }
     var openingSkipped by remember { mutableStateOf(false) }
     val openingPhoto = remember { mutableStateOf<OpeningPhoto?>(null) }
@@ -321,6 +328,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         LaunchedEffect(channel) {
             if (channel) {
                 awaitSmooth(600_000_000L)
+                while (!opening.wantsPhoto) withFrameNanos { }
                 openingPhoto.value = photograph(activity)
                 opening.photo = openingPhoto.value != null
             }
@@ -445,6 +453,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
             if (!openingGone) TvOpening(
                 opening,
                 photo = { openingPhoto.value },
+                sound = openingSound,
                 skipped = openingSkipped,
                 onOpening = { introStill = true },
                 onLanded = { introDone = true },

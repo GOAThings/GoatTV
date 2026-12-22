@@ -401,6 +401,8 @@
     <string name="opening_doors">扉</string>
     <string name="opening_through">Tの中へ</string>
     <string name="opening_corner">隅へ</string>
+    <string name="opening_old_tv">昔のテレビ</string>
+    <string name="opening_old_tv_silent">昔のテレビ（音なし）</string>
     <string name="opening_original">オリジナル</string>
     <string name="opening_off">オフ</string>
     <string name="color_default">デフォルト</string>

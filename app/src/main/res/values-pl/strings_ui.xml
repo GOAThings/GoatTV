@@ -401,6 +401,8 @@
     <string name="opening_doors">Drzwi</string>
     <string name="opening_through">Przez literę T</string>
     <string name="opening_corner">Do rogu</string>
+    <string name="opening_old_tv">Stary telewizor</string>
+    <string name="opening_old_tv_silent">Stary telewizor, bez dźwięku</string>
     <string name="opening_original">Oryginalna</string>
     <string name="opening_off">Wyłączona</string>
     <string name="color_default">Domyślnie</string>

@@ -401,6 +401,8 @@
     <string name="opening_doors">الأبواب</string>
     <string name="opening_through">عبر حرف T</string>
     <string name="opening_corner">إلى الزاوية</string>
+    <string name="opening_old_tv">تلفاز قديم</string>
+    <string name="opening_old_tv_silent">تلفاز قديم، بلا صوت</string>
     <string name="opening_original">الأصلية</string>
     <string name="opening_off">إيقاف</string>
     <string name="color_default">افتراضي</string>

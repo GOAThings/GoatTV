@@ -307,6 +307,10 @@ final class PlayerEngine: NSObject {
     @ObservationIgnored var onPipEnded: (() -> Void)?
 
     @ObservationIgnored private var muted = false
+    /// O volume do canal durante a abertura "TV antiga" (entra com a imagem); 1 fora dela.
+    @ObservationIgnored var openingGain: Float = 1 {
+        didSet { if oldValue != openingGain { goatCorePlayback?.gain = openingGain } }
+    }
     /// As escolhas à mão já repostas nesta abertura.
     @ObservationIgnored private var manualApplied: Set<TrackChoice.Kind> = []
 
@@ -989,6 +993,7 @@ final class PlayerEngine: NSObject {
         if onBackup { onBackupPlaying?() }
         applyAspect()
         goatCorePlayback?.isMuted = muted
+        goatCorePlayback?.gain = openingGain
         scheduleTrackChoice()
         startAfr()
     }
@@ -1080,6 +1085,7 @@ final class PlayerEngine: NSObject {
         let g = goatCore
         g.primary = controlsDisplay
         g.isMuted = muted
+        g.gain = openingGain
         g.setAspect(aspect)
         g.rate = speed
         g.audioLevel = audioLevel

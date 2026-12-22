@@ -2066,7 +2066,8 @@ struct SettingsPanel: View {
         case "opening":
             return (s.r("opening"),
                     [o(.string(Prefs.Opening.doors), s.r("opening_doors")), o(.string(Prefs.Opening.through), s.r("opening_through")),
-                     o(.string(Prefs.Opening.corner), s.r("opening_corner")), o(.string(Prefs.Opening.original), s.r("opening_original")),
+                     o(.string(Prefs.Opening.corner), s.r("opening_corner")), o(.string(Prefs.Opening.oldTv), s.r("opening_old_tv")),
+                     o(.string(Prefs.Opening.oldTvSilent), s.r("opening_old_tv_silent")), o(.string(Prefs.Opening.original), s.r("opening_original")),
                      o(.string(Prefs.Opening.off), s.r("opening_off"))],
                     .string(p.opening))
         case "guide_style":

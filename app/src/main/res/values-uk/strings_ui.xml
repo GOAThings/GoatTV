@@ -401,6 +401,8 @@
     <string name="opening_doors">Двері</string>
     <string name="opening_through">Крізь літеру T</string>
     <string name="opening_corner">У кут</string>
+    <string name="opening_old_tv">Старий телевізор</string>
+    <string name="opening_old_tv_silent">Старий телевізор, без звуку</string>
     <string name="opening_original">Оригінальна</string>
     <string name="opening_off">Вимкнено</string>
     <string name="color_default">Типово</string>

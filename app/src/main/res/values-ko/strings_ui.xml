@@ -401,6 +401,8 @@
     <string name="opening_doors">문</string>
     <string name="opening_through">T 속으로</string>
     <string name="opening_corner">모서리로</string>
+    <string name="opening_old_tv">옛날 TV</string>
+    <string name="opening_old_tv_silent">옛날 TV, 소리 없음</string>
     <string name="opening_original">기본</string>
     <string name="opening_off">끄기</string>
     <string name="color_default">기본</string>

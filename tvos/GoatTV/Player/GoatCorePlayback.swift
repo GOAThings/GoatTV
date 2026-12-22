@@ -357,6 +357,7 @@ final class GoatCorePlayback: NSObject {
         let display = view.freshLayer()
         synchronizer = AVSampleBufferRenderSynchronizer()
         audioRenderer = AVSampleBufferAudioRenderer()
+        audioRenderer.volume = gain
         audioRenderer.isMuted = muted
         synchronizer.addRenderer(display)
         synchronizer.addRenderer(audioRenderer)
@@ -427,6 +428,7 @@ final class GoatCorePlayback: NSObject {
         case .audioRenderer(let fresh):
             audioRenderer = fresh
             fresh.isMuted = muted
+            fresh.volume = gain
         case .httpStatus(let code):
             httpStatus = code
         case .origin(let pts):
@@ -488,6 +490,11 @@ final class GoatCorePlayback: NSObject {
             userRate = newValue
             session?.rate = newValue
         }
+    }
+
+    /// O volume (só a abertura "TV antiga" o mexe).
+    var gain: Float = 1 {
+        didSet { audioRenderer.volume = gain }
     }
 
     var isMuted: Bool {

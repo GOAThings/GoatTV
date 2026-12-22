@@ -36,6 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 
 /**
@@ -73,6 +74,47 @@ object OpeningGate {
 
     /** Uma tecla com a abertura à vista (thread principal): true se foi para a saltar. */
     var onKey: (() -> Boolean)? = null
+
+    // A TV antiga com som: segura o do canal até a imagem aparecer (senão ouvia-se por baixo da chuva).
+
+    /** O volume do som do canal (0–1); 1 sem essa abertura. */
+    @Volatile var gain = 1f
+        private set
+
+    /** A chuva ainda tapa o canal: uma saída de som direta (Dolby, DTS), que não se pode calar, espera. */
+    val holding: Boolean get() = gain == 0f
+
+    private val followers = ArrayList<() -> Unit>()
+
+    @Volatile private var sound: OpeningSound? = null
+
+    fun hold() {
+        gain = 0f
+    }
+
+    internal fun playing(s: OpeningSound?) {
+        sound = s
+    }
+
+    /** Na thread principal. A 1 a abertura acabou: ninguém fica preso aqui. */
+    fun set(value: Float) {
+        if (value == gain) return
+        gain = value
+        followers.toList().forEach { it() }
+        if (value >= 1f) followers.clear()
+    }
+
+    /** Chama [changed] (na thread principal) sempre que [gain] muda, até ao fim da abertura. */
+    fun follow(changed: () -> Unit) {
+        if (gain < 1f) followers += changed
+    }
+
+    /** O som da abertura sai já (50 ms) e larga a saída: uma saída direta vai abrir. Não chamar na thread principal. */
+    fun releaseSound() {
+        val s = sound ?: return
+        s.stop()
+        s.finished.await(300, TimeUnit.MILLISECONDS)
+    }
 }
 
 /** O ecrã de baixo parado: a imagem do canal, onde ela está, e o resto da janela por cima (a informação do canal). */
@@ -113,16 +155,21 @@ internal suspend fun photograph(activity: Activity?): OpeningPhoto? {
  *  - sem fotografia (um canal protegido, um Android antigo), e para o que fica por cima do canal (o logo no canto, o
  *    desvanecer), dentro da janela da app: começa um pouco antes, com a mesma imagem, e aí a outra sai.
  *
- * [skipped]: uma tecla saltou-a. [onOpening]: o canal vai começar a ver-se. [onLanded]: as teclas já são para o ecrã de
+ * A TV antiga tem a sua camada ([OldTvSurface]), que nunca deixa ver através dela: o que fica na janela é só o preto do fim.
+ *
+ * [sound]: a TV antiga com o som dela. [skipped]: uma tecla saltou-a. [onOpening]: o canal vai começar a ver-se. [onLanded]: as teclas já são para o ecrã de
  * baixo. [onDone]: já não há nada para mostrar.
  */
 @SuppressLint("NewApi") // A camada só existe com introHasSurface.
 @Composable
-internal fun TvOpening(timeline: OpeningTimeline, photo: () -> OpeningPhoto?, skipped: Boolean, onOpening: () -> Unit, onLanded: () -> Unit, onDone: () -> Unit) {
-    val resources = LocalContext.current.resources
+internal fun TvOpening(timeline: OpeningTimeline, photo: () -> OpeningPhoto?, sound: Boolean, skipped: Boolean, onOpening: () -> Unit, onLanded: () -> Unit, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val resources = context.resources
     // Feitas na thread da superfície, que é a primeira a precisar delas.
     val art = remember { lazy { OpeningArt.of(resources) } }
     val clock = remember { IntroClock() }
+    // Com som, a imagem começa quando ele começar a sair.
+    val player = remember { if (sound && introHasSurface) OpeningSound(context, timeline, clock::start) else null }
     val now = remember { mutableDoubleStateOf(0.0) }
     val opening by rememberUpdatedState(onOpening)
     val landed by rememberUpdatedState(onLanded)
@@ -130,12 +177,24 @@ internal fun TvOpening(timeline: OpeningTimeline, photo: () -> OpeningPhoto?, sk
     /** A camada opaca ainda lá está. */
     var solid by remember { mutableStateOf(introHasSurface) }
     var inWindow by remember { mutableStateOf(!introHasSurface) }
+    /** A GPU não faz a TV antiga: acaba como se uma tecla a saltasse. */
+    var failed by remember { mutableStateOf(false) }
     /** A camada já está no ecrã. */
     var started by remember { mutableStateOf(false) }
 
-    LaunchedEffect(skipped) { if (skipped) timeline.skip(clock.seconds().toDouble()) }
-    // A app saiu da frente: acaba já.
-    LifecycleStartEffect(Unit) { onStopOrDispose { timeline.skip(clock.seconds().toDouble()) } }
+    LaunchedEffect(skipped) {
+        if (!skipped) return@LaunchedEffect
+        timeline.skip(clock.seconds().toDouble())
+        player?.stop()
+    }
+    // A app saiu da frente: acaba já (e cala-se).
+    LifecycleStartEffect(Unit) {
+        onStopOrDispose {
+            timeline.skip(clock.seconds().toDouble())
+            player?.stop()
+            OpeningGate.set(1f)
+        }
+    }
     LaunchedEffect(Unit) {
         if (solid) delay(CLOCK_MAX_MS) else awaitSmooth(SETTLE_MAX_NANOS)
         clock.start()
@@ -149,8 +208,10 @@ internal fun TvOpening(timeline: OpeningTimeline, photo: () -> OpeningPhoto?, sk
             if (t <= 0) continue
             timeline.step(t)
             started = true
+            if (sound) OpeningGate.set(timeline.channelGain(t).toFloat())
             val covers = timeline.covers(t)
             if (timeline.decided && !inWindow && (!covers || !timeline.photo || timeline.openAt < 0)) inWindow = true
+            if (failed && timeline.skipAt < 0) timeline.skip(t)
             if (timeline.decided && !told) {
                 told = true
                 Log.i("GoatTV", "opening ${timeline.style}: picture at ${OpeningGate.pictureAt.let { if (it == 0L) "-" else clock.seconds(it) }} s, out at $t s, photo ${timeline.photo}")
@@ -159,25 +220,39 @@ internal fun TvOpening(timeline: OpeningTimeline, photo: () -> OpeningPhoto?, sk
                 told2 = true
                 opening()
             }
-            val moment = timeline.moment(t)
+            // Do preto só interessa a opacidade: enquanto não muda, a janela não se desenha.
+            val moment = if (timeline.oldTv) timeline.veil(t) else timeline.moment(t)
             if (inWindow && now.doubleValue != moment) now.doubleValue = moment
             // Com a janela já a desenhar o mesmo há dois frames, a troca não se vê.
             if (!covers && ++uncovered > (if (timeline.photo) 2 else 0)) solid = false
             if (timeline.landed(t)) landed()
             if (timeline.finished(t)) break
         }
+        OpeningGate.set(1f)
         done()
     }
     // Enquanto a camada não chega, a cor com que a app arranca.
     Box(if (solid && !started) Modifier.fillMaxSize().background(Color(OpeningPainter.START)) else Modifier.fillMaxSize()) {
-        if (inWindow) {
+        if (inWindow && timeline.oldTv) {
+            Canvas(Modifier.fillMaxSize()) { drawRect(Color.Black, alpha = now.doubleValue.toFloat()) }
+        } else if (inWindow) {
             val painter = remember { OpeningPainter(art.value) }
             Canvas(Modifier.fillMaxSize()) {
                 val t = now.doubleValue
                 drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, timeline.frame(t), solid = timeline.covers(t)) }
             }
         }
-        if (solid) AndroidView({ context ->
+        if (solid && timeline.oldTv) AndroidView({
+            OldTvSurface(
+                it, timeline, clock, photo, until = { t -> !timeline.covers(t) },
+                onReady = { if (player != null) player.start() else clock.start() },
+                onFailed = {
+                    failed = true
+                    clock.start()
+                },
+            )
+        }, Modifier.fillMaxSize())
+        else if (solid) AndroidView({ context ->
             var painter: OpeningPainter? = null
             // Quando já se vê o canal através dela, fica a última imagem e é a janela que continua.
             IntroSurface(context, clock, until = { !timeline.covers(it.toDouble()) }) { canvas, w, h, t ->

@@ -822,6 +822,8 @@ class Strings(context: Context) {
         when (id) {
             "through" -> R.string.opening_through
             "corner" -> R.string.opening_corner
+            "old_tv" -> R.string.opening_old_tv
+            "old_tv_silent" -> R.string.opening_old_tv_silent
             "original" -> R.string.opening_original
             "off" -> R.string.opening_off
             else -> R.string.opening_doors
