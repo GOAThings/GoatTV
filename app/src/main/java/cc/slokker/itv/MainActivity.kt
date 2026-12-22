@@ -57,9 +57,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.type
 import cc.slokker.itv.ui.loading.GoatIntro
 import cc.slokker.itv.ui.loading.GoatLoading
 import cc.slokker.itv.data.Prefs
@@ -74,6 +71,8 @@ import cc.slokker.itv.ui.loading.SurfaceIntro
 import cc.slokker.itv.ui.loading.introHasSurface
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import cc.slokker.itv.ui.player.PlayerScreen
 import cc.slokker.itv.ui.settings.SettingsScreen
 import android.content.pm.PackageManager
@@ -152,6 +151,13 @@ class MainActivity : AppCompatActivity() {
         }
         // O resto das repetições da tecla que fechou o aviso.
         if (event.keyCode in swallowedKeys) return true
+        // Uma tecla salta a abertura, inteira (também o largar), para não fazer nada no ecrã de baixo. Aqui e não no Compose:
+        // enquanto o ecrã se monta nada tem foco, e lá as teclas perdiam-se. O volume é da TV.
+        val volume = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_MUTE
+        if (event.action == KeyEvent.ACTION_DOWN && !volume && OpeningGate.onKey?.invoke() == true) {
+            swallowedKeys += event.keyCode
+            return true
+        }
         return super.dispatchKeyEvent(event)
     }
 
@@ -333,33 +339,22 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     var introStill by remember { mutableStateOf(false) }
     // Até o logo parar, o que está por baixo não se renova (ver IntroCover); depois prepara-se para a saída.
     SideEffect { IntroCover.covering = !introDone && !introStill }
-    // A tecla que salta a abertura é consumida inteira (também o largar), para não fazer nada no ecrã de baixo.
-    var skipKey by remember { mutableStateOf(false) }
+    val skipOpening by rememberUpdatedState {
+        val covered = !introDone
+        introDone = true
+        // O logo já no canto: a tecla é para o canal, e ele sai da frente.
+        if (covered || !openingGone) openingSkipped = true
+        covered
+    }
+    DisposableEffect(Unit) {
+        OpeningGate.onKey = { skipOpening() }
+        onDispose { OpeningGate.onKey = null }
+    }
     Box(
         Modifier
             .fillMaxSize()
             .semanticsOnlyForScreenReaders()
-            .background(ItvColors.Background)
-            .onPreviewKeyEvent { e ->
-                when {
-                    !introDone -> {
-                        introDone = true
-                        openingSkipped = true
-                        skipKey = e.type == KeyEventType.KeyDown
-                        true
-                    }
-                    skipKey && e.type == KeyEventType.KeyUp -> {
-                        skipKey = false
-                        true
-                    }
-                    // O logo no canto: a tecla é para o canal, e ele sai da frente.
-                    !openingGone && e.type == KeyEventType.KeyDown -> {
-                        openingSkipped = true
-                        false
-                    }
-                    else -> false
-                }
-            },
+            .background(ItvColors.Background),
     ) {
         // Terminar sessão nos ecrãs de erro: com PIN, pede-o primeiro.
         var logoutPin by remember { mutableStateOf(false) }

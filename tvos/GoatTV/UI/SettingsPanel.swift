@@ -2064,7 +2064,11 @@ struct SettingsPanel: View {
                     names.map { o(.string($0.0), $0.1, rail ? AnyShapeStyle(Theme.railColor($0.0, accent: p.accent)) : Theme.outline($0.0, accent: p.accent)) },
                     .string(p.outlineColor))
         case "opening":
-            return (s.r("opening"), Prefs.Opening.all.map { o(.string($0), s.r("opening_" + $0)) }, .string(p.opening))
+            return (s.r("opening"),
+                    [o(.string(Prefs.Opening.doors), s.r("opening_doors")), o(.string(Prefs.Opening.through), s.r("opening_through")),
+                     o(.string(Prefs.Opening.corner), s.r("opening_corner")), o(.string(Prefs.Opening.original), s.r("opening_original")),
+                     o(.string(Prefs.Opening.off), s.r("opening_off"))],
+                    .string(p.opening))
         case "guide_style":
             return (s.r("guide_style"),
                     [o(.string(Prefs.GuideStyle.classic), s.r("guide_style_classic")), o(.string(Prefs.GuideStyle.stage), s.r("guide_style_stage"))],

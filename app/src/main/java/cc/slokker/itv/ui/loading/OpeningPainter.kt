@@ -19,13 +19,15 @@ import cc.slokker.itv.R
 import cc.slokker.itv.opening.OpeningLogo
 import cc.slokker.itv.opening.OpeningTimeline
 import java.lang.ref.WeakReference
-import kotlin.math.PI
-import kotlin.math.cos
 
 /** As imagens das aberturas, feitas uma vez e usadas pelas duas superfícies. */
 internal class OpeningArt private constructor(resources: Resources) {
     /** O logo ao dobro do tamanho (ver [OpeningLogo]). Com versões pequenas, para o logo do canto não ficar serrilhado. */
     val logo: Bitmap = BitmapFactory.decodeResource(resources, R.drawable.opening_logo, BitmapFactory.Options().apply { inScaled = false })
+        .also { it.setHasMipMap(true) }
+
+    /** A sombra do logo, já esbatida: num canal claro, o GOAT branco do canto não se lia. */
+    val shadow: Bitmap = BitmapFactory.decodeResource(resources, R.drawable.opening_shadow, BitmapFactory.Options().apply { inScaled = false })
         .also { it.setHasMipMap(true) }
 
     /** Só a forma do T e do V, para a luz passar por cima deles. */
@@ -100,23 +102,13 @@ internal class OpeningPainter(private val art: OpeningArt) {
         intArrayOf(0x00E1F3FF, 0xFFE1F3FF.toInt(), 0x00E1F3FF), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP,
     )
     private val sweep = Paint(Paint.FILTER_BITMAP_FLAG).apply { shader = light }
-    private val shade = Paint().apply {
-        isDither = true
-        val steps = 10
-        shader = RadialGradient(
-            CORNER_X, CORNER_Y, SHADE_RADIUS,
-            IntArray(steps + 1) { i -> val c = cos(PI / 2 * i / steps); Color.argb((255 * 0.34 * c * c).toInt(), 4, 8, 22) },
-            FloatArray(steps + 1) { it / steps.toFloat() },
-            Shader.TileMode.CLAMP,
-        )
-    }
     private val src = Rect()
     private val dst = RectF()
     private val matrix = Matrix()
     private val edges = OpeningLogo.t to OpeningLogo.v
     private val lines = FloatArray((OpeningLogo.t.size + OpeningLogo.v.size) * 2)
 
-    /** [solid]: não há nada por baixo, o fundo acende-se do preto. [sweepAlpha]: quanto se vê a luz a passar. */
+    /** [solid]: não há nada por baixo, o fundo acende-se da cor da app a arrancar. [sweepAlpha]: quanto se vê a luz a passar. */
     fun draw(canvas: Canvas, width: Float, height: Float, f: FloatArray, solid: Boolean = false, sweepAlpha: Float = 1f) {
         val s = width / W
         val top = (height / s - H) / 2
@@ -126,7 +118,7 @@ internal class OpeningPainter(private val art: OpeningArt) {
         val from = -top
         val to = H + top
         val alpha = f[OpeningTimeline.F_ALPHA]
-        if (solid) canvas.drawColor(Color.BLACK)
+        if (solid) canvas.drawColor(START)
         val bg = f[OpeningTimeline.F_BG] * alpha * if (solid) f[OpeningTimeline.F_LIGHT] else 1f
         background.alpha = (bg * 255).toInt().coerceIn(0, 255)
         val open = f[OpeningTimeline.F_DOOR_TOP]
@@ -139,11 +131,6 @@ internal class OpeningPainter(private val art: OpeningArt) {
             }
             else -> {
                 if (background.alpha > 0) canvas.drawRect(0f, from, W, to, background)
-                val dark = f[OpeningTimeline.F_SHADE] * alpha
-                if (dark > 0f) {
-                    shade.alpha = (dark * 255).toInt().coerceIn(0, 255)
-                    canvas.drawRect(CORNER_X - SHADE_RADIUS, from, W, CORNER_Y + SHADE_RADIUS, shade)
-                }
                 letters(canvas, f, alpha, sweepAlpha)
                 line(canvas, f, SPLIT, alpha)
             }
@@ -185,6 +172,13 @@ internal class OpeningPainter(private val art: OpeningArt) {
         canvas.scale(f[OpeningTimeline.F_ZOOM], f[OpeningTimeline.F_ZOOM])
         canvas.translate(-f[OpeningTimeline.F_ANCHOR_X], -f[OpeningTimeline.F_ANCHOR_Y])
         val filled = alpha * (1 - f[OpeningTimeline.F_INSIDE])
+        val dark = (f[OpeningTimeline.F_SHADE] * alpha * 255).toInt().coerceIn(0, 255)
+        if (dark > 0) {
+            picture.alpha = dark
+            dst.set(OpeningLogo.LEFT, OpeningLogo.TOP, OpeningLogo.RIGHT, OpeningLogo.BOTTOM)
+            dst.inset(-OpeningLogo.SHADOW, -OpeningLogo.SHADOW)
+            canvas.drawBitmap(art.shadow, null, dst, picture)
+        }
         for (i in 0 until 6) {
             val at = OpeningTimeline.F_LETTER + i * 3
             val a = ((if (i < 2) filled else alpha) * f[at + 2] * 255).toInt().coerceIn(0, 255)
@@ -270,13 +264,13 @@ internal class OpeningPainter(private val art: OpeningArt) {
         canvas.drawLines(lines, line)
     }
 
-    private companion object {
-        const val W = 1920f
-        const val H = 1080f
-        const val SPLIT = OpeningTimeline.SPLIT_Y.toFloat()
-        const val CORNER_X = OpeningTimeline.CORNER_X.toFloat()
-        const val CORNER_Y = OpeningTimeline.CORNER_Y.toFloat()
-        const val SHADE_RADIUS = 300f
-        const val EDGE = 0xFFCFE3FF.toInt()
+    companion object {
+        /** A cor da janela a arrancar (res/values/colors.xml, background): a abertura acende-se dela, sem piscar no preto. */
+        const val START = 0xFF0B1020.toInt()
+
+        private const val W = 1920f
+        private const val H = 1080f
+        private const val SPLIT = OpeningTimeline.SPLIT_Y.toFloat()
+        private const val EDGE = 0xFFCFE3FF.toInt()
     }
 }

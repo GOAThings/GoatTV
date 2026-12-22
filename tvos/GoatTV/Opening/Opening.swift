@@ -229,7 +229,6 @@ enum OpeningPainter {
             var b = c
             b.opacity *= Double(frame[f.F_BG] * (solid ? frame[f.F_LIGHT] : 1))
             if b.opacity > 0 { b.fill(Path(screen), with: background) }
-            shade(c, frame)
             letters(c, frame)
             line(c, frame, y: split)
         }
@@ -250,20 +249,6 @@ enum OpeningPainter {
         c.fill(Path(CGRect(x: 960 - w / 2, y: y - h / 2, width: w, height: h)), with: .color(edge.opacity(Double(frame[f.F_LINE_ALPHA]))))
     }
 
-    /// A sombra por trás do logo no canto: num canal claro, o GOAT branco não se lia.
-    private static func shade(_ canvas: GraphicsContext, _ frame: OpeningFrame) {
-        guard frame[f.F_SHADE] > 0 else { return }
-        let centre = CGPoint(x: CGFloat(f.CORNER_X), y: CGFloat(f.CORNER_Y))
-        let stops = (0...10).map { i -> Gradient.Stop in
-            let k = cos(Double.pi / 2 * Double(i) / 10)
-            return .init(color: Color(red: 4 / 255, green: 8 / 255, blue: 22 / 255).opacity(0.34 * k * k), location: CGFloat(i) / 10)
-        }
-        var c = canvas
-        c.opacity *= Double(frame[f.F_SHADE])
-        c.fill(Path(CGRect(x: centre.x - 300, y: centre.y - 300, width: 600, height: 600)),
-               with: .radialGradient(Gradient(stops: stops), center: centre, startRadius: 0, endRadius: 300))
-    }
-
     private static func letters(_ canvas: GraphicsContext, _ frame: OpeningFrame) {
         var c = canvas
         c.translateBy(x: frame[f.F_CAM_X], y: frame[f.F_CAM_Y])
@@ -271,6 +256,12 @@ enum OpeningPainter {
         c.translateBy(x: -frame[f.F_ANCHOR_X], y: -frame[f.F_ANCHOR_Y])
         let logo = c.resolve(Image("opening_logo").interpolation(.high))
         let filled = Double(1 - frame[f.F_INSIDE])
+        // A sombra do logo, já esbatida: num canal claro, o GOAT branco do canto não se lia.
+        if frame[f.F_SHADE] > 0 {
+            var dark = c
+            dark.opacity *= Double(frame[f.F_SHADE])
+            dark.draw(c.resolve(Image("opening_shadow").interpolation(.high)), in: box.insetBy(dx: -110, dy: -110))
+        }
         for (i, b) in letterBoxes.enumerated() {
             let l = frame.letter(i)
             let a = l.alpha * (i < 2 ? filled : 1)

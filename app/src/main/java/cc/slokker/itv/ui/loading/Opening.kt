@@ -3,6 +3,7 @@ package cc.slokker.itv.ui.loading
 import android.content.Context
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -15,6 +16,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
@@ -44,13 +46,16 @@ object OpeningChoice {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 }
 
-/** O que o player diz à abertura que está por cima dele. */
+/** O que o player e as teclas dizem à abertura que está por cima. */
 object OpeningGate {
     /** O canal já dá (ou o player já mostra um erro). */
     val picture = MutableStateFlow(false)
 
     /** Por cima do player pede-se o PIN: não há canal para onde abrir. */
     val pin = MutableStateFlow(false)
+
+    /** Uma tecla com a abertura à vista (thread principal): true se foi para a saltar. */
+    var onKey: (() -> Boolean)? = null
 }
 
 /**
@@ -103,7 +108,8 @@ fun TvOpening(timeline: OpeningTimeline, skipped: Boolean, onOpening: () -> Unit
         }
         done()
     }
-    Box(Modifier.fillMaxSize()) {
+    // Enquanto a camada não chega, a cor com que a app arranca.
+    Box(if (solid) Modifier.fillMaxSize().background(Color(OpeningPainter.START)) else Modifier.fillMaxSize()) {
         if (inWindow) {
             val painter = remember { OpeningPainter(art.value) }
             Canvas(Modifier.fillMaxSize()) {

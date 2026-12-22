@@ -175,7 +175,7 @@ class OpeningTimeline(val style: String) {
         out[F_CAM_X] = lerp(CENTRE_X, CORNER_X, m)
         out[F_CAM_Y] = lerp(CENTRE_Y, CORNER_Y, m) + 46 * sin(PI * m)
         out[F_ZOOM] = lerp(1.0, 0.235, m)
-        out[F_SHADE] = sine(seg(o, 0.28, 0.83)) * gone
+        out[F_SHADE] = sine(seg(o, 0.03, 0.48)) * gone
         for (i in 0 until 6) out[F_LETTER + i * 3 + 2] = out[F_LETTER + i * 3 + 2] * gone
     }
 
@@ -257,6 +257,9 @@ object OpeningLogo {
     const val TOP = 276f
     const val RIGHT = 1302f
     const val BOTTOM = 788f
+
+    /** Quanto a imagem opening_shadow (a sombra, a metade do tamanho) sai para fora dessa caixa. */
+    const val SHADOW = 110f
 
     /** Onde está cada letra (T, V, G, O, A, T): esquerda, cima, direita, baixo. */
     val letters: List<FloatArray> = listOf(
