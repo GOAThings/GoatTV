@@ -34,20 +34,22 @@ struct RootView: View {
             case .error(let info):
                 ErrorScreen(info: info, addPlaylist: false)
             }
+            // zIndex: ao sair, o SwiftUI punha-a por baixo do player, e ela cortava em vez de se desvanecer.
             if !introDone {
                 if opening == Prefs.Opening.original {
                     GoatLogoView(intro: true) {
                         withAnimation(.easeOut(duration: 0.45)) { introDone = true }
                     }
                     .transition(.opacity)
+                    .zIndex(1)
                 } else if reduceMotion {
-                    StillOpening { withAnimation(.easeOut(duration: 0.45)) { introDone = true } }.transition(.opacity)
+                    StillOpening { withAnimation(.easeOut(duration: 0.45)) { introDone = true } }.transition(.opacity).zIndex(1)
                 } else {
                     // Já acaba transparente: não precisa de se desvanecer.
-                    TvOpening(style: opening) { introDone = true }
+                    TvOpening(style: opening) { introDone = true }.zIndex(1)
                 }
             }
-            ToastView()
+            ToastView().zIndex(2)
         }
         .onChange(of: model.prefs.opening, initial: true) { _, style in
             if model.screen != .starting { OpeningChoice.remember(style) }

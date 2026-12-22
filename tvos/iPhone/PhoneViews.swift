@@ -58,6 +58,8 @@ struct PhoneRoot: View {
                     withAnimation(.easeOut(duration: 0.45)) { introDone = true }
                 }
                 .transition(.opacity)
+                // Ao sair, o SwiftUI punha-a por baixo do resto, e ela cortava em vez de se desvanecer.
+                .zIndex(1)
             }
             // Versão nova: uma folha em baixo (na TV é um cartão no player).
             if introDone {
@@ -71,6 +73,7 @@ struct PhoneRoot: View {
                 }
                 .padding(.top, 8)
                 .allowsHitTesting(false)
+                .zIndex(2)
             }
         }
         .sheet(item: $sharedIPA) { ShareSheet(url: $0.url) }

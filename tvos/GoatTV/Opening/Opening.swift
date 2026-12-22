@@ -40,48 +40,52 @@ struct TvOpening: View {
     let onDone: () -> Void
 
     @State private var timeline: OpeningTimeline
-    @State private var start: Date?
-    private let slow = OpeningChoice.slow
+    @State private var clock = OpeningClock()
+    /// O logo está a montar-se, ou à espera do canal (OpeningBuild); depois é o Canvas que abre para ele.
+    @State private var building = true
+    private let style: String
 
     init(style: String, onDone: @escaping () -> Void) {
+        self.style = style
         self.onDone = onDone
         _timeline = State(initialValue: OpeningTimeline(style: style))
     }
 
-    private func seconds(_ now: Date) -> Double { start.map { max(0, now.timeIntervalSince($0) / slow) } ?? 0 }
-
     var body: some View {
-        TimelineView(.animation) { context in
-            let t = timeline.moment(t: seconds(context.date))
+        TimelineView(.animation(minimumInterval: nil, paused: building)) { context in
+            let t = timeline.moment(t: clock.seconds(context.date))
             Canvas { canvas, size in
-                OpeningPainter.draw(canvas, size: size, frame: OpeningFrame(timeline: timeline, t: t), solid: timeline.covers(t: t))
+                if building {
+                    // Tapado: as imagens ficam prontas para quando forem precisas.
+                    OpeningPainter.draw(canvas, size: size, frame: OpeningFrame(sweep: 0.5, shade: 1))
+                } else {
+                    OpeningPainter.draw(canvas, size: size, frame: OpeningFrame(timeline: timeline, t: t), solid: timeline.covers(t: t))
+                }
             }
         }
+        .overlay { if building { OpeningBuild(style: style, clock: clock) } }
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .onChange(of: phase) { _, now in
             // A app saiu da frente: acaba já.
             if now == .background { skip() }
         }
-        .task {
-            // Um instante para a primeira imagem do ecrã de baixo se montar.
-            try? await Task.sleep(for: .milliseconds(150))
-            start = Date()
-            await run()
-        }
+        .task { await run() }
     }
 
-    private func skip() { timeline.skip(t: seconds(Date())) }
+    private func skip() { timeline.skip(t: clock.seconds(Date())) }
 
     /// Diz à linha do tempo o que se passa por baixo, até ela acabar.
     @MainActor
     private func run() async {
         while !Task.isCancelled {
-            let t = seconds(Date())
+            let t = clock.seconds(Date())
             timeline.player = model.screen == .player
             timeline.nothing = nothing
             timeline.ready = model.screen == .player && (model.player.state == .playing || model.player.state == .failed)
             timeline.step(t: t)
+            // Decide-se um pouco antes de sair (LEAD): o Canvas pega no logo parado.
+            if building, timeline.decided { building = false }
             if timeline.landed(t: t), OpeningTouch.onTouch == nil { OpeningTouch.onTouch = { skip() } }
             if timeline.finished(t: t) { break }
             try? await Task.sleep(for: .milliseconds(16))
@@ -155,7 +159,11 @@ struct OpeningFrame {
     init(timeline: OpeningTimeline, t: Double) { values = AppleOpening.shared.frame(timeline: timeline, t: t).floats }
 
     /// O logo montado e parado, com a luz em [sweep] (-1: sem luz).
-    init(sweep: Double) { values = AppleOpening.shared.still(sweep: sweep).floats }
+    init(sweep: Double, shade: Float = 0) {
+        var v = AppleOpening.shared.still(sweep: sweep).floats
+        v[Int(OpeningTimeline.companion.F_SHADE)] = shade
+        values = v
+    }
 
     subscript(_ i: Int32) -> CGFloat { CGFloat(values[Int(i)]) }
 
@@ -175,17 +183,31 @@ enum OpeningPainter {
     private static let f = OpeningTimeline.companion
     private static let split = CGFloat(OpeningTimeline.companion.SPLIT_Y)
     private static let edge = Color(red: 0xCF / 255, green: 0xE3 / 255, blue: 1)
-    private static let box = CGRect(x: 624, y: 276, width: 678, height: 512)
-    private static let letterBoxes = boxes(AppleOpening.shared.letters().floats)
+    static let box = CGRect(x: 624, y: 276, width: 678, height: 512)
+    static let letterBoxes = boxes(AppleOpening.shared.letters().floats)
     private static let t = polygon(AppleOpening.shared.outline(v: false).floats)
     private static let v = polygon(AppleOpening.shared.outline(v: true).floats)
-    private static let night = Gradient(stops: [
-        .init(color: Color(red: 0x14 / 255, green: 0x22 / 255, blue: 0x48 / 255), location: 0),
-        .init(color: Color(red: 0x0C / 255, green: 0x15 / 255, blue: 0x30 / 255), location: 0.35),
-        .init(color: Color(red: 0x07 / 255, green: 0x0B / 255, blue: 0x1A / 255), location: 0.75),
-        .init(color: Color(red: 0x04 / 255, green: 0x06 / 255, blue: 0x0F / 255), location: 1),
-    ])
-    private static let background = GraphicsContext.Shading.radialGradient(night, center: CGPoint(x: 384, y: 0), startRadius: 0, endRadius: 2208)
+    static let nightColors = [
+        Color(red: 0x14 / 255, green: 0x22 / 255, blue: 0x48 / 255),
+        Color(red: 0x0C / 255, green: 0x15 / 255, blue: 0x30 / 255),
+        Color(red: 0x07 / 255, green: 0x0B / 255, blue: 0x1A / 255),
+        Color(red: 0x04 / 255, green: 0x06 / 255, blue: 0x0F / 255),
+    ]
+    static let nightStops = [0, 0.35, 0.75, 1]
+    static let nightCentre = CGPoint(x: 384, y: 0)
+    static let nightRadius: CGFloat = 2208
+    private static let background = GraphicsContext.Shading.radialGradient(
+        Gradient(stops: zip(nightColors, nightStops).map { Gradient.Stop(color: $0, location: $1) }), center: nightCentre, startRadius: 0, endRadius: nightRadius)
+
+    /// A luz que passa pelo T e pelo V: a zona deles, a cor, a força, e do princípio ao fim do esbatido.
+    static let tvArea = CGRect(x: 631.5, y: 448.5, width: 663, height: 331.5)
+    static let tvPath: Path = { var p = t; p.addPath(v); return p }()
+    static let sweepColor = Color(red: 0xE1 / 255, green: 0xF3 / 255, blue: 1)
+    static let sweepAlpha = 0.7
+    static let sweepVector = CGVector(dx: 165, dy: 58)
+
+    /// O meio da luz em [p] (0–1).
+    static func sweepMiddle(_ p: CGFloat) -> CGPoint { CGPoint(x: tvArea.minX - 190 + p * (tvArea.width + 380) - 7.5, y: tvArea.minY + 29) }
 
     private static func boxes(_ v: [Float]) -> [CGRect] {
         var out: [CGRect] = []
@@ -285,14 +307,11 @@ enum OpeningPainter {
         let p = frame[f.F_SWEEP]
         guard p >= 0, p <= 1, filled > 0 else { return }
         var light = c
-        light.opacity *= 0.7 * filled
-        var tv = t
-        tv.addPath(v)
-        light.clip(to: tv)
-        let x = 631.5 - 190 + p * (663 + 380)
-        let white = Color(red: 0xE1 / 255, green: 0xF3 / 255, blue: 1)
-        light.fill(Path(CGRect(x: 631.5, y: 448.5, width: 663, height: 331.5)), with: .linearGradient(
-            Gradient(stops: [.init(color: white.opacity(0), location: 0), .init(color: white, location: 0.5), .init(color: white.opacity(0), location: 1)]),
-            startPoint: CGPoint(x: x - 90, y: 448.5), endPoint: CGPoint(x: x + 75, y: 506.5)))
+        light.opacity *= sweepAlpha * filled
+        light.clip(to: tvPath)
+        let middle = sweepMiddle(p), d = sweepVector
+        light.fill(Path(tvArea), with: .linearGradient(
+            Gradient(stops: [.init(color: sweepColor.opacity(0), location: 0), .init(color: sweepColor, location: 0.5), .init(color: sweepColor.opacity(0), location: 1)]),
+            startPoint: CGPoint(x: middle.x - d.dx / 2, y: middle.y - d.dy / 2), endPoint: CGPoint(x: middle.x + d.dx / 2, y: middle.y + d.dy / 2)))
     }
 }
