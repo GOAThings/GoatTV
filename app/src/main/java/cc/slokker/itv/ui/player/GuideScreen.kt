@@ -1084,7 +1084,7 @@ internal fun Modifier.stageBackdrop(c: StageColors, progress: () -> Float): Modi
     }
 }
 
-/** A linha da hora atual só nos intervalos entre as linhas (nunca por cima dos títulos), com um ponto no cimo. */
+/** A linha da hora atual, inteira até à última linha, por trás dos blocos (translúcidos) e dos títulos; com um ponto no cimo. */
 private fun Modifier.stageNowLine(list: LazyListState, x: () -> Dp) = drawBehind {
     val cx = x().toPx()
     val w = 1.5.dp.toPx()
@@ -1092,8 +1092,7 @@ private fun Modifier.stageNowLine(list: LazyListState, x: () -> Dp) = drawBehind
     val gap = ROW_GAP.toPx()
     drawCircle(GoatPalette.Live, 3.dp.toPx(), Offset(cx, ruler - 4.dp.toPx()))
     drawRect(GoatPalette.Live, Offset(cx - w / 2, ruler - 4.dp.toPx()), Size(w, 4.dp.toPx()))
-    for (item in list.layoutInfo.visibleItemsInfo) {
-        val bottom = ruler + item.offset + item.size
-        if (item.offset + item.size > 0 && bottom + gap < size.height - gap) drawRect(GoatPalette.Live, Offset(cx - w / 2, bottom - gap), Size(w, gap * 2))
-    }
+    val last = list.layoutInfo.visibleItemsInfo.lastOrNull() ?: return@drawBehind
+    val bottom = minOf(ruler + last.offset + last.size - gap, size.height)
+    drawRect(GoatPalette.Live, Offset(cx - w / 2, ruler), Size(w, bottom - ruler))
 }
