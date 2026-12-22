@@ -524,6 +524,8 @@ internal class GoatCoreMediaPlayer(
         drain = 1f
         main.removeCallbacks(starvation)
         main.postDelayed(starvation, 250)
+        // Na abertura "TV antiga" o som do canal entra com a imagem.
+        cc.slokker.itv.ui.loading.OpeningGate.follow { core?.setVolume(effectiveVolume()) }
         player.setVolume(effectiveVolume())
         player.setSpeed(speed)
         player.setPaused(!playWhenReady)
@@ -827,7 +829,7 @@ internal class GoatCoreMediaPlayer(
         else -> MimeTypes.VIDEO_MP2T
     }
 
-    private fun effectiveVolume(): Float = if (C.TRACK_TYPE_AUDIO in params.disabledTrackTypes) 0f else volume
+    private fun effectiveVolume(): Float = if (C.TRACK_TYPE_AUDIO in params.disabledTrackTypes) 0f else volume * cc.slokker.itv.ui.loading.OpeningGate.gain
 
     override fun getState(): State {
         val commands = Player.Commands.Builder()

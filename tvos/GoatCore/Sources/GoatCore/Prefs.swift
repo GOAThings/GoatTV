@@ -203,10 +203,11 @@ public struct Prefs: Equatable, Sendable {
     }
 
     public enum SelectorStyle { public static let rail = "rail", outline = "outline" }
-    /// As portas, por dentro do T, o logo para o canto, a original (o logo a acender) ou nenhuma.
+    /// As portas, por dentro do T, o logo para o canto, a TV antiga (com ou sem som), a original (o logo a acender) ou nenhuma.
     public enum Opening {
         public static let doors = "doors", through = "through", corner = "corner", original = "original", off = "off"
-        public static let all = [doors, through, corner, original, off]
+        public static let oldTv = "old_tv", oldTvSilent = "old_tv_silent"
+        public static let all = [doors, through, corner, oldTv, oldTvSilent, original, off]
     }
     public enum GuideStyle { public static let classic = "classic", stage = "stage" }
     public enum GuideColor { public static let black = "black", grey = "grey" }

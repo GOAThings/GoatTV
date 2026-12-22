@@ -401,6 +401,8 @@
     <string name="opening_doors">Portas</string>
     <string name="opening_through">Pelo T</string>
     <string name="opening_corner">Para o canto</string>
+    <string name="opening_old_tv">TV antiga</string>
+    <string name="opening_old_tv_silent">TV antiga, sem som</string>
     <string name="opening_original">Original</string>
     <string name="opening_off">Desligada</string>
     <string name="color_default">Predefinida</string>

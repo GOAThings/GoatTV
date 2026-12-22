@@ -401,6 +401,8 @@
     <string name="opening_doors">Kapılar</string>
     <string name="opening_through">T\'nin içinden</string>
     <string name="opening_corner">Köşeye</string>
+    <string name="opening_old_tv">Eski TV</string>
+    <string name="opening_old_tv_silent">Eski TV, sessiz</string>
     <string name="opening_original">Orijinal</string>
     <string name="opening_off">Kapalı</string>
     <string name="color_default">Varsayılan</string>

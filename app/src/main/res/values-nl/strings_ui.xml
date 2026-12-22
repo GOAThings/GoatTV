@@ -401,6 +401,8 @@
     <string name="opening_doors">Deuren</string>
     <string name="opening_through">Door de T</string>
     <string name="opening_corner">Naar de hoek</string>
+    <string name="opening_old_tv">Oude tv</string>
+    <string name="opening_old_tv_silent">Oude tv, zonder geluid</string>
     <string name="opening_original">Origineel</string>
     <string name="opening_off">Uit</string>
     <string name="color_default">Standaard</string>

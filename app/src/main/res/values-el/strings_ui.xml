@@ -401,6 +401,8 @@
     <string name="opening_doors">Πόρτες</string>
     <string name="opening_through">Μέσα από το T</string>
     <string name="opening_corner">Στη γωνία</string>
+    <string name="opening_old_tv">Παλιά τηλεόραση</string>
+    <string name="opening_old_tv_silent">Παλιά τηλεόραση, χωρίς ήχο</string>
     <string name="opening_original">Αρχική</string>
     <string name="opening_off">Ανενεργή</string>
     <string name="color_default">Προεπιλογή</string>

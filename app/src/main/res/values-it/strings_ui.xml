@@ -401,6 +401,8 @@
     <string name="opening_doors">Porte</string>
     <string name="opening_through">Attraverso la T</string>
     <string name="opening_corner">Nell\'angolo</string>
+    <string name="opening_old_tv">Vecchia TV</string>
+    <string name="opening_old_tv_silent">Vecchia TV, senza audio</string>
     <string name="opening_original">Originale</string>
     <string name="opening_off">Disattivata</string>
     <string name="color_default">Predefinito</string>

@@ -150,14 +150,24 @@ class VideoView(context: Context, overlay: Boolean = false, rounded: Boolean = f
         frame.resizeMode = mode
     }
 
-    /** O que o vídeo mostra agora e onde está na janela; null se não se pode copiar (protegido, sem imagem…). */
-    suspend fun photo(): Pair<Bitmap, android.graphics.Rect>? {
-        val view: View = textureView ?: surfaceView ?: return null
-        if (view.width == 0 || view.height == 0) return null
-        val at = IntArray(2).also { view.getLocationInWindow(it) }
-        val place = android.graphics.Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
-        val shrink = minOf(1f, 1920f / view.width)
-        return capture((view.width * shrink).toInt(), (view.height * shrink).toInt())?.let { it to place }
+    /** Onde o vídeo está na janela; null se ainda não tem tamanho. */
+    fun place(): android.graphics.Rect? {
+        if (video.width == 0 || video.height == 0) return null
+        val at = IntArray(2).also { video.getLocationInWindow(it) }
+        return android.graphics.Rect(at[0], at[1], at[0] + video.width, at[1] + video.height)
+    }
+
+    /** O ecrã já tem uma imagem? null se não há onde a ver (a app fora da frente). */
+    suspend fun hasPicture(): Boolean? {
+        if (surfaceView?.holder?.surface?.isValid != true) return null
+        return capture(32, 18, timeoutMs = 1_000) != null
+    }
+
+    /** O que o vídeo mostra agora; null se não se pode copiar (protegido, sem imagem…). */
+    suspend fun photo(): Bitmap? {
+        if (video.width == 0) return null
+        val shrink = minOf(1f, 1920f / video.width)
+        return capture((video.width * shrink).toInt(), (video.height * shrink).toInt())
     }
 
     /**

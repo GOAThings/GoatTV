@@ -81,7 +81,7 @@ struct TvOpening: View {
         while !Task.isCancelled {
             let t = clock.seconds(Date())
             timeline.player = model.screen == .player
-            timeline.nothing = nothing
+            timeline.nothing = model.openingHasNothing
             timeline.ready = model.screen == .player && (model.player.state == .playing || model.player.state == .failed)
             timeline.step(t: t)
             // Decide-se um pouco antes de sair (LEAD): o Canvas pega no logo parado.
@@ -93,10 +93,13 @@ struct TvOpening: View {
         OpeningTouch.onTouch = nil
         onDone()
     }
+}
 
-    private var nothing: Bool {
-        if model.channelPin != nil { return true }
-        switch model.screen {
+extension AppModel {
+    /// Não há canal por baixo da abertura: as boas-vindas, o PIN, um erro.
+    var openingHasNothing: Bool {
+        if channelPin != nil { return true }
+        switch screen {
         case .starting, .loading, .player: return false
         default: return true
         }

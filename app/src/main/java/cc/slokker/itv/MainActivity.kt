@@ -18,6 +18,7 @@ import android.content.Intent
 import androidx.lifecycle.lifecycleScope
 import cc.slokker.itv.data.PlaylistForm
 import cc.slokker.itv.data.PlaylistType
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import android.os.Bundle
@@ -64,6 +65,7 @@ import cc.slokker.itv.opening.OpeningTimeline
 import cc.slokker.itv.ui.loading.IntroCover
 import cc.slokker.itv.ui.loading.OpeningChoice
 import cc.slokker.itv.ui.loading.OpeningGate
+import cc.slokker.itv.ui.loading.OpeningMirror
 import cc.slokker.itv.ui.loading.OpeningPhoto
 import cc.slokker.itv.ui.loading.photograph
 import cc.slokker.itv.ui.loading.StillOpening
@@ -72,6 +74,7 @@ import cc.slokker.itv.ui.loading.awaitSmooth
 import cc.slokker.itv.ui.loading.SurfaceIntro
 import cc.slokker.itv.ui.loading.introHasSurface
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -303,13 +306,49 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     // A abertura passa uma vez por arranque (sobrevive a rodar/recriar a atividade); qualquer tecla salta-a.
     // Na TV há várias à escolha (Definições → Aspeto); no telemóvel é a original.
     val context = LocalContext.current
-    val style = remember { if (phone) Prefs.Openings.ORIGINAL else OpeningChoice.read(context) }
+    val style = remember {
+        val chosen = if (phone) Prefs.Openings.ORIGINAL else OpeningChoice.read(context)
+        // A TV antiga só existe numa camada própria (Android 8).
+        if (!introHasSurface && chosen in listOf(Prefs.Openings.OLD_TV, Prefs.Openings.OLD_TV_SILENT)) Prefs.Openings.DOORS else chosen
+    }
     val original = style == Prefs.Openings.ORIGINAL
     val still = remember { !original && OpeningChoice.reduceMotion(context) }
     LaunchedEffect(prefs.opening, screen) { if (!phone && screen != Screen.Starting) OpeningChoice.remember(context, prefs.opening) }
     var introDone by rememberSaveable { mutableStateOf(vm.noVideo || style == Prefs.Openings.OFF) }
     /** As que abrem para o canal (ver TvOpening); null na original, sem abertura ou com as animações desligadas. */
-    val opening = remember { if (introDone || original || still) null else OpeningTimeline(style) }
+    val opening = remember { if (introDone || original || still) null else OpeningTimeline(style).apply { veiled = true } }
+    /** A TV antiga com som: o do canal só entra com a imagem. */
+    val openingSound = remember { (opening != null && style == Prefs.Openings.OLD_TV && introHasSurface).also { if (it) OpeningGate.hold() } }
+    /** O canal a mexer-se dentro da abertura: o leitor desenha nela até ela acabar. */
+    val openingMirror = remember {
+        if (opening == null || !OpeningMirror.supported(context) || OpeningChoice.mirrorFailed(context)) null else OpeningMirror().also {
+            OpeningGate.mirror = it
+            OpeningGate.mirrorFailed = { OpeningChoice.rememberMirrorFailed(context.applicationContext) }
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            OpeningGate.mirror = null
+            openingMirror?.close()
+        }
+    }
+    // Da primeira vez nesta box, confirma-se que o canal chegou mesmo ao ecrã (também se uma tecla saltou a abertura): há
+    // descodificadores que dizem que sim e não mostram nada.
+    if (openingMirror != null) LaunchedEffect(Unit) {
+        if (OpeningChoice.mirrorProven(context)) return@LaunchedEffect
+        while (openingMirror.landedAt == 0L) delay(200)
+        if (!openingMirror.used) return@LaunchedEffect
+        repeat(3) {
+            delay(400)
+            if (OpeningGate.onScreen?.invoke() ?: return@LaunchedEffect) {
+                OpeningChoice.rememberMirrorProven(context)
+                return@LaunchedEffect
+            }
+        }
+        android.util.Log.w("GoatTV", "opening: the channel never reached the screen, opening the decoder again")
+        OpeningGate.mirrorFailed()
+        OpeningGate.lost = true
+    }
     var openingGone by remember { mutableStateOf(opening == null) }
     var openingSkipped by remember { mutableStateOf(false) }
     val openingPhoto = remember { mutableStateOf<OpeningPhoto?>(null) }
@@ -321,6 +360,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         LaunchedEffect(channel) {
             if (channel) {
                 awaitSmooth(600_000_000L)
+                while (!opening.wantsPhoto) withFrameNanos { }
                 openingPhoto.value = photograph(activity)
                 opening.photo = openingPhoto.value != null
             }
@@ -347,7 +387,8 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     // Até o logo parar, o que está por baixo não se renova (ver IntroCover); depois prepara-se para a saída.
     SideEffect { IntroCover.covering = !introDone && !introStill }
     val skipOpening by rememberUpdatedState {
-        val covered = !introDone
+        // A mostrar já o canal, só por arrumar: a tecla é para ele.
+        val covered = !introDone && openingMirror?.shownAt.let { it == null || it == 0L }
         introDone = true
         // O logo já no canto: a tecla é para o canal, e ele sai da frente.
         if (covered || !openingGone) openingSkipped = true
@@ -445,6 +486,8 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
             if (!openingGone) TvOpening(
                 opening,
                 photo = { openingPhoto.value },
+                mirror = openingMirror,
+                sound = openingSound,
                 skipped = openingSkipped,
                 onOpening = { introStill = true },
                 onLanded = { introDone = true },
@@ -452,6 +495,8 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
                     introDone = true
                     openingGone = true
                     openingPhoto.value = null
+                    OpeningGate.mirror = null
+                    openingMirror?.close()
                 },
             )
         } else AnimatedVisibility(visible = !introDone, enter = EnterTransition.None, exit = fadeOut(tween(450))) {

@@ -401,6 +401,8 @@
     <string name="opening_doors">दरवाज़े</string>
     <string name="opening_through">T के अंदर से</string>
     <string name="opening_corner">कोने में</string>
+    <string name="opening_old_tv">पुराना टीवी</string>
+    <string name="opening_old_tv_silent">पुराना टीवी, बिना आवाज़</string>
     <string name="opening_original">मूल</string>
     <string name="opening_off">बंद</string>
     <string name="color_default">डिफ़ॉल्ट</string>

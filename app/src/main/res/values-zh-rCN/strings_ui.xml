@@ -401,6 +401,8 @@
     <string name="opening_doors">开门</string>
     <string name="opening_through">穿过 T</string>
     <string name="opening_corner">移到角落</string>
+    <string name="opening_old_tv">老电视</string>
+    <string name="opening_old_tv_silent">老电视（无声）</string>
     <string name="opening_original">原版</string>
     <string name="opening_off">关闭</string>
     <string name="color_default">默认</string>

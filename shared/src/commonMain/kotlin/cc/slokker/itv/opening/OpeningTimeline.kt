@@ -12,18 +12,22 @@ import kotlin.math.sin
 
 /**
  * As aberturas da app na TV ([Prefs.Openings]), iguais no Android e na Apple TV. Aqui está só o tempo: os números que
- * cada um desenha ([frame]), em segundos desde a primeira imagem, num ecrã de 1920×1080. As três montam o mesmo logo e
- * saem dele de maneiras diferentes:
+ * cada um desenha ([frame]), em segundos desde a primeira imagem, num ecrã de 1920×1080. Três montam o mesmo logo e
+ * saem dele de maneiras diferentes; a quarta é uma TV antiga ([oldTv], com os números em [OldTv]):
  *  - [Prefs.Openings.DOORS]: uma linha entre o GOAT e o TV, e as duas metades afastam-se;
  *  - [Prefs.Openings.THROUGH]: o canal aparece dentro do T e do V, e entra-se pelo T;
- *  - [Prefs.Openings.CORNER]: o logo encolhe para o canto de cima à direita, fica um momento e apaga-se.
+ *  - [Prefs.Openings.CORNER]: o logo encolhe para o canto de cima à direita, fica um momento e apaga-se;
+ *  - [Prefs.Openings.OLD_TV] e [Prefs.Openings.OLD_TV_SILENT]: o logo desfaz-se em chuva, que abre para o canal.
  *
  * Com o logo montado, espera-se pela imagem do canal ([ready]), com a luz a passar de vez em quando. Sem canal (as
  * boas-vindas, o PIN, um erro, as listas ainda a carregar) desvanece-se, sem mais.
  *
- * Só imagens prontas que andam, crescem ou se apagam: nada que uma box fraca não faça.
+ * As três primeiras são só imagens prontas que andam, crescem ou se apagam: nada que uma box fraca não faça.
  */
 class OpeningTimeline(val style: String) {
+    /** A TV antiga: desenha-se à parte ([OldTv]). */
+    val oldTv = style == Prefs.Openings.OLD_TV || style == Prefs.Openings.OLD_TV_SILENT
+
     /** O canal já tem imagem (ou toca, numa rádio), ou o player já tem o que mostrar (um erro). */
     @Volatile var ready = false
 
@@ -38,6 +42,16 @@ class OpeningTimeline(val style: String) {
      * passa ao canal ao vivo. Ver covers.
      */
     @Volatile var photo = false
+
+    /**
+     * Na TV antiga, quem desenha tapa sempre o ecrã (não se vê o canal através da chuva): sem [photo], ela desfaz-se em
+     * preto e o preto desvanece-se.
+     */
+    @Volatile var veiled = false
+
+    /** Já é hora de tirar a fotografia: tirada muito antes de abrir, no fim via-se o canal dar um salto. */
+    @Volatile var wantsPhoto = false
+        private set
 
     /** Quando sai para o canal; -1 por decidir. */
     @Volatile var openAt = -1.0
@@ -55,18 +69,24 @@ class OpeningTimeline(val style: String) {
     private val built = when (style) {
         Prefs.Openings.THROUGH -> 0.95
         Prefs.Openings.CORNER -> 1.12
+        Prefs.Openings.OLD_TV, Prefs.Openings.OLD_TV_SILENT -> OldTv.STATIC
         else -> 1.02
     }
 
     val decided: Boolean get() = openAt >= 0 || fadeAt >= 0 || skipAt >= 0
 
+    private val lead = if (oldTv) OldTv.TUNE_LEAD else LEAD
+
     fun step(t: Double) {
-        if (decided || t < built - LEAD) return
-        val at = maxOf(built, t + if (photo && ready && !nothing) 0.02 else LEAD)
+        if (!wantsPhoto && t >= (if (oldTv) built - PHOTO_LEAD else 0.0)) wantsPhoto = true
+        if (decided || t < built - lead - 1e-6) return
+        // Na TV antiga o som de sintonizar começa já, e a imagem vem a seguir.
+        val at = maxOf(built, t + if (photo && ready && !nothing && !oldTv) 0.02 else lead)
         when {
             nothing -> fadeAt = at
             ready -> openAt = at
-            t >= built + (if (player) MAX_CHANNEL else MAX_LOADING) -> fadeAt = at
+            // A TV antiga abre na mesma para o player, com o que ele tiver.
+            t >= built + (if (player) MAX_CHANNEL else MAX_LOADING) -> if (oldTv && player) openAt = at else fadeAt = at
         }
     }
 
@@ -77,20 +97,52 @@ class OpeningTimeline(val style: String) {
     /** Ainda tapa o ecrã inteiro, sem transparência nenhuma. */
     fun covers(t: Double): Boolean = when {
         skipAt >= 0 && t >= skipAt -> false
+        oldTv && fadeAt >= 0 -> t < fadeAt + OldTv.OFF_LENGTH
+        oldTv && openAt >= 0 -> t < openAt + if (veiled) OldTv.TUNE_LENGTH else 0.0
         fadeAt >= 0 -> t < fadeAt
         openAt >= 0 -> t < openAt + if (photo) photoLength else if (doors) LINE else 0.0
         else -> true
     }
 
+    /**
+     * Já é hora de o canal ir para o ecrã, quando a abertura o mostra a mexer-se: um pouco antes de ela sair (as imagens
+     * vão para o ecrã 50 ms antes da hora), ou já, se afinal não se abre para ele.
+     */
+    fun lands(t: Double): Boolean = skipAt >= 0 || fadeAt >= 0 && t >= fadeAt || openAt >= 0 && t >= openAt + photoLength - LAND_LEAD
+
+    /** O que fica por cima do canal (o logo no canto) já tem de estar também na janela: a camada vai sair. */
+    fun joins(t: Double): Boolean = style == Prefs.Openings.CORNER && openAt >= 0 && t >= openAt + photoLength - 2 * LAND_LEAD
+
+    /** A abertura acabou, mas ainda pode esperar que o canal chegue ao ecrã. */
+    fun waits(t: Double): Boolean = skipAt < 0 && openAt >= 0 && t < openAt + photoLength + MAX_LANDING
+
     /** O ecrã de baixo já está à vista: as teclas são para ele. */
     fun landed(t: Double): Boolean = finished(t) || style == Prefs.Openings.CORNER && openAt >= 0 && t >= openAt + MOVE
 
     fun finished(t: Double): Boolean =
-        skipAt >= 0 && t >= skipAt + SKIP_FADE || fadeAt >= 0 && t >= fadeAt + FADE || openAt >= 0 && t >= openAt + length
+        skipAt >= 0 && t >= skipAt + SKIP_FADE || fadeAt >= 0 && t >= fadeAt + (if (oldTv) OldTv.OFF_LENGTH + OldTv.OFF_FADE else FADE) ||
+            openAt >= 0 && t >= openAt + length + if (oldTv && veiled && !photo) OldTv.OFF_FADE else 0.0
+
+    /** [veiled]: a opacidade do preto que fica depois de a camada da TV antiga sair. */
+    fun veil(t: Double): Double {
+        val black = OldTv.veil(t, fadeAt, skipAt)
+        // Aberta para a fotografia: por baixo está já o canal.
+        if (openAt >= 0 && photo) return 0.0
+        return if (openAt < 0) black else black * (1 - OldTv.sine(OldTv.seg(t, openAt + length, openAt + length + OldTv.OFF_FADE)))
+    }
+
+    /** Na TV antiga com som: o volume do canal, que entra com a imagem e não por baixo da chuva. */
+    fun channelGain(t: Double): Double = when {
+        skipAt >= 0 -> maxOf(seg(t, skipAt, skipAt + SKIP_FADE), 0.01)
+        fadeAt >= 0 -> if (t >= fadeAt + OldTv.OFF_LENGTH) 1.0 else 0.0
+        openAt >= 0 -> seg(t, openAt + 0.20, openAt + OldTv.TUNE_LENGTH)
+        else -> 0.0
+    }
 
     private val length = when (style) {
         Prefs.Openings.THROUGH -> 1.20
         Prefs.Openings.CORNER -> LEAVE + 0.40
+        Prefs.Openings.OLD_TV, Prefs.Openings.OLD_TV_SILENT -> OldTv.TUNE_LENGTH
         else -> LINE + OPEN
     }
 
@@ -110,8 +162,9 @@ class OpeningTimeline(val style: String) {
 
     private val doors: Boolean get() = style != Prefs.Openings.THROUGH && style != Prefs.Openings.CORNER
 
-    /** Os números da imagem em [t], pela ordem das constantes F_*. */
+    /** Os números da imagem em [t], pela ordem das constantes F_* (na TV antiga, as de [OldTv]). */
     fun frame(t: Double): FloatArray {
+        if (oldTv) return OldTv.frame(t, openAt, fadeAt, skipAt)
         val out = FloatArray(FRAME_SIZE)
         val o = if (openAt >= 0) t - openAt else -1.0
         out[F_LIGHT] = sine(seg(t, 0.0, 0.25))
@@ -200,7 +253,12 @@ class OpeningTimeline(val style: String) {
 
         /** Decide-se um pouco antes: dá tempo a quem desenha de preparar a parte com transparência. */
         const val LEAD = 0.12
+        /** Na TV antiga, quanto antes de abrir se fotografa o canal (demora umas dezenas de ms). */
+        private const val PHOTO_LEAD = 0.42
         private const val SKIP_LEAD = 0.06
+        private const val LAND_LEAD = 0.05
+        /** Um canal que pára mesmo no fim: até quando fica a última imagem dele. */
+        private const val MAX_LANDING = 1.5
         const val SKIP_FADE = 0.25
         const val FADE = 0.45
         /** Quanto se espera a mais por um canal lento, e pelas listas. */

@@ -44,6 +44,8 @@ struct RootView: View {
                     .zIndex(1)
                 } else if reduceMotion {
                     StillOpening { withAnimation(.easeOut(duration: 0.45)) { introDone = true } }.transition(.opacity).zIndex(1)
+                } else if opening == Prefs.Opening.oldTv || opening == Prefs.Opening.oldTvSilent {
+                    OldTvOpening(sound: opening == Prefs.Opening.oldTv) { introDone = true }.zIndex(1)
                 } else {
                     // Já acaba transparente: não precisa de se desvanecer.
                     TvOpening(style: opening) { introDone = true }.zIndex(1)
