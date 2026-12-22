@@ -1,7 +1,7 @@
 #include <metal_stdlib>
 using namespace metal;
 
-// A abertura "TV antiga": cópia do shader do Android (OldTvSurface.kt); mudar os dois. F são os números de OldTv.frame, pela
+// A abertura "TV antiga": cópia do shader do Android (OldTvDrawing.kt); mudar os dois. F são os números de OldTv.frame, pela
 // mesma ordem; o desenho é em coordenadas de 1920×1080. Aqui vê-se o canal ao vivo através da chuva: a camada é transparente.
 namespace oldtv {
 constexpr sampler smooth(filter::linear, address::clamp_to_edge);

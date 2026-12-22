@@ -11,7 +11,7 @@ import kotlin.math.pow
 /**
  * A imagem da abertura "TV antiga" ([OpeningTimeline.oldTv]): as fitas dobram-se no logótipo, as letras passam a chuva, a
  * câmara entra no T e a chuva abre para o canal; sem canal, a TV desliga-se. Aqui estão só os números que os dois shaders
- * desenham (OldTvSurface.kt no Android, OldTv.metal na Apple TV), num ecrã de 1920×1080.
+ * desenham (OldTvDrawing.kt no Android, OldTv.metal na Apple TV), num ecrã de 1920×1080.
  */
 object OldTv {
     /** Quando a chuva enche o ecrã: a partir daqui abre-se para o canal, ou espera-se por ele. */
