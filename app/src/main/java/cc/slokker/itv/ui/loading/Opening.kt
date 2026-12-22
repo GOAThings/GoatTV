@@ -282,7 +282,8 @@ internal fun TvOpening(timeline: OpeningTimeline, photo: () -> OpeningPhoto?, mi
             val painter = remember { OpeningPainter(art.value) }
             Canvas(Modifier.fillMaxSize()) {
                 val t = now.doubleValue
-                drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, timeline.frame(t), solid = timeline.covers(t)) }
+                // Com o canal dentro da camada, a janela só tem o logo: com fundo, via-se escuro mal a camada saísse.
+                drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, timeline.frame(t), solid = timeline.covers(t) && !timeline.photo) }
             }
         }
         if (solid && layered) AndroidView({

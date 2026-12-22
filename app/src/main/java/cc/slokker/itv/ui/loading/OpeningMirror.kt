@@ -1,6 +1,8 @@
 package cc.slokker.itv.ui.loading
 
 import android.annotation.SuppressLint
+import android.app.ActivityManager
+import android.content.Context
 import android.graphics.SurfaceTexture
 import android.os.Build
 import android.view.Surface
@@ -96,7 +98,12 @@ class OpeningMirror {
         /** As Fire TV onde o Media3 sabe que trocar a superfície do descodificador corre mal (codecNeedsSetOutputSurfaceWorkaround). */
         private val BROKEN = setOf("AFTA", "AFTN", "AFTR", "AFTEU011", "AFTEU014", "AFTEUFF014", "AFTJMST12", "AFTKMST12", "AFTSO001")
 
-        /** Antes do Android 10 a camada não sai sozinha no momento certo (ver OpeningGl.hide). */
-        val supported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && Build.MODEL !in BROKEN
+        /**
+         * Antes do Android 10 a camada não sai sozinha no momento certo (ver OpeningGl.hide); e as imagens do canal na GPU
+         * (uns 60 MB) são demais para uma box com pouca memória.
+         */
+        fun supported(context: Context): Boolean =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && Build.MODEL !in BROKEN &&
+                context.getSystemService(ActivityManager::class.java)?.isLowRamDevice != true
     }
 }

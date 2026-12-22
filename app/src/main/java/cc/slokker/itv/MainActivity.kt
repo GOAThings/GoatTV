@@ -321,7 +321,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     val openingSound = remember { (opening != null && style == Prefs.Openings.OLD_TV && introHasSurface).also { if (it) OpeningGate.hold() } }
     /** O canal a mexer-se dentro da abertura: o leitor desenha nela até ela acabar. */
     val openingMirror = remember {
-        if (opening == null || !OpeningMirror.supported || OpeningChoice.mirrorFailed(context)) null else OpeningMirror().also {
+        if (opening == null || !OpeningMirror.supported(context) || OpeningChoice.mirrorFailed(context)) null else OpeningMirror().also {
             OpeningGate.mirror = it
             OpeningGate.mirrorFailed = { OpeningChoice.rememberMirrorFailed(context.applicationContext) }
         }
