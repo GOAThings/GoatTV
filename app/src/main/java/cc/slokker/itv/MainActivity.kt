@@ -63,6 +63,8 @@ import androidx.compose.ui.input.key.type
 import cc.slokker.itv.ui.loading.GoatIntro
 import cc.slokker.itv.ui.loading.GoatLoading
 import cc.slokker.itv.ui.loading.IntroCover
+import cc.slokker.itv.ui.loading.SurfaceIntro
+import cc.slokker.itv.ui.loading.introHasSurface
 import androidx.compose.runtime.SideEffect
 import cc.slokker.itv.ui.player.PlayerScreen
 import cc.slokker.itv.ui.settings.SettingsScreen
@@ -284,6 +286,8 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     ) {
     // A abertura passa uma vez por arranque (sobrevive a rodar/recriar a atividade); qualquer tecla salta-a.
     var introDone by rememberSaveable { mutableStateOf(vm.noVideo) }
+    // Na TV a abertura tem camada e thread suas (ver SurfaceIntro): o ecrã de baixo monta-se logo.
+    val ownSurface = !phone && introHasSurface
     // Construir o player a meio da abertura fazia-a parar. A abertura espera no preto que o ecrã de baixo se construa
     // (ver GoatIntro); se outro ecrã chegar já com o logo a mexer-se, só se constrói quando ele ficar parado.
     /** O ecrã de baixo quando o logo começou a mexer-se (null: ainda não começou). */
@@ -317,7 +321,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         var logoutPin by remember { mutableStateOf(false) }
         val logout = { if (vm.logoutNeedsPin()) logoutPin = true else vm.logoutThisTv() }
         // Debaixo da abertura, o logo do carregamento não se desenha (é igual ao fim dela; aparece quando o logo pára).
-        val showScreen = introDone || introStill || (!screen.animatedLoading() && (introFrom == null || introFrom == screen))
+        val showScreen = introDone || ownSurface || introStill || (!screen.animatedLoading() && (introFrom == null || introFrom == screen))
         // Mas constrói-se já, escondido: construí-lo só quando o logo pára custava um frame nesse momento.
         val coveredLoading = !showScreen && screen.animatedLoading()
         // O ecrã de carregamento anima sempre (a luz e a linha): o frame longo de construir o ecrã seguinte parava-o a
@@ -391,7 +395,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         // Abertura: uma vez por arranque, por cima de tudo (o que está por baixo vai carregando). Acaba com o logo
         // parado no sítio do ecrã de carregamento, por isso, se ainda estiver a carregar, a passagem não se nota.
         AnimatedVisibility(visible = !introDone, enter = EnterTransition.None, exit = fadeOut(tween(450))) {
-            GoatIntro(
+            if (ownSurface) SurfaceIntro(leaving = introDone, onStill = { introStill = true }, onDone = { introDone = true }) else GoatIntro(
                 onDone = { introDone = true },
                 ready = { vm.screen.value != Screen.Starting },
                 onStart = { introFrom = vm.screen.value },
