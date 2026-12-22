@@ -33,6 +33,12 @@ class OpeningTimeline(val style: String) {
     /** Há um player por baixo (o canal pode estar lento). */
     @Volatile var player = false
 
+    /**
+     * Quem desenha tem uma fotografia do canal (antes de [ready]): abre para ela sem deixar de tapar o ecrã, e só no fim
+     * passa ao canal ao vivo. Ver covers.
+     */
+    @Volatile var photo = false
+
     /** Quando sai para o canal; -1 por decidir. */
     @Volatile var openAt = -1.0
         private set
@@ -56,7 +62,7 @@ class OpeningTimeline(val style: String) {
 
     fun step(t: Double) {
         if (decided || t < built - LEAD) return
-        val at = maxOf(built, t + LEAD)
+        val at = maxOf(built, t + if (photo && ready && !nothing) 0.02 else LEAD)
         when {
             nothing -> fadeAt = at
             ready -> openAt = at
@@ -72,7 +78,7 @@ class OpeningTimeline(val style: String) {
     fun covers(t: Double): Boolean = when {
         skipAt >= 0 && t >= skipAt -> false
         fadeAt >= 0 -> t < fadeAt
-        openAt >= 0 -> t < openAt + if (doors) LINE else 0.0
+        openAt >= 0 -> t < openAt + if (photo) photoLength else if (doors) LINE else 0.0
         else -> true
     }
 
@@ -87,6 +93,13 @@ class OpeningTimeline(val style: String) {
         Prefs.Openings.CORNER -> LEAVE + 0.40
         else -> LINE + OPEN
     }
+
+    /** Até quando se abre para a fotografia: até ao fim, ou até o logo pousar no canto. */
+    private val photoLength = if (style == Prefs.Openings.CORNER) MOVE + 0.05 else length
+
+    /** Com [photo]: quanto ela está aumentada (aproxima-se do canal enquanto se abre) e quanto se vê do resto do ecrã. */
+    fun photoZoom(t: Double): Double = 1 + 0.035 * (1 - sine(seg(t - openAt, 0.0, photoLength)))
+    fun photoRest(t: Double): Double = sine(seg(t - openAt, photoLength - 0.4, photoLength - 0.05))
 
     /** O mesmo valor enquanto a imagem não muda (o logo parado no canto): quem desenha não precisa de repetir. */
     fun moment(t: Double): Double {

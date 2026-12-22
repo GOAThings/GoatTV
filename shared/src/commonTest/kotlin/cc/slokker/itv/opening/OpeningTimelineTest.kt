@@ -100,6 +100,24 @@ class OpeningTimelineTest {
         assertTrue(t.finished(at + 1.75))
     }
 
+    /** Com a fotografia do canal, tapa o ecrã até ao fim (ou até o logo pousar) e acaba igual ao que está por baixo. */
+    @Test
+    fun withAPhotoItCoversTheScreenUntilItIsOpen() {
+        for (style in styles) {
+            val t = OpeningTimeline(style).apply { photo = true; ready = true; player = true; step(2.0) }
+            assertEquals(2.02, t.openAt, 1e-9)
+            val end = t.openAt + when (style) { Openings.THROUGH -> 1.20; Openings.CORNER -> 0.85; else -> 1.04 }
+            assertTrue(t.covers(end - 0.01), style)
+            assertFalse(t.covers(end + 0.01), style)
+            assertEquals(1.0, t.photoZoom(end), 1e-9)
+            assertEquals(1.0, t.photoRest(end), 1e-9)
+            assertEquals(0.0, t.photoRest(t.openAt + 0.3), 1e-9)
+        }
+        // Sem canal não há fotografia que valha: desvanece-se como sempre.
+        val none = OpeningTimeline(Openings.DOORS).apply { photo = true; nothing = true; step(2.0) }
+        assertFalse(none.covers(none.fadeAt + 0.01))
+    }
+
     @Test
     fun aKeyEndsItAtOnce() {
         for (style in styles) {

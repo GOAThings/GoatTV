@@ -64,6 +64,8 @@ import cc.slokker.itv.opening.OpeningTimeline
 import cc.slokker.itv.ui.loading.IntroCover
 import cc.slokker.itv.ui.loading.OpeningChoice
 import cc.slokker.itv.ui.loading.OpeningGate
+import cc.slokker.itv.ui.loading.OpeningPhoto
+import cc.slokker.itv.ui.loading.photograph
 import cc.slokker.itv.ui.loading.StillOpening
 import cc.slokker.itv.ui.loading.TvOpening
 import cc.slokker.itv.ui.loading.awaitSmooth
@@ -310,13 +312,18 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     val opening = remember { if (introDone || original || still) null else OpeningTimeline(style) }
     var openingGone by remember { mutableStateOf(opening == null) }
     var openingSkipped by remember { mutableStateOf(false) }
+    val openingPhoto = remember { mutableStateOf<OpeningPhoto?>(null) }
     if (opening != null && !openingGone) {
         val picture by OpeningGate.picture.collectAsStateWithLifecycle()
         val pin by OpeningGate.pin.collectAsStateWithLifecycle()
         val channel = screen == Screen.Player && picture
         // Com a imagem no ecrã, espera-se que a app deixe de engasgar: a saída apanhava o fim disso.
         LaunchedEffect(channel) {
-            if (channel) awaitSmooth(600_000_000L)
+            if (channel) {
+                awaitSmooth(600_000_000L)
+                openingPhoto.value = photograph(activity)
+                opening.photo = openingPhoto.value != null
+            }
             opening.ready = channel
         }
         // Lido aqui, e não só dentro do SideEffect: é isso que o faz voltar a correr quando muda.
@@ -437,12 +444,14 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         if (opening != null) {
             if (!openingGone) TvOpening(
                 opening,
+                photo = { openingPhoto.value },
                 skipped = openingSkipped,
                 onOpening = { introStill = true },
                 onLanded = { introDone = true },
                 onDone = {
                     introDone = true
                     openingGone = true
+                    openingPhoto.value = null
                 },
             )
         } else AnimatedVisibility(visible = !introDone, enter = EnterTransition.None, exit = fadeOut(tween(450))) {

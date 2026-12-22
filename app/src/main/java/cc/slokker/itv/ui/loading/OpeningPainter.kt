@@ -108,6 +108,45 @@ internal class OpeningPainter(private val art: OpeningArt) {
     private val edges = OpeningLogo.t to OpeningLogo.v
     private val lines = FloatArray((OpeningLogo.t.size + OpeningLogo.v.size) * 2)
 
+    /**
+     * Desenha uma vez, minúsculo e quase invisível, o que só aparece ao abrir: a primeira vez de cada coisa a GPU prepara-a,
+     * e na SHIELD isso parava a abertura 0,2 s mesmo a começar a sair.
+     */
+    fun warm(canvas: Canvas) {
+        val f = OpeningTimeline.still(0.5)
+        f[OpeningTimeline.F_INSIDE] = 0.5f
+        f[OpeningTimeline.F_EDGE] = 0.02f
+        f[OpeningTimeline.F_SHADE] = 0.02f
+        f[OpeningTimeline.F_ALPHA] = 0.02f
+        canvas.save()
+        canvas.scale(0.004f, 0.004f)
+        background.alpha = 5
+        around(canvas, f, 0f, H)
+        letters(canvas, f, 0.02f, 1f)
+        edges(canvas, f, 1f)
+        canvas.restore()
+    }
+
+    /** O ecrã de baixo parado, a encher tudo: [photo] aumentada [zoom] vezes, e [rest] do resto da janela por cima. */
+    fun photo(canvas: Canvas, width: Float, height: Float, photo: OpeningPhoto, zoom: Float, rest: Float) {
+        canvas.drawColor(Color.BLACK)
+        val s = width / W
+        canvas.save()
+        canvas.scale(s, s)
+        canvas.save()
+        canvas.scale(zoom, zoom, W / 2, height / s / 2)
+        dst.set(photo.place)
+        picture.alpha = 255
+        canvas.drawBitmap(photo.video, null, dst, picture)
+        canvas.restore()
+        if (photo.window != null && rest > 0f) {
+            dst.set(0f, 0f, W, height / s)
+            picture.alpha = (rest * 255).toInt().coerceIn(0, 255)
+            canvas.drawBitmap(photo.window, null, dst, picture)
+        }
+        canvas.restore()
+    }
+
     /** [solid]: não há nada por baixo, o fundo acende-se da cor da app a arrancar. [sweepAlpha]: quanto se vê a luz a passar. */
     fun draw(canvas: Canvas, width: Float, height: Float, f: FloatArray, solid: Boolean = false, sweepAlpha: Float = 1f) {
         val s = width / W

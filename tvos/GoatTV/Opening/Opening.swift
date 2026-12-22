@@ -176,9 +176,7 @@ enum OpeningPainter {
     private static let split = CGFloat(OpeningTimeline.companion.SPLIT_Y)
     private static let edge = Color(red: 0xCF / 255, green: 0xE3 / 255, blue: 1)
     private static let box = CGRect(x: 624, y: 276, width: 678, height: 512)
-    private static let letterBoxes: [CGRect] = AppleOpening.shared.letters().floats.map { CGFloat($0) }.chunks(4).map {
-        CGRect(x: $0[0], y: $0[1], width: $0[2] - $0[0], height: $0[3] - $0[1])
-    }
+    private static let letterBoxes = boxes(AppleOpening.shared.letters().floats)
     private static let t = polygon(AppleOpening.shared.outline(v: false).floats)
     private static let v = polygon(AppleOpening.shared.outline(v: true).floats)
     private static let night = Gradient(stops: [
@@ -189,9 +187,21 @@ enum OpeningPainter {
     ])
     private static let background = GraphicsContext.Shading.radialGradient(night, center: CGPoint(x: 384, y: 0), startRadius: 0, endRadius: 2208)
 
+    private static func boxes(_ v: [Float]) -> [CGRect] {
+        var out: [CGRect] = []
+        for i in stride(from: 0, to: v.count - 3, by: 4) {
+            let x = CGFloat(v[i]), y = CGFloat(v[i + 1])
+            out.append(CGRect(x: x, y: y, width: CGFloat(v[i + 2]) - x, height: CGFloat(v[i + 3]) - y))
+        }
+        return out
+    }
+
     private static func polygon(_ p: [Float]) -> Path {
         var path = Path()
-        path.addLines(stride(from: 0, to: p.count, by: 2).map { CGPoint(x: CGFloat(p[$0]), y: CGFloat(p[$0 + 1])) })
+        for i in stride(from: 0, to: p.count - 1, by: 2) {
+            let point = CGPoint(x: CGFloat(p[i]), y: CGFloat(p[i + 1]))
+            if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
         path.closeSubpath()
         return path
     }
@@ -285,8 +295,4 @@ enum OpeningPainter {
             Gradient(stops: [.init(color: white.opacity(0), location: 0), .init(color: white, location: 0.5), .init(color: white.opacity(0), location: 1)]),
             startPoint: CGPoint(x: x - 90, y: 448.5), endPoint: CGPoint(x: x + 75, y: 506.5)))
     }
-}
-
-private extension Array {
-    func chunks(_ n: Int) -> [[Element]] { stride(from: 0, to: count, by: n).map { Array(self[$0..<Swift.min($0 + n, count)]) } }
 }
