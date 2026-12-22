@@ -816,6 +816,10 @@ struct PlayerScreen: View {
         .onMoveCommand(perform: move)
         .onPlayPauseCommand(perform: playPause)
         .onExitCommand(perform: backAction)
+        // O logo da abertura ainda no canto: sai da frente do que se abrir.
+        .onChange(of: panel) { OpeningTouch.onTouch?() }
+        .onChange(of: showGuide) { OpeningTouch.onTouch?() }
+        .onChange(of: model.current?.id) { OpeningTouch.onTouch?() }
         .contextMenu {
             if let channel = model.current {
                 Button(model.isFavorite(channel) ? model.strings.removeFavorite : model.strings.addFavorite) {

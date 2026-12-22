@@ -397,6 +397,12 @@
     <string name="guide_color">गाइड का रंग</string>
     <string name="guide_color_black">काला</string>
     <string name="guide_color_grey">स्लेटी</string>
+    <string name="opening">शुरुआती एनिमेशन</string>
+    <string name="opening_doors">दरवाज़े</string>
+    <string name="opening_through">T के अंदर से</string>
+    <string name="opening_corner">कोने में</string>
+    <string name="opening_original">मूल</string>
+    <string name="opening_off">बंद</string>
     <string name="color_default">डिफ़ॉल्ट</string>
     <string name="panel_style">थीम</string>
     <string name="panel_style_shadow">छाया</string>

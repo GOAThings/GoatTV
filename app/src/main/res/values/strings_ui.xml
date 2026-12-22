@@ -398,6 +398,12 @@
     <string name="guide_color">Guide colour</string>
     <string name="guide_color_black">Black</string>
     <string name="guide_color_grey">Grey</string>
+    <string name="opening">Opening animation</string>
+    <string name="opening_doors">Doors</string>
+    <string name="opening_through">Through the T</string>
+    <string name="opening_corner">To the corner</string>
+    <string name="opening_original">Original</string>
+    <string name="opening_off">Off</string>
     <string name="color_default">Default</string>
     <string name="panel_style">Theme</string>
     <string name="panel_style_shadow">Shadow</string>

@@ -397,6 +397,12 @@
     <string name="guide_color">Color de la guía</string>
     <string name="guide_color_black">Negro</string>
     <string name="guide_color_grey">Gris</string>
+    <string name="opening">Animación de inicio</string>
+    <string name="opening_doors">Puertas</string>
+    <string name="opening_through">A través de la T</string>
+    <string name="opening_corner">A la esquina</string>
+    <string name="opening_original">Original</string>
+    <string name="opening_off">Desactivada</string>
     <string name="color_default">Predeterminado</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Sombra</string>

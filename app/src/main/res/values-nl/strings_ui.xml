@@ -397,6 +397,12 @@
     <string name="guide_color">Kleur van de gids</string>
     <string name="guide_color_black">Zwart</string>
     <string name="guide_color_grey">Grijs</string>
+    <string name="opening">Openingsanimatie</string>
+    <string name="opening_doors">Deuren</string>
+    <string name="opening_through">Door de T</string>
+    <string name="opening_corner">Naar de hoek</string>
+    <string name="opening_original">Origineel</string>
+    <string name="opening_off">Uit</string>
     <string name="color_default">Standaard</string>
     <string name="panel_style">Thema</string>
     <string name="panel_style_shadow">Schaduw</string>

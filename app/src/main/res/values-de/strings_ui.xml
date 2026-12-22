@@ -397,6 +397,12 @@
     <string name="guide_color">Farbe des TV-Programms</string>
     <string name="guide_color_black">Schwarz</string>
     <string name="guide_color_grey">Grau</string>
+    <string name="opening">Startanimation</string>
+    <string name="opening_doors">Türen</string>
+    <string name="opening_through">Durch das T</string>
+    <string name="opening_corner">In die Ecke</string>
+    <string name="opening_original">Original</string>
+    <string name="opening_off">Aus</string>
     <string name="color_default">Standard</string>
     <string name="panel_style">Design</string>
     <string name="panel_style_shadow">Schatten</string>

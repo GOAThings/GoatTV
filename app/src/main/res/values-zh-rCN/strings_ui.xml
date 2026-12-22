@@ -397,6 +397,12 @@
     <string name="guide_color">指南颜色</string>
     <string name="guide_color_black">黑色</string>
     <string name="guide_color_grey">灰色</string>
+    <string name="opening">开场动画</string>
+    <string name="opening_doors">开门</string>
+    <string name="opening_through">穿过 T</string>
+    <string name="opening_corner">移到角落</string>
+    <string name="opening_original">原版</string>
+    <string name="opening_off">关闭</string>
     <string name="color_default">默认</string>
     <string name="panel_style">主题</string>
     <string name="panel_style_shadow">阴影</string>

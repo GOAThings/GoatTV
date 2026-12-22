@@ -397,6 +397,12 @@
     <string name="guide_color">Χρώμα οδηγού</string>
     <string name="guide_color_black">Μαύρο</string>
     <string name="guide_color_grey">Γκρι</string>
+    <string name="opening">Εισαγωγή εφαρμογής</string>
+    <string name="opening_doors">Πόρτες</string>
+    <string name="opening_through">Μέσα από το T</string>
+    <string name="opening_corner">Στη γωνία</string>
+    <string name="opening_original">Αρχική</string>
+    <string name="opening_off">Ανενεργή</string>
     <string name="color_default">Προεπιλογή</string>
     <string name="panel_style">Θέμα</string>
     <string name="panel_style_shadow">Σκιά</string>

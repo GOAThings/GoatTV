@@ -155,7 +155,8 @@ struct GoatLogoView: View {
         } else {
             let p = t.truncatingRemainder(dividingBy: 1.8) / 1.8
             if p < 0.6 { shine(base, scale: scale, ox: ox, oy: oy, p: p / 0.6, strength: 0.65) }
-            progress(base, scale: scale, ox: ox, oy: oy, t: t)
+            let left: CGFloat = 468, right: CGFloat = 907, inset = (right - left) * 0.2
+            progress(base, x0: ox + (left + inset) * scale, x1: ox + (right - inset) * scale, y: oy + (tvBottom + 70) * scale, h: max(2, 4 * scale), t: t)
         }
     }
 
@@ -194,13 +195,7 @@ struct GoatLogoView: View {
     }
 
     /// Linha de progresso fina por baixo do TV: uma luz que anda sempre para a direita e volta a entrar pelo início.
-    private static func progress(_ base: GraphicsContext, scale: CGFloat, ox: CGFloat, oy: CGFloat, t: Double) {
-        let wordLeft: CGFloat = 468
-        let wordRight: CGFloat = 907
-        let x0 = ox + (wordLeft + (wordRight - wordLeft) * 0.2) * scale
-        let x1 = ox + (wordRight - (wordRight - wordLeft) * 0.2) * scale
-        let y = oy + (tvBottom + 70) * scale
-        let h = max(2, 4 * scale)
+    static func progress(_ base: GraphicsContext, x0: CGFloat, x1: CGFloat, y: CGFloat, h: CGFloat, t: Double) {
         let span = x1 - x0
         let bar = Path(CGRect(x: x0, y: y, width: span, height: h))
         let light = Color(red: 0.45, green: 0.8, blue: 1)

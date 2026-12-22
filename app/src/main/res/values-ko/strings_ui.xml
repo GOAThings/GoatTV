@@ -397,6 +397,12 @@
     <string name="guide_color">가이드 색상</string>
     <string name="guide_color_black">검정</string>
     <string name="guide_color_grey">회색</string>
+    <string name="opening">시작 애니메이션</string>
+    <string name="opening_doors">문</string>
+    <string name="opening_through">T 속으로</string>
+    <string name="opening_corner">모서리로</string>
+    <string name="opening_original">기본</string>
+    <string name="opening_off">끄기</string>
     <string name="color_default">기본</string>
     <string name="panel_style">테마</string>
     <string name="panel_style_shadow">그림자</string>

@@ -397,6 +397,12 @@
     <string name="guide_color">Guidens färg</string>
     <string name="guide_color_black">Svart</string>
     <string name="guide_color_grey">Grå</string>
+    <string name="opening">Startanimation</string>
+    <string name="opening_doors">Dörrar</string>
+    <string name="opening_through">Genom T:et</string>
+    <string name="opening_corner">Till hörnet</string>
+    <string name="opening_original">Original</string>
+    <string name="opening_off">Av</string>
     <string name="color_default">Standard</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Skugga</string>

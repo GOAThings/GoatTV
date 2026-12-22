@@ -62,10 +62,18 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.type
 import cc.slokker.itv.ui.loading.GoatIntro
 import cc.slokker.itv.ui.loading.GoatLoading
+import cc.slokker.itv.data.Prefs
+import cc.slokker.itv.opening.OpeningTimeline
 import cc.slokker.itv.ui.loading.IntroCover
+import cc.slokker.itv.ui.loading.OpeningChoice
+import cc.slokker.itv.ui.loading.OpeningGate
+import cc.slokker.itv.ui.loading.StillOpening
+import cc.slokker.itv.ui.loading.TvOpening
+import cc.slokker.itv.ui.loading.awaitSmooth
 import cc.slokker.itv.ui.loading.SurfaceIntro
 import cc.slokker.itv.ui.loading.introHasSurface
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import cc.slokker.itv.ui.player.PlayerScreen
 import cc.slokker.itv.ui.settings.SettingsScreen
 import android.content.pm.PackageManager
@@ -285,9 +293,39 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         LocalChannelLogos provides channelLogos,
     ) {
     // A abertura passa uma vez por arranque (sobrevive a rodar/recriar a atividade); qualquer tecla salta-a.
-    var introDone by rememberSaveable { mutableStateOf(vm.noVideo) }
-    // Na TV a abertura tem camada e thread suas (ver SurfaceIntro): o ecrã de baixo monta-se logo.
-    val ownSurface = !phone && introHasSurface
+    // Na TV há várias à escolha (Definições → Aspeto); no telemóvel é a original.
+    val context = LocalContext.current
+    val style = remember { if (phone) Prefs.Openings.ORIGINAL else OpeningChoice.read(context) }
+    val original = style == Prefs.Openings.ORIGINAL
+    val still = remember { !original && OpeningChoice.reduceMotion(context) }
+    LaunchedEffect(prefs.opening, screen) { if (!phone && screen != Screen.Starting) OpeningChoice.remember(context, prefs.opening) }
+    var introDone by rememberSaveable { mutableStateOf(vm.noVideo || style == Prefs.Openings.OFF) }
+    /** As que abrem para o canal (ver TvOpening); null na original, sem abertura ou com as animações desligadas. */
+    val opening = remember { if (introDone || original || still) null else OpeningTimeline(style) }
+    var openingGone by remember { mutableStateOf(opening == null) }
+    var openingSkipped by remember { mutableStateOf(false) }
+    if (opening != null && !openingGone) {
+        val picture by OpeningGate.picture.collectAsStateWithLifecycle()
+        val pin by OpeningGate.pin.collectAsStateWithLifecycle()
+        val channel = screen == Screen.Player && picture
+        // Com a imagem no ecrã, espera-se que a app deixe de engasgar: a saída apanhava o fim disso.
+        LaunchedEffect(channel) {
+            if (channel) awaitSmooth(600_000_000L)
+            opening.ready = channel
+        }
+        // Lido aqui, e não só dentro do SideEffect: é isso que o faz voltar a correr quando muda.
+        val blocked = pin
+        SideEffect {
+            opening.player = screen == Screen.Player
+            opening.nothing = blocked || when (val s = screen) {
+                Screen.Welcome, Screen.Activation, Screen.Settings -> true
+                is Screen.Loading -> s.error != null
+                else -> false
+            }
+        }
+    }
+    // Na TV a abertura tem camada e thread suas (ver IntroSurface): o ecrã de baixo monta-se logo.
+    val ownSurface = opening != null || !phone && original && introHasSurface
     // Construir o player a meio da abertura fazia-a parar. A abertura espera no preto que o ecrã de baixo se construa
     // (ver GoatIntro); se outro ecrã chegar já com o logo a mexer-se, só se constrói quando ele ficar parado.
     /** O ecrã de baixo quando o logo começou a mexer-se (null: ainda não começou). */
@@ -306,12 +344,18 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
                 when {
                     !introDone -> {
                         introDone = true
+                        openingSkipped = true
                         skipKey = e.type == KeyEventType.KeyDown
                         true
                     }
                     skipKey && e.type == KeyEventType.KeyUp -> {
                         skipKey = false
                         true
+                    }
+                    // O logo no canto: a tecla é para o canal, e ele sai da frente.
+                    !openingGone && e.type == KeyEventType.KeyDown -> {
+                        openingSkipped = true
+                        false
                     }
                     else -> false
                 }
@@ -323,7 +367,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         // Debaixo da abertura, o logo do carregamento não se desenha (é igual ao fim dela; aparece quando o logo pára).
         val showScreen = introDone || ownSurface || introStill || (!screen.animatedLoading() && (introFrom == null || introFrom == screen))
         // Mas constrói-se já, escondido: construí-lo só quando o logo pára custava um frame nesse momento.
-        val coveredLoading = !showScreen && screen.animatedLoading()
+        val coveredLoading = screen.animatedLoading() && (!showScreen || ownSurface && !introDone && !introStill)
         // O ecrã de carregamento anima sempre (a luz e a linha): o frame longo de construir o ecrã seguinte parava-o a
         // meio. Ao sair dele, a luz e a linha apagam-se primeiro (ver GoatLoading) e o seguinte constrói-se com o logo
         // parado. (Com a abertura à vista, é ela que decide; ver acima.)
@@ -333,7 +377,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         val calmed = { shown = vm.screen.value }
         if (showScreen || coveredLoading) when (val s = if (leavingLoading) shown else screen) {
             // O mesmo logo da abertura e do carregamento, parado: a abertura acaba exatamente aqui.
-            Screen.Starting -> GoatLoading("", leaving = leavingLoading, onCalm = calmed, covered = coveredLoading)
+            Screen.Starting -> GoatLoading("", leaving = leavingLoading, onCalm = calmed, covered = coveredLoading, tv = !original)
             Screen.Welcome -> if (phone) {
                 MobileWelcome(onAccount = vm::chooseAccount, onLocal = vm::chooseLocal)
             } else {
@@ -365,6 +409,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
                 leaving = leavingLoading,
                 onCalm = calmed,
                 covered = coveredLoading,
+                tv = !original,
             )
             Screen.Player -> if (phone) MobileMain(vm) else PlayerScreen(vm)
             Screen.Settings -> when {
@@ -394,8 +439,19 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         }
         // Abertura: uma vez por arranque, por cima de tudo (o que está por baixo vai carregando). Acaba com o logo
         // parado no sítio do ecrã de carregamento, por isso, se ainda estiver a carregar, a passagem não se nota.
-        AnimatedVisibility(visible = !introDone, enter = EnterTransition.None, exit = fadeOut(tween(450))) {
-            if (ownSurface) SurfaceIntro(leaving = introDone, onStill = { introStill = true }, onDone = { introDone = true }) else GoatIntro(
+        if (opening != null) {
+            if (!openingGone) TvOpening(
+                opening,
+                skipped = openingSkipped,
+                onOpening = { introStill = true },
+                onLanded = { introDone = true },
+                onDone = {
+                    introDone = true
+                    openingGone = true
+                },
+            )
+        } else AnimatedVisibility(visible = !introDone, enter = EnterTransition.None, exit = fadeOut(tween(450))) {
+            if (still) StillOpening { introDone = true } else if (ownSurface) SurfaceIntro(leaving = introDone, onStill = { introStill = true }, onDone = { introDone = true }) else GoatIntro(
                 onDone = { introDone = true },
                 ready = { vm.screen.value != Screen.Starting },
                 onStart = { introFrom = vm.screen.value },

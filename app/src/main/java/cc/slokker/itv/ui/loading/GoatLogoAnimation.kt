@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.text.style.TextAlign
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.itv.R
+import cc.slokker.itv.opening.OpeningTimeline
 import cc.slokker.itv.ui.theme.ItvColors
 import kotlinx.coroutines.flow.first
 import kotlin.math.PI
@@ -65,6 +68,9 @@ private const val FRAME_FRACTION = 0.72f
 
 /** Onde acaba o TV (no logo original): a linha de progresso e o texto ficam por baixo. */
 private const val TV_BOTTOM = 544f
+
+/** A linha de progresso por baixo do logo das aberturas da TV, num ecrã de 1080. */
+private const val TV_LINE_Y = 850f
 
 /** A abertura acaba aqui (em segundos): o logo fica parado, igual ao do ecrã de carregamento. */
 internal const val INTRO_END = 2.2f
@@ -209,6 +215,8 @@ fun GoatIntro(
  *
  * Com [covered] (debaixo da abertura, antes de o logo dela parar) constrói-se mas não se desenha nem anda: o custo de
  * o construir (imagens, texto) fica na espera a preto da abertura, e não num frame quando o logo dela pára.
+ *
+ * [tv]: com o logo das aberturas da TV (ver [OpeningTimeline]), no mesmo sítio, em vez do da original.
  */
 @Composable
 fun GoatLoading(
@@ -217,8 +225,11 @@ fun GoatLoading(
     leaving: Boolean = false,
     onCalm: () -> Unit = {},
     covered: Boolean = false,
+    tv: Boolean = false,
 ) {
-    val images = rememberLogoImages()
+    val resources = LocalContext.current.resources
+    val painter = remember(tv) { if (tv) lazy { OpeningPainter(OpeningArt.of(resources)) } else null }
+    val images = if (tv) null else rememberLogoImages()
     val isCovered by rememberUpdatedState(covered)
     val clock = rememberClock { !isCovered }
     val motion = remember { Animatable(1f) }
@@ -235,10 +246,14 @@ fun GoatLoading(
         calmed()
     }
     BoxWithConstraints(modifier.fillMaxSize().drawWithContent { if (!covered) drawContent() }) {
-        Canvas(Modifier.fillMaxSize()) { drawLogo(images, clock.value, intro = false, motion = motion.value) }
+        Canvas(Modifier.fillMaxSize()) {
+            if (images != null) drawLogo(images, clock.value, intro = false, motion = motion.value)
+            if (painter != null) drawTvLogo(painter.value, clock.value, motion.value)
+        }
         if (message.isNotEmpty()) {
             val scale = constraints.maxWidth * FRAME_FRACTION / FRAME_W
-            val top = with(LocalDensity.current) { ((constraints.maxHeight - FRAME_H * scale) / 2 + (TV_BOTTOM + 70f) * scale).toDp() + 28.dp }
+            val line = if (tv) constraints.maxHeight / 2 + (TV_LINE_Y - 540f) * constraints.maxWidth / 1920f else (constraints.maxHeight - FRAME_H * scale) / 2 + (TV_BOTTOM + 70f) * scale
+            val top = with(LocalDensity.current) { line.toDp() + 28.dp }
             Text(
                 message,
                 Modifier.align(Alignment.TopCenter).padding(top = top, start = 48.dp, end = 48.dp),
@@ -324,8 +339,17 @@ internal fun DrawScope.drawLogo(img: LogoImages, t: Float, intro: Boolean, motio
         // [motion] apaga a luz e a linha (ao sair do ecrã de carregamento, ver GoatLoading).
         val p = (t % 1.8f) / 1.8f
         if (p < 0.6f && motion > 0f) drawShine(img, scale, ox, oy, p / 0.6f, 0.65f * motion)
-        if (motion > 0f) drawProgress(scale, ox, oy, t, motion)
+        if (motion > 0f) drawProgress(ox + (469f + 441f * 0.2f) * scale, ox + (910f - 441f * 0.2f) * scale, oy + (TV_BOTTOM + 70f) * scale, max(2f, 4f * scale), t, motion)
     }
+}
+
+/** O logo das aberturas da TV, parado, com a luz e a linha de progresso do carregamento. */
+private fun DrawScope.drawTvLogo(painter: OpeningPainter, t: Float, motion: Float) {
+    val p = (t % 1.8f) / 1.8f
+    val frame = OpeningTimeline.still(if (p < 0.6f) p / 0.6 else -1.0)
+    drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, frame, sweepAlpha = motion) }
+    val s = size.width / 1920f
+    if (motion > 0f) drawProgress(764f * s, 1162f * s, size.height / 2 + (TV_LINE_Y - 540f) * s, max(2f, 4f * s), t, motion)
 }
 
 /** Uma faixa de luz inclinada que atravessa o T e o V ([p] de 0 a 1), só por cima das letras. */
@@ -367,13 +391,7 @@ private fun DrawScope.drawShine(img: LogoImages, scale: Float, ox: Float, oy: Fl
  * Linha de progresso fina por baixo do TV: uma luz que anda sempre para a direita, a velocidade constante, e ao
  * chegar ao fim volta a entrar pelo início (desenha-se também a cópia que está a entrar). As pontas desvanecem.
  */
-private fun DrawScope.drawProgress(scale: Float, ox: Float, oy: Float, t: Float, alpha: Float = 1f) {
-    val wordLeft = 469f
-    val wordRight = 910f
-    val x0 = ox + (wordLeft + (wordRight - wordLeft) * 0.2f) * scale
-    val x1 = ox + (wordRight - (wordRight - wordLeft) * 0.2f) * scale
-    val y = oy + (TV_BOTTOM + 70f) * scale
-    val h = max(2f, 4f * scale)
+private fun DrawScope.drawProgress(x0: Float, x1: Float, y: Float, h: Float, t: Float, alpha: Float = 1f) {
     val span = x1 - x0
     val bar = Rect(x0, y, x1, y + h)
     val light = Color(0.45f, 0.8f, 1f)

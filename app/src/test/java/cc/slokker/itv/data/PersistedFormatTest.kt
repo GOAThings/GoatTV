@@ -285,6 +285,7 @@ class PersistedFormatTest {
         "selectorStyle" to (Prefs.Key.SELECTOR_STYLE to Prefs.SelectorStyles.OUTLINE),
         "guideStyle" to (Prefs.Key.GUIDE_STYLE to Prefs.GuideStyles.STAGE),
         "guideColor" to (Prefs.Key.GUIDE_COLOR to Prefs.GuideColors.GREY),
+        "opening" to (Prefs.Key.OPENING to Prefs.Openings.CORNER),
         "panelStyle" to (Prefs.Key.PANEL_STYLE to "shadow"),
         "whiteSelector" to (Prefs.Key.WHITE_SELECTOR to true),
         "panelTimeout" to (Prefs.Key.PANEL_TIMEOUT to 30),

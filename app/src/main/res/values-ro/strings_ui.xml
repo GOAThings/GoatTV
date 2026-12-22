@@ -397,6 +397,12 @@
     <string name="guide_color">Culoarea ghidului</string>
     <string name="guide_color_black">Negru</string>
     <string name="guide_color_grey">Gri</string>
+    <string name="opening">Animație de pornire</string>
+    <string name="opening_doors">Uși</string>
+    <string name="opening_through">Prin litera T</string>
+    <string name="opening_corner">Spre colț</string>
+    <string name="opening_original">Originală</string>
+    <string name="opening_off">Dezactivată</string>
     <string name="color_default">Implicit</string>
     <string name="panel_style">Temă</string>
     <string name="panel_style_shadow">Umbră</string>

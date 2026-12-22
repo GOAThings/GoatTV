@@ -397,6 +397,12 @@
     <string name="guide_color">Cor do guia</string>
     <string name="guide_color_black">Preto</string>
     <string name="guide_color_grey">Cinzento</string>
+    <string name="opening">Abertura</string>
+    <string name="opening_doors">Portas</string>
+    <string name="opening_through">Pelo T</string>
+    <string name="opening_corner">Para o canto</string>
+    <string name="opening_original">Original</string>
+    <string name="opening_off">Desligada</string>
     <string name="color_default">Predefinida</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Sombra</string>

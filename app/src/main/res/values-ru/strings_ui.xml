@@ -397,6 +397,12 @@
     <string name="guide_color">Цвет телегида</string>
     <string name="guide_color_black">Чёрный</string>
     <string name="guide_color_grey">Серый</string>
+    <string name="opening">Заставка при запуске</string>
+    <string name="opening_doors">Двери</string>
+    <string name="opening_through">Сквозь букву T</string>
+    <string name="opening_corner">В угол</string>
+    <string name="opening_original">Оригинальная</string>
+    <string name="opening_off">Выкл.</string>
     <string name="color_default">По умолчанию</string>
     <string name="panel_style">Тема</string>
     <string name="panel_style_shadow">Тень</string>

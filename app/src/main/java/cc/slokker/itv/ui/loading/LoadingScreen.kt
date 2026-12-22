@@ -43,11 +43,13 @@ fun LoadingScreen(
     onCalm: () -> Unit = {},
     /** Debaixo da abertura: constrói-se sem se desenhar (ver GoatLoading). */
     covered: Boolean = false,
+    /** Com o logo das aberturas da TV (ver GoatLoading). */
+    tv: Boolean = false,
 ) {
     val error = state.error
     // A carregar: o logo animado (o mesmo da abertura, no mesmo sítio) e o que se está a carregar por baixo.
     if (error == null) {
-        GoatLoading(state.message, leaving = leaving, onCalm = onCalm, covered = covered)
+        GoatLoading(state.message, leaving = leaving, onCalm = onCalm, covered = covered, tv = tv)
         return
     }
     AuroraBackground {
