@@ -14,6 +14,8 @@ struct OldTvOpening: View {
     let onDone: () -> Void
 
     @State private var stage: OldTvStage
+    /// O preto por trás da camada, até ela começar a deixar ver o que está por baixo.
+    @State private var covered = true
 
     init(sound: Bool, onDone: @escaping () -> Void) {
         self.onDone = onDone
@@ -21,15 +23,18 @@ struct OldTvOpening: View {
     }
 
     var body: some View {
-        OldTvPicture(stage: stage)
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-            .onAppear { if stage.sound != nil { model.player.openingGain = 0 } }
-            .onChange(of: phase) { _, now in
-                // A app saiu da frente: acaba já, e cala-se.
-                if now == .background { stage.skip() }
-            }
-            .task { await run() }
+        ZStack {
+            if covered { Color.black }
+            OldTvPicture(stage: stage)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .onAppear { if stage.sound != nil { model.player.openingGain = 0 } }
+        .onChange(of: phase) { _, now in
+            // A app saiu da frente: acaba já, e cala-se.
+            if now == .background { stage.skip() }
+        }
+        .task { await run() }
     }
 
     /// Diz à linha do tempo o que se passa por baixo e deixa entrar o som do canal com a imagem.
@@ -42,6 +47,8 @@ struct OldTvOpening: View {
             timeline.nothing = model.openingHasNothing
             timeline.ready = model.screen == .player && (model.player.state == .playing || model.player.state == .failed)
             timeline.step(t: t)
+            // Decide-se um pouco antes de abrir.
+            if covered, timeline.decided { covered = false }
             if stage.sound != nil { model.player.openingGain = Float(timeline.channelGain(t: t)) }
             if timeline.finished(t: t) || stage.failed { break }
             try? await Task.sleep(for: .milliseconds(16))
@@ -109,8 +116,6 @@ final class OldTvView: UIView {
         super.init(frame: .zero)
         isUserInteractionEnabled = false
         isOpaque = false
-        // Até à primeira imagem: a app arranca no preto.
-        backgroundColor = .black
     }
 
     @available(*, unavailable)
@@ -124,13 +129,7 @@ final class OldTvView: UIView {
         metal.framebufferOnly = true
         // A 1080p, também numa TV 4K: o grão está acertado para isso.
         metal.drawableSize = CGSize(width: 1920, height: 1080)
-        painter = OldTvPainter(layer: metal, stage: stage, letters: UIImage(named: "opening_letters")?.cgImage) { [weak self] drawn in
-            DispatchQueue.main.async {
-                guard let self else { return }
-                // Com a primeira imagem no ecrã, o fundo deixa de tapar o que está por baixo.
-                if drawn { self.backgroundColor = .clear } else { self.stage.failed = true }
-            }
-        }
+        painter = OldTvPainter(layer: metal, stage: stage, letters: UIImage(named: "opening_letters")?.cgImage)
         painter?.start()
     }
 
@@ -141,27 +140,23 @@ private final class OldTvPainter: NSObject, @unchecked Sendable {
     private let layer: CAMetalLayer
     private let stage: OldTvStage
     private let lettersImage: CGImage?
-    /// true com a primeira imagem entregue; false se não dá para desenhar.
-    private let onFirst: (Bool) -> Void
     private let lock = NSLock()
     private var running = true
-    private var first = true
 
     private var queue: MTLCommandQueue?
     private var pipeline: MTLRenderPipelineState?
     private var letters: MTLTexture?
     private var noise: MTLTexture?
 
-    init(layer: CAMetalLayer, stage: OldTvStage, letters: CGImage?, onFirst: @escaping (Bool) -> Void) {
+    init(layer: CAMetalLayer, stage: OldTvStage, letters: CGImage?) {
         self.layer = layer
         self.stage = stage
         lettersImage = letters
-        self.onFirst = onFirst
     }
 
     func start() {
         let thread = Thread { [self] in
-            guard setUp() else { return onFirst(false) }
+            guard setUp() else { return DispatchQueue.main.async { [stage] in stage.failed = true } }
             stage.begin()
             let link = CADisplayLink(target: self, selector: #selector(frame(_:)))
             link.add(to: .current, forMode: .default)
@@ -228,10 +223,6 @@ private final class OldTvPainter: NSObject, @unchecked Sendable {
         encoder.endEncoding()
         buffer.present(drawable)
         buffer.commit()
-        if first {
-            first = false
-            onFirst(true)
-        }
     }
 }
 
