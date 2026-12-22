@@ -176,7 +176,7 @@ enum OpeningPainter {
     private static let split = CGFloat(OpeningTimeline.companion.SPLIT_Y)
     private static let edge = Color(red: 0xCF / 255, green: 0xE3 / 255, blue: 1)
     private static let box = CGRect(x: 624, y: 276, width: 678, height: 512)
-    private static let letterBoxes: [CGRect] = AppleOpening.shared.letters().floats.chunks(4).map {
+    private static let letterBoxes: [CGRect] = AppleOpening.shared.letters().floats.map { CGFloat($0) }.chunks(4).map {
         CGRect(x: $0[0], y: $0[1], width: $0[2] - $0[0], height: $0[3] - $0[1])
     }
     private static let t = polygon(AppleOpening.shared.outline(v: false).floats)
