@@ -121,6 +121,14 @@ final class GoatTVUITests: XCTestCase {
         }
     }
 
+    /// A que entra pelo T, com mais tempo: o canal de demonstração às vezes tarda a arrancar.
+    func testOpeningThrough() {
+        app.launchArguments += ["-openingStyle", "through", "-openingSlow", "4"]
+        app.launch()
+        for _ in 0..<70 { shot("opening-through"); pause(0.2) }
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
     /// O guia com a imagem em cima (Definições → Aspeto): o clássico, o preto e o cinzento.
     func testGuideLook() {
         app.launch()
