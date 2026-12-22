@@ -210,6 +210,8 @@ data class Prefs(
     val panelStyle: String = PanelStyles.GLASS,
     /** No tema Sombra, a linha com foco fica branca com o texto escuro (em vez do fundo claro translúcido). */
     val whiteSelector: Boolean = false,
+    /** A abertura da app na TV; ver [Openings]. */
+    val opening: String = Openings.OLD_TV,
     val panelTimeout: Int = 15,
     val sort: String = Sort.NUMBER,
     /** Escala de toda a interface, em % (100 = normal). */
@@ -372,6 +374,7 @@ data class Prefs(
         const val GUIDE_COLOR = "guide_color"
         const val PANEL_STYLE = "panel_style"
         const val WHITE_SELECTOR = "white_selector"
+        const val OPENING = "opening"
         const val PANEL_TIMEOUT = "panel_timeout"
         const val SORT = "sort"
         const val PANEL_WIDTH = "panel_width"
@@ -498,6 +501,15 @@ data class Prefs(
         const val RAIL = "rail"
         const val OUTLINE = "outline"
         val IDS = listOf(RAIL, OUTLINE)
+    }
+
+    /** A TV antiga (com ou sem som), a original (o logo a acender) ou nenhuma. */
+    object Openings {
+        const val OLD_TV = "old_tv"
+        const val OLD_TV_SILENT = "old_tv_silent"
+        const val ORIGINAL = "original"
+        const val OFF = "off"
+        val IDS = listOf(OLD_TV, OLD_TV_SILENT, ORIGINAL, OFF)
     }
 
     object GuideStyles {
@@ -799,6 +811,7 @@ data class Prefs(
                 backupPlaylist = stringMap(s, Key.BACKUP_PLAYLIST).filter { (k, v) -> v.isNotEmpty() && v != k },
                 backupChannels = failoverMap(s, Key.BACKUP_CHANNELS),
                 backupMode = stringMap(s, Key.BACKUP_MODE).filterValues { it == ChannelMatch.MODE_MANUAL },
+                opening = str(Key.OPENING, d.opening, Openings.IDS),
                 panelTimeout = int(Key.PANEL_TIMEOUT, d.panelTimeout).coerceIn(0, 300),
                 sort = str(Key.SORT, d.sort, Sort.ALL),
                 panelWidth = int(Key.PANEL_WIDTH, d.panelWidth).coerceIn(260, 520),

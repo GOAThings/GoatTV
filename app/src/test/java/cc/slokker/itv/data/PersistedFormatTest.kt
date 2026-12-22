@@ -283,6 +283,7 @@ class PersistedFormatTest {
         "backupMode" to (Prefs.Key.BACKUP_MODE to mapOf("p1" to "manual")),
         "outlineColor" to (Prefs.Key.OUTLINE_COLOR to "pink"),
         "selectorStyle" to (Prefs.Key.SELECTOR_STYLE to Prefs.SelectorStyles.OUTLINE),
+        "opening" to (Prefs.Key.OPENING to Prefs.Openings.ORIGINAL),
         "guideStyle" to (Prefs.Key.GUIDE_STYLE to Prefs.GuideStyles.STAGE),
         "guideColor" to (Prefs.Key.GUIDE_COLOR to Prefs.GuideColors.GREY),
         "panelStyle" to (Prefs.Key.PANEL_STYLE to "shadow"),

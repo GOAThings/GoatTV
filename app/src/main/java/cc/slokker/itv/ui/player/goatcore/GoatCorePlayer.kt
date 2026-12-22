@@ -2499,6 +2499,8 @@ class GoatCorePlayer(
                 Log.w(TAG, "audio passthrough: the direct output stopped $opens times, decoding here")
                 return null
             }
+            // O som da abertura (PCM) larga a saída antes de esta abrir.
+            cc.slokker.itv.ui.loading.OpeningGate.releaseSound()
             // Uma saída direta de cada vez: a do canal anterior tem de fechar primeiro.
             if (!DirectOutput.acquire(DIRECT_ACQUIRE_MS)) {
                 Log.w(TAG, "audio passthrough: the previous direct output is still open, decoding here")

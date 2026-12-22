@@ -88,7 +88,7 @@ class SettingsCatalogTest {
         assertEquals(
             listOf(
                 TvSection.LANGUAGE_TEXT to listOf(k.LANGUAGE, k.UI_SCALE, k.TEXT_SIZE),
-                TvSection.PANELS_COLOUR to listOf(k.PANEL_STYLE, k.SIDE_BUTTONS, k.PANEL_WIDTH, k.ACCENT, k.SELECTOR_STYLE, k.OUTLINE_COLOR, k.GLASS_BLUR, k.GLASS_OPACITY, k.GUIDE_STYLE, k.GUIDE_COLOR, k.PANEL_TIMEOUT),
+                TvSection.PANELS_COLOUR to listOf(k.PANEL_STYLE, k.SIDE_BUTTONS, k.PANEL_WIDTH, k.ACCENT, k.SELECTOR_STYLE, k.OUTLINE_COLOR, k.GLASS_BLUR, k.GLASS_OPACITY, k.GUIDE_STYLE, k.GUIDE_COLOR, k.OPENING, k.PANEL_TIMEOUT),
             ),
             tv(TvPage.APPEARANCE),
         )

@@ -397,6 +397,11 @@
     <string name="guide_color">指南颜色</string>
     <string name="guide_color_black">黑色</string>
     <string name="guide_color_grey">灰色</string>
+    <string name="opening">开场动画</string>
+    <string name="opening_old_tv">老电视</string>
+    <string name="opening_old_tv_silent">老电视（无声）</string>
+    <string name="opening_original">原版</string>
+    <string name="opening_off">关闭</string>
     <string name="color_default">默认</string>
     <string name="panel_style">主题</string>
     <string name="panel_style_shadow">阴影</string>

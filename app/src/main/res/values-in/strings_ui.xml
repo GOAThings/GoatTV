@@ -397,6 +397,11 @@
     <string name="guide_color">Warna panduan</string>
     <string name="guide_color_black">Hitam</string>
     <string name="guide_color_grey">Abu-abu</string>
+    <string name="opening">Animasi pembuka</string>
+    <string name="opening_old_tv">TV lama</string>
+    <string name="opening_old_tv_silent">TV lama, tanpa suara</string>
+    <string name="opening_original">Asli</string>
+    <string name="opening_off">Mati</string>
     <string name="color_default">Bawaan</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Bayangan</string>

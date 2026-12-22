@@ -63,7 +63,14 @@ import androidx.compose.ui.input.key.type
 import cc.slokker.itv.ui.loading.GoatIntro
 import cc.slokker.itv.ui.loading.GoatLoading
 import cc.slokker.itv.ui.loading.IntroCover
+import cc.slokker.itv.data.Prefs
+import cc.slokker.itv.opening.OpeningTimeline
+import cc.slokker.itv.ui.loading.OldTvOpening
+import cc.slokker.itv.ui.loading.OpeningChoice
+import cc.slokker.itv.ui.loading.OpeningGate
+import cc.slokker.itv.ui.loading.StillOpening
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import cc.slokker.itv.ui.player.PlayerScreen
 import cc.slokker.itv.ui.settings.SettingsScreen
 import android.content.pm.PackageManager
@@ -283,7 +290,32 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         LocalChannelLogos provides channelLogos,
     ) {
     // A abertura passa uma vez por arranque (sobrevive a rodar/recriar a atividade); qualquer tecla salta-a.
-    var introDone by rememberSaveable { mutableStateOf(vm.noVideo) }
+    // Na TV há quatro à escolha (Definições → Aspeto); no telemóvel é a original.
+    val context = LocalContext.current
+    val style = remember { if (phone) Prefs.Openings.ORIGINAL else OpeningChoice.read(context) }
+    val oldTv = style == Prefs.Openings.OLD_TV || style == Prefs.Openings.OLD_TV_SILENT
+    val still = remember { !phone && oldTv && OpeningChoice.reduceMotion(context) }
+    LaunchedEffect(prefs.opening, screen) { if (!phone && screen != Screen.Starting) OpeningChoice.remember(context, prefs.opening) }
+    var introDone by rememberSaveable { mutableStateOf(vm.noVideo || style == Prefs.Openings.OFF) }
+    /** A TV antiga: tem superfície e thread suas, por isso o ecrã de baixo monta-se logo e ela não pára. */
+    val opening = remember { if (introDone || !oldTv || still) null else OpeningTimeline().also { OpeningGate.begin() } }
+    var openingGone by remember { mutableStateOf(opening == null) }
+    if (opening != null && !openingGone) {
+        val picture by OpeningGate.picture.collectAsStateWithLifecycle()
+        val pin by OpeningGate.pin.collectAsStateWithLifecycle()
+        // Lidos aqui, e não só dentro do SideEffect: é isso que o faz voltar a correr quando mudam.
+        val ready = screen == Screen.Player && picture
+        val blocked = pin
+        SideEffect {
+            opening.player = screen == Screen.Player
+            opening.ready = ready
+            opening.nothing = blocked || when (val s = screen) {
+                Screen.Welcome, Screen.Activation, Screen.Settings -> true
+                is Screen.Loading -> s.error != null
+                else -> false
+            }
+        }
+    }
     // Construir o player a meio da abertura fazia-a parar. A abertura espera no preto que o ecrã de baixo se construa
     // (ver GoatIntro); se outro ecrã chegar já com o logo a mexer-se, só se constrói quando ele ficar parado.
     /** O ecrã de baixo quando o logo começou a mexer-se (null: ainda não começou). */
@@ -317,7 +349,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         var logoutPin by remember { mutableStateOf(false) }
         val logout = { if (vm.logoutNeedsPin()) logoutPin = true else vm.logoutThisTv() }
         // Debaixo da abertura, o logo do carregamento não se desenha (é igual ao fim dela; aparece quando o logo pára).
-        val showScreen = introDone || introStill || (!screen.animatedLoading() && (introFrom == null || introFrom == screen))
+        val showScreen = introDone || opening != null || introStill || (!screen.animatedLoading() && (introFrom == null || introFrom == screen))
         // Mas constrói-se já, escondido: construí-lo só quando o logo pára custava um frame nesse momento.
         val coveredLoading = !showScreen && screen.animatedLoading()
         // O ecrã de carregamento anima sempre (a luz e a linha): o frame longo de construir o ecrã seguinte parava-o a
@@ -390,8 +422,15 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         }
         // Abertura: uma vez por arranque, por cima de tudo (o que está por baixo vai carregando). Acaba com o logo
         // parado no sítio do ecrã de carregamento, por isso, se ainda estiver a carregar, a passagem não se nota.
-        AnimatedVisibility(visible = !introDone, enter = EnterTransition.None, exit = fadeOut(tween(450))) {
-            GoatIntro(
+        if (opening != null) {
+            if (!openingGone) {
+                OldTvOpening(opening, sound = style == Prefs.Openings.OLD_TV, skipped = introDone) {
+                    introDone = true
+                    openingGone = true
+                }
+            }
+        } else AnimatedVisibility(visible = !introDone, enter = EnterTransition.None, exit = fadeOut(tween(450))) {
+            if (still) StillOpening { introDone = true } else GoatIntro(
                 onDone = { introDone = true },
                 ready = { vm.screen.value != Screen.Starting },
                 onStart = { introFrom = vm.screen.value },

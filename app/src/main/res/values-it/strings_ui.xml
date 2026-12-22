@@ -397,6 +397,11 @@
     <string name="guide_color">Colore della guida</string>
     <string name="guide_color_black">Nero</string>
     <string name="guide_color_grey">Grigio</string>
+    <string name="opening">Animazione di apertura</string>
+    <string name="opening_old_tv">Vecchia TV</string>
+    <string name="opening_old_tv_silent">Vecchia TV, senza audio</string>
+    <string name="opening_original">Originale</string>
+    <string name="opening_off">Disattivata</string>
     <string name="color_default">Predefinito</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Ombra</string>

@@ -67,11 +67,11 @@ private const val FRAME_FRACTION = 0.72f
 private const val TV_BOTTOM = 544f
 
 /** A abertura acaba aqui (em segundos): o logo fica parado, igual ao do ecrã de carregamento. */
-private const val INTRO_END = 2.2f
+internal const val INTRO_END = 2.2f
 
-private class Layer(val image: ImageBitmap, val x: Float, val y: Float)
+internal class Layer(val image: ImageBitmap, val x: Float, val y: Float)
 
-private class LogoImages(
+internal class LogoImages(
     val background: ImageBitmap,
     val goat: List<Layer>,
     val tvT: Layer,
@@ -81,7 +81,7 @@ private class LogoImages(
 )
 
 @Composable
-private fun rememberLogoImages(): LogoImages {
+internal fun rememberLogoImages(): LogoImages {
     val bg = ImageBitmap.imageResource(R.drawable.goattv_bg)
     val g = ImageBitmap.imageResource(R.drawable.goattv_g)
     val o = ImageBitmap.imageResource(R.drawable.goattv_o)
@@ -268,7 +268,7 @@ private fun DrawScope.drawAt(image: ImageBitmap, x: Float, y: Float, scale: Floa
     }
 }
 
-private fun DrawScope.drawLogo(img: LogoImages, t: Float, intro: Boolean, motion: Float = 1f) {
+internal fun DrawScope.drawLogo(img: LogoImages, t: Float, intro: Boolean, motion: Float = 1f) {
     // Fundo: o do logo, a encher o ecrã (na abertura, acende a partir do preto).
     drawRect(Color.Black)
     val bgScale = max(size.width / img.background.width, size.height / img.background.height)

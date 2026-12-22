@@ -397,6 +397,11 @@
     <string name="guide_color">Kolor przewodnika</string>
     <string name="guide_color_black">Czarny</string>
     <string name="guide_color_grey">Szary</string>
+    <string name="opening">Animacja startowa</string>
+    <string name="opening_old_tv">Stary telewizor</string>
+    <string name="opening_old_tv_silent">Stary telewizor, bez dźwięku</string>
+    <string name="opening_original">Oryginalna</string>
+    <string name="opening_off">Wyłączona</string>
     <string name="color_default">Domyślnie</string>
     <string name="panel_style">Motyw</string>
     <string name="panel_style_shadow">Cień</string>

@@ -397,6 +397,11 @@
     <string name="guide_color">गाइड का रंग</string>
     <string name="guide_color_black">काला</string>
     <string name="guide_color_grey">स्लेटी</string>
+    <string name="opening">शुरुआती एनिमेशन</string>
+    <string name="opening_old_tv">पुराना टीवी</string>
+    <string name="opening_old_tv_silent">पुराना टीवी, बिना आवाज़</string>
+    <string name="opening_original">मूल</string>
+    <string name="opening_off">बंद</string>
     <string name="color_default">डिफ़ॉल्ट</string>
     <string name="panel_style">थीम</string>
     <string name="panel_style_shadow">छाया</string>

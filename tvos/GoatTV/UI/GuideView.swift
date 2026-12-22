@@ -16,14 +16,14 @@ private let plateSpring = Animation.spring(response: 0.28, dampingFraction: 1)
 /// Linhas desenhadas fora da vista, em cima e em baixo da grelha.
 private let scrollMargin = 4
 private let rulerHeight: CGFloat = 52
-/// As cores do guia com a imagem numa janela em cima (Definições → Aspeto): lisas e opacas, como no Android.
+/// As cores do guia com a imagem numa janela em cima (Definições → Aspeto): os fundos lisos e os blocos translúcidos (a linha da hora atual vê-se por trás deles), como no Android.
 struct StageColors {
     let top, sheet, edge, cell, past, selected: Color
 
     static let black = StageColors(top: .black, sheet: Theme.hex(0x0B0B0B), edge: Theme.hex(0x1C1C1C),
-                                   cell: Theme.hex(0x1D1D1D), past: Theme.hex(0x131313), selected: Theme.hex(0x2B2B2B))
+                                   cell: .white.opacity(0.075), past: .white.opacity(0.033), selected: Theme.hex(0x2B2B2B))
     static let grey = StageColors(top: Theme.hex(0x262626), sheet: Theme.hex(0x303030), edge: Theme.hex(0x3D3D3D),
-                                  cell: Theme.hex(0x424242), past: Theme.hex(0x383838), selected: Theme.hex(0x525252))
+                                  cell: .white.opacity(0.087), past: .white.opacity(0.04), selected: Theme.hex(0x525252))
 
     /// nil = o guia clássico.
     static func of(_ prefs: Prefs) -> StageColors? {
@@ -346,11 +346,11 @@ struct GuideView: View {
                 }
             }
             .compositingGroup()
-            // Com a imagem em cima: a linha da hora atual por trás de tudo (só se vê entre as linhas; a placa branca tapa-a).
+            // Com a imagem em cima: a linha da hora atual por trás dos blocos, que a deixam ver (a placa branca tapa-a).
             .background(alignment: .topLeading) {
                 if stage != nil, inWindow {
                     ZStack(alignment: .topLeading) {
-                        Rectangle().fill(Theme.hex(0xF2777E)).frame(width: 3, height: max(0, CGFloat(min(perPage, list.count)) * rowHeight - 2)).offset(x: nowX - 1, y: rulerHeight - 8)
+                        Rectangle().fill(Theme.hex(0xF2777E)).frame(width: 3, height: max(0, CGFloat(min(perPage, list.count)) * rowHeight + 4)).offset(x: nowX - 1, y: rulerHeight - 8)
                         Circle().fill(Theme.hex(0xF2777E)).frame(width: 12, height: 12).offset(x: nowX - 6, y: rulerHeight - 14)
                     }
                 }

@@ -397,6 +397,11 @@
     <string name="guide_color">Χρώμα οδηγού</string>
     <string name="guide_color_black">Μαύρο</string>
     <string name="guide_color_grey">Γκρι</string>
+    <string name="opening">Εισαγωγή εφαρμογής</string>
+    <string name="opening_old_tv">Παλιά τηλεόραση</string>
+    <string name="opening_old_tv_silent">Παλιά τηλεόραση, χωρίς ήχο</string>
+    <string name="opening_original">Αρχική</string>
+    <string name="opening_off">Ανενεργή</string>
     <string name="color_default">Προεπιλογή</string>
     <string name="panel_style">Θέμα</string>
     <string name="panel_style_shadow">Σκιά</string>

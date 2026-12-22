@@ -369,6 +369,13 @@ fun PlayerScreen(vm: AppViewModel) {
 
     // Um canal só de som (uma rádio): o ecrã da rádio em vez da imagem preta (ver RadioView).
     val radio = rememberIsRadio(player, current, data.categoryName(current.categoryId))
+    // A abertura da app espera pela imagem do canal (numa rádio, por tocar; num erro, pelo cartão dele) ou pelo PIN.
+    LaunchedEffect(playback) {
+        snapshotFlow { playback.ready || playback.playing || playback.failure != null }.first { it }
+        cc.slokker.itv.ui.loading.OpeningGate.picture.value = true
+    }
+    val pinAsked = pinFor != null || channelPin != null
+    LaunchedEffect(pinAsked) { cc.slokker.itv.ui.loading.OpeningGate.pin.value = pinAsked }
     val sessionNow = rememberNow()
     val sessionEpg = rememberEpg(current, vm::cachedEpg, vm::epgFor)
     val programme = catchup?.title ?: sessionEpg.at(sessionNow)?.title
