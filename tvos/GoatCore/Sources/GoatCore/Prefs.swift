@@ -134,7 +134,19 @@ public struct Prefs: Equatable, Sendable {
     public var proSkip: Set<String> = []
     /// Os botões extra na coluna dos grupos (`side_buttons`), de cima para baixo (ver o SideButtons do Kotlin).
     public var sideButtons: [String] = []
-    public var outlineColor = "white"
+    /// A cor do seletor (`outline_color`): "default" é o azul Goat na barra de luz e branco no contorno.
+    public var outlineColor = "default"
+    /// O seletor das listas nos temas Vidro e Sólido (`selector_style`): "rail" (a barra de luz) ou "outline".
+    public var selectorStyle = SelectorStyle.rail
+    /// A abertura da app (`opening`): ver Opening.
+    public var opening = Opening.doors
+    /// O guia da TV (`guide_style`): "classic" (por cima do vídeo) ou "stage" (a imagem numa janela em cima).
+    public var guideStyle = GuideStyle.classic
+    /// A cor do guia com a imagem em cima (`guide_color`): "black" ou "grey".
+    public var guideColor = GuideColor.black
+    /// Ligação: o gráfico da velocidade num canto do vídeo, e o aviso quando o canal está sempre a parar (como no Android).
+    public var netGraph = false
+    public var netWarnings = true
     /// O tema dos painéis (`panel_style`): "glass" (o vidro original), "shadow" (sem painel, sobre uma sombra) ou
     /// "solid" (os painéis pretos em dois tons).
     public var panelStyle = PanelLook.glass
@@ -189,6 +201,18 @@ public struct Prefs: Equatable, Sendable {
         if panelStyle == PanelLook.glass || panelStyle == PanelLook.solid { return panelStyle }
         return whiteSelector ? PanelLook.shadowWhite : PanelLook.shadow
     }
+
+    public enum SelectorStyle { public static let rail = "rail", outline = "outline" }
+    /// As portas, por dentro do T, o logo para o canto, a original (o logo a acender) ou nenhuma.
+    public enum Opening {
+        public static let doors = "doors", through = "through", corner = "corner", original = "original", off = "off"
+        public static let all = [doors, through, corner, original, off]
+    }
+    public enum GuideStyle { public static let classic = "classic", stage = "stage" }
+    public enum GuideColor { public static let black = "black", grey = "grey" }
+
+    /// As listas usam a barra de luz (o tema Sombra tem o seu foco e nunca a usa).
+    public var usesRail: Bool { selectorStyle == SelectorStyle.rail && panelStyle != PanelLook.shadow }
 
     public enum Aspect { public static let fit = "fit", zoom = "zoom", fill = "fill" }
     public enum Buffer {
@@ -372,6 +396,12 @@ public struct Prefs: Equatable, Sendable {
         proSkip = p.proSkip
         sideButtons = p.sideButtons
         outlineColor = p.outlineColor
+        selectorStyle = p.selectorStyle
+        opening = p.opening
+        guideStyle = p.guideStyle
+        guideColor = p.guideColor
+        netGraph = p.netGraph
+        netWarnings = p.netWarnings
         panelStyle = p.panelStyle
         whiteSelector = p.whiteSelector
         panelTimeout = Int(p.panelTimeout)

@@ -817,6 +817,20 @@ class Strings(context: Context) {
     val panelStyleSolidSub get() = s(R.string.panel_style_solid_sub)
     val whiteSelector get() = s(R.string.panel_style_shadow_white)
     val whiteSelectorSub get() = s(R.string.white_selector_sub)
+    val opening get() = s(R.string.opening)
+    fun openingName(id: String) = s(
+        when (id) {
+            "through" -> R.string.opening_through
+            "corner" -> R.string.opening_corner
+            "original" -> R.string.opening_original
+            "off" -> R.string.opening_off
+            else -> R.string.opening_doors
+        },
+    )
+    val guideStyle get() = s(R.string.guide_style)
+    fun guideStyleName(id: String) = s(if (id == "stage") R.string.guide_style_stage else R.string.guide_style_classic)
+    val guideColor get() = s(R.string.guide_color)
+    fun guideColorName(id: String) = s(if (id == "grey") R.string.guide_color_grey else R.string.guide_color_black)
     val selectorStyle get() = s(R.string.selector_style)
     fun selectorStyleName(id: String) = s(if (id == "outline") R.string.selector_outline else R.string.selector_rail)
     val outlineColor get() = s(R.string.outline_color)

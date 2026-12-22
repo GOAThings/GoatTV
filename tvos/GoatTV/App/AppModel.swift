@@ -130,6 +130,11 @@ final class AppModel {
     /// O failover que está a abrir é por a fonte da principal ter um historial mau (e não por ter falhado): sem aviso.
     @ObservationIgnored var failoverQuiet = false
     var failoversFailed: [String] = []
+    /// A ligação do canal a dar (a página Ligação, o gráfico e o aviso das paragens); medida pelo PlayerScreen.
+    @ObservationIgnored let net = NetMonitor()
+    /// "A lista X não responde. A dar da Y.": na TV, a linha no topo durante 5 s (SourceNotice, como no Android).
+    var sourceNotice: String?
+    @ObservationIgnored var sourceNoticeTask: Task<Void, Never>?
     @ObservationIgnored private var secondContents: [String: PlaylistContent] = [:]
     /// A última vista de cada lista do segundo canal (ou da reserva), para não a refazer a cada pedido.
     @ObservationIgnored private var secondViews: [String: (options: ContentView.Options, content: PlaylistContent)] = [:]
@@ -313,6 +318,7 @@ final class AppModel {
         player.onPlaying = { [weak self] in
             self?.playbackError = nil
             self?.playbackStatus = nil
+            self?.playbackRetry = 0
             // Voltou a ligar mas ainda falta confirmar a imagem e o som: espera-se por [onRecovered].
             if self?.player.recoveryPending == false { self?.mainPlaying() }
         }
@@ -339,17 +345,23 @@ final class AppModel {
     /// O erro do canal a dar (explicado como no Android) e a linha de estado ("Nova tentativa (1/3) em 5 s…").
     private(set) var playbackError: ErrorInfo?
     private(set) var playbackStatus: String?
+    /// A tentativa à espera no cartão de erro (0 = não volta a tentar sozinho), para a contagem e a linha que se enche.
+    private(set) var playbackRetry = 0
 
     /// O canal não abriu: explica porquê (pergunta ao servidor Xtream se a conta está ocupada antes de o dizer).
     private func explainPlaybackFailure() {
         // Um jogo aberto no Sports Hub passa ao canal seguinte do jogo (país e língua primeiro).
         if sportsFallback() { return }
         guard let content else { return }
-        playbackError = ErrorInfo(title: strings.r("cant_open_channel").trimmingCharacters(in: CharacterSet(charactersIn: ".")))
-        playbackStatus = strings.r("analysing_error")
+        // Entre tentativas fica o cartão da anterior (não encolhe para "A ver o que se passa…" e volta a crescer).
+        if playbackError == nil {
+            playbackError = ErrorInfo(title: strings.r("cant_open_channel").trimmingCharacters(in: CharacterSet(charactersIn: ".")))
+            playbackStatus = strings.r("analysing_error")
+            playbackRetry = 0
+        }
         let playlist = current.flatMap { streamSource($0)?.content.playlist } ?? content.playlist
         let loader = self.loader
-        let retrying = player.state == .failed && player.retries > 0 && player.retries <= PlayerEngine.maxStartRetries && prefs.reconnectSeconds > 0
+        let retrying = player.state == .failed && player.willRetry && player.retries > 0 && prefs.reconnectSeconds > 0
         let retries = player.retries
         let http = player.lastHTTPStatus
         let drm = player.drmFailure
@@ -395,6 +407,7 @@ final class AppModel {
             self.playbackStatus = retrying
                 ? self.strings.r("retry_in", "\(retries)", "\(PlayerEngine.maxStartRetries)", "\(self.prefs.reconnectSeconds)")
                 : nil
+            self.playbackRetry = retrying ? retries : 0
         }
     }
 
@@ -402,6 +415,7 @@ final class AppModel {
     func retryPlayback() {
         playbackError = nil
         playbackStatus = nil
+        playbackRetry = 0
         player.retryNow()
     }
 
@@ -1029,7 +1043,7 @@ final class AppModel {
 
     /// Os botões laterais (Definições → Aspeto → Botões laterais) que esta app sabe fazer: "Ligação" e "Guardar
     /// imagem" só existem no Android (escolhidos lá, aqui não aparecem na coluna).
-    static let sideButtonsAndroidOnly: Set<String> = ["connection", "save_picture"]
+    static let sideButtonsAndroidOnly: Set<String> = ["save_picture"]
     static let sideButtonsMax = 4
 
     var sideButtons: [String] { prefs.sideButtons.filter { !Self.sideButtonsAndroidOnly.contains($0) } }
@@ -1655,6 +1669,7 @@ final class AppModel {
         remoteStopped = false
         playbackError = nil
         playbackStatus = nil
+        playbackRetry = 0
         if let current, current.key != channel.key, remember, Date().timeIntervalSince(playingSince) >= Self.watchedSeconds {
             previous = current
         }

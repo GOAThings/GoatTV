@@ -108,6 +108,71 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
     }
 
+    /// As aberturas até ao canal, 4 vezes mais devagar para as capturas as apanharem a meio.
+    func testOpening() {
+        for style in ["doors", "through", "corner", "original", "off"] {
+            let args = app.launchArguments
+            app.launchArguments = args + ["-openingStyle", style, "-openingSlow", style == "original" ? "1" : "4"]
+            app.launch()
+            for _ in 0..<(style == "off" ? 3 : style == "corner" ? 34 : 24) { shot("opening-" + style); pause(0.2) }
+            XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+            app.terminate()
+            app.launchArguments = args
+        }
+    }
+
+    /// A que entra pelo T, com mais tempo: o canal de demonstração às vezes tarda a arrancar.
+    func testOpeningThrough() {
+        app.launchArguments += ["-openingStyle", "through", "-openingSlow", "4"]
+        app.launch()
+        for _ in 0..<70 { shot("opening-through"); pause(0.2) }
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
+    /// O guia com a imagem em cima (Definições → Aspeto): o clássico, o preto e o cinzento.
+    func testGuideLook() {
+        app.launch()
+        pause(20)
+        guide(open: true); shot("guide-classic")
+        guide(open: false)
+        pickAppearance("guide_style", downs: 1)
+        guide(open: true); shot("guide-black")
+        press(.down, wait: 1); press(.right, wait: 1.5); shot("guide-black-moved")
+        for _ in 0..<2 { press(.up, wait: 0.8) }
+        shot("guide-black-groups")
+        guide(open: false)
+        pickAppearance("guide_color", downs: 1)
+        guide(open: true); shot("guide-grey")
+        guide(open: false); shot("guide-closed")
+        // A barra de botões: o botão com foco não fica por baixo do esbatido da ponta.
+        pause(8); press(.select, wait: 2)
+        for _ in 0..<7 { press(.right, wait: 0.5) }
+        shot("hud-scrolled")
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
+    /// Voltar até o guia estar aberto (ou fechado): a informação do canal à vista gasta um Voltar.
+    private func guide(open: Bool) {
+        let guide = app.buttons["tvguide"]
+        for _ in 0..<4 where guide.exists != open { press(.menu, wait: 3) }
+        XCTAssertEqual(guide.exists, open, "guia")
+    }
+
+    private func pickAppearance(_ key: String, downs: Int) {
+        pause(8)
+        press(.left, wait: 2)
+        press(.left, wait: 2)
+        guard focusGear() else { return shot("no-gear") }
+        press(.select, wait: 2)
+        open("appearance"); open(key)
+        for _ in 0..<3 { press(.up, wait: 0.4) }
+        for _ in 0..<downs { press(.down, wait: 0.4) }
+        press(.select, wait: 2); shot("appearance-\(key)")
+        for _ in 0..<5 where app.buttons["guide_style"].exists || app.buttons["appearance"].exists || app.buttons["channel:lumen"].exists || app.buttons["group:Movies"].exists { press(.menu, wait: 1.2) }
+        // A informação do canal tem de sair: com ela à vista, Voltar só a esconde.
+        pause(8)
+    }
+
     /// Pausar o direto com um canal .ts ao vivo (UITests/Live/live-ts.py): Play/Pausa pausa, ← recua 10 s, OK pausa e
     /// continua, Voltar volta ao direto. Só no workflow timeshift-sim (TIMESHIFT_TEST=1), que serve esse canal.
     func testTimeshift() throws {

@@ -30,10 +30,12 @@ import com.google.gson.GsonBuilder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
@@ -207,6 +209,9 @@ class AppContainer(context: Context) {
     } finally {
         // As ligações que ficavam abertas à espera (keep-alive) contam no limite de ligações de muitos fornecedores:
         // com várias listas do mesmo servidor (Modo TV Pro), o canal era cortado ao fim de um segundo.
-        iptvHttp.connectionPool.evictAll()
+        // Fora da thread principal: fechar uma ligação https ainda escreve na rede (o aviso de fecho do TLS), e na thread
+        // principal o Android não deixa; o erro trocava a lista já lida por "erro inesperado". NonCancellable: fecha mesmo
+        // se o pedido foi cancelado.
+        withContext(NonCancellable + Dispatchers.IO) { iptvHttp.connectionPool.evictAll() }
     }
 }

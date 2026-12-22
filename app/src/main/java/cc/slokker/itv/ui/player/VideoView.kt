@@ -150,6 +150,16 @@ class VideoView(context: Context, overlay: Boolean = false, rounded: Boolean = f
         frame.resizeMode = mode
     }
 
+    /** O que o vídeo mostra agora e onde está na janela; null se não se pode copiar (protegido, sem imagem…). */
+    suspend fun photo(): Pair<Bitmap, android.graphics.Rect>? {
+        val view: View = textureView ?: surfaceView ?: return null
+        if (view.width == 0 || view.height == 0) return null
+        val at = IntArray(2).also { view.getLocationInWindow(it) }
+        val place = android.graphics.Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
+        val shrink = minOf(1f, 1920f / view.width)
+        return capture((view.width * shrink).toInt(), (view.height * shrink).toInt())?.let { it to place }
+    }
+
     /**
      * Copia o frame atual reduzido a [width]×[height] (para [into], se for dado, evitando alocações);
      * null se não houver imagem ou se demorar demasiado.

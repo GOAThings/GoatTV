@@ -202,10 +202,16 @@ data class Prefs(
     val outlineColor: String = OutlineColors.DEFAULT,
     /** The focus selector in the Glass and Solid lists: the light rail (default) or the old outline; see [SelectorStyles]. */
     val selectorStyle: String = SelectorStyles.RAIL,
+    /** O guia da TV: a grelha por cima do vídeo ([GuideStyles.CLASSIC], o de sempre) ou com a imagem numa janela em cima. */
+    val guideStyle: String = GuideStyles.CLASSIC,
+    /** A cor do guia com a imagem em cima; ver [GuideColors]. */
+    val guideColor: String = GuideColors.BLACK,
     /** O tema dos painéis da TV (Definições → Aspeto → Tema): Vidro (o original), Sombra ou Sólido; ver [PanelStyles]. */
     val panelStyle: String = PanelStyles.GLASS,
     /** No tema Sombra, a linha com foco fica branca com o texto escuro (em vez do fundo claro translúcido). */
     val whiteSelector: Boolean = false,
+    /** A abertura da app na TV; ver [Openings]. */
+    val opening: String = Openings.DOORS,
     val panelTimeout: Int = 15,
     val sort: String = Sort.NUMBER,
     /** Escala de toda a interface, em % (100 = normal). */
@@ -364,8 +370,11 @@ data class Prefs(
         const val BACKUP_MODE = "backup_mode"
         const val OUTLINE_COLOR = "outline_color"
         const val SELECTOR_STYLE = "selector_style"
+        const val GUIDE_STYLE = "guide_style"
+        const val GUIDE_COLOR = "guide_color"
         const val PANEL_STYLE = "panel_style"
         const val WHITE_SELECTOR = "white_selector"
+        const val OPENING = "opening"
         const val PANEL_TIMEOUT = "panel_timeout"
         const val SORT = "sort"
         const val PANEL_WIDTH = "panel_width"
@@ -492,6 +501,28 @@ data class Prefs(
         const val RAIL = "rail"
         const val OUTLINE = "outline"
         val IDS = listOf(RAIL, OUTLINE)
+    }
+
+    /** As portas, por dentro do T, o logo para o canto, a original (o logo a acender) ou nenhuma. */
+    object Openings {
+        const val DOORS = "doors"
+        const val THROUGH = "through"
+        const val CORNER = "corner"
+        const val ORIGINAL = "original"
+        const val OFF = "off"
+        val IDS = listOf(DOORS, THROUGH, CORNER, ORIGINAL, OFF)
+    }
+
+    object GuideStyles {
+        const val CLASSIC = "classic"
+        const val STAGE = "stage"
+        val IDS = listOf(CLASSIC, STAGE)
+    }
+
+    object GuideColors {
+        const val BLACK = "black"
+        const val GREY = "grey"
+        val IDS = listOf(BLACK, GREY)
     }
 
     /**
@@ -769,6 +800,8 @@ data class Prefs(
                 channelLogos = stringMap(s, Key.CHANNEL_LOGOS),
                 outlineColor = str(Key.OUTLINE_COLOR, d.outlineColor, OutlineColors.IDS),
                 selectorStyle = str(Key.SELECTOR_STYLE, d.selectorStyle, SelectorStyles.IDS),
+                guideStyle = str(Key.GUIDE_STYLE, d.guideStyle, GuideStyles.IDS),
+                guideColor = str(Key.GUIDE_COLOR, d.guideColor, GuideColors.IDS),
                 panelStyle = str(Key.PANEL_STYLE, d.panelStyle, PanelStyles.IDS),
                 whiteSelector = bool(Key.WHITE_SELECTOR, d.whiteSelector),
                 extraEpg = stringMap(s, Key.EXTRA_EPG).filterValues { it.startsWith("http://") || it.startsWith("https://") },
@@ -779,6 +812,7 @@ data class Prefs(
                 backupPlaylist = stringMap(s, Key.BACKUP_PLAYLIST).filter { (k, v) -> v.isNotEmpty() && v != k },
                 backupChannels = failoverMap(s, Key.BACKUP_CHANNELS),
                 backupMode = stringMap(s, Key.BACKUP_MODE).filterValues { it == ChannelMatch.MODE_MANUAL },
+                opening = str(Key.OPENING, d.opening, Openings.IDS),
                 panelTimeout = int(Key.PANEL_TIMEOUT, d.panelTimeout).coerceIn(0, 300),
                 sort = str(Key.SORT, d.sort, Sort.ALL),
                 panelWidth = int(Key.PANEL_WIDTH, d.panelWidth).coerceIn(260, 520),

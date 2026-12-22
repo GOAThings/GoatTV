@@ -1,5 +1,7 @@
 package cc.slokker.itv.ui.player
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import cc.slokker.itv.ui.theme.ItvShapes
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.core.LinearEasing
@@ -157,19 +159,25 @@ internal fun NowPlayingBar(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // Se as etiquetas não couberem ao lado das horas (o "A seguir" fica com o resto), passam juntas para a linha de baixo.
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
                     if (current != null) {
                         // A barra larga por baixo já mostra o progresso: aqui só as horas.
-                        ProgrammeTimes(current, now, Modifier.padding(end = 14.dp), bar = false)
+                        ProgrammeTimes(current, now, Modifier.padding(end = 8.dp), bar = false)
                     } else if (epg.isEmpty()) {
-                        Text(s.noGuide, color = ItvColors.TextDim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(end = 14.dp))
+                        Text(s.noGuide, color = ItvColors.TextDim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(end = 8.dp))
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { badges.forEach { QualityBadge(it) } }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { badges.forEach { QualityBadge(it) } }
                 }
             }
             if (next != null) {
                 Spacer(Modifier.width(24.dp))
-                Column(Modifier.widthIn(max = 300.dp), horizontalAlignment = Alignment.End) {
+                Column(Modifier.widthIn(max = 260.dp), horizontalAlignment = Alignment.End) {
                     Text(s.next(formatTime(next.startMs)), color = ItvColors.TextDim, style = MaterialTheme.typography.labelSmall)
                     Text(next.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -374,6 +382,8 @@ private val LogoGlow = Color.White.copy(alpha = 0.55f)
 private fun QualityBadge(text: String) {
     Text(
         text,
+        maxLines = 1,
+        softWrap = false,
         style = MaterialTheme.typography.labelMedium,
         color = ItvColors.Text.copy(alpha = 0.85f),
         modifier = Modifier

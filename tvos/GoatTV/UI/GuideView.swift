@@ -8,7 +8,7 @@ enum GuideLayout {
 }
 
 private let channelColumn: CGFloat = 420
-private let rowHeight: CGFloat = 84
+private let classicRowHeight: CGFloat = 84
 /// A informação do programa escolhido, entre os grupos e a grelha.
 private let heroHeight: CGFloat = 250
 private let cellRadius: CGFloat = 14
@@ -16,6 +16,77 @@ private let plateSpring = Animation.spring(response: 0.28, dampingFraction: 1)
 /// Linhas desenhadas fora da vista, em cima e em baixo da grelha.
 private let scrollMargin = 4
 private let rulerHeight: CGFloat = 52
+/// As cores do guia com a imagem numa janela em cima (Definições → Aspeto): os fundos lisos e os blocos translúcidos (a linha da hora atual vê-se por trás deles), como no Android.
+struct StageColors {
+    let top, sheet, edge, cell, past, selected: Color
+
+    static let black = StageColors(top: .black, sheet: Theme.hex(0x0B0B0B), edge: Theme.hex(0x1C1C1C),
+                                   cell: .white.opacity(0.075), past: .white.opacity(0.033), selected: Theme.hex(0x2B2B2B))
+    static let grey = StageColors(top: Theme.hex(0x262626), sheet: Theme.hex(0x303030), edge: Theme.hex(0x3D3D3D),
+                                  cell: .white.opacity(0.087), past: .white.opacity(0.04), selected: Theme.hex(0x525252))
+
+    /// nil = o guia clássico.
+    static func of(_ prefs: Prefs) -> StageColors? {
+        guard prefs.guideStyle == Prefs.GuideStyle.stage else { return nil }
+        return prefs.guideColor == Prefs.GuideColor.grey ? grey : black
+    }
+}
+
+/// Onde fica o vídeo com este guia aberto, e onde começa o painel da grelha.
+enum StageLayout {
+    static let video = CGRect(x: 1140, y: 40, width: 720, height: 405)
+    static let corner: CGFloat = 24
+    static let scale: CGFloat = 720 / 1920
+    static let sheetTop: CGFloat = 470
+}
+
+/// O vídeo entre o ecrã inteiro e a janela do guia, só por transformação (a vista do player não muda de tamanho, e o
+/// vídeo continua a dar sem falhas durante a animação).
+struct StageFit: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(on ? StageLayout.scale : 1, anchor: .topLeading)
+            .offset(x: on ? StageLayout.video.minX : 0, y: on ? StageLayout.video.minY : 0)
+    }
+}
+
+/// Uma faixa do ecrã menos o vídeo, que está entre o ecrã inteiro (0) e a janela do guia (1).
+private struct StageHole: Shape {
+    var progress: CGFloat
+    let band: CGRect
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let s = 1 + (StageLayout.scale - 1) * progress
+        let hole = CGRect(x: StageLayout.video.minX * progress, y: StageLayout.video.minY * progress, width: 1920 * s, height: 1080 * s)
+        let r = StageLayout.corner * progress
+        return Path(band).subtracting(Path(roundedRect: hole, cornerSize: CGSize(width: r, height: r), style: .continuous))
+    }
+}
+
+/// O fundo do guia com a imagem em cima, com o buraco por onde se vê o vídeo.
+struct StageBackdrop: View {
+    let colors: StageColors
+    let open: Bool
+
+    var body: some View {
+        let p: CGFloat = open ? 1 : 0
+        let top = StageLayout.sheetTop
+        ZStack(alignment: .topLeading) {
+            StageHole(progress: p, band: CGRect(x: 0, y: 0, width: 1920, height: top)).fill(colors.top)
+            StageHole(progress: p, band: CGRect(x: 0, y: top, width: 1920, height: 1080 - top)).fill(colors.sheet)
+            StageHole(progress: p, band: CGRect(x: 0, y: top, width: 1920, height: 2)).fill(colors.edge)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+}
+
 private let halfHour: Int64 = 30 * 60_000
 /// Largura visível da grelha: 2 horas.
 private let windowMs: Int64 = 4 * halfHour
@@ -36,6 +107,8 @@ struct GuideView: View {
     @Environment(AppModel.self) private var model
 
     let playing: Channel
+    /// Com a imagem numa janela em cima: as cores; nil = o guia clássico.
+    let stage: StageColors?
     let onPlay: (Channel, String) -> Void
     let onCatchup: (Channel, EpgEntry) -> Void
     let onClose: () -> Void
@@ -51,19 +124,21 @@ struct GuideView: View {
     @FocusState private var focused: Bool
     private let opened: Int64
 
-    init(playing: Channel, startGroup: String, onPlay: @escaping (Channel, String) -> Void,
+    init(playing: Channel, stage: StageColors? = nil, startGroup: String, onPlay: @escaping (Channel, String) -> Void,
          onCatchup: @escaping (Channel, EpgEntry) -> Void, onClose: @escaping () -> Void) {
         self.playing = playing
+        self.stage = stage
         self.onPlay = onPlay
         self.onCatchup = onCatchup
         self.onClose = onClose
         let t = nowMs()
         opened = t
         _group = State(initialValue: startGroup)
-        _windowStart = State(initialValue: GuideView.floorHalfHour(t))
+        _windowStart = State(initialValue: GuideView.floorHalfHour(t) - (stage != nil ? halfHour : 0))
         _focusTime = State(initialValue: t)
     }
 
+    private var rowHeight: CGFloat { stage != nil ? 76 : classicRowHeight }
     private var groups: [ChannelGroup] { model.guideGroups }
     private var channels: [Channel] { model.channels(in: group) }
     // Até onde o guia guarda programas (Definições → Guia).
@@ -77,116 +152,14 @@ struct GuideView: View {
         let selected = current.map { slotAt(model.programmes(for: $0), focusTime) }
 
         Button(action: select) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    groupTabs
-                    Spacer(minLength: 24)
-                    refreshPill
-                    Spacer().frame(width: 20)
-                    Text(hhmm(Date(timeIntervalSince1970: Double(now) / 1000)))
-                        .font(.goat(size: 30, weight: .bold).monospacedDigit())
-                        .hudShadow()
-                }
-                Group {
-                    if let current, let selected {
-                        hero(current, selected)
-                    } else {
-                        Text(model.strings.t("No channels in this group", "Não há canais neste grupo"))
-                            .font(Fonts.rowTitle).foregroundStyle(Theme.textDim)
-                    }
-                }
-                .padding(.leading, 40)
-                .padding(.bottom, 20)
-                .frame(maxWidth: .infinity, minHeight: heroHeight, maxHeight: heroHeight, alignment: .bottomLeading)
-
-                GeometryReader { geo in
-                    let timelineWidth = geo.size.width - channelColumn
-                    let perPage = max(1, Int((geo.size.height - rulerHeight) / rowHeight))
-                    // Como nas barras laterais: a linha escolhida fica parada (na 3.ª posição) e a lista desliza por baixo.
-                    let top = max(0, min(row - 2, list.count - perPage))
-                    // Linhas a mais em cima e em baixo, para as que entram já estarem lá enquanto a lista desliza.
-                    let first = max(0, top - scrollMargin)
-                    let rendered = list.isEmpty ? [] : Array(list[first..<min(list.count, top + perPage + scrollMargin)])
-                    let inWindow = now >= windowStart && now < windowStart + windowMs
-                    let nowX = channelColumn + CGFloat(now - windowStart) / CGFloat(windowMs) * timelineWidth
-                    ZStack(alignment: .topLeading) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            ruler(timelineWidth)
-                            ZStack(alignment: .topLeading) {
-                                ForEach(Array(rendered.enumerated()), id: \.element.uid) { offset, ch in
-                                    GuideRow(
-                                        channel: ch,
-                                        entries: model.programmes(for: ch),
-                                        selected: (first + offset == row && !onHeader) ? selected : nil,
-                                        isPlaying: ch.key == playing.key,
-                                        windowStart: windowStart,
-                                        timelineWidth: timelineWidth,
-                                        now: now
-                                    )
-                                    .offset(y: CGFloat(first + offset) * rowHeight)
-                                }
-                            }
-                            .offset(y: -CGFloat(top) * rowHeight)
-                            .animation(plateSpring, value: top)
-                            .frame(width: geo.size.width, height: max(0, geo.size.height - rulerHeight), alignment: .topLeading)
-                            .clipped()
-                        }
-                        // A linha da hora atual (a etiqueta com a hora fica na régua).
-                        if inWindow {
-                            Rectangle()
-                                .fill(Theme.hex(0xF2777E).opacity(0.9))
-                                .frame(width: 3, height: geo.size.height - rulerHeight)
-                                .offset(x: nowX - 1, y: rulerHeight)
-                            Text(hhmm(Date(timeIntervalSince1970: Double(now) / 1000)))
-                                .font(.goat(size: 20, weight: .bold).monospacedDigit())
-                                .foregroundStyle(Theme.hex(0x0B0B0B))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 3)
-                                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.hex(0xF2777E)))
-                                .fixedSize()
-                                .frame(width: 160)
-                                .offset(x: nowX - 80, y: 8)
-                        }
-                        // A placa branca do programa escolhido desliza de bloco em bloco (em "diferença": o texto por
-                        // baixo fica escuro).
-                        if let selected, !onHeader, row >= top, row < top + perPage {
-                            let perMs = timelineWidth / CGFloat(windowMs)
-                            let start = max(selected.start, windowStart)
-                            let end = min(selected.end, windowStart + windowMs)
-                            let rect = CGRect(x: channelColumn + CGFloat(start - windowStart) * perMs,
-                                              y: rulerHeight + CGFloat(row - top) * rowHeight + 4,
-                                              width: max(0, CGFloat(end - start) * perMs - 6), height: rowHeight - 8)
-                            RoundedRectangle(cornerRadius: cellRadius, style: .continuous)
-                                .fill(Color.white)
-                                .frame(width: rect.width, height: rect.height)
-                                .offset(x: rect.minX, y: rect.minY)
-                                .blendMode(.difference)
-                                .animation(plateSpring, value: rect)
-                        }
-                    }
-                    .compositingGroup()
-                }
+            if stage != nil {
+                stageBody(list, current, selected)
+            } else {
+                classicBody(list, current, selected)
             }
-            .padding(.horizontal, GuideLayout.marginSide)
-            .padding(.vertical, GuideLayout.marginTop)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(alignment: .topLeading) {
-                // O lado do logótipo e do programa, escurecido como o canto do zapping (o vídeo aí é claro).
-                EllipticalGradient(stops: [.init(color: .black.opacity(0.6), location: 0), .init(color: .black.opacity(0.35), location: 0.45),
-                                           .init(color: .black.opacity(0.1), location: 0.75), .init(color: .clear, location: 1)],
-                                   center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
-                    .frame(width: 2100, height: 720)
-                    .offset(x: -1050, y: GuideLayout.marginTop + 60 + heroHeight / 2 - 360)
-            }
-            .background(
-                // O vídeo vê-se em cima (por trás dos grupos e do programa) e quase nada por trás da grelha.
-                LinearGradient(stops: [.init(color: .black.opacity(0.55), location: 0), .init(color: .black.opacity(0.15), location: 0.12),
-                                       .init(color: .black.opacity(0.3), location: 0.24), .init(color: .black.opacity(0.8), location: 0.38),
-                                       .init(color: .black.opacity(0.9), location: 0.52), .init(color: .black.opacity(0.95), location: 1)],
-                               startPoint: .top, endPoint: .bottom)
-            )
         }
         .buttonStyle(InvisibleButtonStyle())
+        .accessibilityIdentifier("tvguide")
         .focused($focused)
         // Manter OK num programa que ainda não acabou: gravar, gravar a série ou desmarcar (a tecla Menu do Android;
         // o Siri Remote não a tem).
@@ -209,7 +182,7 @@ struct GuideView: View {
         .onExitCommand(perform: onClose)
         .onPlayPauseCommand {
             let t = nowMs()
-            windowStart = GuideView.floorHalfHour(t)
+            windowStart = GuideView.floorHalfHour(t) - (stage != nil ? halfHour : 0)
             focusTime = t
         }
         .ignoresSafeArea()
@@ -224,6 +197,198 @@ struct GuideView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
                 now = nowMs()
+            }
+        }
+    }
+
+    // MARK: O guia clássico e o com a imagem em cima
+
+    private func classicBody(_ list: [Channel], _ current: Channel?, _ selected: GuideSlot?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            tabsRow
+            Group {
+                if let current, let selected {
+                    hero(current, selected)
+                } else {
+                    Text(model.strings.t("No channels in this group", "Não há canais neste grupo"))
+                        .font(Fonts.rowTitle).foregroundStyle(Theme.textDim)
+                }
+            }
+            .padding(.leading, 40)
+            .padding(.bottom, 20)
+            .frame(maxWidth: .infinity, minHeight: heroHeight, maxHeight: heroHeight, alignment: .bottomLeading)
+            grid(list, selected)
+        }
+        .padding(.horizontal, GuideLayout.marginSide)
+        .padding(.vertical, GuideLayout.marginTop)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(alignment: .topLeading) {
+            // O lado do logótipo e do programa, escurecido como o canto do zapping (o vídeo aí é claro).
+            EllipticalGradient(stops: [.init(color: .black.opacity(0.6), location: 0), .init(color: .black.opacity(0.35), location: 0.45),
+                                       .init(color: .black.opacity(0.1), location: 0.75), .init(color: .clear, location: 1)],
+                               center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
+                .frame(width: 2100, height: 720)
+                .offset(x: -1050, y: GuideLayout.marginTop + 60 + heroHeight / 2 - 360)
+        }
+        .background(
+            // O vídeo vê-se em cima (por trás dos grupos e do programa) e quase nada por trás da grelha.
+            LinearGradient(stops: [.init(color: .black.opacity(0.55), location: 0), .init(color: .black.opacity(0.15), location: 0.12),
+                                   .init(color: .black.opacity(0.3), location: 0.24), .init(color: .black.opacity(0.8), location: 0.38),
+                                   .init(color: .black.opacity(0.9), location: 0.52), .init(color: .black.opacity(0.95), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+        )
+    }
+
+    private func stageBody(_ list: [Channel], _ current: Channel?, _ selected: GuideSlot?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Group {
+                if let current, let selected {
+                    stageHero(current, selected)
+                } else {
+                    Text(model.strings.t("No channels in this group", "Não há canais neste grupo"))
+                        .font(Fonts.rowTitle).foregroundStyle(Theme.textDim)
+                }
+            }
+            .padding(.leading, 72)
+            .padding(.trailing, 56)
+            .padding(.top, 44)
+            .padding(.bottom, 28)
+            .frame(width: StageLayout.video.minX, height: StageLayout.sheetTop, alignment: .topLeading)
+            tabsRow
+                .padding(.leading, 56)
+                .padding(.trailing, 72)
+                .padding(.top, 20)
+            grid(list, selected)
+                .padding(.horizontal, 56)
+                .padding(.bottom, 16)
+        }
+        .frame(width: 1920, height: 1080, alignment: .topLeading)
+    }
+
+    private var tabsRow: some View {
+        HStack {
+            groupTabs
+            Spacer(minLength: 24)
+            refreshPill
+            Spacer().frame(width: 20)
+            Text(hhmm(Date(timeIntervalSince1970: Double(now) / 1000)))
+                .font(.goat(size: 30, weight: .bold).monospacedDigit())
+                .hudShadow()
+        }
+    }
+
+    private func grid(_ list: [Channel], _ selected: GuideSlot?) -> some View {
+        GeometryReader { geo in
+            let timelineWidth = geo.size.width - channelColumn
+            let perPage = max(1, Int((geo.size.height - rulerHeight) / rowHeight))
+            // Como nas barras laterais: a linha escolhida fica parada (na 3.ª posição) e a lista desliza por baixo.
+            let top = max(0, min(row - 2, list.count - perPage))
+            // Linhas a mais em cima e em baixo, para as que entram já estarem lá enquanto a lista desliza.
+            let first = max(0, top - scrollMargin)
+            let rendered = list.isEmpty ? [] : Array(list[first..<min(list.count, top + perPage + scrollMargin)])
+            let inWindow = now >= windowStart && now < windowStart + windowMs
+            let nowX = channelColumn + CGFloat(now - windowStart) / CGFloat(windowMs) * timelineWidth
+            ZStack(alignment: .topLeading) {
+                VStack(alignment: .leading, spacing: 0) {
+                    ruler(timelineWidth)
+                    ZStack(alignment: .topLeading) {
+                        ForEach(Array(rendered.enumerated()), id: \.element.uid) { offset, ch in
+                            GuideRow(
+                                channel: ch,
+                                stage: stage,
+                                rowHeight: rowHeight,
+                                entries: model.programmes(for: ch),
+                                selected: (first + offset == row && !onHeader) ? selected : nil,
+                                isPlaying: ch.key == playing.key,
+                                windowStart: windowStart,
+                                timelineWidth: timelineWidth,
+                                now: now
+                            )
+                            .offset(y: CGFloat(first + offset) * rowHeight)
+                        }
+                    }
+                    .offset(y: -CGFloat(top) * rowHeight)
+                    .animation(plateSpring, value: top)
+                    .frame(width: geo.size.width, height: stage != nil ? CGFloat(perPage) * rowHeight : max(0, geo.size.height - rulerHeight), alignment: .topLeading)
+                    .clipped()
+                }
+                // A linha da hora atual (a etiqueta com a hora fica na régua).
+                if stage == nil, inWindow {
+                    Rectangle()
+                        .fill(Theme.hex(0xF2777E).opacity(0.9))
+                        .frame(width: 3, height: geo.size.height - rulerHeight)
+                        .offset(x: nowX - 1, y: rulerHeight)
+                    Text(hhmm(Date(timeIntervalSince1970: Double(now) / 1000)))
+                        .font(.goat(size: 20, weight: .bold).monospacedDigit())
+                        .foregroundStyle(Theme.hex(0x0B0B0B))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 3)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.hex(0xF2777E)))
+                        .fixedSize()
+                        .frame(width: 160)
+                        .offset(x: nowX - 80, y: 8)
+                }
+                // A placa branca do programa escolhido desliza de bloco em bloco (em "diferença": o texto por
+                // baixo fica escuro).
+                if let selected, !onHeader, row >= top, row < top + perPage {
+                    let perMs = timelineWidth / CGFloat(windowMs)
+                    let start = max(selected.start, windowStart)
+                    let end = min(selected.end, windowStart + windowMs)
+                    let rect = CGRect(x: channelColumn + CGFloat(start - windowStart) * perMs,
+                                      y: rulerHeight + CGFloat(row - top) * rowHeight + 4,
+                                      width: max(0, CGFloat(end - start) * perMs - 6), height: rowHeight - 8)
+                    RoundedRectangle(cornerRadius: cellRadius, style: .continuous)
+                        .fill(Color.white)
+                        .frame(width: rect.width, height: rect.height)
+                        .offset(x: rect.minX, y: rect.minY)
+                        .blendMode(.difference)
+                        .animation(plateSpring, value: rect)
+                }
+            }
+            .compositingGroup()
+            // Com a imagem em cima: a linha da hora atual por trás dos blocos, que a deixam ver (a placa branca tapa-a).
+            .background(alignment: .topLeading) {
+                if stage != nil, inWindow {
+                    ZStack(alignment: .topLeading) {
+                        Rectangle().fill(Theme.hex(0xF2777E)).frame(width: 3, height: max(0, CGFloat(min(perPage, list.count)) * rowHeight + 4)).offset(x: nowX - 1, y: rulerHeight - 8)
+                        Circle().fill(Theme.hex(0xF2777E)).frame(width: 12, height: 12).offset(x: nowX - 6, y: rulerHeight - 14)
+                    }
+                }
+            }
+        }
+    }
+
+    /// O programa escolhido, à esquerda da janela do vídeo.
+    private func stageHero(_ ch: Channel, _ slot: GuideSlot) -> some View {
+        let s = model.strings
+        let e = slot.entry
+        let live = e == nil || e!.isOn(at: now)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 24) {
+                if model.prefs.showLogos {
+                    ChannelLogo(url: model.logo(for: ch), name: ch.name, size: CGSize(width: 104, height: 64), shadow: true)
+                }
+                ChannelLine(channel: ch, size: 26)
+            }
+            Text(e?.title ?? s.noGuideInfo).font(.goat(size: 60, weight: .bold)).lineLimit(1).padding(.top, 14)
+            if let e {
+                let length = live ? s.r("minutes_left", "\(max(0, (e.endMs - now + 59_999) / 60_000))")
+                    : s.t("%@ min", "%@ min", "\((e.endMs - e.startMs) / 60_000)")
+                let day = live ? "" : GuideView.dayLabel(s, e.startMs) + " "
+                let line = (e.info?.line).map { "  ·  " + $0 } ?? ""
+                Text(day + "\(hhmm(e.start)) — \(hhmm(e.end))  ·  " + length + line)
+                    .font(.goat(size: 26, weight: .medium).monospacedDigit())
+                    .foregroundStyle(Theme.textDim)
+                    .lineLimit(1)
+                    .padding(.top, 6)
+            }
+            if let summary = e?.info?.summary {
+                Text(summary).font(.goat(size: 25)).lineLimit(3).padding(.top, 12)
+            }
+            Spacer(minLength: 0)
+            ViewThatFits(in: .horizontal) {
+                hints(ch, e, live: live, backToNow: true)
+                hints(ch, e, live: live, backToNow: false)
             }
         }
     }
@@ -475,7 +640,7 @@ struct GuideView: View {
                 ForEach(0..<4, id: \.self) { i in
                     let x = timelineWidth / 4 * CGFloat(i) + 12
                     let nowX = CGFloat(now - windowStart) / CGFloat(windowMs) * timelineWidth
-                    let hidden = now >= windowStart && now < windowStart + windowMs && abs(x + 36 - nowX) < 120
+                    let hidden = stage == nil && now >= windowStart && now < windowStart + windowMs && abs(x + 36 - nowX) < 120
                     // A hora que fica por baixo da etiqueta vermelha não se mostra.
                     Text(hhmm(Date(timeIntervalSince1970: Double(windowStart + Int64(i) * halfHour) / 1000)))
                         .font(.goat(size: 25, weight: .medium))
@@ -518,6 +683,8 @@ struct GuideView: View {
 private struct GuideRow: View {
     @Environment(AppModel.self) private var model
     let channel: Channel
+    let stage: StageColors?
+    let rowHeight: CGFloat
     let entries: [EpgEntry]
     let selected: GuideSlot?
     let isPlaying: Bool
@@ -560,7 +727,7 @@ private struct GuideRow: View {
             }
             .padding(.horizontal, 16)
             .frame(width: channelColumn - 12, height: rowHeight - 8)
-            .background(RoundedRectangle(cornerRadius: cellRadius, style: .continuous).fill(Color.white.opacity(selected != nil ? 0.08 : 0)))
+            .background(RoundedRectangle(cornerRadius: cellRadius, style: .continuous).fill(selected != nil ? (stage?.selected ?? Color.white.opacity(0.08)) : Color.clear))
             .padding(.trailing, 12)
 
             ZStack(alignment: .topLeading) {
@@ -579,7 +746,15 @@ private struct GuideRow: View {
         let noInfo = model.strings.noGuideInfo
         var list: [Cell] = []
         let visible = entries.filter { $0.endMs > windowStart && $0.startMs < windowEnd }
-        if visible.isEmpty, selected?.entry == nil {
+        if visible.isEmpty, let sel = selected, sel.entry == nil {
+            // À volta do bloco escolhido (por baixo dele, a placa branca saía cinzenta).
+            if sel.start > windowStart {
+                list.append(Cell(id: "before", title: noInfo, startLabel: nil, start: windowStart, end: min(sel.start, windowEnd), past: false, live: false, selected: false, icon: nil))
+            }
+            if sel.end < windowEnd {
+                list.append(Cell(id: "after", title: noInfo, startLabel: nil, start: max(sel.end, windowStart), end: windowEnd, past: false, live: false, selected: false, icon: nil))
+            }
+        } else if visible.isEmpty, selected?.entry == nil {
             list.append(Cell(id: "empty", title: noInfo, startLabel: nil, start: windowStart, end: windowEnd, past: false, live: false, selected: false, icon: nil))
         }
         for e in visible {
@@ -628,7 +803,7 @@ private struct GuideRow: View {
                         .foregroundStyle(ink)
                         .lineLimit(1)
                     // No que está a dar a barra já diz onde vai: a hora de início sairia por cima dela.
-                    if let start = c.startLabel, !c.live, width > 180 {
+                    if stage == nil, let start = c.startLabel, !c.live, width > 180 {
                         Text(hhmm(Date(timeIntervalSince1970: Double(start) / 1000)))
                             .font(.goat(size: 20))
                             .foregroundStyle(Theme.textFaint.opacity(c.past && !c.selected ? 0.6 : 1))
@@ -640,11 +815,11 @@ private struct GuideRow: View {
             .frame(width: width, height: rowHeight - 8, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: cellRadius, style: .continuous)
-                    .fill(Color.white.opacity(c.live ? 0.1 : (c.past ? 0.025 : 0.06)))
+                    .fill(stage.map { c.selected ? .clear : (c.past ? $0.past : $0.cell) } ?? Color.white.opacity(c.live ? 0.1 : (c.past ? 0.025 : 0.06)))
             )
             // O que está a dar: quanto já passou, numa barra fina em baixo.
             .overlay(alignment: .bottomLeading) {
-                if let p = c.progress, !c.selected {
+                if stage == nil, let p = c.progress, !c.selected {
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.white.opacity(0.18))
                         Capsule().fill(Theme.accent(model.prefs.accent)).frame(width: (width - 32) * p)

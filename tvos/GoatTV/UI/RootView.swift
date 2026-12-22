@@ -5,14 +5,16 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppModel.self) private var model
     /// A abertura (o logo animado) só passa uma vez, ao abrir a app.
-    @State private var introDone = false
+    @State private var introDone = OpeningChoice.style == Prefs.Opening.off
+    private let opening = OpeningChoice.style
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
             Theme.backdrop.ignoresSafeArea()
             switch model.screen {
             case .starting:
-                GoatLogoView(intro: false)
+                loading(nil)
             case .welcome:
                 WelcomeView()
             case .newPlaylist:
@@ -24,7 +26,7 @@ struct RootView: View {
                     .onExitCommand { model.leaveActivation() }
             case .loading(let name):
                 // O mesmo logo da abertura, no mesmo sítio, com o que se está a carregar por baixo.
-                GoatLogoView(intro: false, message: name.isEmpty ? nil : model.strings.loading(name))
+                loading(name.isEmpty ? nil : model.strings.loading(name))
             case .player:
                 PlayerScreen()
             case .noPlaylists:
@@ -32,13 +34,28 @@ struct RootView: View {
             case .error(let info):
                 ErrorScreen(info: info, addPlaylist: false)
             }
+            // zIndex: ao sair, o SwiftUI punha-a por baixo do player, e ela cortava em vez de se desvanecer.
             if !introDone {
-                GoatLogoView(intro: true) {
-                    withAnimation(.easeOut(duration: 0.45)) { introDone = true }
+                if opening == Prefs.Opening.original {
+                    GoatLogoView(intro: true) {
+                        withAnimation(.easeOut(duration: 0.45)) { introDone = true }
+                    }
+                    .transition(.opacity)
+                    .zIndex(1)
+                } else if reduceMotion {
+                    StillOpening { withAnimation(.easeOut(duration: 0.45)) { introDone = true } }.transition(.opacity).zIndex(1)
+                } else {
+                    // Já acaba transparente: não precisa de se desvanecer.
+                    TvOpening(style: opening) { introDone = true }.zIndex(1)
                 }
-                .transition(.opacity)
             }
-            ToastView()
+            ToastView().zIndex(2)
+        }
+        .onChange(of: model.prefs.opening, initial: true) { _, style in
+            if model.screen != .starting { OpeningChoice.remember(style) }
+        }
+        .onChange(of: model.screen) { _, screen in
+            if screen != .starting { OpeningChoice.remember(model.prefs.opening) }
         }
         // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
         .favoritePicker()
@@ -46,6 +63,13 @@ struct RootView: View {
         .crashPrompt()
         // O tema dos painéis (Definições → Aspeto → Tema) chega a todas as caixas e listas.
         .environment(\.panelLook, model.prefs.panelLook)
+        .environment(\.rail, model.prefs.usesRail ? Theme.railColor(model.prefs.outlineColor, accent: model.prefs.accent) : nil)
+    }
+
+    /// O logo da abertura, no mesmo sítio, com o que se está a carregar por baixo.
+    @ViewBuilder
+    private func loading(_ message: String?) -> some View {
+        if opening == Prefs.Opening.original { GoatLogoView(intro: false, message: message) } else { TvLoading(message: message) }
     }
 }
 
