@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Rect
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -231,9 +232,15 @@ internal fun TvOpening(timeline: OpeningTimeline, photo: () -> OpeningPhoto?, mi
             started = true
             if (sound) OpeningGate.set(timeline.channelGain(t).toFloat())
             if (mirror != null && !mirror.landing && timeline.lands(t)) mirror.land()
-            // O canal ainda só se vê dentro dela: fica até a primeira imagem dele estar mesmo a aparecer no ecrã.
-            val waits = mirror != null && timeline.photo && timeline.waits(t) &&
-                (if (mirror.landedAt == 0L) mirror.held || photo()?.video == null else nanos < mirror.landedAt - REMOVE_NANOS)
+            // O canal ainda só se vê dentro dela: fica até a primeira imagem dele estar mesmo a aparecer no ecrã. A camada
+            // sai sozinha (ver OldTvSurface), e só depois se arruma o resto: a janela a refazer-se fazia o canal engasgar.
+            val waits = mirror != null && timeline.photo && timeline.skipAt < 0 && when {
+                mirror.shownAt != 0L -> nanos < mirror.shownAt + TIDY_NANOS
+                !timeline.waits(t) -> false
+                mirror.landedAt == 0L -> mirror.held || photo()?.video == null
+                hidesItself -> true
+                else -> nanos < mirror.landedAt - REMOVE_NANOS
+            }
             val covers = timeline.covers(t) || waits
             if (timeline.decided && !inWindow && (!covers || !timeline.photo || timeline.openAt < 0)) inWindow = true
             if (failed && timeline.skipAt < 0) timeline.skip(t)
@@ -253,7 +260,7 @@ internal fun TvOpening(timeline: OpeningTimeline, photo: () -> OpeningPhoto?, mi
             if (timeline.landed(t)) landed()
             if (timeline.finished(t) && !waits) break
         }
-        if (mirror != null) Log.i("GoatTV", "opening: gone at ${clock.seconds()} s, the channel on the screen at ${mirror.landedAt.let { if (it == 0L) "-" else clock.seconds(it) }} s")
+        if (mirror != null) Log.i("GoatTV", "opening: gone at ${clock.seconds(if (mirror.shownAt != 0L) mirror.shownAt else System.nanoTime())} s, the channel on the screen at ${mirror.landedAt.let { if (it == 0L) "-" else clock.seconds(it) }} s")
         OpeningGate.set(1f)
         done()
     }
@@ -315,3 +322,12 @@ private const val CLOCK_MAX_MS = 1_000L
 
 /** Quanto demora a camada a sair do ecrã depois de se pedir. */
 private const val REMOVE_NANOS = 33_000_000L
+
+/** A camada sai sem esperar pela janela (Android 10). */
+private val hidesItself: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+
+/**
+ * Quanto depois de o canal estar no ecrã se tira o que resta da abertura (uma tecla tira-o logo). A SHIELD demora uns 2 s a
+ * acelerar a GPU quando um canal começa, e até lá qualquer trabalho a mais custa imagens.
+ */
+private const val TIDY_NANOS = 2_500_000_000L

@@ -15,12 +15,14 @@ import android.opengl.EGLSurface
 import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.opengl.GLUtils
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
 import android.util.Log
 import android.view.Choreographer
 import android.view.Surface
+import android.view.SurfaceControl
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import cc.slokker.itv.R
@@ -151,6 +153,10 @@ internal class OldTvSurface(
         override fun doFrame(nanos: Long) {
             if (!running) return
             val t = clock.seconds(nanos).toDouble()
+            if (mirror != null && timeline.photo && !timeline.covers(t) && mirror.landedAt != 0L && nanos >= mirror.landedAt - hideAhead && hide()) {
+                mirror.shown(nanos)
+                return
+            }
             // Fica a última imagem, até quem a mostra a tirar.
             if (until(t)) return
             timeline.step(t)
@@ -175,6 +181,33 @@ internal class OldTvSurface(
             }
             EGL14.eglSwapBuffers(display, surface)
             Choreographer.getInstance().postFrameCallback(this)
+        }
+
+        /**
+         * Quanto depois do início de um frame se vê o que se pede nele: o ecrã muda no primeiro ciclo a seguir ao prazo do
+         * sistema. A camada sai no mesmo ciclo em que aparece a primeira imagem do canal: antes via-se o vazio, e depois o
+         * sistema tinha de juntar as duas (na SHIELD, em 4K, não chega a tempo).
+         */
+        private val hideAhead: Long by lazy {
+            val screen = this@OldTvSurface.display ?: return@lazy 0L
+            val cycle = (1e9 / screen.refreshRate).toLong()
+            val offset = screen.appVsyncOffsetNanos
+            val ready = offset + HIDE_TAKES + screen.presentationDeadlineNanos
+            val seen = (ready + cycle - 1) / cycle * cycle - offset
+            Log.i("GoatTV", "opening: a change shows ${seen / 1000} us later (cycle ${cycle / 1000}, offset ${offset / 1000}, deadline ${screen.presentationDeadlineNanos / 1000})")
+            (seen - HIDE_TAKES).coerceIn(0L, 50_000_000L)
+        }
+
+        /**
+         * Tira a camada do ecrã já, daqui: à espera da thread principal (que nessa altura volta a montar o ecrã de baixo,
+         * 56 ms na SHIELD), a última imagem ficava parada e a GPU desenhava as duas coisas ao mesmo tempo. false antes do
+         * Android 10: sai quando a janela a tirar.
+         */
+        private fun hide(): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+            return runCatching {
+                SurfaceControl.Transaction().use { it.setVisibility(surfaceControl, false).apply() }
+            }.isSuccess
         }
 
         private fun draw(program: Program, frame: FloatArray?, w: Int, h: Int) {
@@ -382,6 +415,9 @@ internal class OldTvSurface(
 
         /** Um frame vê-se cerca de dois depois de se começar a desenhar. */
         const val SEEN_AFTER = 33_000_000L
+
+        /** Pedir para a camada sair demora menos do que isto; serve também de folga. */
+        const val HIDE_TAKES = 1_500_000L
 
         const val VERTEX = """attribute vec2 at;
 void main() { gl_Position = vec4(at, 0.0, 1.0); }"""

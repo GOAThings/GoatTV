@@ -32,6 +32,10 @@ class OpeningMirror {
     @Volatile var landedAt = 0L
         private set
 
+    /** Quando (nanoTime) a abertura saiu da frente do canal; 0 se ainda lá está. */
+    @Volatile var shownAt = 0L
+        private set
+
     private var closed = false
     private var released = false
 
@@ -53,6 +57,11 @@ class OpeningMirror {
     /** Uma imagem foi para o ecrã, para se ver às [atNs]. */
     fun landed(atNs: Long) {
         if (landedAt == 0L) landedAt = atNs
+    }
+
+    /** A abertura já saiu da frente. */
+    internal fun shown(nanos: Long) {
+        shownAt = nanos
     }
 
     fun land() {

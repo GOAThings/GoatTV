@@ -369,7 +369,8 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     // Até o logo parar, o que está por baixo não se renova (ver IntroCover); depois prepara-se para a saída.
     SideEffect { IntroCover.covering = !introDone && !introStill }
     val skipOpening by rememberUpdatedState {
-        val covered = !introDone
+        // A mostrar já o canal, só por arrumar: a tecla é para ele.
+        val covered = !introDone && openingMirror?.shownAt.let { it == null || it == 0L }
         introDone = true
         // O logo já no canto: a tecla é para o canal, e ele sai da frente.
         if (covered || !openingGone) openingSkipped = true
