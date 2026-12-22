@@ -1367,10 +1367,7 @@ class GoatCorePlayer(
             var lastSent = false
             while (running) {
                 if (videoOff) return true
-                if (reopenVideo) {
-                    reopenVideo = false
-                    return true
-                }
+                if (videoAgain()) return true
                 // Entrada: uma unidade por vez, sem bloquear a saída (a espera é a da saída; esperar na fila alocava).
                 var unit = pending ?: if (leavingSince == 0L) nextVideo(0) else null
                 val next = unit?.setup
@@ -1521,10 +1518,7 @@ class GoatCorePlayer(
             var height = 0
             while (running) {
                 if (videoOff) return true
-                if (reopenVideo) {
-                    reopenVideo = false
-                    return true
-                }
+                if (videoAgain()) return true
                 val unit = pending ?: nextVideo(5)
                 if (unit != null && unit.setup !== first.setup) {
                     // Outro formato (ou outra qualidade): recomeça-se nesta imagem-chave.
@@ -1596,6 +1590,14 @@ class GoatCorePlayer(
 
     /** O descodificador não passou da abertura para o ecrã: abre-se outro, já no ecrã. */
     private var reopenVideo = false
+
+    private fun videoAgain(): Boolean {
+        val lost = cc.slokker.itv.ui.loading.OpeningGate.lost
+        if (!reopenVideo && !lost) return false
+        reopenVideo = false
+        if (lost) cc.slokker.itv.ui.loading.OpeningGate.lost = false
+        return true
+    }
 
     /** Onde o vídeo vai desenhar: na abertura, enquanto ela tapa o ecrã, ou no ecrã. O HDR e os 10 bits vão sempre para o ecrã. */
     private fun output(): Surface {

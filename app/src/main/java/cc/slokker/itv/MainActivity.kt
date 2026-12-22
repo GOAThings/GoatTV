@@ -18,6 +18,7 @@ import android.content.Intent
 import androidx.lifecycle.lifecycleScope
 import cc.slokker.itv.data.PlaylistForm
 import cc.slokker.itv.data.PlaylistType
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import android.os.Bundle
@@ -318,9 +319,9 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     val opening = remember { if (introDone || original || still) null else OpeningTimeline(style).apply { veiled = true } }
     /** A TV antiga com som: o do canal só entra com a imagem. */
     val openingSound = remember { (opening != null && style == Prefs.Openings.OLD_TV && introHasSurface).also { if (it) OpeningGate.hold() } }
-    /** A TV antiga mostra o canal a mexer-se por trás da chuva: o leitor desenha nela até ela acabar. */
+    /** O canal a mexer-se dentro da abertura: o leitor desenha nela até ela acabar. */
     val openingMirror = remember {
-        if (opening == null || !opening.oldTv || OpeningChoice.mirrorFailed(context)) null else OpeningMirror().also {
+        if (opening == null || !OpeningMirror.supported || OpeningChoice.mirrorFailed(context)) null else OpeningMirror().also {
             OpeningGate.mirror = it
             OpeningGate.mirrorFailed = { OpeningChoice.rememberMirrorFailed(context.applicationContext) }
         }
@@ -330,6 +331,23 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
             OpeningGate.mirror = null
             openingMirror?.close()
         }
+    }
+    // Da primeira vez nesta box, confirma-se que o canal chegou mesmo ao ecrã (também se uma tecla saltou a abertura): há
+    // descodificadores que dizem que sim e não mostram nada.
+    if (openingMirror != null) LaunchedEffect(Unit) {
+        if (OpeningChoice.mirrorProven(context)) return@LaunchedEffect
+        while (openingMirror.landedAt == 0L) delay(200)
+        if (!openingMirror.used) return@LaunchedEffect
+        repeat(3) {
+            delay(400)
+            if (OpeningGate.onScreen?.invoke() ?: return@LaunchedEffect) {
+                OpeningChoice.rememberMirrorProven(context)
+                return@LaunchedEffect
+            }
+        }
+        android.util.Log.w("GoatTV", "opening: the channel never reached the screen, opening the decoder again")
+        OpeningGate.mirrorFailed()
+        OpeningGate.lost = true
     }
     var openingGone by remember { mutableStateOf(opening == null) }
     var openingSkipped by remember { mutableStateOf(false) }

@@ -96,6 +96,19 @@ class OldTvTest {
         assertFalse(skipped.waits(1.0))
     }
 
+    /** Nas outras também; o logo no canto já tem de estar na janela quando a camada sai. */
+    @Test
+    fun theOtherOpeningsHandTheChannelOverToo() {
+        for ((style, end) in listOf(Openings.DOORS to 1.04, Openings.THROUGH to 1.20, Openings.CORNER to 0.85)) {
+            val t = OpeningTimeline(style).apply { photo = true; ready = true; player = true; step(1.2) }
+            assertTrue(t.covers(t.openAt + end - 0.01), style)
+            assertFalse(t.covers(t.openAt + end + 0.01), style)
+            assertFalse(t.lands(t.openAt + end - 0.06), style)
+            assertTrue(t.lands(t.openAt + end - 0.04), style)
+            assertEquals(style == Openings.CORNER, t.joins(t.openAt + end - 0.05), style)
+        }
+    }
+
     @Test
     fun aKeyEndsItAtOnce() {
         val t = timeline().apply { veiled = true }

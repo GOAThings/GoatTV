@@ -110,6 +110,9 @@ class OpeningTimeline(val style: String) {
      */
     fun lands(t: Double): Boolean = skipAt >= 0 || fadeAt >= 0 && t >= fadeAt || openAt >= 0 && t >= openAt + photoLength - LAND_LEAD
 
+    /** O que fica por cima do canal (o logo no canto) já tem de estar também na janela: a camada vai sair. */
+    fun joins(t: Double): Boolean = style == Prefs.Openings.CORNER && openAt >= 0 && t >= openAt + photoLength - 2 * LAND_LEAD
+
     /** A abertura acabou, mas ainda pode esperar que o canal chegue ao ecrã. */
     fun waits(t: Double): Boolean = skipAt < 0 && openAt >= 0 && t < openAt + photoLength + MAX_LANDING
 

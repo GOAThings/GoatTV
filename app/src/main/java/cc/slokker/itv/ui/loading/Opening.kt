@@ -5,7 +5,6 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Rect
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -47,6 +46,7 @@ import kotlin.coroutines.resume
 object OpeningChoice {
     private const val KEY = "style"
     private const val MIRROR_FAILED = "mirror_failed"
+    private const val MIRROR_PROVEN = "mirror_proven"
     private fun store(context: Context) = context.getSharedPreferences("opening", Context.MODE_PRIVATE)
 
     fun read(context: Context): String = store(context).getString(KEY, null)?.takeIf { it in Prefs.Openings.IDS } ?: Prefs.Openings.DOORS
@@ -58,6 +58,10 @@ object OpeningChoice {
     /** O descodificador desta box já não conseguiu passar da abertura para o ecrã (ver [OpeningMirror]). */
     fun mirrorFailed(context: Context): Boolean = store(context).getBoolean(MIRROR_FAILED, false)
     fun rememberMirrorFailed(context: Context) = store(context).edit().putBoolean(MIRROR_FAILED, true).apply()
+
+    /** Nesta box já se viu o canal chegar ao ecrã: não é preciso voltar a confirmar. */
+    fun mirrorProven(context: Context): Boolean = store(context).getBoolean(MIRROR_PROVEN, false)
+    fun rememberMirrorProven(context: Context) = store(context).edit().putBoolean(MIRROR_PROVEN, true).apply()
 
     /** As animações do sistema desligadas (acessibilidade): só o logo, parado. */
     fun reduceMotion(context: Context): Boolean =
@@ -86,6 +90,12 @@ object OpeningGate {
 
     /** O descodificador desta box não passou da abertura para o ecrã: das próximas vezes, abre-se para a fotografia. */
     var mirrorFailed: () -> Unit = {}
+
+    /** O ecrã já tem uma imagem do canal? null se não se sabe (sem player, a app fora da frente). */
+    var onScreen: (suspend () -> Boolean?)? = null
+
+    /** O descodificador disse que passou para o ecrã, mas não se vê nada: o leitor abre outro. */
+    @Volatile var lost = false
 
     /** Uma tecla com a abertura à vista (thread principal): true se foi para a saltar. */
     var onKey: (() -> Boolean)? = null
@@ -168,15 +178,15 @@ internal suspend fun photograph(activity: Activity?): OpeningPhoto? {
 
 /**
  * A abertura na TV, por cima do ecrã que se monta por baixo (ver [OpeningTimeline]), em duas partes com o mesmo desenho:
- *  - enquanto tapa tudo, numa camada opaca com thread própria ([IntroSurface]): o player a montar-se não a faz parar, e o
- *    sistema não junta o que ela tapa;
- *    Abre aí mesmo, para a fotografia do canal ([photograph]), e o canal ao vivo aparece quando já está aberta;
- *  - sem fotografia (um canal protegido, um Android antigo), e para o que fica por cima do canal (o logo no canto, o
- *    desvanecer), dentro da janela da app: começa um pouco antes, com a mesma imagem, e aí a outra sai.
+ *  - enquanto tapa tudo, numa camada opaca com thread própria: o player a montar-se não a faz parar, e o sistema não junta
+ *    o que ela tapa. Abre aí mesmo, para o canal a mexer-se dentro dela ([mirror], na [OpeningLayer]), que no fim passa para
+ *    o ecrã; onde isso não dá, para a fotografia dele ([photograph], na [IntroSurface]), e o canal ao vivo aparece no fim;
+ *  - sem uma coisa nem outra (um canal protegido, um Android antigo), e para o que fica por cima do canal (o logo no canto,
+ *    o desvanecer), dentro da janela da app: começa um pouco antes, com a mesma imagem, e aí a outra sai.
  *
- * A TV antiga tem a sua camada ([OldTvSurface]), que nunca deixa ver através dela: o que fica na janela é só o preto do fim.
+ * A TV antiga ([OldTvDrawing]) nunca deixa ver através dela: o que fica na janela é só o preto do fim.
  *
- * [mirror]: o canal a mexer-se dentro dela, em vez da fotografia (só a TV antiga). [sound]: a TV antiga com o som dela. [skipped]: uma tecla saltou-a. [onOpening]: o canal vai começar a ver-se. [onLanded]: as teclas já são para o ecrã de
+ * [sound]: a TV antiga com o som dela. [skipped]: uma tecla saltou-a. [onOpening]: o canal vai começar a ver-se. [onLanded]: as teclas já são para o ecrã de
  * baixo. [onDone]: já não há nada para mostrar.
  */
 @SuppressLint("NewApi") // A camada só existe com introHasSurface.
@@ -198,6 +208,8 @@ internal fun TvOpening(timeline: OpeningTimeline, photo: () -> OpeningPhoto?, mi
     var inWindow by remember { mutableStateOf(!introHasSurface) }
     /** A GPU não faz a TV antiga: acaba como se uma tecla a saltasse. */
     var failed by remember { mutableStateOf(false) }
+    /** Com o canal a mexer-se dentro dela (ou a TV antiga); se a GPU não o fizer, a de sempre. */
+    var layered by remember { mutableStateOf(timeline.oldTv || mirror != null) }
     /** A camada já está no ecrã. */
     var started by remember { mutableStateOf(false) }
 
@@ -233,16 +245,14 @@ internal fun TvOpening(timeline: OpeningTimeline, photo: () -> OpeningPhoto?, mi
             if (sound) OpeningGate.set(timeline.channelGain(t).toFloat())
             if (mirror != null && !mirror.landing && timeline.lands(t)) mirror.land()
             // O canal ainda só se vê dentro dela: fica até a primeira imagem dele estar mesmo a aparecer no ecrã. A camada
-            // sai sozinha (ver OldTvSurface), e só depois se arruma o resto: a janela a refazer-se fazia o canal engasgar.
-            val waits = mirror != null && timeline.photo && timeline.skipAt < 0 && when {
+            // sai sozinha (ver OpeningGl.hide), e só depois se arruma o resto: a janela a refazer-se fazia o canal engasgar.
+            val waits = mirror != null && layered && timeline.photo && timeline.skipAt < 0 && when {
                 mirror.shownAt != 0L -> nanos < mirror.shownAt + TIDY_NANOS
                 !timeline.waits(t) -> false
-                mirror.landedAt == 0L -> mirror.held || photo()?.video == null
-                hidesItself -> true
-                else -> nanos < mirror.landedAt - REMOVE_NANOS
+                else -> mirror.landedAt != 0L || mirror.held || photo()?.video == null
             }
             val covers = timeline.covers(t) || waits
-            if (timeline.decided && !inWindow && (!covers || !timeline.photo || timeline.openAt < 0)) inWindow = true
+            if (timeline.decided && !inWindow && (!covers || !timeline.photo || timeline.openAt < 0 || timeline.joins(t))) inWindow = true
             if (failed && timeline.skipAt < 0) timeline.skip(t)
             if (timeline.decided && !told) {
                 told = true
@@ -257,7 +267,7 @@ internal fun TvOpening(timeline: OpeningTimeline, photo: () -> OpeningPhoto?, mi
             if (inWindow && now.doubleValue != moment) now.doubleValue = moment
             // Com a janela já a desenhar o mesmo há dois frames, a troca não se vê.
             if (!covers && ++uncovered > (if (timeline.photo) 2 else 0)) solid = false
-            if (timeline.landed(t)) landed()
+            if (timeline.landed(t) && !waits) landed()
             if (timeline.finished(t) && !waits) break
         }
         if (mirror != null) Log.i("GoatTV", "opening: gone at ${clock.seconds(if (mirror.shownAt != 0L) mirror.shownAt else System.nanoTime())} s, the channel on the screen at ${mirror.landedAt.let { if (it == 0L) "-" else clock.seconds(it) }} s")
@@ -275,15 +285,20 @@ internal fun TvOpening(timeline: OpeningTimeline, photo: () -> OpeningPhoto?, mi
                 drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, timeline.frame(t), solid = timeline.covers(t)) }
             }
         }
-        if (solid && timeline.oldTv) AndroidView({
-            OldTvSurface(
-                it, timeline, clock, photo, mirror,
-                // Com o canal a mexer-se nela, continua até a tirarem.
+        if (solid && layered) AndroidView({
+            OpeningLayer(
+                it, timeline, clock, photo, mirror, if (timeline.oldTv) OldTvDrawing(resources, timeline) else PaintedDrawing(timeline, art),
+                // Com o canal a mexer-se nela, continua até sair.
                 until = { t -> !timeline.covers(t) && !(mirror != null && timeline.photo) },
                 onReady = { if (player != null) player.start() else clock.start() },
                 onFailed = {
-                    failed = true
-                    clock.start()
+                    mirror?.land()
+                    if (timeline.oldTv) {
+                        failed = true
+                        clock.start()
+                    } else {
+                        layered = false
+                    }
                 },
             )
         }, Modifier.fillMaxSize())
@@ -319,12 +334,6 @@ fun StillOpening(onDone: () -> Unit) {
 
 /** Se a superfície não chegar (o ecrã desligado…), o tempo começa a contar na mesma. */
 private const val CLOCK_MAX_MS = 1_000L
-
-/** Quanto demora a camada a sair do ecrã depois de se pedir. */
-private const val REMOVE_NANOS = 33_000_000L
-
-/** A camada sai sem esperar pela janela (Android 10). */
-private val hidesItself: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 
 /**
  * Quanto depois de o canal estar no ecrã se tira o que resta da abertura (uma tecla tira-o logo). A SHIELD demora uns 2 s a

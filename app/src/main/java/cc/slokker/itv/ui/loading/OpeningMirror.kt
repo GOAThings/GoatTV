@@ -2,6 +2,7 @@ package cc.slokker.itv.ui.loading
 
 import android.annotation.SuppressLint
 import android.graphics.SurfaceTexture
+import android.os.Build
 import android.view.Surface
 
 /**
@@ -12,9 +13,12 @@ import android.view.Surface
  * No fim ([land]) o descodificador passa para o ecrã (MediaCodec.setOutputSurface). O leitor manda cada imagem 50 ms antes
  * da hora: a abertura ainda tem as anteriores para mostrar enquanto a primeira do ecrã ([landedAt]) não chega.
  *
+ * Essa passagem depende do aparelho: não se usa nos que se sabe que a fazem mal ([supported]), e uma box onde falhe volta
+ * à fotografia para sempre (OpeningChoice.mirrorFailed).
+ *
  * O leitor chama [take], [leave] e [landed] na thread do vídeo; o resto é da abertura.
  */
-@SuppressLint("NewApi") // Só com introHasSurface (Android 8).
+@SuppressLint("NewApi") // Só com [supported].
 class OpeningMirror {
     /** Sem contexto de GL: liga-se ao de quem desenha, e pode viver mais do que ele (até o descodificador a largar). */
     internal val texture = SurfaceTexture(false).apply { setDefaultBufferSize(1920, 1080) }
@@ -22,6 +26,10 @@ class OpeningMirror {
 
     /** O descodificador está a desenhar aqui. */
     @Volatile var held = false
+        private set
+
+    /** Já alguma vez desenhou aqui. */
+    @Volatile var used = false
         private set
 
     /** É para o descodificador passar ao ecrã, já na próxima imagem. */
@@ -44,6 +52,7 @@ class OpeningMirror {
     fun take(): Boolean {
         if (landing || closed) return false
         held = true
+        used = true
         return true
     }
 
@@ -81,5 +90,13 @@ class OpeningMirror {
         released = true
         surface.release()
         texture.release()
+    }
+
+    companion object {
+        /** As Fire TV onde o Media3 sabe que trocar a superfície do descodificador corre mal (codecNeedsSetOutputSurfaceWorkaround). */
+        private val BROKEN = setOf("AFTA", "AFTN", "AFTR", "AFTEU011", "AFTEU014", "AFTEUFF014", "AFTJMST12", "AFTKMST12", "AFTSO001")
+
+        /** Antes do Android 10 a camada não sai sozinha no momento certo (ver OpeningGl.hide). */
+        val supported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && Build.MODEL !in BROKEN
     }
 }

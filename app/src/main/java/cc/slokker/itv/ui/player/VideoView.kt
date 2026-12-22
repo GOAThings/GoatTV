@@ -157,6 +157,12 @@ class VideoView(context: Context, overlay: Boolean = false, rounded: Boolean = f
         return android.graphics.Rect(at[0], at[1], at[0] + video.width, at[1] + video.height)
     }
 
+    /** O ecrã já tem uma imagem? null se não há onde a ver (a app fora da frente). */
+    suspend fun hasPicture(): Boolean? {
+        if (surfaceView?.holder?.surface?.isValid != true) return null
+        return capture(32, 18, timeoutMs = 1_000) != null
+    }
+
     /** O que o vídeo mostra agora; null se não se pode copiar (protegido, sem imagem…). */
     suspend fun photo(): Bitmap? {
         if (video.width == 0) return null
