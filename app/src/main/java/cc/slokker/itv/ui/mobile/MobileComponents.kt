@@ -160,8 +160,8 @@ internal fun Section(title: String?, rows: @Composable () -> Unit) {
     }
 }
 
-/** Cada linha acaba num traço; o da última fica de fora do cartão ou da folha. */
-private fun Modifier.withoutLastLine() = clipToBounds().layout { measurable, constraints ->
+/** Cada linha acaba num traço; o da última fica de fora do cartão, da folha ou da janela. */
+internal fun Modifier.withoutLastLine() = clipToBounds().layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
     layout(placeable.width, placeable.height - 0.5.dp.roundToPx()) { placeable.place(0, 0) }
 }

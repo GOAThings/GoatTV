@@ -104,7 +104,7 @@ internal fun PhoneSecondPicker(
             content == null -> {
                 val allowed = playlists.filter { vm.secondAllowed(it, replacing) }
                 if (allowed.isEmpty()) Note(s.secondNeedsOther)
-                LazyColumn {
+                LazyColumn(Modifier.withoutLastLine()) {
                     // As listas permitidas primeiro; as outras ficam no fim, sem toque.
                     items(allowed + (playlists - allowed.toSet()), key = { it.id }) { p ->
                         val ok = p in allowed
@@ -127,7 +127,7 @@ internal fun PhoneSecondPicker(
 
             group == null -> {
                 val groups = remember(content) { vm.groupsForSecond(content) }
-                LazyColumn {
+                LazyColumn(Modifier.withoutLastLine()) {
                     items(groups, key = { it.id }) { g ->
                         MenuRow(title = g.name, value = null, chevron = true, onClick = { state.group = g })
                     }

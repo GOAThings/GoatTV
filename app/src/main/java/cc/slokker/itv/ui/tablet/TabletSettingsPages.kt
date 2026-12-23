@@ -61,6 +61,7 @@ import cc.slokker.itv.ui.mobile.PlaylistUseRows
 import cc.slokker.itv.ui.mobile.Section
 import cc.slokker.itv.ui.mobile.ToggleRow
 import cc.slokker.itv.ui.mobile.title
+import cc.slokker.itv.ui.mobile.withoutLastLine
 import cc.slokker.itv.ui.settings.Item
 import cc.slokker.itv.ui.settings.Route
 import cc.slokker.itv.ui.settings.settingItems
@@ -252,6 +253,7 @@ internal fun Modifier.settingsCard(first: Boolean, last: Boolean): Modifier {
     val top = if (first) CARD_CORNER else 0.dp
     val bottom = if (last) CARD_CORNER else 0.dp
     return padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(top, top, bottom, bottom)).background(PhoneColors.Section)
+        .then(if (last) Modifier.withoutLastLine() else Modifier)
 }
 
 /** O título de uma secção, como o do Section. */

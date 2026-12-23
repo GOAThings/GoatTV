@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -53,6 +52,7 @@ import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.PhoneShapes
 import cc.slokker.itv.ui.mobile.Picking
 import cc.slokker.itv.ui.mobile.PlaylistFormFields
+import cc.slokker.itv.ui.mobile.withoutLastLine
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 
@@ -80,7 +80,7 @@ internal fun SettingsWindow(onClose: () -> Unit, width: Dp = 560.dp, typing: Boo
 @Composable
 internal fun SettingsDialog(title: String, onClose: () -> Unit, width: Dp = 560.dp, typing: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     SettingsWindow(onClose, width, typing) {
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, color = ItvColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             ControlButton(ItvIcons.Close, onClick = onClose)
         }
@@ -92,7 +92,7 @@ internal fun SettingsDialog(title: String, onClose: () -> Unit, width: Dp = 560.
 @Composable
 internal fun SettingsPick(picking: Picking, onClose: () -> Unit) = SettingsDialog(picking.title, onClose) {
     val chosen = remember(picking) { picking.options.indexOfFirst { it.first == picking.selected } }
-    LazyColumn(Modifier.weight(1f, fill = false), rememberLazyListState((chosen - 3).coerceAtLeast(0)), contentPadding = PaddingValues(bottom = 8.dp)) {
+    LazyColumn(Modifier.weight(1f, fill = false).padding(bottom = 8.dp).withoutLastLine(), rememberLazyListState((chosen - 3).coerceAtLeast(0))) {
         items(picking.options) { (value, label) ->
             MenuRow(label, null, checked = value == picking.selected) {
                 picking.onPick(value)
@@ -108,7 +108,7 @@ internal fun SettingsText(
     title: String, note: String, initial: String, save: String, onClose: () -> Unit, hint: String = "", keyboard: KeyboardType = KeyboardType.Text, onSave: (String) -> Unit,
 ) = SettingsDialog(title, onClose, typing = true) {
     var text by remember { mutableStateOf(initial) }
-    Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(note, color = ItvColors.TextDim, fontSize = 14.sp, lineHeight = 19.sp)
         Field(hint, text, Modifier.focusOnOpen(), keyboard = keyboard) { text = it }
         Text(
@@ -127,7 +127,7 @@ internal fun SettingsPin(title: String, onClose: () -> Unit, rejected: () -> Str
     val s = LocalStrings.current
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf<String?>(null) }
-    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // (A dica da TV fala das teclas do comando.)
         Field("PIN", pin, Modifier.focusOnOpen(), secret = true, keyboard = KeyboardType.NumberPassword) { typed ->
             pin = typed.filter(Char::isDigit).take(4)
@@ -147,7 +147,7 @@ internal fun SettingsPlaylistForm(vm: AppViewModel, editing: Playlist?, onClose:
     val s = LocalStrings.current
     SettingsDialog(if (editing != null) s.edit else s.addPlaylist.trimStart('+', ' '), onClose, typing = true) {
         Column(
-            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp),
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) { PlaylistFormFields(vm, editing, onClose) }
     }
