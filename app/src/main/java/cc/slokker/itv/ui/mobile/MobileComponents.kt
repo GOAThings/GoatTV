@@ -40,6 +40,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -154,14 +155,15 @@ internal fun Section(title: String?, rows: @Composable () -> Unit) {
         if (title != null) {
             Text(title.capitals(), color = ItvColors.TextFaint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp, modifier = Modifier.padding(start = 20.dp, bottom = 8.dp))
         }
-        // Num cartão, como nas Definições da TV. A linha por baixo da última fila fica de fora.
-        Column(
-            Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(PhoneShapes.Section).background(PhoneColors.Section).layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints)
-                layout(placeable.width, placeable.height - 0.5.dp.roundToPx()) { placeable.place(0, 0) }
-            },
-        ) { rows() }
+        // Num cartão, como nas Definições da TV.
+        Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(PhoneShapes.Section).background(PhoneColors.Section).withoutLastLine()) { rows() }
     }
+}
+
+/** Cada linha acaba num traço; o da última fica de fora do cartão ou da folha. */
+private fun Modifier.withoutLastLine() = clipToBounds().layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, placeable.height - 0.5.dp.roundToPx()) { placeable.place(0, 0) }
 }
 
 /** Uma folha em baixo, por cima de tudo, com o título e as linhas; tocar fora dela fecha-a. */
@@ -181,7 +183,7 @@ internal fun PhoneSheet(title: String, onClose: () -> Unit, modifier: Modifier =
                 title, color = ItvColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
-            rows()
+            Column(Modifier.withoutLastLine()) { rows() }
         }
     }
 }
