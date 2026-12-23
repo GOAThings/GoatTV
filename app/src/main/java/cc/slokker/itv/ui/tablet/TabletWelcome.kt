@@ -45,7 +45,7 @@ internal fun TabletWelcome(onAccount: () -> Unit, onLocal: () -> Unit) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Logo(size = 40)
+            Logo(size = 36)
             Spacer(Modifier.height(18.dp))
             Text(
                 s.welcomeSub, color = ItvColors.Text, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
