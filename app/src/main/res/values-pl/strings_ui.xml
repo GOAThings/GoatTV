@@ -722,6 +722,8 @@
     <string name="report_failed">Nie udało się wysłać: %1$s</string>
     <string name="welcome_local_phone">Playlisty na tym telefonie</string>
     <string name="welcome_local_phone_sub">Bez konta: dodaj tu playlisty Xtream lub M3U. Wszystko zostaje tylko na tym telefonie.</string>
+    <string name="welcome_local_tablet">Playlisty na tym tablecie</string>
+    <string name="welcome_local_tablet_sub">Bez konta: dodaj tu playlisty Xtream lub M3U. Wszystko zostaje tylko na tym tablecie.</string>
     <string name="connect_account_title">Połącz swoje konto GOAT</string>
     <string name="connect_account_body">Playlisty, ulubione i ustawienia na każdym urządzeniu.</string>
     <string name="copy_code">Kopiuj kod</string>

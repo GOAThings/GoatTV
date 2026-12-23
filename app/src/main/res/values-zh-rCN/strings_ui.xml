@@ -714,6 +714,8 @@
     <string name="report_failed">无法发送：%1$s</string>
     <string name="welcome_local_phone">此手机上的播放列表</string>
     <string name="welcome_local_phone_sub">无需账户：在这里添加 Xtream 或 M3U 播放列表。所有内容只保存在此手机上。</string>
+    <string name="welcome_local_tablet">此平板电脑上的播放列表</string>
+    <string name="welcome_local_tablet_sub">无需账户：在这里添加 Xtream 或 M3U 播放列表。所有内容只保存在此平板电脑上。</string>
     <string name="connect_account_title">连接你的 GOAT 账户</string>
     <string name="connect_account_body">你的播放列表、收藏和设置，在所有设备上都一样。</string>
     <string name="copy_code">复制代码</string>

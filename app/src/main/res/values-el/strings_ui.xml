@@ -716,6 +716,8 @@
     <string name="report_failed">Δεν ήταν δυνατή η αποστολή: %1$s</string>
     <string name="welcome_local_phone">Λίστες σε αυτό το κινητό</string>
     <string name="welcome_local_phone_sub">Χωρίς λογαριασμό: προσθέστε εδώ λίστες Xtream ή M3U. Όλα μένουν μόνο σε αυτό το κινητό.</string>
+    <string name="welcome_local_tablet">Λίστες σε αυτό το tablet</string>
+    <string name="welcome_local_tablet_sub">Χωρίς λογαριασμό: προσθέστε εδώ λίστες Xtream ή M3U. Όλα μένουν μόνο σε αυτό το tablet.</string>
     <string name="connect_account_title">Συνδέστε τον λογαριασμό σας GOAT</string>
     <string name="connect_account_body">Οι λίστες, τα αγαπημένα και οι ρυθμίσεις σας, σε κάθε συσκευή.</string>
     <string name="copy_code">Αντιγραφή κωδικού</string>

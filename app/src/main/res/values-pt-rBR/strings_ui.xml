@@ -719,6 +719,8 @@
     <string name="report_failed">Não foi possível enviar: %1$s</string>
     <string name="welcome_local_phone">Listas neste celular</string>
     <string name="welcome_local_phone_sub">Sem conta: adicione listas Xtream ou M3U aqui. Tudo fica só neste celular.</string>
+    <string name="welcome_local_tablet">Listas neste tablet</string>
+    <string name="welcome_local_tablet_sub">Sem conta: adicione listas Xtream ou M3U aqui. Tudo fica só neste tablet.</string>
     <string name="connect_account_title">Conecte sua conta GOAT</string>
     <string name="connect_account_body">Suas listas, favoritos e configurações, em todos os dispositivos.</string>
     <string name="copy_code">Copiar código</string>

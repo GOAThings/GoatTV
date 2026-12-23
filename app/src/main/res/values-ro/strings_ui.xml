@@ -719,6 +719,8 @@
     <string name="report_failed">Nu s-a putut trimite: %1$s</string>
     <string name="welcome_local_phone">Playlisturi pe acest telefon</string>
     <string name="welcome_local_phone_sub">Fără cont: adaugă aici playlisturi Xtream sau M3U. Totul rămâne doar pe acest telefon.</string>
+    <string name="welcome_local_tablet">Playlisturi pe această tabletă</string>
+    <string name="welcome_local_tablet_sub">Fără cont: adaugă aici playlisturi Xtream sau M3U. Totul rămâne doar pe această tabletă.</string>
     <string name="connect_account_title">Conectează-ți contul GOAT</string>
     <string name="connect_account_body">Playlisturile, favoritele și setările tale, pe fiecare dispozitiv.</string>
     <string name="copy_code">Copiază codul</string>

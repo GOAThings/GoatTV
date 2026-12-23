@@ -79,6 +79,7 @@ import cc.slokker.itv.ui.settings.Setting
 import cc.slokker.itv.ui.settings.SettingValues
 import cc.slokker.itv.ui.settings.SettingsCatalog
 import cc.slokker.itv.ui.settings.saveSetting
+import cc.slokker.itv.ui.tablet.tabletColumn
 
 /** As páginas das Definições. */
 private enum class MenuPage { Playback, Channels, Guide, Appearance, Parental, History }
@@ -614,7 +615,7 @@ fun PlaylistFormPage(vm: AppViewModel, editing: Playlist? = null, onDone: () -> 
     var error by remember { mutableStateOf<String?>(null) }
     BackHandler(onBack = onDone)
     Column(
-        Modifier.fillMaxSize().background(ItvColors.Background).statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().background(ItvColors.Background).statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).tabletColumn(680.dp).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(if (editing != null) s.edit else s.addPlaylist, color = ItvColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)

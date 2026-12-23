@@ -716,6 +716,8 @@
     <string name="report_failed">Kan niet versturen: %1$s</string>
     <string name="welcome_local_phone">Afspeellijsten op deze telefoon</string>
     <string name="welcome_local_phone_sub">Zonder account: voeg hier Xtream- of M3U-afspeellijsten toe. Alles blijft alleen op deze telefoon.</string>
+    <string name="welcome_local_tablet">Afspeellijsten op deze tablet</string>
+    <string name="welcome_local_tablet_sub">Zonder account: voeg hier Xtream- of M3U-afspeellijsten toe. Alles blijft alleen op deze tablet.</string>
     <string name="connect_account_title">Koppel je GOAT-account</string>
     <string name="connect_account_body">Je afspeellijsten, favorieten en instellingen, op elk apparaat.</string>
     <string name="copy_code">Code kopiëren</string>

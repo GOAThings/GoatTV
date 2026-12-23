@@ -719,6 +719,8 @@
     <string name="report_failed">Envoi impossible : %1$s</string>
     <string name="welcome_local_phone">Playlists sur ce téléphone</string>
     <string name="welcome_local_phone_sub">Sans compte : ajoutez ici des playlists Xtream ou M3U. Tout reste sur ce téléphone uniquement.</string>
+    <string name="welcome_local_tablet">Playlists sur cette tablette</string>
+    <string name="welcome_local_tablet_sub">Sans compte : ajoutez ici des playlists Xtream ou M3U. Tout reste sur cette tablette uniquement.</string>
     <string name="connect_account_title">Connectez votre compte GOAT</string>
     <string name="connect_account_body">Vos playlists, favoris et réglages, sur tous vos appareils.</string>
     <string name="copy_code">Copier le code</string>

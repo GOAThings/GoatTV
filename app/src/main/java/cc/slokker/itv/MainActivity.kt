@@ -9,6 +9,7 @@ import android.view.MotionEvent
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.theme.Accent
@@ -80,6 +81,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
 import cc.slokker.itv.ui.player.PlayerScreen
 import cc.slokker.itv.ui.settings.SettingsScreen
+import cc.slokker.itv.ui.tablet.LocalTablet
+import cc.slokker.itv.ui.tablet.TabletWelcome
+import cc.slokker.itv.ui.tablet.rememberIsTablet
+import cc.slokker.itv.ui.tablet.tabletColumn
 import android.content.pm.PackageManager
 import cc.slokker.itv.ui.mobile.MobileLoadError
 import cc.slokker.itv.ui.mobile.MobileMain
@@ -278,6 +283,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         val forced = BuildConfig.DEBUG && activity?.intent?.getBooleanExtra("phone_ui", false) == true
         forced || activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_LEANBACK) == false
     }
+    val tablet = phone && rememberIsTablet()
 
     // Ao voltar à app, apanha listas/favoritos alterados no site ou noutra TV.
     LifecycleStartEffect(vm) {
@@ -302,6 +308,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         cc.slokker.itv.ui.theme.LocalPanelStyle provides prefs.panelLook,
         LocalDensity provides scaled,
         LocalChannelLogos provides channelLogos,
+        LocalTablet provides tablet,
     ) {
     // A abertura passa uma vez por arranque (sobrevive a rodar/recriar a atividade); qualquer tecla salta-a.
     // Na TV há várias à escolha (Definições → Aspeto); no telemóvel é a original.
@@ -421,10 +428,10 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         if (showScreen || coveredLoading) when (val s = if (leavingLoading) shown else screen) {
             // O mesmo logo da abertura e do carregamento, parado: a abertura acaba exatamente aqui.
             Screen.Starting -> GoatLoading("", leaving = leavingLoading, onCalm = calmed, covered = coveredLoading, tv = !original)
-            Screen.Welcome -> if (phone) {
-                MobileWelcome(onAccount = vm::chooseAccount, onLocal = vm::chooseLocal)
-            } else {
-                WelcomeScreen(onAccount = vm::chooseAccount, onLocal = vm::chooseLocal)
+            Screen.Welcome -> when {
+                tablet -> TabletWelcome(onAccount = vm::chooseAccount, onLocal = vm::chooseLocal)
+                phone -> MobileWelcome(onAccount = vm::chooseAccount, onLocal = vm::chooseLocal)
+                else -> WelcomeScreen(onAccount = vm::chooseAccount, onLocal = vm::chooseLocal)
             }
             Screen.Activation -> ActivationScreen(
                 api,
@@ -458,7 +465,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
             Screen.Settings -> when {
                 !phone -> SettingsScreen(vm)
                 playlists.isEmpty() -> PlaylistFormPage(vm, onDone = vm::closeSettings)
-                else -> Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) { MobileMenu(vm) }
+                else -> Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().tabletColumn(680.dp)) { MobileMenu(vm) }
             }
         }
         if (logoutPin && screen is Screen.Loading) {
