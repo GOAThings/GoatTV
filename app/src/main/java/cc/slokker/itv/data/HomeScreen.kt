@@ -108,6 +108,8 @@ class HomeScreen(private val context: Context) {
             .joinToString("\n") { it.replace('\n', ' ') }
     }
 
+    /** A linha dos canais recentes, com o programa a dar em cada um e as horas dele, como no "A seguir". */
+    @SuppressLint("RestrictedApi")
     private fun publishRow(items: List<HomeItem>) {
         val channelId = rowChannel()
         deleteRowPrograms(channelId)
@@ -119,6 +121,9 @@ class HomeScreen(private val context: Context) {
                 .setWeight(items.size - i) // o mais recente primeiro
                 .setTitle(item.channel.name)
                 .setDescription(item.now?.title ?: "")
+                .setLongDescription(scheduleText(item.upcoming))
+                .setStartTimeUtcMillis(item.now?.startMs ?: 0)
+                .setEndTimeUtcMillis(item.now?.endMs ?: 0)
                 .setPosterArtUri(posterOf(item.channel))
                 .setPosterArtAspectRatio(TvContractCompat.PreviewPrograms.ASPECT_RATIO_16_9)
                 .setIntentUri(linkOf(item))
