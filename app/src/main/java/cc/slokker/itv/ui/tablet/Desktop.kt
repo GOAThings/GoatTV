@@ -27,6 +27,9 @@ internal interface Desktop {
     /** Onde se carregou com o botão direito do rato (píxeis da janela); null se o último clique foi outro. */
     val menuAt: IntOffset?
 
+    /** Um cartão ao pé do sítio onde se carregou por último, no lugar das folhas que nos tablets sobem do fundo. */
+    fun card(): Modifier
+
     /** A procura, na faixa de cima. Escrever nela ([onText]) abre a página dos resultados; o Esc sai dela ([onLeave]). */
     @Composable
     fun Search(text: String, onText: (String) -> Unit, onLeave: () -> Unit, modifier: Modifier)

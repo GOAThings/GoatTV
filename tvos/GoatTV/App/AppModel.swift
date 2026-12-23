@@ -1273,7 +1273,8 @@ final class AppModel {
             // Modo TV Pro: abre sempre a lista única (as listas da pessoa ficam por trás dela).
             return ProContent.playlist(lineup, strings)
         }
-        let lastId = pendingOpen?.playlist ?? settings["last_playlist"]?.text ?? session.lastPlaylist
+        // A deste aparelho: ver uma coisa no telemóvel não muda onde a TV abre (nem o contrário).
+        let lastId = pendingOpen?.playlist ?? session.lastPlaylist ?? settings["last_playlist"]?.text
         return playlists.first { $0.id == lastId } ?? playlists.first
     }
 
@@ -1772,9 +1773,9 @@ final class AppModel {
             }
         }
         if resume || current == nil || !samePlaylist {
-            let lastKey = settings["last_playlist"]?.text == loaded.playlist.id
-                ? settings["last_channel"]?.text
-                : (session.lastPlaylist == loaded.playlist.id ? session.lastChannel : nil)
+            let lastKey = session.lastPlaylist == loaded.playlist.id
+                ? session.lastChannel
+                : (settings["last_playlist"]?.text == loaded.playlist.id ? settings["last_channel"]?.text : nil)
             let last = lastKey.flatMap { loaded.byKey[$0] }.flatMap { library.isBlocked($0) ? nil : $0 }
             if let channel = last ?? channels(in: SpecialCategory.all).first(where: { !library.isBlocked($0) }) {
                 // O último canal abre no grupo dele (como no Android); sem nenhum, começa-se por "Todos".

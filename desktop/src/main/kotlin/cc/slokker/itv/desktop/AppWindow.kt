@@ -245,6 +245,7 @@ private fun Modifier.noteTouches(parts: DesktopParts, seen: () -> Boolean): Modi
             val event = awaitPointerEvent(PointerEventPass.Initial)
             if (event.type != PointerEventType.Press) continue
             KeyboardUse.on = false
+            parts.clickedAt = event.changes.first().position.round()
             parts.menuAt = event.changes.first().position.round().takeIf { event.buttons.isSecondaryPressed }
             if (seen()) event.changes.forEach { it.consume() }
             if (event.buttons.isBackPressed) BackHandlers.back()

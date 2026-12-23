@@ -854,6 +854,8 @@ void Player::closeOutput() {
 /** Larga o som já descodificado (outra faixa, outro ponto do canal). */
 void Player::dropSounds() {
     sounds.clear();
+    // O que vem a seguir entra a subir: a meio de uma onda, ouvia-se um estalo.
+    gainNow = 0;
     soundFrames = 0;
     stretchSpeed = 0;
     if (audioDecoder) avcodec_flush_buffers(audioDecoder);

@@ -408,6 +408,8 @@ internal class GoatCoreMediaPlayer(
         general: (() -> MediaSource)? = null,
     ) {
         stopCore()
+        // O mesmo canal noutro ponto do anel (recuou-se, ou a ligação caiu e voltou): ficam o som e as legendas escolhidos.
+        val same = url.startsWith("timeshift:") && url.substringBefore('?') == this.uri?.toString()?.substringBefore('?')
         this.source = source
         this.general = general
         this.generalOnly = generalOnly
@@ -419,8 +421,10 @@ internal class GoatCoreMediaPlayer(
         firstFrameMs = -1L
         offsetMs = 0L
         mediaItem = MediaItem.fromUri(url)
-        chosenAudio = -1
-        chosenText = -1
+        if (!same) {
+            chosenAudio = -1
+            chosenText = -1
+        }
         cues = androidx.media3.common.text.CueGroup.EMPTY_TIME_ZERO
         tsTracks = emptyList()
         // O que o SPS disse é do canal anterior: as faixas deste chegam antes do SPS dele, e saíam com a cadência
@@ -535,6 +539,8 @@ internal class GoatCoreMediaPlayer(
         player.setVolume(effectiveVolume())
         player.setSpeed(speed)
         player.setPaused(!playWhenReady)
+        if (chosenAudio >= 0) player.selectAudio(chosenAudio)
+        if (chosenText >= 0) player.selectText(chosenText)
         // HLS: os segmentos TS um atrás do outro (ver HlsInputStream); o resto é o stream direto.
         val from = startMs
         val general = general?.let { make ->

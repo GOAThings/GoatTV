@@ -22,8 +22,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -40,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -57,6 +60,7 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
@@ -77,6 +81,7 @@ import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.MenuRow
 import cc.slokker.itv.ui.mobile.MobilePlayback
+import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.Picking
 import cc.slokker.itv.ui.mobile.PlayerSeek
 import cc.slokker.itv.ui.settings.Setting
@@ -101,6 +106,26 @@ import java.awt.image.BufferedImage
 /** O que a janela do Windows junta aos ecrãs dos tablets (ver [Desktop]). [bar]: a altura da faixa de cima, em dp dos menus. */
 internal class DesktopParts(override val bar: Float, private val window: Window) : Desktop {
     override var menuAt: IntOffset? = null
+
+    /** Onde se carregou por último, com qualquer botão (píxeis da janela). */
+    var clickedAt = IntOffset.Zero
+
+    override fun card(): Modifier {
+        val at = clickedAt
+        return Modifier.layout { measurable, constraints ->
+            val card = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            val edge = 12.dp.roundToPx()
+            val gap = 30.dp.roundToPx()
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                val above = at.y - gap - card.height
+                val y = if (above >= edge) above else at.y + gap
+                card.place(
+                    (at.x - card.width / 2).coerceIn(edge, (constraints.maxWidth - card.width - edge).coerceAtLeast(edge)),
+                    y.coerceIn(edge, (constraints.maxHeight - card.height - edge).coerceAtLeast(edge)),
+                )
+            }
+        }.width(380.dp).heightIn(max = 620.dp).shadow(18.dp, CARD).clip(CARD).background(PhoneColors.Sheet).border(1.dp, TabletColors.Line, CARD)
+    }
     private val search = FocusRequester()
 
     /** O teclado passa para a procura (Ctrl+K); do ecrã inteiro ou da janela pequena, volta-se primeiro à normal. */
@@ -257,6 +282,7 @@ internal class DesktopParts(override val bar: Float, private val window: Window)
         /** O que a procura deixa livre à direita: os botões da janela, e por onde a arrastar. */
         val BESIDE_BUTTONS = 230.dp
         val FIELD = RoundedCornerShape(9.dp)
+        val CARD = RoundedCornerShape(16.dp)
         val SCROLL = ScrollbarStyle(
             minimalHeight = 32.dp, thickness = 7.dp, shape = RoundedCornerShape(4.dp), hoverDurationMillis = 200,
             unhoverColor = Color.White.copy(alpha = 0.10f), hoverColor = Color.White.copy(alpha = 0.32f),

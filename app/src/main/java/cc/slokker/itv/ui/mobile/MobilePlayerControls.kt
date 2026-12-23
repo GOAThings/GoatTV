@@ -102,6 +102,7 @@ import cc.slokker.itv.ui.player.behindLabel
 import cc.slokker.itv.ui.player.rememberStreamState
 import cc.slokker.itv.ui.player.trackOptions
 import cc.slokker.itv.ui.player.goatcore.HlsQualityControl
+import cc.slokker.itv.ui.tablet.LocalDesktop
 import cc.slokker.itv.ui.tablet.tabletColumn
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
@@ -578,11 +579,17 @@ internal fun PlayerOptionsSheet(
     val sleepAt by vm.sleepAt.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    Box(Modifier.fillMaxSize().background(PhoneColors.Scrim).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
+    // Num computador é um balão ao pé do botão em que se carregou, e o vídeo não escurece.
+    val desktop = LocalDesktop.current
+    val back = if (desktop == null) Modifier.background(PhoneColors.Scrim) else Modifier
+    Box(Modifier.fillMaxSize().then(back).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
+        val card = if (desktop == null) {
+            Modifier.align(Alignment.BottomCenter).tabletColumn().fillMaxWidth().heightIn(max = 560.dp).clip(PhoneShapes.Sheet).background(PhoneColors.Sheet)
+        } else {
+            desktop.card()
+        }
         Column(
-            Modifier.align(Alignment.BottomCenter).tabletColumn().fillMaxWidth().heightIn(max = 560.dp)
-                .clip(PhoneShapes.Sheet).background(PhoneColors.Sheet)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
+            card.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 12.dp),

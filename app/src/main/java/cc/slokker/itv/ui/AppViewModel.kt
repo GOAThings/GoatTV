@@ -654,13 +654,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         profile.setLastChannel(playlistId, channelKey, at)
     }
 
+    /** A lista a abrir da próxima vez, neste aparelho (e na conta, para um aparelho novo). */
+    private fun rememberPlaylist(id: String) {
+        c.session.choosePlaylist(id, viewModelScope)
+        profile.setLastPlaylist(id)
+    }
+
     private suspend fun lastPlaylist(): Playlist {
         // Um link do ecrã inicial manda na lista a abrir (se ainda existir).
         pendingLink?.first?.let { id -> playlists.value.firstOrNull { it.id == id }?.let { return it } }
         adoptNewerLastChannel()
         // Modo TV Pro: abre sempre a lista única (as listas da pessoa ficam por trás dela).
         prefs.value.proLineup?.let { return ProContent.playlist(it) }
-        val lastId = profile.lastPlaylistId ?: c.session.lastPlaylist()
+        // A deste aparelho: ver uma coisa no telemóvel não muda onde a TV abre (nem o contrário).
+        val lastId = c.session.lastPlaylist() ?: profile.lastPlaylistId
         return playlists.value.firstOrNull { it.id == lastId } ?: playlists.value.first()
     }
 
@@ -790,10 +797,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         if (resume) {
-            val lastKey = if (profile.lastPlaylistId == playlist.id) {
-                profile.lastChannelKey
+            val lastKey = if (c.session.lastPlaylist() == playlist.id) {
+                c.session.lastChannel()
             } else {
-                c.session.lastChannel().takeIf { c.session.lastPlaylist() == playlist.id }
+                profile.lastChannelKey.takeIf { profile.lastPlaylistId == playlist.id }
             }
             val channel = lastKey?.let { loaded.byKey[it] }?.takeIf { !catalog().isBlocked(it) }
             if (channel != null) {
@@ -844,7 +851,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         syncConfig()
         when {
             content.value == null -> {
-                profile.setLastPlaylist(playlist.id)
+                rememberPlaylist(playlist.id)
                 startLoading(resume = false)
             }
             // A lista nova passa a ser a que se vê.
@@ -931,7 +938,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             profile.upsertPlaylist(playlist)
             when {
                 first -> {
-                    profile.setLastPlaylist(playlist.id)
+                    rememberPlaylist(playlist.id)
                     startLoading(resume = false)
                 }
                 // A lista nova passa a ser a que se vê; a editada em uso recarrega com os dados novos.
@@ -1118,7 +1125,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!force && activeRecordings.value.isNotEmpty() && _switchPrompt.value == null) {
             return guarded(null) { switchPlaylist(playlist, force = true) }
         }
-        profile.setLastPlaylist(playlist.id)
+        rememberPlaylist(playlist.id)
         loadJob?.cancel()
         loadJob = viewModelScope.launch { loadPlaylist(playlist, resume = false) }
     }
@@ -1152,7 +1159,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             val target = lineup?.let { ProContent.playlist(it) }
-                ?: playlists.value.firstOrNull { it.id == (profile.lastPlaylistId ?: c.session.lastPlaylist()) } ?: playlists.value.firstOrNull() ?: return@launch
+                ?: playlists.value.firstOrNull { it.id == (c.session.lastPlaylist() ?: profile.lastPlaylistId) } ?: playlists.value.firstOrNull() ?: return@launch
             loadPlaylist(target, resume = true)
         }
     }
