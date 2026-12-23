@@ -13,4 +13,5 @@
     <string name="err_playlist_ssl_3">Перевірте дату й час комп\'ютера (Параметри Windows).</string>
     <string name="backup_failovers_hint_phone">Клацніть правою кнопкою, щоб видалити · Тягніть ≡, щоб змінити порядок</string>
     <string name="favorites_hint">Щоб додати ще, клацніть зірочку біля каналу або клацніть канал правою кнопкою.</string>
+    <string name="upscale_sub">Робить чіткішим відео, менше за екран</string>
 </resources>

@@ -13,4 +13,5 @@
     <string name="err_playlist_ssl_3">Bilgisayarın tarihini ve saatini kontrol edin (Windows Ayarları).</string>
     <string name="backup_failovers_hint_phone">Kaldırmak için sağ tıkla · Sıralamak için ≡ sürükle</string>
     <string name="favorites_hint">Daha fazla eklemek için bir kanalın yıldızına tıklayın ya da kanala sağ tıklayın.</string>
+    <string name="upscale_sub">Ekrandan küçük videoyu daha keskin gösterir</string>
 </resources>

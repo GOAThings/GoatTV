@@ -13,4 +13,5 @@
     <string name="err_playlist_ssl_3">Vérifiez la date et l\'heure de l\'ordinateur (Paramètres Windows).</string>
     <string name="backup_failovers_hint_phone">Clic droit pour retirer · Glissez ≡ pour réordonner</string>
     <string name="favorites_hint">Pour en ajouter, cliquez sur l\'étoile d\'une chaîne ou faites un clic droit dessus.</string>
+    <string name="upscale_sub">Rend plus nette la vidéo plus petite que l’écran</string>
 </resources>

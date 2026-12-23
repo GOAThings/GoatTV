@@ -13,4 +13,5 @@
     <string name="err_playlist_ssl_3">Check the computer\'s date and time (Windows Settings).</string>
     <string name="backup_failovers_hint_phone">Right-click to remove · Drag ≡ to reorder</string>
     <string name="favorites_hint">To add more, click the star on a channel or right-click it.</string>
+    <string name="upscale_sub">Makes video smaller than the screen look sharper</string>
 </resources>

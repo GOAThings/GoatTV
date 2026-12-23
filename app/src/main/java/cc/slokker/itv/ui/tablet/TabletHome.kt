@@ -9,10 +9,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -195,10 +195,11 @@ private fun ContinueCard(vm: AppViewModel, data: PlaylistContent, channel: Chann
     val accent = LocalAccent.current
     val now = rememberNow()
     val current = rememberEpg(channel, vm::cachedEpg, vm::epgFor).at(now)
-    Box(modifier.fillMaxWidth().height(304.dp).clip(TabletShapes.Hero).background(TabletColors.Card).lastPicture(rememberLastPicture(data.playlist.id, channel), accent.start).clickable(onClick = onWatch)) {
-        Column(Modifier.widthIn(max = 460.dp).fillMaxHeight().padding(26.dp)) {
+    // Com um título de duas linhas o cartão cresce um pouco (com a altura certa, eram os botões que encolhiam).
+    Box(modifier.fillMaxWidth().heightIn(min = 304.dp).clip(TabletShapes.Hero).background(TabletColors.Card).lastPicture(rememberLastPicture(data.playlist.id, channel), accent.start).clickable(onClick = onWatch)) {
+        Column(Modifier.widthIn(max = 460.dp).heightIn(min = 304.dp).padding(26.dp)) {
             PadLogo(channel, 92.dp, 60.dp, initials = !rows.showLogos)
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.weight(1f).heightIn(min = 10.dp))
             PadText(if (current == null) s.homeContinue else "${s.homeContinue} · ${channel.name}", 14f, weight = FontWeight.SemiBold, color = ItvColors.TextDim)
             PadText(current?.title ?: channel.name, 34f, Modifier.padding(top = 4.dp), weight = FontWeight.ExtraBold, lines = 2)
             if (current != null) {

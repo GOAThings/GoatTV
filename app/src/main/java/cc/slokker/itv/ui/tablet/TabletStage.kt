@@ -267,7 +267,8 @@ internal fun TabletStage(
                     val shape = rememberPictureShape(core?.player)
                     val fit = PictureFit(shape, if (engine == null) aspect else Prefs.Aspect.FIT)
                     val box = boxes.getValue(engine ?: MAIN)
-                    val video = Modifier.videoFit(fit.view(if (LAYERS_MOVE) views[engine ?: MAIN] ?: box.size else box.size), fit)
+                    // (Num computador a vista tem a forma do sítio: é por ela que se cortam as barras pretas, e não há superfície a mudar de tamanho.)
+                    val video = Modifier.videoFit(fit.view(if (LAYERS_MOVE && desktop == null) views[engine ?: MAIN] ?: box.size else box.size), fit)
                     StageTile(
                         engine ?: MAIN, box, state, fit,
                         name = extra?.channel?.name ?: channel.name, status = if (multi) extraStatus(core, LocalStrings.current) else null,

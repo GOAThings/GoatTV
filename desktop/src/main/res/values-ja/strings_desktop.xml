@@ -13,4 +13,5 @@
     <string name="err_playlist_ssl_3">パソコンの日付と時刻を確認してください（Windows の設定）。</string>
     <string name="backup_failovers_hint_phone">右クリックで削除 · ≡ をドラッグで並べ替え</string>
     <string name="favorites_hint">追加するには、チャンネルの星をクリックするか、チャンネルを右クリックしてください。</string>
+    <string name="upscale_sub">画面より小さい映像をくっきり見せます</string>
 </resources>

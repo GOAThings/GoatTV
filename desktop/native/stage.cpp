@@ -712,12 +712,16 @@ bool Stage::capture(const std::shared_ptr<Player>& player, int w, int h, bool on
         d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
         Com<ID3D11Texture2D> read;
         if (FAILED(dev->CreateTexture2D(&d, nullptr, read.out()))) return;
+        // (Uma textura nova traz o que lá estava: sem a limpar, as miniaturas somavam-se umas às outras.)
+        const float none[4] = {};
+        ctx->ClearRenderTargetView(view.get(), none);
         begin(view.get(), w, h);
         Tile t;
         t.player = player;
         t.w = static_cast<float>(w);
         t.h = static_cast<float>(h);
         t.fit = 2;
+        t.whole = onlyLuma;
         drawTile(t, onlyLuma ? lumaOnly.get() : pixel.get());
         ctx->CopyResource(read.get(), canvas.get());
         ctx->Flush();
@@ -788,12 +792,12 @@ void Stage::drawTile(const Tile& t, ID3D11PixelShader* with) {
     float x = t.x, y = t.y, w = t.w, h = t.h;
     const Player::Look look = t.player->look();
     Constants c{};
-    // Só se vê uma parte do quadro (as barras pretas cortadas): é a forma dela que conta.
-    c.crop[0] = look.x;
-    c.crop[1] = look.y;
-    c.crop[2] = look.w;
-    c.crop[3] = look.h;
-    const float shape = w / h, picture = v->aspect * look.w / look.h;
+    // Só se vê uma parte do quadro (as barras pretas cortadas): é a forma dela que conta. (Para as medir, conta o quadro todo.)
+    c.crop[0] = t.whole ? 0 : look.x;
+    c.crop[1] = t.whole ? 0 : look.y;
+    c.crop[2] = t.whole ? 1 : look.w;
+    c.crop[3] = t.whole ? 1 : look.h;
+    const float shape = w / h, picture = v->aspect * c.crop[2] / c.crop[3];
     if (t.fit == 0) {
         // Em píxeis inteiros: um canal do tamanho do ecrã fica píxel por píxel, sem se desfocar.
         if (shape > picture) w = std::round(h * picture);
@@ -802,8 +806,8 @@ void Stage::drawTile(const Tile& t, ID3D11PixelShader* with) {
         y = std::round(t.y + (t.h - h) / 2);
     } else if (t.fit == 1) {
         const float across = shape > picture ? 1 : shape / picture, down = shape > picture ? picture / shape : 1;
-        c.crop[0] += look.w * (1 - across) / 2;
-        c.crop[1] += look.h * (1 - down) / 2;
+        c.crop[0] += c.crop[2] * (1 - across) / 2;
+        c.crop[1] += c.crop[3] * (1 - down) / 2;
         c.crop[2] *= across;
         c.crop[3] *= down;
     }

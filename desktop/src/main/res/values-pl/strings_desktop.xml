@@ -13,4 +13,5 @@
     <string name="err_playlist_ssl_3">Sprawdź datę i godzinę komputera (Ustawienia systemu Windows).</string>
     <string name="backup_failovers_hint_phone">Kliknij prawym przyciskiem, aby usunąć · Przeciągnij ≡, aby zmienić kolejność</string>
     <string name="favorites_hint">Aby dodać więcej, kliknij gwiazdkę przy kanale lub kliknij kanał prawym przyciskiem.</string>
+    <string name="upscale_sub">Wyostrza wideo mniejsze niż ekran</string>
 </resources>

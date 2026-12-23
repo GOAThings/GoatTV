@@ -13,4 +13,5 @@
     <string name="err_playlist_ssl_3">Prüfe Datum und Uhrzeit des Computers (Windows-Einstellungen).</string>
     <string name="backup_failovers_hint_phone">Rechtsklick zum Entfernen · ≡ ziehen zum Sortieren</string>
     <string name="favorites_hint">Klicke auf den Stern eines Senders oder klicke ihn mit rechts an, um mehr hinzuzufügen.</string>
+    <string name="upscale_sub">Macht Video, das kleiner als der Bildschirm ist, schärfer</string>
 </resources>

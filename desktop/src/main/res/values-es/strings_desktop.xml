@@ -13,4 +13,5 @@
     <string name="err_playlist_ssl_3">Revisa la fecha y la hora del PC (Configuración de Windows).</string>
     <string name="backup_failovers_hint_phone">Clic derecho para quitar · Arrastra ≡ para ordenar</string>
     <string name="favorites_hint">Para añadir más, haz clic en la estrella de un canal o clic derecho en él.</string>
+    <string name="upscale_sub">Hace más nítido el vídeo más pequeño que la pantalla</string>
 </resources>

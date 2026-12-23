@@ -166,7 +166,7 @@ internal fun rememberChannelPlayback(
     // o canal a dar).
     val look = if (policy.picture) PictureLook.of(prefs) else PictureLook()
     val build = PlayerBuild.of(
-        prefs, engineName, policy.passthrough, picture = !look.neutral, upscale = if (policy.picture) prefs.upscale else Prefs.Upscale.OFF,
+        prefs, engineName, policy.passthrough, picture = PICTURE_REOPENS && !look.neutral, upscale = if (policy.picture) prefs.upscale else Prefs.Upscale.OFF,
         autoCrop = policy.picture && prefs.autoCrop,
     )
     // Criado (e ligado ao controlador) já aqui, para o ecrã ter o player na mesma composição.

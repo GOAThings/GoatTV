@@ -13,4 +13,5 @@
     <string name="err_playlist_ssl_3">请检查电脑的日期和时间（Windows 设置）。</string>
     <string name="backup_failovers_hint_phone">右键单击移除 · 拖动 ≡ 排序</string>
     <string name="favorites_hint">要添加更多，请点击频道的星标，或右键单击该频道。</string>
+    <string name="upscale_sub">让小于屏幕的视频更清晰</string>
 </resources>

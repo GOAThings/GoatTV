@@ -13,4 +13,5 @@
     <string name="err_playlist_ssl_3">Verifică data și ora computerului (Setări Windows).</string>
     <string name="backup_failovers_hint_phone">Clic dreapta pentru a elimina · Trage ≡ pentru a reordona</string>
     <string name="favorites_hint">Pentru a adăuga mai multe, apasă steaua unui canal sau dă clic dreapta pe el.</string>
+    <string name="upscale_sub">Face mai clar videoul mai mic decât ecranul</string>
 </resources>

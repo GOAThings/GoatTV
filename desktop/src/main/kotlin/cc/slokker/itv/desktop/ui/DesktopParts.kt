@@ -272,9 +272,9 @@ internal class DesktopParts(override val bar: Float, private val window: Window)
     private companion object {
         /**
          * As definições que aqui não querem dizer nada: sair da app não pára o canal (nem o leva para a janela pequena), não há
-         * dados móveis, e o som descodifica-se sempre na app.
+         * dados móveis, e o som descodifica-se sempre na app e acerta-se sozinho com a saída (Bluetooth…).
          */
-        val ELSEWHERE = setOf(SettingsCatalog.PIP, SettingsCatalog.BACKGROUND_AUDIO, SettingsCatalog.MOBILE_DATA_QUALITY, SettingsCatalog.AUDIO_DECODER)
+        val ELSEWHERE = setOf(SettingsCatalog.PIP, SettingsCatalog.BACKGROUND_AUDIO, SettingsCatalog.MOBILE_DATA_QUALITY, SettingsCatalog.AUDIO_DECODER, SettingsCatalog.AUDIO_DELAY_AUTO)
 
         /** Quanto anda uma fila com um passo da roda do rato. */
         val WHEEL_STEP = 60.dp

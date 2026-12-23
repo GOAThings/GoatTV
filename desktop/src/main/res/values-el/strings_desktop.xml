@@ -13,4 +13,5 @@
     <string name="err_playlist_ssl_3">Ελέγξτε την ημερομηνία και την ώρα του υπολογιστή (Ρυθμίσεις των Windows).</string>
     <string name="backup_failovers_hint_phone">Δεξί κλικ για αφαίρεση · Σύρετε το ≡ για αλλαγή σειράς</string>
     <string name="favorites_hint">Για να προσθέσετε κι άλλα, κάντε κλικ στο αστέρι ενός καναλιού ή δεξί κλικ στο κανάλι.</string>
+    <string name="upscale_sub">Κάνει πιο ευκρινές το βίντεο που είναι μικρότερο από την οθόνη</string>
 </resources>

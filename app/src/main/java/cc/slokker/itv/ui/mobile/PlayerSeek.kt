@@ -104,7 +104,8 @@ internal class PlayerSeek(private val vm: AppViewModel, private val scope: Corou
             return (wanted - (start + wanted) % 60_000).coerceAtLeast(0)
         }
         val wanted = target.coerceAtLeast(0)
-        if (seeksInStream(cu, wanted)) return wanted
+        // Num ficheiro do disco salta-se para onde se pediu (não há minutos certos).
+        if (cu.recording != null || seeksInStream(cu, wanted)) return wanted
         val extra = (cu.startMs + wanted) % 60_000
         return (if (wanted > position) wanted + (60_000 - extra) % 60_000 else wanted - extra).coerceAtLeast(0)
     }

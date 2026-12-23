@@ -13,4 +13,5 @@
     <string name="err_playlist_ssl_3">Controleer de datum en tijd van de computer (Windows-instellingen).</string>
     <string name="backup_failovers_hint_phone">Klik met rechts om te verwijderen · ≡ slepen om te ordenen</string>
     <string name="favorites_hint">Klik op de ster van een zender of klik er met rechts op om er meer toe te voegen.</string>
+    <string name="upscale_sub">Maakt video die kleiner is dan het scherm scherper</string>
 </resources>

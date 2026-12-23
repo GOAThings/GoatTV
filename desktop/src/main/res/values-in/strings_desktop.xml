@@ -13,4 +13,5 @@
     <string name="err_playlist_ssl_3">Periksa tanggal dan waktu komputer (Pengaturan Windows).</string>
     <string name="backup_failovers_hint_phone">Klik kanan untuk menghapus · Seret ≡ untuk mengurutkan</string>
     <string name="favorites_hint">Untuk menambah lagi, klik bintang pada saluran atau klik kanan salurannya.</string>
+    <string name="upscale_sub">Membuat video yang lebih kecil dari layar tampak lebih tajam</string>
 </resources>

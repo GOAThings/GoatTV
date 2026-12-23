@@ -13,4 +13,5 @@
     <string name="err_playlist_ssl_3">कंप्यूटर की तारीख और समय जाँचें (Windows सेटिंग)।</string>
     <string name="backup_failovers_hint_phone">हटाने के लिए राइट-क्लिक करें · क्रम बदलने के लिए ≡ खींचें</string>
     <string name="favorites_hint">और जोड़ने के लिए, किसी चैनल के तारे पर क्लिक करें या उस पर राइट-क्लिक करें।</string>
+    <string name="upscale_sub">स्क्रीन से छोटे वीडियो को ज़्यादा साफ़ दिखाता है</string>
 </resources>

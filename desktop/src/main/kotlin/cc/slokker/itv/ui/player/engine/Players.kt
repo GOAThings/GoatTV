@@ -51,6 +51,9 @@ internal fun buildPlayer(context: Context, prefs: Prefs, picture: PictureLook = 
 /** Registos do player (as etapas da mudança de canal): só nas versões de testes. */
 internal val PLAYER_LOGS = BuildConfig.DEBUG
 
+/** Os ajustes da imagem mudam com o canal a dar: aqui o vídeo passa sempre pela placa gráfica. */
+internal const val PICTURE_REOPENS = false
+
 /** Carrega a stream no player (ver o do Android, com as mesmas regras). */
 internal fun Player.loadStream(
     candidate: StreamCandidate,

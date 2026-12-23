@@ -14,6 +14,8 @@ struct Tile {
     float alpha = 1;
     /** 0 = ajustar (barras pretas), 1 = encher (corta), 2 = esticar. */
     int fit = 0;
+    /** O quadro inteiro, mesmo com as barras pretas cortadas (para as medir). */
+    bool whole = false;
 };
 
 class Stage {
