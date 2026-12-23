@@ -56,6 +56,7 @@ import cc.slokker.itv.ui.player.AppIconImage
 import cc.slokker.itv.ui.player.CountdownRing
 import cc.slokker.itv.ui.player.releaseHighlights
 import cc.slokker.itv.ui.player.rememberMsLeft
+import cc.slokker.itv.ui.tablet.tabletColumn
 import cc.slokker.itv.ui.theme.GoatPalette
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
@@ -140,6 +141,7 @@ private fun UpdateSheetContent(release: AppRelease, state: UpdateState, onUpdate
     val s = LocalStrings.current
     Column(
         Modifier
+            .tabletColumn()
             .fillMaxWidth()
             .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
             .background(PhoneColors.UpdateSheet)

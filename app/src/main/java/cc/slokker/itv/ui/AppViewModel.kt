@@ -1339,6 +1339,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun guideGroups(): List<Category> = catalog().guideGroups(groupNames())
 
+    /** Os grupos à vista nos tablets (o menu e a lista ao lado do vídeo): os bloqueados também, no lugar deles; abrir um pede o PIN. */
+    fun groupsWithLocked(): List<Category> = catalog().groups(groupNames(), includeLocked = true)
+
     /** Os países dos grupos da lista aberta, com quantos grupos cada um (guardados até a lista mudar). */
     fun groupCountryCounts(): List<Pair<String, Int>> {
         val c = content.value ?: return emptyList()
@@ -3032,6 +3035,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         withContext(NonCancellable) {
             c.session.clear()
             c.cache.clear() // tem credenciais das listas
+            cc.slokker.itv.ui.tablet.LastPictures.clear(getApplication()) // as imagens dos canais que se viram (tablets)
         }
     }
 

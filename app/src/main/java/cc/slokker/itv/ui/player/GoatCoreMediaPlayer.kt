@@ -238,6 +238,12 @@ internal class GoatCoreMediaPlayer(
      */
     var backgroundAudio = false
 
+    /**
+     * Num tablet, a janela que estreita troca o desenho, e com ele a vista do vídeo: o motor continua só com o som até haver
+     * a vista nova, sem largar a ligação (como o [backgroundAudio]; ir para trás pára-o na mesma, ver rememberMobilePlayback).
+     */
+    var keepOnViewChange = false
+
     /** Sem superfície, o motor continua só com o som (uma rádio, ou um canal com imagem e [backgroundAudio]). */
     private val keepsSound: Boolean get() = audioOnly || backgroundAudio
 
@@ -247,7 +253,7 @@ internal class GoatCoreMediaPlayer(
     /** Larga a imagem do motor a dar, que continua com o som; true se o fez (senão, quem chama pára o motor). */
     private fun soundOnly(): Boolean {
         val c = core ?: return false
-        if (!backgroundAudio || audioOnly) return false
+        if ((!backgroundAudio && !keepOnViewChange) || audioOnly) return false
         c.setVideoOutput(null)
         return true
     }

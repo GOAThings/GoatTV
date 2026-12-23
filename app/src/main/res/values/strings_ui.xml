@@ -718,6 +718,8 @@
     <string name="report_failed">Couldn\'t send: %1$s</string>
     <string name="welcome_local_phone">Playlists on this phone</string>
     <string name="welcome_local_phone_sub">No account: add Xtream or M3U playlists here. Everything stays on this phone only.</string>
+    <string name="welcome_local_tablet">Playlists on this tablet</string>
+    <string name="welcome_local_tablet_sub">No account: add Xtream or M3U playlists here. Everything stays on this tablet only.</string>
     <string name="connect_account_title">Connect your GOAT account</string>
     <string name="connect_account_body">Your playlists, favourites and settings, on every device.</string>
     <string name="copy_code">Copy code</string>

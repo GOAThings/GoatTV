@@ -722,6 +722,8 @@
     <string name="report_failed">Не вдалося надіслати: %1$s</string>
     <string name="welcome_local_phone">Плейлисти на цьому телефоні</string>
     <string name="welcome_local_phone_sub">Без облікового запису: додайте тут плейлисти Xtream або M3U. Усе залишається лише на цьому телефоні.</string>
+    <string name="welcome_local_tablet">Плейлисти на цьому планшеті</string>
+    <string name="welcome_local_tablet_sub">Без облікового запису: додайте тут плейлисти Xtream або M3U. Усе залишається лише на цьому планшеті.</string>
     <string name="connect_account_title">Під’єднайте обліковий запис GOAT</string>
     <string name="connect_account_body">Ваші плейлисти, вибране й налаштування на всіх пристроях.</string>
     <string name="copy_code">Копіювати код</string>

@@ -717,6 +717,8 @@
     <string name="report_failed">Gönderilemedi: %1$s</string>
     <string name="welcome_local_phone">Bu telefondaki oynatma listeleri</string>
     <string name="welcome_local_phone_sub">Hesap olmadan: Xtream veya M3U listelerini buradan ekleyin. Her şey yalnızca bu telefonda kalır.</string>
+    <string name="welcome_local_tablet">Bu tabletteki oynatma listeleri</string>
+    <string name="welcome_local_tablet_sub">Hesap olmadan: Xtream veya M3U listelerini buradan ekleyin. Her şey yalnızca bu tablette kalır.</string>
     <string name="connect_account_title">GOAT hesabınızı bağlayın</string>
     <string name="connect_account_body">Oynatma listeleriniz, favorileriniz ve ayarlarınız tüm cihazlarınızda.</string>
     <string name="copy_code">Kodu kopyala</string>

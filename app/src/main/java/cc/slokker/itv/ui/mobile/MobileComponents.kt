@@ -49,6 +49,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.tablet.tabletColumn
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 import androidx.compose.animation.core.LinearEasing
@@ -109,7 +110,7 @@ internal fun PinDialog(title: String, onClose: (() -> Unit)?, rejected: () -> St
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf<String?>(null) }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
-        Column(Modifier.padding(24.dp).clip(PhoneShapes.Card).background(PhoneColors.Sheet).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.tabletColumn(420.dp).padding(24.dp).clip(PhoneShapes.Card).background(PhoneColors.Sheet).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, color = ItvColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             // (A dica da TV fala das teclas do comando.)
             Field("PIN", pin, secret = true, keyboard = KeyboardType.NumberPassword) { v ->
@@ -149,7 +150,7 @@ internal fun PhoneSheet(title: String, onClose: () -> Unit, modifier: Modifier =
     BackHandler(onBack = onClose)
     Box(modifier.fillMaxSize().background(PhoneColors.Scrim).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            Modifier.align(Alignment.BottomCenter).tabletColumn().fillMaxWidth()
                 .clip(PhoneShapes.Sheet).background(PhoneColors.Sheet)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
                 .navigationBarsPadding()
@@ -164,6 +165,13 @@ internal fun PhoneSheet(title: String, onClose: () -> Unit, modifier: Modifier =
         }
     }
 }
+
+/** O título grande no topo de uma página que se abre pelo menu. */
+@Composable
+internal fun PageTitle(title: String, modifier: Modifier = Modifier) = Text(
+    title, color = ItvColors.Text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+    modifier = modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp),
+)
 
 /** O topo de uma página: voltar atrás e o título. */
 @Composable

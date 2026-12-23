@@ -717,6 +717,8 @@
     <string name="report_failed">भेजा नहीं जा सका: %1$s</string>
     <string name="welcome_local_phone">इस फ़ोन पर प्लेलिस्ट</string>
     <string name="welcome_local_phone_sub">बिना खाते के: यहीं Xtream या M3U प्लेलिस्ट जोड़ें। सब कुछ सिर्फ़ इसी फ़ोन पर रहता है।</string>
+    <string name="welcome_local_tablet">इस टैबलेट पर प्लेलिस्ट</string>
+    <string name="welcome_local_tablet_sub">बिना खाते के: यहीं Xtream या M3U प्लेलिस्ट जोड़ें। सब कुछ सिर्फ़ इसी टैबलेट पर रहता है।</string>
     <string name="connect_account_title">अपना GOAT खाता जोड़ें</string>
     <string name="connect_account_body">आपकी प्लेलिस्ट, पसंदीदा और सेटिंग, हर डिवाइस पर।</string>
     <string name="copy_code">कोड कॉपी करें</string>

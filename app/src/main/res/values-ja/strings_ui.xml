@@ -714,6 +714,8 @@
     <string name="report_failed">送信できませんでした: %1$s</string>
     <string name="welcome_local_phone">このスマートフォンのプレイリスト</string>
     <string name="welcome_local_phone_sub">アカウントなし：ここで Xtream または M3U のプレイリストを追加します。すべてこのスマートフォンだけに保存されます。</string>
+    <string name="welcome_local_tablet">このタブレットのプレイリスト</string>
+    <string name="welcome_local_tablet_sub">アカウントなし：ここで Xtream または M3U のプレイリストを追加します。すべてこのタブレットだけに保存されます。</string>
     <string name="connect_account_title">GOAT アカウントを接続</string>
     <string name="connect_account_body">プレイリスト、お気に入り、設定をすべてのデバイスで。</string>
     <string name="copy_code">コードをコピー</string>

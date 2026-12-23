@@ -132,4 +132,99 @@ class PhoneNavTest {
         assertEquals(home, PhoneNav.fromList(home.toList().take(4)))
         assertEquals(home, PhoneNav.fromList(home.toList()))
     }
+
+    // ---- Tablets: o mesmo estado, visto como páginas ao lado do menu ----
+
+    private val tablet = home.resized(true)
+    private val watchingTablet = tablet.played()
+
+    @Test
+    fun `the tablet pages follow the same state`() {
+        assertEquals(TabletPage.Home, tablet.page)
+        assertEquals(TabletPage.Watch, watchingTablet.page)
+        for (page in listOf(TabletPage.Guide, TabletPage.Favorites, TabletPage.Recordings, TabletPage.Search, TabletPage.Sports, TabletPage.Settings, TabletPage.Home, TabletPage.Group("news"))) {
+            // De qualquer página para outra, sem restos da anterior.
+            assertEquals(page, tablet.open(page).page)
+            assertEquals(page, tablet.open(TabletPage.Sports).open(page).page)
+            assertEquals(page, tablet.open(TabletPage.Group("kids")).open(TabletPage.Recordings).open(page).page)
+            assertEquals(page, watchingTablet.open(page).page)
+            // O canal continua no mini-leitor, também nas Definições.
+            assertTrue(watchingTablet.open(page).mini(fullscreen = false))
+        }
+    }
+
+    @Test
+    fun `shrinking the channel on a tablet goes back to the page it was opened from, once`() {
+        for (page in listOf(TabletPage.Guide, TabletPage.Favorites, TabletPage.Group("news"), TabletPage.Home)) {
+            val watching = tablet.open(page).played()
+            assertEquals(TabletPage.Watch, watching.page)
+            assertEquals(PhoneBack.HOME, watching.back(false, false, false))
+            val back = watching.after(PhoneBack.HOME)
+            assertEquals(page, back.page)
+            assertTrue(back.mini(fullscreen = false))
+            // Outra vez para trás acaba no início e depois sai da app: nunca volta ao canal.
+            var nav = back
+            while (true) nav = nav.after(nav.back(false, false, false) ?: break)
+            assertEquals(TabletPage.Home, nav.page)
+        }
+    }
+
+    @Test
+    fun `the mini player and the menu keep track of where the channel was opened from`() {
+        val group = tablet.open(TabletPage.Group("news")).played().minimize()
+        assertEquals(TabletPage.Group("news"), group.page)
+        assertEquals(TabletPage.Group("news"), group.openPlayer().minimize().page)
+        // Do canal para o guia pelo menu: o Voltar mostra o canal outra vez.
+        val guide = watchingTablet.open(TabletPage.Guide)
+        assertEquals(PhoneBack.TV_TAB, guide.back(false, false, false))
+        assertEquals(TabletPage.Watch, guide.after(PhoneBack.TV_TAB).page)
+        // Mudar de canal já no canal não muda para onde se volta.
+        assertEquals(TabletPage.Guide, guide.openPlayer().played().minimize().page)
+    }
+
+    @Test
+    fun `full screen on a tablet is a button and any other page leaves it`() {
+        val full = watchingTablet.expand(true)
+        assertTrue(full.fullscreen(pip = false, rotated = full.expanded))
+        assertEquals(PhoneBack.LEAVE_FULLSCREEN, full.back(optionsOpen = false, fullscreen = true, epgOpen = false))
+        // O guia do canal abre por cima do ecrã inteiro: fecha primeiro.
+        assertEquals(PhoneBack.CLOSE_EPG, full.back(optionsOpen = false, fullscreen = true, epgOpen = true))
+        for (next in listOf(full.open(TabletPage.Guide), full.minimize(), full.closePlayer(), full.sentToTv(), full.open(TabletPage.Home))) assertFalse(next.expanded)
+        // Outro canal (o lembrete, o teclado) fica em ecrã inteiro.
+        assertTrue(full.played().expanded)
+    }
+
+    @Test
+    fun `settings on a tablet keep the channel and a new playlist stays there`() {
+        val settings = watchingTablet.open(TabletPage.Settings)
+        assertTrue(settings.video)
+        assertEquals(settings, settings.channelChanged())
+        // Estreitar a janela: no telemóvel as Definições fecham o canal; alargá-la volta a dá-lo.
+        assertFalse(settings.resized(false).video)
+        assertTrue(settings.resized(false).resized(true).video)
+    }
+
+    @Test
+    fun `another playlist closes the group that was open`() {
+        val group = tablet.open(TabletPage.Group("news"))
+        assertEquals(TabletPage.Home, group.playlistChanged().page)
+        assertEquals(TabletPage.Home, group.played().playlistChanged().minimize().page)
+        assertEquals(TabletPage.Guide, tablet.open(TabletPage.Guide).playlistChanged().page)
+        assertNull(home.openGroup("news").playlistChanged().homeGroup)
+    }
+
+    @Test
+    fun `closing the mini player leaves the tablet on its page`() {
+        val closed = watchingTablet.open(TabletPage.Guide).closePlayer()
+        assertEquals(TabletPage.Guide, closed.page)
+        assertFalse(closed.video)
+        assertEquals(TabletPage.Home, closed.after(PhoneBack.TV_TAB).page)
+        assertNull(closed.after(PhoneBack.TV_TAB).back(false, false, false))
+    }
+
+    @Test
+    fun `the phone never uses the tablet parts of the state`() {
+        assertEquals(PhoneNav(PhoneTab.Tv, home = false, stopped = false), home.tabTapped(PhoneTab.Guide).played())
+        assertEquals(TabletPage.Home, watching.tabTapped(PhoneTab.Favorites).openPlayer().from)
+    }
 }
