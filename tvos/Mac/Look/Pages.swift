@@ -21,14 +21,25 @@ extension EnvironmentValues {
         set { self[StackRootKey.self] = newValue }
     }
 
-    /// Dentro de uma folha.
+    /// Dentro de uma folha com o botão de a fechar no canto.
     fileprivate var inSheet: Bool {
         get { self[SheetKey.self] }
         set { self[SheetKey.self] = newValue }
     }
 }
 
-/// O do SwiftUI, a dizer às páginas qual é a primeira.
+enum SheetHeight { case medium, large }
+
+/// O tamanho de uma folha: no Mac ela fica do tamanho do que tem dentro, e uma lista não tem nenhum.
+@MainActor
+private enum SheetSize {
+    static let width: CGFloat = 560
+    /// Nunca mais alta do que a janela.
+    static var height: CGFloat { min(660, max(420, (NSApp.mainWindow?.frame.height ?? 820) - 90)) }
+}
+
+/// O do SwiftUI, a dizer às páginas qual é a primeira e com um tamanho para quando está numa folha (na janela, conta o
+/// espaço que lhe dão).
 struct NavigationStack<Root: View>: View {
     private let path: Binding<NavigationPath>?
     private let root: Root
@@ -44,11 +55,16 @@ struct NavigationStack<Root: View>: View {
     }
 
     var body: some View {
-        if let path {
-            SwiftUI.NavigationStack(path: path) { first }
-        } else {
-            SwiftUI.NavigationStack { first }
+        Group {
+            if let path {
+                SwiftUI.NavigationStack(path: path) { first }
+            } else {
+                SwiftUI.NavigationStack { first }
+            }
         }
+        .scrollContentBackground(.hidden)
+        .frame(idealWidth: SheetSize.width, idealHeight: SheetSize.height)
+        .background(Theme.background)
     }
 
     // (O que se põe na primeira página não passa para as que se abrem por cima dela.)
@@ -63,13 +79,9 @@ extension View {
     func searchable(text: Binding<String>, prompt: String) -> some View { modifier(PageSearch(text: text, prompt: prompt)) }
     func searchable(text: Binding<String>, placement: SearchFieldPlacement, prompt: String) -> some View { modifier(PageSearch(text: text, prompt: prompt)) }
 
-    func sheet<Page: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Page) -> some View {
-        sheet(isPresented: isPresented, onDismiss: nil) { MacSheet { content() } }
-    }
-
-    func sheet<Item: Identifiable, Page: View>(item: Binding<Item?>, @ViewBuilder content: @escaping (Item) -> Page) -> some View {
-        sheet(item: item, onDismiss: nil) { value in MacSheet { content(value) } }
-    }
+    /// No iPhone são as alturas de uma folha. Aqui é o que a folha precisa: o tamanho e como se fecha.
+    /// (Com um tipo só daqui, o Swift não hesita entre este e o do SwiftUI.)
+    func presentationDetents(_ heights: [SheetHeight]) -> some View { modifier(SheetFrame()) }
 }
 
 private struct PageTitle: ViewModifier {
@@ -124,24 +136,14 @@ private struct PageSearch: ViewModifier {
     }
 }
 
-/// Uma folha do iPad: presa à janela da app, com um tamanho certo (no Mac fica do tamanho do que tem dentro, e uma lista
-/// não tem nenhum) e um botão para a fechar.
-struct MacSheet<Content: View>: View {
-    private let content: Content
+/// Uma folha do iPad, presa à janela da app: com um tamanho certo, um botão para a fechar e o Esc.
+private struct SheetFrame: ViewModifier {
     @Environment(\.dismiss) private var dismiss
 
-    init(@ViewBuilder content: () -> Content) {
-        self.content = content()
-    }
-
-    /// Nunca mais alta do que a janela.
-    private var height: CGFloat { min(660, max(420, (NSApp.mainWindow?.frame.height ?? 820) - 90)) }
-
-    var body: some View {
+    func body(content: Content) -> some View {
         content
             .environment(\.inSheet, true)
-            .scrollContentBackground(.hidden)
-            .frame(width: 560, height: height)
+            .frame(width: SheetSize.width, height: SheetSize.height)
             .background(Theme.background)
             .overlay(alignment: .topTrailing) {
                 Button { dismiss() } label: {

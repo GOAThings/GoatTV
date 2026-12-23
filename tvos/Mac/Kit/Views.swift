@@ -73,7 +73,7 @@ class UIView: NSView {
     /// macOS dá a imagem que a camada do vídeo está a mostrar; antes do 14.4 não, e fica preto entre os canais.
     func snapshotView(afterScreenUpdates: Bool) -> UIView? {
         guard #available(macOS 14.4, *), let video = layer.sublayers?.lazy.compactMap({ $0 as? AVSampleBufferDisplayLayer }).first,
-              let buffer = video.sampleBufferRenderer.copyDisplayedPixelBuffer() else { return nil }
+              let buffer = video.sampleBufferRenderer.displayedPixelBuffer() else { return nil }
         var picture: CGImage?
         VTCreateCGImageFromCVPixelBuffer(buffer, options: nil, imageOut: &picture)
         guard let picture else { return nil }
@@ -182,6 +182,6 @@ protocol UIViewRepresentable: NSViewRepresentable where NSViewType == UIViewType
 }
 
 extension UIViewRepresentable {
-    func makeNSView(context: Context) -> UIViewType { makeUIView(context: context) }
-    func updateNSView(_ nsView: UIViewType, context: Context) { updateUIView(nsView, context: context) }
+    @MainActor func makeNSView(context: Context) -> UIViewType { makeUIView(context: context) }
+    @MainActor func updateNSView(_ nsView: UIViewType, context: Context) { updateUIView(nsView, context: context) }
 }

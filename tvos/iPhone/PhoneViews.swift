@@ -259,7 +259,7 @@ private struct PhoneError: View {
             .padColumn()
         }
         .sheet(isPresented: $adding) { PlaylistFormPage { adding = false } }
-        .sheet(isPresented: $showingSettings) { MenuTab() }
+        .sheet(isPresented: $showingSettings) { MenuTab().presentationDetents([.large]) }
         .modifier(SignOutPrompt(isPresented: $askingSignOut))
     }
 }
