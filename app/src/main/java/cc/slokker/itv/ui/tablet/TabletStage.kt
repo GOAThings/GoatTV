@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.tablet
 
+import android.os.Build
 import android.os.SystemClock
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -24,6 +25,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +39,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
@@ -49,11 +52,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
 import androidx.tv.material3.Icon
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.Prefs
+import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
@@ -85,8 +91,8 @@ internal class ExtraPlayer(val engine: Int) {
 
 /** Os leitores dos canais extra: cada canal fica com o seu enquanto está aberto, e fechar um não faz os outros recomeçar. */
 @Composable
-internal fun rememberExtraPlayers(vm: AppViewModel, extras: List<PlaybackState.SecondView>, prefs: Prefs, streamFormat: String?): List<ExtraPlayer> =
-    (0 until PlaybackState.MAX_EXTRAS).map { engine ->
+internal fun rememberExtraPlayers(vm: AppViewModel, extras: List<PlaybackState.SecondView>, prefs: Prefs, streamFormat: String?): List<ExtraPlayer> {
+    val players = (0 until PlaybackState.MAX_EXTRAS).map { engine ->
         val extra = remember { ExtraPlayer(engine) }
         val slot = extras.indexOfFirst { it.engine == engine }
         val core = rememberSecondPlayback(vm, slot, extras.getOrNull(slot), prefs, streamFormat) { extra.view?.setAspectRatio(it) }
@@ -113,6 +119,11 @@ internal fun rememberExtraPlayers(vm: AppViewModel, extras: List<PlaybackState.S
         }
         extra
     }
+    // Ninguém a ver (definição idle_stop): estes também largam a ligação, e voltam com o principal.
+    val idle = vm.idlePhase.collectAsStateWithLifecycle().value == IdleWatch.STOPPED
+    LaunchedEffect(idle) { players.forEach { if (idle) it.core?.stop() else it.core?.onStart() } }
+    return players
+}
 
 /** O que os botões do vídeo mudam fora dele (ver TabletMain). Um canal diz-se pelo leitor dele; null = o principal. */
 @Stable
@@ -194,19 +205,22 @@ internal fun TabletStage(
     // Com vários canais, as imagens não encostam às pontas (nem aos cantos redondos do ecrã).
     val framed = multi && (place == StagePlace.Page || place == StagePlace.Full)
     val engines = remember(extras) { listOf<Int?>(null) + extras.map { it.engine } }
-    val boxes = remember(target, engines, big, heard, framed, place, rtl, density) {
-        val margin = with(density) { (if (!framed) 0.dp else if (place == StagePlace.Full) 12.dp else 8.dp).toPx() }
-        val gap = with(density) { (if (framed) 6.dp else 2.dp).toPx() }
-        val inner = target.deflate(margin)
-        val tiles = tileFrames(engines.size, inner.size, engines.indexOf(heard).takeIf { big && multi && it >= 0 }, gap)
-        mapOf(STAGE to target) + engines.zip(tiles) { engine, r ->
-            (engine ?: MAIN) to Rect(Offset(inner.left + if (rtl) inner.width - r.right else r.left, inner.top + r.top), r.size)
-        }
+    // O sítio de cada canal em [area]; [apart]: afastados uns dos outros e das pontas.
+    fun arranged(area: Rect, apart: Boolean, full: Boolean): Map<Int, Rect> = with(density) {
+        val inner = area.deflate((if (!apart) 0.dp else if (full) 12.dp else 8.dp).toPx())
+        val tiles = tileFrames(engines.size, inner.size, engines.indexOf(heard).takeIf { big && multi && it >= 0 }, (if (apart) 6.dp else 2.dp).toPx())
+        engines.zip(tiles) { engine, r -> (engine ?: MAIN) to Rect(Offset(inner.left + if (rtl) inner.width - r.right else r.left, inner.top + r.top), r.size) }.toMap()
+    }
+    val boxes = remember(target, engines, big, heard, framed, place, rtl, density) { arranged(target, framed, place == StagePlace.Full) + (STAGE to target) }
+    // O tamanho da vista de cada vídeo: o que tem no ecrã inteiro, e só cresce enquanto a janela não muda (ver videoFit).
+    val views = remember(frame, density) { HashMap<Int, Size>().apply { put(MAIN, frame.full.toPx(density).size) } }
+    remember(views, engines, big, heard, rtl) {
+        arranged(frame.full.toPx(density), apart = multi, full = true).forEach { (id, box) -> if (box.width > (views[id]?.width ?: 0f)) views[id] = box.size }
     }
     // Só anda devagar quando é o vídeo que muda de sítio: se foi a janela que mudou (rodar, outra app ao lado), fica logo lá.
     val window = remember { arrayOf<TabletFrame?>(null) }
     SideEffect {
-        state.motion.aim(boxes, corner, animated = window[0] == frame)
+        state.motion.aim(boxes, corner, animated = LAYERS_MOVE && window[0] == frame)
         window[0] = frame
     }
     LaunchedEffect(boxes, corner, state.drops) { state.motion.run() }
@@ -240,12 +254,15 @@ internal fun TabletStage(
                 key(engine ?: MAIN) {
                     val extra = engine?.let { e -> extras.firstOrNull { it.engine == e } }
                     val core = if (engine == null) playback.core else players[engine].core
+                    val shape = rememberPictureShape(core?.player)
+                    val fit = PictureFit(shape, if (engine == null) aspect else Prefs.Aspect.FIT)
+                    val box = boxes.getValue(engine ?: MAIN)
+                    val video = Modifier.videoFit(fit.view(if (LAYERS_MOVE) views[engine ?: MAIN] ?: box.size else box.size), fit)
                     StageTile(
-                        engine ?: MAIN, boxes.getValue(engine ?: MAIN), state,
+                        engine ?: MAIN, box, state, fit,
                         name = extra?.channel?.name ?: channel.name, status = if (multi) extraStatus(core, LocalStrings.current) else null,
                         audible = heard == engine, framed = framed, tappable = buttons,
                         closable = engine != null || heirOf(vm, extras) != null,
-                        picture = { PictureFit(core?.player?.videoSize?.aspectOrNull() ?: (16f / 9), if (engine == null) aspect else Prefs.Aspect.FIT) },
                         onTap = { again ->
                             when {
                                 multi && heard != engine -> {
@@ -262,12 +279,12 @@ internal fun TabletStage(
                             state.touch()
                         },
                     ) {
-                        if (engine == null) MainPicture(channel, playback, compact = multi || place != StagePlace.Full) else ExtraPicture(players[engine])
+                        if (engine == null) MainPicture(channel, playback, video, compact = multi || place != StagePlace.Full) else ExtraPicture(players[engine], video)
                     }
                 }
             }
             // Os botões só aparecem com o vídeo quase no sítio.
-            Box(Modifier.moving(STAGE, target, state.motion) { PictureFit(16f / 9, Prefs.Aspect.FIT) }.graphicsLayer { alpha = ((state.motion.grown(STAGE) - 0.5f) * 2).coerceIn(0f, 1f) }) {
+            Box(Modifier.moving(STAGE, target, state.motion, PictureFit(16f / 9, Prefs.Aspect.FIT)).graphicsLayer { alpha = ((state.motion.grown(STAGE) - 0.5f) * 2).coerceIn(0f, 1f) }) {
                 when (place) {
                     StagePlace.Page, StagePlace.Full -> StageOverlay(vm, channel, playback, seek, extras, heard, big, place == StagePlace.Full, state, actions)
                     StagePlace.Mini -> MiniOverlay(vm, channel, playback, extras.firstOrNull { it.engine == heard }?.channel, heard?.let { players[it].core }, target, state, actions)
@@ -295,9 +312,26 @@ internal fun heirOf(vm: AppViewModel, extras: List<PlaybackState.SecondView>): P
     return extras.firstOrNull { it.content.playlist.id == open }
 }
 
-/** A imagem do canal principal (a última do anterior, até a dele chegar), ou o ecrã da rádio. */
+/** A forma da imagem (largura/altura) do canal que o leitor dá; até ele a dizer, a do anterior (16:9 no primeiro). */
 @Composable
-private fun MainPicture(channel: Channel, playback: MobilePlayback, compact: Boolean) {
+private fun rememberPictureShape(player: Player?): Float {
+    var shape by remember { mutableFloatStateOf(16f / 9) }
+    DisposableEffect(player) {
+        player?.videoSize?.aspectOrNull()?.let { shape = it }
+        val listener = object : Player.Listener {
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                videoSize.aspectOrNull()?.let { shape = it }
+            }
+        }
+        player?.addListener(listener)
+        onDispose { player?.removeListener(listener) }
+    }
+    return shape
+}
+
+/** A imagem do canal principal (a última do anterior, até a dele chegar), ou o ecrã da rádio. [video]: o tamanho da vista (ver videoFit). */
+@Composable
+private fun MainPicture(channel: Channel, playback: MobilePlayback, video: Modifier, compact: Boolean) {
     AndroidView(
         factory = { VideoView(it).also { v -> playback.view = v } },
         update = {
@@ -305,18 +339,18 @@ private fun MainPicture(channel: Channel, playback: MobilePlayback, compact: Boo
             // O ecrã não se apaga enquanto o canal dá (ou carrega). Uma rádio deixa-o apagar (o som continua).
             it.keepScreenOn = (playback.playing || playback.buffering) && !playback.radio
         },
-        modifier = Modifier.fillMaxSize(),
+        modifier = video,
     )
     playback.freeze?.let { Image(it, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
     if (playback.radio && playback.failure == null) RadioView(channel, playback.programme, playing = playback.playing, compact = compact)
 }
 
 @Composable
-private fun ExtraPicture(extra: ExtraPlayer) {
+private fun ExtraPicture(extra: ExtraPlayer, video: Modifier) {
     AndroidView(
         factory = { VideoView(it).also { v -> extra.view = v } },
         onRelease = { if (extra.view === it) extra.view = null },
-        modifier = Modifier.fillMaxSize(),
+        modifier = video,
     )
 }
 
@@ -326,8 +360,8 @@ private fun ExtraPicture(extra: ExtraPlayer) {
  */
 @Composable
 private fun StageTile(
-    id: Int, target: Rect, state: StageState, name: String, status: String?, audible: Boolean, framed: Boolean, tappable: Boolean, closable: Boolean,
-    picture: () -> PictureFit, onTap: (again: Boolean) -> Unit, onClose: () -> Unit, content: @Composable BoxScope.() -> Unit,
+    id: Int, target: Rect, state: StageState, picture: PictureFit, name: String, status: String?, audible: Boolean, framed: Boolean, tappable: Boolean, closable: Boolean,
+    onTap: (again: Boolean) -> Unit, onClose: () -> Unit, content: @Composable BoxScope.() -> Unit,
 ) {
     val tap by rememberUpdatedState(onTap)
     val shape = RoundedCornerShape(TILE_CORNER)
@@ -399,6 +433,9 @@ internal val MINI_CORNER = 14.dp
 /** Quanto se desliza para mudar de canal, e o tempo entre dois toques seguidos. */
 private val ZAP_DRAG = 44.dp
 private const val DOUBLE_TAP_MS = 300L
+
+/** Até ao Android 6 a superfície do vídeo não acompanha as camadas: mede-se no sítio dela, sem animação. */
+private val LAYERS_MOVE = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
 
 /** As caixas do [StageMotion]: o palco e o canal principal (os extra usam o número do leitor). */
 internal const val STAGE = -2

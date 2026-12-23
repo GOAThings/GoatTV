@@ -131,8 +131,9 @@ internal fun TabletMain(
     val watching = page == TabletPage.Watch
 
     AudibleChannel(playback, players, focus, extras.size)
-    // Nada a dar (fechou-se, ou foi para uma TV): os outros canais também se fecham. E ao sair da app, largam as ligações.
-    LaunchedEffect(nav.video) { if (!nav.video) vm.closeExtras() }
+    // Nada a dar (fechou-se, ou foi para uma TV), ou na janela pequena do sistema (só cabe um): os outros canais fecham-se. E
+    // ao sair da app, largam as ligações.
+    LaunchedEffect(nav.video, pip) { if (!nav.video || pip) vm.closeExtras() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.closeExtras() }
     KeepPictures(vm, playback, data, current, nav.video, watching)
 

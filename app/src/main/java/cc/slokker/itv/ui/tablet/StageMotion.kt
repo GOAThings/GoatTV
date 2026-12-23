@@ -18,7 +18,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -29,8 +28,8 @@ import kotlin.math.roundToInt
 
 /**
  * As caixas do vídeo (o palco inteiro e cada canal, cada uma com o seu número) a mudar de sítio e de tamanho, todas ao
- * mesmo passo. Medem-se logo no sítio novo e é a camada de cada uma que anda do antigo até lá: a superfície do vídeo só
- * muda de tamanho uma vez, e o canal não pára nem pisca (a mesma ideia do guia da TV, ver stageFit). Em píxeis da janela.
+ * mesmo passo. Medem-se logo no sítio novo e é a camada de cada uma que anda do antigo até lá (a mesma ideia do guia da TV,
+ * ver stageFit). Em píxeis da janela.
  */
 @Stable
 internal class StageMotion {
@@ -98,26 +97,29 @@ internal class StageMotion {
  * largura/altura) e o modo da proporção ([mode], Prefs.Aspect), e não a caixa. O ecrã inteiro raramente tem a forma da
  * imagem: pela caixa, ela dava um salto ao começar.
  */
-internal class PictureFit(private val shape: Float, private val mode: String) {
-    fun scale(from: Rect, to: Rect): Offset {
+internal data class PictureFit(private val shape: Float, private val mode: String) {
+    fun scale(from: Size, to: Size): Offset {
         if (to.width <= 0f || to.height <= 0f) return Offset(1f, 1f)
         if (mode == Prefs.Aspect.FILL) return Offset(from.width / to.width, from.height / to.height)
         val s = width(from) / width(to)
         return Offset(s, s)
     }
 
-    private fun width(box: Rect) = if (mode == Prefs.Aspect.ZOOM) maxOf(box.width, box.height * shape) else minOf(box.width, box.height * shape)
+    private fun width(box: Size) = if (mode == Prefs.Aspect.ZOOM) maxOf(box.width, box.height * shape) else minOf(box.width, box.height * shape)
+
+    /** O tamanho da vista do vídeo numa caixa de [box]: com a imagem cortada, a imagem toda (noutra caixa corta-se outra parte). */
+    fun view(box: Size): Size = if (mode == Prefs.Aspect.ZOOM) width(box).let { Size(it, it / shape) } else box
 }
 
-/** Põe a caixa [id] em [target], a ver-se onde o [motion] diz. */
-internal fun Modifier.moving(id: Int, target: Rect, motion: StageMotion, picture: () -> PictureFit): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(Constraints.fixed(target.width.roundToInt().coerceAtLeast(0), target.height.roundToInt().coerceAtLeast(0)))
+/** Põe a caixa [id] em [target], a ver-se onde o [motion] diz. O que passa dela não se vê. */
+internal fun Modifier.moving(id: Int, target: Rect, motion: StageMotion, picture: PictureFit): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(fixed(target.size))
     layout(constraints.maxWidth, constraints.maxHeight) {
         placeable.placeWithLayer(target.left.roundToInt(), target.top.roundToInt()) {
+            clip = true
             val now = motion.now(id)
             if (now == target || now.isEmpty) return@placeWithLayer
-            val scale = picture().scale(now, target)
-            transformOrigin = TransformOrigin.Center
+            val scale = picture.scale(now.size, target.size)
             scaleX = scale.x
             scaleY = scale.y
             translationX = now.center.x - target.center.x
@@ -125,6 +127,24 @@ internal fun Modifier.moving(id: Int, target: Rect, motion: StageMotion, picture
         }
     }
 }
+
+/**
+ * O vídeo dentro da caixa dele. A vista tem sempre o tamanho [view] (o do ecrã inteiro) e é a camada que a encolhe: assim a
+ * superfície não muda de tamanho de sítio para sítio. Os canais que passam pela GPU (os entrelaçados) davam um salto ao mudá-lo.
+ */
+internal fun Modifier.videoFit(view: Size, picture: PictureFit): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(fixed(view))
+    val box = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+    val scale = picture.scale(box, view)
+    layout(constraints.maxWidth, constraints.maxHeight) {
+        placeable.placeWithLayer((constraints.maxWidth - placeable.width) / 2, (constraints.maxHeight - placeable.height) / 2) {
+            scaleX = scale.x
+            scaleY = scale.y
+        }
+    }
+}
+
+private fun fixed(size: Size) = Constraints.fixed(size.width.roundToInt().coerceAtLeast(0), size.height.roundToInt().coerceAtLeast(0))
 
 /** A forma do palco: a caixa onde se vê agora, com os cantos dela. O vídeo está por trás da janela e vê-se por este buraco. */
 internal class StageShape(private val rect: Rect, private val corner: Float) : Shape {
