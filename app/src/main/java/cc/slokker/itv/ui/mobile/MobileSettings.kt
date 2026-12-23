@@ -86,7 +86,7 @@ import cc.slokker.itv.ui.settings.SettingValues
 import cc.slokker.itv.ui.settings.SettingsCatalog
 import cc.slokker.itv.ui.settings.saveSetting
 
-/** As páginas das Definições (o tablet tem mais algumas, ver TabletPage). */
+/** As páginas das Definições (o tablet tem mais algumas, ver SettingsPage). */
 internal enum class MenuPage { Playback, Channels, Guide, Appearance, Parental, History }
 
 /** O que o ecrã principal se lembra enquanto as Definições estão abertas: o "carregar outra vez" e o relatório a escrever. */

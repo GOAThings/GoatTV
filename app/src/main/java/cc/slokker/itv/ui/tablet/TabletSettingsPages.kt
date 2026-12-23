@@ -97,14 +97,14 @@ internal fun SettingsPageView(
             else -> Unit
         }
         Column(Modifier.fillMaxSize()) {
-            val title = page.title(vm, LocalStrings.current)
+            // O nome de uma lista pode mudar com a página aberta (editar, ou no site).
+            val playlists by vm.playlists.collectAsStateWithLifecycle()
+            val playlist = (page as? SettingsPage.OfPlaylist)?.let { p -> playlists.firstOrNull { it.id == p.id } }
+            val title = playlist?.name ?: page.title(vm, LocalStrings.current)
             if (back != null) PageHeader(title, back, onBack) else PageTitle(title)
             when (page) {
                 is SettingsPage.Menu -> MenuPageView(vm, page.page, push, sheet)
-                is SettingsPage.OfPlaylist -> {
-                    val playlists by vm.playlists.collectAsStateWithLifecycle()
-                    playlists.firstOrNull { it.id == page.id }?.let { PlaylistView(vm, it, push, sheet, scope) }
-                }
+                is SettingsPage.OfPlaylist -> playlist?.let { PlaylistView(vm, it, push, sheet, scope) }
                 SettingsPage.Licences -> Scrolling { Licences(vm) }
                 SettingsPage.Groups -> GroupsView(vm) { push(SettingsPage.Countries) }
                 SettingsPage.ChannelGroups -> ChannelGroupsView(vm) { push(SettingsPage.Channels(it)) }

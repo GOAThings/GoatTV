@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.recalculateWindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyListState
@@ -84,7 +85,7 @@ internal val GUIDE_BAR_HEIGHT = 128.dp
  * [current]: o canal a dar. [narrow]: o tablet ao alto. [bottomSpace]: o que o mini-leitor tapa em baixo.
  * [onBar]: a barra do programa tocado abriu ou fechou. [onEpg]: o guia de um canal só (manter o dedo no canal).
  *
- * Trata das margens do sistema (as barras de cima e de baixo), se quem a mostra ainda não as tiver gasto.
+ * Trata das barras do sistema, de cima e de baixo, conforme o sítio da janela onde a põem.
  */
 @Composable
 internal fun TabletGuide(vm: AppViewModel, current: Channel, narrow: Boolean, bottomSpace: Dp, onBar: (Boolean) -> Unit, onEpg: (Channel) -> Unit) {
@@ -152,7 +153,7 @@ private fun GuidePage(vm: AppViewModel, data: PlaylistContent, current: Channel,
     DisposableEffect(Unit) { onDispose { tellBar(false) } }
     BackHandler(barOpen) { picked.value = null }
 
-    Box(Modifier.fillMaxSize().background(ItvColors.Background).statusBarsPadding()) {
+    Box(Modifier.fillMaxSize().recalculateWindowInsets().background(ItvColors.Background).statusBarsPadding()) {
         Column(Modifier.fillMaxSize()) {
             GuideTop(tabs, shown, scroll, now, onTab = { if (it.locked) pinFor = it else memory.group = it.id }) { time -> scope.launch { scroll.goTo(time) } }
             if (channels.isEmpty()) {

@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.tablet
 
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -103,6 +104,9 @@ internal fun GuideGrid(
     val recording by vm.activeRecordings.collectAsStateWithLifecycle()
     val recorded = remember(schedule, recording) { Objects.hash(schedule, recording.map { it.info.id }) }
     val anyRecorded = schedule.recordings.isNotEmpty() || schedule.series.isNotEmpty() || recording.isNotEmpty()
+    // Um leitor de ecrã (TalkBack) precisa de mais do que o desenho.
+    val context = LocalContext.current
+    val reader = remember(context) { context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true }
     // O esticar das pontas é da lista, mas quem sabe do dedo é a grelha.
     val overscroll = rememberOverscrollEffect()
     Column(
@@ -128,7 +132,7 @@ internal fun GuideGrid(
             items(channels, key = { it.uid }, contentType = { 0 }) { channel ->
                 Row(Modifier.fillMaxWidth().height(GUIDE_ROW)) {
                     GuideChannel(channel, column, rows, playing = channel.key == current.key, actions)
-                    GuideProgrammes(vm, channel, version, pen, scroll, now, picked, rows, recorded.takeIf { anyRecorded }, actions, Modifier.weight(1f))
+                    GuideProgrammes(vm, channel, version, pen, scroll, now, picked, rows, recorded.takeIf { anyRecorded }, actions, reader, Modifier.weight(1f))
                 }
             }
         }
@@ -175,6 +179,7 @@ private fun GuideProgrammes(
     rows: RowState,
     recorded: Int?,
     actions: GuideActions,
+    reader: Boolean,
     modifier: Modifier,
 ) {
     val entries = remember(channel.key, version) { vm.guideEntries(channel) }
@@ -206,7 +211,6 @@ private fun GuideProgrammes(
             time in span.from until span.to && scroll.geometry.nowVisible(scroll.x, width, time) -> actions.onWatch(channel)
         }
     }
-    val noGuide = LocalStrings.current.noGuide
     Spacer(
         modifier.fillMaxHeight().graphicsLayer { clip = true }
             .drawBehind {
@@ -214,20 +218,25 @@ private fun GuideProgrammes(
                 with(pen) { programmes(cells, marks, scroll, now.longValue, start) }
             }
             .pointerInput(channel.uid) { detectTapGestures { at -> touch(if (scroll.rtl) size.width - at.x else at.x, size.width.toFloat()) } }
-            // Para o TalkBack os programas não são vistas: a linha diz o que está a dar, e cada programa à vista é uma ação dela.
-            .semantics {
-                val g = scroll.geometry
-                contentDescription = "${channel.name}, ${cells.entries.at(now.longValue)?.let { "${it.title}, ${formatTime(it.startMs)}" } ?: noGuide}"
-                customActions = buildList {
-                    g.spans(cells.entries, g.time(scroll.x), g.time(scroll.x + scroll.view)) { index, _, _ ->
-                        if (index != GUIDE_NO_PROGRAMME) {
-                            val entry = cells.entries[index]
-                            add(CustomAccessibilityAction("${formatTime(entry.startMs)} ${entry.title}") { actions.onPick(GuidePick(channel, entry)); true })
-                        }
-                    }
-                }
-            },
+            .then(if (reader) Modifier.guideSemantics(channel, cells.entries, scroll, now, actions, LocalStrings.current.noGuide) else Modifier),
     )
+}
+
+/**
+ * Para o TalkBack os programas não são vistas: a linha diz o que está a dar no canal, e cada programa à vista é uma ação dela.
+ * Só com ele ligado: isto refaz-se a cada imagem em que a grelha desliza.
+ */
+private fun Modifier.guideSemantics(channel: Channel, entries: List<EpgEntry>, scroll: GuideScroll, now: LongState, actions: GuideActions, noGuide: String) = semantics {
+    val g = scroll.geometry
+    contentDescription = "${channel.name}, ${entries.at(now.longValue)?.let { "${it.title}, ${formatTime(it.startMs)}" } ?: noGuide}"
+    customActions = buildList {
+        g.spans(entries, g.time(scroll.x), g.time(scroll.x + scroll.view)) { index, _, _ ->
+            if (index != GUIDE_NO_PROGRAMME) {
+                val entry = entries[index]
+                add(CustomAccessibilityAction("${formatTime(entry.startMs)} ${entry.title}") { actions.onPick(GuidePick(channel, entry)); true })
+            }
+        }
+    }
 }
 
 /** O logótipo de um canal numa caixa larga (os largos ficam largos, ao contrário do LogoImage); sem ele, as iniciais. */

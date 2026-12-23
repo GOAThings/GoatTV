@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.recalculateWindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -67,7 +68,7 @@ import cc.slokker.itv.ui.theme.ItvColors
  * que no telemóvel não há e a TV tem (MenuTab(pad: true) e PadSettings no iPad). [bottomSpace]: o que o mini-leitor tapa.
  *
  * As páginas são as do telemóvel (MobileSettings); o que nele enche o ecrã para escolher ou escrever abre-se aqui numa
- * janela ao meio. Trata das margens do sistema, se quem a mostra ainda não as tiver gasto.
+ * janela ao meio. Trata das barras do sistema, de cima e de baixo, conforme o sítio da janela onde a põem.
  */
 @Composable
 internal fun TabletSettings(vm: AppViewModel, bottomSpace: Dp) {
@@ -91,7 +92,7 @@ internal fun TabletSettings(vm: AppViewModel, bottomSpace: Dp) {
     // O fim de cada coluna fica acima do mini-leitor e da barra do sistema.
     val room = bottomSpace + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp
     CompositionLocalProvider(LocalBarSpace provides room) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(ItvColors.Background).imePadding()) {
+        BoxWithConstraints(Modifier.fillMaxSize().recalculateWindowInsets().background(ItvColors.Background).imePadding()) {
             val beside = maxWidth >= TWO_COLUMNS
             val back = stack.back(beside)
             val left = rememberScrollState()

@@ -1,5 +1,7 @@
 package cc.slokker.itv.ui.tablet
 
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.scrollBy
@@ -9,7 +11,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -152,6 +153,9 @@ private fun ArrangeList(
     val first = if (top != null) 2 else 1
     val settle by rememberUpdatedState { drag.settle(first until first + order.size) { from, to -> order = order.moved(from - first, to - first) } }
     val drop by rememberUpdatedState { row: ArrangeRow -> drag.drop().let { by -> if (by != 0) onMove(row, by) } }
+    // As linhas mudaram a meio (a lista recarregou-se, escondeu-se outra): a que ia no dedo volta para o lugar dela.
+    LaunchedEffect(rows) { drag.drop() }
+    LaunchedEffect(drag.landing) { drag.land() }
     // Com a linha encostada a uma ponta, a lista desliza por baixo dela.
     val step = with(LocalDensity.current) { EDGE_STEP.toPx() }
     LaunchedEffect(drag.key != null) {
@@ -166,9 +170,9 @@ private fun ArrangeList(
         if (top != null) item(key = "top") { top() }
         item(key = "label") { CardLabel(label) }
         itemsIndexed(order, key = { _, row -> row.key }) { index, row ->
-            val held = drag.key == row.key
+            val held = drag.key == row.key || drag.landing == row.key
             Row(
-                (if (held) Modifier.zIndex(1f).graphicsLayer { translationY = drag.shift } else Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null))
+                (if (held) Modifier.zIndex(1f).graphicsLayer { translationY = drag.shift(row.key) } else Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null))
                     .settingsCard(index == 0 && !held, index == order.lastIndex && !held).background(if (held) PhoneColors.Reminder else Color.Transparent),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -220,8 +224,17 @@ private class ArrangeDrag(private val list: LazyListState) {
 
     private fun slot() = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
 
-    /** Quanto a linha está fora do lugar dela na lista. */
-    val shift: Float get() = slot()?.let { place - it.offset } ?: 0f
+    /** A que se largou agora mesmo e ainda vai a caminho do lugar dela, e o que lhe falta. */
+    var landing by mutableStateOf<Any?>(null)
+        private set
+    private var left by mutableFloatStateOf(0f)
+
+    /** Quanto a linha [row] está fora do lugar dela na lista. */
+    fun shift(row: Any): Float = when (row) {
+        key -> slot()?.let { place - it.offset } ?: 0f
+        landing -> left
+        else -> 0f
+    }
 
     fun start(key: Any) {
         val item = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return
@@ -261,9 +274,18 @@ private class ArrangeDrag(private val list: LazyListState) {
 
     /** Larga-a; devolve quantas posições andou. */
     fun drop(): Int {
-        if (key == null) return 0
+        val held = key ?: return 0
+        left = shift(held)
+        landing = held
         key = null
         return index - from
+    }
+
+    /** Leva a que se largou para o lugar dela. */
+    suspend fun land() {
+        if (landing == null) return
+        animate(left, 0f, animationSpec = tween(LAND_MS)) { value, _ -> left = value }
+        landing = null
     }
 }
 
@@ -282,3 +304,4 @@ private val ROW_HEIGHT = 52.dp
 
 /** O mais que a lista desliza por imagem com a linha encostada a uma ponta. */
 private val EDGE_STEP = 9.dp
+private const val LAND_MS = 160
