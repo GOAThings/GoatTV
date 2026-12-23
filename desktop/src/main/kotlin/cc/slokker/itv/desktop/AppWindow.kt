@@ -3,6 +3,7 @@ package cc.slokker.itv.desktop
 import android.content.res.Configuration
 import android.view.View
 import androidx.activity.compose.BackHandlers
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.KeyEvent
@@ -27,13 +29,16 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isBackPressed
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
@@ -48,40 +53,64 @@ import cc.slokker.itv.MainActivity
 import cc.slokker.itv.data.PlaylistForm
 import cc.slokker.itv.data.PlaylistType
 import cc.slokker.itv.desktop.player.VideoSpot
+import cc.slokker.itv.desktop.ui.AppVolume
 import cc.slokker.itv.desktop.ui.CAPTION_HEIGHT
+import cc.slokker.itv.desktop.ui.DesktopParts
+import cc.slokker.itv.desktop.ui.HoverIndication
+import cc.slokker.itv.desktop.ui.KeyboardUse
 import cc.slokker.itv.desktop.ui.LocalWindowChrome
 import cc.slokker.itv.desktop.ui.WindowButtons
 import cc.slokker.itv.desktop.ui.WindowChrome
+import cc.slokker.itv.desktop.ui.WindowMode
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.KeyRepeats
+import cc.slokker.itv.ui.tablet.LocalDesktop
 import cc.slokker.itv.ui.theme.ItvTheme
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
-import java.awt.Dimension
 import java.awt.KeyboardFocusManager
+import java.awt.event.KeyEvent as Keys
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.runBlocking
 
 /** A janela da app: sem a barra de título do Windows, com o palco dos vídeos por baixo dos menus. */
 @Composable
 fun AppWindow(app: ItvApp, options: TestOptions, onExit: () -> Unit) {
-    val size = options.size?.let { (w, h) -> DpSize(w.dp, h.dp) } ?: DpSize(1360.dp, 820.dp)
-    val state = rememberWindowState(position = WindowPosition(Alignment.Center), size = size)
+    val memory = remember { WindowMemory(app) }
+    val asked = options.size?.let { (w, h) -> DpSize(w.dp, h.dp) }
+    val state = rememberWindowState(
+        placement = if (asked == null && memory.maximized) WindowPlacement.Maximized else WindowPlacement.Floating,
+        position = if (asked == null) memory.position else WindowPosition(Alignment.Center), size = asked ?: memory.size,
+    )
+    var mode by remember { mutableStateOf(WindowMode.Normal) }
     var vm by remember { mutableStateOf<AppViewModel?>(null) }
     var activity by remember { mutableStateOf<MainActivity?>(null) }
     val life = remember { AppLife() }
     val close = {
+        if (asked == null && mode == WindowMode.Normal) memory.keep(state)
         life.end()
         onExit()
     }
+    // A janela abre-se da próxima vez onde ficou (o ecrã inteiro e a janela pequena não contam).
+    LaunchedEffect(state) {
+        if (asked != null) return@LaunchedEffect
+        snapshotFlow { Triple(state.placement, state.position, state.size) }.drop(1).collectLatest {
+            delay(600)
+            if (mode == WindowMode.Normal && !state.isMinimized) memory.keep(state)
+        }
+    }
+    var parts by remember { mutableStateOf<DesktopParts?>(null) }
     Window(
         onCloseRequest = close, state = state, title = "GoatTV", focusable = !options.quiet,
-        onPreviewKeyEvent = { event -> vm?.let { onKey(event, it, activity) } ?: false },
-        onKeyEvent = { event -> event.type == KeyEventType.KeyDown && event.key.nativeKeyCode == java.awt.event.KeyEvent.VK_ESCAPE && BackHandlers.back() },
+        onPreviewKeyEvent = { event -> vm?.let { onKey(event, it, activity, parts, mode) } ?: false },
     ) {
+        BackHandlers.Listen()
         val chrome = remember { WindowChrome(window.windowHandle) }
         // O palco dos vídeos abre-se antes de qualquer canal e fecha-se depois de todos.
         val stage = remember { VideoSpot.open(window.windowHandle, options.silent) }
         DisposableEffect(Unit) {
-            window.minimumSize = Dimension(760, 480)
+            window.iconImages = appIcons()
+            AppVolume.load(app)
             life.start()
             val remote = options.remote?.let { port -> TestRemote(window, port) { asked(it, app, vm) } }
             onDispose {
@@ -90,17 +119,28 @@ fun AppWindow(app: ItvApp, options: TestOptions, onExit: () -> Unit) {
                 chrome.close()
             }
         }
-        chrome.caption = with(LocalDensity.current) { CAPTION_HEIGHT.roundToPx() }
         val main = remember {
             MainActivity(app, Configuration(), object : MainActivity.Host {
-                override var fullscreen = false
+                // Na janela pequena os ecrãs também pedem o ecrã inteiro (no Android é assim): conta o que era antes dela.
+                private var full = false
+                override var fullscreen: Boolean
+                    get() = mode != WindowMode.Normal
                     set(value) {
-                        if (field == value) return
-                        field = value
-                        chrome.fullscreen(value)
+                        if (mode == WindowMode.Small) return
+                        full = value
+                        change(if (value) WindowMode.Full else WindowMode.Normal)
                     }
 
-                override fun pip(on: Boolean) {}
+                override fun pip(on: Boolean) = change(if (on) WindowMode.Small else if (full) WindowMode.Full else WindowMode.Normal)
+
+                private fun change(next: WindowMode) {
+                    if (next == mode) return
+                    val small = memory.small
+                    val leaving = mode == WindowMode.Small
+                    mode = next
+                    chrome.mode(next, small)
+                    if (leaving) memory.small = small
+                }
 
                 override fun close() = close()
 
@@ -108,7 +148,12 @@ fun AppWindow(app: ItvApp, options: TestOptions, onExit: () -> Unit) {
                 override val typing: Boolean get() = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner?.inputMethodRequests != null
             }).also { activity = it }
         }
-        BoxWithConstraints(Modifier.fillMaxSize().noteTouches { vm?.noteInput() == true }) {
+        val screen = LocalDensity.current
+        val density = remember(screen, MenuSize.scale) { Density(screen.density * MenuSize.scale, screen.fontScale) }
+        chrome.caption = with(density) { CAPTION_HEIGHT.roundToPx() }
+        val desktop = remember { DesktopParts(CAPTION_HEIGHT.value, window).also { parts = it } }
+        CompositionLocalProvider(LocalDensity provides density) {
+        BoxWithConstraints(Modifier.fillMaxSize().noteTouches(desktop) { vm?.noteInput() == true }) {
             val configuration = remember(maxWidth, maxHeight) {
                 Configuration(app.resources.configuration).apply {
                     screenWidthDp = maxWidth.value.toInt()
@@ -123,12 +168,16 @@ fun AppWindow(app: ItvApp, options: TestOptions, onExit: () -> Unit) {
             ) {
                 val model = viewModel { AppViewModel(app) }
                 vm = model
-                ItvTheme { AppScreens(model, stage) }
+                ItvTheme { CompositionLocalProvider(LocalDesktop provides desktop, LocalIndication provides HoverIndication) { AppScreens(model, stage) } }
                 TestStart(model, options, close)
+                if (mode == WindowMode.Normal) {
+                    WindowButtons(
+                        maximized = state.placement == WindowPlacement.Maximized, onMinimize = { state.isMinimized = true }, onClose = close,
+                        modifier = Modifier.align(Alignment.TopEnd),
+                    )
+                }
             }
-            WindowButtons(
-                maximized = state.placement == WindowPlacement.Maximized, onMinimize = { state.isMinimized = true }, onClose = close, modifier = Modifier.align(Alignment.TopEnd),
-            )
+        }
         }
     }
 }
@@ -147,25 +196,56 @@ private class AppLife : LifecycleOwner {
     }
 }
 
-/** Cada tecla conta como alguém a ver; as do canal em grande (espaço, F, Ctrl+↑…) tratam-se antes de o ecrã as ver. */
-private fun onKey(event: KeyEvent, vm: AppViewModel, activity: MainActivity?): Boolean {
+/**
+ * Cada tecla conta como alguém a ver. As da janela e as do canal em grande tratam-se antes de o ecrã as ver: Ctrl+K procura,
+ * Ctrl + e Ctrl − mudam o tamanho dos menus, F11 (ou F) enche o ecrã, M cala, as setas mudam o volume e saltam no tempo, e
+ * as páginas (ou Ctrl com as setas) mudam de canal. A escrever, só as que levam Ctrl.
+ */
+private fun onKey(event: KeyEvent, vm: AppViewModel, activity: MainActivity?, parts: DesktopParts?, mode: WindowMode): Boolean {
     val down = event.type == KeyEventType.KeyDown
     val code = event.key.nativeKeyCode
     KeyRepeats.count = if (down && code == lastKey) KeyRepeats.count + 1 else 0
     lastKey = if (down) code else 0
     if (down && vm.noteInput()) return true
-    val action = if (down) android.view.KeyEvent.ACTION_DOWN else android.view.KeyEvent.ACTION_UP
-    return activity?.onKeyboard?.invoke(android.view.KeyEvent(action, code, KeyRepeats.count, event.isCtrlPressed, event.isShiftPressed, event.isAltPressed)) == true
+    if (activity == null || parts == null) return false
+    val ctrl = event.isCtrlPressed
+    if (down && ctrl && !event.isAltPressed) {
+        when (code) {
+            Keys.VK_K -> return true.also { parts.askSearch(activity, mode) }
+            Keys.VK_PLUS, Keys.VK_EQUALS, Keys.VK_ADD -> return true.also { MenuSize.step(1) }
+            Keys.VK_MINUS, Keys.VK_SUBTRACT -> return true.also { MenuSize.step(-1) }
+            Keys.VK_0, Keys.VK_NUMPAD0 -> return true.also { MenuSize.reset() }
+        }
+    }
+    if (activity.currentFocus.onCheckIsTextEditor()) return false
+    val plain = !ctrl && !event.isShiftPressed && !event.isAltPressed
+    if (down && code == Keys.VK_TAB) KeyboardUse.on = true
+    if (down && plain && mode == WindowMode.Small && code in LEAVE_SMALL) return true.also { activity.leavePip() }
+    if (down && plain && code == Keys.VK_M) return true.also { if (KeyRepeats.count == 0) AppVolume.mute() }
+    fun shared(key: Int, withCtrl: Boolean) =
+        activity.onKeyboard?.invoke(android.view.KeyEvent(if (down) android.view.KeyEvent.ACTION_DOWN else android.view.KeyEvent.ACTION_UP, key, KeyRepeats.count, withCtrl, event.isShiftPressed, event.isAltPressed)) == true
+    val used = when (code) {
+        Keys.VK_F11 -> shared(Keys.VK_F, false)
+        Keys.VK_PAGE_UP -> plain && shared(Keys.VK_UP, true)
+        Keys.VK_PAGE_DOWN -> plain && shared(Keys.VK_DOWN, true)
+        else -> shared(code, ctrl)
+    }
+    // A andar pelos botões com o teclado, as setas são para isso.
+    return used || down && plain && !(KeyboardUse.on && mode == WindowMode.Normal) && parts.keys?.invoke(code) == true
 }
+
+private val LEAVE_SMALL = setOf(Keys.VK_ESCAPE, Keys.VK_F, Keys.VK_F11, Keys.VK_ENTER)
 
 private var lastKey = 0
 
 /** Os cliques também contam ([seen] diz se o clique foi só para fechar o aviso), e o botão de trás do rato volta um passo. */
-private fun Modifier.noteTouches(seen: () -> Boolean): Modifier = pointerInput(Unit) {
+private fun Modifier.noteTouches(parts: DesktopParts, seen: () -> Boolean): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             if (event.type != PointerEventType.Press) continue
+            KeyboardUse.on = false
+            parts.menuAt = event.changes.first().position.round().takeIf { event.buttons.isSecondaryPressed }
             if (seen()) event.changes.forEach { it.consume() }
             if (event.buttons.isBackPressed) BackHandlers.back()
         }

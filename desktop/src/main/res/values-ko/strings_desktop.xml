@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="full_screen">전체 화면</string>
+    <string name="leave_full_screen">전체 화면 종료</string>
+    <string name="volume">볼륨</string>
+    <string name="large_window">큰 창</string>
+    <string name="menu_size">메뉴 크기</string>
+    <string name="menu_size_sub">앱 어디서나 Ctrl + 와 Ctrl − 로 바꿀 수 있어요</string>
+    <string name="welcome_local_tablet">이 컴퓨터의 재생목록</string>
+    <string name="welcome_local_tablet_sub">계정 없이: 여기서 Xtream 또는 M3U 재생목록을 추가해요. 모든 것이 이 컴퓨터에만 남아요.</string>
+    <string name="err_backend_offline_3">컴퓨터가 연결되어 있는지 확인하세요(Windows 설정 → 네트워크 및 인터넷).</string>
+    <string name="err_playlist_ssl_3">컴퓨터의 날짜와 시간을 확인하세요(Windows 설정).</string>
+    <string name="backup_failovers_hint_phone">마우스 오른쪽 버튼으로 삭제 · ≡ 끌어서 순서 변경</string>
+    <string name="favorites_hint">더 추가하려면 채널의 별을 클릭하거나 채널을 마우스 오른쪽 버튼으로 클릭하세요.</string>
+</resources>

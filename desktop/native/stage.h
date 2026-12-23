@@ -3,6 +3,8 @@
 #pragma once
 #include "goat.h"
 
+#include <algorithm>
+
 #include "player.h"
 
 /** Onde se vê um canal, em píxeis da janela. */
@@ -48,7 +50,9 @@ class Stage {
     ID3D11DeviceContext* context() const { return ctx.get(); }
     AVBufferRef* decoderDevice() const { return hwDevice; }
     CRITICAL_SECTION& gpu() { return gpuSection; }
-    bool silent() const { return mute; }
+    /** O volume da app, por cima do de cada canal (0..1). */
+    void volume(float level) { master = std::clamp(level, 0.f, 1.f); }
+    float volume() const { return mute ? 0 : master.load(); }
 
     Numbers numbers;
 
@@ -73,6 +77,7 @@ class Stage {
 
     HWND parent = nullptr, window = nullptr;
     bool mute = false;
+    std::atomic<float> master{1};
     std::thread windowThread, renderThread;
     std::atomic<bool> running{true};
     HANDLE windowReady = nullptr;

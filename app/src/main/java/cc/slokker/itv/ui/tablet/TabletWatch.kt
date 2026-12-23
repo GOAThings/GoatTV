@@ -90,8 +90,11 @@ internal fun TabletWatch(vm: AppViewModel, data: PlaylistContent, current: Chann
                 Modifier.padding(start = frame.insets.start.dp, top = frame.video.bottom.dp).width(frame.video.width.dp).fillMaxHeight().verticalScroll(rememberScrollState())
                     .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp + frame.insets.bottom.dp),
             ) { now() }
-            Spacer(Modifier.width(1.dp).fillMaxHeight().background(TabletColors.Line))
-            channels(Modifier.weight(1f).fillMaxHeight().background(TabletColors.Side).padding(top = frame.insets.top.dp, end = frame.insets.end.dp))
+            Spacer(Modifier.padding(top = if (LocalDesktop.current == null) 0.dp else frame.insets.top.dp).width(1.dp).fillMaxHeight().background(TabletColors.Line))
+            // Num computador os botões da janela ficam por cima da lista, e não dentro dela.
+            val top = Modifier.padding(top = frame.insets.top.dp)
+            val panel = Modifier.weight(1f).fillMaxHeight()
+            channels((if (LocalDesktop.current == null) panel.background(TabletColors.Side).then(top) else panel.then(top).background(TabletColors.Side)).padding(end = frame.insets.end.dp))
         }
     } else {
         Column(Modifier.fillMaxSize().padding(top = frame.video.bottom.dp)) {
@@ -150,8 +153,7 @@ private fun ExtraNow(vm: AppViewModel, view: PlaybackState.SecondView, known: Bo
     var more by remember { mutableStateOf(false) }
     PillRow {
         if (known) FavoritePill(vm, channel, rows)
-        PadPill(ItvIcons.Audio, s.audio) { actions.onOption(PlayerOption.AUDIO) }
-        PadPill(ItvIcons.Subtitles, s.subtitles) { actions.onOption(PlayerOption.SUBTITLES) }
+        TrackPills(actions)
         if (actions.extras < PlaybackState.MAX_EXTRAS) PadPill(ItvIcons.Add, s.addChannel) { actions.onPick(null) }
         LayoutPill(actions)
         PadPill(ItvIcons.Close, s.closeThisChannel) { actions.onClose(view.engine) }
@@ -232,8 +234,7 @@ private fun Buttons(vm: AppViewModel, channel: Channel, playback: MobilePlayback
         } else if (catchup == null && ts.available) {
             PadPill(ItvIcons.RecordSeries, s.record) { vm.recordNow(channel, ts.feed) }
         }
-        PadPill(ItvIcons.Audio, s.audio) { actions.onOption(PlayerOption.AUDIO) }
-        PadPill(ItvIcons.Subtitles, s.subtitles) { actions.onOption(PlayerOption.SUBTITLES) }
+        TrackPills(actions)
         if (actions.extras < PlaybackState.MAX_EXTRAS) PadPill(if (actions.extras == 0) TabletIcons.Tiles else ItvIcons.Add, s.addChannel) { actions.onPick(null) }
         if (actions.extras > 0) LayoutPill(actions)
         SleepPill(vm, actions)
@@ -241,10 +242,23 @@ private fun Buttons(vm: AppViewModel, channel: Channel, playback: MobilePlayback
     }
 }
 
-/** Com o temporizador ligado, o botão diz quanto falta; desligado, está nos três pontos. */
+/** O áudio e as legendas. (Num computador já estão nos botões do vídeo.) */
+@Composable
+private fun TrackPills(actions: WatchActions) {
+    if (LocalDesktop.current != null) return
+    val s = LocalStrings.current
+    PadPill(ItvIcons.Audio, s.audio) { actions.onOption(PlayerOption.AUDIO) }
+    PadPill(ItvIcons.Subtitles, s.subtitles) { actions.onOption(PlayerOption.SUBTITLES) }
+}
+
+/** Com o temporizador ligado, o botão diz quanto falta; desligado, está nos três pontos (num computador há lugar para ele). */
 @Composable
 private fun SleepPill(vm: AppViewModel, actions: WatchActions) {
-    val at = vm.sleepAt.collectAsStateWithLifecycle().value ?: return
+    val at = vm.sleepAt.collectAsStateWithLifecycle().value
+    if (at == null) {
+        if (LocalDesktop.current != null) PadPill(ItvIcons.Sleep, LocalStrings.current.sleepTimer) { actions.onOption(PlayerOption.SLEEP) }
+        return
+    }
     PadPill(ItvIcons.Sleep, "${minutesLeft(at, rememberNow())} min", tint = LocalAccent.current.start) { actions.onOption(PlayerOption.SLEEP) }
 }
 

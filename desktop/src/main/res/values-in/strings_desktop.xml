@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="full_screen">Layar penuh</string>
+    <string name="leave_full_screen">Keluar dari layar penuh</string>
+    <string name="volume">Volume</string>
+    <string name="large_window">Jendela besar</string>
+    <string name="menu_size">Ukuran menu</string>
+    <string name="menu_size_sub">Ctrl + dan Ctrl − mengubahnya di mana saja dalam aplikasi</string>
+    <string name="welcome_local_tablet">Playlist di komputer ini</string>
+    <string name="welcome_local_tablet_sub">Tanpa akun: tambahkan playlist Xtream atau M3U di sini. Semuanya hanya ada di komputer ini.</string>
+    <string name="err_backend_offline_3">Pastikan komputer terhubung (Pengaturan Windows → Jaringan &amp; internet).</string>
+    <string name="err_playlist_ssl_3">Periksa tanggal dan waktu komputer (Pengaturan Windows).</string>
+    <string name="backup_failovers_hint_phone">Klik kanan untuk menghapus · Seret ≡ untuk mengurutkan</string>
+    <string name="favorites_hint">Untuk menambah lagi, klik bintang pada saluran atau klik kanan salurannya.</string>
+</resources>

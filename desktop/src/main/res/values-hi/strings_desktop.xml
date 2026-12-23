@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="full_screen">पूर्ण स्क्रीन</string>
+    <string name="leave_full_screen">पूर्ण स्क्रीन बंद करें</string>
+    <string name="volume">वॉल्यूम</string>
+    <string name="large_window">बड़ी विंडो</string>
+    <string name="menu_size">मेन्यू का आकार</string>
+    <string name="menu_size_sub">ऐप में कहीं भी Ctrl + और Ctrl − से बदलें</string>
+    <string name="welcome_local_tablet">इस कंप्यूटर पर प्लेलिस्ट</string>
+    <string name="welcome_local_tablet_sub">बिना खाते के: यहीं Xtream या M3U प्लेलिस्ट जोड़ें। सब कुछ सिर्फ़ इसी कंप्यूटर पर रहता है।</string>
+    <string name="err_backend_offline_3">देखें कि कंप्यूटर कनेक्ट है (Windows सेटिंग → नेटवर्क और इंटरनेट)।</string>
+    <string name="err_playlist_ssl_3">कंप्यूटर की तारीख और समय जाँचें (Windows सेटिंग)।</string>
+    <string name="backup_failovers_hint_phone">हटाने के लिए राइट-क्लिक करें · क्रम बदलने के लिए ≡ खींचें</string>
+    <string name="favorites_hint">और जोड़ने के लिए, किसी चैनल के तारे पर क्लिक करें या उस पर राइट-क्लिक करें।</string>
+</resources>

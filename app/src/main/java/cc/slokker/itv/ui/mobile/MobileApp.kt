@@ -63,6 +63,7 @@ import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.player.IdleOverlays
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.tablet.LocalDesktop
 import cc.slokker.itv.ui.tablet.LocalTablet
 import cc.slokker.itv.ui.tablet.TabletMain
 import cc.slokker.itv.ui.tablet.TabletWindowEffects
@@ -126,7 +127,8 @@ fun MobileMain(vm: AppViewModel) {
     // O telemóvel enche o ecrã ao rodar; num tablet é um botão, seja qual for o desenho.
     val landscape = nav.fullscreen(pip, rotated = if (tablet) nav.expanded else LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE)
     val mini = nav.mini(landscape)
-    val pipAction = if (prefs.pipEnabled && main?.pipSupported == true) main::enterPip else null
+    // (Num computador é só um botão: não há sair da app sem querer.)
+    val pipAction = if ((prefs.pipEnabled || LocalDesktop.current != null) && main?.pipSupported == true) main::enterPip else null
     // Nas Definições (do telemóvel) o canal está fechado: não há nada para levar para a janela pequena.
     // Uma rádio não vai para a janela pequena: continua só com o som (e a notificação de media).
     val pipOnLeave = prefs.pipEnabled && video && !playback.radio

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="full_screen">Πλήρης οθόνη</string>
+    <string name="leave_full_screen">Έξοδος από πλήρη οθόνη</string>
+    <string name="volume">Ένταση ήχου</string>
+    <string name="large_window">Μεγάλο παράθυρο</string>
+    <string name="menu_size">Μέγεθος μενού</string>
+    <string name="menu_size_sub">Αλλάζει με Ctrl + και Ctrl − παντού στην εφαρμογή</string>
+    <string name="welcome_local_tablet">Λίστες σε αυτόν τον υπολογιστή</string>
+    <string name="welcome_local_tablet_sub">Χωρίς λογαριασμό: προσθέστε εδώ λίστες Xtream ή M3U. Όλα μένουν μόνο σε αυτόν τον υπολογιστή.</string>
+    <string name="err_backend_offline_3">Ελέγξτε ότι ο υπολογιστής είναι συνδεδεμένος (Ρυθμίσεις των Windows → Δίκτυο και Internet).</string>
+    <string name="err_playlist_ssl_3">Ελέγξτε την ημερομηνία και την ώρα του υπολογιστή (Ρυθμίσεις των Windows).</string>
+    <string name="backup_failovers_hint_phone">Δεξί κλικ για αφαίρεση · Σύρετε το ≡ για αλλαγή σειράς</string>
+    <string name="favorites_hint">Για να προσθέσετε κι άλλα, κάντε κλικ στο αστέρι ενός καναλιού ή δεξί κλικ στο κανάλι.</string>
+</resources>

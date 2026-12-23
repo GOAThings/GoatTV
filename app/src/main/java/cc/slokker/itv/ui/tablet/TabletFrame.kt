@@ -14,23 +14,36 @@ internal data class MiniCorner(val start: Boolean = false, val top: Boolean = fa
 /**
  * As medidas da janela e onde fica o vídeo em cada sítio, em dp (PadFrame no iPad, com os mesmos números). A janela conta
  * inteira, com o que o sistema tapa ([insets]) lá dentro. Conta-se do lado onde começa a leitura: em árabe é o direito (ver
- * [placed]). Só contas, sem Compose.
+ * [placed]). [docked]: a largura do menu que fica ao lado do canal em grande (só num computador). Só contas, sem Compose.
  */
-internal data class TabletFrame(val width: Float, val height: Float, val insets: FrameInsets = FrameInsets()) {
+internal data class TabletFrame(val width: Float, val height: Float, val insets: FrameInsets = FrameInsets(), val docked: Float = 0f) {
+    /** O que sobra para o canal e a lista. */
+    private val room: Float get() = width - docked
+
     /** Deitado: a lista dos canais fica ao lado do vídeo. Ao alto, por baixo. */
-    val beside: Boolean get() = width > height && width >= 900f
+    val beside: Boolean get() = room > height && room >= 900f
 
     /** Há espaço para o menu inteiro; senão ficam só os ícones. */
     val roomForMenu: Boolean get() = beside && width >= 1000f
 
-    /** A largura da lista ao lado do vídeo (sem a margem do sistema à direita dela). */
-    val list: Float get() = (width * 0.32f).roundToInt().toFloat().coerceIn(330f, 400f)
+    /** A altura que o vídeo grande pode ter: por baixo fica o programa. (Com o menu preso ao lado, o ecrã é o de um computador.) */
+    private val tallest: Float get() = height * if (docked > 0f) 0.7f else 0.64f
+
+    /**
+     * A largura da lista ao lado do vídeo (sem a margem do sistema à direita dela). Numa janela de computador muito larga, é
+     * ela que fica com o que o vídeo não enche, em vez de duas barras pretas.
+     */
+    val list: Float
+        get() {
+            val usual = (room * 0.32f).roundToInt().toFloat().coerceIn(330f, 400f)
+            return if (docked > 0f) (room - tallest * 16 / 9).coerceIn(usual, 520f) else usual
+        }
 
     /** O vídeo grande, com a lista ao lado ou por baixo. */
     val video: Rect
         get() {
-            val w = width - insets.start - insets.end - if (beside) list else 0f
-            return Rect(Offset(insets.start, insets.top), Size(w, minOf(w * 9 / 16, height * 0.64f).roundToInt().toFloat()))
+            val w = room - insets.start - insets.end - if (beside) list else 0f
+            return Rect(Offset(insets.start + docked, insets.top), Size(w, minOf(w * 9 / 16, tallest).roundToInt().toFloat()))
         }
 
     val full: Rect get() = Rect(0f, 0f, width, height)

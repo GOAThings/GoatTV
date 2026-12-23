@@ -3,7 +3,8 @@ package cc.slokker.itv.ui.tablet
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +63,7 @@ import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.data.at
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.common.menuClick
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
@@ -80,6 +82,17 @@ import kotlinx.coroutines.withContext
 /** O menu de um canal, a manter o dedo nele: juntá-lo aos que estão a dar (até quatro), os favoritos e o guia dele. */
 @Stable
 internal class ChannelMenu(private val canAdd: (Channel) -> Boolean, private val onAdd: (Channel, group: String) -> Unit, private val onEpg: (Channel) -> Unit) {
+    /** O mais usado do menu, à vista na linha com o rato em cima. */
+    @Composable
+    fun Quick(vm: AppViewModel, channel: Channel, group: () -> String, rows: RowState) {
+        val s = LocalStrings.current
+        val favorite = rows.isFavorite(channel)
+        Row {
+            QuickButton(if (favorite) ItvIcons.Star else ItvIcons.StarOutline, s.favorite, if (favorite) PhoneColors.FavoriteGold else ItvColors.TextDim) { vm.toggleFavorite(channel) }
+            if (canAdd(channel)) QuickButton(TabletIcons.Tiles, s.addChannel) { onAdd(channel, group()) }
+        }
+    }
+
     @Composable
     fun Show(vm: AppViewModel, channel: Channel, group: () -> String, rows: RowState, onClose: () -> Unit) {
         val s = LocalStrings.current
@@ -151,6 +164,7 @@ internal fun TabletChannels(
         if (shown.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { PadText(if (found == null) s.noChannelsInGroup else s.searchNoResults, 15f, color = ItvColors.TextFaint) }
         } else {
+            Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 Modifier.fillMaxSize().imePadding(), list,
                 contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 16.dp + bottomSpace), verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -164,6 +178,8 @@ internal fun TabletChannels(
                         onPick(ch, group(ch))
                     }
                 }
+            }
+            LocalDesktop.current?.ScrollBar(this, list)
             }
         }
     }
@@ -277,6 +293,14 @@ private fun GroupPicker(groups: List<Category>, selected: String?, locked: Set<S
     }
 }
 
+/** Um dos botões pequenos de uma linha, com o rato em cima dela. */
+@Composable
+internal fun QuickButton(icon: ImageVector, title: String, tint: Color = ItvColors.TextDim, onClick: () -> Unit) {
+    Box(Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onClick).semantics { contentDescription = title }, contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+    }
+}
+
 /** Um canal na lista: o logótipo, o nome, o que está a dar, quanto já passou, o cadeado e o número. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -286,14 +310,17 @@ private fun ChannelLine(vm: AppViewModel, channel: Channel, on: Boolean, rows: R
     val entry = rememberEpg(channel, vm::cachedEpg, vm::epgFor).at(now)?.takeIf { rows.epgInList }
     val haptics = LocalHapticFeedback.current
     var open by remember { mutableStateOf(false) }
+    // Só um rato (ou um dedo mantido) passa por cima sem tocar: mostra o que se pode fazer sem abrir o menu.
+    val source = remember { MutableInteractionSource() }
+    val over by source.collectIsHoveredAsState()
     Box {
         Row(
             // Com o programa ainda por chegar, a linha já tem a altura dele: a lista não salta.
             Modifier.fillMaxWidth().heightIn(min = if (rows.epgInList) 66.dp else 58.dp).clip(TabletShapes.Row).background(if (on) TabletColors.Raised else Color.Transparent)
-                .combinedClickable(onClick = onClick, onLongClick = {
+                .menuClick(onMenu = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     open = true
-                })
+                }, interactionSource = source, onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -310,6 +337,7 @@ private fun ChannelLine(vm: AppViewModel, channel: Channel, on: Boolean, rows: R
                     PadProgress(entry.progress(now), accent.takeIf { on }, Modifier.padding(top = 5.dp))
                 }
             }
+            if (over) menu.Quick(vm, channel, group, rows)
         }
         if (open) menu.Show(vm, channel, group, rows) { open = false }
     }

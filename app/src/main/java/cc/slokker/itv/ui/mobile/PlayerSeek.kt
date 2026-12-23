@@ -66,6 +66,9 @@ internal class PlayerSeek(private val vm: AppViewModel, private val scope: Corou
 
     private val ts: Timeshift get() = playback.timeshift
 
+    /** Está-se atrás do direto (no catch-up, ou na pausa do direto): há para onde avançar. */
+    val past: Boolean get() = vm.catchup.value != null || ts.shifted
+
     fun liveEntry(now: Long): EpgEntry? = vm.programmes(channel, epg).at(now)
 
     private fun liveBase(now: Long) = liveEntry(now)?.startMs ?: now

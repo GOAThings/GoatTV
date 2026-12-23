@@ -70,13 +70,17 @@ class WindowChrome(window: Long) {
         intArrayOf(maximize.left, maximize.top, maximize.right, maximize.bottom),
     )
 
-    fun fullscreen(on: Boolean) = GoatNative.chromeFullscreen(handle, on)
+    /** Muda a janela para [mode]; [small]: onde fica a pequena (ver GoatNative.chromeMode). */
+    fun mode(mode: WindowMode, small: IntArray) = GoatNative.chromeMode(handle, mode.ordinal, small)
 
     fun close() {
         GoatNative.onMaximizeHover = null
         GoatNative.chromeRemove(handle)
     }
 }
+
+/** A janela normal, o ecrã todo, ou uma pequena por cima de todas as outras. (A ordem é a de native/chrome.h.) */
+enum class WindowMode { Normal, Full, Small }
 
 val LocalWindowChrome = staticCompositionLocalOf<WindowChrome?> { null }
 
@@ -140,8 +144,8 @@ private fun WindowButton(modifier: Modifier, onClick: () -> Unit, hover: Color =
     }
 }
 
-private val BUTTON_WIDTH = 44.dp
-private val BUTTON_HEIGHT = 34.dp
+private val BUTTON_WIDTH = 52.dp
+private val BUTTON_HEIGHT = 48.dp
 private val INK = Color.White.copy(alpha = 0.86f)
 private val CLOSE = Color(0xFFC42B1C)
 

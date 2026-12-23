@@ -71,14 +71,20 @@ internal class TestRemote(private val window: Window, port: Int, private val ask
         }
     }
 
+    /** O caminho conta-se no ecrã, como o de um rato: a janela pode vir atrás dele. */
     private fun drag(x: Int, y: Int, tx: Int, ty: Int) {
+        val from = window.locationOnScreen
+        fun at(id: Int, i: Int) {
+            val now = window.locationOnScreen
+            mouse(id, from.x - now.x + x + (tx - x) * i / STEPS, from.y - now.y + y + (ty - y) * i / STEPS, 1, 1)
+        }
         mouse(MouseEvent.MOUSE_MOVED, x, y, 0)
-        mouse(MouseEvent.MOUSE_PRESSED, x, y, 1, 1)
+        at(MouseEvent.MOUSE_PRESSED, 0)
         for (i in 1..STEPS) {
-            mouse(MouseEvent.MOUSE_DRAGGED, x + (tx - x) * i / STEPS, y + (ty - y) * i / STEPS, 1, 1)
+            at(MouseEvent.MOUSE_DRAGGED, i)
             Thread.sleep(16)
         }
-        mouse(MouseEvent.MOUSE_RELEASED, tx, ty, 1, 1)
+        at(MouseEvent.MOUSE_RELEASED, STEPS)
     }
 
     /** O teclado do Windows só chega a quem está à frente; aqui entrega-se diretamente à peça que o ouve. */

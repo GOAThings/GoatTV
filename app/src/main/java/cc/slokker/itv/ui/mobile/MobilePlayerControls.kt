@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.mobile
 
+import cc.slokker.itv.ui.common.menuClick
 import cc.slokker.itv.ui.settings.SettingValues
 import cc.slokker.itv.ui.settings.SettingsCatalog
 import cc.slokker.itv.ui.settings.saveSetting
@@ -116,7 +117,6 @@ import cc.slokker.itv.data.after
 import cc.slokker.itv.data.minutesLeft
 import cc.slokker.itv.ui.player.engine.ZapTrace
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -851,10 +851,10 @@ private fun FailoverRow(state: BackupPanelState, choices: AppViewModel.BackupCho
             .zIndex(if (drag != 0f) 1f else 0f)
             .graphicsLayer { translationY = drag }
             .background(if (drag != 0f) PhoneColors.Card else Color.Transparent)
-            .combinedClickable(onClick = {}, onLongClick = {
+            .menuClick(onMenu = {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 state.remove(f)
-            })
+            }) {}
             .padding(start = 16.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

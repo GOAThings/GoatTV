@@ -94,10 +94,14 @@ internal fun StageOverlay(
     heard: Int?, big: Boolean, full: Boolean, state: StageState, actions: StageActions,
 ) {
     val multi = extras.isNotEmpty()
+    val desktop = LocalDesktop.current
     val recordings by vm.activeRecordings.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize()) {
-        if (!multi && !state.controls) StageNotice(channel, playback)
-        if (state.controls) {
+        // (Num computador os botões ficam todos em baixo: o meio está sempre livre para o que se passa.)
+        if (!multi && (!state.controls || desktop != null)) StageNotice(channel, playback)
+        if (desktop != null) {
+            desktop.Controls(vm, vm.content.collectAsStateWithLifecycle().value, channel, playback, seek, extras, heard, big, full, state, actions)
+        } else if (state.controls) {
             if (multi) MultiButtons(extras, heard, big, full, state, actions) else SingleButtons(vm, channel, playback, seek, full, state, actions)
         }
         // A gravar: por baixo dos botões do canto.

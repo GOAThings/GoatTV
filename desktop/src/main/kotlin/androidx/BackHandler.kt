@@ -3,39 +3,54 @@ package androidx.activity.compose
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.NavigationEventHandler
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 
-/** Quem trata o Voltar (o Esc, o botão de trás do rato): o último a entrar no ecrã que esteja ligado. */
+/**
+ * O Voltar: o Esc (que o Compose trata) e o botão de trás do rato ([back]). Quem o trata é o último a entrar no ecrã que
+ * esteja ligado, com os balões e as janelas do Compose na mesma fila.
+ */
 object BackHandlers {
-    internal class Entry(var enabled: Boolean, var onBack: () -> Unit)
+    private var input: DirectNavigationEventInput? = null
 
-    private val entries = ArrayList<Entry>()
-
-    internal fun add(entry: Entry) {
-        entries += entry
+    /** Volta um passo, se houver para onde. */
+    fun back() {
+        input?.backCompleted()
     }
 
-    internal fun remove(entry: Entry) {
-        entries -= entry
-    }
-
-    /** Volta um passo; false se não há nada para onde voltar. */
-    fun back(): Boolean {
-        val entry = entries.lastOrNull { it.enabled } ?: return false
-        entry.onBack()
-        return true
+    /** Uma vez, no conteúdo da janela. */
+    @Composable
+    fun Listen() {
+        val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher ?: return
+        DisposableEffect(dispatcher) {
+            val mine = DirectNavigationEventInput()
+            dispatcher.addInput(mine)
+            input = mine
+            onDispose {
+                if (input === mine) input = null
+                dispatcher.removeInput(mine)
+            }
+        }
     }
 }
 
 @Composable
 fun BackHandler(enabled: Boolean = true, onBack: () -> Unit) {
-    val entry = remember { BackHandlers.Entry(enabled, onBack) }
-    SideEffect {
-        entry.enabled = enabled
-        entry.onBack = onBack
+    val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher ?: return
+    val act by rememberUpdatedState(onBack)
+    val handler = remember {
+        object : NavigationEventHandler<NavigationEventInfo.None>(NavigationEventInfo.None, enabled) {
+            override fun onBackCompleted() = act()
+        }
     }
-    DisposableEffect(Unit) {
-        BackHandlers.add(entry)
-        onDispose { BackHandlers.remove(entry) }
+    SideEffect { handler.isBackEnabled = enabled }
+    DisposableEffect(dispatcher) {
+        dispatcher.addHandler(handler)
+        onDispose { handler.remove() }
     }
 }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="full_screen">ملء الشاشة</string>
+    <string name="leave_full_screen">إنهاء ملء الشاشة</string>
+    <string name="volume">مستوى الصوت</string>
+    <string name="large_window">نافذة كبيرة</string>
+    <string name="menu_size">حجم القوائم</string>
+    <string name="menu_size_sub">يمكن تغييره بـ Ctrl + وCtrl − من أي مكان في التطبيق</string>
+    <string name="welcome_local_tablet">قوائم تشغيل على هذا الكمبيوتر</string>
+    <string name="welcome_local_tablet_sub">بدون حساب: أضف قوائم Xtream أو M3U هنا. يبقى كل شيء على هذا الكمبيوتر فقط.</string>
+    <string name="err_backend_offline_3">تحقق من أن الكمبيوتر متصل (إعدادات Windows ← الشبكة والإنترنت).</string>
+    <string name="err_playlist_ssl_3">تحقق من تاريخ الكمبيوتر ووقته (إعدادات Windows).</string>
+    <string name="backup_failovers_hint_phone">انقر بزر الفأرة الأيمن للإزالة · اسحب ≡ لإعادة الترتيب</string>
+    <string name="favorites_hint">لإضافة المزيد، انقر على نجمة القناة أو انقر عليها بزر الفأرة الأيمن.</string>
+</resources>

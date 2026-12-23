@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="full_screen">Во весь экран</string>
+    <string name="leave_full_screen">Выйти из полноэкранного режима</string>
+    <string name="volume">Громкость</string>
+    <string name="large_window">Большое окно</string>
+    <string name="menu_size">Размер меню</string>
+    <string name="menu_size_sub">Ctrl + и Ctrl − меняют его в любом месте приложения</string>
+    <string name="welcome_local_tablet">Плейлисты на этом компьютере</string>
+    <string name="welcome_local_tablet_sub">Без аккаунта: добавьте плейлисты Xtream или M3U здесь. Всё останется только на этом компьютере.</string>
+    <string name="err_backend_offline_3">Проверьте, что компьютер подключён к сети (Параметры Windows → Сеть и Интернет).</string>
+    <string name="err_playlist_ssl_3">Проверьте дату и время на компьютере (Параметры Windows).</string>
+    <string name="backup_failovers_hint_phone">Щёлкните правой кнопкой, чтобы удалить · Перетащите ≡, чтобы упорядочить</string>
+    <string name="favorites_hint">Чтобы добавить ещё, нажмите на звёздочку канала или щёлкните канал правой кнопкой.</string>
+</resources>

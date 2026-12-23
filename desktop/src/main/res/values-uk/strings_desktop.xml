@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="full_screen">На весь екран</string>
+    <string name="leave_full_screen">Вийти з повноекранного режиму</string>
+    <string name="volume">Гучність</string>
+    <string name="large_window">Велике вікно</string>
+    <string name="menu_size">Розмір меню</string>
+    <string name="menu_size_sub">Ctrl + і Ctrl − змінюють його будь-де в застосунку</string>
+    <string name="welcome_local_tablet">Плейлисти на цьому комп\'ютері</string>
+    <string name="welcome_local_tablet_sub">Без облікового запису: додайте тут плейлисти Xtream або M3U. Усе залишається лише на цьому комп\'ютері.</string>
+    <string name="err_backend_offline_3">Перевірте, чи комп\'ютер підключено (Параметри Windows → Мережа й Інтернет).</string>
+    <string name="err_playlist_ssl_3">Перевірте дату й час комп\'ютера (Параметри Windows).</string>
+    <string name="backup_failovers_hint_phone">Клацніть правою кнопкою, щоб видалити · Тягніть ≡, щоб змінити порядок</string>
+    <string name="favorites_hint">Щоб додати ще, клацніть зірочку біля каналу або клацніть канал правою кнопкою.</string>
+</resources>

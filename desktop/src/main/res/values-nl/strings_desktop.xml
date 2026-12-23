@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="full_screen">Volledig scherm</string>
+    <string name="leave_full_screen">Volledig scherm sluiten</string>
+    <string name="volume">Volume</string>
+    <string name="large_window">Groot venster</string>
+    <string name="menu_size">Grootte van de menu\'s</string>
+    <string name="menu_size_sub">Ctrl + en Ctrl − veranderen dit overal in de app</string>
+    <string name="welcome_local_tablet">Afspeellijsten op deze computer</string>
+    <string name="welcome_local_tablet_sub">Zonder account: voeg hier Xtream- of M3U-afspeellijsten toe. Alles blijft alleen op deze computer.</string>
+    <string name="err_backend_offline_3">Controleer of de computer verbonden is (Windows-instellingen → Netwerk en internet).</string>
+    <string name="err_playlist_ssl_3">Controleer de datum en tijd van de computer (Windows-instellingen).</string>
+    <string name="backup_failovers_hint_phone">Klik met rechts om te verwijderen · ≡ slepen om te ordenen</string>
+    <string name="favorites_hint">Klik op de ster van een zender of klik er met rechts op om er meer toe te voegen.</string>
+</resources>

@@ -1022,7 +1022,7 @@ void Player::fillOutput() {
         const double at = from ? from->speed : 1;
         auto* out = reinterpret_cast<float*>(data);
         if (from) {
-            const float want = stage.silent() ? 0 : gain.load();
+            const float want = gain.load() * stage.volume();
             const float step = 1.f / (static_cast<float>(outputRate) * 0.02f);
             const float* in = &from->samples[from->at];
 #ifdef GOAT_DEBUG

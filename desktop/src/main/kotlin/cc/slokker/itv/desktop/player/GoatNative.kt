@@ -22,6 +22,9 @@ internal object GoatNative {
 
     /** Os canais à vista, do de baixo para o de cima; [rects]: x, y, largura, altura (píxeis da janela), opacidade e encaixe de cada um. */
     @JvmStatic external fun stageLayout(stage: Long, players: LongArray, rects: FloatArray)
+
+    /** O volume da app (0..1), por cima do de cada canal. */
+    @JvmStatic external fun stageVolume(stage: Long, level: Float)
     @JvmStatic external fun stageBackground(stage: Long, rgb: Int)
     @JvmStatic external fun stageNumbers(stage: Long): LongArray
     @JvmStatic external fun stagePicture(stage: Long, size: IntArray): ByteArray?
@@ -32,7 +35,9 @@ internal object GoatNative {
     @JvmStatic external fun chromeInstall(window: Long): Long
     @JvmStatic external fun chromeRemove(chrome: Long)
     @JvmStatic external fun chromeLayout(chrome: Long, caption: Int, controls: IntArray, maximize: IntArray)
-    @JvmStatic external fun chromeFullscreen(chrome: Long, on: Boolean)
+
+    /** A janela normal (0), o ecrã todo (1) ou pequena por cima das outras (2); [small]: onde fica a pequena, e ao sair onde ficou (x, y, largura, altura). */
+    @JvmStatic external fun chromeMode(chrome: Long, mode: Int, small: IntArray)
 
     @Volatile var onMaximizeHover: ((Boolean) -> Unit)? = null
 

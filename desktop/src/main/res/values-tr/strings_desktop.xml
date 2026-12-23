@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="full_screen">Tam ekran</string>
+    <string name="leave_full_screen">Tam ekrandan çık</string>
+    <string name="volume">Ses düzeyi</string>
+    <string name="large_window">Büyük pencere</string>
+    <string name="menu_size">Menü boyutu</string>
+    <string name="menu_size_sub">Uygulamanın her yerinde Ctrl + ve Ctrl − ile değişir</string>
+    <string name="welcome_local_tablet">Bu bilgisayardaki oynatma listeleri</string>
+    <string name="welcome_local_tablet_sub">Hesap olmadan: Xtream veya M3U listelerini buradan ekleyin. Her şey yalnızca bu bilgisayarda kalır.</string>
+    <string name="err_backend_offline_3">Bilgisayarın bağlı olduğunu kontrol edin (Windows Ayarları → Ağ ve İnternet).</string>
+    <string name="err_playlist_ssl_3">Bilgisayarın tarihini ve saatini kontrol edin (Windows Ayarları).</string>
+    <string name="backup_failovers_hint_phone">Kaldırmak için sağ tıkla · Sıralamak için ≡ sürükle</string>
+    <string name="favorites_hint">Daha fazla eklemek için bir kanalın yıldızına tıklayın ya da kanala sağ tıklayın.</string>
+</resources>

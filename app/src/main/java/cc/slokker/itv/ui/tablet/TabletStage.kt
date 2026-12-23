@@ -171,6 +171,9 @@ internal class StageState {
         touched++
     }
 
+    /** Há um rato em cima dos botões: não se escondem. */
+    var held by mutableStateOf(false)
+
     val motion = StageMotion()
 
     /** Quanto o dedo já levou o mini-leitor. */
@@ -231,6 +234,10 @@ internal fun TabletStage(
     LaunchedEffect(place) { state.show() }
     val buttons by rememberUpdatedState(place == StagePlace.Page || place == StagePlace.Full)
     val zap by rememberUpdatedState(actions.onZap)
+    val desktop = LocalDesktop.current
+    // Com um rato, os botões aparecem ao mexê-lo: o clique não os esconde.
+    val tapped = { if (desktop == null) state.toggle() else state.show() }
+    if (!mini) desktop?.Keys(playback, seek, state)
     Box(Modifier.fillMaxSize().graphicsLayer { translationX = state.drag.x; translationY = state.drag.y }) {
         if (mini) MiniShadow(state.motion)
         Box(
@@ -241,8 +248,11 @@ internal fun TabletStage(
                 }
                 .background(Color.Black)
                 // Deslizar na vertical muda de canal (o que se ouve); tocar fora das imagens mostra os botões.
-                .pointerInput(Unit) { detectTapGestures { if (buttons) state.toggle() } }
-                .pointerInput(Unit) {
+                .pointerInput(Unit) { detectTapGestures { if (buttons) tapped() } }
+                .then(if (desktop != null && !mini) desktop.stage(state, place == StagePlace.Full, live = playback.playing) else Modifier)
+                .pointerInput(desktop) {
+                    // (Arrastar com o rato não é o gesto de mudar de canal.)
+                    if (desktop != null) return@pointerInput
                     var drag = 0f
                     detectVerticalDragGestures(
                         onDragStart = { drag = 0f },
@@ -271,7 +281,7 @@ internal fun TabletStage(
                                 }
                                 // Dois toques seguidos: o ecrã inteiro (o primeiro já mostrou ou escondeu os botões).
                                 again -> actions.onExpand()
-                                else -> state.toggle()
+                                else -> tapped()
                             }
                         },
                         onClose = {
@@ -288,7 +298,7 @@ internal fun TabletStage(
                 when (place) {
                     StagePlace.Page, StagePlace.Full -> StageOverlay(vm, channel, playback, seek, extras, heard, big, place == StagePlace.Full, state, actions)
                     StagePlace.Mini -> MiniOverlay(vm, channel, playback, extras.firstOrNull { it.engine == heard }?.channel, heard?.let { players[it].core }, target, state, actions)
-                    StagePlace.Pip -> Unit
+                    StagePlace.Pip -> desktop?.Pip(vm, channel, playback, state)
                 }
             }
         }
@@ -299,9 +309,10 @@ internal fun TabletStage(
 /** Esconde os botões ao fim de uns segundos sem mexer (à parte, para um toque não redesenhar o vídeo todo). */
 @Composable
 private fun HideControls(state: StageState, seek: PlayerSeek, channel: String) {
-    LaunchedEffect(state.controls, state.touched, channel, seek.scrub) {
-        if (!state.controls || seek.scrub != null) return@LaunchedEffect
-        delay(CONTROLS_MS)
+    val wait = if (LocalDesktop.current == null) CONTROLS_MS else MOUSE_CONTROLS_MS
+    LaunchedEffect(state.controls, state.touched, channel, seek.scrub, state.held) {
+        if (!state.controls || seek.scrub != null || state.held) return@LaunchedEffect
+        delay(wait)
         state.controls = false
     }
 }
@@ -443,3 +454,6 @@ private const val MAIN = -1
 
 /** Quanto tempo os botões ficam por cima do vídeo sem mexer. */
 private const val CONTROLS_MS = 4_000L
+
+/** Com um rato somem-se mais depressa: basta mexê-lo para os ter outra vez. */
+private const val MOUSE_CONTROLS_MS = 2_500L

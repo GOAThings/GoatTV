@@ -193,6 +193,8 @@ JNIEXPORT void FN(stageLayout)(JNIEnv* env, jclass, jlong h, jlongArray players,
     stageOf(h)->layout(std::move(tiles));
 }
 
+JNIEXPORT void FN(stageVolume)(JNIEnv*, jclass, jlong h, jfloat level) { stageOf(h)->volume(level); }
+
 JNIEXPORT void FN(stageBackground)(JNIEnv*, jclass, jlong h, jint rgb) { stageOf(h)->background(static_cast<uint32_t>(rgb)); }
 
 JNIEXPORT jlongArray FN(stageNumbers)(JNIEnv* env, jclass, jlong h) {
@@ -242,7 +244,15 @@ JNIEXPORT void FN(chromeLayout)(JNIEnv* env, jclass, jlong h, jint caption, jint
     reinterpret_cast<Chrome*>(static_cast<intptr_t>(h))->layout(caption, std::move(places), {m[0], m[1], m[2], m[3]});
 }
 
-JNIEXPORT void FN(chromeFullscreen)(JNIEnv*, jclass, jlong h, jboolean on) { reinterpret_cast<Chrome*>(static_cast<intptr_t>(h))->fullscreen(on); }
+/** [small]: x, y, largura e altura da janela pequena; lê-se ao entrar nela e escreve-se ao sair. */
+JNIEXPORT void FN(chromeMode)(JNIEnv* env, jclass, jlong h, jint mode, jintArray small) {
+    jint at[4];
+    env->GetIntArrayRegion(small, 0, 4, at);
+    RECT r{at[0], at[1], at[0] + at[2], at[1] + at[3]};
+    reinterpret_cast<Chrome*>(static_cast<intptr_t>(h))->mode(static_cast<Chrome::Mode>(mode), r);
+    const jint after[4] = {r.left, r.top, r.right - r.left, r.bottom - r.top};
+    env->SetIntArrayRegion(small, 0, 4, after);
+}
 
 /** Cifra (ou decifra) uns bytes com a chave que o Windows tem para este utilizador do PC; null se não deu. */
 static jbyteArray guard(JNIEnv* env, jbyteArray data, bool encrypt) {

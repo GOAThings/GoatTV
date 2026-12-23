@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="full_screen">Vollbild</string>
+    <string name="leave_full_screen">Vollbild beenden</string>
+    <string name="volume">Lautstärke</string>
+    <string name="large_window">Großes Fenster</string>
+    <string name="menu_size">Größe der Menüs</string>
+    <string name="menu_size_sub">Strg + und Strg − ändern sie überall in der App</string>
+    <string name="welcome_local_tablet">Playlists auf diesem Computer</string>
+    <string name="welcome_local_tablet_sub">Ohne Konto: Füge hier Xtream- oder M3U-Playlists hinzu. Alles bleibt nur auf diesem Computer.</string>
+    <string name="err_backend_offline_3">Prüfe, ob der Computer verbunden ist (Windows-Einstellungen → Netzwerk und Internet).</string>
+    <string name="err_playlist_ssl_3">Prüfe Datum und Uhrzeit des Computers (Windows-Einstellungen).</string>
+    <string name="backup_failovers_hint_phone">Rechtsklick zum Entfernen · ≡ ziehen zum Sortieren</string>
+    <string name="favorites_hint">Klicke auf den Stern eines Senders oder klicke ihn mit rechts an, um mehr hinzuzufügen.</string>
+</resources>

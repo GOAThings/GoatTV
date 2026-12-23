@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="full_screen">Ecran complet</string>
+    <string name="leave_full_screen">Ieși din ecran complet</string>
+    <string name="volume">Volum</string>
+    <string name="large_window">Fereastră mare</string>
+    <string name="menu_size">Dimensiunea meniurilor</string>
+    <string name="menu_size_sub">Ctrl + și Ctrl − o schimbă oriunde în aplicație</string>
+    <string name="welcome_local_tablet">Playlisturi pe acest computer</string>
+    <string name="welcome_local_tablet_sub">Fără cont: adaugă aici playlisturi Xtream sau M3U. Totul rămâne doar pe acest computer.</string>
+    <string name="err_backend_offline_3">Verifică dacă computerul este conectat (Setări Windows → Rețea și internet).</string>
+    <string name="err_playlist_ssl_3">Verifică data și ora computerului (Setări Windows).</string>
+    <string name="backup_failovers_hint_phone">Clic dreapta pentru a elimina · Trage ≡ pentru a reordona</string>
+    <string name="favorites_hint">Pentru a adăuga mai multe, apasă steaua unui canal sau dă clic dreapta pe el.</string>
+</resources>

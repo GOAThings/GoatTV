@@ -2,7 +2,6 @@ package cc.slokker.itv.ui.tablet
 
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,6 +60,7 @@ import cc.slokker.itv.data.at
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.LocalChannelLogos
 import cc.slokker.itv.ui.common.formatTime
+import cc.slokker.itv.ui.common.menuClick
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.RowState
@@ -147,7 +147,7 @@ private fun GuideChannel(channel: Channel, width: Dp, rows: RowState, playing: B
     Row(
         Modifier.width(width).fillMaxHeight().padding(start = 2.dp, end = 6.dp, top = 3.dp, bottom = 3.dp)
             .clip(ChannelShape).background(if (playing) TabletColors.Raised else Color.Transparent)
-            .combinedClickable(interactionSource = null, indication = null, onLongClickLabel = LocalStrings.current.tvGuide, onLongClick = { actions.onHold(channel) }) { actions.onWatch(channel) }
+            .menuClick(onMenu = { actions.onHold(channel) }, indication = null, onMenuLabel = LocalStrings.current.tvGuide) { actions.onWatch(channel) }
             .padding(start = if (wide) 14.dp else 10.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

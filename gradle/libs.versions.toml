@@ -8,6 +8,8 @@ lifecycle = "2.11.0"
 composeBom = "2026.09.00"
 # O Compose da app do Windows (o do Android é o composeBom).
 composeMultiplatform = "1.13.0"
+# A que o Compose Multiplatform traz (a fila do Voltar: ver desktop/src/main/kotlin/androidx/BackHandler.kt).
+navigationevent = "1.1.0"
 guava = "33.5.0-jre"
 tvMaterial = "1.1.0"
 media3 = "1.11.1"
@@ -60,6 +62,7 @@ junit = { group = "junit", name = "junit", version.ref = "junit" }
 compose-desktop-windows = { group = "org.jetbrains.compose.desktop", name = "desktop-jvm-windows-x64", version.ref = "composeMultiplatform" }
 compose-desktop-lifecycle-viewmodel = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 compose-desktop-lifecycle-runtime = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
+compose-desktop-navigationevent = { group = "org.jetbrains.androidx.navigationevent", name = "navigationevent-compose", version.ref = "navigationevent" }
 kotlinx-coroutines-swing = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-swing", version.ref = "coroutines" }
 datastore-preferences-core = { group = "androidx.datastore", name = "datastore-preferences-core", version.ref = "datastore" }
 guava = { group = "com.google.guava", name = "guava", version.ref = "guava" }

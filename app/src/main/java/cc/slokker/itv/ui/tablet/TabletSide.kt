@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,10 +64,12 @@ internal fun TabletSide(
 ) {
     val s = LocalStrings.current
     val insets = frame.insets
+    // Num computador a faixa de cima é das páginas: o menu vai até ao cimo.
+    val above = if (LocalDesktop.current != null) 0f else insets.top
     // Come os toques: aberto por cima do vídeo, não passam para trás.
     Row(modifier.fillMaxHeight().background(TabletColors.Side).pointerInput(Unit) {}) {
         val inside = Modifier.weight(1f).fillMaxHeight()
-            .padding(start = insets.start.dp + 13.dp, end = 13.dp, top = insets.top.dp + if (compact) 10.dp else 16.dp, bottom = insets.bottom.dp + 8.dp)
+            .padding(start = insets.start.dp + 13.dp, end = 13.dp, top = above.dp + if (compact) 10.dp else 16.dp, bottom = insets.bottom.dp + 8.dp)
         if (compact) {
             Column(inside.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Box(Modifier.size(50.dp, 46.dp).clip(ItemShape).clickable(onClick = onExpand).semantics { contentDescription = s.groups }, contentAlignment = Alignment.Center) {
@@ -84,7 +88,7 @@ internal fun TabletSide(
                     }
                 }
                 // Num ecrã baixo (um tablet pequeno deitado) as páginas deslizam com os grupos, que senão mal se viam.
-                val short = frame.height - insets.top - insets.bottom < SHORT
+                val short = frame.height - above - insets.bottom < SHORT
                 if (!short) head()
                 SideGroups(vm, data, page, head.takeIf { short }, Modifier.weight(1f), onOpen, onLockedGroup)
                 SidePlaylist(vm, data, onAddPlaylist)
@@ -107,11 +111,14 @@ private fun SidePages(vm: AppViewModel, page: TabletPage, compact: Boolean, onOp
         val on = page == target
         SideItem(title, if (on) filled else icon, on, compact, dot) { onOpen(target) }
     }
+    val desktop = LocalDesktop.current != null
     item(TabletPage.Home, s.homeScreen, TabletIcons.HomeOutline, TabletIcons.Home)
+    // Num computador o menu fica ao lado do canal, e a procura está na faixa de cima.
+    if (desktop) item(TabletPage.Watch, s.searchChannels, ItvIcons.Tv)
     item(TabletPage.Guide, s.tvGuide, ItvIcons.Calendar)
     item(TabletPage.Favorites, s.favorites, ItvIcons.StarOutline, ItvIcons.Star)
     item(TabletPage.Recordings, s.recordings, ItvIcons.RecordSeries, dot = PhoneColors.LiveRed.takeIf { recordings.isNotEmpty() })
-    item(TabletPage.Search, s.search, ItvIcons.Search)
+    if (!desktop) item(TabletPage.Search, s.search, ItvIcons.Search)
     if (SportsHub.ENABLED) item(TabletPage.Sports, s.sportsHub, ItvIcons.Sports)
     // Há versão nova: as Definições dizem o que traz e instalam-na.
     item(TabletPage.Settings, s.settings, ItvIcons.Settings, dot = ItvColors.Sky.takeIf { update is UpdateState.Available })
@@ -152,7 +159,9 @@ private fun SideGroups(
     val unlocked by vm.unlocked.collectAsStateWithLifecycle()
     val s = LocalStrings.current
     val groups = remember(data, prefs, favorites, unlocked, s) { vm.groupsWithLocked().filter { it.id != SpecialCategory.RECENT && it.id != SpecialCategory.FAVORITES } }
-    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+    val list = rememberLazyListState()
+    Box(modifier.fillMaxWidth()) {
+    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
         if (head != null) item("pages", contentType = "pages") { head() }
         items(groups, key = { it.id }) { g ->
             val locked = remember(g.id, prefs, unlocked) { vm.isGroupLocked(g.id) }
@@ -169,6 +178,8 @@ private fun SideGroups(
                 if (locked) Icon(ItvIcons.Lock, null, tint = ItvColors.TextFaint, modifier = Modifier.size(14.dp)) else PadText("$count", 13f, color = ItvColors.TextFaint, digits = true)
             }
         }
+    }
+    LocalDesktop.current?.ScrollBar(this, list)
     }
 }
 

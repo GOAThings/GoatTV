@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="full_screen">全屏</string>
+    <string name="leave_full_screen">退出全屏</string>
+    <string name="volume">音量</string>
+    <string name="large_window">大窗口</string>
+    <string name="menu_size">菜单大小</string>
+    <string name="menu_size_sub">在应用任何位置按 Ctrl + 和 Ctrl − 即可更改</string>
+    <string name="welcome_local_tablet">此电脑上的播放列表</string>
+    <string name="welcome_local_tablet_sub">无需账户：在这里添加 Xtream 或 M3U 播放列表。所有内容只保存在此电脑上。</string>
+    <string name="err_backend_offline_3">请检查电脑是否已联网（Windows 设置 → 网络和 Internet）。</string>
+    <string name="err_playlist_ssl_3">请检查电脑的日期和时间（Windows 设置）。</string>
+    <string name="backup_failovers_hint_phone">右键单击移除 · 拖动 ≡ 排序</string>
+    <string name="favorites_hint">要添加更多，请点击频道的星标，或右键单击该频道。</string>
+</resources>

@@ -18,7 +18,13 @@ class Chrome {
      * maximizar. Tudo em píxeis, a contar do canto da janela.
      */
     void layout(int caption, std::vector<RECT> controls, RECT maximize);
-    void fullscreen(bool on);
+
+    enum Mode { NORMAL = 0, FULL = 1, SMALL = 2 };
+    /**
+     * A janela normal, o ecrã todo, ou uma janela pequena por cima de todas as outras. [small]: onde fica a pequena (só o que
+     * se vê dela, em píxeis do ecrã; vazio: no canto de baixo), e ao sair dela onde ficou.
+     */
+    void mode(Mode next, RECT& small);
 
     /** O rato entrou ou saiu do botão de maximizar (que o Windows trata como dele). */
     std::function<void(bool)> onMaximizeHover;
@@ -30,6 +36,7 @@ class Chrome {
     /** Que parte da janela está no ponto do ecrã [at], na faixa de cima; HTCLIENT no resto. */
     LRESULT hit(POINT at);
     int border() const;
+    void keepShape(WPARAM edge, RECT& r) const;
     void hover(bool on);
 
     HWND window;
@@ -41,7 +48,7 @@ class Chrome {
     std::vector<RECT> controls;
     RECT maximize{};
     bool hovering = false;
-    bool full = false;
+    Mode now = NORMAL;
     LONG_PTR styleBefore = 0;
     WINDOWPLACEMENT placeBefore{};
 };

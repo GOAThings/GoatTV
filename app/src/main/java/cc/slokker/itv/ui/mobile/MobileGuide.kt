@@ -3,7 +3,6 @@ package cc.slokker.itv.ui.mobile
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -44,6 +43,7 @@ import cc.slokker.itv.data.EpgInfoRules
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.ChannelLogo
 import cc.slokker.itv.ui.common.formatTime
+import cc.slokker.itv.ui.common.menuClick
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
@@ -124,13 +124,13 @@ private fun GuideRow(vm: AppViewModel, channel: Channel, slot: Long?, now: Long,
             .fillMaxWidth()
             .clip(PhoneShapes.List)
             .background(if (playing) accent.start.copy(alpha = PhoneColors.SELECTED_ALPHA) else Color.Transparent)
-            .combinedClickable(onClick = {
+            .menuClick(onMenu = onLong) {
                 when {
                     slot == null -> onPlay()
                     catchup -> { vm.playCatchup(channel, entry!!); played() }
                     else -> onLong()
                 }
-            }, onLongClick = onLong)
+            }
             .padding(horizontal = 10.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

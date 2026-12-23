@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
@@ -71,6 +72,7 @@ import cc.slokker.itv.ui.mobile.EpgSheet
 import cc.slokker.itv.ui.mobile.LocalBarSpace
 import cc.slokker.itv.ui.mobile.LocalOnPlayed
 import cc.slokker.itv.ui.mobile.MobilePlayback
+import cc.slokker.itv.ui.mobile.PhoneBack
 import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.PhoneFavorites
 import cc.slokker.itv.ui.mobile.PhoneNav
@@ -127,6 +129,9 @@ internal fun TabletMain(
     var guideBar by remember { mutableStateOf(false) }
     // A escolher um canal: para juntar, ou para o lugar de um extra.
     var picking by remember { mutableStateOf<Picking?>(null) }
+    // Num computador, a procura está na faixa de cima da janela (ver Desktop).
+    val desktop = LocalDesktop.current
+    var searching by remember(data.playlist.id) { mutableStateOf("") }
     val page = nav.page
     val watching = page == TabletPage.Watch
 
@@ -139,7 +144,9 @@ internal fun TabletMain(
 
     val open: (TabletPage) -> Unit = { next ->
         menuOpen = false
-        go { it.open(next) }
+        if (next != TabletPage.Search) searching = ""
+        // O canal em grande sem nenhum a dar: abre-se o último.
+        go { if (next == TabletPage.Watch && !it.video) it.played() else it.open(next) }
     }
     val add: (Channel, String) -> Unit = { channel, group ->
         vm.openExtra(data, channel, group)
@@ -172,23 +179,24 @@ internal fun TabletMain(
         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         val density = LocalDensity.current
         val bars = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
-        val frame = with(density) {
+        val whole = with(density) {
             val left = bars.getLeft(this, LayoutDirection.Ltr).toDp().value
             val right = bars.getRight(this, LayoutDirection.Ltr).toDp().value
-            TabletFrame(maxWidth.value, maxHeight.value, FrameInsets(if (rtl) right else left, bars.getTop(this).toDp().value, if (rtl) left else right, bars.getBottom(this).toDp().value))
+            TabletFrame(maxWidth.value, maxHeight.value, FrameInsets(if (rtl) right else left, bars.getTop(this).toDp().value + (desktop?.bar ?: 0f), if (rtl) left else right, bars.getBottom(this).toDp().value))
         }
         // O menu à vista: inteiro quando há espaço, só os ícones no guia (a grelha precisa da largura) e ao alto, nenhum com o
-        // canal em grande (abre-se por cima dele).
+        // canal em grande (abre-se por cima dele). Num computador fica sempre ao lado: há espaço, e com o rato está à mão.
         val side = when {
-            watching -> SideMenu.Hidden
-            frame.roomForMenu && page != TabletPage.Guide -> SideMenu.Full
+            watching && desktop == null -> SideMenu.Hidden
+            whole.roomForMenu && (page != TabletPage.Guide && !watching || desktop != null && whole.width >= DESKTOP_MENU) -> SideMenu.Full
             else -> SideMenu.Icons
         }
         val sideWidth = when (side) {
             SideMenu.Hidden -> 0f
-            SideMenu.Icons -> TabletFrame.RAIL + frame.insets.start
-            SideMenu.Full -> TabletFrame.MENU + frame.insets.start
+            SideMenu.Icons -> TabletFrame.RAIL + whole.insets.start
+            SideMenu.Full -> TabletFrame.MENU + whole.insets.start
         }
+        val frame = if (watching) whole.copy(docked = sideWidth) else whole
         val lift = if (guideBar && page == TabletPage.Guide) GUIDE_BAR_HEIGHT.value else 0f
         val mini = frame.mini(corner, sideWidth, lift)
         // O espaço que as páginas deixam no fim, para o mini-leitor não tapar as últimas linhas.
@@ -218,11 +226,20 @@ internal fun TabletMain(
                                 }
                             }
                         } else {
-                            PageArea(vm, data, current, nav, frame, room, open, onEpg, menu) { guideBar = it }
+                            PageArea(vm, data, current, nav, frame, room, open, onEpg, menu, searching) { guideBar = it }
                         }
                     }
                 }
             }
+            desktop?.Search(
+                searching,
+                onText = {
+                    if (page != TabletPage.Search) open(TabletPage.Search)
+                    searching = it
+                },
+                onLeave = { if (page == TabletPage.Search) go { it.after(PhoneBack.TV_TAB) }; searching = "" },
+                Modifier.padding(start = sideWidth.dp).fillMaxWidth().height(desktop.bar.dp),
+            )
         }
         if (nav.video) {
             val place = when {
@@ -310,14 +327,15 @@ private class Picking(val engine: Int?)
 @Composable
 private fun PageArea(
     vm: AppViewModel, data: PlaylistContent, current: Channel, nav: PhoneNav, frame: TabletFrame, room: Float,
-    open: (TabletPage) -> Unit, onEpg: (Channel) -> Unit, menu: ChannelMenu, onGuideBar: (Boolean) -> Unit,
+    open: (TabletPage) -> Unit, onEpg: (Channel) -> Unit, menu: ChannelMenu, searching: String, onGuideBar: (Boolean) -> Unit,
 ) {
+    val desktop = LocalDesktop.current
     val played = LocalOnPlayed.current
     val top = Modifier.fillMaxSize().padding(top = frame.insets.top.dp, end = frame.insets.end.dp)
     val bottom = (room + frame.insets.bottom).dp
     val bars = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
     // Dentro destas as margens do sistema já estão contadas (as do lado do menu são dele), e o teclado não tapa nada.
-    val framed = Modifier.fillMaxSize().windowInsetsPadding(bars.only(WindowInsetsSides.Vertical + WindowInsetsSides.End)).consumeWindowInsets(bars).imePadding()
+    val framed = Modifier.fillMaxSize().padding(top = (desktop?.bar ?: 0f).dp).windowInsetsPadding(bars.only(WindowInsetsSides.Vertical + WindowInsetsSides.End)).consumeWindowInsets(bars).imePadding()
     // As páginas do telemóvel: a lista delas acaba acima do mini-leitor.
     CompositionLocalProvider(LocalBarSpace provides bottom + 16.dp) {
         when (val page = nav.page) {
@@ -336,7 +354,7 @@ private fun PageArea(
                     played()
                 }
             }
-            TabletPage.Search -> Box(top.padding(start = 10.dp, end = 10.dp, top = 14.dp).imePadding()) { PhoneSearch(vm, current, onEpg = onEpg) { open(TabletPage.Group(it)) } }
+            TabletPage.Search -> Box(top.padding(start = 10.dp, end = 10.dp, top = 14.dp).imePadding()) { PhoneSearch(vm, current, onEpg = onEpg, typed = searching.takeIf { desktop != null }) { open(TabletPage.Group(it)) } }
             TabletPage.Sports -> Box(top.padding(start = 10.dp, end = 10.dp, top = 14.dp)) { SportsPage(vm, onBack = { open(TabletPage.Home) }, onPlayed = played) }
             TabletPage.Settings -> Box(framed) { TabletSettings(vm, bottomSpace = room.dp) }
         }
@@ -430,6 +448,9 @@ internal fun TabletWindowEffects(vm: AppViewModel, nav: PhoneNav) {
     }
     DisposableEffect(vm) { onDispose { vm.closeExtras() } }
 }
+
+/** A largura da janela a partir da qual, num computador, o menu inteiro cabe também ao lado do canal e do guia. */
+private const val DESKTOP_MENU = 1_240f
 
 private const val STORE = "tablet"
 private const val MINI_START = "mini_start"

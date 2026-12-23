@@ -181,7 +181,9 @@ internal fun PadIconPill(icon: ImageVector, title: String, onClick: () -> Unit) 
 @Composable
 internal fun PadPopup(onClose: () -> Unit, width: Dp = 260.dp, height: Dp = 480.dp, content: @Composable ColumnScope.() -> Unit) {
     val margin = with(LocalDensity.current) { 8.dp.roundToPx() }
-    val place = remember(margin) { PopupPlace(margin) }
+    // Aberto com o botão direito do rato, o menu fica onde ele está.
+    val desktop = LocalDesktop.current
+    val place = remember(margin) { PopupPlace(margin, desktop?.menuAt) }
     Popup(popupPositionProvider = place, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
         // A margem à volta é para a sombra (o balão é uma janela do tamanho do que tem dentro).
         Column(
@@ -194,14 +196,15 @@ internal fun PadPopup(onClose: () -> Unit, width: Dp = 260.dp, height: Dp = 480.
 
 private val PopupShape = RoundedCornerShape(14.dp)
 
-/** Onde abre o balão: alinhado com o princípio de quem o abriu, por baixo ou por cima, e sempre dentro da janela. */
-private class PopupPlace(private val margin: Int) : PopupPositionProvider {
+/** Onde abre o balão: alinhado com o princípio de quem o abriu (ou em [at]), por baixo ou por cima, e sempre dentro da janela. */
+private class PopupPlace(private val margin: Int, private val at: IntOffset?) : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
         // A margem da sombra (14 dp) desconta-se, para o balão ficar mesmo encostado.
         val inset = margin * 14 / 8
-        val x = if (layoutDirection == LayoutDirection.Rtl) anchorBounds.right - popupContentSize.width + inset else anchorBounds.left - inset
-        val below = anchorBounds.bottom - inset + margin
-        val above = anchorBounds.top - popupContentSize.height + inset - margin
+        val anchor = at?.let { IntRect(it.x, it.y - margin, it.x, it.y + margin) } ?: anchorBounds
+        val x = if (layoutDirection == LayoutDirection.Rtl) anchor.right - popupContentSize.width + inset else anchor.left - inset
+        val below = anchor.bottom - inset + (if (at == null) margin else -margin)
+        val above = anchor.top - popupContentSize.height + inset - (if (at == null) margin else -margin)
         val fits = below + popupContentSize.height <= windowSize.height
         return IntOffset(
             x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),

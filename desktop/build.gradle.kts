@@ -28,6 +28,7 @@ val sharedFiles: Set<String> = providers.fileContents(layout.projectDirectory.fi
 /** Os textos, as imagens e a letra da app do Android, e as classes R e BuildConfig que o Android gera. */
 val androidResources = tasks.register<AndroidResources>("androidResources") {
     res.set(rootDir.resolve("app/src/main/res"))
+    own.set(layout.projectDirectory.dir("src/main/res"))
     appBuild.set(rootDir.resolve("app/build.gradle.kts"))
     debug.set(release.map { !it })
     code.set(layout.buildDirectory.dir("generated/android/java"))
@@ -38,6 +39,9 @@ sourceSets.main {
     java.srcDir(androidResources.flatMap { it.code })
     resources.srcDir(androidResources.flatMap { it.files })
 }
+
+/** O ícone da janela é o do Android. */
+tasks.processResources { from(rootDir.resolve("app/src/main/res/mipmap-xxxhdpi")) { include("ic_launcher.png") } }
 
 kotlin.sourceSets.main {
     val shared = sharedFiles
@@ -60,6 +64,7 @@ dependencies {
     implementation(libs.compose.desktop.windows)
     implementation(libs.compose.desktop.lifecycle.viewmodel)
     implementation(libs.compose.desktop.lifecycle.runtime)
+    implementation(libs.compose.desktop.navigationevent)
     implementation(libs.kotlinx.coroutines.swing)
     implementation(libs.datastore.preferences.core)
     implementation(libs.okhttp)
@@ -105,7 +110,7 @@ tasks.register("runFile") {
     doLast {
         val app = folder.get().asFile.invariantSeparatorsPath
         val path = jars.joinToString(File.pathSeparator) { it.invariantSeparatorsPath }
-        File("$app/run.txt").writeText("-cp \"$path\"\n\"-Dgoat.native=$app/native\"\n--enable-native-access=ALL-UNNAMED\ncc.slokker.itv.desktop.MainKt\n")
+        File("$app/run.txt").writeText("-cp \"$path\"\n\"-Dgoat.native=$app/native\"\n--enable-native-access=ALL-UNNAMED\n--sun-misc-unsafe-memory-access=allow\n-Dstdout.encoding=UTF-8\n-Dstderr.encoding=UTF-8\ncc.slokker.itv.desktop.MainKt\n")
     }
 }
 
@@ -117,6 +122,9 @@ tasks.register("runFile") {
  */
 abstract class AndroidResources : DefaultTask() {
     @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val res: DirectoryProperty
+
+    /** Os textos do Windows: os que são só dele, e os que nele são outros (o último de cada nome é o que conta). */
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val own: DirectoryProperty
     @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val appBuild: RegularFileProperty
     @get:Input abstract val debug: Property<Boolean>
     @get:OutputDirectory abstract val code: DirectoryProperty
@@ -129,7 +137,7 @@ abstract class AndroidResources : DefaultTask() {
         fun name(type: String, name: String) = names.getOrPut(type) { TreeSet() }.add(name)
         val images = HashMap<String, Pair<Int, File>>()
         val sizes = listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi", "nodpi")
-        for (folder in res.get().asFile.listFiles().orEmpty().filter { it.isDirectory }.sortedBy { it.name }) {
+        for (folder in listOf(res, own).flatMap { from -> from.get().asFile.listFiles().orEmpty().filter { it.isDirectory }.sortedBy { it.name } }) {
             val type = folder.name.substringBefore('-')
             val qualifier = folder.name.substringAfter('-', "")
             for (file in folder.listFiles().orEmpty().sortedBy { it.name }) {

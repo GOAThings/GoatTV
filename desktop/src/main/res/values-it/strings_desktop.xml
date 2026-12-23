@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="full_screen">Schermo intero</string>
+    <string name="leave_full_screen">Esci da schermo intero</string>
+    <string name="volume">Volume</string>
+    <string name="large_window">Finestra grande</string>
+    <string name="menu_size">Dimensione dei menu</string>
+    <string name="menu_size_sub">Ctrl + e Ctrl − la cambiano ovunque nell\'app</string>
+    <string name="welcome_local_tablet">Playlist su questo computer</string>
+    <string name="welcome_local_tablet_sub">Senza account: aggiungi qui playlist Xtream o M3U. Tutto resta solo su questo computer.</string>
+    <string name="err_backend_offline_3">Verifica che il computer sia connesso (Impostazioni di Windows → Rete e Internet).</string>
+    <string name="err_playlist_ssl_3">Controlla la data e l\'ora del computer (Impostazioni di Windows).</string>
+    <string name="backup_failovers_hint_phone">Clic destro per rimuovere · Trascina ≡ per riordinare</string>
+    <string name="favorites_hint">Per aggiungerne altri, fai clic sulla stella di un canale o clic destro su di esso.</string>
+</resources>
