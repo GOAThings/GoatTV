@@ -171,6 +171,23 @@ class PlaybackStateTest {
     }
 
     @Test
+    fun `an extra keeps its player when another one closes`() {
+        val other = PlaylistContent.build(Playlist("p2", PlaylistType.M3U, "Outra", url = "u"), listOf(Category("g", "G")),
+            (0 until 6).map { Channel(it, "o$it", it + 1, "C$it", null, "g") })
+        fun engines() = state.extras.value.associate { it.channel.key to it.engine }
+        for (i in 0 until 3) state.openExtra(other, other.channels[i], "g")
+        assertEquals(mapOf("o0" to 0, "o1" to 1, "o2" to 2), engines())
+        state.closeExtra(0)
+        assertEquals(mapOf("o1" to 1, "o2" to 2), engines())
+        // Mudar de canal num lugar fica no mesmo leitor; um canal novo usa o que ficou livre.
+        state.openExtra(other, other.channels[3], "g", slot = 0)
+        state.openExtra(other, other.channels[4], "g")
+        assertEquals(mapOf("o3" to 1, "o2" to 2, "o4" to 0), engines())
+        state.zapExtra(1, 1)
+        assertEquals(listOf(1, 2, 0), state.extras.value.map { it.engine })
+    }
+
+    @Test
     fun `the panel request is consumed once and reset clears everything`() {
         state.openPanelOnStart(true)
         assertTrue(state.consumeOpenPanelOnStart())

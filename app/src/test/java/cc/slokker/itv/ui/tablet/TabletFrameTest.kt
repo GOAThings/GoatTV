@@ -39,11 +39,11 @@ class TabletFrameTest {
 
     @Test
     fun `the screen's cutouts keep the video and the mini player inside`() {
-        val cut = TabletFrame(1280f, 800f, FrameInsets(left = 30f, top = 24f, right = 20f, bottom = 48f))
+        val cut = TabletFrame(1280f, 800f, FrameInsets(start = 30f, top = 24f, end = 20f, bottom = 48f))
         assertEquals(30f, cut.video.left, 0f)
         assertEquals(1280f - 20f - 400f, cut.video.right, 0f)
         assertEquals(1280f - 20f - 18f, cut.mini(MiniCorner(), TabletFrame.MENU + 30f, 0f).right, 0f)
-        assertEquals(TabletFrame.MENU + 30f + 18f, cut.mini(MiniCorner(left = true), TabletFrame.MENU + 30f, 0f).left, 0f)
+        assertEquals(TabletFrame.MENU + 30f + 18f, cut.mini(MiniCorner(start = true), TabletFrame.MENU + 30f, 0f).left, 0f)
         // O ecrã inteiro vai mesmo até às pontas.
         assertEquals(Rect(0f, 0f, 1280f, 800f), cut.full)
     }
@@ -57,7 +57,7 @@ class TabletFrameTest {
         assertEquals(1280f - 18f, right.right, 0f)
         assertEquals(800f - 48f - 4f, right.bottom, 0f)
         assertEquals(right.translate(0f, -148f), ten.mini(MiniCorner(), menu, 148f))
-        val topLeft = ten.mini(MiniCorner(left = true, top = true), menu, 148f)
+        val topLeft = ten.mini(MiniCorner(start = true, top = true), menu, 148f)
         assertEquals(menu + 18f, topLeft.left, 0f)
         assertEquals(24f + 12f, topLeft.top, 0f)
         // Ao alto é um pouco mais pequeno; sem barras em baixo, 18 de margem.
@@ -68,16 +68,29 @@ class TabletFrameTest {
     @Test
     fun `dropping the mini player takes it to the nearest corner of the page`() {
         val menu = TabletFrame.MENU
-        for (left in listOf(true, false)) for (top in listOf(true, false)) {
-            val corner = MiniCorner(left, top)
+        for (start in listOf(true, false)) for (top in listOf(true, false)) {
+            val corner = MiniCorner(start, top)
             val at = ten.mini(corner, menu, 0f).center
             assertEquals(corner, ten.corner(at.x, at.y, menu))
         }
         // O meio conta a partir do menu, e não da ponta do ecrã.
-        assertTrue(ten.corner(700f, 100f, menu).left)
-        assertFalse(ten.corner(700f, 100f, 0f).left)
+        assertTrue(ten.corner(700f, 100f, menu).start)
+        assertFalse(ten.corner(700f, 100f, 0f).start)
         // Atirado para fora do ecrã com força: na mesma o canto desse lado.
-        assertEquals(MiniCorner(left = true, top = true), ten.corner(-900f, -400f, menu))
+        assertEquals(MiniCorner(start = true, top = true), ten.corner(-900f, -400f, menu))
+    }
+
+    @Test
+    fun `right to left languages mirror the places`() {
+        val mini = ten.mini(MiniCorner(), TabletFrame.MENU, 0f)
+        assertEquals(mini, ten.placed(mini, rtl = false))
+        val mirrored = ten.placed(mini, rtl = true)
+        assertEquals(18f, mirrored.left, 0f)
+        assertEquals(mini.width, mirrored.width, 0f)
+        assertEquals(mini.top, mirrored.top, 0f)
+        // O vídeo fica à direita, com a lista à esquerda dele.
+        assertEquals(400f, ten.placed(ten.video, rtl = true).left, 0f)
+        assertEquals(ten.full, ten.placed(ten.full, rtl = true))
     }
 
     @Test

@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -66,6 +67,7 @@ import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.tablet.LocalTablet
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.common.dayLabel
@@ -289,7 +291,7 @@ internal fun PhoneFavorites(vm: AppViewModel, current: Channel, onEpg: (Channel)
             return@Column
         }
         LazyVerticalGrid(
-            GridCells.Fixed(2),
+            if (LocalTablet.current) TabletColumns else GridCells.Fixed(2),
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = LocalBarSpace.current),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -300,7 +302,7 @@ internal fun PhoneFavorites(vm: AppViewModel, current: Channel, onEpg: (Channel)
                     played()
                 }
             }
-            item(span = { GridItemSpan(2) }) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(
                     Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp))
                         .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp)).padding(14.dp),
@@ -312,6 +314,14 @@ internal fun PhoneFavorites(vm: AppViewModel, current: Channel, onEpg: (Channel)
                 }
             }
         }
+    }
+}
+
+/** Os favoritos num tablet: cabem mais do que dois por linha, e nunca menos (com a janela estreita). */
+private object TabletColumns : GridCells {
+    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
+        val count = ((availableSize + spacing) / (190.dp.roundToPx() + spacing)).coerceAtLeast(2)
+        return List(count) { (availableSize - spacing * (count - 1)) / count }
     }
 }
 

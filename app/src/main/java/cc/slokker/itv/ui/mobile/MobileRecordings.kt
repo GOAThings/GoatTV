@@ -50,6 +50,7 @@ import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.player.recordingLine
 import cc.slokker.itv.ui.player.scheduledLine
 import cc.slokker.itv.ui.player.sizeLabel
+import cc.slokker.itv.ui.tablet.tabletColumn
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 import kotlinx.coroutines.delay
@@ -60,7 +61,7 @@ import kotlinx.coroutines.delay
  * confirmar). Sem alarmes exatos, uma nota diz que, com a app fechada, podem começar tarde.
  */
 @Composable
-internal fun RecordingsPage(vm: AppViewModel, onBack: () -> Unit, onPlay: (RecordingInfo) -> Unit) {
+internal fun RecordingsPage(vm: AppViewModel, onBack: () -> Unit, page: Boolean = false, onPlay: (RecordingInfo) -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
     val list by vm.recordingList.collectAsStateWithLifecycle()
@@ -75,7 +76,8 @@ internal fun RecordingsPage(vm: AppViewModel, onBack: () -> Unit, onPlay: (Recor
         confirm = null
     }
     Column(Modifier.fillMaxSize()) {
-        PageHeader(s.recordings, "TV", onBack)
+        // Num tablet é uma página do menu, com o título das outras (não há para onde voltar).
+        if (page) PageTitle(s.recordings) else PageHeader(s.recordings, "TV", onBack)
         LazyColumn(contentPadding = PaddingValues(bottom = LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
                 Text(s.recordingsFree(sizeLabel(free)), color = ItvColors.TextFaint, fontSize = 13.sp, modifier = Modifier.padding(start = 20.dp, top = 4.dp))
@@ -176,7 +178,7 @@ private fun RowLine(icon: ImageVector, iconTint: Color, title: String, sub: Stri
 internal fun PhonePromptCard(overline: String, title: String, text: String, primary: String, secondary: String, onPrimary: () -> Unit, onSecondary: () -> Unit) {
     val accent = LocalAccent.current
     Box(Modifier.fillMaxSize().statusBarsPadding().padding(12.dp)) {
-        Column(Modifier.fillMaxWidth().clip(PhoneShapes.Card).background(PhoneColors.Reminder).padding(14.dp)) {
+        Column(Modifier.tabletColumn(520.dp).fillMaxWidth().clip(PhoneShapes.Card).background(PhoneColors.Reminder).padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).clip(CircleShape).background(PhoneColors.LiveRed))
                 Spacer(Modifier.width(8.dp))

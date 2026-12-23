@@ -6,14 +6,15 @@ import androidx.compose.ui.geometry.Size
 import kotlin.math.roundToInt
 
 /** O que o sistema ocupa em cada lado da janela (as barras e os recortes do ecrã), em dp. */
-internal data class FrameInsets(val left: Float = 0f, val top: Float = 0f, val right: Float = 0f, val bottom: Float = 0f)
+internal data class FrameInsets(val start: Float = 0f, val top: Float = 0f, val end: Float = 0f, val bottom: Float = 0f)
 
 /** O canto do mini-leitor. */
-internal data class MiniCorner(val left: Boolean = false, val top: Boolean = false)
+internal data class MiniCorner(val start: Boolean = false, val top: Boolean = false)
 
 /**
  * As medidas da janela e onde fica o vídeo em cada sítio, em dp (PadFrame no iPad, com os mesmos números). A janela conta
- * inteira, com o que o sistema tapa ([insets]) lá dentro. Só contas, sem Compose.
+ * inteira, com o que o sistema tapa ([insets]) lá dentro. Conta-se do lado onde começa a leitura: em árabe é o direito (ver
+ * [placed]). Só contas, sem Compose.
  */
 internal data class TabletFrame(val width: Float, val height: Float, val insets: FrameInsets = FrameInsets()) {
     /** Deitado: a lista dos canais fica ao lado do vídeo. Ao alto, por baixo. */
@@ -28,8 +29,8 @@ internal data class TabletFrame(val width: Float, val height: Float, val insets:
     /** O vídeo grande, com a lista ao lado ou por baixo. */
     val video: Rect
         get() {
-            val w = width - insets.left - insets.right - if (beside) list else 0f
-            return Rect(Offset(insets.left, insets.top), Size(w, minOf(w * 9 / 16, height * 0.64f).roundToInt().toFloat()))
+            val w = width - insets.start - insets.end - if (beside) list else 0f
+            return Rect(Offset(insets.start, insets.top), Size(w, minOf(w * 9 / 16, height * 0.64f).roundToInt().toFloat()))
         }
 
     val full: Rect get() = Rect(0f, 0f, width, height)
@@ -38,13 +39,16 @@ internal data class TabletFrame(val width: Float, val height: Float, val insets:
     fun mini(corner: MiniCorner, menu: Float, lift: Float): Rect {
         val w = if (beside) 304f else 272f
         val h = w * 9 / 16
-        val x = if (corner.left) menu + 18f else width - insets.right - w - 18f
+        val x = if (corner.start) menu + 18f else width - insets.end - w - 18f
         val y = if (corner.top) insets.top + 12f else height - maxOf(insets.bottom, 18f) - 4f - h - lift
         return Rect(Offset(x, y), Size(w, h))
     }
 
     /** O canto mais perto de ([x], [y]), onde o centro do mini-leitor foi parar ao largá-lo. */
-    fun corner(x: Float, y: Float, menu: Float) = MiniCorner(left = x < (width + menu) / 2, top = y < height / 2)
+    fun corner(x: Float, y: Float, menu: Float) = MiniCorner(start = x < (width + menu) / 2, top = y < height / 2)
+
+    /** Onde [rect] fica mesmo na janela, a contar da esquerda. */
+    fun placed(rect: Rect, rtl: Boolean): Rect = if (rtl) Rect(width - rect.right, rect.top, width - rect.left, rect.bottom) else rect
 
     companion object {
         const val MENU = 236f

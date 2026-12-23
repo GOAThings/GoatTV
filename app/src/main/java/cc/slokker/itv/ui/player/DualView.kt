@@ -147,7 +147,9 @@ internal fun rememberSecondPlayback(
     onVideoSize: (Float) -> Unit,
 ): ChannelPlayback? {
     val latestPrefs by rememberUpdatedState(prefs)
-    val host = remember { SecondPlaybackHost(vm, slot) { latestPrefs } }
+    // O lugar do canal pode mudar (nos tablets, ao fechar outro), e o leitor é o mesmo.
+    val latestSlot by rememberUpdatedState(slot)
+    val host = remember { SecondPlaybackHost(vm, { latestSlot }) { latestPrefs } }
     val playback = rememberChannelPlayback(PlaybackPolicy.SECOND, host, prefs, enabled = second != null)
     val player = playback.player
     val latestOnVideoSize by rememberUpdatedState(onVideoSize)

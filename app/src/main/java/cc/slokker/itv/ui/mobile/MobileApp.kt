@@ -27,6 +27,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
@@ -55,12 +56,18 @@ import cc.slokker.itv.MainActivity
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.Reminder
 import cc.slokker.itv.ui.player.behindLabel
+import cc.slokker.itv.ui.player.engine.ChannelPlayback
 import cc.slokker.itv.ui.player.reminderCountdown
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.player.IdleOverlays
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.tablet.LocalTablet
+import cc.slokker.itv.ui.tablet.TabletMain
+import cc.slokker.itv.ui.tablet.TabletWindowEffects
+import cc.slokker.itv.ui.tablet.rememberTabletLayout
+import cc.slokker.itv.ui.tablet.tabletColumn
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.common.formatTime
@@ -69,7 +76,11 @@ import kotlinx.coroutines.delay
 /** Chamado depois de abrir um canal a partir de uma lista: no ecrã inicial, passa a mostrar o vídeo. */
 internal val LocalOnPlayed = staticCompositionLocalOf<() -> Unit> { {} }
 
-/** O ecrã principal do telemóvel: abre logo a dar o último canal, com a lista por baixo. */
+/**
+ * O ecrã principal do telemóvel: abre logo a dar o último canal, com a lista por baixo. Num tablet com espaço na janela o
+ * desenho é outro (TabletMain), mas o leitor, a página onde se está e tudo o que abre por cima são os mesmos: rodar ou
+ * mudar o tamanho da janela não pára o canal.
+ */
 @Composable
 fun MobileMain(vm: AppViewModel) {
     val channel by vm.playing.collectAsStateWithLifecycle()
@@ -81,8 +92,21 @@ fun MobileMain(vm: AppViewModel) {
     val data = content ?: return
     // Ao abrir, o ecrã inicial (recentes e grupos) sem nada a dar, ou já o último canal (ver PhoneNav).
     var nav by rememberSaveable(stateSaver = PhoneNavSaver) { mutableStateOf(PhoneNav.start(prefs.phoneStartup)) }
+    // Tablets: com espaço na janela, o menu fica ao lado das páginas.
+    val tablet = LocalTablet.current
+    val activity = LocalContext.current as? Activity
+    val main = activity as? MainActivity
+    val pip = main?.inPip == true
+    val wide = rememberTabletLayout(pip)
+    if (nav.wide != wide) nav = nav.resized(wide)
+    // Outra lista: os grupos, os canais e o PIN pedido eram da anterior (os ids repetem-se de lista para lista).
+    var shownPlaylist by remember { mutableStateOf(data.playlist.id) }
+    if (shownPlaylist != data.playlist.id) {
+        shownPlaylist = data.playlist.id
+        nav = nav.playlistChanged()
+    }
     val tab = nav.tab
-    var homePinFor by remember { mutableStateOf<String?>(null) }
+    var homePinFor by remember(data.playlist.id) { mutableStateOf<String?>(null) }
     // As listas (a pílula do início) e o formulário de uma nova.
     var choosingPlaylist by remember { mutableStateOf(false) }
     var addingPlaylist by remember { mutableStateOf(false) }
@@ -97,13 +121,11 @@ fun MobileMain(vm: AppViewModel) {
         vm.liveShifted = { playback.core.timeshift?.worthAsking == true }
         onDispose { vm.liveShifted = { false } }
     }
-    val activity = LocalContext.current as? Activity
-    val main = activity as? MainActivity
-    val pip = main?.inPip == true
-    val landscape = nav.fullscreen(pip, rotated = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE)
+    // O telemóvel enche o ecrã ao rodar; num tablet é um botão, seja qual for o desenho.
+    val landscape = nav.fullscreen(pip, rotated = if (tablet) nav.expanded else LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE)
     val mini = nav.mini(landscape)
     val pipAction = if (prefs.pipEnabled && main?.pipSupported == true) main::enterPip else null
-    // Nas Definições o canal está fechado: não há nada para levar para a janela pequena.
+    // Nas Definições (do telemóvel) o canal está fechado: não há nada para levar para a janela pequena.
     // Uma rádio não vai para a janela pequena: continua só com o som (e a notificação de media).
     val pipOnLeave = prefs.pipEnabled && video && !playback.radio
     DisposableEffect(main, pipOnLeave) {
@@ -116,10 +138,11 @@ fun MobileMain(vm: AppViewModel) {
         shownKey = current.key
         nav = nav.channelChanged()
     }
-    var epgFor by remember { mutableStateOf<Channel?>(null) }
-    var epgPick by remember { mutableStateOf<Pair<Channel, Boolean>?>(null) }
-    // Áudio, legendas ou temporizador, cada um no seu botão.
+    var epgFor by remember(data.playlist.id) { mutableStateOf<Channel?>(null) }
+    var epgPick by remember(data.playlist.id) { mutableStateOf<Pair<Channel, Boolean>?>(null) }
+    // Áudio, legendas ou temporizador, cada um no seu botão; e de que canal, se não for o principal (tablets).
     var options by remember { mutableStateOf<PlayerOption?>(null) }
+    var optionsOf by remember { mutableStateOf<ChannelPlayback?>(null) }
     val showingOptions = options != null
     val view = LocalView.current
     var hapticKey by remember { mutableStateOf(current.key) }
@@ -157,11 +180,19 @@ fun MobileMain(vm: AppViewModel) {
 
     FullscreenBars(landscape)
     DisposableEffect(Unit) { onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED } }
+    // Entrar no ecrã inteiro e sair dele: o telemóvel roda; o tablet só muda o tamanho do vídeo (roda-o quem o segura).
+    val fill: (Boolean) -> Unit = { on ->
+        if (tablet) {
+            nav = nav.expand(on)
+        } else {
+            activity?.requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        }
+    }
     val back = nav.back(optionsOpen = showingOptions, fullscreen = landscape, epgOpen = epgFor != null)
     BackHandler(back != null) {
         when (back) {
             PhoneBack.CLOSE_OPTIONS -> options = null
-            PhoneBack.LEAVE_FULLSCREEN -> activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            PhoneBack.LEAVE_FULLSCREEN -> fill(false)
             PhoneBack.CLOSE_EPG -> epgFor = null
             null -> Unit
             else -> nav = nav.after(back)
@@ -175,6 +206,15 @@ fun MobileMain(vm: AppViewModel) {
     }
 
     CompositionLocalProvider(LocalOnPlayed provides played, LocalBarSpace provides if (mini) BAR_SPACE + MINI_SPACE else BAR_SPACE) {
+        if (nav.wide) {
+            TabletMain(
+                vm, data, current, playback, nav, go = { nav = it(nav) }, pip = pip, onPip = pipAction,
+                epgFor = epgFor, onEpg = { epgFor = it }, epgPick = epgPick, onEpgPick = { epgPick = it },
+                onOption = { option, heard -> options = option; optionsOf = heard },
+                onLockedGroup = { homePinFor = it }, onAddPlaylist = { addingPlaylist = true },
+            )
+            return@CompositionLocalProvider
+        }
         Column(Modifier.fillMaxSize().background(ItvColors.Background)) {
             if (!big && !landscape) {
                 Spacer(Modifier.statusBarsPadding())
@@ -187,14 +227,13 @@ fun MobileMain(vm: AppViewModel) {
                     VideoArea(
                         vm, current, playback, landscape, pip, onPip = pipAction,
                         onGuide = {
-                            if (landscape) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                            if (landscape) fill(false)
                             epgFor = current
                         },
-                        onChannels = { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT },
-                        onOption = { options = it },
-                        onFullscreen = {
-                            activity?.requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                        },
+                        onChannels = { fill(false) },
+                        onOption = { options = it; optionsOf = null },
+                        onFullscreen = { fill(!landscape) },
+                        keepExtras = { nav.wide },
                     )
                 }
             }
@@ -203,7 +242,7 @@ fun MobileMain(vm: AppViewModel) {
                     when (tab) {
                         PhoneTab.Tv -> when {
                             !nav.home -> Column(Modifier.fillMaxSize()) {
-                                PlayerActions(vm, current, playback, onGuide = { epgFor = current }, onPip = pipAction, onOption = { options = it })
+                                PlayerActions(vm, current, playback, onGuide = { epgFor = current }, onPip = pipAction, onOption = { options = it; optionsOf = null })
                                 NextUp(vm, current)
                                 ChannelsTab(vm, current) { epgFor = it }
                             }
@@ -218,20 +257,23 @@ fun MobileMain(vm: AppViewModel) {
                                     ChannelList(vm, vm.channelsOf(id), id, current) { epgFor = it }
                                 }
                             }
-                            else -> MobileHome(
-                                vm, data, current,
-                                onPlay = { ch ->
-                                    vm.play(ch, if (ch.key == current.key) vm.selectedCategory.value else vm.groupFor(ch))
-                                    played()
-                                },
-                                onGroup = { nav = nav.openGroup(it) },
-                                onLockedGroup = { homePinFor = it },
-                                onSearch = { nav = nav.tabTapped(PhoneTab.Search) },
-                                onRecordings = { nav = nav.openRecordings() },
-                                onSports = { nav = nav.openSports() },
-                                onFavorites = { nav = nav.tabTapped(PhoneTab.Favorites) },
-                                onPlaylists = { choosingPlaylist = true },
-                            )
+                            // Outra lista começa do princípio: o que se guardou é pelo uid do canal, que se repete em todas.
+                            else -> key(data.playlist.id) {
+                                MobileHome(
+                                    vm, data, current,
+                                    onPlay = { ch ->
+                                        vm.play(ch, if (ch.key == current.key) vm.selectedCategory.value else vm.groupFor(ch))
+                                        played()
+                                    },
+                                    onGroup = { nav = nav.openGroup(it) },
+                                    onLockedGroup = { homePinFor = it },
+                                    onSearch = { nav = nav.tabTapped(PhoneTab.Search) },
+                                    onRecordings = { nav = nav.openRecordings() },
+                                    onSports = { nav = nav.openSports() },
+                                    onFavorites = { nav = nav.tabTapped(PhoneTab.Favorites) },
+                                    onPlaylists = { choosingPlaylist = true },
+                                )
+                            }
                         }
                         PhoneTab.Guide -> ChannelsTab(vm, current, guide = true) { epgFor = it }
                         PhoneTab.Favorites -> PhoneFavorites(vm, current) { epgFor = it }
@@ -264,16 +306,17 @@ fun MobileMain(vm: AppViewModel) {
             }
         }
     }
+    if (tablet) TabletWindowEffects(vm, playback, nav)
     // A dar na TV: o telemóvel para o canal (larga a ligação ao fornecedor) e volta ao ecrã inicial.
     val sentToTv = {
-        if (landscape) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        if (landscape) fill(false)
         nav = nav.sentToTv()
     }
     options?.let {
         if (pip) return@let
         // O teletexto em ecrã inteiro, por cima de tudo (o resto das opções numa folha).
         if (it == PlayerOption.TELETEXT) cc.slokker.itv.ui.player.PhoneTeletext(playback.player) { options = null }
-        else PlayerOptionsSheet(vm, playback, it, onSent = sentToTv) { options = null }
+        else PlayerOptionsSheet(vm, playback, it, onSent = sentToTv, heard = optionsOf ?: playback.core) { options = null }
     }
     if (choosingPlaylist) PlaylistSheet(vm, data, onAdd = { choosingPlaylist = false; addingPlaylist = true }) { choosingPlaylist = false }
     if (addingPlaylist) PlaylistFormPage(vm) { addingPlaylist = false }
@@ -337,7 +380,7 @@ fun MobileMain(vm: AppViewModel) {
     if (reminder != null && reminder !in reminders) reminder = null
     if (!pip) reminder?.let { r ->
         Box(Modifier.fillMaxSize().statusBarsPadding().padding(12.dp)) {
-            Row(Modifier.fillMaxWidth().clip(PhoneShapes.Card).background(PhoneColors.Reminder).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.tabletColumn(520.dp).fillMaxWidth().clip(PhoneShapes.Card).background(PhoneColors.Reminder).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(r.title, color = ItvColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(reminderSwitchIn?.let { "${r.channelName} · ${strings.recordingSwitchingIn(it)}" } ?: r.channelName, color = ItvColors.TextDim, fontSize = 13.sp)

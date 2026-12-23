@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,19 +48,33 @@ internal fun PlaylistPill(name: String, modifier: Modifier = Modifier, onClick: 
     }
 }
 
+/** Uma das listas para onde se pode mudar; [onPick] passa a usá-la (nada, se já é a que está em uso). */
+internal class PlaylistChoice(val id: String, val name: String, val detail: String, val current: Boolean, val onPick: () -> Unit)
+
+/** As listas para onde se pode mudar sem ir às Definições: a folha do telemóvel e o menu dos tablets. */
+@Composable
+internal fun rememberPlaylistChoices(vm: AppViewModel, content: PlaylistContent): List<PlaylistChoice> {
+    val s = LocalStrings.current
+    val playlists by vm.playlists.collectAsStateWithLifecycle()
+    return remember(content, playlists, s) {
+        // Modo TV Pro: a que está em uso é a lista única, feita com todas (escolher outra sai dele).
+        val pro = if (content.pro != null) listOf(PlaylistChoice(content.playlist.id, content.playlist.name, s.proMode, true) {}) else emptyList()
+        pro + playlists.map { p ->
+            val on = p.id == content.playlist.id
+            PlaylistChoice(p.id, p.name, p.type.kind.label, on) { if (!on) vm.switchPlaylist(p, leavePro = true) }
+        }
+    }
+}
+
 /** As listas numa folha em baixo: um toque passa a usar outra (sem ir às Definições), e a última linha junta uma. */
 @Composable
 internal fun PlaylistSheet(vm: AppViewModel, content: PlaylistContent, onAdd: () -> Unit, onClose: () -> Unit) {
     val s = LocalStrings.current
-    val playlists by vm.playlists.collectAsStateWithLifecycle()
     PhoneSheet(s.playlists, onClose) {
-        // Modo TV Pro: a que está em uso é a lista única, feita com todas (escolher outra sai dele).
-        if (content.pro != null) MenuRow(content.playlist.name, null, ItvIcons.Playlist, checked = true, subtitle = s.proMode, onClick = onClose)
-        playlists.forEach { p ->
-            val on = p.id == content.playlist.id
-            MenuRow(p.name, null, ItvIcons.Playlist, checked = on, subtitle = p.type.kind.label) {
+        rememberPlaylistChoices(vm, content).forEach { p ->
+            MenuRow(p.name, null, ItvIcons.Playlist, checked = p.current, subtitle = p.detail) {
                 onClose()
-                if (!on) vm.switchPlaylist(p, leavePro = true)
+                p.onPick()
             }
         }
         MenuRow(s.addPlaylist, null, ItvIcons.Add, onClick = onAdd)

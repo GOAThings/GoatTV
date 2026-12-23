@@ -23,8 +23,12 @@ class PlaybackState(
     private val onTuned: (Channel) -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
-    /** Um canal extra no ecrã (imagem na imagem / dividido). Pode ser de outra lista (outro fornecedor). */
-    data class SecondView(val content: PlaylistContent, val channel: Channel, val zapList: List<Channel>)
+    /**
+     * Um canal extra no ecrã (imagem na imagem / dividido). Pode ser de outra lista (outro fornecedor). [engine]: o número
+     * do leitor que usa (0 a [MAX_EXTRAS] − 1), o mesmo enquanto está aberto, mesmo que o lugar mude: nos tablets, fechar
+     * um não faz os outros recomeçar.
+     */
+    data class SecondView(val content: PlaylistContent, val channel: Channel, val zapList: List<Channel>, val engine: Int = 0)
 
     /** Grupo do canal a ver: é por ele que CH+/CH− navegam e é o que o painel de canais abre. */
     private val _selectedCategory = MutableStateFlow(SpecialCategory.ALL)
@@ -170,9 +174,10 @@ class PlaybackState(
 
     /** Abre [channel] num canal extra: no lugar [slot], ou num lugar novo (null; se já houver o máximo, no último). */
     fun openExtra(content: PlaylistContent, channel: Channel, groupId: String, slot: Int? = null) {
-        val view = SecondView(content, channel, catalogFor(content).channelsOf(groupId).ifEmpty { listOf(channel) })
         val list = _extras.value
         val replacing = replacedExtraSlot(slot)
+        val engine = replacing?.let { list[it].engine } ?: (0 until MAX_EXTRAS).first { e -> list.none { it.engine == e } }
+        val view = SecondView(content, channel, catalogFor(content).channelsOf(groupId).ifEmpty { listOf(channel) }, engine)
         _extras.value = if (replacing == null) list + view else list.toMutableList().also { it[replacing] = view }
     }
 
