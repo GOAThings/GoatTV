@@ -637,7 +637,6 @@
     <string name="optional">Opsional</string>
     <string name="playlist_url">URL playlist</string>
     <string name="playlist_only_here">Hanya disimpan di TV ini</string>
-    <string name="welcome_title">Selamat datang di GoatTV</string>
     <string name="welcome_sub">Bagaimana kamu ingin menambahkan saluran?</string>
     <string name="welcome_account">Akun GOAT</string>
     <string name="welcome_account_sub">Playlist, favorit, dan pengaturanmu tersimpan di akun dan sama di semua perangkat. Playlist ditambahkan di thegoat.systems.</string>

@@ -641,7 +641,6 @@
     <string name="optional">Opțional</string>
     <string name="playlist_url">URL-ul playlistului</string>
     <string name="playlist_only_here">Salvat doar pe acest televizor</string>
-    <string name="welcome_title">Bine ai venit la GoatTV</string>
     <string name="welcome_sub">Cum vrei să îți adaugi canalele?</string>
     <string name="welcome_account">Cont GOAT</string>
     <string name="welcome_account_sub">Playlisturile, favoritele și setările rămân în contul tău și sunt aceleași pe fiecare dispozitiv. Adaugi playlisturi pe thegoat.systems.</string>

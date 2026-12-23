@@ -638,7 +638,6 @@
     <string name="optional">Valfritt</string>
     <string name="playlist_url">Spellistans URL</string>
     <string name="playlist_only_here">Sparad bara på den här tv:n</string>
-    <string name="welcome_title">Välkommen till GoatTV</string>
     <string name="welcome_sub">Hur vill du lägga till dina kanaler?</string>
     <string name="welcome_account">GOAT-konto</string>
     <string name="welcome_account_sub">Dina spellistor, favoriter och inställningar finns på ditt konto och är desamma på alla enheter. Du lägger till spellistor på thegoat.systems.</string>

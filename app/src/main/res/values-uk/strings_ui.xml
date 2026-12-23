@@ -644,7 +644,6 @@
     <string name="optional">Необов’язково</string>
     <string name="playlist_url">URL плейлиста</string>
     <string name="playlist_only_here">Збережено лише на цьому телевізорі</string>
-    <string name="welcome_title">Вітаємо в GoatTV</string>
     <string name="welcome_sub">Як ви хочете додати канали?</string>
     <string name="welcome_account">Обліковий запис GOAT</string>
     <string name="welcome_account_sub">Ваші плейлисти, вибране й налаштування зберігаються в обліковому записі й однакові на всіх пристроях. Плейлисти додаються на thegoat.systems.</string>

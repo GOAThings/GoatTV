@@ -636,7 +636,6 @@
     <string name="optional">任意</string>
     <string name="playlist_url">プレイリストの URL</string>
     <string name="playlist_only_here">このテレビだけに保存されます</string>
-    <string name="welcome_title">GoatTV へようこそ</string>
     <string name="welcome_sub">チャンネルをどの方法で追加しますか？</string>
     <string name="welcome_account">GOAT アカウント</string>
     <string name="welcome_account_sub">プレイリスト、お気に入り、設定はアカウントに保存され、すべてのデバイスで同じになります。プレイリストは thegoat.systems で追加します。</string>

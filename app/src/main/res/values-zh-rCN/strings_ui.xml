@@ -636,7 +636,6 @@
     <string name="optional">可选</string>
     <string name="playlist_url">播放列表 URL</string>
     <string name="playlist_only_here">仅保存在此电视上</string>
-    <string name="welcome_title">欢迎使用 GoatTV</string>
     <string name="welcome_sub">你想如何添加频道？</string>
     <string name="welcome_account">GOAT 账户</string>
     <string name="welcome_account_sub">你的播放列表、收藏和设置保存在账户中，在所有设备上都相同。播放列表在 thegoat.systems 上添加。</string>

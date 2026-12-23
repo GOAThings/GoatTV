@@ -641,7 +641,6 @@
     <string name="optional">Opcional</string>
     <string name="playlist_url">URL da lista</string>
     <string name="playlist_only_here">Fica salva só nesta TV</string>
-    <string name="welcome_title">Boas-vindas à GoatTV</string>
     <string name="welcome_sub">Como você quer adicionar seus canais?</string>
     <string name="welcome_account">Conta GOAT</string>
     <string name="welcome_account_sub">Suas listas, favoritos e configurações ficam na sua conta e são iguais em todos os dispositivos. As listas são adicionadas em thegoat.systems.</string>

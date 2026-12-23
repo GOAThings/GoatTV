@@ -439,12 +439,11 @@ private fun MenuHistory() {
 @Composable
 private fun MenuParental(vm: AppViewModel, confirmOff: MutableState<Boolean>, onNewPin: () -> Unit) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
-    Section(null) {
-        PinRows(vm, confirmOff, onNewPin)
-        if (prefs.pinHash != null) {
-            vm.orderedGroups(includeHidden = true).forEach { g ->
-                ToggleRow("🔒 " + g.name, vm.isGroupLockedSetting(g.id)) { vm.toggleGroupLock(g.id) }
-            }
+    Section(null) { PinRows(vm, confirmOff, onNewPin) }
+    val groups = if (prefs.pinHash != null) vm.orderedGroups(includeHidden = true) else emptyList()
+    if (groups.isNotEmpty()) {
+        Section(LocalStrings.current.lockedGroups) {
+            groups.forEach { g -> ToggleRow(g.name, vm.isGroupLockedSetting(g.id)) { vm.toggleGroupLock(g.id) } }
         }
     }
     LockedChannels(vm)

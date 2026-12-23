@@ -639,7 +639,6 @@
     <string name="optional">İsteğe bağlı</string>
     <string name="playlist_url">Liste URL\'si</string>
     <string name="playlist_only_here">Yalnızca bu TV\'de kaydedilir</string>
-    <string name="welcome_title">GoatTV\'ye hoş geldiniz</string>
     <string name="welcome_sub">Kanallarınızı nasıl eklemek istersiniz?</string>
     <string name="welcome_account">GOAT hesabı</string>
     <string name="welcome_account_sub">Oynatma listeleriniz, favorileriniz ve ayarlarınız hesabınızda kalır ve tüm cihazlarda aynıdır. Oynatma listeleri thegoat.systems üzerinden eklenir.</string>

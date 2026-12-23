@@ -644,7 +644,6 @@
     <string name="optional">Opcjonalnie</string>
     <string name="playlist_url">Adres URL playlisty</string>
     <string name="playlist_only_here">Zapisano tylko na tym telewizorze</string>
-    <string name="welcome_title">Witamy w GoatTV</string>
     <string name="welcome_sub">Jak chcesz dodać swoje kanały?</string>
     <string name="welcome_account">Konto GOAT</string>
     <string name="welcome_account_sub">Playlisty, ulubione i ustawienia są zapisane na koncie i takie same na każdym urządzeniu. Playlisty dodajesz na thegoat.systems.</string>

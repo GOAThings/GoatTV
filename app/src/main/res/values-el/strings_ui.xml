@@ -638,7 +638,6 @@
     <string name="optional">Προαιρετικό</string>
     <string name="playlist_url">URL λίστας</string>
     <string name="playlist_only_here">Αποθηκευμένο μόνο σε αυτήν την τηλεόραση</string>
-    <string name="welcome_title">Καλώς ήρθατε στο GoatTV</string>
     <string name="welcome_sub">Πώς θέλετε να προσθέσετε τα κανάλια σας;</string>
     <string name="welcome_account">Λογαριασμός GOAT</string>
     <string name="welcome_account_sub">Οι λίστες, τα αγαπημένα και οι ρυθμίσεις μένουν στον λογαριασμό σας και είναι ίδια σε κάθε συσκευή. Προσθέτετε λίστες στο thegoat.systems.</string>

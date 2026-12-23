@@ -1058,7 +1058,6 @@ class Strings(context: Context) {
     val m3uSub get() = s(R.string.m3u_sub)
 
     // ---- Boas-vindas e sem conta ----
-    val welcomeTitle get() = s(R.string.welcome_title)
     val welcomeSub get() = s(R.string.welcome_sub)
     val welcomeAccount get() = s(R.string.welcome_account)
     val welcomeAccountSub get() = s(R.string.welcome_account_sub)
