@@ -130,6 +130,66 @@ internal object GoatNative {
     /** Chamado pela thread do som. */
     @JvmStatic private fun sound(player: Long, samples: FloatArray, frames: Int, rate: Int, channels: Int): Int =
         listeners[player]?.onSound(samples, frames, rate, channels) ?: channels
+
+    // ---- Os contentores que o núcleo partilhado não lê (ver native/demux.h) ----
+
+    /** De onde o leitor do FFmpeg tira os bytes. */
+    interface Source {
+        /** Lê até [size] para [buffer]; 0 acabou, −1 falhou (ou mandaram parar). */
+        fun read(buffer: ByteArray, size: Int): Int
+
+        /** Salta para [position], ou com −1 diz o tamanho; −1 se não dá. */
+        fun seek(position: Long): Long
+    }
+
+    /** Uma faixa de um contentor. */
+    class StreamInfo(private val n: LongArray, val name: String, val language: String?, val title: String?, val extra: ByteArray) {
+        val video: Boolean get() = n[0] == 0L
+        val audio: Boolean get() = n[0] == 1L
+        val subtitle: Boolean get() = n[0] == 3L
+        val codec: Int get() = n[1].toInt()
+        val width: Int get() = n[2].toInt()
+        val height: Int get() = n[3].toInt()
+        val sarWidth: Int get() = n[4].toInt()
+        val sarHeight: Int get() = n[5].toInt()
+        val pixelRatio: Float get() = if (n[4] > 0 && n[5] > 0) n[4].toFloat() / n[5] else 1f
+        val fps: Float get() = if (n[6] > 0 && n[7] > 0) n[6].toFloat() / n[7] else 0f
+        val sampleRate: Int get() = n[8].toInt()
+        val channels: Int get() = n[9].toInt()
+        val default: Boolean get() = n[10] and 1L != 0L
+
+        /** O som descrito para quem não vê, e o feito para quem ouve mal. */
+        val describes: Boolean get() = n[10] and 0x100L != 0L
+        val hearing: Boolean get() = n[10] and 0x80L != 0L
+        val primaries: Int get() = n[11].toInt()
+        val transfer: Int get() = n[12].toInt()
+        val matrix: Int get() = n[13].toInt()
+        val fullRange: Boolean get() = n[14] == 2L
+        val bitDepth: Int get() = n[15].toInt()
+        val decodable: Boolean get() = n[16] != 0L
+    }
+
+    /** Abre o contentor que vem de [source]; 0 se não é nenhum que se conheça. */
+    @JvmStatic external fun demuxOpen(source: Source, seekable: Boolean): Long
+    @JvmStatic external fun demuxClose(demux: Long)
+    @JvmStatic external fun demuxSeek(demux: Long, us: Long): Boolean
+    @JvmStatic external fun demuxStreams(demux: Long): Int
+    @JvmStatic private external fun demuxContainer(demux: Long): ByteArray?
+    @JvmStatic private external fun demuxStream(demux: Long, index: Int): LongArray
+    @JvmStatic private external fun demuxText(demux: Long, index: Int, what: Int): ByteArray?
+
+    /** A unidade seguinte; [meta] fica com a faixa (−1 acabou, −2 falhou), o tempo (µs, ou Long.MIN_VALUE), a duração e se é uma imagem-chave (1). */
+    @JvmStatic external fun demuxRead(demux: Long, meta: LongArray): ByteArray?
+
+    /** O canal passa ao formato da faixa [index] do contentor. */
+    @JvmStatic external fun playerStreamFormat(player: Long, demux: Long, index: Int)
+
+    fun container(demux: Long): String = demuxContainer(demux)?.decodeToString().orEmpty()
+
+    fun stream(demux: Long, index: Int): StreamInfo {
+        fun text(what: Int) = demuxText(demux, index, what)?.decodeToString()?.takeIf { it.isNotBlank() }
+        return StreamInfo(demuxStream(demux, index), text(0).orEmpty(), text(1), text(2), demuxText(demux, index, 3) ?: ByteArray(0))
+    }
 }
 
 /** Os números de um canal num instante (ver Player::Numbers). */

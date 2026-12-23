@@ -55,6 +55,7 @@ import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.PlayerOption
 import cc.slokker.itv.ui.mobile.PlayerSeek
 import cc.slokker.itv.ui.mobile.SeekRow
+import cc.slokker.itv.ui.mobile.Spinner
 import cc.slokker.itv.ui.mobile.label
 import cc.slokker.itv.ui.mobile.pauseOrResume
 import cc.slokker.itv.ui.mobile.rememberRowState
@@ -89,6 +90,7 @@ internal fun StageBar(
     SideEffect { state.held = over && state.controls }
     DisposableEffect(state) { onDispose { state.held = false } }
     Box(Modifier.fillMaxSize()) {
+        if (extras.isEmpty()) Waiting(playback, Modifier.align(Alignment.Center))
         AnimatedVisibility(state.controls && playback.failure == null, Modifier.align(Alignment.BottomCenter), enter = fadeIn(tween(140)), exit = fadeOut(tween(220))) {
             Column(
                 Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f), Color.Black.copy(alpha = 0.82f))))
@@ -100,6 +102,20 @@ internal fun StageBar(
         }
         VolumeNotice(Modifier.align(Alignment.TopCenter).padding(top = if (full) 34.dp else 16.dp), shown = !state.controls)
     }
+}
+
+/** A imagem parou à espera de dados: ao fim de um segundo diz-se (as paragens curtas não se anunciam). */
+@Composable
+private fun Waiting(playback: MobilePlayback, modifier: Modifier) {
+    val waiting = playback.ready && playback.buffering && playback.reconnects == 0 && playback.freeze == null
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(waiting) {
+        shown = false
+        if (!waiting) return@LaunchedEffect
+        delay(1_000)
+        shown = true
+    }
+    if (shown) Spinner(modifier)
 }
 
 @Composable

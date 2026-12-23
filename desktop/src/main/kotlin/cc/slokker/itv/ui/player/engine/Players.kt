@@ -10,6 +10,8 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.FileDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.ExtractorsFactory
 import cc.slokker.itv.BuildConfig
 import cc.slokker.itv.data.Channel
@@ -110,3 +112,7 @@ internal fun providerHttp(userAgent: String, referrer: String?, transfer: Transf
 
 /** O Widevine e o PlayReady: só os decifra o sistema do Android; o ClearKey decifra-o o núcleo partilhado. */
 internal fun systemDrm(drm: StreamDrm?): Boolean = drm?.system == StreamDrm.WIDEVINE || drm?.system == StreamDrm.PLAYREADY
+
+/** O anel da pausa do direto, para o caminho geral. */
+@Suppress("UNUSED_PARAMETER")
+internal fun ringMedia(url: String, source: DataSource.Factory, extractors: ExtractorsFactory, errors: LoadErrorHandlingPolicy): MediaSource = GeneralSource(url, source)

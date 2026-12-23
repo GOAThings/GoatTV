@@ -68,6 +68,8 @@ class Player {
     void video(const uint8_t* data, int size, int64_t pts, bool key);
     void audioFormat(AVCodecID codec, int rate, int channels, const uint8_t* extra, int size);
     void audio(const uint8_t* data, int size, int64_t pts);
+    /** O formato de uma faixa de um contentor (ver demux.h), do vídeo ou do som: com tudo o que ele diz dela. */
+    void format(const AVCodecParameters* parameters);
     /** Larga o que está à espera (outro ponto do canal, outra faixa de som). */
     void flush(bool soundOnly);
     void pause(bool on);
@@ -127,6 +129,7 @@ class Player {
         bool key = false;
         /** Em vez de dados: passa a este formato. */
         bool format = false;
+        std::shared_ptr<AVCodecParameters> parameters;
         AVCodecID codec = AV_CODEC_ID_NONE;
         int rate = 0, channels = 0;
         int generation = 0;
@@ -199,6 +202,7 @@ class Player {
     AVCodecContext* decoder = nullptr;
     AVCodecID videoCodec = AV_CODEC_ID_NONE;
     std::vector<uint8_t> videoExtra;
+    std::shared_ptr<AVCodecParameters> videoParameters;
     bool softwareOnly = false;
     int hardwareFailures = 0;
     std::atomic<bool> waitKey{false};

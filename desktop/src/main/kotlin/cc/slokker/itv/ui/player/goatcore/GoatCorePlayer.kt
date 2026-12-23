@@ -15,6 +15,7 @@ import cc.slokker.itv.desktop.player.VideoSpot
 import cc.slokker.itv.media.Afd
 import cc.slokker.itv.media.AudioFormat
 import cc.slokker.itv.media.AudioFrameReader
+import cc.slokker.itv.media.AudioRole
 import cc.slokker.itv.media.AutoCrop
 import cc.slokker.itv.media.BlackBars
 import cc.slokker.itv.media.Codec
@@ -378,6 +379,7 @@ class GoatCorePlayer(
         // Quem espera pelo motor anterior não fica com ele na memória.
         previous = null
         net?.interrupt()
+        file?.cancel()
         synchronized(gate) { close() }
         shaper.remember()
         net?.let { runCatching { it.join(1_500) } }
@@ -416,8 +418,9 @@ class GoatCorePlayer(
             }
             if (failure == null) return ended()
             if (!running) return
+            Log.i(TAG, "general input failed: $failure")
             if (why is ForeignTracks && input != null && (numbers?.shown ?: 0) == 0L) {
-                Log.i(TAG, "general input failed (${failure.message}), playing the known tracks only")
+                Log.i(TAG, "playing the known tracks only")
                 startOver()
                 ignoreForeign = true
                 LiveSocketDataSource.knownOnly.set(true)
@@ -441,7 +444,8 @@ class GoatCorePlayer(
         while (running) {
             applyRequests()
             val n = numbers ?: break
-            if (n.queuedBytes == 0L && n.bufferedUs < 60_000) break
+            // Parado à espera de mais (ver a falta de dados em GoatCoreMediaPlayer), o que resta já não chega para continuar.
+            if (n.queuedBytes == 0L && n.bufferedUs < (if (paused) 500_000 else 60_000)) break
             val now = SystemClock.elapsedRealtime()
             if (paused || n.positionUs != last) {
                 last = n.positionUs
@@ -471,9 +475,145 @@ class GoatCorePlayer(
         native { GoatNative.playerFlush(it, false) }
     }
 
+    // ---- O caminho geral: um contentor lido pelo FFmpeg (só na thread da rede) ----
+
+    /** O contentor aberto (0 sem nenhum), as faixas dele pelo número que aqui têm, e o som com que a parte nativa está. */
+    private var container = 0L
+    private var streams: Map<Int, Int> = emptyMap()
+    private var soundReady = -1
+    @Volatile private var file: StreamFile? = null
+
     private fun readGeneral(input: GeneralInput) {
         general = true
-        throw UnsupportedFormat("a container GoatTV does not read on Windows yet")
+        zap("open") { "general" }
+        val source = input.source() as? GeneralSource ?: throw UnsupportedFormat("nothing to open")
+        val file = StreamFile(source, { running }) { counted.bytesRead += it }
+        this.file = file
+        try {
+            file.open(0)
+            zap("connected")
+            container = GoatNative.demuxOpen(file, seekable = file.length > 0)
+            file.failure?.let { throw it }
+            if (container == 0L) throw UnsupportedFormat("ffmpeg does not read this container")
+            val found = generalTracks()
+            if (input.startMs > 0) GoatNative.demuxSeek(container, input.startMs * 1_000)
+            readPackets(found, file, input)
+        } finally {
+            val c = container
+            container = 0L
+            if (c != 0L) GoatNative.demuxClose(c)
+            this.file = null
+            file.close()
+        }
+    }
+
+    /** As faixas do contentor: a imagem, os sons e as legendas em texto. Devolve o que cada uma é, pelo lugar dela lá. */
+    private fun generalTracks(): Map<Int, Pair<TsTrack, GoatNative.StreamInfo>> {
+        val all = (0 until GoatNative.demuxStreams(container)).map { it to GoatNative.stream(container, it) }
+        val found = LinkedHashMap<Int, Pair<TsTrack, GoatNative.StreamInfo>>()
+        fun add(index: Int, s: GoatNative.StreamInfo, pid: Int, kind: TrackKind, codec: Codec) {
+            val role = if (s.describes) AudioRole.DESCRIPTION else if (s.hearing) AudioRole.HEARING_IMPAIRED else AudioRole.MAIN
+            found[index] = TsTrack(pid, 0, codec, kind, s.language?.takeIf { it != "und" }, role = role, channels = s.channels, name = s.title) to s
+        }
+        all.firstOrNull { it.second.video && it.second.decodable }?.let { (i, s) -> add(i, s, GENERAL_VIDEO, TrackKind.VIDEO, codecNamed(s.name)) }
+            ?: all.firstOrNull { it.second.video }?.let { throw UnsupportedFormat("unsupported video ${it.second.name}") }
+        all.filter { it.second.audio && it.second.decodable && it.second.sampleRate > 0 }.take(MAX_TRACKS).forEachIndexed { n, (i, s) -> add(i, s, GENERAL_AUDIO + n, TrackKind.AUDIO, codecNamed(s.name)) }
+        if (found.isEmpty()) throw UnsupportedFormat("no picture or sound in this ${GoatNative.container(container)}")
+        all.filter { it.second.subtitle && PlainText.reads(it.second.name) }.take(MAX_TRACKS).forEachIndexed { n, (i, s) -> add(i, s, GENERAL_TEXT + n, TrackKind.SUBTITLE, Codec.WEBVTT) }
+        Log.i(TAG, "ffmpeg ${GoatNative.container(container)}: ${found.values.joinToString(" ") { it.second.name }}")
+
+        val tracks = found.values.map { it.first }
+        streams = found.entries.associate { it.value.first.pid to it.key }
+        formats = found.values.associate { (track, s) -> track.pid to generalFormat(track, s) }
+        allTracks = tracks
+        text.tracks(tracks)
+        videoPid = if (tracks.any { it.kind == TrackKind.VIDEO }) GENERAL_VIDEO else -1
+        val audios = found.values.filter { it.first.kind == TrackKind.AUDIO }
+        audioTracks.clear()
+        for ((track, s) in audios) {
+            audioTracks[track.pid] = SoundTrack(track)
+            decodedChannels[track.pid] = s.channels
+        }
+        audioPid = (audios.firstOrNull { it.second.default } ?: audios.firstOrNull())?.first?.pid ?: -1
+        soundReady = -1
+        make(videoPid >= 0, audios.isNotEmpty())
+        found.entries.firstOrNull { it.value.second.video }?.let { (index, track) ->
+            videoCodec = track.first.codec
+            generalInfo(track.second)
+            native { GoatNative.playerStreamFormat(it, container, index) }
+        }
+        zap("tracks") { found.values.joinToString(" ") { it.second.name } }
+        listener.onTracks(tracks)
+        return found
+    }
+
+    /** O que o contentor diz do vídeo (no H.264 e no HEVC, depois, o que o SPS disser). */
+    private fun generalInfo(s: GoatNative.StreamInfo) {
+        val info = VideoInfo(
+            width = s.width, height = s.height, fps = s.fps, bitDepth = s.bitDepth, primaries = s.primaries, transfer = s.transfer, matrix = s.matrix, fullRange = s.fullRange,
+            sarWidth = s.sarWidth.coerceAtLeast(1), sarHeight = s.sarHeight.coerceAtLeast(1),
+        )
+        Journal.add("Video ${s.name} ${s.width}x${s.height} ${s.fps} fps")
+        videoInfo = info
+        listener.onVideoInfo(info)
+        applyLook()
+    }
+
+    private fun generalFormat(track: TsTrack, s: GoatNative.StreamInfo): Format {
+        val f = Format.Builder().setId(track.pid.toString()).setSampleMimeType(mimeOf(s.name, s.video, s.audio)).setLanguage(track.language).setLabel(s.title)
+            .setSelectionFlags(if (s.default) androidx.media3.common.C.SELECTION_FLAG_DEFAULT else 0)
+        if (s.video) f.setWidth(s.width).setHeight(s.height).setPixelWidthHeightRatio(s.pixelRatio).setFrameRate(s.fps)
+        if (s.audio) f.setSampleRate(s.sampleRate).setChannelCount(s.channels)
+        return f.build()
+    }
+
+    private fun readPackets(found: Map<Int, Pair<TsTrack, GoatNative.StreamInfo>>, file: StreamFile, input: GeneralInput) {
+        val meta = LongArray(4)
+        var reported = input.startMs <= 0
+        var last = 0L
+        while (running) {
+            applyRequests()
+            val data = GoatNative.demuxRead(container, meta)
+            if (data == null) {
+                file.failure?.let { throw it }
+                // Um fim a meio de um bloco também acaba aqui: um direto volta a ligar, um ficheiro acabou.
+                if (meta[0] == -1L) return
+                throw java.io.IOException("ffmpeg stopped reading")
+            }
+            val track = found[meta[0].toInt()]?.first ?: continue
+            val pts = if (meta[1] == Long.MIN_VALUE) last else meta[1]
+            counted.samples++
+            when (track.kind) {
+                TrackKind.VIDEO -> {
+                    last = pts
+                    val key = meta[3] == 1L
+                    val hevc = track.codec == Codec.HEVC
+                    if (track.codec == Codec.H264 || hevc) {
+                        if (key) NalReader(hevc).next(data, 0, 0)?.parameterSets?.takeIf { it.isNotEmpty() }?.let { spsInfo(it, hevc) }
+                        text.video(data, pts * 9 / 100, hevc, mpeg2 = false)
+                    }
+                    counted.videoUnits++
+                    lastPtsUs = pts
+                    if (key) zap("keyframe") { "${data.size} B" }
+                    native { GoatNative.playerVideo(it, data, pts, key) }
+                }
+                TrackKind.AUDIO -> {
+                    if (videoPid < 0) last = pts
+                    val state = audioTracks[track.pid] ?: continue
+                    val sound = Sound(data, pts, null)
+                    state.recent.addLast(sound)
+                    while (state.recent.size > 1 && pts - state.recent.first().ptsUs > RECENT_AUDIO_US) state.recent.removeFirst()
+                    if (track.pid == audioPid) push(sound)
+                }
+                else -> text.plain(track.pid, PlainText.of(found.getValue(meta[0].toInt()).second.name, data), pts, meta[2])
+            }
+            if (!reported && track.kind != TrackKind.SUBTITLE) {
+                reported = true
+                input.onStart(pts / 1_000)
+            }
+            room()
+        }
+        throw InterruptedException()
     }
 
     // ---- O núcleo partilhado (só na thread da rede) ----
@@ -596,6 +736,7 @@ class GoatCorePlayer(
         Log.i(TAG, "audio track -> ${state.track.codec}${state.track.language?.let { "/$it" } ?: ""}")
         audioPid = pid
         audioFormat = null
+        soundReady = -1
         val now = nowUs
         native { GoatNative.playerFlush(it, true) }
         for (s in state.recent) if (now == Long.MIN_VALUE || s.ptsUs >= now - 100_000) push(s)
@@ -705,6 +846,15 @@ class GoatCorePlayer(
 
     private fun push(sound: Sound) {
         val format = sound.format
+        if (general && soundReady != audioPid) {
+            // O formato vem do contentor, com tudo o que ele diz da faixa.
+            soundReady = audioPid
+            streams[audioPid]?.let { index ->
+                val f = formats[audioPid]
+                if (f != null) audioFormat = AudioFormat(allTracks.firstOrNull { it.pid == audioPid }?.codec ?: Codec.UNKNOWN, f.sampleRate, f.channelCount, ByteArray(0))
+                native { GoatNative.playerStreamFormat(it, container, index) }
+            }
+        }
         if (format != null && format != audioFormat) {
             audioFormat = format
             Log.i(TAG, "audio ${format.codec} ${format.sampleRate} Hz ${format.channels} ch")
@@ -772,6 +922,12 @@ class GoatCorePlayer(
         private const val BAR_EVERY_MS = 500L
         private val START = byteArrayOf(0, 0, 0, 1)
 
+        /** As faixas do caminho geral (os mesmos números do Android). */
+        private const val GENERAL_VIDEO = 1
+        private const val GENERAL_AUDIO = 0x100
+        private const val GENERAL_TEXT = 0x200
+        private const val MAX_TRACKS = 16
+
         /** A faixa das legendas fechadas (CC1) no menu: um número que não é nenhum PID nem página de teletexto. */
         const val CAPTIONS = 0x7FFF_FFF0
 
@@ -799,6 +955,42 @@ class GoatCorePlayer(
             Codec.EAC3 -> "eac3"
             Codec.MPEG_AUDIO -> if (layer == 3) "mp3" else "mp2"
             else -> null
+        }
+
+        /** O formato do núcleo partilhado a que o FFmpeg chama [name]; UNKNOWN nos que só ele lê. */
+        private fun codecNamed(name: String): Codec = when (name) {
+            "h264" -> Codec.H264
+            "hevc" -> Codec.HEVC
+            "mpeg2video" -> Codec.MPEG2_VIDEO
+            "aac" -> Codec.AAC_ADTS
+            "ac3" -> Codec.AC3
+            "eac3" -> Codec.EAC3
+            "mp2", "mp3" -> Codec.MPEG_AUDIO
+            else -> Codec.UNKNOWN
+        }
+
+        /** O tipo de uma faixa do FFmpeg, para o menu e a "Informação do stream" (os que o Media3 não tem, como no Android). */
+        private fun mimeOf(name: String, video: Boolean, audio: Boolean): String = when (name) {
+            "h264" -> MimeTypes.VIDEO_H264
+            "hevc" -> MimeTypes.VIDEO_H265
+            "mpeg2video" -> MimeTypes.VIDEO_MPEG2
+            "mpeg4" -> MimeTypes.VIDEO_MP4V
+            "vp8" -> MimeTypes.VIDEO_VP8
+            "vp9" -> MimeTypes.VIDEO_VP9
+            "av1" -> MimeTypes.VIDEO_AV1
+            "vc1" -> MimeTypes.VIDEO_VC1
+            "aac" -> MimeTypes.AUDIO_AAC
+            "ac3" -> MimeTypes.AUDIO_AC3
+            "eac3" -> MimeTypes.AUDIO_E_AC3
+            "mp2" -> MimeTypes.AUDIO_MPEG_L2
+            "mp3" -> MimeTypes.AUDIO_MPEG
+            "opus" -> MimeTypes.AUDIO_OPUS
+            "vorbis" -> MimeTypes.AUDIO_VORBIS
+            "flac" -> MimeTypes.AUDIO_FLAC
+            "alac" -> MimeTypes.AUDIO_ALAC
+            "dts" -> MimeTypes.AUDIO_DTS
+            "truehd" -> MimeTypes.AUDIO_TRUEHD
+            else -> if (video) "video/x-ffmpeg-$name" else if (audio) "audio/x-ffmpeg-$name" else MimeTypes.TEXT_VTT
         }
 
         /** Os NAL com o tamanho à frente (o que o NalReader dá) com o código de início, que é o que o FFmpeg lê sem mais nada. */

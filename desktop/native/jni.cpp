@@ -2,6 +2,7 @@
 #include <jni.h>
 
 #include "chrome.h"
+#include "demux.h"
 #include "player.h"
 #include "stage.h"
 
@@ -153,6 +154,75 @@ class Bytes {
 jlongArray longs(JNIEnv* env, const std::vector<jlong>& v) {
     jlongArray out = env->NewLongArray(static_cast<jsize>(v.size()));
     if (out) env->SetLongArrayRegion(out, 0, static_cast<jsize>(v.size()), v.data());
+    return out;
+}
+
+/** Os bytes de um contentor, pedidos ao Kotlin (ver GoatNative.Source), sempre na thread que está a ler. */
+class KotlinSource : public Demux::Source {
+  public:
+    KotlinSource(JNIEnv* env, jobject from) {
+        env->GetJavaVM(&vm);
+        source = env->NewGlobalRef(from);
+        jclass type = env->GetObjectClass(from);
+        onRead = env->GetMethodID(type, "read", "([BI)I");
+        onSeek = env->GetMethodID(type, "seek", "(J)J");
+    }
+
+    ~KotlinSource() override {
+        JNIEnv* env = here();
+        if (buffer) env->DeleteGlobalRef(buffer);
+        env->DeleteGlobalRef(source);
+    }
+
+    int read(uint8_t* to, int size) override {
+        JNIEnv* env = here();
+        if (!buffer || size > room) {
+            if (buffer) env->DeleteGlobalRef(buffer);
+            jbyteArray fresh = env->NewByteArray(size);
+            buffer = static_cast<jbyteArray>(env->NewGlobalRef(fresh));
+            env->DeleteLocalRef(fresh);
+            room = size;
+        }
+        const jint n = env->CallIntMethod(source, onRead, buffer, size);
+        if (failed(env)) return -1;
+        if (n > 0) env->GetByteArrayRegion(buffer, 0, n, reinterpret_cast<jbyte*>(to));
+        return n;
+    }
+
+    int64_t seek(int64_t position) override {
+        JNIEnv* env = here();
+        const jlong at = env->CallLongMethod(source, onSeek, static_cast<jlong>(position));
+        return failed(env) ? -1 : at;
+    }
+
+  private:
+    JNIEnv* here() {
+        JNIEnv* env = nullptr;
+        vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_8);
+        return env;
+    }
+
+    static bool failed(JNIEnv* env) {
+        if (!env->ExceptionCheck()) return false;
+        env->ExceptionClear();
+        return true;
+    }
+
+    JavaVM* vm = nullptr;
+    jobject source = nullptr;
+    jmethodID onRead = nullptr, onSeek = nullptr;
+    jbyteArray buffer = nullptr;
+    int room = 0;
+};
+
+Demux& demuxOf(jlong h) { return *reinterpret_cast<Demux*>(static_cast<intptr_t>(h)); }
+
+/** Um texto qualquer em UTF-8: o NewStringUTF aborta a app com um que não o seja. */
+jbyteArray text(JNIEnv* env, const char* s) {
+    if (!s) return nullptr;
+    const jsize n = static_cast<jsize>(strlen(s));
+    jbyteArray out = env->NewByteArray(n);
+    if (out) env->SetByteArrayRegion(out, 0, n, reinterpret_cast<const jbyte*>(s));
     return out;
 }
 
@@ -378,5 +448,58 @@ JNIEXPORT jlongArray FN(playerNumbers)(JNIEnv* env, jclass, jlong h) {
     return longs(env, {n.width, n.height, n.pixelNum, n.pixelDen, n.hardware, n.shown, n.late, n.missing, n.decoded, n.errors, n.shownUs, n.audioRate, n.audioChannels,
                        n.interlaced, p.bufferedUs(), p.queuedBytes(), p.positionUs(), n.fields, p.starvedMs(), n.playedFrames, n.toneMapped, n.upscaled});
 }
+
+// ---- Os contentores que o núcleo partilhado não lê ----
+
+JNIEXPORT jlong FN(demuxOpen)(JNIEnv* env, jclass, jobject source, jboolean seekable) {
+    auto d = std::make_unique<Demux>(std::make_unique<KotlinSource>(env, source), seekable);
+    return d->open() ? static_cast<jlong>(reinterpret_cast<intptr_t>(d.release())) : 0;
+}
+
+JNIEXPORT void FN(demuxClose)(JNIEnv*, jclass, jlong h) { delete &demuxOf(h); }
+JNIEXPORT jboolean FN(demuxSeek)(JNIEnv*, jclass, jlong h, jlong us) { return demuxOf(h).seek(us); }
+JNIEXPORT jint FN(demuxStreams)(JNIEnv*, jclass, jlong h) { return static_cast<jint>(demuxOf(h).format()->nb_streams); }
+JNIEXPORT jbyteArray FN(demuxContainer)(JNIEnv* env, jclass, jlong h) { return text(env, demuxOf(h).format()->iformat->name); }
+
+/** Uma faixa em números (a ordem é a de GoatNative.StreamInfo). */
+JNIEXPORT jlongArray FN(demuxStream)(JNIEnv* env, jclass, jlong h, jint i) {
+    AVFormatContext* f = demuxOf(h).format();
+    AVStream* s = f->streams[i];
+    const AVCodecParameters* p = s->codecpar;
+    const AVRational sar = av_guess_sample_aspect_ratio(f, s, nullptr);
+    const AVRational fps = av_guess_frame_rate(f, s, nullptr);
+    const AVPixFmtDescriptor* d = p->codec_type == AVMEDIA_TYPE_VIDEO ? av_pix_fmt_desc_get(static_cast<AVPixelFormat>(p->format)) : nullptr;
+    return longs(env, {s->discard == AVDISCARD_ALL ? -1 : p->codec_type, p->codec_id, p->width, p->height, sar.num, sar.den, fps.num, fps.den, p->sample_rate,
+                       p->ch_layout.nb_channels, s->disposition, p->color_primaries, p->color_trc, p->color_space, p->color_range, d ? d->comp[0].depth : 8,
+                       avcodec_find_decoder(p->codec_id) != nullptr});
+}
+
+/** [what]: 0 o nome do codec, 1 a língua, 2 o título, 3 os dados do início (o extradata). */
+JNIEXPORT jbyteArray FN(demuxText)(JNIEnv* env, jclass, jlong h, jint i, jint what) {
+    AVStream* s = demuxOf(h).format()->streams[i];
+    if (what == 0) return text(env, avcodec_get_name(s->codecpar->codec_id));
+    if (what == 3) {
+        jbyteArray out = env->NewByteArray(s->codecpar->extradata_size);
+        if (out && s->codecpar->extradata_size > 0) env->SetByteArrayRegion(out, 0, s->codecpar->extradata_size, reinterpret_cast<const jbyte*>(s->codecpar->extradata));
+        return out;
+    }
+    const AVDictionaryEntry* e = av_dict_get(s->metadata, what == 1 ? "language" : "title", nullptr, 0);
+    return e ? text(env, e->value) : nullptr;
+}
+
+/** A unidade seguinte; [meta]: a faixa (−1 acabou, −2 falhou), o tempo (µs, ou Long.MIN_VALUE), a duração e se é uma imagem-chave. */
+JNIEXPORT jbyteArray FN(demuxRead)(JNIEnv* env, jclass, jlong h, jlongArray meta) {
+    Demux& d = demuxOf(h);
+    const Demux::Packet p = d.read();
+    const jlong m[4] = {p.stream, p.pts, p.duration, p.key};
+    env->SetLongArrayRegion(meta, 0, 4, m);
+    if (p.stream < 0) return nullptr;
+    jbyteArray out = env->NewByteArray(d.data()->size);
+    if (out) env->SetByteArrayRegion(out, 0, d.data()->size, reinterpret_cast<const jbyte*>(d.data()->data));
+    return out;
+}
+
+/** O canal passa a este formato: o da faixa [i] do contentor, com tudo o que ele diz dela. */
+JNIEXPORT void FN(playerStreamFormat)(JNIEnv*, jclass, jlong h, jlong demux, jint i) { playerOf(h).format(demuxOf(demux).parameters(i)); }
 
 }  // extern "C"

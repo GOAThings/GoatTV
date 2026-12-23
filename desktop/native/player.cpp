@@ -111,6 +111,25 @@ void Player::audio(const uint8_t* data, int size, int64_t pts) {
     audioPackets.push_back(std::move(p));
 }
 
+void Player::format(const AVCodecParameters* parameters) {
+    Packet p;
+    p.format = true;
+    p.codec = parameters->codec_id;
+    p.parameters = {avcodec_parameters_alloc(), [](AVCodecParameters* x) { avcodec_parameters_free(&x); }};
+    avcodec_parameters_copy(p.parameters.get(), parameters);
+    if (parameters->codec_type == AVMEDIA_TYPE_AUDIO) {
+        p.rate = parameters->sample_rate;
+        p.channels = parameters->ch_layout.nb_channels;
+        std::lock_guard<std::mutex> hold(audioLock);
+        audioPackets.push_back(std::move(p));
+        return;
+    }
+    p.generation = generation;
+    std::lock_guard<std::mutex> hold(videoLock);
+    videoPackets.push_back(std::move(p));
+    videoMore.notify_one();
+}
+
 void Player::flush(bool soundOnly) {
     {
         std::lock_guard<std::mutex> hold(audioLock);
@@ -281,6 +300,7 @@ void Player::openVideo(const Packet& p, bool software) {
     closeVideo();
     videoCodec = p.codec;
     videoExtra = p.data;
+    videoParameters = p.parameters;
     softwareOnly = software;
     const AVCodec* codec = avcodec_find_decoder(p.codec);
     if (!codec) {
@@ -290,6 +310,7 @@ void Player::openVideo(const Packet& p, bool software) {
         return;
     }
     decoder = avcodec_alloc_context3(codec);
+    if (videoParameters) avcodec_parameters_to_context(decoder, videoParameters.get());
     decoder->pkt_timebase = {1, 1'000'000};
     if (!videoExtra.empty()) {
         decoder->extradata = static_cast<uint8_t*>(av_mallocz(videoExtra.size() + AV_INPUT_BUFFER_PADDING_SIZE));
@@ -344,6 +365,7 @@ void Player::decodeVideo(const Packet& p) {
             Packet again;
             again.codec = videoCodec;
             again.data = videoExtra;
+            again.parameters = videoParameters;
             openVideo(again, true);
         }
         return;
@@ -849,8 +871,12 @@ void Player::openAudio(const Packet& p) {
     }
     audioDecoder = avcodec_alloc_context3(codec);
     audioDecoder->pkt_timebase = {1, 1'000'000};
-    audioDecoder->sample_rate = p.rate;
-    if (p.channels > 0) av_channel_layout_default(&audioDecoder->ch_layout, p.channels);
+    if (p.parameters) {
+        avcodec_parameters_to_context(audioDecoder, p.parameters.get());
+    } else {
+        audioDecoder->sample_rate = p.rate;
+        if (p.channels > 0) av_channel_layout_default(&audioDecoder->ch_layout, p.channels);
+    }
     if (!p.data.empty()) {
         audioDecoder->extradata = static_cast<uint8_t*>(av_mallocz(p.data.size() + AV_INPUT_BUFFER_PADDING_SIZE));
         memcpy(audioDecoder->extradata, p.data.data(), p.data.size());

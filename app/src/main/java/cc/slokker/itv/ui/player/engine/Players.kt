@@ -2,6 +2,7 @@
 
 package cc.slokker.itv.ui.player.engine
 
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import cc.slokker.itv.ui.player.goatcore.AudioOutputs
 import cc.slokker.itv.ui.player.goatcore.LiveSocketDataSource
 import cc.slokker.itv.ui.player.goatcore.AnyFormatExtractors
@@ -37,7 +38,6 @@ import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
 import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
-
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import androidx.media3.exoplayer.source.MediaSource
@@ -62,6 +62,7 @@ import cc.slokker.itv.ui.player.HdrType
 import cc.slokker.itv.ui.player.Timeshift
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegAudioRenderer
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegVideoRenderer
+
 
 // O motor dos players (TV, telemóvel e segundo canal): criar o GoatCore ou o ExoPlayer e abrir uma stream.
 
@@ -401,3 +402,7 @@ private fun mediaSourceFor(candidate: StreamCandidate, nearLive: Boolean, http: 
         ProgressiveMediaSource.Factory(http, tsExtractors()).setLoadErrorHandlingPolicy(OpenRetry.Policy()).createMediaSource(item)
     }
 }
+
+/** O anel da pausa do direto como uma fonte do Media3. */
+internal fun ringMedia(url: String, source: DataSource.Factory, extractors: ExtractorsFactory, errors: LoadErrorHandlingPolicy): MediaSource =
+    ProgressiveMediaSource.Factory(source, extractors).setLoadErrorHandlingPolicy(errors).createMediaSource(MediaItem.fromUri(url))

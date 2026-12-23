@@ -57,6 +57,21 @@ internal class ChannelText(private val listener: GoatCorePlayer.Listener, privat
         if (track.pid == pid) read(sample)
     }
 
+    /** Uma fala de um contentor lido pelo FFmpeg, já em texto; [atUs] e [durationUs] no tempo dele. */
+    fun plain(track: Int, text: String, atUs: Long, durationUs: Long) {
+        val kept = lines.getOrPut(track) { ArrayDeque() }
+        val line = Line(text, atUs, if (durationUs > 0) durationUs else C.TIME_UNSET)
+        kept.addLast(line)
+        if (kept.size > RECENT_LINES) kept.removeFirst()
+        if (track == pid) show(line)
+    }
+
+    private class Line(val text: String, val atUs: Long, val durationUs: Long)
+
+    private val lines = HashMap<Int, ArrayDeque<Line>>()
+
+    private fun show(line: Line) = listener.onCues(line.atUs, if (line.text.isEmpty()) emptyList() else listOf(text(line.text)), line.durationUs)
+
     /** Passa a mostrar a faixa [wanted] ([GoatCorePlayer.CAPTIONS], uma página de teletexto, ou nenhuma com -1). */
     fun select(wanted: Int) {
         captionsOn = wanted == GoatCorePlayer.CAPTIONS
@@ -75,6 +90,7 @@ internal class ChannelText(private val listener: GoatCorePlayer.Listener, privat
         } else {
             val track = tracks.firstOrNull { it.pid == wanted && (it.codec == Codec.WEBVTT || it.codec == Codec.DVB_SUBTITLE) } ?: return
             pid = track.pid
+            lines[pid]?.let { said -> return said.toList().forEach(::show) }
             webVtt = track.codec == Codec.WEBVTT
             // As páginas vêm do PMT (a da legenda e a comum); sem elas, a 1.
             if (!webVtt) dvb = (track.config ?: byteArrayOf(0, 1, 0, 1)).let { c -> DvbSubtitleDecoder(page(c, 0), page(c, 2)) }
@@ -152,5 +168,8 @@ internal class ChannelText(private val listener: GoatCorePlayer.Listener, privat
 
         /** Os blocos guardados por faixa (o teletexto pode vir em todas as imagens: ~30 s). */
         const val RECENT = 800
+
+        /** As falas guardadas de cada faixa em texto. */
+        const val RECENT_LINES = 40
     }
 }
