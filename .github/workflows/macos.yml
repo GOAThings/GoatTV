@@ -1,0 +1,106 @@
+name: Mac
+
+# A app do Mac (tvos/macos.yml): compila sem assinatura e tira imagens com ela aberta no próprio Mac do CI, com a lista de
+# demonstração. Primeiro a versão de testes para este Mac (é a que as imagens usam e a que diz os erros mais depressa),
+# depois a verdadeira, para os Macs com Apple e com Intel.
+on:
+  workflow_dispatch:
+  push:
+    branches: [macos]
+    paths: ["tvos/**", "shared/**", ".github/workflows/macos.yml"]
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: tvos
+    steps:
+      - uses: actions/checkout@v4
+      - name: O Mac do CI
+        run: |
+          mkdir -p build/shots
+          osascript -e 'set volume output muted true' || true
+          xcodebuild -version
+          sw_vers
+          system_profiler SPDisplaysDataType SPAudioDataType | head -60
+          screencapture -x build/shots/00-before.png || echo "screencapture: not allowed"
+      # O núcleo partilhado só se refaz quando ele muda: uma volta só com Swift não espera por ele. (Guarda-se logo a
+      # seguir a feito, e não no fim: uma compilação que falhe não o perde.)
+      - name: Núcleo partilhado guardado
+        id: shared
+        uses: actions/cache/restore@v4
+        with:
+          path: tvos/GoatCore/Frameworks/GoatShared.xcframework
+          key: goatshared-mac-${{ hashFiles('shared/**', 'gradle/libs.versions.toml') }}
+      - uses: actions/setup-java@v4
+        if: steps.shared.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      # O Kotlin/Native descarrega o compilador e as bibliotecas da Apple na primeira vez (centenas de MB).
+      - uses: actions/cache@v4
+        if: steps.shared.outputs.cache-hit != 'true'
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Núcleo partilhado (GoatShared)
+        if: steps.shared.outputs.cache-hit != 'true'
+        run: scripts/build-shared.sh
+        # Só as fatias que este CI usa (ver shared/build.gradle.kts).
+        env:
+          GOATSHARED_SLICES: "macos,macosx64"
+      - name: Guardar o núcleo partilhado
+        if: steps.shared.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: tvos/GoatCore/Frameworks/GoatShared.xcframework
+          key: ${{ steps.shared.outputs.cache-primary-key }}
+      - name: XcodeGen
+        run: scripts/fetch-xcodegen.sh
+      - run: /tmp/xcodegen/xcodegen/bin/xcodegen generate --spec macos.yml
+      # O FFmpeg já compilado vem com o repositório dele.
+      - name: Pacotes
+        run: |
+          xcodebuild -project GoatTVMac.xcodeproj -scheme GoatTVMac -derivedDataPath build/dd -resolvePackageDependencies | tail -5
+          du -sh build/dd/SourcePackages
+      - name: Compilar para este Mac (testes)
+        run: |
+          set -o pipefail
+          xcodebuild -project GoatTVMac.xcodeproj -scheme GoatTVMac -configuration Debug \
+            -destination 'platform=macOS,arch=arm64' -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build/debug.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | sort -u || true
+          grep -q "BUILD SUCCEEDED" build/debug.log
+      - name: Imagens
+        run: scripts/mac-pictures.sh build/dd/Build/Products/Debug/GoatTV.app
+      - name: Compilar para todos os Macs
+        run: |
+          set -o pipefail
+          xcodebuild -project GoatTVMac.xcodeproj -scheme GoatTVMac -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build/release.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | sort -u || true
+          grep -q "BUILD SUCCEEDED" build/release.log
+          lipo -info build/dd/Build/Products/Release/GoatTV.app/Contents/MacOS/GoatTV
+          du -sh build/dd/Build/Products/Release/GoatTV.app
+      - name: Erros
+        if: failure()
+        run: |
+          for log in build/debug.log build/release.log; do
+            [ -f $log ] || continue
+            echo "== $log"
+            grep -q "error:" $log && grep -E "error:" -A4 $log | head -500 || tail -80 $log
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-pictures
+          path: tvos/build/shots
+          retention-days: 14

@@ -1,0 +1,175 @@
+// As janelas de uma app, o rato e o teclado, para as imagens e as provas da app do Mac (ver mac-pictures.sh).
+//   mac-window id <app>                      o número da janela principal (para o screencapture -l)
+//   mac-window list <app>                    todas as janelas dela, com o sítio e o tamanho
+//   mac-window click|double|right|move <app> <x> <y>    um clique (ou só o rato), a contar do canto de cima da janela
+//   mac-window drag <app> <x> <y> <x2> <y2>  arrastar
+//   mac-window scroll <app> <x> <y> <linhas> a roda do rato (para baixo é negativo)
+//   mac-window key <código> [cmd,shift,ctrl,alt]        uma tecla
+//   mac-window type <texto>                  escrever
+//   mac-window diff <a.png> <b.png> [x y largura altura]    quantos por cento mudaram de uma imagem para a outra
+import AppKit
+import CoreGraphics
+import ImageIO
+
+let args = CommandLine.arguments
+
+func fail(_ why: String) -> Never {
+    FileHandle.standardError.write(Data((why + "\n").utf8))
+    exit(1)
+}
+
+func number(_ i: Int) -> CGFloat {
+    guard args.count > i, let v = Double(args[i]) else { fail("missing number") }
+    return CGFloat(v)
+}
+
+// MARK: Janelas
+
+struct Shown {
+    let id: Int
+    let layer: Int
+    let frame: CGRect
+    let title: String
+}
+
+func windows(_ app: String) -> [Shown] {
+    let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+    return all.compactMap { w in
+        guard w[kCGWindowOwnerName as String] as? String == app, let id = w[kCGWindowNumber as String] as? Int,
+              let box = w[kCGWindowBounds as String] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: box) else { return nil }
+        return Shown(id: id, layer: w[kCGWindowLayer as String] as? Int ?? 0, frame: frame, title: w[kCGWindowName as String] as? String ?? "")
+    }
+}
+
+/// A janela principal: a maior das normais.
+func mainWindow(_ app: String) -> Shown {
+    let normal = windows(app).filter { $0.layer == 0 }
+    guard let w = normal.max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }) else { fail("no window of \(app)") }
+    return w
+}
+
+func point(_ app: String, _ i: Int) -> CGPoint {
+    let frame = mainWindow(app).frame
+    return CGPoint(x: frame.minX + number(i), y: frame.minY + number(i + 1))
+}
+
+// MARK: Rato e teclado
+
+func post(_ type: CGEventType, _ at: CGPoint, _ button: CGMouseButton = .left, clicks: Int64 = 1) {
+    let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: at, mouseButton: button)
+    e?.setIntegerValueField(.mouseEventClickState, value: clicks)
+    e?.post(tap: .cghidEventTap)
+    usleep(40_000)
+}
+
+func press(_ code: CGKeyCode, _ flags: CGEventFlags, text: String? = nil) {
+    for down in [true, false] {
+        let e = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)
+        e?.flags = flags
+        if let text {
+            let units = Array(text.utf16)
+            e?.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+        }
+        e?.post(tap: .cghidEventTap)
+        usleep(30_000)
+    }
+}
+
+// MARK: Comparar duas imagens
+
+func pixels(_ path: String) -> (data: [UInt8], width: Int, height: Int) {
+    guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil),
+          let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { fail("cannot read \(path)") }
+    let w = image.width, h = image.height
+    var data = [UInt8](repeating: 0, count: w * h * 4)
+    data.withUnsafeMutableBytes { buffer in
+        let ctx = CGContext(data: buffer.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        ctx?.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+    }
+    return (data, w, h)
+}
+
+/// A parte que mudou (0 a 100), a contar um píxel em cada nove.
+func changed(_ first: String, _ second: String, in area: CGRect?) -> Int {
+    let a = pixels(first), b = pixels(second)
+    guard a.width == b.width, a.height == b.height else { fail("different sizes") }
+    let area = area ?? CGRect(x: 0, y: 0, width: a.width, height: a.height)
+    var seen = 0, moved = 0
+    for y in stride(from: Int(area.minY), to: min(a.height, Int(area.maxY)), by: 3) {
+        for x in stride(from: Int(area.minX), to: min(a.width, Int(area.maxX)), by: 3) {
+            let i = (y * a.width + x) * 4
+            seen += 1
+            if (0..<3).contains(where: { abs(Int(a.data[i + $0]) - Int(b.data[i + $0])) > 12 }) { moved += 1 }
+        }
+    }
+    return seen == 0 ? 0 : moved * 100 / seen
+}
+
+// MARK: O que se pediu
+
+guard args.count > 2 else { fail("usage: mac-window <what> <app> …") }
+let what = args[1], app = args[2]
+
+switch what {
+case "id":
+    print(mainWindow(app).id)
+case "list":
+    for w in windows(app) {
+        print("\(w.id) layer \(w.layer) \(Int(w.frame.minX)),\(Int(w.frame.minY)) \(Int(w.frame.width))x\(Int(w.frame.height)) \(w.title)")
+    }
+case "move":
+    let p = point(app, 3)
+    post(.mouseMoved, CGPoint(x: p.x - 3, y: p.y - 3))
+    post(.mouseMoved, p)
+case "click", "double":
+    let p = point(app, 3)
+    post(.mouseMoved, p)
+    post(.leftMouseDown, p)
+    post(.leftMouseUp, p)
+    if what == "double" {
+        post(.leftMouseDown, p, clicks: 2)
+        post(.leftMouseUp, p, clicks: 2)
+    }
+case "right":
+    let p = point(app, 3)
+    post(.mouseMoved, p)
+    post(.rightMouseDown, p, .right)
+    post(.rightMouseUp, p, .right)
+case "drag":
+    let a = point(app, 3), b = point(app, 5)
+    post(.mouseMoved, a)
+    post(.leftMouseDown, a)
+    for i in 1...20 {
+        let t = CGFloat(i) / 20
+        post(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t))
+    }
+    post(.leftMouseUp, b)
+case "scroll":
+    post(.mouseMoved, point(app, 3))
+    let lines = Int(number(5))
+    for _ in 0..<abs(lines) {
+        CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: lines > 0 ? 1 : -1, wheel2: 0, wheel3: 0)?.post(tap: .cghidEventTap)
+        usleep(30_000)
+    }
+case "key":
+    guard let code = CGKeyCode(app) else { fail("missing key code") }
+    var flags: CGEventFlags = []
+    for name in (args.count > 3 ? args[3] : "").split(separator: ",") {
+        switch name {
+        case "cmd": flags.insert(.maskCommand)
+        case "shift": flags.insert(.maskShift)
+        case "ctrl": flags.insert(.maskControl)
+        case "alt": flags.insert(.maskAlternate)
+        default: break
+        }
+    }
+    press(code, flags)
+case "type":
+    for c in app { press(0, [], text: String(c)) }
+case "diff":
+    guard args.count > 3 else { fail("usage: mac-window diff <a.png> <b.png> [x y width height]") }
+    print(changed(app, args[3], in: args.count > 7 ? CGRect(x: number(4), y: number(5), width: number(6), height: number(7)) : nil))
+default:
+    fail("unknown: \(what)")
+}

@@ -11,3 +11,5 @@ DerivedData/
 /GoatTV/GoatTV.entitlements
 /TopShelf/Info.plist
 /TopShelf/TopShelf.entitlements
+/GoatTVMac.xcodeproj/
+/Mac/Info.plist
