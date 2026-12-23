@@ -87,7 +87,9 @@ internal fun StageBar(
 ) {
     val source = remember { MutableInteractionSource() }
     val over by source.collectIsHoveredAsState()
-    SideEffect { state.held = over && state.controls }
+    // (Com o menu do "Mais" aberto o rato já não está por cima dos botões, mas eles ficam: o menu é deles.)
+    val held = (over || moreOpen.value) && state.controls
+    SideEffect { state.held = held }
     DisposableEffect(state) { onDispose { state.held = false } }
     Box(Modifier.fillMaxSize()) {
         if (extras.isEmpty()) Waiting(playback, Modifier.align(Alignment.Center))
@@ -217,12 +219,16 @@ private fun ManyChannels(extras: List<PlaybackState.SecondView>, heard: Int?, bi
     }
 }
 
+/** O menu do "Mais" está aberto. */
+private val moreOpen = mutableStateOf(false)
+
 /** O resto das opções do canal, num menu. */
 @Composable
 private fun More(vm: AppViewModel, channel: Channel, playback: MobilePlayback, state: StageState, actions: StageActions) {
     val s = LocalStrings.current
-    var open by remember { mutableStateOf(false) }
+    var open by moreOpen
     val scope = rememberCoroutineScope()
+    DisposableEffect(Unit) { onDispose { open = false } }
     val context = LocalContext.current
     Box {
         BarButton(ItvIcons.More, s.netOptions) { open = true }
@@ -234,7 +240,7 @@ private fun More(vm: AppViewModel, channel: Channel, playback: MobilePlayback, s
                 delay(1_000)
             }
         }
-        val options = shownOptions(vm, playback).filter { it != PlayerOption.AUDIO && it != PlayerOption.SUBTITLES }
+        val options = shownOptions(vm, playback).filter { it != PlayerOption.AUDIO && it != PlayerOption.SUBTITLES && it != PlayerOption.BACKGROUND }
         PadPopup({ open = false }, width = 280.dp, height = 560.dp) {
             options.forEach { option ->
                 PadMenuRow(option.label(), option.icon) {
