@@ -70,8 +70,9 @@ public struct PlaylistLoader: Sendable {
         return PlaylistContent.build(playlist: playlist, categories: categories, channels: channels, account: account, guideUrl: guide)
     }
 
-    /// Os próximos programas de um canal Xtream (`get_short_epg`).
-    public func shortEpg(_ playlist: Playlist, streamId: String, limit: Int = 4) async throws -> [EpgEntry] {
+    /// Os próximos programas de um canal Xtream (`get_short_epg`). Pedem-se mais do que se mostram: os servidores que juntam
+    /// vários guias repetem cada um.
+    public func shortEpg(_ playlist: Playlist, streamId: String, limit: Int = 12) async throws -> [EpgEntry] {
         let url = try Xtream.apiURL(playlist, action: "get_short_epg", extra: [("stream_id", streamId), ("limit", String(limit))])
         return Xtream.parseShortEpg(try await get(url))
     }
@@ -126,7 +127,7 @@ public enum Guide {
     public static func shifted(_ list: [EpgEntry], minutes: Int) -> [EpgEntry] {
         guard minutes != 0 else { return list }
         let offset = Int64(minutes) * 60_000
-        return list.map { EpgEntry(title: $0.title, startMs: $0.startMs + offset, endMs: $0.endMs + offset) }
+        return list.map { EpgEntry(title: $0.title, startMs: $0.startMs + offset, endMs: $0.endMs + offset, info: $0.info) }
     }
 
     /// O programa a dar agora e o seguinte.

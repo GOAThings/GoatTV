@@ -47,6 +47,8 @@ enum CoreTests {
         ("normalizeName", normalizeName),
         ("savedPlaylist", savedPlaylist),
         ("savedGuides", savedGuides),
+        ("oneSchedule", oneSchedule),
+        ("oneScheduleAlways", oneScheduleAlways),
         ("brokenFiles", brokenFiles),
         ("largeBodies", largeBodies),
         ("streams", streams),
@@ -505,6 +507,147 @@ enum CoreTests {
         try expect(["Um texto normal, com acentuação.", "dois  espaços", " à frente", "linha\nseguinte", "Le « guide »", ""].map { XMLTVParser.clean($0, limit: 600) },
                    [true, false, false, false, false, false])
         try expect(XMLTVParser.clean("comprido", limit: 7), false)
+    }
+
+    /// Os mesmos casos do Android (OneScheduleTest.kt): "20:00-21:00 Título", um por linha, pela ordem do guia; depois da
+    /// meia-noite as horas continuam (25:00).
+    static func oneSchedule() throws {
+        func guide(_ text: String) -> [EpgEntry] {
+            text.split(separator: "\n").map { line in
+                let parts = line.split(separator: " ", maxSplits: 1)
+                let times = parts[0].split(separator: "-").map { t -> Int64 in
+                    let n = t.split(separator: ":").map { Int64($0)! }
+                    return (n[0] * 60 + n[1]) * 60_000
+                }
+                return EpgEntry(title: String(parts[1]), startMs: times[0], endMs: times[1])
+            }
+        }
+        func check(_ from: String, _ to: String, _ what: String) throws { try expect(OneSchedule.of(guide(from)), guide(to), what) }
+
+        let clean = "20:00-21:00 News\n21:00-23:00 Film\n23:30-24:00 Late news"
+        try check(clean, clean, "clean")
+        try check("", "", "empty")
+        try check("""
+        02:11-02:33 Sunny Day
+        02:33-02:55 Sunny Day
+        02:55-03:17 Marsupilami
+        02:11-02:33 Sunny Day (double)
+        02:33-02:55 Sunny Day (double)
+        02:55-03:17 Marsupilami (double)
+        02:09-02:31 Best and Bester
+        02:31-02:53 Best and Bester
+        03:16-03:38 Bob
+        03:38-04:00 Bob
+        01:40-02:09 Turtles
+        """, """
+        01:40-02:09 Turtles
+        02:11-02:33 Sunny Day
+        02:33-02:55 Sunny Day
+        02:55-03:16 Marsupilami
+        03:16-03:38 Bob
+        03:38-04:00 Bob
+        """, "the first wins")
+        try check("""
+        24:00-25:00 Tomorrow
+        25:00-26:00 Tomorrow night
+        22:00-23:00 Today
+        23:00-24:00 Tonight
+        """, """
+        22:00-23:00 Today
+        23:00-24:00 Tonight
+        24:00-25:00 Tomorrow
+        25:00-26:00 Tomorrow night
+        """, "out of order")
+        try check("""
+        20:43-21:27 A
+        21:27-22:14 B
+        22:05-22:52 C
+        22:52-23:17 D
+        """, """
+        20:43-21:27 A
+        21:27-22:05 B
+        22:05-22:52 C
+        22:52-23:17 D
+        """, "an end too late")
+        try check("""
+        02:23-04:06 The Damned
+        02:47-04:28 The Damned
+        04:06-05:41 The Den
+        04:28-05:57 The Den
+        05:41-07:20 Hellbender
+        05:57-07:30 Hell
+        07:20-09:26 Mercy
+        07:30-09:28 Mercy
+        """, """
+        02:23-04:06 The Damned
+        04:06-05:41 The Den
+        05:41-07:20 Hellbender
+        07:20-09:26 Mercy
+        """, "two mixed by time")
+        try check("""
+        20:00-21:15 Railways
+        21:15-23:59 Programme
+        21:15-22:15 Walks
+        22:15-23:25 Fishing
+        23:25-24:20 Below zero
+        """, """
+        20:00-21:15 Railways
+        21:15-22:15 Walks
+        22:15-23:25 Fishing
+        23:25-24:20 Below zero
+        """, "the details")
+        try check("22:00-22:05 Weather\n22:00-24:00 Film\n24:00-25:00 News", "22:00-24:00 Film\n24:00-25:00 News", "a short one alone")
+        try check("06:00-08:30 Breakfast\n07:00-07:05 Traffic\n08:30-09:00 News", "06:00-08:30 Breakfast\n08:30-09:00 News", "in the middle")
+        try check("""
+        17:00-18:00 Match
+        18:00-22:00 Off air
+        22:00-23:00 News
+        18:30-19:30 Goals
+        19:30-20:30 Talk
+        20:30-22:00 Replay
+        """, """
+        17:00-18:00 Match
+        18:00-18:30 Off air
+        18:30-19:30 Goals
+        19:30-20:30 Talk
+        20:30-22:00 Replay
+        22:00-23:00 News
+        """, "a long filler")
+        try check("06:00-10:00 Morning\n10:00-11:00 News\n06:30-07:00 Cartoons", "06:00-10:00 Morning\n10:00-11:00 News", "a long programme")
+
+        // No guia gravado, só os textos dos que ficaram.
+        var builder = PackedProgrammes.Builder()
+        let channel = builder.channel("um")
+        for e in guide("20:00-21:00 News\n21:00-22:00 Film\n20:00-21:00 Newsreel\n21:01-22:01 Movie\n22:00-23:00 Late") {
+            builder.add(channel, title: e.title, start: e.startMs, end: e.endMs, info: EpgInfo(summary: "About \(e.title)", category: "All"))
+        }
+        let packed = builder.finish()
+        try expect(packed["um"]?.map(\.title), ["News", "Film", "Late"])
+        try expect(packed["um"]?.map { $0.info?.summary }, ["About News", "About Film", "About Late"])
+        try expect(packed["um"]?.map { $0.info?.category }, ["All", "All", "All"])
+        var file = PackedWriter()
+        packed.pack(&file)
+        let text = String(decoding: file.bytes, as: UTF8.self)
+        try expect(text.contains("About Late"), true)
+        try expect(text.contains("Newsreel") || text.contains("Movie"), false)
+    }
+
+    /// Venha o que vier, nada se pisa, nada começa à mesma hora, e nada se inventa.
+    static func oneScheduleAlways() throws {
+        var random = SystemRandomNumberGenerator()
+        for _ in 0..<3000 {
+            var list = (0..<Int.random(in: 0..<40, using: &random)).map { i -> EpgEntry in
+                let start = Int64.random(in: 0..<48 * 12, using: &random) * 5 + Int64.random(in: -1...1, using: &random)
+                return EpgEntry(title: "P\(i % 7)", startMs: start * 60_000, endMs: (start + Int64.random(in: -2..<300, using: &random)) * 60_000)
+            }
+            if list.count % 2 == 0 { list.sort { $0.startMs < $1.startMs } }
+            let out = OneSchedule.of(list)
+            for (a, b) in zip(out, out.dropFirst()) where b.startMs <= a.startMs || b.startMs < a.endMs {
+                try expect("\(list)", "", "overlap in \(out)")
+            }
+            try expect(OneSchedule.of(out), out)
+            try expect(out.allSatisfy { p in list.contains { $0.title == p.title && $0.startMs == p.startMs && $0.endMs >= p.endMs } }, true)
+        }
     }
 
     private static func emptyCache() -> DiskCache {

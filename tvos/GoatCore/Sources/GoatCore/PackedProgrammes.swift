@@ -113,12 +113,14 @@ public final class PackedProgrammes: @unchecked Sendable {
     /// Junta os programas à medida que o guia se lê, já sem um valor por programa: um guia de milhares de canais tem
     /// centenas de milhares.
     struct Builder {
-        private struct Item {
-            var start: Int64
-            var end: Int64
+        private struct Item: Airing {
+            var startMs: Int64
+            var endMs: Int64
             var title: Int32
             /// A posição em [infos], ou -1.
             var info: Int32
+
+            func hasTitle(of other: Item) -> Bool { title == other.title }
         }
 
         /// Os textos dos detalhes (a posição de cada um mais um; 0 = não tem).
@@ -171,26 +173,43 @@ public final class PackedProgrammes: @unchecked Sendable {
                 at = Int32(infos.count)
                 infos.append(d)
             }
-            items[channel].append(Item(start: start, end: end, title: word(title), info: at))
+            items[channel].append(Item(startMs: start, endMs: end, title: word(title), info: at))
         }
 
         func finish() -> PackedProgrammes {
-            var out = PackedWriter(reserving: bytes.count + items.reduce(0) { $0 + $1.count } * 12)
-            out.raw(bytes)
+            let schedules = items.map { OneSchedule.of($0) }
+            var out = PackedWriter(reserving: bytes.count + schedules.reduce(0) { $0 + $1.count } * 12)
+            // Primeiro os textos, e só os dos programas que ficaram: a posição de cada um no guia, por ordem.
+            var place = [Int](repeating: -1, count: words.count)
+            var places = [0]
+            func keep(_ word: Int32) {
+                let i = Int(word)
+                guard i >= 0, place[i] < 0 else { return }
+                place[i] = places.count - 1
+                out.raw(bytes[wordStarts[i]..<wordStarts[i + 1]])
+                places.append(out.bytes.count)
+            }
+            for p in schedules.joined() {
+                keep(p.title)
+                guard p.info >= 0 else { continue }
+                let d = infos[Int(p.info)]
+                keep(d.summary - 1)
+                keep(d.category - 1)
+                keep(d.episode - 1)
+                keep(d.image - 1)
+            }
             // Só os canais com programas (um canal pedido e sem nenhum não está no guia).
             var kept: [String: Int] = [:]
-            var starts = [bytes.count]
-            for (key, i) in index.sorted(by: { $0.value < $1.value }) where !items[i].isEmpty {
+            var starts = [out.bytes.count]
+            for (key, i) in index.sorted(by: { $0.value < $1.value }) where !schedules[i].isEmpty {
                 kept[key] = starts.count - 1
-                var list = items[i]
-                if !zip(list, list.dropFirst()).allSatisfy({ $0.start <= $1.start }) { list.sort { $0.start < $1.start } }
-                out.count(list.count)
+                out.count(schedules[i].count)
                 var last: Int64 = 0
-                for p in list {
-                    out.count(Int(p.title))
-                    out.signed(p.start - last)
-                    out.signed(p.end - p.start)
-                    last = p.end
+                for p in schedules[i] {
+                    out.count(place[Int(p.title)])
+                    out.signed(p.startMs - last)
+                    out.signed(p.endMs - p.startMs)
+                    last = p.endMs
                     guard p.info >= 0 else {
                         out.byte(0)
                         continue
@@ -200,11 +219,11 @@ public final class PackedProgrammes: @unchecked Sendable {
                     var has: UInt8 = 0
                     for (bit, t) in texts.enumerated() where t > 0 { has |= 1 << UInt8(bit) }
                     out.byte(has)
-                    for t in texts where t > 0 { out.count(Int(t) - 1) }
+                    for t in texts where t > 0 { out.count(place[Int(t) - 1]) }
                 }
                 starts.append(out.bytes.count)
             }
-            return PackedProgrammes(index: kept, starts: starts, wordStarts: wordStarts, data: Data(out.bytes))
+            return PackedProgrammes(index: kept, starts: starts, wordStarts: places, data: Data(out.bytes))
         }
     }
 

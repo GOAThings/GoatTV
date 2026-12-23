@@ -58,7 +58,8 @@ class XtreamSource(private val http: OkHttpClient) {
         return active to max
     }
 
-    suspend fun shortEpg(playlist: Playlist, streamId: String, limit: Int = 4): List<EpgEntry> {
+    /** O EPG curto. Pedem-se mais do que se mostram: os servidores que juntam vários guias repetem cada programa. */
+    suspend fun shortEpg(playlist: Playlist, streamId: String, limit: Int = 12): List<EpgEntry> {
         val url = apiUrl(playlist, "get_short_epg").newBuilder()
             .addQueryParameter("stream_id", streamId)
             .addQueryParameter("limit", limit.toString())

@@ -19,6 +19,7 @@ import cc.slokker.itv.data.api.parseServerError
 import cc.slokker.itv.data.api.unescaped
 import cc.slokker.itv.data.epg.GuideWindow
 import cc.slokker.itv.data.epg.XmltvGuide
+import cc.slokker.itv.data.oneSchedule
 import cc.slokker.itv.ui.i18n.I18n
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -193,8 +194,9 @@ class GuideController(
     /** Programas do canal para a grelha (passado incluído), com o desvio horário das definições. */
     fun guideEntries(channel: Channel): List<EpgEntry> {
         val content = openContent.value ?: return emptyList()
-        // Sem dois programas à mesma hora: as listas do ecrã usam a hora como chave única.
-        return (epg.guideEntries(content.playlist, channel) ?: epg.cached(content.playlist, channel).orEmpty()).distinctBy { it.startMs }.shifted()
+        // Sem dois programas à mesma hora: as listas do ecrã usam a hora como chave única. (Os guias novos já vêm assim; os que
+        // uma versão antiga gravou, e o EPG curto dos portais, não.)
+        return (epg.guideEntries(content.playlist, channel) ?: epg.cached(content.playlist, channel).orEmpty()).oneSchedule().shifted()
     }
 
     // ---- Guia da conta: trocar o guia de um canal ----------------------------------------------

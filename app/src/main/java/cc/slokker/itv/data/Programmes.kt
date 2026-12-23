@@ -24,4 +24,4 @@ fun EpgEntry.minutesLeft(now: Long): Int = minutesLeft(endMs, now)
  * usam-no diretamente.
  */
 fun programmes(guide: List<EpgEntry>, shortEpg: List<EpgEntry>): List<EpgEntry> =
-    guide.ifEmpty { shortEpg.distinctBy { it.startMs } }
+    guide.ifEmpty { shortEpg.oneSchedule() }

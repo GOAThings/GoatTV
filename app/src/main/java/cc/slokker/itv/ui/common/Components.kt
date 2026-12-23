@@ -94,6 +94,24 @@ fun ChannelLogo(channel: Channel, size: Dp, modifier: Modifier = Modifier, initi
     LogoImage(if (initials) null else LocalChannelLogos.current[channel.key] ?: channel.logo, channel.name, size, modifier)
 }
 
+/**
+ * O número do canal numa coluna com [width]. Nas listas de dezenas de milhares de canais tem cinco algarismos, que não cabem:
+ * a letra encolhe, em vez de o número partir em duas linhas.
+ */
+@Composable
+fun ChannelNumber(num: Int, width: Dp, color: Color) {
+    val text = num.toString()
+    val style = MaterialTheme.typography.labelMedium.tabular
+    Text(
+        text,
+        Modifier.width(width),
+        color = color,
+        style = if (text.length > 4) style.copy(fontSize = style.fontSize * (3.9f / text.length)) else style,
+        maxLines = 1,
+        softWrap = false,
+    )
+}
+
 /** Um logótipo [logo], ou as iniciais de [name] quando é null ou falha a carregar. */
 @Composable
 fun LogoImage(logo: String?, name: String, size: Dp, modifier: Modifier = Modifier) {

@@ -10,6 +10,7 @@ import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.SafeInput
 import cc.slokker.itv.data.SourceException
 import cc.slokker.itv.data.StreamCandidate
+import cc.slokker.itv.data.oneSchedule
 import cc.slokker.itv.ui.i18n.I18n
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
@@ -145,7 +146,7 @@ class StalkerSource(http: OkHttpClient) {
             val start = o.text("start_timestamp")?.toLongOrNull()?.let(SafeInput::epochMs) ?: return@mapNotNull null
             val stop = o.text("stop_timestamp")?.toLongOrNull()?.let(SafeInput::epochMs) ?: return@mapNotNull null
             EpgEntry(o.text("name").orEmpty(), start, stop)
-        }
+        }.oneSchedule()
     }
 
     private suspend fun <T> runCatchingIo(block: suspend () -> T): T? = try {
