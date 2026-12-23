@@ -2,7 +2,6 @@ package cc.slokker.itv.ui.tablet
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,8 +17,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -55,52 +57,64 @@ import cc.slokker.itv.ui.theme.ItvColors
  */
 @Composable
 internal fun TabletSide(
-    vm: AppViewModel, data: PlaylistContent, page: TabletPage, compact: Boolean, insets: FrameInsets,
+    vm: AppViewModel, data: PlaylistContent, page: TabletPage, compact: Boolean, frame: TabletFrame,
     onOpen: (TabletPage) -> Unit, onLockedGroup: (String) -> Unit, onAddPlaylist: () -> Unit, onExpand: () -> Unit, modifier: Modifier = Modifier,
 ) {
     val s = LocalStrings.current
-    val recordings by vm.activeRecordings.collectAsStateWithLifecycle()
-    val update by vm.update.collectAsStateWithLifecycle()
-    Row(
-        modifier.fillMaxHeight().background(TabletColors.Side)
-            // Come os toques: aberto por cima do vídeo, não passam para trás.
-            .clickable(remember { MutableInteractionSource() }, indication = null) {},
-    ) {
-        Column(
-            Modifier.weight(1f).fillMaxHeight()
-                .padding(start = insets.start.dp + 13.dp, end = 13.dp, top = insets.top.dp + if (compact) 10.dp else 16.dp, bottom = insets.bottom.dp + 8.dp),
-            horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            if (compact) {
+    val insets = frame.insets
+    // Come os toques: aberto por cima do vídeo, não passam para trás.
+    Row(modifier.fillMaxHeight().background(TabletColors.Side).pointerInput(Unit) {}) {
+        val inside = Modifier.weight(1f).fillMaxHeight()
+            .padding(start = insets.start.dp + 13.dp, end = 13.dp, top = insets.top.dp + if (compact) 10.dp else 16.dp, bottom = insets.bottom.dp + 8.dp)
+        if (compact) {
+            Column(inside.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Box(Modifier.size(50.dp, 46.dp).clip(ItemShape).clickable(onClick = onExpand).semantics { contentDescription = s.groups }, contentAlignment = Alignment.Center) {
                     Icon(TabletIcons.Side, null, tint = ItvColors.TextDim, modifier = Modifier.size(26.dp))
                 }
                 Spacer(Modifier.height(9.dp))
-            } else {
-                Logo(Modifier.padding(start = 12.dp, bottom = 11.dp), size = 25)
+                SidePages(vm, page, compact = true, onOpen)
             }
-            @Composable
-            fun item(target: TabletPage, title: String, icon: ImageVector, filled: ImageVector = icon, dot: Color? = null) {
-                val on = page == target
-                SideItem(title, if (on) filled else icon, on, compact, dot) { onOpen(target) }
-            }
-            item(TabletPage.Home, s.homeScreen, TabletIcons.HomeOutline, TabletIcons.Home)
-            item(TabletPage.Guide, s.tvGuide, ItvIcons.Calendar)
-            item(TabletPage.Favorites, s.favorites, ItvIcons.StarOutline, ItvIcons.Star)
-            item(TabletPage.Recordings, s.recordings, ItvIcons.RecordSeries, dot = PhoneColors.LiveRed.takeIf { recordings.isNotEmpty() })
-            item(TabletPage.Search, s.search, ItvIcons.Search)
-            if (SportsHub.ENABLED) item(TabletPage.Sports, s.sportsHub, ItvIcons.Sports)
-            // Há versão nova: as Definições dizem o que traz e instalam-na.
-            item(TabletPage.Settings, s.settings, ItvIcons.Settings, dot = ItvColors.Sky.takeIf { update is UpdateState.Available })
-            if (!compact) {
-                PadCaption(s.groups, Modifier.padding(start = 13.dp, top = 13.dp, bottom = 1.dp))
-                SideGroups(vm, data, page, Modifier.weight(1f), onOpen, onLockedGroup)
+        } else {
+            Column(inside) {
+                val head: @Composable () -> Unit = {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Logo(Modifier.padding(start = 12.dp, bottom = 11.dp), size = 25)
+                        SidePages(vm, page, compact = false, onOpen)
+                        PadCaption(s.groups, Modifier.padding(start = 13.dp, top = 13.dp, bottom = 4.dp))
+                    }
+                }
+                // Num ecrã baixo (um tablet pequeno deitado) as páginas deslizam com os grupos, que senão mal se viam.
+                val short = frame.height - insets.top - insets.bottom < SHORT
+                if (!short) head()
+                SideGroups(vm, data, page, head.takeIf { short }, Modifier.weight(1f), onOpen, onLockedGroup)
                 SidePlaylist(vm, data, onAddPlaylist)
             }
         }
         Spacer(Modifier.width(1.dp).fillMaxHeight().background(TabletColors.Line))
     }
+}
+
+/** Até que altura da janela (sem as barras do sistema) o menu inteiro desliza todo junto, em dp. */
+private const val SHORT = 640f
+
+@Composable
+private fun SidePages(vm: AppViewModel, page: TabletPage, compact: Boolean, onOpen: (TabletPage) -> Unit) {
+    val s = LocalStrings.current
+    val recordings by vm.activeRecordings.collectAsStateWithLifecycle()
+    val update by vm.update.collectAsStateWithLifecycle()
+    @Composable
+    fun item(target: TabletPage, title: String, icon: ImageVector, filled: ImageVector = icon, dot: Color? = null) {
+        val on = page == target
+        SideItem(title, if (on) filled else icon, on, compact, dot) { onOpen(target) }
+    }
+    item(TabletPage.Home, s.homeScreen, TabletIcons.HomeOutline, TabletIcons.Home)
+    item(TabletPage.Guide, s.tvGuide, ItvIcons.Calendar)
+    item(TabletPage.Favorites, s.favorites, ItvIcons.StarOutline, ItvIcons.Star)
+    item(TabletPage.Recordings, s.recordings, ItvIcons.RecordSeries, dot = PhoneColors.LiveRed.takeIf { recordings.isNotEmpty() })
+    item(TabletPage.Search, s.search, ItvIcons.Search)
+    if (SportsHub.ENABLED) item(TabletPage.Sports, s.sportsHub, ItvIcons.Sports)
+    // Há versão nova: as Definições dizem o que traz e instalam-na.
+    item(TabletPage.Settings, s.settings, ItvIcons.Settings, dot = ItvColors.Sky.takeIf { update is UpdateState.Available })
 }
 
 private val ItemShape = RoundedCornerShape(12.dp)
@@ -124,15 +138,22 @@ private fun SideItem(title: String, icon: ImageVector, on: Boolean, compact: Boo
     }
 }
 
-/** Os grupos da lista aberta (os Favoritos já estão em cima, e os Recentes no início). Um bloqueado pede o PIN. */
+/**
+ * Os grupos da lista aberta (os Favoritos já estão em cima, e os Recentes no início), por baixo de [head], se desliza com
+ * eles. Um bloqueado pede o PIN.
+ */
 @Composable
-private fun SideGroups(vm: AppViewModel, data: PlaylistContent, page: TabletPage, modifier: Modifier, onOpen: (TabletPage) -> Unit, onLockedGroup: (String) -> Unit) {
+private fun SideGroups(
+    vm: AppViewModel, data: PlaylistContent, page: TabletPage, head: (@Composable () -> Unit)?, modifier: Modifier,
+    onOpen: (TabletPage) -> Unit, onLockedGroup: (String) -> Unit,
+) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val unlocked by vm.unlocked.collectAsStateWithLifecycle()
     val s = LocalStrings.current
     val groups = remember(data, prefs, favorites, unlocked, s) { vm.groupsWithLocked().filter { it.id != SpecialCategory.RECENT && it.id != SpecialCategory.FAVORITES } }
     LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        if (head != null) item("pages", contentType = "pages") { head() }
         items(groups, key = { it.id }) { g ->
             val locked = remember(g.id, prefs, unlocked) { vm.isGroupLocked(g.id) }
             // Contam-se só os grupos à vista (há listas com centenas).

@@ -50,6 +50,9 @@ internal class StageMotion {
     /** Onde a caixa [id] se vê agora. */
     fun now(id: Int): Rect = legs[id]?.let { if (progress >= 1f) it.to else lerp(it.from, it.to, progress) } ?: Rect.Zero
 
+    /** Quanto a caixa [id] já cresceu ou encolheu (1: tem o tamanho certo, mesmo que ainda esteja a andar para o sítio). */
+    fun grown(id: Int): Float = if (legs[id]?.let { it.from.size == it.to.size } != false) 1f else progress
+
     /** O arredondado dos cantos do palco agora. */
     val corner: Float get() = lerp(cornerFrom, cornerTo, progress)
 
@@ -67,10 +70,10 @@ internal class StageMotion {
         progress = if (moves) 0f else 1f
     }
 
-    /** Voltam a chegar ao mesmo sítio, e já (o mini-leitor largado longe do canto). */
-    fun restart() {
-        legs = legs.mapValues { Leg(it.value.to, it.value.to) }
-        cornerFrom = cornerTo
+    /** O dedo levou-as [by] (o mini-leitor largado longe do canto): voltam dali para o sítio delas, e já. */
+    fun back(by: Offset) {
+        cornerFrom = corner
+        legs = legs.mapValues { (id, leg) -> Leg(now(id).translate(by), leg.to) }
         progress = 0f
         settle = 0
     }

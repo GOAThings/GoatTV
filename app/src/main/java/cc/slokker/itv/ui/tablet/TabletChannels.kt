@@ -287,7 +287,8 @@ private fun ChannelLine(vm: AppViewModel, channel: Channel, on: Boolean, rows: R
     var open by remember { mutableStateOf(false) }
     Box {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(TabletShapes.Row).background(if (on) TabletColors.Raised else Color.Transparent)
+            // Com o programa ainda por chegar, a linha já tem a altura dele: a lista não salta.
+            Modifier.fillMaxWidth().heightIn(min = if (rows.epgInList) 66.dp else 58.dp).clip(TabletShapes.Row).background(if (on) TabletColors.Raised else Color.Transparent)
                 .combinedClickable(onClick = onClick, onLongClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     open = true

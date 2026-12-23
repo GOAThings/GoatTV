@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,25 +64,25 @@ internal fun MiniOverlay(
 ) {
     val s = LocalStrings.current
     val catchup by vm.catchup.collectAsStateWithLifecycle()
+    // Pelas de agora: refazer os gestos a meio (o programa mudou, a barra do guia abriu) largava-o fora do sítio.
+    val act by rememberUpdatedState(actions)
+    val place by rememberUpdatedState(target)
+    // O canal abriu-se em grande a meio do gesto (um lembrete, o teclado): o que o dedo levou desfaz-se.
+    DisposableEffect(state) { onDispose { if (state.drag != Offset.Zero) state.drop() } }
     Box(
         Modifier.fillMaxSize().background(MiniShade)
-            .pointerInput(actions) { detectTapGestures { actions.onOpen() } }
-            .pointerInput(target, actions) {
+            .pointerInput(Unit) { detectTapGestures { act.onOpen() } }
+            .pointerInput(Unit) {
                 val speed = VelocityTracker()
                 detectDragGestures(
-                    onDragStart = {
-                        speed.resetTracking()
-                        // Apanhado ainda a caminho do canto: continua de onde está.
-                        state.drag = state.shift
-                        state.held = true
-                    },
+                    onDragStart = { speed.resetTracking() },
                     onDragCancel = state::drop,
                     onDragEnd = {
                         // O embalo do dedo conta: atirado para um lado, vai para o canto de lá.
                         val v = speed.calculateVelocity()
-                        val end = target.center + state.drag + Offset(v.x, v.y) * THROW_SECONDS
+                        val end = place.center + state.drag + Offset(v.x, v.y) * THROW_SECONDS
                         state.drop()
-                        actions.onDropped(end)
+                        act.onDropped(end)
                     },
                 ) { change, amount ->
                     change.consume()

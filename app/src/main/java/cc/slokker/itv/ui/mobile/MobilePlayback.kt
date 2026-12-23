@@ -41,6 +41,7 @@ import cc.slokker.itv.ui.player.SessionControls
 import cc.slokker.itv.ui.player.SessionInfo
 import cc.slokker.itv.ui.player.rememberIsRadio
 import cc.slokker.itv.ui.common.LocalChannelLogos
+import cc.slokker.itv.ui.tablet.LocalTablet
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.data.at
@@ -177,6 +178,8 @@ internal fun rememberMobilePlayback(vm: AppViewModel, channel: Channel, data: Pl
     val sessionAudio by vm.backgroundAudioSession.collectAsStateWithLifecycle()
     playback.backgroundAudio = (sessionAudio ?: prefs.backgroundAudio) && player is GoatCoreMediaPlayer
     LaunchedEffect(player, playback.backgroundAudio) { (player as? GoatCoreMediaPlayer)?.backgroundAudio = playback.backgroundAudio }
+    val tablet = LocalTablet.current
+    LaunchedEffect(player, tablet) { (player as? GoatCoreMediaPlayer)?.keepOnViewChange = tablet }
     val now = rememberNow()
     val epg = rememberEpg(channel, vm::cachedEpg, vm::epgFor)
     playback.programme = catchup?.title ?: epg.at(now)?.title

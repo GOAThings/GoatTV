@@ -1,4 +1,4 @@
-StageOverlaypackage cc.slokker.itv.ui.tablet
+package cc.slokker.itv.ui.tablet
 
 import android.os.SystemClock
 import androidx.compose.foundation.Image
@@ -162,17 +162,15 @@ internal class StageState {
 
     val motion = StageMotion()
 
-    /** Quanto o dedo já levou o mini-leitor. Ao largá-lo desfaz-se à medida que ele chega ao canto. */
+    /** Quanto o dedo já levou o mini-leitor. */
     var drag by mutableStateOf(Offset.Zero)
-    var held by mutableStateOf(false)
     var drops by mutableIntStateOf(0)
         private set
-    val shift: Offset get() = if (held) drag else drag * (1f - motion.progress)
 
     /** Larga-se o mini-leitor: vai dali para o canto (o mesmo, ou outro que o [StageActions.onDropped] diga). */
     fun drop() {
-        motion.restart()
-        held = false
+        motion.back(drag)
+        drag = Offset.Zero
         drops++
     }
 }
@@ -218,7 +216,8 @@ internal fun TabletStage(
     // Ao mudar de sítio, os botões mostram-se um bocadinho.
     LaunchedEffect(place) { state.show() }
     val buttons by rememberUpdatedState(place == StagePlace.Page || place == StagePlace.Full)
-    Box(Modifier.fillMaxSize().graphicsLayer { state.shift.let { translationX = it.x; translationY = it.y } }) {
+    val zap by rememberUpdatedState(actions.onZap)
+    Box(Modifier.fillMaxSize().graphicsLayer { translationX = state.drag.x; translationY = state.drag.y }) {
         if (mini) MiniShadow(state.motion)
         Box(
             Modifier.fillMaxSize()
@@ -229,11 +228,11 @@ internal fun TabletStage(
                 .background(Color.Black)
                 // Deslizar na vertical muda de canal (o que se ouve); tocar fora das imagens mostra os botões.
                 .pointerInput(Unit) { detectTapGestures { if (buttons) state.toggle() } }
-                .pointerInput(actions) {
+                .pointerInput(Unit) {
                     var drag = 0f
                     detectVerticalDragGestures(
                         onDragStart = { drag = 0f },
-                        onDragEnd = { if (buttons && abs(drag) > ZAP_DRAG.toPx()) actions.onZap(if (drag < 0) 1 else -1) },
+                        onDragEnd = { if (buttons && abs(drag) > ZAP_DRAG.toPx()) zap(if (drag < 0) 1 else -1) },
                     ) { _, amount -> drag += amount }
                 },
         ) {
@@ -268,9 +267,9 @@ internal fun TabletStage(
                 }
             }
             // Os botões só aparecem com o vídeo quase no sítio.
-            Box(Modifier.moving(STAGE, target, state.motion) { PictureFit(16f / 9, Prefs.Aspect.FIT) }.graphicsLayer { alpha = ((state.motion.progress - 0.5f) * 2).coerceIn(0f, 1f) }) {
+            Box(Modifier.moving(STAGE, target, state.motion) { PictureFit(16f / 9, Prefs.Aspect.FIT) }.graphicsLayer { alpha = ((state.motion.grown(STAGE) - 0.5f) * 2).coerceIn(0f, 1f) }) {
                 when (place) {
-                    StagePlace.Page, StagePlace.Full -> if (state.controls || !multi) StageOverlay(vm, channel, playback, seek, extras, heard, big, place == StagePlace.Full, state, actions)
+                    StagePlace.Page, StagePlace.Full -> StageOverlay(vm, channel, playback, seek, extras, heard, big, place == StagePlace.Full, state, actions)
                     StagePlace.Mini -> MiniOverlay(vm, channel, playback, extras.firstOrNull { it.engine == heard }?.channel, heard?.let { players[it].core }, target, state, actions)
                     StagePlace.Pip -> Unit
                 }

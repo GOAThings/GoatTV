@@ -10,11 +10,14 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -30,6 +34,7 @@ import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -46,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -128,11 +134,9 @@ internal fun TabletMain(
     // Nada a dar (fechou-se, ou foi para uma TV): os outros canais também se fecham. E ao sair da app, largam as ligações.
     LaunchedEffect(nav.video) { if (!nav.video) vm.closeExtras() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.closeExtras() }
-    KeepPictures(vm, playback, data, current, nav.video)
+    KeepPictures(vm, playback, data, current, nav.video, watching)
 
     val open: (TabletPage) -> Unit = { next ->
-        // A última imagem do canal, para o cartão "Continuar" do início.
-        if (watching && next != TabletPage.Watch) scope.launch { LastPictures.keep(context, vm, playback) }
         menuOpen = false
         go { it.open(next) }
     }
@@ -156,7 +160,8 @@ internal fun TabletMain(
         big = !big
         store.edit().putBoolean(MULTI_BIG, big).apply()
     }
-    val menu = ChannelMenu(canAdd = { nav.video && extras.size < PlaybackState.MAX_EXTRAS && it.key != current.key }, onAdd = add, onEpg = onEpg)
+    val canAdd: (Channel) -> Boolean = { nav.video && extras.size < PlaybackState.MAX_EXTRAS && it.key != current.key }
+    val menu = remember(canAdd, add, onEpg) { ChannelMenu(canAdd, add, onEpg) }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(ItvColors.Background)) {
         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -189,7 +194,7 @@ internal fun TabletMain(
                 if (side != SideMenu.Hidden) {
                     key(data.playlist.id) {
                         TabletSide(
-                            vm, data, page, compact = side == SideMenu.Icons, frame.insets, onOpen = open, onLockedGroup = { id -> onLockedGroup(id) { open(TabletPage.Group(id)) } },
+                            vm, data, page, compact = side == SideMenu.Icons, frame, onOpen = open, onLockedGroup = { id -> onLockedGroup(id) { open(TabletPage.Group(id)) } },
                             onAddPlaylist = onAddPlaylist, onExpand = { menuOpen = true }, Modifier.width(sideWidth.dp),
                         )
                     }
@@ -227,12 +232,8 @@ internal fun TabletMain(
                 else -> frame.full
             }
             val state = remember { StageState() }
-            val minimize = {
-                scope.launch { LastPictures.keep(context, vm, playback) }
-                go { it.minimize() }
-            }
             val actions = StageActions(
-                onMenu = { menuOpen = true }, onMinimize = minimize, onExpand = { go { it.expand(!it.expanded) } }, onBig = setBig,
+                onMenu = { menuOpen = true }, onMinimize = { go { it.minimize() } }, onExpand = { go { it.expand(!it.expanded) } }, onBig = setBig,
                 onPick = { picking = Picking(it) }, onPip = onPip, onGuide = { onEpg(current) }, onOption = { onOption(it, null) }, onHear = { focus = it },
                 onCloseTile = closeTile, onZap = zap, onOpen = { go { it.openPlayer() } },
                 onStop = {
@@ -267,12 +268,18 @@ internal fun TabletMain(
         key(data.playlist.id) {
             SlidingMenu(menuOpen, onClose = { menuOpen = false }) {
                 TabletSide(
-                    vm, data, page, compact = false, frame.insets, onOpen = open, onLockedGroup = { id -> menuOpen = false; onLockedGroup(id) { open(TabletPage.Group(id)) } },
+                    vm, data, page, compact = false, frame, onOpen = open, onLockedGroup = { id -> menuOpen = false; onLockedGroup(id) { open(TabletPage.Group(id)) } },
                     onAddPlaylist = { menuOpen = false; onAddPlaylist() }, onExpand = {}, Modifier.width((TabletFrame.MENU + 24f + frame.insets.start).dp),
                 )
             }
         }
-        epgFor?.let { channel -> Box(Modifier.fillMaxSize().imePadding()) { EpgSheet(vm, channel, onPick = { logo -> onEpgPick(channel to logo) }) { onEpg(null) } } }
+        epgFor?.let { channel ->
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f)) { EpgSheet(vm, channel, onPick = { logo -> onEpgPick(channel to logo) }) { onEpg(null) } }
+                // A folha acaba acima da barra do sistema (ou do teclado, a mudar o nome do canal).
+                Spacer(Modifier.fillMaxWidth().background(PhoneColors.Scrim).windowInsetsBottomHeight(bars.union(WindowInsets.ime)))
+            }
+        }
         epgPick?.let { (channel, logo) ->
             CenterCard(onClose = { onEpgPick(null) }) {
                 EpgPickPage(vm, channel, logo) {
@@ -346,15 +353,13 @@ private fun SlidingMenu(open: Boolean, onClose: () -> Unit, content: @Composable
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CenterCard(onClose: () -> Unit, content: @Composable () -> Unit) {
-    val quiet = remember { MutableInteractionSource() }
     Box(
         Modifier.fillMaxSize().background(PhoneColors.Scrim).clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose)
             .windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility).imePadding().padding(24.dp),
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.widthIn(max = 620.dp).fillMaxWidth().heightIn(max = 760.dp).fillMaxHeight().clip(PhoneShapes.Card).background(ItvColors.Background)
-                .clickable(quiet, indication = null) {},
+            Modifier.widthIn(max = 620.dp).fillMaxWidth().heightIn(max = 760.dp).fillMaxHeight().clip(PhoneShapes.Card).background(ItvColors.Background).pointerInput(Unit) { detectTapGestures { } },
         ) { content() }
     }
 }
@@ -389,9 +394,9 @@ private fun AudibleChannel(playback: MobilePlayback, players: List<ExtraPlayer>,
     DisposableEffect(playback) { onDispose { playback.core.player?.let { setAudible(it, true) } } }
 }
 
-/** A imagem do cartão "Continuar": uns segundos depois de o canal abrir, de vez em quando, e ao sair da app. */
+/** A imagem do cartão "Continuar": uns segundos depois de o canal abrir, de vez em quando, ao sair dele e ao sair da app. */
 @Composable
-private fun KeepPictures(vm: AppViewModel, playback: MobilePlayback, data: PlaylistContent, current: Channel, playing: Boolean) {
+private fun KeepPictures(vm: AppViewModel, playback: MobilePlayback, data: PlaylistContent, current: Channel, playing: Boolean, watching: Boolean) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val on by rememberUpdatedState(playing)
@@ -403,6 +408,7 @@ private fun KeepPictures(vm: AppViewModel, playback: MobilePlayback, data: Playl
             delay(NEXT_PICTURE_MS)
         }
     }
+    LaunchedEffect(watching) { if (playing && !watching) LastPictures.keep(context, vm, playback) }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { if (on) scope.launch { LastPictures.keep(context, vm, playback) } }
 }
 
