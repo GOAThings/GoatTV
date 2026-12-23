@@ -17,12 +17,20 @@ bad() { echo "!! $*"; FAILED=1; }
 
 xcrun swiftc -O scripts/mac-window.swift -o "$TOOL" || exit 1
 "$TOOL" allowed -
-"$TOOL" screen 1920 1080
+# O ecrã do CI é pequeno: um a fingir, do tamanho do de um portátil e com os píxeis de um ecrã Retina (ou, sem ele, o maior
+# que o Mac tiver).
+if clang -fobjc-arc -framework Foundation -framework CoreGraphics scripts/mac-display.m -o build/mac-display; then
+    build/mac-display 1600 1000 2 > build/display.log 2>&1 &
+    DISPLAY_PID=$!
+    sleep 4
+    cat build/display.log
+fi
+kill -0 "${DISPLAY_PID:-999999}" 2>/dev/null || "$TOOL" screen 1920 1080
 cp -R UITests/Demo/. build/demo/
 python3 UITests/Demo/make-guide.py build/demo
 (cd build/demo && exec python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1) &
 SERVER=$!
-trap 'kill $SERVER 2>/dev/null; pkill -x GoatTV 2>/dev/null' EXIT
+trap 'kill $SERVER ${DISPLAY_PID:-} 2>/dev/null; pkill -x GoatTV 2>/dev/null' EXIT
 osascript -e 'set volume output muted true' 2>/dev/null
 
 # Fecha a que estiver aberta e abre outra com estes argumentos; espera pela janela.
