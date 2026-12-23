@@ -376,8 +376,9 @@ fun GlassButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
         modifier = modifier.drawnScale(if (focused) 1.06f else 1f).onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.White.copy(alpha = 0.14f),
-            contentColor = ItvColors.Text,
+            // Pelo foco medido aqui: o Surface perde-o quando o botão já nasce com ele (o único do ecrã), e ficava cinzento.
+            containerColor = if (focused) Color.White else Color.White.copy(alpha = 0.14f),
+            contentColor = if (focused) Color.Black else ItvColors.Text,
             focusedContainerColor = Color.White,
             focusedContentColor = Color.Black,
             pressedContainerColor = Color.White.copy(alpha = 0.8f),

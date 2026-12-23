@@ -191,30 +191,32 @@ fun ActivationScreen(
         }
         return
     }
+    // As medidas são as que cabem em 540 dp de altura com os textos em duas linhas: a mais, o botão saía do ecrã e o quadrado
+    // do QR encolhia. O mesmo ecrã da Apple TV (ActivationView.swift), com metade dos números.
     AuroraBackground {
         Row(
             Modifier
                 .align(Alignment.Center)
                 .glass(ItvShapes.Panel)
-                .padding(48.dp),
+                .padding(32.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(56.dp),
+            horizontalArrangement = Arrangement.spacedBy(50.dp),
         ) {
-            Column(Modifier.width(500.dp)) {
-                Logo(size = 36)
+            Column(Modifier.width(440.dp)) {
+                Logo(size = 28)
+                Spacer(Modifier.height(10.dp))
+                Text(s.activateTitle, style = MaterialTheme.typography.headlineMedium)
                 Spacer(Modifier.height(16.dp))
-                Text(s.activateTitle, style = MaterialTheme.typography.displaySmall)
-                Spacer(Modifier.height(28.dp))
                 Text(s.activateGoTo, color = ItvColors.TextDim, style = MaterialTheme.typography.titleMedium)
-                Text(state.verificationUrl, color = ItvColors.Sky, style = MaterialTheme.typography.headlineSmall)
-                Spacer(Modifier.height(20.dp))
+                Text(state.verificationUrl, color = ItvColors.Sky, style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+                Spacer(Modifier.height(12.dp))
                 Text(s.activateEnterCode, color = ItvColors.TextDim, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(4.dp))
                 Text(
                     text = state.code ?: "· · ·",
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 76.sp, letterSpacing = 6.sp, textDirection = TextDirection.Ltr),
+                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 64.sp, lineHeight = 74.sp, letterSpacing = 5.sp, textDirection = TextDirection.Ltr),
+                    maxLines = 1,
                 )
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(6.dp))
                 val remaining = ((state.expiresAt - now) / 1000).coerceAtLeast(0)
                 val error = state.error
                 when {
@@ -226,26 +228,23 @@ fun ActivationScreen(
                     )
                     else -> Text(s.activateRequesting, color = ItvColors.TextFaint, style = MaterialTheme.typography.bodyLarge)
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(16.dp))
                 GlassButton(backLabel, onBack)
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.width(240.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
                     Modifier
-                        .size(280.dp)
+                        .size(240.dp)
                         .clip(ItvShapes.Panel)
                         .background(Color.White),
                     contentAlignment = Alignment.Center,
                 ) {
-                    state.qr?.let { Image(it, contentDescription = s.activateQrDescription, Modifier.size(244.dp)) }
+                    state.qr?.let { Image(it, contentDescription = s.activateQrDescription, Modifier.size(208.dp)) }
                 }
-                Spacer(Modifier.height(14.dp))
-                Text(s.activateQr, color = ItvColors.TextDim, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(12.dp))
+                Text(s.activateQr, color = ItvColors.TextDim, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(6.dp))
-                Text(
-                    s.activateNoAccount, color = ItvColors.TextFaint, style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center, modifier = Modifier.width(280.dp),
-                )
+                Text(s.activateNoAccount, color = ItvColors.TextFaint, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
             }
         }
     }
