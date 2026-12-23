@@ -93,16 +93,25 @@ private struct PhoneWelcome: View {
 
     var body: some View {
         let s = model.strings
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        GeometryReader { geo in
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                BrandMark(scale: 0.35).padding(.top, 24)
-                Text(s.r("welcome_title")).font(.title.bold())
-                Text(s.r("welcome_sub")).foregroundStyle(Theme.textDim)
+            VStack(spacing: 14) {
+                BrandMark(scale: 0.35).padding(.top, pad ? 0 : 24)
+                Text(s.r("welcome_title")).font(.title.bold()).multilineTextAlignment(.center)
+                Text(s.r("welcome_sub")).foregroundStyle(Theme.textDim).multilineTextAlignment(.center).padding(.bottom, 8)
                 choice(s.r("welcome_account"), s.r("welcome_account_sub"), badge: s.r("recommended"), model.connectAccount)
-                choice(s.t("Playlists on this phone", "Listas neste telemóvel"), s.t("No account: add Xtream or M3U playlists here. Everything stays on this phone only.", "Sem conta: adiciona listas Xtream ou M3U aqui. Tudo fica só neste telemóvel."), model.startLocal)
+                if pad {
+                    choice(s.t("Playlists on this iPad", "Listas neste iPad"), s.t("No account: add Xtream or M3U playlists here. Everything stays on this iPad only.", "Sem conta: adiciona listas Xtream ou M3U aqui. Tudo fica só neste iPad."), model.startLocal)
+                } else {
+                    choice(s.t("Playlists on this phone", "Listas neste telemóvel"), s.t("No account: add Xtream or M3U playlists here. Everything stays on this phone only.", "Sem conta: adiciona listas Xtream ou M3U aqui. Tudo fica só neste telemóvel."), model.startLocal)
+                }
             }
             .padding(20)
             .padColumn()
+            // No iPad sobra ecrã: fica ao meio. No iPhone começa em cima.
+            .frame(minHeight: pad ? geo.size.height : nil)
+        }
         }
     }
 
@@ -284,6 +293,8 @@ struct PhoneMain: View {
     @State private var showSports = false
     /// iPad: o ecrã inteiro é um botão (lá não se roda para o ter).
     @State private var expanded = false
+    /// A app está numa janela do iPad (ver windowButtons).
+    @State private var windowed = false
     /// O canal extra que se ouve (o leitor dele, ver AppModel.extraPlayers); nil = o principal.
     @State private var focus: Int?
     /// Um programa com lembrete vai começar (o cartão em cima, como no Android); com a definição, os segundos até mudar.
@@ -353,12 +364,13 @@ struct PhoneMain: View {
         let big = video && tab == .tv && !home
         let landscape = filled
         return GeometryReader { geo in
+        let buttons = geo.windowButtons
         VStack(spacing: 0) {
             if big {
                 // Ao alto, 16:9 com a largura toda; deitado, o ecrã todo.
                 VideoPane(place: landscape ? .full : .phone, focus: $focus, onGuide: { epgFor = model.current },
                           onExpand: Self.isPad ? { expanded.toggle() } : nil)
-                    .overlay(alignment: .topLeading) { PhoneRecBadge() }
+                    .overlay(alignment: .topLeading) { PhoneRecBadge().padding(.top, landscape ? 0 : buttons.height) }
                     .frame(maxWidth: .infinity, maxHeight: landscape ? .infinity : nil)
                     .frame(height: landscape ? nil : geo.size.width * 9 / (model.second == nil ? 16 : 8))
             }
@@ -416,6 +428,8 @@ struct PhoneMain: View {
                     }
                 }
                 .frame(maxHeight: .infinity)
+                // Numa janela do iPad, as páginas começam por baixo dos botões dela (a barra das Definições já os evita).
+                .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: big || settings ? 0 : buttons.height) }
                 // A barra fica colada ao fundo do ecrã, por baixo da lista.
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     VStack(spacing: 0) {
@@ -429,6 +443,7 @@ struct PhoneMain: View {
                 }
             }
         }
+        .environment(\.windowButtons, buttons)
         }
     }
 
@@ -557,7 +572,9 @@ struct PhoneMain: View {
         .sensoryFeedback(.selection, trigger: model.current?.key)
         // "Ainda estás a ver?" e o ecrã de parado (definição idle_stop).
         .overlay { IdleOverlay() }
-        .statusBarHidden(filled)
+        // Numa janela do iPad, a barra das horas é do sistema: escondê-la só levava os botões da janela.
+        .onGeometryChange(for: Bool.self) { $0.windowButtons != .zero } action: { windowed = $0 }
+        .statusBarHidden(filled && !windowed)
         .persistentSystemOverlays(filled ? .hidden : .automatic)
         .task {
             // Um lembrete de um programa que vai começar.
@@ -609,6 +626,8 @@ struct VideoPane: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.sentToTv) private var sentToTv
+    @Environment(\.windowButtons) private var windowButtons
+    @Environment(\.windowTop) private var windowTop
     let place: Place
     /// O canal extra que se ouve (o leitor dele); nil = o principal. A lista do iPad muda o canal que se ouve.
     @Binding var focus: Int?
@@ -903,6 +922,10 @@ struct VideoPane: View {
         touched += 1
     }
 
+    /// As margens dos botões de cima: numa janela do iPad, ficam ao lado dos botões dela, que estão nesse canto.
+    private func leading(_ margin: CGFloat) -> CGFloat { max(margin, windowButtons.width + 6) }
+    private func top(_ margin: CGFloat) -> CGFloat { windowTop + (windowButtons == .zero ? margin : 2) }
+
     /// Os botões do iPad no canto de cima, à esquerda: sair do ecrã inteiro, ou o menu e o mini-leitor.
     @ViewBuilder private var padCorner: some View {
         if fullscreen {
@@ -936,7 +959,7 @@ struct VideoPane: View {
                     hudButton("arrow.up.left.and.arrow.down.right", action: rotate)
                 }
             }
-            .padding(fullscreen ? 22 : 16)
+            .padding(.top, top(fullscreen ? 22 : 16)).padding(.leading, leading(fullscreen ? 22 : 16)).padding(.trailing, fullscreen ? 22 : 16)
             Spacer()
         }
         .foregroundStyle(.white)
@@ -972,7 +995,7 @@ struct VideoPane: View {
                         hudButton("xmark") { model.closeSecond(); touched += 1 }
                     }
                 }
-                .padding(.horizontal, fullscreen ? 20 : 10).padding(.top, fullscreen ? 10 : 8)
+                .padding(.leading, leading(fullscreen ? 20 : 10)).padding(.trailing, fullscreen ? 20 : 10).padding(.top, top(fullscreen ? 10 : 8))
                 Spacer()
                 if !pad { transport }
                 Spacer()
@@ -2417,7 +2440,8 @@ struct MenuTab: View {
                 Button {
                     askingParental = true
                 } label: {
-                    MenuRowLabel(title: title(of: .parental), value: s.t("On", "Ligado"), icon: "lock", chevron: true)
+                    MenuRowLabel(title: title(of: .parental), value: s.t("On", "Ligado"), icon: "lock", chevron: !pad)
+                        .background(pad && page == .parental ? Color.white.opacity(0.09) : .clear)
                 }
                 .buttonStyle(.plain)
             }
@@ -2596,16 +2620,18 @@ struct MenuTab: View {
                     toggle(s.t("Protect settings", "Proteger as Definições"), "settings_pin", p.settingsPin)
                     MenuRow(s.t("Change PIN", "Mudar o PIN")) { choosingPin = true }
                     MenuRow(s.t("Remove PIN", "Tirar o PIN")) { confirmingPinOff = true }
-                    ForEach(model.allGroups, id: \.id) { g in
-                        MenuRow(g.name, value: model.isGroupLocked(g.id) ? "🔒" : nil) { model.toggleGroupLock(g.id) }
-                    }
                 }
             }
             // Os canais com PIN (bloqueiam-se no botão do cadeado, por baixo do vídeo): tocar tira o PIN.
             if p.pinHash != nil {
+                section(s.t("Locked groups", "Grupos bloqueados")) {
+                    ForEach(model.allGroups, id: \.id) { g in
+                        MenuRow(g.name, value: model.isGroupLocked(g.id) ? "🔒" : nil) { model.toggleGroupLock(g.id) }
+                    }
+                }
                 section(s.r("locked_channels")) {
                     let locked = model.lockedChannels()
-                    if locked.isEmpty { Text(s.r("locked_channels_empty")).foregroundStyle(.secondary) }
+                    if locked.isEmpty { MenuRowLabel(title: s.r("locked_channels_empty")).foregroundStyle(Theme.textFaint) }
                     ForEach(locked, id: \.key) { ch in
                         MenuRow(ch.name, value: "🔒") { model.toggleChannelLock(ch) }
                     }
@@ -2773,7 +2799,9 @@ struct PlaylistFormPage: View {
                 TextField(s.r("epg_url"), text: $form.epgUrl).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 if let error { Text(error).foregroundStyle(Theme.error) }
             }
-            .navigationTitle(editing == nil ? s.r("add_playlist") : s.r("edit"))
+            // No arranque, no iPad, enche o ecrã todo (nas outras é uma folha, mais estreita do que isto).
+            .padColumn(680)
+            .navigationTitle(editing == nil ? s.addPlaylist : s.r("edit"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(s.r("cancel"), action: onDone) }

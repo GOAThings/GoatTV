@@ -28,6 +28,7 @@ struct PhoneHome: View {
     /// O separador dos favoritos (a lista toda, e onde se muda a ordem).
     let onFavorites: () -> Void
     @State private var page: Int? = 0
+    @State private var addingPlaylist = false
 
     var body: some View {
         let s = model.strings
@@ -36,9 +37,20 @@ struct PhoneHome: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .bottom) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 6) {
                         Text(greeting).font(.goat(size: 30, weight: .heavy)).lineLimit(1)
-                        Text(model.content?.playlist.name ?? "").font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
+                        // O nome da lista em uso: tocar mostra as outras.
+                        PlaylistMenu(onAdd: { addingPlaylist = true }) {
+                            HStack(spacing: 7) {
+                                Image(systemName: "list.bullet").font(.system(size: 12, weight: .semibold))
+                                Text(model.content?.playlist.name ?? s.r("playlists")).font(.goat(size: 13, weight: .semibold)).lineLimit(1)
+                                Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.textFaint)
+                            }
+                            .foregroundStyle(Theme.textDim)
+                            .padding(.horizontal, 12).frame(height: 32)
+                            .background(tileFill, in: Capsule())
+                            .contentShape(Capsule())
+                        }
                     }
                     Spacer()
                     if SportsEngine.enabled {
@@ -130,6 +142,7 @@ struct PhoneHome: View {
             }
             .padding(.bottom, 16)
         }
+        .sheet(isPresented: $addingPlaylist) { PlaylistFormPage { addingPlaylist = false } }
     }
 
     /// O último canal primeiro (mesmo que ainda não tenha entrado nos Recentes), depois os outros.

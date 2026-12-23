@@ -255,6 +255,11 @@ struct PhoneSecondPicker: View {
                     ChannelLogo(url: ch.logo.flatMap(URL.init(string:)), name: ch.name, size: CGSize(width: 56, height: 38))
                 }
                 Text(ch.name).foregroundStyle(Theme.text)
+                // Canal com PIN: pede-o antes de abrir, como nas outras listas.
+                if model.prefs.isChannelLocked(content.playlist.id, ch.key) {
+                    Spacer(minLength: 0)
+                    Image(systemName: "lock.fill").font(.footnote).foregroundStyle(Theme.textFaint)
+                }
             }
         }
     }

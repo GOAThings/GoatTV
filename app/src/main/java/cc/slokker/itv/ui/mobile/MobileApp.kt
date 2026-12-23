@@ -83,6 +83,9 @@ fun MobileMain(vm: AppViewModel) {
     var nav by rememberSaveable(stateSaver = PhoneNavSaver) { mutableStateOf(PhoneNav.start(prefs.phoneStartup)) }
     val tab = nav.tab
     var homePinFor by remember { mutableStateOf<String?>(null) }
+    // As listas (a pílula do início) e o formulário de uma nova.
+    var choosingPlaylist by remember { mutableStateOf(false) }
+    var addingPlaylist by remember { mutableStateOf(false) }
     // A dar: em grande no separador TV, ou no mini-leitor por cima dos separadores (no início, no guia...).
     val video = nav.video
     val big = nav.big
@@ -227,6 +230,7 @@ fun MobileMain(vm: AppViewModel) {
                                 onRecordings = { nav = nav.openRecordings() },
                                 onSports = { nav = nav.openSports() },
                                 onFavorites = { nav = nav.tabTapped(PhoneTab.Favorites) },
+                                onPlaylists = { choosingPlaylist = true },
                             )
                         }
                         PhoneTab.Guide -> ChannelsTab(vm, current, guide = true) { epgFor = it }
@@ -271,6 +275,8 @@ fun MobileMain(vm: AppViewModel) {
         if (it == PlayerOption.TELETEXT) cc.slokker.itv.ui.player.PhoneTeletext(playback.player) { options = null }
         else PlayerOptionsSheet(vm, playback, it, onSent = sentToTv) { options = null }
     }
+    if (choosingPlaylist) PlaylistSheet(vm, data, onAdd = { choosingPlaylist = false; addingPlaylist = true }) { choosingPlaylist = false }
+    if (addingPlaylist) PlaylistFormPage(vm) { addingPlaylist = false }
     homePinFor?.let { id ->
         PinDialog(LocalStrings.current.enterPin, onClose = { homePinFor = null }, rejected = vm::pinRejected) { pin ->
             vm.unlockGroup(id, pin).also { if (it) { nav = nav.openGroup(id); homePinFor = null } }

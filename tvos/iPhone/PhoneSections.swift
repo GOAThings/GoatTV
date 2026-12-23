@@ -166,6 +166,37 @@ extension View {
     }
 }
 
+// MARK: Trocar de lista
+
+/// As listas num menu, sem ir às Definições: tocar numa passa a usá-la (a que está em uso tem o visto) e, em baixo,
+/// juntar outra.
+struct PlaylistMenu<Name: View>: View {
+    @Environment(AppModel.self) private var model
+    let onAdd: () -> Void
+    @ViewBuilder let label: () -> Name
+
+    var body: some View {
+        let current = model.content?.playlist
+        Menu {
+            // Modo TV Pro: a que está em uso é a lista única, feita com todas (escolher outra sai dele).
+            if let current, ProLineup.isPro(current.id) {
+                Button {} label: { Label(current.name, systemImage: "checkmark") }
+            }
+            ForEach(model.playlists, id: \.id) { p in
+                Button {
+                    if p.id != current?.id { model.switchPlaylist(p, leavePro: true) }
+                } label: {
+                    if p.id == current?.id { Label(p.name, systemImage: "checkmark") } else { Text(p.name) }
+                }
+            }
+            Divider()
+            Button(action: onAdd) { Label(model.strings.addPlaylist, systemImage: "plus") }
+        } label: { label() }
+            .buttonStyle(.plain)
+            .accessibilityLabel(model.strings.r("playlists"))
+    }
+}
+
 // MARK: Mini-leitor
 
 /// O canal a dar fora do ecrã do canal: uma barra por cima dos separadores com o vídeo pequeno, o programa, pausa e
@@ -176,10 +207,15 @@ struct MiniPlayer: View {
     let onClose: () -> Void
 
     var body: some View {
+        // O programa, os minutos que faltam e a barra andam com as horas.
+        TimelineView(.periodic(from: .now, by: 30)) { _ in bar }
+    }
+
+    private var bar: some View {
         let s = model.strings
         let now = nowMillis()
         let current = model.current.flatMap { model.nowNext(for: $0).now }
-        HStack(spacing: 12) {
+        return HStack(spacing: 12) {
             VideoSurface(view: model.player.view)
                 .allowsHitTesting(false)
                 .frame(width: 84, height: 47)

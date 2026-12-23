@@ -20,6 +20,42 @@ enum PadTheme {
 /// O que está à direita do menu.
 enum PadPage: Hashable { case watch, home, group(String), guide, favorites, recordings, search, settings }
 
+// MARK: Os botões da janela
+
+private struct WindowButtonsKey: EnvironmentKey {
+    static let defaultValue = CGSize.zero
+}
+
+private struct WindowTopKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+extension EnvironmentValues {
+    /// Numa janela do iPad (iPadOS 26), o canto de cima à esquerda é dos botões dela (fechar, minimizar, ampliar): o espaço
+    /// que ocupam, para nada nosso ficar por baixo. Zero no ecrã inteiro e no iPhone.
+    var windowButtons: CGSize {
+        get { self[WindowButtonsKey.self] }
+        set { self[WindowButtonsKey.self] = newValue }
+    }
+
+    /// Numa janela do iPad com o vídeo a enchê-la: o que a barra das horas (do sistema) tapa em cima.
+    var windowTop: CGFloat {
+        get { self[WindowTopKey.self] }
+        set { self[WindowTopKey.self] = newValue }
+    }
+}
+
+extension GeometryProxy {
+    /// Ver EnvironmentValues.windowButtons (só na vista que enche a janela).
+    var windowButtons: CGSize {
+        guard #available(iOS 26.0, *) else { return .zero }
+        // A encher o ecrã, os botões só aparecem com o menu do iPad, puxado de cima: não tapam nada.
+        let i = safeAreaInsets, screen = UIScreen.main.bounds.size
+        if size.width + i.leading + i.trailing >= screen.width, size.height + i.top + i.bottom >= screen.height { return .zero }
+        return containerCornerInsets.topLeading
+    }
+}
+
 /// As medidas do ecrã todo (com as margens seguras lá dentro) e onde fica o vídeo em cada sítio.
 struct PadFrame {
     static let menu: CGFloat = 236
@@ -127,7 +163,7 @@ struct PadMain: View {
 
     var body: some View {
         GeometryReader { geo in
-            let i = geo.safeAreaInsets
+            let i = geo.safeAreaInsets, buttons = geo.windowButtons
             let frame = PadFrame(screen: CGSize(width: geo.size.width + i.leading + i.trailing, height: geo.size.height + i.top + i.bottom), insets: i)
             // O espaço que as páginas deixam no fim, para o mini-leitor não tapar as últimas linhas.
             let room = !stopped && page != .watch && !miniTop ? miniRect(frame).height + 24 : 0
@@ -141,7 +177,7 @@ struct PadMain: View {
                         .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: page == .guide ? 0 : room) }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                if !stopped { stage(frame) }
+                if !stopped { stage(frame, windowed: buttons != .zero) }
                 ZStack(alignment: .leading) {
                     if menuOpen {
                         Color.black.opacity(0.55).ignoresSafeArea()
@@ -153,6 +189,7 @@ struct PadMain: View {
                 }
                 .animation(.smooth(duration: 0.28), value: menuOpen)
             }
+            .environment(\.windowButtons, buttons)
         }
         // O teclado (na procura) não encolhe o ecrã todo: o mini-leitor saltava.
         .ignoresSafeArea(.keyboard)
@@ -200,13 +237,14 @@ struct PadMain: View {
 
     // MARK: O vídeo
 
-    private func stage(_ f: PadFrame) -> some View {
+    private func stage(_ f: PadFrame, windowed: Bool) -> some View {
         let place: VideoPane.Place = page == .watch ? (expanded ? .full : .page) : .mini
         let mini = place == .mini
         let rect = mini ? miniRect(f) : (place == .full ? f.full : f.video)
         let shape = RoundedRectangle(cornerRadius: mini ? 14 : 0, style: .continuous)
         return VideoPane(place: place, focus: $focus, onGuide: { epgFor = model.current },
                          onExpand: { expanded.toggle() }, onMenu: { menuOpen = true }, onMinimize: { open(back) })
+            .environment(\.windowTop, windowed && place == .full ? f.insets.top : 0)
             .allowsHitTesting(!mini)
             .overlay(alignment: .topLeading) {
                 if place == .page { PhoneRecBadge().padding(.top, 52).padding(.leading, 4) }
@@ -296,8 +334,13 @@ private struct PadMini: View {
                 HStack(alignment: .bottom, spacing: 8) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(channel?.name ?? "").font(.goat(size: 14, weight: .bold)).lineLimit(1)
-                        if extra == nil, let title = model.currentProgramme {
-                            Text(title).font(.goat(size: 12)).foregroundStyle(Theme.textDim).lineLimit(1)
+                        // O programa muda com as horas, sem mais nada mudar.
+                        if extra == nil {
+                            TimelineView(.periodic(from: .now, by: 30)) { _ in
+                                if let title = model.currentProgramme {
+                                    Text(title).font(.goat(size: 12)).foregroundStyle(Theme.textDim).lineLimit(1)
+                                }
+                            }
                         }
                     }
                     .padding(.bottom, 10)
@@ -341,6 +384,7 @@ struct PadSide: View {
     let onSports: () -> Void
     let onAddList: () -> Void
     let onExpand: () -> Void
+    @Environment(\.windowButtons) private var windowButtons
 
     var body: some View {
         let s = model.strings
@@ -375,7 +419,7 @@ struct PadSide: View {
                 playlist
             }
         }
-        .padding(.horizontal, 13).padding(.top, compact ? 10 : 16).padding(.bottom, 8)
+        .padding(.horizontal, 13).padding(.top, (compact ? 10 : 16) + windowButtons.height).padding(.bottom, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compact ? .top : .topLeading)
         .background(PadTheme.side.ignoresSafeArea())
         .overlay(alignment: .trailing) { Rectangle().fill(PadTheme.line).frame(width: 1).ignoresSafeArea() }
@@ -441,22 +485,10 @@ struct PadSide: View {
 
     /// A lista em uso: tocar mostra as outras.
     private var playlist: some View {
-        let s = model.strings
-        let current = model.content?.playlist
-        return Menu {
-            ForEach(model.playlists, id: \.id) { p in
-                Button {
-                    if p.id != current?.id { model.switchPlaylist(p, leavePro: true) }
-                } label: {
-                    if p.id == current?.id { Label(p.name, systemImage: "checkmark") } else { Text(p.name) }
-                }
-            }
-            Divider()
-            Button(action: onAddList) { Label(s.addPlaylist, systemImage: "plus") }
-        } label: {
+        PlaylistMenu(onAdd: onAddList) {
             HStack(spacing: 11) {
                 Image(systemName: "list.bullet").font(.system(size: 16, weight: .medium)).frame(width: 24)
-                Text(current?.name ?? s.r("playlists")).font(.goat(size: 15, weight: .semibold)).lineLimit(1)
+                Text(model.content?.playlist.name ?? model.strings.r("playlists")).font(.goat(size: 15, weight: .semibold)).lineLimit(1)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.textFaint)
             }
@@ -465,6 +497,5 @@ struct PadSide: View {
             .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
     }
 }
