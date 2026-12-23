@@ -145,8 +145,13 @@ internal fun TabletMain(
     val open: (TabletPage) -> Unit = { next ->
         menuOpen = false
         if (next != TabletPage.Search) searching = ""
-        // O canal em grande sem nenhum a dar: abre-se o último.
-        go { if (next == TabletPage.Watch && !it.video) it.played() else it.open(next) }
+        if (next == TabletPage.Watch && !nav.video) {
+            // Sem nenhum a dar, abre-se o último (se tiver PIN, primeiro pede-o).
+            vm.play(current, vm.selectedCategory.value)
+            if (vm.channelPin.value == null) go { it.played() }
+        } else {
+            go { it.open(next) }
+        }
     }
     val add: (Channel, String) -> Unit = { channel, group ->
         vm.openExtra(data, channel, group)

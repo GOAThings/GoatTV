@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LongState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -50,10 +51,12 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
@@ -65,15 +68,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import cc.slokker.itv.MainActivity
+import cc.slokker.itv.R
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.PlaylistContent
+import cc.slokker.itv.desktop.MenuSize
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.mobile.MenuRow
 import cc.slokker.itv.ui.mobile.MobilePlayback
+import cc.slokker.itv.ui.mobile.Picking
 import cc.slokker.itv.ui.mobile.PlayerSeek
+import cc.slokker.itv.ui.settings.Setting
+import cc.slokker.itv.ui.settings.SettingsCatalog
 import cc.slokker.itv.ui.state.PlaybackState
 import cc.slokker.itv.ui.tablet.Desktop
+import cc.slokker.itv.ui.tablet.GuideActions
+import cc.slokker.itv.ui.tablet.GuideHover
+import cc.slokker.itv.ui.tablet.GuideSpot
 import cc.slokker.itv.ui.tablet.PadText
 import cc.slokker.itv.ui.tablet.StageActions
 import cc.slokker.itv.ui.tablet.StageState
@@ -195,6 +207,34 @@ internal class DesktopParts(override val bar: Float, private val window: Window)
     }
 
     @Composable
+    override fun GuideBalloon(vm: AppViewModel, hover: GuideHover, spot: GuideSpot, now: LongState, actions: GuideActions) =
+        cc.slokker.itv.desktop.ui.GuideBalloon(vm, hover, spot, now, actions)
+
+    override fun across(state: ScrollableState): Modifier = Modifier.pointerInput(state) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.type != PointerEventType.Scroll) continue
+                val change = event.changes.first()
+                // (De lado, ou com o Shift, a fila já anda sozinha.)
+                if (change.scrollDelta.y == 0f) continue
+                state.dispatchRawDelta(change.scrollDelta.y * WHEEL_STEP.toPx())
+                change.consume()
+            }
+        }
+    }
+
+    override fun shows(setting: Setting): Boolean = setting !in ELSEWHERE
+
+    @Composable
+    override fun AppearanceRows(pick: (Picking) -> Unit) {
+        val title = desktopText(R.string.menu_size)
+        MenuRow(title, "${MenuSize.percent} %", chevron = true, subtitle = desktopText(R.string.menu_size_sub)) {
+            pick(Picking(title, MenuSize.STEPS.map { it to "$it %" }, MenuSize.percent) { MenuSize.set(it as Int) })
+        }
+    }
+
+    @Composable
     override fun ScrollBar(scope: BoxScope, state: ScrollableState) {
         val place = with(scope) { Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 3.dp) }
         when (state) {
@@ -205,6 +245,15 @@ internal class DesktopParts(override val bar: Float, private val window: Window)
     }
 
     private companion object {
+        /**
+         * As definições que aqui não querem dizer nada: sair da app não pára o canal (nem o leva para a janela pequena), não há
+         * dados móveis, e o som descodifica-se sempre na app.
+         */
+        val ELSEWHERE = setOf(SettingsCatalog.PIP, SettingsCatalog.BACKGROUND_AUDIO, SettingsCatalog.MOBILE_DATA_QUALITY, SettingsCatalog.AUDIO_DECODER)
+
+        /** Quanto anda uma fila com um passo da roda do rato. */
+        val WHEEL_STEP = 60.dp
+
         /** O que a procura deixa livre à direita: os botões da janela, e por onde a arrastar. */
         val BESIDE_BUTTONS = 230.dp
         val FIELD = RoundedCornerShape(9.dp)

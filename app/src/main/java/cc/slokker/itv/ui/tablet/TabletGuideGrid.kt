@@ -77,7 +77,7 @@ import java.util.Objects
 internal data class GuidePick(val channel: Channel, val entry: EpgEntry)
 
 /** O que a grelha faz quando se toca nela. */
-internal class GuideActions(val onPick: (GuidePick) -> Unit, val onWatch: (Channel) -> Unit, val onHold: (Channel) -> Unit)
+internal class GuideActions(val onPick: (GuidePick) -> Unit, val onWatch: (Channel) -> Unit, val onHold: (Channel) -> Unit, val onAgain: (GuidePick) -> Unit)
 
 /**
  * A grelha do guia: as horas presas em cima, os canais presos à esquerda ([column] de largura) e os programas a deslizar
@@ -96,6 +96,8 @@ internal fun GuideGrid(
     column: Dp,
     bottom: Dp,
     modifier: Modifier = Modifier,
+    /** O programa por baixo do rato (só num computador). */
+    hover: GuideHover? = null,
 ) {
     val pen = rememberGuidePen()
     val rows = rememberRowState(vm)
@@ -111,7 +113,7 @@ internal fun GuideGrid(
     // O esticar das pontas é da lista, mas quem sabe do dedo é a grelha.
     val overscroll = rememberOverscrollEffect()
     Column(
-        modifier.guideGestures(scroll, overscroll).semantics {
+        modifier.guideGestures(scroll, overscroll, mouse = hover != null).semantics {
             verticalScrollAxisRange = ScrollAxisRange({ scroll.rows.firstVisibleItemIndex.toFloat() }, { channels.size.toFloat() })
             horizontalScrollAxisRange = ScrollAxisRange({ scroll.x }, { scroll.geometry.maxScroll(scroll.view) })
         },
@@ -133,11 +135,12 @@ internal fun GuideGrid(
             items(channels, key = { it.uid }, contentType = { 0 }) { channel ->
                 Row(Modifier.fillMaxWidth().height(GUIDE_ROW)) {
                     GuideChannel(channel, column, rows, playing = channel.key == current.key, actions)
-                    GuideProgrammes(vm, channel, version, pen, scroll, now, picked, rows, recorded.takeIf { anyRecorded }, actions, reader, Modifier.weight(1f))
+                    GuideProgrammes(vm, channel, version, pen, scroll, now, picked, rows, recorded.takeIf { anyRecorded }, actions, reader, hover, Modifier.weight(1f))
                 }
             }
         }
     }
+    LocalDesktop.current?.let { desktop -> hover?.open?.let { desktop.GuideBalloon(vm, hover, it, now, actions) } }
 }
 
 /** O canal, preso à esquerda. Tocar abre-o; manter o dedo mostra o guia dele. */
@@ -181,6 +184,7 @@ private fun GuideProgrammes(
     recorded: Int?,
     actions: GuideActions,
     reader: Boolean,
+    hover: GuideHover?,
     modifier: Modifier,
 ) {
     val entries = remember(channel.key, version) { vm.guideEntries(channel) }
@@ -216,8 +220,12 @@ private fun GuideProgrammes(
         modifier.fillMaxHeight().graphicsLayer { clip = true }
             .drawBehind {
                 val start = picked.value?.takeIf { it.channel.uid == channel.uid }?.entry?.startMs
-                with(pen) { programmes(cells, marks, scroll, now.longValue, start) }
+                with(pen) {
+                    programmes(cells, marks, scroll, now.longValue, start)
+                    hover?.lit(channel)?.let { outline(it, scroll) }
+                }
             }
+            .then(if (hover == null) Modifier else Modifier.guideHover(channel, cells.entries, scroll, hover))
             .pointerInput(channel.uid) { detectTapGestures { at -> touch(if (scroll.rtl) size.width - at.x else at.x, size.width.toFloat()) } }
             .then(if (reader) Modifier.guideSemantics(channel, cells.entries, scroll, now, actions, LocalStrings.current.noGuide) else Modifier),
     )

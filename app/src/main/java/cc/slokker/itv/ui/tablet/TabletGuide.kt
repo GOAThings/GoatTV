@@ -134,18 +134,33 @@ private fun GuidePage(vm: AppViewModel, data: PlaylistContent, current: Channel,
     val group by rememberUpdatedState(shown)
     val played by rememberUpdatedState(LocalOnPlayed.current)
     val hold by rememberUpdatedState(onEpg)
-    val actions = remember(vm, picked) {
+    // Com um rato, o que o programa é vê-se só de passar por cima dele, num balão (ver GuideHover): a barra de baixo não faz falta.
+    val desktop = LocalDesktop.current
+    val hover = remember(desktop, scroll) { if (desktop == null) null else GuideHover() }
+    val actions = remember(vm, picked, hover) {
         fun watch(channel: Channel) {
             vm.play(channel, group)
             played()
         }
         GuideActions(
-            // Tocar outra vez no programa a dar abre o canal.
-            onPick = { pick -> if (picked.value == pick && pick.entry.isOn(System.currentTimeMillis())) watch(pick.channel) else picked.value = pick },
+            onPick = { pick ->
+                val on = pick.entry.isOn(System.currentTimeMillis())
+                when {
+                    hover != null -> if (on) watch(pick.channel) else hover.pin()
+                    // Tocar outra vez no programa a dar abre o canal.
+                    picked.value == pick && on -> watch(pick.channel)
+                    else -> picked.value = pick
+                }
+            },
             onWatch = ::watch,
             onHold = { hold(it) },
+            onAgain = { pick ->
+                vm.playCatchup(pick.channel, pick.entry)
+                played()
+            },
         )
     }
+    if (hover != null) GuideHoverTimes(hover, scroll)
 
     val barOpen by remember(picked) { derivedStateOf { picked.value != null } }
     val tellBar by rememberUpdatedState(onBar)
@@ -161,7 +176,7 @@ private fun GuidePage(vm: AppViewModel, data: PlaylistContent, current: Channel,
             } else {
                 val system = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 val bottom = system + bottomSpace + if (barOpen) GUIDE_BAR_HEIGHT else 0.dp
-                GuideGrid(vm, channels, current, scroll, now, picked, actions, column, bottom, Modifier.fillMaxSize())
+                GuideGrid(vm, channels, current, scroll, now, picked, actions, column, bottom, Modifier.fillMaxSize(), hover)
             }
         }
         // Ao fechar, a barra desce ainda com o programa que tinha.
@@ -172,10 +187,7 @@ private fun GuidePage(vm: AppViewModel, data: PlaylistContent, current: Channel,
                 GuideBar(
                     vm, pick, now,
                     onWatch = { actions.onWatch(pick.channel) },
-                    onAgain = {
-                        vm.playCatchup(pick.channel, pick.entry)
-                        played()
-                    },
+                    onAgain = { actions.onAgain(pick) },
                     onClose = { picked.value = null },
                 )
             }
@@ -245,7 +257,8 @@ private fun GuideTop(tabs: List<GuideTab>, shown: String, scroll: GuideScroll, n
         Modifier.fillMaxWidth().padding(end = 18.dp, top = 12.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        LazyRow(Modifier.weight(1f), list, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        val across = LocalDesktop.current?.across(list) ?: Modifier
+        LazyRow(Modifier.weight(1f).then(across), list, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             items(tabs, key = { it.id }) { tab ->
                 val on = tab.id == shown
                 GuidePill(

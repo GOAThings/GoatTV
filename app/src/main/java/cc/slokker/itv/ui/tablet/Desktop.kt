@@ -3,6 +3,7 @@ package cc.slokker.itv.ui.tablet
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LongState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
@@ -10,7 +11,9 @@ import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.mobile.MobilePlayback
+import cc.slokker.itv.ui.mobile.Picking
 import cc.slokker.itv.ui.mobile.PlayerSeek
+import cc.slokker.itv.ui.settings.Setting
 import cc.slokker.itv.ui.state.PlaybackState
 
 /**
@@ -46,6 +49,20 @@ internal interface Desktop {
     /** As teclas do canal em grande que só fazem sentido num computador (o volume, os saltos). */
     @Composable
     fun Keys(playback: MobilePlayback, seek: PlayerSeek, state: StageState)
+
+    /** O balão do programa por baixo do rato no guia ([spot]): o que é, e o que se pode fazer com ele. */
+    @Composable
+    fun GuideBalloon(vm: AppViewModel, hover: GuideHover, spot: GuideSpot, now: LongState, actions: GuideActions)
+
+    /** Uma fila que passa para o lado: a roda do rato, que só anda para cima e para baixo, também a leva. */
+    fun across(state: ScrollableState): Modifier
+
+    /** Se [setting] quer dizer alguma coisa num computador. */
+    fun shows(setting: Setting): Boolean
+
+    /** As linhas a mais das Definições → Aspeto. */
+    @Composable
+    fun AppearanceRows(pick: (Picking) -> Unit)
 
     /** A barra de deslizar, à direita de uma lista comprida. */
     @Composable

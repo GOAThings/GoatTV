@@ -400,19 +400,20 @@ private fun StageTile(
             )
         }
         if (framed && state.controls) {
+            // Em baixo: em cima estão os botões do leitor. (Num computador é ao contrário.)
+            val above = LocalDesktop.current != null
             Row(
-                Modifier.align(Alignment.BottomStart).padding(10.dp).widthIn(max = 220.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 10.dp, vertical = 6.dp),
+                Modifier.align(if (above) Alignment.TopStart else Alignment.BottomStart).padding(10.dp).widthIn(max = 220.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 10.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (audible) Icon(TabletIcons.Sound, null, tint = Color.White, modifier = Modifier.size(14.dp))
                 PadText(name, 13f, weight = FontWeight.SemiBold, color = Color.White)
             }
-            // Em baixo: em cima estão os botões do leitor.
             if (closable) {
                 val close = LocalStrings.current.closeThisChannel
                 Box(
-                    Modifier.align(Alignment.BottomEnd).size(46.dp).clip(CircleShape).clickable(onClick = onClose).semantics { contentDescription = close },
+                    Modifier.align(if (above) Alignment.TopEnd else Alignment.BottomEnd).size(46.dp).clip(CircleShape).clickable(onClick = onClose).semantics { contentDescription = close },
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(Modifier.size(30.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {

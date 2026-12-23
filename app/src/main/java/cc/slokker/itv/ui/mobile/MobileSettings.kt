@@ -74,6 +74,7 @@ import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.i18n.Strings
 import cc.slokker.itv.ui.i18n.maskEmail
+import cc.slokker.itv.ui.tablet.LocalDesktop
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 import kotlinx.coroutines.CoroutineScope
@@ -421,7 +422,8 @@ internal fun MenuGuide(vm: AppViewModel, pick: (Picking) -> Unit, confirmReset: 
 internal fun MenuAppearance(vm: AppViewModel, pick: (Picking) -> Unit) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val format by vm.streamFormat.collectAsStateWithLifecycle()
-    CatalogSections(PhonePage.APPEARANCE, vm, SettingValues(prefs, format), pick) { false }
+    val desktop = LocalDesktop.current
+    CatalogSections(PhonePage.APPEARANCE, vm, SettingValues(prefs, format), pick, after = { if (it == PhoneSection.MAIN) desktop?.AppearanceRows(pick) }) { false }
 }
 
 /** O diário do player neste aparelho (o mesmo que vai no relatório), da linha mais recente para a mais antiga. */
@@ -618,7 +620,10 @@ private fun CatalogSections(
     custom: @Composable (Setting) -> Boolean,
 ) {
     val s = LocalStrings.current
-    SettingsCatalog.phone(page).forEach { (section, settings) ->
+    // Num computador há umas que não querem dizer nada.
+    val desktop = LocalDesktop.current
+    SettingsCatalog.phone(page).forEach { (section, all) ->
+        val settings = if (desktop == null) all else all.filter(desktop::shows)
         Section(section.title?.invoke(s)) {
             settings.forEach { setting ->
                 if (!custom(setting)) {

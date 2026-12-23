@@ -155,6 +155,7 @@ ui/tablet/TabletGuide.kt
 ui/tablet/TabletGuideBar.kt
 ui/tablet/TabletGuideGeometry.kt
 ui/tablet/TabletGuideGrid.kt
+ui/tablet/TabletGuideHover.kt
 ui/tablet/TabletGuidePen.kt
 ui/tablet/TabletGuideScroll.kt
 ui/tablet/TabletHome.kt

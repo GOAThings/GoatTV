@@ -59,6 +59,7 @@ import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.tablet.tabletColumn
 import cc.slokker.itv.ui.theme.ItvColors
+import cc.slokker.itv.ui.theme.ItvFont
 import cc.slokker.itv.ui.theme.LocalAccent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -102,7 +103,7 @@ internal fun Field(hint: String, value: String, modifier: Modifier = Modifier, s
         BasicTextField(
             value, onChange,
             singleLine = true,
-            textStyle = TextStyle(color = ItvColors.Text, fontSize = 16.sp),
+            textStyle = TextStyle(color = ItvColors.Text, fontSize = 16.sp, fontFamily = ItvFont),
             cursorBrush = SolidColor(Color.White),
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false),

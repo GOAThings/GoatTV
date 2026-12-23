@@ -3,7 +3,7 @@ package cc.slokker.itv.desktop
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.DpSize
@@ -62,25 +62,27 @@ internal class WindowMemory(context: Context) {
  * pequenos. Ctrl + e Ctrl − mudam-no (uma TV ligada ao computador vê-se de longe), e Ctrl 0 volta ao normal.
  */
 internal object MenuSize {
-    private const val NORMAL = 0.86f
-    private const val KEY = "menu_scale"
+    /** Os tamanhos que há, em percentagem do normal. */
+    val STEPS = listOf(75, 85, 100, 110, 125, 150, 175, 200)
+    private const val KEY = "menu_size"
     private var store: SharedPreferences? = null
 
-    var scale by mutableFloatStateOf(NORMAL)
+    var percent by mutableIntStateOf(100)
         private set
+
+    /** O que os dp dos tablets passam a valer. */
+    val scale: Float get() = percent * 0.0086f
 
     fun load(from: SharedPreferences) {
         store = from
-        scale = from.getFloat(KEY, NORMAL).coerceIn(0.6f, 2f)
+        percent = from.getInt(KEY, 100).takeIf { it in STEPS } ?: 100
     }
 
-    fun step(by: Int) = set((scale + by * 0.06f).coerceIn(0.62f, 1.94f))
+    fun step(by: Int) = set(STEPS[(STEPS.indexOf(percent) + by).coerceIn(STEPS.indices)])
 
-    fun reset() = set(NORMAL)
-
-    private fun set(next: Float) {
-        scale = next
-        store?.edit()?.putFloat(KEY, next)?.apply()
+    fun set(next: Int) {
+        percent = next
+        store?.edit()?.putInt(KEY, next)?.apply()
     }
 }
 

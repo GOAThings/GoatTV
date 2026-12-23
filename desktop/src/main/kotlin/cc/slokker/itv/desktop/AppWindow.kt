@@ -214,7 +214,7 @@ private fun onKey(event: KeyEvent, vm: AppViewModel, activity: MainActivity?, pa
             Keys.VK_K -> return true.also { parts.askSearch(activity, mode) }
             Keys.VK_PLUS, Keys.VK_EQUALS, Keys.VK_ADD -> return true.also { MenuSize.step(1) }
             Keys.VK_MINUS, Keys.VK_SUBTRACT -> return true.also { MenuSize.step(-1) }
-            Keys.VK_0, Keys.VK_NUMPAD0 -> return true.also { MenuSize.reset() }
+            Keys.VK_0, Keys.VK_NUMPAD0 -> return true.also { MenuSize.set(100) }
         }
     }
     if (activity.currentFocus.onCheckIsTextEditor()) return false

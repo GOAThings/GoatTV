@@ -125,7 +125,7 @@ private fun GuideBarText(
 
 /** O que se pode fazer ao programa: ver o que está a dar, lembrar o que vem, ver outra vez o que já deu, e gravar. */
 @Composable
-private fun GuideBarButtons(vm: AppViewModel, pick: GuidePick, now: LongState, height: Dp, onWatch: () -> Unit, onAgain: () -> Unit) {
+internal fun GuideBarButtons(vm: AppViewModel, pick: GuidePick, now: LongState, height: Dp, onWatch: () -> Unit, onAgain: () -> Unit) {
     val s = LocalStrings.current
     val (channel, entry) = pick
     val time = now.longValue
