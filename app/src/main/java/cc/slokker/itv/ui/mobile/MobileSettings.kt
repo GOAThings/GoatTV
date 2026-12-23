@@ -266,7 +266,8 @@ internal fun MenuRoot(vm: AppViewModel, state: MenuState, actions: MenuActions, 
             actions.pick(Picking(s.proMode, proOptions, prefs.proLineup) { v -> vm.setProLineup(v as String?) })
         }
         others.forEach { p -> Entry(p.name, p.type.kind.label, ItvIcons.Playlist, MenuSide.playlist(p.id), chevron = true) { actions.playlist(p) } }
-        Entry(s.addPlaylist, null, ItvIcons.Playlist, chevron = true, sideIcon = ItvIcons.Add) { actions.addPlaylist() }
+        // Nos tablets o ícone já é um "+".
+        Entry(if (side == null) s.addPlaylist else s.addPlaylist.trimStart('+', ' '), null, ItvIcons.Playlist, chevron = true, sideIcon = ItvIcons.Add) { actions.addPlaylist() }
     }
     Section(s.sectionWatching) {
         Entry(

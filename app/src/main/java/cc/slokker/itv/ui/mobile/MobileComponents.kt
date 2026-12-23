@@ -32,6 +32,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -103,17 +110,30 @@ internal fun Field(hint: String, value: String, modifier: Modifier = Modifier, s
     }
 }
 
+/** O teclado abre logo com a janela, assim que ela estiver mesmo à frente (antes disso o sistema não o mostra). */
+@Composable
+internal fun Modifier.focusOnOpen(): Modifier {
+    val focus = remember { FocusRequester() }
+    val ready = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(ready) { if (ready) runCatching { focus.requestFocus() } }
+    return focusRequester(focus)
+}
+
 /** Quatro dígitos com o teclado do telefone. [check] devolve true quando o PIN serve; [rejected] diz porque não serviu. */
 @Composable
 internal fun PinDialog(title: String, onClose: (() -> Unit)?, rejected: () -> String = { "" }, check: (String) -> Boolean) {
     val s = LocalStrings.current
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf<String?>(null) }
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
+    // Fica com os toques: sem isto passavam para o que está por trás (o vídeo, uma lista). E sobe com o teclado.
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)).pointerInput(Unit) { detectTapGestures { } }.imePadding(),
+        contentAlignment = Alignment.Center,
+    ) {
         Column(Modifier.tabletColumn(420.dp).padding(24.dp).clip(PhoneShapes.Card).background(PhoneColors.Sheet).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, color = ItvColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             // (A dica da TV fala das teclas do comando.)
-            Field("PIN", pin, secret = true, keyboard = KeyboardType.NumberPassword) { v ->
+            Field("PIN", pin, Modifier.focusOnOpen(), secret = true, keyboard = KeyboardType.NumberPassword) { v ->
                 pin = v.filter(Char::isDigit).take(4)
                 wrong = null
                 if (pin.length == 4 && !check(pin)) {

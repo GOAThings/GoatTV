@@ -27,8 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -47,6 +45,7 @@ import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.ControlButton
 import cc.slokker.itv.ui.mobile.Field
+import cc.slokker.itv.ui.mobile.focusOnOpen
 import cc.slokker.itv.ui.mobile.ListTestRows
 import cc.slokker.itv.ui.mobile.LocalBarSpace
 import cc.slokker.itv.ui.mobile.MenuRow
@@ -129,7 +128,8 @@ internal fun SettingsPin(title: String, onClose: () -> Unit, rejected: () -> Str
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf<String?>(null) }
     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Field(s.pinHint, pin, Modifier.focusOnOpen(), secret = true, keyboard = KeyboardType.NumberPassword) { typed ->
+        // (A dica da TV fala das teclas do comando.)
+        Field("PIN", pin, Modifier.focusOnOpen(), secret = true, keyboard = KeyboardType.NumberPassword) { typed ->
             pin = typed.filter(Char::isDigit).take(4)
             wrong = null
             if (pin.length == 4 && !check(pin)) {
@@ -145,7 +145,7 @@ internal fun SettingsPin(title: String, onClose: () -> Unit, rejected: () -> Str
 @Composable
 internal fun SettingsPlaylistForm(vm: AppViewModel, editing: Playlist?, onClose: () -> Unit) {
     val s = LocalStrings.current
-    SettingsDialog(if (editing != null) s.edit else s.addPlaylist, onClose, typing = true) {
+    SettingsDialog(if (editing != null) s.edit else s.addPlaylist.trimStart('+', ' '), onClose, typing = true) {
         Column(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -162,13 +162,4 @@ internal fun SettingsListTest(vm: AppViewModel, playlist: Playlist, onClose: () 
         vm.listProbe.start(playlist, vm.content.value?.takeIf { it.playlist.id == playlist.id }?.guideUrl)
     }
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) { ListTestRows(vm) }
-}
-
-/** O teclado abre logo com a janela, assim que ela estiver mesmo à frente (antes disso o sistema não o mostra). */
-@Composable
-private fun Modifier.focusOnOpen(): Modifier {
-    val focus = remember { FocusRequester() }
-    val ready = LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(ready) { if (ready) runCatching { focus.requestFocus() } }
-    return focusRequester(focus)
 }
