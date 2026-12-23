@@ -22,7 +22,6 @@ struct RootView: View {
                     .frame(height: 900)
             case .activation:
                 ActivationView()
-                    .focusable()
                     .onExitCommand { model.leaveActivation() }
             case .loading(let name):
                 // O mesmo logo da abertura, no mesmo sítio, com o que se está a carregar por baixo.

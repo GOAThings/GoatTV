@@ -126,14 +126,8 @@ struct Strings {
     }
 
     // Ativação
-    var activateTitle: String { t("Connect this Apple TV to your GOAT account", "Liga esta Apple TV à tua conta GOAT") }
-    func activateStep1(_ url: String) -> String { t("On your phone or computer, open %@", "No telemóvel ou no computador, abre %@", "\(url)") }
-    var activateStep2: String { t("Sign in and enter this code:", "Entra na conta e escreve este código:") }
-    var activateScan: String { t("Or scan with your phone", "Ou lê com o telemóvel") }
-    var activateWaiting: String { t("Waiting for approval…", "À espera de aprovação…") }
     var activateOffline: String { t("No internet connection. Trying again…", "Sem ligação à internet. A tentar de novo…") }
     func activateServerError(_ code: Int) -> String { t("The server answered %@. Trying again…", "O servidor respondeu %@. A tentar de novo…", "\(code)") }
-    var activatePlaylistsHint: String { t("Your playlists, favourites and settings are the same on every TV.", "As listas, favoritos e definições são os mesmos em todas as TVs.") }
 
     // Carregar e erros
     func loading(_ name: String) -> String { t("Loading %@…", "A carregar %@…", "\(name)") }
