@@ -424,7 +424,7 @@ internal fun MenuAppearance(vm: AppViewModel, pick: (Picking) -> Unit) {
 
 /** O diário do player neste aparelho (o mesmo que vai no relatório), da linha mais recente para a mais antiga. */
 @Composable
-internal fun MenuHistory() {
+private fun MenuHistory() {
     val s = LocalStrings.current
     val lines = remember { Journal.entries() }
     Section(null) {
@@ -435,7 +435,7 @@ internal fun MenuHistory() {
 
 /** Controlo parental (já com o PIN dado): o PIN, os grupos e os canais que o pedem. */
 @Composable
-internal fun MenuParental(vm: AppViewModel, confirmOff: MutableState<Boolean>, onNewPin: () -> Unit) {
+private fun MenuParental(vm: AppViewModel, confirmOff: MutableState<Boolean>, onNewPin: () -> Unit) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     Section(null) {
         PinRows(vm, confirmOff, onNewPin)

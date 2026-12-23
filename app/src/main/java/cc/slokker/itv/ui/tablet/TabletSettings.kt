@@ -94,13 +94,14 @@ internal fun TabletSettings(vm: AppViewModel, bottomSpace: Dp) {
     CompositionLocalProvider(LocalBarSpace provides room) {
         BoxWithConstraints(Modifier.fillMaxSize().recalculateWindowInsets().background(ItvColors.Background).imePadding()) {
             val beside = maxWidth >= TWO_COLUMNS
+            val side = (maxWidth * 0.38f).coerceIn(300.dp, 370.dp)
             val back = stack.back(beside)
             val left = rememberScrollState()
             BackHandler(back != null) { back?.let { chosen = it } }
             Row(Modifier.fillMaxSize()) {
                 if (beside || !stack.chosen) {
                     Column(
-                        (if (beside) Modifier.width((maxWidth * 0.38f).coerceIn(300.dp, 370.dp)) else Modifier.weight(1f)).fillMaxHeight()
+                        (if (beside) Modifier.width(side) else Modifier.weight(1f)).fillMaxHeight()
                             .statusBarsPadding().verticalScroll(left).padding(bottom = room),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {

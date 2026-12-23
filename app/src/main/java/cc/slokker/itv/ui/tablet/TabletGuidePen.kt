@@ -187,10 +187,7 @@ internal class GuidePen(
         cells.text(index) ?: measure(cells.entries[index], g, width).also { cells.keep(index, it) }
 
     private fun measure(entry: EpgEntry, g: GuideGeometry, width: Float) = GuideCellText(
-        measurer.measure(
-            entry.title, titleStyle, overflow = TextOverflow.Ellipsis, maxLines = 1,
-            constraints = Constraints(maxWidth = (width - 2 * g.padding(width)).toInt().coerceAtLeast(1)),
-        ),
+        measurer.measure(entry.title, titleStyle, overflow = TextOverflow.Ellipsis, maxLines = 1, constraints = Constraints(maxWidth = g.textWidth(width))),
         measurer.measure(formatTime(entry.startMs), timeStyle, maxLines = 1),
     )
 

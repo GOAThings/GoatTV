@@ -69,6 +69,9 @@ internal class GuideGeometry(val start: Long, val end: Long, private val dp: Flo
     /** A margem da escrita, para os dois lados. */
     fun padding(width: Float): Float = (if (width > SMALL * dp) PADDING else SMALL_PADDING) * dp
 
+    /** Até onde vai a escrita. Um programa mal datado pode ter anos: mais do que isto, o Compose nem mede. */
+    fun textWidth(width: Float): Int = (width - 2 * padding(width)).toInt().coerceIn(1, MAX_TEXT)
+
     /**
      * Quanto anda a escrita de um programa que começa em [left] (a contar da coluna dos canais): quando o princípio já saiu
      * do ecrã, encosta-se à coluna, até ficar só o fim do programa.
@@ -127,6 +130,7 @@ internal class GuideGeometry(val start: Long, val end: Long, private val dp: Flo
         /** Entre a coluna dos canais e a meia hora encostada a ela. */
         private const val EDGE = 2f
         private const val MIN_TEXT = 34f
+        private const val MAX_TEXT = 16_000
         private const val SMALL = 60f
         private const val PADDING = 13f
         private const val SMALL_PADDING = 7f

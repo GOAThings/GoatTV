@@ -111,6 +111,15 @@ class TabletGuideGeometryTest {
     }
 
     @Test
+    fun `the text of a programme keeps to its margins, however long the guide says it is`() {
+        // Meia hora: 151 de largura, com 13 de margem de cada lado.
+        assertEquals(125, g.textWidth(g.width(at(7.0), at(7.5))))
+        assertEquals(1, g.textWidth(4f))
+        // Um fim mal escrito, daqui a oitenta anos: o Compose não mede larguras destas.
+        assertEquals(16_000, g.textWidth(g.width(at(7.0), at(7.0) + 80 * 365 * day)))
+    }
+
+    @Test
     fun `the text of a long programme follows what is in view of it`() {
         // Ainda inteiro no ecrã: a escrita fica no sítio.
         assertEquals(0f, g.textShift(left = 40f, width = 463f), 0f)
