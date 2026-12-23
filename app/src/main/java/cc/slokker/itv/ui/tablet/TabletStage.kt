@@ -1,0 +1,409 @@
+StageOverlaypackage cc.slokker.itv.ui.tablet
+
+import android.os.SystemClock
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.Player
+import androidx.media3.common.text.CueGroup
+import androidx.tv.material3.Icon
+import cc.slokker.itv.data.Channel
+import cc.slokker.itv.data.Prefs
+import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.glass.ItvIcons
+import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.mobile.MobilePlayback
+import cc.slokker.itv.ui.mobile.PlayerOption
+import cc.slokker.itv.ui.mobile.PlayerSeek
+import cc.slokker.itv.ui.mobile.rememberPlayerSeek
+import cc.slokker.itv.ui.player.RadioView
+import cc.slokker.itv.ui.player.VideoView
+import cc.slokker.itv.ui.player.engine.ChannelPlayback
+import cc.slokker.itv.ui.player.engine.aspectOrNull
+import cc.slokker.itv.ui.player.extraStatus
+import cc.slokker.itv.ui.player.rememberSecondPlayback
+import cc.slokker.itv.ui.state.PlaybackState
+import cc.slokker.itv.ui.theme.ItvColors
+import cc.slokker.itv.ui.theme.LocalAccent
+import kotlinx.coroutines.delay
+import kotlin.math.abs
+
+/** Onde está o vídeo: com a lista ao lado, no ecrã todo, no canto das outras páginas, ou na janela pequena do sistema. */
+internal enum class StagePlace { Page, Full, Mini, Pip }
+
+/** O leitor de um canal extra e a imagem dele. São três, sempre os mesmos ([engine]: PlaybackState.SecondView.engine). */
+@Stable
+internal class ExtraPlayer(val engine: Int) {
+    var view by mutableStateOf<VideoView?>(null)
+    var core by mutableStateOf<ChannelPlayback?>(null)
+}
+
+/** Os leitores dos canais extra: cada canal fica com o seu enquanto está aberto, e fechar um não faz os outros recomeçar. */
+@Composable
+internal fun rememberExtraPlayers(vm: AppViewModel, extras: List<PlaybackState.SecondView>, prefs: Prefs, streamFormat: String?): List<ExtraPlayer> =
+    (0 until PlaybackState.MAX_EXTRAS).map { engine ->
+        val extra = remember { ExtraPlayer(engine) }
+        val slot = extras.indexOfFirst { it.engine == engine }
+        val core = rememberSecondPlayback(vm, slot, extras.getOrNull(slot), prefs, streamFormat) { extra.view?.setAspectRatio(it) }
+        SideEffect { extra.core = core }
+        val player = core?.player
+        val view = extra.view
+        LaunchedEffect(player, view) {
+            if (player == null || view == null) return@LaunchedEffect
+            view.attach(player)
+            player.videoSize.aspectOrNull()?.let(view::setAspectRatio)
+        }
+        LaunchedEffect(view, prefs.subtitleSize, prefs.subtitleStyle, prefs.subtitlePosition) {
+            view?.setSubtitleLook(prefs.subtitleSize, prefs.subtitleStyle, prefs.subtitlePosition)
+        }
+        // As legendas escolhidas neste canal desenham-se por cima da imagem dele, como no principal.
+        DisposableEffect(player) {
+            val listener = object : Player.Listener {
+                override fun onCues(cueGroup: CueGroup) {
+                    extra.view?.showCues(cueGroup.cues)
+                }
+            }
+            player?.addListener(listener)
+            onDispose { player?.removeListener(listener) }
+        }
+        extra
+    }
+
+/** O que os botões do vídeo mudam fora dele (ver TabletMain). Um canal diz-se pelo leitor dele; null = o principal. */
+@Stable
+internal class StageActions(
+    val onMenu: () -> Unit,
+    val onMinimize: () -> Unit,
+    /** Entra no ecrã inteiro ou sai dele. */
+    val onExpand: () -> Unit,
+    /** Todos os canais iguais, ou o que se ouve em grande. */
+    val onBig: () -> Unit,
+    /** Escolher um canal: para juntar (null) ou para o lugar de um extra. */
+    val onPick: (engine: Int?) -> Unit,
+    val onPip: (() -> Unit)?,
+    val onGuide: () -> Unit,
+    val onOption: (PlayerOption) -> Unit,
+    /** Passa o som para um canal. */
+    val onHear: (engine: Int?) -> Unit,
+    val onCloseTile: (engine: Int?) -> Unit,
+    val onZap: (delta: Int) -> Unit,
+    /** Do mini-leitor: o canal em grande, fechar tudo, e onde o centro dele foi parar ao largá-lo (em píxeis da janela). */
+    val onOpen: () -> Unit,
+    val onStop: () -> Unit,
+    val onDropped: (Offset) -> Unit,
+)
+
+/** O estado do vídeo que não interessa a mais ninguém: os botões à vista e o mini-leitor a ser arrastado. */
+@Stable
+internal class StageState {
+    /** Os botões por cima do vídeo; escondem-se ao fim de uns segundos sem mexer. */
+    var controls by mutableStateOf(true)
+    var touched by mutableIntStateOf(0)
+        private set
+
+    fun touch() {
+        touched++
+    }
+
+    fun show() {
+        controls = true
+        touched++
+    }
+
+    fun toggle() {
+        controls = !controls
+        touched++
+    }
+
+    val motion = StageMotion()
+
+    /** Quanto o dedo já levou o mini-leitor. Ao largá-lo desfaz-se à medida que ele chega ao canto. */
+    var drag by mutableStateOf(Offset.Zero)
+    var held by mutableStateOf(false)
+    var drops by mutableIntStateOf(0)
+        private set
+    val shift: Offset get() = if (held) drag else drag * (1f - motion.progress)
+
+    /** Larga-se o mini-leitor: vai dali para o canto (o mesmo, ou outro que o [StageActions.onDropped] diga). */
+    fun drop() {
+        motion.restart()
+        held = false
+        drops++
+    }
+}
+
+/**
+ * O vídeo dos tablets, por cima das páginas: grande com a lista ao lado, no ecrã todo ou no canto, com um a quatro canais. É
+ * sempre a mesma vista que muda de sítio e de tamanho, por isso o canal não pára nem pisca ao mudar de página. A
+ * superfície do vídeo fica por trás da janela e vê-se por um buraco: tudo o que o corta (os cantos) corta o buraco.
+ * [rect]: onde fica na janela, em dp ([frame]). [heard]: o canal extra que se ouve; null = o principal ([channel]).
+ */
+@Composable
+internal fun TabletStage(
+    vm: AppViewModel, channel: Channel, playback: MobilePlayback, extras: List<PlaybackState.SecondView>, players: List<ExtraPlayer>,
+    heard: Int?, big: Boolean, place: StagePlace, rect: Rect, frame: TabletFrame, rtl: Boolean, aspect: String, state: StageState, actions: StageActions,
+) {
+    val density = LocalDensity.current
+    val target = remember(rect, density) { rect.toPx(density) }
+    val mini = place == StagePlace.Mini
+    val corner = if (mini) with(density) { MINI_CORNER.toPx() } else 0f
+    val multi = extras.isNotEmpty()
+    // Com vários canais, as imagens não encostam às pontas (nem aos cantos redondos do ecrã).
+    val framed = multi && (place == StagePlace.Page || place == StagePlace.Full)
+    val engines = remember(extras) { listOf<Int?>(null) + extras.map { it.engine } }
+    val boxes = remember(target, engines, big, heard, framed, place, rtl, density) {
+        val margin = with(density) { (if (!framed) 0.dp else if (place == StagePlace.Full) 12.dp else 8.dp).toPx() }
+        val gap = with(density) { (if (framed) 6.dp else 2.dp).toPx() }
+        val inner = target.deflate(margin)
+        val tiles = tileFrames(engines.size, inner.size, engines.indexOf(heard).takeIf { big && multi && it >= 0 }, gap)
+        mapOf(STAGE to target) + engines.zip(tiles) { engine, r ->
+            (engine ?: MAIN) to Rect(Offset(inner.left + if (rtl) inner.width - r.right else r.left, inner.top + r.top), r.size)
+        }
+    }
+    // Só anda devagar quando é o vídeo que muda de sítio: se foi a janela que mudou (rodar, outra app ao lado), fica logo lá.
+    val window = remember { arrayOf<TabletFrame?>(null) }
+    SideEffect {
+        state.motion.aim(boxes, corner, animated = window[0] == frame)
+        window[0] = frame
+    }
+    LaunchedEffect(boxes, corner, state.drops) { state.motion.run() }
+
+    val seek = rememberPlayerSeek(vm, channel, playback)
+    HideControls(state, seek, channel.key)
+    // Ao mudar de sítio, os botões mostram-se um bocadinho.
+    LaunchedEffect(place) { state.show() }
+    val buttons by rememberUpdatedState(place == StagePlace.Page || place == StagePlace.Full)
+    Box(Modifier.fillMaxSize().graphicsLayer { state.shift.let { translationX = it.x; translationY = it.y } }) {
+        if (mini) MiniShadow(state.motion)
+        Box(
+            Modifier.fillMaxSize()
+                .graphicsLayer {
+                    clip = true
+                    shape = StageShape(state.motion.now(STAGE), state.motion.corner)
+                }
+                .background(Color.Black)
+                // Deslizar na vertical muda de canal (o que se ouve); tocar fora das imagens mostra os botões.
+                .pointerInput(Unit) { detectTapGestures { if (buttons) state.toggle() } }
+                .pointerInput(actions) {
+                    var drag = 0f
+                    detectVerticalDragGestures(
+                        onDragStart = { drag = 0f },
+                        onDragEnd = { if (buttons && abs(drag) > ZAP_DRAG.toPx()) actions.onZap(if (drag < 0) 1 else -1) },
+                    ) { _, amount -> drag += amount }
+                },
+        ) {
+            engines.forEach { engine ->
+                key(engine ?: MAIN) {
+                    val extra = engine?.let { e -> extras.firstOrNull { it.engine == e } }
+                    val core = if (engine == null) playback.core else players[engine].core
+                    StageTile(
+                        engine ?: MAIN, boxes.getValue(engine ?: MAIN), state,
+                        name = extra?.channel?.name ?: channel.name, status = if (multi) extraStatus(core, LocalStrings.current) else null,
+                        audible = heard == engine, framed = framed, tappable = buttons,
+                        closable = engine != null || heirOf(vm, extras) != null,
+                        picture = { PictureFit(core?.player?.videoSize?.aspectOrNull() ?: (16f / 9), if (engine == null) aspect else Prefs.Aspect.FIT) },
+                        onTap = { again ->
+                            when {
+                                multi && heard != engine -> {
+                                    actions.onHear(engine)
+                                    state.show()
+                                }
+                                // Dois toques seguidos: o ecrã inteiro (o primeiro já mostrou ou escondeu os botões).
+                                again -> actions.onExpand()
+                                else -> state.toggle()
+                            }
+                        },
+                        onClose = {
+                            actions.onCloseTile(engine)
+                            state.touch()
+                        },
+                    ) {
+                        if (engine == null) MainPicture(channel, playback, compact = multi || place != StagePlace.Full) else ExtraPicture(players[engine])
+                    }
+                }
+            }
+            // Os botões só aparecem com o vídeo quase no sítio.
+            Box(Modifier.moving(STAGE, target, state.motion) { PictureFit(16f / 9, Prefs.Aspect.FIT) }.graphicsLayer { alpha = ((state.motion.progress - 0.5f) * 2).coerceIn(0f, 1f) }) {
+                when (place) {
+                    StagePlace.Page, StagePlace.Full -> if (state.controls || !multi) StageOverlay(vm, channel, playback, seek, extras, heard, big, place == StagePlace.Full, state, actions)
+                    StagePlace.Mini -> MiniOverlay(vm, channel, playback, extras.firstOrNull { it.engine == heard }?.channel, heard?.let { players[it].core }, target, state, actions)
+                    StagePlace.Pip -> Unit
+                }
+            }
+        }
+        if (mini) MiniEdge(state.motion)
+    }
+}
+
+/** Esconde os botões ao fim de uns segundos sem mexer (à parte, para um toque não redesenhar o vídeo todo). */
+@Composable
+private fun HideControls(state: StageState, seek: PlayerSeek, channel: String) {
+    LaunchedEffect(state.controls, state.touched, channel, seek.scrub) {
+        if (!state.controls || seek.scrub != null) return@LaunchedEffect
+        delay(CONTROLS_MS)
+        state.controls = false
+    }
+}
+
+/** O extra que pode passar a principal: o primeiro da lista aberta (o principal só se fecha se houver um). */
+internal fun heirOf(vm: AppViewModel, extras: List<PlaybackState.SecondView>): PlaybackState.SecondView? {
+    val open = vm.content.value?.playlist?.id
+    return extras.firstOrNull { it.content.playlist.id == open }
+}
+
+/** A imagem do canal principal (a última do anterior, até a dele chegar), ou o ecrã da rádio. */
+@Composable
+private fun MainPicture(channel: Channel, playback: MobilePlayback, compact: Boolean) {
+    AndroidView(
+        factory = { VideoView(it).also { v -> playback.view = v } },
+        update = {
+            playback.view = it
+            // O ecrã não se apaga enquanto o canal dá (ou carrega). Uma rádio deixa-o apagar (o som continua).
+            it.keepScreenOn = (playback.playing || playback.buffering) && !playback.radio
+        },
+        modifier = Modifier.fillMaxSize(),
+    )
+    playback.freeze?.let { Image(it, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+    if (playback.radio && playback.failure == null) RadioView(channel, playback.programme, playing = playback.playing, compact = compact)
+}
+
+@Composable
+private fun ExtraPicture(extra: ExtraPlayer) {
+    AndroidView(
+        factory = { VideoView(it).also { v -> extra.view = v } },
+        onRelease = { if (extra.view === it) extra.view = null },
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+
+/**
+ * Um dos canais: a imagem no sítio dela ([target]) e, com vários ([framed]), a moldura no que se ouve e, com os botões à
+ * vista, o nome e o X. [status]: o que se passa se não está a dar. [onTap] diz se é o segundo toque seguido.
+ */
+@Composable
+private fun StageTile(
+    id: Int, target: Rect, state: StageState, name: String, status: String?, audible: Boolean, framed: Boolean, tappable: Boolean, closable: Boolean,
+    picture: () -> PictureFit, onTap: (again: Boolean) -> Unit, onClose: () -> Unit, content: @Composable BoxScope.() -> Unit,
+) {
+    val tap by rememberUpdatedState(onTap)
+    val shape = RoundedCornerShape(TILE_CORNER)
+    val accent = LocalAccent.current
+    Box(
+        Modifier.moving(id, target, state.motion, picture)
+            .then(if (framed && audible) Modifier.border(3.dp, accent.brush, shape) else Modifier)
+            .then(if (framed) Modifier.blackCorners() else Modifier)
+            .then(
+                if (!tappable) Modifier else Modifier.pointerInput(Unit) {
+                    var last = 0L
+                    detectTapGestures {
+                        val now = SystemClock.uptimeMillis()
+                        tap(now - last < DOUBLE_TAP_MS)
+                        last = now
+                    }
+                },
+            ),
+    ) {
+        content()
+        if (status != null) {
+            PadText(
+                status, 13f, Modifier.align(Alignment.Center).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 12.dp, vertical = 6.dp),
+                color = ItvColors.TextDim,
+            )
+        }
+        if (framed && state.controls) {
+            Row(
+                Modifier.align(Alignment.BottomStart).padding(10.dp).widthIn(max = 220.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (audible) Icon(TabletIcons.Sound, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                PadText(name, 13f, weight = FontWeight.SemiBold, color = Color.White)
+            }
+            // Em baixo: em cima estão os botões do leitor.
+            if (closable) {
+                val close = LocalStrings.current.closeThisChannel
+                Box(
+                    Modifier.align(Alignment.BottomEnd).size(46.dp).clip(CircleShape).clickable(onClick = onClose).semantics { contentDescription = close },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.size(30.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
+                        Icon(ItvIcons.Close, null, tint = Color.White, modifier = Modifier.size(17.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Tapa de preto os cantos da imagem, por cima dela (ver SplitCornerMask, na TV): à volta dos canais é tudo preto. */
+private fun Modifier.blackCorners(): Modifier = drawWithCache {
+    val round = CornerRadius(TILE_CORNER.toPx())
+    val outside = Path().apply {
+        fillType = PathFillType.EvenOdd
+        addRect(Rect(Offset.Zero, size))
+        addRoundRect(RoundRect(Rect(Offset.Zero, size), round))
+    }
+    onDrawWithContent {
+        drawContent()
+        drawPath(outside, Color.Black)
+    }
+}
+
+private val TILE_CORNER = 12.dp
+internal val MINI_CORNER = 14.dp
+
+/** Quanto se desliza para mudar de canal, e o tempo entre dois toques seguidos. */
+private val ZAP_DRAG = 44.dp
+private const val DOUBLE_TAP_MS = 300L
+
+/** As caixas do [StageMotion]: o palco e o canal principal (os extra usam o número do leitor). */
+internal const val STAGE = -2
+private const val MAIN = -1
+
+/** Quanto tempo os botões ficam por cima do vídeo sem mexer. */
+private const val CONTROLS_MS = 4_000L

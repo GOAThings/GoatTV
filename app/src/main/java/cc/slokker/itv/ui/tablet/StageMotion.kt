@@ -1,0 +1,136 @@
+package cc.slokker.itv.ui.tablet
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.util.lerp
+import cc.slokker.itv.data.Prefs
+import kotlin.math.roundToInt
+
+/**
+ * As caixas do vídeo (o palco inteiro e cada canal, cada uma com o seu número) a mudar de sítio e de tamanho, todas ao
+ * mesmo passo. Medem-se logo no sítio novo e é a camada de cada uma que anda do antigo até lá: a superfície do vídeo só
+ * muda de tamanho uma vez, e o canal não pára nem pisca (a mesma ideia do guia da TV, ver stageFit). Em píxeis da janela.
+ */
+@Stable
+internal class StageMotion {
+    private class Leg(val from: Rect, val to: Rect)
+
+    private var legs by mutableStateOf(emptyMap<Int, Leg>())
+    private var cornerFrom by mutableFloatStateOf(0f)
+    private var cornerTo by mutableFloatStateOf(0f)
+
+    /** Os frames a esperar antes de andar: a página nova, a montar-se, prendia o princípio. */
+    private var settle = SETTLE_FRAMES
+
+    /** Quanto já andaram (1 = chegaram). */
+    var progress by mutableFloatStateOf(1f)
+        private set
+
+    /** Onde a caixa [id] se vê agora. */
+    fun now(id: Int): Rect = legs[id]?.let { if (progress >= 1f) it.to else lerp(it.from, it.to, progress) } ?: Rect.Zero
+
+    /** O arredondado dos cantos do palco agora. */
+    val corner: Float get() = lerp(cornerFrom, cornerTo, progress)
+
+    /**
+     * Os sítios novos. Sem [animated] (a janela mudou de tamanho) ficam logo lá, e uma caixa nova também. Chama-se ao
+     * aplicar a composição, antes de se medir: assim nem um frame se vê fora do sítio.
+     */
+    fun aim(targets: Map<Int, Rect>, corner: Float, animated: Boolean) {
+        if (corner == cornerTo && targets.size == legs.size && targets.all { (id, to) -> legs[id]?.to == to }) return
+        val moves = animated && legs.isNotEmpty()
+        val next = targets.mapValues { (id, to) -> Leg(if (moves && id in legs) now(id) else to, to) }
+        cornerFrom = if (moves) this.corner else corner
+        cornerTo = corner
+        legs = next
+        progress = if (moves) 0f else 1f
+    }
+
+    /** Voltam a chegar ao mesmo sítio, e já (o mini-leitor largado longe do canto). */
+    fun restart() {
+        legs = legs.mapValues { Leg(it.value.to, it.value.to) }
+        cornerFrom = cornerTo
+        progress = 0f
+        settle = 0
+    }
+
+    /** Anda até aos sítios novos. */
+    suspend fun run() {
+        val wait = settle
+        settle = SETTLE_FRAMES
+        if (progress >= 1f) return
+        repeat(wait) { withFrameNanos { } }
+        animate(progress, 1f, animationSpec = tween(MOVE_MS, easing = FastOutSlowInEasing)) { value, _ -> progress = value }
+    }
+
+    private companion object {
+        const val MOVE_MS = 360
+        const val SETTLE_FRAMES = 2
+    }
+}
+
+/**
+ * Quanto a imagem cresce ou encolhe entre duas caixas: conta a imagem que se vê lá dentro, com a forma dela ([shape],
+ * largura/altura) e o modo da proporção ([mode], Prefs.Aspect), e não a caixa. O ecrã inteiro raramente tem a forma da
+ * imagem: pela caixa, ela dava um salto ao começar.
+ */
+internal class PictureFit(private val shape: Float, private val mode: String) {
+    fun scale(from: Rect, to: Rect): Offset {
+        if (to.width <= 0f || to.height <= 0f) return Offset(1f, 1f)
+        if (mode == Prefs.Aspect.FILL) return Offset(from.width / to.width, from.height / to.height)
+        val s = width(from) / width(to)
+        return Offset(s, s)
+    }
+
+    private fun width(box: Rect) = if (mode == Prefs.Aspect.ZOOM) maxOf(box.width, box.height * shape) else minOf(box.width, box.height * shape)
+}
+
+/** Põe a caixa [id] em [target], a ver-se onde o [motion] diz. */
+internal fun Modifier.moving(id: Int, target: Rect, motion: StageMotion, picture: () -> PictureFit): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(Constraints.fixed(target.width.roundToInt().coerceAtLeast(0), target.height.roundToInt().coerceAtLeast(0)))
+    layout(constraints.maxWidth, constraints.maxHeight) {
+        placeable.placeWithLayer(target.left.roundToInt(), target.top.roundToInt()) {
+            val now = motion.now(id)
+            if (now == target || now.isEmpty) return@placeWithLayer
+            val scale = picture().scale(now, target)
+            transformOrigin = TransformOrigin.Center
+            scaleX = scale.x
+            scaleY = scale.y
+            translationX = now.center.x - target.center.x
+            translationY = now.center.y - target.center.y
+        }
+    }
+}
+
+/** A forma do palco: a caixa onde se vê agora, com os cantos dela. O vídeo está por trás da janela e vê-se por este buraco. */
+internal class StageShape(private val rect: Rect, private val corner: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        if (corner <= 0f) Outline.Rectangle(rect) else Outline.Rounded(RoundRect(rect, CornerRadius(corner)))
+}
+
+/** De dp para píxeis certos: uma superfície a meio de um píxel tremia ao mudar de sítio. */
+internal fun Rect.toPx(screen: Density): Rect {
+    fun px(dp: Float) = (dp * screen.density).roundToInt().toFloat()
+    return Rect(px(left), px(top), px(right), px(bottom))
+}
