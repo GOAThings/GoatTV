@@ -18,6 +18,7 @@ local.properties
 keystore.properties
 .kotlin
 /app/build
+/desktop/build
 /.idea/vcs.xml
 /screenshots
 

@@ -6,6 +6,8 @@ coreKtx = "1.19.1"
 activityCompose = "1.13.0"
 lifecycle = "2.11.0"
 composeBom = "2026.09.00"
+# O Compose da app do Windows (o do Android é o composeBom).
+composeMultiplatform = "1.13.0"
 tvMaterial = "1.1.0"
 media3 = "1.11.1"
 # Extensão FFmpeg do Media3 já compilada (GPL-3); a versão acompanha a do Media3.
@@ -54,9 +56,12 @@ coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp"
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 tvprovider = { group = "androidx.tvprovider", name = "tvprovider", version.ref = "tvprovider" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+compose-desktop-windows = { group = "org.jetbrains.compose.desktop", name = "desktop-jvm-windows-x64", version.ref = "composeMultiplatform" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
