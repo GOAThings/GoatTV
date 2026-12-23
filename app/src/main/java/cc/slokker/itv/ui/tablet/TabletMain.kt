@@ -156,7 +156,11 @@ internal fun TabletMain(
             }
         }
     }
-    val zap: (Int) -> Unit = { delta -> if (heard != null) vm.zapExtra(extras.indexOf(heard), delta) else vm.zap(delta) }
+    // "Inverter ↑/↓" (Definições → Canais) vale para o dedo e para o teclado, como no iPad.
+    val zap: (Int) -> Unit = { delta ->
+        val step = if (prefs.reverseZap) -delta else delta
+        if (heard != null) vm.zapExtra(extras.indexOf(heard), step) else vm.zap(step)
+    }
     val setBig: () -> Unit = {
         big = !big
         store.edit().putBoolean(MULTI_BIG, big).apply()

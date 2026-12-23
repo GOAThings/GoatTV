@@ -168,15 +168,12 @@ class MainActivity : AppCompatActivity() {
             swallowedKeys += event.keyCode
             return true
         }
-        if (onKeyboard?.invoke(event, true) == true) return true
-        return super.dispatchKeyEvent(event) || onKeyboard?.invoke(event, false) == true
+        if (onKeyboard?.invoke(event) == true) return true
+        return super.dispatchKeyEvent(event)
     }
 
-    /**
-     * Um teclado ligado a um tablet com o canal em grande (ver TabletKeys); null no resto da app. Pergunta-se duas vezes:
-     * antes de o ecrã ver a tecla (true) e, se ninguém a quis, depois (false).
-     */
-    internal var onKeyboard: ((event: KeyEvent, first: Boolean) -> Boolean)? = null
+    /** Um teclado ligado a um tablet com o canal em grande (ver TabletKeys), antes de o ecrã ver a tecla; null no resto da app. */
+    internal var onKeyboard: ((KeyEvent) -> Boolean)? = null
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) swallowingTouch = vm.noteInput()

@@ -26,9 +26,9 @@ internal fun tabletKey(code: Int, ctrl: Boolean, full: Boolean): TabletKey? = wh
 }
 
 /**
- * Um teclado ligado ao tablet, enquanto o canal está em grande. A escrever num campo de texto as teclas são dele. O Ctrl
- * com as setas apanha-se antes de o ecrã o ver (andava de botão em botão); as outras só se ele não as quis, para o espaço
- * carregar no botão onde se está.
+ * Um teclado ligado ao tablet, enquanto o canal está em grande. A escrever num campo de texto as teclas são dele. As outras
+ * apanham-se antes de o ecrã as ver, como no iPad: à primeira tecla o Android põe o foco num botão qualquer, e o espaço
+ * carregava nele em vez de parar o canal (para carregar num botão há o Enter).
  */
 @Composable
 internal fun TabletKeys(full: Boolean, onKey: (TabletKey) -> Unit) {
@@ -36,10 +36,9 @@ internal fun TabletKeys(full: Boolean, onKey: (TabletKey) -> Unit) {
     val filled by rememberUpdatedState(full)
     val act by rememberUpdatedState(onKey)
     DisposableEffect(activity) {
-        activity.onKeyboard = keyboard@{ event, first ->
+        activity.onKeyboard = keyboard@{ event ->
             if (event.action != KeyEvent.ACTION_DOWN || activity.currentFocus?.onCheckIsTextEditor() == true) return@keyboard false
             if (!event.isCtrlPressed && !event.hasNoModifiers()) return@keyboard false
-            if (first != event.isCtrlPressed) return@keyboard false
             val key = tabletKey(event.keyCode, event.isCtrlPressed, filled) ?: return@keyboard false
             // Manter a tecla carregada não faz outra vez.
             if (event.repeatCount == 0) act(key)
