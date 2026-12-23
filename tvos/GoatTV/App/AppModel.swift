@@ -493,6 +493,9 @@ final class AppModel {
 
     /// Voltar no formulário da primeira lista: regressa às boas-vindas.
     func leaveNewPlaylist() {
+        // Guardar a lista também fecha o formulário, mas ela já se está a abrir: esquecê-la aqui punha as boas-vindas
+        // outra vez no arranque seguinte, sem as definições nem os favoritos mudados entretanto.
+        guard screen == .newPlaylist else { return }
         isLocal = false
         UserDefaults.standard.set(false, forKey: "local")
         screen = .welcome
@@ -1177,16 +1180,16 @@ final class AppModel {
 
     /// Um canal à espera do PIN: para o abrir, ou ([removeLock]) para lhe tirar o PIN. O ecrã mostra o teclado.
     struct ChannelPinRequest: Equatable {
+        let id = UUID()
         let channel: Channel
         let group: String?
         var removeLock = false
-        /// O canal era para um lugar extra (ver openExtra), e não para o principal.
-        var extra: Extra?
+        /// A lista do canal, se não for a aberta.
+        var playlistId: String?
+        /// O que fazer com o PIN certo, se não for abri-lo no principal: um canal extra, um programa que já deu, gravar.
+        var then: (@MainActor () -> Void)?
 
-        struct Extra: Equatable {
-            let playlistId: String
-            let slot: Int?
-        }
+        static func == (a: ChannelPinRequest, b: ChannelPinRequest) -> Bool { a.id == b.id }
     }
 
     var channelPin: ChannelPinRequest?
@@ -1225,21 +1228,23 @@ final class AppModel {
 
     /// O PIN para o pedido em [channelPin]: certo, abre o canal (desbloqueado até a app fechar) ou tira-lhe o PIN.
     func unlockChannel(_ pin: String, for asked: ChannelPinRequest? = nil) -> Bool {
-        guard let request = asked ?? channelPin, let id = request.extra?.playlistId ?? content?.playlist.id,
+        guard let request = asked ?? channelPin, let id = request.playlistId ?? content?.playlist.id,
               prefs.pinHash != nil, checkPin(pin) else { return false }
         channelPin = nil
         if request.removeLock {
             if isChannelLockedSetting(request.channel) { toggleChannelLock(request.channel) }
         } else {
             unlocked.insert(Library.channelUnlockKey(id, request.channel.key))
-            if let extra = request.extra {
-                if let c = content?.playlist.id == id ? content : secondViews[id]?.content {
-                    openExtra(c, request.channel, groupId: request.group ?? request.channel.categoryId, slot: extra.slot)
-                }
-            } else {
-                play(request.channel, from: request.group)
-            }
+            if let then = request.then { then() } else { play(request.channel, from: request.group) }
         }
+        return true
+    }
+
+    /// [channel] (da lista aberta, e que não é o que está a dar) tem PIN: pergunta-o, e com o certo faz [then].
+    /// true = há que esperar por ele.
+    private func asksPin(_ channel: Channel, _ then: @escaping @MainActor () -> Void) -> Bool {
+        guard current?.key != channel.key, library?.isChannelLocked(channel) == true else { return false }
+        channelPin = ChannelPinRequest(channel: channel, group: nil, then: then)
         return true
     }
 
@@ -1921,6 +1926,8 @@ final class AppModel {
 
     /// Vê [entry] em catch-up, desde o início (ou desde [positionMs]).
     func playCatchup(_ channel: Channel, _ entry: EpgEntry, positionMs: Int64 = 0) {
+        // Um canal com PIN: primeiro o PIN, como no direto.
+        if asksPin(channel, { [weak self] in self?.playCatchup(channel, entry, positionMs: positionMs) }) { return }
         // O catch-up do servidor usa a ligação: com uma gravação a decorrer, pergunta primeiro.
         if guardRecording(nil, { [weak self] in self?.playCatchup(channel, entry, positionMs: positionMs) }) { return }
         let cu = Catchup(channel: channel, title: entry.title, startMs: entry.startMs, endMs: entry.endMs, positionMs: max(0, positionMs))
@@ -2366,7 +2373,9 @@ final class AppModel {
         }
         // Um canal com PIN: primeiro o PIN, como no principal.
         if secondLibrary(c).isChannelLocked(channel) {
-            channelPin = ChannelPinRequest(channel: channel, group: groupId, extra: .init(playlistId: c.playlist.id, slot: slot))
+            channelPin = ChannelPinRequest(channel: channel, group: groupId, playlistId: c.playlist.id) { [weak self] in
+                self?.openExtra(c, channel, groupId: groupId, slot: slot)
+            }
             return
         }
         let list = channelsForSecond(c, groupId)
@@ -3828,6 +3837,8 @@ extension AppModel {
         let s = strings
         let now = nowMs()
         guard entry.endMs > now else { return }
+        // Um canal com PIN: a gravação marcada muda para ele à hora sem o pedir, por isso pede-se aqui.
+        if asksPin(channel, { [weak self] in self?.recordProgramme(channel, entry) }) { return }
         if entry.startMs <= now, current?.key == channel.key, catchup == nil { return recordNow(channel) }
         guard let r = scheduledRecording(channel, entry) else { return showToast(s.r("recording_not_recordable")) }
         guard r.url != nil else { return showToast(s.r("recording_hls_only")) }
@@ -3838,6 +3849,7 @@ extension AppModel {
     /// "Gravar a série": este programa (se ainda não grava) e os seguintes com o mesmo título neste canal.
     func recordSeries(_ channel: Channel, _ entry: EpgEntry) {
         guard let id = content?.playlist.id else { return }
+        if asksPin(channel, { [weak self] in self?.recordSeries(channel, entry) }) { return }
         let rule = SeriesRule(id: "series-" + UUID().uuidString.prefix(8).lowercased(), playlistId: id, channelKey: channel.key,
                               channelName: channel.name, logo: logoString(channel), title: entry.title)
         var first = recordings.scheduledFor(id, channel.key, entry.startMs) ?? (entry.startMs > nowMs() ? scheduledRecording(channel, entry) : nil)
