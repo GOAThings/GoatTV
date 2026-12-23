@@ -45,7 +45,9 @@ struct GoatPhoneApp: App {
 
 /// O botão de ecrã inteiro prende a orientação pedida, até o telemóvel ficar mesmo nela: a partir daí volta a rodar com a mão.
 final class PhoneOrientation: NSObject, UIApplicationDelegate {
-    private static var mask: UIInterfaceOrientationMask = .allButUpsideDown
+    /// O iPad roda para os quatro lados (o multitarefa obriga a isso).
+    private static let free: UIInterfaceOrientationMask = UIDevice.current.userInterfaceIdiom == .pad ? .all : .allButUpsideDown
+    private static var mask: UIInterfaceOrientationMask = free
 
     /// As notificações dos lembretes (ver ReminderNotifications): o delegado tem de estar posto antes de a app acabar de
     /// arrancar, para o toque que a abriu chegar.
@@ -67,7 +69,7 @@ final class PhoneOrientation: NSObject, UIApplicationDelegate {
     static func deviceMoved() {
         let device = UIDevice.current.orientation
         guard (mask == .portrait && device == .portrait) || (mask == .landscape && device.isLandscape) else { return }
-        mask = .allButUpsideDown
+        mask = free
         apply()
     }
 

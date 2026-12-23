@@ -7,6 +7,8 @@ struct PhoneRecordings: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.played) private var played
+    /// iPad: é uma página ao lado do menu, e não uma folha (não há nada para fechar).
+    var page = false
     @State private var free: Int64 = 0
 
     var body: some View {
@@ -51,7 +53,7 @@ struct PhoneRecordings: View {
                                 guard info.state != RecordingState.failed else { return }
                                 model.playRecording(info)
                                 played()
-                                dismiss()
+                                if !page { dismiss() }
                             } label: {
                                 HStack(spacing: 12) {
                                     if running { Circle().fill(Color.red).frame(width: 10, height: 10) }
@@ -79,11 +81,15 @@ struct PhoneRecordings: View {
                     }
                 }
             }
+            .scrollContentBackground(page ? .hidden : .automatic)
+            .background(page ? Theme.background : .clear)
             .navigationTitle(s.r("recordings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(s.r("done")) { dismiss() }
+                if !page {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(s.r("done")) { dismiss() }
+                    }
                 }
             }
             .task(id: recorded.count) { free = recordings.freeBytes() }

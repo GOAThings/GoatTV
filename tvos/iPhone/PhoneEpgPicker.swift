@@ -222,36 +222,62 @@ private struct PhoneEpgRow: View {
     }
 }
 
-/// Escolher o segundo canal: a lista (se houver mais do que uma permitida), o grupo e o canal.
+/// Escolher o segundo canal: a lista (se houver mais do que uma permitida), o grupo e o canal. No iPad (até quatro
+/// canais) também se procura pelo nome.
 struct PhoneSecondPicker: View {
     @Environment(AppModel.self) private var model
+    /// O lugar do canal extra que vai mudar (larga a ligação dele); nil junta mais um.
+    let slot: Int?
     let onPick: (PlaylistContent, Channel, String) -> Void
     let onClose: () -> Void
     @State private var content: PlaylistContent?
     @State private var group: ChannelGroup?
     @State private var loading = false
     @State private var failed = false
+    @State private var query = ""
+    @State private var found: [Channel] = []
+
+    private static let pad = UIDevice.current.userInterfaceIdiom == .pad
+    private var searching: Bool { query.trimmingCharacters(in: .whitespaces).count >= 2 }
+
+    init(slot: Int?, onPick: @escaping (PlaylistContent, Channel, String) -> Void, onClose: @escaping () -> Void) {
+        self.slot = slot
+        self.onPick = onPick
+        self.onClose = onClose
+    }
+
+    private func row(_ content: PlaylistContent, _ ch: Channel, _ group: String) -> some View {
+        Button {
+            onPick(content, ch, group)
+        } label: {
+            HStack(spacing: 12) {
+                if model.prefs.showLogos {
+                    ChannelLogo(url: ch.logo.flatMap(URL.init(string:)), name: ch.name, size: CGSize(width: 56, height: 38))
+                }
+                Text(ch.name).foregroundStyle(Theme.text)
+            }
+        }
+    }
+
+    private var title: String {
+        let s = model.strings
+        if let name = group?.name ?? content?.playlist.name { return name }
+        if slot != nil, Self.pad { return s.r("change_this_channel") }
+        return Self.pad ? s.r("add_channel") : s.t("Second channel", "Segundo canal")
+    }
 
     var body: some View {
         let s = model.strings
-        let allowed = model.playlists.filter { model.secondAllowed($0, replacing: model.second == nil ? nil : 0) }
+        let allowed = model.playlists.filter { model.secondAllowed($0, replacing: slot) }
         NavigationStack {
             List {
                 if loading {
                     ProgressView()
+                } else if let content, searching {
+                    ForEach(found) { ch in row(content, ch, ch.categoryId) }
+                    if found.isEmpty { Text(s.r("search_no_results")).foregroundStyle(Theme.textFaint) }
                 } else if let content, let group {
-                    ForEach(model.channelsForSecond(content, group.id)) { ch in
-                        Button {
-                            onPick(content, ch, group.id)
-                        } label: {
-                            HStack(spacing: 12) {
-                                if model.prefs.showLogos {
-                                    ChannelLogo(url: ch.logo.flatMap(URL.init(string:)), name: ch.name, size: CGSize(width: 56, height: 38))
-                                }
-                                Text(ch.name).foregroundStyle(Theme.text)
-                            }
-                        }
-                    }
+                    ForEach(model.channelsForSecond(content, group.id)) { ch in row(content, ch, group.id) }
                 } else if let content {
                     ForEach(model.groupsForSecond(content)) { g in
                         Button(g.name) { group = g }.foregroundStyle(Theme.text)
@@ -266,8 +292,19 @@ struct PhoneSecondPicker: View {
                     }
                 }
             }
-            .navigationTitle(group?.name ?? content?.playlist.name ?? s.t("Second channel", "Segundo canal"))
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            .modifier(PadSearch(on: Self.pad && content != nil, text: $query, prompt: s.r("search_channels")))
+            // Procura-se fora da thread principal: numa lista grande são dezenas de milhares de canais.
+            .task(id: query) {
+                guard searching, let content else { return found = [] }
+                let all = model.channelsForSecond(content, SpecialCategory.all)
+                let text = query.trimmingCharacters(in: .whitespaces)
+                let hits = await Task.detached(priority: .userInitiated) {
+                    Array(all.lazy.filter { $0.name.localizedCaseInsensitiveContains(text) }.prefix(200))
+                }.value
+                if !Task.isCancelled { found = hits }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(s.t("Close", "Fechar"), action: onClose)
@@ -290,5 +327,16 @@ struct PhoneSecondPicker: View {
             failed = content == nil
             loading = false
         }
+    }
+}
+
+/// O campo de procura na barra de cima, só onde faz falta.
+struct PadSearch: ViewModifier {
+    let on: Bool
+    @Binding var text: String
+    let prompt: String
+
+    func body(content: Content) -> some View {
+        if on { content.searchable(text: $text, prompt: prompt) } else { content }
     }
 }

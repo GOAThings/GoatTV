@@ -1937,6 +1937,9 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
     private var recentVideo: [CMSampleBuffer] = []
     private var recentDecoded = false
     private static let maxRecent = 1_500
+    /// Num HLS a camada recebe logo meio minuto adiantado (a 60 imagens por segundo, mais do que as de cima): com menos, a
+    /// imagem-chave da que está no ecrã já tinha saído, e não havia imagem para guardar.
+    private static let maxSeen = 5_000
 
     private func remember(_ b: CMSampleBuffer) {
         #if os(iOS)
@@ -1956,7 +1959,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             if let key = recentVideo.lastIndex(where: { Self.isSync($0) && shown($0) }), key > 0 { recentVideo.removeFirst(key) }
         }
         recentVideo.append(b)
-        if recentVideo.count > Self.maxRecent { recentVideo.removeFirst(recentVideo.count - Self.maxRecent) }
+        if recentVideo.count > Self.maxSeen { recentVideo.removeFirst(recentVideo.count - Self.maxSeen) }
         #endif
     }
 
