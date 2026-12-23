@@ -1,7 +1,9 @@
 import GoatCore
 import MediaPlayer
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// O canal a dar no centro de controlo, no ecrã bloqueado (iPhone) e na app Comando da Apple TV: o nome, o programa e
 /// o logótipo; e os comandos (reproduzir, pausa, canal seguinte e anterior), como a sessão de media do Android.
@@ -34,6 +36,9 @@ final class NowPlaying {
         let center = MPNowPlayingInfoCenter.default()
         guard let info else {
             center.nowPlayingInfo = nil
+            #if os(macOS)
+            center.playbackState = .stopped
+            #endif
             return
         }
         register()
@@ -46,6 +51,10 @@ final class NowPlaying {
         if let programme = info.programme { d[MPMediaItemPropertyArtist] = programme }
         if let a = artwork, a.url == info.logo { d[MPMediaItemPropertyArtwork] = a.art }
         center.nowPlayingInfo = d
+        #if os(macOS)
+        // O macOS não sabe sozinho se o canal está a dar, e sem isto as teclas do teclado não chegam cá.
+        center.playbackState = info.playing ? .playing : .paused
+        #endif
         if logoChanged { loadArtwork(info.logo) }
     }
 

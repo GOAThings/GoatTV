@@ -92,9 +92,9 @@ final class RecordingManager {
         let base: URL
         #if os(tvOS)
         // O tvOS só deixa escrever na cache (que pode limpar com pouco espaço): a lista avisa.
-        base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        base = AppFolders.caches
         #else
-        base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        base = AppFolders.support
         #endif
         var dir = base.appendingPathComponent("recordings", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

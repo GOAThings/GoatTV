@@ -23,7 +23,7 @@ struct PadGuide: View {
     @State private var pin = ""
     @State private var picked: Picked?
     @State private var window: Window?
-    @State private var position = ScrollPosition()
+    @State private var position = GuideScroll()
     /// Onde a grelha está. Numa classe, para andar com o dedo sem redesenhar nada: ir para uma hora ou para um grupo dá os
     /// dois lados (só com um, o outro voltava ao princípio).
     @State private var place = Place()
@@ -227,9 +227,7 @@ struct PadGuide: View {
             .background(DirectionLock())
         }
         .defaultScrollAnchor(.topLeading)
-        .scrollPosition($position)
-        .onScrollGeometryChange(for: Window.self) { g in
-            let r = g.visibleRect
+        .guideScroll($position) { r in
             // Antes de haver tamanho pode vir sem números.
             guard r.minX.isFinite, r.minY.isFinite, r.maxX.isFinite, r.maxY.isFinite else { return Window(rows: 0..<1, slots: 0..<1, first: 0) }
             let half = 30 * GuideScale.minute
@@ -238,10 +236,9 @@ struct PadGuide: View {
             let left = max(0, (first / 4) * 4 - 4), right = ((Int((r.maxX / half).rounded(.up)) / 4) + 2) * 4
             let top = max(0, Int((r.minY / GuideScale.row).rounded(.down)) - 2)
             return Window(rows: top..<max(top + 1, Int((r.maxY / GuideScale.row).rounded(.up)) + 2), slots: left..<max(left + 1, right), first: first)
-        } action: { _, new in
+        } onShown: { new in
             window = new
-        }
-        .onScrollGeometryChange(for: CGPoint.self) { $0.contentOffset } action: { _, new in place.offset = new }
+        } onMove: { place.offset = $0 }
         .onAppear { position.scrollTo(point: CGPoint(x: left(of: nowMs()), y: 0)) }
     }
 

@@ -294,7 +294,7 @@ final class LastPictures {
     static let shared = LastPictures()
     private static let limit = 12
     private(set) var version = 0
-    @ObservationIgnored private let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("last-pictures")
+    @ObservationIgnored private let folder = AppFolders.caches.appendingPathComponent("last-pictures")
 
     /// O nome do ficheiro não diz a lista nem o canal.
     private func file(_ playlist: String, _ channel: Channel) -> URL {

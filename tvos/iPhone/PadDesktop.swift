@@ -1,0 +1,22 @@
+import SwiftUI
+
+/// O que uma janela de computador tem a mais do que um iPad: os ecrãs são os mesmos e, onde o desenho muda, perguntam por
+/// isto. No iPad é sempre "não"; o do Mac está em Mac/MacDesktop.swift, com os mesmos nomes.
+enum Desktop {
+    static let on = false
+    /// A altura da faixa de cima da janela: a procura, e por onde se arrasta.
+    static let bar: CGFloat = 0
+}
+
+/// A faixa de cima (só num computador).
+struct DesktopStrip: View {
+    @Binding var text: String
+    let onLeave: () -> Void
+
+    var body: some View { EmptyView() }
+}
+
+extension View {
+    /// O vídeo a encher a janela leva-a para o ecrã inteiro (só num computador).
+    func desktopFullScreen(_ expanded: Binding<Bool>) -> some View { self }
+}

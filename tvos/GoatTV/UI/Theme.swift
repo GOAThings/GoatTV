@@ -1,6 +1,8 @@
 import GoatCore
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// As cores do GoatTV (as mesmas do Android).
 enum Theme {
@@ -126,7 +128,7 @@ struct Glass: ViewModifier {
             content
                 .background(Theme.shadowCard, in: shape)
                 .overlay(shape.strokeBorder(Color.white.opacity(0.07), lineWidth: 1))
-        } else if #available(iOS 26, tvOS 26, *), model.prefs.glassBlur {
+        } else if #available(iOS 26, tvOS 26, macOS 26, *), model.prefs.glassBlur {
             // O vidro a sério: o Liquid Glass normal da Apple, que desfoca um pouco e dobra a borda (o transparente parecia
             // só o véu do vidro limpo). Já escurece sozinho, por isso o véu vai a metade: com ele todo, perdia o brilho.
             content
@@ -152,7 +154,7 @@ struct Glass: ViewModifier {
 /// O vidro a sério dos painéis só existe no iOS e tvOS 26; antes deles é sempre o limpo, e a escolha não aparece.
 enum RealGlass {
     static var available: Bool {
-        if #available(iOS 26, tvOS 26, *) { return true }
+        if #available(iOS 26, tvOS 26, macOS 26, *) { return true }
         return false
     }
 }
@@ -163,7 +165,7 @@ struct SystemGlass<S: InsettableShape>: View {
     let shape: S
 
     var body: some View {
-        if #available(iOS 26, tvOS 26, *) {
+        if #available(iOS 26, tvOS 26, macOS 26, *) {
             Color.clear.glassEffect(.regular, in: shape)
         } else {
             shape.fill(.ultraThinMaterial)

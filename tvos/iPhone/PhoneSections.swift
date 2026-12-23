@@ -406,6 +406,8 @@ struct PhoneSearch: View {
     @Environment(AppModel.self) private var model
     @Environment(\.played) private var played
     @Binding var epgFor: Channel?
+    /// Num computador escreve-se na faixa de cima da janela (ver PadMain), e não aqui.
+    var typed: Binding<String>?
     let onGroup: (String) -> Void
     @State private var query = ""
     @State private var filter = 0
@@ -418,15 +420,17 @@ struct PhoneSearch: View {
 
     var body: some View {
         let s = model.strings
-        let typed = query.trimmingCharacters(in: .whitespaces).count >= 2
+        let written = query.trimmingCharacters(in: .whitespaces).count >= 2
         let now = nowMillis()
         VStack(alignment: .leading, spacing: 0) {
             Text(s.r("search")).font(.goat(size: 30, weight: .heavy)).padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 10)
-            TextField(s.r("search_hint"), text: $query)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .padding(14).background(pillFill, in: RoundedRectangle(cornerRadius: 14))
-                .padding(.horizontal, 12)
-            if typed {
+            if typed == nil {
+                TextField(s.r("search_hint"), text: $query)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .padding(14).background(pillFill, in: RoundedRectangle(cornerRadius: 14))
+                    .padding(.horizontal, 12)
+            }
+            if written {
                 HStack(spacing: 8) {
                     pill(s.r("all"), on: filter == 0) { filter = 0 }
                     pill(s.r("search_channels"), on: filter == 1) { filter = 1 }
@@ -436,7 +440,7 @@ struct PhoneSearch: View {
             }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    if !typed {
+                    if !written {
                         if !recent.isEmpty {
                             caption(s.r("search_recent"))
                             FlowChips(items: recent) { q in
@@ -445,7 +449,7 @@ struct PhoneSearch: View {
                                     Text(q).font(.subheadline)
                                 }
                                 .padding(.horizontal, 12).padding(.vertical, 8).background(pillFill, in: Capsule())
-                                .onTapGesture { query = q }
+                                .onTapGesture { query = q; typed?.wrappedValue = q }
                             }
                             .padding(.horizontal, 12)
                         }
@@ -518,6 +522,7 @@ struct PhoneSearch: View {
             }
         }
         .foregroundStyle(Theme.text)
+        .onChange(of: typed?.wrappedValue, initial: true) { _, text in if let text { query = text } }
         .task(id: "\(model.content?.playlist.id ?? "")|\(model.guideVersion)|\(query)") {
             let text = query
             let found = await model.search(text, withPast: true)

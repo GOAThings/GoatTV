@@ -4,7 +4,9 @@ import CoreMedia
 import Foundation
 import GoatCore
 import Observation
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// O leitor de vídeo. O motor é um só, o GoatCore (ver GoatCorePlayback): toca tudo o que a app abre, sem nenhum outro
 /// de reserva (como no Android). Tenta as formas de abrir o canal por ordem (ts ⇄ m3u8) e, se a stream cair, volta a

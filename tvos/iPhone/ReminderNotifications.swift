@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(UIKit)
 import UIKit
+#endif
 import UserNotifications
 
 /// Lembretes com a app fechada, no iPhone (como o ReminderAlarm do Android): uma notificação local por lembrete, 1 min

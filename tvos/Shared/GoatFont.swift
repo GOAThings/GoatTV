@@ -1,6 +1,8 @@
 import CoreText
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// Inter 4 (OFL), the font of every Goat app, read from the app's file: weight and optical size (like SF Pro
 /// Text / Display) set through the font's variations. Without the file (the Top Shelf), the system font.

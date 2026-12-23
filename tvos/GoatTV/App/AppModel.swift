@@ -5,7 +5,9 @@ import TVServices
 import GoatCore
 import Network
 import Observation
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// O estado da app: conta, listas, canal a dar, guia. Tudo no thread principal; o trabalho pesado (descarregar e
 /// ler listas e guias) corre fora dele, nas funções async do GoatCore.
@@ -2092,9 +2094,9 @@ final class AppModel {
         syncReminderNotifications()
     }
 
-    /// iPhone: as notificações dos lembretes acompanham a lista (ver ReminderNotifications). Na Apple TV não há.
+    /// iPhone e Mac: as notificações dos lembretes acompanham a lista (ver ReminderNotifications). Na Apple TV não há.
     private func syncReminderNotifications() {
-        #if os(iOS)
+        #if !os(tvOS)
         let startingNow = strings.r("starting_now")
         // Os logótipos dos canais da lista aberta (lidos aqui, na thread principal), para a imagem da notificação.
         var logos: [String: URL] = [:]

@@ -1,6 +1,8 @@
 import GoatCore
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// Email mascarado para o ecrã ("a••••••@exemplo.com"), como no resto da GoatTV.
 private func phoneMaskEmail(_ email: String) -> String {
@@ -106,7 +108,9 @@ private struct PhoneWelcome: View {
                     .fixedSize(horizontal: false, vertical: true).padding(.bottom, beside ? 24 : 12)
                 choices {
                 choice(s.r("welcome_account"), s.r("welcome_account_sub"), badge: s.r("recommended"), model.connectAccount)
-                if pad {
+                if Desktop.on {
+                    choice(s.t("Playlists on this Mac", "Listas neste Mac"), s.t("No account: add Xtream or M3U playlists here. Everything stays on this Mac only.", "Sem conta: adiciona listas Xtream ou M3U aqui. Tudo fica só neste Mac."), model.startLocal)
+                } else if pad {
                     choice(s.t("Playlists on this iPad", "Listas neste iPad"), s.t("No account: add Xtream or M3U playlists here. Everything stays on this iPad only.", "Sem conta: adiciona listas Xtream ou M3U aqui. Tudo fica só neste iPad."), model.startLocal)
                 } else {
                     choice(s.t("Playlists on this phone", "Listas neste telemóvel"), s.t("No account: add Xtream or M3U playlists here. Everything stays on this phone only.", "Sem conta: adiciona listas Xtream ou M3U aqui. Tudo fica só neste telemóvel."), model.startLocal)
@@ -1469,14 +1473,14 @@ enum PlayerOption: String, CaseIterable, Identifiable {
     }
 
     /// Os botões a mostrar: o canal de reserva só no direto, numa lista com reserva (ou, no Modo TV Pro, as fontes); a
-    /// qualidade só num HLS com mais de uma; o "Ouvir em segundo plano" não numa rádio (essa já continua); o teletexto
-    /// só num canal que o tem (e não só legendas).
+    /// qualidade só num HLS com mais de uma; o "Ouvir em segundo plano" não numa rádio nem num computador (já continuam); o
+    /// teletexto só num canal que o tem (e não só legendas).
     @MainActor static func shown(_ model: AppModel) -> [PlayerOption] {
         let backup = model.catchup == nil && (model.proMode || model.content.flatMap { model.backupOf($0.playlist.id) } != nil)
         let quality = model.player.hlsQuality.map { !$0.options.isEmpty } ?? false
         let radio = model.isRadio
         let teletext = model.player.teletextPages?.available == true
-        return allCases.filter { ($0 != .backup || backup) && ($0 != .quality || quality) && ($0 != .background || !radio) && ($0 != .teletext || teletext) }
+        return allCases.filter { ($0 != .backup || backup) && ($0 != .quality || quality) && ($0 != .background || !(radio || Desktop.on)) && ($0 != .teletext || teletext) }
     }
 }
 
@@ -1964,16 +1968,6 @@ private struct MenuRow: View {
             MenuRowLabel(title: title, value: value, chevron: chevron, checked: checked)
         }
     }
-}
-
-private struct ShareSheet: UIViewControllerRepresentable {
-    let url: URL
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [url], applicationActivities: nil)
-    }
-
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
 /// Definições do telemóvel: um ecrã curto com as categorias, e uma página para cada.
@@ -2515,8 +2509,8 @@ struct MenuTab: View {
             section(s.t("Picture and sound", "Imagem e som")) {
                 pick(s.r("aspect"), "aspect", p.aspect, [("fit", s.r("aspect_fit")), ("zoom", s.r("aspect_zoom")), ("fill", s.r("aspect_fill"))])
                 toggle(s.r("auto_crop"), "auto_crop", p.autoCrop)
-                // Com a app em segundo plano ou o ecrã bloqueado, qualquer canal continua só com o som.
-                toggle(s.r("background_audio"), "background_audio", p.backgroundAudio)
+                // Com a app em segundo plano ou o ecrã bloqueado, qualquer canal continua só com o som. (Num computador continua sempre.)
+                if !Desktop.on { toggle(s.r("background_audio"), "background_audio", p.backgroundAudio) }
                 toggle(s.r("surround_default"), "surround_default", p.surroundDefault)
                 pick(s.r("audio_language"), "audio_language", .string(p.audioLanguage), [(.string(""), s.r("auto"))] + phoneLanguageOptions)
                 pick(s.r("audio_delay"), "audio_delay_ms", .number(Double(p.audioDelayMs)),
@@ -2551,10 +2545,12 @@ struct MenuTab: View {
                 pick(s.r("hls_quality_title"), "hls_quality", p.hlsQuality,
                      [("auto", s.r("auto")), ("best", s.r("hls_quality_best")), ("data_saver", s.r("hls_quality_data_saver")), ("lowest", s.r("hls_quality_lowest"))])
                 // Só nos telemóveis: com dados móveis os HLS com várias qualidades poupam dados (os TS simples não mudam).
-                pick(s.r("mobile_data_quality"), "mobile_data_quality", p.mobileDataQuality,
-                     [("auto", s.r("mobile_data_quality_auto")), ("same", s.r("mobile_data_quality_same"))])
-                Text(s.r("mobile_data_quality_sub")).font(.goat(.footnote)).foregroundStyle(Theme.textFaint)
-                    .padding(.horizontal, 16).padding(.vertical, 6)
+                if !Desktop.on {
+                    pick(s.r("mobile_data_quality"), "mobile_data_quality", p.mobileDataQuality,
+                         [("auto", s.r("mobile_data_quality_auto")), ("same", s.r("mobile_data_quality_same"))])
+                    Text(s.r("mobile_data_quality_sub")).font(.goat(.footnote)).foregroundStyle(Theme.textFaint)
+                        .padding(.horizontal, 16).padding(.vertical, 6)
+                }
                 pick(s.t("Reconnect if the stream fails", "Reconectar se a stream falhar"), "reconnect_seconds", .number(Double(p.reconnectSeconds)), [(.number(0), s.t("No", "Não"))] + [2, 5, 10, 30].map { (.number(Double($0)), s.t("After %@ s", "Ao fim de %@ s", "\($0)")) })
                 // Esquece as fontes que falharam: os canais voltam a abrir primeiro pela lista principal.
                 MenuRow(s.r("failovers_clear")) { model.clearFailovers() }
