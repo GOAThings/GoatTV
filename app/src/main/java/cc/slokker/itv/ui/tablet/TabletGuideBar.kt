@@ -133,9 +133,7 @@ private fun GuideBarButtons(vm: AppViewModel, pick: GuidePick, now: LongState, h
         entry.isOn(time) -> GuideButton(ItvIcons.Play, s.watch, height, filled = true, onClick = onWatch)
         entry.startMs > time -> {
             val reminded = rememberRowState(vm).reminded(channel, entry)
-            GuideButton(
-                ItvIcons.Bell, if (reminded) s.removeReminder else s.setReminder, height, filled = true, tint = if (reminded) LocalAccent.current.end else null,
-            ) { vm.toggleReminder(channel, entry) }
+            GuideButton(if (reminded) ItvIcons.Bell else BellOutline, if (reminded) s.removeReminder else s.setReminder, height, filled = true) { vm.toggleReminder(channel, entry) }
         }
         vm.canCatchup(channel, entry) -> GuideButton(ItvIcons.Replay, s.watchAgain, height, filled = true, onClick = onAgain)
     }
@@ -242,6 +240,15 @@ private class GuideMenuPlace(private val gap: Int) : PopupPositionProvider {
         val y = if (below + popupContentSize.height <= windowSize.height) below else anchorBounds.top - gap - popupContentSize.height
         return IntOffset(x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)), y.coerceAtLeast(0))
     }
+}
+
+/** Sem lembrete, a campainha é só o contorno; com ele, cheia (como no iPad). */
+private val BellOutline by lazy {
+    ItvIcons.icon(
+        "BellOutline",
+        "M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" +
+            "m-2 1H8v-6c0-2.48 1.51-4.5 4-4.5s4 2.02 4 4.5v6z",
+    )
 }
 
 private val OPTION_HEIGHT = 46.dp
