@@ -218,7 +218,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun repository(): ProfileRepository = when {
         _local.value || c.token == null -> localProfile
-        c.testMode -> testModeProfile
+        c.testMode || c.readOnly -> testModeProfile
         else -> accountProfile
     }
 

@@ -12,7 +12,7 @@ namespace {
 
 const wchar_t* WINDOW_CLASS = L"GoatTvStage";
 
-// Um retângulo com a imagem (NV12 ou P010, em duas texturas) ou com uma cor. Ao encolher um canal para um quadrado
+// Um retângulo com a imagem (NV12 ou P010, em duas texturas). Ao encolher um canal para um quadrado
 // pequeno tiram-se várias amostras por píxel, senão a imagem ficava a tremelicar.
 const char* SHADERS = R"(
 cbuffer Draw : register(b0) {
@@ -20,7 +20,8 @@ cbuffer Draw : register(b0) {
     float4 crop;
     float4 rowR, rowG, rowB;
     float4 look;
-    float4 color;
+    float4 tune;
+    float4 video;
 };
 struct Corner { float4 at : SV_Position; float2 uv : TEXCOORD0; };
 Corner vs_main(uint i : SV_VertexID) {
@@ -33,22 +34,138 @@ Corner vs_main(uint i : SV_VertexID) {
 Texture2D<float> luma : register(t0);
 Texture2D<float2> chroma : register(t1);
 SamplerState soft : register(s0);
+float bright(float2 uv) { return luma.SampleLevel(soft, uv, 0); }
+
+// O aumento de sempre: uma curva de Catmull-Rom (cinco leituras), mais nítida do que o bilinear da placa.
+float curve(float2 uv) {
+    float2 p = uv * video.xy - 0.5, f = frac(p), c = floor(p) + 0.5;
+    float2 a = f * (-0.5 + f * (1 - 0.5 * f)), b = 1 + f * f * (-2.5 + 1.5 * f), d = f * (0.5 + f * (2 - 1.5 * f)), e = f * f * (-0.5 + 0.5 * f);
+    float2 m = b + d, t0 = (c - 1) / video.xy, t1 = (c + d / m) / video.xy, t2 = (c + 2) / video.xy;
+    float up = m.x * a.y, left = a.x * m.y, mid = m.x * m.y, right = e.x * m.y, down = m.x * e.y;
+    return (bright(float2(t1.x, t0.y)) * up + bright(float2(t0.x, t1.y)) * left + bright(t1) * mid + bright(float2(t2.x, t1.y)) * right + bright(float2(t1.x, t2.y)) * down) / (up + left + mid + right + down);
+}
+
+// O "Nítido" (Definições → Imagem → Aumentar a imagem): as contas do Android (Upscaler.fragmentSharp), que seguem as do FSR 1
+// da AMD: o núcleo estica-se ao longo da aresta e o resultado nunca passa dos quatro píxeis do meio. Só no brilho.
+void edge(inout float2 dir, inout float len, float w, float a, float b, float c, float d, float e) {
+    float x = d - b, y = e - a;
+    float lx = saturate(abs(x) / max(max(abs(d - c), abs(c - b)), 0.001)), ly = saturate(abs(y) / max(max(abs(e - c), abs(c - a)), 0.001));
+    dir += float2(x, y) * w;
+    len += (lx * lx + ly * ly) * w;
+}
+void tap(inout float sum, inout float total, float2 off, float2 dir, float2 len2, float lob, float clp, float c) {
+    float2 v = float2(dot(off, dir), off.y * dir.x - off.x * dir.y) * len2;
+    float d2 = min(dot(v, v), clp), wb = 0.4 * d2 - 1, wa = lob * d2 - 1;
+    float w = (1.5625 * wb * wb - 0.5625) * wa * wa;
+    sum += c * w;
+    total += w;
+}
+float crisp(float2 uv) {
+    float2 q = uv * video.xy - 0.5, p = frac(q);
+    int2 o = int2(floor(q)), last = int2(video.xy) - 1;
+#define AT(x, y) (luma.Load(int3(clamp(o + int2(x, y), 0, last), 0)) * 2)
+    float b = AT(0, -1), c = AT(1, -1), e = AT(-1, 0), f = AT(0, 0), g = AT(1, 0), h = AT(2, 0), i = AT(-1, 1), j = AT(0, 1), k = AT(1, 1), l = AT(2, 1), n = AT(0, 2), m = AT(1, 2);
+#undef AT
+    float2 dir = 0;
+    float len = 0;
+    edge(dir, len, (1 - p.x) * (1 - p.y), b, e, f, g, j);
+    edge(dir, len, p.x * (1 - p.y), c, f, g, h, k);
+    edge(dir, len, (1 - p.x) * p.y, f, i, j, k, n);
+    edge(dir, len, p.x * p.y, g, j, k, l, m);
+    float r = dot(dir, dir);
+    dir = r < 0.0001 ? float2(1, 0) : dir * rsqrt(r);
+    len = len * 0.5;
+    len *= len;
+    float2 len2 = float2(1 + (1 / max(abs(dir.x), abs(dir.y)) - 1) * len, 1 - 0.5 * len);
+    float lob = 0.5 - 0.29 * len, clp = 1 / lob, sum = 0, total = 0;
+    tap(sum, total, float2(0, -1) - p, dir, len2, lob, clp, b);
+    tap(sum, total, float2(1, -1) - p, dir, len2, lob, clp, c);
+    tap(sum, total, float2(-1, 1) - p, dir, len2, lob, clp, i);
+    tap(sum, total, float2(0, 1) - p, dir, len2, lob, clp, j);
+    tap(sum, total, float2(0, 0) - p, dir, len2, lob, clp, f);
+    tap(sum, total, float2(-1, 0) - p, dir, len2, lob, clp, e);
+    tap(sum, total, float2(1, 1) - p, dir, len2, lob, clp, k);
+    tap(sum, total, float2(2, 1) - p, dir, len2, lob, clp, l);
+    tap(sum, total, float2(2, 0) - p, dir, len2, lob, clp, h);
+    tap(sum, total, float2(1, 0) - p, dir, len2, lob, clp, g);
+    tap(sum, total, float2(1, 2) - p, dir, len2, lob, clp, m);
+    tap(sum, total, float2(0, 2) - p, dir, len2, lob, clp, n);
+    float least = min(min(f, g), min(j, k)), most = max(max(f, g), max(j, k));
+    float y = clamp(sum / max(total, 0.0001), least, most);
+    // O realce: mais forte onde o contraste é pouco e longe do preto e do branco.
+    float mean = lerp(lerp(f, g, p.x), lerp(j, k, p.x), p.y);
+    float amount = sqrt(saturate(min(least, 2 - most) / max(most, 0.008)));
+    return clamp(y + 0.4 * amount * (y - mean), least, most) * 0.5;
+}
+
+// O HDR (PQ ou HLG, em BT.2020) para um ecrã normal: as contas de media/ToneMapping, no núcleo partilhado.
+static const float M1 = 0.1593017578125, M2 = 78.84375, C1 = 0.8359375, C2 = 18.8515625, C3 = 18.6875;
+static const float SOURCE = 0.751827096, MOST = 0.772370248;
+static const float3 WEIGHT = float3(0.2627, 0.6780, 0.0593);
+static const float3x3 GAMUT = {1.660491, -0.587641, -0.072850, -0.124550, 1.132900, -0.008349, -0.018151, -0.100579, 1.118730};
+float3 fromPq(float3 e) {
+    float3 p = pow(max(e, 0), 1 / M2);
+    return pow(max(p - C1, 0) / (C2 - C3 * p), 1 / M1);
+}
+float toPq(float y) {
+    float v = pow(max(y, 0), M1);
+    return pow((C1 + C2 * v) / (1 + C3 * v), M2);
+}
+float3 toSdr(float3 rgb) {
+    float3 light;
+    if (video.z > 1.5) {
+        float3 v = max(rgb, 0);
+        float3 s = lerp(v * v / 3, (exp((v - 0.55991073) / 0.17883277) + 0.28466892) / 12, step(0.5, v));
+        light = s * 0.1 * pow(max(dot(WEIGHT, s), 1e-6), 0.2);
+    } else {
+        light = fromPq(rgb);
+    }
+    float y = dot(WEIGHT, light);
+    float e = min(toPq(y) / SOURCE, 1), knee = 1.5 * MOST - 0.5;
+    if (e >= knee) {
+        float t = (e - knee) / (1 - knee), t2 = t * t, t3 = t2 * t;
+        e = (2 * t3 - 3 * t2 + 1) * knee + (t3 - 2 * t2 + t) * (1 - knee) + (3 * t2 - 2 * t3) * MOST;
+    }
+    float k = y > 0 ? fromPq(e * SOURCE).x / y * 49.26108374 : 0;
+    return pow(saturate(mul(GAMUT, light) * k), 1 / 2.4);
+}
+
 float4 ps_video(Corner v) : SV_Target {
     int n = (int) look.y;
     float2 dx = ddx(v.uv), dy = ddy(v.uv);
     float3 c = 0;
-    [loop] for (int j = 0; j < n; j++) {
-        [loop] for (int i = 0; i < n; i++) {
-            float2 uv = v.uv + dx * ((i + 0.5) / n - 0.5) + dy * ((j + 0.5) / n - 0.5);
-            c += float3(luma.SampleLevel(soft, uv, 0), chroma.SampleLevel(soft, uv + float2(look.z, 0), 0));
+    if (n == 1) {
+        float y;
+        [branch] if (video.w > 1.5) y = crisp(v.uv);
+        else [branch] if (video.w > 0.5) y = curve(v.uv);
+        else y = bright(v.uv);
+        c = float3(y, chroma.SampleLevel(soft, v.uv + float2(look.z, 0), 0));
+    } else {
+        [loop] for (int j = 0; j < n; j++) {
+            [loop] for (int i = 0; i < n; i++) {
+                float2 uv = v.uv + dx * ((i + 0.5) / n - 0.5) + dy * ((j + 0.5) / n - 0.5);
+                c += float3(bright(uv), chroma.SampleLevel(soft, uv + float2(look.z, 0), 0));
+            }
         }
+        c /= n * n;
     }
-    c /= n * n;
+    [branch] if (tune.w > 0) {
+        float2 s = n / video.xy;
+        c.x += (c.x - 0.25 * (bright(v.uv - float2(s.x, 0)) + bright(v.uv + float2(s.x, 0)) + bright(v.uv - float2(0, s.y)) + bright(v.uv + float2(0, s.y)))) * tune.w;
+    }
     float3 rgb = float3(dot(rowR.xyz, c) + rowR.w, dot(rowG.xyz, c) + rowG.w, dot(rowB.xyz, c) + rowB.w);
+    [branch] if (video.z > 0.5) rgb = toSdr(rgb);
+    rgb = tune.x * lerp(dot(rgb, float3(0.2126, 0.7152, 0.0722)).xxx, rgb, tune.z) + tune.y;
     return float4(saturate(rgb) * look.x, look.x);
 }
-float4 ps_solid(Corner v) : SV_Target { return float4(color.rgb * color.a, color.a); }
 
+// Uma miniatura do brilho, para medir as barras pretas.
+float4 ps_luma(Corner v) : SV_Target {
+    float2 dx = ddx(v.uv), dy = ddy(v.uv);
+    float y = 0;
+    [loop] for (int j = 0; j < 4; j++) [loop] for (int i = 0; i < 4; i++) y += bright(v.uv + dx * ((i + 0.5) / 4 - 0.5) + dy * ((j + 0.5) / 4 - 0.5));
+    return y / 16;
+}
 // O desentrelaçador: as linhas do campo que se mostra ficam como vêm; as do outro refazem-se com o que havia ali antes e
 // o que há depois (numa parte parada, é a imagem inteira, sem perder nada) e, onde houve movimento, com as linhas de cima
 // e de baixo. É o "bwdif" do FFmpeg (LGPL), feito na placa.
@@ -105,7 +222,7 @@ float4 ps_fields(Corner v) : SV_Target {
 )";
 
 struct Constants {
-    float place[4], crop[4], rowR[4], rowG[4], rowB[4], look[4], color[4];
+    float place[4], crop[4], rowR[4], rowG[4], rowB[4], look[4], tune[4], video[4];
 };
 
 /** De YUV (como a textura o dá, 0..1) para RGB: cada linha é (y, cb, cr, constante). */
@@ -177,6 +294,7 @@ void Stage::close() {
     if (renderThread.joinable()) renderThread.join();
     if (window) PostMessageW(window, WM_CLOSE, 0, 0);
     if (windowThread.joinable()) windowThread.join();
+    jobDone.notify_all();
     std::lock_guard<std::mutex> hold(layoutLock);
     wanted.clear();
 }
@@ -233,8 +351,8 @@ bool Stage::openShaders() {
         if (FAILED(r)) say("shader %s: %s", entry, why ? static_cast<const char*>(why->GetBufferPointer()) : "?");
         return SUCCEEDED(r);
     };
-    Com<ID3DBlob> v, p, s, f;
-    if (!compile("vs_main", "vs_4_0", v) || !compile("ps_video", "ps_4_0", p) || !compile("ps_solid", "ps_4_0", s) || !compile("ps_fields", "ps_4_0", f)) return false;
+    Com<ID3DBlob> v, p, f, l0;
+    if (!compile("vs_main", "vs_5_0", v) || !compile("ps_video", "ps_5_0", p) || !compile("ps_fields", "ps_5_0", f) || !compile("ps_luma", "ps_5_0", l0)) return false;
     D3D11_BUFFER_DESC b{};
     b.ByteWidth = sizeof(Constants);
     b.Usage = D3D11_USAGE_DYNAMIC;
@@ -252,8 +370,8 @@ bool Stage::openShaders() {
     m.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
     return SUCCEEDED(dev->CreateVertexShader(v->GetBufferPointer(), v->GetBufferSize(), nullptr, vertex.out())) &&
         SUCCEEDED(dev->CreatePixelShader(p->GetBufferPointer(), p->GetBufferSize(), nullptr, pixel.out())) &&
-        SUCCEEDED(dev->CreatePixelShader(s->GetBufferPointer(), s->GetBufferSize(), nullptr, solid.out())) &&
         SUCCEEDED(dev->CreatePixelShader(f->GetBufferPointer(), f->GetBufferSize(), nullptr, fields.out())) &&
+        SUCCEEDED(dev->CreatePixelShader(l0->GetBufferPointer(), l0->GetBufferSize(), nullptr, lumaOnly.out())) &&
         SUCCEEDED(dev->CreateBuffer(&b, nullptr, constants.out())) && SUCCEEDED(dev->CreateSamplerState(&l, sampler.out())) &&
         SUCCEEDED(dev->CreateBlendState(&m, blend.out()));
 }
@@ -457,7 +575,8 @@ void Stage::renderLoop() {
         }
         // O gestor de janelas do Windows compõe num refrescamento e mostra no seguinte.
         const double shownAt = nextVsync(nowUs()) + period;
-        for (const Tile& t : tiles) if (t.player) changed |= t.player->advance(shownAt, period);
+        for (const Tile& t : tiles) if (t.player) changed |= t.player->advance(shownAt, period) | t.player->lookChanged();
+        runJobs();
         bool wantsPicture;
         {
             std::lock_guard<std::mutex> hold(pictureLock);
@@ -515,16 +634,13 @@ void Stage::renderLoop() {
 
 // ---- O desenho ----
 
-void Stage::draw(const std::vector<Tile>& tiles) {
-    ID3D11RenderTargetView* views[] = {target.get()};
+/** Prepara a placa para desenhar em [to], de [w]×[h]. */
+void Stage::begin(ID3D11RenderTargetView* to, int w, int h) {
+    ID3D11RenderTargetView* views[] = {to};
     ctx->OMSetRenderTargets(1, views, nullptr);
-    float base[4];
-    {
-        std::lock_guard<std::mutex> hold(layoutLock);
-        memcpy(base, clear, sizeof base);
-    }
-    ctx->ClearRenderTargetView(target.get(), base);
-    D3D11_VIEWPORT port{0, 0, static_cast<float>(width), static_cast<float>(height), 0, 1};
+    canvasWidth = static_cast<float>(w);
+    canvasHeight = static_cast<float>(h);
+    D3D11_VIEWPORT port{0, 0, canvasWidth, canvasHeight, 0, 1};
     ctx->RSSetViewports(1, &port);
     ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
     ctx->IASetInputLayout(nullptr);
@@ -535,7 +651,96 @@ void Stage::draw(const std::vector<Tile>& tiles) {
     ID3D11SamplerState* samplers[] = {sampler.get()};
     ctx->PSSetSamplers(0, 1, samplers);
     ctx->OMSetBlendState(blend.get(), nullptr, 0xffffffff);
-    for (const Tile& t : tiles) if (t.w >= 1 && t.h >= 1) drawTile(t);
+}
+
+void Stage::draw(const std::vector<Tile>& tiles) {
+    float base[4];
+    {
+        std::lock_guard<std::mutex> hold(layoutLock);
+        memcpy(base, clear, sizeof base);
+    }
+    ctx->ClearRenderTargetView(target.get(), base);
+    begin(target.get(), width, height);
+    for (const Tile& t : tiles) if (t.w >= 1 && t.h >= 1) drawTile(t, pixel.get());
+}
+
+// ---- As imagens que se pedem por fora ----
+
+/** Corre [work] na thread do palco (é ela que tem as imagens dos canais) e espera por ele. */
+bool Stage::onStage(std::function<void()> work) {
+    auto job = std::make_shared<Job>();
+    job->work = std::move(work);
+    std::unique_lock<std::mutex> hold(jobLock);
+    jobs.push_back(job);
+    return jobDone.wait_for(hold, std::chrono::milliseconds(1500), [&] { return job->done || !running; }) && job->done;
+}
+
+void Stage::runJobs() {
+    std::deque<std::shared_ptr<Job>> now;
+    {
+        std::lock_guard<std::mutex> hold(jobLock);
+        now.swap(jobs);
+    }
+    if (now.empty()) return;
+    {
+        GpuLock hold(gpuSection);
+        for (auto& job : now) job->work();
+    }
+    std::lock_guard<std::mutex> hold(jobLock);
+    for (auto& job : now) job->done = true;
+    jobDone.notify_all();
+}
+
+/** A imagem que [player] mostra, em [w]×[h]: as cores (BGRA) ou só o brilho ([onlyLuma], um byte por ponto). */
+bool Stage::capture(const std::shared_ptr<Player>& player, int w, int h, bool onlyLuma, std::vector<uint8_t>& pixels) {
+    Com<ID3D11Texture2D> copy;
+    const size_t unit = onlyLuma ? 1 : 4;
+    const bool drawn = onStage([&] {
+        if (!player->texture()) return;
+        D3D11_TEXTURE2D_DESC d{};
+        d.Width = static_cast<UINT>(w);
+        d.Height = static_cast<UINT>(h);
+        d.MipLevels = d.ArraySize = 1;
+        d.SampleDesc.Count = 1;
+        d.Format = onlyLuma ? DXGI_FORMAT_R8_UNORM : DXGI_FORMAT_B8G8R8A8_UNORM;
+        d.BindFlags = D3D11_BIND_RENDER_TARGET;
+        Com<ID3D11Texture2D> canvas;
+        Com<ID3D11RenderTargetView> view;
+        if (FAILED(dev->CreateTexture2D(&d, nullptr, canvas.out())) || FAILED(dev->CreateRenderTargetView(canvas.get(), nullptr, view.out()))) return;
+        d.Usage = D3D11_USAGE_STAGING;
+        d.BindFlags = 0;
+        d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        Com<ID3D11Texture2D> read;
+        if (FAILED(dev->CreateTexture2D(&d, nullptr, read.out()))) return;
+        begin(view.get(), w, h);
+        Tile t;
+        t.player = player;
+        t.w = static_cast<float>(w);
+        t.h = static_cast<float>(h);
+        t.fit = 2;
+        drawTile(t, onlyLuma ? lumaOnly.get() : pixel.get());
+        ctx->CopyResource(read.get(), canvas.get());
+        ctx->Flush();
+        copy = read;
+    });
+    if (!drawn || !copy) return false;
+    // Espera-se pela placa aqui, e não na thread do palco: o ecrã não perde nenhum refrescamento.
+    for (int i = 0; i < 400; i++) {
+        {
+            GpuLock hold(gpuSection);
+            D3D11_MAPPED_SUBRESOURCE m;
+            const HRESULT r = ctx->Map(copy.get(), 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &m);
+            if (SUCCEEDED(r)) {
+                pixels.resize(static_cast<size_t>(w) * static_cast<size_t>(h) * unit);
+                for (int y = 0; y < h; y++) memcpy(&pixels[static_cast<size_t>(y) * static_cast<size_t>(w) * unit], static_cast<uint8_t*>(m.pData) + static_cast<size_t>(y) * m.RowPitch, static_cast<size_t>(w) * unit);
+                ctx->Unmap(copy.get(), 0);
+                return true;
+            }
+            if (r != DXGI_ERROR_WAS_STILL_DRAWING) return false;
+        }
+        Sleep(1);
+    }
+    return false;
 }
 
 void Stage::deinterlace(const Player::Texture& before, const Player::Texture& now, const Player::Texture& after, Player::Texture& out, bool first, int parity, int mode) {
@@ -577,60 +782,59 @@ void Stage::deinterlace(const Player::Texture& before, const Player::Texture& no
     ctx->OMSetRenderTargets(1, nothing, nullptr);
 }
 
-void Stage::fill(float x, float y, float w, float h, const float rgba[4]) {
-
-    Constants c{};
-    c.place[0] = 2 * x / static_cast<float>(width) - 1;
-    c.place[1] = 1 - 2 * y / static_cast<float>(height);
-    c.place[2] = 2 * w / static_cast<float>(width);
-    c.place[3] = 2 * h / static_cast<float>(height);
-    memcpy(c.color, rgba, sizeof c.color);
-    D3D11_MAPPED_SUBRESOURCE m;
-    if (FAILED(ctx->Map(constants.get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) return;
-    memcpy(m.pData, &c, sizeof c);
-    ctx->Unmap(constants.get(), 0);
-    ctx->PSSetShader(solid.get(), nullptr, 0);
-    ctx->Draw(4, 0);
-}
-
-void Stage::drawTile(const Tile& t) {
-    const float black[4] = {0, 0, 0, t.alpha};
-    fill(t.x, t.y, t.w, t.h, black);
+void Stage::drawTile(const Tile& t, ID3D11PixelShader* with) {
     const Player::Texture* v = t.player ? t.player->texture() : nullptr;
     if (!v || !v->lumaView || !v->chromaView) return;
     float x = t.x, y = t.y, w = t.w, h = t.h;
+    const Player::Look look = t.player->look();
     Constants c{};
-    c.crop[2] = c.crop[3] = 1;
-    const float shape = w / h;
+    // Só se vê uma parte do quadro (as barras pretas cortadas): é a forma dela que conta.
+    c.crop[0] = look.x;
+    c.crop[1] = look.y;
+    c.crop[2] = look.w;
+    c.crop[3] = look.h;
+    const float shape = w / h, picture = v->aspect * look.w / look.h;
     if (t.fit == 0) {
         // Em píxeis inteiros: um canal do tamanho do ecrã fica píxel por píxel, sem se desfocar.
-        if (shape > v->aspect) w = std::round(h * v->aspect);
-        else h = std::round(w / v->aspect);
+        if (shape > picture) w = std::round(h * picture);
+        else h = std::round(w / picture);
         x = std::round(t.x + (t.w - w) / 2);
         y = std::round(t.y + (t.h - h) / 2);
     } else if (t.fit == 1) {
-        if (shape > v->aspect) c.crop[3] = v->aspect / shape;
-        else c.crop[2] = shape / v->aspect;
-        c.crop[0] = (1 - c.crop[2]) / 2;
-        c.crop[1] = (1 - c.crop[3]) / 2;
+        const float across = shape > picture ? 1 : shape / picture, down = shape > picture ? picture / shape : 1;
+        c.crop[0] += look.w * (1 - across) / 2;
+        c.crop[1] += look.h * (1 - down) / 2;
+        c.crop[2] *= across;
+        c.crop[3] *= down;
     }
-    c.place[0] = 2 * x / static_cast<float>(width) - 1;
-    c.place[1] = 1 - 2 * y / static_cast<float>(height);
-    c.place[2] = 2 * w / static_cast<float>(width);
-    c.place[3] = 2 * h / static_cast<float>(height);
+    c.place[0] = 2 * x / canvasWidth - 1;
+    c.place[1] = 1 - 2 * y / canvasHeight;
+    c.place[2] = 2 * w / canvasWidth;
+    c.place[3] = 2 * h / canvasHeight;
     colorRows(*v, c);
+    c.tune[0] = look.gain;
+    c.tune[1] = look.bias;
+    c.tune[2] = look.saturation;
+    c.tune[3] = look.sharpen;
     const float shrink = std::max(static_cast<float>(v->width) * c.crop[2] / w, static_cast<float>(v->height) * c.crop[3] / h);
     c.look[0] = t.alpha;
     c.look[1] = shrink > 3 ? 4.f : shrink > 1.3f ? 2.f : 1.f;
     // A cor vem alinhada à esquerda do par de píxeis (H.264 e HEVC), e não ao meio.
     c.look[2] = 0.5f / static_cast<float>(v->width);
+    c.video[0] = static_cast<float>(v->width);
+    c.video[1] = static_cast<float>(v->height);
+    c.video[2] = look.tone;
+    // Do tamanho certo, as leituras caem mesmo em cima de cada píxel. Maior: a curva, ou o "Nítido" se for bem maior.
+    c.video[3] = shrink > 0.99f ? 0.f : look.upscale > 0 && shrink < 0.84f && v->format == DXGI_FORMAT_NV12 ? 2.f : 1.f;
+    t.player->numbers.toneMapped = look.tone > 0 ? 1 : 0;
+    t.player->numbers.upscaled = c.video[3] > 1.5f ? 1 : 0;
     D3D11_MAPPED_SUBRESOURCE m;
     if (FAILED(ctx->Map(constants.get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) return;
     memcpy(m.pData, &c, sizeof c);
     ctx->Unmap(constants.get(), 0);
     ID3D11ShaderResourceView* views[] = {v->lumaView.get(), v->chromaView.get()};
     ctx->PSSetShaderResources(0, 2, views);
-    ctx->PSSetShader(pixel.get(), nullptr, 0);
+    ctx->PSSetShader(with, nullptr, 0);
     ctx->Draw(4, 0);
     ID3D11ShaderResourceView* none[] = {nullptr, nullptr};
     ctx->PSSetShaderResources(0, 2, none);

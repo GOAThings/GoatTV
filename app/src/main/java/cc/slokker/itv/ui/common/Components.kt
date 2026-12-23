@@ -54,15 +54,11 @@ import cc.slokker.itv.data.EpgEntry
 import cc.slokker.itv.ui.glass.glass
 import cc.slokker.itv.ui.theme.ItvColors
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
-import coil3.SingletonImageLoader
-import coil3.request.SuccessResult
-import coil3.request.allowHardware
-import coil3.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -120,13 +116,12 @@ fun LogoImage(logo: String?, name: String, size: Dp, modifier: Modifier = Modifi
     // Numa linha com foco (fundo branco, texto escuro) os logos brancos desapareciam: esses (só esses, medidos uma vez)
     // ganham uma placa escura, desenhada por fora do tamanho para não mexer no alinhamento.
     val onWhite = !showInitials && LocalContentColor.current.luminance() < 0.5f
-    val context = LocalContext.current
+    val context = LocalPlatformContext.current
     var light by remember(logo) { mutableStateOf(logo?.let { LightLogos[it] }) }
     if (onWhite && logo != null && light == null) {
         LaunchedEffect(logo) {
-            val request = ImageRequest.Builder(context).data(logo).size(LIGHT_SAMPLE).allowHardware(false).build()
-            val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image ?: return@LaunchedEffect
-            val measured = withContext(Dispatchers.Default) { runCatching { isLightLogo(image.toBitmap()) }.getOrNull() } ?: return@LaunchedEffect
+            val image = logoSample(context, logo, LIGHT_SAMPLE) ?: return@LaunchedEffect
+            val measured = withContext(Dispatchers.Default) { runCatching { isLightLogo(image) }.getOrNull() } ?: return@LaunchedEffect
             LightLogos[logo] = measured
             light = measured
         }

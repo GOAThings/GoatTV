@@ -1,6 +1,7 @@
 package cc.slokker.itv.desktop.player
 
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * As partes do GoatCore que são só do Windows (ver desktop/native): descodificar na placa gráfica, desenhar e tocar o
@@ -10,8 +11,10 @@ internal object GoatNative {
     init {
         // As DLL estão todas na mesma pasta; carregam-se pela ordem em que precisam umas das outras.
         val folder = File(System.getProperty("goat.native") ?: System.getProperty("compose.application.resources.dir") ?: ".").absoluteFile
-        for (name in listOf("avutil-60", "swresample-6", "swscale-9", "avcodec-62", "goatplayer")) System.load(File(folder, "$name.dll").path)
+        for (name in listOf("avutil-60", "swresample-6", "swscale-9", "avcodec-62", "avformat-62", "goatplayer")) System.load(File(folder, "$name.dll").path)
     }
+
+    // ---- O palco ----
 
     /** O palco dos vídeos, por baixo do que está na janela [window] (o HWND dela); 0 se não deu. [silent]: nenhum som sai. */
     @JvmStatic external fun stageCreate(window: Long, silent: Boolean): Long
@@ -22,6 +25,8 @@ internal object GoatNative {
     @JvmStatic external fun stageBackground(stage: Long, rgb: Int)
     @JvmStatic external fun stageNumbers(stage: Long): LongArray
     @JvmStatic external fun stagePicture(stage: Long, size: IntArray): ByteArray?
+
+    // ---- A janela ----
 
     /** Tira a barra de título do Windows à janela [window] (ver ui/WindowChrome e native/chrome.h). */
     @JvmStatic external fun chromeInstall(window: Long): Long
@@ -36,14 +41,28 @@ internal object GoatNative {
         onMaximizeHover?.invoke(on)
     }
 
+    // ---- O sistema ----
+
     /** Cifra uns bytes para só este utilizador do Windows os poder ler ([unprotect]); null se não deu. */
     @JvmStatic external fun protect(data: ByteArray): ByteArray?
     @JvmStatic external fun unprotect(data: ByteArray): ByteArray?
 
+    /** O ecrã não se apaga (nem o computador adormece) enquanto estiver ligado. */
+    @JvmStatic external fun keepAwake(on: Boolean)
+
+    /** A pasta "Pictures" ou "Videos" do utilizador, ou null. */
+    @JvmStatic external fun knownFolder(name: String): String?
+
+    /** Quantos canais leva a saída de som do Windows (2 = estéreo); 0 sem nenhuma. */
+    @JvmStatic external fun outputChannels(): Int
+
+    // ---- Um canal ----
+
     /** O número de um formato no FFmpeg pelo nome, ou 0 se não o há. */
     @JvmStatic external fun codecId(name: String): Int
 
-    @JvmStatic external fun playerCreate(stage: Long, video: Boolean, audio: Boolean): Long
+    /** [software]: descodifica o processador; [shaped]: o som passa por [Events.onSound] antes de sair. */
+    @JvmStatic external fun playerCreate(stage: Long, video: Boolean, audio: Boolean, software: Boolean, shaped: Boolean): Long
     @JvmStatic external fun playerDestroy(player: Long)
     @JvmStatic external fun playerVideoFormat(player: Long, codec: Int, extra: ByteArray?)
     @JvmStatic external fun playerVideo(player: Long, data: ByteArray, ptsUs: Long, key: Boolean)
@@ -52,8 +71,92 @@ internal object GoatNative {
     @JvmStatic external fun playerFlush(player: Long, soundOnly: Boolean)
     @JvmStatic external fun playerPause(player: Long, on: Boolean)
     @JvmStatic external fun playerVolume(player: Long, level: Float)
+    @JvmStatic external fun playerSpeed(player: Long, speed: Float)
+
+    /** O som mais tarde (+) ou mais cedo (−) do que a imagem. */
+    @JvmStatic external fun playerDelay(player: Long, us: Long)
+    @JvmStatic external fun playerVideoOff(player: Long, off: Boolean)
 
     /** [mode]: o de media/Deinterlacing (nada, cada campo uma imagem, ou os dois misturados). */
     @JvmStatic external fun playerDeinterlace(player: Long, mode: Int)
+
+    /** O contraste, o brilho, a saturação e a nitidez; o que mostrar da imagem (x, y, largura, altura, 0..1); o HDR a converter (1 PQ, 2 HLG) e o aumento (media/Upscaling). */
+    @JvmStatic external fun playerLook(player: Long, look: FloatArray)
     @JvmStatic external fun playerNumbers(player: Long): LongArray
+
+    /** A imagem que se vê agora, em BGRA, sem os menus por cima; null se ainda não há. */
+    @JvmStatic external fun playerCapture(player: Long, width: Int, height: Int): ByteArray?
+
+    /** Uma miniatura do brilho da imagem (o Y, 0 a 255), para medir as barras pretas. */
+    @JvmStatic external fun playerLuma(player: Long, width: Int, height: Int): ByteArray?
+
+    // ---- O que a parte nativa diz ----
+
+    const val EVENT_PICTURE_SIZE = 1
+    const val EVENT_STARTED = 2
+    const val EVENT_NO_DECODER = 3
+
+    interface Events {
+        fun onNativeEvent(what: Int, a: Int, b: Int, c: Int, d: Int)
+
+        /** Um bloco de som, com os canais intercalados: muda-se no próprio [samples] e devolve-se com quantos canais ficou. */
+        fun onSound(samples: FloatArray, frames: Int, rate: Int, channels: Int): Int
+    }
+
+    private val listeners = ConcurrentHashMap<Long, Events>()
+
+    fun listen(player: Long, events: Events) {
+        listeners[player] = events
+    }
+
+    fun forget(player: Long) {
+        listeners.remove(player)
+    }
+
+    /** Chamado pela parte nativa, numa thread que só faz isto. */
+    @JvmStatic private fun event(player: Long, what: Int, a: Int, b: Int, c: Int, d: Int) {
+        // A primeira imagem pode chegar antes de quem criou o canal o dizer aqui.
+        for (i in 0 until 50) {
+            val events = listeners[player] ?: run { Thread.sleep(2); null } ?: continue
+            return events.onNativeEvent(what, a, b, c, d)
+        }
+    }
+
+    /** Chamado pela thread do som. */
+    @JvmStatic private fun sound(player: Long, samples: FloatArray, frames: Int, rate: Int, channels: Int): Int =
+        listeners[player]?.onSound(samples, frames, rate, channels) ?: channels
+}
+
+/** Os números de um canal num instante (ver Player::Numbers). */
+internal class PlayerNumbers(v: LongArray) {
+    val width = v[0].toInt()
+    val height = v[1].toInt()
+    val hardware = v[4] != 0L
+
+    /** Imagens mostradas, saltadas por virem tarde, e vezes que faltou a seguinte. */
+    val shown = v[5]
+    val late = v[6]
+    val missing = v[7]
+    val decoded = v[8]
+    val errors = v[9]
+
+    /** O tempo do canal (µs) da imagem que se vê; Long.MIN_VALUE antes da primeira. */
+    val shownUs = v[10]
+    val audioRate = v[11].toInt()
+    val audioChannels = v[12].toInt()
+    val interlaced = v[13] != 0L
+    val bufferedUs = v[14]
+    val queuedBytes = v[15]
+
+    /** O tempo do canal que se vê e ouve agora; Long.MIN_VALUE antes de começar. */
+    val positionUs = v[16]
+
+    /** O que se vê são campos desentrelaçados. */
+    val deinterlaced = v[17] != 0L
+
+    /** Há quanto tempo não sai uma imagem nova (ou som, num canal sem imagem); −1 antes da primeira. */
+    val starvedMs = v[18]
+    val playedFrames = v[19]
+    val toneMapped = v[20] != 0L
+    val upscaled = v[21] != 0L
 }

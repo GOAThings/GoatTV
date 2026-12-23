@@ -13,9 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,7 +22,6 @@ import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Typography
 import androidx.tv.material3.darkColorScheme
-import cc.slokker.itv.R
 
 /** A palete comum às apps GOAT (tema escuro), usada pelo redesenho dos painéis. */
 object GoatPalette {
@@ -126,14 +123,7 @@ val LocalPanelStyle = staticCompositionLocalOf { cc.slokker.itv.data.Prefs.Panel
 /** Margens de segurança de TV (overscan). */
 val TvSafePadding = PaddingValues(horizontal = 48.dp, vertical = 27.dp)
 
-/** Inter 4 (OFL): the free font closest to SF Pro, the font of every Goat app. */
-private fun weight(w: Int) = Font(
-    R.font.inter,
-    weight = FontWeight(w),
-    variationSettings = FontVariation.Settings(FontVariation.weight(w)),
-)
-
-val ItvFont = FontFamily(weight(400), weight(500), weight(600), weight(700), weight(800))
+val ItvFont = FontFamily(interFont(400), interFont(500), interFont(600), interFont(700), interFont(800))
 
 /** Algarismos todos da mesma largura ("tnum"): para horas, contagens e números de canal, que mudam ou ficam em
  * coluna. No Inter o "1" é mais estreito e o texto à volta mexia-se a cada atualização. */

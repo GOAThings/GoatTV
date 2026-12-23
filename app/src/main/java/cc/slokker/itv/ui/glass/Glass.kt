@@ -8,11 +8,7 @@ import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.theme.LocalOutlineBrush
 import cc.slokker.itv.ui.theme.LocalPanelStyle
 import cc.slokker.itv.data.Prefs
-import android.graphics.Bitmap
-import android.graphics.BlurMaskFilter
 import android.os.Build
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.drawBehind
@@ -64,8 +60,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -131,30 +125,7 @@ const val NOTICE_MIN_OPACITY = 0.75f
  * tamanho (anéis por camadas viam-se aos degraus na TV).
  */
 private val SHADOW_BLUR = 14.dp
-private const val SHADOW_ALPHA = 0.45f
 private val SHADOW_MIN = 120.dp
-
-/**
- * A sombra do painel, já desfocada, numa imagem com [pad] de margem à volta. O sítio do próprio painel fica vazio: o
- * vidro é translúcido, e uma sombra por baixo dele escurecia o painel todo.
- */
-private fun panelShadow(panel: Path, size: Size, pad: Float, blur: Float, drop: Float): androidx.compose.ui.graphics.ImageBitmap {
-    val bitmap = Bitmap.createBitmap((size.width + 2 * pad).toInt(), (size.height + 2 * pad).toInt(), Bitmap.Config.ARGB_8888)
-    val canvas = android.graphics.Canvas(bitmap)
-    val outline = panel.asAndroidPath()
-    canvas.save()
-    canvas.translate(pad, pad + drop)
-    canvas.drawPath(outline, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.argb((SHADOW_ALPHA * 255).toInt(), 0, 0, 0)
-        maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL)
-    })
-    canvas.restore()
-    canvas.translate(pad, pad)
-    canvas.drawPath(outline, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
-    })
-    return bitmap.asImageBitmap()
-}
 
 val LocalGlassBackdrop = staticCompositionLocalOf<GlassBackdrop?> { null }
 
@@ -297,7 +268,7 @@ private fun DrawScope.drawGlass(
                     val clear = !video.isEmpty
                     val veil = if (clear) tint ?: GlassTint.copy(alpha = opacity) else fallbackTint
                     if (clear && lens != null && image != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) lens.draw(
-                        drawContext.canvas.nativeCanvas, image.asAndroidBitmap(), size.width, size.height,
+                        this, image,
                         (outline as? Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f,
                         video.left - origin.x, video.top - origin.y, video.width, video.height, veil.toArgb(),
                     ) else drawRect(veil)

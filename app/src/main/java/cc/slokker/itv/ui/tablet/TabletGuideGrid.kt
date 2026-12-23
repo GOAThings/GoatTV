@@ -68,6 +68,7 @@ import cc.slokker.itv.ui.mobile.rememberRowState
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import kotlinx.coroutines.delay
 import java.util.Objects
@@ -248,7 +249,7 @@ internal fun GuideLogo(channel: Channel, width: Dp, height: Dp) {
         if (failed) {
             Text(channel.name.take(2).uppercase(), color = ItvColors.TextFaint, fontSize = (height.value * 0.36f).sp, fontWeight = FontWeight.Bold)
         } else {
-            val context = LocalContext.current
+            val context = LocalPlatformContext.current
             val density = LocalDensity.current
             val request = remember(url, width, height, density) {
                 with(density) { ImageRequest.Builder(context).data(url).size(width.roundToPx(), height.roundToPx()).build() }

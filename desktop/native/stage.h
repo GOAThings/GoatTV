@@ -36,6 +36,7 @@ class Stage {
     /** A imagem que está no ecrã (BGRA), para guardar ou para os testes. */
     bool picture(std::vector<uint8_t>& pixels, int& width, int& height);
     void close();
+    bool capture(const std::shared_ptr<Player>& player, int w, int h, bool onlyLuma, std::vector<uint8_t>& pixels);
 
     /**
      * Desenha em [out] o campo de [now] (o primeiro no tempo, com [first]; as linhas dele são as pares com [parity] 0) com as
@@ -61,9 +62,11 @@ class Stage {
     bool resize(int width, int height);
     void windowLoop();
     void renderLoop();
+    void begin(ID3D11RenderTargetView* to, int w, int h);
     void draw(const std::vector<Tile>& tiles);
-    void drawTile(const Tile& tile);
-    void fill(float x, float y, float w, float h, const float rgba[4]);
+    void drawTile(const Tile& tile, ID3D11PixelShader* with);
+    bool onStage(std::function<void()> work);
+    void runJobs();
     void measure();
     double nextVsync(double now);
     void waitVsync();
@@ -82,11 +85,21 @@ class Stage {
     HANDLE frameReady = nullptr;
     Com<ID3D11RenderTargetView> target;
     Com<ID3D11VertexShader> vertex;
-    Com<ID3D11PixelShader> pixel, solid, fields;
+    Com<ID3D11PixelShader> pixel, fields, lumaOnly;
     Com<ID3D11Buffer> constants;
     Com<ID3D11SamplerState> sampler;
     Com<ID3D11BlendState> blend;
     int width = 0, height = 0;
+    /** O tamanho daquilo onde se está a desenhar. */
+    float canvasWidth = 1, canvasHeight = 1;
+
+    struct Job {
+        std::function<void()> work;
+        bool done = false;
+    };
+    std::mutex jobLock;
+    std::condition_variable jobDone;
+    std::deque<std::shared_ptr<Job>> jobs;
 
     std::mutex layoutLock;
     std::vector<Tile> wanted;

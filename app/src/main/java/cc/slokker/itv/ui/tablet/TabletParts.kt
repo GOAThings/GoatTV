@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -64,6 +63,7 @@ import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.theme.tabular
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 
 // As peças pequenas dos ecrãs dos tablets, com os tamanhos do iPad.
@@ -107,7 +107,7 @@ internal fun PadLogo(channel: Channel, width: Dp, height: Dp, modifier: Modifier
             val letters = remember(channel.name) { channel.name.split(' ').filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1) }.uppercase() }
             PadText(letters, height.value * 0.36f, weight = FontWeight.Bold, color = ItvColors.TextFaint)
         } else {
-            val context = LocalContext.current
+            val context = LocalPlatformContext.current
             val px = with(LocalDensity.current) { IntSize(width.roundToPx(), height.roundToPx()) }
             // Do tamanho a que se vê: o Coil descodifica fora da thread principal e guarda já assim.
             val request = remember(url, px) { ImageRequest.Builder(context).data(url).size(px.width, px.height).build() }

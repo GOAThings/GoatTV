@@ -34,7 +34,8 @@ AVPixelFormat pickFormat(AVCodecContext*, const AVPixelFormat* formats) {
 
 }  // namespace
 
-Player::Player(Stage& stage, bool hasVideo, bool hasAudio) : stage(stage), hasVideo(hasVideo), hasAudio(hasAudio) {}
+Player::Player(Stage& stage, const Options& o, std::unique_ptr<Host> host)
+    : stage(stage), host(std::move(host)), hasVideo(o.video), hasAudio(o.audio), shaped(o.shaped), softwareWanted(o.software) {}
 
 Player::~Player() {
     close();
@@ -137,16 +138,61 @@ void Player::pause(bool on) {
     std::lock_guard<std::mutex> hold(clockLock);
     const double now = nowUs();
     if (on && clockRunning) {
-        clockMedia = std::min<int64_t>(clockMedia + static_cast<int64_t>(now - clockTime), clockLimit);
+        clockMedia = std::min<int64_t>(clockMedia + static_cast<int64_t>((now - clockTime) * clockRate), clockLimit);
         clockRunning = false;
     } else if (!on && clockMedia != NO_TIME && !hasAudio) {
         clockTime = now;
         clockRunning = true;
     }
+    // Enquanto esteve parado não faltou nada.
+    if (!on && numbers.lastOutput > 0) numbers.lastOutput = now;
     if (audioWake) SetEvent(audioWake);
 }
 
 void Player::volume(float level) { gain = std::clamp(level, 0.f, 1.f); }
+
+void Player::speed(float next) {
+    rate = std::clamp(next, 0.25f, 4.f);
+    if (hasAudio) return;
+    // Sem som, é o relógio do sistema que passa a andar mais depressa, a partir de onde está.
+    std::lock_guard<std::mutex> hold(clockLock);
+    const double now = nowUs();
+    if (clockRunning) {
+        clockMedia += static_cast<int64_t>((now - clockTime) * clockRate);
+        clockTime = now;
+    }
+    clockRate = rate;
+}
+
+void Player::videoOff(bool off) {
+    if (hidden.exchange(off) == off) return;
+    std::lock_guard<std::mutex> hold(videoLock);
+    std::lock_guard<std::mutex> pics(pictureLock);
+    generation++;
+    for (Packet& p : videoPackets) p.generation = generation;
+    for (Picture& p : pictures) av_frame_free(&p.frame);
+    pictures.clear();
+    waitKey = true;
+    pictureRoom.notify_all();
+    videoMore.notify_all();
+    if (audioWake) SetEvent(audioWake);
+}
+
+void Player::look(const Look& next) {
+    std::lock_guard<std::mutex> hold(lookLock);
+    shownAs = next;
+    redraw = true;
+}
+
+Player::Look Player::look() {
+    std::lock_guard<std::mutex> hold(lookLock);
+    return shownAs;
+}
+
+/** Diz, uma vez só, que o canal já dá. */
+void Player::tellStarted() {
+    if (!startTold.exchange(true)) host->event(Host::STARTED, 0, 0, 0, 0);
+}
 
 int64_t Player::bufferedUs() {
     const int64_t last = hasVideo ? lastVideoPts.load() : lastAudioPts.load();
@@ -163,7 +209,7 @@ int64_t Player::clockAt(double when) {
     std::lock_guard<std::mutex> hold(clockLock);
     if (clockMedia == NO_TIME) return NO_TIME;
     if (!clockRunning) return clockMedia;
-    return std::min<int64_t>(clockMedia + static_cast<int64_t>(when - clockTime), clockLimit);
+    return std::min<int64_t>(clockMedia + static_cast<int64_t>((when - clockTime) * clockRate), clockLimit);
 }
 
 // ---- O vídeo (uma thread) ----
@@ -171,11 +217,16 @@ int64_t Player::clockAt(double when) {
 void Player::videoLoop() {
     int current = 0;
     while (running) {
+        if (hidden) {
+            skipVideo();
+            continue;
+        }
         Packet p;
         {
             std::unique_lock<std::mutex> hold(videoLock);
-            videoMore.wait(hold, [this] { return !videoPackets.empty() || !running; });
+            videoMore.wait(hold, [this] { return !videoPackets.empty() || !running || hidden; });
             if (!running) break;
+            if (videoPackets.empty() || hidden) continue;
             p = std::move(videoPackets.front());
             videoPackets.pop_front();
             if (!p.format) videoBytes -= static_cast<int64_t>(p.data.size()) - AV_INPUT_BUFFER_PADDING_SIZE;
@@ -184,10 +235,38 @@ void Player::videoLoop() {
             current = p.generation;
             if (decoder) avcodec_flush_buffers(decoder);
         }
-        if (p.format) openVideo(p, false);
+        if (p.format) openVideo(p, softwareWanted);
         else decodeVideo(p);
     }
     closeVideo();
+}
+
+/** Sem imagem: deita fora o vídeo que já passou, menos o que vem da última imagem-chave (é por lá que ela volta). */
+void Player::skipVideo() {
+    Packet format;
+    {
+        std::unique_lock<std::mutex> hold(videoLock);
+        videoMore.wait_for(hold, std::chrono::milliseconds(50), [this] { return !hidden || !running; });
+        if (!hidden || !running) return;
+        int64_t now = clockAt(nowUs());
+        if (now == NO_TIME && !hasAudio && !videoPackets.empty() && !videoPackets.front().format) {
+            std::lock_guard<std::mutex> c(clockLock);
+            clockMedia = now = videoPackets.front().pts;
+            clockTime = nowUs();
+            clockLimit = INT64_MAX;
+            clockRunning = !paused;
+        }
+        size_t key = 0;
+        for (size_t i = 0; i < videoPackets.size() && !videoPackets[i].format && now != NO_TIME && videoPackets[i].pts <= now; i++) if (videoPackets[i].key) key = i;
+        for (; key > 0; key--) {
+            videoBytes -= static_cast<int64_t>(videoPackets.front().data.size()) - AV_INPUT_BUFFER_PADDING_SIZE;
+            videoPackets.pop_front();
+        }
+        if (videoPackets.empty() || !videoPackets.front().format) return;
+        format = std::move(videoPackets.front());
+        videoPackets.pop_front();
+    }
+    openVideo(format, softwareWanted);
 }
 
 void Player::closeVideo() {
@@ -207,6 +286,7 @@ void Player::openVideo(const Packet& p, bool software) {
     if (!codec) {
         say("no decoder for %s", avcodec_get_name(p.codec));
         numbers.errors++;
+        host->event(Host::NO_DECODER, 0, 0, 0, 0);
         return;
     }
     decoder = avcodec_alloc_context3(codec);
@@ -231,11 +311,20 @@ void Player::openVideo(const Packet& p, bool software) {
         say("%s did not open: %s", codec->name, why);
         numbers.errors++;
         avcodec_free_context(&decoder);
+        // Com a placa não deu: tenta-se o processador, e só se nem ele abrir é que não há como.
+        if (!software) openVideo(p, true);
+        else host->event(Host::NO_DECODER, 0, 0, 0, 0);
     }
 }
 
 void Player::decodeVideo(const Packet& p) {
     if (!decoder) return;
+    if (waitKey) {
+        // A imagem voltou (ver videoOff): recomeça-se numa imagem-chave.
+        if (!p.key) return;
+        waitKey = false;
+        avcodec_flush_buffers(decoder);
+    }
     AVPacket* packet = av_packet_alloc();
     packet->data = const_cast<uint8_t*>(p.data.data());
     packet->size = static_cast<int>(p.data.size()) - AV_INPUT_BUFFER_PADDING_SIZE;
@@ -276,14 +365,18 @@ void Player::takePictures(int made) {
             say("video %s %dx%d %s%s", avcodec_get_name(decoder->codec_id), f->width, f->height, hardware ? "graphics card" : "processor",
                 f->flags & AV_FRAME_FLAG_INTERLACED ? ", interlaced" : "");
         }
+        const bool resized = numbers.width != f->width || numbers.height != f->height;
         numbers.width = f->width;
         numbers.height = f->height;
         numbers.hardware = hardware ? 1 : 0;
         numbers.interlaced = f->flags & AV_FRAME_FLAG_INTERLACED ? 1 : 0;
         if (f->sample_aspect_ratio.num > 0 && f->sample_aspect_ratio.den > 0) {
+            const bool reshaped = numbers.pixelNum * f->sample_aspect_ratio.den != numbers.pixelDen * f->sample_aspect_ratio.num;
             numbers.pixelNum = f->sample_aspect_ratio.num;
             numbers.pixelDen = f->sample_aspect_ratio.den;
+            if (reshaped && !resized) host->event(Host::PICTURE_SIZE, f->width, f->height, f->sample_aspect_ratio.num, f->sample_aspect_ratio.den);
         }
+        if (resized) host->event(Host::PICTURE_SIZE, f->width, f->height, static_cast<int>(numbers.pixelNum), static_cast<int>(numbers.pixelDen));
         const int64_t pts = f->best_effort_timestamp != AV_NOPTS_VALUE ? f->best_effort_timestamp : f->pts;
         if (!hardware) {
             // Do processador vem em muitas formas: passa às duas que o palco desenha.
@@ -376,6 +469,7 @@ bool Player::advance(double target, double period) {
             std::lock_guard<std::mutex> c(clockLock);
             clockMedia = around[at]->pts;
             clockTime = target;
+            clockRate = rate;
             clockLimit = INT64_MAX;
             clockRunning = !paused;
         }
@@ -398,7 +492,7 @@ bool Player::advance(double target, double period) {
                 break;
             }
             const int64_t next = second ? around[at]->pts + halfFrame() : around[at + 1]->pts;
-            const double early = static_cast<double>(next - now);
+            const double early = static_cast<double>(next - now) / rate;
             if (early > period / 2 + (stepped ? -slack : slack) && early < JUMP_US) break;
             if (stepped) numbers.late++;
             if (second) {
@@ -428,6 +522,8 @@ bool Player::advance(double target, double period) {
     prepare();
     numbers.shownUs = around[at]->pts + (field ? halfFrame() : 0);
     numbers.shown++;
+    numbers.lastOutput = nowUs();
+    tellStarted();
     return true;
 }
 
@@ -561,12 +657,15 @@ std::unique_ptr<Player::Texture> Player::upload(AVFrame* f, int64_t pts) {
 
 void Player::audioLoop() {
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    if (shaped) host->soundThread(true);
     DWORD task = 0;
     HANDLE priority = AvSetMmThreadCharacteristicsW(L"Pro Audio", &task);
     bool stopped = false;
     while (running) {
         WaitForSingleObject(audioWake, 10);
         if (!running) break;
+        if (soundFlushed.exchange(false)) dropSounds();
+        watchOutput();
         if (!client && nowUs() >= outputRetryAt && !openOutput()) outputRetryAt = nowUs() + 1e6;
         // Um bocado já descodificado, para a placa nunca esperar por isso.
         while (running && soundFrames < static_cast<size_t>(outputRate) / 5 && decodeAudio()) {}
@@ -575,14 +674,17 @@ void Player::audioLoop() {
             const int64_t now = clockAt(nowUs());
             if (now == NO_TIME && ready()) {
                 std::lock_guard<std::mutex> c(clockLock);
-                clockMedia = firstPicture != NO_TIME ? firstPicture.load() : sounds.empty() ? 0 : sounds.front().pts;
+                clockMedia = hasVideo && firstPicture != NO_TIME ? firstPicture.load() : sounds.empty() ? 0 : sounds.front().pts;
                 clockTime = nowUs();
+                clockRate = rate;
                 clockLimit = INT64_MAX;
                 clockRunning = !paused;
+                if (!hasVideo || hidden) tellStarted();
             }
             while (!sounds.empty() && now != NO_TIME && sounds.front().pts < now) {
-                soundFrames -= (sounds.front().samples.size() - sounds.front().at) / static_cast<size_t>(outputChannels);
+                soundFrames -= sounds.front().samples.size() / static_cast<size_t>(outputChannels) - sounds.front().at / static_cast<size_t>(outputChannels);
                 sounds.pop_front();
+                if (!hasVideo || hidden) numbers.lastOutput = nowUs();
             }
             continue;
         }
@@ -595,12 +697,13 @@ void Player::audioLoop() {
             if (!ready()) continue;
             int64_t from = clockAt(nowUs());
             if (from == NO_TIME) from = hasVideo && firstPicture != NO_TIME ? firstPicture.load() : sounds.front().pts;
-            writtenPts = from;
+            writtenPts = from - audioDelay;
             writtenFrames = 0;
             fillOutput();
             outputStarted = SUCCEEDED(client->Start());
             stopped = false;
             say("started at %lld ms, %lld ms ahead", static_cast<long long>(from / 1000), static_cast<long long>(bufferedUs() / 1000));
+            if (!hasVideo || hidden) tellStarted();
         } else {
             if (stopped) {
                 client->Start();
@@ -613,27 +716,71 @@ void Player::audioLoop() {
     closeOutput();
     avcodec_free_context(&audioDecoder);
     swr_free(&resampler);
+    swr_free(&floats);
     av_channel_layout_uninit(&resamplerLayout);
     if (priority) AvRevertMmThreadCharacteristics(priority);
+    if (shaped) host->soundThread(false);
     CoUninitialize();
 }
 
 /** Há com que começar: a primeira imagem, som, e um pouco à frente (ou já se esperou demais por isso). */
 bool Player::ready() {
     if (sounds.empty()) return false;
-    if (!hasVideo) return true;
+    if (!hasVideo || hidden) return true;
     const int64_t first = firstPicture;
     if (first == NO_TIME) return nowUs() - createdAt > 8e6;
     const int64_t have = std::min(lastVideoPts.load(), lastAudioPts.load()) - first;
     return have >= START_US || nowUs() - createdAt > START_PATIENCE_US;
 }
 
-bool Player::openOutput() {
+namespace {
+
+/** A saída de som escolhida no Windows, e o nome dela. */
+bool defaultOutput(Com<IMMDevice>& device, std::wstring& id) {
     Com<IMMDeviceEnumerator> devices;
+    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(devices.out())))) return false;
+    if (FAILED(devices->GetDefaultAudioEndpoint(eRender, eMultimedia, device.out()))) return false;
+    LPWSTR name = nullptr;
+    if (FAILED(device->GetId(&name))) return false;
+    id = name;
+    CoTaskMemFree(name);
+    return true;
+}
+
+}  // namespace
+
+int Player::outputChannelCount() {
+    const HRESULT entered = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    int channels = 0;
+    {
+        Com<IMMDevice> device;
+        Com<IAudioClient> probe;
+        std::wstring id;
+        WAVEFORMATEX* mix = nullptr;
+        if (defaultOutput(device, id) && SUCCEEDED(device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(probe.out()))) && SUCCEEDED(probe->GetMixFormat(&mix))) channels = mix->nChannels;
+        CoTaskMemFree(mix);
+    }
+    if (SUCCEEDED(entered)) CoUninitialize();
+    return channels;
+}
+
+/** Escolheu-se outra saída no Windows (os auscultadores): o som passa para ela. */
+void Player::watchOutput() {
+    if (!client || nowUs() < outputCheckAt) return;
+    outputCheckAt = nowUs() + 1e6;
+    Com<IMMDevice> device;
+    std::wstring id;
+    if (!defaultOutput(device, id) || id == outputId) return;
+    say("another sound output was chosen");
+    closeOutput();
+    outputRetryAt = 0;
+}
+
+bool Player::openOutput() {
     Com<IMMDevice> device;
     WAVEFORMATEX* mix = nullptr;
-    HRESULT r = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(devices.out()));
-    if (SUCCEEDED(r)) r = devices->GetDefaultAudioEndpoint(eRender, eMultimedia, device.out());
+    const int oldRate = outputRate, oldChannels = outputChannels;
+    HRESULT r = defaultOutput(device, outputId) ? S_OK : E_FAIL;
     if (SUCCEEDED(r)) r = device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(client.out()));
     if (SUCCEEDED(r)) r = client->GetMixFormat(&mix);
     DWORD mask = 0;
@@ -650,6 +797,12 @@ bool Player::openOutput() {
     if (SUCCEEDED(r)) r = client->GetService(__uuidof(IAudioRenderClient), reinterpret_cast<void**>(render.out()));
     if (SUCCEEDED(r)) r = client->GetService(__uuidof(IAudioClock), reinterpret_cast<void**>(deviceClock.out()));
     if (SUCCEEDED(r)) r = deviceClock->GetFrequency(&clockFrequency);
+    // O que já estava pronto era para a saída antiga.
+    if (outputRate != oldRate || outputChannels != oldChannels) {
+        sounds.clear();
+        soundFrames = 0;
+        stretchSpeed = 0;
+    }
     if (FAILED(r)) {
         say("no sound output (0x%08lx)", static_cast<unsigned long>(r));
         closeOutput();
@@ -674,6 +827,15 @@ void Player::closeOutput() {
     std::lock_guard<std::mutex> hold(clockLock);
     // A saída desapareceu (tiraram os auscultadores): o relógio segue sozinho até haver outra.
     if (clockRunning) clockLimit = INT64_MAX;
+}
+
+/** Larga o som já descodificado (outra faixa, outro ponto do canal). */
+void Player::dropSounds() {
+    sounds.clear();
+    soundFrames = 0;
+    stretchSpeed = 0;
+    if (audioDecoder) avcodec_flush_buffers(audioDecoder);
+    swr_free(&resampler);
 }
 
 void Player::openAudio(const Packet& p) {
@@ -724,37 +886,84 @@ bool Player::decodeAudio() {
     AVFrame* f = av_frame_alloc();
     int64_t next = p.pts;
     while (avcodec_receive_frame(audioDecoder, f) >= 0) {
-        if (!resampler || resamplerRate != f->sample_rate || resamplerFormat != f->format || numbers.audioChannels != f->ch_layout.nb_channels) {
-            swr_free(&resampler);
-            resamplerRate = f->sample_rate;
-            resamplerFormat = static_cast<AVSampleFormat>(f->format);
-            numbers.audioRate = f->sample_rate;
-            numbers.audioChannels = f->ch_layout.nb_channels;
-            say("audio %s %d Hz, %d channels", avcodec_get_name(audioDecoder->codec_id), f->sample_rate, f->ch_layout.nb_channels);
-            if (swr_alloc_set_opts2(&resampler, &resamplerLayout, AV_SAMPLE_FMT_FLT, outputRate, &f->ch_layout, resamplerFormat, f->sample_rate, 0, nullptr) < 0 || swr_init(resampler) < 0) {
-                swr_free(&resampler);
-                numbers.errors++;
-                break;
-            }
-        }
-        Sound s;
-        s.pts = f->best_effort_timestamp != AV_NOPTS_VALUE ? f->best_effort_timestamp : next;
-        // O que o conversor ainda tem de antes é tempo anterior a este bloco.
-        s.pts -= swr_get_delay(resampler, 1'000'000);
-        const int room = swr_get_out_samples(resampler, f->nb_samples);
-        s.samples.resize(static_cast<size_t>(std::max(room, 0)) * static_cast<size_t>(outputChannels));
-        uint8_t* out[] = {reinterpret_cast<uint8_t*>(s.samples.data())};
-        const int n = swr_convert(resampler, out, room, const_cast<const uint8_t**>(f->extended_data), f->nb_samples);
-        next = s.pts + static_cast<int64_t>(f->nb_samples) * 1'000'000 / std::max(f->sample_rate, 1);
-        if (n > 0) {
-            s.samples.resize(static_cast<size_t>(n) * static_cast<size_t>(outputChannels));
-            soundFrames += static_cast<size_t>(n);
-            sounds.push_back(std::move(s));
-        }
+        const int64_t pts = f->best_effort_timestamp != AV_NOPTS_VALUE ? f->best_effort_timestamp : next;
+        next = pts + static_cast<int64_t>(f->nb_samples) * 1'000'000 / std::max(f->sample_rate, 1);
+        takeSound(f, pts);
         av_frame_unref(f);
     }
     av_frame_free(&f);
     return true;
+}
+
+/** As vozes mais claras e o volume nivelado, no núcleo partilhado (ver SoundShaper); [channels]: com quantos canais ficou. */
+bool Player::shape(const AVFrame* f, int& channels) {
+    if (!floats || resamplerRate != f->sample_rate || resamplerFormat != f->format || numbers.audioChannels != f->ch_layout.nb_channels) {
+        swr_free(&floats);
+        const auto format = static_cast<AVSampleFormat>(f->format);
+        if (swr_alloc_set_opts2(&floats, &f->ch_layout, AV_SAMPLE_FMT_FLT, f->sample_rate, &f->ch_layout, format, f->sample_rate, 0, nullptr) < 0 || swr_init(floats) < 0) {
+            swr_free(&floats);
+            return false;
+        }
+    }
+    shapedSamples.resize(static_cast<size_t>(f->nb_samples) * static_cast<size_t>(f->ch_layout.nb_channels));
+    uint8_t* out[] = {reinterpret_cast<uint8_t*>(shapedSamples.data())};
+    if (swr_convert(floats, out, f->nb_samples, const_cast<const uint8_t**>(f->extended_data), f->nb_samples) != f->nb_samples) return false;
+    channels = host->sound(shapedSamples.data(), f->nb_samples, f->sample_rate, f->ch_layout.nb_channels);
+    return true;
+}
+
+/** Um bloco descodificado passa ao formato da saída (e à velocidade pedida) e fica à espera da vez. */
+void Player::takeSound(const AVFrame* f, int64_t pts) {
+    int channels = f->ch_layout.nb_channels;
+    const bool changed = shaped && shape(f, channels);
+    const AVSampleFormat format = changed ? AV_SAMPLE_FMT_FLT : static_cast<AVSampleFormat>(f->format);
+    if (!resampler || resamplerRate != f->sample_rate || resamplerFormat != f->format || resamplerChannels != channels || numbers.audioChannels != f->ch_layout.nb_channels) {
+        swr_free(&resampler);
+        resamplerRate = f->sample_rate;
+        resamplerFormat = static_cast<AVSampleFormat>(f->format);
+        resamplerChannels = channels;
+        numbers.audioRate = f->sample_rate;
+        numbers.audioChannels = f->ch_layout.nb_channels;
+        say("audio %s %d Hz, %d channels", avcodec_get_name(audioDecoder->codec_id), f->sample_rate, f->ch_layout.nb_channels);
+        AVChannelLayout from{};
+        if (channels == f->ch_layout.nb_channels) av_channel_layout_copy(&from, &f->ch_layout);
+        else av_channel_layout_default(&from, channels);
+        const bool ok = swr_alloc_set_opts2(&resampler, &resamplerLayout, AV_SAMPLE_FMT_FLT, outputRate, &from, format, f->sample_rate, 0, nullptr) >= 0 && swr_init(resampler) >= 0;
+        av_channel_layout_uninit(&from);
+        if (!ok) {
+            swr_free(&resampler);
+            numbers.errors++;
+            return;
+        }
+    }
+    Sound s;
+    // O que o conversor ainda tem de antes é tempo anterior a este bloco.
+    s.pts = pts - swr_get_delay(resampler, 1'000'000);
+    const size_t width = static_cast<size_t>(outputChannels);
+    const int room = swr_get_out_samples(resampler, f->nb_samples);
+    s.samples.resize(static_cast<size_t>(std::max(room, 0)) * width);
+    uint8_t* out[] = {reinterpret_cast<uint8_t*>(s.samples.data())};
+    const uint8_t* mixed[] = {reinterpret_cast<const uint8_t*>(shapedSamples.data())};
+    const int n = swr_convert(resampler, out, room, changed ? mixed : const_cast<const uint8_t**>(f->extended_data), f->nb_samples);
+    if (n <= 0) return;
+    s.samples.resize(static_cast<size_t>(n) * width);
+    // Uma vez a mexer na velocidade, continua-se por aqui mesmo a 1×: ligar e desligar ouvia-se.
+    const double want = rate;
+    if (want != 1 || stretchSpeed > 0) {
+        const bool cut = stretchSpeed <= 0 || std::llabs(s.pts - stretchNext) > GAP_US;
+        if (cut) stretch.reset(outputRate, outputChannels);
+        stretchSpeed = want;
+        stretchNext = s.pts + static_cast<int64_t>(n) * 1'000'000 / outputRate;
+        std::vector<float> stretched;
+        int64_t at = 0;
+        stretch.push(s.samples.data(), static_cast<size_t>(n), s.pts, want, stretched, at);
+        if (stretched.empty()) return;
+        s.samples = std::move(stretched);
+        s.pts = at;
+        s.speed = want;
+    }
+    soundFrames += s.samples.size() / width;
+    sounds.push_back(std::move(s));
 }
 
 /** Enche a placa de som: o que há à espera, no sítio dele no tempo; um buraco leva silêncio. */
@@ -778,7 +987,7 @@ void Player::fillOutput() {
             n = std::min(room, static_cast<UINT32>(outputRate) / 100);
         } else {
             Sound& s = sounds.front();
-            const int64_t pts = s.pts + static_cast<int64_t>(s.at / channels) * 1'000'000 / outputRate;
+            const int64_t pts = s.pts + static_cast<int64_t>(static_cast<double>(s.at / channels) * 1e6 / outputRate * s.speed);
             const int64_t gap = pts - writtenPts;
             const size_t left = s.samples.size() / channels - s.at / channels;
             if (gap >= JUMP_US || gap <= -JUMP_US) {
@@ -787,7 +996,7 @@ void Player::fillOutput() {
                 n = static_cast<UINT32>(std::min<int64_t>(room, gap * outputRate / 1'000'000));
             } else if (gap < -GAP_US) {
                 // Som de antes da imagem por onde se começou (ou repetido): salta-se.
-                const size_t skip = std::min<size_t>(left, static_cast<size_t>(-gap * outputRate / 1'000'000));
+                const size_t skip = std::min<size_t>(left, static_cast<size_t>(static_cast<double>(-gap) * outputRate / 1e6 / s.speed));
                 s.at += skip * channels;
                 soundFrames -= skip;
                 if (s.at >= s.samples.size()) sounds.pop_front();
@@ -810,6 +1019,7 @@ void Player::fillOutput() {
         static std::vector<float> debugCopy;
         const float* debugSamples = nullptr;
 #endif
+        const double at = from ? from->speed : 1;
         auto* out = reinterpret_cast<float*>(data);
         if (from) {
             const float want = stage.silent() ? 0 : gain.load();
@@ -827,6 +1037,7 @@ void Player::fillOutput() {
             s.at += n * channels;
             soundFrames -= n;
             if (s.at >= s.samples.size()) sounds.pop_front();
+            if (!hasVideo || hidden) numbers.lastOutput = nowUs();
         }
 #ifdef GOAT_DEBUG
         // Só para os testes: o que vai para as colunas (sem o volume), num ficheiro.
@@ -838,7 +1049,8 @@ void Player::fillOutput() {
 #endif
         if (FAILED(render->ReleaseBuffer(n, from ? 0 : AUDCLNT_BUFFERFLAGS_SILENT))) break;
         writtenFrames += n;
-        writtenPts += static_cast<int64_t>(n) * 1'000'000 / outputRate;
+        writtenPts += static_cast<int64_t>(static_cast<double>(n) * 1e6 / outputRate * at);
+        writtenSpeed = at;
         room -= n;
     }
 }
@@ -850,17 +1062,19 @@ void Player::readClock() {
     if (FAILED(deviceClock->GetPosition(&at, &when)) || !when) return;
     const double played = static_cast<double>(at) / static_cast<double>(clockFrequency);
     const double written = static_cast<double>(writtenFrames) / outputRate;
-    const double heard = static_cast<double>(writtenPts) - (written - played) * 1e6;
+    numbers.playedFrames = static_cast<int64_t>(played * outputRate);
+    // O atraso pedido: a imagem segue o som com esta diferença.
+    double media = static_cast<double>(writtenPts) - (written - played) * 1e6 * writtenSpeed + static_cast<double>(audioDelay);
     const double time = static_cast<double>(when) / 10;
     std::lock_guard<std::mutex> hold(clockLock);
-    double offset = heard - time;
-    if (clockRunning && clockMedia != NO_TIME) {
+    if (clockRunning && clockMedia != NO_TIME && clockRate == writtenSpeed) {
         // Pequenas diferenças entre leituras alisam-se (a imagem segue este relógio); uma grande é um salto a sério.
-        const double before = static_cast<double>(clockMedia) - clockTime;
-        if (std::fabs(offset - before) < 40'000) offset = before + (offset - before) * 0.05;
+        const double expected = static_cast<double>(clockMedia) + (time - clockTime) * clockRate;
+        if (std::fabs(media - expected) < 40'000) media = expected + (media - expected) * 0.05;
     }
-    clockMedia = static_cast<int64_t>(offset + time);
+    clockMedia = static_cast<int64_t>(std::llround(media));
     clockTime = time;
-    clockLimit = writtenPts;
+    clockRate = writtenSpeed;
+    clockLimit = writtenPts + audioDelay;
     clockRunning = !paused;
 }

@@ -5,6 +5,8 @@
 #include "player.h"
 #include "stage.h"
 
+#include <audioclient.h>
+#include <shlobj.h>
 #include <wincrypt.h>
 
 #define FN(name) JNICALL Java_cc_slokker_itv_desktop_player_GoatNative_##name
@@ -12,6 +14,115 @@
 namespace {
 
 using StageRef = std::shared_ptr<Stage>;
+
+/** O que o Kotlin quer saber dos canais: chega-lhe por uma thread que só faz isto, para nada do que se vê esperar por ele. */
+class Teller {
+  public:
+    struct Message {
+        jlong player;
+        int what, a, b, c, d;
+    };
+
+    static Teller& one() {
+        static Teller teller;
+        return teller;
+    }
+
+    void open(JNIEnv* env, jclass type) {
+        std::lock_guard<std::mutex> hold(lock);
+        if (vm) return;
+        env->GetJavaVM(&vm);
+        natives = static_cast<jclass>(env->NewGlobalRef(type));
+        onEvent = env->GetStaticMethodID(natives, "event", "(JIIIII)V");
+        onSound = env->GetStaticMethodID(natives, "sound", "(J[FIII)I");
+        std::thread([this] { loop(); }).detach();
+    }
+
+    void say(const Message& m) {
+        std::lock_guard<std::mutex> hold(lock);
+        messages.push_back(m);
+        more.notify_one();
+    }
+
+    JNIEnv* enter(const char* name) {
+        JNIEnv* env = nullptr;
+        JavaVMAttachArgs args{JNI_VERSION_1_8, const_cast<char*>(name), nullptr};
+        vm->AttachCurrentThreadAsDaemon(reinterpret_cast<void**>(&env), &args);
+        return env;
+    }
+
+    void leave() { vm->DetachCurrentThread(); }
+
+    jclass natives = nullptr;
+    jmethodID onEvent = nullptr, onSound = nullptr;
+
+  private:
+    void loop() {
+        JNIEnv* env = enter("goatcore-events");
+        while (env) {
+            Message m;
+            {
+                std::unique_lock<std::mutex> hold(lock);
+                more.wait(hold, [this] { return !messages.empty(); });
+                m = messages.front();
+                messages.pop_front();
+            }
+            env->CallStaticVoidMethod(natives, onEvent, m.player, m.what, m.a, m.b, m.c, m.d);
+            if (env->ExceptionCheck()) env->ExceptionDescribe(), env->ExceptionClear();
+        }
+    }
+
+    JavaVM* vm = nullptr;
+    std::mutex lock;
+    std::condition_variable more;
+    std::deque<Message> messages;
+};
+
+/** Quem ouve um canal, do lado do Kotlin (ver GoatNative.Events). */
+class Listener : public Player::Host {
+  public:
+    jlong handle = 0;
+
+    void event(Event what, int a, int b, int c, int d) override { Teller::one().say({handle, what, a, b, c, d}); }
+
+    void soundThread(bool starts) override {
+        Teller& t = Teller::one();
+        if (starts) {
+            env = t.enter("goatcore-sound");
+            return;
+        }
+        if (samples) env->DeleteGlobalRef(samples);
+        samples = nullptr;
+        env = nullptr;
+        t.leave();
+    }
+
+    int sound(float* data, int frames, int rate, int channels) override {
+        const jsize n = frames * channels;
+        if (!env) return channels;
+        if (!samples || room < n) {
+            if (samples) env->DeleteGlobalRef(samples);
+            jfloatArray fresh = env->NewFloatArray(n);
+            samples = static_cast<jfloatArray>(env->NewGlobalRef(fresh));
+            env->DeleteLocalRef(fresh);
+            room = n;
+        }
+        env->SetFloatArrayRegion(samples, 0, n, data);
+        const jint out = env->CallStaticIntMethod(Teller::one().natives, Teller::one().onSound, handle, samples, frames, rate, channels);
+        if (env->ExceptionCheck()) {
+            env->ExceptionDescribe();
+            env->ExceptionClear();
+            return channels;
+        }
+        env->GetFloatArrayRegion(samples, 0, frames * out, data);
+        return out;
+    }
+
+  private:
+    JNIEnv* env = nullptr;
+    jfloatArray samples = nullptr;
+    jsize room = 0;
+};
 
 /** O canal segura o palco: os descodificadores dele usam a placa que o palco abriu. */
 struct Channel {
@@ -151,6 +262,33 @@ static jbyteArray guard(JNIEnv* env, jbyteArray data, bool encrypt) {
 JNIEXPORT jbyteArray FN(protect)(JNIEnv* env, jclass, jbyteArray data) { return guard(env, data, true); }
 JNIEXPORT jbyteArray FN(unprotect)(JNIEnv* env, jclass, jbyteArray data) { return guard(env, data, false); }
 
+/** O ecrã não se apaga (nem o computador adormece) enquanto [on]. */
+JNIEXPORT void FN(keepAwake)(JNIEnv*, jclass, jboolean on) {
+    static HANDLE request = [] {
+        REASON_CONTEXT why{};
+        why.Version = POWER_REQUEST_CONTEXT_VERSION;
+        why.Flags = POWER_REQUEST_CONTEXT_SIMPLE_STRING;
+        why.Reason.SimpleReasonString = const_cast<LPWSTR>(L"GoatTV is playing a channel");
+        return PowerCreateRequest(&why);
+    }();
+    if (request == INVALID_HANDLE_VALUE) return;
+    for (const POWER_REQUEST_TYPE what : {PowerRequestDisplayRequired, PowerRequestSystemRequired}) on ? PowerSetRequest(request, what) : PowerClearRequest(request, what);
+}
+
+JNIEXPORT jint FN(outputChannels)(JNIEnv*, jclass) { return Player::outputChannelCount(); }
+
+/** As pastas "Pictures" e "Videos" de quem abriu a app (podem estar no OneDrive ou noutro disco). */
+JNIEXPORT jstring FN(knownFolder)(JNIEnv* env, jclass, jstring name) {
+    const char* s = env->GetStringUTFChars(name, nullptr);
+    const KNOWNFOLDERID& id = s && !strcmp(s, "Videos") ? FOLDERID_Videos : FOLDERID_Pictures;
+    if (s) env->ReleaseStringUTFChars(name, s);
+    PWSTR path = nullptr;
+    jstring out = nullptr;
+    if (SUCCEEDED(SHGetKnownFolderPath(id, 0, nullptr, &path))) out = env->NewString(reinterpret_cast<const jchar*>(path), static_cast<jsize>(wcslen(path)));
+    CoTaskMemFree(path);
+    return out;
+}
+
 /** O número de um formato no FFmpeg, pelo nome ("h264", "hevc", "aac"…), ou 0. */
 JNIEXPORT jint FN(codecId)(JNIEnv* env, jclass, jstring name) {
     const char* s = env->GetStringUTFChars(name, nullptr);
@@ -160,11 +298,15 @@ JNIEXPORT jint FN(codecId)(JNIEnv* env, jclass, jstring name) {
     return id;
 }
 
-JNIEXPORT jlong FN(playerCreate)(JNIEnv*, jclass, jlong stage, jboolean video, jboolean audio) {
+JNIEXPORT jlong FN(playerCreate)(JNIEnv* env, jclass type, jlong stage, jboolean video, jboolean audio, jboolean software, jboolean shaped) {
+    Teller::one().open(env, type);
     auto* c = new Channel{stageOf(stage), nullptr};
-    c->player = std::make_shared<Player>(*c->stage, video, audio);
+    const auto handle = static_cast<jlong>(reinterpret_cast<intptr_t>(c));
+    auto listener = std::make_unique<Listener>();
+    listener->handle = handle;
+    c->player = std::make_shared<Player>(*c->stage, Player::Options{video == JNI_TRUE, audio == JNI_TRUE, software == JNI_TRUE, shaped == JNI_TRUE}, std::move(listener));
     c->player->start();
-    return static_cast<jlong>(reinterpret_cast<intptr_t>(c));
+    return handle;
 }
 
 JNIEXPORT void FN(playerDestroy)(JNIEnv*, jclass, jlong h) {
@@ -197,12 +339,34 @@ JNIEXPORT void FN(playerFlush)(JNIEnv*, jclass, jlong h, jboolean soundOnly) { p
 JNIEXPORT void FN(playerPause)(JNIEnv*, jclass, jlong h, jboolean on) { playerOf(h).pause(on); }
 JNIEXPORT void FN(playerVolume)(JNIEnv*, jclass, jlong h, jfloat level) { playerOf(h).volume(level); }
 JNIEXPORT void FN(playerDeinterlace)(JNIEnv*, jclass, jlong h, jint mode) { playerOf(h).deinterlace(mode); }
+JNIEXPORT void FN(playerSpeed)(JNIEnv*, jclass, jlong h, jfloat speed) { playerOf(h).speed(speed); }
+JNIEXPORT void FN(playerDelay)(JNIEnv*, jclass, jlong h, jlong us) { playerOf(h).delay(us); }
+JNIEXPORT void FN(playerVideoOff)(JNIEnv*, jclass, jlong h, jboolean off) { playerOf(h).videoOff(off); }
+
+JNIEXPORT void FN(playerLook)(JNIEnv* env, jclass, jlong h, jfloatArray look) {
+    Player::Look l;
+    static_assert(sizeof l == sizeof(jfloat) * 10);
+    env->GetFloatArrayRegion(look, 0, 10, reinterpret_cast<jfloat*>(&l));
+    playerOf(h).look(l);
+}
+
+static jbyteArray captured(JNIEnv* env, jlong h, jint width, jint height, bool onlyLuma) {
+    auto* c = reinterpret_cast<Channel*>(static_cast<intptr_t>(h));
+    std::vector<uint8_t> pixels;
+    if (!c->stage->capture(c->player, width, height, onlyLuma, pixels)) return nullptr;
+    jbyteArray out = env->NewByteArray(static_cast<jsize>(pixels.size()));
+    if (out) env->SetByteArrayRegion(out, 0, static_cast<jsize>(pixels.size()), reinterpret_cast<const jbyte*>(pixels.data()));
+    return out;
+}
+
+JNIEXPORT jbyteArray FN(playerCapture)(JNIEnv* env, jclass, jlong h, jint width, jint height) { return captured(env, h, width, height, false); }
+JNIEXPORT jbyteArray FN(playerLuma)(JNIEnv* env, jclass, jlong h, jint width, jint height) { return captured(env, h, width, height, true); }
 
 JNIEXPORT jlongArray FN(playerNumbers)(JNIEnv* env, jclass, jlong h) {
     Player& p = playerOf(h);
     Player::Numbers& n = p.numbers;
     return longs(env, {n.width, n.height, n.pixelNum, n.pixelDen, n.hardware, n.shown, n.late, n.missing, n.decoded, n.errors, n.shownUs, n.audioRate, n.audioChannels,
-                       n.interlaced, p.bufferedUs(), p.queuedBytes(), p.positionUs(), n.fields});
+                       n.interlaced, p.bufferedUs(), p.queuedBytes(), p.positionUs(), n.fields, p.starvedMs(), n.playedFrames, n.toneMapped, n.upscaled});
 }
 
 }  // extern "C"

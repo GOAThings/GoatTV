@@ -2,7 +2,6 @@ package cc.slokker.itv.ui.player
 
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import cc.slokker.itv.ui.theme.ItvShapes
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.runtime.withFrameMillis
@@ -13,11 +12,8 @@ import androidx.compose.foundation.Canvas
 import android.os.SystemClock
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalContext
-import coil3.request.allowHardware
-import coil3.request.SuccessResult
-import coil3.request.ImageRequest
-import coil3.SingletonImageLoader
+import cc.slokker.itv.ui.common.logoSample
+import cc.slokker.itv.ui.common.logoShadow
 import cc.slokker.itv.ui.common.LocalChannelLogos
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.setValue
@@ -36,16 +32,14 @@ import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
-import coil3.toBitmap
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlin.math.sqrt
 import java.util.concurrent.ConcurrentHashMap
 import android.graphics.Color as AndroidColor
 import android.graphics.Bitmap
-import android.graphics.BlurMaskFilter
-import android.graphics.Paint
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -60,12 +54,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.foundation.border
 import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.i18n.LocalStrings
-import cc.slokker.itv.ui.common.ErrorInfo
-import cc.slokker.itv.ui.common.ErrorPanel
-import cc.slokker.itv.ui.common.KeyHint
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -90,8 +80,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -101,8 +89,6 @@ import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.ui.AppViewModel
-import cc.slokker.itv.ui.common.ChannelLogo
-import cc.slokker.itv.ui.common.NowNext
 import cc.slokker.itv.ui.common.ProgressBar
 import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.common.rememberEpg
@@ -292,13 +278,12 @@ internal fun HudLogo(channel: Channel, modifier: Modifier) {
     val url = LocalChannelLogos.current[channel.key] ?: channel.logo
     var failed by remember(url) { mutableStateOf(url == null) }
     var look by remember(url) { mutableStateOf(url?.let { LogoLooks[it] }) }
-    val context = LocalContext.current
+    val context = LocalPlatformContext.current
     // Mede-se e faz-se a sombra numa cópia pequena e à parte (sem bitmaps de hardware), uma vez por logótipo.
     LaunchedEffect(url) {
         if (url == null || LogoLooks.containsKey(url)) return@LaunchedEffect
-        val request = ImageRequest.Builder(context).data(url).size(LOGO_SAMPLE).allowHardware(false).build()
-        val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image ?: return@LaunchedEffect
-        val made = withContext(Dispatchers.Default) { runCatching { logoLook(image.toBitmap()) }.getOrNull() } ?: return@LaunchedEffect
+        val image = logoSample(context, url, LOGO_SAMPLE) ?: return@LaunchedEffect
+        val made = withContext(Dispatchers.Default) { runCatching { logoLook(image) }.getOrNull() } ?: return@LaunchedEffect
         LogoLooks[url] = made
         look = made
     }
@@ -345,8 +330,7 @@ private val LogoLooks = ConcurrentHashMap<String, LogoLook>()
 
 private fun logoLook(source: Bitmap): LogoLook {
     val offset = IntArray(2)
-    val blur = Paint().apply { maskFilter = BlurMaskFilter(LOGO_BLUR, BlurMaskFilter.Blur.NORMAL) }
-    val shadow = source.extractAlpha(blur, offset)
+    val shadow = logoShadow(source, LOGO_BLUR, offset)
     return LogoLook(shadow.asImageBitmap(), offset[0], offset[1], source.width, source.height, isDarkLogo(source))
 }
 

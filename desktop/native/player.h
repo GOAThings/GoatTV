@@ -4,6 +4,8 @@
 #pragma once
 #include "goat.h"
 
+#include "stretch.h"
+
 class Stage;
 struct IAudioClient;
 struct IAudioRenderClient;
@@ -23,9 +25,40 @@ class Player {
         std::atomic<int64_t> interlaced{0};
         /** 1 se as imagens que se mostram agora são campos desentrelaçados. */
         std::atomic<int64_t> fields{0};
+        /** Quando saiu a última imagem nova (ou o último som, num canal sem ela); 0 antes da primeira. */
+        std::atomic<double> lastOutput{0};
+        std::atomic<int64_t> playedFrames{0};
+        std::atomic<int64_t> toneMapped{0}, upscaled{0};
     };
 
-    Player(Stage& stage, bool hasVideo, bool hasAudio);
+    /** O que o canal diz para fora (ver jni.cpp). */
+    class Host {
+      public:
+        enum Event { PICTURE_SIZE = 1, STARTED = 2, NO_DECODER = 3 };
+        virtual ~Host() = default;
+        /** De qualquer thread; não espera por ninguém. */
+        virtual void event(Event what, int a, int b, int c, int d) = 0;
+        /** Na thread do som: muda [frames] no próprio [samples] e devolve com quantos canais ficou. */
+        virtual int sound(float* samples, int frames, int rate, int channels) = 0;
+        virtual void soundThread(bool starts) = 0;
+    };
+
+    struct Options {
+        bool video = true, audio = true;
+        /** Descodifica o processador. */
+        bool software = false;
+        /** O som passa pelo [Host::sound] antes de sair. */
+        bool shaped = false;
+    };
+
+    /** Como se mostra a imagem: os ajustes, o que mostrar dela (0..1), o HDR a converter (1 PQ, 2 HLG) e o aumento (1 nítido). */
+    struct Look {
+        float gain = 1, bias = 0, saturation = 1, sharpen = 0;
+        float x = 0, y = 0, w = 1, h = 1;
+        float tone = 0, upscale = 0;
+    };
+
+    Player(Stage& stage, const Options& options, std::unique_ptr<Host> host);
     ~Player();
     void start();
     void close();
@@ -39,12 +72,23 @@ class Player {
     void flush(bool soundOnly);
     void pause(bool on);
     void volume(float level);
+    void speed(float rate);
+    /** O som sai [us] mais tarde do que a imagem (ou mais cedo, com −). */
+    void delay(int64_t us) { audioDelay = us; }
+    /** Sem imagem: larga o descodificador e fica o som; de volta, recomeça na imagem-chave seguinte. */
+    void videoOff(bool off);
+    void look(const Look& next);
+    Look look();
+    /** Quantos canais leva a saída de som do Windows; 0 sem nenhuma. */
+    static int outputChannelCount();
 
     /** Quanto vídeo (ou som, sem vídeo) já chegou e ainda não se viu, em µs, e os bytes à espera. */
     int64_t bufferedUs();
     int64_t queuedBytes() const { return videoBytes.load(); }
     /** O tempo do canal que se está a ver/ouvir agora, ou NO_TIME antes de começar. */
     int64_t positionUs() { return clockAt(nowUs()); }
+    /** Há quanto tempo não sai nada novo (ms), ou −1 antes de começar. */
+    int64_t starvedMs() const { const double at = numbers.lastOutput; return at > 0 ? static_cast<int64_t>((nowUs() - at) / 1000) : -1; }
 
     // ---- Só para a thread do palco ----
 
@@ -71,6 +115,8 @@ class Player {
 
     /** O que fazer a um canal entrelaçado (media/Deinterlacing, no núcleo partilhado): 0 nada, 1 cada campo uma imagem, 2 os dois misturados. */
     void deinterlace(int mode) { deinterlacing = mode; }
+    /** Os ajustes mudaram: há que desenhar outra vez, mesmo parado. */
+    bool lookChanged() { return redraw.exchange(false); }
 
     Numbers numbers;
 
@@ -93,9 +139,13 @@ class Player {
         std::vector<float> samples;
         size_t at = 0;
         int64_t pts = 0;
+        /** A velocidade a que está: cada amostra vale este tempo do canal. */
+        double speed = 1;
     };
 
     void videoLoop();
+    void skipVideo();
+    void tellStarted();
     void openVideo(const Packet& p, bool software);
     void closeVideo();
     void decodeVideo(const Packet& p);
@@ -111,13 +161,24 @@ class Player {
     void closeOutput();
     void openAudio(const Packet& p);
     bool decodeAudio();
+    void takeSound(const AVFrame* f, int64_t pts);
+    bool shape(const AVFrame* f, int& channels);
+    void dropSounds();
+    void watchOutput();
     void fillOutput();
     void readClock();
     bool ready();
     int64_t clockAt(double when);
 
     Stage& stage;
-    const bool hasVideo, hasAudio;
+    const std::unique_ptr<Host> host;
+    const bool hasVideo, hasAudio, shaped;
+    const bool softwareWanted;
+    std::atomic<bool> hidden{false};
+    std::atomic<bool> startTold{false};
+    std::mutex lookLock;
+    Look shownAs;
+    std::atomic<bool> redraw{false};
     std::atomic<bool> running{true};
     std::thread videoThread, audioThread;
 
@@ -140,6 +201,7 @@ class Player {
     std::vector<uint8_t> videoExtra;
     bool softwareOnly = false;
     int hardwareFailures = 0;
+    std::atomic<bool> waitKey{false};
     SwsContext* scaler = nullptr;
 
     // Só a thread do palco. Uma imagem entrelaçada desenha-se com a anterior e a seguinte à vista: [around] tem as três
@@ -163,8 +225,20 @@ class Player {
     AVCodecContext* audioDecoder = nullptr;
     SwrContext* resampler = nullptr;
     AVChannelLayout resamplerLayout{};
-    int resamplerRate = 0;
+    int resamplerRate = 0, resamplerChannels = 0;
     AVSampleFormat resamplerFormat = AV_SAMPLE_FMT_NONE;
+    // O som mexido pelo núcleo partilhado (as vozes, o volume): primeiro em vírgula flutuante, com os canais que traz.
+    SwrContext* floats = nullptr;
+    std::vector<float> shapedSamples;
+    Stretch stretch;
+    /** A velocidade a que o [stretch] está (0: não se usa), e onde deve começar o bloco seguinte. */
+    double stretchSpeed = 0;
+    int64_t stretchNext = 0;
+    std::atomic<float> rate{1};
+    std::atomic<int64_t> audioDelay{0};
+    std::wstring outputId;
+    double outputCheckAt = 0;
+    std::atomic<bool> soundFlushed{false};
     std::deque<Sound> sounds;
     size_t soundFrames = 0;
     Com<IAudioClient> client;
@@ -177,6 +251,7 @@ class Player {
     double outputRetryAt = 0;
     int64_t writtenFrames = 0;
     int64_t writtenPts = NO_TIME;
+    double writtenSpeed = 1;
     std::atomic<float> gain{1};
     float gainNow = 0;
     std::atomic<bool> paused{false};
@@ -186,6 +261,7 @@ class Player {
     std::mutex clockLock;
     int64_t clockMedia = NO_TIME;
     double clockTime = 0;
+    double clockRate = 1;
     int64_t clockLimit = INT64_MAX;
     bool clockRunning = false;
 };
