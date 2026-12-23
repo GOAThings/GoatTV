@@ -721,10 +721,18 @@ enum CoreTests {
         defer { try? FileManager.default.removeItem(at: cache.directory) }
         let now: Int64 = 1_792_839_600_000
         let shared = "Uma descrição que se repete"
-        let entries = (0..<200).map { i in
-            EpgEntry(title: i % 3 == 0 ? "Notícias" : "Programa \(i)", startMs: now + Int64(i) * 1_800_000, endMs: now + Int64(i + 1) * 1_800_000 - Int64(i % 7),
-                     info: i % 2 == 0 ? nil : EpgInfo(summary: i % 5 == 0 ? nil : shared, category: "Geral", episode: i % 4 == 1 ? "S1 E\(i)" : nil,
-                                                      image: i % 4 == 3 ? "http://x/\(i).png" : nil))
+        var entries: [EpgEntry] = []
+        for i in 0..<200 {
+            let start = now + Int64(i) * 1_800_000
+            var info: EpgInfo?
+            if i % 2 == 1 {
+                let summary: String? = i % 5 == 0 ? nil : shared
+                let episode: String? = i % 4 == 1 ? "S1 E\(i)" : nil
+                let image: String? = i % 4 == 3 ? "http://x/\(i).png" : nil
+                info = EpgInfo(summary: summary, category: "Geral", episode: episode, image: image)
+            }
+            let title = i % 3 == 0 ? "Notícias" : "Programa \(i)"
+            entries.append(EpgEntry(title: title, startMs: start, endMs: start + 1_800_000 - Int64(i % 7), info: info))
         }
         // Os canais chegam às vezes misturados e fora de ordem: ficam por ordem, e o de sem programas não conta.
         var builder = PackedProgrammes.Builder()
