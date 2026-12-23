@@ -199,6 +199,8 @@ final class AppModel {
     private(set) var reminders: [Reminder] = []
     /// Quando o temporizador desliga (nil = desligado).
     private(set) var sleepAt: Date?
+    /// A última resposta de [isRadio], e para quê.
+    @ObservationIgnored var radioKnown: (channel: Channel, audioOnly: Bool?, radio: Bool)?
     /// Canais desta lista com o guia trocado na conta (channelKey → canal de guia).
     private(set) var epgMappings: [String: EpgMapping] = [:]
     @ObservationIgnored private var mappingsLoadedFor: String?

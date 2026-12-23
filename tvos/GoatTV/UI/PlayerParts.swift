@@ -7,14 +7,15 @@ struct ChannelRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.isFocused) private var focused
     @Environment(\.panelLook) private var look
+    @Environment(\.rail) private var rail
     let channel: Channel
     let now: Int64
     let guideVersion: Int
 
     var body: some View {
         let prefs = model.prefs
-        // Seletor branco: a linha com foco tem a placa branca, e o texto e a barra ficam escuros.
-        let onPlate = focused && (look == Prefs.PanelLook.shadowWhite || look == Prefs.PanelLook.solid)
+        // Seletor branco: a linha com foco tem a placa branca, e o texto e a barra ficam escuros (com a barra de luz não há placa).
+        let onPlate = focused && rail == nil && (look == Prefs.PanelLook.shadowWhite || look == Prefs.PanelLook.solid)
         let playing = model.current?.key == channel.key
         let programme = prefs.epgInList ? Guide.nowNext(model.programmes(for: channel), now: now).now : nil
         HStack(spacing: 18) {
