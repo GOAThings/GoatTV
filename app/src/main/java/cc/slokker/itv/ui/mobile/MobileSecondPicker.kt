@@ -123,7 +123,7 @@ internal fun PhoneSecondPicker(
                 }
             }
 
-            found != null -> SecondChannels(content, found.orEmpty(), s.searchNoResults, prefs, locks = true) { onPick(content, it, it.categoryId) }
+            found != null -> SecondChannels(content, found.orEmpty(), s.searchNoResults, prefs) { onPick(content, it, it.categoryId) }
 
             group == null -> {
                 val groups = remember(content) { vm.groupsForSecond(content) }
@@ -136,15 +136,15 @@ internal fun PhoneSecondPicker(
 
             else -> {
                 val channels = remember(content, group) { vm.channelsForSecond(content, group.id) }
-                SecondChannels(content, channels, s.noChannelsInGroup, prefs, locks = true) { onPick(content, it, group.id) }
+                SecondChannels(content, channels, s.noChannelsInGroup, prefs) { onPick(content, it, group.id) }
             }
         }
     }
 }
 
-/** Os canais para escolher. [locks]: um cadeado nos que pedem o PIN antes de abrir. */
+/** Os canais para escolher. */
 @Composable
-private fun SecondChannels(content: PlaylistContent, channels: List<Channel>, empty: String, prefs: Prefs, locks: Boolean, onPick: (Channel) -> Unit) {
+private fun SecondChannels(content: PlaylistContent, channels: List<Channel>, empty: String, prefs: Prefs, onPick: (Channel) -> Unit) {
     if (channels.isEmpty()) Note(empty)
     LazyColumn {
         items(channels, key = { it.uid }) { ch ->
@@ -164,7 +164,8 @@ private fun SecondChannels(content: PlaylistContent, channels: List<Channel>, em
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                if (locks && prefs.isChannelLocked(content.playlist.id, ch.key)) Icon(ItvIcons.Lock, null, tint = ItvColors.TextFaint, modifier = Modifier.size(15.dp))
+                // Canal com PIN: pede-o antes de abrir, como na lista dos canais.
+                if (prefs.isChannelLocked(content.playlist.id, ch.key)) Icon(ItvIcons.Lock, null, tint = ItvColors.TextFaint, modifier = Modifier.size(15.dp))
             }
         }
     }
