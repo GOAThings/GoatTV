@@ -20,11 +20,15 @@ struct GoatMacApp: App {
             MacRoot()
                 .environment(model)
                 .onAppear {
+                    delegate.model = model
                     model.start()
                     // Um clique na notificação de um lembrete, ou a Siri, abre o canal (como um link da Top Shelf).
                     PhoneLinks.onOpen = { [model] in model.open($0) }
                 }
                 .onOpenURL { model.open($0) }
+                // De volta à app: as mudanças da conta, as marcações e a versão nova. (O canal nunca parou: num Mac continua com
+                // a janela atrás das outras.)
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.didBecomeActive() }
                 // O canal na Central de Controlo e nas teclas do teclado (ver NowPlaying).
                 .modifier(NowPlayingBridge(model: model))
                 .frame(minWidth: 800, minHeight: 520)
@@ -51,6 +55,8 @@ private struct MacRoot: View {
 }
 
 final class MacDelegate: NSObject, NSApplicationDelegate {
+    var model: AppModel?
+
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSWindow.allowsAutomaticWindowTabbing = false
         UNUserNotificationCenter.current().delegate = ReminderNotificationDelegate.shared
@@ -62,6 +68,19 @@ final class MacDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    /// Fechar a app é o "ir para segundo plano" dos telemóveis: guarda-se o canal, larga-se a ligação e as gravações acabam
+    /// de escrever os ficheiros (uns segundos).
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let model else { return .terminateNow }
+        model.didEnterBackground()
+        guard !model.recordings.active.isEmpty else { return .terminateNow }
+        Task { @MainActor in
+            for _ in 0..<40 where !model.recordings.active.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
 
     func applicationWillTerminate(_ notification: Notification) { CrashCapture.onScreen(false) }
 }
