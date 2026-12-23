@@ -70,8 +70,9 @@ public struct PlaylistLoader: Sendable {
         return PlaylistContent.build(playlist: playlist, categories: categories, channels: channels, account: account, guideUrl: guide)
     }
 
-    /// Os próximos programas de um canal Xtream (`get_short_epg`).
-    public func shortEpg(_ playlist: Playlist, streamId: String, limit: Int = 4) async throws -> [EpgEntry] {
+    /// Os próximos programas de um canal Xtream (`get_short_epg`). Pedem-se mais do que se mostram: os servidores que juntam
+    /// vários guias repetem cada um.
+    public func shortEpg(_ playlist: Playlist, streamId: String, limit: Int = 12) async throws -> [EpgEntry] {
         let url = try Xtream.apiURL(playlist, action: "get_short_epg", extra: [("stream_id", streamId), ("limit", String(limit))])
         return Xtream.parseShortEpg(try await get(url))
     }
@@ -88,24 +89,27 @@ public struct PlaylistLoader: Sendable {
     /// Descarrega e lê um guia XMLTV (`.xml` ou `.xml.gz`), só com os canais da lista.
     public func loadGuide(url: String, channels: [Channel], window: GuideWindow = .default) async throws -> XMLTVGuide {
         guard let u = URL(string: url), u.scheme != nil else { throw SourceError.badURL }
-        var data = try await get(u, timeout: 120, maxBytes: SafeInput.maxGuideBytes)
+        var data = try await get(u, timeout: 120, maxBytes: SafeInput.maxGuideBytes, large: true)
         // Muitos guias vêm em .gz sem Content-Encoding: vê-se pelos dois primeiros bytes.
         if data.count > 2, data[data.startIndex] == 0x1F, data[data.startIndex + 1] == 0x8B {
             guard let unzipped = gunzip?(data) else { throw SourceError.badResponse }
             data = unzipped
         }
         try Task.checkCancellation()
-        return XMLTVGuide.build(url: url, data: data, channels: channels, window: window)
+        let guide = XMLTVGuide.build(url: url, data: data, channels: channels, window: window, stop: { Task.isCancelled })
+        try Task.checkCancellation()
+        return guide
     }
 
     // MARK: Pedidos
 
-    func get(_ url: URL, timeout: TimeInterval = 60, maxBytes: Int = SafeInput.maxPlaylistBytes) async throws -> Data {
+    /// [large]: um corpo que pode ter centenas de MB (ver HTTP.fetch).
+    func get(_ url: URL, timeout: TimeInterval = 60, maxBytes: Int = SafeInput.maxPlaylistBytes, large: Bool = false) async throws -> Data {
         var request = URLRequest(url: url)
         request.timeoutInterval = timeout
         let agent = SafeInput.stripControl(userAgent)
         request.setValue(agent.isEmpty ? iptvUserAgent : agent, forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await HTTP.fetch(session, request, maxBytes: maxBytes)
+        let (data, response) = try await HTTP.fetch(session, request, maxBytes: maxBytes, large: large)
         guard (200..<300).contains(response.statusCode) else { throw SourceError.http(response.statusCode) }
         return data
     }
@@ -123,7 +127,7 @@ public enum Guide {
     public static func shifted(_ list: [EpgEntry], minutes: Int) -> [EpgEntry] {
         guard minutes != 0 else { return list }
         let offset = Int64(minutes) * 60_000
-        return list.map { EpgEntry(title: $0.title, startMs: $0.startMs + offset, endMs: $0.endMs + offset) }
+        return list.map { EpgEntry(title: $0.title, startMs: $0.startMs + offset, endMs: $0.endMs + offset, info: $0.info) }
     }
 
     /// O programa a dar agora e o seguinte.

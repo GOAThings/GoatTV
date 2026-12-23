@@ -11,8 +11,8 @@ object EpgInfoRules {
     const val AFTER_MS = 24 * 3_600_000L
     const val MAX_DESCRIPTION = 600
     const val MAX_TOTAL = 4_000_000
-    private const val MAX_SHORT = 60
-    private const val MAX_URL = 1_000
+    const val MAX_SHORT = 60
+    const val MAX_URL = 1_000
 
     /** Guardar os detalhes deste programa (lido em [nowMs]). */
     fun wanted(startMs: Long, endMs: Long, nowMs: Long): Boolean = endMs > nowMs - BEFORE_MS && startMs < nowMs + AFTER_MS

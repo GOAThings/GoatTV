@@ -113,8 +113,7 @@ class PlaylistContent(
     val account: XtreamAccount? = null,
     /** Guia XMLTV: o da conta, ou o do cabeçalho da lista M3U (`x-tvg-url`). */
     val guideUrl: String? = null,
-    /** Quando os canais foram descarregados (para o intervalo de atualização). */
-    val fetchedAt: Long = System.currentTimeMillis(),
+    fetchedAt: Long = System.currentTimeMillis(),
     /** Com "Juntar variantes" (ver ContentView): as variantes que não se mostram, só abertas como failover. */
     val hidden: List<Channel> = emptyList(),
     /** A melhor variante de cada canal → as outras (chaves em [hidden]), da melhor para a pior. */
@@ -122,6 +121,19 @@ class PlaylistContent(
     /** Modo TV Pro: esta lista não é do fornecedor, junta as da pessoa (ver ProContent). */
     val pro: ProSet? = null,
 ) {
+    /** Quando os canais foram descarregados, ou verificados iguais (para o intervalo de atualização). */
+    @Volatile var fetchedAt: Long = fetchedAt
+        private set
+
+    /** Verificou-se às [at] que o fornecedor continua a dar estes canais. */
+    fun confirmed(at: Long) {
+        fetchedAt = at
+    }
+
+    /** O fornecedor deu o mesmo que já se tem: os mesmos canais e grupos, pela mesma ordem, e a mesma conta e guia. */
+    fun sameAs(o: PlaylistContent): Boolean =
+        channels.size == o.channels.size && guideUrl == o.guideUrl && account == o.account && categories == o.categories && channels == o.channels
+
     /** Sem ids repetidos nem os dos grupos especiais: as listas do ecrã usam o id como chave única. Vale também para as cópias em cache. */
     val categories: List<Category> = categories.filter { it.id !in SpecialCategory.RESERVED }.distinctBy { it.id }
     val byCategory: Map<String, List<Channel>> = channels.groupBy { it.categoryId }

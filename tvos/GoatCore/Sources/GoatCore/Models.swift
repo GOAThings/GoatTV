@@ -215,7 +215,10 @@ public final class PlaylistContent: Codable, Sendable {
         self.variants = variants
         byCategory = Dictionary(grouping: channels, by: \.categoryId)
         var map: [String: Channel] = [:]
-        for ch in channels + hidden where map[ch.key] == nil { map[ch.key] = ch }
+        map.reserveCapacity(channels.count + hidden.count)
+        for list in [channels, hidden] {
+            for ch in list where map[ch.key] == nil { map[ch.key] = ch }
+        }
         byKey = map
         categoryNames = Dictionary(categories.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
     }
@@ -243,6 +246,12 @@ public final class PlaylistContent: Codable, Sendable {
     }
 
     public func categoryName(_ id: String) -> String? { categoryNames[id] }
+
+    /// A lista acabada de descarregar é a mesma que [o]? (A hora não conta, e uma conta que agora não respondeu também não.)
+    public func isSame(as o: PlaylistContent) -> Bool {
+        playlist == o.playlist && guideUrl == o.guideUrl && (account == nil || account == o.account)
+            && categories == o.categories && channels == o.channels
+    }
 
     /// Agrupa os canais pelas categorias conhecidas; o que sobra vai para "Outros".
     public static func build(playlist: Playlist, categories: [Category], channels: [Channel],

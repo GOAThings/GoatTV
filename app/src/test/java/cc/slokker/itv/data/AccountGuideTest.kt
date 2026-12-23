@@ -33,8 +33,8 @@ class AccountGuideTest {
     fun `only keeps programmes around now`() {
         val guide = AccountGuide.parse("p1", null, OCT_22_18H + 3 * 86_400_000L, StringReader(xml), GuideWindow.DEFAULT)
         assertEquals(emptyMap<String, Any>(), guide.programmes)
-        val later = AccountGuide.parse("p1", null, OCT_22_18H, StringReader(xml), GuideWindow.DEFAULT).trimmed(OCT_22_18H + 25 * 3600_000L, GuideWindow.DEFAULT)
-        assertEquals(listOf("Jornal da Noite"), later.programmes.getValue("1001").map { it.title })
+        val later = AccountGuide.parse("p1", null, OCT_22_18H, StringReader(xml), GuideWindow.DEFAULT)
+        assertEquals(listOf("Jornal da Noite"), later.entries("1001", OCT_22_18H + 25 * 3600_000L, GuideWindow.DEFAULT)?.map { it.title })
     }
 
     private companion object {

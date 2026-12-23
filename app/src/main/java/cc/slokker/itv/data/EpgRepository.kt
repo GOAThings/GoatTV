@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -40,9 +42,12 @@ class EpgRepository(
     var window = GuideWindow.DEFAULT
     private var accountJob: Job? = null
 
+    /** Quanto se espera antes de renovar um guia que já se tem (0 nos testes). */
+    var settleMs = RefreshPolicy.SETTLE_MS
+
     /** Programas do guia da conta para o canal (null se não está associado, ou o guia não os tem). */
     private fun accountEntries(playlist: Playlist, channel: Channel): List<EpgEntry>? =
-        account.value?.takeIf { it.playlistId == playlist.id }?.programmes?.get(channel.key)?.takeIf { it.isNotEmpty() }
+        account.value?.takeIf { it.playlistId == playlist.id }?.entries(channel.key, System.currentTimeMillis(), window)
 
     /**
      * Prepara o guia da conta da lista: o do disco logo, e um novo por trás se tiver mais de 6 h
@@ -59,14 +64,13 @@ class EpgRepository(
         if (accountJob?.isActive == true && !force) return
         accountJob?.cancel()
         accountJob = scope.launch {
-            val current = account.value?.takeIf { it.playlistId == playlistId } ?: store.loadAccountGuide(playlistId)?.trimmed(System.currentTimeMillis(), window)?.also {
+            val current = account.value?.takeIf { it.playlistId == playlistId } ?: store.loadAccountGuide(playlistId)?.also {
                 account.value = it
                 _version.value++
             }
             if (!force && current != null && System.currentTimeMillis() - current.fetchedAt < ACCOUNT_REFRESH_MS) return@launch
             try {
-                val fresh = accountSource.load(playlistId, current, window)
-                store.saveAccountGuide(fresh)
+                val fresh = withContext(Calm.dispatcher) { accountSource.load(playlistId, current, window).also { store.saveAccountGuide(it) } }
                 if (fresh.etag != current?.etag || current == null) _version.value++
                 account.value = fresh
             } catch (e: CancellationException) {
@@ -143,15 +147,18 @@ class EpgRepository(
                     state.value = GuideState(gen, id, url, stored, loading = true)
                     if (stored != null && previous == null) _version.value++
                     if (!force && stored != null && !isDue(stored.fetchedAt)) return@launch
+                    // Ao arrancar, só depois de o canal estar a dar há um bocado; e sempre com a prioridade baixa.
+                    if (!force && stored != null) delay(settleMs)
                     val fresh = try {
-                        xmltv.load(url, content.channels, window).takeIf { it.programmes.isNotEmpty() }
+                        withContext(Calm.dispatcher) {
+                            xmltv.load(url, content.channels, window).takeIf { it.programmes.isNotEmpty() }?.also { store.saveGuide(key, it) }
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
                         null
                     }
                     if (fresh != null) {
-                        store.saveGuide(key, fresh)
                         state.value = GuideState(gen, id, url, fresh, loading = true)
                         _version.value++
                     }
@@ -267,6 +274,12 @@ class EpgRepository(
 object RefreshPolicy {
     /** 0 = sempre que se abre a app; o resto em horas. */
     val OPTIONS = Prefs.Refresh.OPTIONS
+
+    /**
+     * Ao abrir uma lista que já se tem guardada, renovar os canais e o guia espera este tanto: é o canal a arrancar e a
+     * abertura a acabar, e uma lista grande são segundos de trabalho.
+     */
+    const val SETTLE_MS = 12_000L
 
     /** Entre tentativas falhadas, para não insistir com um fornecedor que está em baixo (ou a dar 429). */
     const val RETRY_MS = 30 * 60_000L

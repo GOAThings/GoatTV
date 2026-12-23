@@ -8,11 +8,20 @@ import GoatShared
 public struct ChannelIndex: @unchecked Sendable {
     private let shared: GoatShared.ChannelIndex
     public var hash: String { shared.hash }
+    /// O hash só dos grupos e de que canais há em cada um (não muda quando só mudam os nomes).
+    public var shape: String { shared.shape }
+
+    /// Vale a pena mandá-lo à conta, que tem o índice [accountHash]? [sentShape] e [sentAt]: o último que este aparelho
+    /// mandou desta lista (as regras são as do Android).
+    public func worthSending(accountHash: String?, sentShape: String?, sentAt: Date?, now: Date = Date()) -> Bool {
+        shared.worthSending(accountHash: accountHash, sentShape: sentShape, sentAt: Int64((sentAt?.timeIntervalSince1970 ?? 0) * 1000),
+                            now: Int64(now.timeIntervalSince1970 * 1000))
+    }
 
     /// O índice de `content` pela ordem do fornecedor; nil se passar os limites do servidor.
     public init?(_ content: PlaylistContent) {
         guard let index = AppleBridge.shared.channelIndex(categories: content.categories.map { GoatShared.Category(id: $0.id, name: $0.name) },
-                                                          channels: content.channels.map(\.shared)) else { return nil }
+                                                          channels: content.channels.mapAcross(\.shared)) else { return nil }
         shared = index
     }
 

@@ -137,8 +137,73 @@ class PersistedFormatTest {
         // Outros dados da lista (outra palavra-passe): a cache não serve.
         assertNull(cache.loadPlaylist(playlist.copy(password = "other")))
 
+        // Grava-se no formato de agora (CacheFormat), o de antes sai, e lê-se igual.
         cache.savePlaylist(content)
-        assertJsonEquals(fixture, readGz("playlist_p1.json.gz"))
+        assertEquals(listOf("playlist_p1.bin"), File(dir, "cache").list()!!.toList())
+        assertTrue(cache.loadPlaylist(playlist)!!.sameAs(content))
+        assertEquals(1761300000000L, cache.loadPlaylist(playlist)!!.fetchedAt)
+        assertNull(cache.loadPlaylist(playlist.copy(password = "other")))
+    }
+
+    @Test
+    fun `a packed playlist keeps every field of its channels`() = runBlocking {
+        val playlist = Playlist("m-1", PlaylistType.M3U, "Lista", url = "http://m3u.example.com/list.m3u")
+        val channels = listOf(
+            Channel(0, "a", 1, "RTP 1 ç 🐐", "http://l/1.png", "g1"),
+            Channel(1, "b", -5, "", null, "g2", "77", "http://s/2.ts", "VLC", "http://ref/", "b.pt", 7, "append", "?utc={utc}", true, mapOf("Cookie" to "x=1; y=2"), StreamDrm(StreamDrm.CLEARKEY, mapOf("00" to "11"), "http://lic/", mapOf("A" to "B"))),
+            Channel(2, "c", 900_000, "x".repeat(70_000), "http://l/1.png", "g1", radio = true),
+        )
+        val content = PlaylistContent(playlist, listOf(Category("g1", "Um"), Category("g2", "")), channels, XtreamAccount(2, "Active", setOf("ts"), "Europe/Lisbon", 99L, true), "http://g/epg.xml", 123L)
+        val cache = CacheStore(context, gson)
+        cache.savePlaylist(content)
+        val read = cache.loadPlaylist(playlist)!!
+        assertEquals(channels, read.channels)
+        assertTrue(read.sameAs(content))
+        assertEquals(123L, read.fetchedAt)
+
+        // Verificada igual: muda só a hora.
+        assertTrue(cache.touchPlaylist("m-1", 456L))
+        assertEquals(456L, cache.loadPlaylist(playlist)!!.fetchedAt)
+        assertTrue(cache.loadPlaylist(playlist)!!.sameAs(content))
+        assertTrue(!cache.touchPlaylist("outra", 456L))
+
+        // Um ficheiro cortado a meio não abre (volta-se a descarregar), e não rebenta.
+        val file = File(dir, "cache/playlist_m1.bin")
+        val whole = file.readBytes()
+        for (n in listOf(0, 3, 12, 40, whole.size / 2, whole.size - 6)) {
+            file.writeBytes(whole.copyOf(n))
+            assertNull("$n", cache.loadPlaylist(playlist))
+        }
+    }
+
+    @Test
+    fun `a packed guide opens channel by channel like the one it was made of`() {
+        val r = java.util.Random(3)
+        val guide = (0 until 300).associate { c ->
+            var at = 1_761_300_000_000L + r.nextInt(3_600_000)
+            "canal $c" to List(r.nextInt(40)) {
+                val end = at + 60_000L * (1 + r.nextInt(200))
+                val info = if (r.nextInt(3) == 0) EpgInfo("Descrição ${r.nextInt(50)}".takeIf { r.nextBoolean() }, "Drama".takeIf { r.nextBoolean() }, "S1 E${r.nextInt(9)}".takeIf { r.nextBoolean() }, "http://i/${r.nextInt(9)}.jpg".takeIf { r.nextBoolean() } ?: "http://i/x.jpg") else null
+                EpgEntry("Título ${r.nextInt(80)}", at, end, info).also { at = end + if (r.nextInt(4) == 0) 30_000L else 0L }
+            }
+        }
+        val packed = cc.slokker.itv.data.epg.PackedProgrammes.of(guide)
+        assertEquals(guide.size, packed.size)
+        for ((k, v) in guide) assertEquals(v, packed[k])
+        assertEquals(guide, packed.entries.associate { it.key to it.value })
+        assertNull(packed["outro"])
+    }
+
+    /** O guia que uma versão antiga gravou, com os horários repetidos uns por cima dos outros: fica um só, sem esperar pelo próximo. */
+    @Test
+    fun `a saved guide with two schedules of a channel is read as one`() = runBlocking {
+        val url = "http://x/g.xml"
+        val at = 1_761_300_000_000L
+        fun entry(title: String, from: Int, to: Int) = """{"title":"$title","startMs":${at + from * 60_000L},"endMs":${at + to * 60_000L}}"""
+        val list = listOf(entry("A", 0, 30), entry("B", 2, 32), entry("C", 30, 60), entry("D", 32, 62), entry("E", 60, 90))
+        writeGz("epg_p1.json.gz", """{"version":1,"playlistId":"p-1","guide":{"url":"$url","fetchedAt":$at,"programmes":{"um":[${list.joinToString(",")}]},"names":{}}}""")
+        val guide = CacheStore(context, gson).loadGuide("p-1", url)!!
+        assertEquals(listOf("A", "C", "E"), guide.programmes["um"]!!.map { it.title })
     }
 
     /** Os campos do catch-up das listas M3U (fase 6) são novos e opcionais: a lista de antes lê-se igual (acima). */
@@ -154,7 +219,7 @@ class PersistedFormatTest {
         assertEquals("http://archive.example.com/sic.ts?utc={utc}&lutc={lutc}", content.channels[1].catchupSource)
         assertNull(content.channels[2].catchupSource)
         cache.savePlaylist(content)
-        assertJsonEquals(fixture, readGz("playlist_m1.json.gz"))
+        assertEquals(content.channels, cache.loadPlaylist(playlist)!!.channels)
     }
 
     @Test
@@ -176,16 +241,24 @@ class PersistedFormatTest {
         assertEquals(listOf(EpgEntry("Telejornal", 1761300000000L, 1761303600000L)), xmltv.programmes["rtp1.pt"])
         assertEquals("rtp1.pt", xmltv.names["rtp1"])
         assertNull(cache.loadGuide("p-1", "http://other.example.com/epg.xml"))
-        cache.saveGuide("p-1", xmltv)
-        assertJsonEquals(guide, readGz("epg_p1.json.gz"))
+        // Ao ler o de antes, fica logo no formato de agora.
+        assertTrue(!File(dir, "cache/epg_p1.json.gz").exists())
+        val again = cache.loadGuide("p-1", url)!!
+        assertEquals(xmltv.programmes, again.programmes)
+        assertEquals(xmltv.names, again.names)
+        assertEquals(xmltv.fetchedAt, again.fetchedAt)
+        assertNull(cache.loadGuide("p-1", "http://other.example.com/epg.xml"))
 
         val account = fixture("account_guide.json")
         writeGz("epg_account_p1.json.gz", account)
         val accountGuide: AccountGuide = cache.loadAccountGuide("p-1")!!
         assertEquals("\"v5\"", accountGuide.etag)
         assertEquals(listOf(EpgEntry("Telejornal", 1761300000000L, 1761303600000L)), accountGuide.programmes["101"])
-        cache.saveAccountGuide(accountGuide)
-        assertJsonEquals(account, readGz("epg_account_p1.json.gz"))
+        assertTrue(!File(dir, "cache/epg_account_p1.json.gz").exists())
+        val accountAgain = cache.loadAccountGuide("p-1")!!
+        assertEquals("\"v5\"", accountAgain.etag)
+        assertEquals(accountGuide.programmes, accountAgain.programmes)
+        assertEquals(accountGuide.fetchedAt, accountAgain.fetchedAt)
 
         val reminders = fixture("reminders.json")
         writeGz("reminders.json.gz", reminders)
@@ -197,7 +270,7 @@ class PersistedFormatTest {
 
     @Test
     fun `removing a playlist deletes its channels and all its guides`() = runBlocking {
-        val names = { id: String -> listOf("playlist_$id.json.gz", "epg_$id.json.gz", "epg_${id}extra.json.gz", "epg_account_$id.json.gz") }
+        val names = { id: String -> listOf("playlist_$id", "epg_$id", "epg_${id}extra", "epg_account_$id").flatMap { listOf("$it.json.gz", "$it.bin") } }
         (names("p1") + names("p2")).forEach { writeGz(it, "{}") }
         CacheStore(context, gson).removePlaylist("p-1")
         assertEquals(names("p2").sorted(), File(dir, "cache").list()!!.sorted())

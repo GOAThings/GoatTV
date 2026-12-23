@@ -1,5 +1,6 @@
 package cc.slokker.itv.data.stalker
 
+import cc.slokker.itv.data.Calm
 import cc.slokker.itv.data.Category
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.EpgEntry
@@ -9,15 +10,14 @@ import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.SafeInput
 import cc.slokker.itv.data.SourceException
 import cc.slokker.itv.data.StreamCandidate
+import cc.slokker.itv.data.oneSchedule
 import cc.slokker.itv.ui.i18n.I18n
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -39,7 +39,7 @@ class StalkerSource(http: OkHttpClient) {
     private val sessions = HashMap<String, Session>()
     private val mutex = Mutex()
 
-    suspend fun load(playlist: Playlist): PlaylistContent = withContext(Dispatchers.IO) {
+    suspend fun load(playlist: Playlist): PlaylistContent = Calm.io {
         mutex.withLock { sessions.remove(playlist.id) }
         val genres = api(playlist, "itv", "get_genres").asListOrEmpty().mapNotNull { it.asObjectOrNull() }
         val categories = genres.mapNotNull { g ->
@@ -76,9 +76,9 @@ class StalkerSource(http: OkHttpClient) {
     }
 
     /** O link de [channel] neste momento. Sem resposta do portal fica o do comando: o player mostra o erro e volta a tentar. */
-    suspend fun candidates(playlist: Playlist, channel: Channel): List<StreamCandidate> = withContext(Dispatchers.IO) {
+    suspend fun candidates(playlist: Playlist, channel: Channel): List<StreamCandidate> = Calm.io {
         val cmd = channel.url.orEmpty()
-        val endpoint = runCatchingIo { session(playlist).endpoint } ?: return@withContext listOf(candidate(commandUrl(cmd, playlist.server.orEmpty())))
+        val endpoint = runCatchingIo { session(playlist).endpoint } ?: return@io listOf(candidate(commandUrl(cmd, playlist.server.orEmpty())))
         val link = if (needsLink(cmd)) {
             runCatchingIo {
                 val js = api(playlist, "itv", "create_link", listOf("cmd" to cmd, "series" to "", "forced_storage" to "undefined", "disable_ad" to "0", "download" to "0"))
@@ -96,18 +96,18 @@ class StalkerSource(http: OkHttpClient) {
      * o comando `auto /media/<id do programa>.mpg`). O id procura-se na tabela do dia (`get_simple_data_table`).
      * Devolve onde a gravação começa e o link, ou null (sem gravação, ou o portal não respondeu).
      */
-    suspend fun archive(playlist: Playlist, channel: Channel, wantedMs: Long, startMs: Long, endMs: Long): Recording? = withContext(Dispatchers.IO) {
-        val id = channel.streamId ?: return@withContext null
-        val programme = runCatchingIo { recordingAt(playlist, id, wantedMs, startMs, endMs) } ?: return@withContext null
+    suspend fun archive(playlist: Playlist, channel: Channel, wantedMs: Long, startMs: Long, endMs: Long): Recording? = Calm.io {
+        val id = channel.streamId ?: return@io null
+        val programme = runCatchingIo { recordingAt(playlist, id, wantedMs, startMs, endMs) } ?: return@io null
         val js = runCatchingIo {
             api(playlist, "tv_archive", "create_link", listOf("cmd" to "auto /media/${programme.id}.mpg", "series" to "", "forced_storage" to "", "disable_ad" to "0", "download" to "0"))
-        }?.asObjectOrNull() ?: return@withContext null
+        }?.asObjectOrNull() ?: return@io null
         // "nothing_to_play" (ou outro erro) e um comando vazio: não há gravação.
-        if (js.text("error") != null) return@withContext null
-        val cmd = js.text("cmd") ?: return@withContext null
+        if (js.text("error") != null) return@io null
+        val cmd = js.text("cmd") ?: return@io null
         val endpoint = runCatchingIo { session(playlist).endpoint }.orEmpty()
         val url = commandUrl(cmd, endpoint)
-        if (!url.startsWith("http://") && !url.startsWith("https://")) return@withContext null
+        if (!url.startsWith("http://") && !url.startsWith("https://")) return@io null
         Recording(programme.startMs, candidate(url))
     }
 
@@ -139,14 +139,14 @@ class StalkerSource(http: OkHttpClient) {
         return null
     }
 
-    suspend fun shortEpg(playlist: Playlist, channel: Channel, size: Int = 4): List<EpgEntry> = withContext(Dispatchers.IO) {
-        val id = channel.streamId ?: return@withContext emptyList()
+    suspend fun shortEpg(playlist: Playlist, channel: Channel, size: Int = 4): List<EpgEntry> = Calm.io {
+        val id = channel.streamId ?: return@io emptyList<EpgEntry>()
         api(playlist, "itv", "get_short_epg", listOf("ch_id" to id, "size" to size.toString())).asListOrEmpty().mapNotNull { e ->
             val o = e.asObjectOrNull() ?: return@mapNotNull null
             val start = o.text("start_timestamp")?.toLongOrNull()?.let(SafeInput::epochMs) ?: return@mapNotNull null
             val stop = o.text("stop_timestamp")?.toLongOrNull()?.let(SafeInput::epochMs) ?: return@mapNotNull null
             EpgEntry(o.text("name").orEmpty(), start, stop)
-        }
+        }.oneSchedule()
     }
 
     private suspend fun <T> runCatchingIo(block: suspend () -> T): T? = try {

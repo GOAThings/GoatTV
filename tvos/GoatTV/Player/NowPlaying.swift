@@ -106,10 +106,14 @@ extension AppModel {
     /// O canal a dar é uma rádio (só som: ver RadioRules): o ecrã da rádio e, no iPhone, o som continua em segundo plano.
     var isRadio: Bool {
         guard let current else { return false }
-        let group = content?.categories.first { $0.id == current.categoryId }?.name
+        let group = content?.categoryName(current.categoryId)
         let audioOnly = player.streamAudioOnly
-        return RadioRules.isRadio(hint: RadioRules.hint(current, group: group), tracksKnown: audioOnly != nil,
-                                  hasVideo: audioOnly == false, hasAudio: audioOnly == true)
+        // O ecrã pergunta-o a cada desenho, e a resposta vem do núcleo em Kotlin: só se volta a perguntar se mudou alguma coisa.
+        if let known = radioKnown, known.channel == current, known.audioOnly == audioOnly { return known.radio }
+        let radio = RadioRules.isRadio(hint: RadioRules.hint(current, group: group), tracksKnown: audioOnly != nil,
+                                       hasVideo: audioOnly == false, hasAudio: audioOnly == true)
+        radioKnown = (current, audioOnly, radio)
+        return radio
     }
 
     /// O programa a dar (o guia, ou o do catch-up).

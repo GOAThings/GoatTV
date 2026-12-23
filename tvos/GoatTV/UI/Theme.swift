@@ -195,15 +195,20 @@ struct RowButtonStyle: ButtonStyle {
     var outline: AnyShapeStyle = AnyShapeStyle(Color.white)
     /// A lista desenha um só destaque que desliza entre as linhas ([slidingHighlight]): a linha não desenha o seu.
     var sliding = false
+    /// A linha do canal a dar (ver [rowTick]).
+    var marked = false
+    /// A folga por cima e por baixo do conteúdo da linha.
+    static let edge: CGFloat = 10
 
     func makeBody(configuration: Configuration) -> some View {
-        RowButton(configuration: configuration, outline: outline, sliding: sliding)
+        RowButton(configuration: configuration, outline: outline, sliding: sliding, marked: marked)
     }
 
     private struct RowButton: View {
         let configuration: Configuration
         let outline: AnyShapeStyle
         let sliding: Bool
+        let marked: Bool
         @Environment(\.isFocused) private var focused
         @Environment(\.panelLook) private var look
         @Environment(\.rail) private var rail
@@ -212,10 +217,11 @@ struct RowButtonStyle: ButtonStyle {
             if sliding {
                 configuration.label
                     .padding(.horizontal, 18)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, RowButtonStyle.edge)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // Modo TV Pro: cada linha num cartão cinzento.
                     .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(look == Prefs.PanelLook.solid ? Theme.solidRow : .clear))
+                    .rowTick(marked, focused: focused)
                     .contentShape(Rectangle())
                     .rowFocusAnchor(focused)
             } else if let rail {
@@ -229,7 +235,7 @@ struct RowButtonStyle: ButtonStyle {
         private func railRow(_ rail: Color) -> some View {
             configuration.label
                 .padding(.horizontal, 18)
-                .padding(.vertical, 10)
+                .padding(.vertical, RowButtonStyle.edge)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background {
                     if focused {
@@ -246,7 +252,7 @@ struct RowButtonStyle: ButtonStyle {
             let soft = look == Prefs.PanelLook.shadow
             return configuration.label
                 .padding(.horizontal, 18)
-                .padding(.vertical, 10)
+                .padding(.vertical, RowButtonStyle.edge)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -358,6 +364,8 @@ enum Fonts {
     static var panelTitle: Font { .goat(size: 42 * scale, weight: .bold) }
     static var panelSubtitle: Font { .goat(size: 23 * scale) }
     static var rowTitle: Font { .goat(size: 29 * scale, weight: .semibold) }
+    /// A altura de uma linha de texto do [rowTitle] (o Inter tem 1,21 vezes o tamanho da letra).
+    static var rowTitleHeight: CGFloat { (29 * scale * 1.21).rounded(.up) }
     static var rowSubtitle: Font { .goat(size: 23 * scale) }
     static var rowValue: Font { .goat(size: 25 * scale) }
     static var section: Font { .goat(size: 22 * scale, weight: .bold) }
@@ -367,16 +375,21 @@ enum Fonts {
 /// está) tem um fundo claro translúcido.
 struct FillRowStyle: ButtonStyle {
     var selected = false
+    /// Nas listas com o destaque a deslizar: a linha atual (o grupo aberto) leva o traço da esquerda, sem fundo (ver [rowTick]).
+    var marked = false
     /// A lista desenha um só destaque que desliza ([slidingHighlight]): a linha só diz onde está quando tem foco.
     var sliding = false
+    /// A folga por cima e por baixo do conteúdo da linha.
+    static let edge: CGFloat = 14
 
     func makeBody(configuration: Configuration) -> some View {
-        FillRow(configuration: configuration, selected: selected, sliding: sliding)
+        FillRow(configuration: configuration, selected: selected, marked: marked, sliding: sliding)
     }
 
     private struct FillRow: View {
         let configuration: Configuration
         let selected: Bool
+        let marked: Bool
         let sliding: Bool
         @Environment(\.isFocused) private var focused
         @Environment(\.panelLook) private var look
@@ -390,12 +403,13 @@ struct FillRowStyle: ButtonStyle {
                 configuration.label
                     .foregroundStyle(Theme.text)
                     .padding(.horizontal, 24)
-                    .padding(.vertical, 14)
+                    .padding(.vertical, FillRowStyle.edge)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
                             .fill(selected && !focused && !soft ? Color.white.opacity(0.16) : (look == Prefs.PanelLook.solid ? Theme.solidRow : .clear))
                     )
+                    .rowTick(marked && !soft, focused: focused)
                     .contentShape(Rectangle())
                     .rowFocusAnchor(focused)
             } else if let rail {
@@ -410,7 +424,7 @@ struct FillRowStyle: ButtonStyle {
             configuration.label
                 .foregroundStyle(Theme.text)
                 .padding(.horizontal, 24)
-                .padding(.vertical, 14)
+                .padding(.vertical, FillRowStyle.edge)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background {
                     if focused {
@@ -427,7 +441,7 @@ struct FillRowStyle: ButtonStyle {
             configuration.label
                 .foregroundStyle(focused && !soft ? Color.black : Theme.text)
                 .padding(.horizontal, 24)
-                .padding(.vertical, 14)
+                .padding(.vertical, FillRowStyle.edge)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -736,6 +750,20 @@ struct SlidingHighlight: ViewModifier {
 }
 
 extension View {
+    /// A linha atual (o grupo aberto, o canal a dar): um traço claro e curto à esquerda, no sítio da barra de luz do
+    /// seletor, que some quando ele lá chega (o RowMark.Tick do Android).
+    func rowTick(_ marked: Bool, focused: Bool) -> some View {
+        overlay(alignment: .leading) {
+            if marked {
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .fill(Color.white.opacity(0.55))
+                    .frame(width: 6, height: 40)
+                    .opacity(focused ? 0 : 1)
+                    .animation(.easeOut(duration: 0.15), value: focused)
+            }
+        }
+    }
+
     /// Esta linha é a do destaque enquanto tiver foco.
     func rowFocusAnchor(_ focused: Bool) -> some View {
         anchorPreference(key: RowFocusKey.self, value: .bounds) { focused ? $0 : nil }

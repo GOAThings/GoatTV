@@ -46,6 +46,7 @@ jobs:
         run: |
           mkdir -p build/demo && cp -R UITests/Demo/. build/demo/
           python3 UITests/Demo/make-guide.py build/demo
+          python3 UITests/Demo/make-long.py build/demo
           cd build/demo && nohup python3 -m http.server 8765 --bind 127.0.0.1 > ../http.log 2>&1 &
           sleep 2 && curl -fsS http://127.0.0.1:8765/demo.m3u | head -3
       - name: Simulador

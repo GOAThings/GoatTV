@@ -7,19 +7,23 @@ struct ChannelRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.isFocused) private var focused
     @Environment(\.panelLook) private var look
+    @Environment(\.rail) private var rail
     let channel: Channel
     let now: Int64
     let guideVersion: Int
 
     var body: some View {
         let prefs = model.prefs
-        // Seletor branco: a linha com foco tem a placa branca, e o texto e a barra ficam escuros.
-        let onPlate = focused && (look == Prefs.PanelLook.shadowWhite || look == Prefs.PanelLook.solid)
+        // Seletor branco: a linha com foco tem a placa branca, e o texto e a barra ficam escuros (com a barra de luz não há placa).
+        let onPlate = focused && rail == nil && (look == Prefs.PanelLook.shadowWhite || look == Prefs.PanelLook.solid)
         let playing = model.current?.key == channel.key
         let programme = prefs.epgInList ? Guide.nowNext(model.programmes(for: channel), now: now).now : nil
         HStack(spacing: 18) {
             if prefs.showNumbers {
-                Text("\(channel.num)")
+                // Nas listas de dezenas de milhares de canais o número tem cinco algarismos: encolhe em vez de partir em duas linhas.
+                Text(verbatim: "\(channel.num)")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .font(Fonts.rowValue.monospacedDigit())
                     .foregroundStyle(onPlate ? Color.black.opacity(0.6) : Theme.textFaint)
                     .frame(width: 64, alignment: .trailing)
@@ -59,8 +63,11 @@ struct ChannelRow: View {
                     .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(onPlate ? Color.black.opacity(0.4) : Color.white.opacity(0.35), lineWidth: 1.5))
             }
         }
-        .frame(height: prefs.epgInList ? 76 : 52)
+        .frame(height: Self.height(prefs))
     }
+
+    /// A altura do conteúdo da linha: sempre a mesma, com ou sem programa.
+    static func height(_ prefs: Prefs) -> CGFloat { prefs.epgInList ? 76 : 52 }
 }
 
 #if os(tvOS)

@@ -68,8 +68,10 @@ struct SearchPanel: View {
         .task(id: query) {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
+            let found = await model.search(query)
+            guard !Task.isCancelled else { return }
             now = nowMs()
-            hits = model.search(query)
+            hits = found
         }
         .task {
             try? await Task.sleep(for: .milliseconds(80))

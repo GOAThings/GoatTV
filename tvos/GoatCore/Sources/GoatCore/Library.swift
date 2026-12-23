@@ -102,18 +102,24 @@ public struct Library: Sendable {
                 .sorted { (position[$0.element.key] ?? order.count + $0.offset) < (position[$1.element.key] ?? order.count + $1.offset) }
                 .map(\.element)
         }
-        return includeHidden ? ordered : ordered.filter { !isChannelHidden($0) }
+        return includeHidden || !ordered.contains(where: isChannelHidden) ? ordered : ordered.filter { !isChannelHidden($0) }
     }
 
     public func channels(in groupId: String) -> [Channel] {
+        // Pergunta-se uma vez por grupo, e não por canal: em "Todos" são dezenas de milhares de canais em poucas centenas de
+        // grupos. Sem nada escondido, a lista é a que já existe, sem a copiar.
+        var openGroups: [String: Bool] = [:]
+        let someHidden = !prefs.hiddenChannels.isEmpty
         func visible(_ ch: Channel) -> Bool {
-            !(isGroupLocked(ch.categoryId) || isGroupHidden(ch.categoryId) || isChannelHidden(ch))
+            let open = openGroups[ch.categoryId] ?? !(isGroupLocked(ch.categoryId) || isGroupHidden(ch.categoryId))
+            openGroups[ch.categoryId] = open
+            return open && !(someHidden && isChannelHidden(ch))
         }
         let list: [Channel]
         switch groupId {
         // Os canais de grupos bloqueados não aparecem em "Todos" nem nos favoritos; os escondidos em lado nenhum.
         case SpecialCategory.all:
-            list = content.channels.filter(visible)
+            list = content.channels.allSatisfy(visible) ? content.channels : content.channels.filter(visible)
         case SpecialCategory.favorites:
             list = favorites.compactMap { content.byKey[$0] }.filter(visible)
         // Pela ordem em que foram vistos (não se ordenam).

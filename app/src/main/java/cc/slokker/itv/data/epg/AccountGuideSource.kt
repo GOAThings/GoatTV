@@ -1,9 +1,8 @@
 package cc.slokker.itv.data.epg
 
+import cc.slokker.itv.data.Calm
 import cc.slokker.itv.data.EpgEntry
 import cc.slokker.itv.data.api.BackendApi
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 import java.io.Reader
 
@@ -18,11 +17,18 @@ class AccountGuide(
     val fetchedAt: Long,
     val programmes: Map<String, List<EpgEntry>>,
 ) {
-    /** Só os programas da janela à volta de [now] (o guia guardado em disco, ou mantido por um 304). */
-    fun trimmed(now: Long, window: GuideWindow, fetchedAt: Long = this.fetchedAt): AccountGuide {
-        val kept = programmes.mapValues { (_, list) -> list.filter { window.keeps(it.startMs, it.endMs, now) } }.filterValues { it.isNotEmpty() }
-        return AccountGuide(playlistId, etag, fetchedAt, kept)
+    /**
+     * Os programas do canal na janela à volta de [now] (o guia guardado em disco, ou mantido por um 304, pode ter outros);
+     * null se não tem nenhum. Escolhem-se ao pedir, canal a canal: passar o guia todo a cada arranque eram segundos.
+     */
+    fun entries(channelKey: String, now: Long, window: GuideWindow): List<EpgEntry>? {
+        val all = programmes[channelKey] ?: return null
+        val kept = if (all.all { window.keeps(it.startMs, it.endMs, now) }) all else all.filter { window.keeps(it.startMs, it.endMs, now) }
+        return kept.takeIf { it.isNotEmpty() }
     }
+
+    /** O mesmo guia, confirmado agora (o servidor disse que não mudou). */
+    fun confirmed(now: Long) = AccountGuide(playlistId, etag, now, programmes)
 
     companion object {
         /**
@@ -40,8 +46,7 @@ class AccountGuide(
                 },
                 wantsInfo = details::wants,
             ).parse(reader)
-            programmes.values.forEach { list -> list.sortBy { it.startMs } }
-            return AccountGuide(playlistId, etag, fetchedAt, programmes)
+            return AccountGuide(playlistId, etag, fetchedAt, PackedProgrammes.of(programmes))
         }
     }
 }
@@ -52,10 +57,10 @@ class AccountGuideSource(private val backend: BackendApi) {
      * Descarrega o guia da conta de [playlistId]. Com o [previous] (mesmo ETag), um 304 devolve-o
      * com a hora atualizada, sem voltar a ler nada.
      */
-    suspend fun load(playlistId: String, previous: AccountGuide?, window: GuideWindow): AccountGuide = withContext(Dispatchers.IO) {
+    suspend fun load(playlistId: String, previous: AccountGuide?, window: GuideWindow): AccountGuide = Calm.io {
         val res = backend.epgGuide(playlistId, previous?.etag)
         val now = System.currentTimeMillis()
-        if (res.code() == 304 && previous != null) return@withContext previous.trimmed(now, window, fetchedAt = now)
+        if (res.code() == 304 && previous != null) return@io previous.confirmed(now)
         if (!res.isSuccessful) throw HttpException(res)
         // O OkHttp tira o gzip sozinho (foi ele que pediu Accept-Encoding).
         val body = res.body() ?: throw java.io.IOException("Empty guide")

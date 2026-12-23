@@ -219,11 +219,11 @@ public actor StalkerClient {
 
     public func shortEpg(_ playlist: Playlist, streamId: String, size: Int = 4) async throws -> [EpgEntry] {
         let js = try await api(playlist, "itv", "get_short_epg", [("ch_id", streamId), ("size", String(size))])
-        return (js.array ?? []).compactMap { e in
+        return OneSchedule.of((js.array ?? []).compactMap { e in
             guard let start = e["start_timestamp"]?.text.flatMap({ Int64($0) }).flatMap({ SafeInput.epochMs(seconds: $0) }),
                   let stop = e["stop_timestamp"]?.text.flatMap({ Int64($0) }).flatMap({ SafeInput.epochMs(seconds: $0) }) else { return nil }
             return EpgEntry(title: e["name"]?.text ?? "", startMs: start, endMs: stop)
-        }
+        })
     }
 
     private func api(_ playlist: Playlist, _ type: String, _ action: String, _ params: [(String, String)] = []) async throws -> JSON {

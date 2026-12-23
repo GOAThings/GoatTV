@@ -87,6 +87,24 @@ final class GoatTVUITests: XCTestCase {
         press(.select, wait: 10); shot("opened-from-top-shelf")
     }
 
+    /// Uma lista de 20 000 canais (make-long.py): a lista abre logo no canal a dar, mesmo no fim, e o foco anda linha a
+    /// linha sem ela fugir. (Montava todas as linhas de cima: com 58 000 canais a app parava mais de 30 s.)
+    func testLongList() {
+        app.launchArguments[1] = "http://127.0.0.1:8765/long.m3u"
+        app.launch()
+        pause(25); shot("long-playing")
+        // ↑ dá a volta: do primeiro canal para o último.
+        press(.up, wait: 6)
+        press(.left, wait: 2); shot("long-last")
+        XCTAssertTrue(app.buttons["channel:c20000"].hasFocus, "a lista não abriu no último canal")
+        for _ in 0..<30 { press(.up, wait: 0.25) }
+        pause(1); shot("long-30-up")
+        XCTAssertTrue(app.buttons["channel:c19970"].hasFocus, "o foco perdeu-se a subir")
+        XCTAssertFalse(app.buttons["channel:c20000"].exists, "as linhas longe do foco continuam montadas")
+        press(.left, wait: 2); shot("long-groups")
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
     /// O vidro a sério (Definições → Aspeto → Vidro → Real) por cima do vídeo: a lista, o HUD e as Definições.
     func testGlass() {
         app.launch()

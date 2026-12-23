@@ -42,8 +42,15 @@ enum CoreTests {
         ("xtream", xtream),
         ("xtreamUrls", xtreamUrls),
         ("xmltv", xmltv),
+        ("xmltvOddities", xmltvOddities),
         ("xmltvTime", xmltvTime),
         ("normalizeName", normalizeName),
+        ("savedPlaylist", savedPlaylist),
+        ("savedGuides", savedGuides),
+        ("oneSchedule", oneSchedule),
+        ("oneScheduleAlways", oneScheduleAlways),
+        ("brokenFiles", brokenFiles),
+        ("largeBodies", largeBodies),
         ("streams", streams),
         ("settingsMerge", settingsMerge),
         ("prefs", prefs),
@@ -456,6 +463,364 @@ enum CoreTests {
         try expect(XMLTVGuide.normalizeName("PT: RTP 1 HD"), "rtp1")
         try expect(XMLTVGuide.normalizeName("TVI Ficção FHD"), "tvificcao")
         try expect(XMLTVGuide.normalizeName("UK | BBC One 1080p"), "bbcone")
+        // Só duas ou três letras são um país, e só no início; a qualidade só sai quando é a palavra toda.
+        try expect(XMLTVGuide.normalizeName("  uk|Sky News 4K"), "skynews")
+        try expect(XMLTVGuide.normalizeName("NEWS: One"), "newsone")
+        try expect(XMLTVGuide.normalizeName("HDTV 720p H265"), "hdtv")
+        try expect(XMLTVGuide.normalizeName("Canal_HD-HD"), "canalhd")
+        try expect(XMLTVGuide.normalizeName("ARD ᴴᴰ • Köln"), "ardkoln")
+        try expect(XMLTVGuide.normalizeName("Первый канал"), "")
+        try expect(XMLTVGuide.normalizeName(""), "")
+    }
+
+    /// O que os guias trazem de estranho: o que não interessa salta-se inteiro, sem se perder o que vem a seguir.
+    static func xmltvOddities() throws {
+        let day = "20261024"
+        func programme(_ from: Int, _ channel: String, _ body: String) -> String {
+            "<programme start=\"\(day)\(from)0000 +0000\" stop=\"\(day)\(from + 1)0000 +0000\" channel=\"\(channel)\">\(body)</programme>"
+        }
+        let xml = """
+        <?xml version="1.0"?><!DOCTYPE tv SYSTEM "xmltv.dtd">
+        <tv generator-info-name="a > b">
+        <channel id='um'><display-name>Canal Um</display-name></channel>
+        <channel id="nenhum"/>
+        \(programme(10, "fora", "<title>Não</title><desc><![CDATA[</programme> <programme> </p>]]></desc><!-- <programme -->"))
+        \(programme(11, "um", "<title>  A &lt;b&gt; &#233;  </title><title>Outro</title>"))
+        \(programme(12, "um", "<title><![CDATA[C & D]]></title><sub-title>x</sub-title>"))
+        \(programme(13, "um", "<title></title>"))
+        \(programme(14, "um", "<desc>Sem título</desc>"))
+        <programme start="\(day)150000" stop="\(day)140000" channel="um"><title>Ao contrário</title></programme>
+        <programme start="\(day)150000" stop="\(day)160000" channel="um"/>
+        <programme stop="\(day)170000 +0100" channel="um" start="\(day)160000 +0100"><title lang="pt">E</title>
+          <category>Um</category><category>Dois</category><desc>linha
+            seguinte</desc><icon src="http://x/a&amp;b.png"/><episode-num system="onscreen">S1 E2</episode-num></programme>
+        \(programme(10, "um", "<title>Antes</title>"))
+        <programme start="\(day)170000" stop="\(day)180000" channel="um"><title>Cortado
+        """
+        let channels = [Channel(uid: 0, key: "a", num: 1, name: "canal um", logo: nil, categoryId: "c")]
+        let guide = XMLTVGuide.build(url: "u", data: Data(xml.utf8), channels: channels, now: XMLTVParser.parseTime("\(day)120000")!)
+        let list = guide.entries(for: channels[0])
+        try expect(list.map(\.title), ["Antes", "A <b> é", "C & D", "E"])
+        try expect(list.last?.info, EpgInfo(summary: "linha seguinte", category: "Um", episode: "S1 E2", image: "http://x/a&b.png"))
+        try expect(guide.programmes.count, 1)
+        // Os detalhes já limpos ficam como vêm; os outros passam pelas regras (EpgInfoRules).
+        try expect(["Um texto normal, com acentuação.", "dois  espaços", " à frente", "linha\nseguinte", "Le « guide »", ""].map { XMLTVParser.clean($0, limit: 600) },
+                   [true, false, false, false, false, false])
+        try expect(XMLTVParser.clean("comprido", limit: 7), false)
+    }
+
+    /// Os mesmos casos do Android (OneScheduleTest.kt): "20:00-21:00 Título", um por linha, pela ordem do guia; depois da
+    /// meia-noite as horas continuam (25:00).
+    static func oneSchedule() throws {
+        func guide(_ text: String) -> [EpgEntry] {
+            text.split(separator: "\n").map { line in
+                let parts = line.split(separator: " ", maxSplits: 1)
+                let times = parts[0].split(separator: "-").map { t -> Int64 in
+                    let n = t.split(separator: ":").map { Int64($0)! }
+                    return (n[0] * 60 + n[1]) * 60_000
+                }
+                return EpgEntry(title: String(parts[1]), startMs: times[0], endMs: times[1])
+            }
+        }
+        func check(_ from: String, _ to: String, _ what: String) throws { try expect(OneSchedule.of(guide(from)), guide(to), what) }
+
+        let clean = "20:00-21:00 News\n21:00-23:00 Film\n23:30-24:00 Late news"
+        try check(clean, clean, "clean")
+        try check("", "", "empty")
+        try check("""
+        02:11-02:33 Sunny Day
+        02:33-02:55 Sunny Day
+        02:55-03:17 Marsupilami
+        02:11-02:33 Sunny Day (double)
+        02:33-02:55 Sunny Day (double)
+        02:55-03:17 Marsupilami (double)
+        02:09-02:31 Best and Bester
+        02:31-02:53 Best and Bester
+        03:16-03:38 Bob
+        03:38-04:00 Bob
+        01:40-02:09 Turtles
+        """, """
+        01:40-02:09 Turtles
+        02:11-02:33 Sunny Day
+        02:33-02:55 Sunny Day
+        02:55-03:16 Marsupilami
+        03:16-03:38 Bob
+        03:38-04:00 Bob
+        """, "the first wins")
+        try check("""
+        24:00-25:00 Tomorrow
+        25:00-26:00 Tomorrow night
+        22:00-23:00 Today
+        23:00-24:00 Tonight
+        """, """
+        22:00-23:00 Today
+        23:00-24:00 Tonight
+        24:00-25:00 Tomorrow
+        25:00-26:00 Tomorrow night
+        """, "out of order")
+        try check("""
+        20:43-21:27 A
+        21:27-22:14 B
+        22:05-22:52 C
+        22:52-23:17 D
+        """, """
+        20:43-21:27 A
+        21:27-22:05 B
+        22:05-22:52 C
+        22:52-23:17 D
+        """, "an end too late")
+        try check("""
+        02:23-04:06 The Damned
+        02:47-04:28 The Damned
+        04:06-05:41 The Den
+        04:28-05:57 The Den
+        05:41-07:20 Hellbender
+        05:57-07:30 Hell
+        07:20-09:26 Mercy
+        07:30-09:28 Mercy
+        """, """
+        02:23-04:06 The Damned
+        04:06-05:41 The Den
+        05:41-07:20 Hellbender
+        07:20-09:26 Mercy
+        """, "two mixed by time")
+        try check("""
+        10:00-10:30 A
+        10:02-10:32 B
+        10:30-11:00 C
+        10:32-11:02 D
+        11:00-11:30 E
+        """, """
+        10:00-10:30 A
+        10:30-11:00 C
+        11:00-11:30 E
+        """, "two a few minutes apart")
+        try check("""
+        10:00-10:03 A
+        10:01-10:04 B
+        10:03-10:06 C
+        10:04-10:07 D
+        10:06-10:09 E
+        """, """
+        10:00-10:03 A
+        10:03-10:06 C
+        10:06-10:09 E
+        """, "cartoons of three minutes")
+        try check("""
+        20:00-21:15 Railways
+        21:15-23:59 Programme
+        21:15-22:15 Walks
+        22:15-23:25 Fishing
+        23:25-24:20 Below zero
+        """, """
+        20:00-21:15 Railways
+        21:15-22:15 Walks
+        22:15-23:25 Fishing
+        23:25-24:20 Below zero
+        """, "the details")
+        try check("22:00-22:05 Weather\n22:00-24:00 Film\n24:00-25:00 News", "22:00-24:00 Film\n24:00-25:00 News", "a short one alone")
+        try check("06:00-08:30 Breakfast\n07:00-07:05 Traffic\n08:30-09:00 News", "06:00-08:30 Breakfast\n08:30-09:00 News", "in the middle")
+        try check("""
+        17:00-18:00 Match
+        18:00-22:00 Off air
+        22:00-23:00 News
+        18:30-19:30 Goals
+        19:30-20:30 Talk
+        20:30-22:00 Replay
+        """, """
+        17:00-18:00 Match
+        18:00-18:30 Off air
+        18:30-19:30 Goals
+        19:30-20:30 Talk
+        20:30-22:00 Replay
+        22:00-23:00 News
+        """, "a long filler")
+        try check("06:00-10:00 Morning\n10:00-11:00 News\n06:30-07:00 Cartoons", "06:00-10:00 Morning\n10:00-11:00 News", "a long programme")
+
+        // No guia gravado, só os textos dos que ficaram.
+        var builder = PackedProgrammes.Builder()
+        let channel = builder.channel("um")
+        for e in guide("20:00-21:00 News\n21:00-22:00 Film\n20:00-21:00 Newsreel\n21:01-22:01 Movie\n22:00-23:00 Late") {
+            builder.add(channel, title: e.title, start: e.startMs, end: e.endMs, info: EpgInfo(summary: "About \(e.title)", category: "All"))
+        }
+        let packed = builder.finish()
+        try expect(packed["um"]?.map(\.title), ["News", "Film", "Late"])
+        try expect(packed["um"]?.map { $0.info?.summary }, ["About News", "About Film", "About Late"])
+        try expect(packed["um"]?.map { $0.info?.category }, ["All", "All", "All"])
+        var file = PackedWriter()
+        packed.pack(&file)
+        let text = String(decoding: file.bytes, as: UTF8.self)
+        try expect(text.contains("About Late"), true)
+        try expect(text.contains("Newsreel") || text.contains("Movie"), false)
+    }
+
+    /// Venha o que vier, nada se pisa, nada começa à mesma hora, e nada se inventa.
+    static func oneScheduleAlways() throws {
+        var random = SystemRandomNumberGenerator()
+        for _ in 0..<3000 {
+            var list = (0..<Int.random(in: 0..<40, using: &random)).map { i -> EpgEntry in
+                let start = Int64.random(in: 0..<48 * 12, using: &random) * 5 + Int64.random(in: -1...1, using: &random)
+                return EpgEntry(title: "P\(i % 7)", startMs: start * 60_000, endMs: (start + Int64.random(in: -2..<300, using: &random)) * 60_000)
+            }
+            if list.count % 2 == 0 { list.sort { $0.startMs < $1.startMs } }
+            let out = OneSchedule.of(list)
+            for (a, b) in zip(out, out.dropFirst()) where b.startMs <= a.startMs || b.startMs < a.endMs {
+                try expect("\(list)", "", "overlap in \(out)")
+            }
+            try expect(OneSchedule.of(out), out)
+            try expect(out.allSatisfy { p in list.contains { $0.title == p.title && $0.startMs == p.startMs && $0.endMs >= p.endMs } }, true)
+        }
+    }
+
+    private static func emptyCache() -> DiskCache {
+        DiskCache(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true))
+    }
+
+    static func savedPlaylist() throws {
+        let cache = emptyCache()
+        defer { try? FileManager.default.removeItem(at: cache.directory) }
+        let playlist = Playlist(id: "p", type: .m3u, name: "Lista", url: "http://x/l.m3u", epgUrl: "http://x/g.xml")
+        var full = Channel(uid: 1, key: "b", num: -2, name: "Sé", logo: "http://x/l.png", categoryId: "g", streamId: "7", url: "http://x/7",
+                           userAgent: "VLC", referrer: "http://x", epgId: "se.pt", archiveDays: 7, catchupType: "append", catchupSource: "?utc=1",
+                           radio: true, headers: ["Cookie": "a=b", "X": ""])
+        full.drm = StreamDrm(system: "clearkey", keys: ["00": "11"], licenseUrl: "http://x/lic", licenseHeaders: ["A": "B"])
+        let channels = [Channel(uid: 0, key: "a", num: 1, name: "RTP 1", logo: nil, categoryId: "g"), full,
+                        Channel(uid: 2, key: "c", num: 3, name: "Rádio", logo: nil, categoryId: "h", userAgent: "VLC", radio: false)]
+        let account = XtreamAccount(maxConnections: 2, status: "Active", allowedFormats: ["ts", "m3u8"], timezone: "Europe/Lisbon", expiresAtMs: 5, trial: false)
+        let then = Date(timeIntervalSince1970: 1_790_000_000)
+        let list = PlaylistContent(playlist: playlist, categories: [Category(id: "g", name: "Geral"), Category(id: "h", name: "Outra")], channels: channels,
+                                   account: account, guideUrl: "http://x/g.xml", fetchedAt: then)
+        // Uma cópia em JSON, como a deixou uma versão anterior: lê-se, e passa para o formato novo.
+        try JSONEncoder().encode(list).write(to: cache.directory.appendingPathComponent("content-p.json"))
+        for _ in 0..<2 {
+            guard let read = cache.load(PlaylistContent.self, key: "content-p") else { throw Failure(description: "não se leu") }
+            try expect(read.isSame(as: list), true)
+            try expect(read.channels, channels)
+            try expect(read.fetchedAt, then)
+        }
+        try expect(try FileManager.default.contentsOfDirectory(atPath: cache.directory.path), ["content-p.gtv"])
+        // Nada mudou no fornecedor: só a hora.
+        let now = Date(timeIntervalSince1970: 1_790_009_000)
+        cache.touch("content-p", at: now)
+        try expect(cache.load(PlaylistContent.self, key: "content-p")?.fetchedAt, now)
+        try expect(cache.load(PlaylistContent.self, key: "content-p")?.channels, channels)
+        // Igual ou não: a hora não conta, nem uma conta que desta vez não respondeu.
+        func with(_ c: [Channel], _ a: XtreamAccount?) -> PlaylistContent {
+            PlaylistContent(playlist: playlist, categories: list.categories, channels: c, account: a, guideUrl: list.guideUrl)
+        }
+        try expect([with(channels, account), with(channels, nil), with(Array(channels.dropLast()), account)].map { $0.isSame(as: list) }, [true, true, false])
+        var renamed = channels
+        renamed[2].name = "Rádio 2"
+        try expect(with(renamed, account).isSame(as: list), false)
+        cache.remove("content-p")
+        try expect(cache.exists("content-p"), false)
+    }
+
+    static func savedGuides() throws {
+        let cache = emptyCache()
+        defer { try? FileManager.default.removeItem(at: cache.directory) }
+        let now: Int64 = 1_792_839_600_000
+        let shared = "Uma descrição que se repete"
+        var entries: [EpgEntry] = []
+        for i in 0..<200 {
+            let start = now + Int64(i) * 1_800_000
+            var info: EpgInfo?
+            if i % 2 == 1 {
+                let summary: String? = i % 5 == 0 ? nil : shared
+                let episode: String? = i % 4 == 1 ? "S1 E\(i)" : nil
+                let image: String? = i % 4 == 3 ? "http://x/\(i).png" : nil
+                info = EpgInfo(summary: summary, category: "Geral", episode: episode, image: image)
+            }
+            let title = i % 3 == 0 ? "Notícias" : "Programa \(i)"
+            entries.append(EpgEntry(title: title, startMs: start, endMs: start + 1_800_000 - Int64(i % 7), info: info))
+        }
+        // Os canais chegam às vezes misturados e fora de ordem: ficam por ordem, e o de sem programas não conta.
+        var builder = PackedProgrammes.Builder()
+        let one = builder.channel("um")
+        let two = builder.channel("dois")
+        _ = builder.channel("vazio")
+        for e in entries.reversed() {
+            builder.add(one, title: e.title, start: e.startMs, end: e.endMs, info: e.info)
+            builder.add(two, title: e.title, start: e.startMs + 1, end: e.endMs, info: nil)
+        }
+        try expect(builder.summaryBytes, shared.utf8.count)
+        let guide = XMLTVGuide(url: "u", fetchedAt: Date(timeIntervalSince1970: 1_790_000_000), programmes: builder.finish(), names: ["rtp1": "dois"])
+        try expect(cache.save(guide, as: "guide-main-p"), true)
+        guard let read = cache.load(XMLTVGuide.self, key: "guide-main-p") else { throw Failure(description: "não se leu") }
+        for g in [guide, read] {
+            try expect(g.programmes["um"], entries)
+            try expect(g.programmes["dois"]?.count, 200)
+            try expect(g.programmes["vazio"], nil)
+            try expect(g.programmes.count, 2)
+            try expect(g.entries(for: Channel(uid: 0, key: "k", num: 1, name: "PT: RTP 1 HD", logo: nil, categoryId: "c")).first?.startMs, now + 1)
+            try expect(g.fetchedAt, guide.fetchedAt)
+            try expect(g.url, "u")
+        }
+        let account = AccountGuide(playlistId: "p", etag: "e", fetchedAt: guide.fetchedAt, programmes: .of(["k": entries]))
+        try expect(cache.save(account, as: "guide-account-p"), true)
+        let saved = cache.load(AccountGuide.self, key: "guide-account-p")
+        try expect(saved?.programmes["k"], entries)
+        try expect(saved?.etag, "e")
+        // Os guias de uma versão anterior, em JSON.
+        let old = """
+        {"url":"u","fetchedAt":100,"names":{"n":"um"},"programmes":{"um":[{"title":"T","startMs":1,"endMs":2,"info":{"category":"C"}},{"title":"U","startMs":2,"endMs":3}]}}
+        """
+        try Data(old.utf8).write(to: cache.directory.appendingPathComponent("guide-extra-p.json"))
+        for _ in 0..<2 {
+            let read = cache.load(XMLTVGuide.self, key: "guide-extra-p")
+            try expect(read?.programmes["um"], [EpgEntry(title: "T", startMs: 1, endMs: 2, info: EpgInfo(category: "C")), EpgEntry(title: "U", startMs: 2, endMs: 3)])
+            try expect(read?.fetchedAt, Date(timeIntervalSinceReferenceDate: 100))
+        }
+    }
+
+    /// Um ficheiro estragado ou cortado é como não haver: nunca fecha a app.
+    static func brokenFiles() throws {
+        let cache = emptyCache()
+        defer { try? FileManager.default.removeItem(at: cache.directory) }
+        let list = PlaylistContent(playlist: Playlist(id: "p", type: .m3u, name: "L"), categories: [Category(id: "g", name: "G")],
+                                   channels: (0..<20).map { Channel(uid: $0, key: "k\($0)", num: $0, name: "Canal \($0)", logo: nil, categoryId: "g") })
+        let guide = XMLTVGuide(url: "u", fetchedAt: Date(), programmes: .of(["um": [EpgEntry(title: "T", startMs: 1, endMs: 2)]]), names: [:])
+        try expect(cache.save(list, as: "l") && cache.save(guide, as: "g"), true)
+        for key in ["l", "g"] {
+            let file = cache.directory.appendingPathComponent(key + ".gtv")
+            let whole = [UInt8](try Data(contentsOf: file))
+            func read() {
+                if key == "l" { _ = cache.load(PlaylistContent.self, key: key) } else { _ = cache.load(XMLTVGuide.self, key: key)?.programmes["um"] }
+            }
+            for cut in 0..<whole.count {
+                try Data(whole.prefix(cut)).write(to: file)
+                read()
+            }
+            for at in PackedFormat.header..<whole.count {
+                for value: UInt8 in [0, 0x7F, 0xFF] {
+                    var bytes = whole
+                    bytes[at] = value
+                    try Data(bytes).write(to: file)
+                    read()
+                }
+            }
+            try Data("{}".utf8).write(to: file)
+            read()
+            try expect(key == "l" ? cache.load(PlaylistContent.self, key: key) == nil : cache.load(XMLTVGuide.self, key: key) == nil, true)
+        }
+    }
+
+    static func largeBodies() throws {
+        let spool = Spool()
+        var whole = Data()
+        for i in 0..<50 {
+            let part = Data(repeating: UInt8(i), count: 10_000 + i)
+            spool.append(part)
+            whole.append(part)
+        }
+        try expect(spool.count, whole.count)
+        try expect(spool.finish(), whole)
+        try expect(Spool().finish(), Data())
+        // Os últimos valores pedidos não se refazem; os mais antigos saem.
+        let recent = RecentValues<Int, Int>(limit: 2)
+        var made: [Int] = []
+        for key in [1, 1, 2, 3, 1, 4, 5, 6, 1] { _ = recent.value(key) { made.append(key); return key } }
+        try expect(made, [1, 2, 3, 4, 5, 6, 1])
     }
 
     static func streams() throws {
@@ -807,6 +1172,18 @@ enum CoreTests {
         try expect(body["channels"]?.array?[1]["logo"] == nil, true)
         try expect(body["channels"]?.array?[0]["epg"]?.string, "rtp1.pt")
         try expect(body["channels"]?.array?[1]["epg"] == nil, true)
+        // Só mudou um nome (um canal de eventos): não se volta a mandar logo, mas também não fica por mandar para sempre.
+        var channels = content.channels
+        channels[0].name = "RTP 1: Benfica"
+        guard let renamed = ChannelIndex(PlaylistContent(playlist: playlist, categories: content.categories, channels: channels)) else { throw Failure(description: "sem índice") }
+        try expect(renamed.hash == index.hash, false)
+        try expect(renamed.shape, index.shape)
+        let now = Date()
+        try expect(renamed.worthSending(accountHash: index.hash, sentShape: index.shape, sentAt: now.addingTimeInterval(-3600), now: now), false)
+        try expect(renamed.worthSending(accountHash: index.hash, sentShape: index.shape, sentAt: now.addingTimeInterval(-13 * 3600), now: now), true)
+        try expect(renamed.worthSending(accountHash: index.hash, sentShape: nil, sentAt: nil, now: now), true)
+        try expect(renamed.worthSending(accountHash: nil, sentShape: renamed.shape, sentAt: now, now: now), true)
+        try expect(renamed.worthSending(accountHash: renamed.hash, sentShape: nil, sentAt: nil, now: now), false)
     }
 
     /// Os números do tvg-chno (iguais aos do Android, ver M3uParserTest).

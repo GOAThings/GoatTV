@@ -1328,7 +1328,8 @@ private struct ChannelsTab: View {
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 0) {
+                // Só os separadores à vista: há listas com centenas de grupos, e montá-los todos parava o ecrã.
+                LazyHStack(spacing: 0) {
                     ForEach(groups, id: \.id) { g in
                         let locked = model.isGroupLocked(g.id)
                         let on = g.id == shown
@@ -1346,6 +1347,8 @@ private struct ChannelsTab: View {
                 }
                 .padding(.horizontal, 4).padding(.vertical, 8)
             }
+            // (Uma LazyHStack fica com a altura toda que lhe derem.)
+            .fixedSize(horizontal: false, vertical: true)
             // O grupo em uso fica sempre à vista, mesmo com muitos grupos antes dele.
             .onAppear { proxy.scrollTo(shown, anchor: .center) }
             .onChange(of: shown) { _, id in withAnimation { proxy.scrollTo(id, anchor: .center) } }
@@ -1426,7 +1429,7 @@ struct ChannelCard: View {
                             Image(systemName: "lock.fill").font(.footnote).foregroundStyle(Theme.textFaint)
                         }
                         if model.prefs.showNumbers {
-                            Text("\(channel.num)").font(.goat(.footnote)).monospacedDigit().foregroundStyle(Theme.textFaint.opacity(0.6))
+                            Text(verbatim: "\(channel.num)").font(.goat(.footnote)).monospacedDigit().foregroundStyle(Theme.textFaint.opacity(0.6))
                         }
                     }
                     if let now {

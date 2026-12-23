@@ -8,6 +8,7 @@ import cc.slokker.itv.data.EpgEntry
 import cc.slokker.itv.data.EpgInfoRules
 import cc.slokker.itv.data.InputRules
 import cc.slokker.itv.data.JsonRows
+import cc.slokker.itv.data.oneSchedule
 import cc.slokker.itv.playback.RadioRules
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -50,10 +51,11 @@ object XtreamParse {
     /** `get_live_streams`, com o nome a dar aos canais sem nome ([channelName] do id). */
     @Throws(BadJson::class)
     fun streams(input: (CharArray) -> Int, channelName: (String) -> String): List<Channel> {
-        val rows = JsonRows(input, STREAM_KEYS).read().orEmpty()
-        val out = ArrayList<Channel>(rows.size)
-        for ((i, s) in rows.withIndex()) {
-            val id = s["stream_id"]?.takeIf { it.isNotBlank() } ?: continue
+        val out = ArrayList<Channel>()
+        var row = 0
+        JsonRows(input, STREAM_KEYS).each { s ->
+            val i = row++
+            val id = s["stream_id"]?.takeIf { it.isNotBlank() } ?: return@each
             out += Channel(
                 uid = i,
                 key = id,
@@ -109,7 +111,7 @@ object XtreamParse {
             // A descrição vem em base64 como o título (alguns servidores mandam-na em claro).
             val desc = text(o["description"])?.let { InputRules.base64Text(it) ?: it }
             EpgEntry((InputRules.base64Text(raw) ?: raw).trim(), start, stop, EpgInfoRules.of(EpgInfoRules.summary(desc), null, null, null))
-        }.sortedBy { it.startMs }
+        }.oneSchedule()
     }
 
     private fun reader(text: String): (CharArray) -> Int {

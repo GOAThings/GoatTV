@@ -14,7 +14,7 @@ public enum M3UParser {
         let reader = AppleM3u(channelName: { channelName(Int($0.int32Value)) })
         forEachLine(data) { reader.line(raw: $0) }
         return Result(categories: reader.categories().map { Category(id: $0.id, name: $0.name) },
-                      channels: reader.channels().map { Channel($0) }, epgUrl: reader.epgUrl())
+                      channels: reader.channels().mapAcross { Channel($0) }, epgUrl: reader.epgUrl())
     }
 
     /// O número que a lista dá ao canal (tvg-chno, ou os nomes que outras listas usam).

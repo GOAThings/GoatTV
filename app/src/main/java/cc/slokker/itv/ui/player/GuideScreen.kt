@@ -72,6 +72,7 @@ import cc.slokker.itv.data.EpgInfoRules
 import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.ChannelLogo
+import cc.slokker.itv.ui.common.ChannelNumber
 import cc.slokker.itv.ui.common.KeyHint
 import cc.slokker.itv.ui.common.ProgressBar
 import cc.slokker.itv.ui.common.formatTime
@@ -822,7 +823,7 @@ private fun GuideRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showNumbers) {
-                Text(channel.num.toString(), Modifier.width(34.dp), color = ItvColors.TextDim, style = MaterialTheme.typography.labelMedium.tabular)
+                ChannelNumber(channel.num, 34.dp, ItvColors.TextDim)
             }
             if (showLogos) {
                 ChannelLogo(channel, 28.dp)

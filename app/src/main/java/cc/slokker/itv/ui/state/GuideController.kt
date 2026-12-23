@@ -19,6 +19,7 @@ import cc.slokker.itv.data.api.parseServerError
 import cc.slokker.itv.data.api.unescaped
 import cc.slokker.itv.data.epg.GuideWindow
 import cc.slokker.itv.data.epg.XmltvGuide
+import cc.slokker.itv.data.oneSchedule
 import cc.slokker.itv.ui.i18n.I18n
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +37,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 
 /**
@@ -116,7 +119,9 @@ class GuideController(
                         ?: ((epgCountryChannels(country) as? EpgResult.Ok)?.value?.channels ?: return@collectLatest)
                             .filter { it.icon != null }
                             .also { countryGuide = country to it }
-                    _countryLogos.value = "${content.playlist.id}:$country" to matchGuide(content.channels, guide).associate { (ch, g) -> ch.key to g.icon!! }
+                    // Numa lista grande são segundos a comparar nomes: fora da thread do ecrã.
+                    val logos = withContext(Dispatchers.Default) { matchGuide(content.channels, guide).associate { (ch, g) -> ch.key to g.icon!! } }
+                    _countryLogos.value = "${content.playlist.id}:$country" to logos
                 }
         }
     }
@@ -190,7 +195,7 @@ class GuideController(
     fun guideEntries(channel: Channel): List<EpgEntry> {
         val content = openContent.value ?: return emptyList()
         // Sem dois programas à mesma hora: as listas do ecrã usam a hora como chave única.
-        return (epg.guideEntries(content.playlist, channel) ?: epg.cached(content.playlist, channel).orEmpty()).distinctBy { it.startMs }.shifted()
+        return (epg.guideEntries(content.playlist, channel) ?: epg.cached(content.playlist, channel).orEmpty()).oneSchedule().shifted()
     }
 
     // ---- Guia da conta: trocar o guia de um canal ----------------------------------------------

@@ -56,6 +56,8 @@ struct PlayerScreen: View {
     @State private var zapCard = false
     @State private var zapToken = 0
     @State private var browseGroup = SpecialCategory.all
+    /// A linha com foco da lista de canais e da de grupos, para quando o foco sai de lá (ver LongList).
+    @State private var lastRows = LastRows()
     @State private var showGuide = false
     /// O canal do guia ao lado da lista (→ num canal): fica o mesmo enquanto o foco anda nos programas.
     @State private var guideChannel: Channel?
@@ -67,8 +69,8 @@ struct PlayerScreen: View {
     @State private var hudEdges = HudEdges()
     enum TrackKind { case audio, subtitles }
     @State private var playlistMenu = false
-    /// Com os grupos abertos, os canais esbatidos ao lado são os do grupo com foco (mostrados ao parar nele).
-    @State private var activity = 0
+    /// Fecha os painéis e a barra ao fim de uns segundos sem mexer (ver [touch]).
+    @State private var autoClose = AutoClose()
     /// A escrever num campo das Definições: o painel não fecha sozinho.
     @State private var typing = false
     @State private var now = nowMs()
@@ -625,7 +627,7 @@ struct PlayerScreen: View {
                 hud = false
                 zapCard = false
                 panel = .channelPin
-                activity += 1
+                touch()
             } else if panel == .channelPin {
                 closePanel()
             }
@@ -701,7 +703,7 @@ struct PlayerScreen: View {
             zapToken += 1
         }
         .onChange(of: focus) { old, new in
-            activity += 1
+            touch()
             // ↓ da barra do programa vai ao primeiro botão (como no Android), e não ao que estiver por baixo do fim dela.
             if old == .hud("bar"), case .hud(let id)? = new, id != "bar", id != "audio" { focus = .hud("audio") }
         }
@@ -711,19 +713,9 @@ struct PlayerScreen: View {
         prompts
         .environment(\.panelActivity) { now in
             typing = now
-            activity += 1
+            touch()
         }
-        // Painéis e barra fecham sozinhos ao fim de uns segundos sem mexer (Definições → Aspeto).
-        .task(id: activity) {
-            // A barra com os botões fecha ao fim de 8 s; os painéis no tempo das definições.
-            guard hud || (panel != .none && model.prefs.panelTimeout > 0) else { return }
-            // O teletexto lê-se devagar: não fecha sozinho.
-            if panel == .teletext { return }
-            if typing, case .settings = panel { return }
-            try? await Task.sleep(for: .seconds(hud && panel == .none ? 8 : model.prefs.panelTimeout))
-            guard !Task.isCancelled else { return }
-            if hud { closeHud() } else { closePanel() }
-        }
+        .onDisappear { autoClose.cancel() }
         .task(id: zapToken) {
             guard zapCard else { return }
             try? await Task.sleep(for: .seconds(max(model.prefs.infoSeconds, 1)))
@@ -1103,7 +1095,7 @@ struct PlayerScreen: View {
     private func openHud() {
         zapCard = false
         hud = true
-        activity += 1
+        touch()
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(60))
             // Com pausa do direto abre na barra (OK pausa, ↓ vai aos botões), como no Android.
@@ -1132,7 +1124,7 @@ struct PlayerScreen: View {
         return Hud(channel: channel, now: now, bar: { value in
             if tsActive {
                 Button(action: {
-                    activity += 1
+                    touch()
                     tsToggle()
                 }) {
                     EmptyView()
@@ -1267,7 +1259,7 @@ struct PlayerScreen: View {
 
     private func chip(_ id: String, _ icon: String, _ title: String, _ action: @escaping () -> Void) -> some View {
         Button(action: {
-            activity += 1
+            touch()
             action()
         }) {
             Label(title, systemImage: icon)
@@ -1280,19 +1272,35 @@ struct PlayerScreen: View {
 
     // MARK: Painéis
 
+    /// Mexeu-se (uma tecla, o foco, o texto que se escreve): recomeça a contagem para os painéis e a barra fecharem sozinhos
+    /// (Definições → Aspeto). Não passa por um @State: cada passo do foco redesenhava o ecrã inteiro uma segunda vez.
+    private func touch() {
+        autoClose.restart {
+            // A barra com os botões fecha ao fim de 8 s; os painéis no tempo das definições.
+            guard hud || (panel != .none && model.prefs.panelTimeout > 0) else { return }
+            // O teletexto lê-se devagar: não fecha sozinho.
+            if panel == .teletext { return }
+            if typing, case .settings = panel { return }
+            try? await Task.sleep(for: .seconds(hud && panel == .none ? 8 : model.prefs.panelTimeout))
+            guard !Task.isCancelled else { return }
+            if hud { closeHud() } else { closePanel() }
+        }
+    }
+
     private func openChannels(guide: Bool = false) {
         browseGroup = model.groupId
+        lastRows.channel = nil
         showGuide = guide
         zapCard = false
         panel = .channels
-        activity += 1
+        touch()
     }
 
     private func openSettings(_ page: SettingsPanel.Page) {
         hud = false
         zapCard = false
         panel = .settings(page)
-        activity += 1
+        touch()
     }
 
     /// Os botões do aviso das paragens (como o netHintActions do Android); cada um fecha o aviso.
@@ -1339,7 +1347,7 @@ struct PlayerScreen: View {
         zapCard = false
         if panel != .none { closePanel() }
         trackPicker = kind
-        activity += 1
+        touch()
     }
 
     private func closeTracks() {
@@ -1384,6 +1392,8 @@ struct PlayerScreen: View {
         typing = false
         showGuide = false
         guideChannel = nil
+        // Se o painel se fechou sozinho com o menu das listas aberto, da próxima vez os grupos abrem sem ele.
+        playlistMenu = false
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(60))
             focus = .surface
@@ -1492,12 +1502,19 @@ struct PlayerScreen: View {
     }
 
     private var channelList: some View {
-        let channels = model.channels(in: browseGroup)
+        // A lista que se acabou de escolher ainda se lê do disco (um instante): não se mostram os canais da anterior.
+        let channels = model.switching ? [] : model.channels(in: browseGroup)
         let guideVersion = model.guideVersion
+        // Seletor branco: cada linha pinta a sua placa (não há destaque a deslizar).
+        let plates = look == Prefs.PanelLook.shadowWhite || look == Prefs.PanelLook.solid
+        // Abre no canal a dar (se estiver neste grupo), senão no primeiro.
+        let playing = model.current
+        let start = { place(of: playing, in: channels) ?? 0 }
+        let focused = focusedPlace(in: channels)
         return ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
-                LazyVStack(spacing: 6) {
-                    if channels.isEmpty {
+                VStack(spacing: 0) {
+                    if channels.isEmpty, !model.switching {
                         Text(browseGroup == SpecialCategory.favorites
                              ? model.strings.t("No favourites yet.\nHold OK on a channel to add it.", "Ainda não tens favoritos.\nMantém OK num canal para o juntar.")
                              : model.strings.noChannels)
@@ -1506,21 +1523,14 @@ struct PlayerScreen: View {
                             .multilineTextAlignment(.leading)
                             .padding(30)
                     }
-                    ForEach(channels) { channel in
-                        let row = Button {
+                    LongList(items: channels, centre: focused ?? lastRows.channel ?? start(),
+                             height: ChannelRow.height(model.prefs) + (plates ? FillRowStyle.edge : RowButtonStyle.edge) * 2, spacing: 6) { channel in
+                        ChannelListRow(channel: channel, now: now, guideVersion: guideVersion, playing: channel.uid == playing?.uid,
+                                       plates: plates, outline: outline) {
                             model.play(channel, from: browseGroup)
                             closePanel()
-                        } label: {
-                            ChannelRow(channel: channel, now: now, guideVersion: guideVersion)
                         }
-                        Group {
-                            // Seletor branco: cada linha pinta a sua placa (não há destaque a deslizar).
-                            if look == Prefs.PanelLook.shadowWhite || look == Prefs.PanelLook.solid {
-                                row.buttonStyle(FillRowStyle())
-                            } else {
-                                row.buttonStyle(RowButtonStyle(outline: outline, sliding: true))
-                            }
-                        }
+                        .equatable()
                         .focused($focus, equals: .channel(channel.uid))
                         .accessibilityIdentifier("channel:\(channel.key)")
                         .contextMenu {
@@ -1543,15 +1553,31 @@ struct PlayerScreen: View {
                     showGuide = true
                 }
             }
-            .task(id: browseGroup) {
-                // Abre no canal a dar (se estiver neste grupo), senão no primeiro.
-                let target = channels.first { $0.key == model.current?.key } ?? channels.first
-                guard let target else { return }
+            .onChange(of: focused) { _, now in if let now { lastRows.channel = now } }
+            // Já no sítio quando aparece; ao mudar de grupo ou de lista, vai para lá.
+            .onAppear { if !channels.isEmpty { proxy.scrollTo(channels[start()].uid, anchor: .center) } }
+            .task(id: model.switching ? nil : browseGroup) {
+                guard !channels.isEmpty else { return }
+                let target = channels[start()]
                 proxy.scrollTo(target.uid, anchor: .center)
                 try? await Task.sleep(for: .milliseconds(80))
                 focus = .channel(target.uid)
             }
         }
+    }
+
+    /// O lugar de [channel] em [channels]. Em "Todos" sem nada escondido é o número dele na lista inteira, e não se procura.
+    private func place(of channel: Channel?, in channels: [Channel]) -> Int? {
+        guard let channel else { return nil }
+        if channels.indices.contains(channel.uid), channels[channel.uid].key == channel.key { return channel.uid }
+        return channels.firstIndex { $0.key == channel.key }
+    }
+
+    /// O lugar do canal com foco em [channels], se o foco está nesta lista.
+    private func focusedPlace(in channels: [Channel]) -> Int? {
+        guard case .channel(let uid)? = focus else { return nil }
+        if channels.indices.contains(uid), channels[uid].uid == uid { return uid }
+        return channels.firstIndex { $0.uid == uid }
     }
 
     private var groupHeader: some View {
@@ -1672,7 +1698,7 @@ struct PlayerScreen: View {
     /// Um botão lateral (ver SideActions). Os que abrem outra coisa fecham o painel; os outros (atualizar, mudar um
     /// valor) deixam-no aberto e dizem o novo valor num aviso.
     private func runSideButton(_ action: String) {
-        activity += 1
+        touch()
         let s = model.strings
         func cycle(_ key: String, _ order: [String], _ current: String) {
             let next = SideActions.next(order, after: current)
@@ -1864,30 +1890,29 @@ struct PlayerScreen: View {
     }
 
     private var groupList: some View {
-        ScrollViewReader { proxy in
+        let groups = model.groups
+        let focused = { () -> Int? in
+            guard case .group(let id)? = focus else { return nil }
+            return groups.firstIndex { $0.id == id }
+        }()
+        return ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
-                LazyVStack(alignment: .leading, spacing: 6) {
-                    ForEach(model.groups) { group in
-                        let locked = model.isGroupLockable(group.id)
-                        Button {
-                            if model.isGroupLocked(group.id) {
-                                panel = .pin(group.id)
-                                activity += 1
-                            } else {
-                                showChannels(of: group.id)
-                            }
-                        } label: {
-                            RowContent(title: group.name) {
-                                if locked { Text(model.isGroupLocked(group.id) ? "🔒" : "🔓").font(Fonts.rowValue) }
-                                Text("\(model.channels(in: group.id).count)").font(Fonts.rowValue).opacity(0.75)
-                            }
+                LongList(items: groups, centre: focused ?? lastRows.group ?? groups.firstIndex { $0.id == browseGroup } ?? 0, height: Fonts.rowTitleHeight + FillRowStyle.edge * 2, spacing: 6) { group in
+                    GroupRow(name: group.name, count: model.channels(in: group.id).count,
+                             lock: model.isGroupLockable(group.id) ? (model.isGroupLocked(group.id) ? "🔒" : "🔓") : nil,
+                             open: group.id == browseGroup) {
+                        if model.isGroupLocked(group.id) {
+                            panel = .pin(group.id)
+                            touch()
+                        } else {
+                            showChannels(of: group.id)
                         }
-                        .buttonStyle(FillRowStyle(selected: group.id == browseGroup, sliding: true))
-                        .focused($focus, equals: .group(group.id))
-                        .accessibilityIdentifier("group:\(group.id)")
-                        .disabled(playlistMenu)
-                        .id(group.id)
                     }
+                    .equatable()
+                    .focused($focus, equals: .group(group.id))
+                    .accessibilityIdentifier("group:\(group.id)")
+                    .disabled(playlistMenu)
+                    .id(group.id)
                 }
                 .slidingHighlight(plate: true, radius: 16)
                 .padding(.vertical, 8)
@@ -1902,8 +1927,9 @@ struct PlayerScreen: View {
             .onMoveCommand { direction in
                 if direction == .right, !playlistMenu, case .group? = focus { showChannels(of: browseGroup) }
             }
+            .onChange(of: focused) { _, now in if let now { lastRows.group = now } }
+            .onAppear { proxy.scrollTo(browseGroup, anchor: .center) }
             .task {
-                proxy.scrollTo(browseGroup, anchor: .center)
                 try? await Task.sleep(for: .milliseconds(80))
                 focus = .group(browseGroup)
             }
@@ -1913,14 +1939,84 @@ struct PlayerScreen: View {
     private func showGroups() {
         showGuide = false
         guideChannel = nil
+        lastRows.group = nil
         panel = .groups
-        activity += 1
+        touch()
     }
 
     private func showChannels(of group: String) {
         browseGroup = group
+        lastRows.channel = nil
         panel = .channels
-        activity += 1
+        touch()
+    }
+}
+
+/// A última linha com foco de cada lista. Guardá-la não redesenha nada: só serve quando o foco está fora da lista.
+@MainActor private final class LastRows {
+    var channel: Int?
+    var group: Int?
+}
+
+/// Uma tarefa que recomeça de cada vez que se mexe em alguma coisa.
+@MainActor private final class AutoClose {
+    private var task: Task<Void, Never>?
+
+    func restart(_ work: @escaping @MainActor () async -> Void) {
+        task?.cancel()
+        task = Task { await work() }
+    }
+
+    func cancel() { task?.cancel() }
+}
+
+/// Uma linha da lista de canais. Compara-se só o que decide o que se vê nela: a cada passo do foco o ecrã refaz-se, e as
+/// linhas que não mudaram não se voltam a montar.
+private struct ChannelListRow: View, Equatable {
+    let channel: Channel
+    let now: Int64
+    let guideVersion: Int
+    let playing: Bool
+    /// Seletor branco: a linha pinta a sua placa.
+    let plates: Bool
+    let outline: AnyShapeStyle
+    let action: () -> Void
+
+    static func == (a: ChannelListRow, b: ChannelListRow) -> Bool {
+        a.channel == b.channel && a.now == b.now && a.guideVersion == b.guideVersion && a.playing == b.playing && a.plates == b.plates
+    }
+
+    var body: some View {
+        let row = Button(action: action) { ChannelRow(channel: channel, now: now, guideVersion: guideVersion) }
+        if plates {
+            row.buttonStyle(FillRowStyle())
+        } else {
+            row.buttonStyle(RowButtonStyle(outline: outline, sliding: true, marked: playing))
+        }
+    }
+}
+
+/// Uma linha da lista de grupos (comparada como a dos canais).
+private struct GroupRow: View, Equatable {
+    let name: String
+    let count: Int
+    let lock: String?
+    /// É o grupo da lista de canais de onde se veio.
+    let open: Bool
+    let action: () -> Void
+
+    static func == (a: GroupRow, b: GroupRow) -> Bool {
+        a.name == b.name && a.count == b.count && a.lock == b.lock && a.open == b.open
+    }
+
+    var body: some View {
+        Button(action: action) {
+            RowContent(title: name) {
+                if let lock { Text(lock).font(Fonts.rowValue) }
+                Text("\(count)").font(Fonts.rowValue).opacity(0.75)
+            }
+        }
+        .buttonStyle(FillRowStyle(marked: open, sliding: true))
     }
 }
 
@@ -2090,7 +2186,7 @@ struct ChannelLine: View {
     var body: some View {
         HStack(spacing: 14) {
             if model.prefs.showNumbers {
-                Text("\(channel.num)").font(.goat(size: size, weight: .semibold).monospacedDigit()).foregroundStyle(Theme.textFaint)
+                Text(verbatim: "\(channel.num)").font(.goat(size: size, weight: .semibold).monospacedDigit()).foregroundStyle(Theme.textFaint)
             }
             Text(model.isFavorite(channel) ? "\(channel.name)  ★" : channel.name)
                 .font(.goat(size: size, weight: .bold))

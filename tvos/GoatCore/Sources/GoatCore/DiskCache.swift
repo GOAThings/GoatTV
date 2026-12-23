@@ -2,6 +2,9 @@ import Foundation
 
 /// Cópias em disco para arrancar logo com o que se viu da última vez (listas, configuração da conta, guias).
 /// No tvOS a pasta Caches pode ser limpa pelo sistema: o que estiver aqui é só para ir mais depressa.
+///
+/// As listas e os guias têm um formato próprio (ver PackedFormat), em ficheiros .gtv; o resto é JSON. Com uma lista grande
+/// são muitos MB: lêem-se e gravam-se sempre fora da thread principal.
 public struct DiskCache: Sendable {
     public let directory: URL
 
@@ -28,9 +31,54 @@ public struct DiskCache: Sendable {
         return try? JSONDecoder().decode(type, from: data)
     }
 
+    @discardableResult
+    public func save(_ value: PlaylistContent, as key: String) -> Bool { savePacked(value, key) }
+    @discardableResult
+    public func save(_ value: XMLTVGuide, as key: String) -> Bool { savePacked(value, key) }
+    @discardableResult
+    public func save(_ value: AccountGuide, as key: String) -> Bool { savePacked(value, key) }
+
+    public func load(_ type: PlaylistContent.Type, key: String) -> PlaylistContent? { loadPacked(key) }
+    public func load(_ type: XMLTVGuide.Type, key: String) -> XMLTVGuide? { loadPacked(key) }
+    public func load(_ type: AccountGuide.Type, key: String) -> AccountGuide? { loadPacked(key) }
+
+    private func savePacked<T: PackedFile>(_ value: T, _ key: String) -> Bool {
+        var out = PackedWriter(reserving: 1 << 20)
+        out.raw(PackedFormat.head(value.fetchedAt))
+        value.pack(&out)
+        guard (try? Data(out.bytes).write(to: packed(key), options: .atomic)) != nil else { return false }
+        try? FileManager.default.removeItem(at: file(key))
+        return true
+    }
+
+    private func loadPacked<T: PackedFile>(_ key: String) -> T? {
+        // O ficheiro não vem para a memória: o que fica dele (os programas de um guia) lê-se quando é preciso.
+        if let data = try? Data(contentsOf: packed(key), options: .mappedIfSafe) {
+            guard let fetchedAt = PackedFormat.fetchedAt(data) else { return nil }
+            return data.withUnsafeBytes { raw in
+                var input = PackedReader(raw.bindMemory(to: UInt8.self), at: PackedFormat.header)
+                return try? T.unpack(&input, fetchedAt: fetchedAt, file: data)
+            }
+        }
+        // Uma cópia de antes deste formato: passa já para ele.
+        guard let json = try? Data(contentsOf: file(key)), let value = T.old(json) else { return nil }
+        _ = savePacked(value, key)
+        return value
+    }
+
+    /// O que está em [key] foi confirmado agora (nada mudou): só a hora se escreve.
+    public func touch(_ key: String, at date: Date = Date()) {
+        guard let f = try? FileHandle(forUpdating: packed(key)) else { return }
+        defer { try? f.close() }
+        guard let mark = try? f.read(upToCount: PackedFormat.mark.count), mark.elementsEqual(PackedFormat.mark) else { return }
+        try? f.write(contentsOf: Data(PackedFormat.clock(date)))
+    }
+
     /// O tamanho em bytes do ficheiro de [key], ou nil sem ficheiro.
     public func size(_ key: String) -> Int64? {
-        (try? FileManager.default.attributesOfItem(atPath: file(key).path)[.size] as? NSNumber)?.int64Value
+        [packed(key), file(key)].lazy.compactMap {
+            (try? FileManager.default.attributesOfItem(atPath: $0.path)[.size] as? NSNumber)?.int64Value
+        }.first
     }
 
     /// O tamanho de tudo o que está guardado aqui (listas, guias, configuração), em bytes.
@@ -41,11 +89,11 @@ public struct DiskCache: Sendable {
 
     /// Há ficheiro para [key] (mesmo que não se consiga ler).
     public func exists(_ key: String) -> Bool {
-        FileManager.default.fileExists(atPath: file(key).path)
+        [packed(key), file(key)].contains { FileManager.default.fileExists(atPath: $0.path) }
     }
 
     public func remove(_ key: String) {
-        try? FileManager.default.removeItem(at: file(key))
+        for f in [packed(key), file(key)] { try? FileManager.default.removeItem(at: f) }
     }
 
     public func clear() {
@@ -53,8 +101,11 @@ public struct DiskCache: Sendable {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
 
-    private func file(_ key: String) -> URL {
+    private func file(_ key: String) -> URL { path(key, "json") }
+    private func packed(_ key: String) -> URL { path(key, "gtv") }
+
+    private func path(_ key: String, _ type: String) -> URL {
         let safe = key.map { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" ? $0 : "_" }
-        return directory.appendingPathComponent(String(safe) + ".json")
+        return directory.appendingPathComponent(String(safe) + "." + type)
     }
 }

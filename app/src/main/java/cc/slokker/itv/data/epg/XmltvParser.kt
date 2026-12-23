@@ -7,11 +7,15 @@ import java.io.IOException
 import java.io.Reader
 
 /**
- * Parser XMLTV em streaming (um carácter de cada vez): aguenta guias de dezenas de MB sem os carregar.
+ * Parser XMLTV em streaming: aguenta guias de centenas de MB sem os carregar.
  * Só percebe o que o guia precisa: `<channel id>` com `<display-name>` e `<programme start stop channel>`
  * com `<title>` e, nos programas que [wantsInfo] pedir, os detalhes (`desc`, `category`, `episode-num`, `icon`).
  * Os resultados saem por callbacks, para quem chama decidir o que guardar.
  * O que fica em memória de cada vez tem um limite: um guia que passe dele falha com IOException.
+ *
+ * Um guia grande tem milhões de etiquetas, e quase todas são de programas que não interessam: lê-se tudo no mesmo buffer
+ * e só se faz um texto do que se vai guardar. (Com uma expressão regular e um mapa por etiqueta, o guia de uma lista de
+ * 58 mil canais levava mais de um minuto numa box, sempre com o GC a correr.)
  */
 class XmltvParser(
     private val onChannel: (id: String, names: List<String>) -> Unit,
@@ -21,10 +25,37 @@ class XmltvParser(
     /** Devolve true para ler também os detalhes deste programa (por defeito só o título). */
     private val wantsInfo: (startMs: Long, endMs: Long) -> Boolean = { _, _ -> false },
 ) {
-    private var capture: StringBuilder? = null // texto do elemento atual (display-name, title ou um detalhe)
+    private enum class Name(val text: String) {
+        CHANNEL("channel"), DISPLAY_NAME("display-name"), PROGRAMME("programme"), TITLE("title"), DESC("desc"),
+        CATEGORY("category"), EPISODE("episode-num"), ICON("icon"), OTHER(""),
+    }
+
+    private lateinit var input: Reader
+    private val buf = CharArray(64 * 1024)
+    private var len = 0
+    private var pos = 0
+
+    /** A etiqueta atual, sem o '<' e o '>'. */
+    private var tag = CharArray(1024)
+    private var tagLen = 0
+    private var name = Name.OTHER
+    private var nameEnd = 0
+    private var bodyEnd = 0
+    private var closing = false
+    private var selfClosing = false
+
+    /** O texto do elemento [capturing] (display-name, title ou um detalhe). */
+    private val text = StringBuilder()
+    private var capturing: Name? = null
+
+    /** O último canal lido de um programa: vêm centenas seguidos do mesmo. */
+    private var lastChannel = ""
 
     fun parse(reader: Reader) {
-        val r = if (reader is java.io.BufferedReader) reader else reader.buffered(64 * 1024)
+        input = reader
+        len = 0
+        pos = 0
+        capturing = null
         var channelId: String? = null
         val names = ArrayList<String>()
         var progChannel: String? = null
@@ -38,35 +69,27 @@ class XmltvParser(
         var episode: String? = null
         var episodeSystem: String? = null
         var image: String? = null
-        var capturing: String? = null
-        capture = null
 
-        while (true) {
-            val c = r.read()
-            if (c == -1) break
-            if (c != '<'.code) {
-                capture?.let { checkSize(it.length); it.append(c.toChar()) }
-                continue
-            }
-            val tag = readTag(r) ?: continue
-            if (tag.closing) {
-                val text = if (tag.name == capturing) capture?.let { decode(it.toString()).trim() } else null
-                when (tag.name) {
-                    "display-name" -> text?.let { names += it }
-                    "title" -> if (title == null) title = text
-                    "desc" -> if (desc == null) desc = EpgInfoRules.summary(text)
-                    "category" -> if (category == null) category = EpgInfoRules.shortText(text)
-                    "episode-num" -> if (text != null) {
+        while (toNextTag()) {
+            if (!readTag()) continue
+            if (closing) {
+                val got = if (name == capturing) decode(text.toString()).trim() else null
+                when (name) {
+                    Name.DISPLAY_NAME -> got?.let { names += it }
+                    Name.TITLE -> if (title == null) title = got
+                    Name.DESC -> if (desc == null) desc = EpgInfoRules.summary(got)
+                    Name.CATEGORY -> if (category == null) category = EpgInfoRules.shortText(got)
+                    Name.EPISODE -> if (got != null) {
                         // Um programa pode trazer vários sistemas: o xmltv_ns (que se sabe ler) ganha aos outros.
-                        val read = EpgInfoRules.episode(episodeSystem, text)
+                        val read = EpgInfoRules.episode(episodeSystem, got)
                         if (read != null && (episode == null || episodeSystem.equals("xmltv_ns", true))) episode = read
                     }
-                    "channel" -> {
+                    Name.CHANNEL -> {
                         channelId?.let { onChannel(it, names.filter { n -> n.isNotEmpty() }) }
                         channelId = null
                         names.clear()
                     }
-                    "programme" -> {
+                    Name.PROGRAMME -> {
                         val ch = progChannel
                         val t = title
                         if (ch != null && !t.isNullOrEmpty()) {
@@ -76,30 +99,26 @@ class XmltvParser(
                         info = false
                         title = null
                     }
+                    else -> Unit
                 }
-                if (tag.name == capturing) {
-                    capture = null
-                    capturing = null
-                }
+                if (name == capturing) capturing = null
                 continue
             }
-            when (tag.name) {
-                "channel" -> {
-                    channelId = if (tag.selfClosing) null else tag.attrs["id"]?.trim()
+            when (name) {
+                Name.CHANNEL -> {
+                    channelId = if (selfClosing) null else attribute("id")?.trim()
                     names.clear()
                 }
-                "display-name" -> if (channelId != null && !tag.selfClosing) {
-                    capture = StringBuilder()
-                    capturing = "display-name"
-                }
-                "programme" -> {
-                    val ch = tag.attrs["channel"]?.trim()
-                    val start = tag.attrs["start"]?.let(::parseTime)
-                    val stop = tag.attrs["stop"]?.let(::parseTime)
+                Name.DISPLAY_NAME -> if (channelId != null && !selfClosing) capture()
+                Name.PROGRAMME -> {
                     title = null
-                    progChannel = if (!tag.selfClosing && ch != null && start != null && stop != null && stop > start &&
-                        wantsProgramme(ch, start, stop)
-                    ) ch else null
+                    progChannel = null
+                    val start = attribute("start")?.let(::parseTime)
+                    val stop = attribute("stop")?.let(::parseTime)
+                    if (!selfClosing && start != null && stop != null && stop > start) {
+                        val ch = channelAttribute()
+                        if (ch != null && wantsProgramme(ch, start, stop)) progChannel = ch
+                    }
                     progStart = start ?: 0L
                     progEnd = stop ?: 0L
                     info = progChannel != null && wantsInfo(progStart, progEnd)
@@ -108,96 +127,191 @@ class XmltvParser(
                     episode = null
                     image = null
                 }
-                "title" -> if (progChannel != null && title == null && !tag.selfClosing) {
-                    capture = StringBuilder()
-                    capturing = "title"
-                }
-                "desc", "category" -> if (info && !tag.selfClosing && (if (tag.name == "desc") desc == null else category == null)) {
-                    capture = StringBuilder()
-                    capturing = tag.name
-                }
-                "episode-num" -> if (info && !tag.selfClosing) {
+                Name.TITLE -> if (progChannel != null && title == null && !selfClosing) capture()
+                Name.DESC -> if (info && !selfClosing && desc == null) capture()
+                Name.CATEGORY -> if (info && !selfClosing && category == null) capture()
+                Name.EPISODE -> if (info && !selfClosing) {
                     // O texto é lido no fecho; o sistema guarda-se aqui (o xmltv_ns ganha, ver em cima).
                     if (episode == null || !episodeSystem.equals("xmltv_ns", true)) {
-                        episodeSystem = tag.attrs["system"]
-                        capture = StringBuilder()
-                        capturing = "episode-num"
+                        episodeSystem = attribute("system")
+                        capture()
                     }
                 }
-                "icon" -> if (info && image == null) image = EpgInfoRules.image(tag.attrs["src"])
+                Name.ICON -> if (info && image == null) image = EpgInfoRules.image(attribute("src"))
+                Name.OTHER -> Unit
             }
         }
+    }
+
+    private fun capture() {
+        text.setLength(0)
+        capturing = name
     }
 
     private fun checkSize(length: Int) {
         if (length >= SafeInput.MAX_XMLTV_TEXT) throw IOException("Guide element over the size limit")
     }
 
-    private class Tag(val name: String, val attrs: Map<String, String>, val closing: Boolean, val selfClosing: Boolean)
+    private fun fill(): Boolean {
+        pos = 0
+        len = input.read(buf, 0, buf.size)
+        if (len <= 0) {
+            len = 0
+            return false
+        }
+        return true
+    }
 
-    /** Lê uma etiqueta depois de '<'. Devolve null para comentários, `<?xml ?>`, `<!DOCTYPE>` e CDATA. */
-    private fun readTag(r: Reader): Tag? {
-        val sb = StringBuilder()
+    private fun next(): Int {
+        if (pos == len && !fill()) return -1
+        return buf[pos++].code
+    }
+
+    /** Avança até depois do próximo '<', a juntar o texto que está antes se for para guardar; false no fim. */
+    private fun toNextTag(): Boolean {
+        while (true) {
+            if (pos == len && !fill()) return false
+            var i = pos
+            while (i < len && buf[i] != '<') i++
+            if (capturing != null && i > pos) {
+                checkSize(text.length + (i - pos) - 1)
+                text.append(buf, pos, i - pos)
+            }
+            if (i < len) {
+                pos = i + 1
+                return true
+            }
+            pos = len
+        }
+    }
+
+    /** Lê uma etiqueta depois de '<'. Devolve false para comentários, `<?xml ?>`, `<!DOCTYPE>` e CDATA. */
+    private fun readTag(): Boolean {
+        var n = 0
         var quote = 0
         while (true) {
-            val c = r.read()
-            if (c == -1) return null
+            val c = next()
+            if (c == -1) return false
             if (quote != 0) {
                 if (c == quote) quote = 0
             } else if (c == '"'.code || c == '\''.code) {
                 // Aspas só contam dentro de etiquetas normais (não em <!DOCTYPE …> nem <!-- … -->).
-                if (sb.isNotEmpty() && sb[0] != '!') quote = c
+                if (n > 0 && tag[0] != '!') quote = c
             } else if (c == '>'.code) {
                 break
             }
-            checkSize(sb.length)
-            sb.append(c.toChar())
-            if (sb.length == 3 && sb.startsWith("!--")) {
-                skipUntil(r, "-->", null)
-                return null
+            checkSize(n)
+            if (n == tag.size) tag = tag.copyOf(n * 2)
+            tag[n++] = c.toChar()
+            if (n == 3 && starts("!--")) {
+                skipUntil("-->", keep = false)
+                return false
             }
-            if (sb.length == 8 && sb.startsWith("![CDATA[")) {
+            if (n == 8 && starts("![CDATA[")) {
                 // O texto do CDATA conta como texto do elemento, sem entidades (fora de um elemento, nem se guarda).
-                val text = capture?.let { StringBuilder() }
-                skipUntil(r, "]]>", text)
-                if (text != null) {
-                    capture?.let { checkSize(it.length + text.length); it.append(text.toString().replace("&", "&amp;")) }
-                }
-                return null
+                skipUntil("]]>", keep = capturing != null)
+                return false
             }
         }
-        if (sb.isEmpty() || sb[0] == '?' || sb[0] == '!') return null
-        val closing = sb[0] == '/'
-        val selfClosing = sb[sb.length - 1] == '/'
-        val body = sb.substring(if (closing) 1 else 0, if (selfClosing) sb.length - 1 else sb.length).trim()
-        val nameEnd = body.indexOfFirst { it.isWhitespace() }.let { if (it < 0) body.length else it }
-        val name = body.substring(0, nameEnd)
-        val attrs = if (nameEnd == body.length) emptyMap() else HashMap<String, String>().also { map ->
-            ATTR.findAll(body, nameEnd).forEach { m -> map[m.groupValues[1]] = decode(m.groupValues[2].ifEmpty { m.groupValues[3] }) }
-        }
-        return Tag(name, attrs, closing, selfClosing)
+        if (n == 0 || tag[0] == '?' || tag[0] == '!') return false
+        tagLen = n
+        closing = tag[0] == '/'
+        selfClosing = tag[n - 1] == '/'
+        var from = if (closing) 1 else 0
+        var to = if (selfClosing) n - 1 else n
+        while (from < to && tag[from].isWhitespace()) from++
+        while (to > from && tag[to - 1].isWhitespace()) to--
+        bodyEnd = maxOf(from, to)
+        nameEnd = from
+        while (nameEnd < bodyEnd && !tag[nameEnd].isWhitespace()) nameEnd++
+        name = nameAt(from, nameEnd)
+        return true
     }
 
-    /** Avança até [end]; o que ficar antes vai para [into], se houver. */
-    private fun skipUntil(r: Reader, end: String, into: StringBuilder?) {
-        val pending = StringBuilder()
+    private fun starts(s: String): Boolean = s.indices.all { tag[it] == s[it] }
+
+    private fun nameAt(from: Int, to: Int): Name {
+        for (n in NAMES) if (same(from, to, n.text)) return n
+        return Name.OTHER
+    }
+
+    private fun same(from: Int, to: Int, s: String): Boolean {
+        if (to - from != s.length) return false
+        for (i in s.indices) if (tag[from + i] != s[i]) return false
+        return true
+    }
+
+    private var valueFrom = 0
+    private var valueTo = 0
+
+    /** Procura `wanted="…"` na etiqueta (o último, se vier repetido): fica entre [valueFrom] e [valueTo]. */
+    private fun find(wanted: String): Boolean {
+        var found = false
+        var i = nameEnd
+        while (i < bodyEnd) {
+            val from = i
+            while (i < bodyEnd && isNameChar(tag[i])) i++
+            if (i == from) {
+                i++
+                continue
+            }
+            val to = i
+            var j = i
+            while (j < bodyEnd && tag[j].isWhitespace()) j++
+            if (j >= bodyEnd || tag[j] != '=') continue
+            j++
+            while (j < bodyEnd && tag[j].isWhitespace()) j++
+            if (j >= bodyEnd || (tag[j] != '"' && tag[j] != '\'')) continue
+            val quote = tag[j++]
+            val start = j
+            while (j < bodyEnd && tag[j] != quote) j++
+            if (j >= bodyEnd) break
+            if (same(from, to, wanted)) {
+                valueFrom = start
+                valueTo = j
+                found = true
+            }
+            i = j + 1
+        }
+        return found
+    }
+
+    private fun isNameChar(c: Char) = c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '_' || c == ':' || c == '.' || c == '-'
+
+    private fun attribute(wanted: String): String? = if (find(wanted)) decode(String(tag, valueFrom, valueTo - valueFrom)) else null
+
+    /** O `channel` do programa, sem fazer outro texto igual ao do programa anterior. */
+    private fun channelAttribute(): String? {
+        if (!find("channel")) return null
+        if (!same(valueFrom, valueTo, lastChannel)) lastChannel = decode(String(tag, valueFrom, valueTo - valueFrom)).trim()
+        return lastChannel
+    }
+
+    /** Avança até [end]; com [keep], o que ficar antes junta-se ao texto do elemento. */
+    private fun skipUntil(end: String, keep: Boolean) {
+        // Quantas letras de [end] já se leram seguidas (o "]" e o "-" repetem-se: "]]]>" também acaba).
+        var matched = 0
         while (true) {
-            val c = r.read()
+            val c = next()
             if (c == -1) return
-            pending.append(c.toChar())
-            if (pending.endsWith(end)) {
-                into?.append(pending, 0, pending.length - end.length)
-                return
+            val ch = c.toChar()
+            if (ch == end[matched]) {
+                if (++matched == end.length) return
+                continue
             }
-            if (pending.length > end.length) {
-                into?.let { checkSize(it.length); it.append(pending[0]) }
-                pending.deleteCharAt(0)
+            val again = matched == 2 && ch == end[0]
+            if (keep) {
+                // O que parecia o fim e não era é texto (e o "&" do CDATA não é uma entidade).
+                repeat(if (again) 1 else matched) { text.append(end[it]) }
+                if (!again) if (ch == '&') text.append("&amp;") else text.append(ch)
+                checkSize(text.length)
             }
+            matched = if (again) 2 else 0
         }
     }
 
     companion object {
-        private val ATTR = Regex("""([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+        private val NAMES = Name.entries.filter { it != Name.OTHER }
         private val ENTITY = Regex("""&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);""")
 
         fun decode(s: String): String = if ('&' !in s) s else ENTITY.replace(s) { m ->

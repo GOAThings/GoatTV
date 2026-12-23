@@ -110,7 +110,7 @@ public enum Xtream {
 
     public static func parseStreams(_ data: Data, channelName: @escaping (String) -> String = { "Channel \($0)" }) throws -> [Channel] {
         do {
-            return try XtreamParse.shared.streamsText(text: String(decoding: data, as: UTF8.self), channelName: channelName).map { Channel($0) }
+            return try XtreamParse.shared.streamsText(text: String(decoding: data, as: UTF8.self), channelName: channelName).mapAcross { Channel($0) }
         } catch {
             throw SourceError.badResponse
         }

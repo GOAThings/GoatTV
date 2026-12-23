@@ -235,6 +235,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         proMembers = { playlists.value.filterNot { it.id in prefs.value.proSkip } },
         proHealth = c.proHealth,
         sourceHistory = c.sourceHistory,
+        sentIndexes = c.sentIndexes,
     )
 
     val content: StateFlow<PlaylistContent?> = lists.content
@@ -565,8 +566,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         applyConfig(config)
         if (playlists.value.isEmpty()) return false
         val playlist = lastPlaylist()
-        if (!lists.hasCached(playlist)) return false
-        loadPlaylist(playlist, resume = true)
+        // Lê-se uma vez só: numa lista grande são segundos, e era aqui que se esperava pelo canal.
+        val cached = lists.cachedAlone(playlist) ?: return false
+        openCached(playlist, cached, resume = true)
         viewModelScope.launch {
             if (renewToken()) syncConfig()
         }
@@ -668,11 +670,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     private suspend fun loadPlaylist(playlist: Playlist, resume: Boolean) {
         retryAction = { loadJob = viewModelScope.launch { loadPlaylist(playlist, resume) } }
-        lists.cached(playlist)?.let { cached ->
-            showContent(cached, resume)
-            lists.maybeRefresh(cached)
-            return
-        }
+        lists.cached(playlist)?.let { return openCached(playlist, it, resume) }
         _screen.value = Screen.Loading(I18n.s.loadingPlaylist(playlist.name))
         val loaded = try {
             lists.download(playlist)
@@ -683,6 +681,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         showContent(loaded, resume)
+    }
+
+    /** Abre já [playlist] com os canais guardados, e renova-os por trás depois de o canal arrancar. */
+    private suspend fun openCached(playlist: Playlist, cached: PlaylistContent, resume: Boolean) {
+        retryAction = { loadJob = viewModelScope.launch { loadPlaylist(playlist, resume) } }
+        showContent(cached, resume)
+        lists.maybeRefresh(cached, settle = true)
     }
 
     /** Guia XMLTV extra de [playlistId] ([url] vazio ou null tira-o); na lista em uso, descarrega-se já. */

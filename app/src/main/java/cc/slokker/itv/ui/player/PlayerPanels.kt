@@ -95,6 +95,7 @@ import cc.slokker.itv.data.kind
 import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.ChannelLogo
+import cc.slokker.itv.ui.common.ChannelNumber
 import cc.slokker.itv.ui.common.LocalChannelLogos
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.common.PinPad
@@ -113,7 +114,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import cc.slokker.itv.ui.theme.tabular
 import cc.slokker.itv.ui.common.focusWithRetry
 import cc.slokker.itv.data.at
 import cc.slokker.itv.data.Prefs
@@ -441,14 +441,7 @@ private fun ChannelList(
                     reserveProgress = prefs.epgInList,
                     leading = if (prefs.showNumbers || prefs.showLogos) {
                         {
-                            if (prefs.showNumbers) {
-                                Text(
-                                    ch.num.toString(),
-                                    style = MaterialTheme.typography.labelMedium.tabular,
-                                    color = LocalContentColor.current.copy(alpha = 0.75f),
-                                    modifier = Modifier.width(32.dp),
-                                )
-                            }
+                            if (prefs.showNumbers) ChannelNumber(ch.num, 32.dp, LocalContentColor.current.copy(alpha = 0.75f))
                             if (prefs.showLogos) ChannelLogo(ch, LIST_LOGO_SIZE)
                             Spacer(Modifier.width(10.dp))
                         }

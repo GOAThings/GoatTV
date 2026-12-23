@@ -13,28 +13,34 @@ class JsonRows(private val input: (CharArray) -> Int, private val keys: Set<Stri
 
     /** As linhas da lista; null quando o servidor não tem nada (`null`, `{}` ou `[]`). Outra coisa dá [BadJson]. */
     fun read(): List<Map<String, String>>? {
+        val rows = ArrayList<Map<String, String>>()
+        each { rows += it }
+        return rows.ifEmpty { null }
+    }
+
+    /** O mesmo que [read], mas entrega cada linha a [use] assim que a lê, sem as juntar: nas listas grandes eram dezenas de MB. */
+    fun each(use: (Map<String, String>) -> Unit) {
         if (peek() == 0xFEFF) pos++
         when (skipSpace()) {
             'n'.code -> {
                 literal()
-                return null
+                return
             }
             '{'.code -> {
                 pos++
                 if (skipSpace() != '}'.code) throw BadJson()
-                return null
+                return
             }
             '['.code -> pos++
             else -> throw BadJson()
         }
-        val rows = ArrayList<Map<String, String>>()
         while (true) {
             when (skipSpace()) {
                 ']'.code -> break
-                '{'.code -> rows += row()
+                '{'.code -> use(row())
                 else -> {
                     skipValue()
-                    rows += emptyMap()
+                    use(emptyMap())
                 }
             }
             when (next()) {
@@ -43,7 +49,6 @@ class JsonRows(private val input: (CharArray) -> Int, private val keys: Set<Stri
                 else -> throw BadJson()
             }
         }
-        return rows.ifEmpty { null }
     }
 
     private fun row(): Map<String, String> {

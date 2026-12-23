@@ -14,6 +14,9 @@ import cc.slokker.itv.data.ProHealthStore
 import cc.slokker.itv.data.SourceHistoryStore
 import cc.slokker.itv.data.ProLineup
 import cc.slokker.itv.data.ProfileRepository
+import cc.slokker.itv.data.Calm
+import cc.slokker.itv.data.RefreshPolicy
+import cc.slokker.itv.data.SentIndexes
 import cc.slokker.itv.data.RefreshTracker
 import cc.slokker.itv.data.api.BackendApi
 import cc.slokker.itv.ui.i18n.I18n
@@ -27,6 +30,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -55,6 +59,8 @@ class PlaylistController(
     private val proHealth: ProHealthStore? = null,
     /** A fiabilidade de cada fonte (ver SourceHistory): desempata as fontes do Modo TV Pro (null nos testes). */
     private val sourceHistory: SourceHistoryStore? = null,
+    /** O que esta TV já mandou do índice de canais de cada lista (null nos testes: manda-se sempre que mude). */
+    private val sentIndexes: SentIndexes? = null,
     /** Chegaram canais novos da lista aberta ([guideChanged]: o guia dela também mudou). */
     private val onRefreshed: (fresh: PlaylistContent, guideChanged: Boolean) -> Unit,
 ) {
@@ -76,18 +82,27 @@ class PlaylistController(
     /** As definições mudaram: se as opções da lista aberta (juntar variantes, regras, nomes) são outras, ela refaz-se. */
     fun reapplyOptions() {
         val r = raw ?: return
-        if (ContentView.options(prefs.value, r.playlist.id) == shownOptions) return
-        val viewed = view(r)
-        _content.value = viewed
-        onRefreshed(viewed, false)
+        val options = ContentView.options(prefs.value, r.playlist.id)
+        if (options == shownOptions) return
+        shownOptions = options
+        viewJob?.cancel()
+        viewJob = scope.launch {
+            val viewed = applied(r, options)
+            // Entretanto abriu-se outra lista, ou chegaram canais novos (que já vêm com as opções de agora).
+            if (raw !== r || shownOptions != options) return@launch
+            _content.value = viewed
+            onRefreshed(viewed, false)
+        }
     }
 
+    private var viewJob: Job? = null
+
     /** [loaded] com as opções da lista dele (ver ContentView). */
-    fun view(loaded: PlaylistContent): PlaylistContent {
-        val options = ContentView.options(prefs.value, loaded.playlist.id)
-        if (loaded === raw) shownOptions = options
-        return ContentView.apply(loaded, options)
-    }
+    suspend fun view(loaded: PlaylistContent): PlaylistContent = applied(loaded, ContentView.options(prefs.value, loaded.playlist.id))
+
+    /** Limpar nomes e juntar variantes de uma lista grande leva tempo: nunca na thread do ecrã. */
+    private suspend fun applied(loaded: PlaylistContent, options: ContentView.Options): PlaylistContent =
+        if (options.none) loaded else withContext(Dispatchers.Default) { ContentView.apply(loaded, options) }
 
     private var refreshJob: Job? = null
     private var indexJob: Job? = null
@@ -99,7 +114,8 @@ class PlaylistController(
     suspend fun cached(playlist: Playlist): PlaylistContent? =
         if (ProLineup.isPro(playlist.id)) buildPro(playlist, ProLoad.CACHED) else cache.loadPlaylist(playlist)
 
-    suspend fun hasCached(playlist: Playlist): Boolean = cache.hasPlaylist(playlist)
+    /** O mesmo sem a lista Pro, que não está em cache (faz-se com as outras). */
+    suspend fun cachedAlone(playlist: Playlist): PlaylistContent? = cache.loadPlaylist(playlist)
 
     /** Descarrega [playlist] e guarda-a (conta como verificada desde que a app abriu). Os erros saem como exceção. */
     suspend fun download(playlist: Playlist): PlaylistContent {
@@ -113,29 +129,38 @@ class PlaylistController(
     }
 
     /** [loaded] passa a ser a lista aberta, como [viewed] (e o índice dela vai para a conta, se mudou). */
-    fun show(loaded: PlaylistContent, viewed: PlaylistContent = view(loaded)) {
+    fun show(loaded: PlaylistContent, viewed: PlaylistContent = loaded) {
         raw = loaded
         shownOptions = ContentView.options(prefs.value, loaded.playlist.id)
         _content.value = viewed
-        uploadIndex(loaded)
+        // Os canais que já estavam guardados mandaram-se quando chegaram: só falta se a conta não tiver nenhum índice.
+        if (profile.indexHash(loaded.playlist.id) == null) uploadIndex(loaded)
     }
 
-    /** Volta a descarregar os canais por trás se o intervalo das definições já passou. */
-    fun maybeRefresh(content: PlaylistContent) {
+    /**
+     * Volta a descarregar os canais por trás se o intervalo das definições já passou. [settle]: a lista acabou de se
+     * abrir com os canais guardados, e o canal está a arrancar: espera um bocado primeiro.
+     */
+    fun maybeRefresh(content: PlaylistContent, settle: Boolean = false) {
         val id = content.playlist.id
         if (!tracker.isDue(RefreshTracker.Slot.PLAYLIST, id, prefs.value.playlistRefreshHours, content.fetchedAt)) return
         if (refreshJob?.isActive == true) return
         tracker.attempted(RefreshTracker.Slot.PLAYLIST, id)
-        refreshInBackground(content.playlist)
+        refreshInBackground(content.playlist, settleMs = if (settle) RefreshPolicy.SETTLE_MS else 0)
     }
 
-    /** Volta a descarregar [playlist] sem interromper o que está a tocar, e troca os canais. */
-    fun refreshInBackground(playlist: Playlist, notify: Boolean = false) {
+    /**
+     * Volta a descarregar [playlist] sem interromper o que está a tocar, e troca os canais (se mudaram: quase sempre o
+     * fornecedor dá os mesmos, e trocar, gravar e mandar tudo outra vez eram segundos de trabalho para nada).
+     */
+    fun refreshInBackground(playlist: Playlist, notify: Boolean = false, settleMs: Long = 0) {
         refreshJob?.cancel()
         refreshJob = scope.launch {
+            delay(settleMs)
             val pro = ProLineup.isPro(playlist.id)
             val fresh = try {
-                if (pro) requireNotNull(buildPro(playlist, ProLoad.FRESH)) else load(playlist)
+                // Com um aviso no fim, há quem esteja à espera.
+                if (pro) requireNotNull(buildPro(playlist, ProLoad.FRESH)) else if (notify) load(playlist) else withContext(Calm.dispatcher) { load(playlist) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -143,10 +168,22 @@ class PlaylistController(
                 return@launch
             }
             if (_content.value?.playlist != playlist || fresh.channels.isEmpty()) return@launch
+            val before = raw
+            if (!pro && before != null && withContext(Calm.dispatcher) { before.sameAs(fresh) }) {
+                Log.i(TAG, "Lista: igual à guardada")
+                before.confirmed(fresh.fetchedAt)
+                _content.value?.confirmed(fresh.fetchedAt)
+                if (!cache.touchPlaylist(playlist.id, fresh.fetchedAt)) cache.savePlaylist(fresh)
+                if (notify) toast(I18n.s.playlistUpdated)
+                return@launch
+            }
             if (!pro) cache.savePlaylist(fresh)
+            val options = ContentView.options(prefs.value, playlist.id)
+            val viewed = applied(fresh, options)
+            if (_content.value?.playlist != playlist) return@launch
             val guideChanged = fresh.guideUrl != _content.value?.guideUrl
             raw = fresh
-            val viewed = view(fresh)
+            shownOptions = options
             _content.value = viewed
             uploadIndex(fresh)
             onRefreshed(viewed, guideChanged)
@@ -163,13 +200,15 @@ class PlaylistController(
         val playlistId = content.playlist.id
         if (!profile.knowsIndexOf(playlistId)) return // lista que a conta não conhece
         indexJob?.cancel()
-        indexJob = scope.launch(Dispatchers.Default) {
+        indexJob = scope.launch(Calm.dispatcher) {
             val index = ChannelIndex.of(content) ?: return@launch
-            if (profile.indexHash(playlistId) == index.hash) return@launch
+            val sent = sentIndexes?.of(playlistId)
+            if (!index.worthSending(profile.indexHash(playlistId), sent?.shape, sent?.at ?: 0L, System.currentTimeMillis())) return@launch
             try {
                 val res = backend.putPlaylistIndex(playlistId, index.gzipBody().toRequestBody(JSON_MEDIA))
                 if (res.isSuccessful) {
                     profile.setIndexHash(playlistId, index.hash)
+                    sentIndexes?.remember(playlistId, index.shape, System.currentTimeMillis())
                     Log.i(TAG, "Índice de canais enviado: ${content.channels.size} canais")
                 } else {
                     Log.w(TAG, "Índice de canais: HTTP ${res.code()}")
@@ -214,7 +253,7 @@ class PlaylistController(
         val ok = loaded.filterNotNull()
         if (ok.isEmpty()) error(I18n.s.errPlaylistEmpty(playlist.name).title)
         // Cada lista com as opções dela (nomes limpos, variantes juntas), como apareceria sozinha.
-        val viewed = ok.map { ContentView.apply(it, ContentView.options(prefs.value, it.playlist.id)) }
+        val viewed = ok.map { view(it) }
         return withContext(Dispatchers.Default) { ProContent.build(ProLineup.lineupIdOf(playlist.id), viewed, proHealth, sourceHistory) }
     }
 
@@ -242,7 +281,7 @@ class PlaylistController(
             ?: (cache.loadPlaylist(playlist) ?: load(playlist).also { cache.savePlaylist(it) }).also { secondContents[playlist.id] = it }
         val options = ContentView.options(prefs.value, playlist.id)
         secondViews[playlist.id]?.takeIf { it.first == options && it.second.fetchedAt == loaded.fetchedAt }?.let { return it.second }
-        return ContentView.apply(loaded, options).also { secondViews[playlist.id] = options to it }
+        return applied(loaded, options).also { secondViews[playlist.id] = options to it }
     }
 
     /** A lista [playlistId] foi apagada: o segundo canal esquece-a. */
@@ -253,6 +292,7 @@ class PlaylistController(
 
     /** Para o que está a correr por trás (renovar, mandar o índice). */
     fun cancelJobs() {
+        viewJob?.cancel()
         refreshJob?.cancel()
         indexJob?.cancel()
     }
