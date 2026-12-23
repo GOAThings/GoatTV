@@ -877,10 +877,11 @@ struct VideoPane: View {
         layers
         .contentShape(Rectangle())
         .onTapGesture { controls.toggle(); touched += 1 }
+        // (Com um rato, arrastar não é o gesto de mudar de canal.)
         .gesture(DragGesture(minimumDistance: 40).onEnded { v in
             guard abs(v.translation.height) > abs(v.translation.width) else { return }
             zap(v.translation.height < 0 ? 1 : -1)
-        })
+        }, including: Desktop.on ? .subviews : .all)
         .background { if pad, place != .mini { keys } }
         .task(id: touched) {
             try? await Task.sleep(for: .seconds(4))
