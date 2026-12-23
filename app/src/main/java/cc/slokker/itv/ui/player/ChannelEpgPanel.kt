@@ -17,6 +17,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,7 +88,10 @@ internal fun ChannelEpgPanel(
     val current = remember(shown) { shown.indexOfFirst { it.endMs > System.currentTimeMillis() }.coerceAtLeast(0) }
     val state = remember(channel) { LazyListState((current - 1).coerceAtLeast(0)) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(channel, shown.isNotEmpty()) { focusWithRetry(focus) }
+    // Gravar um canal com PIN pede-o por cima disto: ao fechar, o foco volta para o programa de onde se pediu.
+    val pin by vm.channelPin.collectAsStateWithLifecycle()
+    var asked by remember(channel) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(channel, shown.isNotEmpty(), pin == null) { if (pin == null) focusWithRetry(focus) }
 
     fun act(e: EpgEntry) {
         val t = System.currentTimeMillis()
@@ -162,10 +167,13 @@ internal fun ChannelEpgPanel(
                 GlassRow(
                     onClick = { act(e) },
                     // Menu (≡) ou a tecla de gravar: gravar → a série → desmarcar (como no guia).
-                    modifier = (if (i == current) Modifier.focusRequester(focus) else Modifier).onPreviewKeyEvent { k ->
+                    modifier = (if (asked?.let { it == e.startMs } ?: (i == current)) Modifier.focusRequester(focus) else Modifier).onPreviewKeyEvent { k ->
                         val code = k.key.nativeKeyCode
                         val rec = (code == AndroidKeyEvent.KEYCODE_MENU || code == AndroidKeyEvent.KEYCODE_MEDIA_RECORD) && e.endMs > System.currentTimeMillis()
-                        if (rec && k.type == KeyEventType.KeyUp) onRecord(e)
+                        if (rec && k.type == KeyEventType.KeyUp) {
+                            asked = e.startMs
+                            onRecord(e)
+                        }
                         rec
                     },
                     selected = live,

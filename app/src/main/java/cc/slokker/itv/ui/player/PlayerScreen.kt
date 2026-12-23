@@ -1351,7 +1351,8 @@ fun PlayerScreen(vm: AppViewModel) {
                     onRecord = { ch, entry -> vm.cycleRecording(ch, entry, timeshift.feed) },
                     stage = guideStage,
                     stageProgress = { stageFit.value },
-                    active = showGuide,
+                    // Gravar um canal com PIN pede-o por cima do guia: ao fechar, o foco volta para ele.
+                    active = showGuide && channelPin == null,
                 )
             }
 
