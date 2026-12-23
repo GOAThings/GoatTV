@@ -88,24 +88,27 @@ public struct PlaylistLoader: Sendable {
     /// Descarrega e lê um guia XMLTV (`.xml` ou `.xml.gz`), só com os canais da lista.
     public func loadGuide(url: String, channels: [Channel], window: GuideWindow = .default) async throws -> XMLTVGuide {
         guard let u = URL(string: url), u.scheme != nil else { throw SourceError.badURL }
-        var data = try await get(u, timeout: 120, maxBytes: SafeInput.maxGuideBytes)
+        var data = try await get(u, timeout: 120, maxBytes: SafeInput.maxGuideBytes, large: true)
         // Muitos guias vêm em .gz sem Content-Encoding: vê-se pelos dois primeiros bytes.
         if data.count > 2, data[data.startIndex] == 0x1F, data[data.startIndex + 1] == 0x8B {
             guard let unzipped = gunzip?(data) else { throw SourceError.badResponse }
             data = unzipped
         }
         try Task.checkCancellation()
-        return XMLTVGuide.build(url: url, data: data, channels: channels, window: window)
+        let guide = XMLTVGuide.build(url: url, data: data, channels: channels, window: window, stop: { Task.isCancelled })
+        try Task.checkCancellation()
+        return guide
     }
 
     // MARK: Pedidos
 
-    func get(_ url: URL, timeout: TimeInterval = 60, maxBytes: Int = SafeInput.maxPlaylistBytes) async throws -> Data {
+    /// [large]: um corpo que pode ter centenas de MB (ver HTTP.fetch).
+    func get(_ url: URL, timeout: TimeInterval = 60, maxBytes: Int = SafeInput.maxPlaylistBytes, large: Bool = false) async throws -> Data {
         var request = URLRequest(url: url)
         request.timeoutInterval = timeout
         let agent = SafeInput.stripControl(userAgent)
         request.setValue(agent.isEmpty ? iptvUserAgent : agent, forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await HTTP.fetch(session, request, maxBytes: maxBytes)
+        let (data, response) = try await HTTP.fetch(session, request, maxBytes: maxBytes, large: large)
         guard (200..<300).contains(response.statusCode) else { throw SourceError.http(response.statusCode) }
         return data
     }

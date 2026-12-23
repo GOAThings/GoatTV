@@ -365,6 +365,9 @@ struct PhoneSearch: View {
     let onGroup: (String) -> Void
     @State private var query = ""
     @State private var filter = 0
+    /// Os resultados, e o texto de que são (procura-se por trás: numa lista grande demora um bocadinho).
+    @State private var hits: [AppModel.SearchHit] = []
+    @State private var searched = ""
     @State private var recent: [String] = UserDefaults.standard.stringArray(forKey: PhoneSearch.recentKey) ?? []
 
     private static let recentKey = "phone_recent_searches"
@@ -373,7 +376,6 @@ struct PhoneSearch: View {
         let s = model.strings
         let typed = query.trimmingCharacters(in: .whitespaces).count >= 2
         let now = nowMillis()
-        let hits = typed ? model.search(query, withPast: true) : []
         VStack(alignment: .leading, spacing: 0) {
             Text(s.r("search")).font(.goat(size: 30, weight: .heavy)).padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 10)
             TextField(s.r("search_hint"), text: $query)
@@ -418,7 +420,7 @@ struct PhoneSearch: View {
                         }
                         .padding(.horizontal, 12)
                     } else if hits.isEmpty {
-                        Text(s.r("search_no_results")).foregroundStyle(Theme.textFaint).padding(16)
+                        if searched == query { Text(s.r("search_no_results")).foregroundStyle(Theme.textFaint).padding(16) }
                     } else {
                         let channels = hits.filter { $0.programme == nil }
                         let live = hits.filter { h in h.programme.map { $0.startMs <= now && $0.endMs > now } == true }
@@ -470,6 +472,13 @@ struct PhoneSearch: View {
             }
         }
         .foregroundStyle(Theme.text)
+        .task(id: "\(model.content?.playlist.id ?? "")|\(model.guideVersion)|\(query)") {
+            let text = query
+            let found = await model.search(text, withPast: true)
+            guard !Task.isCancelled else { return }
+            hits = found
+            searched = text
+        }
     }
 
     private func remember() {

@@ -37,18 +37,18 @@ final class AppModel {
 
     private(set) var screen: Screen = .starting
     private(set) var activation = Activation()
-    private(set) var strings = Strings(language: "auto")
+    private(set) var strings = Strings(language: "auto") { didSet { libraryStamp &+= 1 } }
 
     private(set) var playlists: [Playlist] = []
-    private(set) var content: PlaylistContent?
-    private(set) var prefs = Prefs()
-    private(set) var favorites: [String: [String]] = [:]
+    private(set) var content: PlaylistContent? { didSet { libraryStamp &+= 1 } }
+    private(set) var prefs = Prefs() { didSet { libraryStamp &+= 1 } }
+    private(set) var favorites: [String: [String]] = [:] { didSet { libraryStamp &+= 1 } }
     /// O canal à espera de se escolher a lista de favoritos ("Juntar a…", com várias listas ligadas); nil fechada.
     var favoritePicker: Channel?
     /// The app closed on its own last time (CrashCapture): ask to send the report.
     var crashPrompt = false
-    private(set) var recents: [String: [String]] = [:]
-    private(set) var unlocked: Set<String> = []
+    private(set) var recents: [String: [String]] = [:] { didSet { libraryStamp &+= 1 } }
+    private(set) var unlocked: Set<String> = [] { didSet { libraryStamp &+= 1 } }
     private(set) var email: String?
     private(set) var deviceName: String?
 
@@ -226,6 +226,18 @@ final class AppModel {
     @ObservationIgnored private var shortEpg: [String: [EpgEntry]] = [:]
     @ObservationIgnored private var activationTask: Task<Void, Never>?
     @ObservationIgnored private var guideTask: Task<Void, Never>?
+    /// Os guias que [guideTask] está a tratar (nil: acabou), e a leitura dos que estavam guardados.
+    @ObservationIgnored private var guideRequest: GuideRequest?
+    @ObservationIgnored private var guideReading: Task<Void, Never>?
+    /// A atualização por trás da lista no ecrã (ver refreshLater), e a lista dela.
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored private var refreshing: String?
+    /// Quando se confirmou que os canais de cada lista ainda são os mesmos.
+    @ObservationIgnored private var checkedAt: [String: Date] = [:]
+    /// Sobe a cada lista que se manda abrir: a que ainda se lia ou descarregava já não se mostra.
+    @ObservationIgnored private var listRequest = 0
+    /// A lista que se escolheu ainda se está a ler do disco: no ecrã continua a anterior.
+    private(set) var switching = false
     @ObservationIgnored private var watchTask: Task<Void, Never>?
     @ObservationIgnored private var toastTask: Task<Void, Never>?
     @ObservationIgnored private var saveChain: Task<Void, Never>?
@@ -246,23 +258,38 @@ final class AppModel {
         )
     }
 
+    /// Muda com tudo o que decide que grupos e canais se mostram: a lista, as definições, os favoritos, os recentes e o PIN.
+    @ObservationIgnored private var libraryStamp = 0
+    /// Os grupos e os canais de cada grupo como se mostram, já feitos: os ecrãs pedem-nos a cada desenho, e numa lista
+    /// grande são dezenas de milhares de canais.
+    @ObservationIgnored private var libraryMade: (stamp: Int, library: Library, groups: [Bool: [ChannelGroup]], channels: [String: [Channel]])?
+
     var library: Library? {
         guard let content else { return nil }
+        // Lê-se sempre tudo, mesmo quando já está feito: é assim que os ecrãs que usam isto sabem quando mudou.
         let id = content.playlist.id
-        return Library(content: content, prefs: prefs, favorites: favorites[id] ?? [], recents: recents[id] ?? [], unlocked: unlocked)
+        let (prefs, favorites, recents, unlocked) = (self.prefs, self.favorites[id] ?? [], self.recents[id] ?? [], self.unlocked)
+        if let made = libraryMade, made.stamp == libraryStamp { return made.library }
+        let library = Library(content: content, prefs: prefs, favorites: favorites, recents: recents, unlocked: unlocked)
+        libraryMade = (libraryStamp, library, [:], [:])
+        return library
+    }
+
+    private func groups(forGuide: Bool) -> [ChannelGroup] {
+        let strings = self.strings
+        guard let library else { return [] }
+        if let made = libraryMade?.groups[forGuide] { return made }
+        let groups = library.groups(favoritesName: strings.favorites, recentName: strings.recents, allName: strings.all,
+                                    othersName: strings.others, includeLocked: !forGuide, forGuide: forGuide)
+        libraryMade?.groups[forGuide] = groups
+        return groups
     }
 
     /// Os grupos da lista de grupos: os especiais e os normais (os bloqueados aparecem com cadeado).
-    var groups: [ChannelGroup] {
-        library?.groups(favoritesName: strings.favorites, recentName: strings.recents, allName: strings.all,
-                        othersName: strings.others, includeLocked: true) ?? []
-    }
+    var groups: [ChannelGroup] { groups(forGuide: false) }
 
     /// Os grupos que o guia percorre (← →): sem os escondidos nem os bloqueados.
-    var guideGroups: [ChannelGroup] {
-        library?.groups(favoritesName: strings.favorites, recentName: strings.recents, allName: strings.all,
-                        othersName: strings.others, includeLocked: false, forGuide: true) ?? []
-    }
+    var guideGroups: [ChannelGroup] { groups(forGuide: true) }
 
     /// Todos os grupos da lista, pela ordem escolhida, incluindo os escondidos (Definições → Grupos).
     var allGroups: [ChannelGroup] {
@@ -444,11 +471,7 @@ final class AppModel {
             screen = .newPlaylist
             return
         }
-        if let cached = cachedContent(for: playlist) {
-            show(cached, resume: true)
-        } else {
-            Task { await load(playlist, resume: true) }
-        }
+        Task { await openList(playlist) }
     }
 
     /// Guarda nesta TV as listas, favoritos e definições (o mesmo formato da conta).
@@ -656,7 +679,9 @@ final class AppModel {
                     DebugLog.add("Start: saved channels \(raw.map { "\($0.channels.count)" } ?? "none") (\(mb(cache.size(key)))) read in \(ms) ms; all saved files \(mb(total))")
                     guard generation == sessionGeneration else { return }
                     if let cached = usableCache(raw, for: playlist) {
-                        show(cached, resume: true)
+                        let ready = await prepare(cached)
+                        guard generation == sessionGeneration else { return }
+                        show(ready, resume: true)
                     }
                     await refreshAccount()
                 }
@@ -694,9 +719,7 @@ final class AppModel {
         do {
             // Com uma lista já no ecrã, só se lê a config se mudou (304 quando não).
             guard let config = try await backend.config(ifChanged: content != nil) else {
-                if let playlist = content?.playlist, isDue(prefs.playlistRefreshHours, since: content?.fetchedAt) {
-                    await load(playlist, resume: true, quiet: true)
-                }
+                if let playlist = content?.playlist, listDue { refreshLater(playlist) }
                 return
             }
             guard generation == sessionGeneration else { return }
@@ -726,8 +749,8 @@ final class AppModel {
             } else if ProLineup.isPro(playlist.id), playlistsBefore != playlists {
                 // Modo TV Pro: mudaram as listas por trás da lista única.
                 await load(playlist, resume: false, quiet: true)
-            } else if isDue(prefs.playlistRefreshHours, since: content?.fetchedAt) {
-                await load(playlist, resume: true, quiet: true)
+            } else if listDue {
+                refreshLater(playlist)
             }
         } catch Backend.Failure.http(let code) {
             guard generation == sessionGeneration else { return }
@@ -1234,9 +1257,27 @@ final class AppModel {
     }
 
     /// Os canais guardados de [playlist], ou nil (e o porquê no registo, que vai no "Enviar relatório": abrir a app
-    /// sem eles mostra "A carregar" enquanto a lista se descarrega toda).
-    private func cachedContent(for playlist: Playlist) -> PlaylistContent? {
-        usableCache(cache.load(PlaylistContent.self, key: "content-\(playlist.id)"), for: playlist)
+    /// sem eles mostra "A carregar" enquanto a lista se descarrega toda). Lêem-se fora da thread principal: numa lista
+    /// grande são dezenas de milhares.
+    private func cachedContent(for playlist: Playlist) async -> PlaylistContent? {
+        let cache = self.cache
+        let raw = await Task.detached(priority: .userInitiated) { cache.load(PlaylistContent.self, key: "content-\(playlist.id)") }.value
+        return usableCache(raw, for: playlist)
+    }
+
+    /// Uma lista pronta a pôr no ecrã: como veio, e como se mostra com [options] (ver ContentView).
+    private struct ReadyList {
+        let raw: PlaylistContent
+        let options: ContentView.Options
+        let content: PlaylistContent
+    }
+
+    /// Arruma [raw] para o ecrã, fora da thread principal: limpar os nomes e juntar as versões de uma lista grande demora.
+    private func prepare(_ raw: PlaylistContent) async -> ReadyList {
+        let options = ContentView.options(prefs, playlistId: raw.playlist.id)
+        if options.none { return ReadyList(raw: raw, options: options, content: raw) }
+        let content = await Task.detached(priority: Task.currentPriority) { ContentView.apply(raw, options) }.value
+        return ReadyList(raw: raw, options: options, content: content)
     }
 
     /// [loaded] (a cópia lida do disco) se ainda serve para [playlist].
@@ -1279,6 +1320,12 @@ final class AppModel {
         guard let date else { return true }
         if hours <= 0 { return Date().timeIntervalSince(date) > 3600 }
         return Date().timeIntervalSince(date) >= Double(hours) * 3600
+    }
+
+    /// A lista no ecrã está na hora de se atualizar?
+    private var listDue: Bool {
+        guard let content else { return true }
+        return isDue(prefs.playlistRefreshHours, since: max(content.fetchedAt, checkedAt[content.playlist.id] ?? .distantPast))
     }
 
     // MARK: Ativação
@@ -1372,6 +1419,9 @@ final class AppModel {
     private func endSession(message: String? = nil) {
         sessionGeneration &+= 1
         guideTask?.cancel()
+        guideRequest = nil
+        stopRefreshing()
+        checkedAt = [:]
         indexTask?.cancel()
         watchTask?.cancel()
         player.stop()
@@ -1434,14 +1484,45 @@ final class AppModel {
             session.lastPlaylist = playlist.id
             saveSettings()
         }
-        if let cached = cachedContent(for: playlist) {
-            show(cached, resume: true)
-            if isDue(prefs.playlistRefreshHours, since: cached.fetchedAt) {
-                Task { await load(playlist, resume: false, quiet: true) }
-            }
-        } else {
-            Task { await load(playlist, resume: true) }
+        switching = true
+        Task { await openList(playlist) }
+    }
+
+    /// Abre [playlist]: a cópia guardada, logo, ou descarregada se não há nenhuma que sirva.
+    private func openList(_ playlist: Playlist) async {
+        listRequest += 1
+        let request = listRequest
+        let generation = sessionGeneration
+        stopRefreshing()
+        var ready: ReadyList?
+        if let cached = await cachedContent(for: playlist) { ready = await prepare(cached) }
+        // Entretanto escolheu-se outra lista, ou terminou a sessão.
+        guard request == listRequest else { return }
+        switching = false
+        guard generation == sessionGeneration else { return }
+        guard let ready else { return await load(playlist, resume: true) }
+        show(ready, resume: true)
+        if listDue { refreshLater(playlist) }
+    }
+
+    /// Volta a descarregar a lista no ecrã, por trás e sem pressa: só depois de o canal estar a dar há um bocado, e com
+    /// prioridade baixa. Uma lista grande são segundos de trabalho, e quase sempre vem igual.
+    private func refreshLater(_ playlist: Playlist) {
+        if refreshing == playlist.id { return }
+        stopRefreshing()
+        refreshing = playlist.id
+        refreshTask = Task(priority: .utility) { [weak self] in
+            try? await Task.sleep(for: Calm.settle)
+            guard !Task.isCancelled, let self else { return }
+            if self.content?.playlist.id == playlist.id { await self.load(playlist, resume: true, quiet: true) }
+            if !Task.isCancelled { self.refreshing = nil }
         }
+    }
+
+    private func stopRefreshing() {
+        refreshTask?.cancel()
+        refreshTask = nil
+        refreshing = nil
     }
 
     /// Descarrega a lista. [quiet]: já há canais no ecrã, só se trocam quando chegar a nova.
@@ -1450,24 +1531,51 @@ final class AppModel {
             return await loadPro(ProLineup.lineupId(of: playlist.id), resume: resume, quiet: quiet, fresh: quiet)
         }
         let generation = sessionGeneration
+        if !quiet {
+            listRequest += 1
+            switching = false
+        }
+        let request = listRequest
+        /// Já não é para pôr no ecrã: terminou a sessão, ou entretanto abriu-se outra lista.
+        func stale() -> Bool {
+            generation != sessionGeneration || (quiet ? content != nil && content?.playlist.id != playlist.id : request != listRequest)
+        }
         if !quiet || content == nil { screen = .loading(playlist.name) }
         DebugLog.add("Playlist \(playlist.type.rawValue) loading\(quiet ? " (quiet)" : "")")
         do {
             let loaded = try await loader.load(playlist)
-            guard generation == sessionGeneration else { return }
+            guard !stale() else { return }
             DebugLog.add("Playlist loaded: \(loaded.categories.count) groups, \(loaded.channels.count) channels")
             if loaded.channels.isEmpty {
                 if content == nil || !quiet { screen = .error(strings.errPlaylistEmpty(playlist.name)) }
                 return
             }
-            if !cache.save(loaded, as: "content-\(playlist.id)") {
-                DebugLog.add("Cache: couldn't save \(loaded.channels.count) channels (the next start downloads them again)")
+            // Veio igual ao que já está no ecrã (é o costume): não se grava, não se troca e não se manda nada.
+            let known = quiet && content?.playlist.id == playlist.id ? rawContent : nil
+            let cache = self.cache
+            let key = "content-\(playlist.id)"
+            let (same, stored) = await Task.detached(priority: Task.currentPriority) { () -> (Bool, Bool) in
+                let same = known.map { loaded.isSame(as: $0) } ?? false
+                if same, cache.exists(key) {
+                    cache.touch(key)
+                    return (true, true)
+                }
+                return (same, cache.save(loaded, as: key))
+            }.value
+            if !stored { DebugLog.add("Cache: couldn't save \(loaded.channels.count) channels (the next start downloads them again)") }
+            guard !stale() else { return }
+            checkedAt[playlist.id] = Date()
+            if same {
+                DebugLog.add("Playlist: same as the saved one")
+                return
             }
-            show(loaded, resume: resume && !(quiet && content?.playlist.id == playlist.id))
+            let ready = await prepare(loaded)
+            guard !stale() else { return }
+            show(ready, resume: resume && !(quiet && content?.playlist.id == playlist.id), fresh: true)
         } catch is CancellationError {
             return
         } catch {
-            guard generation == sessionGeneration else { return }
+            guard !stale() else { return }
             DebugLog.add("Playlist failed: \(error)")
             if content == nil || !quiet { screen = .error(strings.explainPlaylistError(playlist.name, error)) }
         }
@@ -1480,12 +1588,13 @@ final class AppModel {
         let target = ProContent.playlist(lineupId, strings)
         if !quiet || content == nil { screen = .loading(target.name) }
         let members = playlists.filter { !prefs.proSkip.contains($0.id) && !ProLineup.isPro($0.id) }
-        let cached = members.map { cachedContent(for: $0) }
+        var cached: [PlaylistContent?] = []
+        for m in members { cached.append(await cachedContent(for: m)) }
+        guard generation == sessionGeneration else { return }
         let loader = self.loader
         DebugLog.add("Pro: building \(lineupId) from \(members.count) playlists\(fresh ? " (fresh)" : "")")
         let results: [(content: PlaylistContent?, downloaded: Bool)] = await withTaskGroup(of: (Int, PlaylistContent?, Bool).self) { group in
-            for (i, m) in members.enumerated() {
-                let old = cached[i]
+            for (i, (m, old)) in zip(members, cached).enumerated() {
                 if let old, !fresh {
                     group.addTask { (i, Optional(old), false) }
                 } else {
@@ -1500,27 +1609,33 @@ final class AppModel {
             return out
         }
         guard generation == sessionGeneration else { return }
-        for r in results where r.downloaded {
-            if let c = r.content { cache.save(c, as: "content-\(c.playlist.id)") }
-        }
+        let cache = self.cache
+        let downloaded = results.filter(\.downloaded).compactMap(\.content)
+        await Task.detached(priority: Task.currentPriority) {
+            for c in downloaded { cache.save(c, as: "content-\(c.playlist.id)") }
+        }.value
         let ok = results.compactMap { $0.content }
         guard !ok.isEmpty else {
             if content == nil || !quiet { screen = .error(strings.errPlaylistEmpty(target.name)) }
             return
         }
         // Cada lista com as opções dela (nomes limpos, versões juntas), como apareceria sozinha.
-        let viewed = ok.map { ContentView.apply($0, ContentView.options(prefs, playlistId: $0.playlist.id)) }
-        let result = await Task.detached(priority: .userInitiated) { ProLineup.build(lineupId, members: viewed) }.value
+        var viewed: [PlaylistContent] = []
+        for c in ok { viewed.append(await prepare(c).content) }
+        let lists = viewed
+        let result = await Task.detached(priority: .userInitiated) { ProLineup.build(lineupId, members: lists) }.value
         guard generation == sessionGeneration, prefs.proLineup == lineupId else { return }
         if !result.nearMisses.isEmpty { DebugLog.add("Pro: in More channels, close to the table: " + result.nearMisses.prefix(60).joined(separator: " | ")) }
-        let built = ProContent.build(lineupId, members: viewed, result: result, health: proHealth, history: sourceHistory, strings: strings)
+        let built = ProContent.build(lineupId, members: lists, result: result, health: proHealth, history: sourceHistory, strings: strings)
         DebugLog.add("Pro: \(built.content.channels.count) channels in \(built.content.categories.count) groups")
         if built.content.channels.isEmpty {
             if content == nil || !quiet { screen = .error(strings.errPlaylistEmpty(target.name)) }
             return
         }
+        let ready = await prepare(built.content)
+        guard generation == sessionGeneration, prefs.proLineup == lineupId else { return }
         proSet = built.set
-        show(built.content, resume: resume && !(quiet && content?.playlist.id == target.id))
+        show(ready, resume: resume && !(quiet && content?.playlist.id == target.id))
     }
 
     /// Modo TV Pro: liga com a tabela [lineup] ("pt": abre a lista única) ou desliga (nil: volta à última lista da pessoa).
@@ -1543,18 +1658,23 @@ final class AppModel {
         if let lineup = prefs.proLineup, proMode { Task { await loadPro(lineup, resume: false, quiet: true) } }
     }
 
-    /// Manda à conta o índice de grupos e canais (para o site o poder organizar), se for diferente do que ela tem.
-    /// Corre por trás; sem rede ou com erro, tenta-se na próxima carga.
-    private func uploadIndex(_ content: PlaylistContent) {
+    /// Manda à conta o índice de grupos e canais (para o site o poder organizar), se for diferente do que ela tem. Só se
+    /// faz com canais acabados de descarregar ([fresh]), ou se a conta não tem nenhum: numa lista de dezenas de milhares de
+    /// canais são segundos de contas e megabytes. Corre por trás; sem rede ou com erro, tenta-se na próxima carga.
+    private func uploadIndex(_ content: PlaylistContent, fresh: Bool) {
         let id = content.playlist.id
-        guard !isLocal, UserDefaults.standard.string(forKey: "UITestPlaylist") == nil, let known = indexHashes[id] else { return }
+        guard !isLocal, UserDefaults.standard.string(forKey: "UITestPlaylist") == nil, let known = indexHashes[id],
+              fresh || known == nil else { return }
         indexTask?.cancel()
         let backend = backend
-        indexTask = Task { [weak self] in
-            guard let index = await Task.detached(priority: .utility, operation: { ChannelIndex(content) }).value,
-                  index.hash != known, !Task.isCancelled else { return }
+        let sent = SentIndexes.of(id)
+        indexTask = Task(priority: .utility) { [weak self] in
+            if !fresh { try? await Task.sleep(for: Calm.settle) }
+            guard !Task.isCancelled, let index = await Task.detached(priority: .utility, operation: { ChannelIndex(content) }).value,
+                  !Task.isCancelled, index.worthSending(accountHash: known, sentShape: sent?.shape, sentAt: sent?.at) else { return }
             if let status = try? await backend.putPlaylistIndex(id, index), status == 200 {
                 self?.indexHashes[id] = index.hash
+                SentIndexes.remember(id, index.shape)
             }
         }
     }
@@ -1570,10 +1690,12 @@ final class AppModel {
         showToast(strings.r("subscription_ends", content.playlist.name, strings.date(ms: ends)))
     }
 
-    /// Põe a lista no ecrã ([raw], como veio; mostra-se com as opções dela). [resume]: abre o último canal visto (ou o primeiro).
-    private func show(_ raw: PlaylistContent, resume: Bool) {
+    /// Põe a lista no ecrã. [resume]: abre o último canal visto (ou o primeiro). [fresh]: os canais acabam de vir do fornecedor.
+    private func show(_ ready: ReadyList, resume: Bool, fresh: Bool = false) {
+        let raw = ready.raw
+        // As opções da lista podem ter mudado enquanto ela se arrumava.
         let options = ContentView.options(prefs, playlistId: raw.playlist.id)
-        let loaded = ContentView.apply(raw, options)
+        let loaded = options == ready.options ? ready.content : ContentView.apply(raw, options)
         let samePlaylist = content?.playlist.id == loaded.playlist.id
         if !ProLineup.isPro(loaded.playlist.id) { proSet = nil }
         // A lista principal passou a ser a da conta de canais extra: ficam só os que cabem no plano dela.
@@ -1590,7 +1712,7 @@ final class AppModel {
         rawContent = raw
         shownOptions = options
         content = loaded
-        uploadIndex(raw)
+        uploadIndex(raw, fresh: fresh)
         warnSubscription(loaded)
         screen = .player
         if !samePlaylist {
@@ -1617,7 +1739,7 @@ final class AppModel {
             if open.playlist == loaded.playlist.id {
                 pendingOpen = nil
                 if let channel = loaded.byKey[open.key], !library.isGroupLocked(channel.categoryId) {
-                    play(channel, from: groupFor(channel))
+                    play(channel, from: channel.categoryId)
                     consumeReminderOpened(open.key)
                     openedFromOutside = true
                     return
@@ -1632,10 +1754,10 @@ final class AppModel {
             let lastKey = settings["last_playlist"]?.text == loaded.playlist.id
                 ? settings["last_channel"]?.text
                 : (session.lastPlaylist == loaded.playlist.id ? session.lastChannel : nil)
-            let channel = lastKey.flatMap { loaded.byKey[$0] }.flatMap { library.isBlocked($0) ? nil : $0 }
-                ?? library.channels(in: SpecialCategory.all).first { !library.isBlocked($0) }
-            if let channel {
-                if channel != current { play(channel, from: groupId, remember: false) }
+            let last = lastKey.flatMap { loaded.byKey[$0] }.flatMap { library.isBlocked($0) ? nil : $0 }
+            if let channel = last ?? channels(in: SpecialCategory.all).first(where: { !library.isBlocked($0) }) {
+                // O último canal abre no grupo dele (como no Android); sem nenhum, começa-se por "Todos".
+                if channel != current { play(channel, from: last?.categoryId ?? SpecialCategory.all, remember: false) }
             } else {
                 // Tudo bloqueado ou escondido: nunca abre um canal assim. A lista de grupos pede o PIN.
                 player.stop()
@@ -1707,19 +1829,24 @@ final class AppModel {
     /// ↑/↓: o canal seguinte ou anterior do grupo (dá a volta nas pontas).
     func zap(_ delta: Int) {
         guard let library, let current else { return }
-        // Num grupo escolhido não há filtro: o que conta é o bloqueio neste momento.
-        var list = library.channels(in: groupId).filter { !library.isBlocked($0) }
-        if list.isEmpty { list = library.channels(in: SpecialCategory.all) }
-        guard list.count > 1 else { return }
         let step = prefs.reverseZap ? -delta : delta
-        let index = list.firstIndex { $0.key == current.key } ?? 0
-        let next = list[((index + step) % list.count + list.count) % list.count]
-        play(next)
+        // Num grupo escolhido não há filtro: o que conta é o bloqueio neste momento, e os bloqueados saltam-se.
+        for group in [groupId, SpecialCategory.all] {
+            let list = channels(in: group)
+            var index = list.firstIndex { $0.key == current.key } ?? 0
+            for _ in list.indices {
+                index = ((index + step) % list.count + list.count) % list.count
+                let next = list[index]
+                if library.isBlocked(next) { continue }
+                if next.key != current.key { play(next) }
+                return
+            }
+        }
     }
 
-    /// O grupo de onde vem um canal (para ↑/↓ andarem nele).
+    /// O grupo de onde vem um canal (para ↑/↓ andarem nele): o que está em uso, se o tiver, senão o dele (como no Android).
     func groupFor(_ channel: Channel) -> String {
-        channels(in: groupId).contains { $0.key == channel.key } ? groupId : SpecialCategory.all
+        channels(in: groupId).contains { $0.key == channel.key } ? groupId : channel.categoryId
     }
 
     // MARK: Pesquisa
@@ -1731,28 +1858,41 @@ final class AppModel {
     }
 
     /// Procura canais pelo nome e programas pelo título (sem acentos nem maiúsculas), como no Android. Com
-    /// [withPast], também os das últimas 24 h que ainda se podem ver em catch-up.
-    func search(_ query: String, withPast: Bool = false) -> [SearchHit] {
+    /// [withPast], também os das últimas 24 h que ainda se podem ver em catch-up. Corre fora da thread principal: numa lista
+    /// grande são dezenas de milhares de canais e o guia deles.
+    func search(_ query: String, withPast: Bool = false) async -> [SearchHit] {
         guard let content, let library else { return [] }
         let q = Self.searchKey(query)
         guard q.count >= 2 else { return [] }
-        let visible = content.channels.filter {
-            !(library.isGroupLocked($0.categoryId) || library.isGroupHidden($0.categoryId) || library.isChannelHidden($0))
-        }
-        let channels = visible.lazy.filter { Self.searchKey($0.name).contains(q) }.prefix(40).map { SearchHit(channel: $0) }
+        let guides = self.guides
         let now = nowMs()
-        let until = now + 12 * 3_600_000
+        let perChannel = withPast ? 3 : 2
+        let found = await Task.detached(priority: .userInitiated) { () -> (channels: [Channel], shows: [(Channel, [EpgEntry])]) in
+            let visible = content.channels.filter {
+                !(library.isGroupLocked($0.categoryId) || library.isGroupHidden($0.categoryId) || library.isChannelHidden($0))
+            }
+            let channels = Array(visible.lazy.filter { Self.searchKey($0.name).contains(q) }.prefix(40))
+            let from = withPast ? now - 86_400_000 : now
+            let until = now + 12 * 3_600_000
+            var shows: [(Channel, [EpgEntry])] = []
+            // Os que ainda não acabaram contam de certeza; os que já passaram, só se houver catch-up (vê-se a seguir).
+            var certain = 0
+            for ch in visible where certain < 40 {
+                let hits = guides.programmes(for: ch).filter { $0.endMs > from && $0.startMs < until && Self.searchKey($0.title).contains(q) }
+                if hits.isEmpty { continue }
+                shows.append((ch, hits))
+                certain += min(perChannel, hits.lazy.filter { $0.endMs > now }.count)
+            }
+            return (channels, shows)
+        }.value
         var shows: [SearchHit] = []
-        for ch in visible where shows.count < 40 {
-            let hits = self.programmes(for: ch).filter {
-                ($0.endMs > now || (withPast && $0.endMs > now - 86_400_000 && canCatchup(ch, $0))) && $0.startMs < until && Self.searchKey($0.title).contains(q)
-            }.prefix(withPast ? 3 : 2)
-            shows += hits.map { SearchHit(channel: ch, programme: $0) }
+        for (ch, hits) in found.shows where shows.count < 40 {
+            shows += hits.lazy.filter { $0.endMs > now || self.canCatchup(ch, $0) }.prefix(perChannel).map { SearchHit(channel: ch, programme: $0) }
         }
-        return Array(channels) + shows.prefix(40).sorted { ($0.programme?.startMs ?? 0) < ($1.programme?.startMs ?? 0) }
+        return found.channels.map { SearchHit(channel: $0) } + shows.prefix(40).sorted { ($0.programme?.startMs ?? 0) < ($1.programme?.startMs ?? 0) }
     }
 
-    private static func searchKey(_ s: String) -> String {
+    nonisolated private static func searchKey(_ s: String) -> String {
         s.lowercased().folding(options: .diacriticInsensitive, locale: nil)
     }
 
@@ -2161,7 +2301,7 @@ final class AppModel {
         let loaded: PlaylistContent
         if let known = secondContents[playlist.id] {
             loaded = known
-        } else if let cached = cachedContent(for: playlist) {
+        } else if let cached = await cachedContent(for: playlist) {
             loaded = cached
         } else {
             loaded = try await loader.load(playlist)
@@ -2169,7 +2309,7 @@ final class AppModel {
         secondContents[playlist.id] = loaded
         let options = ContentView.options(prefs, playlistId: playlist.id)
         if let v = secondViews[playlist.id], v.options == options, v.content.fetchedAt == loaded.fetchedAt { return v.content }
-        let viewed = ContentView.apply(loaded, options)
+        let viewed = await prepare(loaded).content
         secondViews[playlist.id] = (options, viewed)
         return viewed
     }
@@ -2180,9 +2320,13 @@ final class AppModel {
         let options = ContentView.options(prefs, playlistId: raw.playlist.id)
         guard options != shownOptions else { return }
         shownOptions = options
-        let viewed = ContentView.apply(raw, options)
-        content = viewed
-        if let current, let updated = viewed.byKey[current.key] { self.current = updated }
+        Task {
+            let viewed = await prepare(raw).content
+            // Entretanto abriu-se outra lista ou voltaram a mudar as opções: vem aí outra vista.
+            guard rawContent === raw, shownOptions == options else { return }
+            content = viewed
+            if let current, let updated = viewed.byKey[current.key] { self.current = updated }
+        }
     }
 
     private func secondLibrary(_ c: PlaylistContent) -> Library {
@@ -2281,7 +2425,11 @@ final class AppModel {
     }
 
     func channels(in group: String) -> [Channel] {
-        library?.channels(in: group) ?? []
+        guard let library else { return [] }
+        if let made = libraryMade?.channels[group] { return made }
+        let channels = library.channels(in: group)
+        libraryMade?.channels[group] = channels
+        return channels
     }
 
     func isFavorite(_ channel: Channel) -> Bool {
@@ -2452,8 +2600,11 @@ final class AppModel {
             countryGuide = (country, guide ?? [])
         }
         guard let guide else { return }
-        var logos: [String: String] = [:]
-        for (ch, g) in Guide.match(content.channels, guide) { if let icon = g.icon { logos[ch.key] = icon } }
+        let channels = content.channels
+        let logos = await Task.detached(priority: .utility) {
+            Dictionary(Guide.match(channels, guide).compactMap { ch, g in g.icon.map { (ch.key, $0) } }, uniquingKeysWith: { a, _ in a })
+        }.value
+        guard self.content?.playlist.id == content.playlist.id else { return }
         countryLogos = (key, logos)
     }
 
@@ -2800,12 +2951,27 @@ final class AppModel {
 
     // MARK: Guia
 
-    /// Os programas de um canal (guia da conta, da lista ou extra; senão o curto do Xtream), já com o desvio.
-    func programmes(for channel: Channel) -> [EpgEntry] {
-        var list = Guide.entries(for: channel, account: accountGuide, main: mainGuide, extra: extraGuide)
-        if list.isEmpty { list = shortEpg[channel.key] ?? [] }
-        return Guide.shifted(list, minutes: prefs.epgOffsetMin)
+    /// Os guias da lista aberta tal como estão agora, para os ler também fora da thread principal.
+    private struct Guides: Sendable {
+        let account: AccountGuide?
+        let main: XMLTVGuide?
+        let extra: XMLTVGuide?
+        let short: [String: [EpgEntry]]
+        let offsetMin: Int
+
+        /// Os programas de um canal (guia da conta, da lista ou extra; senão o curto do Xtream), já com o desvio.
+        func programmes(for channel: Channel) -> [EpgEntry] {
+            var list = Guide.entries(for: channel, account: account, main: main, extra: extra)
+            if list.isEmpty { list = short[channel.key] ?? [] }
+            return Guide.shifted(list, minutes: offsetMin)
+        }
     }
+
+    private var guides: Guides {
+        Guides(account: accountGuide, main: mainGuide, extra: extraGuide, short: shortEpg, offsetMin: prefs.epgOffsetMin)
+    }
+
+    func programmes(for channel: Channel) -> [EpgEntry] { guides.programmes(for: channel) }
 
     // MARK: Sports Hub
 
@@ -2830,12 +2996,13 @@ final class AppModel {
             let sportsGroups = Set(groupList.filter { SportsEngine.isSportsChannel(name: "", group: $0.value) }.keys)
             return all.filter { sportsGroups.contains($0.categoryId) || SportsEngine.isSportsChannel(name: $0.name, group: "") }
         }.value
-        let sources = picked.map { (channel: $0, group: groups[$0.categoryId] ?? "", entries: programmes(for: $0)) }
+        let guides = self.guides
         let country = Locale.current.region?.identifier.lowercased()
         let language = String(strings.lang.prefix(2))
         let engine = sportsEngine
         let result = await Task.detached(priority: .userInitiated) {
-            engine.build(playlistId: playlistId, sources: sources, now: nowMs(), country: country, language: language)
+            let sources = picked.map { (channel: $0, group: groupList[$0.categoryId] ?? "", entries: guides.programmes(for: $0)) }
+            return engine.build(playlistId: playlistId, sources: sources, now: nowMs(), country: country, language: language)
         }.value
         if self.content?.playlist.id == playlistId {
             sportsLast = result
@@ -2891,67 +3058,112 @@ final class AppModel {
     /// Guias já atualizados desde que a app abriu (para "sempre que a app abre").
     @ObservationIgnored private var guidesChecked = Set<String>()
 
+    /// Os guias de que a lista aberta precisa (ver loadGuides).
+    private struct GuideRequest: Equatable {
+        let playlistId: String
+        let main: String?
+        let extra: String?
+        let window: GuideWindow
+    }
+
     /// Abre os guias: primeiro os guardados em disco (logo), depois atualiza os que estão na hora (ou todos, com [force]).
     /// [force]: descarrega já. [window]: a janela do guia mudou, e o guia da conta pede-se todo (sem o ETag).
     private func loadGuides(force: Bool = false, window windowChanged: Bool = false) {
         guard let content else { return }
-        let window = GuideWindow(prefs)
+        let id = content.playlist.id
+        let request = GuideRequest(playlistId: id, main: content.guideUrl, extra: prefs.extraEpg[id], window: GuideWindow(prefs))
+        // Já se está a tratar destes mesmos (a lista atualizou-se por trás a meio do guia): não recomeça a descarga.
+        if !force, guideRequest == request { return }
         guideTask?.cancel()
-        let loader = self.loader
-        let backend = self.backend
+        guideRequest = request
+        let reading = Task { [weak self] in
+            guard let self else { return }
+            await self.openSavedGuides(request)
+        }
+        guideReading = reading
+        guideTask = Task(priority: force ? .userInitiated : .utility) { [weak self] in
+            await reading.value
+            guard let self, !Task.isCancelled else { return }
+            await self.updateGuides(request, force: force, windowChanged: windowChanged)
+            if !Task.isCancelled { self.guideRequest = nil }
+        }
+    }
+
+    /// Os guias guardados em disco, lidos fora da thread principal (de um guia grande só se lê o índice: ver PackedProgrammes).
+    private func openSavedGuides(_ request: GuideRequest) async {
+        let id = request.playlistId
         let cache = self.cache
-        let playlistId = content.playlist.id
-        let channels = content.channels
-        let mainURL = content.guideUrl
-        let extraURL = prefs.extraEpg[playlistId]
-        let refreshHours = prefs.epgRefreshHours
-        let hasAccount = self.hasAccount
-
-        // O que está em disco aparece já.
-        if accountGuide == nil, let saved = cache.load(AccountGuide.self, key: "guide-account-\(playlistId)") { accountGuide = saved }
-        if mainGuide == nil, let mainURL, let saved = cache.load(XMLTVGuide.self, key: "guide-main-\(playlistId)"), saved.url == mainURL { mainGuide = saved }
-        if extraGuide == nil, let extraURL, let saved = cache.load(XMLTVGuide.self, key: "guide-extra-\(playlistId)"), saved.url == extraURL { extraGuide = saved }
+        let wanted = (account: accountGuide == nil, main: mainGuide == nil && request.main != nil, extra: extraGuide == nil && request.extra != nil)
+        let saved = await Task.detached(priority: .userInitiated) {
+            (account: wanted.account ? cache.load(AccountGuide.self, key: "guide-account-\(id)") : nil,
+             main: wanted.main ? cache.load(XMLTVGuide.self, key: "guide-main-\(id)") : nil,
+             extra: wanted.extra ? cache.load(XMLTVGuide.self, key: "guide-extra-\(id)") : nil)
+        }.value
+        guard content?.playlist.id == id else { return }
+        if accountGuide == nil { accountGuide = saved.account }
+        if mainGuide == nil, let guide = saved.main, guide.url == request.main { mainGuide = guide }
+        if extraGuide == nil, let guide = saved.extra, guide.url == request.extra { extraGuide = guide }
         guideVersion += 1
+    }
 
-        func due(_ key: String, _ fetchedAt: Date?) -> Bool {
-            if force { return true }
-            guard let fetchedAt else { return true }
+    private func updateGuides(_ request: GuideRequest, force: Bool, windowChanged: Bool) async {
+        let id = request.playlistId
+        let refreshHours = prefs.epgRefreshHours
+        /// O guia [guide] de [url] ainda serve? (sem nenhum, ou de outro endereço, não)
+        func due(_ key: String, _ guide: XMLTVGuide?, _ url: String) -> Bool {
+            guard !force, let guide, guide.url == url else { return true }
             if refreshHours <= 0 { return !guidesChecked.contains(key) }
-            return Date().timeIntervalSince(fetchedAt) >= Double(refreshHours) * 3600
+            return Date().timeIntervalSince(guide.fetchedAt) >= Double(refreshHours) * 3600
         }
-        let mainDue = mainURL != nil && due("main:\(playlistId)", mainGuide?.url == mainURL ? mainGuide?.fetchedAt : nil)
-        let extraDue = extraURL != nil && due("extra:\(playlistId)", extraGuide?.url == extraURL ? extraGuide?.fetchedAt : nil)
-        let previousAccount = windowChanged ? nil : accountGuide
-        guideTask = Task { [weak self] in
-            // Guia da conta (associações feitas no site ou no Android): pequeno; com o ETag, um 304 não traz nada.
-            if hasAccount, let reply = try? await backend.epgGuide(playlistId: playlistId, etag: previousAccount?.etag) {
-                var guide: AccountGuide?
-                if reply.status == 304 {
-                    guide = previousAccount?.refreshed()
-                } else if (200..<300).contains(reply.status) {
-                    let data = reply.data
-                    let etag = reply.etag
-                    guide = await Task.detached { AccountGuide.parse(playlistId: playlistId, etag: etag, data: data, window: window) }.value
-                }
-                guard !Task.isCancelled else { return }
-                if let guide {
-                    self?.setGuide(account: guide)
-                    cache.save(guide, as: "guide-account-\(playlistId)")
-                }
-            }
-            if mainDue, let mainURL, let guide = try? await loader.loadGuide(url: mainURL, channels: channels, window: window) {
-                guard !Task.isCancelled else { return }
-                self?.guidesChecked.insert("main:\(playlistId)")
-                self?.setGuide(main: guide)
-                cache.save(guide, as: "guide-main-\(playlistId)")
-            }
-            if extraDue, let extraURL, let guide = try? await loader.loadGuide(url: extraURL, channels: channels, window: window) {
-                guard !Task.isCancelled else { return }
-                self?.guidesChecked.insert("extra:\(playlistId)")
-                self?.setGuide(extra: guide)
-                cache.save(guide, as: "guide-extra-\(playlistId)")
-            }
+        // Com os guias que há, renovar não tem pressa: primeiro o canal arranca, e se os canais também se estão a renovar,
+        // primeiro eles (o guia procura-se pelos canais da lista).
+        let missing = (request.main != nil && mainGuide?.url != request.main) || (request.extra != nil && extraGuide?.url != request.extra)
+            || (hasAccount && accountGuide == nil)
+        if !force, !missing {
+            try? await Task.sleep(for: Calm.settle)
+            await refreshTask?.value
         }
+        func current() -> Bool { !Task.isCancelled && content?.playlist.id == id }
+        guard current() else { return }
+
+        // Guia da conta (associações feitas no site ou no Android): pequeno; com o ETag, um 304 não traz nada.
+        if hasAccount, let reply = try? await backend.epgGuide(playlistId: id, etag: windowChanged ? nil : accountGuide?.etag),
+           (200..<300).contains(reply.status) {
+            let cache = self.cache
+            let guide = try? await Calm.run {
+                let guide = AccountGuide.parse(playlistId: id, etag: reply.etag, data: reply.data, window: request.window)
+                let key = "guide-account-\(id)"
+                return cache.save(guide, as: key) ? cache.load(AccountGuide.self, key: key) ?? guide : guide
+            }
+            guard current() else { return }
+            if let guide { setGuide(account: guide) }
+        }
+        if let url = request.main, due("main:\(id)", mainGuide, url), let guide = await downloadGuide(url, as: "guide-main-\(id)", window: request.window) {
+            guard current() else { return }
+            guidesChecked.insert("main:\(id)")
+            if !guide.programmes.isEmpty || mainGuide?.url != url { setGuide(main: guide) }
+        }
+        if let url = request.extra, due("extra:\(id)", extraGuide, url), let guide = await downloadGuide(url, as: "guide-extra-\(id)", window: request.window) {
+            guard current() else { return }
+            guidesChecked.insert("extra:\(id)")
+            if !guide.programmes.isEmpty || extraGuide?.url != url { setGuide(extra: guide) }
+        }
+    }
+
+    /// Descarrega o guia de [url], só com os canais da lista aberta, e guarda-o em [key]; nil se falhou.
+    private func downloadGuide(_ url: String, as key: String, window: GuideWindow) async -> XMLTVGuide? {
+        guard let channels = content?.channels else { return nil }
+        let loader = self.loader
+        let cache = self.cache
+        let started = Date()
+        let guide = try? await Calm.run {
+            let guide = try await loader.loadGuide(url: url, channels: channels, window: window)
+            // O que se acabou de gravar lê-se do ficheiro: assim o guia não fica em memória.
+            if !guide.programmes.isEmpty, cache.save(guide, as: key) { return cache.load(XMLTVGuide.self, key: key) ?? guide }
+            return guide
+        }
+        if let guide { DebugLog.add("Guide: \(guide.programmes.count) channels in \(Int(Date().timeIntervalSince(started) * 1000)) ms") }
+        return guide
     }
 
     private func setGuide(account: AccountGuide? = nil, main: XMLTVGuide? = nil, extra: XMLTVGuide? = nil) {
@@ -2966,15 +3178,23 @@ final class AppModel {
     /// Canal Xtream sem guia: pede os próximos programas ao servidor.
     private func loadShortEpgIfNeeded(_ channel: Channel) {
         guard let content, content.playlist.type != .m3u, let streamId = channel.streamId, shortEpg[channel.key] == nil,
-              Guide.entries(for: channel, account: accountGuide, main: mainGuide, extra: extraGuide).isEmpty else { return }
-        shortEpg[channel.key] = []
+              !hasGuide(channel) else { return }
         let loader = self.loader
         let playlist = content.playlist
+        let reading = guideReading
         Task { [weak self] in
+            // O guia guardado ainda se está a ler: quase sempre tem este canal, e escusa-se o pedido.
+            await reading?.value
+            guard let self, self.content?.playlist.id == playlist.id, self.shortEpg[channel.key] == nil, !self.hasGuide(channel) else { return }
+            self.shortEpg[channel.key] = []
             guard let list = try? await (playlist.type == .stalker ? loader.stalker.shortEpg(playlist, streamId: streamId) : loader.shortEpg(playlist, streamId: streamId)), !list.isEmpty else { return }
-            self?.shortEpg[channel.key] = list
-            self?.guideVersion += 1
+            self.shortEpg[channel.key] = list
+            self.guideVersion += 1
         }
+    }
+
+    private func hasGuide(_ channel: Channel) -> Bool {
+        !Guide.entries(for: channel, account: accountGuide, main: mainGuide, extra: extraGuide).isEmpty
     }
 
     // MARK: Avisos

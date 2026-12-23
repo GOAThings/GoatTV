@@ -76,3 +76,18 @@ extension Channel {
                   drm: c.drm.map { StreamDrm(system: $0.system, keys: $0.keys, licenseUrl: $0.licenseUrl, licenseHeaders: $0.licenseHeaders) })
     }
 }
+
+extension Array {
+    /// O [map] para listas que vêm do núcleo em Kotlin (ou vão para lá): cada texto que atravessa só sai da memória no fim do
+    /// trabalho, e numa lista de dezenas de milhares de canais eram centenas de MB. Assim vão saindo aos poucos.
+    func mapAcross<T>(_ transform: (Element) -> T) -> [T] {
+        var out: [T] = []
+        out.reserveCapacity(count)
+        while out.count < count {
+            autoreleasepool {
+                for i in out.count..<Swift.min(out.count + 500, count) { out.append(transform(self[i])) }
+            }
+        }
+        return out
+    }
+}

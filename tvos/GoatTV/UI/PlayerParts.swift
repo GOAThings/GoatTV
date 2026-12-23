@@ -59,8 +59,11 @@ struct ChannelRow: View {
                     .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(onPlate ? Color.black.opacity(0.4) : Color.white.opacity(0.35), lineWidth: 1.5))
             }
         }
-        .frame(height: prefs.epgInList ? 76 : 52)
+        .frame(height: Self.height(prefs))
     }
+
+    /// A altura do conteúdo da linha: sempre a mesma, com ou sem programa.
+    static func height(_ prefs: Prefs) -> CGFloat { prefs.epgInList ? 76 : 52 }
 }
 
 #if os(tvOS)
