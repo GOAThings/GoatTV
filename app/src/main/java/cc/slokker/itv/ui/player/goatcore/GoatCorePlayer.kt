@@ -1194,9 +1194,13 @@ class GoatCorePlayer(
      * e recomeça na imagem-chave do momento.
      */
     private fun videoLoop() {
-        while (running) {
-            if (!decodeVideo()) return
-            parkVideo()
+        try {
+            while (running) {
+                if (!decodeVideo()) return
+                parkVideo()
+            }
+        } catch (e: InterruptedException) {
+            // stop() com o vídeo à espera da imagem (fechava a app).
         }
     }
 
