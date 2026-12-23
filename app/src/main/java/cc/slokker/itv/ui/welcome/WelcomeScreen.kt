@@ -53,12 +53,11 @@ fun WelcomeScreen(onAccount: () -> Unit, onLocal: () -> Unit) {
                 .padding(40.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Logo(size = 28)
-            Spacer(Modifier.height(12.dp))
-            Text(s.welcomeTitle, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(4.dp))
-            Text(s.welcomeSub, color = ItvColors.TextDim, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(24.dp))
+            // O logótipo já diz o nome da app: por baixo dele, só a pergunta.
+            Logo(size = 32)
+            Spacer(Modifier.height(18.dp))
+            Text(s.welcomeSub, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(28.dp))
             // Os dois cartões com a mesma altura (a do texto mais longo).
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Choice(

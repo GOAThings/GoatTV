@@ -201,6 +201,8 @@ struct PadMain: View {
                 addingChannel = false
             } onClose: { addingChannel = false }
         }
+        // Outra lista (o menu troca-a em qualquer página): o grupo aberto era da anterior.
+        .onChange(of: model.content?.playlist.id) { _, _ in homeGroup = nil }
         .onChange(of: page) { old, new in
             if new == .watch { back = old } else { expanded = false }
         }

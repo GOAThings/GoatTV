@@ -27,7 +27,7 @@ struct PhoneHome: View {
     let onSports: () -> Void
     /// O separador dos favoritos (a lista toda, e onde se muda a ordem).
     let onFavorites: () -> Void
-    @State private var page: Int? = 0
+    @State private var page: String?
     @State private var addingPlaylist = false
 
     var body: some View {
@@ -82,10 +82,10 @@ struct PhoneHome: View {
                 if !recents.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         LazyHStack(spacing: 12) {
-                            ForEach(Array(recents.enumerated()), id: \.element.key) { i, channel in
-                                ContinueCard(channel: channel, first: i == 0) { onPlay(channel) }
+                            // Pelo canal e não pela posição: ao trocar de lista, a pilha ficava com o cartão da outra.
+                            ForEach(recents, id: \.key) { channel in
+                                ContinueCard(channel: channel, first: channel.key == recents[0].key) { onPlay(channel) }
                                     .containerRelativeFrame(.horizontal) { width, _ in recents.count > 1 ? width - 60 : width - 36 }
-                                    .id(i)
                             }
                         }
                         .scrollTargetLayout()
@@ -95,10 +95,11 @@ struct PhoneHome: View {
                     .scrollPosition(id: $page)
                     .padding(.top, 14)
                     if recents.count > 1 {
+                        let at = recents.firstIndex { $0.key == page } ?? 0
                         HStack(spacing: 6) {
                             ForEach(0..<recents.count, id: \.self) { i in
-                                Capsule().fill((page ?? 0) == i ? Theme.text : Theme.textFaint.opacity(0.5))
-                                    .frame(width: (page ?? 0) == i ? 18 : 6, height: 6)
+                                Capsule().fill(at == i ? Theme.text : Theme.textFaint.opacity(0.5))
+                                    .frame(width: at == i ? 18 : 6, height: 6)
                             }
                         }
                         .frame(maxWidth: .infinity)
@@ -142,6 +143,8 @@ struct PhoneHome: View {
             }
             .padding(.bottom, 16)
         }
+        // Outra lista: a página começa de novo, em cima.
+        .id(model.content?.playlist.id)
         .sheet(isPresented: $addingPlaylist) { PlaylistFormPage { addingPlaylist = false } }
     }
 
@@ -233,7 +236,7 @@ private struct ContinueCard: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.text)
-        .task { model.requestShortEpg(channel) }
+        .task(id: channel.key) { model.requestShortEpg(channel) }
     }
 }
 
@@ -281,7 +284,7 @@ private struct OnNowCard: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.text)
-        .task { model.requestShortEpg(channel) }
+        .task(id: channel.key) { model.requestShortEpg(channel) }
     }
 }
 

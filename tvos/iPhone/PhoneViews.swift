@@ -95,20 +95,28 @@ private struct PhoneWelcome: View {
         let s = model.strings
         let pad = UIDevice.current.userInterfaceIdiom == .pad
         GeometryReader { geo in
+        // No iPad as duas escolhas ficam lado a lado, como na TV; no iPhone e numa janela estreita, uma por baixo da outra.
+        let beside = pad && geo.size.width >= 700
+        let choices = beside ? AnyLayout(HStackLayout(alignment: .top, spacing: 18)) : AnyLayout(VStackLayout(spacing: 14))
         ScrollView {
             VStack(spacing: 14) {
-                BrandMark(scale: 0.35).padding(.top, pad ? 0 : 24)
-                Text(s.r("welcome_title")).font(.title.bold()).multilineTextAlignment(.center)
-                Text(s.r("welcome_sub")).foregroundStyle(Theme.textDim).multilineTextAlignment(.center).padding(.bottom, 8)
+                // O logótipo já diz o nome da app: por baixo dele, só a pergunta.
+                BrandMark(scale: beside ? 0.5 : 0.4).padding(.top, pad ? 0 : 24).padding(.bottom, beside ? 10 : 4)
+                Text(s.r("welcome_sub")).font(beside ? .title.bold() : .title2.bold()).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true).padding(.bottom, beside ? 24 : 12)
+                choices {
                 choice(s.r("welcome_account"), s.r("welcome_account_sub"), badge: s.r("recommended"), model.connectAccount)
                 if pad {
                     choice(s.t("Playlists on this iPad", "Listas neste iPad"), s.t("No account: add Xtream or M3U playlists here. Everything stays on this iPad only.", "Sem conta: adiciona listas Xtream ou M3U aqui. Tudo fica só neste iPad."), model.startLocal)
                 } else {
                     choice(s.t("Playlists on this phone", "Listas neste telemóvel"), s.t("No account: add Xtream or M3U playlists here. Everything stays on this phone only.", "Sem conta: adiciona listas Xtream ou M3U aqui. Tudo fica só neste telemóvel."), model.startLocal)
                 }
+                }
+                // Os dois cartões com a mesma altura (a do texto mais longo).
+                .fixedSize(horizontal: false, vertical: true)
             }
             .padding(20)
-            .padColumn()
+            .padColumn(beside ? 860 : 560)
             // No iPad sobra ecrã: fica ao meio. No iPhone começa em cima.
             .frame(minHeight: pad ? geo.size.height : nil)
         }
@@ -126,9 +134,11 @@ private struct PhoneWelcome: View {
                 }
                 Text(title).font(.goat(.headline)).foregroundStyle(Theme.text)
                 Text(body).font(.goat(.subheadline)).foregroundStyle(Theme.textDim).multilineTextAlignment(.leading)
+                    // Todas as linhas: ao meio do ecrã do iPad, a altura é dada e a última cortava-se.
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(cardFill, in: cardShape)
         }
     }
@@ -1739,7 +1749,7 @@ struct ChannelCard: View {
             .contentShape(listShape)
         }
         .simultaneousGesture(LongPressGesture().onEnded { _ in epgFor = channel })
-        .task { model.requestShortEpg(channel) }
+        .task(id: channel.key) { model.requestShortEpg(channel) }
     }
 }
 

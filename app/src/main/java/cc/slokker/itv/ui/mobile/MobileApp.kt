@@ -27,6 +27,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
@@ -218,7 +219,8 @@ fun MobileMain(vm: AppViewModel) {
                                     ChannelList(vm, vm.channelsOf(id), id, current) { epgFor = it }
                                 }
                             }
-                            else -> MobileHome(
+                            // Outra lista: a página começa de novo.
+                            else -> key(data.playlist.id) { MobileHome(
                                 vm, data, current,
                                 onPlay = { ch ->
                                     vm.play(ch, if (ch.key == current.key) vm.selectedCategory.value else vm.groupFor(ch))
@@ -231,7 +233,7 @@ fun MobileMain(vm: AppViewModel) {
                                 onSports = { nav = nav.openSports() },
                                 onFavorites = { nav = nav.tabTapped(PhoneTab.Favorites) },
                                 onPlaylists = { choosingPlaylist = true },
-                            )
+                            ) }
                         }
                         PhoneTab.Guide -> ChannelsTab(vm, current, guide = true) { epgFor = it }
                         PhoneTab.Favorites -> PhoneFavorites(vm, current) { epgFor = it }

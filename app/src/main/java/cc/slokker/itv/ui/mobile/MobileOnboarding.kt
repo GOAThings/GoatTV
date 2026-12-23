@@ -42,9 +42,9 @@ fun MobileWelcome(onAccount: () -> Unit, onLocal: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(24.dp))
-        Logo(size = 28)
-        Text(s.welcomeTitle, color = ItvColors.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Text(s.welcomeSub, color = ItvColors.TextDim, fontSize = 15.sp, textAlign = TextAlign.Center)
+        // O logótipo já diz o nome da app: por baixo dele, só a pergunta.
+        Logo(size = 32)
+        Text(s.welcomeSub, color = ItvColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         ChoiceCard(s.welcomeAccount, s.welcomeAccountSub, s.recommended, onAccount)
         ChoiceCard(s.welcomeLocalPhone, s.welcomeLocalPhoneSub, null, onLocal)
