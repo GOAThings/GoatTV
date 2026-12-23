@@ -111,7 +111,8 @@ internal fun PinDialog(title: String, onClose: (() -> Unit)?, rejected: () -> St
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
         Column(Modifier.padding(24.dp).clip(PhoneShapes.Card).background(PhoneColors.Sheet).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, color = ItvColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Field(s.pinHint, pin, secret = true, keyboard = KeyboardType.NumberPassword) { v ->
+            // (A dica da TV fala das teclas do comando.)
+            Field("PIN", pin, secret = true, keyboard = KeyboardType.NumberPassword) { v ->
                 pin = v.filter(Char::isDigit).take(4)
                 wrong = null
                 if (pin.length == 4 && !check(pin)) {

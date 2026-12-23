@@ -62,6 +62,7 @@ internal fun PlaylistSheet(vm: AppViewModel, content: PlaylistContent, onAdd: ()
                 if (!on) vm.switchPlaylist(p, leavePro = true)
             }
         }
-        MenuRow(s.addPlaylist, null, ItvIcons.Add, onClick = onAdd)
+        // O ícone já é um "+".
+        MenuRow(s.addPlaylist.trimStart('+', ' '), null, ItvIcons.Add, onClick = onAdd)
     }
 }
