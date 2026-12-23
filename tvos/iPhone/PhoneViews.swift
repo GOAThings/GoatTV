@@ -101,7 +101,7 @@ private struct PhoneWelcome: View {
         ScrollView {
             VStack(spacing: 14) {
                 // O logótipo já diz o nome da app: por baixo dele, só a pergunta.
-                BrandMark(scale: beside ? 0.5 : 0.4).padding(.top, pad ? 0 : 24).padding(.bottom, beside ? 10 : 4)
+                BrandMark(scale: beside ? 0.5 : 0.4).padding(.top, pad ? 0 : 30).padding(.bottom, beside ? 26 : 16)
                 Text(s.r("welcome_sub")).font(beside ? .title.bold() : .title2.bold()).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true).padding(.bottom, beside ? 24 : 12)
                 choices {

@@ -387,7 +387,10 @@ struct SecondChannelPicker: View {
                                     if model.prefs.showLogos {
                                         ChannelLogo(url: ch.logo.flatMap(URL.init(string:)), name: ch.name, size: CGSize(width: 72, height: 46))
                                     }
-                                    RowContent(title: model.prefs.showNumbers ? "\(ch.num)  \(ch.name)" : ch.name)
+                                    RowContent(title: model.prefs.showNumbers ? "\(ch.num)  \(ch.name)" : ch.name) {
+                                        // Canal com PIN: pede-o antes de abrir, como na lista dos canais.
+                                        if model.prefs.isChannelLocked(content.playlist.id, ch.key) { Image(systemName: "lock.fill").font(.caption).opacity(0.6) }
+                                    }
                                 }
                             }
                             .buttonStyle(FillRowStyle())

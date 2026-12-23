@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.tv.material3.Icon
+import androidx.tv.material3.LocalContentColor
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.theme.LocalAccent
 import androidx.compose.foundation.layout.Arrangement
@@ -313,6 +314,12 @@ internal fun SecondChannelPicker(
                             modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
                             leading = if (prefs.showLogos) {
                                 { ChannelLogo(ch, 34.dp); Spacer(Modifier.width(12.dp)) }
+                            } else {
+                                null
+                            },
+                            // Canal com PIN: pede-o antes de abrir, como na lista dos canais.
+                            trailing = if (prefs.isChannelLocked(content.playlist.id, ch.key)) {
+                                { Icon(ItvIcons.Lock, null, modifier = Modifier.size(14.dp), tint = LocalContentColor.current.copy(alpha = 0.75f)) }
                             } else {
                                 null
                             },

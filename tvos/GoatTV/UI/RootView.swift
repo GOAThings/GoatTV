@@ -128,19 +128,14 @@ struct BrandView: View {
     }
 }
 
+/// O logótipo da marca: a imagem da abertura, igual à do Android, sem brilho à volta.
 struct BrandMark: View {
     var scale: CGFloat = 1
 
     var body: some View {
-        VStack(spacing: -6 * scale) {
-            Text("G O A T")
-                .font(.goat(size: 54 * scale, weight: .bold))
-                .foregroundStyle(Color.white)
-            Text("TV")
-                .font(.goat(size: 150 * scale, weight: .heavy))
-                .foregroundStyle(Theme.accent)
-                .shadow(color: Theme.sky.opacity(0.6), radius: 24 * scale)
-        }
+        Image("opening_logo").resizable().interpolation(.high).scaledToFit()
+            .frame(height: 196 * scale)
+            .accessibilityLabel("GOAT TV")
     }
 }
 

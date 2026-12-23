@@ -9,7 +9,7 @@ struct WelcomeView: View {
         let s = model.strings
         VStack(spacing: 30) {
             // O logótipo já diz o nome da app: por baixo dele, só a pergunta.
-            BrandMark(scale: 0.6)
+            BrandMark(scale: 0.6).padding(.bottom, 16)
             Text(s.t("How do you want to add your channels?", "Como queres juntar os teus canais?"))
                 .font(.goat(size: 44, weight: .bold)).multilineTextAlignment(.center)
                 .padding(.bottom, 14)
