@@ -20,3 +20,13 @@ extension View {
     /// O vídeo a encher a janela leva-a para o ecrã inteiro (só num computador).
     func desktopFullScreen(_ expanded: Binding<Bool>) -> some View { self }
 }
+
+extension VideoPane {
+    /// Os botões por cima do vídeo num computador (num iPad são o overlay e o multiOverlay).
+    var desktopControls: some View { EmptyView() }
+}
+
+/// As linhas das Definições → Aspeto que só um computador tem.
+struct DesktopAppearanceRows: View {
+    var body: some View { EmptyView() }
+}
