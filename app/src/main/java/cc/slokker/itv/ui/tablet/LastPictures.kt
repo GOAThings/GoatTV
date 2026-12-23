@@ -52,9 +52,11 @@ internal object LastPictures {
         fun allowed() = vm.catchup.value == null && !playback.radio && playback.ready && playback.failure == null && playback.freeze == null &&
             !vm.isGroupLockedSetting(channel.categoryId) && !vm.isChannelLockedSetting(channel)
         if (!allowed()) return
-        val shape = playback.player.videoSize.aspectOrNull() ?: (16f / 9)
-        val width = minOf(MAX_WIDTH, playback.player.videoSize.width.takeIf { it > 0 } ?: MAX_WIDTH)
-        val picture = playback.view?.capture(width, (width / shape).roundToInt().coerceAtLeast(2), timeoutMs = CAPTURE_MS) ?: return
+        // Do tamanho do vídeo, com os píxeis já quadrados.
+        val video = playback.player.videoSize
+        val shape = video.aspectOrNull() ?: (16f / 9)
+        val width = minOf(MAX_WIDTH.toFloat(), (video.height.takeIf { it > 0 } ?: 720) * shape)
+        val picture = playback.view?.capture(width.roundToInt(), (width / shape).roundToInt().coerceAtLeast(2), timeoutMs = CAPTURE_MS) ?: return
         // Entretanto mudou-se de canal (ou de lista): a imagem já podia ser a do outro.
         if (vm.playing.value?.key != channel.key || vm.content.value?.playlist?.id != playlist || !allowed()) return picture.recycle()
         val saved = withContext(Dispatchers.IO) { save(folder(context), fileName(playlist, channel.key), picture) }

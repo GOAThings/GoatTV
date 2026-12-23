@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -175,16 +176,16 @@ internal fun PadIconPill(icon: ImageVector, title: String, onClick: () -> Unit) 
 
 /**
  * Um menu num balão, junto de quem o abre (chama-se dentro da Box dele): por baixo, ou por cima se não couber. Fecha-se ao
- * tocar fora e com o Voltar.
+ * tocar fora e com o Voltar. Um conteúdo mais alto do que [height] tem de deslizar.
  */
 @Composable
-internal fun PadPopup(onClose: () -> Unit, width: Dp = 260.dp, content: @Composable ColumnScope.() -> Unit) {
+internal fun PadPopup(onClose: () -> Unit, width: Dp = 260.dp, height: Dp = 480.dp, content: @Composable ColumnScope.() -> Unit) {
     val margin = with(LocalDensity.current) { 8.dp.roundToPx() }
     val place = remember(margin) { PopupPlace(margin) }
     Popup(popupPositionProvider = place, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
         // A margem à volta é para a sombra (o balão é uma janela do tamanho do que tem dentro).
         Column(
-            Modifier.padding(14.dp).width(width).shadow(14.dp, PopupShape).clip(PopupShape).background(PadRaised)
+            Modifier.padding(14.dp).width(width).heightIn(max = height).shadow(14.dp, PopupShape).clip(PopupShape).background(PadRaised)
                 .border(1.dp, TabletColors.Line, PopupShape),
             content = content,
         )

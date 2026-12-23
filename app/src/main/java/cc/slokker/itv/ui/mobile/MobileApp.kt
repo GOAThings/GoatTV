@@ -107,6 +107,8 @@ fun MobileMain(vm: AppViewModel) {
     }
     val tab = nav.tab
     var homePinFor by remember(data.playlist.id) { mutableStateOf<String?>(null) }
+    // O que fazer com o PIN certo, se não for abrir o grupo no início (nos tablets, também se abre na lista ao lado do vídeo).
+    var homePinThen by remember(data.playlist.id) { mutableStateOf<(() -> Unit)?>(null) }
     // As listas (a pílula do início) e o formulário de uma nova.
     var choosingPlaylist by remember { mutableStateOf(false) }
     var addingPlaylist by remember { mutableStateOf(false) }
@@ -211,7 +213,7 @@ fun MobileMain(vm: AppViewModel) {
                 vm, data, current, playback, nav, go = { nav = it(nav) }, pip = pip, onPip = pipAction,
                 epgFor = epgFor, onEpg = { epgFor = it }, epgPick = epgPick, onEpgPick = { epgPick = it },
                 onOption = { option, heard -> options = option; optionsOf = heard },
-                onLockedGroup = { homePinFor = it }, onAddPlaylist = { addingPlaylist = true },
+                onLockedGroup = { id, then -> homePinFor = id; homePinThen = then }, onAddPlaylist = { addingPlaylist = true },
             )
             return@CompositionLocalProvider
         }
@@ -266,7 +268,7 @@ fun MobileMain(vm: AppViewModel) {
                                         played()
                                     },
                                     onGroup = { nav = nav.openGroup(it) },
-                                    onLockedGroup = { homePinFor = it },
+                                    onLockedGroup = { homePinFor = it; homePinThen = null },
                                     onSearch = { nav = nav.tabTapped(PhoneTab.Search) },
                                     onRecordings = { nav = nav.openRecordings() },
                                     onSports = { nav = nav.openSports() },
@@ -306,7 +308,7 @@ fun MobileMain(vm: AppViewModel) {
             }
         }
     }
-    if (tablet) TabletWindowEffects(vm, playback, nav)
+    if (tablet) TabletWindowEffects(vm, nav)
     // A dar na TV: o telemóvel para o canal (larga a ligação ao fornecedor) e volta ao ecrã inicial.
     val sentToTv = {
         if (landscape) fill(false)
@@ -322,7 +324,12 @@ fun MobileMain(vm: AppViewModel) {
     if (addingPlaylist) PlaylistFormPage(vm) { addingPlaylist = false }
     homePinFor?.let { id ->
         PinDialog(LocalStrings.current.enterPin, onClose = { homePinFor = null }, rejected = vm::pinRejected) { pin ->
-            vm.unlockGroup(id, pin).also { if (it) { nav = nav.openGroup(id); homePinFor = null } }
+            vm.unlockGroup(id, pin).also {
+                if (it) {
+                    homePinThen?.invoke() ?: run { nav = nav.openGroup(id) }
+                    homePinFor = null
+                }
+            }
         }
     }
     // Um canal com PIN pedido em qualquer sítio (lista, guia, lembrete): o PIN e depois abre.

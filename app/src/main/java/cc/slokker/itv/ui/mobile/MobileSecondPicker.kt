@@ -7,13 +7,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,18 +27,27 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.PlaylistContent
+import cc.slokker.itv.data.Prefs
+import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.ChannelLogo
+import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.player.SecondPickerState
 import cc.slokker.itv.ui.theme.ItvColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * A escolha do segundo canal no telemóvel (lista → grupo → canal), com linhas de toque: as da TV
  * só respondem ao comando. A lógica é a mesma da TV ([SecondPickerState]).
+ *
+ * [title]: nos tablets, o que se está a fazer (juntar um canal, ou mudar este). Lá há espaço para procurar na lista toda, e
+ * com uma só lista possível abre-se já nela.
  */
 @Composable
 internal fun PhoneSecondPicker(
@@ -43,6 +57,7 @@ internal fun PhoneSecondPicker(
     replacing: Int?,
     onPick: (PlaylistContent, Channel, String) -> Unit,
     modifier: Modifier = Modifier,
+    title: String? = null,
 ) {
     val s = LocalStrings.current
     val playlists by vm.playlists.collectAsStateWithLifecycle()
@@ -51,9 +66,20 @@ internal fun PhoneSecondPicker(
     val scope = rememberCoroutineScope()
     val content = state.content
     val group = state.group
+    var query by remember(content) { mutableStateOf("") }
+    val found by produceState<List<Channel>?>(null, content, query) {
+        val text = query.trim()
+        if (content == null || text.length < 2) {
+            value = null
+            return@produceState
+        }
+        // Fora da thread principal: numa lista grande são dezenas de milhares de nomes.
+        value = withContext(Dispatchers.Default) { vm.channelsForSecond(content, SpecialCategory.ALL).asSequence().filter { it.name.contains(text, ignoreCase = true) }.take(MAX_FOUND).toList() }
+    }
+    if (title != null) LaunchedEffect(Unit) { playlists.filter { vm.secondAllowed(it, replacing) }.singleOrNull()?.let { state.open(vm, scope, it) } }
     Column(modifier.fillMaxWidth().clip(PhoneShapes.Card).background(PhoneColors.Sheet).padding(vertical = 16.dp)) {
         Text(
-            group?.name ?: content?.playlist?.name ?: s.secondChannel,
+            group?.name ?: content?.playlist?.name ?: title ?: s.secondChannel,
             color = ItvColors.Text,
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
@@ -71,6 +97,7 @@ internal fun PhoneSecondPicker(
             fontSize = 14.sp,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         )
+        if (title != null && content != null) Field(s.searchChannels, query, Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) { query = it }
         when {
             state.loading -> Spinner(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
 
@@ -96,6 +123,8 @@ internal fun PhoneSecondPicker(
                 }
             }
 
+            found != null -> SecondChannels(content, found.orEmpty(), s.searchNoResults, prefs, locks = true) { onPick(content, it, it.categoryId) }
+
             group == null -> {
                 val groups = remember(content) { vm.groupsForSecond(content) }
                 LazyColumn {
@@ -107,28 +136,38 @@ internal fun PhoneSecondPicker(
 
             else -> {
                 val channels = remember(content, group) { vm.channelsForSecond(content, group.id) }
-                if (channels.isEmpty()) Note(s.noChannelsInGroup)
-                LazyColumn {
-                    items(channels, key = { it.uid }) { ch ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { onPick(content, ch, group.id) }.padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (prefs.showLogos) {
-                                ChannelLogo(ch, 34.dp)
-                                Spacer(Modifier.width(12.dp))
-                            }
-                            Text(
-                                if (prefs.showNumbers) "${ch.num}  ${ch.name}" else ch.name,
-                                color = ItvColors.Text,
-                                fontSize = 16.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
+                SecondChannels(content, channels, s.noChannelsInGroup, prefs, locks = title != null) { onPick(content, it, group.id) }
             }
         }
     }
 }
+
+/** Os canais para escolher. [locks]: um cadeado nos que pedem o PIN antes de abrir. */
+@Composable
+private fun SecondChannels(content: PlaylistContent, channels: List<Channel>, empty: String, prefs: Prefs, locks: Boolean, onPick: (Channel) -> Unit) {
+    if (channels.isEmpty()) Note(empty)
+    LazyColumn {
+        items(channels, key = { it.uid }) { ch ->
+            Row(
+                Modifier.fillMaxWidth().clickable { onPick(ch) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (prefs.showLogos) {
+                    ChannelLogo(ch, 34.dp)
+                    Spacer(Modifier.width(12.dp))
+                }
+                Text(
+                    if (prefs.showNumbers) "${ch.num}  ${ch.name}" else ch.name,
+                    color = ItvColors.Text,
+                    fontSize = 16.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = if (locks) Modifier.weight(1f) else Modifier,
+                )
+                if (locks && prefs.isChannelLocked(content.playlist.id, ch.key)) Icon(ItvIcons.Lock, null, tint = ItvColors.TextFaint, modifier = Modifier.size(15.dp))
+            }
+        }
+    }
+}
+
+private const val MAX_FOUND = 200

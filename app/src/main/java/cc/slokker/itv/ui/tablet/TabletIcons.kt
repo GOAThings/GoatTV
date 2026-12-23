@@ -33,6 +33,9 @@ internal object TabletIcons {
         )
     }
 
+    /** Voltar ao direto. */
+    val ToLive: ImageVector by lazy { ItvIcons.icon("ToLive", "M6,18l8.5,-6L6,6v12zM16,6v12h2V6h-2z") }
+
     /** Vários canais, todos do mesmo tamanho. */
     val Tiles: ImageVector by lazy {
         ItvIcons.icon(
