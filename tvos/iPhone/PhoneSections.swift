@@ -412,8 +412,10 @@ struct PhoneSearch: View {
                                 .padding(.horizontal, 6)
                         }
                         caption(s.r("groups"))
-                        FlowChips(items: model.groups.filter { $0.id != SpecialCategory.recent && !model.isGroupLocked($0.id) }.map(\.id)) { id in
-                            Text(model.groups.first { $0.id == id }?.name ?? "").font(.subheadline.weight(.semibold))
+                        let groups = model.groups.filter { $0.id != SpecialCategory.recent && !model.isGroupLocked($0.id) }
+                        let names = Dictionary(groups.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+                        FlowChips(items: groups.map(\.id)) { id in
+                            Text(names[id] ?? "").font(.subheadline.weight(.semibold))
                                 .padding(.horizontal, 14).padding(.vertical, 9)
                                 .background(pillFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 .onTapGesture { onGroup(id) }
