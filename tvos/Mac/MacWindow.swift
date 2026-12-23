@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A janela da app: sem barra de título (os ecrãs vão até ao cimo e os três botões redondos ficam por cima do menu),
 /// escura, e uma só.
-@MainActor @Observable
+@Observable
 final class MacWindow {
     static let shared = MacWindow()
 
@@ -13,7 +13,7 @@ final class MacWindow {
     /// Foi a app a pedir o ecrã inteiro (o vídeo), e não o botão verde: ao sair do vídeo, sai-se também dele.
     @ObservationIgnored private var asked = false
 
-    fileprivate func adopt(_ window: NSWindow) {
+    @MainActor fileprivate func adopt(_ window: NSWindow) {
         guard self.window !== window else { return }
         self.window = window
         window.titlebarAppearsTransparent = true
@@ -27,24 +27,20 @@ final class MacWindow {
         full = window.styleMask.contains(.fullScreen)
         for (name, on) in [(NSWindow.willEnterFullScreenNotification, true), (NSWindow.willExitFullScreenNotification, false)] {
             NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.changed(on) }
+                self?.full = on
+                if !on { self?.asked = false }
             }
         }
     }
 
-    private func changed(_ on: Bool) {
-        full = on
-        if !on { asked = false }
-    }
-
-    func setFull(_ on: Bool) {
+    @MainActor func setFull(_ on: Bool) {
         guard let window, on != full else { return }
         if on { asked = true } else if !asked { return }
         window.toggleFullScreen(nil)
     }
 
     /// Dois cliques na faixa de cima: o que a pessoa escolheu nas Definições do Sistema (ampliar, minimizar ou nada).
-    static func doubleClick(_ window: NSWindow) {
+    @MainActor static func doubleClick(_ window: NSWindow) {
         switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
         case "Minimize": window.performMiniaturize(nil)
         case "None": break
@@ -56,7 +52,7 @@ final class MacWindow {
 extension GeometryProxy {
     /// O espaço dos três botões redondos da janela, no canto de cima à esquerda (ver EnvironmentValues.windowButtons). Em
     /// ecrã inteiro não estão lá.
-    @MainActor var windowButtons: CGSize { MacWindow.shared.full ? .zero : CGSize(width: 78, height: 28) }
+    var windowButtons: CGSize { MacWindow.shared.full ? .zero : CGSize(width: 78, height: 28) }
 }
 
 /// Encontra a janela onde a app está e arranja-a.
