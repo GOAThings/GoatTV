@@ -20,7 +20,10 @@ struct ChannelRow: View {
         let programme = prefs.epgInList ? Guide.nowNext(model.programmes(for: channel), now: now).now : nil
         HStack(spacing: 18) {
             if prefs.showNumbers {
-                Text("\(channel.num)")
+                // Nas listas de dezenas de milhares de canais o número tem cinco algarismos: encolhe em vez de partir em duas linhas.
+                Text(verbatim: "\(channel.num)")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .font(Fonts.rowValue.monospacedDigit())
                     .foregroundStyle(onPlate ? Color.black.opacity(0.6) : Theme.textFaint)
                     .frame(width: 64, alignment: .trailing)

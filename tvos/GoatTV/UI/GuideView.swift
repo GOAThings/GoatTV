@@ -494,35 +494,34 @@ struct GuideView: View {
 
     // MARK: Partes
 
-    /// Os grupos em separadores; com foco (↑ na primeira linha) o atual fica branco e ← → mudam.
+    /// Os grupos em separadores; com foco (↑ na primeira linha) o atual fica branco e ← → mudam. Como no Android, o anterior
+    /// continua à vista, à esquerda do atual. Só se montam os que cabem na linha: há listas com centenas de grupos, e a cada
+    /// tecla refaziam-se todos.
     private var groupTabs: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(groups) { g in
-                        let on = g.id == group
-                        let lit = on && onHeader && !onRefresh
-                        Text(g.name)
-                            .font(.goat(size: 26, weight: .semibold))
-                            .lineLimit(1)
-                            .foregroundStyle(lit ? Color.black : (on ? Theme.text : Theme.textDim))
-                            .padding(.horizontal, 26)
-                            .padding(.vertical, 10)
-                            .background(Capsule().fill(lit ? Color.white : Color.white.opacity(on ? 0.14 : 0)))
-                            .id(g.id)
-                    }
-                }
-            }
-            .scrollDisabled(true)
-            // Com muitos grupos (o Modo TV Pro), o último não fica cortado a direito junto ao relógio: desvanece.
-            .mask(HStack(spacing: 0) {
-                Color.black
-                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 60)
-            })
-            .onChange(of: group, initial: true) { _, id in
-                withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .leading) }
+        let groups = self.groups
+        let first = max(0, (groups.firstIndex { $0.id == group } ?? 0) - 1)
+        return HStack(spacing: 8) {
+            ForEach(groups[first..<min(groups.count, first + 16)]) { g in
+                let on = g.id == group
+                let lit = on && onHeader && !onRefresh
+                Text(g.name)
+                    .font(.goat(size: 26, weight: .semibold))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .foregroundStyle(lit ? Color.black : (on ? Theme.text : Theme.textDim))
+                    .padding(.horizontal, 26)
+                    .padding(.vertical, 10)
+                    .background(Capsule().fill(lit ? Color.white : Color.white.opacity(on ? 0.14 : 0)))
+                    .transition(.move(edge: .leading).combined(with: .opacity))
             }
         }
+        .animation(.easeOut(duration: 0.2), value: first)
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        // Com muitos grupos (o Modo TV Pro), o último não fica cortado a direito junto ao relógio: desvanece.
+        .mask(HStack(spacing: 0) {
+            Color.black
+            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 60)
+        })
     }
 
     /// Atualizar o guia, ao lado da hora: só o ícone; com o foco, também o nome (placa branca, como os grupos).
@@ -711,7 +710,7 @@ private struct GuideRow: View {
         HStack(spacing: 0) {
             HStack(spacing: 14) {
                 if prefs.showNumbers {
-                    Text("\(channel.num)").font(.goat(size: 23).monospacedDigit()).foregroundStyle(Theme.textDim).frame(width: 64, alignment: .leading)
+                    Text(verbatim: "\(channel.num)").font(.goat(size: 23).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Theme.textDim).frame(width: 64, alignment: .leading)
                 }
                 if prefs.showLogos {
                     ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 64, height: 44))

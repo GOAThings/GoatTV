@@ -2186,7 +2186,7 @@ struct ChannelLine: View {
     var body: some View {
         HStack(spacing: 14) {
             if model.prefs.showNumbers {
-                Text("\(channel.num)").font(.goat(size: size, weight: .semibold).monospacedDigit()).foregroundStyle(Theme.textFaint)
+                Text(verbatim: "\(channel.num)").font(.goat(size: size, weight: .semibold).monospacedDigit()).foregroundStyle(Theme.textFaint)
             }
             Text(model.isFavorite(channel) ? "\(channel.name)  ★" : channel.name)
                 .font(.goat(size: size, weight: .bold))

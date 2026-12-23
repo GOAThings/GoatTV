@@ -1426,7 +1426,7 @@ struct ChannelCard: View {
                             Image(systemName: "lock.fill").font(.footnote).foregroundStyle(Theme.textFaint)
                         }
                         if model.prefs.showNumbers {
-                            Text("\(channel.num)").font(.goat(.footnote)).monospacedDigit().foregroundStyle(Theme.textFaint.opacity(0.6))
+                            Text(verbatim: "\(channel.num)").font(.goat(.footnote)).monospacedDigit().foregroundStyle(Theme.textFaint.opacity(0.6))
                         }
                     }
                     if let now {
