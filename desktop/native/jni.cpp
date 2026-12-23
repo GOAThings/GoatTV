@@ -5,6 +5,8 @@
 #include "player.h"
 #include "stage.h"
 
+#include <wincrypt.h>
+
 #define FN(name) JNICALL Java_cc_slokker_itv_desktop_player_GoatNative_##name
 
 namespace {
@@ -130,6 +132,24 @@ JNIEXPORT void FN(chromeLayout)(JNIEnv* env, jclass, jlong h, jint caption, jint
 }
 
 JNIEXPORT void FN(chromeFullscreen)(JNIEnv*, jclass, jlong h, jboolean on) { reinterpret_cast<Chrome*>(static_cast<intptr_t>(h))->fullscreen(on); }
+
+/** Cifra (ou decifra) uns bytes com a chave que o Windows tem para este utilizador do PC; null se não deu. */
+static jbyteArray guard(JNIEnv* env, jbyteArray data, bool encrypt) {
+    std::vector<BYTE> in(static_cast<size_t>(env->GetArrayLength(data)));
+    env->GetByteArrayRegion(data, 0, static_cast<jsize>(in.size()), reinterpret_cast<jbyte*>(in.data()));
+    DATA_BLOB from{static_cast<DWORD>(in.size()), in.data()}, to{};
+    const BOOL ok = encrypt ? CryptProtectData(&from, L"GoatTV", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &to) : CryptUnprotectData(&from, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &to);
+    SecureZeroMemory(in.data(), in.size());
+    if (!ok) return nullptr;
+    jbyteArray out = env->NewByteArray(static_cast<jsize>(to.cbData));
+    if (out) env->SetByteArrayRegion(out, 0, static_cast<jsize>(to.cbData), reinterpret_cast<const jbyte*>(to.pbData));
+    SecureZeroMemory(to.pbData, to.cbData);
+    LocalFree(to.pbData);
+    return out;
+}
+
+JNIEXPORT jbyteArray FN(protect)(JNIEnv* env, jclass, jbyteArray data) { return guard(env, data, true); }
+JNIEXPORT jbyteArray FN(unprotect)(JNIEnv* env, jclass, jbyteArray data) { return guard(env, data, false); }
 
 /** O número de um formato no FFmpeg, pelo nome ("h264", "hevc", "aac"…), ou 0. */
 JNIEXPORT jint FN(codecId)(JNIEnv* env, jclass, jstring name) {

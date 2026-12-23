@@ -36,6 +36,10 @@ internal object GoatNative {
         onMaximizeHover?.invoke(on)
     }
 
+    /** Cifra uns bytes para só este utilizador do Windows os poder ler ([unprotect]); null se não deu. */
+    @JvmStatic external fun protect(data: ByteArray): ByteArray?
+    @JvmStatic external fun unprotect(data: ByteArray): ByteArray?
+
     /** O número de um formato no FFmpeg pelo nome, ou 0 se não o há. */
     @JvmStatic external fun codecId(name: String): Int
 

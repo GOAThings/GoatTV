@@ -17,6 +17,7 @@ java {
 dependencies {
     implementation(project(":shared"))
     implementation(libs.compose.desktop.windows)
+    implementation(libs.zxing.core)
     testImplementation(kotlin("test"))
 }
 

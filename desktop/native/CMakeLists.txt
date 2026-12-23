@@ -17,6 +17,6 @@ target_include_directories(goatplayer PRIVATE ${FFMPEG}/include ${JDK}/include $
 foreach(lib avcodec swscale swresample avutil)
     target_link_libraries(goatplayer PRIVATE ${FFMPEG}/lib/lib${lib}.dll.a)
 endforeach()
-target_link_libraries(goatplayer PRIVATE d3d11 dxgi d3dcompiler_47 dxguid uuid ole32 avrt user32 dwmapi)
+target_link_libraries(goatplayer PRIVATE d3d11 dxgi d3dcompiler_47 dxguid uuid ole32 avrt user32 dwmapi crypt32)
 # Sem as DLL do compilador: só o que o Windows já traz.
 target_link_options(goatplayer PRIVATE -static -static-libgcc -static-libstdc++ -s)
