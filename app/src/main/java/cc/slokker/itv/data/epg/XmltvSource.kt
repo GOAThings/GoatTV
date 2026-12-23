@@ -5,7 +5,6 @@ import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.EpgEntry
 import cc.slokker.itv.data.LimitedInputStream
 import cc.slokker.itv.data.SafeInput
-import cc.slokker.itv.data.oneSchedule
 import kotlinx.coroutines.ensureActive
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -118,8 +117,7 @@ class XmltvGuide(
                 wantsInfo = details::wants,
             )
             parse(parser)
-            val schedules = programmes.mapValues { it.value.oneSchedule() }
-            return XmltvGuide(url, fetchedAt, PackedProgrammes.of(schedules), names.filterValues { it in schedules })
+            return XmltvGuide(url, fetchedAt, PackedProgrammes.of(programmes), names.filterValues { it in programmes })
         }
     }
 }

@@ -108,6 +108,39 @@ class OneScheduleTest {
     )
 
     @Test
+    fun `two schedules a few minutes apart and mixed by time`() {
+        check(
+            """
+            10:00-10:30 A
+            10:02-10:32 B
+            10:30-11:00 C
+            10:32-11:02 D
+            11:00-11:30 E
+            """,
+            """
+            10:00-10:30 A
+            10:30-11:00 C
+            11:00-11:30 E
+            """,
+        )
+        // Os desenhos animados de três minutos.
+        check(
+            """
+            10:00-10:03 A
+            10:01-10:04 B
+            10:03-10:06 C
+            10:04-10:07 D
+            10:06-10:09 E
+            """,
+            """
+            10:00-10:03 A
+            10:03-10:06 C
+            10:06-10:09 E
+            """,
+        )
+    }
+
+    @Test
     fun `the details win over one programme for all of them`() {
         check(
             """

@@ -31,6 +31,9 @@ enum OneSchedule {
     /// Um programa deste tamanho para cima pode ser só um tapa-buracos ("Pausa na programação").
     private static let long: Int64 = 3 * 3_600_000
 
+    /// Quanto se podem pisar estes dois: nos programas curtos, menos do que nos outros.
+    private static func tolerance<P: Airing>(_ a: P, _ b: P) -> Int64 { min(slack, a.length / 4, b.length / 4) }
+
     /// O horário do canal, por ordem e sem programas ao mesmo tempo, a partir dos programas como vêm no guia: fica o
     /// primeiro horário, e os outros só enchem as horas que ele não tem.
     static func of<P: Airing>(_ list: [P]) -> [P] {
@@ -67,18 +70,22 @@ enum OneSchedule {
                 out.append(p)
                 continue
             }
-            if p.startMs == k.startMs {
-                if p.endMs == k.endMs { continue }
-                // À mesma hora, um curto e um comprido: o curto se o resto vem contado a seguir ("Programa 21:15–23:59" e
-                // depois cada um dos que dão), senão o comprido.
+            let slack = tolerance(k, p)
+            let endTogether = abs(p.endMs - k.endMs) <= slack
+            if p.startMs - k.startMs <= slack {
+                // Começam e acabam juntos: é o mesmo, dito por outra origem.
+                if endTogether { continue }
+                // Um curto e um comprido: o curto se o resto vem contado a seguir ("Programa 21:15–23:59" e depois cada um
+                // dos que dão), senão o comprido.
                 let (short, full) = p.endMs < k.endMs ? (p, k) : (k, p)
-                let next = run[(i + 1)...].first { $0.startMs > p.startMs }
+                let next = run[(i + 1)...].first { $0.startMs >= short.endMs - slack }
                 out[out.count - 1] = next.map { $0.startMs < full.endMs - slack } == true ? short : full
                 continue
             }
-            if k.endMs - p.startMs > slack {
-                // O mesmo programa outra vez, com a hora de outra origem.
-                if p.hasTitle(of: k) { continue }
+            let over = k.endMs - p.startMs
+            if over > slack {
+                // O mesmo outra vez, com a hora de outra origem.
+                if p.hasTitle(of: k) || (endTogether && over * 4 > k.length * 3) { continue }
                 // O que vem depois de [k] no horário dele. Se [p] o pisa, [p] é que é de outro horário.
                 var next = i + 1
                 while next < run.count, run[next].startMs < k.endMs - slack { next += 1 }
@@ -94,7 +101,7 @@ enum OneSchedule {
                             until = end
                         }
                     }
-                    if covered * 2 < k.endMs - p.startMs { continue }
+                    if covered * 2 < over { continue }
                 }
             }
             out[out.count - 1].endMs = p.startMs
@@ -114,12 +121,10 @@ enum OneSchedule {
             let before = at > 0 ? out[at - 1] : nil
             let after = at < out.count ? out[at] : nil
             if before?.startMs == p.startMs { continue }
-            let over = before.map { max(0, $0.endMs - p.startMs) } ?? 0
-            let under = after.map { max(0, p.endMs - $0.startMs) } ?? 0
-            if over > slack || under > slack || (over + under) * 2 > p.length { continue }
-            if let before, over * 2 > before.length { continue }
-            if over > 0 { out[at - 1].endMs = p.startMs }
-            out.insert(p.ending(at: p.endMs - under), at: at)
+            if let before, before.endMs - p.startMs > tolerance(before, p) { continue }
+            if let after, p.endMs - after.startMs > tolerance(after, p) { continue }
+            if let before, before.endMs > p.startMs { out[at - 1].endMs = p.startMs }
+            out.insert(p.ending(at: min(p.endMs, after?.startMs ?? p.endMs)), at: at)
         }
     }
 

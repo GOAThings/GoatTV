@@ -194,8 +194,7 @@ class GuideController(
     /** Programas do canal para a grelha (passado incluído), com o desvio horário das definições. */
     fun guideEntries(channel: Channel): List<EpgEntry> {
         val content = openContent.value ?: return emptyList()
-        // Sem dois programas à mesma hora: as listas do ecrã usam a hora como chave única. (Os guias novos já vêm assim; os que
-        // uma versão antiga gravou, e o EPG curto dos portais, não.)
+        // Sem dois programas à mesma hora: as listas do ecrã usam a hora como chave única.
         return (epg.guideEntries(content.playlist, channel) ?: epg.cached(content.playlist, channel).orEmpty()).oneSchedule().shifted()
     }
 

@@ -1,5 +1,7 @@
 package cc.slokker.itv.data
 
+import kotlin.math.abs
+
 // Um só horário por canal. Muitos fornecedores juntam no mesmo guia dois ou mais horários do mesmo canal, de origens
 // diferentes: vêm um a seguir ao outro no ficheiro, iguais ou com uns minutos de diferença, e na grelha os programas ficavam
 // uns por cima dos outros (num guia a sério, em 1354 de 3184 canais). O mesmo no Swift, com os mesmos testes: OneSchedule.swift.
@@ -11,6 +13,9 @@ private const val SLACK = 5 * 60_000L
 private const val LONG = 3 * 3_600_000L
 
 private val EpgEntry.length: Long get() = endMs - startMs
+
+/** Quanto se podem pisar estes dois: nos programas curtos, menos do que nos outros. */
+private fun slack(a: EpgEntry, b: EpgEntry): Long = minOf(SLACK, a.length / 4, b.length / 4)
 
 /**
  * O horário do canal, por ordem e sem programas ao mesmo tempo, a partir dos programas como vêm no guia: fica o primeiro
@@ -50,24 +55,28 @@ private fun untangled(run: List<EpgEntry>): List<EpgEntry> {
             out += p
             continue
         }
-        if (p.startMs == k.startMs) {
-            if (p.endMs == k.endMs) continue
-            // À mesma hora, um curto e um comprido: o curto se o resto vem contado a seguir ("Programa 21:15–23:59" e depois
-            // cada um dos que dão), senão o comprido.
+        val slack = slack(k, p)
+        val endTogether = abs(p.endMs - k.endMs) <= slack
+        if (p.startMs - k.startMs <= slack) {
+            // Começam e acabam juntos: é o mesmo, dito por outra origem.
+            if (endTogether) continue
+            // Um curto e um comprido: o curto se o resto vem contado a seguir ("Programa 21:15–23:59" e depois cada um dos que
+            // dão), senão o comprido.
             val (short, long) = if (p.endMs < k.endMs) p to k else k to p
-            val next = (i + 1 until run.size).firstOrNull { run[it].startMs > p.startMs }
-            out[out.size - 1] = if (next != null && run[next].startMs < long.endMs - SLACK) short else long
+            val next = (i + 1 until run.size).firstOrNull { run[it].startMs >= short.endMs - slack }
+            out[out.size - 1] = if (next != null && run[next].startMs < long.endMs - slack) short else long
             continue
         }
-        if (k.endMs - p.startMs > SLACK) {
-            // O mesmo programa outra vez, com a hora de outra origem.
-            if (p.title == k.title) continue
+        val over = k.endMs - p.startMs
+        if (over > slack) {
+            // O mesmo outra vez, com a hora de outra origem.
+            if (p.title == k.title || endTogether && over * 4 > k.length * 3) continue
             // O que vem depois de [k] no horário dele. Se [p] o pisa, [p] é que é de outro horário.
             var next = i + 1
-            while (next < run.size && run[next].startMs < k.endMs - SLACK) next++
-            if (next < run.size && run[next].startMs < p.endMs - SLACK) continue
+            while (next < run.size && run[next].startMs < k.endMs - slack) next++
+            if (next < run.size && run[next].startMs < p.endMs - slack) continue
             // [p] acaba a meio de [k]: só fica se ele e os que vêm até ao fim de [k] contam a maior parte dessas horas.
-            if (p.endMs < k.endMs - SLACK) {
+            if (p.endMs < k.endMs - slack) {
                 var covered = 0L
                 var until = p.startMs
                 for (j in i until next) {
@@ -77,7 +86,7 @@ private fun untangled(run: List<EpgEntry>): List<EpgEntry> {
                         until = end
                     }
                 }
-                if (covered * 2 < k.endMs - p.startMs) continue
+                if (covered * 2 < over) continue
             }
         }
         out[out.size - 1] = k.copy(endMs = p.startMs)
@@ -97,11 +106,10 @@ private fun join(out: ArrayList<EpgEntry>, run: List<EpgEntry>) {
         val before = out.getOrNull(at - 1)
         val after = out.getOrNull(at)
         if (before?.startMs == p.startMs) continue
-        val over = if (before == null) 0 else maxOf(0, before.endMs - p.startMs)
-        val under = if (after == null) 0 else maxOf(0, p.endMs - after.startMs)
-        if (over > SLACK || under > SLACK || (over + under) * 2 > p.length || before != null && over * 2 > before.length) continue
-        if (before != null && over > 0) out[at - 1] = before.copy(endMs = p.startMs)
-        out.add(at, if (after != null && under > 0) p.copy(endMs = after.startMs) else p)
+        if (before != null && before.endMs - p.startMs > slack(before, p)) continue
+        if (after != null && p.endMs - after.startMs > slack(after, p)) continue
+        if (before != null && before.endMs > p.startMs) out[at - 1] = before.copy(endMs = p.startMs)
+        out.add(at, if (after != null && after.startMs < p.endMs) p.copy(endMs = after.startMs) else p)
     }
 }
 

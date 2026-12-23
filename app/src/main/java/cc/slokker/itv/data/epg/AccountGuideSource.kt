@@ -3,7 +3,6 @@ package cc.slokker.itv.data.epg
 import cc.slokker.itv.data.Calm
 import cc.slokker.itv.data.EpgEntry
 import cc.slokker.itv.data.api.BackendApi
-import cc.slokker.itv.data.oneSchedule
 import retrofit2.HttpException
 import java.io.Reader
 
@@ -47,7 +46,7 @@ class AccountGuide(
                 },
                 wantsInfo = details::wants,
             ).parse(reader)
-            return AccountGuide(playlistId, etag, fetchedAt, PackedProgrammes.of(programmes.mapValues { it.value.oneSchedule() }))
+            return AccountGuide(playlistId, etag, fetchedAt, PackedProgrammes.of(programmes))
         }
     }
 }

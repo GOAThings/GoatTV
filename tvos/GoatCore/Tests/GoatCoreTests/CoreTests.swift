@@ -585,6 +585,28 @@ enum CoreTests {
         07:20-09:26 Mercy
         """, "two mixed by time")
         try check("""
+        10:00-10:30 A
+        10:02-10:32 B
+        10:30-11:00 C
+        10:32-11:02 D
+        11:00-11:30 E
+        """, """
+        10:00-10:30 A
+        10:30-11:00 C
+        11:00-11:30 E
+        """, "two a few minutes apart")
+        try check("""
+        10:00-10:03 A
+        10:01-10:04 B
+        10:03-10:06 C
+        10:04-10:07 D
+        10:06-10:09 E
+        """, """
+        10:00-10:03 A
+        10:03-10:06 C
+        10:06-10:09 E
+        """, "cartoons of three minutes")
+        try check("""
         20:00-21:15 Railways
         21:15-23:59 Programme
         21:15-22:15 Walks

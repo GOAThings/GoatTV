@@ -184,7 +184,7 @@ class PersistedFormatTest {
             "canal $c" to List(r.nextInt(40)) {
                 val end = at + 60_000L * (1 + r.nextInt(200))
                 val info = if (r.nextInt(3) == 0) EpgInfo("Descrição ${r.nextInt(50)}".takeIf { r.nextBoolean() }, "Drama".takeIf { r.nextBoolean() }, "S1 E${r.nextInt(9)}".takeIf { r.nextBoolean() }, "http://i/${r.nextInt(9)}.jpg".takeIf { r.nextBoolean() } ?: "http://i/x.jpg") else null
-                EpgEntry("Título ${r.nextInt(80)}", at, end, info).also { at = end + if (r.nextInt(4) == 0) -30_000L else 0L }
+                EpgEntry("Título ${r.nextInt(80)}", at, end, info).also { at = end + if (r.nextInt(4) == 0) 30_000L else 0L }
             }
         }
         val packed = cc.slokker.itv.data.epg.PackedProgrammes.of(guide)
@@ -192,6 +192,18 @@ class PersistedFormatTest {
         for ((k, v) in guide) assertEquals(v, packed[k])
         assertEquals(guide, packed.entries.associate { it.key to it.value })
         assertNull(packed["outro"])
+    }
+
+    /** O guia que uma versão antiga gravou, com os horários repetidos uns por cima dos outros: fica um só, sem esperar pelo próximo. */
+    @Test
+    fun `a saved guide with two schedules of a channel is read as one`() = runBlocking {
+        val url = "http://x/g.xml"
+        val at = 1_761_300_000_000L
+        fun entry(title: String, from: Int, to: Int) = """{"title":"$title","startMs":${at + from * 60_000L},"endMs":${at + to * 60_000L}}"""
+        val list = listOf(entry("A", 0, 30), entry("B", 2, 32), entry("C", 30, 60), entry("D", 32, 62), entry("E", 60, 90))
+        writeGz("epg_p1.json.gz", """{"version":1,"playlistId":"p-1","guide":{"url":"$url","fetchedAt":$at,"programmes":{"um":[${list.joinToString(",")}]},"names":{}}}""")
+        val guide = CacheStore(context, gson).loadGuide("p-1", url)!!
+        assertEquals(listOf("A", "C", "E"), guide.programmes["um"]!!.map { it.title })
     }
 
     /** Os campos do catch-up das listas M3U (fase 6) são novos e opcionais: a lista de antes lê-se igual (acima). */

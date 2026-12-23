@@ -4,6 +4,7 @@ import cc.slokker.itv.data.CacheIn
 import cc.slokker.itv.data.CacheOut
 import cc.slokker.itv.data.EpgEntry
 import cc.slokker.itv.data.EpgInfo
+import cc.slokker.itv.data.oneSchedule
 import java.io.ByteArrayOutputStream
 
 /**
@@ -112,6 +113,7 @@ class PackedProgrammes private constructor(
         /** Quantos canais ficam abertos: o que se vê na lista e na grelha, com folga. */
         private const val OPEN = 96
 
+        /** [programmes]: os de cada canal pela ordem em que vêm no guia. */
         fun of(programmes: Map<String, List<EpgEntry>>): PackedProgrammes {
             if (programmes is PackedProgrammes) return programmes
             val index = HashMap<String, Int>(programmes.size * 2)
@@ -126,7 +128,9 @@ class PackedProgrammes private constructor(
                 wordBytes.write(s.toByteArray(Charsets.UTF_8))
                 words.size
             }
-            for ((key, list) in programmes) {
+            for ((key, all) in programmes) {
+                // Um horário só por canal, com os programas por ordem (também num guia que uma versão antiga gravou).
+                val list = all.oneSchedule()
                 starts[index.size] = bytes.size()
                 index[key] = index.size
                 out.number(list.size)
