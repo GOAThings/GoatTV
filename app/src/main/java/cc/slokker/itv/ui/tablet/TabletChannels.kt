@@ -119,7 +119,8 @@ internal fun TabletChannels(
     val unlocked by vm.unlocked.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val groups = remember(data, favorites, recents, prefs, unlocked, s) { vm.groupsWithLocked() }
-    val locked = remember(groups) { groups.filter { vm.isGroupLocked(it.id) }.mapTo(HashSet()) { it.id } }
+    // (Com o PIN certo os grupos são os mesmos: o que muda é o que está desbloqueado.)
+    val locked = remember(groups, prefs, unlocked) { groups.filter { vm.isGroupLocked(it.id) }.mapTo(HashSet()) { it.id } }
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     // O grupo pode não estar à vista (ex.: "Todos" escondido, ou outra vez bloqueado): fica o do canal a dar, ou o primeiro.
     val open = groups.filter { it.id !in locked }

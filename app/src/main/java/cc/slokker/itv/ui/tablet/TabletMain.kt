@@ -214,7 +214,7 @@ internal fun TabletMain(
                                 }
                             }
                         } else {
-                            PageArea(vm, data, current, playback, nav, frame, room, open, onEpg, menu) { guideBar = it }
+                            PageArea(vm, data, current, nav, frame, room, open, onEpg, menu) { guideBar = it }
                         }
                     }
                 }
@@ -305,7 +305,7 @@ private class Picking(val engine: Int?)
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PageArea(
-    vm: AppViewModel, data: PlaylistContent, current: Channel, playback: MobilePlayback, nav: PhoneNav, frame: TabletFrame, room: Float,
+    vm: AppViewModel, data: PlaylistContent, current: Channel, nav: PhoneNav, frame: TabletFrame, room: Float,
     open: (TabletPage) -> Unit, onEpg: (Channel) -> Unit, menu: ChannelMenu, onGuideBar: (Boolean) -> Unit,
 ) {
     val played = LocalOnPlayed.current
