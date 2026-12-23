@@ -305,6 +305,8 @@ final class PlayerEngine: NSObject {
     var inPictureInPicture: Bool { goatCorePlayback?.pipActive ?? false }
     /// O Picture in Picture fechou.
     @ObservationIgnored var onPipEnded: (() -> Void)?
+    /// Fecha a janela pequena, com o canal a continuar na página.
+    func leavePictureInPicture() { goatCorePlayback?.leavePip() }
 
     @ObservationIgnored private var muted = false
     /// O volume do canal durante a abertura "TV antiga" (entra com a imagem); 1 fora dela.

@@ -625,12 +625,22 @@ final class GoatCorePlayback: NSObject {
         pip = controller
         return controller
     }
+
+    /// De volta à app com a janela pequena aberta: fecha-se, e a imagem volta à página (o canal continua).
+    func leavePip() {
+        guard pipActive else { return }
+        restoring = true
+        pip?.stopPictureInPicture()
+    }
 }
 
 extension GoatCorePlayback: AVPictureInPictureControllerDelegate {
     // O sistema chama-as na thread principal: o estado muda já (ir para segundo plano logo a seguir tem de o ver).
     nonisolated func pictureInPictureControllerWillStartPictureInPicture(_ controller: AVPictureInPictureController) {
-        MainActor.assumeIsolated { self.pipActive = true }
+        MainActor.assumeIsolated {
+            self.pipActive = true
+            self.restoring = false
+        }
     }
 
     nonisolated func pictureInPictureController(_ controller: AVPictureInPictureController, failedToStartPictureInPictureWithError error: Error) {

@@ -3317,6 +3317,8 @@ final class AppModel {
         player.soundOnly = false
         // Voltou do Picture in Picture (ou da rádio, ou do som em segundo plano): o canal nunca parou.
         if keptForPip || keptForRadio || keptSound, player.state != .idle {
+            // Como no Android: ao abrir a app, a imagem volta da janela pequena para a página.
+            if keptForPip { player.leavePictureInPicture() }
             keptForPip = false
             keptForRadio = false
             return
