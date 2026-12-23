@@ -1,5 +1,6 @@
 // As janelas de uma app, o rato e o teclado, para as imagens e as provas da app do Mac (ver mac-pictures.sh).
 //   mac-window allowed -                     o que o sistema deixa fazer (ver o ecrã, o rato, ler as janelas)
+//   mac-window screen <largura> <altura>     muda o tamanho do ecrã (o do CI é pequeno)
 //   mac-window id <app>                      o número da janela principal (para o screencapture -l)
 //   mac-window list <app>                    todas as janelas dela, com o sítio e o tamanho
 //   mac-window click|double|right|move <app> <x> <y>    um clique (ou só o rato), a contar do canto de cima da janela
@@ -165,6 +166,19 @@ switch what {
 case "allowed":
     // O que este processo pode fazer: ver o ecrã, mexer no rato, ler as janelas dos outros.
     print("screen \(CGPreflightScreenCaptureAccess()) mouse \(CGPreflightPostEventAccess()) windows \(AXIsProcessTrusted())")
+case "screen":
+    // O ecrã do CI é pequeno: o modo com pelo menos este tamanho, o mais parecido (os que há ficam escritos).
+    let display = CGMainDisplayID()
+    let all = CGDisplayCopyAllDisplayModes(display, [kCGDisplayShowDuplicateLowResolutionModes: true] as CFDictionary) as? [CGDisplayMode] ?? []
+    print("modes: " + all.map { "\($0.width)x\($0.height)" + ($0.pixelWidth > $0.width ? "@2x" : "") }.joined(separator: " "))
+    let width = Int(number(2)), height = Int(number(3))
+    let fit = all.filter { $0.width >= width && $0.height >= height }
+    if let mode = fit.min(by: { ($0.width * $0.height, -$0.pixelWidth) < ($1.width * $1.height, -$1.pixelWidth) }) {
+        let result = CGDisplaySetDisplayMode(display, mode, nil)
+        print("screen: \(mode.width)x\(mode.height) (\(mode.pixelWidth)x\(mode.pixelHeight) pixels), result \(result.rawValue)")
+    } else {
+        print("screen: no mode that big, stays at \(CGDisplayPixelsWide(display))x\(CGDisplayPixelsHigh(display))")
+    }
 case "id":
     print(mainWindow(app).id)
 case "list":

@@ -1,5 +1,4 @@
 import AppKit
-import CoreAudio
 import SystemConfiguration
 import SwiftUI
 
@@ -81,26 +80,3 @@ final class UIApplication: NSObject {
 
 /// Quanta memória ainda há para a app (o macOS não dá um limite a cada uma: conta-se a do Mac).
 func os_proc_available_memory() -> Int { Int(clamping: ProcessInfo.processInfo.physicalMemory) }
-
-/// O som do sistema. (Num Mac não há sessão de som por app: só se pergunta quantos canais leva a saída.)
-final class AVAudioSession {
-    private static let one = AVAudioSession()
-    static func sharedInstance() -> AVAudioSession { one }
-
-    /// Os canais da saída de som em uso; 2 sem se saber.
-    var maximumOutputNumberOfChannels: Int {
-        var device = AudioObjectID(kAudioObjectUnknown)
-        var size = UInt32(MemoryLayout<AudioObjectID>.size)
-        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice, mScope: kAudioObjectPropertyScopeGlobal,
-                                                 mElement: kAudioObjectPropertyElementMain)
-        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device) == noErr else { return 2 }
-        address.mSelector = kAudioDevicePropertyStreamConfiguration
-        address.mScope = kAudioObjectPropertyScopeOutput
-        guard AudioObjectGetPropertyDataSize(device, &address, 0, nil, &size) == noErr, size > 0 else { return 2 }
-        let raw = UnsafeMutableRawPointer.allocate(byteCount: Int(size), alignment: MemoryLayout<AudioBufferList>.alignment)
-        defer { raw.deallocate() }
-        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, raw) == noErr else { return 2 }
-        let buffers = UnsafeMutableAudioBufferListPointer(raw.assumingMemoryBound(to: AudioBufferList.self))
-        return max(2, buffers.reduce(0) { $0 + Int($1.mNumberChannels) })
-    }
-}

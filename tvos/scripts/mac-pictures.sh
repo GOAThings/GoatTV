@@ -17,6 +17,7 @@ bad() { echo "!! $*"; FAILED=1; }
 
 xcrun swiftc -O scripts/mac-window.swift -o "$TOOL" || exit 1
 "$TOOL" allowed -
+"$TOOL" screen 1920 1080
 cp -R UITests/Demo/. build/demo/
 python3 UITests/Demo/make-guide.py build/demo
 (cd build/demo && exec python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1) &

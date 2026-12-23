@@ -75,6 +75,7 @@ jobs:
           set -o pipefail
           xcodebuild -project GoatTVMac.xcodeproj -scheme GoatTVMac -configuration Debug \
             -destination 'platform=macOS,arch=arm64' -derivedDataPath build/dd \
+            -IDEBuildingContinueBuildingAfterErrors=YES \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee build/debug.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | sort -u || true
           grep -q "BUILD SUCCEEDED" build/debug.log
