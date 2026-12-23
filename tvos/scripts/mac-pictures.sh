@@ -1,7 +1,7 @@
 #!/bin/bash
 # Abre a app do Mac com a lista de demonstração (UITests/Demo) e guarda imagens dela em build/shots, com um canal a dar.
-# Falha se a app não abrir, se fechar sozinha ou se o vídeo não andar. Só com a versão de testes (Debug): é a única que
-# aceita a lista na linha de comandos.
+# Depois usa-a com o rato, como uma pessoa. Falha se a app não abrir, se fechar sozinha ou se o vídeo não andar. Só com a
+# versão de testes (Debug): é a única que aceita a lista na linha de comandos.
 # Uso: scripts/mac-pictures.sh <GoatTV.app>
 set -u
 cd "$(dirname "$0")/.."
@@ -16,6 +16,7 @@ note() { echo "== $*"; }
 bad() { echo "!! $*"; FAILED=1; }
 
 xcrun swiftc -O scripts/mac-window.swift -o "$TOOL" || exit 1
+"$TOOL" allowed -
 cp -R UITests/Demo/. build/demo/
 python3 UITests/Demo/make-guide.py build/demo
 (cd build/demo && exec python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1) &
@@ -44,6 +45,21 @@ shot() {
     screencapture -x -o -l"$id" "$SHOTS/$1.png" || bad "no picture $1"
 }
 
+# Duas imagens com uns segundos pelo meio: o vídeo (à direita do menu, em cima) tem de mudar de uma para a outra.
+moving() {
+    shot "$1-a"
+    sleep 4
+    shot "$1-b"
+    [ -f "$SHOTS/$1-b.png" ] || return
+    local moved
+    moved=$("$TOOL" diff "$SHOTS/$1-a.png" "$SHOTS/$1-b.png" 260 80 500 300)
+    note "$1: the video changed by $moved %"
+    [ "${moved:-0}" -ge 5 ] || bad "$1: the video is not moving"
+}
+
+# Um clique no que tem este texto.
+tap() { "$TOOL" tap GoatTV "$1" || bad "could not click \"$1\""; sleep "${2:-2}"; }
+
 note "home"
 start && sleep 14
 "$TOOL" list GoatTV
@@ -53,17 +69,8 @@ screencapture -x "$SHOTS/00-desktop.png"
 note "channel"
 open -a "$APP" "goattv://play?name=Lumen%20Cinema"
 sleep 14
-shot 02-channel-a
-sleep 4
-shot 02-channel-b
-CPU=$(ps -A -o %cpu=,comm= | grep "/GoatTV$" | head -1)
-note "cpu with a channel playing: $CPU"
-# O vídeo está à direita do menu, em cima: tem de mudar de uma imagem para a outra.
-if [ -f "$SHOTS/02-channel-b.png" ]; then
-    MOVED=$("$TOOL" diff "$SHOTS/02-channel-a.png" "$SHOTS/02-channel-b.png" 260 80 500 300)
-    note "video changed: $MOVED %"
-    [ "$MOVED" -ge 5 ] || bad "the video is not moving"
-fi
+moving 02-channel
+note "cpu with a channel playing: $(ps -A -o %cpu=,comm= | grep "/GoatTV$" | head -1)"
 
 for page in guide favorites recordings search menu; do
     note "$page"
@@ -71,7 +78,30 @@ for page in guide favorites recordings search menu; do
     shot "03-$page"
 done
 
-log show --last 10m --info --style compact --predicate 'subsystem == "cc.slokker.goattv"' > "$SHOTS/app.log" 2>/dev/null
+if "$TOOL" allowed - | grep -q "mouse true windows true"; then
+    note "with the mouse"
+    start && sleep 12
+    "$TOOL" say GoatTV > "$SHOTS/says.txt"
+    tap Channels 14
+    moving 04-mouse-channel
+    tap Favourite
+    tap "Nova Films" 12
+    tap Favourite
+    shot 05-mouse-other-channel
+    tap "Home screen" 4
+    shot 06-mouse-mini-player
+    tap Favourites
+    shot 07-mouse-favourites
+    tap Movies
+    shot 08-mouse-group
+    tap Settings
+    tap Appearance
+    shot 09-mouse-settings
+else
+    note "no permission to use the mouse here"
+fi
+
+log show --last 15m --info --style compact --predicate 'subsystem == "cc.slokker.goattv"' > "$SHOTS/app.log" 2>/dev/null
 cp ~/Library/Logs/DiagnosticReports/GoatTV* "$SHOTS/" 2>/dev/null
 ls -la "$SHOTS"
 exit $FAILED

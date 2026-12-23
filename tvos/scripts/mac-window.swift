@@ -1,7 +1,10 @@
 // As janelas de uma app, o rato e o teclado, para as imagens e as provas da app do Mac (ver mac-pictures.sh).
+//   mac-window allowed -                     o que o sistema deixa fazer (ver o ecrã, o rato, ler as janelas)
 //   mac-window id <app>                      o número da janela principal (para o screencapture -l)
 //   mac-window list <app>                    todas as janelas dela, com o sítio e o tamanho
 //   mac-window click|double|right|move <app> <x> <y>    um clique (ou só o rato), a contar do canto de cima da janela
+//   mac-window tap <app> <texto>             um clique no que tem este texto (point: só o rato)
+//   mac-window say <app>                     tudo o que a janela diz, e onde
 //   mac-window drag <app> <x> <y> <x2> <y2>  arrastar
 //   mac-window scroll <app> <x> <y> <linhas> a roda do rato (para baixo é negativo)
 //   mac-window key <código> [cmd,shift,ctrl,alt]        uma tecla
@@ -75,6 +78,53 @@ func press(_ code: CGKeyCode, _ flags: CGEventFlags, text: String? = nil) {
     }
 }
 
+// MARK: O que está escrito no ecrã (pela acessibilidade)
+
+func attribute(_ e: AXUIElement, _ name: String) -> AnyObject? {
+    var value: AnyObject?
+    return AXUIElementCopyAttributeValue(e, name as CFString, &value) == .success ? value : nil
+}
+
+func box(_ e: AXUIElement) -> CGRect? {
+    guard let p = attribute(e, kAXPositionAttribute), let s = attribute(e, kAXSizeAttribute) else { return nil }
+    var origin = CGPoint.zero, size = CGSize.zero
+    AXValueGetValue(p as! AXValue, .cgPoint, &origin)
+    AXValueGetValue(s as! AXValue, .cgSize, &size)
+    return CGRect(origin: origin, size: size)
+}
+
+struct Seen {
+    let role: String
+    let texts: [String]
+    let frame: CGRect
+}
+
+/// Tudo o que a janela mostra: o que é, o que diz e onde está (no ecrã).
+func seen(_ app: String) -> [Seen] {
+    guard let running = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName == app }) else { fail("\(app) is not running") }
+    let root = AXUIElementCreateApplication(running.processIdentifier)
+    var all: [Seen] = []
+    func walk(_ e: AXUIElement, _ depth: Int) {
+        guard depth < 60, all.count < 20_000 else { return }
+        let texts = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute, kAXHelpAttribute, kAXPlaceholderValueAttribute]
+            .compactMap { attribute(e, $0) as? String }.filter { !$0.isEmpty }
+        if let frame = box(e) { all.append(Seen(role: attribute(e, kAXRoleAttribute) as? String ?? "", texts: texts, frame: frame)) }
+        for child in attribute(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] { walk(child, depth + 1) }
+    }
+    for window in attribute(root, kAXWindowsAttribute) as? [AXUIElement] ?? [] { walk(window, 0) }
+    return all
+}
+
+/// O sítio do texto [wanted] (o elemento mais pequeno que o diz; os botões primeiro).
+func place(_ app: String, _ wanted: String) -> CGRect {
+    let hits = seen(app).filter { $0.texts.contains { $0 == wanted || $0.hasPrefix(wanted + ",") } && $0.frame.width > 1 }
+    guard let best = hits.min(by: { a, b in
+        let first = a.role == kAXButtonRole, second = b.role == kAXButtonRole
+        return first == second ? a.frame.width * a.frame.height < b.frame.width * b.frame.height : first
+    }) else { fail("\"\(wanted)\" is not on screen") }
+    return best.frame
+}
+
 // MARK: Comparar duas imagens
 
 func pixels(_ path: String) -> (data: [UInt8], width: Int, height: Int) {
@@ -112,6 +162,9 @@ guard args.count > 2 else { fail("usage: mac-window <what> <app> …") }
 let what = args[1], app = args[2]
 
 switch what {
+case "allowed":
+    // O que este processo pode fazer: ver o ecrã, mexer no rato, ler as janelas dos outros.
+    print("screen \(CGPreflightScreenCaptureAccess()) mouse \(CGPreflightPostEventAccess()) windows \(AXIsProcessTrusted())")
 case "id":
     print(mainWindow(app).id)
 case "list":
@@ -136,6 +189,19 @@ case "right":
     post(.mouseMoved, p)
     post(.rightMouseDown, p, .right)
     post(.rightMouseUp, p, .right)
+case "tap", "point":
+    // (Com o rato mesmo, e não pela acessibilidade: é o que uma pessoa faz.)
+    guard args.count > 3 else { fail("missing text") }
+    let r = place(app, args[3]), p = CGPoint(x: r.midX, y: r.midY)
+    post(.mouseMoved, p)
+    if what == "tap" {
+        post(.leftMouseDown, p)
+        post(.leftMouseUp, p)
+    }
+case "say":
+    for e in seen(app) where !e.texts.isEmpty {
+        print("\(e.role) \(Int(e.frame.minX)),\(Int(e.frame.minY)) \(Int(e.frame.width))x\(Int(e.frame.height)) \(e.texts.joined(separator: " | "))")
+    }
 case "drag":
     let a = point(app, 3), b = point(app, 5)
     post(.mouseMoved, a)

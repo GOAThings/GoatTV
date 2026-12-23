@@ -12,7 +12,8 @@ extension View {
             .buttonStyle(MacButtonStyle())
             .menuStyle(.button)
             .menuIndicator(.hidden)
-            .toggleStyle(.switch)
+            .toggleStyle(MacToggle())
+            .labeledContentStyle(MacPair())
             .textFieldStyle(.plain)
             .formStyle(.grouped)
             .progressViewStyle(MacSpinner())
@@ -33,6 +34,27 @@ struct MacButtonStyle: ButtonStyle {
         configuration.label
             .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.6 : (enabled ? 1 : 0.4))
+    }
+}
+
+/// Um interruptor na ponta da linha, com o texto à esquerda (no macOS ficavam os dois encostados).
+struct MacToggle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 12) {
+            configuration.label.frame(maxWidth: .infinity, alignment: .leading)
+            Toggle("", isOn: configuration.$isOn).labelsHidden().toggleStyle(.switch)
+        }
+    }
+}
+
+/// Um nome à esquerda e o valor dele à direita.
+struct MacPair: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 12) {
+            configuration.label.frame(maxWidth: .infinity, alignment: .leading)
+            configuration.content.foregroundStyle(Theme.textFaint)
+        }
+        .contentShape(Rectangle())
     }
 }
 
