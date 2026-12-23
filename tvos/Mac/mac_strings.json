@@ -1,0 +1,212 @@
+{
+  "en": {
+    "backup_failovers_hint_phone": "Right-click to remove · Drag ≡ to reorder",
+    "err_backend_offline_3": "Check that the computer is connected (System Settings → Network).",
+    "favorites_hint": "To add more, click the star on a channel or right-click it.",
+    "full_screen": "Full screen",
+    "leave_full_screen": "Exit full screen",
+    "menu_size": "Menu size",
+    "menu_size_sub": "⌘ + and ⌘ − change it anywhere in the app",
+    "volume": "Volume"
+  },
+  "ar": {
+    "backup_failovers_hint_phone": "انقر بزر الفأرة الأيمن للإزالة · اسحب ≡ لإعادة الترتيب",
+    "err_backend_offline_3": "تحقق من أن الكمبيوتر متصل (إعدادات النظام ← الشبكة).",
+    "favorites_hint": "لإضافة المزيد، انقر على نجمة القناة أو انقر عليها بزر الفأرة الأيمن.",
+    "full_screen": "ملء الشاشة",
+    "leave_full_screen": "إنهاء ملء الشاشة",
+    "menu_size": "حجم القوائم",
+    "menu_size_sub": "يمكن تغييره بـ ⌘ + و⌘ − من أي مكان في التطبيق",
+    "volume": "مستوى الصوت"
+  },
+  "de": {
+    "backup_failovers_hint_phone": "Rechtsklick zum Entfernen · ≡ ziehen zum Sortieren",
+    "err_backend_offline_3": "Prüfe, ob der Computer verbunden ist (Systemeinstellungen → Netzwerk).",
+    "favorites_hint": "Klicke auf den Stern eines Senders oder klicke ihn mit rechts an, um mehr hinzuzufügen.",
+    "full_screen": "Vollbild",
+    "leave_full_screen": "Vollbild beenden",
+    "menu_size": "Größe der Menüs",
+    "menu_size_sub": "⌘ + und ⌘ − ändern sie überall in der App",
+    "volume": "Lautstärke"
+  },
+  "el": {
+    "backup_failovers_hint_phone": "Δεξί κλικ για αφαίρεση · Σύρετε το ≡ για αλλαγή σειράς",
+    "err_backend_offline_3": "Ελέγξτε ότι ο υπολογιστής είναι συνδεδεμένος (Ρυθμίσεις συστήματος → Δίκτυο).",
+    "favorites_hint": "Για να προσθέσετε κι άλλα, κάντε κλικ στο αστέρι ενός καναλιού ή δεξί κλικ στο κανάλι.",
+    "full_screen": "Πλήρης οθόνη",
+    "leave_full_screen": "Έξοδος από πλήρη οθόνη",
+    "menu_size": "Μέγεθος μενού",
+    "menu_size_sub": "Αλλάζει με ⌘ + και ⌘ − παντού στην εφαρμογή",
+    "volume": "Ένταση ήχου"
+  },
+  "es": {
+    "backup_failovers_hint_phone": "Clic derecho para quitar · Arrastra ≡ para ordenar",
+    "err_backend_offline_3": "Comprueba que el ordenador está conectado (Ajustes del Sistema → Red).",
+    "favorites_hint": "Para añadir más, haz clic en la estrella de un canal o clic derecho en él.",
+    "full_screen": "Pantalla completa",
+    "leave_full_screen": "Salir de pantalla completa",
+    "menu_size": "Tamaño de los menús",
+    "menu_size_sub": "⌘ + y ⌘ − lo cambian en cualquier parte de la app",
+    "volume": "Volumen"
+  },
+  "fr": {
+    "backup_failovers_hint_phone": "Clic droit pour retirer · Glissez ≡ pour réordonner",
+    "err_backend_offline_3": "Vérifiez que l’ordinateur est connecté (Réglages Système → Réseau).",
+    "favorites_hint": "Pour en ajouter, cliquez sur l'étoile d'une chaîne ou faites un clic droit dessus.",
+    "full_screen": "Plein écran",
+    "leave_full_screen": "Quitter le plein écran",
+    "menu_size": "Taille des menus",
+    "menu_size_sub": "⌘ + et ⌘ − la changent partout dans l'app",
+    "volume": "Volume"
+  },
+  "hi": {
+    "backup_failovers_hint_phone": "हटाने के लिए राइट-क्लिक करें · क्रम बदलने के लिए ≡ खींचें",
+    "err_backend_offline_3": "देखें कि कंप्यूटर कनेक्ट है (सिस्टम सेटिंग्स → नेटवर्क)।",
+    "favorites_hint": "और जोड़ने के लिए, किसी चैनल के तारे पर क्लिक करें या उस पर राइट-क्लिक करें।",
+    "full_screen": "पूर्ण स्क्रीन",
+    "leave_full_screen": "पूर्ण स्क्रीन बंद करें",
+    "menu_size": "मेन्यू का आकार",
+    "menu_size_sub": "ऐप में कहीं भी ⌘ + और ⌘ − से बदलें",
+    "volume": "वॉल्यूम"
+  },
+  "id": {
+    "backup_failovers_hint_phone": "Klik kanan untuk menghapus · Seret ≡ untuk mengurutkan",
+    "err_backend_offline_3": "Pastikan komputer terhubung (Pengaturan Sistem → Jaringan).",
+    "favorites_hint": "Untuk menambah lagi, klik bintang pada saluran atau klik kanan salurannya.",
+    "full_screen": "Layar penuh",
+    "leave_full_screen": "Keluar dari layar penuh",
+    "menu_size": "Ukuran menu",
+    "menu_size_sub": "⌘ + dan ⌘ − mengubahnya di mana saja dalam aplikasi",
+    "volume": "Volume"
+  },
+  "it": {
+    "backup_failovers_hint_phone": "Clic destro per rimuovere · Trascina ≡ per riordinare",
+    "err_backend_offline_3": "Verifica che il computer sia connesso (Impostazioni di Sistema → Rete).",
+    "favorites_hint": "Per aggiungerne altri, fai clic sulla stella di un canale o clic destro su di esso.",
+    "full_screen": "Schermo intero",
+    "leave_full_screen": "Esci da schermo intero",
+    "menu_size": "Dimensione dei menu",
+    "menu_size_sub": "⌘ + e ⌘ − la cambiano ovunque nell'app",
+    "volume": "Volume"
+  },
+  "ja": {
+    "backup_failovers_hint_phone": "右クリックで削除 · ≡ をドラッグで並べ替え",
+    "err_backend_offline_3": "コンピュータがネットワークに接続されているか確認してください（システム設定 → ネットワーク）。",
+    "favorites_hint": "追加するには、チャンネルの星をクリックするか、チャンネルを右クリックしてください。",
+    "full_screen": "全画面",
+    "leave_full_screen": "全画面を終了",
+    "menu_size": "メニューの大きさ",
+    "menu_size_sub": "アプリのどこでも ⌘ + と ⌘ − で変えられます",
+    "volume": "音量"
+  },
+  "ko": {
+    "backup_failovers_hint_phone": "마우스 오른쪽 버튼으로 삭제 · ≡ 끌어서 순서 변경",
+    "err_backend_offline_3": "컴퓨터가 연결되어 있는지 확인하세요(시스템 설정 → 네트워크).",
+    "favorites_hint": "더 추가하려면 채널의 별을 클릭하거나 채널을 마우스 오른쪽 버튼으로 클릭하세요.",
+    "full_screen": "전체 화면",
+    "leave_full_screen": "전체 화면 종료",
+    "menu_size": "메뉴 크기",
+    "menu_size_sub": "앱 어디서나 ⌘ + 와 ⌘ − 로 바꿀 수 있어요",
+    "volume": "볼륨"
+  },
+  "nl": {
+    "backup_failovers_hint_phone": "Klik met rechts om te verwijderen · ≡ slepen om te ordenen",
+    "err_backend_offline_3": "Controleer of de computer verbonden is (Systeeminstellingen → Netwerk).",
+    "favorites_hint": "Klik op de ster van een zender of klik er met rechts op om er meer toe te voegen.",
+    "full_screen": "Volledig scherm",
+    "leave_full_screen": "Volledig scherm sluiten",
+    "menu_size": "Grootte van de menu's",
+    "menu_size_sub": "⌘ + en ⌘ − veranderen dit overal in de app",
+    "volume": "Volume"
+  },
+  "pl": {
+    "backup_failovers_hint_phone": "Kliknij prawym przyciskiem, aby usunąć · Przeciągnij ≡, aby zmienić kolejność",
+    "err_backend_offline_3": "Sprawdź, czy komputer jest połączony (Ustawienia systemowe → Sieć).",
+    "favorites_hint": "Aby dodać więcej, kliknij gwiazdkę przy kanale lub kliknij kanał prawym przyciskiem.",
+    "full_screen": "Pełny ekran",
+    "leave_full_screen": "Zamknij pełny ekran",
+    "menu_size": "Rozmiar menu",
+    "menu_size_sub": "⌘ + i ⌘ − zmieniają go w całej aplikacji",
+    "volume": "Głośność"
+  },
+  "pt-BR": {
+    "backup_failovers_hint_phone": "Botão direito para remover · Arraste ≡ para ordenar",
+    "err_backend_offline_3": "Verifique se o computador está conectado (Ajustes do Sistema → Rede).",
+    "favorites_hint": "Para adicionar mais, clique na estrela de um canal ou com o botão direito nele.",
+    "full_screen": "Tela cheia",
+    "leave_full_screen": "Sair da tela cheia",
+    "menu_size": "Tamanho dos menus",
+    "menu_size_sub": "⌘ + e ⌘ − mudam em qualquer lugar do app",
+    "volume": "Volume"
+  },
+  "pt-PT": {
+    "backup_failovers_hint_phone": "Botão direito para tirar · Arrasta ≡ para ordenar",
+    "err_backend_offline_3": "Confirma que o computador está ligado à rede (Definições do Sistema → Rede).",
+    "favorites_hint": "Para juntar mais, clica na estrela de um canal ou com o botão direito nele.",
+    "full_screen": "Ecrã inteiro",
+    "leave_full_screen": "Sair do ecrã inteiro",
+    "menu_size": "Tamanho dos menus",
+    "menu_size_sub": "⌘ + e ⌘ − mudam-no em qualquer sítio da app",
+    "volume": "Volume"
+  },
+  "ro": {
+    "backup_failovers_hint_phone": "Clic dreapta pentru a elimina · Trage ≡ pentru a reordona",
+    "err_backend_offline_3": "Verifică dacă computerul este conectat (Configurări sistem → Rețea).",
+    "favorites_hint": "Pentru a adăuga mai multe, apasă steaua unui canal sau dă clic dreapta pe el.",
+    "full_screen": "Ecran complet",
+    "leave_full_screen": "Ieși din ecran complet",
+    "menu_size": "Dimensiunea meniurilor",
+    "menu_size_sub": "⌘ + și ⌘ − o schimbă oriunde în aplicație",
+    "volume": "Volum"
+  },
+  "ru": {
+    "backup_failovers_hint_phone": "Щёлкните правой кнопкой, чтобы удалить · Перетащите ≡, чтобы упорядочить",
+    "err_backend_offline_3": "Проверьте, что компьютер подключён к сети (Системные настройки → Сеть).",
+    "favorites_hint": "Чтобы добавить ещё, нажмите на звёздочку канала или щёлкните канал правой кнопкой.",
+    "full_screen": "Во весь экран",
+    "leave_full_screen": "Выйти из полноэкранного режима",
+    "menu_size": "Размер меню",
+    "menu_size_sub": "⌘ + и ⌘ − меняют его в любом месте приложения",
+    "volume": "Громкость"
+  },
+  "sv": {
+    "backup_failovers_hint_phone": "Högerklicka för att ta bort · Dra ≡ för att ordna",
+    "err_backend_offline_3": "Kontrollera att datorn är ansluten (Systeminställningar → Nätverk).",
+    "favorites_hint": "Klicka på stjärnan på en kanal eller högerklicka på den för att lägga till fler.",
+    "full_screen": "Helskärm",
+    "leave_full_screen": "Avsluta helskärm",
+    "menu_size": "Menyernas storlek",
+    "menu_size_sub": "⌘ + och ⌘ − ändrar den var som helst i appen",
+    "volume": "Volym"
+  },
+  "tr": {
+    "backup_failovers_hint_phone": "Kaldırmak için sağ tıkla · Sıralamak için ≡ sürükle",
+    "err_backend_offline_3": "Bilgisayarın bağlı olduğunu kontrol edin (Sistem Ayarları → Ağ).",
+    "favorites_hint": "Daha fazla eklemek için bir kanalın yıldızına tıklayın ya da kanala sağ tıklayın.",
+    "full_screen": "Tam ekran",
+    "leave_full_screen": "Tam ekrandan çık",
+    "menu_size": "Menü boyutu",
+    "menu_size_sub": "Uygulamanın her yerinde ⌘ + ve ⌘ − ile değişir",
+    "volume": "Ses düzeyi"
+  },
+  "uk": {
+    "backup_failovers_hint_phone": "Клацніть правою кнопкою, щоб видалити · Тягніть ≡, щоб змінити порядок",
+    "err_backend_offline_3": "Перевірте, чи компʼютер підключено (Системні параметри → Мережа).",
+    "favorites_hint": "Щоб додати ще, клацніть зірочку біля каналу або клацніть канал правою кнопкою.",
+    "full_screen": "На весь екран",
+    "leave_full_screen": "Вийти з повноекранного режиму",
+    "menu_size": "Розмір меню",
+    "menu_size_sub": "⌘ + і ⌘ − змінюють його будь-де в застосунку",
+    "volume": "Гучність"
+  },
+  "zh-CN": {
+    "backup_failovers_hint_phone": "右键单击移除 · 拖动 ≡ 排序",
+    "err_backend_offline_3": "请检查电脑是否已联网（系统设置 → 网络）。",
+    "favorites_hint": "要添加更多，请点击频道的星标，或右键单击该频道。",
+    "full_screen": "全屏",
+    "leave_full_screen": "退出全屏",
+    "menu_size": "菜单大小",
+    "menu_size_sub": "在应用任何位置按 ⌘ + 和 ⌘ − 即可更改",
+    "volume": "音量"
+  }
+}
