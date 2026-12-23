@@ -1180,6 +1180,13 @@ final class AppModel {
         let channel: Channel
         let group: String?
         var removeLock = false
+        /// O canal era para um lugar extra (ver openExtra), e não para o principal.
+        var extra: Extra?
+
+        struct Extra: Equatable {
+            let playlistId: String
+            let slot: Int?
+        }
     }
 
     var channelPin: ChannelPinRequest?
@@ -1218,13 +1225,20 @@ final class AppModel {
 
     /// O PIN para o pedido em [channelPin]: certo, abre o canal (desbloqueado até a app fechar) ou tira-lhe o PIN.
     func unlockChannel(_ pin: String, for asked: ChannelPinRequest? = nil) -> Bool {
-        guard let request = asked ?? channelPin, let id = content?.playlist.id, prefs.pinHash != nil, checkPin(pin) else { return false }
+        guard let request = asked ?? channelPin, let id = request.extra?.playlistId ?? content?.playlist.id,
+              prefs.pinHash != nil, checkPin(pin) else { return false }
         channelPin = nil
         if request.removeLock {
             if isChannelLockedSetting(request.channel) { toggleChannelLock(request.channel) }
         } else {
             unlocked.insert(Library.channelUnlockKey(id, request.channel.key))
-            play(request.channel, from: request.group)
+            if let extra = request.extra {
+                if let c = content?.playlist.id == id ? content : secondViews[id]?.content {
+                    openExtra(c, request.channel, groupId: request.group ?? request.channel.categoryId, slot: extra.slot)
+                }
+            } else {
+                play(request.channel, from: request.group)
+            }
         }
         return true
     }
@@ -2350,6 +2364,11 @@ final class AppModel {
         guard connectionFree(c.playlist, limit: c.account?.maxConnections, except: replacing) else {
             return showToast(strings.r("second_one_connection"))
         }
+        // Um canal com PIN: primeiro o PIN, como no principal.
+        if secondLibrary(c).isChannelLocked(channel) {
+            channelPin = ChannelPinRequest(channel: channel, group: groupId, extra: .init(playlistId: c.playlist.id, slot: slot))
+            return
+        }
         let list = channelsForSecond(c, groupId)
         let zap = list.isEmpty ? [channel] : list
         if let slot, extras.indices.contains(slot) {
@@ -2391,8 +2410,8 @@ final class AppModel {
     func zapExtra(_ slot: Int, _ delta: Int) {
         guard extras.indices.contains(slot) else { return }
         var s = extras[slot]
-        let id = s.content.playlist.id
-        let list = s.zapList.filter { !prefs.isLocked(id, $0.categoryId) || unlocked.contains("\(id):\($0.categoryId)") }
+        let library = secondLibrary(s.content)
+        let list = s.zapList.filter { !library.isBlocked($0) }
         guard list.count > 1 else { return }
         let step = prefs.reverseZap ? -delta : delta
         let key = s.channel.key

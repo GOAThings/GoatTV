@@ -1454,8 +1454,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return content.channels.filter { prefs.isChannelMarkedLocked(content.playlist.id, it.key) }.distinctBy { it.key }
     }
 
-    /** Um canal com PIN à espera do PIN para abrir: o ecrã mostra o teclado do PIN e responde com [unlockChannel]. */
-    class ChannelPin(val channel: Channel, val groupId: String, val removeLock: Boolean = false)
+    /**
+     * Um canal com PIN à espera do PIN para abrir: o ecrã mostra o teclado do PIN e responde com [unlockChannel].
+     * [extra]: era para um canal extra (ver [openExtra]), e não para o principal.
+     */
+    class ChannelPin(val channel: Channel, val groupId: String, val removeLock: Boolean = false, val extra: Extra? = null) {
+        class Extra(val content: PlaylistContent, val slot: Int?)
+    }
 
     private val _channelPin = MutableStateFlow<ChannelPin?>(null)
     val channelPin: StateFlow<ChannelPin?> = _channelPin.asStateFlow()
@@ -1469,9 +1474,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (isChannelLockedSetting(request.channel)) toggleChannelLock(request.channel)
             return true
         }
-        if (!parental.unlockChannel(content.value?.playlist?.id, request.channel.key, pin)) return false
+        val extra = request.extra
+        if (!parental.unlockChannel((extra?.content ?: content.value)?.playlist?.id, request.channel.key, pin)) return false
         _channelPin.value = null
-        play(request.channel, request.groupId)
+        if (extra != null) openExtra(extra.content, request.channel, request.groupId, extra.slot) else play(request.channel, request.groupId)
         return true
     }
 
@@ -2531,6 +2537,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val replacing = playback.replacedExtraSlot(slot)
         if (!providerRoom(content.playlist, content.account?.maxConnections, exceptTile = replacing?.let { it + 1 })) {
             showToast(I18n.s.secondOneConnection)
+            return
+        }
+        // Um canal com PIN: primeiro o PIN, como no principal.
+        if (catalogFor(content).isChannelLocked(channel)) {
+            _channelPin.value = ChannelPin(channel, groupId, extra = ChannelPin.Extra(content, slot))
             return
         }
         playback.openExtra(content, channel, groupId, slot)
