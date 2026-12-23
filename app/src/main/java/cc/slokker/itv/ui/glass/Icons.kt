@@ -287,7 +287,7 @@ object ItvIcons {
         )
     }
 
-    private fun icon(name: String, path: String) = ImageVector.Builder(
+    internal fun icon(name: String, path: String) = ImageVector.Builder(
         name = name,
         defaultWidth = 24.dp,
         defaultHeight = 24.dp,

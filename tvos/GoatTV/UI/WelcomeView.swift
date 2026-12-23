@@ -7,11 +7,12 @@ struct WelcomeView: View {
 
     var body: some View {
         let s = model.strings
-        VStack(alignment: .leading, spacing: 30) {
-            BrandMark(scale: 0.5)
-            Text(s.t("Welcome to GoatTV", "Bem-vindo à GoatTV")).font(.goat(size: 52, weight: .bold))
+        VStack(spacing: 30) {
+            // O logótipo já diz o nome da app: por baixo dele, só a pergunta.
+            BrandMark(scale: 0.6).padding(.bottom, 16)
             Text(s.t("How do you want to add your channels?", "Como queres juntar os teus canais?"))
-                .font(.goat(size: 30)).foregroundStyle(Theme.textDim)
+                .font(.goat(size: 44, weight: .bold)).multilineTextAlignment(.center)
+                .padding(.bottom, 14)
             HStack(alignment: .top, spacing: 34) {
                 card(
                     id: "account",
@@ -30,7 +31,7 @@ struct WelcomeView: View {
             }
         }
         .padding(70)
-        .frame(maxWidth: 1600, alignment: .leading)
+        .frame(maxWidth: 1600)
         .glass(radius: 40)
         .padding(80)
         .task {

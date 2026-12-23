@@ -636,7 +636,6 @@
     <string name="optional">선택 사항</string>
     <string name="playlist_url">재생목록 URL</string>
     <string name="playlist_only_here">이 TV에만 저장돼요</string>
-    <string name="welcome_title">GoatTV에 오신 것을 환영해요</string>
     <string name="welcome_sub">채널을 어떻게 추가할까요?</string>
     <string name="welcome_account">GOAT 계정</string>
     <string name="welcome_account_sub">재생목록, 즐겨찾기, 설정이 계정에 저장되고 모든 기기에서 똑같아요. 재생목록은 thegoat.systems에서 추가해요.</string>
@@ -714,6 +713,8 @@
     <string name="report_failed">보낼 수 없음: %1$s</string>
     <string name="welcome_local_phone">이 휴대폰의 재생목록</string>
     <string name="welcome_local_phone_sub">계정 없이: 여기서 Xtream 또는 M3U 재생목록을 추가해요. 모든 것이 이 휴대폰에만 남아요.</string>
+    <string name="welcome_local_tablet">이 태블릿의 재생목록</string>
+    <string name="welcome_local_tablet_sub">계정 없이: 여기서 Xtream 또는 M3U 재생목록을 추가해요. 모든 것이 이 태블릿에만 남아요.</string>
     <string name="connect_account_title">GOAT 계정 연결</string>
     <string name="connect_account_body">재생목록, 즐겨찾기, 설정을 모든 기기에서 똑같이.</string>
     <string name="copy_code">코드 복사</string>

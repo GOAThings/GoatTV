@@ -1,24 +1,30 @@
 package cc.slokker.itv.ui.mobile
 
+import androidx.activity.compose.BackHandler
 import cc.slokker.itv.ui.i18n.capitals
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,7 +32,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -43,6 +57,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.tablet.tabletColumn
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 import androidx.compose.animation.core.LinearEasing
@@ -96,16 +111,30 @@ internal fun Field(hint: String, value: String, modifier: Modifier = Modifier, s
     }
 }
 
+/** O teclado abre logo com a janela, assim que ela estiver mesmo à frente (antes disso o sistema não o mostra). */
+@Composable
+internal fun Modifier.focusOnOpen(): Modifier {
+    val focus = remember { FocusRequester() }
+    val ready = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(ready) { if (ready) runCatching { focus.requestFocus() } }
+    return focusRequester(focus)
+}
+
 /** Quatro dígitos com o teclado do telefone. [check] devolve true quando o PIN serve; [rejected] diz porque não serviu. */
 @Composable
 internal fun PinDialog(title: String, onClose: (() -> Unit)?, rejected: () -> String = { "" }, check: (String) -> Boolean) {
     val s = LocalStrings.current
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf<String?>(null) }
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
-        Column(Modifier.padding(24.dp).clip(PhoneShapes.Card).background(PhoneColors.Sheet).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Fica com os toques: sem isto passavam para o que está por trás (o vídeo, uma lista). E sobe com o teclado.
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)).pointerInput(Unit) { detectTapGestures { } }.imePadding(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(Modifier.tabletColumn(420.dp).padding(24.dp).clip(PhoneShapes.Card).background(PhoneColors.Sheet).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, color = ItvColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Field(s.pinHint, pin, secret = true, keyboard = KeyboardType.NumberPassword) { v ->
+            // (A dica da TV fala das teclas do comando.)
+            Field("PIN", pin, Modifier.focusOnOpen(), secret = true, keyboard = KeyboardType.NumberPassword) { v ->
                 pin = v.filter(Char::isDigit).take(4)
                 wrong = null
                 if (pin.length == 4 && !check(pin)) {
@@ -126,15 +155,45 @@ internal fun Section(title: String?, rows: @Composable () -> Unit) {
         if (title != null) {
             Text(title.capitals(), color = ItvColors.TextFaint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp, modifier = Modifier.padding(start = 20.dp, bottom = 8.dp))
         }
-        // Num cartão, como nas Definições da TV. A linha por baixo da última fila fica de fora.
-        Column(
-            Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(PhoneShapes.Section).background(PhoneColors.Section).layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints)
-                layout(placeable.width, placeable.height - 0.5.dp.roundToPx()) { placeable.place(0, 0) }
-            },
-        ) { rows() }
+        // Num cartão, como nas Definições da TV.
+        Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(PhoneShapes.Section).background(PhoneColors.Section).withoutLastLine()) { rows() }
     }
 }
+
+/** Cada linha acaba num traço; o da última fica de fora do cartão, da folha ou da janela. */
+internal fun Modifier.withoutLastLine() = clipToBounds().layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, placeable.height - 0.5.dp.roundToPx()) { placeable.place(0, 0) }
+}
+
+/** Uma folha em baixo, por cima de tudo, com o título e as linhas; tocar fora dela fecha-a. */
+@Composable
+internal fun PhoneSheet(title: String, onClose: () -> Unit, modifier: Modifier = Modifier, rows: @Composable ColumnScope.() -> Unit) {
+    BackHandler(onBack = onClose)
+    Box(modifier.fillMaxSize().background(PhoneColors.Scrim).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
+        Column(
+            Modifier.align(Alignment.BottomCenter).tabletColumn().fillMaxWidth()
+                .clip(PhoneShapes.Sheet).background(PhoneColors.Sheet)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 12.dp),
+        ) {
+            Text(
+                title, color = ItvColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            Column(Modifier.withoutLastLine()) { rows() }
+        }
+    }
+}
+
+/** O título grande no topo de uma página que se abre pelo menu. */
+@Composable
+internal fun PageTitle(title: String, modifier: Modifier = Modifier) = Text(
+    title, color = ItvColors.Text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+    modifier = modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp),
+)
 
 /** O topo de uma página: voltar atrás e o título. */
 @Composable

@@ -182,7 +182,7 @@ internal fun TvGuide(
     stage: StageColors? = null,
     /** Quanto a imagem já encolheu para a janela (0–1): o resto do guia aparece com ela. */
     stageProgress: () -> Float = { 1f },
-    /** false enquanto desaparece (a fechar): já não recebe o foco. */
+    /** false enquanto desaparece (a fechar) ou com o PIN por cima: não recebe o foco; de volta a true, pede-o. */
     active: Boolean = true,
     modifier: Modifier = Modifier,
 ) {

@@ -158,6 +158,45 @@ struct ProgressBarLine: View {
     }
 }
 
+extension View {
+    /// Os ecrãs de escolher e de escrever não se esticam no iPad: ficam numa coluna ao centro. No iPhone não muda nada.
+    func padColumn(_ width: CGFloat = 560) -> some View {
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        return frame(maxWidth: pad ? width : nil).frame(maxWidth: pad ? .infinity : nil)
+    }
+}
+
+// MARK: Trocar de lista
+
+/// As listas num menu, sem ir às Definições: tocar numa passa a usá-la (a que está em uso tem o visto) e, em baixo,
+/// juntar outra.
+struct PlaylistMenu<Name: View>: View {
+    @Environment(AppModel.self) private var model
+    let onAdd: () -> Void
+    @ViewBuilder let label: () -> Name
+
+    var body: some View {
+        let current = model.content?.playlist
+        Menu {
+            // Modo TV Pro: a que está em uso é a lista única, feita com todas (escolher outra sai dele).
+            if let current, ProLineup.isPro(current.id) {
+                Button {} label: { Label(current.name, systemImage: "checkmark") }
+            }
+            ForEach(model.playlists, id: \.id) { p in
+                Button {
+                    if p.id != current?.id { model.switchPlaylist(p, leavePro: true) }
+                } label: {
+                    if p.id == current?.id { Label(p.name, systemImage: "checkmark") } else { Text(p.name) }
+                }
+            }
+            Divider()
+            Button(action: onAdd) { Label(model.strings.addPlaylist, systemImage: "plus") }
+        } label: { label() }
+            .buttonStyle(.plain)
+            .accessibilityLabel(model.strings.r("playlists"))
+    }
+}
+
 // MARK: Mini-leitor
 
 /// O canal a dar fora do ecrã do canal: uma barra por cima dos separadores com o vídeo pequeno, o programa, pausa e
@@ -168,10 +207,15 @@ struct MiniPlayer: View {
     let onClose: () -> Void
 
     var body: some View {
+        // O programa, os minutos que faltam e a barra andam com as horas.
+        TimelineView(.periodic(from: .now, by: 30)) { _ in bar }
+    }
+
+    private var bar: some View {
         let s = model.strings
         let now = nowMillis()
         let current = model.current.flatMap { model.nowNext(for: $0).now }
-        HStack(spacing: 12) {
+        return HStack(spacing: 12) {
             VideoSurface(view: model.player.view)
                 .allowsHitTesting(false)
                 .frame(width: 84, height: 47)
@@ -539,7 +583,7 @@ struct FlowChips<Content: View>: View {
     }
 }
 
-private struct FlowLayout: Layout {
+struct FlowLayout: Layout {
     var spacing: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -623,7 +667,9 @@ struct PhoneFavorites: View {
                     }
                     .padding(.top, 12)
                 } else {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                    // No iPad cabem mais do que dois por linha.
+                    LazyVGrid(columns: UIDevice.current.userInterfaceIdiom == .pad ? [GridItem(.adaptive(minimum: 190), spacing: 12)]
+                                  : [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
                         ForEach(channels) { ch in card(ch) }
                     }
                     .padding(.horizontal, 18).padding(.top, 14)
@@ -674,4 +720,9 @@ struct PhoneFavorites: View {
         .simultaneousGesture(LongPressGesture().onEnded { _ in epgFor = channel })
         .task(id: channel.key) { model.requestShortEpg(channel) }
     }
+}
+
+extension Strings {
+    /// "Juntar lista" sem o "+" com que o texto do Android começa (aqui há um ícone ao lado).
+    var addPlaylist: String { r("add_playlist").trimmingCharacters(in: CharacterSet(charactersIn: "+ ")) }
 }

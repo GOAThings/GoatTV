@@ -639,7 +639,6 @@
     <string name="optional">वैकल्पिक</string>
     <string name="playlist_url">प्लेलिस्ट URL</string>
     <string name="playlist_only_here">सिर्फ़ इस TV पर सेव होती है</string>
-    <string name="welcome_title">GoatTV में आपका स्वागत है</string>
     <string name="welcome_sub">आप अपने चैनल कैसे जोड़ना चाहते हैं?</string>
     <string name="welcome_account">GOAT खाता</string>
     <string name="welcome_account_sub">आपकी प्लेलिस्ट, पसंदीदा और सेटिंग आपके खाते में रहती हैं और हर डिवाइस पर एक जैसी होती हैं। प्लेलिस्ट thegoat.systems पर जोड़ी जाती हैं।</string>
@@ -717,6 +716,8 @@
     <string name="report_failed">भेजा नहीं जा सका: %1$s</string>
     <string name="welcome_local_phone">इस फ़ोन पर प्लेलिस्ट</string>
     <string name="welcome_local_phone_sub">बिना खाते के: यहीं Xtream या M3U प्लेलिस्ट जोड़ें। सब कुछ सिर्फ़ इसी फ़ोन पर रहता है।</string>
+    <string name="welcome_local_tablet">इस टैबलेट पर प्लेलिस्ट</string>
+    <string name="welcome_local_tablet_sub">बिना खाते के: यहीं Xtream या M3U प्लेलिस्ट जोड़ें। सब कुछ सिर्फ़ इसी टैबलेट पर रहता है।</string>
     <string name="connect_account_title">अपना GOAT खाता जोड़ें</string>
     <string name="connect_account_body">आपकी प्लेलिस्ट, पसंदीदा और सेटिंग, हर डिवाइस पर।</string>
     <string name="copy_code">कोड कॉपी करें</string>

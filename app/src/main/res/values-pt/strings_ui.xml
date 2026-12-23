@@ -641,7 +641,6 @@
     <string name="optional">Opcional</string>
     <string name="playlist_url">URL da lista</string>
     <string name="playlist_only_here">Fica guardada só nesta TV</string>
-    <string name="welcome_title">Boas-vindas à GoatTV</string>
     <string name="welcome_sub">Como queres adicionar os teus canais?</string>
     <string name="welcome_account">Conta GOAT</string>
     <string name="welcome_account_sub">As listas, os favoritos e as definições ficam na tua conta e são iguais em todos os dispositivos. As listas adicionam-se em thegoat.systems.</string>
@@ -719,6 +718,8 @@
     <string name="report_failed">Não deu para enviar: %1$s</string>
     <string name="welcome_local_phone">Listas neste telemóvel</string>
     <string name="welcome_local_phone_sub">Sem conta: adiciona listas Xtream ou M3U aqui. Tudo fica só neste telemóvel.</string>
+    <string name="welcome_local_tablet">Listas neste tablet</string>
+    <string name="welcome_local_tablet_sub">Sem conta: adiciona listas Xtream ou M3U aqui. Tudo fica só neste tablet.</string>
     <string name="connect_account_title">Liga a tua conta GOAT</string>
     <string name="connect_account_body">As tuas listas, favoritos e definições, em todos os dispositivos.</string>
     <string name="copy_code">Copiar código</string>

@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.LocalContentColor
@@ -50,13 +51,13 @@ fun WelcomeScreen(onAccount: () -> Unit, onLocal: () -> Unit) {
                 .width(900.dp)
                 .glass(ItvShapes.Panel)
                 .padding(40.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Logo(size = 28)
-            Spacer(Modifier.height(12.dp))
-            Text(s.welcomeTitle, style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(4.dp))
-            Text(s.welcomeSub, color = ItvColors.TextDim, style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(24.dp))
+            // O logótipo já diz o nome da app: por baixo dele, só a pergunta.
+            Logo(size = 32)
+            Spacer(Modifier.height(18.dp))
+            Text(s.welcomeSub, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(28.dp))
             // Os dois cartões com a mesma altura (a do texto mais longo).
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Choice(

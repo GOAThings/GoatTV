@@ -62,6 +62,7 @@ import cc.slokker.itv.data.api.DeviceStartRequest
 import cc.slokker.itv.ui.common.Logo
 import cc.slokker.itv.ui.glass.AuroraBackground
 import cc.slokker.itv.ui.glass.glass
+import cc.slokker.itv.ui.tablet.tabletColumn
 import cc.slokker.itv.ui.theme.ItvColors
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -119,7 +120,7 @@ fun ActivationScreen(
         val clipboard = LocalClipboardManager.current
         var copied by remember(state.code) { mutableStateOf(false) }
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp),
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().tabletColumn(480.dp).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.weight(1f))

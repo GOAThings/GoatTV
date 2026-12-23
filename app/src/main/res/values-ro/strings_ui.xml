@@ -641,7 +641,6 @@
     <string name="optional">Opțional</string>
     <string name="playlist_url">URL-ul playlistului</string>
     <string name="playlist_only_here">Salvat doar pe acest televizor</string>
-    <string name="welcome_title">Bine ai venit la GoatTV</string>
     <string name="welcome_sub">Cum vrei să îți adaugi canalele?</string>
     <string name="welcome_account">Cont GOAT</string>
     <string name="welcome_account_sub">Playlisturile, favoritele și setările rămân în contul tău și sunt aceleași pe fiecare dispozitiv. Adaugi playlisturi pe thegoat.systems.</string>
@@ -719,6 +718,8 @@
     <string name="report_failed">Nu s-a putut trimite: %1$s</string>
     <string name="welcome_local_phone">Playlisturi pe acest telefon</string>
     <string name="welcome_local_phone_sub">Fără cont: adaugă aici playlisturi Xtream sau M3U. Totul rămâne doar pe acest telefon.</string>
+    <string name="welcome_local_tablet">Playlisturi pe această tabletă</string>
+    <string name="welcome_local_tablet_sub">Fără cont: adaugă aici playlisturi Xtream sau M3U. Totul rămâne doar pe această tabletă.</string>
     <string name="connect_account_title">Conectează-ți contul GOAT</string>
     <string name="connect_account_body">Playlisturile, favoritele și setările tale, pe fiecare dispozitiv.</string>
     <string name="copy_code">Copiază codul</string>

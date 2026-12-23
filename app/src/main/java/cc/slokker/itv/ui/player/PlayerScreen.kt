@@ -853,7 +853,8 @@ fun PlayerScreen(vm: AppViewModel) {
 
     // Com a barra completa à vista, o foco vai para os botões dela.
     val hudOpen = infoVisible && infoFull && !covered() && catchup == null
-    LaunchedEffect(hudOpen) { if (hudOpen) focusWithRetry(hudFocus) }
+    // Fechar o último canal extra tira da barra o botão que tinha o foco: pede-o outra vez.
+    LaunchedEffect(hudOpen, extras.isEmpty()) { if (hudOpen) focusWithRetry(hudFocus) }
 
     // Teclas numéricas: o número fica à espera de mais algarismos e muda de canal ao fim de um bocado (logo, se
     // nenhum canal tem um número mais comprido que comece assim).
@@ -1351,7 +1352,8 @@ fun PlayerScreen(vm: AppViewModel) {
                     onRecord = { ch, entry -> vm.cycleRecording(ch, entry, timeshift.feed) },
                     stage = guideStage,
                     stageProgress = { stageFit.value },
-                    active = showGuide,
+                    // Gravar um canal com PIN pede-o por cima do guia: ao fechar, o foco volta para ele.
+                    active = showGuide && channelPin == null,
                 )
             }
 

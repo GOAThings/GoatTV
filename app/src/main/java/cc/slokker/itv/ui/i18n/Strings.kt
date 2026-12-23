@@ -43,6 +43,8 @@ class Strings(context: Context) {
     val settings get() = s(R.string.settings)
     val welcomeLocalPhone get() = s(R.string.welcome_local_phone)
     val welcomeLocalPhoneSub get() = s(R.string.welcome_local_phone_sub)
+    val welcomeLocalTablet get() = s(R.string.welcome_local_tablet)
+    val welcomeLocalTabletSub get() = s(R.string.welcome_local_tablet_sub)
     val save get() = s(R.string.save)
     val automaticWord get() = s(R.string.automatic_word)
     val videoFormatWord get() = s(R.string.video_format_word)
@@ -1056,7 +1058,6 @@ class Strings(context: Context) {
     val m3uSub get() = s(R.string.m3u_sub)
 
     // ---- Boas-vindas e sem conta ----
-    val welcomeTitle get() = s(R.string.welcome_title)
     val welcomeSub get() = s(R.string.welcome_sub)
     val welcomeAccount get() = s(R.string.welcome_account)
     val welcomeAccountSub get() = s(R.string.welcome_account_sub)

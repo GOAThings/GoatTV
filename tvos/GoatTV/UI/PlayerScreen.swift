@@ -279,6 +279,8 @@ struct PlayerScreen: View {
                 )
                 // Enquanto se monta fica quase invisível (a 0 não recebia o foco).
                 .opacity(guideShown ? 1 : 0.02)
+                // Gravar um canal com PIN pede-o por cima do guia: o foco passa para o teclado do PIN.
+                .disabled(panel == .channelPin)
                 .zIndex(1)
                 .transition(.opacity)
             }
@@ -368,6 +370,11 @@ struct PlayerScreen: View {
                     .transition(.opacity)
             }
 
+            // O PIN pedido no guia: o guia escurece, senão as letras dele liam-se através do painel.
+            if tvGuide, panel == .channelPin {
+                Color.black.opacity(0.8).ignoresSafeArea().allowsHitTesting(false).zIndex(1.5).transition(.opacity)
+            }
+
             if panel == .channels || panel == .groups || isPin {
                 HStack(alignment: .top, spacing: 20) {
                     sidePanel
@@ -388,6 +395,8 @@ struct PlayerScreen: View {
                 .padding(.leading, 40)
                 .padding(.vertical, 40)
                 .ignoresSafeArea()
+                // O PIN pedido no guia fica por cima dele.
+                .zIndex(tvGuide ? 2 : 0)
                 .transition(.move(edge: .leading).combined(with: .opacity))
             }
 

@@ -638,7 +638,6 @@
     <string name="optional">Optioneel</string>
     <string name="playlist_url">URL van de afspeellijst</string>
     <string name="playlist_only_here">Alleen op deze tv opgeslagen</string>
-    <string name="welcome_title">Welkom bij GoatTV</string>
     <string name="welcome_sub">Hoe wil je je zenders toevoegen?</string>
     <string name="welcome_account">GOAT-account</string>
     <string name="welcome_account_sub">Je afspeellijsten, favorieten en instellingen staan in je account en zijn op elk apparaat hetzelfde. Afspeellijsten voeg je toe op thegoat.systems.</string>
@@ -716,6 +715,8 @@
     <string name="report_failed">Kan niet versturen: %1$s</string>
     <string name="welcome_local_phone">Afspeellijsten op deze telefoon</string>
     <string name="welcome_local_phone_sub">Zonder account: voeg hier Xtream- of M3U-afspeellijsten toe. Alles blijft alleen op deze telefoon.</string>
+    <string name="welcome_local_tablet">Afspeellijsten op deze tablet</string>
+    <string name="welcome_local_tablet_sub">Zonder account: voeg hier Xtream- of M3U-afspeellijsten toe. Alles blijft alleen op deze tablet.</string>
     <string name="connect_account_title">Koppel je GOAT-account</string>
     <string name="connect_account_body">Je afspeellijsten, favorieten en instellingen, op elk apparaat.</string>
     <string name="copy_code">Code kopiëren</string>

@@ -96,24 +96,21 @@ import cc.slokker.itv.ui.player.rememberTeletextAvailable
 import cc.slokker.itv.ui.player.VideoView
 import cc.slokker.itv.ui.player.PictureSaver
 import cc.slokker.itv.ui.player.RadioView
-import androidx.media3.common.Player
 import cc.slokker.itv.ui.player.PlaybackSpeed
-import cc.slokker.itv.ui.player.Timeshift
 import cc.slokker.itv.ui.player.behindLabel
 import cc.slokker.itv.ui.player.rememberStreamState
 import cc.slokker.itv.ui.player.trackOptions
 import cc.slokker.itv.ui.player.goatcore.HlsQualityControl
+import cc.slokker.itv.ui.tablet.tabletColumn
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import cc.slokker.itv.data.Catchup
 import cc.slokker.itv.ui.theme.tabular
 import androidx.tv.material3.LocalTextStyle
+import cc.slokker.itv.ui.player.engine.ChannelPlayback
 import cc.slokker.itv.ui.player.engine.titleCard
 import cc.slokker.itv.ui.player.engine.status
-import cc.slokker.itv.ui.common.formatDuration
 import cc.slokker.itv.data.at
 import cc.slokker.itv.data.after
 import cc.slokker.itv.data.minutesLeft
@@ -133,6 +130,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 internal fun VideoArea(
     vm: AppViewModel, channel: Channel, playback: MobilePlayback, fullscreen: Boolean, pip: Boolean, onPip: (() -> Unit)?,
     onGuide: () -> Unit, onChannels: () -> Unit, onOption: (PlayerOption) -> Unit, onFullscreen: () -> Unit,
+    /** Os canais extra ficam abertos ao sair daqui: num tablet, a janela passou a ter espaço para o outro desenho. */
+    keepExtras: () -> Boolean = { false },
 ) {
     val s = LocalStrings.current
     val view = LocalView.current
@@ -141,75 +140,12 @@ internal fun VideoArea(
     val catchup by vm.catchup.collectAsStateWithLifecycle()
     val activeRecordings by vm.activeRecordings.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    var seekDelta by remember { mutableStateOf(0L) }
-    var seekBase by remember { mutableStateOf(0L) }
-    var seekJob by remember { mutableStateOf<Job?>(null) }
-    var scrub by remember { mutableStateOf<Float?>(null) }
+    // O relógio do que está por cima do vídeo (a hora, a barra): só anda com os botões à vista.
     var tick by remember { mutableStateOf(0) }
-    val epg = rememberEpg(channel, vm::cachedEpg, vm::epgFor)
-    val liveEntry = { now: Long -> vm.programmes(channel, epg).at(now) }
+    val seek = rememberPlayerSeek(vm, channel, playback)
     val ts = playback.timeshift
-    // Em direto, as posições contam-se desde o início do programa a dar (ou desde agora, sem guia).
-    fun liveBase(now: Long) = liveEntry(now)?.startMs ?: now
-    /** Em direto: quanto [target] fica atrás do direto, se for a pausa do direto (no disco) a lá chegar; senão null (catch-up). */
-    fun tsBehind(target: Long): Long? {
-        if (vm.catchup.value != null || !ts.available) return null
-        val now = System.currentTimeMillis()
-        val behind = now - liveBase(now) - target
-        val entry = liveEntry(now)
-        // Mais atrás do que o disco guarda: o catch-up do programa, se houver.
-        return if (behind <= ts.windowMs || entry == null || !vm.canCatchup(channel, entry)) behind.coerceIn(0L, ts.windowMs) else null
-    }
-    // Salta dentro do stream quando o player deixa; senão reabre-se nessa posição.
-    fun seeksInStream(cu: Catchup, target: Long) =
-        target >= cu.positionAt(playback.archiveStart, 0) && playback.player.isCurrentMediaItemSeekable
-    // Onde um salto vai mesmo parar: os últimos minutos ainda não estão no arquivo do servidor, e o servidor só abre
-    // em minutos certos (a avançar vai para o seguinte, senão ficava no mesmo sítio; a recuar, para o início desse minuto).
-    fun landing(target: Long, position: Long): Long {
-        val cu = vm.catchup.value
-        if (cu == null) {
-            val wanted = target.coerceAtMost(position - Catchup.MIN_AGE_MS - SEEK_MS).coerceAtLeast(0)
-            val start = liveEntry(System.currentTimeMillis())?.startMs ?: return wanted
-            return (wanted - (start + wanted) % 60_000).coerceAtLeast(0)
-        }
-        val wanted = target.coerceAtLeast(0)
-        if (seeksInStream(cu, wanted)) return wanted
-        val extra = (cu.startMs + wanted) % 60_000
-        return (if (wanted > position) wanted + (60_000 - extra) % 60_000 else wanted - extra).coerceAtLeast(0)
-    }
-    fun goTo(target: Long, position: Long) {
-        val cu = vm.catchup.value
-        tsBehind(target)?.let {
-            ts.seekBehind(playback.player, it)
-            return
-        }
-        if (cu == null) {
-            val entry = liveEntry(System.currentTimeMillis())
-            if (entry != null && target < position - 5_000) vm.playCatchup(channel, entry, landing(target, position))
-            return
-        }
-        if (seeksInStream(cu, target)) {
-            playback.player.seekTo(target - cu.positionAt(playback.archiveStart, 0))
-        } else {
-            vm.seekCatchup(landing(target, position))
-        }
-    }
-    // Vários toques seguidos somam-se, e só depois se pede a posição nova: cada pedido reabre o stream.
-    fun seek(delta: Long, position: Long) {
-        if (seekDelta == 0L) seekBase = position
-        seekDelta += delta
-        touched++
-        seekJob?.cancel()
-        seekJob = scope.launch {
-            delay(SEEK_DEBOUNCE_MS)
-            val target = seekBase + seekDelta
-            seekDelta = 0
-            goTo(target, seekBase)
-        }
-    }
-    LaunchedEffect(controls, touched, channel.key, scrub) {
-        if (controls && scrub == null) {
+    LaunchedEffect(controls, touched, channel.key, seek.scrub) {
+        if (controls && seek.scrub == null) {
             delay(CONTROLS_MS)
             controls = false
         }
@@ -238,7 +174,7 @@ internal fun VideoArea(
     }
     // Numa janela pequena (PiP do sistema) só cabe um: o segundo fecha (e liberta a ligação dele), como ao sair da app.
     LaunchedEffect(pip) { if (pip) vm.closeExtras() }
-    LifecycleStartEffect(Unit) { onStopOrDispose { vm.closeExtras() } }
+    LifecycleStartEffect(Unit) { onStopOrDispose { if (!keepExtras()) vm.closeExtras() } }
     LaunchedEffect(controls) {
         while (controls) {
             delay(1_000)
@@ -342,16 +278,7 @@ internal fun VideoArea(
             }
         }
         // A gravar: um ponto vermelho com "REC" no canto (também por cima dos botões).
-        if (activeRecordings.isNotEmpty() && !pip) {
-            Row(
-                Modifier.align(Alignment.TopStart).padding(10.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 10.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(PhoneColors.LiveRed))
-                Spacer(Modifier.width(6.dp))
-                Text(s.recBadge, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-        }
+        if (activeRecordings.isNotEmpty() && !pip) RecBadge(Modifier.align(Alignment.TopStart).padding(10.dp))
         // A abrir um failover (o canal não abriu): o mesmo, a dizer qual.
         val failover = playback.core.onBackup?.takeIf { !playback.ready && !playback.core.wasPlaying && playback.reconnects == 0 }
         if (failover != null && !pip) {
@@ -423,56 +350,14 @@ internal fun VideoArea(
                     SecondButtons(second != null, onAdd = { picking = true }, onClose = { vm.closeExtras() })
                 }
             }
-            Box(Modifier.align(if (fullscreen) Alignment.Center else BiasAlignment(0f, -0.3f))) {
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // Em direto, recua-se para o catch-up do programa a dar; à frente do direto não há nada.
-                    val cu = catchup
-                    val live = if (cu == null) liveEntry(System.currentTimeMillis()) else null
-                    val canSeek = cu != null || (cu == null && ts.available) || (live != null && vm.canCatchup(channel, live))
-                    fun position(): Long {
-                        if (cu != null) return cu.positionAt(playback.archiveStart, playback.player.currentPosition)
-                        val now = System.currentTimeMillis()
-                        return now - (if (ts.available) ts.behindMs else 0L) - liveBase(now)
-                    }
-                    if (canSeek) SeekButton(forward = false) { seek(-SEEK_MS, position()) }
-                    // A abrir, a pausa não faz nada: fica o indicador no lugar dela, sem mexer nos outros botões.
-                    if (playback.failure == null && (!playback.ready || playback.freeze != null)) {
-                        Box(Modifier.size(60.dp), contentAlignment = Alignment.Center) {
-                            Spinner()
-                        }
-                    } else {
-                        ControlButton(if (playback.playing) ItvIcons.Pause else ItvIcons.Play, Modifier.size(60.dp).clip(CircleShape).background(PhoneColors.HudButton)) {
-                            when {
-                                // Não arrancou: tenta outra vez desde o primeiro formato (o OK da TV).
-                                playback.failure != null -> playback.core.retry()
-                                playback.playing -> playback.player.pause()
-                                // Parado pela sessão de media (sem pausa do direto): volta a abrir no direto.
-                                playback.player.playbackState == Player.STATE_IDLE -> playback.core.onStart()
-                                // Pausa do direto: continua de onde parou (o disco continuou a gravar).
-                                cu == null -> ts.resume(playback.player)
-                                else -> playback.player.play()
-                            }
-                            touched++
-                        }
-                    }
-                    if (canSeek) SeekButton(forward = true, enabled = cu != null || ts.shifted) { seek(SEEK_MS, position()) }
-                }
-                // Por cima dos botões, sem os mexer.
-                if (seekDelta != 0L) {
-                    val target = seekBase + seekDelta
-                    val goesLive = catchup?.let { target >= (System.currentTimeMillis() - it.startMs - Catchup.MIN_AGE_MS).coerceAtMost(it.durationMs) } == true
-                    val behind = tsBehind(target)
-                    Text(
-                        when {
-                            behind != null -> if (behind <= Timeshift.LIVE_SNAP_MS) s.playerGoLive else behindLabel(behind)
-                            goesLive -> s.playerGoLive
-                            else -> "→ ${formatDuration(landing(target, seekBase))}"
-                        },
-                        color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                        modifier = Modifier.align(Alignment.TopCenter).offset(y = (-30).dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 12.dp, vertical = 5.dp),
-                    )
-                }
-            }
+            tick
+            val now = System.currentTimeMillis()
+            val cu = catchup
+            val entry = if (cu == null) seek.liveEntry(now) else null
+            PlayerTransport(
+                vm, seek, playback, channel, cu, entry, onTouch = { touched++ },
+                modifier = Modifier.align(if (fullscreen) Alignment.Center else BiasAlignment(0f, -0.3f)),
+            )
             // Em baixo, como o HUD da TV: logótipo, canal, programa, horas, o seguinte e a barra larga.
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -480,12 +365,8 @@ internal fun VideoArea(
                     .then(if (fullscreen) Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)) else Modifier)
                     .padding(start = if (fullscreen) 24.dp else 12.dp, end = if (fullscreen) 24.dp else 8.dp, top = if (fullscreen) 60.dp else 34.dp, bottom = if (fullscreen) 14.dp else 2.dp),
             ) {
-                tick
-                val now = System.currentTimeMillis()
-                val cu = catchup
-                val entry = if (cu == null) liveEntry(now) else null
                 val programme = cu?.let { EpgEntry(it.title, it.startMs, it.endMs) } ?: entry
-                val next = if (cu == null) vm.programmes(channel, epg).after(entry, now) else null
+                val next = if (cu == null) vm.programmes(channel, seek.epg).after(entry, now) else null
                 Row(verticalAlignment = Alignment.Bottom) {
                     if (prefs.showLogos) {
                         HudLogo(channel, Modifier.size(if (fullscreen) 92.dp else 56.dp, if (fullscreen) 52.dp else 32.dp))
@@ -516,38 +397,7 @@ internal fun VideoArea(
                     }
                     if (!fullscreen) ControlButton(ItvIcons.Fullscreen, Modifier.size(38.dp).clip(CircleShape).background(PhoneColors.HudButton), onClick = onFullscreen)
                 }
-                // Onde vai e quanto dura: o catch-up, ou o programa a dar. Em direto, só se pode arrastar se houver catch-up.
-                val duration = cu?.durationMs ?: entry?.let { it.endMs - it.startMs }
-                if (duration != null && duration > 0) {
-                    val position = when {
-                        cu != null && playback.ready -> cu.positionAt(playback.archiveStart, playback.player.currentPosition)
-                        cu != null -> cu.positionMs
-                        // Na pausa do direto, o ponto fica onde está o que se vê.
-                        else -> now - entry!!.startMs - (if (ts.available) ts.behindMs else 0L)
-                    }
-                    val fraction = scrub ?: (position.toFloat() / duration).coerceIn(0f, 1f)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // No catch-up conta onde vai; em direto, as horas já estão por cima.
-                        if (cu != null) Text(formatDuration((fraction * duration).toLong()), color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(end = 8.dp), style = LocalTextStyle.current.tabular)
-                        if (cu == null && ts.shifted && scrub == null) {
-                            Text(behindLabel(ts.behindMs), color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(end = 8.dp), style = LocalTextStyle.current.tabular)
-                        }
-                        PlayerBar(
-                            fraction, seekable = cu != null || ts.available || vm.canCatchup(channel, entry!!),
-                            onChange = { scrub = it; touched++ },
-                            onEnd = {
-                                val target = ((scrub ?: fraction) * duration).toLong()
-                                scrub = null
-                                touched++
-                                seekJob?.cancel()
-                                seekDelta = 0
-                                goTo(target, position)
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (cu != null) Text(formatDuration(duration), color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp), style = LocalTextStyle.current.tabular)
-                    }
-                }
+                SeekRow(vm, seek, playback, channel, cu, entry, now, onTouch = { touched++ })
                 if (fullscreen) {
                     Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         // Num ecrã estreito (ou com textos compridos) as pílulas deslizam; os botões da direita ficam.
@@ -574,12 +424,7 @@ internal fun VideoArea(
                             }
                         }
                         // O que estava no "mais": cada um no seu botão.
-                        // O canal de reserva só no direto, numa lista com reserva.
-        val backup = catchup == null && vm.content.collectAsStateWithLifecycle().value?.playlist?.id?.let(vm::backupOf) != null
-        val quality = hlsQualityShown()
-        // Uma rádio já continua em segundo plano: o "Ouvir em segundo plano" é para os canais com imagem.
-        val teletext = rememberTeletextAvailable(playback.player)
-        PlayerOption.entries.filter { (it != PlayerOption.BACKUP || backup) && (it != PlayerOption.QUALITY || quality) && (it != PlayerOption.BACKGROUND || !playback.radio) && (it != PlayerOption.TELETEXT || teletext) }.forEach { option ->
+                        shownOptions(vm, playback).forEach { option ->
                             ControlButton(option.icon, Modifier.size(40.dp).clip(CircleShape).background(PhoneColors.HudButton)) { onOption(option); touched++ }
                         }
                     }
@@ -591,7 +436,7 @@ internal fun VideoArea(
 
 /** Um botão com texto por cima do vídeo (ecrã inteiro). */
 @Composable
-private fun HudPill(icon: ImageVector, label: String, onClick: () -> Unit) {
+internal fun HudPill(icon: ImageVector, label: String, onClick: () -> Unit) {
     Row(
         Modifier.clip(CircleShape).background(PhoneColors.HudButton).clickable(onClick = onClick).padding(horizontal = 13.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -605,7 +450,7 @@ private fun HudPill(icon: ImageVector, label: String, onClick: () -> Unit) {
 
 /** O botão do direto: em direto só avisa; em catch-up ou na pausa do direto, volta ([behind]: quanto vai atrás). */
 @Composable
-private fun LiveButton(live: Boolean, behind: String? = null, onClick: () -> Unit) {
+internal fun LiveButton(live: Boolean, behind: String? = null, onClick: () -> Unit) {
     val s = LocalStrings.current
     Row(
         Modifier.clip(CircleShape).background(if (live) Color.Transparent else Color.White.copy(alpha = 0.16f)).clickable(enabled = !live, onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
@@ -622,7 +467,7 @@ private fun LiveButton(live: Boolean, behind: String? = null, onClick: () -> Uni
 
 /** A barra de progresso do leitor, para arrastar. */
 @Composable
-private fun PlayerBar(progress: Float, seekable: Boolean, onChange: (Float) -> Unit, onEnd: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PlayerBar(progress: Float, seekable: Boolean, onChange: (Float) -> Unit, onEnd: () -> Unit, modifier: Modifier = Modifier) {
     val accent = LocalAccent.current.brush
     val change by rememberUpdatedState(onChange)
     val end by rememberUpdatedState(onEnd)
@@ -659,7 +504,7 @@ private fun PlayerBar(progress: Float, seekable: Boolean, onChange: (Float) -> U
 
 /** Recuar ou avançar 30 segundos, ao lado do botão de pausa. */
 @Composable
-private fun SeekButton(forward: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun SeekButton(forward: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     val tint = if (enabled) Color.White else Color.White.copy(alpha = 0.35f)
     Box(Modifier.size(52.dp).clip(CircleShape).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(ItvIcons.Replay, null, tint = tint, modifier = Modifier.size(34.dp).graphicsLayer { if (forward) scaleX = -1f })
@@ -674,8 +519,36 @@ internal enum class PlayerOption(val icon: ImageVector) { AUDIO(ItvIcons.Audio),
 @Composable
 private fun hlsQualityShown(): Boolean = HlsQualityControl.now.collectAsStateWithLifecycle().value?.options?.isNotEmpty() == true
 
+/**
+ * As opções que servem ao canal a dar: o canal de reserva só no direto, numa lista com reserva; a qualidade só num HLS com
+ * mais de uma; o "Ouvir em segundo plano" não numa rádio (essa já continua); o teletexto só num canal que o tem.
+ */
 @Composable
-private fun PlayerOption.label(): String {
+internal fun shownOptions(vm: AppViewModel, playback: MobilePlayback): List<PlayerOption> {
+    val catchup by vm.catchup.collectAsStateWithLifecycle()
+    val backup = catchup == null && vm.content.collectAsStateWithLifecycle().value?.playlist?.id?.let(vm::backupOf) != null
+    val quality = hlsQualityShown()
+    val teletext = rememberTeletextAvailable(playback.player)
+    return PlayerOption.entries.filter {
+        (it != PlayerOption.BACKUP || backup) && (it != PlayerOption.QUALITY || quality) && (it != PlayerOption.BACKGROUND || !playback.radio) && (it != PlayerOption.TELETEXT || teletext)
+    }
+}
+
+/** A gravar: um ponto vermelho com "REC". */
+@Composable
+internal fun RecBadge(modifier: Modifier = Modifier) {
+    Row(
+        modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(PhoneColors.LiveRed))
+        Spacer(Modifier.width(6.dp))
+        Text(LocalStrings.current.recBadge, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+internal fun PlayerOption.label(): String {
     val s = LocalStrings.current
     return when (this) {
         PlayerOption.AUDIO -> s.audio
@@ -694,15 +567,20 @@ private fun PlayerOption.label(): String {
 
 /** O áudio, as legendas ou o temporizador do canal a dar. */
 @Composable
-internal fun PlayerOptionsSheet(vm: AppViewModel, playback: MobilePlayback, option: PlayerOption, onSent: () -> Unit = {}, onClose: () -> Unit) {
+internal fun PlayerOptionsSheet(
+    vm: AppViewModel, playback: MobilePlayback, option: PlayerOption, onSent: () -> Unit = {},
+    /** O áudio e as legendas são deste: o canal que se ouve, que nos tablets pode ser um dos extra. */
+    heard: ChannelPlayback = playback.core,
+    onClose: () -> Unit,
+) {
     val s = LocalStrings.current
-    val tracks = rememberStreamState(playback.player).tracks
+    val tracks = rememberStreamState(heard.player).tracks
     val sleepAt by vm.sleepAt.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize().background(PhoneColors.Scrim).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 560.dp)
+            Modifier.align(Alignment.BottomCenter).tabletColumn().fillMaxWidth().heightIn(max = 560.dp)
                 .clip(PhoneShapes.Sheet).background(PhoneColors.Sheet)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
                 .navigationBarsPadding()
@@ -714,7 +592,7 @@ internal fun PlayerOptionsSheet(vm: AppViewModel, playback: MobilePlayback, opti
                 PlayerOption.AUDIO, PlayerOption.SUBTITLES -> {
                     val text = option == PlayerOption.SUBTITLES
                     Section(option.label()) {
-                        val options = trackOptions(tracks, if (text) C.TRACK_TYPE_TEXT else C.TRACK_TYPE_AUDIO, playback.player, text, playback.core::onManualTrack)
+                        val options = trackOptions(tracks, if (text) C.TRACK_TYPE_TEXT else C.TRACK_TYPE_AUDIO, heard.player, text, heard::onManualTrack)
                         if (options.isEmpty()) Note(s.noTracks)
                         options.forEach { o ->
                             MenuRow(o.label, null, checked = o.selected) {
@@ -912,8 +790,6 @@ internal fun NextUp(vm: AppViewModel, channel: Channel) {
 
 
 private const val CONTROLS_MS = 4_000L
-private const val SEEK_MS = 30_000L
-private const val SEEK_DEBOUNCE_MS = 700L
 private const val ZAP_DRAG_PX = 120f
 
 /**

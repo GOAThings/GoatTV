@@ -651,7 +651,6 @@
     <string name="optional">اختياري</string>
     <string name="playlist_url">رابط قائمة التشغيل</string>
     <string name="playlist_only_here">تُحفظ على هذا التلفزيون فقط</string>
-    <string name="welcome_title">مرحبًا بك في GoatTV</string>
     <string name="welcome_sub">كيف تريد إضافة قنواتك؟</string>
     <string name="welcome_account">حساب GOAT</string>
     <string name="welcome_account_sub">تبقى قوائم التشغيل والمفضلة والإعدادات في حسابك، وهي نفسها على كل أجهزتك. تُضاف قوائم التشغيل من thegoat.systems.</string>
@@ -729,6 +728,8 @@
     <string name="report_failed">تعذّر الإرسال: %1$s</string>
     <string name="welcome_local_phone">قوائم تشغيل على هذا الهاتف</string>
     <string name="welcome_local_phone_sub">بدون حساب: أضف قوائم Xtream أو M3U هنا. يبقى كل شيء على هذا الهاتف فقط.</string>
+    <string name="welcome_local_tablet">قوائم تشغيل على هذا الجهاز اللوحي</string>
+    <string name="welcome_local_tablet_sub">بدون حساب: أضف قوائم Xtream أو M3U هنا. يبقى كل شيء على هذا الجهاز اللوحي فقط.</string>
     <string name="connect_account_title">اربط حساب GOAT</string>
     <string name="connect_account_body">قوائم التشغيل والمفضلة والإعدادات، على كل أجهزتك.</string>
     <string name="copy_code">نسخ الرمز</string>

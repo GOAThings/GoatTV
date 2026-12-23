@@ -637,7 +637,6 @@
     <string name="optional">Opsional</string>
     <string name="playlist_url">URL playlist</string>
     <string name="playlist_only_here">Hanya disimpan di TV ini</string>
-    <string name="welcome_title">Selamat datang di GoatTV</string>
     <string name="welcome_sub">Bagaimana kamu ingin menambahkan saluran?</string>
     <string name="welcome_account">Akun GOAT</string>
     <string name="welcome_account_sub">Playlist, favorit, dan pengaturanmu tersimpan di akun dan sama di semua perangkat. Playlist ditambahkan di thegoat.systems.</string>
@@ -715,6 +714,8 @@
     <string name="report_failed">Tidak dapat mengirim: %1$s</string>
     <string name="welcome_local_phone">Playlist di ponsel ini</string>
     <string name="welcome_local_phone_sub">Tanpa akun: tambahkan playlist Xtream atau M3U di sini. Semuanya hanya ada di ponsel ini.</string>
+    <string name="welcome_local_tablet">Playlist di tablet ini</string>
+    <string name="welcome_local_tablet_sub">Tanpa akun: tambahkan playlist Xtream atau M3U di sini. Semuanya hanya ada di tablet ini.</string>
     <string name="connect_account_title">Hubungkan akun GOAT-mu</string>
     <string name="connect_account_body">Playlist, favorit, dan pengaturanmu di semua perangkat.</string>
     <string name="copy_code">Salin kode</string>

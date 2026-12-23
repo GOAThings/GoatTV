@@ -636,7 +636,6 @@
     <string name="optional">可选</string>
     <string name="playlist_url">播放列表 URL</string>
     <string name="playlist_only_here">仅保存在此电视上</string>
-    <string name="welcome_title">欢迎使用 GoatTV</string>
     <string name="welcome_sub">你想如何添加频道？</string>
     <string name="welcome_account">GOAT 账户</string>
     <string name="welcome_account_sub">你的播放列表、收藏和设置保存在账户中，在所有设备上都相同。播放列表在 thegoat.systems 上添加。</string>
@@ -714,6 +713,8 @@
     <string name="report_failed">无法发送：%1$s</string>
     <string name="welcome_local_phone">此手机上的播放列表</string>
     <string name="welcome_local_phone_sub">无需账户：在这里添加 Xtream 或 M3U 播放列表。所有内容只保存在此手机上。</string>
+    <string name="welcome_local_tablet">此平板电脑上的播放列表</string>
+    <string name="welcome_local_tablet_sub">无需账户：在这里添加 Xtream 或 M3U 播放列表。所有内容只保存在此平板电脑上。</string>
     <string name="connect_account_title">连接你的 GOAT 账户</string>
     <string name="connect_account_body">你的播放列表、收藏和设置，在所有设备上都一样。</string>
     <string name="copy_code">复制代码</string>

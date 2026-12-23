@@ -639,7 +639,6 @@
     <string name="optional">Optional</string>
     <string name="playlist_url">Playlist-URL</string>
     <string name="playlist_only_here">Wird nur auf diesem TV gespeichert</string>
-    <string name="welcome_title">Willkommen bei GoatTV</string>
     <string name="welcome_sub">Wie möchtest du deine Sender hinzufügen?</string>
     <string name="welcome_account">GOAT-Konto</string>
     <string name="welcome_account_sub">Deine Playlists, Favoriten und Einstellungen bleiben in deinem Konto und sind auf allen Geräten gleich. Playlists fügst du auf thegoat.systems hinzu.</string>
@@ -717,6 +716,8 @@
     <string name="report_failed">Senden fehlgeschlagen: %1$s</string>
     <string name="welcome_local_phone">Playlists auf diesem Handy</string>
     <string name="welcome_local_phone_sub">Ohne Konto: Füge hier Xtream- oder M3U-Playlists hinzu. Alles bleibt nur auf diesem Handy.</string>
+    <string name="welcome_local_tablet">Playlists auf diesem Tablet</string>
+    <string name="welcome_local_tablet_sub">Ohne Konto: Füge hier Xtream- oder M3U-Playlists hinzu. Alles bleibt nur auf diesem Tablet.</string>
     <string name="connect_account_title">Verbinde dein GOAT-Konto</string>
     <string name="connect_account_body">Deine Playlists, Favoriten und Einstellungen auf allen Geräten.</string>
     <string name="copy_code">Code kopieren</string>

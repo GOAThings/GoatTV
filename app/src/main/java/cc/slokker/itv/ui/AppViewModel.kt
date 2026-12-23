@@ -1339,6 +1339,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun guideGroups(): List<Category> = catalog().guideGroups(groupNames())
 
+    /** Os grupos à vista nos tablets (o menu e a lista ao lado do vídeo): os bloqueados também, no lugar deles; abrir um pede o PIN. */
+    fun groupsWithLocked(): List<Category> = catalog().groups(groupNames(), includeLocked = true)
+
     /** Os países dos grupos da lista aberta, com quantos grupos cada um (guardados até a lista mudar). */
     fun groupCountryCounts(): List<Pair<String, Int>> {
         val c = content.value ?: return emptyList()
@@ -1454,8 +1457,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return content.channels.filter { prefs.isChannelMarkedLocked(content.playlist.id, it.key) }.distinctBy { it.key }
     }
 
-    /** Um canal com PIN à espera do PIN para abrir: o ecrã mostra o teclado do PIN e responde com [unlockChannel]. */
-    class ChannelPin(val channel: Channel, val groupId: String, val removeLock: Boolean = false)
+    /**
+     * Um canal com PIN à espera do PIN para abrir: o ecrã mostra o teclado do PIN e responde com [unlockChannel].
+     * [playlistId]: a lista dele, se não for a aberta. [then]: o que fazer com o PIN certo, se não for abri-lo no
+     * principal (um canal extra, um programa que já deu, gravar).
+     */
+    class ChannelPin(
+        val channel: Channel, val groupId: String, val removeLock: Boolean = false, val playlistId: String? = null, val then: (() -> Unit)? = null,
+    )
 
     private val _channelPin = MutableStateFlow<ChannelPin?>(null)
     val channelPin: StateFlow<ChannelPin?> = _channelPin.asStateFlow()
@@ -1469,9 +1478,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (isChannelLockedSetting(request.channel)) toggleChannelLock(request.channel)
             return true
         }
-        if (!parental.unlockChannel(content.value?.playlist?.id, request.channel.key, pin)) return false
+        if (!parental.unlockChannel(request.playlistId ?: content.value?.playlist?.id, request.channel.key, pin)) return false
         _channelPin.value = null
-        play(request.channel, request.groupId)
+        if (request.then != null) request.then.invoke() else play(request.channel, request.groupId)
+        return true
+    }
+
+    /**
+     * [channel] (da lista aberta, e que não é o que está a dar) tem PIN: pergunta-o, e com o certo faz [then].
+     * true = há que esperar por ele.
+     */
+    private fun asksPin(channel: Channel, then: () -> Unit): Boolean {
+        if (playback.playing.value?.key == channel.key || !catalog().isChannelLocked(channel)) return false
+        _channelPin.value = ChannelPin(channel, channel.categoryId, then = then)
         return true
     }
 
@@ -1991,12 +2010,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Vê [entry] em catch-up, desde o início (ou desde [positionMs]). */
-    fun playCatchup(channel: Channel, entry: EpgEntry, positionMs: Long = 0L) = guarded(null) {
-        if (playback.playing.value?.key != channel.key) {
-            playback.playIn(channel, groupFor(channel))
+    fun playCatchup(channel: Channel, entry: EpgEntry, positionMs: Long = 0L) {
+        // Um canal com PIN: primeiro o PIN, como no direto.
+        if (asksPin(channel) { playCatchup(channel, entry, positionMs) }) return
+        guarded(null) {
+            if (playback.playing.value?.key != channel.key) {
+                playback.playIn(channel, groupFor(channel))
+            }
+            _screen.value = Screen.Player
+            playback.startCatchup(channel, entry, positionMs)
         }
-        _screen.value = Screen.Player
-        playback.startCatchup(channel, entry, positionMs)
     }
 
     /** Avança/recua no catch-up para [positionMs]; passar do direto volta ao direto. */
@@ -2399,7 +2422,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val now = System.currentTimeMillis()
         if (entry.endMs <= now) return
         val playlistId = content.playlist.id
-        when (recordMark(channel, entry)) {
+        val mark = recordMark(channel, entry)
+        // Um canal com PIN: a gravação marcada muda para ele à hora sem o pedir, por isso pede-se aqui (desmarcar não).
+        if (mark != RecordMark.SERIES && asksPin(channel) { cycleRecording(channel, entry, feed) }) return
+        when (mark) {
             RecordMark.NONE -> {
                 // A dar agora no canal a ver: grava-se do anel (desde o início do programa).
                 if (entry.startMs <= now && playback.playing.value?.key == channel.key && feed != null) return recordNow(channel, feed)
@@ -2441,7 +2467,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             ?: Channel(uid = -1, key = "rec:${info.id}", num = 0, name = info.channelName, logo = info.logo, categoryId = "")
         // Sem canal a dar não há player: abre-se o canal da gravação (ou o primeiro) por baixo dela.
         if (playback.playing.value == null) {
-            val base = content?.byKey?.get(info.channelKey) ?: channelsOf(SpecialCategory.ALL).firstOrNull() ?: return
+            // Um canal com PIN não fica por baixo: ao sair da gravação, dava sem o pedir.
+            val base = content?.byKey?.get(info.channelKey)?.takeUnless { catalog().isBlocked(it) }
+                ?: channelsOf(SpecialCategory.ALL).firstOrNull { !catalog().isBlocked(it) } ?: return
             playback.playIn(base, groupFor(base))
         }
         _screen.value = Screen.Player
@@ -2531,6 +2559,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val replacing = playback.replacedExtraSlot(slot)
         if (!providerRoom(content.playlist, content.account?.maxConnections, exceptTile = replacing?.let { it + 1 })) {
             showToast(I18n.s.secondOneConnection)
+            return
+        }
+        // Um canal com PIN: primeiro o PIN, como no principal.
+        if (catalogFor(content).isChannelLocked(channel)) {
+            _channelPin.value = ChannelPin(channel, groupId, playlistId = content.playlist.id) { openExtra(content, channel, groupId, slot) }
             return
         }
         playback.openExtra(content, channel, groupId, slot)
@@ -3002,6 +3035,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         withContext(NonCancellable) {
             c.session.clear()
             c.cache.clear() // tem credenciais das listas
+            cc.slokker.itv.ui.tablet.LastPictures.clear(getApplication()) // as imagens dos canais que se viram (tablets)
         }
     }
 
