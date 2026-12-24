@@ -2,6 +2,15 @@ import CoreText
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
+
+/// The system's font class, to measure text with.
+#if canImport(UIKit)
+private typealias PlainFont = UIFont
+#else
+private typealias PlainFont = NSFont
 #endif
 
 /// Inter 4 (OFL), the font of every Goat app, read from the app's file: weight and optical size (like SF Pro
@@ -34,9 +43,13 @@ enum GoatFont {
         return CTFontCreateWithFontDescriptor(varied, size, nil)
     }
 
+    private static func plain(_ size: CGFloat, _ weight: Font.Weight) -> PlainFont {
+        core(size, weight).map { $0 as PlainFont } ?? PlainFont.systemFont(ofSize: size, weight: weight == .semibold ? .semibold : .regular)
+    }
+
     /// How wide a line of text is in this font.
     static func width(_ text: String, size: CGFloat, weight: Font.Weight) -> CGFloat {
-        let font = core(size, weight).map { $0 as UIFont } ?? UIFont.systemFont(ofSize: size, weight: weight == .semibold ? .semibold : .regular)
+        let font = plain(size, weight)
         return (text as NSString).size(withAttributes: [.font: font]).width
     }
 
@@ -57,7 +70,7 @@ enum GoatFont {
         let one = width(text, size: size, weight: weight)
         if one <= most { return nil }
         if one / 2 >= most { return most }
-        let font = core(size, weight).map { $0 as UIFont } ?? UIFont.systemFont(ofSize: size, weight: weight == .semibold ? .semibold : .regular)
+        let font = plain(size, weight)
         func height(_ width: CGFloat) -> CGFloat {
             (text as NSString).boundingRect(with: CGSize(width: width, height: 10_000), options: [.usesLineFragmentOrigin, .usesFontLeading],
                                             attributes: [.font: font], context: nil).height
