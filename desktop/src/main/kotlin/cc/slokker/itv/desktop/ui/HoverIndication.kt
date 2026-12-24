@@ -13,10 +13,13 @@ import androidx.compose.ui.graphics.Color
 import cc.slokker.itv.ui.theme.ItvColors
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.unit.dp
+import cc.slokker.itv.ui.theme.LocalAccent
 import kotlinx.coroutines.launch
 
 /** Anda-se pelo teclado (Tab, setas): só então se vê onde está o foco; com o rato era um contorno a mais. */
@@ -42,7 +45,7 @@ internal object OverPicture : IndicationNodeFactory {
     override fun hashCode(): Int = 2
 }
 
-private class HoverNode(private val source: InteractionSource, private val overPicture: Boolean) : Modifier.Node(), DrawModifierNode {
+private class HoverNode(private val source: InteractionSource, private val overPicture: Boolean) : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
     private var hovered = 0
     private var pressed = 0
     private var focused = 0
@@ -73,7 +76,8 @@ private class HoverNode(private val source: InteractionSource, private val overP
         drawContent()
         val ink = if (overPicture) Color.White else ItvColors.Ink
         if (pressed > 0) drawRect(ink.copy(alpha = if (overPicture) 0.2f else 0.10f)) else if (hovered > 0) drawRect(ink.copy(alpha = if (overPicture) 0.12f else 0.055f))
-        if (focused > 0 && KeyboardUse.on) drawRect(ink.copy(alpha = 0.7f), style = Stroke(3.dp.toPx()))
+        // (Na cor de destaque: num botão branco, um contorno branco não se via.)
+        if (focused > 0 && KeyboardUse.on) drawRect(currentValueOf(LocalAccent).start, style = Stroke(4.dp.toPx()))
     }
 }
 

@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -191,7 +192,8 @@ private fun LastChannel(vm: AppViewModel, data: PlaylistContent, channel: Channe
     // Sem imagem nenhuma o espaço dela não fica vazio: os canais sobem.
     val glow = LocalAccent.current.start
     Box(
-        Modifier.fillMaxWidth().height(if (picture) height else minOf(height, 360.dp)).clickable(remember { MutableInteractionSource() }, null, onClick = onWatch)
+        // (Com o teclado passa-se logo para o botão "Ver".)
+        Modifier.fillMaxWidth().height(if (picture) height else minOf(height, 360.dp)).focusProperties { canFocus = false }.clickable(remember { MutableInteractionSource() }, null, onClick = onWatch)
             .then(if (picture) Modifier else Modifier.drawBehind { drawRect(Brush.radialGradient(listOf(glow.copy(alpha = 0.16f), Color.Transparent), Offset(size.width * if (layoutDirection == LayoutDirection.Rtl) 0.2f else 0.8f, 0f), size.height * 1.02f)) }),
     ) {
         if (picture) {

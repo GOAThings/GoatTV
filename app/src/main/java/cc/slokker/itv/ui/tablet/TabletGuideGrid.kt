@@ -150,7 +150,7 @@ private fun GuideChannel(channel: Channel, width: Dp, rows: RowState, playing: B
     Row(
         Modifier.width(width).fillMaxHeight().padding(start = 2.dp, end = 6.dp, top = 3.dp, bottom = 3.dp)
             .clip(ChannelShape).background(if (playing) TabletColors.Raised else Color.Transparent)
-            .menuClick(onMenu = { actions.onHold(channel) }, indication = null, onMenuLabel = LocalStrings.current.tvGuide) { actions.onWatch(channel) }
+            .menuClick(onMenu = { actions.onHold(channel) }, indication = LocalDesktop.current?.onPage, onMenuLabel = LocalStrings.current.tvGuide) { actions.onWatch(channel) }
             .padding(start = if (wide) 14.dp else 10.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -34,6 +37,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
@@ -130,6 +134,7 @@ fun AppWindow(app: ItvApp, options: TestOptions, minimized: Boolean, onExit: () 
     Window(
         onCloseRequest = close, state = state, title = "GoatTV", focusable = !options.quiet,
         onPreviewKeyEvent = { event -> vm?.let { onKey(event, it, activity, parts, mode) } ?: false },
+        onKeyEvent = { event -> parts?.focus?.let { walk(event, it) } ?: false },
     ) {
         BackHandlers.Listen()
         val chrome = remember { WindowChrome(window.windowHandle) }
@@ -206,6 +211,8 @@ fun AppWindow(app: ItvApp, options: TestOptions, minimized: Boolean, onExit: () 
             ) {
                 val model = viewModel { AppViewModel(app) }
                 vm = model
+                val focus = LocalFocusManager.current
+                SideEffect { desktop.focus = focus }
                 ItvTheme { CompositionLocalProvider(LocalDesktop provides desktop, LocalIndication provides HoverIndication) { AppScreens(model, stage) } }
                 TestStart(model, options, close)
                 if (mode == WindowMode.Normal) {
@@ -299,6 +306,19 @@ private fun onKey(event: KeyEvent, vm: AppViewModel, activity: MainActivity?, pa
     if (down && plain && (KeyRepeats.count == 0 || code == Keys.VK_BACK_SPACE) && parts.letters?.invoke(code) == true) return true
     // A andar pelos botões com o teclado, as setas são para isso.
     return down && plain && !(KeyboardUse.on && mode == WindowMode.Normal) && parts.keys?.invoke(code) == true
+}
+
+/** A andar pelos botões com o teclado (ver KeyboardUse), a seta que ninguém usou passa para o que está desse lado. */
+private fun walk(event: KeyEvent, focus: FocusManager): Boolean {
+    if (!KeyboardUse.on || event.type != KeyEventType.KeyDown || event.isCtrlPressed || event.isShiftPressed || event.isAltPressed) return false
+    val to = when (event.key.nativeKeyCode) {
+        Keys.VK_UP -> FocusDirection.Up
+        Keys.VK_DOWN -> FocusDirection.Down
+        Keys.VK_LEFT -> FocusDirection.Left
+        Keys.VK_RIGHT -> FocusDirection.Right
+        else -> return false
+    }
+    return focus.moveFocus(to)
 }
 
 private val MOVES = setOf(Keys.VK_TAB, Keys.VK_UP, Keys.VK_DOWN, Keys.VK_LEFT, Keys.VK_RIGHT)

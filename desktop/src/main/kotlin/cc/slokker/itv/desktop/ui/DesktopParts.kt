@@ -47,6 +47,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -119,6 +120,9 @@ import java.awt.image.BufferedImage
 internal class DesktopParts(override val bar: Float, private val window: Window, override val startsQuiet: Boolean = false) : Desktop {
     override var menuAt: IntOffset? = null
     override var menus = 0
+
+    /** Quem anda de botão em botão com o teclado. */
+    var focus: FocusManager? = null
 
     /** Onde se carregou por último, com qualquer botão (píxeis da janela). */
     var clickedAt = IntOffset.Zero
