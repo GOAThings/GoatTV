@@ -83,6 +83,9 @@ struct PlaylistMenu<Name: View>: View {
 /// fechar. Tocar nela volta ao canal em grande.
 struct MiniPlayer: View {
     @Environment(AppModel.self) private var model
+    static let height: CGFloat = 62, edge: CGFloat = 8
+    /// O lugar da imagem: ela é a mesma do leitor grande, e vem pousar aqui (ver PhonePull).
+    static let picture = CGSize(width: 84, height: 47)
     let onOpen: () -> Void
     let onClose: () -> Void
 
@@ -96,10 +99,8 @@ struct MiniPlayer: View {
         let now = nowMillis()
         let current = model.current.flatMap { model.nowNext(for: $0).now }
         return HStack(spacing: 12) {
-            VideoSurface(view: model.player.view)
-                .allowsHitTesting(false)
-                .frame(width: 84, height: 47)
-                .background(Color.black)
+            Color.black
+                .frame(width: Self.picture.width, height: Self.picture.height)
                 .clipShape(RoundedRectangle(cornerRadius: TouchCorners.player.miniPicture, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
                 Text(model.current?.name ?? "").font(.goat(size: 15, weight: .bold)).lineLimit(1)
@@ -119,8 +120,8 @@ struct MiniPlayer: View {
             .buttonStyle(.plain)
         }
         .foregroundStyle(Theme.text)
-        .padding(.leading, 8).padding(.trailing, 6)
-        .frame(height: 62)
+        .padding(.leading, Self.edge).padding(.trailing, 6)
+        .frame(height: Self.height)
         .background(Theme.mini)
         .overlay(alignment: .bottom) {
             if let current { ProgressBarLine(value: Double(current.progress(now: now)), tint: AnyShapeStyle(Theme.accent(model.prefs.accent))) }

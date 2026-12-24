@@ -295,6 +295,14 @@ struct PhoneMain: View {
     /// Nada a dar (ao abrir no ecrã inicial, ou depois de fechar o mini-leitor).
     @State private var stopped = true
     @State private var homeGroup: String?
+    /// A página por trás do canal em grande: a de onde se veio.
+    @State private var from = Place()
+    @State private var pull = PhonePull()
+    /// As duas páginas estão feitas; e a altura da barra dos separadores.
+    @State private var prepared = false
+    @State private var tabsHeight: CGFloat = 50
+    @Environment(\.layoutDirection) private var direction
+    @Environment(\.accessibilityReduceMotion) private var still
     @State private var homePinFor: ChannelGroup?
     /// À espera do PIN de um canal: com ele certo, sai-se do ecrã inicial.
     @State private var afterPin = false
@@ -339,9 +347,25 @@ struct PhoneMain: View {
                                            guideChannel: { epgFor = $0 },
                                            smallWindow: { SmallWindow.shared.show(model, onBack: {}, onClose: {}) },
                                            fullScreen: fill),
-                     back: { if filled { fill() } else { home = true } },
+                     back: back,
                      channels: { toPlaying += 1 },
                      more: { more = true })
+    }
+
+    /// O leitor pequeno volta a ser grande, por cima da página em que se está.
+    private func enlarge() {
+        // (Das Definições não se vem: lá o canal fecha-se.)
+        from = tab == .menu ? Place() : Place(tab: tab, group: homeGroup)
+        (tab, home) = (.tv, false)
+    }
+
+    /// Sai do ecrã inteiro; ao alto, o canal fica pequeno, por cima da página de onde se veio.
+    private func back() {
+        guard !filled else {
+            fill()
+            return pull.go(small: false)
+        }
+        (tab, home, homeGroup) = (from.tab, true, from.group)
     }
 
     /// Entra no ecrã inteiro ou sai dele: o iPhone roda, o iPad só muda o tamanho do vídeo.
@@ -369,6 +393,8 @@ struct PhoneMain: View {
     /// Abriu-se um canal: sai do ecrã inicial. Se ele pede o PIN, só depois de o dizer.
     private func played() {
         guard model.channelPin == nil else { return afterPin = true }
+        // (Das Definições não: lá o canal fecha-se.)
+        if tab != .tv || home { from = tab == .menu ? Place() : Place(tab: tab, group: homeGroup) }
         stopped = false
         home = false
         homeGroup = nil
@@ -428,91 +454,164 @@ struct PhoneMain: View {
         } onClose: { picking = nil }
     }
 
+    // MARK: O telemóvel
+
+    /// Uma das páginas por trás do canal: o separador e, no da TV, o grupo aberto.
+    private struct Place: Equatable {
+        var tab = PhoneTab.tv
+        var group: String?
+    }
+
+    /// Ao alto a imagem do canal está em cima, com a lista por baixo, ou pequena por cima dos separadores; é sempre a mesma, e vai de um sítio ao outro (ver
+    /// PhonePull). Deitado, enche o ecrã.
     private var phone: some View {
-        let settings = tab == .menu
-        // A dar: em grande no separador TV, ou no mini-leitor por cima dos separadores (no início, no guia...).
-        let video = !settings && !stopped
-        let big = video && tab == .tv && !home
-        let landscape = filled
+        let video = tab != .menu && !stopped, big = video && tab == .tv && !home, lying = filled
         return GeometryReader { geo in
-        let buttons = geo.windowButtons
+            let buttons = geo.windowButtons, high = geo.size.width * 9 / (model.second == nil ? 16 : 8)
+            let tall = lying ? geo.size.height : high
+            let row = CGRect(x: 8, y: geo.size.height - tabsHeight - 8 - MiniPlayer.height, width: geo.size.width - 16, height: MiniPlayer.height)
+            ZStack(alignment: .topLeading) {
+                if !lying {
+                    // Por trás do canal em grande está a página de onde se veio, já feita: ao puxá-lo para baixo só tem de aparecer.
+                    if !big || pull.moving || prepared {
+                        page(big ? from : Place(tab: tab, group: homeGroup), room: video, buttons).modifier(PulledBehind(pull: pull, covered: big && !pull.moving))
+                    }
+                    if big || video && (pull.moving || prepared) {
+                        channelPage(high).modifier(PulledPage(pull: pull, bottom: high, covered: !big && !pull.moving))
+                    }
+                    tabs.frame(maxHeight: .infinity, alignment: .bottom).environment(\.layoutDirection, direction)
+                    if video { mini(row, big: big) }
+                }
+                if video {
+                    VideoPane(full: lying, tiles: Tiles(model: model, focus: $focus), actions: actions, pull: pull)
+                        .environment(\.layoutDirection, direction)
+                        .frame(width: geo.size.width, height: tall)
+                        .modifier(PulledPicture(pull: pull))
+                        // (Pequena, os toques são da barra dela; com o dedo a puxá-la, ainda são dela.)
+                        .allowsHitTesting(big || pull.moving)
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+            // (Os sítios contam-se da esquerda, em todas as línguas.)
+            .environment(\.layoutDirection, .leftToRight)
+            .environment(\.windowButtons, buttons)
+            .onChange(of: PulledPlaces(size: geo.size, high: tall, row: row, lying: lying, rtl: direction == .rightToLeft), initial: true) { _, places in
+                pull.place(big: places.big, little: places.little)
+            }
+            // A ilha dos avisos fica por cima da imagem grande, e é lá que diz o que se pode fazer quando o canal não abre.
+            .onChange(of: big ? CGPoint(x: geo.frame(in: .global).midX, y: geo.frame(in: .global).minY + tall / 2) : nil, initial: true) { _, at in
+                model.island.set(middle: at?.x, deep: at?.y)
+            }
+        }
+        .onAppear { pull.snap(small: !big) }
+        // De grande a pequena vai sozinha, venha isso de onde vier: o botão de voltar, um separador, um canal que se abriu. Sem nada a dar antes, já lá está.
+        .onChange(of: [video, big]) { was, now in
+            guard now[0] else { return }
+            if was[0] { pull.go(small: !now[1]) } else { pull.snap(small: !now[1]) }
+        }
+        .onChange(of: still, initial: true) { _, still in pull.still = still }
+        // As duas páginas ficam feitas um bocado depois, quando já não há mais nada a acontecer.
+        .task(id: video) {
+            prepared = false
+            guard video else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled { prepared = true }
+        }
+    }
+
+    /// A barra do leitor pequeno. Puxada para cima, ou com um toque, ele volta a ser grande.
+    private func mini(_ row: CGRect, big: Bool) -> some View {
+        let up = DragGesture(minimumDistance: PlayerPull.slop, coordinateSpace: .global)
+            .onChanged { drag in pull.moved(drag) { down in !down } }
+            .onEnded { drag in if pull.dropped(drag, width: .greatestFiniteMagnitude) == false { enlarge() } }
+        return MiniPlayer(onOpen: enlarge, onClose: { stopped = true; model.player.stop() })
+            .environment(\.layoutDirection, direction)
+            .frame(width: row.width).offset(x: row.minX, y: row.minY)
+            .modifier(PulledBar(pull: pull, middle: row.midY))
+            .gesture(up)
+            .allowsHitTesting(!big)
+            .accessibilityHidden(big)
+    }
+
+    /// Por baixo da imagem grande: o canal e o programa, e a lista.
+    private func channelPage(_ high: CGFloat) -> some View {
         VStack(spacing: 0) {
-            if big {
-                // Ao alto, 16:9 com a largura toda; deitado, o ecrã todo.
-                VideoPane(full: landscape, tiles: Tiles(model: model, focus: $focus), actions: actions)
-                    .frame(maxWidth: .infinity, maxHeight: landscape ? .infinity : nil)
-                    .frame(height: landscape ? nil : geo.size.width * 9 / (model.second == nil ? 16 : 8))
-            }
-            if !landscape {
-                Group {
-                    switch tab {
-                    case .tv:
-                        if !home {
-                            VStack(spacing: 0) {
-                                if let current = model.current { PhoneNow(channel: current) { epgFor = current } }
-                                ChannelsTab(epgFor: $epgFor, toPlaying: toPlaying)
-                            }
-                        // (Um grupo que voltou a ficar bloqueado não fica aberto.)
-                        } else if let id = homeGroup, !model.isGroupLocked(id) {
-                            VStack(spacing: 0) {
-                                ZStack {
-                                    Text(model.groups.first { $0.id == id }?.name ?? "").font(.goat(.headline)).lineLimit(1).padding(.horizontal, 70)
-                                    HStack {
-                                        Button { homeGroup = nil } label: {
-                                            HStack(spacing: 2) { Image(systemName: "chevron.backward").font(.body.weight(.semibold)); Text("TV") }
-                                                .foregroundStyle(Theme.sky)
-                                        }
-                                        Spacer()
-                                    }
-                                    .padding(.horizontal, 10)
-                                }
-                                .padding(.vertical, 10)
-                                ChannelList(channels: model.channels(in: id), group: id, epgFor: $epgFor)
-                            }
-                        } else {
-                            PhoneHome(
-                                onPlay: { channel in
-                                    model.play(channel, from: channel.key == model.current?.key ? model.groupId : model.groupFor(channel))
-                                    played()
-                                },
-                                onGroup: { homeGroup = $0 },
-                                onLockedGroup: { homePinFor = $0 },
-                                onSearch: { tab = .search },
-                                onRecordings: { showRecordings = true },
-                                onSports: { showSports = true },
-                                onFavorites: { tab = .favorites }
-                            )
-                        }
-                    case .guide: ChannelsTab(epgFor: $epgFor, guide: true)
-                    case .favorites: PhoneFavorites(epgFor: $epgFor)
-                    case .search:
-                        PhoneSearch(epgFor: $epgFor) { id in
-                            tab = .tv
-                            home = true
-                            homeGroup = id
-                        }
-                    case .menu: MenuTab()
-                    case .recordings: PhoneRecordings(page: true)
-                    }
-                }
-                .frame(maxHeight: .infinity)
-                // Numa janela do iPad, as páginas começam por baixo dos botões dela (a barra das Definições já os evita).
-                .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: big || settings ? 0 : buttons.height) }
-                // A barra fica colada ao fundo do ecrã, por baixo da lista.
-                .safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(height: high)
+            if let current = model.current { PhoneNow(channel: current) { epgFor = current } }
+            ChannelsTab(epgFor: $epgFor, toPlaying: toPlaying)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: tabsHeight) }
+        .background { Theme.background.ignoresSafeArea() }
+        .environment(\.layoutDirection, direction)
+    }
+
+    /// A página de um separador. [room]: deixa lugar no fim para o leitor pequeno.
+    private func page(_ at: Place, room: Bool, _ buttons: CGSize) -> some View {
+        Group {
+            switch at.tab {
+            case .tv:
+                // (Um grupo que voltou a ficar bloqueado não fica aberto.)
+                if let id = at.group, !model.isGroupLocked(id) {
                     VStack(spacing: 0) {
-                        if video, !big {
-                            MiniPlayer(onOpen: { tab = .tv; home = false }, onClose: { stopped = true; model.player.stop() })
-                                .padding(.horizontal, 8).padding(.bottom, 8)
+                        ZStack {
+                            Text(model.groups.first { $0.id == id }?.name ?? "").font(.goat(.headline)).lineLimit(1).padding(.horizontal, 70)
+                            HStack {
+                                Button { homeGroup = nil } label: {
+                                    HStack(spacing: 2) { Image(systemName: "chevron.backward").font(.body.weight(.semibold)); Text("TV") }
+                                        .foregroundStyle(Theme.sky)
+                                }
+                                Spacer()
+                            }
+                            .padding(.horizontal, 10)
                         }
-                        // Tocar em "TV" já na TV volta ao ecrã inicial (o canal continua no mini-leitor).
-                        TabRow(tab: $tab) { if $0 == .tv { home = true; homeGroup = nil } }
+                        .padding(.vertical, 10)
+                        ChannelList(channels: model.channels(in: id), group: id, epgFor: $epgFor)
                     }
+                } else {
+                    PhoneHome(
+                        onPlay: { channel in
+                            model.play(channel, from: channel.key == model.current?.key ? model.groupId : model.groupFor(channel))
+                            played()
+                        },
+                        onGroup: { homeGroup = $0 },
+                        onLockedGroup: { homePinFor = $0 },
+                        onSearch: { tab = .search },
+                        onRecordings: { showRecordings = true },
+                        onSports: { showSports = true },
+                        onFavorites: { tab = .favorites }
+                    )
                 }
+            case .guide: ChannelsTab(epgFor: $epgFor, guide: true)
+            case .favorites: PhoneFavorites(epgFor: $epgFor)
+            case .search:
+                PhoneSearch(epgFor: $epgFor) { id in
+                    tab = .tv
+                    home = true
+                    homeGroup = id
+                }
+            case .menu: MenuTab()
+            case .recordings: PhoneRecordings(page: true)
             }
         }
-        .environment(\.windowButtons, buttons)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Numa janela do iPad, as páginas começam por baixo dos botões dela (a barra das Definições já os evita).
+        .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: at.tab == .menu ? 0 : buttons.height) }
+        // Os separadores, e o leitor pequeno por cima deles.
+        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: tabsHeight + (room ? MiniPlayer.height + 8 : 0)) }
+        .environment(\.layoutDirection, direction)
+    }
+
+    /// A barra dos separadores, colada ao fundo do ecrã: é uma só, e não se mexe enquanto uma página aparece por trás da outra.
+    private var tabs: some View {
+        // Tocar em "TV" já na TV volta ao ecrã inicial (o canal continua no leitor pequeno).
+        TabRow(tab: Binding(get: { tab }, set: { next in
+            // (Do guia para a TV, com um canal a dar, volta-se a ele.)
+            if next == .tv, tab != .tv, !home { enlarge() } else { tab = next }
+        })) {
+            guard $0 == .tv else { return }
+            (home, homeGroup) = (true, nil)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabsHeight = $0 }
     }
 
     /// O ecrã com as folhas e as perguntas dele. (À parte do resto do body: tudo junto era de mais para o compilador.)

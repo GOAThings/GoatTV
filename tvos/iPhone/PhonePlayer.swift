@@ -5,14 +5,16 @@ import UIKit
 #endif
 
 /// O vídeo do iPhone (e de uma janela estreita do iPad): ao alto por cima da lista, ou no ecrã todo ([full]), com os botões por cima (ver
-/// PhoneHud). Um toque mostra-os ou esconde-os, dois seguidos num dos lados saltam 30 segundos, e deslizar para cima ou para baixo muda
-/// de canal. (Nos ecrãs largos é outro: ver Stage.)
+/// PhoneHud). Um toque mostra-os ou esconde-os, dois seguidos num dos lados saltam 30 segundos, e deslizar para um lado muda de canal. Puxada para baixo, a
+/// imagem fica pequena (ver PhonePull) ou, em ecrã inteiro, sai dele. (Nos ecrãs largos é outro: ver Stage.)
 struct VideoPane: View {
     @Environment(AppModel.self) private var model
     @Environment(ChannelTrouble.self) private var trouble
+    @Environment(\.layoutDirection) private var direction
     let full: Bool
     let tiles: Tiles
     let actions: PhoneActions
+    let pull: PhonePull
     @State private var hud = HudModel()
     @State private var lastTap = Date.distantPast
     @State private var width: CGFloat = 1
@@ -25,22 +27,38 @@ struct VideoPane: View {
     private var pad: Bool { !Looks.phone }
     private var framed: Bool { pad && tiles.several }
 
-    private var layers: some View {
-        // (Em ecrã inteiro a imagem vai até às pontas do ecrã, e os botões ficam dentro da zona segura.)
-        let edges: Edge.Set = full ? .all : []
-        return ZStack {
-            Color.black.ignoresSafeArea(edges: edges)
-            pictures.ignoresSafeArea(edges: edges)
+    /// O que vai com a imagem quando ela fica pequena: tudo menos os botões.
+    private var screen: some View {
+        ZStack {
+            Color.black
+            pictures
             // Uma rádio (só som): o logótipo, o nome e o programa no lugar da imagem preta.
             if model.isRadio, !tiles.several, model.player.state != .failed, let channel = model.current {
                 RadioView(channel: channel, logo: model.logo(for: channel), programme: model.currentProgramme, label: model.strings.r("radio_label"),
                           playing: model.player.state == .playing && !model.player.paused, accent: model.prefs.accent, compact: !full)
-                    .ignoresSafeArea(edges: edges)
                     .allowsHitTesting(false)
             }
             // Um canal que não abre: a imagem do programa, desfocada e escura, no lugar da dele. (Com vários, cada imagem diz o que se passa com ela.)
-            if !tiles.several { BehindFailure { await ChannelPicture.find($0, $1, model) }.ignoresSafeArea(edges: edges) }
-            if hud.shown { PhoneHud(full: full, hud: hud, tiles: tiles, actions: actions).transition(.opacity) }
+            if !tiles.several { BehindFailure { await ChannelPicture.find($0, $1, model) } }
+            spoken
+        }
+    }
+
+    /// Para quem ouve o ecrã: o que está a dar, e pô-lo pequeno.
+    private var spoken: some View {
+        Color.clear.accessibilityElement()
+            .accessibilityLabel([model.current?.name, model.currentProgramme].compactMap { $0 }.joined(separator: ", "))
+            .accessibilityAction(named: model.strings.r(full ? "leave_full_screen" : "minimize_player"), actions.back)
+            .accessibilityAction(.escape, actions.back)
+            .accessibilityHidden(pull.small)
+    }
+
+    private var layers: some View {
+        // (Em ecrã inteiro a imagem vai até às pontas do ecrã, e os botões ficam dentro da zona segura.)
+        let edges: Edge.Set = full ? .all : []
+        return ZStack {
+            screen.modifier(PulledCorners(pull: pull)).ignoresSafeArea(edges: edges)
+            if hud.shown, !pull.small { PhoneHud(full: full, hud: hud, tiles: tiles, actions: actions).transition(.opacity) }
         }
         .animation(.easeOut(duration: 0.18), value: hud.shown)
         .foregroundStyle(OnPicture.text)
@@ -58,11 +76,8 @@ struct VideoPane: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = max(1, $0) }
         .contentShape(Rectangle())
         .onTapGesture(coordinateSpace: .named(Self.space)) { tapped($0) }
-        .gesture(DragGesture(minimumDistance: 40).onEnded { drag in
-            guard !hud.busy, abs(drag.translation.height) > abs(drag.translation.width) else { return }
-            tiles.zap(drag.translation.height < 0 ? 1 : -1)
-        })
-        .background { if pad { PlayerKeys(on: true, pop: hud.busy || model.island.hasKeys, digits: model.island.modal) { pressed($0) } } }
+        .gesture(finger)
+        .background { if pad { PlayerKeys(on: !pull.small || model.island.modal, pop: hud.busy || model.island.hasKeys, digits: model.island.modal) { pressed($0) } } }
         .onChange(of: hud.shown) { _, shown in if shown { model.island.stir() } }
         // Ao rodar, a fila dos canais fecha-se (ao alto a lista está por baixo do vídeo) e os botões mostram-se um bocadinho.
         .onChange(of: full) {
@@ -75,19 +90,31 @@ struct VideoPane: View {
         }
         .onChange(of: tiles.focus) { tiles.applyAudio() }
         .onChange(of: model.extras.map(\.channel.key)) { tiles.applyAudio() }
-        .onAppear { hud.touch() }
-        // A ilha fica por cima da imagem, e é lá que diz o que se pode fazer quando o canal não abre.
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.island.set(middle: $0.midX, deep: $0.midY) }
-        .onChange(of: hud.busy || hud.channels, initial: true) { _, busy in
+        .onAppear { if !pull.small { hud.touch() } }
+        // Grande outra vez, os botões mostram-se um bocadinho.
+        .onChange(of: pull.small) { _, small in if small { hud.close() } else { hud.touch() } }
+        .onChange(of: hud.busy || hud.channels || pull.small, initial: true) { _, busy in
             trouble.set(busy: busy)
             model.island.set(free: !busy)
         }
         .onDisappear {
             trouble.set(busy: false)
-            model.island.set(middle: nil)
             model.island.set(free: false)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in PhoneOrientation.deviceMoved() }
+    }
+
+    /// Para baixo puxa a imagem; para um lado muda de canal. (Nos coordenados do ecrã: os da imagem vão com ela.)
+    private var finger: some Gesture {
+        DragGesture(minimumDistance: PlayerPull.slop, coordinateSpace: .global)
+            .onChanged { drag in
+                guard !hud.busy, !model.island.modal else { return }
+                if pull.moved(drag, may: { down in down }), hud.shown { hud.close() }
+            }
+            .onEnded { drag in
+                let small = pull.dropped(drag, width: width, rtl: direction == .rightToLeft) { to in if !hud.busy { tiles.zap(to) } }
+                if small == true { actions.back() } else if small == false { hud.touch() }
+            }
     }
 
     /// O segundo de dois toques seguidos num dos lados salta 30 segundos (à esquerda para trás), se houver para onde; os outros mostram ou

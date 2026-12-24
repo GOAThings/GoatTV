@@ -123,8 +123,8 @@ class TouchTests: XCTestCase {
         pause(wait)
     }
 
-    func swipe(_ from: (CGFloat, CGFloat), _ to: (CGFloat, CGFloat)) {
-        at(from.0, from.1).press(forDuration: 0.02, thenDragTo: at(to.0, to.1), withVelocity: .default, thenHoldForDuration: 0)
+    func swipe(_ from: (CGFloat, CGFloat), _ to: (CGFloat, CGFloat), _ speed: XCUIGestureVelocity = .default) {
+        at(from.0, from.1).press(forDuration: 0.02, thenDragTo: at(to.0, to.1), withVelocity: speed, thenHoldForDuration: 0)
         pause(1.5)
     }
 
@@ -543,6 +543,45 @@ final class PhoneTests: TouchTests {
         at(0.9, 0.4).doubleTap()
         shot("26-two-taps-on-the-right")
         tap("Exit full screen", wait: 3); shot("27-standing-again")
+    }
+
+    /// A imagem puxada para baixo fica pequena, por cima da página de onde se veio; puxada para cima volta a ser grande. Pouco, volta ao sítio. Para um lado
+    /// muda de canal. Deitado, sai primeiro do ecrã inteiro.
+    func testPulledDown() {
+        watch(); shot("q0-big")
+        swipe((0.5, 0.17), (0.5, 0.22), .slow); shot("q1-a-little")
+        sees("Subtitles")
+        swipe((0.5, 0.17), (0.5, 0.55)); shot("q2-small")
+        gone("Subtitles")
+        sees("Groups")
+        pause(3); shot("q3-small-later")
+        swipe((0.4, 0.865), (0.4, 0.4)); shot("q4-big-again")
+        sees("Subtitles")
+        moving("q5-moves", least: 1)
+        // Um piparote chega.
+        swipe((0.5, 0.17), (0.5, 0.27), .fast); shot("q6-flicked")
+        gone("Subtitles")
+        touch(0.4, 0.865, wait: 2)
+        sees("Subtitles")
+        let before = app.staticTexts.allElementsBoundByIndex.map(\.label)
+        swipe((0.85, 0.17), (0.2, 0.17)); pause(6); shot("q7-next-channel")
+        XCTAssertNotEqual(before, app.staticTexts.allElementsBoundByIndex.map(\.label), "a swipe to the side does not change the channel")
+        swipe((0.2, 0.17), (0.85, 0.17)); pause(6); shot("q8-channel-before")
+        // Do guia volta-se ao guia.
+        tap("Guide", wait: 2.5); shot("q9-guide")
+        touch(0.4, 0.865, wait: 2)
+        swipe((0.5, 0.17), (0.5, 0.55)); shot("q10-back-in-the-guide")
+        touch(0.4, 0.865, wait: 2)
+        tap("Full screen", wait: 3)
+        swipe((0.5, 0.3), (0.5, 0.85)); pause(2); shot("q11-out-of-full-screen")
+        sees("Subtitles")
+        swipe((0.5, 0.17), (0.5, 0.55)); shot("q12-and-small")
+        gone("Subtitles")
+        // Parada a meio do caminho, e em árabe.
+        for (name, words) in [("q13-on-the-way", [String]()), ("q14-on-the-way-arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"])] {
+            open(["-PullAt", "0.45"] + words, until: nil)
+            touch(words.isEmpty ? 0.45 : 0.55, 0.28, wait: 8); shot(name)
+        }
     }
 
     /// O controlo parental: um grupo bloqueado abre-se com o PIN, e volta a pedi-lo a quem volta à app muito depois (aqui, 25 segundos). Fica outro canal no
