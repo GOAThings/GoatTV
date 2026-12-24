@@ -17,7 +17,7 @@ on:
     paths: ["tvos/**", "shared/**", ".github/workflows/macos.yml"]
 
 concurrency:
-  group: macos-${{ github.ref }}
+  group: macos-${{ github.ref }}-${{ inputs.only }}
   cancel-in-progress: true
 
 jobs:
