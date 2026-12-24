@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cc.slokker.itv.desktop.player.GoatNative
 import cc.slokker.itv.desktop.player.VideoSpot
+import cc.slokker.itv.ui.mobile.LocalCorners
 import cc.slokker.itv.ui.tablet.BarButton
 import cc.slokker.itv.ui.tablet.PadText
 import kotlin.math.roundToInt
@@ -139,7 +140,7 @@ internal fun VolumeChange(modifier: Modifier, shown: Boolean) {
     AnimatedVisibility(visible && shown, modifier, enter = fadeIn(tween(80)), exit = fadeOut(tween(200))) {
         PadText(
             "${if (AppVolume.muted) 0 else (AppVolume.level * 100).roundToInt()} %", 17f,
-            Modifier.clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 16.dp, vertical = 8.dp), weight = FontWeight.Bold, color = Color.White, digits = true,
+            Modifier.clip(LocalCorners.current.pill).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 16.dp, vertical = 8.dp), weight = FontWeight.Bold, color = Color.White, digits = true,
         )
     }
 }

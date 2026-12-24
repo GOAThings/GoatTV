@@ -448,9 +448,9 @@ internal fun PlayerOptionsSheet(
     val back = if (desktop == null) Modifier.background(PhoneColors.Scrim) else Modifier
     Box(Modifier.fillMaxSize().then(back).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
         val card = if (desktop == null) {
-            Modifier.align(Alignment.BottomCenter).tabletColumn().fillMaxWidth().heightIn(max = 560.dp).clip(PhoneShapes.Sheet).background(PhoneColors.Sheet)
+            Modifier.align(Alignment.BottomCenter).tabletColumn().fillMaxWidth().heightIn(max = 560.dp).clip(LocalCorners.current.sheet).background(PhoneColors.Sheet)
         } else {
-            desktop.card()
+            desktop.card(LocalCorners.current)
         }
         Column(
             card.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }

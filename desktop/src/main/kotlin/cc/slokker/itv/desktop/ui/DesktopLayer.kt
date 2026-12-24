@@ -48,10 +48,13 @@ import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.i18n.Strings
+import cc.slokker.itv.ui.mobile.Corners
 import cc.slokker.itv.ui.mobile.Field
+import cc.slokker.itv.ui.mobile.LocalCorners
 import cc.slokker.itv.ui.mobile.MenuRow
 import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.PhoneColors
+import cc.slokker.itv.ui.mobile.PlayerCorners
 import cc.slokker.itv.ui.mobile.Section
 import cc.slokker.itv.ui.mobile.ToggleRow
 import cc.slokker.itv.ui.mobile.focusOnOpen
@@ -83,20 +86,22 @@ internal fun DesktopLayer(parts: DesktopParts, vm: AppViewModel, playback: Mobil
     val current = vm.playing.collectAsStateWithLifecycle().value ?: return
     val scope = rememberCoroutineScope()
     when (val open = parts.opened) {
-        is Opened.Backup -> ClickCard(parts, parts::close) {
-            BackupPart(
-                vm, open.channel, playing = playback.core.takeIf { open.channel.key == current.key && vm.catchup.value == null },
-                onAddPlaylist = {
+        is Opened.Backup -> PlayerCorners {
+            ClickCard(parts, parts::close) {
+                BackupPart(
+                    vm, open.channel, playing = playback.core.takeIf { open.channel.key == current.key && vm.catchup.value == null },
+                    onAddPlaylist = {
+                        parts.close()
+                        onAddPlaylist()
+                    },
+                ) { failovers ->
                     parts.close()
-                    onAddPlaylist()
-                },
-            ) { failovers ->
-                parts.close()
-                vm.content.value?.let { data -> scope.launch { playback.core.playBackup(vm.backupStreams(data, open.channel, failovers)) } }
+                    vm.content.value?.let { data -> scope.launch { playback.core.playBackup(vm.backupStreams(data, open.channel, failovers)) } }
+                }
             }
         }
         is Opened.Rename -> ClickCard(parts, parts::close) { RenamePart(vm, open.channel, parts::close) }
-        Opened.Connection -> ClickCard(parts, parts::close) { ConnectionPart(vm, playback) }
+        Opened.Connection -> PlayerCorners { ClickCard(parts, parts::close) { ConnectionPart(vm, playback) } }
         Opened.Keys -> KeysCard(parts::close)
         null -> Unit
     }
@@ -111,9 +116,10 @@ internal fun DesktopLayer(parts: DesktopParts, vm: AppViewModel, playback: Mobil
 /** Um aviso no meio ou no fundo da janela, com botões. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun NoticeCard(title: String, text: String?, modifier: Modifier = Modifier, buttons: @Composable () -> Unit) {
+internal fun NoticeCard(title: String, text: String?, modifier: Modifier = Modifier, buttons: @Composable () -> Unit) = PlayerCorners {
+    val shape = LocalCorners.current.notice
     Column(
-        modifier.padding(24.dp).widthIn(max = 560.dp).shadow(18.dp, NOTICE).clip(NOTICE).background(PhoneColors.Sheet).border(1.dp, TabletColors.Line, NOTICE)
+        modifier.padding(24.dp).widthIn(max = 560.dp).shadow(18.dp, shape).clip(shape).background(PhoneColors.Sheet).border(1.dp, TabletColors.Line, shape)
             .clickable(remember { MutableInteractionSource() }, null) { }.padding(horizontal = 24.dp, vertical = 20.dp),
     ) {
         PadText(title, 19f, weight = FontWeight.Bold, lines = 2)
@@ -231,9 +237,10 @@ private fun BoxScope.NumberEntry(parts: DesktopParts, vm: AppViewModel) {
         number.toIntOrNull()?.let { if (!vm.playNumber(it)) vm.showToast(s.noChannelNumber(it)) }
     }
     if (number.isEmpty()) return
+    val shape = Corners.player.notice
     Column(
-        Modifier.align(Alignment.TopEnd).padding(top = CAPTION_HEIGHT + 12.dp, end = 24.dp).widthIn(min = 170.dp, max = 320.dp).shadow(14.dp, NOTICE).clip(NOTICE).background(PhoneColors.Sheet)
-            .border(1.dp, TabletColors.Line, NOTICE).padding(horizontal = 22.dp, vertical = 14.dp),
+        Modifier.align(Alignment.TopEnd).padding(top = CAPTION_HEIGHT + 12.dp, end = 24.dp).widthIn(min = 170.dp, max = 320.dp).shadow(14.dp, shape).clip(shape).background(PhoneColors.Sheet)
+            .border(1.dp, TabletColors.Line, shape).padding(horizontal = 24.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.End,
     ) {
         PadText(number, 40f, weight = FontWeight.Bold, digits = true)
@@ -290,7 +297,7 @@ private fun KeysCard(onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickable(remember { MutableInteractionSource() }, null, onClick = onClose), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.padding(24.dp).widthIn(max = 940.dp).shadow(18.dp, NOTICE).clip(NOTICE).background(PhoneColors.Sheet).border(1.dp, TabletColors.Line, NOTICE)
+            Modifier.padding(24.dp).widthIn(max = 940.dp).shadow(18.dp, KEYS).clip(KEYS).background(PhoneColors.Sheet).border(1.dp, TabletColors.Line, KEYS)
                 .clickable(remember { MutableInteractionSource() }, null) { }.padding(horizontal = 30.dp, vertical = 24.dp),
         ) {
             PadText(desktopText(R.string.keys), 24f, Modifier.padding(bottom = 12.dp), weight = FontWeight.ExtraBold)
@@ -335,7 +342,7 @@ private fun KeysCard(onClose: () -> Unit) {
     }
 }
 
-private val NOTICE = RoundedCornerShape(18.dp)
+private val KEYS = RoundedCornerShape(18.dp)
 private val KEY = RoundedCornerShape(6.dp)
 private const val STOPS_MS = 25_000L
 private const val NUMBER_MS = 1_600L

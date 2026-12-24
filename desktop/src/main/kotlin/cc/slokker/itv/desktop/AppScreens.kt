@@ -31,6 +31,7 @@ import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.loading.GoatLoading
 import cc.slokker.itv.ui.loading.LoadingScreen
+import cc.slokker.itv.ui.mobile.Corners
 import cc.slokker.itv.ui.mobile.MobileFavoritePicker
 import cc.slokker.itv.ui.mobile.MobileLoadError
 import cc.slokker.itv.ui.mobile.MobileMain
@@ -136,7 +137,7 @@ internal fun AppScreens(vm: AppViewModel, stage: Boolean) {
                     vm.clearToast(it)
                     vm.clearSourceNotice(it)
                 },
-                Modifier.align(Alignment.TopCenter).padding(top = CAPTION_HEIGHT),
+                Modifier.align(Alignment.TopCenter).padding(top = CAPTION_HEIGHT), Corners.player.pill,
             )
             if (Crashes.ask && screen != Screen.Starting && screen !is Screen.Loading) {
                 NoticeCard(desktopText(R.string.closed_unexpectedly), desktopText(R.string.closed_unexpectedly_sub), Modifier.align(Alignment.BottomEnd)) {

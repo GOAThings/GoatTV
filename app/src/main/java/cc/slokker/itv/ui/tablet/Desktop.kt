@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.mobile.CornerSet
 import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.Picking
 import cc.slokker.itv.ui.mobile.PlayerSeek
@@ -46,8 +47,8 @@ internal interface Desktop {
     /** Quantos menus em balão estão abertos: enquanto houver um, as teclas são dele. */
     var menus: Int
 
-    /** Um cartão ao pé do sítio onde se carregou por último, no lugar das folhas que nos tablets sobem do fundo. */
-    fun card(): Modifier
+    /** Um cartão ao pé do sítio onde se carregou por último, com os cantos da zona dele, no lugar das folhas que nos tablets sobem do fundo. */
+    fun card(corners: CornerSet): Modifier
 
     /** Pediu-se a procura pelo teclado: abre a página dela, se a de agora não a tiver na faixa de cima. */
     var onSearch: () -> Unit

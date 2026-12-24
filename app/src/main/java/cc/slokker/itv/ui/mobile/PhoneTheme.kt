@@ -16,7 +16,6 @@ internal object PhoneShapes {
     val Field = RoundedCornerShape(14.dp)
     val Tile = RoundedCornerShape(16.dp)
     val Hero = RoundedCornerShape(20.dp)
-    val MiniPlayer = RoundedCornerShape(16.dp)
     /** O topo das folhas que sobem de baixo. */
     val Sheet = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
 }

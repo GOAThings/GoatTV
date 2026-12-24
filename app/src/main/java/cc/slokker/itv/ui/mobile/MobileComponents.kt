@@ -192,7 +192,7 @@ internal fun PhoneSheet(title: String, onClose: () -> Unit, modifier: Modifier =
     Box(modifier.fillMaxSize().background(PhoneColors.Scrim).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
         Column(
             Modifier.align(Alignment.BottomCenter).tabletColumn().fillMaxWidth()
-                .clip(PhoneShapes.Sheet).background(PhoneColors.Sheet)
+                .clip(LocalCorners.current.sheet).background(PhoneColors.Sheet)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())

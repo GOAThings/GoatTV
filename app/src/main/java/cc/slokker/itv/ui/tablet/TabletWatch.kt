@@ -55,8 +55,10 @@ import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.mobile.LocalCorners
 import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.PhoneColors
+import cc.slokker.itv.ui.mobile.PlayerCorners
 import cc.slokker.itv.ui.mobile.PlayerOption
 import cc.slokker.itv.ui.mobile.RowState
 import cc.slokker.itv.ui.mobile.label
@@ -96,7 +98,7 @@ internal fun TabletWatch(vm: AppViewModel, data: PlaylistContent, current: Chann
     // Num computador a imagem chega ao cimo da janela: os botões dela só não lhe ficam por cima com a lista ao lado.
     PictureOnTop(desktop != null && !frame.beside)
     val under: @Composable () -> Unit = {
-        if (heard == null) MainChannel(vm, current, playback, actions) else ExtraChannel(vm, heard, known = heard.content.playlist.id == data.playlist.id, actions)
+        PlayerCorners { if (heard == null) MainChannel(vm, current, playback, actions) else ExtraChannel(vm, heard, known = heard.content.playlist.id == data.playlist.id, actions) }
     }
     if (frame.beside) {
         Row(Modifier.fillMaxSize()) {
@@ -191,7 +193,7 @@ private fun Title(channel: Channel, entry: EpgEntry?, now: Long, behind: Boolean
     val s = LocalStrings.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
         if (rows.showLogos && channel.hasLogo()) {
-            Box(Modifier.size(112.dp, 74.dp).clip(RoundedCornerShape(18.dp)).background(TabletColors.Plate), contentAlignment = Alignment.Center) { PadLogo(channel, 82.dp, 46.dp, ink = ON_PLATE) }
+            Box(Modifier.size(112.dp, 74.dp).clip(LocalCorners.current.plate).background(TabletColors.Plate), contentAlignment = Alignment.Center) { PadLogo(channel, 82.dp, 46.dp, ink = ON_PLATE) }
         }
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

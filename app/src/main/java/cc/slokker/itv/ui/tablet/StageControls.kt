@@ -37,6 +37,7 @@ import cc.slokker.itv.data.minutesLeft
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.mobile.LocalCorners
 import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.PhoneShapes
@@ -125,7 +126,7 @@ private fun BoxScope.StageError(channel: Channel, playback: MobilePlayback) {
     val info = failure.titleCard(s)
     var explaining by remember(channel) { mutableStateOf(false) }
     Column(
-        Modifier.align(Alignment.Center).padding(16.dp).widthIn(max = 440.dp).clip(PhoneShapes.Card).background(Color.Black.copy(alpha = 0.78f)).verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.align(Alignment.Center).padding(16.dp).widthIn(max = 440.dp).clip(LocalCorners.current.notice).background(Color.Black.copy(alpha = 0.78f)).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {

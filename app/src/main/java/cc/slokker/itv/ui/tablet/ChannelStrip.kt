@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,6 +52,7 @@ import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.mobile.LocalCorners
 import cc.slokker.itv.ui.mobile.RowState
 import cc.slokker.itv.ui.mobile.rememberRowState
 import kotlinx.coroutines.delay
@@ -122,7 +124,7 @@ internal fun ChannelStrip(vm: AppViewModel, data: PlaylistContent, current: Chan
     Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
         var picking by remember { mutableStateOf(false) }
         Box {
-            Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { picking = true }.padding(horizontal = 6.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.clip(LocalCorners.current.chip).clickable { picking = true }.padding(horizontal = 6.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                 PadText(group.name.ifBlank { data.categoryName(group.id) }, 16f, weight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.8f))
                 Icon(ItvIcons.Chevron, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(18.dp).rotate(90f))
             }
@@ -130,7 +132,7 @@ internal fun ChannelStrip(vm: AppViewModel, data: PlaylistContent, current: Chan
                 CompositionLocalProvider(LocalIndication provides (desktop?.onPage ?: LocalIndication.current)) {
                     PadPopup({ picking = false }, width = 280.dp, height = 460.dp) {
                         val first = groups.indexOfFirst { it.id == group.id }
-                        LazyColumn(Modifier.weight(1f, fill = false), rememberLazyListState((first - 4).coerceAtLeast(0))) {
+                        LazyColumn(Modifier.weight(1f, fill = false), rememberLazyListState((first - 4).coerceAtLeast(0)), contentPadding = PaddingValues(vertical = 6.dp)) {
                             items(if (lately.isEmpty()) byGroup else groups, key = { it.id }) { g ->
                                 PadMenuRow(g.name.ifBlank { data.categoryName(g.id) }, checked = g.id == group.id) {
                                     picking = false
@@ -164,10 +166,11 @@ private fun StripCard(vm: AppViewModel, playlist: String, channel: Channel, rows
     val entry = rememberEpg(channel, vm::cachedEpg, vm::epgFor).at(now)
     val source = remember { MutableInteractionSource() }
     val over by source.collectIsHoveredAsState()
+    val shape = LocalCorners.current.picture
     Column(Modifier.width(width).menuClick(onMenu = null, interactionSource = source, indication = null, onClick = onClick)) {
         ChannelPicture(
             vm, playlist, channel, entry, now, rows,
-            Modifier.fillMaxWidth().height(width * 9 / 16).clip(CARD).border(if (picked) 3.dp else if (over) 2.dp else 1.dp, Color.White.copy(alpha = if (picked) 1f else if (over) 0.6f else 0.14f), CARD),
+            Modifier.fillMaxWidth().height(width * 9 / 16).clip(shape).border(if (picked) 3.dp else if (over) 2.dp else 1.dp, Color.White.copy(alpha = if (picked) 1f else if (over) 0.6f else 0.14f), shape),
         )
         Row(Modifier.padding(start = 2.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             if (rows.showNumbers) PadText("${channel.num}", 14.5f, weight = FontWeight.Medium, color = Color.White.copy(alpha = 0.6f), digits = true)
@@ -179,7 +182,6 @@ private fun StripCard(vm: AppViewModel, playlist: String, channel: Channel, rows
 /** O que um teclado faz na fila: andar nela, e dar o escolhido. */
 internal class StripKeys(val move: (step: Int) -> Unit, val pick: () -> Unit)
 
-private val CARD = RoundedCornerShape(13.dp)
 
 /** Quantos segundos a fila fica à vista sem se lhe mexer. */
 private const val OPEN_FOR = 8

@@ -70,6 +70,7 @@ import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.mobile.LocalCorners
 import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.PlayerOption
@@ -238,7 +239,7 @@ internal fun FromBackup(playback: MobilePlayback, state: StageState) {
     val scope = rememberCoroutineScope()
     Tip(LocalStrings.current.backTo(origin.mainName)) {
         Row(
-            Modifier.padding(bottom = 6.dp).height(32.dp).clip(RoundedCornerShape(10.dp)).background(GLASS).clickable {
+            Modifier.padding(bottom = 6.dp).height(32.dp).clip(LocalCorners.current.chip).background(GLASS).clickable {
                 scope.launch { playback.core.tune(main) }
                 state.touch()
             }.padding(horizontal = 11.dp),

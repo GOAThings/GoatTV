@@ -63,6 +63,7 @@ import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.mobile.Corners
 import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.PlayerOption
 import cc.slokker.itv.ui.mobile.PlayerSeek
@@ -208,7 +209,7 @@ internal fun TabletStage(
     val density = LocalDensity.current
     val target = remember(rect, density) { rect.toPx(density) }
     val mini = place == StagePlace.Mini
-    val corner = if (mini) with(density) { MINI_CORNER.toPx() } else 0f
+    val corner = if (mini) with(density) { Corners.player.mini.toPx() } else 0f
     val multi = extras.isNotEmpty()
     // Com vários canais, as imagens não encostam às pontas (nem aos cantos redondos do ecrã).
     val framed = multi && (place == StagePlace.Page || place == StagePlace.Full)
@@ -387,7 +388,7 @@ private fun StageTile(
     onTap: (again: Boolean) -> Unit, onClose: () -> Unit, content: @Composable BoxScope.() -> Unit,
 ) {
     val tap by rememberUpdatedState(onTap)
-    val shape = RoundedCornerShape(TILE_CORNER)
+    val shape = RoundedCornerShape(Corners.player.tile)
     val accent = LocalAccent.current
     Box(
         Modifier.moving(id, target, state.motion, picture)
@@ -438,7 +439,7 @@ private fun StageTile(
 
 /** Tapa de preto os cantos da imagem, por cima dela (ver SplitCornerMask, na TV): à volta dos canais é tudo preto. */
 private fun Modifier.blackCorners(): Modifier = drawWithCache {
-    val round = CornerRadius(TILE_CORNER.toPx())
+    val round = CornerRadius(Corners.player.tile.toPx())
     val outside = Path().apply {
         fillType = PathFillType.EvenOdd
         addRect(Rect(Offset.Zero, size))
@@ -450,8 +451,7 @@ private fun Modifier.blackCorners(): Modifier = drawWithCache {
     }
 }
 
-private val TILE_CORNER = 12.dp
-internal val MINI_CORNER = 14.dp
+
 
 /** Quanto se desliza para mudar de canal, e o tempo entre dois toques seguidos. */
 private val ZAP_DRAG = 44.dp

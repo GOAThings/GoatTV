@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import cc.slokker.itv.playback.HudButton
 import cc.slokker.itv.playback.HudRules
+import cc.slokker.itv.ui.mobile.LocalCorners
 import cc.slokker.itv.ui.theme.ItvFont
 
 /** Um botão da barra do HUD. [tint]: a cor do ícone (o da gravação a decorrer é vermelho). */
@@ -56,8 +57,9 @@ internal fun HudBar(items: List<HudItem>, endWidth: Dp, modifier: Modifier = Mod
         val room = (maxWidth - endWidth - INSET * 2 - LINE).value
         val fit = remember(names, room) { HudRules.fit(items.map { it.button }, names, icon = ICON.value, width = room, roomy = ROOMY.value * 2 + GAP.value, tight = TIGHT.value * 2 + GAP.value, grows = false) }
         val side = if (fit.tight) TIGHT else ROOMY
+        val shape = LocalCorners.current.bar
         Row(
-            Modifier.fillMaxWidth().height(HEIGHT).clip(BAR).background(GLASS).border(1.dp, EDGE, BAR).padding(horizontal = INSET), verticalAlignment = Alignment.CenterVertically,
+            Modifier.fillMaxWidth().height(HEIGHT).clip(shape).background(GLASS).border(1.dp, EDGE, shape).padding(horizontal = INSET), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(GAP),
         ) {
             items.forEachIndexed { i, item ->
@@ -80,7 +82,7 @@ internal fun HudItemButton(item: HudItem, named: Boolean, side: Dp) {
     val ink = if (main) DARK else Color.White
     val button: @Composable () -> Unit = {
         Row(
-            Modifier.height(BUTTON).clip(BUTTON_SHAPE).background(if (main) Color.White else Color.Transparent).clickable(onClick = item.onClick).padding(horizontal = side)
+            Modifier.height(BUTTON).clip(LocalCorners.current.barButton).background(if (main) Color.White else Color.Transparent).clickable(onClick = item.onClick).padding(horizontal = side)
                 .then(if (named) Modifier else Modifier.semantics { contentDescription = item.title }),
             horizontalArrangement = Arrangement.spacedBy(BESIDE_ICON), verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -96,7 +98,7 @@ internal fun HudItemButton(item: HudItem, named: Boolean, side: Dp) {
 internal fun BarButton(icon: ImageVector, title: String, tint: Color = Color.White, enabled: Boolean = true, onClick: () -> Unit) {
     Tip(title) {
         Box(
-            Modifier.size(BAR_BUTTON, 38.dp).clip(RoundedCornerShape(9.dp)).clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = title },
+            Modifier.size(BAR_BUTTON, 38.dp).clip(LocalCorners.current.barEnd).clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = title },
             contentAlignment = Alignment.Center,
         ) { Icon(icon, null, tint = if (enabled) tint else tint.copy(alpha = 0.35f), modifier = Modifier.size(23.dp)) }
     }
@@ -109,8 +111,7 @@ internal val BAR_BUTTON = 42.dp
 internal val GLASS = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.21f), Color.White.copy(alpha = 0.12f)))
 internal val EDGE = Color.White.copy(alpha = 0.16f)
 private val DARK = Color(0xFF0B0C10)
-internal val BAR = RoundedCornerShape(17.dp)
-private val BUTTON_SHAPE = RoundedCornerShape(12.dp)
+
 private val NAME = TextStyle(fontSize = 16.sp, fontFamily = ItvFont, fontWeight = FontWeight.SemiBold)
 private val HEIGHT = 56.dp
 private val BUTTON = 44.dp

@@ -90,6 +90,7 @@ import android.graphics.drawable.ColorDrawable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
+import cc.slokker.itv.ui.mobile.Corners
 import cc.slokker.itv.ui.mobile.MobileLoadError
 import cc.slokker.itv.ui.mobile.MobileMain
 import cc.slokker.itv.ui.mobile.MobileMenu
@@ -98,6 +99,7 @@ import cc.slokker.itv.ui.mobile.PlaylistFormPage
 import cc.slokker.itv.ui.tablet.Backdrop
 import cc.slokker.itv.ui.welcome.WelcomeScreen
 import cc.slokker.itv.ui.theme.ItvColors
+import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.theme.ItvTheme
 import cc.slokker.itv.ui.theme.Looks
 
@@ -567,7 +569,7 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
         // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
         if (phone) cc.slokker.itv.ui.mobile.MobileFavoritePicker(vm) else cc.slokker.itv.ui.player.FavoritePickerDialog(vm)
         // Na TV, "a dar da reserva" aparece no canto do player (SourceNotice); no telemóvel, como os outros avisos.
-        Toast(toast ?: sourceNotice?.takeIf { phone }, { vm.clearToast(it); vm.clearSourceNotice(it) }, Modifier.align(Alignment.TopCenter))
+        Toast(toast ?: sourceNotice?.takeIf { phone }, { vm.clearToast(it); vm.clearSourceNotice(it) }, Modifier.align(Alignment.TopCenter), if (phone) Corners.player.pill else ItvShapes.Card)
     }
     }
 }

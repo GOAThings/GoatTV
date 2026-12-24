@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.luminance
 import androidx.tv.material3.LocalContentColor
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -302,7 +303,7 @@ fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
 
 /** Aviso curto no topo do ecrã, em vidro, que desaparece sozinho. */
 @Composable
-fun Toast(message: String?, onDismiss: (String) -> Unit, modifier: Modifier = Modifier) {
+fun Toast(message: String?, onDismiss: (String) -> Unit, modifier: Modifier = Modifier, shape: Shape = ItvShapes.Card) {
     if (message == null) return
     LaunchedEffect(message) {
         delay(3_500)
@@ -315,7 +316,7 @@ fun Toast(message: String?, onDismiss: (String) -> Unit, modifier: Modifier = Mo
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier
                 .widthIn(max = 720.dp)
-                .glass(ItvShapes.Card, notice = true)
+                .glass(shape, notice = true)
                 .padding(horizontal = 28.dp, vertical = 14.dp),
         )
     }

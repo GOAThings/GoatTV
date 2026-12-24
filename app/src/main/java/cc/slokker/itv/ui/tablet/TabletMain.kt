@@ -79,6 +79,7 @@ import cc.slokker.itv.ui.mobile.PhoneNav
 import cc.slokker.itv.ui.mobile.PhoneSearch
 import cc.slokker.itv.ui.mobile.PhoneSecondPicker
 import cc.slokker.itv.ui.mobile.PhoneShapes
+import cc.slokker.itv.ui.mobile.PlayerCorners
 import cc.slokker.itv.ui.mobile.PlayerOption
 import cc.slokker.itv.ui.mobile.RecordingsPage
 import cc.slokker.itv.ui.mobile.SportsPage
@@ -277,7 +278,7 @@ internal fun TabletMain(
                 },
             )
             val aspect = rememberChannelAspect(vm, data.playlist.id, current.key, prefs.aspect)
-            TabletStage(vm, current, playback, extras, players, focus, big, place, frame.placed(rect, rtl), frame, rtl, aspect, state, actions)
+            PlayerCorners { TabletStage(vm, current, playback, extras, players, focus, big, place, frame.placed(rect, rtl), frame, rtl, aspect, state, actions) }
             if (watching && !pip) {
                 TabletKeys(full = nav.expanded) { key ->
                     when (key) {

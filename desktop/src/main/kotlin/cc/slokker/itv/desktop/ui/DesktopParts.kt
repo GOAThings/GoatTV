@@ -84,6 +84,7 @@ import cc.slokker.itv.desktop.MenuSize
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.mobile.CornerSet
 import cc.slokker.itv.ui.mobile.MenuRow
 import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.PhoneColors
@@ -127,8 +128,9 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
     /** Onde se carregou por último, com qualquer botão (píxeis da janela). */
     var clickedAt = IntOffset.Zero
 
-    override fun card(): Modifier {
+    override fun card(corners: CornerSet): Modifier {
         val at = clickedAt
+        val shape = corners.card
         return Modifier.layout { measurable, constraints ->
             val card = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
             val edge = 12.dp.roundToPx()
@@ -143,8 +145,9 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
                     y.coerceIn(edge, (constraints.maxHeight - card.height - edge).coerceAtLeast(edge)),
                 )
             }
-        }.width(380.dp).heightIn(max = 620.dp).shadow(18.dp, CARD).clip(CARD).background(PhoneColors.Sheet).border(1.dp, TabletColors.Line, CARD)
+        }.width(380.dp).heightIn(max = 620.dp).shadow(18.dp, shape).clip(shape).background(PhoneColors.Sheet).border(1.dp, TabletColors.Line, shape)
     }
+
     private val search = FocusRequester()
 
     override var onSearch: () -> Unit = {}
@@ -479,7 +482,7 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
         /** O que a procura deixa livre à direita: os botões da janela, e por onde a arrastar. */
         val BESIDE_BUTTONS = 230.dp
         val FIELD = RoundedCornerShape(12.dp)
-        val CARD = RoundedCornerShape(16.dp)
+
         val TAG = RoundedCornerShape(6.dp)
         val SCROLL get() = ScrollbarStyle(
             minimalHeight = 32.dp, thickness = 7.dp, shape = RoundedCornerShape(4.dp), hoverDurationMillis = 200,

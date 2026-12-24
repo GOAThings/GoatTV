@@ -250,13 +250,15 @@ fun MobileMain(vm: AppViewModel) {
                         Modifier.fillMaxWidth().statusBarsPadding().then(if (window.screenWidthDp / shape > tallest) Modifier.height(tallest.dp) else Modifier.aspectRatio(shape))
                     },
                 ) {
-                    VideoArea(
-                        vm, current, playback, landscape, pip, onPip = pipAction, onBack = { nav = nav.after(PhoneBack.HOME) }, onGuide = guideOfCurrent, onChannels = { jump++ },
-                        onOption = { options = it; optionsOf = null },
-                        onFullscreen = { fill(!landscape) },
-                        more = moreOpen, onMore = { moreOpen = true }, picking = picking, onPicking = { picking = it },
-                        keepExtras = { nav.wide },
-                    )
+                    PlayerCorners {
+                        VideoArea(
+                            vm, current, playback, landscape, pip, onPip = pipAction, onBack = { nav = nav.after(PhoneBack.HOME) }, onGuide = guideOfCurrent, onChannels = { jump++ },
+                            onOption = { options = it; optionsOf = null },
+                            onFullscreen = { fill(!landscape) },
+                            more = moreOpen, onMore = { moreOpen = true }, picking = picking, onPicking = { picking = it },
+                            keepExtras = { nav.wide },
+                        )
+                    }
                 }
             }
             if (!landscape) {
@@ -264,7 +266,7 @@ fun MobileMain(vm: AppViewModel) {
                     when (tab) {
                         PhoneTab.Tv -> when {
                             !nav.home -> Column(Modifier.fillMaxSize()) {
-                                PhoneNow(vm, current) { epgFor = current }
+                                PlayerCorners { PhoneNow(vm, current) { epgFor = current } }
                                 ChannelsTab(vm, current, jump = jump) { epgFor = it }
                             }
                             nav.sports -> SportsPage(vm, onBack = { nav = nav.closeSports() }, onPlayed = { played() })
@@ -334,16 +336,18 @@ fun MobileMain(vm: AppViewModel) {
         nav = nav.sentToTv()
     }
     if (moreOpen && !pip && !nav.wide) {
-        PhoneMoreSheet(
-            vm, current, playback, second = extras.isNotEmpty(), onGuide = guideOfCurrent, onSecond = { picking = true }, onPip = pipAction,
-            onOption = { options = it; optionsOf = null }, onClose = { moreOpen = false },
-        )
+        PlayerCorners {
+            PhoneMoreSheet(
+                vm, current, playback, second = extras.isNotEmpty(), onGuide = guideOfCurrent, onSecond = { picking = true }, onPip = pipAction,
+                onOption = { options = it; optionsOf = null }, onClose = { moreOpen = false },
+            )
+        }
     }
     options?.let {
         if (pip) return@let
         // O teletexto em ecrã inteiro, por cima de tudo (o resto das opções numa folha).
         if (it == PlayerOption.TELETEXT) cc.slokker.itv.ui.player.PhoneTeletext(playback.player) { options = null }
-        else PlayerOptionsSheet(vm, playback, it, onSent = sentToTv, heard = optionsOf ?: playback.core) { options = null }
+        else PlayerCorners { PlayerOptionsSheet(vm, playback, it, onSent = sentToTv, heard = optionsOf ?: playback.core) { options = null } }
     }
     if (choosingPlaylist) PlaylistSheet(vm, data, onAdd = { choosingPlaylist = false; addingPlaylist = true }) { choosingPlaylist = false }
     if (addingPlaylist) PlaylistFormPage(vm) { addingPlaylist = false }

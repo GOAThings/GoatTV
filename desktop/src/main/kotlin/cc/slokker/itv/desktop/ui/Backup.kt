@@ -27,6 +27,7 @@ import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.BackupSection
+import cc.slokker.itv.ui.mobile.LocalCorners
 import cc.slokker.itv.ui.mobile.MenuRow
 import cc.slokker.itv.ui.mobile.Note
 import cc.slokker.itv.ui.mobile.Section
@@ -38,7 +39,7 @@ internal fun ClickCard(parts: DesktopParts, onClose: () -> Unit, content: @Compo
     BackHandler(onBack = onClose)
     Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = onClose)) {
         Column(
-            parts.card().clickable(remember { MutableInteractionSource() }, null) { }.verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+            parts.card(LocalCorners.current).clickable(remember { MutableInteractionSource() }, null) { }.verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp), content = content,
         )
     }

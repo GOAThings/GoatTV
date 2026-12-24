@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.ui.window.application
 import cc.slokker.itv.BuildConfig
 import cc.slokker.itv.ItvApp
+import cc.slokker.itv.ui.mobile.Corners
 
 /** O que se pede à app ao abri-la, para a testar (só nas versões de testes; ver README.md). */
 class TestOptions(args: Array<String>) {
@@ -31,6 +32,9 @@ class TestOptions(args: Array<String>) {
     /** As cores da app, sem mexer nas definições (Prefs.AppColors). */
     val colors = args.after("--colors")
 
+    /** Os cantos, para os comparar: "round", "ours", ou os dois, o leitor e o resto ("round,ours"; ver Corners). */
+    val corners = args.after("--corners")
+
     /** O temporizador para adormecer, já ligado com estes minutos. */
     val sleep = args.after("--sleep")?.toIntOrNull()
 
@@ -49,6 +53,7 @@ fun main(args: Array<String>) {
     val options = TestOptions(if (BuildConfig.DEBUG) args else emptyArray())
     val app = ItvApp(AppFolder.dir, Configuration())
     app.onCreate()
+    options.corners?.let(Corners::forTests)
     if (options.readOnly) app.container.readOnly = true
     if (options.noVideo) app.container.noVideo = true
     application { AppWindow(app, options, minimized = AutoStart.ARGUMENT in args, ::exitApplication) }

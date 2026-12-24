@@ -74,6 +74,7 @@ import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.common.LocalChannelLogos
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.capitals
+import cc.slokker.itv.ui.mobile.LocalCorners
 import cc.slokker.itv.ui.theme.Accent
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
@@ -157,7 +158,7 @@ internal fun PadProgress(value: Float, accent: Accent?, modifier: Modifier = Mod
 internal fun PadButton(icon: ImageVector, title: String, filled: Boolean = false, tint: Color? = null, onClick: () -> Unit) {
     val ink = if (filled) ItvColors.OnSolid else ItvColors.Text
     Row(
-        Modifier.height(44.dp).clip(TabletShapes.Row).background(if (filled) ItvColors.Solid else TabletColors.Pill).clickable(onClick = onClick).padding(start = 16.dp, end = 18.dp),
+        Modifier.height(44.dp).clip(LocalCorners.current.button).background(if (filled) ItvColors.Solid else TabletColors.Pill).clickable(onClick = onClick).padding(start = 16.dp, end = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -170,7 +171,7 @@ internal fun PadButton(icon: ImageVector, title: String, filled: Boolean = false
 @Composable
 internal fun PadPill(icon: ImageVector, title: String, tint: Color = ItvColors.Text, onClick: () -> Unit) {
     Row(
-        Modifier.height(40.dp).clip(TabletShapes.Pill).background(TabletColors.Pill).clickable(onClick = onClick).padding(start = 12.dp, end = 14.dp),
+        Modifier.height(40.dp).clip(LocalCorners.current.pill).background(TabletColors.Pill).clickable(onClick = onClick).padding(start = 13.dp, end = 15.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -183,7 +184,7 @@ internal fun PadPill(icon: ImageVector, title: String, tint: Color = ItvColors.T
 @Composable
 internal fun PadIconPill(icon: ImageVector, title: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(46.dp, 40.dp).clip(TabletShapes.Pill).background(TabletColors.Pill).clickable(onClick = onClick).semantics { contentDescription = title },
+        Modifier.size(46.dp, 40.dp).clip(LocalCorners.current.pill).background(TabletColors.Pill).clickable(onClick = onClick).semantics { contentDescription = title },
         contentAlignment = Alignment.Center,
     ) { Icon(icon, null, tint = ItvColors.Text, modifier = Modifier.size(20.dp)) }
 }
@@ -193,7 +194,7 @@ internal fun PadIconPill(icon: ImageVector, title: String, onClick: () -> Unit) 
 internal fun SquareButton(icon: ImageVector, title: String, tint: Color = ItvColors.Text, size: Dp = 42.dp, onClick: () -> Unit) {
     Tip(title) {
         Box(
-            Modifier.size(size).clip(TabletShapes.Pill).background(TabletColors.Pill).clickable(onClick = onClick).semantics { contentDescription = title }, contentAlignment = Alignment.Center,
+            Modifier.size(size).clip(LocalCorners.current.pill).background(TabletColors.Pill).clickable(onClick = onClick).semantics { contentDescription = title }, contentAlignment = Alignment.Center,
         ) { Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.46f)) }
     }
 }
@@ -224,6 +225,7 @@ internal fun PadPopup(onClose: () -> Unit, width: Dp = 260.dp, height: Dp = 480.
     // Aberto com o botão direito do rato, o menu fica onde ele está.
     val desktop = LocalDesktop.current
     val place = remember(margin) { PopupPlace(margin, desktop?.menuAt) }
+    val shape = LocalCorners.current.menu
     DisposableEffect(desktop) {
         if (desktop != null) desktop.menus++
         onDispose { if (desktop != null) desktop.menus-- }
@@ -231,8 +233,8 @@ internal fun PadPopup(onClose: () -> Unit, width: Dp = 260.dp, height: Dp = 480.
     Popup(popupPositionProvider = place, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
         // A margem à volta é para a sombra (o balão é uma janela do tamanho do que tem dentro).
         Column(
-            Modifier.padding(14.dp).width(width).heightIn(max = height).shadow(14.dp, PopupShape).clip(PopupShape).background(PadRaised)
-                .border(1.dp, TabletColors.Line, PopupShape).then(if (desktop == null) Modifier else Modifier.arrowsMove()),
+            Modifier.padding(14.dp).width(width).heightIn(max = height).shadow(14.dp, shape).clip(shape).background(PadRaised)
+                .border(1.dp, TabletColors.Line, shape).then(if (desktop == null) Modifier else Modifier.arrowsMove()),
             content = content,
         )
     }
@@ -259,7 +261,6 @@ private fun Modifier.arrowsMove(): Modifier {
     }.focusRequester(menu).focusable()
 }
 
-private val PopupShape = RoundedCornerShape(14.dp)
 
 /** Onde abre o balão: alinhado com o princípio de quem o abriu (ou em [at]), por baixo ou por cima, e sempre dentro da janela. */
 private class PopupPlace(private val margin: Int, private val at: IntOffset?) : PopupPositionProvider {
@@ -281,8 +282,9 @@ private class PopupPlace(private val margin: Int, private val at: IntOffset?) : 
 /** Uma linha de um menu em balão. */
 @Composable
 internal fun PadMenuRow(title: String, icon: ImageVector? = null, checked: Boolean = false, tint: Color = ItvColors.TextDim, onClick: () -> Unit) {
+    val corners = LocalCorners.current
     Row(
-        Modifier.fillMaxWidth().height(46.dp).clickable(onClick = onClick).padding(horizontal = 14.dp),
+        Modifier.fillMaxWidth().padding(horizontal = corners.rowInset).height(46.dp).clip(corners.row).clickable(onClick = onClick).padding(horizontal = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

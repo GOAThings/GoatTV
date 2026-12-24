@@ -42,6 +42,7 @@ import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.mobile.Corners
 import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.Spinner
 import cc.slokker.itv.ui.mobile.pauseOrResume
@@ -125,7 +126,7 @@ internal fun MiniShadow(motion: StageMotion) {
         Modifier.fillMaxSize()
             .graphicsLayer {
                 shape = StageShape(motion.now(STAGE), motion.corner)
-                shadowElevation = 18.dp.toPx() * (motion.corner / MINI_CORNER.toPx())
+                shadowElevation = 18.dp.toPx() * (motion.corner / Corners.player.mini.toPx())
             }
             .drawBehind {
                 val at = motion.now(STAGE)

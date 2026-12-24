@@ -75,7 +75,6 @@ import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.player.HudLogo
 import cc.slokker.itv.ui.player.PictureSaver
 import cc.slokker.itv.ui.player.PlaybackSpeed
-import cc.slokker.itv.ui.tablet.BAR
 import cc.slokker.itv.ui.tablet.ChannelStrip
 import cc.slokker.itv.ui.tablet.EDGE
 import cc.slokker.itv.ui.tablet.FromBackup
@@ -183,8 +182,9 @@ internal fun PhoneHud(
 /** A barra de vidro, com os botões a toda a largura; deitado, a pausa tem o nome ([named]). */
 @Composable
 private fun Bar(items: List<HudItem>, named: Boolean) {
+    val shape = LocalCorners.current.bar
     Row(
-        Modifier.fillMaxWidth().height(50.dp).clip(BAR).background(GLASS).border(1.dp, EDGE, BAR).padding(horizontal = 4.dp),
+        Modifier.fillMaxWidth().height(50.dp).clip(shape).background(GLASS).border(1.dp, EDGE, shape).padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
     ) { items.forEach { HudItemButton(it, named = named && it.button == HudButton.PAUSE, side = 13.dp) } }
 }
@@ -250,7 +250,7 @@ internal fun PhoneNow(vm: AppViewModel, channel: Channel, onGuide: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).clip(PhoneShapes.List).clickable(onClick = onGuide), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (rows.showLogos && channel.hasLogo()) {
-                    Box(Modifier.size(68.dp, 48.dp).clip(PLATE).background(TabletColors.Plate), contentAlignment = Alignment.Center) { PadLogo(channel, 52.dp, 30.dp, ink = ON_PLATE) }
+                    Box(Modifier.size(68.dp, 48.dp).clip(LocalCorners.current.smallPlate).background(TabletColors.Plate), contentAlignment = Alignment.Center) { PadLogo(channel, 52.dp, 30.dp, ink = ON_PLATE) }
                 }
                 Column(Modifier.weight(1f)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -303,7 +303,7 @@ internal fun PhoneMoreSheet(
     BackHandler(onBack = onClose)
     Box(Modifier.fillMaxSize().background(PhoneColors.Scrim).clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
         Column(
-            Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).fillMaxWidth().heightIn(max = 620.dp).clip(PhoneShapes.Sheet).background(PhoneColors.Sheet)
+            Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).fillMaxWidth().heightIn(max = 620.dp).clip(LocalCorners.current.sheet).background(PhoneColors.Sheet)
                 .clickable(remember { MutableInteractionSource() }, indication = null) { }
                 .navigationBarsPadding().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
         ) {
@@ -352,7 +352,7 @@ private val ON_THE_BAR = setOf(PlayerOption.AUDIO, PlayerOption.SUBTITLES, Playe
 private val DIM = Color.White.copy(alpha = 0.72f)
 private val TOP_SHADE = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent))
 private val BOTTOM_SHADE = Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color.Black.copy(alpha = 0.5f), 1f to Color.Black.copy(alpha = 0.88f))
-private val PLATE = RoundedCornerShape(12.dp)
+
 
 private val CastIcon by lazy {
     ItvIcons.icon(
