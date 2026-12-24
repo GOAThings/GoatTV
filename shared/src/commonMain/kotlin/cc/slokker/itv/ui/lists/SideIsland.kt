@@ -103,6 +103,8 @@ class SideIsland : ListMotion {
             bornAt = FAR
             return
         }
+        // (Podem ter-se ligado as animações entretanto.)
+        all.snap(1f)
         open.go(1f, 0.42f, 0.78f, now)
         grown.go(1f, 0.52f, 0.80f, now, after = 0.10)
         shade.go(1f, 0.42f, 1f, now)

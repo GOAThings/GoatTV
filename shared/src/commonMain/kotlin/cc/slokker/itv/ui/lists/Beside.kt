@@ -53,7 +53,11 @@ class Beside : ListMotion {
             open.snap(1f)
             all.snap(0f)
             all.ease(1f, STILL, now)
-        } else open.go(1f, 0.58f, 0.88f, now)
+        } else {
+            // (Podem ter-se ligado as animações entretanto.)
+            all.snap(1f)
+            open.go(1f, 0.58f, 0.88f, now)
+        }
     }
 
     override fun close(now: Double) {

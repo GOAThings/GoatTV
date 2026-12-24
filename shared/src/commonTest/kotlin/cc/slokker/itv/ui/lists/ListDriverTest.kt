@@ -172,6 +172,29 @@ class ListDriverTest {
         assertNull(d.scene(10.0).picture)
     }
 
+    /** Com as animações desligadas no sistema, tudo está logo no sítio: a lista, o guia dela e, a fechar, nada. */
+    @Test
+    fun withoutAnimationsEverythingIsThereAtOnce() = styles.forEach { style ->
+        val d = ListDriver(style)
+        d.fit(1280f, 720f, 520f, 1f, still = true)
+        d.channels(21, 4, 0, 0.0)
+        d.open(300f, 1.0)
+        assertTrue(d.sprites(1.02, SpriteKind.TILE).any { it.index == 4 && it.alpha > 0.95f }, style)
+        d.guide(true, 3.0)
+        assertTrue(d.rests(3.02), style)
+        assertEquals(1f, d.scene(3.02).guideAlpha, 0.01f, style)
+        assertNotNull(d.scene(3.02).guide, style)
+        d.guide(false, 4.0)
+        assertNull(d.scene(4.02).guide, style)
+        d.close(5.0)
+        assertTrue(d.scene(5.5).sprites.isEmpty(), style)
+        // Ligadas entretanto, volta a ver-se como sempre.
+        d.fit(1280f, 720f, 520f, 1f, still = false)
+        d.open(300f, 7.0)
+        assertTrue(d.sprites(10.0, SpriteKind.TILE).any { it.index == 4 && it.alpha > 0.95f }, style)
+        assertEquals(1f, d.scene(10.0).alpha, 0.01f, style)
+    }
+
     /** O guia aberto fica onde se disse que ia ficar. */
     @Test
     fun theGuideOpensAtItsPlace() = styles.forEach { style ->

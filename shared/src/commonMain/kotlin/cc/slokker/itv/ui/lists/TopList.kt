@@ -72,6 +72,8 @@ class TopList : ListMotion {
             all.snap(0f)
             all.ease(1f, STILL, now)
         } else {
+            // (Podem ter-se ligado as animações entretanto.)
+            all.snap(1f)
             open.go(1f, 0.46f, 0.70f, now)
             grown.go(1f, 0.52f, 0.74f, now, after = 0.06)
         }
