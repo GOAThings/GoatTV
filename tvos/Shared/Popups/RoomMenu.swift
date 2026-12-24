@@ -234,7 +234,7 @@ struct RoomMenuLayer: View {
     }
 }
 
-#if os(iOS)
+#if !os(tvOS)
 /// O mesmo num telemóvel ao alto: o preto da imagem ([picture], no cimo do ecrã) desce por cima da página até ao fundo, e as escolhas ficam por baixo dela.
 struct RoomMenuBelow: View {
     let menu: RoomMenu
