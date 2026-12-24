@@ -113,6 +113,9 @@ struct GuideView: View {
 
     @State private var group: String
     @State private var row = -1
+    /// O menu que sai do bloco de um programa (mantendo OK), e onde ele está.
+    @Environment(RowMenu.self) private var menus
+    @State private var spot = RowSpot()
     @State private var windowStart: Int64
     @State private var focusTime: Int64
     @State private var onHeader = false
@@ -154,7 +157,7 @@ struct GuideView: View {
         let _ = model.guideVersion
         let selected = current.map { slotAt(model.programmes(for: $0), focusTime) }
 
-        Button(action: select) {
+        Button { menus.tap(select) } label: {
             if stage != nil {
                 stageBody(list, current, selected)
             } else {
@@ -165,22 +168,8 @@ struct GuideView: View {
         .accessibilityIdentifier("tvguide")
         .focused($focused)
         // Manter OK num programa que ainda não acabou: gravar, gravar a série ou desmarcar (a tecla Menu do Android;
-        // o Siri Remote não a tem).
-        .contextMenu {
-            if !onHeader, let ch = current, let e = selected?.entry, e.endMs > nowMs() {
-                let s = model.strings
-                switch model.recordMark(ch, e) {
-                case .unmarked:
-                    Button(s.r("record")) { model.recordProgramme(ch, e) }
-                    Button(s.r("record_series")) { model.recordSeries(ch, e) }
-                case .one:
-                    Button(s.r("record_series")) { model.recordSeries(ch, e) }
-                    Button(s.r("cancel_recording"), role: .destructive) { model.cancelRecordMark(ch, e) }
-                case .series:
-                    Button(s.r("cancel_series"), role: .destructive) { model.cancelRecordMark(ch, e) }
-                }
-            }
-        }
+        // o Siri Remote não a tem). O menu sai do bloco dele.
+        .holds(spot, model.strings.r("record")) { if !onHeader, let current, let entry = selected?.entry { hold(current, entry) } }
         .onMoveCommand(perform: move)
         .onExitCommand(perform: onClose)
         .onPlayPauseCommand {
@@ -203,6 +192,15 @@ struct GuideView: View {
                 try? await Task.sleep(for: .seconds(30))
                 now = nowMs()
             }
+        }
+    }
+
+    private func hold(_ channel: Channel, _ entry: EpgEntry) {
+        guard entry.endMs > nowMs() else { return }
+        let model = self.model, box = spot.box(), wide = max(box.width, PopSizes.remote.narrow)
+        menus.open(from: box, round: Corners.side.cell, page: { _ in ChannelRows.programme(channel, entry, model) }, gone: { focused = true }) { color in
+            // (Num bloco estreito o nome estende-se com a forma.)
+            Text(entry.title).font(.goat(size: 27, weight: .semibold)).lineLimit(1).foregroundStyle(color).padding(.leading, 20).frame(width: wide - 24, alignment: .leading)
         }
     }
 
@@ -345,6 +343,7 @@ struct GuideView: View {
                     RoundedRectangle(cornerRadius: Corners.side.cell, style: .continuous)
                         .fill(Color.white)
                         .frame(width: rect.width, height: rect.height)
+                        .rowSpot(spot, round: Corners.side.cell)
                         .offset(x: rect.minX, y: rect.minY)
                         .blendMode(.difference)
                         .animation(plateSpring, value: rect)

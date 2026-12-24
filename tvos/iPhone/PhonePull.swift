@@ -22,7 +22,8 @@ final class PhonePull {
     /// A mexer-se, ou com o dedo nela: as duas páginas veem-se.
     private(set) var moving = false
     /// Onde a imagem está grande e onde está pequena, a contar do canto da página.
-    @ObservationIgnored private var big = CGRect.zero, little = CGRect.zero
+    @ObservationIgnored private var big = CGRect.zero
+    @ObservationIgnored private var little = CGRect.zero
     /// Para onde o dedo vai: sabe-se ao fim dos primeiros pontos, e daí em diante é isso. E quanto ele já tinha andado.
     @ObservationIgnored private var finger: Finger?
     @ObservationIgnored private var start: CGFloat = 0

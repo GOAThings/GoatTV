@@ -75,6 +75,8 @@ final class AppModel {
     var remoteStopped = false
     /// Muda quando se pede o teletexto (Canal atual → Teletexto): o ecrã do player abre-o por cima do vídeo.
     var teletextRequest = 0
+    /// Pediram-se os números do canal a dar (false) ou o teste dele (true): o ecrã do player mostra-os no canto da imagem, e volta a pôr nil.
+    var numbersAsked: Bool?
     /// Parar se ninguém estiver a ver (idle_stop): a fase da contagem, que o aviso e o ecrã de parado mostram.
     private(set) var idlePhase = IdleWatch.Phase.watching
     /// Os segundos que faltam no aviso "Ainda estás a ver?".
@@ -2592,13 +2594,14 @@ final class AppModel {
     }
 
     /// Junta/tira dos Favoritos de sempre (sem perguntar a lista).
-    func toggleMainFavorite(_ channel: Channel) {
+    /// [quiet]: sem o aviso (vê-se o visto na lista de onde se mudou).
+    func toggleMainFavorite(_ channel: Channel, quiet: Bool = false) {
         guard let id = content?.playlist.id else { return }
         var list = favorites[id] ?? []
         let added = !list.contains(channel.key)
         if added { list.append(channel.key) } else { list.removeAll { $0 == channel.key } }
         favorites[id] = list
-        notifyFavorite(added ? strings.favoriteAdded(channel.name) : strings.favoriteRemoved(channel.name), channel, added)
+        if !quiet { notifyFavorite(added ? strings.favoriteAdded(channel.name) : strings.favoriteRemoved(channel.name), channel, added) }
         saveFavorites()
     }
 
@@ -2624,18 +2627,19 @@ final class AppModel {
     }
 
     /// Põe ou tira o canal da lista [listId] (com aviso, como os Favoritos).
-    func toggleInFavoriteList(_ channel: Channel, _ listId: String) {
+    func toggleInFavoriteList(_ channel: Channel, _ listId: String, quiet: Bool = false) {
         guard let id = content?.playlist.id else { return }
         let lists = prefs.favoriteLists[id] ?? []
         guard let name = lists.first(where: { $0.id == listId })?.name else { return }
         let (updated, added) = FavoriteLists.toggle(lists, id: listId, key: channel.key)
         saveFavoriteLists(id, updated)
+        guard !quiet else { return }
         notifyFavorite(added ? strings.r("favorite_list_added", channel.name, name) : strings.r("favorite_list_removed", channel.name, name), channel, added, list: name)
     }
 
     /// Uma lista nova ("Lista 2"…), já com [channel] se vier; nil se já há o máximo.
     @discardableResult
-    func addFavoriteList(with channel: Channel? = nil) -> FavoriteList? {
+    func addFavoriteList(with channel: Channel? = nil, quiet: Bool = false) -> FavoriteList? {
         guard let id = content?.playlist.id else { return nil }
         let lists = prefs.favoriteLists[id] ?? []
         let listId = FavoriteLists.makeId()
@@ -2644,7 +2648,7 @@ final class AppModel {
         if let channel { updated = FavoriteLists.toggle(updated, id: listId, key: channel.key).lists }
         saveFavoriteLists(id, updated)
         let made = updated.first { $0.id == listId }
-        if let channel, let made { notifyFavorite(strings.r("favorite_list_added", channel.name, made.name), channel, true, list: made.name) }
+        if !quiet, let channel, let made { notifyFavorite(strings.r("favorite_list_added", channel.name, made.name), channel, true, list: made.name) }
         return made
     }
 

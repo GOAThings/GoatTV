@@ -8,7 +8,7 @@ import SwiftUI
 
 @MainActor @Observable
 final class PlayerPops {
-    enum Page { case more, audio, quality, sources, subtitles, picture }
+    enum Page { case more, audio, quality, sources, subtitles, picture, lists }
 
     /// Como um botão está na barra: o lugar dele, com o nome ou sem ele, e o que tem antes do ícone.
     struct Face {
@@ -19,6 +19,8 @@ final class PlayerPops {
     }
 
     let more = GrowMenu(), bar = BarMenu(), room = RoomMenu()
+    /// Os números do canal, no canto da imagem (não saem da barra: ver ChannelNumbers).
+    let numbers = ChannelNumbers()
     /// O que se pediu para abrir: quem sabe onde está o botão abre-o.
     var asked: Page?
     /// O botão de onde saiu o que está aberto: ao fechar, o foco volta a ele.
@@ -35,6 +37,7 @@ final class PlayerPops {
         switch page {
         case .audio: from = .audio
         case .subtitles: from = .subtitles
+        case .lists: from = .favorite
         default: from = .more
         }
         asked = page
@@ -66,6 +69,7 @@ struct HudPlaces: PreferenceKey {
 /// O "Mais", por cima do ecrã todo.
 struct PlayerPopsLayer: View {
     @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var menus
     @Environment(\.layoutDirection) private var direction
     @Environment(\.accessibilityReduceMotion) private var still
     let pops: PlayerPops
@@ -76,6 +80,8 @@ struct PlayerPopsLayer: View {
     let places: [HudButton?: CGRect]
     let screen: CGSize
     let act: (HudButton) -> Void
+    /// O foco volta ao botão de onde saiu o que se fechou.
+    let refocus: () -> Void
 
     var body: some View {
         let _ = keep()
@@ -103,6 +109,13 @@ struct PlayerPopsLayer: View {
             let player = model.player
             pops.room.page = { page == .subtitles ? PopPages.subtitles(model, player) : PopPages.picture(model) }
             pops.room.show(still: still)
+        // As listas de favoritos saem da estrela.
+        case .lists:
+            guard let button = places[.favorite] else { break }
+            let model = model, channel = channel, look = look
+            menus.open(.button, from: button, round: button.height / 2, page: { _ in ChannelRows.lists(channel, model) }, gone: refocus) {
+                HudFaceView(icon: look.icon(.favorite), name: look.label(.favorite, model.strings), face: pops.face(.favorite), color: $0)
+            }
         // (Esses são da própria barra: ver HudBarMenu.)
         case .audio, .quality, .sources: return
         }

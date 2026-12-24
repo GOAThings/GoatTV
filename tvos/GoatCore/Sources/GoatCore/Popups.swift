@@ -426,3 +426,42 @@ public final class PlayerPull {
 
     public func rests(_ now: Double) -> Bool { pull.rests(now: now) }
 }
+
+/// Os números do canal, num canto da imagem: de um ponto sai uma linha pequena, que cresce para um cartão e volta a ser pequena.
+public final class CornerCard {
+    /// Os tamanhos, a contar do canto, e quanto se vê da forma, da linha e do cartão.
+    public struct Frame: Equatable, Sendable {
+        public var width: CGFloat = 0, height: CGFloat = 0, round: CGFloat = 0
+        public var seen = 0.0, line = 0.0, card = 0.0
+
+        public init() {}
+    }
+
+    private let card: GoatShared.CornerCard
+
+    public init(small: CGSize, round: CGFloat) {
+        card = GoatShared.CornerCard(small: GoatShared.Spot(left: 0, top: 0, width: Float(small.width), height: Float(small.height)), round: Float(small.height / 2), bigRound: Float(round))
+    }
+
+    public var still: Bool {
+        get { card.still }
+        set { card.still = newValue }
+    }
+
+    public func show(_ now: Double) { card.show(now: now) }
+    public func hide(_ now: Double) { card.hide(now: now) }
+    public func open(_ size: CGSize, now: Double) { card.open(width: Float(size.width), height: Float(size.height), now: now) }
+    /// O que ele diz ocupa agora mais, ou menos.
+    public func fit(_ size: CGSize, now: Double) { card.fit(width: Float(size.width), height: Float(size.height), now: now) }
+    public func shrink(_ now: Double) { card.shrink(now: now) }
+
+    public func frame(_ now: Double) -> Frame {
+        var f = Frame()
+        (f.width, f.height, f.round) = (CGFloat(card.width(now: now)), CGFloat(card.height(now: now)), CGFloat(card.round(now: now)))
+        (f.seen, f.line, f.card) = (Double(card.seen(now: now)), Double(card.lineSeen(now: now)), Double(card.cardSeen(now: now)))
+        return f
+    }
+
+    public func closed(_ now: Double) -> Bool { card.closed(now: now) }
+    public func rests(_ now: Double) -> Bool { card.rests(now: now) }
+}

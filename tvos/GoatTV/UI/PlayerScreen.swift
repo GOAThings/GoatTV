@@ -21,6 +21,8 @@ struct PlayerScreen: View {
         case second
         /// O canal de reserva do canal a ver (ver BackupChannelPanel).
         case backup
+        /// Os números do canal, no canto da imagem (ver ChannelNumbers).
+        case numbers
         /// O teletexto do canal, por cima do vídeo (ver TeletextTv).
         case teletext
         case settings(SettingsPanel.Page)
@@ -84,6 +86,9 @@ struct PlayerScreen: View {
     /// O aviso "este canal está sempre a parar" está à vista (uma vez por canal, 30 s, como no Android).
     @State private var netHint = false
     @State private var playlistMenu = false
+    /// O menu que sai de uma linha (mantendo OK), e se se está a manter OK no vídeo.
+    @Environment(RowMenu.self) private var menus
+    @State private var held = RowSpot()
     /// Fecha os painéis e a barra ao fim de uns segundos sem mexer (ver [touch]).
     @State private var autoClose = AutoClose()
     /// A escrever num campo das Definições: o painel não fecha sozinho.
@@ -256,13 +261,9 @@ struct PlayerScreen: View {
                 .ignoresSafeArea()
             }
 
-            // Ligação → Gráfico no vídeo: a velocidade e o buffer num canto.
-            if model.prefs.netGraph, !tvGuide, panel == .none, let channel = model.current {
-                NetGraphCard(st: model.net.state, channel: channel.name)
-                    .padding(.leading, 96)
-                    .padding(.top, 54)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .allowsHitTesting(false)
+            // Os números do canal, num canto: o cartão, ou só a linha pequena (Ligação → Gráfico no vídeo).
+            if !tvGuide, panel == .none || panel == .numbers, model.current != nil {
+                NumbersLayer(numbers: pops.numbers, player: model.player, stays: model.prefs.netGraph).ignoresSafeArea().zIndex(0.86)
             }
 
 
@@ -619,6 +620,8 @@ struct PlayerScreen: View {
             pops.bar.shut()
             pops.room.close()
         }
+        // O menu de uma linha a fechar-se: a contagem para o painel dela se fechar recomeça.
+        .onChange(of: menus.menu.open) { touch() }
         // Uma legenda a fingir, enquanto se escolhe o aspeto delas.
         .onChange(of: pops.room.sampling) { _, on in model.player.subtitleSample = on ? model.strings.r("subtitles") : nil }
         // Um grupo que volta a pedir o PIN não fica aberto; e o que se abriu com ele fecha-se, quando se volta à app muito depois.
@@ -635,6 +638,15 @@ struct PlayerScreen: View {
                 closePanel()
             }
         }
+        .onChange(of: model.numbersAsked) { _, test in
+            guard let test else { return }
+            model.numbersAsked = nil
+            panel = .numbers
+            pops.numbers.show(test: test)
+        }
+        .onChange(of: pops.numbers.open) { _, open in if !open, panel == .numbers { closePanel() } }
+        // Outro painel por cima, ou o guia: o cartão não fica à espera por trás.
+        .onChange(of: panel == .numbers && !tvGuide) { _, on in if !on { pops.numbers.close() } }
         .onChange(of: model.teletextRequest) { _, _ in
             guard model.player.teletextPages != nil else { return }
             panel = .teletext
@@ -825,17 +837,20 @@ struct PlayerScreen: View {
         .onChange(of: panel) { OpeningTouch.onTouch?() }
         .onChange(of: showGuide) { OpeningTouch.onTouch?() }
         .onChange(of: model.current?.id) { OpeningTouch.onTouch?() }
-        .contextMenu {
-            if let channel = model.current {
-                Button(model.isFavorite(channel) ? model.strings.removeFavorite : model.strings.addFavorite) {
-                    model.toggleFavorite(channel)
-                }
-            }
-        }
+        .holds(held, model.strings.r("more"), open: hold)
+    }
+
+    /// Manter OK no vídeo: o menu do canal a dar. (Não há nada à vista de onde sair: sai do sítio da ilha.)
+    private func hold() {
+        guard nothingOpen, !model.island.hasKeys, let channel = model.current else { return }
+        let model = self.model, group = model.groupId
+        menus.open(icon: "ellipsis", page: { ChannelRows.page($0, channel, group, model) }, gone: { focusLater(.surface) })
     }
 
     /// OK no vídeo: com a barra do catch-up ou da pausa do direto à vista, pausa e continua; senão abre a barra com os botões.
     private func select() {
+        // (Largar OK, depois de o manter, não é carregar nele.)
+        if menus.menu.alive { return }
         if model.island.hasKeys { return model.island.press() }
         if model.island.tapped() { return }
         if sleepWarning != nil {
@@ -1104,7 +1119,8 @@ struct PlayerScreen: View {
 
     /// Os popups que saem dos botões, por cima do ecrã todo.
     private func popsLayer(_ channel: Channel, _ places: [HudButton?: CGRect], _ screen: CGSize) -> some View {
-        PlayerPopsLayer(pops: pops, channel: channel, rows: HudRules.more(hudState(channel)), look: hudLook(channel), places: places, screen: screen) { runHud($0, channel) }
+        PlayerPopsLayer(pops: pops, channel: channel, rows: HudRules.more(hudState(channel)), look: hudLook(channel), places: places, screen: screen,
+                        act: { runHud($0, channel) }, refocus: { if hud { focusLater(.hud(pops.from)) } })
             .onChange(of: pops.open) { _, open in
                 touch()
                 // Ao fechar, o foco volta ao botão de onde saiu. (Se entretanto não se abriu outro.)
@@ -1169,7 +1185,7 @@ struct PlayerScreen: View {
         case .audio: pops.ask(.audio)
         case .subtitles: pops.ask(.subtitles)
         case .more: pops.ask(.more)
-        case .favorite: model.toggleFavorite(channel)
+        case .favorite: if model.prefs.favoriteListsOn { pops.ask(.lists) } else { model.toggleFavorite(channel) }
         case .pictureFit: model.setChannelAspect(SideActions.next(SideActions.aspects, after: model.channelAspect))
         // O canal com foco passa para a imagem grande (se já lá está, troca com o seguinte).
         case .swap:
@@ -1329,9 +1345,9 @@ struct PlayerScreen: View {
     private func touch() {
         autoClose.restart {
             // A barra com os botões fecha ao fim de 8 s (com um popup dela aberto não); os painéis no tempo das definições.
-            guard (hud && !pops.open) || (panel != .none && model.prefs.panelTimeout > 0) else { return }
-            // O teletexto lê-se devagar: não fecha sozinho.
-            if panel == .teletext { return }
+            guard (hud && !pops.open) || (panel != .none && model.prefs.panelTimeout > 0), !menus.menu.open else { return }
+            // O teletexto e os números leem-se devagar: não fecham sozinhos.
+            if panel == .teletext || panel == .numbers { return }
             if typing, case .settings = panel { return }
             try? await Task.sleep(for: .seconds(hud && panel == .none ? 8 : model.prefs.panelTimeout))
             guard !Task.isCancelled else { return }
@@ -1553,16 +1569,16 @@ struct PlayerScreen: View {
                              height: ChannelRow.height(model.prefs) + (plates ? FillRowStyle.edge : RowButtonStyle.edge) * 2, spacing: 6) { channel in
                         ChannelListRow(channel: channel, now: now, guideVersion: guideVersion, playing: channel.uid == playing?.uid,
                                        plates: plates, outline: outline) {
-                            model.play(channel, from: browseGroup)
-                            closePanel()
+                            menus.tap {
+                                model.play(channel, from: browseGroup)
+                                closePanel()
+                            }
                         }
                         .equatable()
                         .focused($focus, equals: .channel(channel.uid))
                         .accessibilityIdentifier("channel:\(channel.key)")
-                        .contextMenu {
-                            Button(model.isFavorite(channel) ? model.strings.removeFavorite : model.strings.addFavorite) {
-                                model.toggleFavorite(channel)
-                            }
+                        .rowMenu(round: Corners.side.row, page: { [model, browseGroup] in ChannelRows.page($0, channel, browseGroup, model) }, gone: { focusLater(.channel(channel.uid)) }) { _ in
+                            ChannelRow(channel: channel, now: now, guideVersion: guideVersion).padding(.horizontal, plates ? 24 : 18)
                         }
                         .id(channel.uid)
                     }
@@ -1815,21 +1831,19 @@ struct PlayerScreen: View {
                 .padding(.bottom, 12)
             ForEach(model.playlists) { playlist in
                 Button {
-                    playlistMenu = false
-                    if playlist.id != model.content?.playlist.id {
-                        model.switchPlaylist(playlist)
-                        showChannels(of: SpecialCategory.all)
-                    } else {
-                        focusLater(.swap)
+                    menus.tap {
+                        playlistMenu = false
+                        if playlist.id != model.content?.playlist.id {
+                            model.switchPlaylist(playlist)
+                            showChannels(of: SpecialCategory.all)
+                        } else {
+                            focusLater(.swap)
+                        }
                     }
-                } label: {
-                    RowContent(title: playlist.name, subtitle: playlist.type.label) {
-                        if playlist.id == model.content?.playlist.id { Text("✓").font(Fonts.rowTitle).foregroundStyle(Theme.sky) }
-                    }
-                }
+                } label: { playlistRow(playlist) }
                 .buttonStyle(FillRowStyle())
                 .focused($focus, equals: .playlist(playlist.id))
-                .contextMenu { playlistActions(playlist) }
+                .rowMenu(round: Corners.side.row, page: playlistPage(playlist), gone: { afterPlaylist(playlist) }) { _ in playlistRow(playlist).padding(.horizontal, 24) }
             }
             Button {
                 playlistMenu = false
@@ -1860,17 +1874,15 @@ struct PlayerScreen: View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(model.playlists) { playlist in
                 Button {
-                    playlistMenu = false
-                    model.switchPlaylist(playlist)
-                    showChannels(of: SpecialCategory.all)
-                } label: {
-                    RowContent(title: playlist.name, subtitle: playlist.type.label) {
-                        if playlist.id == model.content?.playlist.id { Text("✓").font(Fonts.rowTitle).foregroundStyle(Theme.sky) }
+                    menus.tap {
+                        playlistMenu = false
+                        model.switchPlaylist(playlist)
+                        showChannels(of: SpecialCategory.all)
                     }
-                }
+                } label: { playlistRow(playlist) }
                 .buttonStyle(FillRowStyle(selected: playlist.id == model.content?.playlist.id))
                 .focused($focus, equals: .playlist(playlist.id))
-                .contextMenu { playlistActions(playlist) }
+                .rowMenu(round: Corners.side.row, page: playlistPage(playlist), gone: { afterPlaylist(playlist) }) { _ in playlistRow(playlist).padding(.horizontal, 24) }
             }
             Text(model.strings.r("playlist_hold_hint"))
                 .font(Fonts.rowSubtitle)
@@ -1885,29 +1897,24 @@ struct PlayerScreen: View {
         .focusSection()
     }
 
-    /// Manter OK numa lista (como no Android): voltar a buscar os canais e, na lista aberta, o guia.
-    @ViewBuilder
-    private func playlistActions(_ playlist: Playlist) -> some View {
-        let isCurrent = playlist.id == model.content?.playlist.id
-        Button(model.strings.r("reload_channels")) {
-            playlistMenu = false
-            if isCurrent {
-                model.reloadPlaylist()
-                focusLater(.swap)
-            } else {
-                model.switchPlaylist(playlist)
-                showChannels(of: SpecialCategory.all)
-            }
+    private func playlistRow(_ playlist: Playlist) -> some View {
+        RowContent(title: playlist.name, subtitle: playlist.type.label) {
+            if playlist.id == model.content?.playlist.id { Text("✓").font(Fonts.rowTitle).foregroundStyle(Theme.sky) }
         }
-        // O guia é o da lista aberta: nas outras, escolhê-las já o traz.
-        if isCurrent {
-            Button(model.strings.r("refresh_epg")) {
+    }
+
+    /// Manter OK numa lista: voltar a buscar os canais e, na lista aberta, o guia.
+    private func playlistPage(_ playlist: Playlist) -> (String?) -> PopPage {
+        { [model] _ in
+            ChannelRows.playlist(playlist, model) {
                 playlistMenu = false
-                model.refreshEpg()
-                focusLater(.swap)
+                if playlist.id == model.content?.playlist.id { focusLater(.swap) } else { showChannels(of: SpecialCategory.all) }
             }
         }
     }
+
+    /// O menu dela fechou-se: o foco volta à linha, se ela ainda lá está.
+    private func afterPlaylist(_ playlist: Playlist) { if playlistMenu { focusLater(.playlist(playlist.id)) } }
 
     private func focusLater(_ target: Focus) {
         Task { @MainActor in

@@ -63,6 +63,7 @@ struct PadFrame {
 struct PadMain: View {
     @Environment(AppModel.self) private var model
     @Environment(ChannelTrouble.self) private var trouble
+    @Environment(ChannelNumbers.self) private var numbers
     @Environment(\.played) private var played
     @Environment(\.layoutDirection) private var direction
     @Environment(\.scenePhase) private var scenePhase
@@ -210,6 +211,11 @@ struct PadMain: View {
             return true
         }
         if model.island.press(key) { return true }
+        // O cartão dos números está aberto.
+        if numbers.open {
+            if let pop = PopKey(key) { numbers.key(pop) }
+            return true
+        }
         // Com um popup aberto as teclas são dele. (As outras não fazem nada: o que está por trás dele não muda.)
         if hud.busy {
             if let pop = PopKey(key) { hud.press(pop, rtl: direction == .rightToLeft) }
@@ -327,6 +333,16 @@ struct PadMain: View {
                         .ignoresSafeArea(edges: Desktop.on ? .top : [])
                 }
                 if staged { stage(frame) }
+                // Os números do canal, no canto da imagem dele; o cartão pode passar para baixo dela.
+                if staged, page == .watch {
+                    let box = turned(expanded ? frame.full : frame.video, frame)
+                    NumbersLayer(numbers: numbers, player: tiles.player, stays: model.prefs.netGraph)
+                        .environment(\.layoutDirection, direction)
+                        .frame(width: box.width, height: max(1, frame.screen.height - box.minY)).offset(x: box.minX, y: box.minY)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .ignoresSafeArea()
+                        .environment(\.layoutDirection, .leftToRight)
+                }
                 if !(page == .watch && expanded) { wholeMenu }
             }
             .hudPops(hud, tiles, actions)
@@ -348,7 +364,7 @@ struct PadMain: View {
         .ignoresSafeArea(.keyboard)
         .foregroundStyle(Theme.text)
         .appVolume(model)
-        .background(PlayerKeys(on: page == .watch || model.island.modal, pop: hud.busy || model.island.hasKeys, digits: model.island.modal) { pressed($0) })
+        .background(PlayerKeys(on: page == .watch || model.island.modal, pop: hud.busy || numbers.open || model.island.hasKeys, digits: model.island.modal) { pressed($0) })
         .menuBar(press: { pressed($0, typed: false) }, open: open, search: askSearch)
         .background {
             // (Nas outras páginas é a própria procura que a tem.)

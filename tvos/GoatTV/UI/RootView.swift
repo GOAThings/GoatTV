@@ -8,6 +8,8 @@ struct RootView: View {
     @State private var introDone = OpeningChoice.style == Prefs.Opening.off
     private let opening = OpeningChoice.style
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// O menu que sai de uma linha (um canal, um programa): um só para todas.
+    @State private var rows = RowMenu()
 
     var body: some View {
         ZStack {
@@ -50,6 +52,8 @@ struct RootView: View {
                     TvOpening(style: opening) { introDone = true }.zIndex(1)
                 }
             }
+            // O menu das linhas (o de um canal, mantendo OK), por baixo só dos avisos.
+            RowMenuLayer(rows: rows).zIndex(1.5)
             // Os avisos, por cima de tudo (durante a abertura esperam).
             IslandView().zIndex(2)
         }
@@ -62,8 +66,7 @@ struct RootView: View {
         // O Auto frame rate espera que ela acabe: a TV a mudar de modo fica preta uns segundos.
         .onChange(of: introDone, initial: true) { _, done in model.player.openingMoving = !done }
         .onChange(of: quiet, initial: true) { _, quiet in model.island.hush(quiet) }
-        // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
-        .favoritePicker()
+        .environment(rows)
         // O tema dos painéis (Definições → Aspeto → Tema) chega a todas as caixas e listas.
         .environment(\.panelLook, model.prefs.panelLook)
         .environment(\.rail, model.prefs.usesRail ? Theme.railColor(model.prefs.outlineColor, accent: model.prefs.accent) : nil)
@@ -85,39 +88,6 @@ struct RootView: View {
 }
 
 #endif
-
-/// "Juntar a…": com várias listas de favoritos ligadas, a estrela (o Menu, o manter OK…) pergunta para que lista vai
-/// o canal — os Favoritos, uma das listas ou uma lista nova (o nome muda-se nas Definições). Na Apple TV e no iPhone.
-private struct FavoritePickerModifier: ViewModifier {
-    @Environment(AppModel.self) private var model
-
-    func body(content: Content) -> some View {
-        let s = model.strings
-        let channel = model.favoritePicker
-        content.confirmationDialog(
-            channel.map { s.r("favorite_list_add_to", $0.name) } ?? "",
-            isPresented: Binding(get: { model.favoritePicker != nil }, set: { if !$0 { model.favoritePicker = nil } }),
-            titleVisibility: .visible,
-            presenting: channel
-        ) { ch in
-            Button(mark(model.isFavorite(ch)) + s.r("favorites")) { model.toggleMainFavorite(ch) }
-            ForEach(model.favoriteLists) { l in
-                Button(mark(l.keys.contains(ch.key)) + l.name) { model.toggleInFavoriteList(ch, l.id) }
-            }
-            if model.favoriteLists.count < FavoriteLists.maxLists {
-                Button(s.r("favorite_list_new")) { model.addFavoriteList(with: ch) }
-            }
-            Button(s.r("cancel"), role: .cancel) {}
-        }
-    }
-
-    /// O canal já está nesta lista: um visto antes do nome (os botões do sistema não têm outro sítio para ele).
-    private func mark(_ on: Bool) -> String { on ? "✓ " : "" }
-}
-
-extension View {
-    func favoritePicker() -> some View { modifier(FavoritePickerModifier()) }
-}
 
 /// O logótipo GOAT TV com uma mensagem por baixo (arranque e a carregar).
 struct BrandView: View {

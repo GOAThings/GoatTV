@@ -32,6 +32,8 @@ struct PhoneRoot: View {
     @State private var introDone = false
     /// A IPA descarregada pela folha de versão nova, para a folha de partilha.
     @State private var sharedIPA: DownloadedIPA?
+    /// O menu que sai de uma linha (um canal): um só para todas.
+    @State private var rows = RowMenu()
 
     /// Durante a abertura, e por trás do logótipo a carregar, os avisos esperam.
     private var quiet: Bool {
@@ -73,6 +75,8 @@ struct PhoneRoot: View {
                 // Ao sair, o SwiftUI punha-a por baixo do resto, e ela cortava em vez de se desvanecer.
                 .zIndex(1)
             }
+            // O menu das linhas (o de um canal, com o dedo parado nele), por baixo só dos avisos.
+            RowMenuLayer(rows: rows).zIndex(1.5)
             // Os avisos da app, todos no mesmo sítio; durante a abertura esperam.
             IslandLayer().zIndex(2)
             CrashNotice()
@@ -83,8 +87,7 @@ struct PhoneRoot: View {
             if screen == .welcome { LastPictures.shared.clear() }
         }
         .sheet(item: $sharedIPA) { ShareSheet(url: $0.url) }
-        // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
-        .favoritePicker()
+        .environment(rows)
         .onChange(of: quiet, initial: true) { _, quiet in model.island.hush(quiet) }
         // Em árabe está tudo ao contrário (a língua é a da app, e não só a do sistema), menos as letras GOAT TV.
         .environment(\.layoutDirection, model.strings.lang == "ar" ? .rightToLeft : .leftToRight)
@@ -325,6 +328,8 @@ struct PhoneMain: View {
     @State private var focus: Int?
     /// O que se pode fazer quando o canal não abre (di-lo a ilha, por cima da imagem dele).
     @State private var trouble = ChannelTrouble()
+    /// Os números do canal, no canto da imagem: quem os pede só diz quais.
+    @State private var numbers = ChannelNumbers()
     /// Um programa com lembrete que vai começar.
     @State private var reminder: AppModel.Reminder?
 
@@ -342,7 +347,7 @@ struct PhoneMain: View {
         PhoneActions(player: PlayerActions(guide: { epgFor = model.current },
                                            search: { tab = .search },
                                            recordings: { showRecordings = true },
-                                           option: { playerOption = $0 },
+                                           option: option,
                                            pick: { picking = PickedPlace(slot: $0) },
                                            guideChannel: { epgFor = $0 },
                                            smallWindow: { SmallWindow.shared.show(model, onBack: {}, onClose: {}) },
@@ -350,6 +355,15 @@ struct PhoneMain: View {
                      back: back,
                      channels: { toPlaying += 1 },
                      more: { more = true })
+    }
+
+    /// Uma opção do canal, na folha dela; os números e o teste dele são no canto da imagem.
+    private func option(_ option: PlayerOption) {
+        switch option {
+        case .info: numbers.show()
+        case .test: numbers.show(test: true)
+        default: playerOption = option
+        }
     }
 
     /// O leitor pequeno volta a ser grande, por cima da página em que se está.
@@ -426,7 +440,7 @@ struct PhoneMain: View {
     @ViewBuilder private var layout: some View {
         if wide {
             PadMain(tab: $tab, home: $home, stopped: $stopped, homeGroup: $homeGroup, expanded: $expanded, focus: $focus, epgFor: $epgFor,
-                    onOption: { playerOption = $0 }, onLockedGroup: { homePinFor = $0 }, onSports: { showSports = true })
+                    onOption: option, onLockedGroup: { homePinFor = $0 }, onSports: { showSports = true })
         } else {
             phone
                 .sheet(isPresented: $more, onDismiss: {
@@ -490,6 +504,7 @@ struct PhoneMain: View {
                         // (Pequena, os toques são da barra dela; com o dedo a puxá-la, ainda são dela.)
                         .allowsHitTesting(big || pull.moving)
                 }
+                if big, !pull.moving { NumbersLayer(numbers: numbers, player: focus.map { model.extraPlayers[$0] } ?? model.player).environment(\.layoutDirection, direction) }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
             // (Os sítios contam-se da esquerda, em todas as línguas.)
@@ -639,6 +654,7 @@ struct PhoneMain: View {
                 }
         }
         .environment(trouble)
+        .environment(numbers)
         .environment(\.played, played)
         .environment(\.sentToTv, sentToTv)
         // O PIN de um grupo do ecrã inicial.
@@ -817,12 +833,8 @@ struct PlayerOptionsSheet: View {
             }
         } else if option == .sendTv {
             PhoneSendToTvSheet()
-        } else if option == .info {
-            PhoneStreamInfoSheet()
         } else if option == .teletext {
             PhoneTeletextSheet(player: player)
-        } else if option == .test {
-            PhoneChannelTestSheet(player: player)
         } else {
             options
         }
@@ -1019,56 +1031,64 @@ private struct ChannelList: View {
 
 struct ChannelCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var rows
     let channel: Channel
     let group: String
     /// O programa encontrado na pesquisa, em vez do que está a dar.
     var found: EpgEntry?
     @Binding var epgFor: Channel?
     @Environment(\.played) private var played
+    @State private var spot = RowSpot()
 
     var body: some View {
         let playing = model.current?.key == channel.key
         let time = Int64(Date().timeIntervalSince1970 * 1000)
         let now = found ?? (model.prefs.epgInList ? model.nowNext(for: channel).now : nil)
         Button {
-            if let found, found.startMs > time {
-                epgFor = channel
-            } else {
-                model.play(channel, from: group)
-                played()
+            rows.tap {
+                if let found, found.startMs > time {
+                    epgFor = channel
+                } else {
+                    model.play(channel, from: group)
+                    played()
+                }
             }
         } label: {
-            HStack(spacing: 14) {
-                if model.prefs.showLogos {
-                    ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 56, height: 38))
-                }
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(channel.name).font(.body.weight(.semibold)).foregroundStyle(playing ? Theme.sky : Theme.text).lineLimit(1)
-                        Spacer(minLength: 8)
-                        // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
-                        if model.hasPadlock(channel) {
-                            Image(systemName: "lock.fill").font(.footnote).foregroundStyle(Theme.textFaint)
-                        }
-                        if model.prefs.showNumbers {
-                            Text(verbatim: "\(channel.num)").font(.goat(.footnote)).monospacedDigit().foregroundStyle(Theme.textFaint.opacity(0.6))
-                        }
+            face(now, time, playing: playing, ink: nil)
+                .background(playing ? selectedFill : .clear, in: listShape)
+                .rowSpot(spot, round: TouchCorners.rest.row)
+                .contentShape(listShape)
+        }
+        .channelMenu(channel, group, from: spot, epgFor: $epgFor) { face(now, time, playing: false, ink: $0) }
+        .task(id: channel.key) { model.requestShortEpg(channel) }
+    }
+
+    /// O que está escrito na linha. [ink]: no cimo do menu do canal, numa cor.
+    private func face(_ now: EpgEntry?, _ time: Int64, playing: Bool, ink: Color?) -> some View {
+        let faint = ink?.opacity(0.6) ?? Theme.textFaint
+        return HStack(spacing: 14) {
+            if model.prefs.showLogos {
+                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 56, height: 38)).holdRing(ink == nil ? spot : RowSpot(), round: 10, color: Theme.text)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(channel.name).font(.body.weight(.semibold)).foregroundStyle(ink ?? (playing ? Theme.sky : Theme.text)).lineLimit(1)
+                    Spacer(minLength: 8)
+                    // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
+                    if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.footnote).foregroundStyle(faint) }
+                    if model.prefs.showNumbers {
+                        Text(verbatim: "\(channel.num)").font(.goat(.footnote)).monospacedDigit().foregroundStyle(faint.opacity(0.6))
                     }
-                    if let now {
-                        Text(found == nil ? now.title : "\(phoneTime(now.startMs))  \(now.title)").font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
-                        if now.startMs <= time {
-                            ThinProgress(value: Double(now.progress(now: time)), color: playing ? Theme.sky : Theme.ink.opacity(0.34))
-                                .padding(.top, 5)
-                        }
+                }
+                if let now {
+                    Text(found == nil ? now.title : "\(phoneTime(now.startMs))  \(now.title)").font(.goat(.footnote)).foregroundStyle(faint).lineLimit(1)
+                    if now.startMs <= time {
+                        ThinProgress(value: Double(now.progress(now: time)), color: playing ? Theme.sky : (ink ?? Theme.ink).opacity(0.34)).padding(.top, 5)
                     }
                 }
             }
-            .padding(.horizontal, 10).padding(.vertical, 11)
-            .background(playing ? selectedFill : .clear, in: listShape)
-            .contentShape(listShape)
         }
-        .simultaneousGesture(LongPressGesture().onEnded { _ in epgFor = channel })
-        .task(id: channel.key) { model.requestShortEpg(channel) }
+        .padding(.horizontal, 10).padding(.vertical, 11)
     }
 }
 

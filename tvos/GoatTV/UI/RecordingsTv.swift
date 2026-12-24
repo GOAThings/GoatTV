@@ -55,6 +55,7 @@ func scheduledLine(_ s: Strings, _ r: ScheduledRecording) -> String {
 struct RecordingsPanel: View {
     @Environment(\.panelActivity) private var panelActivity
     @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var menus
     let onPlay: (RecordingInfo) -> Void
     @FocusState private var focus: String?
     @State private var free: Int64 = 0
@@ -144,47 +145,51 @@ struct RecordingsPanel: View {
     private func scheduledRow(_ r: ScheduledRecording) -> some View {
         let s = model.strings
         let cancel = r.seriesId != nil ? s.r("cancel_series") : s.r("cancel_recording")
-        return Button {} label: {
-            HStack(spacing: 16) {
-                Image(systemName: r.seriesId != nil ? "record.circle.fill" : "record.circle").font(.system(size: 26)).foregroundStyle(.red)
-                RowContent(title: r.title, subtitle: scheduledLine(s, r)) { EmptyView() }
-            }
+        let row = HStack(spacing: 16) {
+            Image(systemName: r.seriesId != nil ? "record.circle.fill" : "record.circle").font(.system(size: 26)).foregroundStyle(.red)
+            RowContent(title: r.title, subtitle: scheduledLine(s, r)) { EmptyView() }
         }
+        return Button {} label: { row }
         .buttonStyle(FillRowStyle())
         .focused($focus, equals: "s:" + r.id)
         .accessibilityIdentifier("scheduled:\(r.id)")
-        .contextMenu {
-            Button(cancel, role: .destructive) {
+        .rowMenu(round: Corners.side.row, page: { [model] _ in
+            PopPage(title: r.title, items: [PopItem(id: "cancel", title: cancel, icon: "xmark", after: .then) {
                 if let series = r.seriesId { model.cancelSeries(series) } else { model.cancelScheduled(r.id) }
-            }
+            }])
+        }, gone: { back("s:" + r.id) }) { _ in row.padding(.horizontal, 24) }
+    }
+
+    /// O menu fechou-se: o foco volta à linha ou, se ela já não está cá, à primeira.
+    private func back(_ id: String) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(120))
+            let recordings = model.recordings, rows = recordings.schedule.recordings.map { "s:" + $0.id } + recordings.list.map { "r:" + $0.id }
+            focus = rows.contains(id) ? id : rows.first ?? "empty"
         }
     }
 
     private func recordedRow(_ info: RecordingInfo) -> some View {
         let s = model.strings
         let running = model.recordings.isRunning(info.id)
-        return Button {
-            if info.state != RecordingState.failed { onPlay(info) }
-        } label: {
-            HStack(spacing: 16) {
-                if running { Circle().fill(Color.red).frame(width: 14, height: 14) }
-                RowContent(title: info.title, subtitle: recordingLine(s, info)) {
-                    // De um canal com PIN: o cadeado, como na lista de canais.
-                    if model.recordingLocked(info) { Image(systemName: "lock.fill").font(.caption).opacity(0.6) }
-                    // Na cor da linha (escura com foco), um pouco esbatido, como no Android.
-                    Text(running ? s.r("stop_recording") : recordingSizeLabel(info.bytes)).font(Fonts.rowSubtitle).opacity(0.6)
-                }
+        let row = HStack(spacing: 16) {
+            if running { Circle().fill(Color.red).frame(width: 14, height: 14) }
+            RowContent(title: info.title, subtitle: recordingLine(s, info)) {
+                // De um canal com PIN: o cadeado, como na lista de canais.
+                if model.recordingLocked(info) { Image(systemName: "lock.fill").font(.caption).opacity(0.6) }
+                // Na cor da linha (escura com foco), um pouco esbatido, como no Android.
+                Text(running ? s.r("stop_recording") : recordingSizeLabel(info.bytes)).font(Fonts.rowSubtitle).opacity(0.6)
             }
         }
+        return Button { menus.tap { if info.state != RecordingState.failed { onPlay(info) } } } label: { row }
         .buttonStyle(FillRowStyle())
         .focused($focus, equals: "r:" + info.id)
         .accessibilityIdentifier("recording:\(info.id)")
-        .contextMenu {
-            if running {
-                Button(s.r("stop_recording"), role: .destructive) { model.stopRecording(id: info.id) }
-            } else {
-                Button(s.r("recording_delete"), role: .destructive) { model.deleteRecording(info.id) }
-            }
-        }
+        .rowMenu(round: Corners.side.row, page: { [model] _ in
+            let running = model.recordings.isRunning(info.id)
+            return PopPage(title: info.title, items: [PopItem(id: "end", title: s.r(running ? "stop_recording" : "recording_delete"), icon: running ? "stop.circle" : "trash", after: .then) {
+                if running { model.stopRecording(id: info.id) } else { model.deleteRecording(info.id) }
+            }])
+        }, gone: { back("r:" + info.id) }) { _ in row.padding(.horizontal, 24) }
     }
 }

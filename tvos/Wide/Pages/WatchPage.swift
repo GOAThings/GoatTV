@@ -336,6 +336,7 @@ private struct ChannelsBeside: View {
 /// Um canal da lista ao lado: o logótipo numa placa, o número e o nome, o programa e quanto passou dele.
 private struct ListedChannel: View {
     @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var rows
     let channel: Channel
     let group: String
     let on: Bool
@@ -343,43 +344,51 @@ private struct ListedChannel: View {
     @Binding var epgFor: Channel?
     let action: () -> Void
     @State private var over = false
+    @State private var spot = RowSpot()
 
     var body: some View {
         let entry = model.prefs.epgInList ? model.onNow(channel).now : nil
-        Button(action: action) {
-            HStack(spacing: small ? 11 : 14) {
-                if model.prefs.showLogos {
-                    ChannelLogo(url: model.logo(for: channel), name: channel.name, size: small ? CGSize(width: 46, height: 30) : CGSize(width: 62, height: 38), plate: true)
-                        .frame(width: small ? 58 : 80, height: small ? 44 : 56)
-                        .background(Theme.plate, in: RoundedRectangle(cornerRadius: TouchCorners.rest.plate(small ? 44 : 56), style: .continuous))
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 7) {
-                        if model.prefs.showNumbers { Text(verbatim: "\(channel.num)").font(.goat(size: 15)).monospacedDigit().foregroundStyle(Theme.textFaint) }
-                        Text(channel.name).font(.goat(size: 15.5, weight: .semibold))
-                        Spacer(minLength: 0)
-                        // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
-                        if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(Theme.textFaint) }
-                    }
-                    if let entry {
-                        Text(entry.title).font(.goat(size: 13.5)).foregroundStyle(Theme.textDim)
-                        ProgressBarLine(value: entry.progress(now: nowMs()), tint: on ? AnyShapeStyle(Theme.accent(model.prefs.accent)) : AnyShapeStyle(Theme.ink.opacity(0.7)), height: 3)
-                            .padding(.top, 5)
-                    }
-                }
-                .lineLimit(1)
-            }
-            .padding(.horizontal, 8).frame(height: 76)
-            .background(Theme.ink.opacity(on ? 0.12 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: TouchCorners.rest.tallRow, style: .continuous))
-            .contentShape(Rectangle())
+        Button { rows.tap(action) } label: {
+            face(entry, nil)
+                .background(Theme.ink.opacity(on ? 0.12 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: TouchCorners.rest.tallRow, style: .continuous))
+                .rowSpot(spot, round: TouchCorners.rest.tallRow)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { over = $0 }
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: TouchCorners.rest.tallRow, style: .continuous))
-        .contextMenu { ChannelMenu(channel: channel, group: group, epgFor: $epgFor) }
+        .channelMenu(channel, group, from: spot, epgFor: $epgFor) { face(entry, $0) }
         .task(id: channel.key) { model.requestShortEpg(channel) }
         .accessibilityLabel([channel.name, entry?.title].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// O que está escrito na linha. [ink]: no cimo do menu do canal, numa cor.
+    private func face(_ entry: EpgEntry?, _ ink: Color?) -> some View {
+        let faint = ink?.opacity(0.5) ?? Theme.textFaint
+        return HStack(spacing: small ? 11 : 14) {
+            if model.prefs.showLogos {
+                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: small ? CGSize(width: 46, height: 30) : CGSize(width: 62, height: 38), plate: true)
+                    .frame(width: small ? 58 : 80, height: small ? 44 : 56)
+                    .background(Theme.plate, in: RoundedRectangle(cornerRadius: TouchCorners.rest.plate(small ? 44 : 56), style: .continuous))
+                    .holdRing(ink == nil ? spot : RowSpot(), round: TouchCorners.rest.plate(small ? 44 : 56), color: Theme.text)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    if model.prefs.showNumbers { Text(verbatim: "\(channel.num)").font(.goat(size: 15)).monospacedDigit().foregroundStyle(faint) }
+                    Text(channel.name).font(.goat(size: 15.5, weight: .semibold)).foregroundStyle(ink ?? Theme.text)
+                    Spacer(minLength: 0)
+                    // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
+                    if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(faint) }
+                }
+                if let entry {
+                    Text(entry.title).font(.goat(size: 13.5)).foregroundStyle(ink?.opacity(0.62) ?? Theme.textDim)
+                    ProgressBarLine(value: entry.progress(now: nowMs()), tint: on ? AnyShapeStyle(Theme.accent(model.prefs.accent)) : AnyShapeStyle((ink ?? Theme.ink).opacity(0.7)), height: 3)
+                        .padding(.top, 5)
+                }
+            }
+            .lineLimit(1)
+        }
+        .padding(.horizontal, 8).frame(height: 76)
     }
 }
 

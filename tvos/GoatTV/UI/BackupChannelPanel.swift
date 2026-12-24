@@ -9,6 +9,7 @@ import SwiftUI
 struct BackupChannelPanel: View {
     @Environment(\.panelActivity) private var panelActivity
     @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var menus
     let channel: Channel
     /// A lista principal (nil = a em uso).
     var mainId: String? = nil
@@ -184,27 +185,26 @@ struct BackupChannelPanel: View {
     /// "Tirar" (o foco passa ao que fica no lugar dele).
     private func failoverRow(_ index: Int, _ f: String, _ choices: BackupChoices) -> some View {
         let isMoving = moving == f
-        return Button { moving = isMoving ? nil : f } label: {
-            RowContent(title: "\(index + 1).  " + (choices.channel(of: f)?.name ?? ""), subtitle: model.failoverHistory(choices, f)) {
-                if isMoving {
-                    Text(model.strings.r("moving")).font(Fonts.rowValue).foregroundStyle(Theme.sky)
-                } else {
-                    sourceTag(model.failoverSource(choices, f))
-                }
+        let row = RowContent(title: "\(index + 1).  " + (choices.channel(of: f)?.name ?? ""), subtitle: model.failoverHistory(choices, f)) {
+            if isMoving {
+                Text(model.strings.r("moving")).font(Fonts.rowValue).foregroundStyle(Theme.sky)
+            } else {
+                sourceTag(model.failoverSource(choices, f))
             }
         }
+        return Button { menus.tap { moving = isMoving ? nil : f } } label: { row }
         .buttonStyle(FillRowStyle(selected: isMoving))
         .focused($focus, equals: "f:" + f)
         .disabled(moving != nil && !isMoving)
         .id("f:" + f)
-        .contextMenu {
-            Button(role: .destructive) {
+        .rowMenu(round: Corners.side.row, page: { _ in
+            PopPage(title: "", items: [PopItem(id: "remove", title: model.strings.r("backup_failover_remove"), icon: "trash", after: .then) {
                 moving = nil
                 let rest = choices.failovers.filter { $0 != f }
                 save(rest)
                 focusSoon((rest.indices.contains(index) ? rest[index] : rest.last).map { "f:" + $0 } ?? "add")
-            } label: { Text(model.strings.r("backup_failover_remove")) }
-        }
+            }])
+        }, gone: { focusSoon("f:" + f) }) { _ in row.padding(.horizontal, 24) }
     }
 
     /// A etiqueta pequena com a lista de um canal ("Backup", "Esta lista").

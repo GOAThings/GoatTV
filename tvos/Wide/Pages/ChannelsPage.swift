@@ -226,16 +226,18 @@ private struct BigCard: View {
     static let size = CGSize(width: 326, height: 183)
     @Environment(AppModel.self) private var model
     @Environment(\.played) private var played
+    @Environment(RowMenu.self) private var rows
     let channel: Channel
     let group: String
     @Binding var epgFor: Channel?
     let onPlay: () -> Void
     let onDone: () -> Void
+    @State private var spot = RowSpot()
 
     var body: some View {
         let s = model.strings, pair = model.onNow(channel), shape = RoundedRectangle(cornerRadius: TouchCorners.rest.card, style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
-            Button(action: onPlay) {
+            Button { rows.tap(onPlay) } label: {
                 ChannelPicture(channel: channel, entry: pair.now, size: Self.size, chip: CGSize(width: 62, height: 42))
                     .overlay(alignment: .bottom) {
                         if let now = pair.now {
@@ -251,24 +253,20 @@ private struct BigCard: View {
             }
             .buttonStyle(.plain)
             VStack(alignment: .leading, spacing: 5) {
-                HStack(alignment: .firstTextBaseline, spacing: 9) {
-                    if model.prefs.showNumbers { Text(verbatim: "\(channel.num)").monospacedDigit().foregroundStyle(Theme.textFaint) }
-                    Text(channel.name)
-                }
-                .font(.goat(size: 19, weight: .bold)).padding(.bottom, 3)
+                name(nil).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading).rowSpot(spot, round: 14).padding(.top, -6).padding(.bottom, -3)
                 if let now = pair.now { line(now, now: true, s) } else { Text(s.r("no_guide")).font(.goat(size: 14.5)).foregroundStyle(Theme.textDim) }
                 if let next = pair.next { line(next, now: false, s) }
                 HStack(spacing: 7) {
                     WideButton(symbol: "play.fill", title: s.r("watch"), main: true, height: 38, action: onPlay)
                     IconButton(symbol: model.isFavorite(channel) ? "star.fill" : "star", title: s.r("favorite"), tint: model.isFavorite(channel) ? Theme.star : nil, size: 38) { model.toggleFavorite(channel) }
                     if let now = pair.now {
-                        let marked = ChannelActions.recording(channel, now, model)
+                        let marked = ChannelRows.recording(channel, now, model)
                         IconButton(symbol: marked ? "stop.circle.fill" : "record.circle", title: s.r(marked ? "cancel_recording" : "record"), tint: marked ? .red : nil, size: 38) {
-                            ChannelActions.record(channel, now, model)
+                            ChannelRows.record(channel, now, model)
                         }
                     }
-                    if ChannelActions.canAdd(channel, model) {
-                        IconButton(symbol: "rectangle.split.2x2", title: s.r("add_channel"), size: 38) { ChannelActions.add(channel, group, model); played() }
+                    if ChannelRows.canAdd(channel, model) {
+                        IconButton(symbol: "rectangle.split.2x2", title: s.r("add_channel"), size: 38) { ChannelRows.add(channel, group, model); played() }
                     }
                     IconButton(symbol: "calendar", title: s.r("tv_guide"), size: 38) { onDone(); epgFor = channel }
                 }
@@ -282,8 +280,16 @@ private struct BigCard: View {
         .clipShape(shape)
         .overlay { shape.strokeBorder(Theme.ink.opacity(0.1), lineWidth: 1).allowsHitTesting(false) }
         .shadow(color: .black.opacity(Looks.shared.now.light ? 0.25 : 0.6), radius: 28, y: 14)
-        .contentShape(.contextMenuPreview, shape)
-        .contextMenu { ChannelMenu(channel: channel, group: group, epgFor: $epgFor) }
+        .channelMenu(channel, group, from: spot, epgFor: $epgFor) { name($0) }
+    }
+
+    /// O número e o nome. [ink]: no cimo do menu dele, numa cor.
+    private func name(_ ink: Color?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 9) {
+            if model.prefs.showNumbers { Text(verbatim: "\(channel.num)").monospacedDigit().foregroundStyle(ink?.opacity(0.5) ?? Theme.textFaint) }
+            Text(channel.name).foregroundStyle(ink ?? Theme.text)
+        }
+        .font(.goat(size: 19, weight: .bold)).lineLimit(1)
     }
 
     private func line(_ e: EpgEntry, now: Bool, _ s: Strings) -> some View {
@@ -363,6 +369,7 @@ private struct ChannelTable: View {
 
 private struct ChannelLine: View {
     @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var rows
     @Environment(\.played) private var played
     @Environment(\.layoutDirection) private var direction
     let channel: Channel
@@ -371,28 +378,17 @@ private struct ChannelLine: View {
     @Binding var epgFor: Channel?
     let onPlay: () -> Void
     @State private var over = false
+    @State private var spot = RowSpot()
 
     var body: some View {
         let now = nowMs(), list = model.schedule(channel), playing = model.current?.key == channel.key && model.player.state != .idle
         let i = list.firstIndex { $0.endMs > now } ?? list.count
         let entry = i < list.count && list[i].startMs <= now ? list[i] : model.onNow(channel).now
         let after = Array(list.dropFirst(entry == nil ? i : i + 1).prefix(2))
-        Button(action: onPlay) {
+        Button { rows.tap(onPlay) } label: {
             HStack(spacing: ChannelTable.Columns.gap) {
-                HStack(spacing: 14) {
-                    if model.prefs.showNumbers {
-                        Text(verbatim: "\(channel.num)").font(.goat(size: 14)).monospacedDigit().foregroundStyle(Theme.textFaint).frame(width: 32, alignment: .trailing)
-                    }
-                    if model.prefs.showLogos {
-                        ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 46, height: 28), plate: true)
-                            .frame(width: 62, height: 42)
-                            .background(Theme.plate, in: RoundedRectangle(cornerRadius: TouchCorners.rest.plate(42), style: .continuous))
-                    }
-                    Text(channel.name).font(.goat(size: 15.5, weight: .semibold)).foregroundStyle(playing ? Theme.sky : Theme.text)
-                    if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(Theme.textFaint) }
-                    if model.isFavorite(channel) { Image(systemName: "star.fill").font(.system(size: 11)).foregroundStyle(Theme.star) }
-                }
-                .frame(width: columns.lead, alignment: .leading)
+                lead(playing ? Theme.sky : Theme.text, faint: Theme.textFaint, ring: true).frame(width: columns.lead, height: 50, alignment: .leading)
+                    .rowSpot(spot, round: TouchCorners.rest.row)
                 Text(entry?.title ?? model.strings.r("no_guide_info")).font(.goat(size: 14.5)).foregroundStyle(entry == nil ? Theme.textFaint : Theme.text)
                     .frame(width: columns.now, alignment: .leading)
                 HStack(spacing: 10) {
@@ -416,10 +412,28 @@ private struct ChannelLine: View {
         .buttonStyle(.plain)
         .overlay(alignment: .trailing) { if over { buttons(entry).padding(.trailing, 10) } }
         .onHover { over = $0 }
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: TouchCorners.rest.row, style: .continuous))
-        .contextMenu { ChannelMenu(channel: channel, group: group, epgFor: $epgFor) }
+        .channelMenu(channel, group, from: spot, epgFor: $epgFor) { lead($0, faint: $0.opacity(0.5), ring: false) }
         .task(id: channel.key) { model.requestShortEpg(channel) }
         .accessibilityLabel([channel.name, entry?.title].compactMap { $0 }.joined(separator: ", "))
+    }
+
+    /// O número, o logótipo e o nome: é daqui que sai o menu do canal, e ficam no cimo dele.
+    private func lead(_ ink: Color, faint: Color, ring: Bool) -> some View {
+        HStack(spacing: 14) {
+            if model.prefs.showNumbers {
+                Text(verbatim: "\(channel.num)").font(.goat(size: 14)).monospacedDigit().foregroundStyle(faint).frame(width: 32, alignment: .trailing)
+            }
+            if model.prefs.showLogos {
+                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 46, height: 28), plate: true)
+                    .frame(width: 62, height: 42)
+                    .background(Theme.plate, in: RoundedRectangle(cornerRadius: TouchCorners.rest.plate(42), style: .continuous))
+                    .holdRing(ring ? spot : RowSpot(), round: TouchCorners.rest.plate(42), color: Theme.text)
+            }
+            Text(channel.name).font(.goat(size: 15.5, weight: .semibold)).foregroundStyle(ink)
+            if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(faint) }
+            if model.isFavorite(channel) { Image(systemName: "star.fill").font(.system(size: 11)).foregroundStyle(Theme.star) }
+        }
+        .lineLimit(1)
     }
 
     private func coming(_ e: EpgEntry?, _ width: CGFloat) -> some View {
@@ -438,13 +452,13 @@ private struct ChannelLine: View {
         return HStack(spacing: 6) {
             IconButton(symbol: favorite ? "star.fill" : "star", title: s.r("favorite"), tint: favorite ? Theme.star : nil, size: 36) { model.toggleFavorite(channel) }
             if let entry {
-                let marked = ChannelActions.recording(channel, entry, model)
+                let marked = ChannelRows.recording(channel, entry, model)
                 IconButton(symbol: marked ? "stop.circle.fill" : "record.circle", title: s.r(marked ? "cancel_recording" : "record"), tint: marked ? .red : nil, size: 36) {
-                    ChannelActions.record(channel, entry, model)
+                    ChannelRows.record(channel, entry, model)
                 }
             }
-            if ChannelActions.canAdd(channel, model) {
-                IconButton(symbol: "rectangle.split.2x2", title: s.r("add_channel"), size: 36) { ChannelActions.add(channel, group, model); played() }
+            if ChannelRows.canAdd(channel, model) {
+                IconButton(symbol: "rectangle.split.2x2", title: s.r("add_channel"), size: 36) { ChannelRows.add(channel, group, model); played() }
             }
             IconButton(symbol: "calendar", title: s.r("tv_guide"), size: 36) { epgFor = channel }
         }
