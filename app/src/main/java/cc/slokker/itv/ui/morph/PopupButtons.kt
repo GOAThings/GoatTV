@@ -1,8 +1,11 @@
 package cc.slokker.itv.ui.morph
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -42,14 +46,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import cc.slokker.itv.playback.Island
 import cc.slokker.itv.ui.island.islandType
 import cc.slokker.itv.ui.loading.OpeningChoice
 import kotlin.math.roundToInt
 
+/** Um botão de um popup. [icon]: antes do nome (o visto, num que se liga e desliga). */
 @Immutable
-internal class PopupButton(val label: String, val onClick: () -> Unit)
+internal class PopupButton(val label: String, val icon: ImageVector?, val onClick: () -> Unit) {
+    constructor(label: String, onClick: () -> Unit) : this(label, null, onClick)
+}
 
 /** Os botões de um popup: em qual se está, e a pílula branca que lá está (ver [PopupButtons]). Para o comando: [move] e [pick]. */
 @Stable
@@ -129,9 +137,10 @@ internal fun PopupButtons(buttons: List<PopupButton>, choice: PopupChoice, modif
                     }.padding(horizontal = GAP / 2 + 18.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        button.label, Modifier.clearAndSetSemantics { }, color = Color.White, style = label, lineHeight = 1.25.em, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        button.icon?.let { Icon(it, null, Modifier.size(15.dp), tint = Color.White) }
+                        Text(button.label, Modifier.clearAndSetSemantics { }, color = Color.White, style = label, lineHeight = 1.25.em, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         },

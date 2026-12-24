@@ -92,6 +92,7 @@ import cc.slokker.itv.ui.morph.RoomHome
 import cc.slokker.itv.ui.morph.RoomMenu
 import cc.slokker.itv.ui.morph.Waits
 import cc.slokker.itv.ui.morph.audioPage
+import cc.slokker.itv.ui.morph.numbersHere
 import cc.slokker.itv.ui.morph.picturePage
 import cc.slokker.itv.ui.morph.qualityPage
 import cc.slokker.itv.ui.morph.rememberBarMenu
@@ -101,7 +102,6 @@ import cc.slokker.itv.ui.morph.sourcesPage
 import cc.slokker.itv.ui.morph.subtitlesPage
 import cc.slokker.itv.ui.player.HdrType
 import cc.slokker.itv.ui.player.HudLogo
-import cc.slokker.itv.ui.player.NetGraph
 import cc.slokker.itv.ui.player.behindLabel
 import cc.slokker.itv.ui.player.channelsLabel
 import cc.slokker.itv.ui.player.engine.ChannelPlayback
@@ -129,12 +129,9 @@ internal fun StageHud(
     Holding(source, bar, room, state)
     // Voltar fecha primeiro a fila dos canais.
     BackHandler(full && state.stripOpen && state.controls) { state.stripOpen = false }
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().then(if (extras.isEmpty()) Modifier.numbersHere() else Modifier)) {
         Outside(bar, Modifier.matchParentSize())
         if (extras.isEmpty()) Waiting(playback, Modifier.align(Alignment.Center))
-        // O gráfico da ligação (Ligação → Gráfico no vídeo).
-        val prefs by vm.prefs.collectAsStateWithLifecycle()
-        if (prefs.netGraph && extras.isEmpty()) NetGraph(vm.net, channel.name, Modifier.align(Alignment.TopStart))
         // (Também com o canal por abrir: é quando mais fazem falta a lista, o anterior e os canais de reserva.)
         AnimatedVisibility(state.controls, Modifier.align(Alignment.BottomCenter), enter = fadeIn(tween(140)), exit = fadeOut(tween(220))) {
             Column(

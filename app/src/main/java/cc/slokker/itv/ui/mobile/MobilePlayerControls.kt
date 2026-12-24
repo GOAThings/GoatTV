@@ -479,10 +479,8 @@ internal fun PlayerOptionsSheet(
                     ToggleRow(s.backgroundAudio, session ?: prefs.backgroundAudio, subtitle = s.backgroundAudioSub) { vm.setBackgroundAudioSession(it) }
                 }
                 PlayerOption.SEND_TV -> SendToTvSection(vm, onSent, onClose)
-                PlayerOption.INFO -> StreamInfoSection(vm, playback.player, option.label())
-                // Abrem-se à parte (ver MobileApp): em ecrã inteiro, e na ilha.
-                PlayerOption.TELETEXT, PlayerOption.BACKUP -> {}
-                PlayerOption.TEST -> ChannelTestSection(vm, playback.player, option.label())
+                // Abrem-se à parte (ver MobileApp): em ecrã inteiro, na ilha, e no canto da imagem.
+                PlayerOption.TELETEXT, PlayerOption.BACKUP, PlayerOption.INFO, PlayerOption.TEST -> {}
             }
         }
     }

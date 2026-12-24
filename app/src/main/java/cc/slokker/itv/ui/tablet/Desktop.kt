@@ -19,6 +19,7 @@ import cc.slokker.itv.ui.mobile.PlayerSeek
 import cc.slokker.itv.ui.mobile.RowState
 import cc.slokker.itv.ui.morph.ChannelSpot
 import cc.slokker.itv.ui.morph.MorphItem
+import cc.slokker.itv.ui.morph.PopupButton
 import cc.slokker.itv.ui.settings.PhonePage
 import cc.slokker.itv.ui.settings.PhoneSection
 import cc.slokker.itv.ui.settings.Setting
@@ -112,6 +113,10 @@ internal interface Desktop {
     @Composable
     fun moreItems(vm: AppViewModel, playback: MobilePlayback): List<MorphItem>
 
+
+    /** Os botões a mais no cartão dos números do canal: o que se pode experimentar quando ele pára. */
+    @Composable
+    fun numberButtons(vm: AppViewModel, playback: MobilePlayback): List<PopupButton>
 
     /** O que abre por cima de tudo (ver DesktopLayer). */
     @Composable

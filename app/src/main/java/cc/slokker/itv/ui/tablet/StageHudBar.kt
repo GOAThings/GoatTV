@@ -98,7 +98,7 @@ internal fun HudBar(items: List<HudItem>, home: BarHome, endWidth: Dp, modifier:
 internal fun HudItemButton(item: HudItem, named: Boolean, side: Dp, modifier: Modifier = Modifier, anchor: MorphAnchor? = null) {
     val main = item.button == HudButton.PAUSE
     val morph = LocalMorph.current
-    val asked = LocalIsland.current?.big?.panel?.keys != null
+    val asked = LocalIsland.current?.big?.panel?.keys != null || morph?.numbers?.open == true
     val away = animateFloatAsState(if (asked && main) 1f else 0f, tween(180), label = "away")
     val taken = { maxOf(morph?.taken() ?: 0f, away.value) }
     val button: @Composable () -> Unit = {

@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.morph
 
+import cc.slokker.itv.ui.lists.Moving
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -161,5 +162,62 @@ class PopupMotionTest {
         assertEquals(was, list.place("a", 1.3), 0.001f)
         assertEquals(2f, list.place("a", 4.0), 0.01f)
         assertEquals(2f, list.pill(4.0), 0.01f)
+    }
+
+    // ---- Os números no canto (88) ----
+
+    private fun near(expected: Float, actual: Float) = assertTrue(abs(expected - actual) <= 0.6f, "esperava $expected e é $actual")
+
+    private fun corner() = CornerCard(Spot(0f, 0f, 296f, 56f), 28f, 40f).apply { show(10.0) }
+
+    @Test
+    fun `do ponto sai a linha e dela o cartao como no filme`() {
+        val c = corner()
+        for (t in listOf(0.03, 0.1, 0.2, 0.5)) {
+            val dot = 56 * Moving.spring(t, 0.32f, 0.80f).coerceIn(0f, 1f)
+            val wide = Moving.spring(t - 0.06, 0.48f, 0.74f)
+            near(dot + (296 - dot) * wide, c.width(10 + t))
+            near(dot, c.height(10 + t))
+        }
+        assertEquals(1f, c.lineSeen(11.0))
+        c.open(430f, 392f, 12.0)
+        for (t in listOf(0.05, 0.15, 0.3, 0.8)) {
+            val big = Moving.spring(t, 0.50f, 0.80f)
+            near(296 + 134 * big, c.width(12 + t))
+            near(56 + 336 * big, c.height(12 + t))
+        }
+        assertEquals(0f, c.lineSeen(12.2))
+        assertEquals(1f, c.cardSeen(12.5))
+        near(40f, c.round(14.0))
+        c.shrink(14.0)
+        assertEquals(0f, c.cardSeen(14.2))
+        near(296f, c.width(16.0))
+        near(56f, c.height(16.0))
+        assertEquals(1f, c.lineSeen(16.0))
+        assertTrue(c.rests(16.0))
+    }
+
+    @Test
+    fun `o cartao aberto acerta-se com o que diz e no fim desaparece`() {
+        val c = corner()
+        c.open(430f, 392f, 12.0)
+        c.fit(430f, 600f, 13.0)
+        assertTrue(c.height(13.1) in 392f..600f)
+        near(600f, c.height(15.0))
+        c.hide(15.0)
+        assertFalse(c.open)
+        assertFalse(c.closed(15.05))
+        assertTrue(c.closed(17.0))
+        assertEquals(0f, c.seen(17.0))
+    }
+
+    @Test
+    fun `sem animacoes a linha e o cartao so aparecem`() {
+        val c = CornerCard(Spot(0f, 0f, 296f, 56f), 28f, 40f).apply { still = true }
+        c.show(10.0)
+        near(296f, c.width(10.0))
+        c.open(430f, 392f, 11.0)
+        near(430f, c.width(11.0))
+        near(392f, c.height(11.0))
     }
 }

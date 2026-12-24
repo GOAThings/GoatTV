@@ -67,6 +67,7 @@ import cc.slokker.itv.ui.morph.ChannelTrouble
 import cc.slokker.itv.ui.morph.LocalMorph
 import cc.slokker.itv.ui.morph.MorphHost
 import cc.slokker.itv.ui.morph.MorphLayer
+import cc.slokker.itv.ui.morph.NumbersLayer
 import cc.slokker.itv.ui.morph.PinPopup
 import cc.slokker.itv.ui.morph.Rehearsal
 import cc.slokker.itv.ui.morph.Reserves
@@ -236,12 +237,23 @@ fun MobileMain(vm: AppViewModel) {
     }
     // Os menus que saem dos botões desenham-se por cima de tudo (ver MorphLayer, no fim).
     val morph = remember { MorphHost() }
+    // Os números do canal e o teste dele são no canto da imagem.
+    val choose: (PlayerOption, ChannelPlayback?) -> Unit = { option, heard ->
+        when (option) {
+            PlayerOption.INFO -> morph.numbers.show()
+            PlayerOption.TEST -> morph.numbers.show(test = true)
+            else -> {
+                options = option
+                optionsOf = heard
+            }
+        }
+    }
     CompositionLocalProvider(LocalOnPlayed provides played, LocalBarSpace provides if (mini) BAR_SPACE + MINI_SPACE else BAR_SPACE, LocalMorph provides morph) {
         if (nav.wide) {
             TabletMain(
                 vm, data, current, playback, nav, go = { nav = it(nav) }, pip = pip, onPip = pipAction,
                 epgFor = epgFor, onEpg = { epgFor = it }, epgPick = epgPick, onEpgPick = { epgPick = it },
-                onOption = { option, heard -> options = option; optionsOf = heard },
+                onOption = choose,
                 onLockedGroup = { id, then -> homePinFor = id; homePinThen = then }, onAddPlaylist = { addingPlaylist = true }, trouble = trouble,
             )
             return@CompositionLocalProvider
@@ -353,12 +365,13 @@ fun MobileMain(vm: AppViewModel) {
         PlayerCorners {
             PhoneMoreSheet(
                 vm, current, playback, second = extras.isNotEmpty(), onGuide = guideOfCurrent, onSecond = { picking = true }, onPip = pipAction,
-                onOption = { options = it; optionsOf = null }, onClose = { moreOpen = false },
+                onOption = { choose(it, null) }, onClose = { moreOpen = false },
             )
         }
     }
     if (!pip) {
         Rehearsal { bar, seen -> if (tablet) SampleHud(bar, seen) else BarMenus(bar, BarSizes(), Modifier.fillMaxWidth().height(48.dp)) }
+        NumbersLayer(vm, morph.numbers, playback, stays = tablet && prefs.netGraph) { morph.current != null || moreOpen }
         MorphLayer(morph)
     }
     if (!pip) Reserves(open = options == PlayerOption.BACKUP, morph, trouble) { waits ->

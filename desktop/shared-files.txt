@@ -110,6 +110,7 @@ ui/mobile/SendToTvSheet.kt
 ui/lists/ListStyles.kt
 ui/morph/BarMenu.kt
 ui/morph/ChannelGrow.kt
+ui/morph/ChannelNumbers.kt
 ui/morph/FailedPanel.kt
 ui/morph/Floats.kt
 ui/morph/FrameClock.kt

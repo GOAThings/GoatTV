@@ -93,7 +93,9 @@ import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.Picking
 import cc.slokker.itv.ui.mobile.PlayerSeek
 import cc.slokker.itv.ui.mobile.ToggleRow
+import cc.slokker.itv.ui.morph.LocalMorph
 import cc.slokker.itv.ui.morph.MorphItem
+import cc.slokker.itv.ui.morph.PopupButton
 import cc.slokker.itv.ui.settings.PhonePage
 import cc.slokker.itv.ui.settings.PhoneSection
 import cc.slokker.itv.ui.settings.Setting
@@ -393,15 +395,23 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
         val s = LocalStrings.current
         val unlocked by vm.unlocked.collectAsStateWithLifecycle()
         val keys = desktopText(R.string.keys)
+        val numbers = LocalMorph.current?.numbers
         return listOfNotNull(
             MorphItem("reconnect", s.sideReconnect, ItvIcons.Replay) { playback.core.retry() },
             MorphItem("last", s.keyActionLast.replaceFirstChar { it.titlecase(s.locale) }, ItvIcons.History) { if (!vm.playPrevious()) vm.showToast(s.noPreviousChannel) },
-            MorphItem("connection", s.connection, ItvIcons.Wifi) { open(Opened.Connection) },
+            MorphItem("connection", s.connection, ItvIcons.Wifi) { numbers?.show(whole = true) },
             if (unlocked.isEmpty()) null else MorphItem("lock", s.sideLockAgain, ItvIcons.Lock) { vm.lockAgain() },
             MorphItem("keys", keys, KeyboardIcon) { open(Opened.Keys) },
         )
     }
 
+
+    @Composable
+    override fun numberButtons(vm: AppViewModel, playback: MobilePlayback): List<PopupButton> {
+        val s = LocalStrings.current
+        val prefs by vm.prefs.collectAsStateWithLifecycle()
+        return stopActions(vm, prefs, playback, s).map { (title, icon, act) -> PopupButton(title, icon, act) }
+    }
 
     @Composable
     override fun Layer(vm: AppViewModel, playback: MobilePlayback, watching: Boolean, onAddPlaylist: () -> Unit) = DesktopLayer(this, vm, playback, watching, onAddPlaylist)

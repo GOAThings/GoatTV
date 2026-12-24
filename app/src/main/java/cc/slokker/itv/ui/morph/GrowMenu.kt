@@ -128,6 +128,9 @@ internal class MorphHost : Popups<GrowMenu>() {
     /** O que está por cima da página, e por baixo deles (ver [Floats]). */
     val floats = mutableStateListOf<Floater>()
 
+    /** Os números do canal a dar, no canto da imagem dele. */
+    val numbers = ChannelNumbers()
+
     /** O que estiver aberto recolhe-se. */
     fun close() {
         current?.close()

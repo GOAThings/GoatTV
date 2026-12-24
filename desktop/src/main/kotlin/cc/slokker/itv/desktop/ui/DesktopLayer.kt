@@ -1,13 +1,9 @@
 package cc.slokker.itv.desktop.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,8 +22,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.rememberUpdatedState
@@ -48,12 +42,8 @@ import cc.slokker.itv.ui.island.IslandPanel
 import cc.slokker.itv.ui.island.IslandPart
 import cc.slokker.itv.ui.island.IslandSpring
 import cc.slokker.itv.ui.island.LocalIsland
-import cc.slokker.itv.ui.mobile.LocalCorners
-import cc.slokker.itv.ui.mobile.MenuRow
 import cc.slokker.itv.ui.mobile.MobilePlayback
-import cc.slokker.itv.ui.mobile.PlayerCorners
-import cc.slokker.itv.ui.mobile.Section
-import cc.slokker.itv.ui.mobile.ToggleRow
+import cc.slokker.itv.ui.morph.LocalMorph
 import cc.slokker.itv.ui.morph.MiddleNotice
 import cc.slokker.itv.ui.morph.PopupButton
 import cc.slokker.itv.ui.morph.PopupField
@@ -61,12 +51,8 @@ import cc.slokker.itv.ui.morph.SourcesPopup
 import cc.slokker.itv.ui.morph.playFrom
 import cc.slokker.itv.ui.player.Lasting
 import cc.slokker.itv.ui.player.NetHintNotice
-import cc.slokker.itv.ui.player.NetVerdictCard
 import cc.slokker.itv.ui.player.NumberNotice
-import cc.slokker.itv.ui.player.mbps
 import cc.slokker.itv.ui.player.needsHint
-import cc.slokker.itv.ui.player.netLink
-import cc.slokker.itv.ui.tablet.CoversWindow
 import cc.slokker.itv.ui.tablet.PadText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
@@ -76,7 +62,6 @@ import kotlinx.coroutines.flow.first
 internal sealed interface Opened {
     class Backup(val channel: Channel) : Opened
     class Rename(val channel: Channel) : Opened
-    data object Connection : Opened
     data object Keys : Opened
 }
 
@@ -90,26 +75,13 @@ internal fun DesktopLayer(parts: DesktopParts, vm: AppViewModel, playback: Mobil
             SourcesPopup(vm, open.channel, if (playing) ({ vm.playFrom(playback.core, open.channel, it) }) else null, onAddPlaylist, onClose = parts::close)
         }
         is Opened.Rename -> RenameNotice(vm, open.channel, parts::close)
-        Opened.Connection -> PlayerCorners { ClickCard(parts, parts::close) { ConnectionPart(vm, playback) } }
+
         Opened.Keys -> KeysNotice(parts::close)
         null -> Unit
     }
     NumberEntry(parts, vm)
-    StopsWarning(parts, vm, current, playback, watching)
+    StopsWarning(vm, current, playback, watching)
     parts.closing?.let { ClosingNotice(parts, vm, it) }
-}
-
-/** Um cartão ao pé do sítio onde se carregou; carregar fora dele, ou o Esc, fecha-o. */
-@Composable
-internal fun ClickCard(parts: DesktopParts, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    BackHandler(onBack = onClose)
-    CoversWindow()
-    Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = onClose)) {
-        Column(
-            parts.card(LocalCorners.current).clickable(remember { MutableInteractionSource() }, null) { }.verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp), content = content,
-        )
-    }
 }
 
 /** O nome do canal nesta app; vazio volta ao da lista. */
@@ -127,30 +99,8 @@ private fun RenameNotice(vm: AppViewModel, channel: Channel, onClose: () -> Unit
     )
 }
 
-/** A ligação do canal a dar: se aguenta, os números, e o que experimentar quando pára. */
-@Composable
-private fun ConnectionPart(vm: AppViewModel, playback: MobilePlayback) {
-    val s = LocalStrings.current
-    val prefs by vm.prefs.collectAsStateWithLifecycle()
-    val net by vm.net.state.collectAsStateWithLifecycle()
-    NetVerdictCard(net, Modifier.padding(horizontal = 12.dp))
-    Section(s.netRightNow) {
-        MenuRow(s.netSpeed, net.gettingKbps?.let { s.netMbit(mbps(it)) } ?: "—") {}
-        MenuRow(s.netNeeds, net.needsKbps?.let { s.netMbit(mbps(it)) } ?: "—") {}
-        MenuRow(s.netAhead, "${net.bufferMs / 1_000} s") {}
-        MenuRow(s.netReply, net.replyMs?.let { "$it ms" } ?: "—") {}
-        MenuRow(s.netStops, "${net.stops}") {}
-        if (net.link.cable || net.link.wifi) MenuRow(s.netNetwork, s.netLink(net.link)) {}
-    }
-    Section(s.netTry) { stopActions(vm, prefs, playback, s).forEach { (title, icon, act) -> MenuRow(title, null, icon = icon, onClick = act) } }
-    Section(null) {
-        ToggleRow(s.netGraph, prefs.netGraph, s.netGraphSub) { vm.setPref(Prefs.Key.NET_GRAPH, it) }
-        ToggleRow(s.netWarnings, prefs.netWarnings, s.netWarningsSub) { vm.setPref(Prefs.Key.NET_WARNINGS, it) }
-    }
-}
-
 /** O que se pode experimentar num canal que pára, com o nome e o símbolo: um buffer maior e o outro formato (quando é mesmo outro endereço). */
-private fun stopActions(vm: AppViewModel, prefs: Prefs, playback: MobilePlayback, s: Strings): List<Triple<String, ImageVector, () -> Unit>> = buildList {
+internal fun stopActions(vm: AppViewModel, prefs: Prefs, playback: MobilePlayback, s: Strings): List<Triple<String, ImageVector, () -> Unit>> = buildList {
     val bigger = when (prefs.buffer) {
         Prefs.Buffer.LIVE -> Prefs.Buffer.SMALL
         Prefs.Buffer.SMALL -> Prefs.Buffer.NORMAL
@@ -174,8 +124,9 @@ private fun stopActions(vm: AppViewModel, prefs: Prefs, playback: MobilePlayback
 
 /** "Este canal está sempre a parar": uma vez por canal, quando se percebe porquê. */
 @Composable
-private fun StopsWarning(parts: DesktopParts, vm: AppViewModel, channel: Channel, playback: MobilePlayback, watching: Boolean) {
+private fun StopsWarning(vm: AppViewModel, channel: Channel, playback: MobilePlayback, watching: Boolean) {
     val island = LocalIsland.current ?: return
+    val numbers = LocalMorph.current?.numbers
     val s = LocalStrings.current
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     var shown by remember { mutableStateOf(false) }
@@ -196,7 +147,7 @@ private fun StopsWarning(parts: DesktopParts, vm: AppViewModel, channel: Channel
                 act()
             }
             stopActions(vm, prefs, playback, s).map { (title, _, act) -> IslandButton(title, then(act)) } +
-                IslandButton(s.netDetails, then { parts.open(Opened.Connection) }) + IslandButton(s.netDontShow, then { vm.setPref(Prefs.Key.NET_WARNINGS, false) })
+                IslandButton(s.netDetails, then { numbers?.show(whole = true) }) + IslandButton(s.netDontShow, then { vm.setPref(Prefs.Key.NET_WARNINGS, false) })
         },
         onClose = { shown = false },
     )
