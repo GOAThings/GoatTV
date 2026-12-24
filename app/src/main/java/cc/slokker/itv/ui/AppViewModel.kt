@@ -1671,6 +1671,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** O último canal visto antes do atual: o da sessão, ou o dos Recentes (ex.: logo ao abrir a app). */
     fun previousChannel(): Channel? = playback.previousChannel()
 
+    /** Os últimos canais vistos, sem o que está a dar: o primeiro é o de antes dele (a fila por baixo da barra do player, na TV). */
+    fun watchedLately(): List<Channel> = catalog().watchedLately(playback.playing.value?.key, previousChannel()?.key)
+
     /** → no player: volta ao canal anterior (e carregar outra vez regressa). */
     fun playPrevious(): Boolean {
         val channel = previousChannel() ?: return false

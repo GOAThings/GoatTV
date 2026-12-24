@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -88,16 +89,13 @@ import cc.slokker.itv.ui.theme.tabular
 import kotlin.math.roundToInt
 
 /**
- * Onde se está no HUD da TV: o botão com o foco e a fila dos canais por baixo da barra. Vive no ecrã do player, que é quem o
+ * Onde se está no HUD da TV: o botão com o foco e se a fila dos últimos canais está aberta. Vive no ecrã do player, que é quem o
  * abre e fecha.
  */
 @Stable
 internal class HudNav {
-    /** Os canais da fila; null com ela fechada. Ficam os mesmos enquanto está aberta (os Recentes mexem-se ao mudar de canal). */
-    var channels by mutableStateOf<List<Channel>?>(null)
-
-    /** O grupo deles: é por ele que se fica a mudar de canal. */
-    var group = ""
+    /** Os últimos canais vistos, por baixo da barra (↓ nos botões). */
+    var row by mutableStateOf(false)
 
     /** O canal escolhido na fila: ao mudar para ele o HUD fica como está, em vez de dar lugar ao cartão do zapping. */
     var picked: String? = null
@@ -117,7 +115,7 @@ internal class HudNav {
 
     /** O HUD vai abrir: de novo no primeiro botão e sem a fila. */
     fun reset() {
-        channels = null
+        row = false
         picked = null
         button = null
         moved = false
@@ -128,7 +126,7 @@ internal class HudNav {
 /**
  * O HUD da TV (OK no vídeo): o vídeo escurece em baixo e, por cima, ficam o canal (logótipo, número e nome), o programa, os dados
  * da stream e o que vem a seguir, a barra de progresso e uma só barra de botões que cabe sempre ([HudRules]). ↓ abre por baixo a
- * fila dos canais do grupo, e o resto sobe para lhe dar lugar.
+ * fila dos últimos canais vistos (Definições → Mudança de canal), e o resto sobe para lhe dar lugar.
  */
 @Composable
 internal fun PlayerHud(
@@ -153,14 +151,18 @@ internal fun PlayerHud(
 ) {
     val s = LocalStrings.current
     val bar = remember(state) { HudRules.bar(state) }
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
+    // Muda com o canal: o que se deixou passa para o princípio. Sem mais nenhum (ex.: o de antes tem PIN), a fila fecha-se.
+    val lately = remember(nav.row, channel.key) { if (nav.row) vm.watchedLately() else emptyList() }
+    val open = lately.isNotEmpty()
+    if (nav.row && !open) SideEffect { nav.row = false }
     // A fila: compõe-se primeiro fora do ecrã, e só depois sobe (compor as imagens a meio da animação fazia-a saltar).
-    val list = nav.channels
     val last = remember { arrayOf(emptyList<Channel>()) }
-    if (list != null) last[0] = list
-    var row by remember { mutableStateOf(list != null) }
-    val lift = remember { Animatable(if (list != null) 1f else 0f) }
-    LaunchedEffect(list != null) {
-        if (list != null) {
+    if (open) last[0] = lately
+    var row by remember { mutableStateOf(open) }
+    val lift = remember { Animatable(if (open) 1f else 0f) }
+    LaunchedEffect(open) {
+        if (open) {
             row = true
             repeat(2) { withFrameNanos { } }
             lift.animateTo(1f, tween(ROW_ENTER_MS, easing = FastOutSlowInEasing))
@@ -219,21 +221,23 @@ internal fun PlayerHud(
                 Spacer(Modifier.height(12.dp))
                 HudBar(
                     nav, bar, look,
-                    active = active && list == null,
+                    active = active && !open,
                     modifier = Modifier.graphicsLayer {
                         // Com a fila aberta, a barra apaga-se um pouco. Cada desenho com a sua transparência: sem um ecrã à parte.
                         alpha = 1f - ROW_BAR_DIM * lift.value
                         compositingStrategy = CompositingStrategy.ModulateAlpha
                     },
                     onAction = onAction,
+                    // Sem outro canal visto, ou com a fila desligada nas definições, ↓ não faz nada.
+                    onDown = { if (prefs.hudRecents && vm.watchedLately().isNotEmpty()) nav.row = true },
                 )
             }
             if (row) {
                 HudChannels(
                     vm, last[0], channel,
-                    active = active && list != null,
+                    active = active && open,
                     onPick = onPick,
-                    onUp = { nav.channels = null },
+                    onUp = { nav.row = false },
                     modifier = Modifier.height(HUD_ROW).graphicsLayer { alpha = lift.value },
                 )
             }
@@ -366,10 +370,12 @@ private fun HudLine(nav: HudNav, progress: () -> Float?, onClick: (() -> Unit)?,
 
 /**
  * A barra dos botões, da largura toda: cabem sempre (os nomes que não couberem ficam só com o ícone, ver [HudRules.fit]). ← → andam
- * nela, ↑ vai à barra de progresso (com que pausar) e ↓ abre a fila dos canais; nenhuma tecla daqui muda de canal.
+ * nela, ↑ vai à barra de progresso (com que pausar) e ↓ aos últimos canais ([onDown]); nenhuma tecla daqui muda de canal.
  */
 @Composable
-private fun HudBar(nav: HudNav, bar: List<HudButton>, look: HudLook, active: Boolean, modifier: Modifier, onAction: (HudButton) -> Unit) {
+private fun HudBar(
+    nav: HudNav, bar: List<HudButton>, look: HudLook, active: Boolean, modifier: Modifier, onAction: (HudButton) -> Unit, onDown: () -> Unit,
+) {
     val s = LocalStrings.current
     // Ao abrir, a pausa; de volta do que um botão abriu, esse botão. E se o botão com o foco sair da barra, outra vez o primeiro.
     LaunchedEffect(active, bar) {
@@ -405,8 +411,8 @@ private fun HudBar(nav: HudNav, bar: List<HudButton>, look: HudLook, active: Boo
                         AndroidKeyEvent.KEYCODE_DPAD_LEFT, AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
                             val step = if ((code == AndroidKeyEvent.KEYCODE_DPAD_RIGHT) != rtl) 1 else -1
                             nav.moved = true
-                            // A fila dos canais a abrir: o foco já vai a caminho dela.
-                            if (nav.channels == null) bar.getOrNull(at + step)?.let { runCatching { nav.of(it).requestFocus() } }
+                            // A fila a abrir: o foco já vai a caminho dela.
+                            if (!nav.row) bar.getOrNull(at + step)?.let { runCatching { nav.of(it).requestFocus() } }
                             true
                         }
                         AndroidKeyEvent.KEYCODE_DPAD_UP -> {
@@ -415,7 +421,8 @@ private fun HudBar(nav: HudNav, bar: List<HudButton>, look: HudLook, active: Boo
                             true
                         }
                         AndroidKeyEvent.KEYCODE_DPAD_DOWN -> {
-                            if (nav.channels == null) act(HudButton.CHANNELS)
+                            nav.moved = true
+                            onDown()
                             true
                         }
                         else -> false
@@ -439,8 +446,6 @@ private fun HudBar(nav: HudNav, bar: List<HudButton>, look: HudLook, active: Boo
     }
 }
 
-/** Quanto o HUD sobe para dar lugar à fila dos canais (a altura dela, com o espaço por cima). */
-internal val HUD_ROW = 104.dp
 private const val ROW_ENTER_MS = 240
 private const val ROW_EXIT_MS = 170
 private const val ROW_BAR_DIM = 0.38f

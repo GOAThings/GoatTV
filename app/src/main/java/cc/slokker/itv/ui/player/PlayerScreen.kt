@@ -498,7 +498,7 @@ fun PlayerScreen(vm: AppViewModel) {
         val cu = catchup
         catchupPosition = cu?.positionMs ?: 0L
         seek.reset()
-        // Escolhido na fila dos canais da barra completa: ela fica, já com o canal novo.
+        // Escolhido na fila por baixo da barra completa: ela fica, já com o canal novo.
         val fromHud = hud.picked == current.key && infoVisible && infoFull
         hud.picked = null
         when {
@@ -1475,10 +1475,9 @@ fun PlayerScreen(vm: AppViewModel) {
                         seek.goLive(archive ?: ring)
                     }
                     HudButton.START_OVER -> live?.let { vm.playCatchup(current, it) }
-                    // A fila dos canais do grupo aberto (se o canal já não está nele, do grupo dele), por baixo da barra.
                     HudButton.CHANNELS -> {
-                        hud.group = selectedGroup.takeIf { id -> vm.channelsOf(id).any { it.uid == current.uid } } ?: current.categoryId
-                        hud.channels = vm.channelsOf(hud.group).ifEmpty { listOf(current) }
+                        infoVisible = false
+                        openChannels()
                     }
                     HudButton.GUIDE -> {
                         infoVisible = false
@@ -1555,9 +1554,8 @@ fun PlayerScreen(vm: AppViewModel) {
                     state = hudState, look = hudLook,
                     onAction = ::runHud,
                     onPick = { channel ->
-                        // OK no canal que já está a dar: é esse que se quer ver, e o HUD sai da frente.
-                        if (channel.key == current.key) infoVisible = false else hud.picked = channel.key
-                        vm.play(channel, hud.group)
+                        hud.picked = channel.key
+                        vm.play(channel, vm.groupFor(channel))
                     },
                 )
             }

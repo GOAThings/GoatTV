@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,12 +21,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -58,7 +59,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
@@ -70,19 +70,19 @@ import cc.slokker.itv.ui.common.LocalChannelLogos
 import cc.slokker.itv.ui.common.ProgrammePicture
 import cc.slokker.itv.ui.common.focusWithRetry
 import cc.slokker.itv.ui.common.rememberNow
-import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.glass.panelListState
+import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.theme.ControlRadius
-import cc.slokker.itv.ui.theme.GoatPalette
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.tabular
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * A fila dos canais do HUD, por baixo da barra: os do grupo aberto ([channels]), pela ordem da lista, cada um com a imagem do
- * programa que está a dar (a do guia: nunca se abre um canal só para o espreitar) ou, sem ela, com o logótipo. Abre no canal a
- * seguir ao que está a dar; ← → andam, OK muda de canal e a fila fica, ↑ volta aos botões ([onUp]).
+ * "Vistos há pouco", por baixo da barra do HUD: os últimos canais vistos ([channels], ver AppViewModel.watchedLately), cada um com
+ * a imagem do programa que está a dar (a do guia: nunca se abre um canal só para o espreitar) ou, sem ela, com o logótipo. Abre no
+ * primeiro, que é o canal de antes; ← → andam, OK muda de canal e a fila fica (o canal que se deixou passa para o princípio, e é
+ * ele o escolhido: OK, OK vai e volta), ↑ volta aos botões ([onUp]).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -97,12 +97,12 @@ internal fun HudChannels(
     modifier: Modifier = Modifier,
 ) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
-    val content by vm.content.collectAsStateWithLifecycle()
     // As imagens leem-se do guia que está em memória: outra vez quando chega guia novo e de minuto a minuto.
     val guide by vm.epgVersion.collectAsStateWithLifecycle()
     val minute = rememberNow() / 60_000
-    val start = remember(channels) { HudRules.firstCard(channels.indexOfFirst { it.uid == playing.uid }, channels.size) }
-    val state = remember(channels) { panelListState((start - CARDS / 2).coerceAtLeast(0)) }
+    val images = remember(guide, minute) { HashMap<String, ProgrammeImage>() }
+    val start = remember(channels) { HudRules.firstCard(channels.indexOfFirst { it.key == playing.key }, channels.size) }
+    val state = remember { panelListState(start) }
     // O cartão com o foco: só as teclas o leem (mudar de cartão só volta a desenhar os dois).
     val at = remember(channels) { intArrayOf(start) }
     var target by remember(channels) { mutableIntStateOf(start) }
@@ -110,47 +110,51 @@ internal fun HudChannels(
     LaunchedEffect(active, channels) {
         if (!active || channels.isEmpty()) return@LaunchedEffect
         target = at[0]
-        if (state.layoutInfo.visibleItemsInfo.none { it.index == target }) state.scrollToItem((target - CARDS / 2).coerceAtLeast(0))
+        if (state.layoutInfo.visibleItemsInfo.none { it.index == target }) state.scrollToItem(target)
         focusWithRetry(focus)
     }
     val focusManager = LocalFocusManager.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    CompositionLocalProvider(LocalBringIntoViewSpec provides Centred) {
-        LazyRow(
-            modifier
-                .fillMaxWidth()
-                .onKeyEvent { e ->
-                    if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
-                    when (val code = e.key.nativeKeyCode) {
-                        AndroidKeyEvent.KEYCODE_DPAD_LEFT, AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
-                            val right = code == AndroidKeyEvent.KEYCODE_DPAD_RIGHT
-                            // Nas pontas fica: o foco não foge para os botões por cima.
-                            if (at[0] + (if (right != rtl) 1 else -1) in channels.indices) focusManager.moveFocus(if (right) FocusDirection.Right else FocusDirection.Left)
-                            true
+    Column(modifier) {
+        Text(
+            LocalStrings.current.watchedLately, Modifier.padding(start = 48.dp, top = 14.dp), color = ItvColors.TextDim,
+            style = MaterialTheme.typography.labelMedium.copy(shadow = TextShadow), maxLines = 1,
+        )
+        CompositionLocalProvider(LocalBringIntoViewSpec provides Centred) {
+            LazyRow(
+                Modifier
+                    .fillMaxWidth()
+                    .onKeyEvent { e ->
+                        if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                        when (val code = e.key.nativeKeyCode) {
+                            AndroidKeyEvent.KEYCODE_DPAD_LEFT, AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
+                                val right = code == AndroidKeyEvent.KEYCODE_DPAD_RIGHT
+                                // Nas pontas fica: o foco não foge para os botões por cima.
+                                if (at[0] + (if (right != rtl) 1 else -1) in channels.indices) focusManager.moveFocus(if (right) FocusDirection.Right else FocusDirection.Left)
+                                true
+                            }
+                            AndroidKeyEvent.KEYCODE_DPAD_UP -> {
+                                onUp()
+                                true
+                            }
+                            AndroidKeyEvent.KEYCODE_DPAD_DOWN -> true
+                            else -> false
                         }
-                        AndroidKeyEvent.KEYCODE_DPAD_UP -> {
-                            onUp()
-                            true
-                        }
-                        AndroidKeyEvent.KEYCODE_DPAD_DOWN -> true
-                        else -> false
-                    }
-                },
-            state = state,
-            contentPadding = PaddingValues(start = 48.dp, top = ROW_GAP, end = 48.dp),
-            horizontalArrangement = Arrangement.spacedBy(CARD_GAP),
-        ) {
-            itemsIndexed(channels, key = { _, channel -> channel.uid }) { i, channel ->
-                ChannelCard(
-                    vm, channel,
-                    guide = guide, minute = minute,
-                    playing = channel.uid == playing.uid,
-                    locked = content?.let { prefs.isChannelLocked(it.playlist.id, channel.key) } == true,
-                    number = prefs.showNumbers, logo = prefs.showLogos,
-                    modifier = Modifier.then(if (i == target) Modifier.focusRequester(focus) else Modifier),
-                    onFocus = { at[0] = i },
-                    onClick = { onPick(channel) },
-                )
+                    },
+                state = state,
+                contentPadding = PaddingValues(start = 48.dp, top = 9.dp, end = 48.dp),
+                horizontalArrangement = Arrangement.spacedBy(CARD_GAP),
+            ) {
+                // Cada lugar da fila é sempre o mesmo cartão: ao mudar de canal mudam os canais neles, e o foco não se perde.
+                itemsIndexed(channels) { i, channel ->
+                    ChannelCard(
+                        vm, channel, images,
+                        guide = guide, minute = minute, number = prefs.showNumbers, logo = prefs.showLogos,
+                        modifier = if (i == target) Modifier.focusRequester(focus) else Modifier,
+                        onFocus = { at[0] = i },
+                        onClick = { onPick(channel) },
+                    )
+                }
             }
         }
     }
@@ -165,19 +169,10 @@ private val Centred = object : BringIntoViewSpec {
 /** Um canal da fila: a imagem do que está a dar com o logótipo no canto (ou só o logótipo), e o número e o nome por baixo. */
 @Composable
 private fun ChannelCard(
-    vm: AppViewModel, channel: Channel, guide: Int, minute: Long, playing: Boolean, locked: Boolean, number: Boolean, logo: Boolean,
+    vm: AppViewModel, channel: Channel, images: HashMap<String, ProgrammeImage>, guide: Int, minute: Long, number: Boolean, logo: Boolean,
     modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    // Fora da thread do ecrã: ler os programas de um canal é abrir o guia dele.
-    val now by produceState<ProgrammeImage?>(null, channel.key, guide, minute) {
-        value = withContext(Dispatchers.Default) {
-            val live = vm.guideEntries(channel).at(System.currentTimeMillis())
-            ProgrammeImage(live?.info?.image, film = live != null && EpgInfoRules.isFilm(live))
-        }
-    }
-    val image = now
-    var missing by remember(image?.url) { mutableStateOf(false) }
     Column(
         modifier
             .width(CARD_WIDTH)
@@ -205,18 +200,7 @@ private fun ChannelCard(
                 .background(Tile),
             contentAlignment = Alignment.Center,
         ) {
-            when {
-                // Ainda não se leu o guia (uns milissegundos): o cartão vazio, para o logótipo não piscar.
-                image == null -> Unit
-                image.url != null && !missing -> {
-                    ProgrammePicture(image.url, image.film, Modifier.fillMaxSize(), onError = { missing = true })
-                    if (logo) CornerLogo(channel, Modifier.align(Alignment.TopStart))
-                }
-                logo -> HudLogo(channel, Modifier.size(width = 88.dp, height = 48.dp))
-                else -> Text(channel.name.take(2).uppercase(), style = MaterialTheme.typography.titleLarge, color = ItvColors.TextFaint)
-            }
-            // O que está a dar: o ponto vermelho da lista de canais, no outro canto.
-            if (playing) Box(Modifier.align(Alignment.TopEnd).padding(7.dp).size(10.dp).background(Plate, CircleShape).padding(2.dp).background(GoatPalette.Live, CircleShape))
+            key(channel.uid) { ChannelImage(vm, channel, images, guide, minute, logo) }
         }
         Row(
             Modifier.padding(start = 2.dp, top = 7.dp, end = 2.dp).graphicsLayer { alpha = if (focused) 1f else 0.8f },
@@ -227,10 +211,32 @@ private fun ChannelCard(
                 Text(channel.num.toString(), color = Color.White.copy(alpha = 0.6f), style = style.copy(fontWeight = FontWeight.Medium).tabular, maxLines = 1)
                 Spacer(Modifier.width(6.dp))
             }
-            Text(channel.name, Modifier.weight(1f, fill = false), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            // Canal com PIN: o cadeado diz que o vai pedir antes de abrir.
-            if (locked) Icon(ItvIcons.Lock, contentDescription = null, modifier = Modifier.padding(start = 5.dp).size(11.dp), tint = Color.White.copy(alpha = 0.75f))
+            Text(channel.name, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+    }
+}
+
+/** O que se vê num cartão: a imagem do programa a dar com o logótipo no canto, só o logótipo, ou (sem logótipos) as iniciais. */
+@Composable
+private fun BoxScope.ChannelImage(vm: AppViewModel, channel: Channel, images: HashMap<String, ProgrammeImage>, guide: Int, minute: Long, logo: Boolean) {
+    // Fora da thread do ecrã: ler os programas de um canal é abrir o guia dele. O que já se leu serve logo quando o canal muda de lugar.
+    val now by produceState(images[channel.key], guide, minute) {
+        value = withContext(Dispatchers.Default) {
+            val live = vm.guideEntries(channel).at(System.currentTimeMillis())
+            ProgrammeImage(live?.info?.image, film = live != null && EpgInfoRules.isFilm(live))
+        }.also { images[channel.key] = it }
+    }
+    val image = now
+    var missing by remember(image?.url) { mutableStateOf(false) }
+    when {
+        // Ainda não se leu o guia (uns milissegundos): o cartão vazio, para o logótipo não piscar.
+        image == null -> Unit
+        image.url != null && !missing -> {
+            ProgrammePicture(image.url, image.film, Modifier.fillMaxSize(), onError = { missing = true })
+            if (logo) CornerLogo(channel, Modifier.align(Alignment.TopStart))
+        }
+        logo -> HudLogo(channel, Modifier.size(width = 88.dp, height = 48.dp))
+        else -> Text(channel.name.take(2).uppercase(), style = MaterialTheme.typography.titleLarge, color = ItvColors.TextFaint)
     }
 }
 
@@ -248,13 +254,12 @@ private fun CornerLogo(channel: Channel, modifier: Modifier) {
     }
 }
 
-/** Quantos cartões cabem entre as margens: a largura deles sai daqui ((960 − 2×48 − 6×12) / 7). */
-private const val CARDS = 7
+/** Quanto a fila ocupa: o título, as imagens (16:9) e o número e o nome por baixo. */
+internal val HUD_ROW = 126.dp
+
+/** Sete cartões entre as margens: (960 − 2×48 − 6×12) / 7. */
 private val CARD_WIDTH = 113.dp
 private val CARD_GAP = 12.dp
-
-/** Entre a barra e os cartões (com o contorno do escolhido lá dentro). */
-private val ROW_GAP = 17.dp
 private val RING = 3.dp
 private val Tile = Color(0xFF1B1D23)
 private val Plate = Color(0xCC0B0C10)
