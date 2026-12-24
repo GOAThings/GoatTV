@@ -13,9 +13,6 @@
     <string name="key_jump">رجوع وتقديم 30 ثانية</string>
     <string name="start_with_windows">التشغيل مع Windows</string>
     <string name="start_with_windows_sub">يبدأ مصغّرًا لتعمل التسجيلات المجدولة والتذكيرات</string>
-    <string name="closed_unexpectedly">أُغلق GoatTV بشكل غير متوقع</string>
-    <string name="closed_unexpectedly_sub">يساعد التقرير على معرفة السبب. لا يحتوي على كلمات مرور أو عناوين قوائم تشغيل.</string>
-    <string name="not_now">ليس الآن</string>
     <string name="large_window">نافذة كبيرة</string>
     <string name="menu_size">حجم القوائم</string>
     <string name="menu_size_sub">يمكن تغييره بـ Ctrl + وCtrl − من أي مكان في التطبيق</string>

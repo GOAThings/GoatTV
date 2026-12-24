@@ -47,6 +47,18 @@ class HudRulesTest {
     }
 
     @Test
+    fun whileAChannelOpensNoButtonMoves() {
+        val opening = live.copy(canPause = false, canRecord = false, opening = true)
+        assertEquals(full, HudRules.bar(opening))
+        assertEquals(listOf(PAUSE, RECORD), full.filterNot { HudRules.ready(it, opening) })
+        assertTrue(full.all { HudRules.ready(it, live) })
+        // Um canal que já se está a gravar pode parar-se logo.
+        assertTrue(HudRules.ready(RECORD, opening.copy(canRecord = true)))
+        // Aberto e sem pausa do direto, saem.
+        assertEquals(full - PAUSE - RECORD, HudRules.bar(opening.copy(opening = false)))
+    }
+
+    @Test
     fun goLiveTakesThePlaceOfStartOver() {
         assertEquals(listOf(PAUSE, GO_LIVE, CHANNELS, GUIDE, RECORD, AUDIO, SUBTITLES, MORE), HudRules.bar(live.copy(offLive = true)))
         // Também num canal sem catch-up (atrás do direto, pelo disco).

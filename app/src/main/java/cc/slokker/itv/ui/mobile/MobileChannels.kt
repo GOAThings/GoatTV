@@ -59,6 +59,7 @@ import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.theme.tabular
 import androidx.tv.material3.LocalTextStyle
 import cc.slokker.itv.data.at
+import cc.slokker.itv.ui.morph.PinPopup
 import cc.slokker.itv.ui.tablet.CoversWindow
 
 /** Os canais por grupos, ou o guia deles ([guide]). [jump]: muda de cada vez que se pede para ir ao canal a dar. */
@@ -116,7 +117,7 @@ internal fun ChannelsTab(vm: AppViewModel, current: Channel, guide: Boolean = fa
         if (guide) GuideList(vm, channels, shown, current, onEpg) else ChannelList(vm, channels, shown, current, jump, onEpg)
     }
     pinFor?.let { id ->
-        PinDialog(LocalStrings.current.enterPin, onClose = { pinFor = null }, rejected = vm::pinRejected) { pin ->
+        PinPopup(locked.firstOrNull { it.id == id }?.name.orEmpty(), null, onClose = { pinFor = null }, rejected = vm::pinRejected) { pin ->
             vm.unlockGroup(id, pin).also { if (it) { group = id; pinFor = null } }
         }
     }

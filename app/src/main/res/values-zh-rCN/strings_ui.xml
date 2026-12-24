@@ -398,6 +398,10 @@
     <string name="guide_style">电视指南外观</string>
     <string name="guide_style_classic">经典</string>
     <string name="guide_style_stage">画面在上方</string>
+    <string name="list_style_classic">经典</string>
+    <string name="list_style_island">侧边的岛</string>
+    <string name="list_style_beside">画面旁边</string>
+    <string name="list_style_top">岛内</string>
     <string name="guide_color">指南颜色</string>
     <string name="guide_color_black">黑色</string>
     <string name="guide_color_grey">灰色</string>
@@ -707,6 +711,9 @@
     <string name="too_many_requests">请求过多：请等一分钟后重试。</string>
     <string name="send_report">发送报告</string>
     <string name="send_report_sub">发送这台电视的日志，以便我们查看问题所在</string>
+    <string name="closed_unexpectedly">GoatTV 意外关闭</string>
+    <string name="closed_unexpectedly_sub">报告有助于查明原因，其中不包含密码或播放列表地址。</string>
+    <string name="not_now">暂不</string>
     <string name="playback_history">播放记录</string>
     <string name="playback_history_sub">播放器在这台设备上过去 3 天的情况</string>
     <string name="playback_history_empty">这台设备上还没有播放过任何内容。</string>
@@ -1144,4 +1151,19 @@
     <string name="show_pictures">图片</string>
     <string name="column_next">接下来</string>
     <string name="tonight">今晚</string>
+    <string name="subtitle_look_size">大小</string>
+    <string name="subtitle_look_style">样式</string>
+    <string name="subtitle_look_position">位置</string>
+    <string name="channel_not_opening">无法打开 %1$s</string>
+    <string name="tries_by_itself">GoatTV 会自动重试。</string>
+    <string name="other_channels">其他频道</string>
+    <string name="no_answer">没有响应</string>
+    <string name="picture_stopped">画面停住了</string>
+    <string name="source_on">%1$s 已开始播放</string>
+    <string name="update_new">新版 GoatTV 来了</string>
+    <string name="update_keep_watching">你可以继续观看</string>
+    <string name="update_install">立即安装</string>
+    <string name="pin_locked">已锁定</string>
+    <string name="pin_unlocked">已解锁</string>
+    <string name="backup_your_order">你的顺序</string>
 </resources>

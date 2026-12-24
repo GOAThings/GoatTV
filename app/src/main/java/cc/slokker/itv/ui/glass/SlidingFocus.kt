@@ -1,5 +1,9 @@
 package cc.slokker.itv.ui.glass
 
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.delay
+import androidx.compose.ui.unit.Density
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -26,6 +30,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import cc.slokker.itv.ui.theme.LocalOutlineBrush
 import cc.slokker.itv.ui.theme.LocalShapes
@@ -61,11 +66,25 @@ object PanelMotion {
 }
 
 /**
- * Estado das listas dos painéis, com as linhas de baixo e de cima preparadas antes de aparecerem: sem isto, cada
- * linha nova era composta no próprio frame em que entrava, e o scroll com o comando dava soluços na Android TV.
+ * Estado das listas dos painéis (um para cada [key]), a começar na linha [first], com as linhas de baixo e de cima preparadas antes de
+ * aparecerem: sem isto, cada linha nova era composta no próprio frame em que entrava, e o scroll com o comando dava soluços na Android TV.
+ * Só depois de o painel abrir: enquanto abre só se desenha, o Compose acha que há tempo de sobra, e prepará-las aí parava-o a meio.
  */
 @OptIn(ExperimentalFoundationApi::class)
-fun panelListState(first: Int) = LazyListState(PanelListCache, first)
+@Composable
+fun rememberPanelListState(key: Any? = Unit, first: () -> Int): LazyListState {
+    val cache = remember(key) { PanelListCache() }
+    val state = remember(key) { LazyListState(cache, first()) }
+    LaunchedEffect(cache) {
+        delay(PANEL_OPENS_MS)
+        // (Ainda mais um pouco, para tudo estar mesmo parado; se entretanto se anda na lista, já fazem falta.)
+        withTimeoutOrNull(PANEL_OPENS_MS) { snapshotFlow { state.isScrollInProgress }.first { it } }
+        cache.open = true
+        // Parada, a lista só dava por isso quando andasse.
+        if (!state.isScrollInProgress) state.requestScrollToItem(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
+    }
+    return state
+}
 
 /**
  * Um só destaque por baixo da lista, que desliza até à linha com foco (como na Apple TV) em vez de cada linha acender
@@ -169,14 +188,16 @@ fun Modifier.fadeEdgesHorizontal(state: LazyListState) =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
         val w = 48.dp.toPx()
-        if (state.canScrollBackward) {
+        // Em árabe a fila começa à direita.
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        if (if (rtl) state.canScrollForward else state.canScrollBackward) {
             drawRect(
                 Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = w),
                 size = Size(w, size.height),
                 blendMode = BlendMode.DstIn,
             )
         }
-        if (state.canScrollForward) {
+        if (if (rtl) state.canScrollBackward else state.canScrollForward) {
             drawRect(
                 Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - w, endX = size.width),
                 topLeft = Offset(size.width - w, 0f),
@@ -185,5 +206,14 @@ fun Modifier.fadeEdgesHorizontal(state: LazyListState) =
         }
     }
 
+/** As linhas que se deixam preparadas; nenhuma até o painel estar aberto. */
 @OptIn(ExperimentalFoundationApi::class)
-private val PanelListCache = LazyLayoutCacheWindow(ahead = 360.dp, behind = 160.dp)
+private class PanelListCache : LazyLayoutCacheWindow {
+    var open = false
+
+    override fun Density.calculateAheadWindow(viewport: Int): Int = if (open) 360.dp.roundToPx() else 0
+    override fun Density.calculateBehindWindow(viewport: Int): Int = if (open) 160.dp.roundToPx() else 0
+}
+
+/** Quanto demora um painel a abrir. */
+private const val PANEL_OPENS_MS = 600L

@@ -1,12 +1,9 @@
 package cc.slokker.itv.ui.glass
 
 import android.content.Context
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
-import androidx.compose.ui.graphics.asSkiaPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.nativeCanvas
 import org.jetbrains.skia.Bitmap
@@ -18,6 +15,7 @@ import org.jetbrains.skia.ImageInfo
 import org.jetbrains.skia.MaskFilter
 import org.jetbrains.skia.Matrix33
 import org.jetbrains.skia.Paint
+import org.jetbrains.skia.RRect
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
@@ -51,27 +49,24 @@ class GlassLens(private val bezel: Float, private val frost: Float) {
     }
 }
 
-/**
- * A sombra do painel, já desfocada, numa imagem com [pad] de margem à volta. O sítio do próprio painel fica vazio: o vidro é
- * translúcido, e uma sombra por baixo dele escurecia-o todo.
- */
-internal fun panelShadow(panel: Path, size: Size, pad: Float, blur: Float, drop: Float): ImageBitmap {
+/** A sombra de um quadrado com [side] de lado e os cantos [radii], com [pad] de margem à volta e vazia no meio (ver [PanelShadow]). */
+internal fun shadowPicture(radii: FloatArray, side: Int, pad: Int, blur: Float, drop: Float): ImageBitmap {
     val bitmap = Bitmap().apply {
-        allocPixels(ImageInfo.makeN32Premul((size.width + 2 * pad).toInt(), (size.height + 2 * pad).toInt()))
+        allocPixels(ImageInfo.makeN32Premul(side + 2 * pad, side + 2 * pad))
         erase(0)
     }
     val canvas = Canvas(bitmap)
-    val outline = panel.asSkiaPath()
+    val outline = RRect.makeComplexLTRB(0f, 0f, side.toFloat(), side.toFloat(), radii)
     canvas.save()
-    canvas.translate(pad, pad + drop)
+    canvas.translate(pad.toFloat(), pad + drop)
     // O desfoque do Android mede-se em raio, o do Skia em sigma.
-    canvas.drawPath(outline, Paint().apply {
+    canvas.drawRRect(outline, Paint().apply {
         color = (ALPHA * 255).toInt() shl 24
         maskFilter = MaskFilter.makeBlur(FilterBlurMode.NORMAL, blur * 0.57735f + 0.5f)
     })
     canvas.restore()
-    canvas.translate(pad, pad)
-    canvas.drawPath(outline, Paint().apply { blendMode = BlendMode.CLEAR })
+    canvas.translate(pad.toFloat(), pad.toFloat())
+    canvas.drawRRect(outline, Paint().apply { blendMode = BlendMode.CLEAR })
     canvas.close()
     return bitmap.asComposeImageBitmap()
 }

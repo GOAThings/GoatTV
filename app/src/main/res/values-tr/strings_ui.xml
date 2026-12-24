@@ -398,6 +398,10 @@
     <string name="guide_style">TV rehberi görünümü</string>
     <string name="guide_style_classic">Klasik</string>
     <string name="guide_style_stage">Görüntü üstte</string>
+    <string name="list_style_classic">Klasik</string>
+    <string name="list_style_island">Yanda ada</string>
+    <string name="list_style_beside">Görüntünün yanında</string>
+    <string name="list_style_top">Adanın içinde</string>
     <string name="guide_color">Rehber rengi</string>
     <string name="guide_color_black">Siyah</string>
     <string name="guide_color_grey">Gri</string>
@@ -710,6 +714,9 @@
     <string name="too_many_requests">Çok fazla istek: bir dakika bekleyip tekrar deneyin.</string>
     <string name="send_report">Rapor gönder</string>
     <string name="send_report_sub">Neyin yanlış gittiğini görmemiz için bu TV\'nin kaydını gönderir</string>
+    <string name="closed_unexpectedly">GoatTV beklenmedik şekilde kapandı</string>
+    <string name="closed_unexpectedly_sub">Rapor, nedenini bulmaya yardımcı olur. İçinde şifre veya oynatma listesi adresi yoktur.</string>
+    <string name="not_now">Şimdi değil</string>
     <string name="playback_history">Oynatma geçmişi</string>
     <string name="playback_history_sub">Oynatıcının son 3 günde bu cihazda yaptıkları</string>
     <string name="playback_history_empty">Bu cihazda henüz hiçbir şey oynatılmadı.</string>
@@ -1147,4 +1154,19 @@
     <string name="show_pictures">Resimler</string>
     <string name="column_next">Sırada</string>
     <string name="tonight">Bu akşam</string>
+    <string name="subtitle_look_size">Boyut</string>
+    <string name="subtitle_look_style">Stil</string>
+    <string name="subtitle_look_position">Konum</string>
+    <string name="channel_not_opening">%1$s açılmıyor</string>
+    <string name="tries_by_itself">GoatTV kendiliğinden yeniden dener.</string>
+    <string name="other_channels">Diğer kanallar</string>
+    <string name="no_answer">Yanıt yok</string>
+    <string name="picture_stopped">Görüntü durdu</string>
+    <string name="source_on">%1$s açıldı</string>
+    <string name="update_new">Yeni GoatTV hazır</string>
+    <string name="update_keep_watching">İzlemeye devam edebilirsiniz</string>
+    <string name="update_install">Şimdi yükle</string>
+    <string name="pin_locked">Kilitli</string>
+    <string name="pin_unlocked">Kilit açıldı</string>
+    <string name="backup_your_order">Sizin sıranız</string>
 </resources>

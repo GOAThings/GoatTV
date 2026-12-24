@@ -53,6 +53,9 @@ public final class IslandRule {
     /// Mexeu-se em alguma coisa: as pequenas voltam a ver-se.
     public func stir(now: Int64) { island.stir(now: now) }
 
+    /// Um canal escolhido numa lista vem a voar para aqui: "a abrir" mostra-se logo, e fica pelo menos até [until].
+    public func arrive(until: Int64) { island.arrive(until: until) }
+
     /// Durante a abertura não se mostra nada; os avisos esperam.
     public func hush(_ on: Bool, now: Int64) { island.hush(on: on, now: now) }
 

@@ -398,6 +398,10 @@
     <string name="guide_style">Aparência do guia de TV</string>
     <string name="guide_style_classic">Clássico</string>
     <string name="guide_style_stage">Imagem no topo</string>
+    <string name="list_style_classic">Clássica</string>
+    <string name="list_style_island">Ilha na lateral</string>
+    <string name="list_style_beside">Ao lado da imagem</string>
+    <string name="list_style_top">Na ilha</string>
     <string name="guide_color">Cor do guia</string>
     <string name="guide_color_black">Preto</string>
     <string name="guide_color_grey">Cinza</string>
@@ -712,6 +716,9 @@
     <string name="too_many_requests">Pedidos demais: espere um minuto e tente de novo.</string>
     <string name="send_report">Enviar relatório</string>
     <string name="send_report_sub">Envia o registro desta TV para vermos o que deu errado</string>
+    <string name="closed_unexpectedly">O GoatTV fechou inesperadamente</string>
+    <string name="closed_unexpectedly_sub">Um relatório ajuda a descobrir o motivo. Ele não contém senhas nem endereços de listas.</string>
+    <string name="not_now">Agora não</string>
     <string name="playback_history">Histórico de reprodução</string>
     <string name="playback_history_sub">O que o player fez neste aparelho nos últimos 3 dias</string>
     <string name="playback_history_empty">Nada foi reproduzido neste aparelho ainda.</string>
@@ -1149,4 +1156,19 @@
     <string name="show_pictures">Imagens</string>
     <string name="column_next">A seguir</string>
     <string name="tonight">Hoje à noite</string>
+    <string name="subtitle_look_size">Tamanho</string>
+    <string name="subtitle_look_style">Estilo</string>
+    <string name="subtitle_look_position">Posição</string>
+    <string name="channel_not_opening">%1$s não está abrindo</string>
+    <string name="tries_by_itself">O GoatTV tenta de novo sozinho.</string>
+    <string name="other_channels">Outros canais</string>
+    <string name="no_answer">Sem resposta</string>
+    <string name="picture_stopped">A imagem parou</string>
+    <string name="source_on">%1$s já está no ar</string>
+    <string name="update_new">Há um GoatTV novo</string>
+    <string name="update_keep_watching">Você pode continuar assistindo</string>
+    <string name="update_install">Instalar agora</string>
+    <string name="pin_locked">Bloqueado</string>
+    <string name="pin_unlocked">Desbloqueado</string>
+    <string name="backup_your_order">Sua ordem</string>
 </resources>

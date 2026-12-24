@@ -13,9 +13,6 @@
     <string name="key_jump">30秒戻る/進む</string>
     <string name="start_with_windows">Windows と同時に起動</string>
     <string name="start_with_windows_sub">最小化した状態で起動し、予約した録画とリマインダーが動くようにします</string>
-    <string name="closed_unexpectedly">GoatTV が予期せず終了しました</string>
-    <string name="closed_unexpectedly_sub">レポートは原因を調べるのに役立ちます。パスワードやプレイリストのアドレスは含まれません。</string>
-    <string name="not_now">今はしない</string>
     <string name="large_window">大きいウィンドウ</string>
     <string name="menu_size">メニューの大きさ</string>
     <string name="menu_size_sub">アプリのどこでも Ctrl + と Ctrl − で変えられます</string>

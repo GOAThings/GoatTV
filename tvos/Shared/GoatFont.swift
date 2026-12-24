@@ -43,6 +43,29 @@ enum GoatFont {
         return CTFontCreateWithFontDescriptor(varied, size, nil)
     }
 
+    #if canImport(UIKit)
+    /// The same font for UIKit, with any weight in between (670) and, for numbers that change, digits of the same width.
+    static func ui(_ size: CGFloat, weight: CGFloat, digits: Bool = false) -> UIFont {
+        let key = "\(size)/\(weight)/\(digits)"
+        lock.lock(); defer { lock.unlock() }
+        if let font = fonts[key] { return font }
+        var font = UIFont.systemFont(ofSize: size, weight: weight >= 600 ? .semibold : .medium)
+        if let descriptor {
+            let weighted = CTFontDescriptorCreateCopyWithVariation(descriptor, NSNumber(value: weightAxis) as CFNumber, weight)
+            let varied = CTFontDescriptorCreateCopyWithVariation(weighted, NSNumber(value: opticalSizeAxis) as CFNumber, min(max(size, 14), 32))
+            font = CTFontCreateWithFontDescriptor(varied, size, nil) as UIFont
+        }
+        if digits {
+            let same: [UIFontDescriptor.FeatureKey: Int] = [.type: kNumberSpacingType, .selector: kMonospacedNumbersSelector]
+            font = UIFont(descriptor: font.fontDescriptor.addingAttributes([.featureSettings: [same]]), size: size)
+        }
+        fonts[key] = font
+        return font
+    }
+
+    nonisolated(unsafe) private static var fonts: [String: UIFont] = [:]
+    #endif
+
     private static func plain(_ size: CGFloat, _ weight: Font.Weight) -> PlainFont {
         core(size, weight).map { $0 as PlainFont } ?? PlainFont.systemFont(ofSize: size, weight: weight == .semibold ? .semibold : .regular)
     }

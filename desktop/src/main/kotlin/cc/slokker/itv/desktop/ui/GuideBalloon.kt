@@ -36,9 +36,7 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import cc.slokker.itv.data.EpgInfoRules
 import cc.slokker.itv.data.isOn
 import cc.slokker.itv.data.minutesLeft
@@ -47,6 +45,7 @@ import cc.slokker.itv.ui.common.ProgrammePicture
 import cc.slokker.itv.ui.common.dayLabel
 import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.morph.Floats
 import cc.slokker.itv.ui.tablet.GuideActions
 import cc.slokker.itv.ui.tablet.GuideBarButtons
 import cc.slokker.itv.ui.tablet.GuideHover
@@ -66,7 +65,7 @@ internal fun GuideBalloon(vm: AppViewModel, hover: GuideHover, spot: GuideSpot, 
     val time = now.longValue
     val density = LocalDensity.current
     val place = remember(spot, density) { with(density) { BesidePointer(spot.pointer, gap = 20.dp.roundToPx(), shade = SHADE.roundToPx()) } }
-    Popup(place, onDismissRequest = hover::close, properties = PopupProperties(focusable = hover.pinned)) {
+    Floats(place, onOutside = if (hover.pinned) hover::close else null) {
         DisposableEffect(Unit) { onDispose { hover.inside = false } }
         Column(
             // (A margem para a sombra já conta como o balão: o rato passa por ela a caminho dele.)

@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,6 +51,8 @@ import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.TabletPage
 import cc.slokker.itv.ui.mobile.rememberPlaylistChoices
+import cc.slokker.itv.ui.morph.Picker
+import cc.slokker.itv.ui.morph.PickerItem
 import cc.slokker.itv.ui.theme.ItvColors
 
 /**
@@ -199,36 +200,16 @@ private val GroupShape = RoundedCornerShape(11.dp)
 @Composable
 private fun SidePlaylist(vm: AppViewModel, data: PlaylistContent, onAdd: () -> Unit) {
     val s = LocalStrings.current
-    var open by remember { mutableStateOf(false) }
-    Box {
-        Row(
-            Modifier.fillMaxWidth().height(48.dp).clip(ItemShape).background(ItvColors.Ink.copy(alpha = 0.06f)).clickable { open = true }.padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(ItvIcons.Channels, s.playlists, tint = ItvColors.TextDim, modifier = Modifier.size(24.dp))
-            PadText(data.playlist.name, 15f, Modifier.weight(1f), weight = FontWeight.SemiBold, color = ItvColors.TextDim)
-            Icon(TabletIcons.Choices, null, tint = ItvColors.TextFaint, modifier = Modifier.size(18.dp))
-        }
-        if (open) {
-            PadPopup({ open = false }, width = 280.dp) {
-                val choices = rememberPlaylistChoices(vm, data)
-                // Muitas listas deslizam; juntar uma fica sempre à vista.
-                LazyColumn(Modifier.weight(1f, fill = false)) {
-                    items(choices, key = { it.id }) { p ->
-                        PadMenuRow(p.name, checked = p.current) {
-                            open = false
-                            p.onPick()
-                        }
-                    }
-                }
-                PadMenuLine()
-                // Aqui há um ícone ao lado: o texto vem sem o "+" com que começa.
-                PadMenuRow(s.addPlaylist.trimStart('+', ' '), ItvIcons.Add) {
-                    open = false
-                    onAdd()
-                }
-            }
+    val choices = rememberPlaylistChoices(vm, data)
+    Picker(
+        // (Aqui há um ícone ao lado: o texto vem sem o "+" com que começa.)
+        { choices.map { p -> PickerItem(p.id, p.name, on = p.current, act = p.onPick) } + PickerItem("add", s.addPlaylist.trimStart('+', ' '), icon = ItvIcons.Add, act = onAdd) },
+        Modifier.fillMaxWidth().clip(ItemShape).background(ItvColors.Ink.copy(alpha = 0.06f)), ItvColors.TextDim,
+    ) { ink ->
+        Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(ItvIcons.Channels, s.playlists, tint = ink, modifier = Modifier.size(24.dp))
+            PadText(data.playlist.name, 15f, Modifier.weight(1f), weight = FontWeight.SemiBold, color = ink)
+            Icon(TabletIcons.Choices, null, tint = ink.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
         }
     }
 }

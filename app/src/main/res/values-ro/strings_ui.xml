@@ -398,6 +398,10 @@
     <string name="guide_style">Aspectul ghidului TV</string>
     <string name="guide_style_classic">Clasic</string>
     <string name="guide_style_stage">Imaginea sus</string>
+    <string name="list_style_classic">Clasică</string>
+    <string name="list_style_island">Insulă în lateral</string>
+    <string name="list_style_beside">Lângă imagine</string>
+    <string name="list_style_top">În insulă</string>
     <string name="guide_color">Culoarea ghidului</string>
     <string name="guide_color_black">Negru</string>
     <string name="guide_color_grey">Gri</string>
@@ -712,6 +716,9 @@
     <string name="too_many_requests">Prea multe cereri: așteaptă un minut și încearcă din nou.</string>
     <string name="send_report">Trimite un raport</string>
     <string name="send_report_sub">Trimite jurnalul acestui televizor, ca să vedem ce nu a mers</string>
+    <string name="closed_unexpectedly">GoatTV s-a închis pe neașteptate</string>
+    <string name="closed_unexpectedly_sub">Un raport ne ajută să aflăm de ce. Nu conține parole sau adrese de playlisturi.</string>
+    <string name="not_now">Nu acum</string>
     <string name="playback_history">Istoricul redării</string>
     <string name="playback_history_sub">Ce a făcut playerul pe acest dispozitiv în ultimele 3 zile</string>
     <string name="playback_history_empty">Încă nu s-a redat nimic pe acest dispozitiv.</string>
@@ -1129,4 +1136,19 @@
     <string name="show_pictures">Imagini</string>
     <string name="column_next">Urmează</string>
     <string name="tonight">Diseară</string>
+    <string name="subtitle_look_size">Dimensiune</string>
+    <string name="subtitle_look_style">Stil</string>
+    <string name="subtitle_look_position">Poziție</string>
+    <string name="channel_not_opening">%1$s nu se deschide</string>
+    <string name="tries_by_itself">GoatTV încearcă din nou singur.</string>
+    <string name="other_channels">Alte canale</string>
+    <string name="no_answer">Niciun răspuns</string>
+    <string name="picture_stopped">Imaginea s-a oprit</string>
+    <string name="source_on">%1$s merge</string>
+    <string name="update_new">Un GoatTV nou este gata</string>
+    <string name="update_keep_watching">Poți continua să te uiți</string>
+    <string name="update_install">Instalează acum</string>
+    <string name="pin_locked">Blocat</string>
+    <string name="pin_unlocked">Deblocat</string>
+    <string name="backup_your_order">Ordinea ta</string>
 </resources>

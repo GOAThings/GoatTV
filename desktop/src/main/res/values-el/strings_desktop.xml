@@ -13,9 +13,6 @@
     <string name="key_jump">Πίσω και μπροστά 30 δευτερόλεπτα</string>
     <string name="start_with_windows">Εκκίνηση μαζί με τα Windows</string>
     <string name="start_with_windows_sub">Ελαχιστοποιημένο, για να λειτουργούν οι προγραμματισμένες εγγραφές και οι υπενθυμίσεις</string>
-    <string name="closed_unexpectedly">Το GoatTV έκλεισε απροσδόκητα</string>
-    <string name="closed_unexpectedly_sub">Μια αναφορά βοηθά να βρεθεί η αιτία. Δεν περιέχει κωδικούς ούτε διευθύνσεις λιστών.</string>
-    <string name="not_now">Όχι τώρα</string>
     <string name="large_window">Μεγάλο παράθυρο</string>
     <string name="menu_size">Μέγεθος μενού</string>
     <string name="menu_size_sub">Αλλάζει με Ctrl + και Ctrl − παντού στην εφαρμογή</string>

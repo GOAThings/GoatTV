@@ -142,6 +142,8 @@ public struct Prefs: Equatable, Sendable {
     public var selectorStyle = SelectorStyle.rail
     /// A abertura da app (`opening`): ver Opening.
     public var opening = Opening.doors
+    /// A lista dos canais (`list_style`): ver ListStyle. Com vários canais ao mesmo tempo abre sempre a clássica.
+    public var listStyle = ListStyle.classic
     /// O guia da TV (`guide_style`): "classic" (por cima do vídeo) ou "stage" (a imagem numa janela em cima).
     public var guideStyle = GuideStyle.classic
     /// A cor do guia com a imagem em cima (`guide_color`): "black" ou "grey".
@@ -218,6 +220,8 @@ public struct Prefs: Equatable, Sendable {
 
     /// A abertura que passa mesmo: com o Auto frame rate, a original (ou nenhuma, se foi essa a escolha).
     public var openingShown: String { AppleBridge.shared.openingShown(opening: opening, afrMode: afrMode) }
+    /// O painel de sempre, uma ilha preta ao lado, os canais no preto ao lado da imagem, ou uma linha na ilha dos avisos.
+    public enum ListStyle { public static let classic = "classic", island = "island", beside = "beside", top = "top" }
     public enum GuideStyle { public static let classic = "classic", stage = "stage" }
     public enum GuideColor { public static let black = "black", grey = "grey" }
     /// As do sistema (preto no modo escuro, claro no modo claro), ou uma das seis, pela ordem das Definições. "channel": as da imagem do canal.
@@ -414,6 +418,7 @@ public struct Prefs: Equatable, Sendable {
         outlineColor = p.outlineColor
         selectorStyle = p.selectorStyle
         opening = p.opening
+        listStyle = p.listStyle
         guideStyle = p.guideStyle
         guideColor = p.guideColor
         appColors = p.appColors

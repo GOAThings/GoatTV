@@ -13,9 +13,6 @@
     <string name="key_jump">30 segundos atrás y adelante</string>
     <string name="start_with_windows">Iniciar con Windows</string>
     <string name="start_with_windows_sub">Con la ventana minimizada, para que funcionen las grabaciones programadas y los recordatorios</string>
-    <string name="closed_unexpectedly">GoatTV se cerró inesperadamente</string>
-    <string name="closed_unexpectedly_sub">Un informe ayuda a saber por qué. No contiene contraseñas ni direcciones de listas.</string>
-    <string name="not_now">Ahora no</string>
     <string name="large_window">Ventana grande</string>
     <string name="menu_size">Tamaño de los menús</string>
     <string name="menu_size_sub">Ctrl + y Ctrl − lo cambian en cualquier parte de la app</string>

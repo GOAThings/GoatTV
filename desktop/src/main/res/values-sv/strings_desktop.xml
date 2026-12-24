@@ -13,9 +13,6 @@
     <string name="key_jump">30 sekunder bakåt och framåt</string>
     <string name="start_with_windows">Starta med Windows</string>
     <string name="start_with_windows_sub">Minimerad, så att schemalagda inspelningar och påminnelser fungerar</string>
-    <string name="closed_unexpectedly">GoatTV stängdes oväntat</string>
-    <string name="closed_unexpectedly_sub">En rapport hjälper oss att förstå varför. Den innehåller inga lösenord eller adresser till spellistor.</string>
-    <string name="not_now">Inte nu</string>
     <string name="large_window">Stort fönster</string>
     <string name="menu_size">Menyernas storlek</string>
     <string name="menu_size_sub">Ctrl + och Ctrl − ändrar den var som helst i appen</string>

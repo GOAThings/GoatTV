@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -64,6 +66,8 @@ import cc.slokker.itv.ui.mobile.LocalOnPlayed
 import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.RowState
 import cc.slokker.itv.ui.mobile.rememberRowState
+import cc.slokker.itv.ui.morph.holdRing
+import cc.slokker.itv.ui.morph.rememberChannelSpot
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 
@@ -237,38 +241,51 @@ private fun TableRow(vm: AppViewModel, channel: Channel, playing: Boolean, colum
     val source = remember { MutableInteractionSource() }
     val over by source.collectIsHoveredAsState()
     val focused by source.collectIsFocusedAsState()
-    var open by remember { mutableStateOf(false) }
+    // (O menu sai do princípio da linha: o número, o logótipo e o nome.)
+    val spot = rememberChannelSpot(channel, menu, source, { id }) {
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(COLUMN), verticalAlignment = Alignment.CenterVertically) {
+            NumberAndLogo(channel, rows, source = null)
+            NameCell(channel, rows, Color.White, menu = true, Modifier.weight(1f))
+        }
+    }
     Box {
         Row(
             Modifier.fillMaxWidth().height(ROW).clip(ROW_SHAPE).background(if (playing) TabletColors.Raised else Color.Transparent)
-                .menuClick(onMenu = { open = true }, interactionSource = source, onClick = onClick).padding(horizontal = 12.dp),
+                .menuClick(onMenu = { menu.open(spot) }, interactionSource = source, onClick = onClick).padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(COLUMN), verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(Modifier.width(NUMBER + LOGO), verticalAlignment = Alignment.CenterVertically) {
-                PadText(if (rows.showNumbers) "${channel.num}" else "", if (channel.num > 9_999) 13f else 15f, Modifier.width(NUMBER), color = ItvColors.TextFaint, digits = true)
-                Box(Modifier.size(LOGO, 48.dp).clip(LOGO_SHAPE).background(TabletColors.Plate), contentAlignment = Alignment.Center) { PadLogo(channel, 50.dp, 30.dp, initials = !rows.showLogos, ink = ON_PLATE) }
-            }
-            Row(Modifier.weight(NAME), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                PadText(channel.name, 17f, Modifier.weight(1f, fill = false), weight = FontWeight.SemiBold, color = if (playing) LocalAccent.current.start else ItvColors.Text)
-                if (rows.isLocked(channel)) Icon(ItvIcons.Lock, null, tint = ItvColors.TextFaint, modifier = Modifier.size(13.dp))
-                if (rows.isFavorite(channel)) Icon(ItvIcons.Star, null, tint = PhoneColors.FavoriteGold, modifier = Modifier.size(14.dp))
-            }
+            NumberAndLogo(channel, rows, source, Modifier.fillMaxHeight().onPlaced { spot.at = it })
+            NameCell(channel, rows, if (playing) LocalAccent.current.start else ItvColors.Text, menu = false, Modifier.weight(NAME).fillMaxHeight().onPlaced { spot.until = it })
             NowCell(entry, now, playing, Modifier.weight(NOW))
             if (columns > 1) Programme(next, Modifier.weight(NEXT))
             if (columns > 2) Programme(later, Modifier.weight(NEXT))
         }
         Spacer(Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp).fillMaxWidth().height(1.dp).background(TabletColors.Line))
         // Na linha com o rato em cima, o que se pode fazer com o canal.
-        if (over || focused && LocalDesktop.current?.keyboard == true || open) {
+        if (over || focused && LocalDesktop.current?.keyboard == true) {
             Row(
                 Modifier.align(Alignment.CenterEnd).padding(end = 10.dp).clip(ROW_SHAPE).background(TabletColors.Balloon).padding(4.dp).keepsHover(source), horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                menu.Buttons(vm, channel, entry, { id }, rows, onClose = {}) { icon, title, tint, click -> SquareButton(icon, title, tint, size = 38.dp, onClick = click) }
-                SquareButton(ItvIcons.More, s.more, ItvColors.Text, size = 38.dp) { open = true }
+                menu.Buttons(channel, entry, { id }, rows, size = 38.dp, onClose = {})
+                SquareButton(ItvIcons.More, s.more, ItvColors.Text, size = 38.dp) { menu.open(spot) }
             }
         }
-        if (open) menu.Show(vm, channel, { id }, rows) { open = false }
     }
+}
+
+@Composable
+private fun NumberAndLogo(channel: Channel, rows: RowState, source: MutableInteractionSource?, modifier: Modifier = Modifier) = Row(modifier.width(NUMBER + LOGO), verticalAlignment = Alignment.CenterVertically) {
+    PadText(if (rows.showNumbers) "${channel.num}" else "", if (channel.num > 9_999) 13f else 15f, Modifier.width(NUMBER), color = RowInk.of(source == null).faint, digits = true)
+    Box((if (source == null) Modifier else Modifier.holdRing(source, 11.dp)).size(LOGO, 48.dp).clip(LOGO_SHAPE).background(TabletColors.Plate), contentAlignment = Alignment.Center) {
+        PadLogo(channel, 50.dp, 30.dp, initials = !rows.showLogos, ink = ON_PLATE)
+    }
+}
+
+@Composable
+private fun NameCell(channel: Channel, rows: RowState, ink: Color, menu: Boolean, modifier: Modifier) = Row(modifier, horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+    PadText(channel.name, 17f, Modifier.weight(1f, fill = false), weight = FontWeight.SemiBold, color = ink)
+    if (rows.isLocked(channel)) Icon(ItvIcons.Lock, null, tint = RowInk.of(menu).faint, modifier = Modifier.size(13.dp))
+    if (rows.isFavorite(channel)) Icon(ItvIcons.Star, null, tint = PhoneColors.FavoriteGold, modifier = Modifier.size(14.dp))
 }
 
 /** O que está a dar, com a barra e quanto falta. */

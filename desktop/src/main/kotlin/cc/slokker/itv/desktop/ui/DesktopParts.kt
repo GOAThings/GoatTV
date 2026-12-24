@@ -53,6 +53,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.nativeKeyCode
@@ -92,6 +93,9 @@ import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.Picking
 import cc.slokker.itv.ui.mobile.PlayerSeek
 import cc.slokker.itv.ui.mobile.ToggleRow
+import cc.slokker.itv.ui.morph.LocalMorph
+import cc.slokker.itv.ui.morph.MorphItem
+import cc.slokker.itv.ui.morph.PopupButton
 import cc.slokker.itv.ui.settings.PhonePage
 import cc.slokker.itv.ui.settings.PhoneSection
 import cc.slokker.itv.ui.settings.Setting
@@ -104,8 +108,6 @@ import cc.slokker.itv.ui.tablet.GuideActions
 import cc.slokker.itv.ui.tablet.GuideHover
 import cc.slokker.itv.ui.tablet.GuideSpot
 import cc.slokker.itv.ui.tablet.PAGE_SIDE
-import cc.slokker.itv.ui.tablet.PadMenuLine
-import cc.slokker.itv.ui.tablet.PadMenuRow
 import cc.slokker.itv.ui.tablet.PadText
 import cc.slokker.itv.ui.tablet.StageActions
 import cc.slokker.itv.ui.tablet.StageState
@@ -120,8 +122,8 @@ import java.awt.image.BufferedImage
 
 /** O que a janela do Windows junta aos ecrãs dos tablets (ver [Desktop]). [bar]: a altura da faixa de cima, em dp dos menus. */
 internal class DesktopParts(override val bar: Float, private val window: Window, override val startsQuiet: Boolean = false) : Desktop {
-    override var menuAt: IntOffset? = null
     override var menus = 0
+    override var popup: ((ComposeKeyEvent) -> Boolean)? = null
     override var covers by mutableIntStateOf(0)
 
     @Composable
@@ -371,54 +373,45 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
         }
     }
 
-    @Composable
-    override fun Backup(vm: AppViewModel, channel: Channel, playback: MobilePlayback, onClose: () -> Unit) {
-        // Abre-se sempre no mesmo cartão, venha de onde vier.
-        LaunchedEffect(channel.key) {
-            onClose()
-            open(Opened.Backup(channel))
-        }
-    }
 
     @Composable
-    override fun ChannelRows(vm: AppViewModel, channel: Channel, onGuideOf: (logo: Boolean) -> Unit, onClose: () -> Unit) {
+    override fun channelItems(vm: AppViewModel, channel: Channel, onGuideOf: (logo: Boolean) -> Unit): List<MorphItem> {
         val s = LocalStrings.current
         val prefs by vm.prefs.collectAsStateWithLifecycle()
-        fun then(action: () -> Unit): () -> Unit = {
-            onClose()
-            action()
-        }
-        PadMenuRow(if (vm.proMode) s.proSources else s.backupChannels, ItvIcons.SwapPlaylist, onClick = then { open(Opened.Backup(channel)) })
-        PadMenuLine()
-        PadMenuRow(s.channelRename, ItvIcons.Edit, onClick = then { open(Opened.Rename(channel)) })
         // Sem conta não há guias nem logótipos para escolher: diz-se porquê.
-        fun pick(logo: Boolean) = then { if (vm.epgPickerAvailable) onGuideOf(logo) else vm.showToast(s.epgNeedsAccount) }
-        PadMenuRow(s.epgGuideChannel, ItvIcons.Guide, onClick = pick(false))
-        PadMenuRow(s.channelLogo, ImageIcon, onClick = pick(true))
-        if (prefs.pinHash != null) {
-            val locked = vm.isChannelLockedSetting(channel)
-            PadMenuRow(s.lockChannel, ItvIcons.Lock, checked = locked, onClick = then { if (locked) vm.askToRemoveLock(channel) else vm.toggleChannelLock(channel) })
-        }
+        fun pick(logo: Boolean) = if (vm.epgPickerAvailable) onGuideOf(logo) else vm.showToast(s.epgNeedsAccount)
+        val locked = remember(prefs, channel) { vm.isChannelLockedSetting(channel) }
+        return listOfNotNull(
+            MorphItem("backup", if (vm.proMode) s.proSources else s.backupChannels, ItvIcons.SwapPlaylist) { open(Opened.Backup(channel)) },
+            MorphItem("rename", s.channelRename, ItvIcons.Edit) { open(Opened.Rename(channel)) },
+            MorphItem("guide of", s.epgGuideChannel, ItvIcons.Guide) { pick(false) },
+            MorphItem("logo", s.channelLogo, ImageIcon) { pick(true) },
+            if (prefs.pinHash == null) null else MorphItem("pin", s.lockChannel, ItvIcons.Lock, on = locked) { if (locked) vm.askToRemoveLock(channel) else vm.toggleChannelLock(channel) },
+        )
     }
 
     @Composable
-    override fun MoreRows(vm: AppViewModel, channel: Channel, playback: MobilePlayback, onClose: () -> Unit) {
+    override fun moreItems(vm: AppViewModel, playback: MobilePlayback): List<MorphItem> {
         val s = LocalStrings.current
         val unlocked by vm.unlocked.collectAsStateWithLifecycle()
-        fun then(action: () -> Unit): () -> Unit = {
-            onClose()
-            action()
-        }
-        PadMenuRow(s.sideReconnect, ItvIcons.Replay, onClick = then { playback.core.retry() })
-        PadMenuRow(s.keyActionLast, ItvIcons.History, onClick = then { if (!vm.playPrevious()) vm.showToast(s.noPreviousChannel) })
-        PadMenuRow(s.connection, ItvIcons.Wifi, onClick = then { open(Opened.Connection) })
-        if (unlocked.isNotEmpty()) PadMenuRow(s.sideLockAgain, ItvIcons.Lock, onClick = then { vm.lockAgain() })
-        PadMenuRow(desktopText(R.string.keys), KeyboardIcon, onClick = then { open(Opened.Keys) })
+        val keys = desktopText(R.string.keys)
+        val numbers = LocalMorph.current?.numbers
+        return listOfNotNull(
+            MorphItem("reconnect", s.sideReconnect, ItvIcons.Replay) { playback.core.retry() },
+            MorphItem("last", s.keyActionLast.replaceFirstChar { it.titlecase(s.locale) }, ItvIcons.History) { if (!vm.playPrevious()) vm.showToast(s.noPreviousChannel) },
+            MorphItem("connection", s.connection, ItvIcons.Wifi) { numbers?.show(whole = true) },
+            if (unlocked.isEmpty()) null else MorphItem("lock", s.sideLockAgain, ItvIcons.Lock) { vm.lockAgain() },
+            MorphItem("keys", keys, KeyboardIcon) { open(Opened.Keys) },
+        )
     }
 
-    @Composable
-    override fun FailedButton(channel: Channel, button: @Composable (title: String, onClick: () -> Unit) -> Unit) = button(LocalStrings.current.backupChannels) { open(Opened.Backup(channel)) }
 
+    @Composable
+    override fun numberButtons(vm: AppViewModel, playback: MobilePlayback): List<PopupButton> {
+        val s = LocalStrings.current
+        val prefs by vm.prefs.collectAsStateWithLifecycle()
+        return stopActions(vm, prefs, playback, s).map { (title, icon, act) -> PopupButton(title, icon, act) }
+    }
 
     @Composable
     override fun Layer(vm: AppViewModel, playback: MobilePlayback, watching: Boolean, onAddPlaylist: () -> Unit) = DesktopLayer(this, vm, playback, watching, onAddPlaylist)

@@ -399,6 +399,10 @@
     <string name="guide_style">TV guide look</string>
     <string name="guide_style_classic">Classic</string>
     <string name="guide_style_stage">Picture on top</string>
+    <string name="list_style_classic">Classic</string>
+    <string name="list_style_island">Island at the side</string>
+    <string name="list_style_beside">Beside the picture</string>
+    <string name="list_style_top">In the island</string>
     <string name="guide_color">Guide colour</string>
     <string name="guide_color_black">Black</string>
     <string name="guide_color_grey">Grey</string>
@@ -711,6 +715,9 @@
     <string name="too_many_requests">Too many requests: wait a minute and try again.</string>
     <string name="send_report">Send a report</string>
     <string name="send_report_sub">Sends this TV\'s log so we can see what went wrong</string>
+    <string name="closed_unexpectedly">GoatTV closed unexpectedly</string>
+    <string name="closed_unexpectedly_sub">A report helps to find out why. It has no passwords or playlist addresses.</string>
+    <string name="not_now">Not now</string>
     <string name="playback_history">Playback history</string>
     <string name="playback_history_sub">What the player did on this device in the last 3 days</string>
     <string name="playback_history_empty">Nothing has played on this device yet.</string>
@@ -1148,4 +1155,19 @@
     <string name="show_pictures">Pictures</string>
     <string name="column_next">Next</string>
     <string name="tonight">Tonight</string>
+    <string name="subtitle_look_size">Size</string>
+    <string name="subtitle_look_style">Style</string>
+    <string name="subtitle_look_position">Position</string>
+    <string name="channel_not_opening">%1$s isn\'t opening</string>
+    <string name="tries_by_itself">GoatTV tries again by itself.</string>
+    <string name="other_channels">Other channels</string>
+    <string name="no_answer">No answer</string>
+    <string name="picture_stopped">The picture stopped</string>
+    <string name="source_on">%1$s is on</string>
+    <string name="update_new">A new GoatTV is ready</string>
+    <string name="update_keep_watching">You can keep watching</string>
+    <string name="update_install">Install now</string>
+    <string name="pin_locked">Locked</string>
+    <string name="pin_unlocked">Unlocked</string>
+    <string name="backup_your_order">Your order</string>
 </resources>

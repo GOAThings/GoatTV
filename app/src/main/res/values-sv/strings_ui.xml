@@ -398,6 +398,10 @@
     <string name="guide_style">Tv-guidens utseende</string>
     <string name="guide_style_classic">Klassisk</string>
     <string name="guide_style_stage">Bild överst</string>
+    <string name="list_style_classic">Klassisk</string>
+    <string name="list_style_island">Ö vid sidan</string>
+    <string name="list_style_beside">Bredvid bilden</string>
+    <string name="list_style_top">I ön</string>
     <string name="guide_color">Guidens färg</string>
     <string name="guide_color_black">Svart</string>
     <string name="guide_color_grey">Grå</string>
@@ -709,6 +713,9 @@
     <string name="too_many_requests">För många förfrågningar: vänta en minut och försök igen.</string>
     <string name="send_report">Skicka en rapport</string>
     <string name="send_report_sub">Skickar tv:ns logg så att vi kan se vad som gick fel</string>
+    <string name="closed_unexpectedly">GoatTV stängdes oväntat</string>
+    <string name="closed_unexpectedly_sub">En rapport hjälper oss att förstå varför. Den innehåller inga lösenord eller adresser till spellistor.</string>
+    <string name="not_now">Inte nu</string>
     <string name="playback_history">Uppspelningshistorik</string>
     <string name="playback_history_sub">Vad spelaren har gjort på enheten de senaste 3 dagarna</string>
     <string name="playback_history_empty">Inget har spelats på enheten än.</string>
@@ -1126,4 +1133,19 @@
     <string name="show_pictures">Bilder</string>
     <string name="column_next">Härnäst</string>
     <string name="tonight">I kväll</string>
+    <string name="subtitle_look_size">Storlek</string>
+    <string name="subtitle_look_style">Stil</string>
+    <string name="subtitle_look_position">Position</string>
+    <string name="channel_not_opening">%1$s öppnas inte</string>
+    <string name="tries_by_itself">GoatTV försöker igen av sig själv.</string>
+    <string name="other_channels">Andra kanaler</string>
+    <string name="no_answer">Inget svar</string>
+    <string name="picture_stopped">Bilden stannade</string>
+    <string name="source_on">%1$s är igång</string>
+    <string name="update_new">Ett nytt GoatTV är här</string>
+    <string name="update_keep_watching">Du kan fortsätta titta</string>
+    <string name="update_install">Installera nu</string>
+    <string name="pin_locked">Låst</string>
+    <string name="pin_unlocked">Upplåst</string>
+    <string name="backup_your_order">Din ordning</string>
 </resources>

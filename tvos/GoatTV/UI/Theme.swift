@@ -206,6 +206,18 @@ enum Theme {
         }
     }
 
+    /// A segunda cor de cada destaque.
+    static func accentEnd(_ id: String) -> Color {
+        switch id {
+        case "violet": return hex(0xF472B6)
+        case "mint": return hex(0x22D3EE)
+        case "sunset": return hex(0xF43F5E)
+        case "gold": return hex(0xF59E0B)
+        case "white": return hex(0xCBD5E1)
+        default: return indigo
+        }
+    }
+
     static func hex(_ v: UInt32) -> Color {
         Color(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
     }

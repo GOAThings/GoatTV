@@ -398,6 +398,10 @@
     <string name="guide_style">Uiterlijk van tv-gids</string>
     <string name="guide_style_classic">Klassiek</string>
     <string name="guide_style_stage">Beeld bovenaan</string>
+    <string name="list_style_classic">Klassiek</string>
+    <string name="list_style_island">Eiland aan de zijkant</string>
+    <string name="list_style_beside">Naast het beeld</string>
+    <string name="list_style_top">In het eiland</string>
     <string name="guide_color">Kleur van de gids</string>
     <string name="guide_color_black">Zwart</string>
     <string name="guide_color_grey">Grijs</string>
@@ -709,6 +713,9 @@
     <string name="too_many_requests">Te veel verzoeken: wacht een minuut en probeer het opnieuw.</string>
     <string name="send_report">Een rapport sturen</string>
     <string name="send_report_sub">Stuurt het logboek van deze tv, zodat we kunnen zien wat er misging</string>
+    <string name="closed_unexpectedly">GoatTV is onverwacht gesloten</string>
+    <string name="closed_unexpectedly_sub">Een rapport helpt om de oorzaak te vinden. Er staan geen wachtwoorden of adressen van afspeellijsten in.</string>
+    <string name="not_now">Niet nu</string>
     <string name="playback_history">Afspeelgeschiedenis</string>
     <string name="playback_history_sub">Wat de speler de laatste 3 dagen op dit apparaat deed</string>
     <string name="playback_history_empty">Er is op dit apparaat nog niets afgespeeld.</string>
@@ -1126,4 +1133,19 @@
     <string name="show_pictures">Beelden</string>
     <string name="column_next">Straks</string>
     <string name="tonight">Vanavond</string>
+    <string name="subtitle_look_size">Grootte</string>
+    <string name="subtitle_look_style">Stijl</string>
+    <string name="subtitle_look_position">Positie</string>
+    <string name="channel_not_opening">%1$s gaat niet open</string>
+    <string name="tries_by_itself">GoatTV probeert het vanzelf opnieuw.</string>
+    <string name="other_channels">Andere zenders</string>
+    <string name="no_answer">Geen antwoord</string>
+    <string name="picture_stopped">Het beeld staat stil</string>
+    <string name="source_on">%1$s doet het</string>
+    <string name="update_new">Er is een nieuwe GoatTV</string>
+    <string name="update_keep_watching">Je kunt verder kijken</string>
+    <string name="update_install">Nu installeren</string>
+    <string name="pin_locked">Vergrendeld</string>
+    <string name="pin_unlocked">Ontgrendeld</string>
+    <string name="backup_your_order">Jouw volgorde</string>
 </resources>

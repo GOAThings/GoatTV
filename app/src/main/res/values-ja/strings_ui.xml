@@ -398,6 +398,10 @@
     <string name="guide_style">番組表の表示</string>
     <string name="guide_style_classic">クラシック</string>
     <string name="guide_style_stage">映像を上に表示</string>
+    <string name="list_style_classic">クラシック</string>
+    <string name="list_style_island">横のアイランド</string>
+    <string name="list_style_beside">映像の横</string>
+    <string name="list_style_top">アイランド内</string>
     <string name="guide_color">番組表の色</string>
     <string name="guide_color_black">ブラック</string>
     <string name="guide_color_grey">グレー</string>
@@ -707,6 +711,9 @@
     <string name="too_many_requests">リクエストが多すぎます：1 分待ってからもう一度お試しください。</string>
     <string name="send_report">レポートを送信</string>
     <string name="send_report_sub">問題を確認できるよう、このテレビのログを送信します</string>
+    <string name="closed_unexpectedly">GoatTV が予期せず終了しました</string>
+    <string name="closed_unexpectedly_sub">レポートは原因を調べるのに役立ちます。パスワードやプレイリストのアドレスは含まれません。</string>
+    <string name="not_now">今はしない</string>
     <string name="playback_history">再生履歴</string>
     <string name="playback_history_sub">このデバイスで過去 3 日間にプレーヤーが行ったこと</string>
     <string name="playback_history_empty">このデバイスではまだ何も再生されていません。</string>
@@ -1144,4 +1151,19 @@
     <string name="show_pictures">画像</string>
     <string name="column_next">次</string>
     <string name="tonight">今夜</string>
+    <string name="subtitle_look_size">サイズ</string>
+    <string name="subtitle_look_style">スタイル</string>
+    <string name="subtitle_look_position">位置</string>
+    <string name="channel_not_opening">%1$s を開けません</string>
+    <string name="tries_by_itself">GoatTV が自動でもう一度試します。</string>
+    <string name="other_channels">ほかのチャンネル</string>
+    <string name="no_answer">応答がありません</string>
+    <string name="picture_stopped">映像が止まりました</string>
+    <string name="source_on">%1$s を再生中</string>
+    <string name="update_new">新しい GoatTV が届きました</string>
+    <string name="update_keep_watching">そのまま視聴できます</string>
+    <string name="update_install">今すぐインストール</string>
+    <string name="pin_locked">ロック中</string>
+    <string name="pin_unlocked">ロックを解除しました</string>
+    <string name="backup_your_order">自分で決めた順番</string>
 </resources>

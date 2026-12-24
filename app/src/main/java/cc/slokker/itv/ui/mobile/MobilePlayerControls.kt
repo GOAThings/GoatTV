@@ -27,12 +27,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -59,7 +57,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -87,9 +84,7 @@ import cc.slokker.itv.ui.tablet.tabletColumn
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import cc.slokker.itv.ui.player.engine.ChannelPlayback
-import cc.slokker.itv.ui.player.engine.titleCard
 import cc.slokker.itv.ui.player.engine.status
 import cc.slokker.itv.data.at
 import cc.slokker.itv.data.minutesLeft
@@ -106,6 +101,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import cc.slokker.itv.ui.morph.BehindFailure
 import cc.slokker.itv.ui.tablet.CoversWindow
 import cc.slokker.itv.ui.tablet.StageState
 
@@ -121,6 +117,8 @@ internal fun VideoArea(
     picking: Boolean, onPicking: (Boolean) -> Unit,
     /** Os canais extra ficam abertos ao sair daqui: num tablet, a janela passou a ter espaço para o outro desenho. */
     keepExtras: () -> Boolean = { false },
+    /** O canal não abre, e a ilha está a dizê-lo. */
+    failing: Boolean,
 ) {
     val s = LocalStrings.current
     val state = remember { StageState() }
@@ -229,6 +227,7 @@ internal fun VideoArea(
             if (playback.radio && playback.failure == null) {
                 RadioView(channel, playback.programme, playing = playback.playing, compact = !fullscreen || second != null)
             }
+            BehindFailure(vm, channel, failing)
         }
         if (second == null) {
             Box(Modifier.fillMaxSize(), content = main)
@@ -253,16 +252,8 @@ internal fun VideoArea(
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) { split(Modifier.weight(1f).fillMaxWidth()) }
             }
         }
-        when {
-            // Não arrancou: porquê (como na TV) e a próxima tentativa; o Play tenta outra vez.
-            playback.failure != null -> Column(Modifier.align(Alignment.Center).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                val failure = playback.failure!!
-                Text(failure.titleCard(s).title, color = ItvColors.Text, fontSize = 14.sp, textAlign = TextAlign.Center)
-                failure.status(s)?.let { Text(it, color = ItvColors.TextDim, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp)) }
-            }
-            // (A abrir ou a voltar a ligar di-lo a ilha; na janela pequena do sistema, que não a tem, roda um anel.)
-            pip && !playback.ready -> Spinner(Modifier.align(Alignment.Center))
-        }
+        // (A abrir, a voltar a ligar ou sem abrir di-lo a ilha; na janela pequena do sistema, que não a tem, roda um anel.)
+        if (pip && !playback.ready) Spinner(Modifier.align(Alignment.Center))
         // A escolha do segundo canal (lista → grupo → canal), numa janela; Voltar recua um passo.
         if (picking) {
             CoversWindow()
@@ -391,10 +382,7 @@ internal fun PlayerOptionsSheet(
     val scope = rememberCoroutineScope()
     // Num computador é um balão ao pé do botão em que se carregou, e o vídeo não escurece.
     val desktop = LocalDesktop.current
-    if (desktop != null && option == PlayerOption.BACKUP) {
-        vm.playing.collectAsStateWithLifecycle().value?.let { desktop.Backup(vm, it, playback, onClose) }
-        return
-    }
+
     CoversWindow()
     val back = if (desktop == null) Modifier.background(PhoneColors.Scrim) else Modifier
     Box(Modifier.fillMaxSize().then(back).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
@@ -472,13 +460,7 @@ internal fun PlayerOptionsSheet(
                         }
                     }
                 }
-                PlayerOption.BACKUP -> vm.playing.collectAsStateWithLifecycle().value?.let { channel ->
-                    BackupSection(vm, channel) { failovers ->
-                        onClose()
-                        val data = vm.content.value ?: return@BackupSection
-                        scope.launch { playback.core.playBackup(vm.backupStreams(data, channel, failovers)) }
-                    }
-                }
+
                 PlayerOption.SLEEP -> Section(sleepAt?.let { s.sleepRemaining(minutesLeft(it, System.currentTimeMillis())) } ?: s.sleepTimer) {
                     MenuRow(s.subtitlesOff, null, checked = sleepAt == null) {
                         vm.setSleepTimer(null)
@@ -497,10 +479,8 @@ internal fun PlayerOptionsSheet(
                     ToggleRow(s.backgroundAudio, session ?: prefs.backgroundAudio, subtitle = s.backgroundAudioSub) { vm.setBackgroundAudioSession(it) }
                 }
                 PlayerOption.SEND_TV -> SendToTvSection(vm, onSent, onClose)
-                PlayerOption.INFO -> StreamInfoSection(vm, playback.player, option.label())
-                // Abre-se à parte (ver MobileApp), em ecrã inteiro.
-                PlayerOption.TELETEXT -> {}
-                PlayerOption.TEST -> ChannelTestSection(vm, playback.player, option.label())
+                // Abrem-se à parte (ver MobileApp): em ecrã inteiro, na ilha, e no canto da imagem.
+                PlayerOption.TELETEXT, PlayerOption.BACKUP, PlayerOption.INFO, PlayerOption.TEST -> {}
             }
         }
     }
@@ -514,12 +494,12 @@ private const val SIDE = 0.35f
 private const val ZAP_DRAG_PX = 120f
 
 /**
- * Os failovers do canal a dar (como o painel da TV, ver BackupChannelPanel): a lista numerada (tocar e manter tira um,
- * arrastar pela pega muda a ordem), "Juntar um canal" (uma página com a pesquisa e os sugeridos; um toque junta e volta),
- * "Experimentar agora" e "Voltar ao automático".
+ * Os failovers de um canal, nas Definições (os do canal a dar são da ilha, ver SourcesPopup): a lista numerada (tocar e manter tira um,
+ * arrastar pela pega muda a ordem), "Juntar um canal" (uma página com a pesquisa e os sugeridos; um toque junta e volta) e "Voltar ao
+ * automático".
  */
 @Composable
-internal fun BackupSection(vm: AppViewModel, channel: Channel, mainId: String? = null, onTry: ((List<String>) -> Unit)?) {
+internal fun BackupSection(vm: AppViewModel, channel: Channel, mainId: String) {
     val s = LocalStrings.current
     val state = rememberBackupPanel(vm, channel, mainId)
     val choices = state.choices
@@ -528,7 +508,7 @@ internal fun BackupSection(vm: AppViewModel, channel: Channel, mainId: String? =
     Section(if (adding) s.backupAddChannel else s.backupChannel) {
         when {
             state.loading -> Note(s.backupChecking)
-            choices == null -> Note(s.backupUnavailable((mainId ?: vm.content.value?.playlist?.id)?.let(vm::backupOf)?.name.orEmpty()))
+            choices == null -> Note(s.backupUnavailable(vm.backupOf(mainId)?.name.orEmpty()))
             adding -> {
                 MenuRow(s.backupChannel, null, icon = ItvIcons.Back) { adding = false }
                 Field(s.backupChannelSearchAll, state.query, Modifier.padding(horizontal = 12.dp).padding(vertical = 8.dp)) { state.query = it }
@@ -548,7 +528,7 @@ internal fun BackupSection(vm: AppViewModel, channel: Channel, mainId: String? =
                 Note(if (failovers.isEmpty()) s.backupNoneNote(channel.name) else s.backupFailoversIntro(channel.name))
                 failovers.forEachIndexed { i, f -> FailoverRow(state, choices, f, i, failovers.size, s) }
                 MenuRow(s.backupAddChannel, null, icon = ItvIcons.Add) { adding = true }
-                if (onTry != null && failovers.isNotEmpty()) MenuRow(s.backupChannelTry, null, icon = ItvIcons.Play) { onTry(failovers) }
+
                 if (!state.automatic) MenuRow(s.backupResetAuto, null, icon = ItvIcons.Replay, subtitle = state.autoLabel(s), onClick = state::reset)
                 if (failovers.isNotEmpty()) Note(s.backupFailoversHintPhone)
             }

@@ -1107,6 +1107,7 @@ struct SettingsPanel: View {
             // nas Definições).
             if prefs.panelLook != Prefs.PanelLook.shadow { list.append(contentsOf: [pickItem("selector_style"), pickItem("outline_color")]) }
             if prefs.panelStyle == Prefs.PanelLook.glass { list.append(contentsOf: (RealGlass.available ? [pickItem("glass_blur")] : []) + [pickItem("glass_opacity")]) }
+            list.append(pickItem("list_style"))
             // A cor é só do guia com a imagem em cima.
             list.append(pickItem("guide_style"))
             if prefs.guideStyle == Prefs.GuideStyle.stage { list.append(pickItem("guide_color")) }
@@ -2072,6 +2073,13 @@ struct SettingsPanel: View {
                      o(.string(Prefs.Opening.off), s.r("opening_off"))]
                         .filter { option in p.afrMode == Prefs.AfrMode.off || Prefs.Opening.withAfr.contains { option.value == JSON.string($0) } },
                     .string(p.openingShown))
+        case "list_style":
+            return (s.r("section_channel_list"),
+                    [
+                        o(.string(Prefs.ListStyle.classic), s.r("list_style_classic")), o(.string(Prefs.ListStyle.island), s.r("list_style_island")),
+                        o(.string(Prefs.ListStyle.beside), s.r("list_style_beside")), o(.string(Prefs.ListStyle.top), s.r("list_style_top")),
+                    ],
+                    .string(p.listStyle))
         case "guide_style":
             return (s.r("guide_style"),
                     [o(.string(Prefs.GuideStyle.classic), s.r("guide_style_classic")), o(.string(Prefs.GuideStyle.stage), s.r("guide_style_stage"))],

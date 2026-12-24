@@ -140,7 +140,8 @@ class NetMonitor(context: Context) : TransferListener {
             } else {
                 (buffer - lastBuffer + if (lastPlaying) wall else 0L).coerceAtLeast(0L)
             }
-            samples.addLast(Sample(total - lastBytes, wall, media, buffer, recordedMs != null || player.isLoading))
+            // (Com o canal a dar o player não diz que está a carregar: vale o que chegou.)
+            samples.addLast(Sample(total - lastBytes, wall, media, buffer, recordedMs != null || player.isLoading || total > lastBytes))
             while (samples.size > HISTORY) samples.removeFirst()
         }
         lastBytes = total

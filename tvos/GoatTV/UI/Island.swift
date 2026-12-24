@@ -64,6 +64,8 @@ struct IslandPart: Equatable {
     var hides: String?
     /// Do que é, quando o resto pode ser igual (outra gravação do mesmo programa).
     var of = ""
+    /// O número do canal, mais apagado, antes do título.
+    var lead: String?
 }
 
 /// Uma pequena: um ponto ou um símbolo, e um texto curto que se volta a ler de segundo a segundo. [of]: do que é (outra gravação).
@@ -205,12 +207,21 @@ final class IslandHost {
         keep(part)
         lasting.insert(part.key)
         rule.put(part.key, kind, now: now)
+        note(part.key, kind)
+        look()
+    }
+
+    /// Muda o que uma coisa diz, sem a começar outra vez (também depois de acabar, enquanto ainda se vê).
+    func change(_ part: IslandPart) {
+        guard parts[part.key] != nil, lasting.contains(part.key) || big?.part.key == part.key else { return }
+        keep(part)
         look()
     }
 
     /// Acabou; à vista, fica mais [stay] a dizer [last].
     func finish(_ key: String, stay: Int64 = 0, last: IslandPart? = nil) {
         guard lasting.remove(key) != nil else { return }
+        note(key, nil)
         if let last { keep(last) }
         rule.finish(key, now: now, stay: stay)
         look()
@@ -246,8 +257,78 @@ final class IslandHost {
 
     /// Durante a abertura da app não se mostra nada.
     func hush(_ on: Bool) {
-        rule.hush(on, now: now)
+        quiet = on
+        rest()
+    }
+
+    // MARK: Uma forma que vem de uma lista de canais
+
+    @ObservationIgnored private var quiet = false
+    @ObservationIgnored private var lent = false
+    @ObservationIgnored private var waiting: Task<Void, Never>?
+    /// Com uma das listas de canais novas, os canais têm aqui o mosaico dela.
+    @ObservationIgnored var tileOf: ((Channel) -> ListPicture?)?
+    /// Um canal escolhido numa lista vem aí: a ilha não se abre, espera pela forma dele.
+    private(set) var expecting = false
+    /// A forma que chegou, ainda por pousar.
+    private(set) var arrival: IslandArrival?
+    private(set) var arrivals = 0
+    /// O canal caiu e está a voltar.
+    private(set) var reconnecting = false
+
+    private static let arriveMs: Int64 = 2_000, atOnceMs: Int64 = 400
+
+    /// Vem aí uma forma; false: a ilha está ocupada, e não a pode receber.
+    func expect() -> Bool {
+        guard big == nil, arrival == nil else { return false }
+        expecting = true
+        rule.arrive(until: now + Self.arriveMs)
+        // Se não chegar a vir, a ilha não fica à espera para sempre.
+        waiting?.cancel()
+        waiting = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { self?.expecting = false }
+        }
+        return true
+    }
+
+    /// Chegou: passa a ser a ilha. false: já não há nada para dizer nela.
+    func receive(_ shape: IslandArrival) -> Bool {
+        waiting?.cancel()
+        expecting = false
+        guard big != nil else { return false }
+        arrival = shape
+        arrivals += 1
+        return true
+    }
+
+    /// Afinal já não vem nada.
+    func release() {
+        waiting?.cancel()
+        expecting = false
+    }
+
+    /// Pousou.
+    func landed() { arrival = nil }
+
+    /// O próximo "a abrir" mostra-se logo.
+    func atOnce() { rule.arrive(until: now + Self.atOnceMs) }
+
+    /// A lista de canais está aberta no sítio da ilha: os avisos esperam que ela feche.
+    func lend(_ on: Bool) {
+        guard lent != on else { return }
+        lent = on
+        rest()
+    }
+
+    private func rest() {
+        rule.hush(quiet || lent, now: now)
         look()
+    }
+
+    private func note(_ key: String, _ kind: IslandKind?) {
+        let drops = kind == .reconnecting
+        if key == "connection", reconnecting != drops { reconnecting = drops }
     }
 
     private func keep(_ part: IslandPart) {

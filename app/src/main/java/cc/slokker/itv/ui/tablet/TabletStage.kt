@@ -68,6 +68,10 @@ import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.PlayerOption
 import cc.slokker.itv.ui.mobile.PlayerSeek
 import cc.slokker.itv.ui.mobile.rememberPlayerSeek
+import cc.slokker.itv.ui.morph.BehindFailure
+import cc.slokker.itv.ui.morph.MakeRoom
+import cc.slokker.itv.ui.morph.RoomFit
+import cc.slokker.itv.ui.morph.RoomHome
 import cc.slokker.itv.ui.player.RadioView
 import cc.slokker.itv.ui.player.VideoView
 import cc.slokker.itv.ui.player.engine.ChannelPlayback
@@ -199,12 +203,13 @@ internal class StageState {
  * O vídeo dos tablets, por cima das páginas: grande com a lista ao lado, no ecrã todo ou no canto, com um a quatro canais. É
  * sempre a mesma vista que muda de sítio e de tamanho, por isso o canal não pára nem pisca ao mudar de página. A
  * superfície do vídeo fica por trás da janela e vê-se por um buraco: tudo o que o corta (os cantos) corta o buraco.
- * [rect]: onde fica na janela, em dp ([frame]). [heard]: o canal extra que se ouve; null = o principal ([channel]).
+ * [rect]: onde fica na janela, em dp ([frame]). [heard]: o canal extra que se ouve; null = o principal ([channel]). [failing]: ele não abre, e a
+ * ilha está a dizê-lo.
  */
 @Composable
 internal fun TabletStage(
     vm: AppViewModel, channel: Channel, playback: MobilePlayback, extras: List<PlaybackState.SecondView>, players: List<ExtraPlayer>,
-    heard: Int?, big: Boolean, place: StagePlace, rect: Rect, frame: TabletFrame, rtl: Boolean, aspect: String, state: StageState, actions: StageActions,
+    heard: Int?, big: Boolean, place: StagePlace, rect: Rect, frame: TabletFrame, rtl: Boolean, aspect: String, state: StageState, actions: StageActions, failing: Boolean,
 ) {
     val density = LocalDensity.current
     val target = remember(rect, density) { rect.toPx(density) }
@@ -246,6 +251,20 @@ internal fun TabletStage(
     if (!mini) desktop?.Keys(vm, channel, playback, seek, state, actions, place == StagePlace.Full)
     // Fora do ecrã inteiro a lista já está ao lado.
     if (place != StagePlace.Full) SideEffect { state.stripOpen = false }
+    // As legendas e as cores: a imagem afasta-se e as escolhas ficam ao lado dela.
+    val room = remember { RoomHome() }
+    if (!buttons) SideEffect { room.close() }
+    LaunchedEffect(target, multi) { room.close() }
+    val soundView = if (heard == null) playback.view else players[heard].view
+    Sample(room, soundView)
+    val mainShape = rememberPictureShape(playback.core.player)
+    val roomFit = remember(room, target, mainShape, aspect, multi, rtl, density) {
+        // Com vários vai tudo junto; sozinha, conta a imagem e não as barras pretas à volta dela.
+        val whole = multi || aspect != Prefs.Aspect.FIT
+        val width = if (whole) target.width else minOf(target.width, target.height * mainShape)
+        val height = if (whole) target.height else width / mainShape
+        RoomFit(room, target, Rect(Offset(target.center.x - width / 2, target.center.y - height / 2), Size(width, height)), rtl, with(density) { (MakeRoom.ROUND * target.width / this.density / 1280).coerceIn(16f, 30f).dp.toPx() })
+    }
     Box(Modifier.fillMaxSize().graphicsLayer { translationX = state.drag.x; translationY = state.drag.y }) {
         if (mini) MiniShadow(state.motion)
         Box(
@@ -272,13 +291,13 @@ internal fun TabletStage(
                 key(engine ?: MAIN) {
                     val extra = engine?.let { e -> extras.firstOrNull { it.engine == e } }
                     val core = if (engine == null) playback.core else players[engine].core
-                    val shape = rememberPictureShape(core?.player)
+                    val shape = if (engine == null) mainShape else rememberPictureShape(core?.player)
                     val fit = PictureFit(shape, if (engine == null) aspect else Prefs.Aspect.FIT)
                     val box = boxes.getValue(engine ?: MAIN)
                     // (Num computador a vista tem a forma do sítio: é por ela que se cortam as barras pretas, e não há superfície a mudar de tamanho.)
                     val video = Modifier.videoFit(fit.view(if (LAYERS_MOVE && desktop == null) views[engine ?: MAIN] ?: box.size else box.size), fit)
                     StageTile(
-                        engine ?: MAIN, box, state, fit,
+                        engine ?: MAIN, box, state, fit, roomFit,
                         name = extra?.channel?.name ?: channel.name, status = if (multi) extraStatus(core, LocalStrings.current) else null,
                         audible = heard == engine, framed = framed, tappable = buttons,
                         closable = engine != null || heirOf(vm, extras) != null,
@@ -298,20 +317,35 @@ internal fun TabletStage(
                             state.touch()
                         },
                     ) {
-                        if (engine == null) MainPicture(channel, playback, video, compact = multi || place != StagePlace.Full) else ExtraPicture(players[engine], video)
+                        if (engine == null) {
+                            MainPicture(channel, playback, video, compact = multi || place != StagePlace.Full)
+                            BehindFailure(vm, channel, failing)
+                        } else {
+                            ExtraPicture(players[engine], video)
+                        }
                     }
                 }
             }
             // Os botões só aparecem com o vídeo quase no sítio.
             Box(Modifier.moving(STAGE, target, state.motion, PictureFit(16f / 9, Prefs.Aspect.FIT)).graphicsLayer { alpha = ((state.motion.grown(STAGE) - 0.5f) * 2).coerceIn(0f, 1f) }) {
                 when (place) {
-                    StagePlace.Page, StagePlace.Full -> StageOverlay(vm, channel, playback, seek, extras, heard, big, place == StagePlace.Full, state, actions)
+                    StagePlace.Page, StagePlace.Full -> StageOverlay(vm, channel, playback, seek, extras, heard, heard?.let { players[it].core } ?: playback.core, room, big, place == StagePlace.Full, state, actions)
                     StagePlace.Mini -> MiniOverlay(vm, channel, playback, extras.firstOrNull { it.engine == heard }?.channel, heard?.let { players[it].core }, target, state, actions)
                     StagePlace.Pip -> desktop?.Pip(vm, channel, playback, state)
                 }
             }
         }
         if (mini) MiniEdge(state.motion)
+    }
+}
+
+/** A legenda a fingir, enquanto se escolhe o aspeto delas (à parte, para o vídeo todo não se escrever outra vez ao abri-lo). */
+@Composable
+private fun Sample(room: RoomHome, view: VideoView?) {
+    val sample = room.current?.sample
+    DisposableEffect(view, sample) {
+        view?.sample = sample
+        onDispose { view?.sample = null }
     }
 }
 
@@ -384,14 +418,14 @@ private fun ExtraPicture(extra: ExtraPlayer, video: Modifier) {
  */
 @Composable
 private fun StageTile(
-    id: Int, target: Rect, state: StageState, picture: PictureFit, name: String, status: String?, audible: Boolean, framed: Boolean, tappable: Boolean, closable: Boolean,
+    id: Int, target: Rect, state: StageState, picture: PictureFit, room: RoomFit, name: String, status: String?, audible: Boolean, framed: Boolean, tappable: Boolean, closable: Boolean,
     onTap: (again: Boolean) -> Unit, onClose: () -> Unit, content: @Composable BoxScope.() -> Unit,
 ) {
     val tap by rememberUpdatedState(onTap)
     val shape = RoundedCornerShape(Corners.player.tile)
     val accent = LocalAccent.current
     Box(
-        Modifier.moving(id, target, state.motion, picture)
+        Modifier.moving(id, target, state.motion, picture, room, alone = !framed)
             .then(if (framed && audible) Modifier.border(3.dp, accent.brush, shape) else Modifier)
             .then(if (framed) Modifier.blackCorners() else Modifier)
             .then(

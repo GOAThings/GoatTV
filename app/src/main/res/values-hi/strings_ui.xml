@@ -398,6 +398,10 @@
     <string name="guide_style">टीवी गाइड का रूप</string>
     <string name="guide_style_classic">क्लासिक</string>
     <string name="guide_style_stage">ऊपर वीडियो</string>
+    <string name="list_style_classic">क्लासिक</string>
+    <string name="list_style_island">किनारे पर आइलैंड</string>
+    <string name="list_style_beside">तस्वीर के बगल में</string>
+    <string name="list_style_top">आइलैंड में</string>
     <string name="guide_color">गाइड का रंग</string>
     <string name="guide_color_black">काला</string>
     <string name="guide_color_grey">स्लेटी</string>
@@ -710,6 +714,9 @@
     <string name="too_many_requests">बहुत ज़्यादा अनुरोध: एक मिनट रुककर फिर कोशिश करें।</string>
     <string name="send_report">रिपोर्ट भेजें</string>
     <string name="send_report_sub">इस टीवी का लॉग भेजता है ताकि हम देख सकें कि क्या गलत हुआ</string>
+    <string name="closed_unexpectedly">GoatTV अचानक बंद हो गया</string>
+    <string name="closed_unexpectedly_sub">रिपोर्ट से वजह पता करने में मदद मिलती है। इसमें पासवर्ड या प्लेलिस्ट के पते नहीं होते।</string>
+    <string name="not_now">अभी नहीं</string>
     <string name="playback_history">प्लेबैक इतिहास</string>
     <string name="playback_history_sub">पिछले 3 दिनों में इस डिवाइस पर प्लेयर ने क्या किया</string>
     <string name="playback_history_empty">इस डिवाइस पर अभी तक कुछ नहीं चला है।</string>
@@ -1147,4 +1154,19 @@
     <string name="show_pictures">तस्वीरें</string>
     <string name="column_next">आगे</string>
     <string name="tonight">आज रात</string>
+    <string name="subtitle_look_size">आकार</string>
+    <string name="subtitle_look_style">शैली</string>
+    <string name="subtitle_look_position">जगह</string>
+    <string name="channel_not_opening">%1$s नहीं खुल रहा</string>
+    <string name="tries_by_itself">GoatTV अपने आप फिर कोशिश करेगा।</string>
+    <string name="other_channels">दूसरे चैनल</string>
+    <string name="no_answer">कोई जवाब नहीं</string>
+    <string name="picture_stopped">तस्वीर रुक गई</string>
+    <string name="source_on">%1$s चल रहा है</string>
+    <string name="update_new">नया GoatTV तैयार है</string>
+    <string name="update_keep_watching">आप देखते रह सकते हैं</string>
+    <string name="update_install">अभी इंस्टॉल करें</string>
+    <string name="pin_locked">लॉक है</string>
+    <string name="pin_unlocked">अनलॉक हो गया</string>
+    <string name="backup_your_order">आपका क्रम</string>
 </resources>

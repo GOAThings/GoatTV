@@ -46,4 +46,14 @@ class EpgInfoRulesTest {
         assertFalse(EpgInfoRules.isFilm(of(95, "S1 E3")))
         assertFalse(EpgInfoRules.isFilm(of(30, null)))
     }
+
+    @Test
+    fun anAccentWithoutItsBackslashComesBack() {
+        assertEquals("O Preço Certo", EpgInfoRules.mend("O Preu00e7o Certo"))
+        assertEquals("Évora, 1º episódio", EpgInfoRules.mend("u00c9vora, 1u00ba episu00f3dio"))
+        assertEquals("Notícias às oito", EpgInfoRules.summary("Notu00edcias  u00e0s oito"))
+        // Sem letra ao lado fica como está; e um texto normal não muda.
+        assertEquals("code u00e7 here", EpgInfoRules.mend("code u00e7 here"))
+        assertEquals("Menu 007", EpgInfoRules.mend("Menu 007"))
+    }
 }

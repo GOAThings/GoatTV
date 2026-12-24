@@ -133,10 +133,13 @@ class VideoView(context: Context, overlay: Boolean = false, rounded: Boolean = f
         this.cues = cues
     }
 
+    /** Uma legenda a fingir enquanto não há nenhuma verdadeira, para se ver o aspeto que se está a escolher; null: sem ela. */
+    var sample by mutableStateOf<String?>(null)
+
     /** As legendas de agora, no sítio delas na imagem: as DVB são imagens, as outras texto. */
     @Composable
     override fun Content() {
-        val shown = cues
+        val shown = cues.ifEmpty { sample?.let { listOf(Cue.Builder().setText(it).build()) }.orEmpty() }
         if (shown.isEmpty()) return
         val measurer = rememberTextMeasurer()
         val pictures = remember(shown) { shown.map { it.bitmap?.asImageBitmap() } }

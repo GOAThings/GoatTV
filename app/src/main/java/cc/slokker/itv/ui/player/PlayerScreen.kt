@@ -2,6 +2,12 @@
 
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.BuildConfig
+import cc.slokker.itv.ui.lists.BesideFace
+import cc.slokker.itv.ui.lists.NewList
+import cc.slokker.itv.ui.lists.listFace
+import cc.slokker.itv.ui.lists.ListActions
+import cc.slokker.itv.ui.lists.ListStyles
 import cc.slokker.itv.ui.AppNotice
 import cc.slokker.itv.ui.NoticeMark
 import cc.slokker.itv.ui.island.LocalIsland
@@ -67,6 +73,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -99,6 +107,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.CrashNotice
 import cc.slokker.itv.ui.glass.GlassBackdrop
 import cc.slokker.itv.ui.glass.RealGlass
 import cc.slokker.itv.ui.glass.LocalGlassBackdrop
@@ -202,7 +211,11 @@ fun PlayerScreen(vm: AppViewModel) {
     /** As Definições abrem já na escolha do guia do canal (botão "Canal do guia" do HUD). */
     var settingsAtEpg by remember { mutableStateOf(false) }
     var infoToken by remember { mutableIntStateOf(0) }
-    var infoVisible by remember { mutableStateOf(true) }
+    /** Com uma das listas novas, o canal para onde se muda diz-se na ilha: de quem ela fala, e cada vez que se diz. */
+    val zapInIsland = ListStyles.of(prefs) != Prefs.ListStyles.CLASSIC
+    var zapSaid by remember { mutableStateOf<String?>(null) }
+    var zapToken by remember { mutableIntStateOf(0) }
+    var infoVisible by remember { mutableStateOf(!zapInIsland) }
     /** false: cartão compacto (ao mudar de canal); true: barra completa (OK / Info). */
     var infoFull by remember { mutableStateOf(false) }
     // Hora da última tecla. Não é estado do Compose: escrevê-la a cada tecla não deve recompor o ecrã.
@@ -285,6 +298,13 @@ fun PlayerScreen(vm: AppViewModel) {
     val teletext = rememberTeletext(player, teletextOpen)
     val overlayOpen = teletextOpen || showGuide || showSports || showSearch || showBackup || showRecordings || showSleep || trackPicker != null || showSecondPicker
 
+    /** Com vários canais ao mesmo tempo, a lista é sempre a clássica (as outras são feitas para uma imagem só). */
+    val listStyle = if (extras.isNotEmpty()) Prefs.ListStyles.CLASSIC else ListStyles.of(prefs)
+    val classicList = listStyle == Prefs.ListStyles.CLASSIC
+    val listFace = remember(listStyle) { listFace(listStyle) }
+    // Só nas versões de teste: o guião que mede as listas na TV só carrega nas teclas com a lista aberta (senão mudava de canal).
+    if (BuildConfig.LIST_PARTS) LaunchedEffect(panel, listStyle) { Log.i("GoatList", "$panel $listStyle") }
+
     /** As teclas do cartão da ilha. */
     val islandKeys = remember(island) { IslandKeys(island) }
 
@@ -316,6 +336,14 @@ fun PlayerScreen(vm: AppViewModel) {
         infoFull = full
         infoVisible = true
         infoToken++
+    }
+
+    /** Diz para que canal se mudou: no canto de baixo ou, com uma das listas novas, na ilha (ver [ZapNotice]). */
+    fun sayChannel() {
+        if (!zapInIsland) return showInfo()
+        infoVisible = false
+        zapSaid = current.key
+        zapToken++
     }
 
     fun zap(delta: Int) = vm.zap(if (prefs.reverseZap) -delta else delta)
@@ -507,13 +535,14 @@ fun PlayerScreen(vm: AppViewModel) {
         // Escolhido na fila por baixo da barra completa: ela fica, já com o canal novo.
         val fromHud = hud.picked == current.key && infoVisible && infoFull
         hud.picked = null
+        if (cu != null || fromHud || prefs.infoSeconds <= 0) zapSaid = null
         when {
             cu != null -> {
                 infoVisible = false
                 seek.showBar()
             }
             fromHud -> Unit
-            prefs.infoSeconds > 0 -> showInfo()
+            prefs.infoSeconds > 0 -> sayChannel()
             else -> infoVisible = false
         }
         playback.tune(PlaybackRequest.of(data, current, cu, streamFormat, vm.stalkerLinks, latestPrefs.catchupOffsetMin))
@@ -723,7 +752,7 @@ fun PlayerScreen(vm: AppViewModel) {
 
     // Não arrancou: a informação do canal aparece com o erro.
     LaunchedEffect(playback.failure?.analysing) {
-        if (playback.failure?.analysing == true) showInfo()
+        if (playback.failure?.analysing == true) sayChannel()
     }
 
     // Um jogo aberto no Sports Hub não arrancou: passa ao canal seguinte do jogo (país e língua primeiro).
@@ -1274,7 +1303,7 @@ fun PlayerScreen(vm: AppViewModel) {
             val rects = if (multi) tileRects(tileCount, dualLayout) else listOf(TileRect(0f, 0f, 1f, 1f))
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val tileModifiers = rects.map { r -> Modifier.offset(maxWidth * r.x, maxHeight * r.y).size(maxWidth * r.w, maxHeight * r.h) }
-                Box(tileModifiers[0].then(if (guideStage != null) Modifier.stageFit { stageFit.value } else Modifier)) {
+                Box(tileModifiers[0].then(if (guideStage != null) Modifier.stageFit { stageFit.value } else Modifier).then((listFace as? BesideFace)?.picture ?: Modifier)) {
                     AndroidView(
                         factory = { ctx ->
                             VideoView(ctx).also { view ->
@@ -1328,8 +1357,8 @@ fun PlayerScreen(vm: AppViewModel) {
             }
 
             // Não com o vidro a sério: a borda dobra o vídeo sem este escurecido, e o meio ficava mais escuro do que ela.
-            AnimatedVisibility(panel != Panel.None && !(realGlass && prefs.panelStyle == Prefs.PanelStyles.GLASS), enter = fadeIn(), exit = fadeOut()) {
-                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.6f), 0.6f to Color.Transparent)))
+            AnimatedVisibility(panel != Panel.None && classicList && !(realGlass && prefs.panelStyle == Prefs.PanelStyles.GLASS), enter = fadeIn(), exit = fadeOut()) {
+                Box(Modifier.fillMaxSize().sideShade(ListShade))
             }
 
             // O fundo do guia com a imagem em cima: abre e fecha à volta do vídeo.
@@ -1370,7 +1399,9 @@ fun PlayerScreen(vm: AppViewModel) {
             // (Um salto na pausa do direto é no disco: não é sintonizar.)
             val still = !playback.ready && playback.failure == null
             val connecting = (playback.reconnects > 0 && playback.failure == null || still) && !tsShifted()
-            ConnectionNotice(island, current, playback, connecting, hidden = showGuide || showSports)
+            val said = zapInIsland && zapSaid == current.key
+            ConnectionNotice(island, current, playback, connecting, hidden = showGuide || showSports, told = said)
+            ZapNotice(island, vm, current, playback, connecting, shown = said && !showGuide && !showSports, zapToken, stayMs = prefs.infoSeconds * 1_000L)
             // Enquanto o vídeo por trás não anda, o fundo do vidro não se copia (60 fps nas animações).
             SideEffect { backdrop.hold = (connecting || still) && !showGuide && !showSports }
 
@@ -1396,6 +1427,15 @@ fun PlayerScreen(vm: AppViewModel) {
             val live = if (catchup == null) sessionEpg.at(sessionNow) else null
             val favorites by vm.favorites.collectAsStateWithLifecycle()
             val recordingThis = activeRecordings.any { it.playlistId == data.playlist.id && it.channelKey == current.key }
+            // A pausa do direto vem um instante depois do canal. Só se desiste dela num canal que já dá há um bocado sem a ter.
+            var noPause by remember(current.uid) { mutableStateOf(false) }
+            LaunchedEffect(current.uid, playback.ready, timeshift.available) {
+                if (timeshift.available) noPause = false
+                else if (playback.ready) {
+                    delay(NO_PAUSE_MS)
+                    noPause = true
+                }
+            }
             val hudState = HudState(
                 canPause = catchup != null || tsActive(),
                 offLive = catchup != null || tsShifted(),
@@ -1405,6 +1445,7 @@ fun PlayerScreen(vm: AppViewModel) {
                 canAddChannel = extras.size < PlaybackState.MAX_EXTRAS,
                 backup = catchup == null && (data.pro != null || vm.backupOf(data.playlist.id) != null),
                 canSavePicture = !radio,
+                opening = prefs.timeshift && catchup == null && extras.isEmpty() && !noPause && playback.failure == null,
             ).let { remember(it) { it } }
             val hudLook = HudLook(
                 paused = seek.paused, recording = recordingThis, favorite = current.key in favorites[data.playlist.id].orEmpty(),
@@ -1505,7 +1546,7 @@ fun PlayerScreen(vm: AppViewModel) {
                     },
                 )
             }
-            HudMore(hud.more && hudShown, hud, remember(hudState) { HudRules.more(hudState) }, hudLook, onAction = ::runHud, onClose = { hud.more = false })
+            HudMore(hud.more && hudShown, near = hudShown, hud, remember(hudState) { HudRules.more(hudState) }, hudLook, onAction = ::runHud, onClose = { hud.more = false })
 
             catchup?.let { cu ->
                 if (!showGuide && !showSports) {
@@ -1664,6 +1705,7 @@ fun PlayerScreen(vm: AppViewModel) {
                 },
                 onClose = { netHint = false },
             )
+            CrashNotice(vm, tv = true)
             UpdateNotice(island, updateNotice.takeIf { showUpdate }, update, hold = { updateHold }, hidesIn = updateHides)
             val away = playback.ready || playback.failure != null
             SmallNotices(
@@ -1679,38 +1721,34 @@ fun PlayerScreen(vm: AppViewModel) {
 
             // Estilo Sombra: sem painel, uma sombra à esquerda do ecrã por baixo das listas (só aparece e desaparece).
             BuiltFirstVisibility(
-                visible = panel != Panel.None && Prefs.PanelStyles.isShadow(LocalPanelStyle.current),
+                visible = panel != Panel.None && classicList && Prefs.PanelStyles.isShadow(LocalPanelStyle.current),
                 modifier = Modifier.fillMaxSize(),
                 slide = 0f,
             ) {
                 // Só a parte com sombra (2/3 do ecrã): o resto era transparente e custava à GPU a cada frame.
-                Box(Modifier.fillMaxHeight().fillMaxWidth(PANEL_SHADOW_WIDTH).background(PanelShadow))
+                Box(Modifier.fillMaxHeight().fillMaxWidth(PANEL_SHADOW_WIDTH).sideShade(PanelShadow))
             }
             // Com o guia de um canal ao lado da lista, a sombra continua até ao fim dele.
             BuiltFirstVisibility(
-                visible = panel == Panel.Channels && epgPanelChannel != null && Prefs.PanelStyles.isShadow(LocalPanelStyle.current),
+                visible = panel == Panel.Channels && classicList && epgPanelChannel != null && Prefs.PanelStyles.isShadow(LocalPanelStyle.current),
                 modifier = Modifier.fillMaxSize(),
                 slide = 0f,
             ) {
-                Box(Modifier.fillMaxSize().background(GuideShadow))
+                Box(Modifier.fillMaxSize().sideShade(GuideShadow))
             }
-            BuiltFirstVisibility(
-                visible = panel != Panel.None,
-                modifier = Modifier.align(Alignment.CenterStart),
-                slide = -0.25f,
-            ) {
-                CompositionLocalProvider(LocalPlaylistMenuBack provides playlistMenuBack) {
-                SidePanel(
-                    mode = if (panel == Panel.None) lastPanel else panel,
-                    group = panelGroup,
-                    playing = current,
-                    vm = vm,
-                    onPlay = { ch ->
+            // Os que abrem outra coisa fecham o painel; os outros (atualizar, mudar um valor) deixam-no.
+            val sideButton by rememberUpdatedState<(String) -> Unit> { action ->
+                if (SideActions.closesPanel(action)) panel = Panel.None
+                runSideButton(action)
+            }
+            val lists = remember(vm) {
+                ListActions(
+                    play = { ch ->
                         vm.play(ch, panelGroup)
                         panel = Panel.None
                     },
-                    onOpenGroups = { panel = Panel.Groups },
-                    onSelectGroup = { id ->
+                    openGroups = { panel = Panel.Groups },
+                    pickGroup = { id ->
                         if (vm.isGroupLocked(id)) {
                             pinError = null
                             pinFor = id
@@ -1720,48 +1758,72 @@ fun PlayerScreen(vm: AppViewModel) {
                             panel = Panel.Channels
                         }
                     },
-                    onSettings = {
+                    settings = {
                         panel = Panel.None
                         showSettings = true
                         vm.refreshConfig()
                     },
-                    // Os que abrem outra coisa fecham o painel; os outros (atualizar, mudar um valor) deixam-no.
-                    onSideButton = { action ->
-                        if (SideActions.closesPanel(action)) panel = Panel.None
-                        runSideButton(action)
-                    },
-                    onRecordings = {
+                    recordings = {
                         panel = Panel.None
                         showRecordings = true
                     },
-                    onSports = {
+                    sports = {
                         panel = Panel.None
                         showSports = true
                     },
-                    onAddPlaylist = {
+                    addPlaylist = {
                         panel = Panel.None
                         settingsAtNewPlaylist = true
                         showSettings = true
                     },
-                    onClose = { panel = Panel.None },
-                    playlistMenu = playlistMenu,
-                    onPlaylistMenu = { playlistMenu = it },
-                    epgChannel = epgPanelChannel,
-                    onOpenEpg = { epgPanelChannel = it },
-                    onEpgPlay = { ch ->
+                    sideButton = { sideButton(it) },
+                    playlistMenu = { playlistMenu = it },
+                    close = { panel = Panel.None },
+                    openGuide = { epgPanelChannel = it },
+                    closeGuide = { epgPanelChannel = null },
+                    guidePlay = { ch ->
                         vm.play(ch, panelGroup)
                         epgPanelChannel = null
                         panel = Panel.None
                     },
-                    onEpgCatchup = { ch, entry ->
+                    guideCatchup = { ch, entry ->
                         vm.play(ch, panelGroup)
                         vm.playCatchup(ch, entry)
                         epgPanelChannel = null
                         panel = Panel.None
                     },
-                    onCloseEpg = { epgPanelChannel = null },
                 )
+            }
+            CompositionLocalProvider(LocalPlaylistMenuBack provides playlistMenuBack) {
+                BuiltFirstVisibility(
+                    visible = panel != Panel.None && classicList,
+                    modifier = Modifier.align(Alignment.CenterStart),
+                    slide = -0.25f,
+                ) {
+                    SidePanel(
+                        mode = if (panel == Panel.None) lastPanel else panel,
+                        group = panelGroup,
+                        playing = current,
+                        vm = vm,
+                        onPlay = lists.play,
+                        onOpenGroups = lists.openGroups,
+                        onSelectGroup = lists.pickGroup,
+                        onSettings = lists.settings,
+                        onSideButton = lists.sideButton,
+                        onRecordings = lists.recordings,
+                        onSports = lists.sports,
+                        onAddPlaylist = lists.addPlaylist,
+                        onClose = lists.close,
+                        playlistMenu = playlistMenu,
+                        onPlaylistMenu = lists.playlistMenu,
+                        epgChannel = epgPanelChannel,
+                        onOpenEpg = lists.openGuide,
+                        onEpgPlay = lists.guidePlay,
+                        onEpgCatchup = lists.guideCatchup,
+                        onCloseEpg = lists.closeGuide,
+                    )
                 }
+                listFace?.let { NewList(it, panel, panelGroup, selectedGroup, current, { playback.ready }, vm, island, playlistMenu, epgPanelChannel, lists) }
             }
 
             // As Definições abrem à esquerda, como as listas, em todos os temas; no Sombra por cima da mesma sombra.
@@ -1772,7 +1834,7 @@ fun PlayerScreen(vm: AppViewModel) {
                 exit = fadeOut(),
             ) {
                 // Só a parte com sombra (2/3 do ecrã): o resto era transparente e custava à GPU a cada frame.
-                Box(Modifier.fillMaxHeight().fillMaxWidth(PANEL_SHADOW_WIDTH).background(PanelShadow))
+                Box(Modifier.fillMaxHeight().fillMaxWidth(PANEL_SHADOW_WIDTH).sideShade(PanelShadow))
             }
             AnimatedVisibility(
                 visible = showSettings,
@@ -1818,6 +1880,14 @@ fun PlayerScreen(vm: AppViewModel) {
 
 
 
+/** O escurecido do lado das listas; em árabe elas estão à direita, e ele também. */
+private fun Modifier.sideShade(brush: Brush) = drawBehind {
+    if (layoutDirection == LayoutDirection.Rtl) scale(-1f, 1f) { drawRect(brush) } else drawRect(brush)
+}
+
+/** Por trás das listas de vidro. */
+private val ListShade = Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.6f), 0.6f to Color.Transparent)
+
 /** A sombra do estilo Sombra: quase preta à esquerda, onde estão as listas, e some antes do meio do ecrã. */
 private val PanelShadow = Brush.horizontalGradient(
     0f to Color.Black.copy(alpha = 0.8f),
@@ -1839,6 +1909,9 @@ private val GuideShadow = Brush.horizontalGradient(
     1f to Color.Transparent,
 )
 private const val HUD_TIMEOUT_MS = 8_000L
+
+/** Um canal que já dá há isto e ainda não se pode pausar não vai poder: os botões da pausa e da gravação saem da barra. */
+private const val NO_PAUSE_MS = 2_500L
 /** O aviso de paragens sai sozinho ao fim deste tempo. */
 private const val NET_HINT_MS = 30_000L
 

@@ -1,5 +1,7 @@
 package cc.slokker.itv.ui.tablet
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,33 +11,48 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import cc.slokker.itv.playback.HudButton
 import cc.slokker.itv.playback.HudRules
+import cc.slokker.itv.ui.island.LocalIsland
 import cc.slokker.itv.ui.mobile.LocalCorners
+import cc.slokker.itv.ui.morph.BarHome
+import cc.slokker.itv.ui.morph.BarMenus
+import cc.slokker.itv.ui.morph.BarSizes
+import cc.slokker.itv.ui.morph.LocalMorph
+import cc.slokker.itv.ui.morph.MorphAnchor
+import cc.slokker.itv.ui.morph.SHOVE
 import cc.slokker.itv.ui.theme.ItvFont
 
 /** Um botão da barra do HUD. [tint]: a cor do ícone (o da gravação a decorrer é vermelho). */
@@ -44,12 +61,15 @@ internal class HudItem(val button: HudButton, val icon: ImageVector, val title: 
 /**
  * A barra de vidro com os botões do canal, a mesma em todas as apps (ver HudRules): cabem sempre todos, e os que perdem o nome
  * dizem-no com o rato parado em cima. A pausa é a branca. À direita, depois de um traço, o volume (num computador), a janela
- * pequena e o ecrã inteiro ([end], com a largura [endWidth]).
+ * pequena e o ecrã inteiro ([end], com a largura [endWidth]). A própria barra passa a ser as escolhas do áudio, e é dos botões dela que saem
+ * os outros menus ([home]).
  */
 @Composable
-internal fun HudBar(items: List<HudItem>, endWidth: Dp, modifier: Modifier = Modifier, extra: @Composable (HudItem) -> Unit = {}, end: @Composable RowScope.() -> Unit) {
+internal fun HudBar(items: List<HudItem>, home: BarHome, endWidth: Dp, modifier: Modifier = Modifier, end: @Composable RowScope.() -> Unit) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val shove = with(density) { SHOVE.toPx() }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val names = remember(items.map { it.title }, density) {
             items.map { with(density) { measurer.measure(it.title, NAME, softWrap = false).size.width.toDp().value } + BESIDE_ICON.value }
@@ -58,39 +78,51 @@ internal fun HudBar(items: List<HudItem>, endWidth: Dp, modifier: Modifier = Mod
         val fit = remember(names, room) { HudRules.fit(items.map { it.button }, names, icon = ICON.value, width = room, roomy = ROOMY.value * 2 + GAP.value, tight = TIGHT.value * 2 + GAP.value, grows = false) }
         val side = if (fit.tight) TIGHT else ROOMY
         val shape = LocalCorners.current.bar
-        Row(
-            Modifier.fillMaxWidth().height(HEIGHT).clip(shape).background(GLASS).border(1.dp, EDGE, shape).padding(horizontal = INSET), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(GAP),
-        ) {
-            items.forEachIndexed { i, item ->
-                Box {
-                    HudItemButton(item, named = fit.named[i], side)
-                    extra(item)
+        SideEffect { items.forEachIndexed { i, item -> BarHome.Face(i, fit.named[i], side).let { if (home.faces[item.button] != it) home.faces[item.button] = it } } }
+        Box(Modifier.fillMaxWidth().height(HEIGHT).clip(shape).background(GLASS).border(1.dp, EDGE, shape).onPlaced { home.bar = it }) {
+            Row(Modifier.fillMaxSize().padding(horizontal = INSET), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GAP)) {
+                items.forEachIndexed { i, item -> HudItemButton(item, named = fit.named[i], side, Modifier.graphicsLayer { home.run { away(i, rtl, shove) } }, home.anchor(item.button)) }
+                Spacer(Modifier.weight(1f))
+                Row(Modifier.graphicsLayer { home.run { away(items.size + 1, rtl, shove) } }, verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.padding(horizontal = 9.dp).width(1.dp).height(24.dp).background(EDGE))
+                    end()
                 }
             }
-            Spacer(Modifier.weight(1f))
-            Spacer(Modifier.padding(horizontal = 9.dp).width(1.dp).height(24.dp).background(EDGE))
-            end()
+            BarMenus(home, BarSizes(), Modifier.matchParentSize())
         }
     }
 }
 
-/** Um botão da barra: com o nome ([named]), ou só o ícone. [side]: o espaço de cada lado. */
+/** Um botão da barra: com o nome ([named]), ou só o ícone. [side]: o espaço de cada lado. [anchor]: para os menus que saem dele. */
 @Composable
-internal fun HudItemButton(item: HudItem, named: Boolean, side: Dp) {
+internal fun HudItemButton(item: HudItem, named: Boolean, side: Dp, modifier: Modifier = Modifier, anchor: MorphAnchor? = null) {
     val main = item.button == HudButton.PAUSE
-    val ink = if (main) DARK else Color.White
+    val morph = LocalMorph.current
+    val asked = LocalIsland.current?.big?.panel?.keys != null || morph?.numbers?.open == true
+    val away = animateFloatAsState(if (asked && main) 1f else 0f, tween(180), label = "away")
+    val taken = { maxOf(morph?.taken() ?: 0f, away.value) }
     val button: @Composable () -> Unit = {
-        Row(
-            Modifier.height(BUTTON).clip(LocalCorners.current.barButton).background(if (main) Color.White else Color.Transparent).clickable(onClick = item.onClick).padding(horizontal = side)
+        Box(
+            modifier.then(if (anchor == null) Modifier else Modifier.onPlaced { anchor.at = it }.focusRequester(anchor.focus)).clip(LocalCorners.current.barButton)
+                .then(if (main) Modifier.drawBehind { drawRect(Color.White, alpha = 1f - taken()) } else Modifier).clickable(onClick = item.onClick)
                 .then(if (named) Modifier else Modifier.semantics { contentDescription = item.title }),
-            horizontalArrangement = Arrangement.spacedBy(BESIDE_ICON), verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(item.icon, null, tint = if (main) DARK else item.tint, modifier = Modifier.size(ICON))
-            if (named) PadText(item.title, 16f, weight = FontWeight.SemiBold, color = ink)
+            if (!main) return@Box HudItemFace(item, named, side)
+            // Só há uma pílula branca: com um menu aberto, ou uma pergunta na ilha, está lá, e a pausa fica como os outros botões.
+            HudItemFace(item, named, side, Modifier.graphicsLayer { alpha = 1f - taken() }, DARK)
+            HudItemFace(item, named, side, Modifier.graphicsLayer { alpha = taken() }.clearAndSetSemantics { })
         }
     }
     if (named) button() else Tip(item.title, button)
+}
+
+/** O que está escrito num botão da barra. [ink]: a cor de tudo; sem ela, o branco (e a cor do ícone, se a tiver). */
+@Composable
+internal fun HudItemFace(item: HudItem, named: Boolean, side: Dp, modifier: Modifier = Modifier, ink: Color? = null) {
+    Row(modifier.height(BUTTON).padding(horizontal = side), horizontalArrangement = Arrangement.spacedBy(BESIDE_ICON), verticalAlignment = Alignment.CenterVertically) {
+        Icon(item.icon, null, tint = ink ?: item.tint, modifier = Modifier.size(ICON))
+        if (named) PadText(item.title, 16f, weight = FontWeight.SemiBold, color = ink ?: Color.White)
+    }
 }
 
 /** Um botão do fim da barra, só com o ícone. */
@@ -114,7 +146,7 @@ private val DARK = Color(0xFF0B0C10)
 
 private val NAME = TextStyle(fontSize = 16.sp, fontFamily = ItvFont, fontWeight = FontWeight.SemiBold)
 private val HEIGHT = 56.dp
-private val BUTTON = 44.dp
+internal val BUTTON = 44.dp
 private val INSET = 6.dp
 private val ICON = 21.dp
 private val BESIDE_ICON = 9.dp

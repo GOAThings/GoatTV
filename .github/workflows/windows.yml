@@ -1,0 +1,33 @@
+name: Windows
+
+# A app do Windows compila-se e testa-se no GitHub, sem ocupar um PC. A parte em C++ e a pasta pronta a correr fazem-se à parte
+# (precisam das ferramentas de ffmpeg-windows/).
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows, next]
+    paths-ignore: ["tvos/**", "ffmpeg-android/**", "ffmpeg-ios/**", "**.md"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - name: Compilar e testar
+        shell: bash
+        run: ./gradlew --no-daemon :desktop:compileKotlin :desktop:test
+      - name: O que falhou
+        if: failure()
+        shell: bash
+        run: |
+          grep -rlE "<failure|<error" --include="TEST-*.xml" desktop shared | head -20 | while read -r f; do echo "== $f"; grep -E -A6 "<failure|<error" "$f" | cut -c1-300 | head -40; done

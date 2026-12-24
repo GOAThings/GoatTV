@@ -1,5 +1,7 @@
 package cc.slokker.itv
 
+import cc.slokker.itv.ui.lists.ListStyles
+import cc.slokker.itv.ui.lists.ListSwitches
 import cc.slokker.itv.ui.island.IslandHost
 import cc.slokker.itv.ui.island.IslandLayer
 import cc.slokker.itv.ui.island.LocalIsland
@@ -46,6 +48,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.CrashNotice
 import cc.slokker.itv.ui.NoticeMark
 import cc.slokker.itv.ui.Screen
 import cc.slokker.itv.ui.activation.ActivationScreen
@@ -94,6 +97,9 @@ import android.graphics.drawable.ColorDrawable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
+import cc.slokker.itv.ui.lists.MotionTime
+import cc.slokker.itv.ui.lists.follow
+import cc.slokker.itv.ui.lists.rememberIslandTiles
 import cc.slokker.itv.ui.mobile.MobileLoadError
 import cc.slokker.itv.ui.mobile.MobileMain
 import cc.slokker.itv.ui.mobile.MobileMenu
@@ -115,6 +121,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         // Testes: os cantos do leitor, ou do leitor e do resto (ex.: --es corners round,ours), sem compilar outra vez.
         if (BuildConfig.DEBUG) intent.getStringExtra("corners")?.let(ItvShapes::forTests)
+        measured(intent)
         if (BuildConfig.DEBUG && intent.getBooleanExtra("test_mode", false)) {
             (application as ItvApp).container.testMode = true
         }
@@ -207,6 +214,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // (A velocidade das animações muda-se nas definições do Android, e ao voltar de lá já conta.)
+        MotionTime.follow(this)
         PhoneChannels.resumed = true
         cc.slokker.itv.data.ReminderAlarm.appVisible = true
     }
@@ -235,8 +244,17 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         openLink(intent)
+        measured(intent)
         // Testes: um aviso qualquer com a app já aberta (ex.: --es demo_notice "Uma frase comprida").
         if (BuildConfig.DEBUG) intent.getStringExtra("demo_notice")?.let { vm.showToast(it, NoticeMark.WARNING) }
+    }
+
+    /**
+     * Para medir na TV, nas versões de teste (também nas otimizadas, nunca na pública): que lista usar, sem mexer nas Definições, e as partes dela a tirar
+     * (ex.: --es list_parts list:island,noshadow,nofade).
+     */
+    private fun measured(intent: Intent) {
+        if (BuildConfig.LIST_PARTS) intent.getStringExtra("list_parts")?.let(ListSwitches::forTests)
     }
 
     /** Está na janela pequena: só se mostra o vídeo. */
@@ -337,7 +355,7 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
     // Todos os avisos são da ilha, em cima ao meio.
     val islandScope = rememberCoroutineScope()
     val island = remember { IslandHost(islandScope) }
-    LaunchedEffect(island) { vm.notices.collect { island.say(it.part()) } }
+    LaunchedEffect(island) { vm.notices.collect { island.say(it) } }
 
     // Ao voltar à app, apanha listas/favoritos alterados no site ou noutra TV.
     LifecycleStartEffect(vm) {
@@ -579,12 +597,16 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
         }
         // (Na TV, a versão nova é com o player: mantém-se OK carregado para a instalar.)
         if (phone) MobileUpdateNotice(vm)
+        // (Na TV também é com o player, que tem as teclas da ilha.)
+        if (phone && screen != Screen.Starting && screen !is Screen.Loading) CrashNotice(vm)
         // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
         if (phone) cc.slokker.itv.ui.mobile.MobileFavoritePicker(vm) else cc.slokker.itv.ui.player.FavoritePickerDialog(vm)
         // Nunca por cima da abertura, nem do logo enquanto se carrega (os avisos esperam), nem na janela pequena do sistema.
         val covered = screen.animatedLoading() || (if (opening != null) !openingGone else !introDone) || (activity as? MainActivity)?.inPip == true
         LaunchedEffect(covered) { island.hush(covered) }
-        if (phone) TouchIsland(island, logos = prefs.showLogos) else IslandLayer(island, logos = prefs.showLogos)
+        // (Com uma das listas novas, os canais têm na ilha o mosaico delas.)
+        if (phone) TouchIsland(island, logos = prefs.showLogos)
+        else IslandLayer(island, logos = prefs.showLogos, tiles = if (ListStyles.of(prefs) == Prefs.ListStyles.CLASSIC) null else rememberIslandTiles())
     }
     }
 }

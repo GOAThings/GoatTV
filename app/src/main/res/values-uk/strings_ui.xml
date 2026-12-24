@@ -398,6 +398,10 @@
     <string name="guide_style">Вигляд телегіда</string>
     <string name="guide_style_classic">Класичний</string>
     <string name="guide_style_stage">Відео вгорі</string>
+    <string name="list_style_classic">Класичний</string>
+    <string name="list_style_island">Острів збоку</string>
+    <string name="list_style_beside">Поруч із зображенням</string>
+    <string name="list_style_top">В острові</string>
     <string name="guide_color">Колір телегіда</string>
     <string name="guide_color_black">Чорний</string>
     <string name="guide_color_grey">Сірий</string>
@@ -715,6 +719,9 @@
     <string name="too_many_requests">Забагато запитів: зачекайте хвилину й спробуйте ще раз.</string>
     <string name="send_report">Надіслати звіт</string>
     <string name="send_report_sub">Надсилає журнал цього телевізора, щоб ми побачили, що пішло не так</string>
+    <string name="closed_unexpectedly">Застосунок GoatTV несподівано закрився</string>
+    <string name="closed_unexpectedly_sub">Звіт допоможе з\'ясувати причину. У ньому немає паролів і адрес плейлистів.</string>
+    <string name="not_now">Не зараз</string>
     <string name="playback_history">Історія відтворення</string>
     <string name="playback_history_sub">Що робив плеєр на цьому пристрої за останні 3 дні</string>
     <string name="playback_history_empty">На цьому пристрої ще нічого не відтворювалося.</string>
@@ -1132,4 +1139,19 @@
     <string name="show_pictures">Зображення</string>
     <string name="column_next">Далі</string>
     <string name="tonight">Увечері</string>
+    <string name="subtitle_look_size">Розмір</string>
+    <string name="subtitle_look_style">Стиль</string>
+    <string name="subtitle_look_position">Розташування</string>
+    <string name="channel_not_opening">%1$s не відкривається</string>
+    <string name="tries_by_itself">GoatTV спробує ще раз сам.</string>
+    <string name="other_channels">Інші канали</string>
+    <string name="no_answer">Немає відповіді</string>
+    <string name="picture_stopped">Зображення зупинилося</string>
+    <string name="source_on">%1$s працює</string>
+    <string name="update_new">Вийшов новий GoatTV</string>
+    <string name="update_keep_watching">Можна дивитися далі</string>
+    <string name="update_install">Встановити зараз</string>
+    <string name="pin_locked">Заблоковано</string>
+    <string name="pin_unlocked">Розблоковано</string>
+    <string name="backup_your_order">Ваш порядок</string>
 </resources>

@@ -219,6 +219,21 @@ class IslandTest {
     }
 
     @Test
+    fun `um canal que vem de uma lista ve-se logo e fica o bastante`() {
+        island.arrive(2_000)
+        island.put("connection", IslandKind.TUNING, 0)
+        assertEquals("connection", island.look(0).big)
+        // Abriu num instante: a ilha não desaparece ao pousar.
+        island.finish("connection", 200, 300)
+        assertEquals("connection", island.look(1_999).big)
+        assertNull(island.look(2_000).big)
+        // O próximo, sem lista, volta a esperar.
+        island.put("connection", IslandKind.TUNING, 3_000)
+        assertNull(island.look(3_100).big)
+        assertEquals("connection", island.look(3_000 + Island.DELAY_MS).big)
+    }
+
+    @Test
     fun `as setas andam pelos botoes de um cartao`() {
         // Três numa linha e um por baixo do primeiro.
         val xs = listOf(60, 190, 300, 70)

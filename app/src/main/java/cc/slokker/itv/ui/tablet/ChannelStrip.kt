@@ -1,27 +1,20 @@
 package cc.slokker.itv.ui.tablet
 
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,6 +48,8 @@ import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.LocalCorners
 import cc.slokker.itv.ui.mobile.RowState
 import cc.slokker.itv.ui.mobile.rememberRowState
+import cc.slokker.itv.ui.morph.Picker
+import cc.slokker.itv.ui.morph.PickerItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
@@ -122,32 +117,13 @@ internal fun ChannelStrip(vm: AppViewModel, data: PlaylistContent, current: Chan
         opened = true
     }
     Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-        var picking by remember { mutableStateOf(false) }
-        Box {
-            Row(Modifier.clip(LocalCorners.current.chip).clickable { picking = true }.padding(horizontal = 6.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                PadText(group.name.ifBlank { data.categoryName(group.id) }, 16f, weight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.8f))
-                Icon(ItvIcons.Chevron, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(18.dp).rotate(90f))
-            }
-            if (picking) {
-                CompositionLocalProvider(LocalIndication provides (desktop?.onPage ?: LocalIndication.current)) {
-                    PadPopup({ picking = false }, width = 280.dp, height = 460.dp) {
-                        val first = groups.indexOfFirst { it.id == group.id }
-                        LazyColumn(Modifier.weight(1f, fill = false), rememberLazyListState((first - 4).coerceAtLeast(0)), contentPadding = PaddingValues(vertical = 6.dp)) {
-                            items(if (lately.isEmpty()) byGroup else groups, key = { it.id }) { g ->
-                                PadMenuRow(g.name.ifBlank { data.categoryName(g.id) }, checked = g.id == group.id) {
-                                    picking = false
-                                    chosen = g.id
-                                }
-                            }
-                        }
-                    }
-                }
-                LaunchedEffect(Unit) {
-                    while (true) {
-                        state.touch()
-                        delay(1_000)
-                    }
-                }
+        Picker(
+            { (if (lately.isEmpty()) byGroup else groups).map { g -> PickerItem(g.id, g.name.ifBlank { data.categoryName(g.id) }, on = g.id == group.id) { chosen = g.id } } },
+            Modifier.clip(LocalCorners.current.chip), Color.White.copy(alpha = 0.8f),
+        ) { ink ->
+            Row(Modifier.padding(horizontal = 6.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                PadText(group.name.ifBlank { data.categoryName(group.id) }, 16f, weight = FontWeight.SemiBold, color = ink)
+                Icon(ItvIcons.Chevron, null, tint = ink.copy(alpha = 0.6f), modifier = Modifier.size(18.dp).rotate(90f))
             }
         }
         LazyRow(Modifier.fillMaxWidth().padding(top = 8.dp).then(desktop?.across(list) ?: Modifier), list, horizontalArrangement = Arrangement.spacedBy(14.dp)) {

@@ -13,9 +13,6 @@
     <string name="key_jump">Назад і вперед на 30 секунд</string>
     <string name="start_with_windows">Запускати разом із Windows</string>
     <string name="start_with_windows_sub">У згорнутому вигляді, щоб працювали заплановані записи й нагадування</string>
-    <string name="closed_unexpectedly">Застосунок GoatTV несподівано закрився</string>
-    <string name="closed_unexpectedly_sub">Звіт допоможе з\'ясувати причину. У ньому немає паролів і адрес плейлистів.</string>
-    <string name="not_now">Не зараз</string>
     <string name="large_window">Велике вікно</string>
     <string name="menu_size">Розмір меню</string>
     <string name="menu_size_sub">Ctrl + і Ctrl − змінюють його будь-де в застосунку</string>

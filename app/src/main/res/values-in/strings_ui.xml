@@ -398,6 +398,10 @@
     <string name="guide_style">Tampilan panduan TV</string>
     <string name="guide_style_classic">Klasik</string>
     <string name="guide_style_stage">Gambar di atas</string>
+    <string name="list_style_classic">Klasik</string>
+    <string name="list_style_island">Pulau di samping</string>
+    <string name="list_style_beside">Di samping gambar</string>
+    <string name="list_style_top">Di dalam pulau</string>
     <string name="guide_color">Warna panduan</string>
     <string name="guide_color_black">Hitam</string>
     <string name="guide_color_grey">Abu-abu</string>
@@ -708,6 +712,9 @@
     <string name="too_many_requests">Terlalu banyak permintaan: tunggu sebentar lalu coba lagi.</string>
     <string name="send_report">Kirim laporan</string>
     <string name="send_report_sub">Mengirim log TV ini agar kami bisa melihat apa yang salah</string>
+    <string name="closed_unexpectedly">GoatTV tertutup tiba-tiba</string>
+    <string name="closed_unexpectedly_sub">Laporan membantu mencari tahu penyebabnya. Tidak ada sandi atau alamat playlist di dalamnya.</string>
+    <string name="not_now">Nanti saja</string>
     <string name="playback_history">Riwayat pemutaran</string>
     <string name="playback_history_sub">Apa yang dilakukan pemutar di perangkat ini dalam 3 hari terakhir</string>
     <string name="playback_history_empty">Belum ada yang diputar di perangkat ini.</string>
@@ -1145,4 +1152,19 @@
     <string name="show_pictures">Gambar</string>
     <string name="column_next">Berikutnya</string>
     <string name="tonight">Malam ini</string>
+    <string name="subtitle_look_size">Ukuran</string>
+    <string name="subtitle_look_style">Gaya</string>
+    <string name="subtitle_look_position">Posisi</string>
+    <string name="channel_not_opening">%1$s tidak bisa dibuka</string>
+    <string name="tries_by_itself">GoatTV akan mencoba lagi sendiri.</string>
+    <string name="other_channels">Saluran lain</string>
+    <string name="no_answer">Tidak ada respons</string>
+    <string name="picture_stopped">Gambar berhenti</string>
+    <string name="source_on">%1$s sudah tayang</string>
+    <string name="update_new">GoatTV baru sudah siap</string>
+    <string name="update_keep_watching">Kamu bisa terus menonton</string>
+    <string name="update_install">Pasang sekarang</string>
+    <string name="pin_locked">Terkunci</string>
+    <string name="pin_unlocked">Kunci dibuka</string>
+    <string name="backup_your_order">Urutanmu</string>
 </resources>

@@ -23,6 +23,8 @@ okhttp = "5.5.0"
 retrofit = "3.0.0"
 gson = "2.14.0"
 coil = "3.6.3"
+# A mesma do Compose de cima (ver a árvore do :desktop); muda com ele.
+skiko = "0.156.1"
 zxing = "3.5.4"
 tvprovider = "1.1.0"
 junit = "4.13.2"
@@ -60,6 +62,7 @@ zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" 
 tvprovider = { group = "androidx.tvprovider", name = "tvprovider", version.ref = "tvprovider" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 compose-desktop-windows = { group = "org.jetbrains.compose.desktop", name = "desktop-jvm-windows-x64", version.ref = "composeMultiplatform" }
+skiko-windows = { group = "org.jetbrains.skiko", name = "skiko-awt-runtime-windows-x64", version.ref = "skiko" }
 compose-desktop-lifecycle-viewmodel = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 compose-desktop-lifecycle-runtime = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
 compose-desktop-navigationevent = { group = "org.jetbrains.androidx.navigationevent", name = "navigationevent-compose", version.ref = "navigationevent" }

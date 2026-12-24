@@ -121,7 +121,7 @@ internal fun buildPlayer(context: Context, prefs: Prefs, picture: PictureLook = 
 private val isEmulator = Build.HARDWARE in setOf("ranchu", "goldfish")
 
 /** Registos do player (buffer de 2 em 2 s e EventLogger): no debug e no staging, para medir na TV. */
-internal val PLAYER_LOGS = BuildConfig.DEBUG || BuildConfig.BUILD_TYPE == "staging"
+internal val PLAYER_LOGS = BuildConfig.DEBUG || BuildConfig.BUILD_TYPE == "staging" || BuildConfig.LIST_PARTS
 
 /** Os primeiros ajustes da imagem abrem o canal outra vez: aqui o vídeo só passa pela GPU se for preciso. (No Windows passa sempre.) */
 internal const val PICTURE_REOPENS = true
