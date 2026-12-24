@@ -8,6 +8,8 @@
     "err_backend_offline_3": "Check that the computer is connected (System Settings → Network).",
     "favorites_hint": "To add more, click the star on a channel or right-click it.",
     "idle_stop_sub": "Frees the provider connection (most providers allow only one) and saves power. After this long without the mouse or the keyboard, you are asked if you are still watching, and the channel stops if nobody answers",
+    "menu_size": "Menu size",
+    "menu_size_sub": "⌘ + and ⌘ − change it anywhere in the app",
     "mute": "Mute",
     "volume": "Volume"
   },
@@ -20,6 +22,8 @@
     "err_backend_offline_3": "تحقق من أن الكمبيوتر متصل (إعدادات النظام ← الشبكة).",
     "favorites_hint": "لإضافة المزيد، انقر على نجمة القناة أو انقر عليها بزر الفأرة الأيمن.",
     "idle_stop_sub": "يحرّر اتصال المزوّد (معظم المزوّدين يسمحون باتصال واحد فقط) ويوفّر الطاقة. بعد هذه المدة دون استخدام الفأرة أو لوحة المفاتيح، يُسأل إن كنت لا تزال تشاهد، وإذا لم يكن هناك رد تتوقف القناة",
+    "menu_size": "حجم القوائم",
+    "menu_size_sub": "يمكن تغييره بـ ⌘ + و⌘ − من أي مكان في التطبيق",
     "mute": "كتم الصوت",
     "volume": "مستوى الصوت"
   },
@@ -32,6 +36,8 @@
     "err_backend_offline_3": "Prüfe, ob der Computer verbunden ist (Systemeinstellungen → Netzwerk).",
     "favorites_hint": "Klicke auf den Stern eines Senders oder klicke ihn mit rechts an, um mehr hinzuzufügen.",
     "idle_stop_sub": "Gibt die Verbindung zum Anbieter frei (die meisten erlauben nur eine) und spart Strom. Nach dieser Zeit ohne Maus oder Tastatur wird gefragt, ob du noch zuschaust; ohne Antwort wird der Sender gestoppt",
+    "menu_size": "Größe der Menüs",
+    "menu_size_sub": "⌘ + und ⌘ − ändern sie überall in der App",
     "mute": "Stummschalten",
     "volume": "Lautstärke"
   },
@@ -44,6 +50,8 @@
     "err_backend_offline_3": "Ελέγξτε ότι ο υπολογιστής είναι συνδεδεμένος (Ρυθμίσεις συστήματος → Δίκτυο).",
     "favorites_hint": "Για να προσθέσετε κι άλλα, κάντε κλικ στο αστέρι ενός καναλιού ή δεξί κλικ στο κανάλι.",
     "idle_stop_sub": "Ελευθερώνει τη σύνδεση του παρόχου (οι περισσότεροι επιτρέπουν μόνο μία) και εξοικονομεί ρεύμα. Μετά από τόση ώρα χωρίς ποντίκι ή πληκτρολόγιο, ερωτάστε αν παρακολουθείτε ακόμα, και το κανάλι σταματά αν δεν απαντήσει κανείς",
+    "menu_size": "Μέγεθος μενού",
+    "menu_size_sub": "Αλλάζει με ⌘ + και ⌘ − παντού στην εφαρμογή",
     "mute": "Σίγαση",
     "volume": "Ένταση ήχου"
   },
@@ -56,6 +64,8 @@
     "err_backend_offline_3": "Comprueba que el ordenador está conectado (Ajustes del Sistema → Red).",
     "favorites_hint": "Para añadir más, haz clic en la estrella de un canal o clic derecho en él.",
     "idle_stop_sub": "Libera la conexión con el proveedor (la mayoría solo permite una) y ahorra energía. Pasado este tiempo sin ratón ni teclado, pregunta si sigues viendo y, si nadie responde, el canal se detiene",
+    "menu_size": "Tamaño de los menús",
+    "menu_size_sub": "⌘ + y ⌘ − lo cambian en cualquier parte de la app",
     "mute": "Silenciar",
     "volume": "Volumen"
   },
@@ -68,6 +78,8 @@
     "err_backend_offline_3": "Vérifiez que l’ordinateur est connecté (Réglages Système → Réseau).",
     "favorites_hint": "Pour en ajouter, cliquez sur l'étoile d'une chaîne ou faites un clic droit dessus.",
     "idle_stop_sub": "Libère la connexion au fournisseur (la plupart n'en autorisent qu'une) et économise l'énergie. Après ce délai sans souris ni clavier, on vous demande si vous regardez encore, et la chaîne s'arrête sans réponse",
+    "menu_size": "Taille des menus",
+    "menu_size_sub": "⌘ + et ⌘ − la changent partout dans l'app",
     "mute": "Couper le son",
     "volume": "Volume"
   },
@@ -80,6 +92,8 @@
     "err_backend_offline_3": "देखें कि कंप्यूटर कनेक्ट है (सिस्टम सेटिंग्स → नेटवर्क)।",
     "favorites_hint": "और जोड़ने के लिए, किसी चैनल के तारे पर क्लिक करें या उस पर राइट-क्लिक करें।",
     "idle_stop_sub": "प्रदाता का कनेक्शन मुक्त करता है (ज़्यादातर प्रदाता केवल एक की अनुमति देते हैं) और बिजली बचाता है। इतनी देर माउस या कीबोर्ड के बिना रहने पर पूछा जाता है कि क्या आप अब भी देख रहे हैं, और जवाब न मिलने पर चैनल रुक जाता है",
+    "menu_size": "मेन्यू का आकार",
+    "menu_size_sub": "ऐप में कहीं भी ⌘ + और ⌘ − से बदलें",
     "mute": "म्यूट करें",
     "volume": "वॉल्यूम"
   },
@@ -92,6 +106,8 @@
     "err_backend_offline_3": "Pastikan komputer terhubung (Pengaturan Sistem → Jaringan).",
     "favorites_hint": "Untuk menambah lagi, klik bintang pada saluran atau klik kanan salurannya.",
     "idle_stop_sub": "Membebaskan koneksi penyedia (kebanyakan hanya mengizinkan satu) dan menghemat daya. Setelah selama ini tanpa mouse atau keyboard, Anda ditanya apakah masih menonton, dan jika tidak ada jawaban, saluran berhenti",
+    "menu_size": "Ukuran menu",
+    "menu_size_sub": "⌘ + dan ⌘ − mengubahnya di mana saja dalam aplikasi",
     "mute": "Bisukan",
     "volume": "Volume"
   },
@@ -104,6 +120,8 @@
     "err_backend_offline_3": "Verifica che il computer sia connesso (Impostazioni di Sistema → Rete).",
     "favorites_hint": "Per aggiungerne altri, fai clic sulla stella di un canale o clic destro su di esso.",
     "idle_stop_sub": "Libera la connessione al fornitore (la maggior parte ne consente una sola) e risparmia energia. Dopo questo tempo senza mouse né tastiera, ti chiede se stai ancora guardando e, senza risposta, il canale si ferma",
+    "menu_size": "Dimensione dei menu",
+    "menu_size_sub": "⌘ + e ⌘ − la cambiano ovunque nell'app",
     "mute": "Disattiva audio",
     "volume": "Volume"
   },
@@ -116,6 +134,8 @@
     "err_backend_offline_3": "コンピュータがネットワークに接続されているか確認してください（システム設定 → ネットワーク）。",
     "favorites_hint": "追加するには、チャンネルの星をクリックするか、チャンネルを右クリックしてください。",
     "idle_stop_sub": "プロバイダーの接続を解放し（多くは1本のみ許可）、電力を節約します。この時間マウスやキーボードの操作がないと、まだ見ているか確認し、応答がなければチャンネルを停止します",
+    "menu_size": "メニューの大きさ",
+    "menu_size_sub": "アプリのどこでも ⌘ + と ⌘ − で変えられます",
     "mute": "ミュート",
     "volume": "音量"
   },
@@ -128,6 +148,8 @@
     "err_backend_offline_3": "컴퓨터가 연결되어 있는지 확인하세요(시스템 설정 → 네트워크).",
     "favorites_hint": "더 추가하려면 채널의 별을 클릭하거나 채널을 마우스 오른쪽 버튼으로 클릭하세요.",
     "idle_stop_sub": "공급자 연결을 해제하고(대부분 하나만 허용) 전력을 절약합니다. 이 시간 동안 마우스나 키보드 입력이 없으면 계속 보는지 묻고, 응답이 없으면 채널이 중지됩니다",
+    "menu_size": "메뉴 크기",
+    "menu_size_sub": "앱 어디서나 ⌘ + 와 ⌘ − 로 바꿀 수 있어요",
     "mute": "음소거",
     "volume": "볼륨"
   },
@@ -140,6 +162,8 @@
     "err_backend_offline_3": "Controleer of de computer verbonden is (Systeeminstellingen → Netwerk).",
     "favorites_hint": "Klik op de ster van een zender of klik er met rechts op om er meer toe te voegen.",
     "idle_stop_sub": "Geeft de verbinding van de aanbieder vrij (de meeste staan er maar één toe) en spaart stroom. Gebruik je zo lang geen muis of toetsenbord, dan vraagt de app of je nog kijkt. Antwoordt niemand, dan stopt de zender",
+    "menu_size": "Grootte van de menu's",
+    "menu_size_sub": "⌘ + en ⌘ − veranderen dit overal in de app",
     "mute": "Dempen",
     "volume": "Volume"
   },
@@ -152,6 +176,8 @@
     "err_backend_offline_3": "Sprawdź, czy komputer jest połączony (Ustawienia systemowe → Sieć).",
     "favorites_hint": "Aby dodać więcej, kliknij gwiazdkę przy kanale lub kliknij kanał prawym przyciskiem.",
     "idle_stop_sub": "Zwalnia połączenie u dostawcy (większość pozwala tylko na jedno) i oszczędza energię. Po tak długim czasie bez użycia myszy lub klawiatury aplikacja zapyta, czy nadal oglądasz, a bez odpowiedzi zatrzyma kanał",
+    "menu_size": "Rozmiar menu",
+    "menu_size_sub": "⌘ + i ⌘ − zmieniają go w całej aplikacji",
     "mute": "Wycisz",
     "volume": "Głośność"
   },
@@ -164,6 +190,8 @@
     "err_backend_offline_3": "Verifique se o computador está conectado (Ajustes do Sistema → Rede).",
     "favorites_hint": "Para adicionar mais, clique na estrela de um canal ou com o botão direito nele.",
     "idle_stop_sub": "Libera a conexão com o provedor (a maioria só permite uma) e economiza energia. Depois desse tempo sem mouse nem teclado, pergunta se você ainda está assistindo e, sem resposta, o canal para",
+    "menu_size": "Tamanho dos menus",
+    "menu_size_sub": "⌘ + e ⌘ − mudam em qualquer lugar do app",
     "mute": "Silenciar",
     "volume": "Volume"
   },
@@ -176,6 +204,8 @@
     "err_backend_offline_3": "Confirma que o computador está ligado à rede (Definições do Sistema → Rede).",
     "favorites_hint": "Para juntar mais, clica na estrela de um canal ou com o botão direito nele.",
     "idle_stop_sub": "Liberta a ligação ao fornecedor (a maioria só permite uma) e poupa energia. Passado este tempo sem rato nem teclado, pergunta se ainda estás a ver e, sem resposta, o canal pára",
+    "menu_size": "Tamanho dos menus",
+    "menu_size_sub": "⌘ + e ⌘ − mudam-no em qualquer sítio da app",
     "mute": "Tirar o som",
     "volume": "Volume"
   },
@@ -188,6 +218,8 @@
     "err_backend_offline_3": "Verifică dacă computerul este conectat (Configurări sistem → Rețea).",
     "favorites_hint": "Pentru a adăuga mai multe, apasă steaua unui canal sau dă clic dreapta pe el.",
     "idle_stop_sub": "Eliberează conexiunea la furnizor (majoritatea permit doar una) și economisește energie. După atât timp fără mouse sau tastatură, ești întrebat dacă încă urmărești, iar canalul se oprește dacă nu răspunde nimeni",
+    "menu_size": "Dimensiunea meniurilor",
+    "menu_size_sub": "⌘ + și ⌘ − o schimbă oriunde în aplicație",
     "mute": "Oprește sunetul",
     "volume": "Volum"
   },
@@ -200,6 +232,8 @@
     "err_backend_offline_3": "Проверьте, что компьютер подключён к сети (Системные настройки → Сеть).",
     "favorites_hint": "Чтобы добавить ещё, нажмите на звёздочку канала или щёлкните канал правой кнопкой.",
     "idle_stop_sub": "Освобождает подключение к провайдеру (большинство разрешает только одно) и экономит энергию. Если за это время вы не пользовались мышью или клавиатурой, приложение спросит, смотрите ли вы ещё, и без ответа остановит канал",
+    "menu_size": "Размер меню",
+    "menu_size_sub": "⌘ + и ⌘ − меняют его в любом месте приложения",
     "mute": "Выключить звук",
     "volume": "Громкость"
   },
@@ -212,6 +246,8 @@
     "err_backend_offline_3": "Kontrollera att datorn är ansluten (Systeminställningar → Nätverk).",
     "favorites_hint": "Klicka på stjärnan på en kanal eller högerklicka på den för att lägga till fler.",
     "idle_stop_sub": "Frigör anslutningen till leverantören (de flesta tillåter bara en) och sparar ström. Efter så lång tid utan mus eller tangentbord frågar appen om du fortfarande tittar, och kanalen stoppas om ingen svarar",
+    "menu_size": "Menyernas storlek",
+    "menu_size_sub": "⌘ + och ⌘ − ändrar den var som helst i appen",
     "mute": "Stäng av ljudet",
     "volume": "Volym"
   },
@@ -224,6 +260,8 @@
     "err_backend_offline_3": "Bilgisayarın bağlı olduğunu kontrol edin (Sistem Ayarları → Ağ).",
     "favorites_hint": "Daha fazla eklemek için bir kanalın yıldızına tıklayın ya da kanala sağ tıklayın.",
     "idle_stop_sub": "Sağlayıcı bağlantısını serbest bırakır (çoğu yalnızca birine izin verir) ve enerji tasarrufu sağlar. Bu süre boyunca fare veya klavye kullanılmazsa hâlâ izleyip izlemediğiniz sorulur; yanıt gelmezse kanal durdurulur",
+    "menu_size": "Menü boyutu",
+    "menu_size_sub": "Uygulamanın her yerinde ⌘ + ve ⌘ − ile değişir",
     "mute": "Sesi kapat",
     "volume": "Ses düzeyi"
   },
@@ -236,6 +274,8 @@
     "err_backend_offline_3": "Перевірте, чи компʼютер підключено (Системні параметри → Мережа).",
     "favorites_hint": "Щоб додати ще, клацніть зірочку біля каналу або клацніть канал правою кнопкою.",
     "idle_stop_sub": "Звільняє з’єднання з провайдером (більшість дозволяє лише одне) й заощаджує енергію. Якщо стільки часу не користуватися мишею чи клавіатурою, застосунок запитає, чи ви ще дивитеся, і без відповіді зупинить канал",
+    "menu_size": "Розмір меню",
+    "menu_size_sub": "⌘ + і ⌘ − змінюють його будь-де в застосунку",
     "mute": "Вимкнути звук",
     "volume": "Гучність"
   },
@@ -248,6 +288,8 @@
     "err_backend_offline_3": "请检查电脑是否已联网（系统设置 → 网络）。",
     "favorites_hint": "要添加更多，请点击频道的星标，或右键单击该频道。",
     "idle_stop_sub": "释放服务商连接（多数服务商只允许一路）并节省电量。在此时长内没有鼠标或键盘操作时，会询问你是否还在观看，无人回应则停止频道",
+    "menu_size": "菜单大小",
+    "menu_size_sub": "在应用任何位置按 ⌘ + 和 ⌘ − 即可更改",
     "mute": "静音",
     "volume": "音量"
   }

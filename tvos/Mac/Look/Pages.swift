@@ -54,7 +54,7 @@ struct NavigationStack<Root: View>: View {
         // (Os de quem a abriu não são desta.)
         .environment(\.pageButtons, [])
         .scrollContentBackground(.hidden)
-        .frame(idealWidth: SheetSize.width, idealHeight: SheetSize.height)
+        .frame(idealWidth: SheetSize.of(1).width, idealHeight: SheetSize.of(1).height)
         // (O de uma folha é o dela, ver sheetLook.)
         .background(Theme.page)
         .sheetLook()
