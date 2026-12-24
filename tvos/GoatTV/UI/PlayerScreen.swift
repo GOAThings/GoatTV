@@ -58,16 +58,13 @@ struct PlayerScreen: View {
 
     @State private var panel: Panel = .none
     @State private var hud = false
-    /// A fila dos canais da barra completa: os do grupo, pela ordem da lista; nil fechada. Ficam os mesmos enquanto está aberta
-    /// (os Recentes mexem-se ao mudar de canal).
-    @State private var hudCards: [Channel]?
-    @State private var hudGroup = SpecialCategory.all
+    /// A fila dos últimos canais vistos, por baixo da barra completa (↓ nos botões), e o canal que se deixou nela com o último OK.
+    @State private var hudRow = false
+    @State private var hudBefore: String?
     /// O "Mais" da barra completa, no lugar dela.
     @State private var hudMore = false
     /// O botão da barra com o foco, ou o último que o teve: ao fechar o que ele abriu, volta-se a ele.
     @State private var hudButton: HudButton?
-    /// O cartão da fila cujo canal pediu o PIN: respondido, a barra completa volta a abrir nele.
-    @State private var hudPin: Int?
     @State private var zapCard = false
     @State private var zapToken = 0
     @State private var browseGroup = SpecialCategory.all
@@ -613,7 +610,7 @@ struct PlayerScreen: View {
         .animation(.easeOut(duration: 0.18), value: panel)
         .animation(.easeOut(duration: 0.18), value: hud)
         .animation(.easeOut(duration: 0.18), value: hudMore)
-        .animation(.easeOut(duration: 0.24), value: hudCards == nil)
+        .animation(.easeOut(duration: 0.24), value: hudRow)
         .animation(.easeOut(duration: 0.18), value: zapCard)
         .animation(.easeOut(duration: 0.25), value: tvGuide)
         .animation(.easeOut(duration: 0.2), value: sportsHub)
@@ -655,16 +652,10 @@ struct PlayerScreen: View {
         // Um canal com PIN pedido (lista, guia, lembrete, Top Shelf): o teclado do PIN no painel; respondido, fecha.
         .onChange(of: model.channelPin) { _, request in
             if request != nil {
-                if hud, case .hudCard(let card)? = focus { hudPin = card } else { hudPin = nil }
                 hud = false
                 zapCard = false
                 panel = .channelPin
                 touch()
-            } else if panel == .channelPin, let card = hudPin {
-                hudPin = nil
-                panel = .none
-                hud = true
-                focusLater(.hudCard(card))
             } else if panel == .channelPin {
                 closePanel()
             }
@@ -1149,7 +1140,7 @@ struct PlayerScreen: View {
     private func openHud() {
         guard let channel = model.current else { return }
         zapCard = false
-        hudCards = nil
+        hudRow = false
         hudMore = false
         hudButton = nil
         hud = true
@@ -1169,13 +1160,14 @@ struct PlayerScreen: View {
     private func hudView(_ channel: Channel) -> some View {
         let buttons = HudRules.bar(hudState(channel))
         return PlayerHud(channel: channel, now: now, catchupPosition: model.catchup == nil ? nil : catchupPosition,
-                         behindMs: tsShifted ? timeshift.behindMs : 0, buttons: buttons, look: hudLook(channel), cards: hudCards, focus: $focus,
-                         action: { runHud($0, channel) }, onPick: pickCard, onCardsUp: closeCards)
+                         behindMs: tsShifted ? timeshift.behindMs : 0, buttons: buttons, look: hudLook(channel),
+                         lately: hudRow ? model.watchedLately(before: hudBefore) : [], focus: $focus,
+                         action: { runHud($0, channel) }, onDown: openRow, onPick: pickCard, onUp: closeRow)
             .onPlayPauseCommand(perform: playPause)
             .onExitCommand(perform: closeHud)
             // A pausa chega um instante depois do canal, e o botão com o foco pode sair da barra (ex.: "Ir para o direto").
             .onChange(of: buttons) { old, now in
-                guard hudCards == nil else { return }
+                guard !hudRow else { return }
                 let first = HudRules.first(now)
                 if let button = hudButton, now.contains(button), button != HudRules.first(old) || button == first { return }
                 focusLater(.hud(first))
@@ -1190,31 +1182,36 @@ struct PlayerScreen: View {
         })
     }
 
-    /// Abre a fila dos canais do grupo por baixo da barra, no canal a seguir ao que está a dar.
-    private func openCards() {
-        guard hudCards == nil, let current = model.current else { return }
-        // Se o canal já não está no grupo aberto (tirou-se dos favoritos), os do grupo dele.
-        let open = model.channels(in: model.groupId)
-        hudGroup = open.contains { $0.uid == current.uid } ? model.groupId : current.categoryId
-        let found = hudGroup == model.groupId ? open : model.channels(in: hudGroup)
-        let cards = found.isEmpty ? [current] : found
-        hudCards = cards
+    /// ↓ nos botões: a fila dos últimos canais vistos (Definições → Mudança de canal), no primeiro, que é o de antes. Sem outro
+    /// canal visto, ou com ela desligada, não faz nada.
+    private func openRow() {
+        hudBefore = nil
+        let lately = model.watchedLately(before: nil)
+        guard model.prefs.hudRecents, !lately.isEmpty else { return }
+        hudRow = true
         touch()
-        focusLater(PlayerHud.firstCard(cards, playing: current))
+        focusLater(.hudCard(firstCard(lately)))
+    }
+
+    private func firstCard(_ lately: [Channel]) -> Int {
+        HudRules.firstCard(current: lately.firstIndex { $0.key == model.current?.key } ?? -1, count: lately.count)
     }
 
     /// ↑ na fila: fecha-a e volta ao botão de onde se veio.
-    private func closeCards() {
-        hudCards = nil
+    private func closeRow() {
+        hudRow = false
         touch()
         focusLater(.hud(hudButton ?? .channels))
     }
 
-    /// OK num canal da fila: muda para ele e a fila fica. No que já está a dar, é esse que se quer ver: a barra sai da frente.
+    /// OK num canal da fila: muda para ele e a fila fica, com o que se deixou no princípio e escolhido (OK, OK vai e volta).
     private func pickCard(_ channel: Channel) {
         touch()
-        if channel.key == model.current?.key { closeHud() }
-        model.play(channel, from: hudGroup)
+        hudBefore = model.current?.key
+        model.play(channel)
+        // Sem mais nenhum canal que se possa mostrar (o de antes tem PIN), a fila fecha-se.
+        let lately = model.watchedLately(before: hudBefore)
+        if lately.isEmpty { closeRow() } else { focusLater(.hudCard(firstCard(lately))) }
     }
 
     /// O que faz cada botão da barra completa e cada linha do "Mais". Os que abrem outra coisa fecham-na.
@@ -1230,7 +1227,9 @@ struct PlayerScreen: View {
             closeHud()
             model.playCatchup(channel, live)
             showCatchupBar()
-        case .channels: openCards()
+        case .channels:
+            hud = false
+            openChannels()
         case .guide: openGuide()
         case .record: if model.recordingOf(channel) != nil { model.stopRecording(channel) } else { model.recordNow(channel) }
         case .audio: openTracks(.audio)

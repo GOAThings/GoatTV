@@ -2454,6 +2454,13 @@ final class AppModel {
         play(previous)
     }
 
+    /// Os últimos canais vistos, sem o que está a dar: o primeiro é o de antes dele (a fila por baixo da barra do player). [before]: o
+    /// canal que se deixou agora mesmo na fila, que só passa a [previous] quando se fica nele uns segundos.
+    func watchedLately(before: String?) -> [Channel] {
+        let left = before == current?.key ? nil : before
+        return library?.watchedLately(playing: current?.key, before: left ?? previous?.key) ?? []
+    }
+
     func channels(in group: String) -> [Channel] {
         guard let library else { return [] }
         if let made = libraryMade?.channels[group] { return made }

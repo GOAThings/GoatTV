@@ -3,6 +3,7 @@ import SwiftUI
 import UIKit
 
 /// O que muda o nome, o ícone ou o valor dos botões do HUD (como o HudLook do Android).
+@MainActor
 struct HudLook {
     let paused: Bool
     /// Este canal está a gravar: o botão pára.
@@ -91,7 +92,7 @@ struct HudLook {
 
 /// O HUD (OK no vídeo), igual ao do Android: o vídeo escurece em baixo e, por cima, ficam o canal (logótipo, número e nome), o
 /// programa, os dados da stream e o que vem a seguir, a linha do programa e uma só barra de botões que cabe sempre (HudRules).
-/// ↓ abre por baixo a fila dos canais do grupo ([cards]), e o resto sobe para lhe dar lugar.
+/// ↓ abre por baixo a fila dos últimos canais vistos ([lately]), e o resto sobe para lhe dar lugar.
 struct PlayerHud: View {
     typealias Focus = PlayerScreen.Focus
 
@@ -104,12 +105,15 @@ struct PlayerHud: View {
     let behindMs: Int64
     let buttons: [HudButton]
     let look: HudLook
-    /// Os canais da fila; nil fechada.
-    let cards: [Channel]?
+    /// Os canais da fila; vazia fechada.
+    let lately: [Channel]
     let focus: FocusState<Focus?>.Binding
     let action: (HudButton) -> Void
+    /// ↓ nos botões.
+    let onDown: () -> Void
     let onPick: (Channel) -> Void
-    let onCardsUp: () -> Void
+    /// ↑ na fila.
+    let onUp: () -> Void
 
     /// O programa que se está a ver: o do catch-up, ou o do guia à hora do que está no ecrã (atrás do direto é mais cedo).
     private struct Shown {
@@ -153,15 +157,15 @@ struct PlayerHud: View {
                 bar(on.progress)
                     .padding(.top, 26)
                     .padding(.bottom, 18)
-                HudBar(buttons: buttons, look: look, focus: focus, action: action)
+                HudBar(buttons: buttons, look: look, focus: focus, action: action, onDown: onDown)
                     // Com a fila aberta, a barra apaga-se um pouco e o foco não pára nela.
-                    .opacity(cards == nil ? 1 : 0.62)
-                    .disabled(cards != nil)
+                    .opacity(lately.isEmpty ? 1 : 0.62)
+                    .disabled(!lately.isEmpty)
             }
             .padding(.horizontal, 96)
-            if let cards {
-                HudChannels(channels: cards, playing: channel, now: now, focus: focus, onPick: onPick, onUp: onCardsUp)
-                    .padding(.top, 34)
+            if !lately.isEmpty {
+                HudChannels(channels: lately, now: now, focus: focus, onPick: onPick, onUp: onUp)
+                    .padding(.top, 28)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
@@ -249,7 +253,7 @@ struct PlayerHud: View {
                 .buttonStyle(ProgressButtonStyle(value: value))
                 .focused(focus, equals: .hudLine)
                 .accessibilityIdentifier("hud:bar")
-                .disabled(cards != nil)
+                .disabled(!lately.isEmpty)
         } else {
             WideProgress(value: value)
         }
@@ -258,13 +262,14 @@ struct PlayerHud: View {
 
 
 /// A barra dos botões do HUD, da largura toda: cabem sempre. Os nomes que não couberem ficam só com o ícone, e mostram-se
-/// enquanto o botão tem o foco (HudRules.fit). ↓ abre a fila dos canais.
+/// enquanto o botão tem o foco (HudRules.fit).
 private struct HudBar: View {
     @Environment(AppModel.self) private var model
     let buttons: [HudButton]
     let look: HudLook
     let focus: FocusState<PlayerScreen.Focus?>.Binding
     let action: (HudButton) -> Void
+    let onDown: () -> Void
 
     /// Entre as margens do ecrã, sem a folga da barra.
     private static let width: Double = 1920 - 2 * 96 - 2 * 10
@@ -287,7 +292,7 @@ private struct HudBar: View {
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.14)))
         .focusSection()
-        .onMoveCommand { if $0 == .down { action(.channels) } }
+        .onMoveCommand { if $0 == .down { onDown() } }
     }
 }
 
@@ -323,113 +328,97 @@ private struct HudChip: View {
     }
 }
 
-/// A fila dos canais do HUD, por baixo da barra: os do grupo aberto, pela ordem da lista, cada um com a imagem do programa que
-/// está a dar (a do guia: nunca se abre um canal só para o espreitar) ou, sem ela, com o logótipo. Abre no canal a seguir ao que
-/// está a dar; ← → andam, OK muda de canal e a fila fica, ↑ volta aos botões.
+/// "Vistos há pouco", por baixo da barra do HUD: os últimos canais vistos, cada um com a imagem do programa que está a dar (a do
+/// guia: nunca se abre um canal só para o espreitar) ou, sem ela, com o logótipo. Abre no primeiro, que é o canal de antes; ← →
+/// andam, OK muda de canal e a fila fica (o que se deixou passa para o princípio, e é ele o escolhido: OK, OK vai e volta), ↑ volta
+/// aos botões.
 private struct HudChannels: View {
     @Environment(AppModel.self) private var model
     let channels: [Channel]
-    let playing: Channel
     let now: Int64
     let focus: FocusState<PlayerScreen.Focus?>.Binding
     let onPick: (Channel) -> Void
     let onUp: () -> Void
-    /// O último cartão com o foco: a fila fica montada à volta dele enquanto o foco vai e vem.
-    @State private var last: Int?
 
-    /// O cartão com o foco (a posição na fila), se está nela.
-    private var focused: Int? {
-        if case .hudCard(let i)? = focus.wrappedValue, channels.indices.contains(i) { return i }
+    private static let gap: CGFloat = 24
+
+    /// O cartão com o foco (o lugar dele na fila).
+    private var chosen: Int? {
+        if case .hudCard(let i)? = focus.wrappedValue { return i }
         return nil
     }
 
     var body: some View {
         let guide = model.guideVersion
-        ScrollViewReader { proxy in
+        VStack(alignment: .leading, spacing: 18) {
+            Text(model.strings.r("watched_lately"))
+                .font(.goat(size: 24, weight: .semibold))
+                .foregroundStyle(Theme.textDim)
+                .hudShadow()
+                .padding(.leading, 96)
             ScrollView(.horizontal, showsIndicators: false) {
-                LongRow(items: channels, centre: focused ?? last ?? HudChannels.start(channels, playing), size: HudCard.size, spacing: 24) { i, channel in
-                    HudCard(channel: channel, now: now, guideVersion: guide, playing: channel.uid == playing.uid, locked: model.hasPadlock(channel)) { onPick(channel) }
-                        .equatable()
-                        .focused(focus, equals: .hudCard(i))
-                        .accessibilityIdentifier("hudcard:\(channel.key)")
-                        .id(i)
+                HStack(spacing: Self.gap) {
+                    ForEach(Array(channels.enumerated()), id: \.element.uid) { i, channel in
+                        HudCard(channel: channel, now: now, guideVersion: guide, chosen: i == chosen).equatable()
+                    }
                 }
+                .overlay { places }
                 .padding(.horizontal, 96)
             }
             // O contorno do escolhido sai um pouco para fora da fila.
             .scrollClipDisabled()
-            .onAppear { proxy.scrollTo(HudChannels.start(channels, playing), anchor: .center) }
-            .task { proxy.scrollTo(HudChannels.start(channels, playing), anchor: .center) }
-            // O escolhido fica ao meio, enquanto houver canais dos dois lados.
-            .onChange(of: focused) { _, now in
-                guard let now else { return }
-                last = now
-                withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(now, anchor: .center) }
-            }
+            .frame(height: HudCard.size.height)
         }
-        .frame(height: HudCard.size.height)
         .focusSection()
         .onMoveCommand { if $0 == .up { onUp() } }
     }
 
-    /// Onde a fila abre: no canal a seguir ao que está a dar.
-    static func start(_ channels: [Channel], _ playing: Channel) -> Int {
-        HudRules.firstCard(current: channels.firstIndex { $0.uid == playing.uid } ?? -1, count: channels.count)
+    /// O foco anda numa camada à parte, de lugares fixos: ao mudar de canal os cartões trocam de lugar, e ele não se perde.
+    private var places: some View {
+        HStack(spacing: Self.gap) {
+            ForEach(Array(channels.enumerated()), id: \.offset) { i, channel in
+                Button { onPick(channel) } label: { Color.clear.frame(width: HudCard.size.width, height: HudCard.size.height) }
+                    .buttonStyle(InvisibleButtonStyle())
+                    .focused(focus, equals: .hudCard(i))
+                    .accessibilityLabel(channel.name)
+                    .accessibilityIdentifier("hudcard:\(channel.key)")
+            }
+        }
     }
-}
-
-extension PlayerHud {
-    /// O cartão que recebe o foco quando a fila abre.
-    static func firstCard(_ channels: [Channel], playing: Channel) -> Focus { .hudCard(HudChannels.start(channels, playing)) }
 }
 
 /// Um canal da fila: a imagem do que está a dar com o logótipo no canto (ou só o logótipo), e o número e o nome por baixo.
 /// Compara-se só o que decide o que se vê: a cada passo do foco o ecrã refaz-se, e os cartões que não mudaram não.
 private struct HudCard: View, Equatable {
+    @Environment(AppModel.self) private var model
     let channel: Channel
     let now: Int64
     let guideVersion: Int
-    let playing: Bool
-    let locked: Bool
-    let action: () -> Void
-
-    /// Sete entre as margens do ecrã: a imagem (16:9), e o número e o nome por baixo.
-    static let size = CGSize(width: 226, height: 174)
-    static let picture = CGSize(width: 226, height: 127)
-
-    static func == (a: HudCard, b: HudCard) -> Bool {
-        a.channel == b.channel && a.now == b.now && a.guideVersion == b.guideVersion && a.playing == b.playing && a.locked == b.locked
-    }
-
-    var body: some View {
-        Button(action: action) { HudCardFace(channel: channel, now: now, playing: playing, locked: locked) }
-            .buttonStyle(InvisibleButtonStyle())
-    }
-}
-
-private struct HudCardFace: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.isFocused) private var focused
-    let channel: Channel
-    let now: Int64
-    let playing: Bool
-    let locked: Bool
+    /// O cartão com o foco: contorno branco.
+    let chosen: Bool
     /// A imagem que não se conseguiu ir buscar.
     @State private var missing: URL?
 
+    /// Sete entre as margens do ecrã: a imagem (16:9), e o número e o nome por baixo.
+    static let size = CGSize(width: 226, height: 174)
+    private static let picture = CGSize(width: 226, height: 127)
     private static let corner: CGFloat = 16
     private static let ring: CGFloat = 6
+
+    nonisolated static func == (a: HudCard, b: HudCard) -> Bool {
+        a.channel == b.channel && a.now == b.now && a.guideVersion == b.guideVersion && a.chosen == b.chosen
+    }
 
     var body: some View {
         let live = Guide.nowNext(model.programmes(for: channel), now: now).now
         let image = live?.info?.image.flatMap(URL.init(string:))
-        let logo = model.logo(for: channel)
+        let logo = model.prefs.showLogos ? model.logo(for: channel) : nil
         VStack(alignment: .leading, spacing: 14) {
             ZStack(alignment: .topLeading) {
                 Theme.hex(0x1B1D23)
                 if let live, let image, image != missing {
-                    ProgrammePicture(url: image, film: ProgrammeImage.isFilm(live), size: HudCard.picture) { missing = image }
-                    if model.prefs.showLogos, let logo {
+                    ProgrammePicture(url: image, film: ProgrammeImage.isFilm(live), size: Self.picture) { missing = image }
+                    if let logo {
                         ChannelLogo(url: logo, name: channel.name, size: CGSize(width: 56, height: 30))
                             .frame(width: 76, height: 42)
                             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.hex(0x0B0C10).opacity(0.8)))
@@ -437,24 +426,16 @@ private struct HudCardFace: View {
                     }
                 } else {
                     // Com os logótipos desligados, as iniciais.
-                    ChannelLogo(url: model.prefs.showLogos ? logo : nil, name: channel.name, size: CGSize(width: 136, height: 64))
-                        .frame(width: HudCard.picture.width, height: HudCard.picture.height)
+                    ChannelLogo(url: logo, name: channel.name, size: CGSize(width: 136, height: 64))
+                        .frame(width: Self.picture.width, height: Self.picture.height)
                 }
             }
-            .frame(width: HudCard.picture.width, height: HudCard.picture.height)
+            .frame(width: Self.picture.width, height: Self.picture.height)
             .clipShape(RoundedRectangle(cornerRadius: Self.corner, style: .continuous))
-            // O que está a dar: o ponto da lista de canais, no outro canto.
-            .overlay(alignment: .topTrailing) {
-                if playing {
-                    Circle().fill(Theme.sky).frame(width: 12, height: 12).padding(4)
-                        .background(Circle().fill(Theme.hex(0x0B0C10).opacity(0.8)))
-                        .padding(14)
-                }
-            }
-            // O contorno branco do escolhido, por fora da imagem.
+            // O contorno do escolhido, por fora da imagem.
             .overlay {
                 RoundedRectangle(cornerRadius: Self.corner + Self.ring, style: .continuous)
-                    .strokeBorder(Color.white, lineWidth: focused ? Self.ring : 0)
+                    .strokeBorder(Color.white, lineWidth: chosen ? Self.ring : 0)
                     .padding(-Self.ring)
             }
             HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -462,15 +443,13 @@ private struct HudCardFace: View {
                     Text(verbatim: "\(channel.num)").font(.goat(size: 24, weight: .medium).monospacedDigit()).foregroundStyle(Color.white.opacity(0.6))
                 }
                 Text(channel.name).font(.goat(size: 24, weight: .semibold))
-                // Canal com PIN: o cadeado diz que o vai pedir antes de abrir.
-                if locked { Image(systemName: "lock.fill").font(.system(size: 18)).foregroundStyle(Color.white.opacity(0.75)) }
             }
             .lineLimit(1)
             .padding(.horizontal, 4)
-            .opacity(focused ? 1 : 0.8)
+            .opacity(chosen ? 1 : 0.8)
             .hudShadow()
         }
-        .frame(width: HudCard.size.width, height: HudCard.size.height, alignment: .topLeading)
+        .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
     }
 }
 

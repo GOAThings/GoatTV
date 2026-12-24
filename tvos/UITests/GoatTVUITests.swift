@@ -165,30 +165,39 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
     }
 
-    /// O HUD (OK): abre com um botão escolhido, ↓ abre a fila dos canais no seguinte, OK muda de canal e a fila fica, ↑ volta aos
-    /// botões, e o "Mais" regressa ao botão dele. Em inglês, em alemão e em árabe a barra cabe (ver as capturas).
+    /// O HUD (OK): abre com um botão escolhido, ↓ mostra os últimos canais vistos (primeiro o de antes: OK, OK vai e volta), ↑ volta
+    /// aos botões, o "Mais" regressa ao botão dele e "Canais" abre a lista. Em alemão e em árabe a barra cabe (ver as capturas).
     func testHud() {
         app.launch()
         pause(22)
         press(.select, wait: 2); shot("hud")
         XCTAssertTrue(app.buttons["hud:pause"].hasFocus || app.buttons["hud:channels"].hasFocus, "o HUD abriu sem o foco nos botões")
-        press(.down, wait: 2); shot("hud-cards")
-        XCTAssertTrue(app.buttons["hudcard:orbit"].hasFocus, "a fila não abriu no canal seguinte")
-        press(.right, wait: 0.6); press(.right, wait: 1); shot("hud-cards-right")
-        press(.left, wait: 0.6); press(.left, wait: 1)
-        press(.select, wait: 7); shot("hud-cards-changed")
-        XCTAssertTrue(app.buttons["hudcard:orbit"].hasFocus, "a fila não ficou aberta no canal novo")
+        press(.menu, wait: 1.5)
+        // Mais dois canais, cada um tempo que chegue para contar como visto.
+        press(.down, wait: 9); press(.down, wait: 9)
+        press(.select, wait: 1.5); press(.down, wait: 1.5); shot("hud-row")
+        let before = focusedCard()
+        XCTAssertNotNil(before, "↓ não abriu a fila com o foco num cartão")
+        press(.right, wait: 1); shot("hud-row-right"); press(.left, wait: 1)
+        press(.select, wait: 4); shot("hud-row-changed")
+        let left = focusedCard()
+        XCTAssertTrue(left != nil && left != before, "a fila não ficou aberta com o canal que se deixou")
+        press(.select, wait: 4); shot("hud-row-back")
+        XCTAssertEqual(focusedCard(), before, "OK, OK não foi e voltou")
         press(.up, wait: 1.5); shot("hud-buttons")
-        XCTAssertFalse(app.buttons["hudcard:orbit"].exists, "a fila ficou aberta")
+        XCTAssertNil(focusedCard(), "a fila ficou aberta")
         if focus("hud:more", .right, steps: 8) {
             press(.select, wait: 1.5); shot("hud-more")
             XCTAssertTrue(app.buttons["more:favorite"].hasFocus, "o Mais abriu sem foco")
             press(.menu, wait: 1.5)
             XCTAssertTrue(app.buttons["hud:more"].hasFocus, "Voltar do Mais não regressou ao botão")
-            for _ in 0..<2 { press(.left, wait: 0.5) }
-            shot("hud-audio")
         }
-        press(.menu, wait: 1.5); shot("hud-closed")
+        if focus("hud:channels", .left, steps: 8) {
+            press(.select, wait: 2.5); shot("hud-channels")
+            XCTAssertFalse(app.buttons["hud:channels"].exists, "o HUD ficou aberto por trás da lista")
+            press(.menu, wait: 1.5)
+        }
+        press(.select, wait: 1.5); press(.menu, wait: 1.5); shot("hud-closed")
         XCTAssertFalse(app.buttons["hud:more"].exists, "Voltar não fechou o HUD")
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
         for language in ["de", "ar"] {
@@ -197,8 +206,13 @@ final class GoatTVUITests: XCTestCase {
             app.launch()
             pause(22)
             press(.select, wait: 2); shot("hud-" + language)
-            press(.down, wait: 2); shot("hud-cards-" + language)
+            press(.down, wait: 2); shot("hud-row-" + language)
         }
+    }
+
+    /// O cartão da fila do HUD com o foco ("hudcard:" e a chave do canal).
+    private func focusedCard() -> String? {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'hudcard:'")).allElementsBoundByIndex.first { $0.hasFocus }?.identifier
     }
 
     /// Voltar até o guia estar aberto (ou fechado): a informação do canal à vista gasta um Voltar.
