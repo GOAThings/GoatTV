@@ -173,7 +173,7 @@ struct PlayerPopsLayer: View {
             page.items = PopPages.sleep(model).items
             return page
         }
-        var items = rows.map { row in
+        var items = rows.map { row -> PopItem in
             let into: String? = switch row {
             case .pictureFit, .sleep: row.rawValue
             case .secondChannel, .addChannel: ChannelPages.root

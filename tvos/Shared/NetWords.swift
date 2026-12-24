@@ -49,3 +49,7 @@ extension Strings {
         l.cable ? r("net_cable") : (l.wifi ? r("net_wifi_plain") : r("net_unknown"))
     }
 }
+
+extension NetLink {
+    var icon: String { cable ? "cable.connector" : "wifi" }
+}

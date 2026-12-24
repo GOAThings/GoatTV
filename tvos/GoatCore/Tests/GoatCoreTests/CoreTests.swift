@@ -14,6 +14,10 @@ enum CoreTests {
     static let all: [(String, () throws -> Void)] = [
         ("hashes", hashes),
         ("configWaitSteps", configWaitSteps),
+        ("popupMenu", popupMenu),
+        ("popupPull", popupPull),
+        ("popupCorner", popupCorner),
+        ("popupLift", popupLift),
         ("goatCoreH264Aac", goatCoreH264Aac),
         ("goatCoreHevcAc3", goatCoreHevcAc3),
         ("goatCoreEac3", goatCoreEac3),

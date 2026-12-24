@@ -9,6 +9,9 @@ on:
       only:
         description: "compile: only the test build, for the errors; release: only the final build (no pictures)"
         default: ""
+      parts:
+        description: "Only these pictures, and no final build (opening searching watching menus pages island counting looks lists)"
+        default: ""
       runner:
         description: "Mac (Intel: when no other is free; it only compiles)"
         type: choice
@@ -67,6 +70,8 @@ jobs:
           grep "warning:" build/debug.log | grep -v SourcePackages | sed "s|$PWD/||" | sort -u | head -60 || true
       - name: Imagens
         if: ${{ !inputs.only }}
+        env:
+          MAC_PARTS: ${{ inputs.parts }}
         run: scripts/mac-pictures.sh build/dd/Build/Products/Debug/GoatTV.app
       # Já, para se verem enquanto a versão final compila.
       - uses: actions/upload-artifact@v4
@@ -77,7 +82,7 @@ jobs:
           retention-days: 14
       - name: Compilar para todos os Macs
         # Também com uma imagem que não saiu como devia: diz na mesma se compila para todos.
-        if: ${{ !cancelled() && (!inputs.only && steps.debug.outcome == 'success' || inputs.only == 'release') }}
+        if: ${{ !cancelled() && !inputs.parts && (!inputs.only && steps.debug.outcome == 'success' || inputs.only == 'release') }}
         id: release
         run: |
           set -o pipefail
