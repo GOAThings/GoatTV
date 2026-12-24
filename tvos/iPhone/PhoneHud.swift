@@ -168,7 +168,7 @@ struct PhoneHud: View {
     // MARK: O que cresce dos botões
 
     private func openMore() {
-        rows.open(.icon, from: moreSpot.box(), round: moreSpot.round, page: more) { Image(systemName: "ellipsis").modifier(HudIcon(color: $0)) }
+        rows.open(.icon, from: moreSpot.box(), round: moreSpot.round, page: { more($0) }) { Image(systemName: "ellipsis").modifier(HudIcon(color: $0)) }
     }
 
     private func openAudio() {

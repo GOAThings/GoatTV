@@ -81,16 +81,16 @@ struct RowMenuLayer: View {
             .onChange(of: rows.asked) { _, asked in
                 guard let asked else { return }
                 rows.asked = nil
-                let corner = geo.frame(in: .global).origin, area = area(geo), dot = sizes.pill, middle = model.island.middle.map { $0 - corner.x } ?? geo.size.width / 2
-                let box = asked.box.map { $0.offsetBy(dx: -corner.x, dy: -corner.y) } ?? CGRect(x: middle - dot / 2, y: area.minY, width: dot, height: dot)
-                rows.menu.show(asked.kind, from: box, round: asked.box == nil ? dot / 2 : asked.round, in: area, sizes: sizes, rtl: direction == .rightToLeft, still: still)
+                let corner = geo.frame(in: .global).origin, room = area(geo), dot = sizes.pill, middle = model.island.middle.map { $0 - corner.x } ?? geo.size.width / 2
+                let box = asked.box.map { $0.offsetBy(dx: -corner.x, dy: -corner.y) } ?? CGRect(x: middle - dot / 2, y: room.minY, width: dot, height: dot)
+                rows.menu.show(asked.kind, from: box, round: asked.box == nil ? dot / 2 : asked.round, in: room, sizes: sizes, rtl: direction == .rightToLeft, still: still)
             }
             // As listas de favoritos, pedidas com uma tecla.
             .onChange(of: main ? model.favoritePicker?.key : nil) {
                 guard main, let channel = model.favoritePicker else { return }
-                let model = model
-                model.favoritePicker = nil
-                rows.open(icon: "star.fill", page: { _ in ChannelRows.lists(channel, model) })
+                let app = model
+                app.favoritePicker = nil
+                rows.open(icon: "star.fill", page: { _ in ChannelRows.lists(channel, app) })
             }
             .onChange(of: geo.size) { rows.menu.shut() }
         }
@@ -115,8 +115,6 @@ final class RowSpot {
 
     /// Quanto tempo se mantém o dedo (ou OK) até o menu se abrir.
     static let time = 0.45
-
-    nonisolated init() {}
 
     fileprivate func mark(_ round: CGFloat, _ box: @escaping () -> CGRect) { (self.round, self.box) = (round, box) }
 }
@@ -337,7 +335,7 @@ enum ChannelRows {
         let s = model.strings
         let one = PopItem(id: "record", title: s.r("record"), icon: "record.circle") { model.recordProgramme(channel, entry) }
         let series = PopItem(id: "series", title: s.r("record_series"), icon: "repeat") { model.recordSeries(channel, entry) }
-        let items = switch model.recordMark(channel, entry) {
+        let items: [PopItem] = switch model.recordMark(channel, entry) {
         case .unmarked: [one, series]
         case .one: [series, PopItem(id: "stop", title: s.r("cancel_recording"), icon: "stop.circle") { model.cancelRecordMark(channel, entry) }]
         case .series: [PopItem(id: "stop", title: s.r("cancel_series"), icon: "stop.circle") { model.cancelRecordMark(channel, entry) }]
