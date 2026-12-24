@@ -4,13 +4,13 @@ import UIKit
 /// A ilha dos avisos do iPhone e do iPad: numa janela por cima de todas, para se ver também com uma folha aberta. Só fica com os toques que
 /// são do cartão dela; os outros passam para a app.
 @MainActor
-final class IslandWindow: UIWindow {
-    private static var shown: IslandWindow?
+final class IslandOverlay: UIWindow {
+    private static var shown: IslandOverlay?
     private let model: AppModel
 
     static func show(_ model: AppModel, in scene: UIWindowScene) {
         guard shown?.windowScene !== scene else { return }
-        shown = IslandWindow(model, scene)
+        shown = IslandOverlay(model, scene)
     }
 
     private init(_ model: AppModel, _ scene: UIWindowScene) {
@@ -40,7 +40,7 @@ private struct IslandRoot: View {
 
 /// A barra das horas e a do fundo são como a janela da app as quer.
 private final class IslandController: UIHostingController<AnyView> {
-    private var app: UIViewController? { view.window?.windowScene?.windows.first { !($0 is IslandWindow) }?.rootViewController }
+    private var app: UIViewController? { view.window?.windowScene?.windows.first { !($0 is IslandOverlay) }?.rootViewController }
 
     override var childForStatusBarHidden: UIViewController? { app }
     override var childForStatusBarStyle: UIViewController? { app }
@@ -56,7 +56,7 @@ private struct IslandHook: UIViewRepresentable {
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            if let model, let scene = window?.windowScene { IslandWindow.show(model, in: scene) }
+            if let model, let scene = window?.windowScene { IslandOverlay.show(model, in: scene) }
         }
     }
 

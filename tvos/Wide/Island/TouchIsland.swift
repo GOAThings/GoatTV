@@ -6,7 +6,7 @@ import SwiftUI
  * o sítio dela em cada aparelho, e o que se lá diz enquanto alguma coisa dura. Os avisos curtos vêm do modelo (AppModel.notify).
  */
 
-/// A ilha por cima de tudo: no Mac na janela da app; no iPhone e no iPad numa janela à parte, por cima das folhas (ver IslandWindow).
+/// A ilha por cima de tudo: no Mac na janela da app; no iPhone e no iPad numa janela à parte, por cima das folhas (ver IslandOverlay).
 struct TouchIsland: View {
     var body: some View {
         GeometryReader { geo in

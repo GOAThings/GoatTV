@@ -85,7 +85,7 @@ jobs:
   pictures:
     if: ${{ inputs.parts != '' }}
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 120
     defaults:
       run:
         working-directory: tvos

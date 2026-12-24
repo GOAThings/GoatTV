@@ -67,8 +67,10 @@ try() { # <pasta das imagens> <testes>...
     for test in "$@"; do only+=(-only-testing:"GoatTVPhoneUITests/$test"); done
     mkdir -p "$OUT/$out"
     TEST_RUNNER_SHOTS="$OUT/$out" xcodebuild -project GoatTVPhone.xcodeproj -scheme GoatTV -configuration Debug -destination "platform=iOS Simulator,id=$SIM" \
-        -derivedDataPath build/sim -clonedSourcePackagesDirPath build/packages "${only[@]}" test-without-building 2>&1 |
-        tee "build/$out-tests.log" | grep -E "error: -|^== |Test Case .*(passed|failed)|TEST (EXECUTE )?(SUCCEEDED|FAILED)"
+        -derivedDataPath build/sim -clonedSourcePackagesDirPath build/packages -parallel-testing-enabled NO \
+        -test-timeouts-enabled YES -default-test-execution-time-allowance 720 -maximum-test-execution-time-allowance 720 \
+        "${only[@]}" test-without-building 2>&1 |
+        tee "build/$out-tests.log" | grep --line-buffered -E "error: -|^== |Test Case .*(passed|failed)|TEST (EXECUTE )?(SUCCEEDED|FAILED)"
     grep -qE "TEST (EXECUTE )?SUCCEEDED" "build/$out-tests.log" || bad "$out"
 }
 

@@ -41,7 +41,7 @@ targets:
           - PhoneUpdate.swift
           - PhonePicture.swift
           - AirPlayButton.swift
-          - IslandWindow.swift
+          - IslandOverlay.swift
       - path: Shared
       - path: GoatTV/Resources
       - path: GoatTV/Assets.xcassets
