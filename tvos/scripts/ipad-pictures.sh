@@ -58,6 +58,8 @@ hold() { find_ hold "$@"; }
 sees() { "$TOOL" sees Simulator "$1" >/dev/null 2>&1 || bad "$2: \"$1\" is not on screen"; }
 touch_() { open -a Simulator; "$TOOL" touch Simulator "$1" "$2"; sleep "${3:-1}"; }
 swipe() { open -a Simulator; "$TOOL" swipe Simulator "$1" "$2" "$3" "$4"; sleep 1.5; }
+# Os botões do leitor escondem-se sozinhos ao fim de 4 segundos: espera-se por isso, e um toque na imagem mostra-os outra vez.
+hud() { sleep 5; touch_ "$1" "$2"; }
 
 # O vídeo anda? Duas imagens com uns segundos no meio.
 moving() { # <nome> [parte da imagem]
@@ -86,19 +88,19 @@ ipad_wide() {
     shot 10-home
     tap Watch 12
     moving 11-channel
-    touch_ 0.35 0.3; shot 12-channel-hud
+    hud 0.35 0.3; shot 12-channel-hud
     tap Audio; shot 13-audio
     touch_ 0.2 0.9
-    touch_ 0.35 0.3; tap Subtitles; shot 14-subtitles
+    hud 0.35 0.3; tap Subtitles; shot 14-subtitles
     touch_ 0.2 0.9
-    touch_ 0.35 0.3; tap "Full screen" 3
+    hud 0.35 0.3; tap "Full screen" 3
     shot 15-full
-    touch_ 0.5 0.4 4; touch_ 0.5 0.4; shot 16-full-hud
+    hud 0.5 0.4; shot 16-full-hud
     tap Channels; shot 17-strip
     tap "Reel 24" 9; shot 18-strip-changed
-    touch_ 0.5 0.3; tap More; shot 19-more
+    hud 0.5 0.3; tap More; shot 19-more
     touch_ 0.1 0.5
-    touch_ 0.5 0.3; tap "Exit full screen" 3
+    sleep 16; touch_ 0.5 0.3; tap "Exit full screen" 3
     running "the player"
 
     note "the pages"
@@ -108,7 +110,7 @@ ipad_wide() {
     touch_ 0.95 0.95
     tap List 2; shot 23-channels-list
     tap Pictures 1
-    tap "TV guide" 4; shot 24-guide
+    tap "TV guide" 4; tap All 2; shot 24-guide
     touch_ 0.62 0.45 1; shot 25-guide-balloon
     swipe 0.9 0.6 0.5 0.6; shot 26-guide-later
     swipe 0.3 0.8 0.3 0.5; shot 27-guide-names
@@ -130,7 +132,7 @@ ipad_wide() {
     tap Entertainment; tap "Atlas Plus" 10
     shot 36-two-channels
     tap "Add channel" 3; tap Entertainment; tap "Fable Kids" 10
-    touch_ 0.35 0.3; shot 37-three-channels
+    hud 0.35 0.3; shot 37-three-channels
     tap "TV guide" 3; shot 38-three-in-the-corner
     running "several channels"
 }
@@ -141,7 +143,7 @@ ipad_looks() {
         start -AppColors $look; sleep 14
         shot 40-$look-home
         [ $look = light ] || continue
-        tap Watch 10; touch_ 0.35 0.3; shot 41-light-channel
+        tap Watch 8; hud 0.35 0.3; shot 41-light-channel
         tap Audio; shot 41-light-audio; touch_ 0.2 0.9
         tap "Home screen" 3; tap Channels 3; shot 41-light-channels
         tap "TV guide" 3; touch_ 0.62 0.45 1; shot 41-light-guide
@@ -156,7 +158,7 @@ ipad_looks() {
 ipad_words() {
     note "German and Arabic"
     start -AppColors black -AppleLanguages "(de)" -AppleLocale de_DE; sleep 14; shot 50-german-home
-    tap Ansehen 10; touch_ 0.35 0.3; shot 51-german-channel
+    tap Ansehen 8; hud 0.35 0.3; shot 51-german-channel
     start -AppColors light -AppleLanguages "(ar)" -AppleLocale ar_AE; sleep 14; shot 52-arabic-home
     start -AppColors light -AppleLanguages "(ar)" -AppleLocale ar_AE -PhoneTab guide; sleep 14; shot 53-arabic-guide
 }
@@ -166,8 +168,8 @@ ipad_tall() {
     start -AppColors black; sleep 14; shot 60-tall-home
     tap Groups 2; shot 61-tall-menu
     touch_ 0.9 0.5
-    tap Watch 10; touch_ 0.5 0.2; shot 62-tall-channel
-    tap "Full screen" 3; touch_ 0.5 0.5; shot 63-tall-full
+    tap Watch 8; hud 0.5 0.2; shot 62-tall-channel
+    tap "Full screen" 2; hud 0.5 0.5; shot 63-tall-full
     tap "Exit full screen" 3
     tap Channels 3; shot 64-tall-channels
     tap List 2; shot 65-tall-channels-list; tap Pictures 1
