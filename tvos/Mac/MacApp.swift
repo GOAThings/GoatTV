@@ -43,6 +43,8 @@ struct GoatMacApp: App {
 
 /// Os ecrãs, com o aspeto do iPad e a faixa de cima da janela a contar como margem.
 private struct MacRoot: View {
+    @Environment(AppModel.self) private var model
+
     var body: some View {
         GeometryReader { geo in
             PhoneRoot()
@@ -51,6 +53,8 @@ private struct MacRoot: View {
         }
         .background(WindowSetup())
         .macLook()
+        // Em árabe tudo ao contrário, como no Windows (a língua é a da app, e não só a do sistema).
+        .environment(\.layoutDirection, model.strings.lang == "ar" ? .rightToLeft : .leftToRight)
         .preferredColorScheme(Looks.shared.now.light ? .light : .dark)
         // (Por trás de tudo, enquanto a janela muda de tamanho.)
         .onChange(of: Looks.shared.now.background, initial: true) { _, tone in MacWindow.shared.paint(tone) }

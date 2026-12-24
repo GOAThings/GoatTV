@@ -88,6 +88,7 @@ final class GuideState {
 struct MacGuide: View {
     @Environment(AppModel.self) private var model
     @Environment(\.played) private var played
+    @Environment(\.layoutDirection) private var direction
     let state: GuideState
     let width: CGFloat
     /// O espaço em baixo para o mini-leitor não tapar os últimos canais.
@@ -132,16 +133,20 @@ struct MacGuide: View {
             let now = nowMs()
             VStack(alignment: .leading, spacing: 0) {
                 top(id, now)
-                GuideDay(state: state, scale: scale, now: now) { go($0, animated: $1) }.padding(.top, 12)
+                GuideDay(state: state, scale: scale, now: now) { go($0, animated: false) }.padding(.top, 12)
                 if channels.isEmpty {
                     Text(model.strings.r("no_channels_in_group")).font(.goat(size: 16)).foregroundStyle(Theme.textDim)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    GuideHours(state: state, scale: scale, now: now).padding(.leading, column + 6)
-                    HStack(spacing: 6) {
-                        GuideNames(state: state, channels: channels, width: column, epgFor: $epgFor) { watch($0, id) }
-                        grid(channels, id, now)
+                    // (O tempo anda para a direita em todas as línguas.)
+                    VStack(spacing: 0) {
+                        GuideHours(state: state, scale: scale, now: now).padding(.leading, column + 6)
+                        HStack(spacing: 6) {
+                            GuideNames(state: state, channels: channels, width: column, epgFor: $epgFor) { watch($0, id) }
+                            grid(channels, id, now)
+                        }
                     }
+                    .environment(\.layoutDirection, .leftToRight)
                 }
             }
             .padding(.horizontal, 24)
@@ -231,7 +236,7 @@ struct MacGuide: View {
         } onMove: { state.moved($0) }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { state.sized($0) }
         .overlay(alignment: .topLeading) {
-            GuideBalloon(state: state, now: now, onWatch: { watch($0, group) }, onAgain: { again($0, $1) })
+            GuideBalloon(state: state, now: now, direction: direction, onWatch: { watch($0, group) }, onAgain: { again($0, $1) })
         }
     }
 
@@ -260,7 +265,7 @@ struct MacGuide: View {
 
 // MARK: Os dias
 
-/// Agora, hoje à noite, amanhã e o dia a seguir; os outros dias do guia, num menu.
+/// Agora, logo à noite, amanhã e o dia a seguir; os outros dias do guia (também os que já passaram), num menu.
 private struct GuideTabs: View {
     @Environment(AppModel.self) private var model
     let state: GuideState
@@ -275,10 +280,10 @@ private struct GuideTabs: View {
         let time: Int64
     }
 
-    /// A hora [hour] do dia que vem [days] depois de hoje.
-    private func at(_ hour: Int, _ days: Int) -> Int64 {
-        let cal = Calendar.current, day = cal.date(byAdding: .day, value: days, to: cal.startOfDay(for: Date())) ?? Date()
-        return Int64((cal.date(byAdding: .hour, value: hour, to: day) ?? day).timeIntervalSince1970 * 1000)
+    /// Quando começa a noite na televisão, no dia que vem [days] depois de hoje.
+    private func evening(_ days: Int) -> Int64 {
+        let cal = Calendar.current, day = cal.date(byAdding: .day, value: days, to: Date()) ?? Date()
+        return Int64((cal.date(bySettingHour: 20, minute: 30, second: 0, of: day) ?? day).timeIntervalSince1970 * 1000)
     }
 
     private func name(_ time: Int64) -> String {
@@ -292,21 +297,32 @@ private struct GuideTabs: View {
     private var tabs: [Tab] {
         let s = model.strings
         var list = [Tab(name: s.r("guide_now"), time: now)]
-        if at(20, 0) > now + GuideScale.slot { list.append(Tab(name: s.r("tonight"), time: at(20, 0))) }
-        for day in [1, 2] where at(8, day) < end { list.append(Tab(name: name(at(8, day)), time: at(8, day))) }
+        if evening(0) > now + 2 * GuideScale.slot { list.append(Tab(name: s.r("tonight"), time: evening(0))) }
+        for day in [1, 2] where evening(day) < end { list.append(Tab(name: name(evening(day)), time: evening(day))) }
         return list
+    }
+
+    /// O que está à vista: agora; senão, a noite de hoje ou o dia da primeira hora que se vê.
+    private func chosen(_ tabs: [Tab]) -> Tab? {
+        let x = scale.x(now)
+        if state.size.width == 0 || x >= state.offset.x - 1 && x <= state.offset.x + state.size.width { return tabs.first }
+        let left = scale.time(state.offset.x) + GuideScale.slot
+        guard left > now else { return nil }
+        func day(_ time: Int64) -> Date { Calendar.current.startOfDay(for: Date(timeIntervalSince1970: Double(time) / 1000)) }
+        return tabs.dropFirst().last { day($0.time) == day(left) && (day(left) != day(now) || left >= $0.time - 2 * GuideScale.slot) }
     }
 
     var body: some View {
         let tabs = self.tabs, on = chosen(tabs)
-        let days = (-7...7).map { at(8, $0) }.filter { $0 >= scale.start - 8 * 3_600_000 && $0 < end }
+        let days = (-7...7).map { $0 == 0 ? now : evening($0) }.filter { $0 >= scale.start && $0 < end }
         HStack(spacing: 2) {
             ForEach(narrow ? Array(tabs.prefix(2)) : tabs, id: \.self) { tab in
                 Button { onGo(tab.time) } label: { label(tab.name, on: tab == on) }.buttonStyle(.plain)
             }
-            // Os que faltam: os passados (com catch-up) e os que vêm mais à frente.
             Menu {
                 ForEach(days, id: \.self) { day in Button(name(day)) { onGo(day) } }
+                Divider()
+                Button { model.refreshEpg() } label: { Label(model.strings.r("refresh_epg"), systemImage: "arrow.clockwise") }
             } label: {
                 Image(systemName: "calendar.badge.clock").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.textDim)
                     .frame(width: 42, height: 34).contentShape(Rectangle())
@@ -317,16 +333,6 @@ private struct GuideTabs: View {
         }
     }
 
-    /// O que está à vista: a última hora destas que já passou à esquerda.
-    private func chosen(_ tabs: [Tab]) -> Tab? {
-        let left = scale.time(state.offset.x) + 2 * GuideScale.slot
-        guard left >= now - GuideScale.slot else { return nil }
-        guard let last = tabs.last(where: { $0.time <= left }) else { return tabs.first }
-        let cal = Calendar.current
-        let same = cal.isDate(Date(timeIntervalSince1970: Double(last.time) / 1000), inSameDayAs: Date(timeIntervalSince1970: Double(left) / 1000))
-        return same || left - last.time < 12 * 3_600_000 ? last : nil
-    }
-
     private func label(_ title: String, on: Bool) -> some View {
         Text(title).font(.goat(size: 15, weight: .semibold)).foregroundStyle(on ? Theme.onSolid : Theme.textDim).lineLimit(1).fixedSize()
             .padding(.horizontal, 15).frame(height: 34)
@@ -335,23 +341,28 @@ private struct GuideTabs: View {
     }
 }
 
-/// Um dia inteiro numa linha: a parte clara é o que se vê na grelha. Arrasta-se; um clique noutro sítio leva-a para lá.
+/// 24 horas numa linha: a parte clara são as que se veem na grelha. Arrasta-se; um clique noutro sítio leva-a para lá.
 private struct GuideDay: View {
     let state: GuideState
     let scale: GuideScale
     let now: Int64
-    let onGo: (Int64, Bool) -> Void
-    /// Onde se pegou na parte clara (a distância à ponta dela).
-    @State private var grabbed: CGFloat?
+    let onGo: (Int64) -> Void
+    /// A arrastar: onde se pegou na parte clara, e o princípio da linha (que não muda de dia por baixo do rato).
+    @State private var held: Held?
 
-    private static let day: Int64 = 86_400_000
+    private struct Held {
+        let grab: CGFloat
+        let base: Int64
+    }
+
+    private static let day: Int64 = 86_400_000, height: CGFloat = 38
 
     /// O princípio da linha: agora; com a grelha noutro dia, o princípio desse dia.
-    private func base(_ left: Int64) -> Int64 {
+    private func base(_ left: Int64, _ right: Int64) -> Int64 {
+        if let held { return held.base }
         let from = now - now % GuideScale.slot
-        if left >= from - GuideScale.slot, left < from + Self.day - 2 * GuideScale.slot { return from }
-        let day = Calendar.current.startOfDay(for: Date(timeIntervalSince1970: Double(left + 2 * GuideScale.slot) / 1000))
-        return Int64(day.timeIntervalSince1970 * 1000)
+        if left >= from - GuideScale.slot, right <= from + Self.day + GuideScale.slot { return from }
+        return Int64(Calendar.current.startOfDay(for: Date(timeIntervalSince1970: Double((left + right) / 2) / 1000)).timeIntervalSince1970 * 1000)
     }
 
     /// De três em três horas.
@@ -363,42 +374,48 @@ private struct GuideDay: View {
 
     private func clock(_ time: Int64) -> String { hhmm(Date(timeIntervalSince1970: Double(time) / 1000)) }
 
+    /// De cinco em cinco minutos: a arrastar, os minutos não correm.
+    private func rounded(_ time: Int64) -> Int64 { (time + 150_000) / 300_000 * 300_000 }
+
     var body: some View {
-        let left = scale.time(state.offset.x), seen = Int64(state.size.width / GuideScale.minute * 60_000), base = self.base(left)
+        let left = scale.time(state.offset.x), right = scale.time(state.offset.x + state.size.width), base = self.base(left, right)
         GeometryReader { geo in
-            let width = geo.size.width, perMs = max(0.000_001, width / CGFloat(Self.day))
-            let knob = min(width, max(116, CGFloat(seen) * perMs)), x = min(width - knob, max(0, CGFloat(left - base) * perMs))
-            let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+            let width = geo.size.width, perMs = max(0.000_000_1, width / CGFloat(Self.day))
+            let from = min(width, max(0, CGFloat(left - base) * perMs)), to = min(width, max(0, CGFloat(right - base) * perMs))
+            let shape = RoundedRectangle(cornerRadius: 11, style: .continuous), light = Looks.shared.now.light
             ZStack(alignment: .leading) {
-                shape.fill(Theme.ink.opacity(0.06))
+                shape.fill(Theme.ink.opacity(0.055))
                 ForEach(hours(base), id: \.self) { time in
                     let at = CGFloat(time - base) * perMs
-                    if at + 26 < x || at - 26 > x + knob, at > 24, at < width - 26 {
-                        Text(clock(time)).font(.goat(size: 13.5, weight: .medium)).foregroundStyle(Theme.textDim).fixedSize().frame(width: 0).offset(x: at)
+                    if at + 28 < from || at - 28 > to, at > 26, at < width - 28 {
+                        Text(clock(time)).font(.goat(size: 13.5, weight: .medium)).foregroundStyle(Theme.textFaint).fixedSize().frame(width: 0).offset(x: at)
                     }
                 }
-                Text("\(clock(left)) – \(clock(left + seen))").font(.goat(size: 13.5, weight: .bold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
-                    .frame(width: knob, height: 34)
-                    .background(Theme.ink.opacity(grabbed == nil ? 0.17 : 0.24), in: shape)
-                    .overlay { shape.strokeBorder(Theme.ink.opacity(0.4), lineWidth: 1.5) }
-                    .offset(x: x)
+                Text("\(clock(rounded(left))) – \(clock(rounded(right)))").font(.goat(size: 13.5, weight: .bold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
+                    .padding(.horizontal, 6)
+                    .frame(width: max(0, to - from), height: Self.height)
+                    .background(light ? Theme.sheet : Theme.ink.opacity(held == nil ? 0.17 : 0.24), in: shape)
+                    .overlay { shape.strokeBorder(Theme.ink.opacity(light ? 0.3 : 0.42), lineWidth: 1.5) }
+                    .offset(x: from)
+                // Agora.
+                if now >= base, now < base + Self.day {
+                    Capsule().fill(PadTheme.tag).frame(width: 2.5, height: 7).offset(x: min(width - 6, max(3.5, CGFloat(now - base) * perMs)), y: Self.height / 2 - 6)
+                }
             }
             .monospacedDigit()
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { drag in
-                    // (Um clique fora da parte clara só conta ao largar.)
-                    let from = drag.startLocation.x
-                    if grabbed == nil, from >= x, from <= x + knob { grabbed = from - x }
-                    guard let grabbed, abs(drag.translation.width) > 1 else { return }
-                    onGo(base + Int64(min(width - knob, max(0, drag.location.x - grabbed)) / perMs), false)
+                    // Pega-se na parte clara por onde se carregou; fora dela, ela vem pôr-se ao meio do rato.
+                    let start = drag.startLocation.x, inside = start >= from && start <= to
+                    let hold = held ?? Held(grab: inside ? start - from : (to - from) / 2, base: base)
+                    held = hold
+                    if inside, abs(drag.translation.width) < 1 { return }
+                    onGo(hold.base + Int64((drag.location.x - hold.grab) / perMs))
                 }
-                .onEnded { drag in
-                    if grabbed == nil { onGo(base + Int64(min(width - knob, max(0, drag.location.x - knob / 2)) / perMs), true) }
-                    grabbed = nil
-                })
+                .onEnded { _ in held = nil })
         }
-        .frame(height: 34)
+        .frame(height: Self.height)
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityHidden(true)
     }
@@ -579,6 +596,8 @@ private struct GuideBalloon: View {
     @Environment(AppModel.self) private var model
     let state: GuideState
     let now: Int64
+    /// A da app: o que está escrito no balão (o sítio dele conta-se da esquerda, como a grelha).
+    let direction: LayoutDirection
     let onWatch: (Channel) -> Void
     let onAgain: (Channel, EpgEntry) -> Void
     @State private var height: CGFloat = 230
@@ -592,6 +611,7 @@ private struct GuideBalloon: View {
             let below = place.maxY + 10 + height <= state.size.height, y = below ? place.maxY + 10 : max(-60, place.minY - height - 10)
             let x = min(max(0, state.size.width - Self.width), max(place.minX, 0) + 24)
             card(open)
+                .environment(\.layoutDirection, direction)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
                 .onHover { if $0 { state.stay() } else { state.left() } }
                 .offset(x: x, y: y)

@@ -2,35 +2,56 @@ import GoatCore
 import SwiftUI
 
 /// O ecrã inicial: em cima, até às pontas, o último canal (a dar mesmo ali, se estiver a dar), a desaparecer para baixo e para a
-/// esquerda; por baixo os canais vistos há pouco e os da pessoa.
+/// esquerda; por baixo os canais vistos há pouco e os da pessoa. Só canais: o programa é sempre a segunda linha.
 struct MacHome: View {
     @Environment(AppModel.self) private var model
     @Environment(\.played) private var played
-    /// O vídeo a dar aparece aqui. (Com vários canais fica no mini-leitor, e numa janela pequena, lá.)
+    /// Há um canal a dar; [live]: a imagem dele aparece aqui. (Com vários fica no mini-leitor, e na janela pequena, lá.)
+    let playing: Bool
     let live: Bool
-    /// A janela inteira, e o que fica à direita do menu.
-    let width: CGFloat
+    /// O que fica à direita do menu, e a altura da janela.
+    let size: CGSize
     @Binding var epgFor: Channel?
     let onOpen: (PadPage) -> Void
     /// Fecha o canal que está a dar.
     let onStop: () -> Void
 
+    /// Quantos dos favoritos (ou dos primeiros da lista) aparecem.
+    private static let own = 40
+
+    /// Sem os canais e os grupos com PIN: o início está sempre à vista.
+    static func open(_ channel: Channel, _ model: AppModel) -> Bool { !model.hasPadlock(channel) && !model.isGroupLocked(channel.categoryId) }
+    private func open(_ channel: Channel) -> Bool { Self.open(channel, model) }
+
+    private func play(_ channel: Channel) {
+        model.play(channel, from: channel.key == model.current?.key ? model.groupId : model.groupFor(channel))
+        played()
+    }
+
     var body: some View {
-        let s = model.strings, room = width - 48, cards = CardColumns(room)
+        let s = model.strings, cards = CardColumns(size.width - 48)
+        let seen = model.channels(in: SpecialCategory.recent).filter(open)
+        // O canal aberto por omissão pode nunca se ter visto (é o primeiro da lista): os vistos há pouco contam antes dele.
+        let current = model.current.flatMap { open($0) ? $0 : nil }
+        let last = playing || seen.contains(where: { $0.key == current?.key }) ? current ?? seen.first : seen.first ?? current
         // Para os minutos e as barras andarem.
         TimelineView(.periodic(from: .now, by: 30)) { _ in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    HomeHero(live: live, width: width, onWatch: { onOpen(.watch) }, onGuide: { onOpen(.guide) }, onStop: onStop)
+                    if let last {
+                        let on = playing && last.key == model.current?.key
+                        HomeHero(channel: last, live: live && on, size: CGSize(width: size.width, height: min(660, max(360, size.height * 0.537))),
+                                 onWatch: { if on { onOpen(.watch) } else { play(last) } }, onGuide: { onOpen(.guide) }, onStop: on ? onStop : nil)
+                    } else {
+                        Color.clear.frame(height: Desktop.bar)
+                    }
                     VStack(alignment: .leading, spacing: 26) {
-                        let recent = model.channels(in: SpecialCategory.recent).filter { $0.key != model.current?.key }
-                        if !recent.isEmpty {
-                            row(s.r("watched_lately"), s.r("tv_guide"), { onOpen(.guide) }, Array(recent.prefix(cards.count)), SpecialCategory.recent, cards)
-                        }
-                        let favorites = model.channels(in: SpecialCategory.favorites), own = !favorites.isEmpty
-                        let group = own ? SpecialCategory.favorites : SpecialCategory.all
-                        row(s.r("your_channels"), s.r("all_channels"), { onOpen(.group(SpecialCategory.all)) },
-                            Array((own ? favorites : model.channels(in: SpecialCategory.all)).prefix(cards.count * 3)), group, cards)
+                        let lately = seen.filter { $0.key != last?.key }
+                        if !lately.isEmpty { row(s.r("watched_lately"), s.r("tv_guide"), { onOpen(.guide) }, Array(lately.prefix(cards.count)), cards) }
+                        let favorites = model.channels(in: SpecialCategory.favorites).filter(open)
+                        // (Sem favoritos, os primeiros da lista: só se percorrem os que cabem, podem ser dezenas de milhares.)
+                        let mine = favorites.isEmpty ? Array(model.channels(in: SpecialCategory.all).lazy.filter(open).prefix(Self.own)) : Array(favorites.prefix(Self.own))
+                        if !mine.isEmpty { row(s.r("your_channels"), s.r("all_channels"), { onOpen(.group(SpecialCategory.all)) }, mine, cards) }
                     }
                     .padding(.horizontal, 24).padding(.bottom, 28)
                 }
@@ -39,125 +60,124 @@ struct MacHome: View {
         }
     }
 
-    private func row(_ title: String, _ link: String, _ onLink: @escaping () -> Void, _ channels: [Channel], _ group: String, _ cards: CardColumns) -> some View {
+    private func row(_ title: String, _ link: String, _ onLink: @escaping () -> Void, _ channels: [Channel], _ cards: CardColumns) -> some View {
         VStack(alignment: .leading, spacing: 13) {
             RowTitle(title: title, link: link, action: onLink)
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(cards.width), spacing: CardColumns.gap, alignment: .topLeading), count: cards.count), alignment: .leading, spacing: 20) {
                 ForEach(channels) { channel in
-                    PictureCard(channel: channel, group: group, width: cards.width, epgFor: $epgFor) {
-                        model.play(channel, from: group)
-                        played()
-                    }
+                    PictureCard(channel: channel, group: model.groupFor(channel), width: cards.width, epgFor: $epgFor) { play(channel) }
                 }
             }
         }
     }
 }
 
-/// O último canal, em grande.
+/// O último canal, em grande. A imagem é a do canal a dar; enquanto não a tem, ou parado, a última que se viu dele; senão a que o guia
+/// traz do programa. Sem nenhuma, o espaço dela não fica vazio: os canais sobem.
 private struct HomeHero: View {
     @Environment(AppModel.self) private var model
+    let channel: Channel
     let live: Bool
-    let width: CGFloat
+    let size: CGSize
     let onWatch: () -> Void
     let onGuide: () -> Void
-    let onStop: () -> Void
+    let onStop: (() -> Void)?
+    @State private var still: Still?
 
-    private static let height: CGFloat = 440
+    private struct Still {
+        let image: CGImage
+        let ratio: Double
+    }
+
+    private var moving: Bool { live && model.player.hasPicture }
 
     var body: some View {
-        if let channel = model.current {
-            let s = model.strings, entry = model.nowNext(for: channel).now
-            ZStack(alignment: .bottomLeading) {
-                picture(channel, entry)
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 18) {
-                        if model.prefs.showLogos, let url = model.logo(for: channel) {
-                            ChannelLogo(url: url, name: channel.name, size: CGSize(width: 104, height: 50), plate: !Looks.shared.now.light)
-                        }
-                        Text(channel.name).font(.goat(size: 52, weight: .bold)).lineLimit(1).minimumScaleFactor(0.5)
-                    }
-                    if let entry {
-                        Text(entry.title).font(.goat(size: 19, weight: .semibold)).lineLimit(1).padding(.top, 12)
-                        HStack(spacing: 12) {
-                            Text(hhmm(entry.start))
-                            ProgressBarLine(value: entry.progress(now: nowMs()), tint: AnyShapeStyle(Theme.accent(model.prefs.accent)), height: 4).frame(width: 190)
-                            Text(hhmm(entry.end))
-                            Text(ProgrammeText.minutes(entry, s))
-                        }
-                        .font(.goat(size: 15)).monospacedDigit().foregroundStyle(Theme.textDim).lineLimit(1).padding(.top, 9)
-                    } else {
-                        Text(s.r("no_guide")).font(.goat(size: 16)).foregroundStyle(Theme.textDim).padding(.top, 10)
-                    }
-                    HStack(spacing: 10) {
-                        MacButton(symbol: "play.fill", title: s.r("watch"), main: true, action: onWatch)
-                        MacButton(symbol: "calendar", title: s.r("tv_guide"), action: onGuide)
-                        if live { IconButton(symbol: "stop.fill", title: s.r("close_this_channel"), size: 44, action: onStop) }
-                    }
-                    .padding(.top, 18)
-                }
-                .frame(maxWidth: min(width - 48, 700), alignment: .leading)
-                .padding(.horizontal, 24).padding(.bottom, 28)
-            }
-            .frame(width: width, height: Self.height, alignment: .bottomLeading)
-            .task(id: channel.key) { model.requestShortEpg(channel) }
-        } else {
-            Color.clear.frame(height: Desktop.bar)
+        let entry = model.nowNext(for: channel).now, pictured = moving || still != nil
+        ZStack(alignment: .bottomLeading) {
+            if pictured { picture } else { glow }
+            words(entry)
+        }
+        .frame(width: size.width, height: pictured ? size.height : min(size.height, 360), alignment: .bottomLeading)
+        .task(id: channel.key) { model.requestShortEpg(channel) }
+        .task(id: "\(channel.key)|\(entry?.info?.image ?? "")|\(live ? 0 : LastPictures.shared.version)") { await load(entry) }
+    }
+
+    private func load(_ entry: EpgEntry?) async {
+        if let last = await LastPictures.shared.image(model.content?.playlist.id, channel)?.cgImage {
+            if !Task.isCancelled { still = Still(image: last, ratio: Double(last.width) / Double(max(1, last.height))) }
+        } else if let url = entry?.info?.image.flatMap({ URL(string: $0) }), let image = await Pictures.shared.load(url, CGSize(width: 1280, height: 720)) {
+            // (Um cartaz não enche esta largura.)
+            let ratio = entry?.pictureRatio(width: image.width, height: image.height) ?? 16 / 9
+            if !Task.isCancelled { still = ratio >= 1.2 ? Still(image: image, ratio: ratio) : nil }
+        } else if !Task.isCancelled {
+            still = nil
         }
     }
 
-    /// A imagem, da ponta do menu à da janela: some-se para baixo e para a esquerda, sem borda nenhuma, sobre qualquer fundo.
-    private func picture(_ channel: Channel, _ entry: EpgEntry?) -> some View {
-        let height = max(Self.height, width * 9 / 16)
-        return HomePicture(channel: channel, entry: entry, live: live, size: CGSize(width: width, height: height))
-            // (A parte de cima da imagem é a que tem as caras.)
-            .frame(width: width, height: Self.height, alignment: .top)
-            .clipped()
-            .mask {
-                LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.5), .init(color: .black.opacity(0.35), location: 0.8),
-                                       .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
+    // MARK: A imagem
+
+    /// Da ponta do menu à da janela: some-se para baixo e para a esquerda, sem borda nenhuma, sobre qualquer fundo.
+    private var picture: some View {
+        ZStack(alignment: .top) {
+            if let still, !moving {
+                Image(decorative: still.image, scale: 1).resizable().interpolation(.high)
+                    .frame(width: max(size.width, size.height * still.ratio), height: max(size.height, size.width / still.ratio))
             }
-            .mask {
-                LinearGradient(stops: [.init(color: .black.opacity(0.06), location: 0), .init(color: .black.opacity(0.16), location: 0.2), .init(color: .black.opacity(0.7), location: 0.46),
-                                       .init(color: .black, location: 0.62)], startPoint: .leading, endPoint: .trailing)
-            }
+            if moving { VideoSurface(view: model.player.view).allowsHitTesting(false).frame(width: max(size.width, size.height * 16 / 9), height: max(size.height, size.width * 9 / 16)) }
+        }
+        .frame(width: size.width, height: size.height, alignment: .top)
+        .clipped()
+        .mask {
+            LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.48), .init(color: .black.opacity(0.36), location: 0.78),
+                                   .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
+        }
+        .mask {
+            LinearGradient(stops: [.init(color: .black.opacity(0.06), location: 0), .init(color: .black.opacity(0.18), location: 0.2), .init(color: .black.opacity(0.7), location: 0.44),
+                                   .init(color: .black, location: 0.6)], startPoint: .leading, endPoint: .trailing)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onWatch)
+        .accessibilityHidden(true)
+    }
+
+    private var glow: some View {
+        RadialGradient(colors: [Theme.accentStart(model.prefs.accent).opacity(0.16), .clear], center: UnitPoint(x: 0.8, y: 0), startRadius: 0, endRadius: size.width * 0.5)
             .contentShape(Rectangle())
             .onTapGesture(perform: onWatch)
             .accessibilityHidden(true)
     }
-}
 
-/// O que aparece no cimo do início: o canal a dar; enquanto não tem imagem, ou parado, a última que se viu dele; senão a que o guia
-/// traz do programa. Sem nenhuma, nada (o logótipo já está ao lado do nome).
-private struct HomePicture: View {
-    @Environment(AppModel.self) private var model
-    let channel: Channel
-    let entry: EpgEntry?
-    let live: Bool
-    let size: CGSize
-    @State private var still: CGImage?
-    @State private var ratio: Double = 16 / 9
+    // MARK: O que está escrito
 
-    var body: some View {
-        ZStack(alignment: .top) {
-            Color.clear
-            if let still {
-                Image(decorative: still, scale: 1).resizable().interpolation(.high)
-                    .frame(width: max(size.width, size.height * ratio), height: max(size.height, size.width / ratio))
+    private func words(_ entry: EpgEntry?) -> some View {
+        let s = model.strings
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 18) {
+                if model.prefs.showLogos, let url = model.logo(for: channel) {
+                    ChannelLogo(url: url, name: channel.name, size: CGSize(width: 104, height: 50))
+                }
+                Text(channel.name).font(.goat(size: 52, weight: .bold)).lineLimit(1).minimumScaleFactor(0.5)
             }
-            if live, model.player.hasPicture { VideoSurface(view: model.player.view).allowsHitTesting(false) }
-        }
-        .frame(width: size.width, height: size.height, alignment: .top)
-        .task(id: "\(channel.key)|\(entry?.info?.image ?? "")|\(live ? 0 : LastPictures.shared.version)") {
-            if let last = await LastPictures.shared.image(model.content?.playlist.id, channel)?.cgImage {
-                if !Task.isCancelled { (still, ratio) = (last, Double(last.width) / Double(max(1, last.height))) }
-            } else if let url = entry?.info?.image.flatMap({ URL(string: $0) }), let image = await Pictures.shared.load(url, size) {
-                // (Um cartaz não enche esta largura.)
-                let shape = entry?.pictureRatio(width: image.width, height: image.height) ?? 16 / 9
-                if !Task.isCancelled { (still, ratio) = (shape >= 1.2 ? image : nil, shape) }
-            } else if !Task.isCancelled {
-                still = nil
+            if let entry {
+                Text(entry.title).font(.goat(size: 19, weight: .semibold)).lineLimit(2).padding(.top, 12)
+                HStack(spacing: 12) {
+                    Text(hhmm(entry.start))
+                    ProgressBarLine(value: entry.progress(now: nowMs()), tint: AnyShapeStyle(Theme.accent(model.prefs.accent)), height: 4).frame(width: 190)
+                    Text(hhmm(entry.end))
+                    Text(ProgrammeText.minutes(entry, s))
+                }
+                .font(.goat(size: 15)).monospacedDigit().foregroundStyle(Theme.textDim).lineLimit(1).padding(.top, 9)
+            } else {
+                Text(s.r("no_guide")).font(.goat(size: 16)).foregroundStyle(Theme.textDim).padding(.top, 10)
             }
+            HStack(spacing: 10) {
+                MacButton(symbol: "play.fill", title: s.r("watch"), main: true, action: onWatch)
+                MacButton(symbol: "calendar", title: s.r("tv_guide"), action: onGuide)
+                if let onStop { IconButton(symbol: "stop.fill", title: s.r("close_this_channel"), size: 44, action: onStop) }
+            }
+            .padding(.top, 18)
         }
+        .frame(maxWidth: min(size.width - 48, 700), alignment: .leading)
+        .padding(.horizontal, 24).padding(.bottom, 28)
     }
 }

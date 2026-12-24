@@ -1,22 +1,67 @@
 import GoatCore
 import SwiftUI
 
-/// Os canais à volta do que está a dar, em cartões por baixo dos botões: um clique muda de canal, e a fila fica aberta. São os do
-/// grupo aberto, pela ordem da lista.
+/// Os canais à volta do que está a dar, em cartões por baixo dos botões (o botão "Canais", ou o L): um clique muda de canal, e a fila
+/// fica aberta; as setas e o Enter fazem o mesmo. O nome do grupo, por cima, muda de grupo.
 struct HudChannels: View {
     @Environment(AppModel.self) private var model
-    let full: Bool
     let hud: HudState
+    @State private var group: String?
+    /// O escolhido com as setas: começa no que está a dar.
+    @State private var at = 0
+
+    private static let width: CGFloat = 176
+
+    private var shown: String {
+        let id = MacGuide.shown(model, group)
+        return model.isGroupLocked(id) ? SpecialCategory.all : id
+    }
+
+    private func play(_ channel: Channel) {
+        model.play(channel, from: shown)
+        hud.touch()
+    }
+
+    private func toCurrent() { at = model.channels(in: shown).firstIndex { $0.key == model.current?.key } ?? 0 }
 
     var body: some View {
-        let width: CGFloat = full ? 168 : 128
-        SideRow(items: model.channels(in: model.groupId), start: model.current?.id, spacing: full ? 16 : 12, step: full ? 5 : 3) { channel in
-            HudChannelCard(channel: channel, width: width, on: channel.key == model.current?.key) {
-                model.play(channel, from: model.groupId)
+        let id = shown, channels = model.channels(in: id)
+        VStack(alignment: .leading, spacing: 9) {
+            Button { hud.picking = true } label: {
+                HStack(spacing: 6) {
+                    Text(model.groups.first { $0.id == id }?.name ?? "").font(.goat(size: 14.5, weight: .semibold))
+                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
+                }
+                .foregroundStyle(OnPicture.dim).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: Binding(get: { hud.picking }, set: { hud.picking = $0 }), arrowEdge: .top) {
+                GroupPicker(selected: id, locked: false) { g in
+                    hud.picking = false
+                    group = g.id
+                }
+            }
+            SideRow(items: channels, start: channels.indices.contains(at) ? channels[at].id : nil, spacing: 16, step: 5) { channel in
+                HudChannelCard(channel: channel, width: Self.width, on: channels.indices.contains(at) && channels[at].key == channel.key) { play(channel) }
+            }
+            .frame(height: Self.width * 9 / 16 + 34)
+        }
+        .onAppear {
+            toCurrent()
+            hud.strip = { key in
+                let channels = model.channels(in: shown)
+                switch key {
+                case .back: at = max(0, at - 1)
+                case .forward: at = min(channels.count - 1, at + 1)
+                case .choose: if channels.indices.contains(at) { play(channels[at]) }
+                default: return false
+                }
                 hud.touch()
+                return true
             }
         }
-        .frame(height: width * 9 / 16 + (full ? 36 : 31))
+        .onDisappear { (hud.strip, hud.picking) = (nil, false) }
+        .onChange(of: "\(model.current?.key ?? "")|\(id)") { toCurrent() }
     }
 }
 
@@ -29,18 +74,19 @@ private struct HudChannelCard: View {
     @State private var over = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous), entry = model.nowNext(for: channel).now
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
-                ChannelPicture(channel: channel, entry: model.nowNext(for: channel).now, size: CGSize(width: width, height: width * 9 / 16), chip: CGSize(width: 42, height: 28))
+                ChannelPicture(channel: channel, entry: entry, size: CGSize(width: width, height: width * 9 / 16), chip: CGSize(width: 44, height: 29))
+                    .overlay { if let entry { PictureProgress(entry: entry, inset: 9) } }
                     .clipShape(shape)
-                    .overlay { shape.strokeBorder(OnPicture.text.opacity(on ? 1 : (over ? 0.55 : 0)), lineWidth: on ? 3 : 2) }
+                    .overlay { shape.strokeBorder(OnPicture.text.opacity(on ? 1 : (over ? 0.6 : 0.14)), lineWidth: on ? 3 : (over ? 2 : 1)) }
                 HStack(spacing: 6) {
                     if model.prefs.showNumbers { Text(verbatim: "\(channel.num)").foregroundStyle(OnPicture.faint).monospacedDigit() }
-                    Text(channel.name).lineLimit(1)
+                    Text(channel.name)
                     Spacer(minLength: 0)
                 }
-                .font(.goat(size: 13, weight: .semibold))
+                .font(.goat(size: 13.5, weight: .semibold)).lineLimit(1).padding(.leading, 2)
             }
             .frame(width: width)
             .contentShape(Rectangle())

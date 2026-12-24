@@ -76,6 +76,7 @@ private struct PicturesOrList: View {
 
 private struct ChannelPictures: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.layoutDirection) private var direction
     let channels: [Channel]
     let group: String
     let width: CGFloat
@@ -94,16 +95,22 @@ private struct ChannelPictures: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .topLeading) {
-                if let open = rested.open {
-                    let size = BigCard.size, x = min(max(0, open.frame.midX - size.width / 2), max(0, width - size.width))
-                    BigCard(channel: open.channel, group: group, epgFor: $epgFor, onPlay: { onPlay(open.channel) }, onDone: { rested.close() })
-                        .id(open.channel.key)
-                        .onHover { rested.inside($0) }
-                        // Por cima do cartão, sem sair do princípio nem do fim da página.
-                        .offset(x: x, y: max(0, min(open.frame.minY - 34, height - 350)))
-                        .transition(.scale(scale: 0.94).combined(with: .opacity))
+            .overlay {
+                // (As contas são a partir da esquerda, em todas as línguas.)
+                ZStack(alignment: .topLeading) {
+                    Color.clear.allowsHitTesting(false)
+                    if let open = rested.open {
+                        let size = BigCard.size, x = min(max(0, open.frame.midX - size.width / 2), max(0, width - size.width))
+                        BigCard(channel: open.channel, group: group, epgFor: $epgFor, onPlay: { onPlay(open.channel) }, onDone: { rested.close() })
+                            .id(open.channel.key)
+                            .environment(\.layoutDirection, direction)
+                            .onHover { rested.inside($0) }
+                            // Por cima do cartão, sem sair do princípio nem do fim da página.
+                            .offset(x: x, y: max(0, min(open.frame.minY - 34, height - 350)))
+                            .transition(.scale(scale: 0.94).combined(with: .opacity))
+                    }
                 }
+                .environment(\.layoutDirection, .leftToRight)
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
             .animation(.smooth(duration: 0.18), value: rested.open?.channel.key)
@@ -311,7 +318,7 @@ private struct ChannelLine: View {
     @State private var over = false
 
     var body: some View {
-        let now = nowMs(), list = model.programmes(for: channel), playing = model.current?.key == channel.key
+        let now = nowMs(), list = model.programmes(for: channel), playing = model.current?.key == channel.key && model.player.state != .idle
         let i = list.firstIndex { $0.endMs > now } ?? list.count
         let entry = i < list.count && list[i].startMs <= now ? list[i] : model.nowNext(for: channel).now
         let after = Array(list.dropFirst(entry == nil ? i : i + 1).prefix(2))
@@ -321,9 +328,14 @@ private struct ChannelLine: View {
                     if model.prefs.showNumbers {
                         Text(verbatim: "\(channel.num)").font(.goat(size: 14)).monospacedDigit().foregroundStyle(Theme.textFaint).frame(width: 32, alignment: .trailing)
                     }
-                    if model.prefs.showLogos { ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 58, height: 38)) }
+                    if model.prefs.showLogos {
+                        ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 46, height: 28), plate: true)
+                            .frame(width: 62, height: 42)
+                            .background(Theme.plate, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    }
                     Text(channel.name).font(.goat(size: 15.5, weight: .semibold)).foregroundStyle(playing ? Theme.sky : Theme.text)
                     if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(Theme.textFaint) }
+                    if model.isFavorite(channel) { Image(systemName: "star.fill").font(.system(size: 11)).foregroundStyle(Theme.star) }
                 }
                 .frame(width: columns.lead, alignment: .leading)
                 Text(entry?.title ?? model.strings.r("no_guide_info")).font(.goat(size: 14.5)).foregroundStyle(entry == nil ? Theme.textFaint : Theme.text)
@@ -342,7 +354,7 @@ private struct ChannelLine: View {
             .lineLimit(1)
             .padding(.horizontal, ChannelTable.Columns.edge)
             .frame(height: 56)
-            .background(Theme.ink.opacity(over ? 0.07 : 0), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .background(Theme.ink.opacity(playing ? 0.1 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: over ? 0 : 1) }
             .contentShape(Rectangle())
         }

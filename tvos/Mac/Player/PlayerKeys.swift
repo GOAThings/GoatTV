@@ -4,7 +4,7 @@ import SwiftUI
 /// As teclas do leitor, as mesmas do Windows.
 enum PlayerKey {
     case pause, back, forward, louder, quieter, mute, previousChannel, nextChannel, lastChannel, record
-    case fullScreen, smallWindow, channels, guide, leave
+    case fullScreen, smallWindow, channels, guide, choose, leave
 }
 
 /// Ouve o teclado enquanto o ecrã principal está à vista. As teclas não são do leitor a escrever num campo, nem com uma folha, um
@@ -47,6 +47,7 @@ struct PlayerKeys: NSViewRepresentable {
             case 116: return .previousChannel
             case 121: return .nextChannel
             case 51: return .lastChannel
+            case 36, 76: return .choose
             case 53: return .leave
             default: break
             }

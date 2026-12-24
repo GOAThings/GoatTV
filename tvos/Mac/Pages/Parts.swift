@@ -108,12 +108,14 @@ struct ChannelName: View {
     let channel: Channel
     let entry: EpgEntry?
     var size: CGFloat = 15
+    /// Está a dar: o nome fica com a cor de destaque.
+    var playing = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 if model.prefs.showNumbers { Text(verbatim: "\(channel.num)").monospacedDigit().foregroundStyle(Theme.textFaint) }
-                Text(channel.name).foregroundStyle(Theme.text)
+                Text(channel.name).foregroundStyle(playing ? Theme.sky : Theme.text)
                 if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.system(size: size * 0.7)).foregroundStyle(Theme.textFaint) }
             }
             .font(.goat(size: size, weight: .bold))
@@ -161,7 +163,7 @@ struct PictureCard: View {
                     .overlay { if let entry { PictureProgress(entry: entry) } }
                     .clipShape(shape)
                     .overlay { shape.strokeBorder(Theme.ink.opacity(over ? 0.4 : 0.07), lineWidth: over ? 2 : 1) }
-                ChannelName(channel: channel, entry: entry).padding(.horizontal, 3)
+                ChannelName(channel: channel, entry: entry, playing: model.current?.key == channel.key && model.player.state != .idle).padding(.horizontal, 3)
             }
             .frame(width: width, alignment: .leading)
             .contentShape(Rectangle())

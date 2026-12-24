@@ -4,6 +4,7 @@ import SwiftUI
 /// O canal em grande: por baixo da imagem, o canal, o que está a dar e o que vem a seguir; ao lado, os canais do grupo. A imagem é
 /// do PadMain, que a põe no espaço vazio daqui.
 struct MacWatch: View {
+    @Environment(\.layoutDirection) private var direction
     let frame: PadFrame
     let tiles: Tiles
     let actions: PlayerActions
@@ -34,7 +35,8 @@ struct MacWatch: View {
 
     private var list: some View {
         MacChannelList(tiles: tiles, epgFor: $epgFor)
-            .padding(.top, frame.beside ? 10 : 0)
+            // (Em árabe fica do lado dos botões da janela: por baixo deles.)
+            .padding(.top, frame.beside ? (direction == .rightToLeft ? 34 : 10) : 0)
             .background(alignment: .top) { if frame.beside { WindowDrag().frame(height: 40) } }
             .background { if let side = Looks.shared.now.side { side.color } }
             .overlay(alignment: frame.beside ? .leading : .top) {
@@ -43,12 +45,14 @@ struct MacWatch: View {
     }
 }
 
-/// O que está a dar no canal que se ouve (o principal, ou um dos extra).
+/// O que está a dar no canal que se ouve (o principal, ou um dos extra): o canal primeiro, com o programa por baixo e os botões ao
+/// lado; e o que vem a seguir, com um sino para lembrar.
 private struct MacNow: View {
     @Environment(AppModel.self) private var model
     let width: CGFloat
     let tiles: Tiles
     let actions: PlayerActions
+    @AppStorage("pad_multi_big") private var big = false
 
     var body: some View {
         if let slot = tiles.slot, model.extras.indices.contains(slot) {
@@ -67,21 +71,20 @@ private struct MacNow: View {
             let again: EpgEntry? = extra ? nil : model.catchup.map { c in
                 list.first(where: { $0.startMs == c.startMs }) ?? EpgEntry(title: c.title, startMs: c.startMs, endMs: c.endMs)
             }
-            let shown = again ?? live
-            let later = again == nil ? Array(list.filter { $0.startMs >= (live?.endMs ?? time) }.prefix(3)) : []
+            let later = again == nil ? Array(list.filter { $0.startMs >= (live?.endMs ?? time) }.prefix(4)) : []
             let narrow = width < 700
             VStack(alignment: .leading, spacing: 0) {
                 if narrow {
-                    heading(channel, shown, live: again == nil)
-                    buttons(channel, live, extra: extra, known: known).padding(.top, 14)
+                    heading(channel, again ?? live, live: again == nil)
+                    buttons(channel, extra: extra, known: known).padding(.top, 14)
                 } else {
                     HStack(spacing: 20) {
-                        heading(channel, shown, live: again == nil)
+                        heading(channel, again ?? live, live: again == nil)
                         Spacer(minLength: 0)
-                        buttons(channel, live, extra: extra, known: known)
+                        buttons(channel, extra: extra, known: known)
                     }
                 }
-                details(channel, shown, later, narrow).padding(.top, 24)
+                details(channel, again ?? live, later).padding(.top, 24)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -96,12 +99,14 @@ private struct MacNow: View {
                     .background(Theme.plate, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             VStack(alignment: .leading, spacing: 5) {
-                Text(channel.name).font(.goat(size: 33, weight: .bold)).minimumScaleFactor(0.6)
+                HStack(alignment: .firstTextBaseline, spacing: 11) {
+                    if model.prefs.showNumbers { Text(verbatim: "\(channel.num)").font(.goat(size: 24, weight: .medium)).monospacedDigit().foregroundStyle(Theme.textFaint) }
+                    Text(channel.name).font(.goat(size: 33, weight: .bold)).minimumScaleFactor(0.6)
+                }
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     if let entry {
                         Text(entry.title).font(.goat(size: 16.5, weight: .semibold))
-                        Text(ProgrammeText.times(entry, s, left: live) + (entry.info?.line.map { " · " + $0 } ?? "")).font(.goat(size: 15.5)).monospacedDigit().foregroundStyle(Theme.textDim)
-                            .layoutPriority(-1)
+                        Text(ProgrammeText.times(entry, s, left: live)).font(.goat(size: 15.5)).monospacedDigit().foregroundStyle(Theme.textDim).layoutPriority(-1)
                     } else {
                         Text(s.r("no_guide")).font(.goat(size: 16)).foregroundStyle(Theme.textDim)
                     }
@@ -112,47 +117,59 @@ private struct MacNow: View {
     }
 
     /// Os mais usados à vista; os outros no botão dos três pontos.
-    private func buttons(_ channel: Channel, _ live: EpgEntry?, extra: Bool, known: Bool) -> some View {
+    private func buttons(_ channel: Channel, extra: Bool, known: Bool) -> some View {
         let s = model.strings, ts = model.player.timeshift, favorite = known && model.isFavorite(channel)
         return HStack(spacing: 9) {
             // Atrás do direto, ou num catch-up: voltar a ele.
             if !extra, model.catchup != nil || ts.shifted {
-                MacButton(symbol: "forward.end.fill", title: s.r("player_go_live") + (model.catchup == nil ? "  " + behindLabel(ts.behindMs) : ""), main: true, height: 46) { PlayerClock(model).goLive() }
+                MacButton(symbol: "forward.end.fill", title: s.r("player_go_live") + (model.catchup == nil ? "  " + behindLabel(ts.behindMs) : ""), height: 46) { PlayerClock(model).goLive() }
             }
-            if known { IconButton(symbol: favorite ? "star.fill" : "star", title: s.r("favorite"), tint: favorite ? Theme.star : nil) { model.toggleFavorite(channel) } }
-            if !extra, model.catchup == nil {
-                if model.recordingOf(channel) != nil {
-                    IconButton(symbol: "stop.circle.fill", title: s.r("stop_recording"), tint: .red) { model.stopRecording(channel) }
-                } else if ts.feed != nil {
-                    IconButton(symbol: "record.circle", title: s.r("record")) { model.recordNow(channel) }
+            // Com o temporizador ligado, quanto falta; desligado, está nos três pontos.
+            if let at = model.sleepAt {
+                MacButton(symbol: "moon.fill", title: "\(Int(at.timeIntervalSinceNow / 60) + 1) min", tint: Theme.sky, height: 46) { actions.option(.sleep) }
+            }
+            if known {
+                IconButton(symbol: favorite ? "star.fill" : "star", title: s.r(favorite ? "remove_favorite" : "add_favorite"), tint: favorite ? Theme.star : nil) { model.toggleFavorite(channel) }
+            }
+            if !extra, model.recordingOf(channel) != nil {
+                IconButton(symbol: "stop.circle.fill", title: s.r("stop_recording"), tint: .red) { model.stopRecording(channel) }
+            } else if !extra, model.catchup == nil, ts.feed != nil {
+                IconButton(symbol: "record.circle", title: s.r("record")) { model.recordNow(channel) }
+            }
+            if model.extras.count < AppModel.maxExtras { IconButton(symbol: tiles.several ? "plus" : "rectangle.split.2x2", title: s.r("add_channel")) { actions.pick(nil) } }
+            if tiles.several { IconButton(symbol: big ? "rectangle.split.2x2" : "rectangle.bottomthird.inset.filled", title: s.r("split_screen")) { big.toggle() } }
+            if extra {
+                // (A lista ao lado muda-o por um da mesma lista; aqui também por um de outra.)
+                IconButton(symbol: "rectangle.2.swap", title: s.r("change_this_channel")) { actions.pick(tiles.slot) }
+                IconButton(symbol: "xmark", title: s.r("close_this_channel")) { tiles.close(tiles.focus) }
+            } else {
+                if PlayerOption.shown(model).contains(.backup) {
+                    IconButton(symbol: "arrow.left.arrow.right", title: PlayerOption.backup.title(model)) { actions.option(.backup) }
                 }
+                Menu { PlayerMenu(tiles: tiles, actions: actions) } label: { IconButtonLabel(symbol: "ellipsis") }
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                    .help(s.r("more"))
+                    .accessibilityLabel(s.r("more"))
             }
-            if model.extras.count < AppModel.maxExtras { IconButton(symbol: "rectangle.split.2x2", title: s.r("add_channel")) { actions.pick(nil) } }
-            if !extra, PlayerOption.shown(model).contains(.backup) {
-                IconButton(symbol: "arrow.left.arrow.right", title: PlayerOption.backup.title(model)) { actions.option(.backup) }
-            }
-            if extra { IconButton(symbol: "xmark", title: s.r("close_this_channel")) { tiles.close(tiles.focus) } }
-            Menu { PlayerMenu(tiles: tiles, actions: actions) } label: { IconButtonLabel(symbol: "ellipsis") }
-                .buttonStyle(.plain)
-                .fixedSize()
-                .accessibilityLabel(s.r("more"))
         }
     }
 
-    /// Agora, com a descrição, e os três programas seguintes com o sino para lembrar.
-    @ViewBuilder private func details(_ channel: Channel, _ shown: EpgEntry?, _ later: [EpgEntry], _ narrow: Bool) -> some View {
+    /// Agora, com o que o guia diz do programa, e os seguintes: tantos quantos cabem.
+    @ViewBuilder private func details(_ channel: Channel, _ shown: EpgEntry?, _ later: [EpgEntry]) -> some View {
         let s = model.strings
-        let summary = shown?.info?.summary
-        let columns = narrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 26))
-        columns {
-            if summary != nil || later.isEmpty, shown != nil {
+        let about = shown?.info?.summary, kind = shown?.info?.line, first = about != nil || kind != nil
+        let columns = (width < 620 ? 2 : (width < 860 ? 3 : 4)) - (first ? 1 : 0)
+        HStack(alignment: .top, spacing: 26) {
+            if first {
                 column(s.r("guide_now")) {
-                    Text(summary ?? s.r("no_guide_info")).font(.goat(size: 14.5)).foregroundStyle(Theme.textDim).lineSpacing(3).lineLimit(narrow ? 3 : 5)
+                    if let kind { Text(kind).font(.goat(size: 14.5, weight: .medium)).foregroundStyle(Theme.textDim).lineLimit(1) }
+                    if let about { Text(about).font(.goat(size: 14.5)).foregroundStyle(Theme.textDim).lineSpacing(3).lineLimit(5) }
                 }
+                .frame(minWidth: (width - 48) * 0.3)
                 .layoutPriority(1)
-                .frame(minWidth: narrow ? nil : 240)
             }
-            ForEach(later, id: \.startMs) { e in
+            ForEach(later.prefix(columns), id: \.startMs) { e in
                 let reminded = model.hasReminder(channel, e)
                 Button { model.toggleReminder(channel, e) } label: {
                     column(hhmm(e.start)) {
@@ -353,11 +370,13 @@ private struct ListedChannel: View {
 struct GroupPicker: View {
     @Environment(AppModel.self) private var model
     let selected: String
+    /// Também os que têm PIN (quem abre o balão pede-o).
+    var locked = true
     let onPick: (ChannelGroup) -> Void
     @State private var query = ""
 
     var body: some View {
-        let text = query.trimmingCharacters(in: .whitespaces), groups = model.groups
+        let text = query.trimmingCharacters(in: .whitespaces), groups = locked ? model.groups : model.groups.filter { !model.isGroupLocked($0.id) }
         let shown = text.isEmpty ? groups : groups.filter { $0.name.localizedCaseInsensitiveContains(text) }
         VStack(spacing: 0) {
             if groups.count > 12 {

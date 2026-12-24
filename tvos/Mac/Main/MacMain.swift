@@ -70,6 +70,7 @@ struct PadFrame {
 struct PadMain: View {
     @Environment(AppModel.self) private var model
     @Environment(\.played) private var played
+    @Environment(\.layoutDirection) private var direction
     @Binding var tab: PhoneTab
     @Binding var home: Bool
     @Binding var stopped: Bool
@@ -210,6 +211,8 @@ struct PadMain: View {
             return true
         }
         guard !stopped else { return false }
+        // Com a fila dos canais aberta, as setas e o Enter são dela.
+        if watching, hud.channels, hud.strip?(key) == true { return true }
         switch key {
         case .pause:
             if model.remoteStopped { model.remotePlay() } else { model.player.togglePause() }
@@ -238,6 +241,7 @@ struct PadMain: View {
         case .leave:
             guard watching, hud.channels || expanded else { return false }
             if hud.channels { hud.channels = false } else { expanded = false }
+        case .choose: return false
         case .guide: break
         }
         if watching { hud.touch() }
@@ -255,12 +259,19 @@ struct PadMain: View {
         return PadFrame(screen: screen, docked: compact(screen) ? PadFrame.rail : PadFrame.menu)
     }
 
+    private var mirrored: Bool { direction == .rightToLeft }
+
+    /// Da direita para a esquerda, o que estava a contar de um lado conta-se do outro.
+    private func turned(_ r: CGRect, _ f: PadFrame) -> CGRect { mirrored ? CGRect(x: f.screen.width - r.maxX, y: r.minY, width: r.width, height: r.height) : r }
+
     private func miniRect(_ f: PadFrame) -> CGRect {
         f.mini(left: miniLeft, top: miniTop)
     }
 
-    /// No início, um canal só dá na imagem grande de lá.
-    private var liveAtHome: Bool { page == .home && !stopped && !tiles.several && !model.isRadio && !SmallWindow.shared.open }
+    /// No início, um canal só dá na imagem grande de lá (um com PIN não: fica no mini-leitor).
+    private var liveAtHome: Bool {
+        page == .home && !stopped && !tiles.several && !model.isRadio && !SmallWindow.shared.open && model.current.map { MacHome.open($0, model) } == true
+    }
 
     /// O vídeo por cima das páginas: com o canal em grande, ou no mini-leitor. (Na janela pequena não está aqui.)
     private var staged: Bool { !stopped && !liveAtHome && !SmallWindow.shared.open }
@@ -412,7 +423,7 @@ struct PadMain: View {
     private func stage(_ f: PadFrame) -> some View {
         let place: MacStage.Place = page == .watch ? (expanded ? .full : .page) : .mini
         let mini = place == .mini
-        let rect = mini ? miniRect(f) : (place == .full ? f.full : f.video)
+        let rect = turned(mini ? miniRect(f) : (place == .full ? f.full : f.video), f)
         let shape = RoundedRectangle(cornerRadius: mini ? 14 : 0, style: .continuous)
         return MacStage(place: place, hud: hud, tiles: tiles, actions: actions)
             .allowsHitTesting(!mini)
@@ -423,9 +434,12 @@ struct PadMain: View {
             .background { if mini { shape.fill(Color.black).shadow(color: .black.opacity(0.45), radius: 20, y: 8) } }
             .overlay { if mini { shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 1).allowsHitTesting(false) } }
             .gesture(moveMini(f, rect), including: mini ? .all : .subviews)
+            .environment(\.layoutDirection, direction)
             .offset(x: rect.minX + miniDrag.width, y: rect.minY + miniDrag.height)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .ignoresSafeArea()
+            // (As contas são a partir da esquerda, em todas as línguas.)
+            .environment(\.layoutDirection, .leftToRight)
             .animation(.smooth(duration: 0.38), value: place)
     }
 
@@ -436,7 +450,8 @@ struct PadMain: View {
             .onEnded { v in
                 let x = rect.midX + v.predictedEndTranslation.width, y = rect.midY + v.predictedEndTranslation.height
                 withAnimation(.snappy(duration: 0.32)) {
-                    miniLeft = x < (f.screen.width + f.docked) / 2
+                    // ("Esquerda" é o lado do menu.)
+                    miniLeft = (mirrored ? f.screen.width - x : x) < (f.screen.width + f.docked) / 2
                     miniTop = y < f.screen.height / 2
                     miniDrag = .zero
                 }
@@ -453,7 +468,7 @@ struct PadMain: View {
         case .watch:
             MacWatch(frame: f, tiles: tiles, actions: actions, epgFor: $epgFor)
         case .home:
-            MacHome(live: liveAtHome, width: width, epgFor: $epgFor, onOpen: open, onStop: stop)
+            MacHome(playing: !stopped, live: liveAtHome, size: CGSize(width: width, height: f.screen.height), epgFor: $epgFor, onOpen: open, onStop: stop)
         case .group(let id):
             MacChannels(id: id, width: width, epgFor: $epgFor)
         case .guide:

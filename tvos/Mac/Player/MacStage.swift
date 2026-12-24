@@ -31,6 +31,7 @@ struct MacStage: View {
             if place != .mini {
                 if !tiles.several { waiting }
                 if hud.shown { MacHud(full: full, hud: hud, tiles: tiles, actions: actions).transition(.opacity) }
+                if place == .page, !hud.shown, !tiles.several { StageLine().transition(.opacity) }
                 if !tiles.several {
                     StageRecording()
                     warnings
@@ -161,6 +162,29 @@ struct MacStage: View {
         }
         .padding(.top, full ? 40 : 18)
         .frame(maxHeight: .infinity, alignment: .top)
+        .allowsHitTesting(false)
+    }
+}
+
+/// Na borda de baixo da imagem, com os botões escondidos: quanto passou do programa.
+private struct StageLine: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 5)) { _ in
+            let clock = PlayerClock(model)
+            if let duration = clock.duration {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        OnPicture.text.opacity(0.24)
+                        Rectangle().fill(Theme.accent(model.prefs.accent)).frame(width: geo.size.width * min(1, max(0, Double(clock.position) / Double(duration))))
+                    }
+                }
+                .frame(height: 4)
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .bottom)
+        .environment(\.layoutDirection, .leftToRight)
         .allowsHitTesting(false)
     }
 }

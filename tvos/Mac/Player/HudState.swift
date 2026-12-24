@@ -24,6 +24,10 @@ final class HudState {
     private(set) var shown = true
     /// A fila dos canais, por baixo dos botões.
     var channels = false
+    /// A escolher o grupo dela.
+    var picking = false
+    /// As setas e o Enter, com ela aberta: quem a desenha diz se usou a tecla.
+    @ObservationIgnored var strip: ((PlayerKey) -> Bool)?
     /// O balão aberto: o áudio ou as legendas.
     var open: PlayerOption?
     /// Onde se está a arrastar a barra do programa (0 a 1).
@@ -44,9 +48,10 @@ final class HudState {
         hide?.cancel()
         hide = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(3))
+                // (Com a fila dos canais aberta ficam mais tempo: anda-se nela com os olhos.)
+                try? await Task.sleep(for: .seconds(self?.channels == true ? 8 : 3))
                 guard let self, !Task.isCancelled else { return }
-                if self.over || MacMenus.shared.open || self.open != nil || self.scrub != nil { continue }
+                if self.over || MacMenus.shared.open || self.open != nil || self.picking || self.scrub != nil { continue }
                 self.close()
                 return
             }

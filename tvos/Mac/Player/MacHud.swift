@@ -27,7 +27,7 @@ struct MacHud: View {
                 .padding(.bottom, full ? 14 : 6)
             }
             HudButtons(full: full, hud: hud, tiles: tiles, actions: actions)
-            if hud.channels { HudChannels(full: full, hud: hud).padding(.top, full ? 20 : 14).transition(.move(edge: .bottom).combined(with: .opacity)) }
+            if hud.channels { HudChannels(hud: hud).padding(.top, 16).transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
         .onHover { hud.over = $0 }
         .padding(.horizontal, full ? 40 : 14)
@@ -75,7 +75,7 @@ private struct HudChannel: View {
                 }
                 Spacer(minLength: 20)
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text(StreamText.line(model.player.hudStream, s)).font(.goat(size: 13.5)).foregroundStyle(OnPicture.dim)
+                    Text(model.player.hudStream.line(s)).font(.goat(size: 13.5)).foregroundStyle(OnPicture.dim)
                     if model.catchup == nil, let next = pair.next {
                         Text("\(s.r("column_next")) \(hhmm(next.start))").font(.goat(size: 14)).foregroundStyle(OnPicture.dim).padding(.top, 3)
                         Text(next.title).font(.goat(size: 16.5, weight: .semibold))
@@ -101,32 +101,18 @@ enum ProgrammeText {
     @MainActor static func minutes(_ e: EpgEntry, _ s: Strings) -> String { s.r("minutes_left", "\(max(0, (e.endMs - nowMs() + 59_999) / 60_000))") }
 }
 
-/// O que se está a receber, numa linha sossegada: a imagem, a cadência, o HDR e o som.
-enum StreamText {
-    @MainActor static func line(_ h: PlayerEngine.HudStream, _ s: Strings) -> String {
-        var parts: [String] = []
-        switch h.height {
-        case ...0: break
-        case 2000...: parts.append("4K")
-        case 1400...: parts.append("1440p")
-        case 1000...: parts.append("1080p")
-        case 700...: parts.append("720p")
-        default: parts.append("\(h.height)p")
+extension PlayerEngine.HudStream {
+    /// A linha do HUD (ver StreamLine), com o som na língua da app.
+    @MainActor func line(_ s: Strings) -> String {
+        let sound: String? = switch audioChannels {
+        case ...0: nil
+        case 1: s.r("audio_label_mono")
+        case 2: s.r("stereo")
+        case 6: "5.1"
+        case 8: "7.1"
+        default: s.r("channels_audio", "\(audioChannels)")
         }
-        if h.fps > 0 {
-            let whole = h.fps.rounded() == h.fps || h.fps > 100
-            parts.append((whole ? String(format: "%.0f", h.fps) : String(format: "%.2f", h.fps).replacingOccurrences(of: ".00", with: "")) + " fps")
-        }
-        if let hdr = h.hdr { parts.append(hdr) }
-        switch h.audioChannels {
-        case ...0: break
-        case 1: parts.append(s.r("audio_label_mono"))
-        case 2: parts.append(s.r("stereo"))
-        case 6: parts.append("5.1")
-        case 8: parts.append("7.1")
-        default: parts.append(s.r("channels_audio", "\(h.audioChannels)"))
-        }
-        return parts.joined(separator: " · ")
+        return StreamLine.text(height: height, fps: fps, sound: sound, hdr: hdr)
     }
 }
 
@@ -199,45 +185,24 @@ private struct HudButtons: View {
     let hud: HudState
     let tiles: Tiles
     let actions: PlayerActions
+    @AppStorage("pad_multi_big") private var big = false
 
-    /// O que cabe em cada largura: o tamanho dos botões, os nomes que ficam e se há espaço para a barra do volume.
-    private struct Plan {
-        var size: HudSize
-        var slider = true
-        var named: Set<HudButton> = []
-        var gap: CGFloat = 2
-    }
-
-    private func plan(_ list: [HudButton], _ width: CGFloat) -> Plan {
-        let size: HudSize = full ? .full : .page
-        let names = Dictionary(uniqueKeysWithValues: list.map { ($0, size.width(title($0))) })
-        // O traço, o volume, a janela pequena e o ecrã inteiro; e as margens da barra.
-        func ends(_ size: HudSize, slider: Bool) -> CGFloat { 17 + 34 + (slider ? 88 : 0) + 2 * size.iconWidth + 14 }
-        for slider in [true, false] {
-            let room = width - ends(size, slider: slider)
-            guard CGFloat(list.count) * size.iconWidth <= room else { continue }
-            let fit = HudButton.fit(list, names: names, icon: size.iconWidth, room: room, gaps: full ? (wide: 8, small: 2) : (wide: 4, small: 0))
-            return Plan(size: size, slider: slider, named: fit.named, gap: fit.gap)
-        }
-        return Plan(size: .small, slider: false, gap: 0)
-    }
-
-    private var list: [HudButton] {
+    private var items: [HudItem] {
+        if tiles.several { return HudItem.several(count: model.extras.count, free: model.extras.count < AppModel.maxExtras, change: tiles.slot != nil) }
         let ts = model.player.timeshift, clock = PlayerClock(model)
         // Com o canal ainda a abrir, a pausa já lá está: não aparece de repente no meio dos outros.
         let canPause = model.catchup != nil || ts.available || halted || (model.player.timeshiftEnabled && model.player.state != .playing)
         let record = model.catchup == nil && (recording || ts.feed != nil)
-        let all = HudButton.shown(canPause: canPause, live: clock.live, canStartOver: clock.canStartOver, canRecord: record)
-        // Com vários canais ficam os que são do conjunto, e os do que se ouve.
-        return tiles.several ? all.filter { [.channels, .audio, .subtitles, .more].contains($0) } : all
+        // (Na página, os canais já estão ao lado da imagem.)
+        return HudItem.bar(canPause: canPause, offLive: !clock.live, canStartOver: clock.canStartOver, canRecord: record).filter { full || $0.key != .channels }
     }
 
     private var halted: Bool { model.player.paused || model.remoteStopped }
     private var recording: Bool { model.current.flatMap { model.recordingOf($0) } != nil }
 
-    private func title(_ button: HudButton) -> String {
+    private func title(_ key: HudKey) -> String {
         let s = model.strings
-        switch button {
+        switch key {
         case .pause: return halted ? s.r("resume").capitalizedFirst : s.r("pause_live")
         case .startOver: return s.r("start_over")
         case .goLive: return s.r("player_go_live")
@@ -247,81 +212,100 @@ private struct HudButtons: View {
         case .audio: return s.r("audio")
         case .subtitles: return s.r("subtitles")
         case .more: return s.r("more")
+        case .layout: return s.r("split_screen")
+        case .addChannel: return s.r("add_channel")
+        case .changeChannel: return s.r("change_this_channel")
         }
     }
 
     var body: some View {
-        let list = self.list
-        let height = (full ? HudSize.full : .page).bar
+        let items = self.items, size: HudSize = full ? .full : .page
         GeometryReader { geo in
-            let plan = self.plan(list, geo.size.width)
-            HStack(spacing: plan.gap) {
-                ForEach(list, id: \.self) { button($0, plan) }
+            let fit = HudFit(items, titles: items.map { title($0.key) }, size: size, width: geo.size.width)
+            HStack(spacing: HudSize.gap) {
+                ForEach(items) { button($0.key, size, fit.edge, fit.named.contains($0.id)) }
                 Spacer(minLength: 0)
-                Rectangle().fill(OnPicture.text.opacity(0.18)).frame(width: 1, height: height * 0.46).padding(.horizontal, 8)
-                volume(plan)
-                HudBarButton(symbol: "pip.enter", title: model.strings.r("picture_in_picture"), size: plan.size, named: false, action: actions.smallWindow)
-                HudBarButton(symbol: full ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                             title: model.strings.r(full ? "leave_full_screen" : "full_screen"), size: plan.size, named: false, action: actions.fullScreen)
+                Rectangle().fill(OnPicture.text.opacity(0.18)).frame(width: 1, height: size.bar * 0.46).padding(.horizontal, 8)
+                if fit.slider {
+                    VolumeControl { hud.touch() }.padding(.trailing, 4)
+                } else {
+                    bar("mute", MacVolume.shared.symbol, model.strings.r("mute"), size, fit.edge) { MacVolume.shared.mute() }
+                }
+                bar("small", "pip.enter", model.strings.r("picture_in_picture"), size, min(fit.edge, size.tight), action: actions.smallWindow)
+                bar("full", full ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                    model.strings.r(full ? "leave_full_screen" : "full_screen"), size, min(fit.edge, size.tight), action: actions.fullScreen)
             }
             .padding(.horizontal, 7)
-            .frame(height: height)
+            .frame(height: size.bar)
         }
-        .frame(height: height)
-        .pictureGlass((full ? HudSize.full : .page).radius)
+        .frame(height: size.bar)
+        .pictureGlass(size.radius)
         .opacity(hud.channels ? 0.72 : 1)
     }
 
-    @ViewBuilder private func volume(_ plan: Plan) -> some View {
-        if plan.slider {
-            VolumeControl { hud.touch() }.padding(.trailing, 4)
-        } else {
-            HudBarButton(symbol: MacVolume.shared.symbol, title: model.strings.r("mute"), size: plan.size, named: false) { MacVolume.shared.mute() }
-        }
-    }
-
-    @ViewBuilder private func button(_ button: HudButton, _ plan: Plan) -> some View {
-        let named = plan.named.contains(button)
-        switch button {
-        case .pause:
-            bar(button, halted ? "play.fill" : "pause.fill", plan, main: true) {
-                if model.remoteStopped { model.remotePlay() } else { model.player.togglePause() }
-            }
-        case .startOver: bar(button, "arrow.counterclockwise", plan) { PlayerClock(model).startOver() }
-        case .goLive: bar(button, "forward.end.fill", plan) { PlayerClock(model).goLive() }
-        case .channels: bar(button, "list.bullet", plan) { hud.channels.toggle() }
-        case .guide: bar(button, "calendar", plan, action: actions.guide)
-        case .record:
-            bar(button, recording ? "stop.circle.fill" : "record.circle", plan, tint: recording ? .red : nil) {
-                guard let channel = model.current else { return }
-                if recording { model.stopRecording(channel) } else { model.recordNow(channel) }
-            }
-        case .audio: balloon(button, .audio, "music.note", plan)
-        case .subtitles: balloon(button, .subtitles, "captions.bubble", plan)
-        case .more:
-            Menu { PlayerMenu(tiles: tiles, actions: actions) } label: {
-                HudBarLabel(symbol: "ellipsis", title: title(button), size: plan.size, named: named)
-            }
-            .buttonStyle(.plain)
-            .fixedSize()
-            .help(named ? "" : title(button))
-            .accessibilityLabel(title(button))
-        }
-    }
-
-    private func bar(_ button: HudButton, _ symbol: String, _ plan: Plan, main: Bool = false, tint: Color? = nil, action: @escaping () -> Void) -> some View {
-        HudBarButton(symbol: symbol, title: title(button), size: plan.size, named: plan.named.contains(button), main: main, tint: tint) {
+    /// Um dos do fim da barra: só o ícone.
+    private func bar(_ id: String, _ symbol: String, _ title: String, _ size: HudSize, _ edge: CGFloat, action: @escaping () -> Void) -> some View {
+        HudBarButton(symbol: symbol, title: title, size: size, edge: edge, named: false) {
             action()
             hud.touch()
         }
+        .id(id)
     }
 
-    /// O áudio e as legendas abrem num balão por cima do botão.
-    private func balloon(_ button: HudButton, _ option: PlayerOption, _ symbol: String, _ plan: Plan) -> some View {
-        bar(button, symbol, plan) { hud.open = hud.open == option ? nil : option }
-            .popover(isPresented: Binding(get: { hud.open == option }, set: { if !$0, hud.open == option { hud.open = nil } }), arrowEdge: .top) {
-                PlayerOptionsSheet(player: tiles.player, option: option).inBalloon(width: 340, height: 400)
+    @ViewBuilder private func button(_ key: HudKey, _ size: HudSize, _ edge: CGFloat, _ named: Bool) -> some View {
+        switch key {
+        case .audio, .subtitles:
+            // Abrem num balão por cima do botão.
+            let option: PlayerOption = key == .audio ? .audio : .subtitles
+            HudBarButton(symbol: symbol(key), title: title(key), size: size, edge: edge, named: named) { hud.open = hud.open == option ? nil : option }
+                .popover(isPresented: Binding(get: { hud.open == option }, set: { if !$0, hud.open == option { hud.open = nil } }), arrowEdge: .top) {
+                    PlayerOptionsSheet(player: tiles.player, option: option).inBalloon(width: 340, height: 400)
+                }
+        case .more:
+            Menu { PlayerMenu(tiles: tiles, actions: actions) } label: { HudBarLabel(symbol: symbol(key), title: title(key), size: size, edge: edge, named: named) }
+                .buttonStyle(.plain)
+                .fixedSize()
+                .accessibilityLabel(title(key))
+        default:
+            HudBarButton(symbol: symbol(key), title: title(key), size: size, edge: edge, named: named, main: key == .pause, tint: key == .record && recording ? .red : nil) {
+                act(key)
+                hud.touch()
             }
+        }
+    }
+
+    private func symbol(_ key: HudKey) -> String {
+        switch key {
+        case .pause: halted ? "play.fill" : "pause.fill"
+        case .startOver: "arrow.counterclockwise"
+        case .goLive: "forward.end.fill"
+        case .channels: "list.bullet"
+        case .guide: "calendar"
+        case .record: recording ? "stop.circle.fill" : "record.circle"
+        case .audio: "music.note"
+        case .subtitles: "captions.bubble"
+        case .more: "ellipsis"
+        case .layout: big ? "rectangle.split.2x2" : "rectangle.bottomthird.inset.filled"
+        case .addChannel: "plus"
+        case .changeChannel: "rectangle.2.swap"
+        }
+    }
+
+    private func act(_ key: HudKey) {
+        switch key {
+        case .pause: if model.remoteStopped { model.remotePlay() } else { model.player.togglePause() }
+        case .startOver: PlayerClock(model).startOver()
+        case .goLive: PlayerClock(model).goLive()
+        case .channels: hud.channels.toggle()
+        case .guide: actions.guide()
+        case .record:
+            guard let channel = model.current else { return }
+            if recording { model.stopRecording(channel) } else { model.recordNow(channel) }
+        case .layout: big.toggle()
+        case .addChannel: actions.pick(nil)
+        case .changeChannel: actions.pick(tiles.slot)
+        case .audio, .subtitles, .more: break
+        }
     }
 }
 
