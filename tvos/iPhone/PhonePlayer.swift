@@ -64,7 +64,7 @@ struct VideoPane: View {
         .contentShape(Rectangle())
         .onTapGesture(coordinateSpace: .named(Self.space)) { tapped($0) }
         .gesture(DragGesture(minimumDistance: 40).onEnded { drag in
-            guard abs(drag.translation.height) > abs(drag.translation.width) else { return }
+            guard hud.open == nil, abs(drag.translation.height) > abs(drag.translation.width) else { return }
             tiles.zap(drag.translation.height < 0 ? 1 : -1)
         })
         .background { if pad { PlayerKeys(on: true) { pressed($0) } } }

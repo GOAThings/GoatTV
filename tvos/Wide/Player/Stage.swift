@@ -53,7 +53,10 @@ struct Stage: View {
             tiles.zap(drag.translation.height < 0 ? 1 : -1)
         }, including: Desktop.on || place == .mini ? .subviews : .all)
         // Ao mudar de sítio, ou de canal, os botões mostram-se um bocadinho.
-        .onChange(of: place) { hud.touch() }
+        .onChange(of: place) {
+            hud.open = nil
+            hud.touch()
+        }
         .onChange(of: model.current?.key) { hud.touch(); tiles.applyAudio() }
         .onChange(of: tiles.focus) { tiles.applyAudio() }
         .onChange(of: model.extras.map(\.channel.key)) { tiles.applyAudio() }
