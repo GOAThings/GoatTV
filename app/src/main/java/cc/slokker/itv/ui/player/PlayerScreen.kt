@@ -2,9 +2,11 @@
 
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.lists.BesideFace
+import cc.slokker.itv.ui.lists.NewList
+import cc.slokker.itv.ui.lists.listFace
 import cc.slokker.itv.ui.lists.ListActions
 import cc.slokker.itv.ui.lists.ListStyles
-import cc.slokker.itv.ui.lists.SideIslandList
 import cc.slokker.itv.ui.AppNotice
 import cc.slokker.itv.ui.NoticeMark
 import cc.slokker.itv.ui.island.LocalIsland
@@ -297,6 +299,7 @@ fun PlayerScreen(vm: AppViewModel) {
     /** Com vários canais ao mesmo tempo, a lista é sempre a clássica (as outras são feitas para uma imagem só). */
     val listStyle = if (extras.isNotEmpty()) Prefs.ListStyles.CLASSIC else prefs.listStyle.takeIf { it in ListStyles.BUILT } ?: Prefs.ListStyles.CLASSIC
     val classicList = listStyle == Prefs.ListStyles.CLASSIC
+    val listFace = remember(listStyle) { listFace(listStyle) }
 
     /** As teclas do cartão da ilha. */
     val islandKeys = remember(island) { IslandKeys(island) }
@@ -1296,7 +1299,7 @@ fun PlayerScreen(vm: AppViewModel) {
             val rects = if (multi) tileRects(tileCount, dualLayout) else listOf(TileRect(0f, 0f, 1f, 1f))
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val tileModifiers = rects.map { r -> Modifier.offset(maxWidth * r.x, maxHeight * r.y).size(maxWidth * r.w, maxHeight * r.h) }
-                Box(tileModifiers[0].then(if (guideStage != null) Modifier.stageFit { stageFit.value } else Modifier)) {
+                Box(tileModifiers[0].then(if (guideStage != null) Modifier.stageFit { stageFit.value } else Modifier).then((listFace as? BesideFace)?.picture ?: Modifier)) {
                     AndroidView(
                         factory = { ctx ->
                             VideoView(ctx).also { view ->
@@ -1815,9 +1818,7 @@ fun PlayerScreen(vm: AppViewModel) {
                         onCloseEpg = lists.closeGuide,
                     )
                 }
-                if (listStyle == Prefs.ListStyles.ISLAND) {
-                    SideIslandList(panel, panelGroup, current, vm, island, playlistMenu, epgPanelChannel, lists)
-                }
+                listFace?.let { NewList(it, panel, panelGroup, current, vm, island, playlistMenu, epgPanelChannel, lists) }
             }
 
             // As Definições abrem à esquerda, como as listas, em todos os temas; no Sombra por cima da mesma sombra.

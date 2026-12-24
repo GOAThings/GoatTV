@@ -168,5 +168,5 @@ private const val SHADOW_RINGS = 10
 
 /** As listas de canais que esta app já tem ([Prefs.ListStyles]). */
 internal object ListStyles {
-    val BUILT = listOf(Prefs.ListStyles.CLASSIC, Prefs.ListStyles.ISLAND)
+    val BUILT = listOf(Prefs.ListStyles.CLASSIC, Prefs.ListStyles.ISLAND, Prefs.ListStyles.BESIDE, Prefs.ListStyles.TOP)
 }

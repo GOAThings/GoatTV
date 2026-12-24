@@ -280,6 +280,7 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
     fun put(part: IslandPart, kind: IslandKind) {
         keep(part)
         rule.put(part.key, kind, clock())
+        if (kind == IslandKind.RECONNECTING) dropped = part.key else if (dropped == part.key) dropped = null
         look()
     }
 
@@ -292,6 +293,7 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
     /** Acabou; à vista, fica mais [stay] a dizer [last]. */
     fun finish(key: String, stay: Long = 0, last: IslandPart? = null) {
         if (key !in parts) return
+        if (dropped == key) dropped = null
         last?.let(::keep)
         rule.finish(key, clock(), stay)
         look()
@@ -305,7 +307,26 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
 
     /** Durante a abertura da app não se mostra nada. */
     fun hush(on: Boolean) {
-        rule.hush(on, clock())
+        quiet = on
+        rest()
+    }
+
+    /** A lista de canais está aberta no sítio da ilha: os avisos esperam que ela feche. */
+    fun lend(on: Boolean) {
+        if (lent == on) return
+        lent = on
+        rest()
+    }
+
+    private var quiet = false
+    private var lent = false
+    private var dropped by mutableStateOf<String?>(null)
+
+    /** O canal caiu e está a voltar (para quem tem a ilha emprestada o dizer). */
+    val reconnecting: Boolean get() = dropped != null
+
+    private fun rest() {
+        rule.hush(quiet || lent, clock())
         look()
     }
 

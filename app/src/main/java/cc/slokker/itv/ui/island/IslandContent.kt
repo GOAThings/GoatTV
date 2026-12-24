@@ -326,7 +326,7 @@ private fun End(end: IslandEnd, ready: Boolean, pop: () -> Float) = when (end) {
 
 /** Um pedaço de anel às voltas (só a camada roda: não se volta a desenhar); quando abre, fecha-se. */
 @Composable
-private fun TurningRing(color: Color, closed: Boolean) {
+internal fun TurningRing(color: Color, closed: Boolean = false) {
     val turn = rememberInfiniteTransition(label = "ring").animateFloat(0f, 360f, infiniteRepeatable(tween(1_090, easing = LinearEasing)), label = "turn")
     val sweep = animateFloatAsState(if (closed) 360f else 104f, tween(280), label = "sweep")
     Canvas(Modifier.size(RING).graphicsLayer { rotationZ = turn.value }) { ring(color, sweep.value) }

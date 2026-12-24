@@ -176,10 +176,14 @@ class Beside : ListMotion {
 
     // ---- As pontas, onde as linhas se apagam no preto, e os botões ao pé dos grupos ----
 
-    val fadeTop: Float get() = 14f
-    val fadeTopEnd: Float get() = 150f
+    /** Quanto se vê de uma linha em [y]: tudo no meio, nada nas pontas. */
+    fun edge(y: Float, now: Double): Float {
+        val end = fadeBottom(now)
+        val soft = if (end < screen - 20) 94f else 136f
+        return ((y - 14) / 136).coerceIn(0f, 1f) * ((end - y) / soft).coerceIn(0f, 1f)
+    }
+
     fun fadeBottom(now: Double): Float = if (words(now) && footRows > 0) captionY - 16 else screen - 14
-    fun fadeBottomStart(now: Double): Float = if (words(now) && footRows > 0) captionY - 110 else screen - 150
 
     fun buttonX(i: Int): Float = TILE_LEFT + BUTTON / 2 + i * (BUTTON + BUTTON_GAP)
     fun buttonY(row: Int): Float = screen - 44 - BUTTON / 2 - (footRows - 1 - row) * (BUTTON + BUTTON_GAP)

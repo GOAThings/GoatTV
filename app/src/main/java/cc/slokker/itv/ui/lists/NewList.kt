@@ -1,5 +1,9 @@
 package cc.slokker.itv.ui.lists
 
+import androidx.compose.runtime.key
+import cc.slokker.itv.data.FavoriteLists
+import cc.slokker.itv.data.SpecialCategory
+import cc.slokker.itv.ui.i18n.Strings
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -76,13 +80,22 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
+/** O que desenha cada uma das listas novas ([Prefs.ListStyles]); null para a clássica. */
+internal fun listFace(style: String): ListFace? = when (style) {
+    Prefs.ListStyles.ISLAND -> SideFace()
+    Prefs.ListStyles.BESIDE -> BesideFace()
+    Prefs.ListStyles.TOP -> TopFace()
+    else -> null
+}
+
 /**
- * A lista de canais em ilha, ao lado (Definições → Aspeto → Lista de canais → Ilha ao lado): ver [SideIsland] para tudo o que se mexe, e
- * [SideList] para as teclas e o desenho. Faz o que a clássica faz, e é preta em todos os temas. Não há uma linha composta por canal:
- * compõe-se uma vez, e depois só se desenha.
+ * Uma das listas de canais novas (Definições → Aspeto → Lista de canais). Aqui juntam-se os canais, as palavras, os grupos e o guia, iguais em
+ * todas; as teclas são do [ListState], e cada uma mexe-se e desenha-se à sua maneira ([face]). Fazem o que a clássica faz, e são pretas em todos
+ * os temas. Não há uma linha composta por canal: compõe-se uma vez, e depois só se desenha.
  */
 @Composable
-internal fun SideIslandList(
+internal fun NewList(
+    face: ListFace,
     mode: Panel,
     group: String,
     playing: Channel,
@@ -93,16 +106,16 @@ internal fun SideIslandList(
     actions: ListActions,
 ) {
     /** Ainda se vê, a fechar. */
-    var alive by remember { mutableStateOf(false) }
+    var alive by remember(face) { mutableStateOf(false) }
     if (mode == Panel.None && !alive) return
     val content by vm.content.collectAsStateWithLifecycle()
     val data = content ?: return
-    Opened(data, mode, group, playing, vm, island, playlistMenu, epgChannel, actions) { alive = it }
+    key(face) { Opened(face, data, mode, group, playing, vm, island, playlistMenu, epgChannel, actions) { alive = it } }
 }
 
 @Composable
 private fun Opened(
-    data: PlaylistContent, mode: Panel, group: String, playing: Channel, vm: AppViewModel, island: IslandHost?, playlistMenu: Boolean, epgChannel: Channel?,
+    face: ListFace, data: PlaylistContent, mode: Panel, group: String, playing: Channel, vm: AppViewModel, island: IslandHost?, playlistMenu: Boolean, epgChannel: Channel?,
     actions: ListActions, onAlive: (Boolean) -> Unit,
 ) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
@@ -116,21 +129,21 @@ private fun Opened(
     val density = LocalDensity.current
     val unit = with(density) { DESIGN.toPx() }
     val type = rememberListType(unit, (prefs.textScale * density.fontScale).coerceIn(0.8f, 1.6f))
-    val tiles = rememberLogoTiles(unit, SideIsland.TILE_WIDTH, SideIsland.TILE_HEIGHT, SideIsland.TILE_RADIUS, SideIsland.LARGE, prefs.showLogos)
+    val tiles = face.tile.let { rememberLogoTiles(unit, it.width, it.height, it.corner, it.largest, prefs.showLogos) }
     val still = OpeningChoice.reduceMotion(context)
     val state = remember {
         MotionTime.follow(context)
-        SideList()
+        face.state
     }
-    val motion = state.motion
-    val clock = state.clock
+    val motion = face.motion
+    val clock = face.clock
 
     // ---- Os canais ----
     val channels = remember(data, group, favorites, prefs.sort, prefs.hiddenChannels, prefs.channelOrder) { vm.channelsOf(group) }
     val favoriteKeys = remember(favorites, data) { favorites[data.playlist.id].orEmpty().toSet() }
     // O que se diz de cada um: muda com o guia, de minuto a minuto, e com o que se lhe faz.
     val words = remember(type, data, epgVersion, minute, favoriteKeys, playing.uid, prefs.showNumbers, prefs.epgInList, s) {
-        WordCache(type) { ch ->
+        WordCache({ face.words(type, it) }) { ch ->
             val now = System.currentTimeMillis()
             val e = if (prefs.epgInList) vm.cachedEpg(ch).at(now) else null
             ChannelInfo(
@@ -143,6 +156,7 @@ private fun Opened(
                 locked = prefs.isChannelLocked(data.playlist.id, ch.key),
                 live = ch.uid == playing.uid,
                 quality = data.pro?.quality(ch.key)?.let(::qualityLabel),
+                minutes = e?.let { s.minutes(it.minutesLeft(now)) },
             )
         }
     }
@@ -166,26 +180,29 @@ private fun Opened(
         back.stepBack = step
         onDispose { if (back.stepBack === step) back.stepBack = null }
     }
-    val rows = remember(level, groups, playlists, optionsFor, s, data.playlist.id) {
+    val foot = if (ready) rememberFoot(data, playlists, prefs, vm, actions) else emptyList()
+    val symbols = if (face.buttonsInRows) groupSymbols() else null
+    val rows = remember(level, groups, playlists, optionsFor, s, data.playlist.id, foot, symbols) {
         when (level) {
-            Level.CHANNELS, Level.GROUPS -> groups.map { g -> g.row { actions.pickGroup(g.id) } }
+            Level.CHANNELS, Level.GROUPS -> groups.map { g -> g.row(symbols?.of(g.id), s) { actions.pickGroup(g.id) } } +
+                if (face.buttonsInRows) foot.flatten().map { WordRow(it.label, it.label, { null }, icon = it.icon, button = true, onPick = it.run) } else emptyList()
             Level.PLAYLISTS -> playlists.map { p ->
-                WordRow(p.id, p.name, { p.type.kind.label }, check = p.id == data.playlist.id, onHold = { optionsFor = p }) {
+                WordRow(p.id, p.name, { p.type.kind.label }, icon = symbols?.list, check = p.id == data.playlist.id, onHold = { optionsFor = p }) {
                     actions.playlistMenu(false)
                     if (p.id != data.playlist.id) vm.switchPlaylist(p)
                 }
-            } + WordRow(ADD, s.addPlaylist, { null }) {
+            } + WordRow(ADD, s.addPlaylist, { null }, icon = symbols?.list) {
                 actions.playlistMenu(false)
                 actions.addPlaylist()
             }
             Level.OPTIONS -> optionsFor?.let { p ->
                 listOfNotNull(
-                    WordRow("reload", s.reloadChannels, { null }) {
+                    WordRow("reload", s.reloadChannels, { null }, icon = symbols?.again) {
                         actions.playlistMenu(false)
                         if (p.id == data.playlist.id) vm.reloadPlaylist() else vm.switchPlaylist(p)
                     },
                     // O guia é o da lista aberta: nas outras, escolhê-las já o traz.
-                    if (p.id == data.playlist.id) WordRow("guide", s.refreshEpg, { null }) {
+                    if (p.id == data.playlist.id) WordRow("guide", s.refreshEpg, { null }, icon = symbols?.again) {
                         actions.playlistMenu(false)
                         vm.refreshEpg()
                     } else null,
@@ -193,41 +210,39 @@ private fun Opened(
             }.orEmpty()
         }
     }
-    val rowWords = remember(type, rows) { RowCache(type, rows) }
-    val foot = if (ready) rememberFoot(data, playlists, prefs, vm, actions) else emptyList()
+    val rowWords = remember(type, rows) { RowCache(rows) { face.row(type, it) } }
     val icons = WordIcons(rememberVectorPainter(ItvIcons.Star), rememberVectorPainter(ItvIcons.Lock))
     val title = remember(type, level, optionsFor, s) {
         when (level) {
             Level.PLAYLISTS -> s.playlists
             Level.OPTIONS -> optionsFor?.name
             else -> null
-        }?.let { type.line(it, type.style(16f, 600, 20f), ROW_WIDTH) }
+        }?.let { type.line(it, type.style(16f, 600, 20f), TITLE_WIDTH) }
     }
-    val hint = remember(type, level, s) { if (level == Level.PLAYLISTS) type.block(s.playlistHoldHint, type.style(14.5f, 500, 18f), ROW_WIDTH, lines = 2) else null }
-    val look = SideLook(
+    val hint = remember(type, level, s) { if (level == Level.PLAYLISTS) type.block(s.playlistHoldHint, type.style(14.5f, 500, 18f), TITLE_WIDTH, lines = 2) else null }
+    val look = ListLook(
         unit, type, tiles, rowWords, icons, rememberVectorPainter(ItvIcons.Check), rememberVectorPainter(ItvIcons.LockOpen), LocalAccent.current, title, hint,
     )
 
     val guideWidth = guidePanelWidth(prefs.panelWidth)
     val window = LocalWindowInfo.current.containerSize
 
+    // (Já para esta composição: o que a lista põe no ecrã tem estas medidas.)
+    face.fit(window.width / unit, window.height / unit, type, guideWidth / DESIGN)
+
     // O que mudou desde a última vez: antes de se desenhar este frame.
     SideEffect {
         motion.still = still
-        motion.screen = window.height / unit
         state.screenWidth = window.width.toFloat()
-        motion.guideWidth = guideWidth / DESIGN
-        motion.rowHeight = SideIsland.ROW * type.scale.coerceAtLeast(1f)
-
         state.rtl = rtl
-        state.look = look
+        face.look = look
         state.island = island
         state.actions = actions
         state.favorite = vm::toggleFavorite
         state.stepBack = { optionsFor = null }
         // O canal escolhido voa para a ilha dos avisos, se ela o puder receber; senão a lista fecha-se.
         state.leave = { ch -> !still && island != null && ch.uid != playing.uid && !prefs.isChannelLocked(data.playlist.id, ch.key) && island.expect() }
-        state.sync(mode, level, group, channels, playing, words, rows, foot, epgChannel)
+        state.sync(mode, level, group, channels, playing, words, rows, if (face.buttonsInRows) emptyList() else foot, epgChannel)
     }
     DisposableEffect(Unit) {
         onAlive(true)
@@ -238,6 +253,7 @@ private fun Opened(
     }
     LaunchedEffect(Unit) {
         clock.run { now ->
+            motion.tick(now)
             state.takeOff(now)
             val moves = !motion.rests(now)
             if (!moves) {
@@ -254,10 +270,11 @@ private fun Opened(
             if (channels.isNotEmpty()) tiles.want(AROUND.mapNotNull { channels.getOrNull(ListWheel.item(at + it, channels.size)) }.distinctBy { it.uid })
         }
     }
+    val next = remember(face) { listOf(0) + (1..face.ahead).flatMap { listOf(it, -it) } }
     LaunchedEffect(words, channels) {
         snapshotFlow { state.at }.collectLatest { at ->
             // As contas do guia são da thread do ecrã; medir as letras não.
-            val near = NEXT.mapNotNull { channels.getOrNull(ListWheel.item(at + it, channels.size)) }.filterNot(words::has).map { it to words.info(it) }
+            val near = next.mapNotNull { channels.getOrNull(ListWheel.item(at + it, channels.size)) }.filterNot(words::has).map { it to words.info(it) }
             withContext(Dispatchers.Default) { near.forEach { (ch, info) -> words.make(ch, info) } }
         }
     }
@@ -282,33 +299,7 @@ private fun Opened(
     val talks = remember { context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true }
 
     Box(Modifier.fillMaxSize().onPreviewKeyEvent { state.onKey(it.nativeKeyEvent) }.focusRequester(focus).focusable()) {
-        // O lado do ecrã escurece só um pouco, até onde a lista chega.
-        Spacer(
-            Modifier
-                .align(Alignment.CenterStart)
-                .fillMaxHeight()
-                .fillMaxWidth(SideList.SHADE)
-                .graphicsLayer {
-                    alpha = motion.shade(clock.now) * motion.alpha(clock.now)
-                    compositingStrategy = CompositingStrategy.ModulateAlpha
-                }
-                .drawWithCache {
-                    val shade = SideList.shade(size.width, rtl)
-                    onDrawBehind { drawRect(shade) }
-                },
-        )
-        // Um sítio só do tamanho que a forma pode precisar: o que muda em cada frame é isso, e não o ecrã inteiro.
-        Spacer(
-            Modifier
-                .align(Alignment.CenterStart)
-                .fillMaxHeight()
-                .width(maxOf(guideWidth + DESIGN * (SideIsland.LEFT + SideIsland.WIDTH + SideIsland.GUIDE_GAP), DESIGN * SideList.REACH) + DESIGN * SideList.ROOM)
-                .graphicsLayer {
-                    alpha = motion.alpha(clock.now)
-                    clip = true
-                }
-                .drawBehind { state.run { draw() } },
-        )
+        face.run { Layers() }
         // Para o leitor de ecrã.
         if (talks) Spacer(
             Modifier.size(1.dp).semantics {
@@ -318,62 +309,56 @@ private fun Opened(
             },
         )
         state.guide?.let { shown ->
-            // A gota só começa a crescer quando o guia já está composto: isso custa mais do que um frame.
+            // Só começa a abrir quando o guia já está composto: isso custa mais do que um frame.
             LaunchedEffect(shown) {
                 withFrameNanos { }
                 state.growGuide()
             }
-            Box(
-                Modifier
-                    .align(Alignment.CenterStart)
-                    .offset(x = DESIGN * (SideIsland.LEFT + SideIsland.WIDTH + SideIsland.GUIDE_GAP))
-                    .width(guideWidth)
-                    .height(DESIGN * motion.tall)
-                    .graphicsLayer {
-                        val now = clock.now
-                        alpha = motion.guideWords(now) * motion.alpha(now)
-                        clip = true
-                        // Só se vê o que a forma já abriu.
-                        val from = (SideIsland.LEFT + SideIsland.WIDTH + SideIsland.GUIDE_GAP) * unit
-                        val left = motion.guideLeft(now) * unit - from
-                        val right = motion.guideRight(now) * unit - from
-                        val h = motion.guideHeight(now) * unit
-                        val top = (size.height - h) / 2
-                        shape = Window(if (rtl) size.width - right else left, top, if (rtl) size.width - left else right, top + h, motion.guideRadius(now) * unit)
-                    },
-            ) {
+            Box(face.run { guidePlace(guideWidth, unit, rtl) }) {
                 ChannelEpgPanel(shown, vm, actions.guidePlay, actions.guideCatchup, actions.closeGuide, bare = true)
             }
         }
     }
 }
 
-/** O que a cápsula mostra. */
-internal enum class Level { CHANNELS, GROUPS, PLAYLISTS, OPTIONS }
-
 /** Um grupo como linha de palavras. */
-private fun GroupEntry.row(onPick: () -> Unit) =
-    WordRow(id, name, { count.toString() }, if (!locked) WordRow.Lock.NONE else if (open) WordRow.Lock.OPEN else WordRow.Lock.CLOSED, onPick = onPick)
+private fun GroupEntry.row(icon: Painter?, s: Strings, onPick: () -> Unit) = WordRow(
+    id, name, { count.toString() }, { s.groupChannels(count) }, icon, lock = if (!locked) WordRow.Lock.NONE else if (open) WordRow.Lock.OPEN else WordRow.Lock.CLOSED,
+    onPick = onPick,
+)
 
-/** As palavras dos canais já medidas; [info] diz o que se sabe de um. */
-internal class WordCache(private val type: ListType, val info: (Channel) -> ChannelInfo) {
-    private val made = ConcurrentHashMap<Int, ChannelWords>()
-
-    fun has(ch: Channel) = made.containsKey(ch.uid)
-    operator fun get(ch: Channel): ChannelWords = make(ch, null)
-    fun make(ch: Channel, known: ChannelInfo?): ChannelWords = made.getOrPut(ch.uid) { ChannelWords(type, known ?: info(ch), MOST) }
-
-    companion object {
-        /** A largura máxima das palavras (medidas do desenho). */
-        const val MOST = 560f
+/** Os símbolos dos grupos, na lista em que eles têm o lugar do logótipo. */
+private class GroupSymbols(val list: Painter, val again: Painter, private val star: Painter, private val recent: Painter) {
+    fun of(id: String): Painter = when {
+        id == SpecialCategory.FAVORITES || FavoriteLists.listIdOf(id) != null -> star
+        id == SpecialCategory.RECENT -> recent
+        else -> list
     }
 }
 
-/** O mesmo para as linhas de palavras: medem-se todas quando se sabe quais são. */
-internal class RowCache(private val type: ListType, private val rows: List<WordRow>) {
-    private val made = arrayOfNulls<RowWords>(rows.size)
+@Composable
+private fun groupSymbols(): GroupSymbols {
+    val list = rememberVectorPainter(ItvIcons.Channels)
+    val again = rememberVectorPainter(ItvIcons.Replay)
+    val star = rememberVectorPainter(ItvIcons.Star)
+    val recent = rememberVectorPainter(ItvIcons.History)
+    return remember(list, again, star, recent) { GroupSymbols(list, again, star, recent) }
+}
 
-    operator fun get(i: Int): RowWords = made[i] ?: RowWords(type, rows[i], ROW_WIDTH).also { made[i] = it }
+/** As palavras dos canais já medidas ([measure]); [info] diz o que se sabe de um. */
+internal class WordCache(private val measure: (ChannelInfo) -> ListText, val info: (Channel) -> ChannelInfo) {
+    private val made = ConcurrentHashMap<Int, ListText>()
+
+    fun has(ch: Channel) = made.containsKey(ch.uid)
+    operator fun get(ch: Channel): ListText = make(ch, null)
+    fun make(ch: Channel, known: ChannelInfo?): ListText = made.getOrPut(ch.uid) { measure(known ?: info(ch)) }
+}
+
+/** O mesmo para as linhas de palavras: medem-se todas quando se sabe quais são. */
+internal class RowCache(private val rows: List<WordRow>, private val measure: (WordRow) -> ListText) {
+    private val made = arrayOfNulls<ListText>(rows.size)
+
+    operator fun get(i: Int): ListText = made[i] ?: measure(rows[i]).also { made[i] = it }
 
     fun make() = rows.indices.take(200).forEach { get(it) }
 }
@@ -419,11 +404,9 @@ private fun qualityLabel(quality: Int): String? = when (quality) {
     else -> null
 }
 
-/** As margens de um grupo dentro da cápsula (medidas do desenho). */
-internal const val ROW_EDGE = 32f
-private const val ROW_WIDTH = SideIsland.GROUPS - 2 * ROW_EDGE
+/** O título e a ajuda das listas de canais (medidas do desenho). */
+private const val TITLE_WIDTH = 272f
 private const val ADD = "add"
 
-/** À volta do escolhido: os logótipos que se pedem e as palavras que se medem antes, do mais perto para o mais longe. */
+/** À volta do escolhido: os logótipos que se pedem antes, do mais perto para o mais longe. */
 private val AROUND = listOf(0) + (1..12).flatMap { listOf(it, -it) }
-private val NEXT = listOf(0) + (1..5).flatMap { listOf(it, -it) }
