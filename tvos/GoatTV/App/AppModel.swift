@@ -654,12 +654,14 @@ final class AppModel {
         #if DEBUG
         // Testes de interface (UITests/): começa sem conta, só com a lista de demonstração servida pelo runner.
         if let url = UserDefaults.standard.string(forKey: "UITestPlaylist") {
-            let demo = JSON.object([
-                "playlists": .array([.object(["id": .string("demo"), "type": .string("m3u"), "name": .string("Demo"),
-                                              "url": .string(url), "epg_url": .string("")])]),
-                "favorites": .object([:]),
-                "settings": .object(Self.testSettings()),
-            ])
+            func list(_ id: String, _ name: String) -> JSON { .object(["id": .string(id), "type": .string("m3u"), "name": .string(name), "url": .string(url), "epg_url": .string("")]) }
+            var lists = [list("demo", "Demo")], settings = Self.testSettings()
+            // (-UITestSpare 1: uma segunda lista, com os mesmos canais, a servir de reserva à primeira.)
+            if UserDefaults.standard.bool(forKey: "UITestSpare") {
+                lists.append(list("spare", "Spare"))
+                settings["backup_playlist"] = .object(["demo": .string("spare")])
+            }
+            let demo = JSON.object(["playlists": .array(lists), "favorites": .object([:]), "settings": .object(settings)])
             UserDefaults.standard.set(demo.encoded(), forKey: Self.localKey)
             UserDefaults.standard.set(true, forKey: "local")
             isLocal = true
@@ -3626,7 +3628,15 @@ final class AppModel {
     /// [force]: pedida nas Definições ("Procurar atualizações"): procura já e diz se não há nada novo.
     func checkForUpdate(force: Bool = false) {
         #if DEBUG
-        if UserDefaults.standard.string(forKey: "UITestPlaylist") != nil { return }
+        if UserDefaults.standard.string(forKey: "UITestPlaylist") != nil {
+            // (-UITestUpdate 1: uma versão nova a fingir.)
+            guard UserDefaults.standard.bool(forKey: "UITestUpdate") else { return }
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(14))
+                self?.updateNotice = UpdateNotice(version: "1.2", highlights: ["Menus come out of the button you press", "Pull the channel down to make it small", "Backup channels in one list"])
+            }
+            return
+        }
         #endif
         if !force, let at = updateCheckedAt, Date().timeIntervalSince(at) < 12 * 3600 { return }
         updateCheckedAt = Date()

@@ -492,12 +492,12 @@ final class PhoneTests: TouchTests {
         tap("Entertainment"); shot("06-another-group")
         tap("Channels"); shot("07-list-at-the-channel")
         tap("More"); shot("08-more")
-        swipe((0.5, 0.85), (0.5, 0.3)); shot("09-more-all")
-        tap("Close")
+        // (Um toque fora fecha-o.)
+        touch(0.02, 0.6); gone("Sleep timer")
         tap("Audio"); shot("10-audio")
-        tap("Cancel")
+        touch(0.02, 0.6)
         tap("More"); tap("Aspect ratio"); shot("11-aspect-ratio")
-        tap("Cancel")
+        touch(0.02, 0.6)
         tap("Favourite")
         tap("Back", wait: 2.5); shot("12-small-player")
         touch(0.4, 0.865, wait: 2)
@@ -539,7 +539,7 @@ final class PhoneTests: TouchTests {
         gone("Orbit Movies")
         sees("Subtitles")
         tap("More"); shot("25-more")
-        tap("Close")
+        touch(0.3, 0.5)
         at(0.9, 0.4).doubleTap()
         shot("26-two-taps-on-the-right")
         tap("Exit full screen", wait: 3); shot("27-standing-again")
@@ -582,6 +582,48 @@ final class PhoneTests: TouchTests {
             open(["-PullAt", "0.45"] + words, until: nil)
             touch(words.isEmpty ? 0.45 : 0.55, 0.28, wait: 8); shot(name)
         }
+    }
+
+    /// Os menus pretos, que crescem do que se carregou: o de um canal com o dedo parado nele, as listas de favoritos da estrela, o "Mais" e as páginas dele, o
+    /// áudio, as legendas por baixo da imagem (e ao lado dela, deitado), os números no canto, e os canais de reserva na ilha.
+    func testMenus() {
+        watch(["-UITestSettings", "favorite_lists_on=true", "-UITestSpare", "1"])
+        tap("Entertainment", wait: 2)
+        hold("Atlas Plus"); shot("m0-out-of-a-channel")
+        tap("Add to favourites", wait: 2); shot("m1-lists-of-a-channel")
+        tap("New list", wait: 2); shot("m2-a-new-list")
+        touch(0.02, 0.97); gone("New list")
+        tap("Add to favourites", wait: 2); shot("m3-out-of-the-star")
+        touch(0.02, 0.97)
+        tap("More", wait: 2); shot("m4-more")
+        tap("Sleep timer", wait: 2); shot("m5-sleep-timer")
+        touch(0.02, 0.6)
+        tap("Subtitles", wait: 2.5); shot("m6-subtitles-below")
+        tap("Size, Large", wait: 2); shot("m7-larger-letters")
+        touch(0.5, 0.17, wait: 2); shot("m8-picture-back")
+        tap("More"); tap("Stream info", wait: 3); shot("m9-numbers")
+        touch(0.1, 0.9, wait: 2); shot("m10-numbers-small")
+        tap("More"); tap("Backup channel", wait: 3); shot("m11-backup-channels")
+        tap("Add a channel", wait: 3); shot("m12-add-a-backup-channel")
+        touch(0.5, 0.97, wait: 2); shot("m13-back-in-the-list")
+        touch(0.5, 0.97, wait: 2)
+        tap("Full screen", wait: 3)
+        tap("Audio", wait: 2.5); shot("m14-audio-lying")
+        touch(0.5, 0.3, wait: 2)
+        tap("Subtitles", wait: 2.5); shot("m15-subtitles-lying")
+        touch(0.75, 0.4, wait: 2)
+        tap("Exit full screen", wait: 3)
+        // Em árabe, ao contrário.
+        open(["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"], until: nil)
+        touch(0.55, 0.28, wait: 8)
+        at(0.05, 0.085).tap(); pause(2); shot("m16-more-arabic")
+    }
+
+    /// Mantém o dedo no que diz [text].
+    private func hold(_ text: String) {
+        guard let element = find(text) else { return XCTFail("\"\(text)\" is not on screen") }
+        element.press(forDuration: 0.9)
+        pause(2)
     }
 
     /// O controlo parental: um grupo bloqueado abre-se com o PIN, e volta a pedi-lo a quem volta à app muito depois (aqui, 25 segundos). Fica outro canal no

@@ -516,6 +516,65 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
     }
 
+    /// Os menus que saem de uma linha mantendo OK (um canal da lista clássica e da nova, um programa do guia, o próprio vídeo), com as listas de favoritos;
+    /// os números do canal no canto da imagem; e os canais de reserva na ilha: pegar num, mudá-lo de sítio, tirá-lo e juntar outro.
+    func testHoldMenus() {
+        for style in ["classic", "island", "beside", "top"] {
+            app.terminate()
+            app.launchArguments = arguments("favorite_lists_on=true,list_style=\(style)") + ["-UITestSpare", "1"]
+            app.launch()
+            pause(22); press(.left, wait: 3)
+            hold(2.5); shot("hold-channel-\(style)")
+            guard app.buttons["row:favorite"].exists || app.buttons["row:add"].exists else {
+                XCTFail("manter OK na lista \(style) não abre o menu do canal")
+                continue
+            }
+            // (Largar OK não é carregar na primeira linha.)
+            if choose("row:favorite", .down, steps: 6) { press(.select, wait: 1.5); shot("hold-lists-\(style)") }
+            XCTAssertTrue(app.buttons["row:main"].exists, "as listas de favoritos não abriram")
+            if style == "classic", choose("row:new", .down, steps: 4) { press(.select, wait: 1.5); shot("hold-new-list") }
+            press(.menu, wait: 1); press(.menu, wait: 1.5); shot("hold-closed-\(style)")
+            XCTAssertFalse(app.buttons["row:favorite"].exists, "Voltar não fechou o menu do canal")
+            press(.down, wait: 1); shot("hold-focus-back-\(style)")
+            press(.menu, wait: 1.5)
+        }
+        pause(7)
+        // O vídeo, um programa do guia, os números e os canais de reserva.
+        hold(2); shot("hold-video")
+        XCTAssertTrue(app.buttons["row:favorite"].exists, "manter OK no vídeo não abre o menu do canal")
+        press(.menu, wait: 1.5)
+        pause(7); guide(open: true); press(.right, wait: 1.5)
+        hold(2); shot("hold-programme")
+        if app.buttons["row:record"].exists { press(.menu, wait: 1.5) }
+        guide(open: false); pause(7)
+        if openHud("more"), choose("more:settings") {
+            press(.select, wait: 2); open("current"); open("info"); pause(3); shot("numbers")
+            press(.down, wait: 1); press(.right, wait: 0.6); press(.select, wait: 2); shot("numbers-all")
+            press(.down, wait: 0.5); press(.down, wait: 1); shot("numbers-further")
+            press(.menu, wait: 2); shot("numbers-small")
+            pause(8); shot("numbers-gone")
+        }
+        if openHud("more"), choose("more:backup") {
+            press(.select, wait: 4); shot("sources")
+            XCTAssertTrue(app.buttons["sources:0"].exists || app.buttons["sources:button:0"].exists, "os canais de reserva não abriram")
+            if app.buttons["sources:0"].exists { press(.down, wait: 1) }
+            press(.select, wait: 3); shot("sources-add")
+            press(.down, wait: 0.6); press(.down, wait: 0.6); press(.select, wait: 2); shot("sources-added")
+            press(.up, wait: 0.6); press(.up, wait: 0.6); press(.select, wait: 1); shot("sources-in-the-hand")
+            press(.down, wait: 1); press(.select, wait: 1); shot("sources-moved")
+            hold(2); shot("sources-taken-out")
+            press(.menu, wait: 2)
+            XCTAssertFalse(app.buttons["sources:0"].exists, "Voltar não fechou os canais de reserva")
+        }
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
+    /// Mantém OK carregado.
+    private func hold(_ wait: Double) {
+        remote.press(.select, forDuration: 1.1)
+        pause(wait)
+    }
+
     /// Abre a barra, se for preciso, e carrega num botão dela.
     private func openHud(_ button: String) -> Bool {
         if !app.buttons["hud:more"].exists { press(.select, wait: 1.5) }
