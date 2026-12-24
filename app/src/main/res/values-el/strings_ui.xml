@@ -733,6 +733,8 @@
     <string name="guide_now">Τώρα</string>
     <string name="player_live">ΖΩΝΤΑΝΑ</string>
     <string name="player_go_live">Στο ζωντανό</string>
+    <string name="more">Περισσότερα</string>
+    <string name="next_at">Μετά %1$s</string>
     <string name="home_screen">Αρχική οθόνη</string>
     <string name="home_continue">Συνέχεια</string>
     <string name="home_on_now">Παίζει τώρα</string>

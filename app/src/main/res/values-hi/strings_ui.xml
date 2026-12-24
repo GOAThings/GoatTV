@@ -734,6 +734,8 @@
     <string name="guide_now">अभी</string>
     <string name="player_live">लाइव</string>
     <string name="player_go_live">लाइव पर जाएं</string>
+    <string name="more">और</string>
+    <string name="next_at">आगे %1$s</string>
     <string name="home_screen">होम स्क्रीन</string>
     <string name="home_continue">जारी रखें</string>
     <string name="home_on_now">अभी चल रहा है</string>

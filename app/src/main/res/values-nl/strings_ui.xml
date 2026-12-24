@@ -733,6 +733,8 @@
     <string name="guide_now">Nu</string>
     <string name="player_live">LIVE</string>
     <string name="player_go_live">Naar live</string>
+    <string name="more">Meer</string>
+    <string name="next_at">Straks %1$s</string>
     <string name="home_screen">Startscherm</string>
     <string name="home_continue">Doorgaan</string>
     <string name="home_on_now">Nu op tv</string>

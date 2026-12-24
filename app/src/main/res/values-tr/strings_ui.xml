@@ -734,6 +734,8 @@
     <string name="guide_now">Şimdi</string>
     <string name="player_live">CANLI</string>
     <string name="player_go_live">Canlıya git</string>
+    <string name="more">Diğer</string>
+    <string name="next_at">Sonraki %1$s</string>
     <string name="home_screen">Ana ekran</string>
     <string name="home_continue">Devam et</string>
     <string name="home_on_now">Şimdi yayında</string>

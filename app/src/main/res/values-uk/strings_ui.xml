@@ -739,6 +739,8 @@
     <string name="guide_now">Зараз</string>
     <string name="player_live">ЕФІР</string>
     <string name="player_go_live">До ефіру</string>
+    <string name="more">Ще</string>
+    <string name="next_at">Далі %1$s</string>
     <string name="home_screen">Головний екран</string>
     <string name="home_continue">Продовжити</string>
     <string name="home_on_now">Зараз в ефірі</string>

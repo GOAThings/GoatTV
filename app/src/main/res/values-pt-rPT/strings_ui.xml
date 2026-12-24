@@ -736,6 +736,8 @@
     <string name="guide_now">Agora</string>
     <string name="player_live">DIRETO</string>
     <string name="player_go_live">Ir para o direto</string>
+    <string name="more">Mais</string>
+    <string name="next_at">A seguir %1$s</string>
     <string name="home_screen">Ecrã inicial</string>
     <string name="home_continue">Continuar</string>
     <string name="home_on_now">A dar agora</string>

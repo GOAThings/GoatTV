@@ -732,6 +732,8 @@
     <string name="guide_now">Sekarang</string>
     <string name="player_live">LANGSUNG</string>
     <string name="player_go_live">Ke siaran langsung</string>
+    <string name="more">Lainnya</string>
+    <string name="next_at">Berikutnya %1$s</string>
     <string name="home_screen">Layar utama</string>
     <string name="home_continue">Lanjutkan</string>
     <string name="home_on_now">Sedang tayang</string>

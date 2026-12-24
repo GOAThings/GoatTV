@@ -731,6 +731,8 @@
     <string name="guide_now">現在</string>
     <string name="player_live">ライブ</string>
     <string name="player_go_live">ライブへ</string>
+    <string name="more">その他</string>
+    <string name="next_at">次 %1$s</string>
     <string name="home_screen">ホーム画面</string>
     <string name="home_continue">続きを見る</string>
     <string name="home_on_now">放送中</string>

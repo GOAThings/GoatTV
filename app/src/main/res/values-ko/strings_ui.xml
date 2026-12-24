@@ -731,6 +731,8 @@
     <string name="guide_now">지금</string>
     <string name="player_live">라이브</string>
     <string name="player_go_live">라이브로</string>
+    <string name="more">더보기</string>
+    <string name="next_at">다음 %1$s</string>
     <string name="home_screen">홈 화면</string>
     <string name="home_continue">이어 보기</string>
     <string name="home_on_now">방송 중</string>

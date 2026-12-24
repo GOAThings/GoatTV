@@ -739,6 +739,8 @@
     <string name="guide_now">Teraz</string>
     <string name="player_live">NA ŻYWO</string>
     <string name="player_go_live">Przejdź na żywo</string>
+    <string name="more">Więcej</string>
+    <string name="next_at">Dalej %1$s</string>
     <string name="home_screen">Ekran główny</string>
     <string name="home_continue">Kontynuuj</string>
     <string name="home_on_now">Teraz w TV</string>

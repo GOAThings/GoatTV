@@ -735,6 +735,8 @@
     <string name="guide_now">Now</string>
     <string name="player_live">LIVE</string>
     <string name="player_go_live">Go live</string>
+    <string name="more">More</string>
+    <string name="next_at">Next %1$s</string>
     <string name="home_screen">Home screen</string>
     <string name="home_continue">Continue</string>
     <string name="home_on_now">On now</string>

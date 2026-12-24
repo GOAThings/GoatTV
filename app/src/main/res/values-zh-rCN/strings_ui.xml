@@ -731,6 +731,8 @@
     <string name="guide_now">现在</string>
     <string name="player_live">直播</string>
     <string name="player_go_live">回到直播</string>
+    <string name="more">更多</string>
+    <string name="next_at">接下来 %1$s</string>
     <string name="home_screen">主屏幕</string>
     <string name="home_continue">继续观看</string>
     <string name="home_on_now">正在播出</string>

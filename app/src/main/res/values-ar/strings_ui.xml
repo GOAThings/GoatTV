@@ -746,6 +746,8 @@
     <string name="guide_now">الآن</string>
     <string name="player_live">مباشر</string>
     <string name="player_go_live">إلى البث المباشر</string>
+    <string name="more">المزيد</string>
+    <string name="next_at">التالي %1$s</string>
     <string name="home_screen">الشاشة الرئيسية</string>
     <string name="home_continue">متابعة</string>
     <string name="home_on_now">يُعرض الآن</string>

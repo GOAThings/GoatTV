@@ -736,6 +736,8 @@
     <string name="guide_now">Acum</string>
     <string name="player_live">DIRECT</string>
     <string name="player_go_live">La direct</string>
+    <string name="more">Mai multe</string>
+    <string name="next_at">Urmează %1$s</string>
     <string name="home_screen">Ecran principal</string>
     <string name="home_continue">Continuă</string>
     <string name="home_on_now">Acum la TV</string>

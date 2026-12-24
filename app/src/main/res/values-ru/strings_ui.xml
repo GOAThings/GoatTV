@@ -740,6 +740,8 @@
     <string name="guide_now">Сейчас</string>
     <string name="player_live">ЭФИР</string>
     <string name="player_go_live">В эфир</string>
+    <string name="more">Ещё</string>
+    <string name="next_at">Далее %1$s</string>
     <string name="home_screen">Главный экран</string>
     <string name="home_continue">Продолжить</string>
     <string name="home_on_now">Сейчас в эфире</string>
