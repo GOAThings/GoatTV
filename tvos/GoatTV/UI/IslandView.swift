@@ -90,6 +90,8 @@ struct IslandFit: Equatable {
     var card: CGFloat = 840
     /// A altura de um botão.
     var button: CGFloat = 66
+    /// A largura do ecrã: as pequenas só ficam ao lado da grande se lá couberem.
+    var screen: CGFloat = 1920
     /// Sem comando: os botões carregam-se com o dedo ou o rato, e nada tem o foco.
     var touch = false
 
@@ -429,7 +431,9 @@ struct IslandView: View {
         let beside = !model.island.pills.isEmpty
         if let slot = slots.last(where: { !$0.leaving }) {
             guard slot.size != .zero else { return wake() }
-            goal = .init(width: slot.size.width, height: slot.size.height, radius: fit(slot.part.card == nil ? Corners.player.island : Corners.player.islandCard), big: true, pills: beside)
+            // Num telemóvel ao alto não há lugar para elas ao lado de um cartão: voltam quando ele sair.
+            let whole = pills.reduce(slot.size.width) { $0 + fit(18) + (widths[$1.key] ?? 0) }
+            goal = .init(width: slot.size.width, height: slot.size.height, radius: fit(slot.part.card == nil ? Corners.player.island : Corners.player.islandCard), big: true, pills: beside && whole <= fit.screen - 2 * fit.side)
         } else if beside, let first = pills.first {
             guard let width = widths[first.key] else { return }
             goal = .init(width: width, height: motion.small, radius: fit(Corners.player.islandSmall), big: false, pills: true)

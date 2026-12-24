@@ -63,7 +63,11 @@ struct PhoneHud: View {
                 if hud.channels { hud.channels = false } else { actions.back() }
             }
             Spacer(minLength: 0)
-            if full { Text(Date(), style: .time).font(.goat(size: 14, weight: .semibold)).monospacedDigit().padding(.horizontal, 10) }
+            if full {
+                Text(Date(), style: .time).font(.goat(size: 14, weight: .semibold)).monospacedDigit().padding(.horizontal, 10)
+                    // (As pequenas da ilha chegam aqui.)
+                    .opacity(model.island.big != nil && !model.island.pills.isEmpty ? 0 : 1)
+            }
             Group {
                 // Com um segundo canal: mudá-lo e fechá-lo. (No iPad, com mais, é o que se ouve.)
                 if tiles.several {

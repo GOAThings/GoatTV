@@ -117,7 +117,7 @@ private struct ChannelNow: View {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     if let entry {
                         Text(entry.title).font(.goat(size: 16.5, weight: .semibold))
-                        Text(ProgrammeText.times(entry, s, left: live)).font(.goat(size: 15.5)).monospacedDigit().foregroundStyle(Theme.textDim).layoutPriority(-1)
+                        Text(ProgrammeText.times(entry, s, left: live)).font(.goat(size: 15.5)).monospacedDigit().foregroundStyle(Theme.textDim).minimumScaleFactor(0.85).layoutPriority(-1)
                     } else {
                         Text(s.r("no_guide")).font(.goat(size: 16)).foregroundStyle(Theme.textDim)
                     }

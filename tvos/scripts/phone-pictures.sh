@@ -27,13 +27,20 @@ python3 UITests/Demo/make-guide.py build/demo && python3 scripts/demo-pictures.p
 SERVER=$!
 # O que os testes não podem fazer pedem-no com um papel na pasta das imagens: rodar o aparelho, que é o Simulator que o faz (⌘← e ⌘→, como uma
 # pessoa), e ver em que está a app ocupada.
+turn() { # <no menu do Simulator> <a tecla dele>
+    open -a Simulator; sleep 1
+    osascript -e "tell application \"System Events\" to tell process \"Simulator\" to click menu item \"$1\" of menu \"Device\" of menu bar 1" >> build/helper.log 2>&1 ||
+        build/mac-window key "$2" cmd
+    sleep 2
+    screencapture -x "$OUT/mac-screen.png"
+}
 helper() {
     while sleep 0.3; do
         for paper in "$OUT"/*/please-*; do
             [ -e "$paper" ] || continue
             case "$paper" in
-                *-left) open -a Simulator; sleep 1; build/mac-window key 123 cmd; sleep 2;;
-                *-right) open -a Simulator; sleep 1; build/mac-window key 124 cmd; sleep 2;;
+                *-left) turn "Rotate Left" 123;;
+                *-right) turn "Rotate Right" 124;;
                 *-look) sample "$(pgrep -x GoatTV | head -1)" 3 -file "$(dirname "$paper")/busy.txt" >/dev/null 2>&1;;
             esac
             rm -f "$paper"
@@ -106,5 +113,6 @@ if part compare && [ -n "$BEFORE" ] && device '^ *iPhone 1[67]'; then
         note "iPhone $page: $(build/mac-window diff "$OUT/iphone-before/$page.png" "$OUT/iphone-now/$page.png") % changed"
     done
 fi
+[ -f build/helper.log ] && cat build/helper.log
 ls -R "$OUT" | head -160
 exit $FAILED

@@ -19,7 +19,7 @@ struct TouchIsland: View {
         let narrow = width < 600, size: CGFloat = Desktop.on ? 0.52 : (narrow ? 0.46 : 0.5)
         // Num iPhone ao alto, uma linha deixa ver os botões nas pontas do vídeo.
         return IslandFit(size: size, top: (Desktop.on ? 0 : top) + 8, side: 12, line: narrow ? width - 2 * 52 : 1120 * size, card: min(840 * size, width - 24),
-                         button: Desktop.touch(34), touch: true)
+                         button: Desktop.touch(34), screen: width - (narrow ? 2 * 40 : 0), touch: true)
     }
 }
 
