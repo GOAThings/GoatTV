@@ -220,6 +220,40 @@ final class GoatTVUITests: XCTestCase {
         }
     }
 
+    /// O guia de um canal ao lado da lista (→): abre com o que está a dar escolhido, ↑ ↓ andam nos programas e ← volta ao canal.
+    /// Depois em cada tema, em alemão com tudo em grande e em árabe (ver as capturas).
+    func testChannelGuide() {
+        app.launch()
+        pause(22)
+        press(.left, wait: 2); press(.right, wait: 2.5); shot("channel-guide")
+        XCTAssertTrue(app.buttons["programme:now"].hasFocus, "o guia do canal não abriu no que está a dar")
+        for _ in 0..<4 { press(.down, wait: 0.5) }
+        pause(1); shot("channel-guide-down")
+        XCTAssertFalse(app.buttons["programme:now"].hasFocus, "↓ não andou nos programas")
+        for _ in 0..<6 { press(.up, wait: 0.5) }
+        pause(1); shot("channel-guide-past")
+        press(.left, wait: 1.5)
+        XCTAssertTrue(app.buttons["channel:lumen"].hasFocus, "← não voltou ao canal")
+        XCTAssertFalse(app.buttons["programme:now"].exists, "o guia do canal ficou aberto")
+        // Um canal sem imagens no guia: os logótipos na placa escura.
+        press(.down, wait: 0.8); press(.down, wait: 0.8); press(.right, wait: 2.5); shot("channel-guide-logos")
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+        let looks = [("outline", "selector_style=outline", "en"), ("shadow", "panel_style=shadow", "en"),
+                     ("shadow-white", "panel_style=shadow,white_selector=true", "en"), ("solid", "panel_style=solid", "en"),
+                     ("solid-outline", "panel_style=solid,selector_style=outline", "en"),
+                     ("large", "ui_scale=120,text_size=large,panel_width=400", "de"), ("ar", "show_numbers=true", "ar")]
+        for (name, settings, language) in looks {
+            app.terminate()
+            app.launchArguments = ["-UITestPlaylist", "http://127.0.0.1:8765/demo.m3u", "-UITestSettings", settings,
+                                   "-AppleLanguages", "(\(language))", "-AppleLocale", language]
+            app.launch()
+            pause(22)
+            press(.left, wait: 2); press(.right, wait: 2.5); shot("channel-guide-" + name)
+            XCTAssertTrue(app.buttons["programme:now"].hasFocus, "o guia do canal não abriu em \(name)")
+            press(.down, wait: 1); shot("channel-guide-" + name + "-next")
+        }
+    }
+
     /// O cartão da fila do HUD com o foco ("hudcard:" e a chave do canal).
     private func focusedCard() -> String? {
         app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'hudcard:'")).allElementsBoundByIndex.first { $0.hasFocus }?.identifier

@@ -2,6 +2,16 @@ import GoatCore
 import SwiftUI
 import UIKit
 
+/// Os cantos da interface, com os nomes do Android (ItvShapes) e em pontos (um dp são dois). Mudar aqui muda a app toda.
+enum Corners {
+    /// Painéis laterais, guia, Definições, o balão do "Mais", cartões com texto (erro, atualização, rede).
+    static let panel: CGFloat = 28
+    /// Imagens dos programas e as placas dos logótipos.
+    static let picture: CGFloat = 16
+    /// Etiquetas, teclas, células do guia.
+    static let small: CGFloat = 8
+}
+
 /// As cores do GoatTV (as mesmas do Android).
 enum Theme {
     static let sky = Color(red: 0x38 / 255, green: 0xBD / 255, blue: 0xF8 / 255)
@@ -11,6 +21,8 @@ enum Theme {
     static let textDim = Color(red: 0xEB / 255, green: 0xEB / 255, blue: 0xF5 / 255).opacity(0.85)
     static let textFaint = Color(red: 0xEB / 255, green: 0xEB / 255, blue: 0xF5 / 255).opacity(0.6)
     static let error = Color(red: 1, green: 0x69 / 255, blue: 0x61 / 255)
+    /// O vermelho do que está a dar e das gravações (GoatPalette.Live no Android).
+    static let live = Color(red: 0xF2 / 255, green: 0x77 / 255, blue: 0x7E / 255)
     /// Âmbar dos avisos (GoatPalette.Warning no Android): a pílula "A reconectar…" do telemóvel.
     static let warning = Color(red: 0xE5 / 255, green: 0xB4 / 255, blue: 0x54 / 255)
 
@@ -32,6 +44,20 @@ enum Theme {
             .init(color: .black.opacity(0.36), location: 0.4),
             .init(color: .black.opacity(0.12), location: 0.54),
             .init(color: .clear, location: 0.66),
+        ],
+        startPoint: .leading, endPoint: .trailing
+    )
+
+    /// O que falta à [panelShadow] para o guia de um canal se ler ao lado da lista: escuro até ao fim dele, e some na margem direita.
+    static let guideShadow = LinearGradient(
+        stops: [
+            .init(color: .black.opacity(0.3), location: 0),
+            .init(color: .black.opacity(0.53), location: 0.24),
+            .init(color: .black.opacity(0.72), location: 0.4),
+            .init(color: .black.opacity(0.78), location: 0.54),
+            .init(color: .black.opacity(0.78), location: 0.7),
+            .init(color: .black.opacity(0.6), location: 0.84),
+            .init(color: .clear, location: 1),
         ],
         startPoint: .leading, endPoint: .trailing
     )

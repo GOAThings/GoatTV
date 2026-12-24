@@ -11,8 +11,8 @@ internal fun formatDuration(ms: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
 }
 
-/** "Hoje", "Ontem", "Amanhã" ou o dia da semana. */
-internal fun dayLabel(s: Strings, t: Long): String {
+/** "Hoje", "Ontem", "Amanhã" ou o dia da semana ("seg. 28"; com [long], "segunda-feira 28"). */
+internal fun dayLabel(s: Strings, t: Long, long: Boolean = false): String {
     // Dias desde 1970 na hora local (dá certo também na passagem de ano).
     fun dayOf(ms: Long) = Math.floorDiv(ms + java.util.TimeZone.getDefault().getOffset(ms), 86_400_000L)
     val today = dayOf(System.currentTimeMillis())
@@ -20,6 +20,6 @@ internal fun dayLabel(s: Strings, t: Long): String {
         0 -> s.today
         -1 -> s.yesterday
         1 -> s.tomorrow
-        else -> java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(s.locale, "EEEd"), s.locale).format(java.util.Date(t))
+        else -> java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(s.locale, if (long) "EEEEd" else "EEEd"), s.locale).format(java.util.Date(t))
     }
 }

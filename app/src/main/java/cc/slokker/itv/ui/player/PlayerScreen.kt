@@ -1775,6 +1775,14 @@ fun PlayerScreen(vm: AppViewModel) {
                 // Só a parte com sombra (2/3 do ecrã): o resto era transparente e custava à GPU a cada frame.
                 Box(Modifier.fillMaxHeight().fillMaxWidth(PANEL_SHADOW_WIDTH).background(PanelShadow))
             }
+            // Com o guia de um canal ao lado da lista, a sombra continua até ao fim dele.
+            BuiltFirstVisibility(
+                visible = panel == Panel.Channels && epgPanelChannel != null && Prefs.PanelStyles.isShadow(LocalPanelStyle.current),
+                modifier = Modifier.fillMaxSize(),
+                slide = 0f,
+            ) {
+                Box(Modifier.fillMaxSize().background(GuideShadow))
+            }
             BuiltFirstVisibility(
                 visible = panel != Panel.None,
                 modifier = Modifier.align(Alignment.CenterStart),
@@ -1912,6 +1920,17 @@ private val PanelShadow = Brush.horizontalGradient(
     1f to Color.Transparent,
 )
 private const val PANEL_SHADOW_WIDTH = 0.66f
+
+/** O que falta à [PanelShadow] para o guia de um canal se ler ao lado da lista: escuro até ao fim dele, e some na margem direita. */
+private val GuideShadow = Brush.horizontalGradient(
+    0f to Color.Black.copy(alpha = 0.3f),
+    0.24f to Color.Black.copy(alpha = 0.53f),
+    0.4f to Color.Black.copy(alpha = 0.72f),
+    0.54f to Color.Black.copy(alpha = 0.78f),
+    0.7f to Color.Black.copy(alpha = 0.78f),
+    0.84f to Color.Black.copy(alpha = 0.6f),
+    1f to Color.Transparent,
+)
 private const val HUD_TIMEOUT_MS = 8_000L
 /** O aviso de paragens sai sozinho ao fim deste tempo. */
 private const val NET_HINT_MS = 30_000L

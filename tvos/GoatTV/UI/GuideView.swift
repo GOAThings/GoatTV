@@ -639,8 +639,8 @@ struct GuideView: View {
         return Int64(floored.timeIntervalSince1970 * 1000)
     }
 
-    /// "Hoje", "Ontem", "Amanhã" ou o dia da semana.
-    static func dayLabel(_ s: Strings, _ t: Int64) -> String {
+    /// "Hoje", "Ontem", "Amanhã" ou o dia da semana (com [long], por extenso: "segunda-feira 28").
+    static func dayLabel(_ s: Strings, _ t: Int64, long: Bool = false) -> String {
         let date = Date(timeIntervalSince1970: Double(t) / 1000)
         let cal = Calendar.current
         if cal.isDateInToday(date) { return s.t("Today", "Hoje") }
@@ -648,7 +648,7 @@ struct GuideView: View {
         if cal.isDateInTomorrow(date) { return s.t("Tomorrow", "Amanhã") }
         let f = DateFormatter()
         f.locale = s.locale
-        f.setLocalizedDateFormatFromTemplate("EEEd")
+        f.setLocalizedDateFormatFromTemplate(long ? "EEEEd" : "EEEd")
         return f.string(from: date)
     }
 }

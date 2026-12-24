@@ -385,6 +385,13 @@ struct PlayerScreen: View {
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
                     .transition(.opacity)
+                // Com o guia de um canal ao lado da lista, a sombra continua até ao fim dele.
+                if panel == .channels, showGuide {
+                    Theme.guideShadow
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
             }
 
             // O PIN pedido no guia: o guia escurece, senão as letras dele liam-se através do painel.
@@ -608,6 +615,7 @@ struct PlayerScreen: View {
             }
         }
         .animation(.easeOut(duration: 0.18), value: panel)
+        .animation(.easeOut(duration: 0.18), value: showGuide)
         .animation(.easeOut(duration: 0.18), value: hud)
         .animation(.easeOut(duration: 0.16), value: hudMore)
         .animation(.easeOut(duration: 0.24), value: hudRow)

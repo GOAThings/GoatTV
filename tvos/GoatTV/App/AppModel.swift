@@ -618,6 +618,19 @@ final class AppModel {
         }
     }
 
+    #if DEBUG
+    /// As definições com que um teste de interface começa: -UITestSettings "panel_style=solid,ui_scale=120".
+    private static func testSettings() -> [String: JSON] {
+        var settings: [String: JSON] = [:]
+        for pair in (UserDefaults.standard.string(forKey: "UITestSettings") ?? "").split(separator: ",") {
+            let parts = pair.split(separator: "=").map(String.init)
+            guard parts.count == 2 else { continue }
+            settings[parts[0]] = parts[1] == "true" ? JSON.bool(true) : Double(parts[1]).map { JSON.number($0) } ?? JSON.string(parts[1])
+        }
+        return settings
+    }
+    #endif
+
     func start() {
         guard screen == .starting else { return }
         if CrashCapture.crashedLastTime, let crash = CrashCapture.lastCrash {
@@ -633,7 +646,7 @@ final class AppModel {
                 "playlists": .array([.object(["id": .string("demo"), "type": .string("m3u"), "name": .string("Demo"),
                                               "url": .string(url), "epg_url": .string("")])]),
                 "favorites": .object([:]),
-                "settings": .object([:]),
+                "settings": .object(Self.testSettings()),
             ])
             UserDefaults.standard.set(demo.encoded(), forKey: Self.localKey)
             UserDefaults.standard.set(true, forKey: "local")

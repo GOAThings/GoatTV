@@ -17,6 +17,9 @@ object ItvShapes {
     /** Campos de texto, botões, chips e cápsulas de estado. */
     val Control = RoundedCornerShape(ControlRadius)
 
+    /** Imagens dos programas e as placas dos logótipos. */
+    val Picture = RoundedCornerShape(8.dp)
+
     /** Etiquetas, células do guia, teclas. */
     val Small = RoundedCornerShape(4.dp)
 }

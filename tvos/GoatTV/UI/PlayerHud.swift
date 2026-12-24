@@ -404,13 +404,10 @@ private struct HudCard: View, Equatable {
     let guideVersion: Int
     /// O cartão com o foco: contorno branco.
     let chosen: Bool
-    /// A imagem que não se conseguiu ir buscar.
-    @State private var missing: URL?
 
     /// Sete entre as margens do ecrã: a imagem (16:9), e o número e o nome por baixo.
     static let size = CGSize(width: 226, height: 174)
     private static let picture = CGSize(width: 226, height: 127)
-    private static let corner: CGFloat = 16
     private static let ring: CGFloat = 6
 
     nonisolated static func == (a: HudCard, b: HudCard) -> Bool {
@@ -419,34 +416,37 @@ private struct HudCard: View, Equatable {
 
     var body: some View {
         let live = Guide.nowNext(model.programmes(for: channel), now: now).now
-        let image = live?.info?.image.flatMap(URL.init(string:))
         let logo = model.prefs.showLogos ? model.logo(for: channel) : nil
         VStack(alignment: .leading, spacing: 14) {
-            ZStack(alignment: .topLeading) {
-                Theme.hex(0x1B1D23)
-                if let live, let image, image != missing {
-                    ProgrammePicture(url: image, film: ProgrammeImage.isFilm(live), size: Self.picture) { missing = image }
-                    if let logo {
-                        ChannelLogo(url: logo, name: channel.name, size: CGSize(width: 56, height: 30))
-                            .frame(width: 76, height: 42)
-                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.hex(0x0B0C10).opacity(0.8)))
-                            .padding(8)
-                    }
-                } else {
-                    // Com os logótipos desligados, as iniciais.
-                    ChannelLogo(url: logo, name: channel.name, size: CGSize(width: 136, height: 64))
-                        .frame(width: Self.picture.width, height: Self.picture.height)
+            ProgrammeTile(channel: channel, programme: live, size: Self.picture) { picture in
+                if picture, let logo {
+                    ChannelLogo(url: logo, name: channel.name, size: CGSize(width: 56, height: 30))
+                        .frame(width: 76, height: 42)
+                        .background(RoundedRectangle(cornerRadius: Corners.small, style: .continuous).fill(Theme.hex(0x0B0C10).opacity(0.8)))
+                        .padding(8)
                 }
             }
-            .frame(width: Self.picture.width, height: Self.picture.height)
-            .clipShape(RoundedRectangle(cornerRadius: Self.corner, style: .continuous))
             // O contorno do escolhido, por fora da imagem.
             .overlay {
-                RoundedRectangle(cornerRadius: Self.corner + Self.ring, style: .continuous)
+                RoundedRectangle(cornerRadius: Corners.picture + Self.ring, style: .continuous)
                     .strokeBorder(Color.white, lineWidth: chosen ? Self.ring : 0)
                     .padding(-Self.ring)
             }
             HStack(alignment: .firstTextBaseline, spacing: 12) {
+                if model.prefs.showNumbers {
+                    Text(verbatim: "\(channel.num)").font(.goat(size: 24, weight: .medium).monospacedDigit()).foregroundStyle(Color.white.opacity(0.6))
+                }
+                Text(channel.name).font(.goat(size: 24, weight: .semibold))
+            }
+            .lineLimit(1)
+            .padding(.horizontal, 4)
+            .opacity(chosen ? 1 : 0.8)
+            .hudShadow()
+        }
+        .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+    }
+}
+
 /// O que fica ao lado do balão do "Mais", que ocupa [covered] à direita. Para os outros lados não corta nada (as sombras saem um pouco).
 private struct BesideMore: Shape {
     var covered: CGFloat
@@ -459,20 +459,6 @@ private struct BesideMore: Shape {
     func path(in rect: CGRect) -> Path {
         let out: CGFloat = 200
         return Path(CGRect(x: rect.minX - out, y: rect.minY - out, width: rect.width + out + (covered > 0 ? -covered : out), height: rect.height + 2 * out))
-    }
-}
-
-                if model.prefs.showNumbers {
-                    Text(verbatim: "\(channel.num)").font(.goat(size: 24, weight: .medium).monospacedDigit()).foregroundStyle(Color.white.opacity(0.6))
-                }
-                Text(channel.name).font(.goat(size: 24, weight: .semibold))
-            }
-            .lineLimit(1)
-            .padding(.horizontal, 4)
-            .opacity(chosen ? 1 : 0.8)
-            .hudShadow()
-        }
-        .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
     }
 }
 

@@ -2,6 +2,7 @@ package cc.slokker.itv.ui.glass
 
 import cc.slokker.itv.ui.i18n.capitals
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import android.os.SystemClock
 import androidx.compose.runtime.produceState
 import cc.slokker.itv.ui.theme.ItvShapes
@@ -13,8 +14,10 @@ import android.graphics.BlurMaskFilter
 import android.os.Build
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -41,12 +44,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -401,6 +406,30 @@ fun GlassButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         Text(text, Modifier.padding(horizontal = 28.dp, vertical = 12.dp), style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+/** Com o foco, o texto de uma linha da lista de canais fica escuro: sem a barra de luz nem o destaque a deslizar, ela é uma placa branca. */
+@Composable
+fun darkFocus(slidingFocus: Boolean): Boolean = !slidingFocus && LocalRail.current == null
+
+/**
+ * O fundo e o seletor da [GlassRow], para as linhas com outro conteúdo (o guia de um canal): o cartão do Modo TV Pro e, sem o
+ * destaque da lista a deslizar ([slidingFocus]), a barra de luz ou a placa branca. Só a desenhar: mudar de linha não compõe nenhuma.
+ */
+@Composable
+fun Modifier.rowPlate(slidingFocus: Boolean, focused: () -> Boolean): Modifier {
+    val solid = LocalPanelStyle.current == Prefs.PanelStyles.SOLID
+    val rail = LocalRail.current
+    val fade = remember { Animatable(0f) }
+    LaunchedEffect(slidingFocus) {
+        if (!slidingFocus) snapshotFlow(focused).collectLatest { fade.animateTo(if (it) 1f else 0f, tween(FOCUS_FADE_MS)) }
+    }
+    return clip(ItvShapes.Row).drawBehind {
+        if (solid) drawRect(SolidRow)
+        val a = fade.value.takeIf { it > 0f } ?: return@drawBehind
+        if (rail == null) drawRect(Color.White, alpha = a)
+        else drawRail(ItvShapes.Row.createOutline(size, layoutDirection, this), rail, size.width, size.height, a)
     }
 }
 
