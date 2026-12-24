@@ -625,7 +625,7 @@ final class AppModel {
         for pair in (UserDefaults.standard.string(forKey: "UITestSettings") ?? "").split(separator: ",") {
             let parts = pair.split(separator: "=").map(String.init)
             guard parts.count == 2 else { continue }
-            settings[parts[0]] = parts[1] == "true" ? JSON.bool(true) : Double(parts[1]).map { JSON.number($0) } ?? JSON.string(parts[1])
+            settings[parts[0]] = Bool(parts[1]).map { JSON.bool($0) } ?? Double(parts[1]).map { JSON.number($0) } ?? JSON.string(parts[1])
         }
         return settings
     }

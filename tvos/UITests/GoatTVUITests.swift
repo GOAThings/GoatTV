@@ -10,8 +10,14 @@ final class GoatTVUITests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = true
-        app.launchArguments = ["-UITestPlaylist", "http://127.0.0.1:8765/demo.m3u",
-                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = arguments()
+    }
+
+    /// Os argumentos com que a app abre. O aviso "este canal está sempre a parar" fica desligado: os canais de demonstração são
+    /// públicos, param às vezes, e ele ficava com as teclas do teste.
+    private func arguments(_ settings: String = "", language: String = "en", locale: String = "en_US") -> [String] {
+        ["-UITestPlaylist", "http://127.0.0.1:8765/demo.m3u", "-AppleLanguages", "(\(language))", "-AppleLocale", locale,
+         "-UITestSettings", "net_warnings=false" + (settings.isEmpty ? "" : "," + settings)]
     }
 
     func testTour() {
@@ -209,7 +215,7 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
         for language in ["de", "ar"] {
             app.terminate()
-            app.launchArguments = ["-UITestPlaylist", "http://127.0.0.1:8765/demo.m3u", "-AppleLanguages", "(\(language))", "-AppleLocale", language]
+            app.launchArguments = arguments(language: language, locale: language)
             app.launch()
             pause(22); press(.down, wait: 9)
             press(.select, wait: 2); shot("hud-" + language)
@@ -241,11 +247,10 @@ final class GoatTVUITests: XCTestCase {
         let looks = [("outline", "selector_style=outline", "en"), ("shadow", "panel_style=shadow", "en"),
                      ("shadow-white", "panel_style=shadow,white_selector=true", "en"), ("solid", "panel_style=solid", "en"),
                      ("solid-outline", "panel_style=solid,selector_style=outline", "en"),
-                     ("large", "ui_scale=120,text_size=large,panel_width=400", "de"), ("ar", "show_numbers=true", "ar")]
+                     ("large", "ui_scale=120,text_size=large,panel_width=400", "de"), ("ar", "", "ar")]
         for (name, settings, language) in looks {
             app.terminate()
-            app.launchArguments = ["-UITestPlaylist", "http://127.0.0.1:8765/demo.m3u", "-UITestSettings", settings,
-                                   "-AppleLanguages", "(\(language))", "-AppleLocale", language]
+            app.launchArguments = arguments(settings, language: language, locale: language == "en" ? "en_US" : language)
             app.launch()
             pause(22)
             press(.left, wait: 2); press(.right, wait: 2.5); shot("channel-guide-" + name)
