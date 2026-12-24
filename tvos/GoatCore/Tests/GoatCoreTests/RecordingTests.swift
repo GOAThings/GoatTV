@@ -5,8 +5,8 @@ import Foundation
 /// RecordingFilesTest), para as duas apps lerem os mesmos ficheiros.
 extension CoreTests {
     /// As fichas do Android (app/src/test/resources/formats), tal e qual.
-    static let recordingFixture = #"{"version":1,"id":"20261109-203000-a1b2c3","playlistId":"local0123456789abcdef","channelKey":"101","channelName":"RTP 1","logo":"https://logos.example.com/rtp1.png","title":"Telejornal","description":null,"programmeStartMs":1762719000000,"programmeEndMs":1762722600000,"startMs":1762718940000,"endMs":1762722720000,"fileStartMs":1762718940250,"fileEndMs":1762722720000,"mediaStartMs":125500,"mediaEndMs":3905250,"bytes":3780000000,"state":"done","reason":null,"gaps":1,"scheduledId":"s-1762719000000-101","groupId":"7"}"#
-    static let scheduleFixture = #"{"version":1,"recordings":[{"id":"s-1762719000000-101","playlistId":"local0123456789abcdef","channelKey":"101","channelName":"RTP 1","logo":null,"title":"Telejornal","startMs":1762719000000,"endMs":1762722600000,"candidates":[{"url":"http://iptv.example.com/live/u/p/101.ts","format":"ts"},{"url":"http://iptv.example.com/live/u/p/101.m3u8","format":"m3u8"}],"userAgent":"VLC/3.0.20 LibVLC/3.0.20","referrer":null,"seriesId":"series-1","groupId":"7"}],"series":[{"id":"series-1","playlistId":"local0123456789abcdef","channelKey":"101","channelName":"RTP 1","logo":null,"title":"Telejornal"}],"handled":{"local0123456789abcdef|101|1762632600000":1762632600000},"paddingBeforeMin":2,"paddingAfterMin":5}"#
+    static let recordingFixture = #"{"version":1,"id":"20261109-203000-a1b2c3","playlistId":"local0123456789abcdef","channelKey":"101","channelName":"RTP 1","logo":"https://logos.example.com/rtp1.png","title":"Telejornal","description":null,"programmeStartMs":1762719000000,"programmeEndMs":1762722600000,"startMs":1762718940000,"endMs":1762722720000,"fileStartMs":1762718940250,"fileEndMs":1762722720000,"mediaStartMs":125500,"mediaEndMs":3905250,"bytes":3780000000,"state":"done","reason":null,"gaps":1,"scheduledId":"s-1762719000000-101","groupId":"news"}"#
+    static let scheduleFixture = #"{"version":1,"recordings":[{"id":"s-1762719000000-101","playlistId":"local0123456789abcdef","channelKey":"101","channelName":"RTP 1","logo":null,"title":"Telejornal","startMs":1762719000000,"endMs":1762722600000,"candidates":[{"url":"http://iptv.example.com/live/u/p/101.ts","format":"ts"},{"url":"http://iptv.example.com/live/u/p/101.m3u8","format":"m3u8"}],"userAgent":"VLC/3.0.20 LibVLC/3.0.20","referrer":null,"seriesId":"series-1","groupId":"news"}],"series":[{"id":"series-1","playlistId":"local0123456789abcdef","channelKey":"101","channelName":"RTP 1","logo":null,"title":"Telejornal"}],"handled":{"local0123456789abcdef|101|1762632600000":1762632600000},"paddingBeforeMin":2,"paddingAfterMin":5}"#
 
     static func recordingFilesReadAndWriteTheAndroidFormat() throws {
         let info = try expectValue(RecordingFiles.parseInfo(Data(recordingFixture.utf8)))
@@ -14,7 +14,7 @@ extension CoreTests {
         try expect(info.state, RecordingState.done)
         try expect(info.description, nil)
         try expect(info.gaps, 1)
-        try expect(info.groupId, "7")
+        try expect(info.groupId, "news")
         try expect(info.bytes, 3_780_000_000)
         try expect(info.durationMs, 3_779_750)
         try expect(info.json, try JSON.parse(Data(recordingFixture.utf8)))
@@ -23,7 +23,7 @@ extension CoreTests {
         try expect(schedule.recordings.count, 1)
         try expect(schedule.recordings.first?.url, "http://iptv.example.com/live/u/p/101.ts")
         try expect(schedule.series.first?.title, "Telejornal")
-        try expect(schedule.recordings.first?.groupId, "7")
+        try expect(schedule.recordings.first?.groupId, "news")
         try expect(schedule.handled["local0123456789abcdef|101|1762632600000"], 1_762_632_600_000)
         try expect(schedule.paddingBeforeMin, 2)
         try expect(schedule.paddingAfterMin, 5)
@@ -65,19 +65,19 @@ extension CoreTests {
         try expect(RecordingLock.asksPin(info, prefs, unlocked: [], group: nil), true)
         try expect(RecordingLock.asksPin(info, prefs, unlocked: [Library.channelUnlockKey(list, "101")], group: nil), false, "já desbloqueado")
         prefs.lockedChannels = []
-        prefs.lockedGroups = ["\(list):7"]
+        prefs.lockedGroups = ["\(list):news"]
         try expect(RecordingLock.asksPin(info, prefs, unlocked: [], group: nil), true, "o grupo que ela guardou")
-        try expect(RecordingLock.asksPin(info, prefs, unlocked: ["\(list):7"], group: nil), false, "o grupo desbloqueado")
+        try expect(RecordingLock.asksPin(info, prefs, unlocked: ["\(list):news"], group: nil), false, "o grupo desbloqueado")
         // Outro grupo da mesma lista não é com ela.
-        prefs.lockedGroups = ["\(list):8"]
-        try expect(RecordingLock.asksPin(info, prefs, unlocked: [], group: "8"), false, "é de outro grupo")
+        prefs.lockedGroups = ["\(list):late"]
+        try expect(RecordingLock.asksPin(info, prefs, unlocked: [], group: "late"), false, "é de outro grupo")
         // As de versões antigas não sabem o grupo: com essa lista aberta diz-se qual é; senão pede-se o PIN, se ela tiver algum bloqueado.
         var old = info
         old.groupId = nil
-        try expect(RecordingLock.asksPin(old, prefs, unlocked: [], group: "7"), false)
+        try expect(RecordingLock.asksPin(old, prefs, unlocked: [], group: "news"), false)
         try expect(RecordingLock.asksPin(old, prefs, unlocked: [], group: nil), true, "não se sabe o grupo")
-        try expect(RecordingLock.asksPin(old, prefs, unlocked: ["\(list):8"], group: nil), false)
-        prefs.lockedGroups = ["other:8"]
+        try expect(RecordingLock.asksPin(old, prefs, unlocked: ["\(list):late"], group: nil), false)
+        prefs.lockedGroups = ["other:late"]
         try expect(RecordingLock.asksPin(old, prefs, unlocked: [], group: nil), false, "noutra lista")
     }
 

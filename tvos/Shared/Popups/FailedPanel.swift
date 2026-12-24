@@ -96,7 +96,7 @@ struct FailedPanel: View {
 struct BehindFailure: View {
     @Environment(AppModel.self) private var model
     /// Vai buscar a imagem do canal; nil: não há nenhuma.
-    let picture: (Channel, EpgEntry?) async -> CGImage?
+    let picture: @MainActor (Channel, EpgEntry?) async -> CGImage?
     @State private var soft: CGImage?
     /// O canal dela.
     @State private var of: String?

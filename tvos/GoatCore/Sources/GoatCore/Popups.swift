@@ -369,3 +369,60 @@ public final class SourceRoute {
     public func light(_ k: Int, _ now: Double) -> CGFloat { CGFloat(route.light(k: Int32(clamping: k), now: now)) }
     public func rests(_ now: Double) -> Bool { route.rests(now: now) }
 }
+
+/// O leitor do telemóvel a ir com o dedo: puxado para baixo fica pequeno, por cima dos separadores; puxado de lá para cima volta a ser grande. O caminho
+/// ([way]) é o que o meio da imagem anda de grande a pequena.
+public final class PlayerPull {
+    private let pull: GoatShared.PlayerPull
+
+    public init(small: Bool) { pull = GoatShared.PlayerPull(small: small) }
+
+    public static func way(_ big: CGRect, _ small: CGRect) -> CGFloat { small.midY - big.midY }
+    /// Quanto o dedo anda até se perceber o que quer; e se vai para cima ou para baixo (puxar), e não para um lado (mudar de canal).
+    public static let slop = CGFloat(GoatShared.PlayerPull.companion.SLOP)
+    public static func upright(_ by: CGSize) -> Bool { GoatShared.PlayerPull.companion.upright(dx: Float(by.width), dy: Float(by.height)) }
+    /// Deslizou-se para um lado: o canal a seguir (1), o de antes (−1), ou nenhum (0).
+    public static func channel(_ dx: CGFloat, speed: CGFloat, width: CGFloat, rtl: Bool) -> Int {
+        Int(GoatShared.PlayerPull.companion.channel(dx: Float(dx), speed: Float(speed), width: Float(width), rtl: rtl))
+    }
+
+    public var still: Bool {
+        get { pull.still }
+        set { pull.still = newValue }
+    }
+
+    /// Está pequena, ou vai para lá; e se o dedo a tem.
+    public var small: Bool { pull.small }
+    public var held: Bool { pull.held }
+
+    public func grab(_ now: Double) { pull.grab(now: now) }
+    public func drag(_ by: CGFloat, way: CGFloat) { pull.drag(by: Float(by), way: Float(way)) }
+    /// Largou-a, a andar a [speed] por segundo. true: fica pequena.
+    public func drop(_ speed: CGFloat, way: CGFloat, now: Double) -> Bool { pull.drop(speed: Float(speed), way: Float(way), now: now) }
+    public func go(small: Bool, now: Double) { pull.go(small: small, now: now, fast: 0) }
+    public func snap(small: Bool) { pull.snap(small: small) }
+
+    /// Onde está cada coisa num momento.
+    public struct Frame: Equatable, Sendable {
+        /// Quanto já está pequena, e a imagem.
+        public var value: CGFloat = 0
+        public var picture = CGRect.zero
+        /// Quanto se vê da página do canal e da barra do leitor pequeno, e o tamanho da página de trás.
+        public var page = 1.0, bar = 0.0
+        public var behind: CGFloat = 1
+
+        public init() {}
+    }
+
+    public func frame(_ big: CGRect, _ small: CGRect, _ now: Double) -> Frame {
+        func spot(_ r: CGRect) -> GoatShared.Spot { GoatShared.Spot(left: Float(r.minX), top: Float(r.minY), width: Float(r.width), height: Float(r.height)) }
+        let at = pull.picture(big: spot(big), small: spot(small), now: now)
+        var f = Frame()
+        f.value = CGFloat(pull.value(now: now))
+        f.picture = CGRect(x: CGFloat(at.left), y: CGFloat(at.top), width: CGFloat(at.width), height: CGFloat(at.height))
+        (f.page, f.bar, f.behind) = (Double(pull.page(now: now)), Double(pull.bar(now: now)), CGFloat(pull.behind(now: now)))
+        return f
+    }
+
+    public func rests(_ now: Double) -> Bool { pull.rests(now: now) }
+}
