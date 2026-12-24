@@ -157,6 +157,22 @@ opening() {
     tap "Playlists on this Mac" 3
     shot 00-add-playlist
 
+    # As letras da app em cima do claro e do escuro: a entrada, ligar a conta, e uma lista que não abre.
+    note "the first pages in light and in black"
+    for look in light black; do
+        quit
+        defaults delete cc.slokker.goattv.mac 2>/dev/null
+        open -n -a "$APP" --args -ApplePersistenceIgnoreState YES -AppColors $look
+        sleep 11
+        shot 00-$look-welcome
+        tap "GOAT account" 5
+        shot 00-$look-sign-in
+        LIST=$SITE/nothing.m3u
+        start -AppColors $look && sleep 12
+        shot 00-$look-error
+        LIST=$SITE/demo.m3u
+    done
+
     note "home, before any channel was opened"
     start && sleep 12
     "$TOOL" list GoatTV

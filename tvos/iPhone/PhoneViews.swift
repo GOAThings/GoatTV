@@ -2492,7 +2492,7 @@ private struct PhoneProSourcesSheet: View {
                                 if let history = src.history { Text(history).font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(2) }
                             }
                             Spacer(minLength: 0)
-                            if src.down { Text(s.r("pro_source_down")).font(.goat(.footnote)).foregroundStyle(Color(red: 1, green: 0.42, blue: 0.42)) }
+                            if src.down { Text(s.r("pro_source_down")).font(.goat(.footnote)).foregroundStyle(Theme.error) }
                         }
                     }
                 }

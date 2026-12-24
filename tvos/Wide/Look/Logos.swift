@@ -1,13 +1,36 @@
 import SwiftUI
 
-/// As letras GOAT TV. No claro, o branco fica escuro e o azul continua azul (inverte-se, e roda-se a cor meia volta).
+/// As letras GOAT TV: as de sempre nas cores escuras, e no claro as feitas para fundos claros.
 struct BrandMark: View {
+    @Environment(\.displayScale) private var pixels
     var scale: CGFloat = 1
 
     var body: some View {
-        let light = Looks.shared.now.light
-        let image = Image("opening_logo").resizable().interpolation(.high).scaledToFit().frame(height: 196 * scale).accessibilityLabel("GOAT TV")
-        if light { image.colorInvert().hueRotation(.degrees(180)) } else { image }
+        if let picture = Self.picture(light: Looks.shared.now.light, height: Int((196 * scale * pixels).rounded())) {
+            Image(picture, scale: pixels, label: Text(verbatim: "GOAT TV"))
+        }
+    }
+
+    @MainActor private static var made: [String: CGImage] = [:]
+
+    /// Já com o tamanho em que se vê ([height] píxeis), a metade de cada vez: encolhida só ao mostrar, as letras de GOAT ficavam aos dentes.
+    @MainActor private static func picture(light: Bool, height: Int) -> CGImage? {
+        let key = "\(light)|\(height)"
+        if let known = made[key] { return known }
+        let full: CGImage? = UIImage(named: light ? "opening_logo_light" : "opening_logo")?.cgImage
+        guard var picture = full else { return nil }
+        let shape = Double(picture.width) / Double(picture.height)
+        while picture.height > height {
+            let next = max(height, picture.height / 2), width = Int((Double(next) * shape).rounded())
+            guard let context = CGContext(data: nil, width: width, height: next, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            context.interpolationQuality = .high
+            context.draw(picture, in: CGRect(x: 0, y: 0, width: width, height: next))
+            guard let smaller = context.makeImage() else { return nil }
+            picture = smaller
+        }
+        made[key] = picture
+        return picture
     }
 }
 

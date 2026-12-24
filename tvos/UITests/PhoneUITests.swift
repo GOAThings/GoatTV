@@ -15,9 +15,10 @@ class TouchTests: XCTestCase {
     }
 
     /// Abre a app e espera que ela mostre [until]; nil: uns segundos. (Os botões do leitor ficam à vista muito tempo: os passos daqui são lentos.)
-    func open(_ arguments: [String] = [], until: String? = "Home screen") {
+    /// [list]: a lista que ela abre; nil: nenhuma, como da primeira vez.
+    func open(_ arguments: [String] = [], until: String? = "Home screen", list: String? = "http://127.0.0.1:8765/demo.m3u") {
         app.terminate()
-        app.launchArguments = ["-UITestPlaylist", "http://127.0.0.1:8765/demo.m3u", "-HudSeconds", "120"] + arguments
+        app.launchArguments = (list.map { ["-UITestPlaylist", $0] } ?? []) + ["-HudSeconds", "120"] + arguments
         if !arguments.contains("-AppleLanguages") { app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] }
         app.launch()
         if lying { turn(true) }
@@ -155,6 +156,17 @@ class TouchTests: XCTestCase {
 
 /// O iPad: os ecrãs largos, ao alto e deitado, nas cores todas, ao lado de outra app, e em alemão e árabe.
 final class PadTests: TouchTests {
+    /// A primeira vez que a app abre (pelo nome, é o primeiro teste: ainda não há lista): a entrada, ligar a conta, e uma lista que não abre.
+    func testAtFirst() {
+        for look in ["light", "black"] {
+            open(["-AppColors", look], until: "GOAT account", list: nil); shot("00-\(look)-welcome")
+            tap("GOAT account", wait: 5); shot("00-\(look)-sign-in")
+        }
+        for look in ["light", "black"] {
+            open(["-AppColors", look], until: "Try again", list: "http://127.0.0.1:8765/nothing.m3u"); shot("00-\(look)-error")
+        }
+    }
+
     func testFollowsTheSystem() {
         open(["-PhoneTab", "menu"], until: "Appearance")
         tap("Appearance")
