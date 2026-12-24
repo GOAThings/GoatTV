@@ -4,7 +4,9 @@ import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -18,11 +20,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -142,8 +147,10 @@ private fun Opened(
         }
     }
 
-    // ---- Os grupos, as listas de canais e as opções de uma ----
-    val groups = rememberGroups(vm, data)
+    // ---- Os grupos, as listas de canais e as opções de uma: prontos quando a lista já abriu e nada se mexe ----
+    var settled by remember { mutableStateOf(false) }
+    val ready = settled || mode == Panel.Groups
+    val groups = if (ready) rememberGroups(vm, data) else emptyList()
     var optionsFor by remember { mutableStateOf<Playlist?>(null) }
     if (!playlistMenu && optionsFor != null) optionsFor = null
     val level = when {
@@ -187,7 +194,7 @@ private fun Opened(
         }
     }
     val rowWords = remember(type, rows) { RowCache(type, rows) }
-    val foot = rememberFoot(data, playlists, prefs, vm, actions)
+    val foot = if (ready) rememberFoot(data, playlists, prefs, vm, actions) else emptyList()
     val icons = WordIcons(rememberVectorPainter(ItvIcons.Star), rememberVectorPainter(ItvIcons.Lock))
     val title = remember(type, level, optionsFor, s) {
         when (level) {
@@ -197,15 +204,18 @@ private fun Opened(
         }?.let { type.line(it, type.style(16f, 600, 20f), ROW_WIDTH) }
     }
     val hint = remember(type, level, s) { if (level == Level.PLAYLISTS) type.block(s.playlistHoldHint, type.style(14.5f, 500, 18f), ROW_WIDTH, lines = 2) else null }
-    val look = SideLook(unit, type, tiles, rowWords, icons, rememberVectorPainter(ItvIcons.Check), LocalAccent.current, title, hint)
+    val look = SideLook(
+        unit, type, tiles, rowWords, icons, rememberVectorPainter(ItvIcons.Check), rememberVectorPainter(ItvIcons.LockOpen), LocalAccent.current, title, hint,
+    )
 
     val guideWidth = guidePanelWidth(prefs.panelWidth)
-    val screen = LocalWindowInfo.current.containerSize.height / unit
+    val window = LocalWindowInfo.current.containerSize
 
     // O que mudou desde a última vez: antes de se desenhar este frame.
     SideEffect {
         motion.still = still
-        motion.screen = screen
+        motion.screen = window.height / unit
+        state.screenWidth = window.width.toFloat()
         motion.guideWidth = guideWidth / DESIGN
         motion.rowHeight = SideIsland.ROW * type.scale.coerceAtLeast(1f)
 
@@ -232,7 +242,7 @@ private fun Opened(
             val moves = !motion.rests(now)
             if (!moves) {
                 state.guideGone()
-                if (state.finished) onAlive(false)
+                if (state.finished) onAlive(false) else settled = true
             }
             moves
         }
@@ -271,14 +281,32 @@ private fun Opened(
     LaunchedEffect(mode != Panel.None, epgChannel == null) { if (mode != Panel.None && epgChannel == null) focusWithRetry(focus) }
     val talks = remember { context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().onPreviewKeyEvent { state.onKey(it.nativeKeyEvent) }.focusRequester(focus).focusable()) {
+        // O lado do ecrã escurece só um pouco, até onde a lista chega.
         Spacer(
             Modifier
-                .fillMaxSize()
-                .onPreviewKeyEvent { state.onKey(it.nativeKeyEvent) }
-                .focusRequester(focus)
-                .focusable()
-                .graphicsLayer { alpha = motion.alpha(clock.now) }
+                .align(Alignment.CenterStart)
+                .fillMaxHeight()
+                .fillMaxWidth(SideList.SHADE)
+                .graphicsLayer {
+                    alpha = motion.shade(clock.now) * motion.alpha(clock.now)
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                }
+                .drawWithCache {
+                    val shade = SideList.shade(size.width, rtl)
+                    onDrawBehind { drawRect(shade) }
+                },
+        )
+        // Um sítio só do tamanho que a forma pode precisar: o que muda em cada frame é isso, e não o ecrã inteiro.
+        Spacer(
+            Modifier
+                .align(Alignment.CenterStart)
+                .fillMaxHeight()
+                .width(maxOf(guideWidth + DESIGN * (SideIsland.LEFT + SideIsland.WIDTH + SideIsland.GUIDE_GAP), DESIGN * SideList.REACH) + DESIGN * SideList.ROOM)
+                .graphicsLayer {
+                    alpha = motion.alpha(clock.now)
+                    clip = true
+                }
                 .drawBehind { state.run { draw() } },
         )
         // Para o leitor de ecrã.
@@ -290,6 +318,11 @@ private fun Opened(
             },
         )
         state.guide?.let { shown ->
+            // A gota só começa a crescer quando o guia já está composto: isso custa mais do que um frame.
+            LaunchedEffect(shown) {
+                withFrameNanos { }
+                state.growGuide()
+            }
             Box(
                 Modifier
                     .align(Alignment.CenterStart)
@@ -330,7 +363,7 @@ internal class WordCache(private val type: ListType, val info: (Channel) -> Chan
     operator fun get(ch: Channel): ChannelWords = make(ch, null)
     fun make(ch: Channel, known: ChannelInfo?): ChannelWords = made.getOrPut(ch.uid) { ChannelWords(type, known ?: info(ch), MOST) }
 
-    private companion object {
+    companion object {
         /** A largura máxima das palavras (medidas do desenho). */
         const val MOST = 560f
     }

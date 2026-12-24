@@ -34,7 +34,8 @@ import kotlin.math.roundToInt
 
 /** Com que se desenha a ilha ao lado; [unit]: um ponto do desenho em píxeis. */
 internal class SideLook(
-    val unit: Float, val type: ListType, val tiles: LogoTiles, val rows: RowCache, val icons: WordIcons, val check: Painter, val accent: Accent,
+    val unit: Float, val type: ListType, val tiles: LogoTiles, val rows: RowCache, val icons: WordIcons, val check: Painter, val open: Painter,
+    val accent: Accent,
     /** Por cima das listas de canais ou das opções de uma, e ao fundo delas. */
     val title: TextLayoutResult?, val hint: TextLayoutResult?,
 )
@@ -88,7 +89,9 @@ internal class SideList {
     private val join = SoftJoin()
     private val outline = Path()
     private val capsule = Path()
-    private var width = 0f
+
+    /** A largura do ecrã, em píxeis. */
+    var screenWidth = 0f
 
     /** Fechada, e sem nada para mandar. */
     val finished: Boolean get() = mode == Panel.None && leaving == null
@@ -155,11 +158,16 @@ internal class SideList {
         }
         if ((guide != null) != guideOpen) {
             guideOpen = guide != null
-            motion.guide(guideOpen, clock.start())
+            if (!guideOpen) motion.guide(false, clock.start()) else if (this.guide != null) growGuide()
         }
         if (guide != null) this.guide = guide
         // Um mosaico ou um sinal que mudou sem nada se mexer.
         if (otherWords) clock.start()
+    }
+
+    /** O guia do canal já está composto: a gota pode crescer até ser ele. */
+    fun growGuide() {
+        if (guideOpen) motion.guide(true, clock.start())
     }
 
     /** O guia do canal acabou de fechar: já não é preciso compô-lo. */
@@ -269,14 +277,14 @@ internal class SideList {
     fun takeOff(now: Double) {
         val ch = leaving ?: return
         val look = look ?: return
-        if (now < motion.fliesAt || width == 0f) return
+        if (now < motion.fliesAt || screenWidth == 0f) return
         leaving = null
         val u = look.unit
         val w = (SideIsland.WIDTH + motion.dropLength(now)) * u
         val h = motion.dropHeight * u
         val left = SideIsland.LEFT * u
         val from = IslandHost.Arrival(
-            IslandFlight(if (rtl) width - left - w else left, motion.centre * u - h / 2, w, h, now), radius = h / 2, look.tiles[ch], ch,
+            IslandFlight(if (rtl) screenWidth - left - w else left, motion.centre * u - h / 2, w, h, now), radius = h / 2, look.tiles[ch], ch,
             tileX = SideIsland.WIDTH / 2 * u, tileWidth = SideIsland.TILE_WIDTH * motion.tileScale(0f, now) * u,
         )
         if (island?.receive(from) == true) motion.gone() else motion.close(now)
@@ -289,9 +297,6 @@ internal class SideList {
         val look = look ?: return
         val u = look.unit
         look.tiles.painted
-        width = size.width
-        val shade = motion.shade(t)
-        if (shade > 0.004f) mirrored(rtl) { drawRect(sideShade(size.width), size = Size(size.width * SHADE, size.height), alpha = shade) }
         if (!motion.seen(t)) return
 
         val middle = motion.centre * u
@@ -443,7 +448,11 @@ internal class SideList {
                     translate(x(end, s), y - s / 2) { with(painter) { draw(Size(s, s), alpha * 0.8f, ColorFilter.tint(Color.White)) } }
                     end -= 9 * u
                 }
-                if (said.row.lock != WordRow.Lock.NONE) icon(look.icons.lock, 17f)
+                when (said.row.lock) {
+                    WordRow.Lock.NONE -> Unit
+                    WordRow.Lock.CLOSED -> icon(look.icons.lock, 17f)
+                    WordRow.Lock.OPEN -> icon(look.open, 17f)
+                }
                 if (said.row.check) icon(look.check, 20f)
             }
         }
@@ -484,33 +493,30 @@ internal class SideList {
         }
     }
 
-    private var shadeFor = 0f
-    private var shadeBrush: Brush? = null
+    companion object {
+        /** Até onde a gota pode chegar (com as palavras mais compridas), e o que a sombra precisa para lá disso: medidas do desenho. */
+        const val REACH = SideIsland.LEFT + SideIsland.WIDTH + SideIsland.WORDS + WordCache.MOST + SideIsland.END
+        const val ROOM = 48f
 
-    /** O lado do ecrã escurece só um pouco, até onde a lista chega. */
-    private fun sideShade(width: Float): Brush = shadeBrush?.takeIf { shadeFor == width } ?: Brush.horizontalGradient(
-        0f to Night.copy(alpha = 0.62f), 0.30f / SHADE to Night.copy(alpha = 0.34f), 0.52f / SHADE to Night.copy(alpha = 0.10f), 1f to Color.Transparent,
-        endX = width * SHADE,
-    ).also {
-        shadeFor = width
-        shadeBrush = it
-    }
+        /** Até onde o ecrã escurece, em parte da largura dele. */
+        const val SHADE = 0.66f
 
-    private companion object {
-        const val NO_FOOT = -1
+        fun shade(width: Float, rtl: Boolean): Brush = Brush.horizontalGradient(
+            0f to Night.copy(alpha = 0.62f), 0.30f / SHADE to Night.copy(alpha = 0.34f), 0.52f / SHADE to Night.copy(alpha = 0.10f), 1f to Color.Transparent,
+            startX = if (rtl) width else 0f, endX = if (rtl) 0f else width,
+        )
+
+        private const val NO_FOOT = -1
 
         /** Até onde os logótipos estão longe das pontas redondas da cápsula. */
-        const val CLEAR = 2.2f
+        private const val CLEAR = 2.2f
 
         /** O que sobra da gota por cima e por baixo das palavras (medidas do desenho). */
-        const val DROP_EDGE = 20f
-
-        /** Até onde o ecrã escurece. */
-        const val SHADE = 0.66f
-        val Hair = Color.White.copy(alpha = 0.17f)
-        val Empty = Color(0xFF20242E)
-        val Live = Color(0xFFF2777E)
-        val Night = Color(0xFF040508)
-        val Dark = Color(0xFF0B0C10)
+        private const val DROP_EDGE = 20f
+        private val Hair = Color.White.copy(alpha = 0.17f)
+        private val Empty = Color(0xFF20242E)
+        private val Live = Color(0xFFF2777E)
+        private val Night = Color(0xFF040508)
+        private val Dark = Color(0xFF0B0C10)
     }
 }
