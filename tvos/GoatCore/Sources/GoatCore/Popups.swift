@@ -465,3 +465,36 @@ public final class CornerCard {
     public func closed(_ now: Double) -> Bool { card.closed(now: now) }
     public func rests(_ now: Double) -> Bool { card.rests(now: now) }
 }
+
+/// Uma lista em que se pega numa linha para a mudar de sítio: a pílula branca levanta-se com ela, e as outras abrem-lhe caminho. Conta-se em linhas.
+public final class LiftList {
+    private let list = GoatShared.LiftList()
+
+    public init() {}
+
+    public var still: Bool {
+        get { list.still }
+        set { list.still = newValue }
+    }
+
+    /// A linha em que se está, e se ela está na mão.
+    public var chosen: Int { Int(list.chosen) }
+    public var lifted: Bool { list.lifted }
+
+    /// As linhas, pela ordem de agora: as que mudaram de lugar vão para lá.
+    public func lay(_ keys: [String], now: Double) { list.lay(keys: keys, now: now) }
+    public func choose(_ row: Int, now: Double) { list.choose(row: Int32(clamping: row), now: now) }
+    public func lift(_ on: Bool, now: Double) { list.lift(on: on, now: now) }
+    /// A arrastar: [by] linhas mais para baixo. Devolve quantos lugares muda (−1, 0 ou 1).
+    public func drag(_ by: CGFloat) -> Int { Int(list.drag(by: Float(by))) }
+    public func press(_ now: Double) { list.press(now: now) }
+
+    /// Onde está a linha [key], onde está a pílula, quanto a da mão já se levantou, e quanto a pílula se afunda ao carregar.
+    public func place(_ key: String, _ now: Double) -> CGFloat { CGFloat(list.place(key: key, now: now)) }
+    public func pill(_ now: Double) -> CGFloat { CGFloat(list.pill(now: now)) }
+    public func held(_ now: Double) -> CGFloat { CGFloat(list.held(now: now)) }
+    public func sunk(_ now: Double) -> CGFloat { CGFloat(list.sunk(now: now)) }
+    /// A linha [key], a trocar de lugar com a que passa por cima dela, apaga-se um pouco a meio.
+    public func dim(_ key: String, _ now: Double) -> Double { Double(list.dim(key: key, now: now)) }
+    public func rests(_ now: Double) -> Bool { list.rests(now: now) }
+}

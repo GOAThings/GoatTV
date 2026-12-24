@@ -279,7 +279,7 @@ struct GrowMenuLayer<Face: View>: View {
                 #endif
                 Grown(menu: menu, page: page, face: face)
                 #if os(tvOS)
-                if menu.open { PopRemote(name: name, page: page, chosen: menu.chosen, key: menu.key) }
+                if menu.open { PopRemote(name: name, page: page, chosen: menu.chosen, fromHold: menu.kind == .row, key: menu.key) }
                 #endif
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

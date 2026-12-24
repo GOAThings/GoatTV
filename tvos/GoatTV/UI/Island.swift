@@ -58,6 +58,8 @@ protocol IslandKeys: AnyObject {
     /// Um algarismo, e apagar o último. false: não se escreve aqui.
     func digit(_ n: Int) -> Bool
     func erase() -> Bool
+    /// OK mantido. false: não faz nada, e largá-lo é carregar nele.
+    func hold() -> Bool
     /// Onde se está, para os testes e para quem ouve o ecrã (na TV).
     var spot: (id: String, spoken: String) { get }
 }
@@ -65,6 +67,7 @@ protocol IslandKeys: AnyObject {
 extension IslandKeys {
     func digit(_ n: Int) -> Bool { false }
     func erase() -> Bool { false }
+    func hold() -> Bool { false }
     var spot: (id: String, spoken: String) { ("island", "") }
 }
 
@@ -274,6 +277,7 @@ final class IslandHost {
     /// Um algarismo de um teclado, ou apagar o último. false: aqui não se escreve.
     func digit(_ n: Int) -> Bool { hasKeys && panel?.keys?.digit(n) == true }
     func erase() -> Bool { hasKeys && panel?.keys?.erase() == true }
+    func hold() -> Bool { hasKeys && panel?.keys?.hold() == true }
 
     private var now: Int64 { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
 

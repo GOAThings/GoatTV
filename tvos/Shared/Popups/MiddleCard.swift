@@ -36,6 +36,9 @@ final class PopChoice {
         pill.go(spots[i], now: clock.start())
     }
 
+    /// A pílula vê-se ou não: com o resto do popup a ter as teclas, não está em nenhum botão.
+    func show(_ on: Bool) { pill.show(on, now: clock.start()) }
+
     func pick(_ i: Int? = nil) {
         let i = i ?? chosen
         guard buttons.indices.contains(i) else { return }

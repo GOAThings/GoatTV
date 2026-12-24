@@ -173,12 +173,23 @@ struct PopRemote: View {
     let spoken: String
     /// Voltar é do sistema: sai da app.
     var leaves = false
+    /// Abriu-se com OK mantido: largá-lo não é carregar na primeira linha.
+    var fromHold = false
+    /// OK mantido; false: não faz nada, e largá-lo é carregar nele.
+    var hold: () -> Bool = { false }
     let key: (PopKey) -> Void
     @FocusState private var focused: Bool
+    /// OK já foi carregado com isto aberto, e já fez o que tinha a fazer, mantido.
+    @State private var down = false
+    @State private var held = false
 
     var body: some View {
-        Button { key(.enter) } label: { Color.black.opacity(0.001).frame(maxWidth: .infinity, maxHeight: .infinity) }
-            .buttonStyle(PopRemoteStyle())
+        Button {
+            defer { held = false }
+            if !held, down || !fromHold { key(.enter) }
+        } label: { Color.black.opacity(0.001).frame(maxWidth: .infinity, maxHeight: .infinity) }
+            .buttonStyle(PopRemoteStyle { on in if on { (down, held) = (true, false) } })
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.6).onEnded { _ in held = hold() })
             .focused($focused)
             .accessibilityLabel(spoken)
             .accessibilityIdentifier(id)
@@ -198,14 +209,16 @@ struct PopRemote: View {
 
 extension PopRemote {
     /// Numa página com linhas: a [chosen] é a de agora.
-    init(name: String, page: PopPage, chosen: Int, key: @escaping (PopKey) -> Void) {
+    init(name: String, page: PopPage, chosen: Int, fromHold: Bool = false, key: @escaping (PopKey) -> Void) {
         let item = page.items.indices.contains(chosen) ? page.items[chosen] : nil
-        self.init(id: name + ":" + (item?.id ?? ""), spoken: item?.title ?? page.title, key: key)
+        self.init(id: name + ":" + (item?.id ?? ""), spoken: item?.title ?? page.title, fromHold: fromHold, key: key)
     }
 }
 
 private struct PopRemoteStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label }
+    let pressed: (Bool) -> Void
+
+    func makeBody(configuration: Configuration) -> some View { configuration.label.onChange(of: configuration.isPressed) { _, on in pressed(on) } }
 }
 #endif
 
@@ -297,7 +310,7 @@ struct IslandRemote: View {
 
     var body: some View {
         let island = model.island, spot = island.spot
-        PopRemote(id: spot.id, spoken: spot.spoken, leaves: !island.hasBack) { key in
+        PopRemote(id: spot.id, spoken: spot.spoken, leaves: !island.hasBack, hold: island.hold) { key in
             switch key {
             case .up: _ = island.move(0, -1)
             case .down: _ = island.move(0, 1)

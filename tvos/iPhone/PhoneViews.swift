@@ -330,6 +330,9 @@ struct PhoneMain: View {
     @State private var trouble = ChannelTrouble()
     /// Os números do canal, no canto da imagem: quem os pede só diz quais.
     @State private var numbers = ChannelNumbers()
+    /// Os canais de reserva do que está a dar, na ilha.
+    @State private var reserves = false
+    @State private var addingPlaylist = false
     /// Um programa com lembrete que vai começar.
     @State private var reminder: AppModel.Reminder?
 
@@ -362,6 +365,7 @@ struct PhoneMain: View {
         switch option {
         case .info: numbers.show()
         case .test: numbers.show(test: true)
+        case .backup: reserves = true
         default: playerOption = option
         }
     }
@@ -642,7 +646,7 @@ struct PhoneMain: View {
         .background {
             TouchNotices(watching: tab == .tv && !home && !stopped && !SmallWindow.shared.open, trouble: trouble, reminder: reminder) { watch in reminder.map { answerReminder($0, watch: watch) } }
                 .onChange(of: [PlayerOption.shown(model).contains(.backup), wide, filled], initial: true) { _, now in
-                    trouble.onBackup = { playerOption = .backup }
+                    trouble.onBackup = { reserves = true }
                     trouble.set(backup: now[0])
                     // (Nas janelas largas, ver PadMain.) Ao alto, os canais estão por baixo da imagem.
                     guard !now[1] else { return }
@@ -659,6 +663,12 @@ struct PhoneMain: View {
         .environment(\.sentToTv, sentToTv)
         // O PIN de um grupo do ecrã inicial.
         .askPin(for: $homePinFor) { homeGroup = $0.id }
+        .sheet(isPresented: $addingPlaylist) { PlaylistFormPage { addingPlaylist = false } }
+        .background {
+            if reserves, let channel = model.current {
+                SourcesNotice(channel: channel, onTry: { model.tryBackup($0) }, onAddPlaylist: { addingPlaylist = true }, onClose: { reserves = false })
+            }
+        }
         // Um canal com PIN pedido (lista, guia, lembrete): o PIN, e depois abre (ou, do cadeado, tira-lhe o PIN).
         .background {
             if let request = model.channelPin {
@@ -825,13 +835,7 @@ struct PlayerOptionsSheet: View {
     let option: PlayerOption
 
     var body: some View {
-        if option == .backup, let channel = model.current {
-            if model.proMode {
-                NavigationStack { PhoneProSourcesSheet(channel: channel) }
-            } else {
-                NavigationStack { PhoneBackupChannelSheet(channel: channel) }
-            }
-        } else if option == .sendTv {
+        if option == .sendTv {
             PhoneSendToTvSheet()
         } else if option == .teletext {
             PhoneTeletextSheet(player: player)
@@ -2226,17 +2230,14 @@ private struct PhoneBackupPlaylistPicker: View {
     }
 }
 
-/// Os failovers do canal a ver (como o painel da TV, ver BackupChannelPanel): a lista numerada, com a etiqueta da lista
+/// Os failovers de um canal, nas Definições (os do canal a ver são na ilha: ver SourcesPanel): a lista numerada, com a etiqueta da lista
 /// de cada um, a pega para os arrastar e, ao manter carregado (ou deslizar), "Tirar"; por baixo, "Juntar um canal" (uma
-/// página com a pesquisa nas duas listas e os sugeridos; um toque junta e volta), "Experimentar agora" e "Voltar ao
-/// automático" (só com uma escolha à mão).
+/// página com a pesquisa nas duas listas e os sugeridos; um toque junta e volta) e "Voltar ao automático" (só com uma escolha à mão).
 private struct PhoneBackupChannelSheet: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     let channel: Channel
-    /// A lista principal (nil = a em uso) e se há "Experimentar agora" (não nas Definições, onde nada está a dar).
-    var mainId: String? = nil
-    var canTry = true
+    /// A lista principal.
+    let mainId: String
     @State private var choices: BackupChoices?
     @State private var loading = true
     @State private var adding = false
@@ -2286,37 +2287,26 @@ private struct PhoneBackupChannelSheet: View {
                     } footer: {
                         if !failovers.isEmpty { Text(s.r("backup_failovers_hint_phone")) }
                     }
-                    if (canTry && !failovers.isEmpty) || !choices.automatic {
+                    if !choices.automatic {
                         Section {
-                            if canTry, !failovers.isEmpty {
-                                Button {
-                                    model.tryBackup(failovers)
-                                    dismiss()
-                                } label: { Label(s.r("backup_channel_try"), systemImage: "play.fill").foregroundStyle(Theme.text) }
-                            }
-                            if !choices.automatic {
-                                Button { save(nil) } label: {
-                                    Label {
-                                        VStack(alignment: .leading) {
-                                            Text(s.r("backup_reset_auto")).foregroundStyle(Theme.text)
-                                            Text(model.backupAutoLabel(choices)).font(.footnote).foregroundStyle(Theme.textFaint)
-                                        }
-                                    } icon: { Image(systemName: "arrow.counterclockwise") }
-                                }
+                            Button { save(nil) } label: {
+                                Label {
+                                    VStack(alignment: .leading) {
+                                        Text(s.r("backup_reset_auto")).foregroundStyle(Theme.text)
+                                        Text(model.backupAutoLabel(choices)).font(.footnote).foregroundStyle(Theme.textFaint)
+                                    }
+                                } icon: { Image(systemName: "arrow.counterclockwise") }
                             }
                         }
                     }
                 } else {
-                    Text(s.r("backup_unavailable", (mainId ?? model.content?.playlist.id).flatMap { model.backupOf($0)?.name } ?? "")).foregroundStyle(Theme.textFaint)
+                    Text(s.r("backup_unavailable", model.backupOf(mainId)?.name ?? "")).foregroundStyle(Theme.textFaint)
                 }
         }
         // As pegas para arrastar os failovers (e o "−" para os tirar) ficam sempre à vista.
         .environment(\.editMode, .constant(.active))
-        .navigationTitle(canTry ? s.r("backup_channel") : channel.name)
+        .navigationTitle(channel.name)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { if canTry { ToolbarItem(placement: .cancellationAction) { Button(s.r("close")) { dismiss() } } } }
-        .presentationDetents([.medium, .large])
-        .playerSheet()
         .navigationDestination(isPresented: $adding) {
             if let choices {
                 PhoneBackupAdd(channel: channel, choices: choices) { list in
@@ -2420,7 +2410,7 @@ private struct PhoneBackupChannelsList: View {
                         ForEach(model.backupRows(review, filter, query), id: \.main) { row in
                             let text = model.backupRowText(review, row)
                             NavigationLink {
-                                PhoneBackupChannelSheet(channel: review.main.channels[row.main], mainId: playlistId, canTry: false)
+                                PhoneBackupChannelSheet(channel: review.main.channels[row.main], mainId: playlistId)
                             } label: {
                                 VStack(alignment: .leading) {
                                     Text(text.title).foregroundStyle(Theme.text)
@@ -2494,45 +2484,6 @@ private struct PhonePlaybackHistory: View {
             }
         }
         .navigationTitle(s.r("playback_history"))
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-/// Modo TV Pro: as fontes do canal a ver (como o painel da TV, ver ProSourcesPanel), da melhor para a pior. Tocar numa
-/// abre-a já (e as seguintes ficam como failovers dela).
-private struct PhoneProSourcesSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let channel: Channel
-
-    var body: some View {
-        let s = model.strings
-        List {
-            Section {
-                ForEach(model.proSources(channel)) { src in
-                    Button {
-                        model.tryProSource(src.index)
-                        dismiss()
-                    } label: {
-                        HStack(spacing: 12) {
-                            Text("\(src.index + 1)").font(.headline.monospacedDigit()).foregroundStyle(Theme.textFaint).frame(width: 24, alignment: .leading)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text([AppModel.qualityLabel(src.quality), src.playlistName].compactMap { $0 }.joined(separator: " · "))
-                                    .foregroundStyle(Theme.text).lineLimit(1)
-                                Text(src.channelName).font(.goat(.footnote)).foregroundStyle(Theme.textDim).lineLimit(1)
-                                // O que se passou com a fonte esta semana (ver SourceHistory).
-                                if let history = src.history { Text(history).font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(2) }
-                            }
-                            Spacer(minLength: 0)
-                            if src.down { Text(s.r("pro_source_down")).font(.goat(.footnote)).foregroundStyle(Theme.error) }
-                        }
-                    }
-                }
-            } footer: {
-                Text(s.r("pro_sources_intro"))
-            }
-        }
-        .navigationTitle("\(channel.name) · \(s.r("pro_sources"))")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

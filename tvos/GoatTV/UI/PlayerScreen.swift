@@ -426,30 +426,9 @@ struct PlayerScreen: View {
                 .transition(.move(edge: .leading).combined(with: .opacity))
             }
 
+            // Os canais de reserva dele (no Modo TV Pro, as fontes): a ilha abre-se com a lista. Experimentar uma fecha a ligação à lista principal e abre a dela.
             if panel == .backup, let channel = model.current {
-                HStack {
-                    Group {
-                        if model.proMode {
-                            // Modo TV Pro: as fontes do canal, da melhor para a pior; OK abre uma.
-                            ProSourcesPanel(channel: channel) { index in
-                                closePanel()
-                                model.tryProSource(index)
-                            }
-                        } else {
-                            BackupChannelPanel(channel: channel) { target in
-                                closePanel()
-                                // Fecha a ligação à lista principal e abre a da reserva (o aviso aparece quando der).
-                                model.tryBackup(target)
-                            }
-                        }
-                    }
-                    .onExitCommand(perform: closePanel)
-                    Spacer(minLength: 0)
-                }
-                .padding(.leading, 40)
-                .padding(.vertical, 40)
-                .ignoresSafeArea()
-                .transition(.move(edge: .leading).combined(with: .opacity))
+                SourcesNotice(channel: channel, onTry: { model.tryBackup($0) }, onAddPlaylist: { panel = .settings(.newPlaylistType) }, onClose: { if panel == .backup { closePanel() } })
             }
 
             if panel == .recordings {
@@ -1346,8 +1325,8 @@ struct PlayerScreen: View {
         autoClose.restart {
             // A barra com os botões fecha ao fim de 8 s (com um popup dela aberto não); os painéis no tempo das definições.
             guard (hud && !pops.open) || (panel != .none && model.prefs.panelTimeout > 0), !menus.menu.open else { return }
-            // O teletexto e os números leem-se devagar: não fecham sozinhos.
-            if panel == .teletext || panel == .numbers { return }
+            // O teletexto, os números e os canais de reserva leem-se devagar: não fecham sozinhos.
+            if panel == .teletext || panel == .numbers || panel == .backup { return }
             if typing, case .settings = panel { return }
             try? await Task.sleep(for: .seconds(hud && panel == .none ? 8 : model.prefs.panelTimeout))
             guard !Task.isCancelled else { return }

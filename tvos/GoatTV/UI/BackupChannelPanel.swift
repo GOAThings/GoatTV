@@ -1,22 +1,18 @@
 import GoatCore
 import SwiftUI
 
-/// O painel "Canal de reserva" do canal a ver (como no Android): os failovers dele, pela ordem em que se tentam quando
+/// Os failovers de um canal nas Definições (os do canal a ver são na ilha: ver SourcesPanel), pela ordem em que se tentam quando
 /// não abre (canais da reserva ou da própria lista), cada um com a etiqueta da lista. OK num failover pega nele e ↑/↓
 /// mudam-no de lugar (como em "Reordenar grupos"); carregar e manter abre o menu para o tirar. Por baixo, "Juntar um
-/// canal" (uma página com a pesquisa nas duas listas e os sugeridos; Voltar recua para os failovers), "Experimentar
-/// agora" e "Voltar ao automático" (só com uma escolha à mão). Voltar fecha o painel.
+/// canal" (uma página com a pesquisa nas duas listas e os sugeridos; Voltar recua para os failovers) e "Voltar ao
+/// automático" (só com uma escolha à mão).
 struct BackupChannelPanel: View {
     @Environment(\.panelActivity) private var panelActivity
     @Environment(AppModel.self) private var model
     @Environment(RowMenu.self) private var menus
     let channel: Channel
-    /// A lista principal (nil = a em uso).
-    var mainId: String? = nil
-    /// "Experimentar agora" (nil nas Definições, onde nada está a dar).
-    var onTry: (([String]) -> Void)?
-    /// Dentro das Definições: sem o título nem o vidro próprios.
-    var embedded = false
+    /// A lista principal.
+    let mainId: String
 
     @State private var choices: BackupChoices?
     @State private var loading = true
@@ -28,29 +24,14 @@ struct BackupChannelPanel: View {
 
     var body: some View {
         let s = model.strings
-        let panel = VStack(alignment: .leading, spacing: 16) {
-            if !embedded || adding {
-                Text(adding ? s.r("backup_add_channel") : s.r("backup_channel")).font(Fonts.panelTitle).padding(.horizontal, 16)
-            }
+        VStack(alignment: .leading, spacing: 16) {
+            if adding { Text(s.r("backup_add_channel")).font(Fonts.panelTitle).padding(.horizontal, 16) }
             if loading {
                 Text(s.r("backup_checking")).font(Fonts.rowSubtitle).foregroundStyle(Theme.textDim).padding(.horizontal, 16)
             } else if let choices {
                 if adding { addPage(choices) } else { listPage(choices) }
             } else {
-                Text(s.r("backup_unavailable", (mainId ?? model.content?.playlist.id).flatMap { model.backupOf($0)?.name } ?? ""))
-                    .font(Fonts.rowSubtitle).foregroundStyle(Theme.textDim).padding(.horizontal, 16)
-            }
-        }
-        return Group {
-            if embedded {
-                panel
-            } else {
-                panel
-                    .padding(.vertical, 28)
-                    .padding(.horizontal, 16)
-                    .frame(width: model.panelPoints(model.prefs.panelWidth + 60))
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .glass()
+                Text(s.r("backup_unavailable", model.backupOf(mainId)?.name ?? "")).font(Fonts.rowSubtitle).foregroundStyle(Theme.textDim).padding(.horizontal, 16)
             }
         }
         .focusSection()
@@ -85,11 +66,8 @@ struct BackupChannelPanel: View {
                         adding = true
                         focusSoon("search")
                     }
-                    Divider().padding(.vertical, 8).padding(.horizontal, 10)
-                    if let onTry, !failovers.isEmpty {
-                        actionRow("try", "play.fill", s.r("backup_channel_try"), nil) { onTry(failovers) }
-                    }
                     if !choices.automatic {
+                        Divider().padding(.vertical, 8).padding(.horizontal, 10)
                         actionRow("auto", "arrow.counterclockwise", s.r("backup_reset_auto"), model.backupAutoLabel(choices)) {
                             save(nil)
                             focus = "add"

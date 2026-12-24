@@ -384,7 +384,7 @@ struct SettingsPanel: View {
             BackupChannelsList(playlistId: id) { channel in push(.backupChannelPick(id, channel.key), from: "bc:" + channel.key) }
         case .backupChannelPick(let id, let key):
             if let channel = model.backupReview(id)?.main.byKey[key] {
-                BackupChannelPanel(channel: channel, mainId: id, onTry: nil, embedded: true)
+                BackupChannelPanel(channel: channel, mainId: id)
             }
         case .favoriteListName(let id):
             if let list = model.favoriteLists.first(where: { $0.id == id }) {
