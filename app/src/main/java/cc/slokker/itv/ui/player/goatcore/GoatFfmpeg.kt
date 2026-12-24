@@ -11,7 +11,7 @@ import java.util.TreeSet
 
 /**
  * O nosso FFmpeg (libgoatffmpeg.so; o código nativo e como se compila estão em ffmpeg-android/): lê os contentores que
- * o Media3 não lê ([FfmpegExtractor]) e descodifica os formatos que nem o aparelho nem o FFmpeg do nextlib tocam (WMV,
+ * o Media3 não lê ([FfmpegExtractor]) e descodifica os formatos que o aparelho não toca (WMV,
  * VC-1, Sorenson, RealVideo, WMA…). Não abre ligações: os bytes vêm sempre pela app.
  */
 internal object GoatFfmpeg {
