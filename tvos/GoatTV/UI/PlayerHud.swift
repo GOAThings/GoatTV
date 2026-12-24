@@ -107,6 +107,8 @@ struct PlayerHud: View {
     let look: HudLook
     /// Os canais da fila; vazia fechada.
     let lately: [Channel]
+    /// O balão do "Mais" está aberto: o botão dele fica branco, e as teclas são do balão.
+    let more: Bool
     let focus: FocusState<Focus?>.Binding
     let action: (HudButton) -> Void
     /// ↓ nos botões.
@@ -157,10 +159,10 @@ struct PlayerHud: View {
                 bar(on.progress)
                     .padding(.top, 26)
                     .padding(.bottom, 18)
-                HudBar(buttons: buttons, look: look, focus: focus, action: action, onDown: onDown)
+                HudBar(buttons: buttons, look: look, more: more, focus: focus, action: action, onDown: onDown)
                     // Com a fila aberta, a barra apaga-se um pouco e o foco não pára nela.
                     .opacity(lately.isEmpty ? 1 : 0.62)
-                    .disabled(!lately.isEmpty)
+                    .disabled(!lately.isEmpty || more)
             }
             .padding(.horizontal, 96)
             if !lately.isEmpty {
@@ -201,7 +203,8 @@ struct PlayerHud: View {
             .hudShadow()
             Spacer(minLength: 0)
             // Só o que precisa: o resto é do título do programa.
-            UpTo(width: 520) { aside(shown.next, s) }
+            // O balão do "Mais" abre por cima destas linhas, e o vidro deixava-as ver por trás das dele.
+            UpTo(width: 520) { aside(shown.next, s) }.opacity(more ? 0 : 1)
         }
     }
 
@@ -253,7 +256,7 @@ struct PlayerHud: View {
                 .buttonStyle(ProgressButtonStyle(value: value))
                 .focused(focus, equals: .hudLine)
                 .accessibilityIdentifier("hud:bar")
-                .disabled(!lately.isEmpty)
+                .disabled(!lately.isEmpty || more)
         } else {
             WideProgress(value: value)
         }
@@ -267,6 +270,7 @@ private struct HudBar: View {
     @Environment(AppModel.self) private var model
     let buttons: [HudButton]
     let look: HudLook
+    let more: Bool
     let focus: FocusState<PlayerScreen.Focus?>.Binding
     let action: (HudButton) -> Void
     let onDown: () -> Void
@@ -284,7 +288,8 @@ private struct HudBar: View {
                 Button { action(button) } label: {
                     HudChip(icon: look.icon(button), name: labels[i], named: i < fit.named.count ? fit.named[i] : true)
                 }
-                .buttonStyle(fit.tight ? HudChipStyle(leading: 16, trailing: 18) : HudChipStyle(leading: 24, trailing: 28))
+                .buttonStyle(HudChipStyle(leading: fit.tight ? 16 : 24, trailing: fit.tight ? 18 : 28, held: more && button == .more))
+                .anchorPreference(key: HudMoreButton.self, value: .bounds) { button == .more ? $0 : nil }
                 .focused(focus, equals: .hud(button))
                 .accessibilityIdentifier("hud:\(button.rawValue.lowercased())")
             }
@@ -453,37 +458,57 @@ private struct HudCard: View, Equatable {
     }
 }
 
-/// O "Mais" do HUD: o que não está na barra, num painel como o do áudio e o das legendas. Voltar regressa ao HUD.
-struct HudMorePanel: View {
+/// Onde está o botão "Mais" da barra: é daí que sai o balão dele ([HudMore]).
+struct HudMoreButton: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
+/// O "Mais" do HUD: um balão que sai do botão dele, por cima da barra, com o que lá não cabe; o HUD continua à vista por trás. Se as
+/// linhas não couberem em altura, andam. Voltar, ou a seta de volta para a barra, fecha-o.
+struct HudMore: View {
     @Environment(AppModel.self) private var model
     let rows: [HudButton]
     let look: HudLook
+    /// O botão e o ecrã, nas mesmas coordenadas.
+    let button: CGRect
+    let screen: CGSize
     let focus: FocusState<PlayerScreen.Focus?>.Binding
     let action: (HudButton) -> Void
     let onClose: () -> Void
 
+    /// A margem de cima do ecrã, o espaço entre o balão e a barra (que tem [barEdge] à volta dos botões) e o bico, que fica nele.
+    private static let top: CGFloat = 54
+    private static let gap: CGFloat = 20
+    private static let barEdge: CGFloat = 10
+    private static let point = CGSize(width: 32, height: 16)
+    private static let side: CGFloat = 96
+    private static let edge: CGFloat = 12
+
+    /// O balão está à direita, ou à esquerda nas línguas da direita para a esquerda (com o botão).
+    private var atLeft: Bool { button.midX < screen.width / 2 }
+    /// Onde acaba o bico.
+    private var bottom: CGFloat { button.minY - Self.barEdge - Self.gap + Self.point.height }
+
     var body: some View {
         let s = model.strings
-        VStack(alignment: .leading, spacing: 2) {
-            Text(s.r("more")).font(.goat(size: 40, weight: .semibold)).padding(.leading, 24).padding(.bottom, 12)
-            ForEach(rows, id: \.self) { row in
-                Button { action(row) } label: {
-                    HStack(spacing: 24) {
-                        Image(systemName: look.icon(row)).font(.system(size: 28, weight: .semibold)).frame(width: 44)
-                        Text(look.label(row, s)).font(Fonts.rowTitle).lineLimit(1)
-                        Spacer(minLength: 12)
-                        if let value = look.value(row, s) { Text(value).font(Fonts.rowValue).opacity(0.75).lineLimit(1) }
-                    }
-                }
-                .buttonStyle(FillRowStyle())
-                .focused(focus, equals: .hudMore(row))
-                .accessibilityIdentifier("more:\(row.rawValue.lowercased())")
+        VStack(alignment: atLeft ? .leading : .trailing, spacing: 0) {
+            ViewThatFits(in: .vertical) {
+                list(s)
+                ScrollView(showsIndicators: false) { list(s) }
             }
+            .frame(width: width(s))
+            .padding(Self.edge)
+            // Está por cima da barra, e não só do vídeo: menos transparente, como os avisos.
+            .glass(notice: true)
+            HudPoint()
+                .frame(width: Self.point.width, height: Self.point.height)
+                .padding(atLeft ? .leading : .trailing, (atLeft ? button.midX - Self.side : screen.width - Self.side - button.midX) - Self.point.width / 2)
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 24)
-        .frame(width: 840)
-        .glass(radius: 36)
+        .frame(width: screen.width - 2 * Self.side, height: max(0, bottom - Self.top), alignment: atLeft ? .bottomLeading : .bottomTrailing)
+        .padding(.horizontal, Self.side)
+        .padding(.top, Self.top)
         .focusSection()
         .onAppear { focusFirst() }
         // Fechar o último canal extra tira a linha que tinha o foco: volta à primeira.
@@ -492,10 +517,71 @@ struct HudMorePanel: View {
             focusFirst()
         }
         .onExitCommand(perform: onClose)
+        .onMoveCommand { direction in
+            let back: MoveCommandDirection = atLeft ? .right : .left
+            if direction == back { onClose() }
+        }
+    }
+
+    private func list(_ s: Strings) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(rows, id: \.self) { row in
+                Button { action(row) } label: {
+                    HStack(spacing: 24) {
+                        Image(systemName: look.icon(row)).font(.system(size: 28, weight: .semibold)).frame(width: 44)
+                        Text(look.label(row, s)).font(Fonts.rowTitle).lineLimit(1)
+                        Spacer(minLength: 12)
+                        if let value = look.value(row, s) { Text(value).font(Fonts.rowValue).opacity(0.75).lineLimit(1).fixedSize() }
+                    }
+                }
+                .buttonStyle(FillRowStyle())
+                .focused(focus, equals: .hudMore(row))
+                .accessibilityIdentifier("more:\(row.rawValue.lowercased())")
+            }
+        }
+    }
+
+    /// Da largura do que lá está escrito (há línguas com nomes bem maiores), entre a do desenho e um pouco mais.
+    private func width(_ s: Strings) -> CGFloat {
+        let widest = rows.map { row in
+            GoatFont.width(look.label(row, s), size: 29 * Fonts.scale, weight: .semibold)
+                + (look.value(row, s).map { 24 + GoatFont.width($0, size: 25 * Fonts.scale, weight: .regular) } ?? 0)
+        }.max() ?? 0
+        // As margens da linha, o ícone e os espaços.
+        return min(max(widest.rounded(.up) + 2 * 24 + 44 + 24 + 12, 472), 640)
     }
 
     private func focusFirst() {
         guard let first = rows.first else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { focus.wrappedValue = .hudMore(first) }
+    }
+}
+
+/// O bico do balão, a apontar para baixo, com a cor do fundo dele em cada tema e o mesmo contorno fino dos dois lados.
+private struct HudPoint: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.panelLook) private var look
+
+    var body: some View {
+        Triangle().fill(fill).overlay(Triangle().stroke(Color.white.opacity(0.2), lineWidth: 1))
+    }
+
+    private var fill: Color {
+        switch look {
+        case Prefs.PanelLook.solid: return Theme.solidFrameBottom
+        case Prefs.PanelLook.glass: return Theme.hex(0x0A0D16).opacity(max(Double(model.prefs.glassOpacity), Glass.noticeMinOpacity) / 100)
+        default: return Theme.shadowCard
+        }
+    }
+
+    /// Aberto em cima, onde continua o balão.
+    private struct Triangle: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path { path in
+                path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+                path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+                path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            }
+        }
     }
 }

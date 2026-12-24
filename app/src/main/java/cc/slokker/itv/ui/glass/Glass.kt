@@ -265,6 +265,20 @@ fun Modifier.glass(
         .graphicsLayer()
 }
 
+/** A cor do fundo de um painel de [glass] (com `notice`) em baixo, para o bico de um balão continuar o dele. Lê-se ao desenhar. */
+@Composable
+fun glassPoint(): () -> Color {
+    val style = LocalPanelStyle.current
+    val backdrop = LocalGlassBackdrop.current
+    return {
+        when {
+            style == Prefs.PanelStyles.SOLID -> SolidFrameBottom
+            style != Prefs.PanelStyles.GLASS -> ShadowCard
+            else -> GlassTint.copy(alpha = maxOf(backdrop?.opacity ?: DEFAULT_GLASS_OPACITY, NOTICE_MIN_OPACITY))
+        }
+    }
+}
+
 /** A largura da borda do painel onde o vidro dobra a imagem. */
 private val LENS_BEZEL = 20.dp
 
@@ -645,40 +659,14 @@ fun GlassIconButton(icon: ImageVector, contentDescription: String, onClick: () -
  * Barra de botões: um fundo claro translúcido, sem contorno, com os [GlassChipButton] lá dentro. Com os cantos dos
  * painéis (em cápsula era mais redonda do que tudo o resto à volta).
  */
-fun Modifier.capsuleBar(): Modifier = background(Color.White.copy(alpha = 0.14f), ItvShapes.Panel).padding(ChipMargins.BAR)
-
-/** A folga dos dois lados de um [GlassChipButton] e as outras medidas dele, para saber quantos cabem numa [capsuleBar]. */
-class ChipMargins private constructor(val start: Dp, val end: Dp) {
-    val width: Dp get() = start + end
-
-    companion object {
-        val Normal = ChipMargins(14.dp, 18.dp)
-
-        /** No HUD, onde são oito: com lugar para todos os nomes, e o mais apertado. */
-        val Hud = ChipMargins(12.dp, 14.dp)
-        val HudTight = ChipMargins(8.dp, 9.dp)
-        val ICON = 18.dp
-        val ICON_GAP = 8.dp
-
-        /** A margem da barra à volta dos botões. */
-        val BAR = 5.dp
-    }
-}
+fun Modifier.capsuleBar(): Modifier = background(Color.White.copy(alpha = 0.14f), ItvShapes.Panel).padding(5.dp)
 
 /**
  * Botão em cápsula com ícone e texto, para uma [capsuleBar] (ex.: o HUD do player).
  * Sem foco é só texto; com foco fica uma cápsula branca com texto escuro.
- * Sem [named] fica só o ícone, e o texto aparece enquanto tem o foco (no HUD, quando os nomes não cabem todos).
  */
 @Composable
-fun GlassChipButton(
-    icon: ImageVector,
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    named: Boolean = true,
-    margins: ChipMargins = ChipMargins.Normal,
-) {
+fun GlassChipButton(icon: ImageVector, text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
@@ -695,17 +683,10 @@ fun GlassChipButton(
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
-        val shown = named || focused
-        val side = margins.width / 2
-        Row(
-            Modifier.padding(start = if (shown) margins.start else side, end = if (shown) margins.end else side, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(icon, contentDescription = text.takeIf { !shown }, modifier = Modifier.size(ChipMargins.ICON))
-            if (shown) {
-                Spacer(Modifier.width(ChipMargins.ICON_GAP))
-                Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
-            }
+        Row(Modifier.padding(start = 14.dp, end = 18.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(text, style = MaterialTheme.typography.labelLarge)
         }
     }
 }

@@ -361,10 +361,16 @@ struct PlayerScreen: View {
                 .transition(.opacity)
             }
 
-            if hud, !hudMore, panel == .none, let channel = model.current {
+            if hud, panel == .none, let channel = model.current {
                 VStack {
                     Spacer()
                     hudView(channel)
+                }
+                .overlayPreferenceValue(HudMoreButton.self) { button in
+                    // O balão do "Mais", a sair do botão dele.
+                    GeometryReader { geo in
+                        if hudMore, let button { hudMoreView(channel, geo[button], geo.size) }
+                    }
                 }
                 .ignoresSafeArea()
                 // À frente dos canais também enquanto sai (ao abrir o guia, a imagem do dividido tapava-a).
@@ -372,12 +378,6 @@ struct PlayerScreen: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
 
-            if hud, hudMore, panel == .none, let channel = model.current {
-                hudMoreView(channel)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .zIndex(0.8)
-                    .transition(.opacity)
-            }
 
             // Tema Sombra: sem painel, as listas e as Definições ficam à esquerda por cima de uma sombra.
             if shadowTheme, panel == .channels || panel == .groups || isPin || isSettings {
@@ -609,7 +609,7 @@ struct PlayerScreen: View {
         }
         .animation(.easeOut(duration: 0.18), value: panel)
         .animation(.easeOut(duration: 0.18), value: hud)
-        .animation(.easeOut(duration: 0.18), value: hudMore)
+        .animation(.easeOut(duration: 0.16), value: hudMore)
         .animation(.easeOut(duration: 0.24), value: hudRow)
         .animation(.easeOut(duration: 0.18), value: zapCard)
         .animation(.easeOut(duration: 0.25), value: tvGuide)
@@ -1161,7 +1161,7 @@ struct PlayerScreen: View {
         let buttons = HudRules.bar(hudState(channel))
         return PlayerHud(channel: channel, now: now, catchupPosition: model.catchup == nil ? nil : catchupPosition,
                          behindMs: tsShifted ? timeshift.behindMs : 0, buttons: buttons, look: hudLook(channel),
-                         lately: hudRow ? model.watchedLately(before: hudBefore) : [], focus: $focus,
+                         lately: hudRow ? model.watchedLately(before: hudBefore) : [], more: hudMore, focus: $focus,
                          action: { runHud($0, channel) }, onDown: openRow, onPick: pickCard, onUp: closeRow)
             .onPlayPauseCommand(perform: playPause)
             .onExitCommand(perform: closeHud)
@@ -1174,12 +1174,15 @@ struct PlayerScreen: View {
             }
     }
 
-    private func hudMoreView(_ channel: Channel) -> some View {
-        HudMorePanel(rows: HudRules.more(hudState(channel)), look: hudLook(channel), focus: $focus, action: { runHud($0, channel) }, onClose: {
+    private func hudMoreView(_ channel: Channel, _ button: CGRect, _ screen: CGSize) -> some View {
+        HudMore(rows: HudRules.more(hudState(channel)), look: hudLook(channel), button: button, screen: screen, focus: $focus,
+                action: { runHud($0, channel) }, onClose: {
             hudMore = false
             touch()
             focusLater(.hud(.more))
         })
+        // Cresce do bico, que está no fundo do balão, e volta para ele.
+        .transition(.scale(scale: 0.92, anchor: UnitPoint(x: button.midX / max(1, screen.width), y: 1)).combined(with: .opacity))
     }
 
     /// ↓ nos botões: a fila dos últimos canais vistos (Definições → Mudança de canal), no primeiro, que é o de antes. Sem outro
@@ -2166,28 +2169,32 @@ struct ChipButtonStyle: ButtonStyle {
 struct HudChipStyle: ButtonStyle {
     var leading: CGFloat = 28
     var trailing: CGFloat = 34
+    /// Fica branco mesmo sem o foco (o "Mais" do HUD, com o balão dele aberto).
+    var held = false
 
     func makeBody(configuration: Configuration) -> some View {
-        Chip(configuration: configuration, leading: leading, trailing: trailing)
+        Chip(configuration: configuration, leading: leading, trailing: trailing, held: held)
     }
 
     private struct Chip: View {
         let configuration: Configuration
         let leading: CGFloat
         let trailing: CGFloat
+        let held: Bool
         @Environment(\.isFocused) private var focused
 
         var body: some View {
+            let lit = focused || held
             configuration.label
                 .font(.goat(size: 25, weight: .semibold))
-                .foregroundStyle(focused ? Color.black : Color.white.opacity(0.85))
+                .foregroundStyle(lit ? Color.black : Color.white.opacity(0.85))
                 .padding(.leading, leading)
                 .padding(.trailing, trailing)
                 .padding(.vertical, 16)
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(focused ? Color.white : (configuration.isPressed ? Color.white.opacity(0.8) : .clear)))
-                .scaleEffect(focused ? 1.05 : 1)
-                .animation(.easeOut(duration: 0.12), value: focused)
+                    .fill(lit ? Color.white : (configuration.isPressed ? Color.white.opacity(0.8) : .clear)))
+                .scaleEffect(lit ? 1.05 : 1)
+                .animation(.easeOut(duration: 0.12), value: lit)
         }
     }
 }

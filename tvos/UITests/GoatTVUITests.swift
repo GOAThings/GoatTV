@@ -187,10 +187,17 @@ final class GoatTVUITests: XCTestCase {
         press(.up, wait: 1.5); shot("hud-buttons")
         XCTAssertNil(focusedCard(), "a fila ficou aberta")
         if focus("hud:more", .right, steps: 8) {
+            // O balão sai do botão, com o HUD à vista por trás; Voltar e ← fecham-no.
             press(.select, wait: 1.5); shot("hud-more")
             XCTAssertTrue(app.buttons["more:favorite"].hasFocus, "o Mais abriu sem foco")
+            for _ in 0..<12 { press(.down, wait: 0.3) }
+            shot("hud-more-end")
+            XCTAssertTrue(app.buttons["more:settings"].hasFocus, "as setas saíram do balão")
             press(.menu, wait: 1.5)
             XCTAssertTrue(app.buttons["hud:more"].hasFocus, "Voltar do Mais não regressou ao botão")
+            press(.select, wait: 1.5); press(.left, wait: 1.5)
+            XCTAssertTrue(app.buttons["hud:more"].hasFocus, "← do Mais não regressou ao botão")
+            XCTAssertFalse(app.buttons["more:favorite"].exists, "o balão ficou aberto")
         }
         if focus("hud:channels", .left, steps: 8) {
             press(.select, wait: 2.5); shot("hud-channels")
@@ -208,6 +215,8 @@ final class GoatTVUITests: XCTestCase {
             press(.select, wait: 2); shot("hud-" + language)
             press(.down, wait: 2); shot("hud-row-" + language)
             XCTAssertNotNil(focusedCard(), "↓ não abriu a fila em \(language)")
+            press(.up, wait: 1.5)
+            if focus("hud:more", .right, steps: 8) { press(.select, wait: 1.5); shot("hud-more-" + language) }
         }
     }
 

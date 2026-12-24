@@ -68,6 +68,7 @@ import cc.slokker.itv.playback.HudRules
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.LocalChannelLogos
 import cc.slokker.itv.ui.common.ProgrammePicture
+
 import cc.slokker.itv.ui.common.focusWithRetry
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.panelListState
@@ -88,6 +89,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun HudChannels(
     vm: AppViewModel,
+    nav: HudNav,
     channels: List<Channel>,
     playing: Channel,
     /** O foco é da fila. */
@@ -107,14 +109,28 @@ internal fun HudChannels(
     val at = remember(channels) { intArrayOf(start) }
     var target by remember(channels) { mutableIntStateOf(start) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(active, channels) {
+    val focusManager = LocalFocusManager.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val press = { code: Int ->
+        when (code) {
+            AndroidKeyEvent.KEYCODE_DPAD_LEFT, AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
+                val right = code == AndroidKeyEvent.KEYCODE_DPAD_RIGHT
+                // Nas pontas fica: o foco não foge para os botões por cima.
+                if (at[0] + (if (right != rtl) 1 else -1) in channels.indices) focusManager.moveFocus(if (right) FocusDirection.Right else FocusDirection.Left)
+            }
+            AndroidKeyEvent.KEYCODE_DPAD_UP -> onUp()
+            AndroidKeyEvent.KEYCODE_DPAD_DOWN -> Unit
+            else -> channels.getOrNull(at[0])?.let(onPick)
+        }
+        Unit
+    }
+    LaunchedEffect(active, channels, nav.waits) {
         if (!active || channels.isEmpty()) return@LaunchedEffect
         target = at[0]
         if (state.layoutInfo.visibleItemsInfo.none { it.index == target }) state.scrollToItem(target)
         focusWithRetry(focus)
+        nav.play({ nav.row }, press)
     }
-    val focusManager = LocalFocusManager.current
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Column(modifier) {
         Text(
             LocalStrings.current.watchedLately, Modifier.padding(start = 48.dp, top = 14.dp), color = ItvColors.TextDim,
@@ -124,22 +140,12 @@ internal fun HudChannels(
             LazyRow(
                 Modifier
                     .fillMaxWidth()
+                    // (O OK é do cartão com o foco.)
                     .onKeyEvent { e ->
-                        if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
-                        when (val code = e.key.nativeKeyCode) {
-                            AndroidKeyEvent.KEYCODE_DPAD_LEFT, AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
-                                val right = code == AndroidKeyEvent.KEYCODE_DPAD_RIGHT
-                                // Nas pontas fica: o foco não foge para os botões por cima.
-                                if (at[0] + (if (right != rtl) 1 else -1) in channels.indices) focusManager.moveFocus(if (right) FocusDirection.Right else FocusDirection.Left)
-                                true
-                            }
-                            AndroidKeyEvent.KEYCODE_DPAD_UP -> {
-                                onUp()
-                                true
-                            }
-                            AndroidKeyEvent.KEYCODE_DPAD_DOWN -> true
-                            else -> false
-                        }
+                        val code = e.key.nativeKeyCode
+                        if (e.type != KeyEventType.KeyDown || !isArrow(code)) return@onKeyEvent false
+                        press(code)
+                        true
                     },
                 state = state,
                 contentPadding = PaddingValues(start = 48.dp, top = 9.dp, end = 48.dp),

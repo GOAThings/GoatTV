@@ -5,7 +5,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,6 +22,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -31,10 +35,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -43,19 +49,33 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,19 +94,20 @@ import cc.slokker.itv.playback.HudButton
 import cc.slokker.itv.playback.HudRules
 import cc.slokker.itv.playback.HudState
 import cc.slokker.itv.ui.AppViewModel
+
 import cc.slokker.itv.ui.common.focusWithRetry
 import cc.slokker.itv.ui.common.formatTime
-import cc.slokker.itv.ui.glass.ChipMargins
-import cc.slokker.itv.ui.glass.GlassChipButton
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.glass.capsuleBar
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.i18n.Strings
 import cc.slokker.itv.ui.player.engine.ChannelPlayback
 import cc.slokker.itv.ui.theme.ItvColors
+import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.theme.tabular
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * Onde se está no HUD da TV: o botão com o foco e se a fila dos últimos canais está aberta. Vive no ecrã do player, que é quem o
@@ -106,12 +127,39 @@ internal class HudNav {
     /** Já se mexeu desde que abriu. Até lá, se a pausa chegar entretanto (é um instante depois do canal), o foco é dela. */
     var moved = false
 
+    /** O "Mais" está aberto: o balão que sai do botão dele, e quanto dele já saiu (de 0 a 1; lê-se só ao desenhar). */
+    var more by mutableStateOf(false)
+    val moreGrown = Animatable(0f)
+
+    /** A barra e o botão "Mais", para o balão se pôr no sítio (as coordenadas valem enquanto o HUD está no ecrã). */
+    var barAt: LayoutCoordinates? = null
+    var moreAt: LayoutCoordinates? = null
+
     /** O foco está na barra de progresso. */
     var onLine = false
     val line = FocusRequester()
     private val buttons = HashMap<HudButton, FocusRequester>()
 
+    /** As teclas à espera de quem vai receber o foco, e quantas vezes se esperou (quem o recebe pede-o outra vez). */
+    private val early = ArrayDeque<Int>()
+    var waits by mutableIntStateOf(0)
+        private set
+
     fun of(button: HudButton): FocusRequester = buttons.getOrPut(button) { FocusRequester() }
+
+    /**
+     * Uma tecla chegou com o foco ainda a caminho (OK e logo ↓: a barra nem se desenhou). Guarda-se, e quem recebe o foco cumpre-a
+     * ([play]); sem isto era do player, e mudava de canal.
+     */
+    fun later(code: Int) {
+        early += code
+        waits++
+    }
+
+    /** Cumpre as teclas guardadas, pela ordem, enquanto o foco for [mine] (↓ passa-o à fila, e as seguintes já são dela). */
+    fun play(mine: () -> Boolean, press: (Int) -> Unit) {
+        while (early.isNotEmpty() && mine()) press(early.removeFirst())
+    }
 
     /** O HUD vai abrir: de novo no primeiro botão e sem a fila. */
     fun reset() {
@@ -119,9 +167,18 @@ internal class HudNav {
         picked = null
         button = null
         moved = false
+        more = false
         onLine = false
+        early.clear()
     }
 }
+
+internal fun isArrow(code: Int): Boolean = code == AndroidKeyEvent.KEYCODE_DPAD_UP || code == AndroidKeyEvent.KEYCODE_DPAD_DOWN ||
+    code == AndroidKeyEvent.KEYCODE_DPAD_LEFT || code == AndroidKeyEvent.KEYCODE_DPAD_RIGHT
+
+/** As teclas que são do HUD enquanto ele está à vista: as setas e o OK. */
+internal fun isHudKey(code: Int): Boolean = isArrow(code) || code == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
+    code == AndroidKeyEvent.KEYCODE_ENTER || code == AndroidKeyEvent.KEYCODE_NUMPAD_ENTER
 
 /**
  * O HUD da TV (OK no vídeo): o vídeo escurece em baixo e, por cima, ficam o canal (logótipo, número e nome), o programa, os dados
@@ -199,7 +256,7 @@ internal fun PlayerHud(
         ) {
             Column(Modifier.padding(horizontal = 48.dp)) {
                 HudHead(
-                    vm, catchup?.channel ?: channel,
+                    vm, nav, catchup?.channel ?: channel,
                     title = catchup?.title ?: current?.title,
                     // Com guia mas sem nada a esta hora, não é um canal sem guia.
                     times = times ?: if (epg.isEmpty()) s.noGuide else s.noGuideInfo,
@@ -221,7 +278,7 @@ internal fun PlayerHud(
                 Spacer(Modifier.height(12.dp))
                 HudBar(
                     nav, bar, look,
-                    active = active && !open,
+                    active = active && !open && !nav.more,
                     modifier = Modifier.graphicsLayer {
                         // Com a fila aberta, a barra apaga-se um pouco. Cada desenho com a sua transparência: sem um ecrã à parte.
                         alpha = 1f - ROW_BAR_DIM * lift.value
@@ -234,7 +291,7 @@ internal fun PlayerHud(
             }
             if (row) {
                 HudChannels(
-                    vm, last[0], channel,
+                    vm, nav, last[0], channel,
                     active = active && open,
                     onPick = onPick,
                     onUp = { nav.row = false },
@@ -251,7 +308,7 @@ private fun times(startMs: Long, endMs: Long, left: Int?, s: Strings): String =
 
 /** O canal em grande, com o programa por baixo; à direita, três linhas curtas: a stream, a hora do seguinte e o nome dele. */
 @Composable
-private fun HudHead(vm: AppViewModel, channel: Channel, title: String?, times: String, stream: String, next: EpgEntry?) {
+private fun HudHead(vm: AppViewModel, nav: HudNav, channel: Channel, title: String?, times: String, stream: String, next: EpgEntry?) {
     val s = LocalStrings.current
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val favorites by vm.favorites.collectAsStateWithLifecycle()
@@ -296,7 +353,8 @@ private fun HudHead(vm: AppViewModel, channel: Channel, title: String?, times: S
             }
         }
         Spacer(Modifier.width(24.dp))
-        Column(Modifier.widthIn(max = 260.dp), horizontalAlignment = Alignment.End) {
+        // O balão do "Mais" abre por cima destas linhas, e o vidro deixava-as ver por trás das dele.
+        Column(Modifier.widthIn(max = 260.dp).graphicsLayer { alpha = 1f - nav.moreGrown.value }, horizontalAlignment = Alignment.End) {
             val quiet = MaterialTheme.typography.bodySmall.copy(shadow = TextShadow).tabular
             if (stream.isNotEmpty()) Text(stream, color = ItvColors.TextFaint, style = quiet, maxLines = 1)
             if (next != null) {
@@ -377,56 +435,62 @@ private fun HudBar(
     nav: HudNav, bar: List<HudButton>, look: HudLook, active: Boolean, modifier: Modifier, onAction: (HudButton) -> Unit, onDown: () -> Unit,
 ) {
     val s = LocalStrings.current
-    // Ao abrir, a pausa; de volta do que um botão abriu, esse botão. E se o botão com o foco sair da barra, outra vez o primeiro.
-    LaunchedEffect(active, bar) {
-        if (!active || nav.onLine && HudButton.PAUSE in bar) return@LaunchedEffect
-        focusWithRetry(nav.of(nav.button?.takeIf { nav.moved && it in bar } ?: HudRules.first(bar)))
-    }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val act = { button: HudButton ->
         nav.moved = true
         onAction(button)
+    }
+    val press = { code: Int ->
+        nav.moved = true
+        when (code) {
+            AndroidKeyEvent.KEYCODE_DPAD_LEFT, AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
+                val at = nav.button?.let(bar::indexOf) ?: -1
+                val step = if ((code == AndroidKeyEvent.KEYCODE_DPAD_RIGHT) != rtl) 1 else -1
+                bar.getOrNull(at + step)?.let { runCatching { nav.of(it).requestFocus() } }
+            }
+            AndroidKeyEvent.KEYCODE_DPAD_UP -> if (HudButton.PAUSE in bar) runCatching { nav.line.requestFocus() }
+            AndroidKeyEvent.KEYCODE_DPAD_DOWN -> onDown()
+            else -> act(nav.button ?: HudRules.first(bar))
+        }
+        Unit
+    }
+    // Ao abrir, a pausa; de volta do que um botão abriu, esse botão. E se o botão com o foco sair da barra, outra vez o primeiro.
+    LaunchedEffect(active, bar, nav.waits) {
+        if (!active) return@LaunchedEffect
+        if (!(nav.onLine && HudButton.PAUSE in bar)) focusWithRetry(nav.of(nav.button?.takeIf { nav.moved && it in bar } ?: HudRules.first(bar)))
+        nav.play({ !nav.row && !nav.more }, press)
     }
     val labels = bar.map { look.label(it, s) }
     val style = MaterialTheme.typography.labelLarge
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     BoxWithConstraints(modifier) {
         val fit = remember(bar, labels, constraints.maxWidth, density, style) {
             with(density) {
-                val names = labels.map { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width + ChipMargins.ICON_GAP.toPx() }
+                val names = labels.map { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width + CHIP_GAP.toPx() }
                 HudRules.fit(
-                    bar, names, ChipMargins.ICON.toPx(), constraints.maxWidth - 2 * ChipMargins.BAR.toPx(),
-                    roomy = (ChipMargins.Hud.width + 1.dp).toPx(), tight = ChipMargins.HudTight.width.toPx(),
+                    bar, names, CHIP_ICON.toPx(), constraints.maxWidth - 2 * BAR_EDGE.toPx(),
+                    roomy = (Roomy.width + 1.dp).toPx(), tight = Tight.width.toPx(),
                 )
             }
         }
         Row(
             Modifier
                 .fillMaxWidth()
+                .onGloballyPositioned { nav.barAt = it }
+                // A fila ou o "Mais" a abrir: o foco já vai a caminho, e as teclas são de lá.
+                .onPreviewKeyEvent { e ->
+                    val code = e.key.nativeKeyCode
+                    if (!(nav.row || nav.more) || !isHudKey(code)) return@onPreviewKeyEvent false
+                    if (e.type == KeyEventType.KeyDown) nav.later(code)
+                    true
+                }
+                // (O OK é do botão com o foco.)
                 .onKeyEvent { e ->
-                    if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
-                    val at = nav.button?.let(bar::indexOf) ?: -1
-                    when (val code = e.key.nativeKeyCode) {
-                        AndroidKeyEvent.KEYCODE_DPAD_LEFT, AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
-                            val step = if ((code == AndroidKeyEvent.KEYCODE_DPAD_RIGHT) != rtl) 1 else -1
-                            nav.moved = true
-                            // A fila a abrir: o foco já vai a caminho dela.
-                            if (!nav.row) bar.getOrNull(at + step)?.let { runCatching { nav.of(it).requestFocus() } }
-                            true
-                        }
-                        AndroidKeyEvent.KEYCODE_DPAD_UP -> {
-                            nav.moved = true
-                            if (HudButton.PAUSE in bar) runCatching { nav.line.requestFocus() }
-                            true
-                        }
-                        AndroidKeyEvent.KEYCODE_DPAD_DOWN -> {
-                            nav.moved = true
-                            onDown()
-                            true
-                        }
-                        else -> false
-                    }
+                    val code = e.key.nativeKeyCode
+                    if (e.type != KeyEventType.KeyDown || !isArrow(code)) return@onKeyEvent false
+                    press(code)
+                    true
                 }
                 .capsuleBar(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -434,17 +498,104 @@ private fun HudBar(
         ) {
             bar.forEachIndexed { i, button ->
                 key(button) {
-                    GlassChipButton(
-                        look.icon(button), labels[i], { act(button) },
-                        Modifier.focusRequester(nav.of(button)).onFocusChanged { if (it.isFocused) nav.button = button },
-                        named = fit.named[i],
-                        margins = if (fit.tight) ChipMargins.HudTight else ChipMargins.Hud,
+                    HudChip(
+                        look.icon(button), labels[i], fit.named[i], if (fit.tight) Tight else Roomy,
+                        held = { button == HudButton.MORE && nav.more },
+                        onClick = { act(button) },
+                        modifier = Modifier
+                            .then(if (button == HudButton.MORE) Modifier.onGloballyPositioned { nav.moreAt = it } else Modifier)
+                            .focusRequester(nav.of(button))
+                            .onFocusChanged { if (it.isFocused) nav.button = button },
                     )
                 }
             }
         }
     }
 }
+
+/**
+ * Um botão da barra: o ícone e o nome; com o foco, uma placa branca por trás deles e o texto escuro (o aspeto do GlassChipButton).
+ * Andar na barra só volta a desenhar os dois botões, sem os compor nem medir outra vez: com o Surface da tv-material, cada passo
+ * perdia um frame na SHIELD. Sem lugar para o nome ([named]) fica só o ícone, e o nome aparece com o foco.
+ */
+@Composable
+private fun HudChip(
+    icon: ImageVector,
+    text: String,
+    named: Boolean,
+    margins: ChipMargins,
+    /** Fica branco mesmo sem o foco (o "Mais", com o balão dele aberto). */
+    held: () -> Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val focused = remember { mutableStateOf(false) }
+    val latestHeld by rememberUpdatedState(held)
+    val lit = remember { { focused.value || latestHeld() } }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed = interaction.collectIsPressedAsState()
+    val grow = remember { Animatable(1f) }
+    LaunchedEffect(Unit) { snapshotFlow(lit).collectLatest { grow.animateTo(if (it) CHIP_GROWN else 1f, tween(CHIP_GROW_MS)) } }
+    val painter = rememberVectorPainter(icon)
+    Layout(
+        content = {
+            BasicText(
+                text, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false,
+                color = { if (lit()) Color.Black else ChipInk },
+            )
+        },
+        modifier = modifier
+            .onFocusChanged { focused.value = it.isFocused }
+            .graphicsLayer {
+                scaleX = grow.value
+                scaleY = grow.value
+            }
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .semantics { if (!named) contentDescription = text }
+            .drawWithCache {
+                val plate = ItvShapes.Control.createOutline(size, layoutDirection, this)
+                val side = CHIP_ICON.toPx()
+                onDrawBehind {
+                    val on = lit()
+                    if (on) drawOutline(plate, Color.White.copy(alpha = if (pressed.value) 0.8f else 1f))
+                    val start = (if (named || on) margins.start else margins.width / 2).toPx()
+                    val x = if (layoutDirection == LayoutDirection.Rtl) size.width - start - side else start
+                    translate(x, (size.height - side) / 2) {
+                        with(painter) { draw(Size(side, side), colorFilter = ColorFilter.tint(if (on) Color.Black else ChipInk)) }
+                    }
+                }
+            },
+    ) { (name), _ ->
+        val label = name.measure(Constraints())
+        // Só um botão sem lugar para o nome olha aqui para o foco: os outros nunca mudam de tamanho.
+        val shown = named || lit()
+        val side = CHIP_ICON.roundToPx()
+        val gap = CHIP_GAP.roundToPx()
+        val start = margins.start.roundToPx()
+        val width = if (shown) start + side + gap + label.width + margins.end.roundToPx() else margins.width.roundToPx() + side
+        val height = label.height + 2 * CHIP_EDGE.roundToPx()
+        layout(width, height) { if (shown) label.placeRelative(start + side + gap, (height - label.height) / 2) }
+    }
+}
+
+/** A folga dos dois lados de um botão da barra: com lugar para todos os nomes ([Roomy]), e a mais apertada ([Tight]). */
+private class ChipMargins(val start: Dp, val end: Dp) {
+    val width: Dp get() = start + end
+}
+
+private val Roomy = ChipMargins(12.dp, 14.dp)
+private val Tight = ChipMargins(8.dp, 9.dp)
+private val CHIP_ICON = 18.dp
+private val CHIP_GAP = 8.dp
+
+/** Por cima e por baixo do nome, e a margem da barra à volta dos botões ([capsuleBar]). */
+private val CHIP_EDGE = 8.dp
+private val BAR_EDGE = 5.dp
+
+/** O texto e o ícone de um botão sem o foco, e quanto e em quanto tempo ele cresce com o foco. */
+private val ChipInk = Color.White.copy(alpha = 0.85f)
+private const val CHIP_GROWN = 1.05f
+private const val CHIP_GROW_MS = 150
 
 private const val ROW_ENTER_MS = 240
 private const val ROW_EXIT_MS = 170
