@@ -46,6 +46,17 @@ extension View {
     }
 }
 
+/// As teclas do som. Diz se a usou.
+@MainActor
+func soundKey(_ key: PlayerKey) -> Bool {
+    switch key {
+    case .louder, .quieter: MacVolume.shared.step(up: key == .louder)
+    case .mute: MacVolume.shared.mute()
+    default: return false
+    }
+    return true
+}
+
 /// O altifalante e a barra do volume, no fim da barra dos botões.
 struct VolumeControl: View {
     let onTouch: () -> Void

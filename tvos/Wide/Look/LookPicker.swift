@@ -1,14 +1,16 @@
 import GoatCore
 import SwiftUI
 
-/// As linhas das Definições → Aspeto que só um computador tem: as cores da app. A primeira segue o modo do sistema. Cada uma mostra
+/// As linhas das Definições → Aspeto que o iPad e o Mac têm a mais: as cores da app. A primeira segue o modo do sistema. Cada uma mostra
 /// uma janela pequena, e muda logo tudo.
-struct DesktopAppearanceRows: View {
+struct LookRows: View {
     @Environment(AppModel.self) private var model
 
-    var body: some View {
+    var body: some View { if !Looks.phone { rows } }
+
+    private var rows: some View {
         let s = model.strings
-        VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 12) {
             Text(s.r("colours")).foregroundStyle(Theme.text)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 132, maximum: 160), spacing: 14, alignment: .topLeading)], alignment: .leading, spacing: 14) {
                 ForEach(Looks.Choice.allCases, id: \.self) { choice in
@@ -21,7 +23,12 @@ struct DesktopAppearanceRows: View {
     }
 
     private func name(_ choice: Looks.Choice, _ s: Strings) -> String {
-        choice == .black ? s.r("guide_color_black") : s.r("look_\(choice.rawValue)")
+        switch choice {
+        case .black: s.r("guide_color_black")
+        // (O nome do sistema é igual em todas as línguas.)
+        case .system: s.r("look_system").replacingOccurrences(of: "macOS", with: Desktop.system)
+        default: s.r("look_\(choice.rawValue)")
+        }
     }
 }
 

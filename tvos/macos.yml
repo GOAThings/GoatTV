@@ -1,4 +1,4 @@
-# A app do Mac (`xcodegen generate --spec macos.yml`): os ecrãs do iPad numa janela, com o mesmo modelo e leitor. Nativa
+# A app do Mac (`xcodegen generate --spec macos.yml`): os ecrãs do iPad (Wide/) numa janela, com o mesmo modelo e leitor. Nativa
 # (SwiftUI e AppKit, sem Catalyst: nem o motor nem o FFmpeg têm versão dele). O que só o Mac tem está em Mac/.
 name: GoatTVMac
 options:
@@ -6,8 +6,8 @@ options:
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
-  # As partes dos ficheiros partilhados que o Mac usa sem as cores deles (ver o próprio).
-  preGenCommand: sh scripts/mac-theme.sh
+  # As partes dos ficheiros da Apple TV que o iPhone, o iPad e o Mac usam sem as cores deles (ver o próprio).
+  preGenCommand: sh scripts/shared-parts.sh
 packages:
   GoatCore:
     path: GoatCore
@@ -30,17 +30,14 @@ targets:
     sources:
       - path: Mac
         excludes: [Info.plist]
+      - path: Wide
       - path: iPhone
         excludes:
           - Info.plist
           - Phone.xcassets
           # Estes têm outro em Mac/, com os mesmos nomes.
           - GoatPhoneApp.swift
-          - PadDesktop.swift
-          - PadGuide.swift
-          - PadHome.swift
-          - PadMain.swift
-          - PadWatch.swift
+          - PadPlatform.swift
           - PhoneUpdate.swift
           - PhonePicture.swift
           - AirPlayButton.swift
@@ -52,7 +49,6 @@ targets:
       - path: GoatTV/Player
       - path: GoatTV/UI/Strings.swift
       - path: GoatTV/UI/Translations.swift
-      - path: GoatTV/UI/GoatLogo.swift
       - path: GoatTV/UI/ErrorPanel.swift
       - path: GoatTV/UI/SportsParts.swift
       - path: GoatTV/UI/PlayerNotices.swift

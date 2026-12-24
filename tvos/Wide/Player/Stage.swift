@@ -1,11 +1,10 @@
-import AppKit
 import GoatCore
 import SwiftUI
 
-/// O vídeo com o que está por cima dele: um canal ou vários, o HUD, os avisos e o erro. É o lugar do VideoPane do iPhone e do iPad
-/// num computador. Mexer o rato mostra os botões, um clique mostra-os ou esconde-os, dois enchem o ecrã, e a roda muda o volume.
-struct MacStage: View {
-    /// Na página do canal, a encher o ecrã, ou no mini-leitor (sem botões aqui: ver MacMini).
+/// O vídeo com o que está por cima dele, no iPad e no Mac: um canal ou vários, o HUD, os avisos e o erro. (No iPhone é o VideoPane.)
+/// Mexer o rato mostra os botões, um toque mostra-os ou esconde-os.
+struct Stage: View {
+    /// Na página do canal, a encher o ecrã, ou no mini-leitor (sem botões aqui: ver MiniControls).
     enum Place { case page, full, mini }
 
     @Environment(AppModel.self) private var model
@@ -30,13 +29,13 @@ struct MacStage: View {
             }
             if place != .mini {
                 if !tiles.several { waiting }
-                if hud.shown { MacHud(full: full, hud: hud, tiles: tiles, actions: actions).transition(.opacity) }
+                if hud.shown { StageHud(full: full, hud: hud, tiles: tiles, actions: actions).transition(.opacity) }
                 if place == .page, !hud.shown, !tiles.several { StageLine().transition(.opacity) }
                 if !tiles.several {
                     StageRecording()
                     warnings
                 }
-                VolumeNotice(hidden: hud.shown).padding(.top, full ? 40 : 18).frame(maxHeight: .infinity, alignment: .top)
+                StageExtras(hud: hud, full: full)
             }
         }
         .animation(.easeOut(duration: 0.18), value: hud.shown)
@@ -47,7 +46,11 @@ struct MacStage: View {
         .onContinuousHover { phase in
             if case .active = phase, place != .mini { hud.touch() }
         }
-        .background { if place != .mini { WheelVolume() } }
+        // Com o dedo, deslizar para cima ou para baixo muda de canal.
+        .gesture(DragGesture(minimumDistance: 40).onEnded { drag in
+            guard abs(drag.translation.height) > abs(drag.translation.width) else { return }
+            tiles.zap(drag.translation.height < 0 ? 1 : -1)
+        }, including: Desktop.on || place == .mini ? .subviews : .all)
         // Ao mudar de sítio, ou de canal, os botões mostram-se um bocadinho.
         .onChange(of: place) { hud.touch() }
         .onChange(of: model.current?.key) { hud.touch(); tiles.applyAudio() }
@@ -59,10 +62,10 @@ struct MacStage: View {
         }
     }
 
-    /// Um clique num canal em silêncio passa-lhe o som; no que se ouve, mostra ou esconde os botões. O segundo de dois seguidos enche o
-    /// ecrã. (Conta-os o sistema: esperar por um segundo clique atrasava o primeiro.)
+    /// Um toque num canal em silêncio passa-lhe o som; no que se ouve, mostra ou esconde os botões. Com o rato, o segundo de dois cliques
+    /// seguidos enche o ecrã.
     private func clicked(_ engine: Int?) {
-        if (NSApp.currentEvent?.clickCount ?? 1) == 2 { return actions.fullScreen() }
+        if Pointer.secondClick { return actions.fullScreen() }
         if tiles.several, tiles.focus != engine {
             tiles.focus = engine
             hud.touch()
@@ -138,10 +141,10 @@ struct MacStage: View {
     @ViewBuilder private var waiting: some View {
         let player = model.player
         if player.state == .playing, !player.hasPicture, !model.isRadio {
-            ProgressView()
+            ProgressView().tint(OnPicture.text)
         } else if player.state != .playing, player.state != .failed, player.reconnects == 0, model.failoverConnecting == nil, let current = model.current {
             VStack(spacing: 14) {
-                ProgressView()
+                ProgressView().tint(OnPicture.text)
                 Text(model.strings.loading(current.name)).font(.goat(size: 15)).foregroundStyle(OnPicture.dim)
             }
         }
@@ -260,71 +263,3 @@ private struct StageError: View {
     }
 }
 
-/// O volume a mudar com a roda do rato ou o teclado, quando os botões estão escondidos.
-private struct VolumeNotice: View {
-    let hidden: Bool
-    @State private var visible = false
-
-    var body: some View {
-        let volume = MacVolume.shared
-        HStack(spacing: 9) {
-            Image(systemName: volume.symbol).font(.system(size: 15, weight: .semibold))
-            Text(verbatim: "\(Int((volume.shown * 100).rounded())) %").font(.goat(size: 16, weight: .bold)).monospacedDigit()
-        }
-        .padding(.horizontal, 16).padding(.vertical, 8)
-        .pictureGlass(12)
-        .opacity(visible && !hidden ? 1 : 0)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .task(id: volume.changes) {
-            guard volume.changes > 0 else { return }
-            visible = true
-            try? await Task.sleep(for: .seconds(1.1))
-            if !Task.isCancelled { withAnimation(.easeOut(duration: 0.2)) { visible = false } }
-        }
-    }
-}
-
-/// A roda do rato (ou dois dedos) em cima do vídeo muda o volume.
-private struct WheelVolume: NSViewRepresentable {
-    func makeNSView(context: Context) -> Catcher { Catcher() }
-    func updateNSView(_ nsView: Catcher, context: Context) {}
-
-    final class Catcher: NSView {
-        private var monitor: Any?
-        private var travelled: CGFloat = 0
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            if let monitor { NSEvent.removeMonitor(monitor) }
-            monitor = nil
-            guard window != nil else { return }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-                MainActor.assumeIsolated { self?.turned(event) ?? false } ? nil : event
-            }
-        }
-
-        /// (Só com o rato no vídeo, e não por cima de uma fila que desliza: essa fica com ela.)
-        private func turned(_ event: NSEvent) -> Bool {
-            guard let window, event.window === window, bounds.contains(convert(event.locationInWindow, from: nil)),
-                  abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX), !overScroller(window, event.locationInWindow) else { return false }
-            // Uma roda anda aos saltos; dois dedos, ponto a ponto.
-            let step: CGFloat = event.hasPreciseScrollingDeltas ? 14 : 1
-            travelled += event.scrollingDeltaY * (event.isDirectionInvertedFromDevice ? -1 : 1)
-            while abs(travelled) >= step {
-                MacVolume.shared.step(up: travelled > 0)
-                travelled -= travelled > 0 ? step : -step
-            }
-            return true
-        }
-
-        private func overScroller(_ window: NSWindow, _ point: NSPoint) -> Bool {
-            var view = window.contentView?.hitTest(window.contentView?.superview?.convert(point, from: nil) ?? point)
-            while let v = view {
-                if v is NSScrollView { return true }
-                view = v.superview
-            }
-            return false
-        }
-    }
-}

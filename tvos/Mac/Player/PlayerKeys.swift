@@ -1,15 +1,11 @@
 import AppKit
 import SwiftUI
 
-/// As teclas do leitor, as mesmas do Windows.
-enum PlayerKey {
-    case pause, back, forward, louder, quieter, mute, previousChannel, nextChannel, lastChannel, record
-    case fullScreen, smallWindow, channels, guide, choose, leave
-}
-
 /// Ouve o teclado enquanto o ecrã principal está à vista. As teclas não são do leitor a escrever num campo, nem com uma folha, um
 /// menu ou um balão aberto. [handle] diz se a usou.
 struct PlayerKeys: NSViewRepresentable {
+    /// (No iPad, só com o canal em grande.)
+    let on: Bool
     let handle: (PlayerKey) -> Bool
 
     func makeNSView(context: Context) -> Listener { Listener() }

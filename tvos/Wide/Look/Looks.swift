@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 /// Uma cor em números, para as misturar com contas (no SwiftUI só se misturam ao desenhar).
@@ -41,6 +40,9 @@ struct Look: Equatable {
     /// Por trás de tudo, de cima à esquerda para baixo à direita; nil: a cor do fundo.
     var wash: [Tone]?
 
+    /// As do iPhone, que não se escolhem: as da TV.
+    static let phone = Look(background: Tone(0x05070D), sheet: Tone(0x151821), balloon: Tone(0x1C1D24), accent: [Tone(0x38BDF8), Tone(0x818CF8)], onSolid: Tone(0x000000),
+                            plate: Tone(0x24272F))
     static let black = Look(background: Tone(0x0B0C10), sheet: Tone(0x16171C), balloon: Tone(0x1C1D24), plate: Tone(0x24272F))
     static let navy = Look(background: Tone(0x0B1433), sheet: Tone(0x121C3F), balloon: Tone(0x18244C), text: Tone(0xE6ECFF), selected: Tone(0x8FD0FF),
                            plate: Tone(0x1D2B58), wash: [Tone(0x132352), Tone(0x0B1433), Tone(0x070C20)])
@@ -55,20 +57,22 @@ struct Look: Equatable {
     var card: Tone { light ? Tone(0xFFFFFF) : background.under(text, 0.05) }
 }
 
-/// As cores da app no Mac: uma definição da conta (Prefs.appColors), a mesma do Windows. Por omissão seguem o modo do sistema
-/// (preto no escuro, claro no claro) e mudam com ele. Os ecrãs leem-nas pelos nomes de sempre (Theme, PadTheme), que aqui vêm de
-/// [now]: mudar de cores redesenha-os.
+/// As cores da app no iPad e no Mac: uma definição da conta (Prefs.appColors), a mesma do Windows e dos tablets. Por omissão seguem o
+/// modo do sistema (preto no escuro, claro no claro) e mudam com ele. Os ecrãs leem-nas pelos nomes de sempre (Theme), que aqui vêm de
+/// [now]: mudar de cores redesenha-os. No iPhone são sempre as mesmas.
 @Observable
 final class Looks: @unchecked Sendable {
     enum Choice: String, CaseIterable { case system, black, navy, graphite, channel, light, warm }
 
     static let shared = Looks()
+    static let phone = MainActor.assumeIsolated { UIDevice.current.userInterfaceIdiom == .phone }
     private static let key = "app_colors"
     /// Nas versões de teste, "-AppColors navy" manda nas definições.
     @ObservationIgnored private var forced = false
 
     private(set) var choice: Choice
-    private var systemLight = Looks.readSystem()
+    /// O modo do sistema: cada aparelho o lê à sua maneira (ver systemIsLight e followSystem).
+    var systemLight = MainActor.assumeIsolated { Looks.systemIsLight() }
     /// As do canal ([Choice.channel]): vêm da última imagem dele (ver ChannelLook), que fica desfocada por trás de tudo.
     private var channel: Look?
     private(set) var picture: CGImage?
@@ -81,7 +85,7 @@ final class Looks: @unchecked Sendable {
         #endif
     }
 
-    var now: Look { look(choice) }
+    var now: Look { Self.phone ? .phone : look(choice) }
 
     func look(_ choice: Choice) -> Look {
         switch choice {
@@ -97,7 +101,7 @@ final class Looks: @unchecked Sendable {
 
     /// As que estão nas definições.
     func use(_ id: String) {
-        guard let next = Choice(rawValue: id), next != choice, !forced else { return }
+        guard !Self.phone, !forced, let next = Choice(rawValue: id), next != choice else { return }
         choice = next
         UserDefaults.standard.set(next.rawValue, forKey: Self.key)
     }
@@ -105,24 +109,5 @@ final class Looks: @unchecked Sendable {
     /// As cores da imagem de outro canal.
     func follow(_ look: Look, picture: CGImage) {
         (channel, self.picture) = (look, picture)
-    }
-
-    // MARK: O modo do sistema
-
-    /// (Pergunta-se ao sistema e não à janela: a janela tem o modo das cores escolhidas.)
-    private static func readSystem() -> Bool { UserDefaults.standard.string(forKey: "AppleInterfaceStyle") != "Dark" }
-
-    /// Segue o modo do sistema enquanto a app está aberta.
-    func followSystem() {
-        let changed = Notification.Name("AppleInterfaceThemeChangedNotification")
-        DistributedNotificationCenter.default().addObserver(forName: changed, object: nil, queue: .main) { [weak self] _ in
-            // (O valor novo só se lê um instante depois do aviso.)
-            for wait in [0.05, 0.5] {
-                DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
-                    let light = Looks.readSystem()
-                    if let self, self.systemLight != light { self.systemLight = light }
-                }
-            }
-        }
     }
 }

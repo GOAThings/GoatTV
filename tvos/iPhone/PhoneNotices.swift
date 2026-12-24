@@ -30,15 +30,15 @@ struct ReconnectIsland: View {
                 }
             }
             .font(.goat(size: 12, weight: .bold))
-            .foregroundStyle(Theme.text)
+            .foregroundStyle(OnPicture.phoneText)
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(label ?? model.strings.r("reconnecting"))
                 .font(.goat(size: 12, weight: .bold))
-                .foregroundStyle(Theme.warning)
+                .foregroundStyle(OnPicture.warning)
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.leading, 10)
-            CountdownRing(nextTryAt: nextTryAt, waitSeconds: waitSeconds, lineWidth: 2.5, fontSize: 11, color: Theme.warning)
+            CountdownRing(nextTryAt: nextTryAt, waitSeconds: waitSeconds, lineWidth: 2.5, fontSize: 11, color: OnPicture.warning)
                 .frame(width: 26, height: 26)
                 .padding(.leading, 6)
         }

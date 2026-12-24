@@ -370,6 +370,8 @@ struct PhoneMain: View {
         if wide {
             PadMain(tab: $tab, home: $home, stopped: $stopped, homeGroup: $homeGroup, expanded: $expanded, focus: $focus, epgFor: $epgFor,
                     onOption: { playerOption = $0 }, onLockedGroup: { homePinFor = $0 }, onSports: { showSports = true })
+                // Em árabe, os ecrãs largos ficam ao contrário (a língua é a da app, e não só a do sistema).
+                .environment(\.layoutDirection, model.strings.lang == "ar" ? .rightToLeft : .leftToRight)
         } else {
             phone
         }
@@ -688,7 +690,7 @@ struct VideoPane: View {
         return ZStack {
             VideoSurface(view: view).allowsHitTesting(false)
             if multi, let status {
-                Text(status).font(.goat(.footnote)).foregroundStyle(Theme.textDim)
+                Text(status).font(.goat(.footnote)).foregroundStyle(OnPicture.phoneDim)
                     .padding(.horizontal, pad ? 12 : 0).padding(.vertical, pad ? 6 : 0)
                     .background(pad ? Color.black.opacity(0.6) : .clear, in: Capsule())
             }
@@ -811,7 +813,7 @@ struct VideoPane: View {
             // A abrir: que está a carregar, e o quê (a voltar a ligar diz-o a pílula, mais abaixo).
             VStack(spacing: 10) {
                 ProgressView().tint(.white)
-                Text(model.strings.loading(current.name)).font(.goat(.subheadline)).foregroundStyle(Theme.textDim)
+                Text(model.strings.loading(current.name)).font(.goat(.subheadline)).foregroundStyle(OnPicture.phoneDim)
             }
         }
     }
@@ -879,6 +881,8 @@ struct VideoPane: View {
 
     var body: some View {
         layers
+        // (Por cima do vídeo é sempre escuro, também com as cores claras do iPad.)
+        .environment(\.colorScheme, .dark)
         .contentShape(Rectangle())
         .onTapGesture { controls.toggle(); touched += 1 }
         .gesture(DragGesture(minimumDistance: 40).onEnded { v in
@@ -1023,7 +1027,7 @@ struct VideoPane: View {
                     .padding(.horizontal, fullscreen ? 24 : 12)
                     .padding(.top, fullscreen ? 50 : 26)
                     .padding(.bottom, fullscreen ? (pad ? 22 : 12) : 2)
-                    .background(LinearGradient(colors: [.clear, Theme.background.opacity(0.6), Theme.background.opacity(0.92)], startPoint: .top, endPoint: .bottom))
+                    .background(LinearGradient(colors: [.clear, OnPicture.phoneShade.opacity(0.6), OnPicture.phoneShade.opacity(0.92)], startPoint: .top, endPoint: .bottom))
             }
         }
         .foregroundStyle(.white)
@@ -1095,19 +1099,19 @@ struct VideoPane: View {
                     VStack(alignment: .leading, spacing: 1) {
                         if fullscreen {
                             Text((model.prefs.showNumbers ? "\(channel.num)  " : "") + channel.name + (model.isFavorite(channel) ? "  ★" : ""))
-                                .font((pad ? Font.subheadline : .caption).weight(.semibold)).foregroundStyle(Theme.textDim).lineLimit(1)
+                                .font((pad ? Font.subheadline : .caption).weight(.semibold)).foregroundStyle(OnPicture.phoneDim).lineLimit(1)
                         }
                         Text(programme?.title ?? channel.name).font(.goat(size: fullscreen ? (pad ? 30 : 22) : 16, weight: .heavy)).lineLimit(1)
                         if let programme {
                             let left = model.catchup == nil ? " · " + s.r("minutes_left", "\(max(0, (programme.endMs - now + 59_999) / 60_000))") : ""
                             Text("\(hhmm(programme.start)) — \(hhmm(programme.end))" + left)
-                                .font(.goat(size: fullscreen ? (pad ? 15 : 13) : 12)).foregroundStyle(Theme.textDim).lineLimit(1)
+                                .font(.goat(size: fullscreen ? (pad ? 15 : 13) : 12)).foregroundStyle(OnPicture.phoneDim).lineLimit(1)
                         }
                     }
                     Spacer(minLength: 0)
                     if fullscreen, model.catchup == nil, let next = pair.next {
                         VStack(alignment: .trailing, spacing: 1) {
-                            Text(s.r("next", hhmm(next.start))).font(.caption2).foregroundStyle(Theme.textDim)
+                            Text(s.r("next", hhmm(next.start))).font(.caption2).foregroundStyle(OnPicture.phoneDim)
                             Text(next.title).font(.subheadline.weight(.semibold)).lineLimit(1)
                         }
                         .frame(maxWidth: pad ? 340 : 220, alignment: .trailing)
@@ -1343,9 +1347,9 @@ private struct PlaybackErrorCard: View {
         VStack(spacing: 6) {
             Text(info.title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2)
             if let cause = info.cause {
-                Text(cause).font(.goat(.caption1)).foregroundStyle(Theme.textDim).multilineTextAlignment(.center).lineLimit(3)
+                Text(cause).font(.goat(.caption1)).foregroundStyle(OnPicture.phoneDim).multilineTextAlignment(.center).lineLimit(3)
             }
-            if let status { Text(status).font(.goat(.caption1)).foregroundStyle(Theme.textFaint) }
+            if let status { Text(status).font(.goat(.caption1)).foregroundStyle(OnPicture.phoneFaint) }
             HStack(spacing: 10) {
                 Button(s.r("retry")) { model.retryPlayback() }
                     .font(.footnote.weight(.semibold)).foregroundStyle(.white)
@@ -1880,8 +1884,8 @@ private struct TabRow: View {
             item(.menu, s.r("settings"), "gearshape")
         }
         .padding(.horizontal, 8).padding(.top, 6)
-        .background { Theme.hex(0x0C0E13).ignoresSafeArea(edges: .bottom) }
-        .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.1)).frame(height: 0.5) }
+        .background { Theme.tabs.ignoresSafeArea(edges: .bottom) }
+        .overlay(alignment: .top) { Rectangle().fill(Theme.ink.opacity(0.1)).frame(height: 0.5) }
     }
 
     private func item(_ t: PhoneTab, _ label: String, _ icon: String) -> some View {
@@ -2124,7 +2128,7 @@ struct MenuTab: View {
             ScrollView {
                 VStack(spacing: 14) { rootRows }.padding(.vertical, 8)
             }
-            .background(Theme.background)
+            .pageGround()
             .navigationTitle(model.strings.r("settings"))
             .navigationDestination(for: Page.self) { opened($0) }
         }
@@ -2182,7 +2186,7 @@ struct MenuTab: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Theme.page)
+        .pageGround()
         .navigationTitle(title(of: page))
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -2620,7 +2624,7 @@ struct MenuTab: View {
             }
         case .appearance:
             section(nil) {
-                DesktopAppearanceRows()
+                LookRows()
                 pick(s.r("language"), "language", languageCode, languageOptions)
                 pick(s.r("accent"), "accent", p.accent, accentOptions)
             }

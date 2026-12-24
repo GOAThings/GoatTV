@@ -1,10 +1,13 @@
-# A app de iPhone (`xcodegen generate --spec iphone.yml`): o mesmo modelo e leitor da Apple TV, com ecrãs de toque.
+# A app de iPhone e iPad (`xcodegen generate --spec iphone.yml`): o mesmo modelo e leitor da Apple TV, com ecrãs de toque. Os ecrãs largos do
+# iPad são os do Mac (Wide/).
 name: GoatTVPhone
 options:
   bundleIdPrefix: cc.slokker
   deploymentTarget:
     iOS: "18.0"
   createIntermediateGroups: true
+  # As partes dos ficheiros da Apple TV que o iPhone, o iPad e o Mac usam sem as cores deles (ver o próprio).
+  preGenCommand: sh scripts/shared-parts.sh
 packages:
   GoatCore:
     path: GoatCore
@@ -26,6 +29,7 @@ targets:
     platform: iOS
     sources:
       - path: iPhone
+      - path: Wide
       - path: Shared
       - path: GoatTV/Resources
       - path: GoatTV/Assets.xcassets
@@ -34,14 +38,10 @@ targets:
       - path: GoatTV/Player
       - path: GoatTV/UI/Strings.swift
       - path: GoatTV/UI/Translations.swift
-      - path: GoatTV/UI/Theme.swift
-      - path: GoatTV/UI/GoatLogo.swift
       - path: GoatTV/UI/ErrorPanel.swift
-      - path: GoatTV/UI/PlayerParts.swift
       - path: GoatTV/UI/SportsParts.swift
       # A cápsula da TV (a voltar a ligar, deitado em ecrã inteiro) e o ícone da app (ver iPhone/PhoneNotices.swift).
       - path: GoatTV/UI/PlayerNotices.swift
-      - path: GoatTV/UI/RootView.swift
     dependencies:
       # Com o núcleo partilhado com o Android lá dentro (GoatCore/Package.swift).
       - package: GoatCore
@@ -72,7 +72,9 @@ targets:
         CFBundlePackageType: APPL
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # O iPhone é sempre escuro. O iPad diz à app o modo do sistema, para as cores dela o seguirem (ver Looks).
         UIUserInterfaceStyle: Dark
+        UIUserInterfaceStyle~ipad: Automatic
         UILaunchScreen: {}
         UIBackgroundModes: [audio]
         # "Guardar imagem" no leitor: só para juntar a imagem do canal às Fotografias (nunca para as ler).

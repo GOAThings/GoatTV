@@ -2,7 +2,7 @@ import GoatCore
 import SwiftUI
 
 /// Os botões do mini-leitor. Um clique abre o canal em grande; arrastar muda-o de canto (ver PadMain).
-struct MacMini: View {
+struct MiniControls: View {
     @Environment(AppModel.self) private var model
     let focus: Int?
     let onOpen: () -> Void
@@ -19,7 +19,7 @@ struct MacMini: View {
             if player.state == .failed {
                 Image(systemName: "exclamationmark.triangle.fill").font(.title2).foregroundStyle(.yellow)
             } else if player.state == .opening || (player.state == .playing && !player.hasPicture && !model.isRadio) {
-                ProgressView()
+                ProgressView().tint(OnPicture.text)
             }
             VStack(spacing: 0) {
                 HStack {

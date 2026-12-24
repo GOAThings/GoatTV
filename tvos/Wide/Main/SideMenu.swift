@@ -1,9 +1,8 @@
 import GoatCore
 import SwiftUI
 
-/// O menu: as páginas, os grupos com quantos canais têm e, em baixo, a lista em uso (um clique mostra as outras). [compact]: só os
-/// ícones.
-struct MacSide: View {
+/// O menu: as páginas, os grupos com quantos canais têm e, em baixo, a lista em uso (um toque mostra as outras). [compact]: só os ícones.
+struct SideMenu: View {
     @Environment(AppModel.self) private var model
     @Environment(\.windowButtons) private var windowButtons
     let compact: Bool
@@ -15,8 +14,10 @@ struct MacSide: View {
     let onGroup: (ChannelGroup) -> Void
     let onSports: () -> Void
     let onAddList: () -> Void
-    /// O rato em cima das páginas (só dos ícones): abre o menu inteiro.
+    /// O rato em cima das páginas: com só os ícones, abre o menu inteiro.
     let onHover: (Bool) -> Void
+    /// O mesmo, com um botão.
+    let onWhole: () -> Void
     /// A procurar um grupo pelo nome.
     @State private var filtering = false
     @State private var filter = ""
@@ -31,9 +32,11 @@ struct MacSide: View {
     var body: some View {
         let s = model.strings
         VStack(alignment: compact ? .center : .leading, spacing: 0) {
-            // Por baixo dos três botões da janela.
+            // Num Mac, por baixo dos três botões da janela.
             BrandMark(scale: compact ? 0.13 : 0.165).padding(.leading, compact ? 0 : 12).padding(.bottom, compact ? 16 : 14)
             VStack(alignment: compact ? .center : .leading, spacing: compact ? 4 : 0) {
+                // (Num Mac basta o rato em cima dos ícones.)
+                if compact, !Desktop.on { item(s.r("groups"), "sidebar.left", on: false, action: onWhole) }
                 item(s.r("home_screen"), "house", on: page == .home) { onOpen(.home) }
                 item(s.r("search_channels"), "tv", on: inChannels, action: onChannels)
                 item(s.r("tv_guide"), "calendar", on: page == .guide) { onOpen(.guide) }
@@ -46,7 +49,7 @@ struct MacSide: View {
             .onHover(perform: onHover)
             if compact {
                 Spacer(minLength: 12)
-                Button { onHover(true) } label: { badge }.buttonStyle(.plain).accessibilityLabel(s.r("playlists"))
+                Button(action: onWhole) { badge }.buttonStyle(.plain).accessibilityLabel(s.r("playlists"))
             } else {
                 header(s)
                 groups
@@ -54,9 +57,9 @@ struct MacSide: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.top, windowButtons == .zero ? 20 : 36).padding(.bottom, 12)
+        .padding(.top, Desktop.on ? (windowButtons == .zero ? 20 : 36) : 10 + windowButtons.height).padding(.bottom, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compact ? .top : .topLeading)
-        .ignoresSafeArea(edges: .top)
+        .ignoresSafeArea(edges: Desktop.on ? .top : [])
         .background { if let side = Looks.shared.now.side { side.color.ignoresSafeArea() } }
         .foregroundStyle(Theme.text)
     }
@@ -77,7 +80,7 @@ struct MacSide: View {
             }
             .foregroundStyle(on ? Theme.selected : Theme.textDim)
             .padding(.horizontal, compact ? 0 : 10)
-            .frame(width: compact ? 46 : nil, height: compact ? 46 : 40)
+            .frame(width: compact ? 46 : nil, height: compact ? 46 : Desktop.touch(40))
             .modifier(MenuRowFill(on: on, radius: compact ? 13 : 11))
         }
         .buttonStyle(.plain)
@@ -92,7 +95,7 @@ struct MacSide: View {
         HStack(spacing: 6) {
             if filtering {
                 TextField(s.r("search"), text: $filter).font(.goat(size: 13.5)).focused($typing)
-                    .onExitCommand { (filtering, filter) = (false, "") }
+                    .onEscape { (filtering, filter) = (false, "") }
             } else {
                 Text(s.r("groups")).font(.goat(size: 13.5, weight: .medium)).foregroundStyle(Theme.textFaint)
             }
@@ -102,13 +105,13 @@ struct MacSide: View {
                 typing = filtering
             } label: {
                 Image(systemName: filtering ? "xmark" : "magnifyingglass").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.textFaint)
-                    .frame(width: 26, height: 26).contentShape(Rectangle())
+                    .frame(width: Desktop.touch(26), height: Desktop.touch(26)).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help(s.r("search"))
             .accessibilityLabel(s.r("search"))
         }
-        .padding(.leading, 12).padding(.trailing, 6).padding(.top, 14).padding(.bottom, 2)
+        .padding(.leading, 12).padding(.trailing, Desktop.on ? 6 : 0).padding(.top, Desktop.on ? 14 : 6).padding(.bottom, Desktop.on ? 2 : 0)
     }
 
     /// Os grupos da lista (os Favoritos já estão em cima).
@@ -129,7 +132,7 @@ struct MacSide: View {
                                 Text(verbatim: "\(model.channels(in: g.id).count)").font(.goat(size: 12.5)).monospacedDigit().foregroundStyle(Theme.textFaint)
                             }
                         }
-                        .padding(.horizontal, 12).frame(height: 34)
+                        .padding(.horizontal, 12).frame(height: Desktop.touch(34))
                         .modifier(MenuRowFill(on: on, radius: 10))
                     }
                     .buttonStyle(.plain)

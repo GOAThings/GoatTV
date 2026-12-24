@@ -3,7 +3,7 @@ import SwiftUI
 
 /// O canal em grande: por baixo da imagem, o canal, o que está a dar e o que vem a seguir; ao lado, os canais do grupo. A imagem é
 /// do PadMain, que a põe no espaço vazio daqui.
-struct MacWatch: View {
+struct WatchPage: View {
     @Environment(\.layoutDirection) private var direction
     let frame: PadFrame
     let tiles: Tiles
@@ -11,7 +11,7 @@ struct MacWatch: View {
     @Binding var epgFor: Channel?
 
     var body: some View {
-        let gap = Color.clear.frame(height: frame.video.height), now = MacNow(width: frame.video.width, tiles: tiles, actions: actions)
+        let gap = Color.clear.frame(height: frame.video.height), now = ChannelNow(width: frame.video.width, tiles: tiles, actions: actions)
         Group {
             if frame.beside {
                 HStack(spacing: 0) {
@@ -30,15 +30,16 @@ struct MacWatch: View {
                 }
             }
         }
-        .ignoresSafeArea(edges: .top)
+        // (Num Mac, até ao cimo da janela.)
+        .ignoresSafeArea(edges: Desktop.on ? .top : [])
     }
 
     private var list: some View {
-        MacChannelList(tiles: tiles, epgFor: $epgFor)
+        ChannelsBeside(tiles: tiles, epgFor: $epgFor)
             // (Em árabe fica do lado dos botões da janela: por baixo deles.)
             .padding(.top, frame.beside ? (direction == .rightToLeft ? 34 : 10) : 0)
             .background(alignment: .top) { if frame.beside { WindowDrag().frame(height: 40) } }
-            .background { if let side = Looks.shared.now.side { side.color } }
+            .background { if let side = Looks.shared.now.side { side.color.ignoresSafeArea() } }
             .overlay(alignment: frame.beside ? .leading : .top) {
                 if Looks.shared.now.side == nil { Theme.line.frame(width: frame.beside ? 1 : nil, height: frame.beside ? nil : 1) }
             }
@@ -47,7 +48,7 @@ struct MacWatch: View {
 
 /// O que está a dar no canal que se ouve (o principal, ou um dos extra): o canal primeiro, com o programa por baixo e os botões ao
 /// lado; e o que vem a seguir, com um sino para lembrar.
-private struct MacNow: View {
+private struct ChannelNow: View {
     @Environment(AppModel.self) private var model
     let width: CGFloat
     let tiles: Tiles
@@ -122,11 +123,11 @@ private struct MacNow: View {
         return HStack(spacing: 9) {
             // Atrás do direto, ou num catch-up: voltar a ele.
             if !extra, model.catchup != nil || ts.shifted {
-                MacButton(symbol: "forward.end.fill", title: s.r("player_go_live") + (model.catchup == nil ? "  " + behindLabel(ts.behindMs) : ""), height: 46) { PlayerClock(model).goLive() }
+                WideButton(symbol: "forward.end.fill", title: s.r("player_go_live") + (model.catchup == nil ? "  " + behindLabel(ts.behindMs) : ""), height: 46) { PlayerClock(model).goLive() }
             }
             // Com o temporizador ligado, quanto falta; desligado, está nos três pontos.
             if let at = model.sleepAt {
-                MacButton(symbol: "moon.fill", title: "\(Int(at.timeIntervalSinceNow / 60) + 1) min", tint: Theme.sky, height: 46) { actions.option(.sleep) }
+                WideButton(symbol: "moon.fill", title: "\(Int(at.timeIntervalSinceNow / 60) + 1) min", tint: Theme.sky, height: 46) { actions.option(.sleep) }
             }
             if known {
                 IconButton(symbol: favorite ? "star.fill" : "star", title: s.r(favorite ? "remove_favorite" : "add_favorite"), tint: favorite ? Theme.star : nil) { model.toggleFavorite(channel) }
@@ -200,8 +201,8 @@ private struct MacNow: View {
 
 // MARK: A lista ao lado
 
-/// Os canais de um grupo ao lado da imagem. Um clique muda o canal que se ouve (com vários no ecrã, o que tem a moldura).
-private struct MacChannelList: View {
+/// Os canais de um grupo ao lado da imagem. Um toque muda o canal que se ouve (com vários no ecrã, o que tem a moldura).
+private struct ChannelsBeside: View {
     @Environment(AppModel.self) private var model
     let tiles: Tiles
     @Binding var epgFor: Channel?
@@ -282,7 +283,7 @@ private struct MacChannelList: View {
                 Image(systemName: "magnifyingglass").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.textFaint)
                 TextField(s.r("search_channels"), text: $query).font(.goat(size: 15.5)).focused($typing)
                     .onAppear { typing = true }
-                    .onExitCommand(perform: stopSearching)
+                    .onEscape(stopSearching)
                 icon("xmark", s.r("close"), stopSearching)
             } else {
                 Button { picking = true } label: {
@@ -290,7 +291,7 @@ private struct MacChannelList: View {
                         Text(model.groups.first { $0.id == id }?.name ?? "").font(.goat(size: 18, weight: .bold)).lineLimit(1)
                         Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.textFaint)
                     }
-                    .frame(height: 36).contentShape(Rectangle())
+                    .frame(height: Desktop.touch(36)).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .popover(isPresented: $picking, arrowEdge: .bottom) {
@@ -310,7 +311,7 @@ private struct MacChannelList: View {
 
     private func icon(_ symbol: String, _ title: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.textDim).frame(width: 36, height: 36).contentShape(Rectangle())
+            Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.textDim).frame(width: Desktop.touch(36), height: Desktop.touch(36)).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(title)
@@ -370,13 +371,13 @@ private struct ListedChannel: View {
 struct GroupPicker: View {
     @Environment(AppModel.self) private var model
     let selected: String
-    /// Também os que têm PIN (quem abre o balão pede-o).
-    var locked = true
+    /// Os que se mostram; nil: todos os da lista (também os que têm PIN: quem abre o balão pede-o).
+    var groups: [ChannelGroup]?
     let onPick: (ChannelGroup) -> Void
     @State private var query = ""
 
     var body: some View {
-        let text = query.trimmingCharacters(in: .whitespaces), groups = locked ? model.groups : model.groups.filter { !model.isGroupLocked($0.id) }
+        let text = query.trimmingCharacters(in: .whitespaces), groups = self.groups ?? model.groups
         let shown = text.isEmpty ? groups : groups.filter { $0.name.localizedCaseInsensitiveContains(text) }
         VStack(spacing: 0) {
             if groups.count > 12 {
@@ -394,7 +395,7 @@ struct GroupPicker: View {
                 .onAppear { proxy.scrollTo(selected, anchor: .center) }
             }
         }
-        .frame(width: 270, height: min(460, CGFloat(groups.count) * 38 + 15 + (groups.count > 12 ? 43 : 0)))
+        .frame(width: 270, height: min(460, CGFloat(groups.count) * (Desktop.touch(37) + 1) + 15 + (groups.count > 12 ? 43 : 0)))
         .balloonLook()
     }
 
@@ -410,7 +411,7 @@ struct GroupPicker: View {
                     Text(verbatim: "\(model.channels(in: g.id).count)").font(.goat(size: 13)).monospacedDigit().foregroundStyle(Theme.textFaint)
                 }
             }
-            .padding(.horizontal, 11).frame(height: 37)
+            .padding(.horizontal, 11).frame(height: Desktop.touch(37))
             .modifier(MenuRowFill(on: on, radius: 9))
         }
         .buttonStyle(.plain)

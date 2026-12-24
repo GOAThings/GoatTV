@@ -1,10 +1,9 @@
-import AppKit
 import GoatCore
 import SwiftUI
 
 /*
  * O guia: os canais à esquerda, as horas por cima e, por cima delas, uma linha das próximas 24 horas com a parte que se vê mais
- * clara (arrasta-se, e a grelha vai atrás). O rato parado num programa, ou um clique, abre um balão com o que é e o que se pode
+ * clara (arrasta-se, e a grelha vai atrás). O rato parado num programa, ou um toque, abre um balão com o que é e o que se pode
  * fazer.
  *
  * A grelha tem o tamanho todo (os dias do guia por todos os canais do grupo), mas só se montam as linhas e as horas à vista: há
@@ -85,7 +84,7 @@ final class GuideState {
     fileprivate func sized(_ to: CGSize) { if to != size { size = to } }
 }
 
-struct MacGuide: View {
+struct GuidePage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.played) private var played
     @Environment(\.layoutDirection) private var direction
@@ -95,7 +94,6 @@ struct MacGuide: View {
     let room: CGFloat
     @Binding var epgFor: Channel?
     let onGroup: (ChannelGroup) -> Void
-    @State private var picking = false
     /// O guia não anda com o relógio enquanto se está nele: só a parte que já passou.
     @State private var opened = nowMs()
     @State private var window = Window(rows: 0..<20, slots: 0..<20)
@@ -140,9 +138,10 @@ struct MacGuide: View {
                 } else {
                     // (O tempo anda para a direita em todas as línguas.)
                     VStack(spacing: 0) {
-                        GuideHours(state: state, scale: scale, now: now).padding(.leading, column + 6)
+                        GuideHours(state: state, scale: scale, now: now).guideHandle(state.scroll, .horizontal).padding(.leading, column + 6)
                         HStack(spacing: 6) {
-                            GuideNames(state: state, channels: channels, width: column, epgFor: $epgFor) { watch($0, id) }
+                            GuideNames(state: state, channels: channels, group: id, width: column, epgFor: $epgFor) { watch($0, id) }
+                                .guideHandle(state.scroll, .vertical)
                             grid(channels, id, now)
                         }
                     }
@@ -151,7 +150,7 @@ struct MacGuide: View {
             }
             .padding(.horizontal, 24)
         }
-        .onAppear { state.scroll.scrollTo(point: CGPoint(x: left(nowMs()), y: 0)) }
+        .onAppear { state.scroll.move(to: CGPoint(x: left(nowMs()), y: 0)) }
         .onDisappear { state.close() }
         .onChange(of: id) {
             state.close()
@@ -168,20 +167,7 @@ struct MacGuide: View {
 
     private func top(_ id: String, _ now: Int64) -> some View {
         HStack(spacing: 10) {
-            Button { picking = true } label: {
-                HStack(spacing: 9) {
-                    Text(model.groups.first { $0.id == id }?.name ?? "").font(.goat(size: 28, weight: .bold)).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.textFaint)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .popover(isPresented: $picking, arrowEdge: .bottom) {
-                GroupPicker(selected: id) { g in
-                    picking = false
-                    onGroup(g)
-                }
-            }
+            GroupTitle(id: id, onPick: onGroup)
             Spacer(minLength: 12)
             GuideTabs(state: state, scale: scale, now: now, end: end, narrow: width < 760) { go($0, animated: true) }
         }
@@ -222,9 +208,10 @@ struct MacGuide: View {
                         .offset(y: CGFloat(line.index) * GuideScale.row)
                 }
             }
+            .oneWay()
         }
         .defaultScrollAnchor(.topLeading)
-        .guideScroll(.constant(state.scroll)) { r in
+        .guideScroll(state.scroll) { r in
             guard r.minX.isFinite, r.minY.isFinite, r.maxX.isFinite, r.maxY.isFinite else { return Window() }
             let half = 30 * GuideScale.minute
             // As horas montam-se de duas em duas: ao deslizar para o lado as linhas refazem-se menos vezes.
@@ -325,7 +312,7 @@ private struct GuideTabs: View {
                 Button { model.refreshEpg() } label: { Label(model.strings.r("refresh_epg"), systemImage: "arrow.clockwise") }
             } label: {
                 Image(systemName: "calendar.badge.clock").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.textDim)
-                    .frame(width: 42, height: 34).contentShape(Rectangle())
+                    .frame(width: Desktop.touch(42), height: Desktop.touch(34)).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .fixedSize()
@@ -335,9 +322,9 @@ private struct GuideTabs: View {
 
     private func label(_ title: String, on: Bool) -> some View {
         Text(title).font(.goat(size: 15, weight: .semibold)).foregroundStyle(on ? Theme.onSolid : Theme.textDim).lineLimit(1).fixedSize()
-            .padding(.horizontal, 15).frame(height: 34)
+            .padding(.horizontal, 15).frame(height: Desktop.on ? 34 : 38)
             .background { if on { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.solid) } }
-            .contentShape(Rectangle())
+            .contentShape(Rectangle().inset(by: Desktop.on ? 0 : -3))
     }
 }
 
@@ -355,7 +342,7 @@ private struct GuideDay: View {
         let base: Int64
     }
 
-    private static let day: Int64 = 86_400_000, height: CGFloat = 38
+    private static let day: Int64 = 86_400_000, height = Desktop.touch(38)
 
     /// O princípio da linha: agora; com a grelha noutro dia, o princípio desse dia.
     private func base(_ left: Int64, _ right: Int64) -> Int64 {
@@ -424,61 +411,105 @@ private struct GuideDay: View {
     }
 }
 
-/// As horas por cima da grelha, e a de agora numa etiqueta vermelha.
+/// As horas por cima da grelha, e a de agora numa etiqueta vermelha. (Com a grelha a deslizar só se mexem: refazem-se quando entra ou sai
+/// uma; o mesmo nos canais.)
 private struct GuideHours: View {
     let state: GuideState
     let scale: GuideScale
     let now: Int64
-    private static let tag: CGFloat = 70
 
     var body: some View {
-        let half = 30 * GuideScale.minute, offset = state.offset.x, first = Int(offset / half), count = Int(state.size.width / half) + 2
-        let x = scale.x(now) - offset
+        let half = 30 * GuideScale.minute, offset = state.offset.x, first = Int((offset / half).rounded(.down))
+        let x = scale.x(now) - offset, tag = GuideMarks.tag
         ZStack(alignment: .topLeading) {
             Color.clear
-            ForEach(first..<(first + count), id: \.self) { i in
-                let time = scale.start + Int64(i) * GuideScale.slot
-                // (A etiqueta de agora tapava esta.)
-                if abs(scale.x(time) + 34 - scale.x(now)) > 34 + Self.tag / 2 { hour(time).foregroundStyle(Theme.textDim).offset(x: scale.x(time) - offset + 13) }
-            }
-            hour(now).foregroundStyle(.white).padding(.horizontal, 8).background(PadTheme.tag, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .fixedSize().frame(width: Self.tag)
+            GuideMarks(scale: scale, first: first, count: Int(state.size.width / half) + 2, now: now).equatable().offset(x: CGFloat(first) * half - offset)
+            GuideMarks.hour(now).foregroundStyle(.white).padding(.horizontal, 8).background(PadTheme.tag, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .fixedSize().frame(width: tag)
                 // (Encostada à ponta, a etiqueta fica inteira.)
-                .offset(x: x < 0 ? x - Self.tag / 2 : max(0, x - Self.tag / 2))
+                .offset(x: x < 0 ? x - tag / 2 : max(0, x - tag / 2))
         }
         .frame(height: GuideScale.head)
         .clipped()
+        .contentShape(Rectangle())
+    }
+}
+
+/// As meias horas à vista, a partir da número [first].
+private struct GuideMarks: View, Equatable {
+    static let tag: CGFloat = 70
+    let scale: GuideScale
+    let first: Int
+    let count: Int
+    let now: Int64
+
+    nonisolated static func == (a: GuideMarks, b: GuideMarks) -> Bool { a.scale == b.scale && a.first == b.first && a.count == b.count && a.now == b.now }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(0..<count, id: \.self) { i in
+                let time = scale.start + Int64(first + i) * GuideScale.slot
+                // (A etiqueta de agora tapava esta.)
+                if abs(scale.x(time) + 34 - scale.x(now)) > 34 + Self.tag / 2 {
+                    Self.hour(time).foregroundStyle(Theme.textDim).offset(x: CGFloat(i) * 30 * GuideScale.minute + 13)
+                }
+            }
+        }
     }
 
-    private func hour(_ time: Int64) -> some View {
+    static func hour(_ time: Int64) -> some View {
         Text(hhmm(Date(timeIntervalSince1970: Double(time) / 1000))).font(.goat(size: 13.5, weight: .semibold)).monospacedDigit().fixedSize()
             .frame(height: 24).padding(.vertical, 5)
     }
 }
 
-/// Os canais, à esquerda. Um clique abre o canal.
+/// Os canais, à esquerda. Um toque abre o canal.
 private struct GuideNames: View {
     @Environment(AppModel.self) private var model
     let state: GuideState
     let channels: [Channel]
+    let group: String
     let width: CGFloat
     @Binding var epgFor: Channel?
     let onWatch: (Channel) -> Void
 
     var body: some View {
-        let offset = state.offset.y, first = max(0, Int(offset / GuideScale.row) - 1)
+        let offset = state.offset.y, first = min(channels.count, max(0, Int(offset / GuideScale.row) - 1))
         let last = min(channels.count, first + Int(state.size.height / GuideScale.row) + 4)
         ZStack(alignment: .topLeading) {
             Color.clear
-            ForEach(min(first, last)..<last, id: \.self) { i in
-                GuideName(channel: channels[i], width: width, on: channels[i].key == model.current?.key, epgFor: $epgFor) { onWatch(channels[i]) }
-                    .offset(y: CGFloat(i) * GuideScale.row - offset)
-            }
+            GuideNameRows(channels: channels, group: group, rows: first..<last, width: width, playing: model.current?.key, epgFor: $epgFor, onWatch: onWatch)
+                .equatable()
+                .offset(y: CGFloat(first) * GuideScale.row - offset)
         }
         .frame(width: width)
         .frame(maxHeight: .infinity, alignment: .top)
         .clipped()
-        .background(WheelTo(scroll: state.scroll))
+        .contentShape(Rectangle())
+    }
+}
+
+/// Os canais à vista.
+private struct GuideNameRows: View, Equatable {
+    let channels: [Channel]
+    let group: String
+    let rows: Range<Int>
+    let width: CGFloat
+    let playing: String?
+    @Binding var epgFor: Channel?
+    let onWatch: (Channel) -> Void
+
+    nonisolated static func == (a: GuideNameRows, b: GuideNameRows) -> Bool {
+        a.rows == b.rows && a.width == b.width && a.playing == b.playing && a.group == b.group && a.channels[a.rows] == b.channels[b.rows]
+    }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(rows, id: \.self) { i in
+                GuideName(channel: channels[i], width: width, on: channels[i].key == playing, epgFor: $epgFor) { onWatch(channels[i]) }
+                    .offset(y: CGFloat(i - rows.lowerBound) * GuideScale.row)
+            }
+        }
     }
 }
 
@@ -665,11 +696,11 @@ private struct GuideBalloon: View {
     private func buttons(_ channel: Channel, _ e: EpgEntry, _ s: Strings) -> some View {
         let on = e.isOn(at: now), coming = e.startMs > now, again = !coming && model.canCatchup(channel, e)
         return HStack(spacing: 8) {
-            if on { MacButton(symbol: "play.fill", title: s.r("watch"), main: true, height: 40) { onWatch(channel) } }
-            if again { MacButton(symbol: "gobackward", title: s.r(on ? "start_over" : "watch_again"), main: !on, height: 40) { onAgain(channel, e) } }
+            if on { WideButton(symbol: "play.fill", title: s.r("watch"), main: true, height: Desktop.touch(40)) { onWatch(channel) } }
+            if again { WideButton(symbol: "gobackward", title: s.r(on ? "start_over" : "watch_again"), main: !on, height: Desktop.touch(40)) { onAgain(channel, e) } }
             if coming {
                 let reminded = model.hasReminder(channel, e)
-                MacButton(symbol: reminded ? "bell.slash.fill" : "bell", title: s.r(reminded ? "remove_reminder" : "set_reminder"), main: true, height: 40) { model.toggleReminder(channel, e) }
+                WideButton(symbol: reminded ? "bell.slash.fill" : "bell", title: s.r(reminded ? "remove_reminder" : "set_reminder"), main: true, height: Desktop.touch(40)) { model.toggleReminder(channel, e) }
             }
             if e.endMs > now { record(channel, e, s, small: on && again) }
         }
@@ -680,9 +711,9 @@ private struct GuideBalloon: View {
         let mark = model.recordMark(channel, e)
         if mark == .unmarked {
             if small {
-                IconButton(symbol: "record.circle", title: s.r("record"), size: 40) { model.recordProgramme(channel, e) }
+                IconButton(symbol: "record.circle", title: s.r("record"), size: Desktop.touch(40)) { model.recordProgramme(channel, e) }
             } else {
-                MacButton(symbol: "record.circle", title: s.r("record"), height: 40) { model.recordProgramme(channel, e) }
+                WideButton(symbol: "record.circle", title: s.r("record"), height: Desktop.touch(40)) { model.recordProgramme(channel, e) }
             }
         } else {
             Menu {
@@ -694,9 +725,9 @@ private struct GuideBalloon: View {
                 }
             } label: {
                 if small {
-                    IconButtonLabel(symbol: "record.circle.fill", tint: .red, size: 40)
+                    IconButtonLabel(symbol: "record.circle.fill", tint: .red, size: Desktop.touch(40))
                 } else {
-                    MacButtonLabel(symbol: "record.circle.fill", title: s.r(mark == .series ? "record_series" : "record"), tint: .red, height: 40)
+                    WideButtonLabel(symbol: "record.circle.fill", title: s.r(mark == .series ? "record_series" : "record"), tint: .red, height: Desktop.touch(40))
                 }
             }
             .buttonStyle(.plain)
@@ -705,38 +736,3 @@ private struct GuideBalloon: View {
     }
 }
 
-/// A roda do rato em cima dos nomes anda com a grelha.
-private struct WheelTo: NSViewRepresentable {
-    let scroll: GuideScroll
-
-    func makeNSView(context: Context) -> Catcher { Catcher(scroll) }
-    func updateNSView(_ nsView: Catcher, context: Context) {}
-
-    final class Catcher: NSView {
-        private let scroll: GuideScroll
-        private var monitor: Any?
-
-        init(_ scroll: GuideScroll) {
-            self.scroll = scroll
-            super.init(frame: .zero)
-        }
-
-        required init?(coder: NSCoder) { fatalError() }
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            if let monitor { NSEvent.removeMonitor(monitor) }
-            monitor = nil
-            guard window != nil else { return }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-                MainActor.assumeIsolated { self?.turned(event) ?? false } ? nil : event
-            }
-        }
-
-        private func turned(_ event: NSEvent) -> Bool {
-            guard let window, event.window === window, bounds.contains(convert(event.locationInWindow, from: nil)) else { return false }
-            scroll.wheel(event)
-            return true
-        }
-    }
-}

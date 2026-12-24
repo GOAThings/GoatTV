@@ -59,7 +59,7 @@ struct ChannelPicture: View {
 
     private var guide: URL? { entry?.info?.image.flatMap { URL(string: $0) } }
 
-    private var ready: Shown? { guide.flatMap { Pictures.shared.ready($0, size) }.map { shape($0) } }
+    private var ready: Shown? { guide.flatMap { Pictures.shared.ready($0, size) }.map { shape($0.image) } }
 
     private func shape(_ image: CGImage) -> Shown {
         let ratio = entry?.pictureRatio(width: image.width, height: image.height) ?? Double(image.width) / Double(max(1, image.height))
@@ -69,7 +69,7 @@ struct ChannelPicture: View {
     private func load() async {
         if shown?.key == key { return }
         let key = self.key
-        if let guide, let image = await Pictures.shared.load(guide, size) {
+        if let guide, let image = await Pictures.shared.load(guide, size)?.image {
             if !Task.isCancelled { shown = shape(image) }
             return
         }

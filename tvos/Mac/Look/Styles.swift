@@ -105,15 +105,3 @@ struct MacSpinner: ProgressViewStyle {
         }
     }
 }
-
-private struct OnPictureKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
-extension EnvironmentValues {
-    /// Por cima de um vídeo ou de uma imagem: tudo a branco, em todas as cores.
-    var onPicture: Bool {
-        get { self[OnPictureKey.self] }
-        set { self[OnPictureKey.self] = newValue }
-    }
-}

@@ -48,7 +48,7 @@ struct NowStrip: View {
                             if model.catchup != nil { model.exitCatchup() } else { model.player.timeshiftGoLive() }
                         } label: {
                             HStack(spacing: 6) {
-                                Circle().fill(live ? Color.red : Color.white.opacity(0.6)).frame(width: 8, height: 8)
+                                Circle().fill(live ? Color.red : Theme.ink.opacity(0.6)).frame(width: 8, height: 8)
                                 Text(live ? s.r("player_live") : (model.catchup?.recording != nil ? s.r("recordings_recorded") : s.r("player_go_live")))
                                     .font(.footnote.weight(.semibold))
                                 if !live, model.catchup == nil {
@@ -241,7 +241,7 @@ struct MiniPlayer: View {
         .foregroundStyle(Theme.text)
         .padding(.leading, 8).padding(.trailing, 6)
         .frame(height: 62)
-        .background(Theme.hex(0x1A1E2A))
+        .background(Theme.mini)
         .overlay(alignment: .bottom) {
             if let current { ProgressBarLine(value: Double(current.progress(now: now)), tint: AnyShapeStyle(Theme.accent(model.prefs.accent))) }
         }
@@ -704,9 +704,9 @@ struct PhoneFavorites: View {
                 ZStack(alignment: .topTrailing) {
                     RadialGradient(colors: [Theme.sky.opacity(playing ? 0.35 : 0.16), .clear], center: .topLeading, startRadius: 0, endRadius: 160)
                     // Com os logos desligados, só as iniciais (um buraco ficava mal no cartão).
-                    ChannelLogo(url: model.prefs.showLogos ? model.logo(for: channel) : nil, name: channel.name, size: CGSize(width: 58, height: 38))
+                    ChannelLogo(url: model.prefs.showLogos ? model.logo(for: channel) : nil, name: channel.name, size: CGSize(width: 58, height: 38), plate: true)
                         .frame(width: 72, height: 48)
-                        .background(Color.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .background(Theme.logoTile, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     Image(systemName: "star.fill").font(.caption).foregroundStyle(Theme.hex(0xF5C04A)).padding(10)
                 }

@@ -2,11 +2,13 @@ import GoatCore
 import SwiftUI
 
 /// "Ainda estás a ver?" e o ecrã de parado (definição idle_stop, ver AppModel.noteInput): o aviso tem a contagem e fecha-se com qualquer
-/// tecla ou clique; depois de parar, "Ver outra vez" volta a abrir o canal. Escuro e a branco em todas as cores.
+/// tecla ou toque; depois de parar, "Ver outra vez" volta a abrir o canal. Escuro e a branco em todas as cores. (No iPhone é o da Apple TV.)
 struct IdleOverlay: View {
     @Environment(AppModel.self) private var model
 
-    var body: some View {
+    var body: some View { if Looks.phone { PhoneIdle() } else { wide } }
+
+    @ViewBuilder private var wide: some View {
         let s = model.strings
         switch model.idlePhase {
         case .watching: EmptyView()

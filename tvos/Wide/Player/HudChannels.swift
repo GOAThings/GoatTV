@@ -1,8 +1,9 @@
 import GoatCore
 import SwiftUI
 
-/// Os canais à volta do que está a dar, em cartões por baixo dos botões (o botão "Canais", ou o L): um clique muda de canal, e a fila
-/// fica aberta; as setas e o Enter fazem o mesmo. O nome do grupo, por cima, muda de grupo.
+/// Os canais à volta do que está a dar, em cartões por baixo dos botões (o botão "Canais", ou o L): um toque muda de canal, e a fila
+/// fica aberta; as setas e o Enter fazem o mesmo. O nome do grupo, por cima, muda para outro, ou para os vistos há pouco (na TV são esses
+/// que aparecem ao carregar para baixo).
 struct HudChannels: View {
     @Environment(AppModel.self) private var model
     let hud: HudState
@@ -12,31 +13,38 @@ struct HudChannels: View {
 
     private static let width: CGFloat = 176
 
+    /// Os vistos há pouco, sem o que está a dar: o primeiro é o de antes.
+    private var lately: [Channel] { model.channels(in: SpecialCategory.recent).filter { $0.key != model.current?.key } }
+
     private var shown: String {
-        let id = MacGuide.shown(model, group)
+        if group == SpecialCategory.recent, !lately.isEmpty { return SpecialCategory.recent }
+        let id = GuidePage.shown(model, group == SpecialCategory.recent ? nil : group)
         return model.isGroupLocked(id) ? SpecialCategory.all : id
     }
 
+    private func channels(_ id: String) -> [Channel] { id == SpecialCategory.recent ? lately : model.channels(in: id) }
+
     private func play(_ channel: Channel) {
-        model.play(channel, from: shown)
+        model.play(channel, from: shown == SpecialCategory.recent ? model.groupFor(channel) : shown)
         hud.touch()
     }
 
-    private func toCurrent() { at = model.channels(in: shown).firstIndex { $0.key == model.current?.key } ?? 0 }
+    private func toCurrent() { at = channels(shown).firstIndex { $0.key == model.current?.key } ?? 0 }
 
     var body: some View {
-        let id = shown, channels = model.channels(in: id)
+        let id = shown, channels = self.channels(id), recent = ChannelGroup(id: SpecialCategory.recent, name: model.strings.r("watched_lately"))
         VStack(alignment: .leading, spacing: 9) {
             Button { hud.picking = true } label: {
                 HStack(spacing: 6) {
-                    Text(model.groups.first { $0.id == id }?.name ?? "").font(.goat(size: 14.5, weight: .semibold))
+                    Text(id == recent.id ? recent.name : model.groups.first { $0.id == id }?.name ?? "").font(.goat(size: 14.5, weight: .semibold))
                     Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
                 }
-                .foregroundStyle(OnPicture.dim).contentShape(Rectangle())
+                .foregroundStyle(OnPicture.dim).contentShape(Rectangle().inset(by: Desktop.on ? 0 : -12))
             }
             .buttonStyle(.plain)
             .popover(isPresented: Binding(get: { hud.picking }, set: { hud.picking = $0 }), arrowEdge: .top) {
-                GroupPicker(selected: id, locked: false) { g in
+                // (Sem os que têm PIN: aqui não há onde o pedir.)
+                GroupPicker(selected: id, groups: (lately.isEmpty ? [] : [recent]) + model.groups.filter { $0.id != recent.id && !model.isGroupLocked($0.id) }) { g in
                     hud.picking = false
                     group = g.id
                 }
@@ -49,7 +57,7 @@ struct HudChannels: View {
         .onAppear {
             toCurrent()
             hud.strip = { key in
-                let channels = model.channels(in: shown)
+                let channels = self.channels(shown)
                 switch key {
                 case .back: at = max(0, at - 1)
                 case .forward: at = min(channels.count - 1, at + 1)

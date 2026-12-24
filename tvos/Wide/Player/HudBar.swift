@@ -50,7 +50,9 @@ struct HudSize {
     let tight: CGFloat
 
     static let full = HudSize(bar: 58, button: 46, radius: 17, text: 15, icon: 16, roomy: 16, tight: 10)
-    static let page = HudSize(bar: 50, button: 38, radius: 15, text: 14, icon: 15, roomy: 14, tight: 9)
+    /// (Para um dedo, os botões não têm menos de 44 pontos.)
+    static let page = Desktop.on ? HudSize(bar: 50, button: 38, radius: 15, text: 14, icon: 15, roomy: 14, tight: 9)
+        : HudSize(bar: 56, button: 44, radius: 17, text: 15, icon: 17, roomy: 15, tight: 10)
     /// Entre dois botões, e entre o ícone e o nome.
     static let gap: CGFloat = 2, beside: CGFloat = 8
 
@@ -58,29 +60,28 @@ struct HudSize {
     var glyph: CGFloat { icon + 7 }
 }
 
-/// Como a barra cabe numa largura: que espaço tem cada botão, quais têm o nome escrito, e se há lugar para a barra do volume.
+/// Como a barra cabe numa largura: que espaço tem cada botão, quais têm o nome escrito, e se o fim dela (ver HudEnds) cabe inteiro.
 struct HudFit {
     var edge: CGFloat
     var named: Set<String> = []
-    var slider = true
+    var whole = true
 
-    /// O que está à direita dos botões: o traço, o volume, a janela pequena e o ecrã inteiro.
-    private static func ends(_ size: HudSize, _ edge: CGFloat, slider: Bool) -> CGFloat { 17 + 34 + (slider ? 88 : 0) + 2 * (size.glyph + 2 * edge + HudSize.gap) }
-
-    init(_ items: [HudItem], titles: [String], size: HudSize, width: CGFloat) {
+    /// Num tablet, em ecrã inteiro ([full]) só a pausa tem o nome.
+    init(_ items: [HudItem], titles: [String], size: HudSize, width: CGFloat, full: Bool) {
         edge = size.tight
-        for slider in [true, false] {
-            let room = width - 14 - Self.ends(size, size.tight, slider: slider)
+        for whole in HudEnds.sizes {
+            let room = width - 14 - HudEnds.width(size, size.tight, full: full, whole: whole)
             guard CGFloat(items.count) * (size.glyph + 2 * size.tight + HudSize.gap) <= room else { continue }
             let names = titles.map { KotlinFloat(float: Float(TextWidth.of($0, size: size.text, weight: 600) + HudSize.beside + 1)) }
             let fit = GoatShared.HudRules.shared.fit(bar: items.map(\.rule), names: names, icon: Float(size.glyph), width: Float(room),
                                                      roomy: Float(2 * size.roomy + HudSize.gap), tight: Float(2 * size.tight + HudSize.gap))
-            (edge, self.slider) = (fit.tight ? size.tight : size.roomy, slider)
+            (edge, self.whole) = (fit.tight ? size.tight : size.roomy, whole)
             named = Set(zip(items, fit.named).filter { $0.1.boolValue }.map { $0.0.id })
+            if full, !Desktop.on { (edge, named) = (size.roomy, named.intersection([HudKey.pause.rawValue])) }
             return
         }
         // Uma janela muito pequena: só os ícones, encostados.
-        (edge, slider) = (4, false)
+        (edge, whole) = (4, false)
     }
 }
 

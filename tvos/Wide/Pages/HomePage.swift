@@ -3,7 +3,7 @@ import SwiftUI
 
 /// O ecrã inicial: em cima, até às pontas, o último canal (a dar mesmo ali, se estiver a dar), a desaparecer para baixo e para a
 /// esquerda; por baixo os canais vistos há pouco e os da pessoa. Só canais: o programa é sempre a segunda linha.
-struct MacHome: View {
+struct HomePage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.played) private var played
     /// Há um canal a dar; [live]: a imagem dele aparece aqui. (Com vários fica no mini-leitor, e na janela pequena, lá.)
@@ -11,6 +11,8 @@ struct MacHome: View {
     let live: Bool
     /// O que fica à direita do menu, e a altura da janela.
     let size: CGSize
+    /// Até onde vai a faixa da procura.
+    let top: CGFloat
     @Binding var epgFor: Channel?
     let onOpen: (PadPage) -> Void
     /// Fecha o canal que está a dar.
@@ -22,6 +24,9 @@ struct MacHome: View {
     /// Sem os canais e os grupos com PIN (o início está sempre à vista) nem os separadores da lista.
     static func open(_ channel: Channel, _ model: AppModel) -> Bool { !model.hasPadlock(channel) && !model.isGroupLocked(channel.categoryId) && !channel.isDivider }
     private func open(_ channel: Channel) -> Bool { Self.open(channel, model) }
+
+    /// A altura da imagem grande: metade da janela; ao alto (um iPad de pé), a da largura.
+    private var hero: CGFloat { max(360, min(660, size.height * 0.537, size.width * 0.68)) }
 
     private func play(_ channel: Channel) {
         model.play(channel, from: channel.key == model.current?.key ? model.groupId : model.groupFor(channel))
@@ -40,10 +45,10 @@ struct MacHome: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if let last {
                         let on = playing && last.key == model.current?.key
-                        HomeHero(channel: last, live: live && on, size: CGSize(width: size.width, height: min(660, max(360, size.height * 0.537))),
+                        HomeHero(channel: last, live: live && on, size: CGSize(width: size.width, height: hero),
                                  onWatch: { if on { onOpen(.watch) } else { play(last) } }, onGuide: { onOpen(.guide) }, onStop: on ? onStop : nil)
                     } else {
-                        Color.clear.frame(height: Desktop.bar)
+                        Color.clear.frame(height: top)
                     }
                     VStack(alignment: .leading, spacing: 26) {
                         let lately = seen.filter { $0.key != last?.key }
@@ -105,7 +110,7 @@ private struct HomeHero: View {
     private func load(_ entry: EpgEntry?) async {
         if let last = await LastPictures.shared.image(model.content?.playlist.id, channel)?.cgImage {
             if !Task.isCancelled { still = Still(image: last, ratio: Double(last.width) / Double(max(1, last.height))) }
-        } else if let url = entry?.info?.image.flatMap({ URL(string: $0) }), let image = await Pictures.shared.load(url, CGSize(width: 1280, height: 720)) {
+        } else if let url = entry?.info?.image.flatMap({ URL(string: $0) }), let image = await Pictures.shared.load(url, CGSize(width: 1280, height: 720))?.image {
             // (Um cartaz não enche esta largura.)
             let ratio = entry?.pictureRatio(width: image.width, height: image.height) ?? 16 / 9
             if !Task.isCancelled { still = ratio >= 1.2 ? Still(image: image, ratio: ratio) : nil }
@@ -171,8 +176,8 @@ private struct HomeHero: View {
                 Text(s.r("no_guide")).font(.goat(size: 16)).foregroundStyle(Theme.textDim).padding(.top, 10)
             }
             HStack(spacing: 10) {
-                MacButton(symbol: "play.fill", title: s.r("watch"), main: true, action: onWatch)
-                MacButton(symbol: "calendar", title: s.r("tv_guide"), action: onGuide)
+                WideButton(symbol: "play.fill", title: s.r("watch"), main: true, action: onWatch)
+                WideButton(symbol: "calendar", title: s.r("tv_guide"), action: onGuide)
                 if let onStop { IconButton(symbol: "stop.fill", title: s.r("close_this_channel"), size: 44, action: onStop) }
             }
             .padding(.top, 18)

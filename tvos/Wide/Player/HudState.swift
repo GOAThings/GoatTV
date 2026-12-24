@@ -1,21 +1,5 @@
-import AppKit
 import GoatCore
 import SwiftUI
-
-/// Há um menu do sistema aberto (um dos nossos botões, o botão direito do rato): o que ele mostra não se pode fechar por baixo dele.
-@MainActor
-final class MacMenus {
-    static let shared = MacMenus()
-    private(set) var open = false
-
-    private init() {
-        for (name, on) in [(NSMenu.didBeginTrackingNotification, true), (NSMenu.didEndTrackingNotification, false)] {
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { MacMenus.shared.open = on }
-            }
-        }
-    }
-}
 
 /// O que está à vista por cima do vídeo. Os botões aparecem ao mexer o rato (ou com o teclado) e saem ao fim de uns segundos, menos
 /// com o rato em cima deles, um menu ou um balão aberto, ou a arrastar a barra.
@@ -49,9 +33,9 @@ final class HudState {
         hide = Task { [weak self] in
             while !Task.isCancelled {
                 // (Com a fila dos canais aberta ficam mais tempo: anda-se nela com os olhos.)
-                try? await Task.sleep(for: .seconds(self?.channels == true ? 8 : 3))
+                try? await Task.sleep(for: .seconds(self?.channels == true ? 8 : (Desktop.on ? 3 : 4)))
                 guard let self, !Task.isCancelled else { return }
-                if self.over || MacMenus.shared.open || self.open != nil || self.picking || self.scrub != nil { continue }
+                if self.over || OpenMenus.shared.open || self.open != nil || self.picking || self.scrub != nil { continue }
                 self.close()
                 return
             }
@@ -64,7 +48,7 @@ final class HudState {
         // (O rato pode estar em cima dos botões que saem: ninguém avisa que saiu.)
         over = false
         (shown, channels) = (false, false)
-        if MacWindow.shared.full { NSCursor.setHiddenUntilMouseMoves(true) }
+        Pointer.hide()
     }
 
     /// Um clique na imagem.

@@ -2,11 +2,11 @@ import GoatCore
 import SwiftUI
 
 /*
- * As peças das páginas do Mac: os botões, o cartão de um canal e o que se pode fazer a ele.
+ * As peças das páginas do iPad e do Mac: os botões, o cartão de um canal e o que se pode fazer a ele.
  */
 
 /// Um botão: o principal da página, cheio, ou um dos outros.
-struct MacButton: View {
+struct WideButton: View {
     let symbol: String
     let title: String
     var main = false
@@ -15,11 +15,11 @@ struct MacButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { MacButtonLabel(symbol: symbol, title: title, main: main, tint: tint, height: height) }.buttonStyle(.plain)
+        Button(action: action) { WideButtonLabel(symbol: symbol, title: title, main: main, tint: tint, height: height) }.buttonStyle(.plain)
     }
 }
 
-struct MacButtonLabel: View {
+struct WideButtonLabel: View {
     let symbol: String
     let title: String
     var main = false
@@ -41,7 +41,7 @@ struct MacButtonLabel: View {
     }
 }
 
-/// Um botão quadrado só com o ícone; o nome aparece ao parar o rato.
+/// Um botão quadrado só com o ícone (com um rato, o nome aparece ao pará-lo em cima).
 struct IconButton: View {
     let symbol: String
     let title: String
@@ -83,9 +83,40 @@ struct RowTitle: View {
         HStack(alignment: .firstTextBaseline) {
             Text(title).font(.goat(size: 21, weight: .bold)).lineLimit(1)
             Spacer(minLength: 12)
-            Button(action: action) { Text(link).font(.goat(size: 14.5, weight: .semibold)).foregroundStyle(over ? Theme.text : Theme.textDim).contentShape(Rectangle()) }
+            Button(action: action) { Text(link).font(.goat(size: 14.5, weight: .semibold)).foregroundStyle(over ? Theme.text : Theme.textDim).contentShape(Rectangle().inset(by: Desktop.on ? 0 : -12)) }
                 .buttonStyle(.plain)
                 .onHover { over = $0 }
+        }
+    }
+}
+
+/// O nome do grupo de uma página. [picks]: um toque mostra os outros grupos, num balão.
+struct GroupTitle: View {
+    @Environment(AppModel.self) private var model
+    let id: String
+    var picks = true
+    let onPick: (ChannelGroup) -> Void
+    @State private var picking = false
+
+    var body: some View {
+        let name = Text(model.groups.first { $0.id == id }?.name ?? "").font(.goat(size: 28, weight: .bold)).lineLimit(1)
+        if picks {
+            Button { picking = true } label: {
+                HStack(spacing: 9) {
+                    name
+                    Image(systemName: "chevron.down").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.textFaint)
+                }
+                .contentShape(Rectangle().inset(by: Desktop.on ? 0 : -6))
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: $picking, arrowEdge: .bottom) {
+                GroupPicker(selected: id) { g in
+                    picking = false
+                    onPick(g)
+                }
+            }
+        } else {
+            name
         }
     }
 }
@@ -176,7 +207,7 @@ struct PictureCard: View {
     }
 }
 
-/// O botão direito num canal: vê-lo, juntá-lo aos que estão a dar, os favoritos, gravar o programa, o guia dele e o PIN.
+/// O botão direito num canal (ou o dedo parado nele): vê-lo, juntá-lo aos que estão a dar, os favoritos, gravar o programa, o guia dele e o PIN.
 struct ChannelMenu: View {
     @Environment(AppModel.self) private var model
     @Environment(\.played) private var played

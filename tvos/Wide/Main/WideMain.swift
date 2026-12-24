@@ -2,9 +2,10 @@ import GoatCore
 import SwiftUI
 
 /*
- * O ecrã principal da GoatTV no Mac, no lugar do PadMain do iPad e com o mesmo nome (é o PhoneMain que o abre): o menu à esquerda,
- * a página ao lado, com a procura em cima, e o vídeo. O vídeo é sempre a mesma vista, por cima das páginas: ao lado da lista, a
- * encher o ecrã ou no mini-leitor só muda de tamanho e de sítio, por isso não pára nem pisca ao mudar de página.
+ * O ecrã principal da GoatTV no iPad e no Mac (é o PhoneMain que o abre; numa janela estreita do iPad fica o do iPhone): o menu à esquerda, a
+ * página ao lado, com a procura em cima, e o vídeo. O vídeo é sempre a mesma vista, por cima das páginas: ao lado da lista, a encher o
+ * ecrã ou no mini-leitor só muda de tamanho e de sítio, por isso não pára nem pisca ao mudar de página. O que cada um dos dois faz à
+ * sua maneira está em iPhone/PadPlatform.swift e Mac/MacPlatform.swift, com os mesmos nomes.
  */
 
 /// O que está à direita do menu.
@@ -19,13 +20,14 @@ private struct WindowTopKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// O espaço dos três botões redondos da janela, no canto de cima à esquerda (zero em ecrã inteiro).
+    /// O espaço dos três botões redondos da janela (no iPad, desde o iPadOS 26), no canto de cima à esquerda. Zero em ecrã inteiro e no
+    /// iPhone.
     var windowButtons: CGSize {
         get { self[WindowButtonsKey.self] }
         set { self[WindowButtonsKey.self] = newValue }
     }
 
-    /// (Só numa janela do iPad: o que a barra das horas tapa.)
+    /// Numa janela do iPad com o vídeo a enchê-la: o que a barra das horas (do sistema) tapa em cima.
     var windowTop: CGFloat {
         get { self[WindowTopKey.self] }
         set { self[WindowTopKey.self] = newValue }
@@ -38,6 +40,8 @@ struct PadFrame {
     static let rail: CGFloat = 68
 
     let screen: CGSize
+    /// As margens seguras: a barra das horas do iPad, ou no Mac a faixa da procura.
+    var insets = EdgeInsets()
     /// A largura do menu ao lado da página.
     var docked: CGFloat = 0
 
@@ -55,7 +59,8 @@ struct PadFrame {
 
     var video: CGRect {
         let width = beside ? room - list : room
-        return CGRect(x: docked, y: 0, width: width, height: min(width * 9 / 16, tallest).rounded())
+        // (No iPad, por baixo da barra das horas; no Mac, até ao cimo da janela.)
+        return CGRect(x: docked, y: Desktop.on ? 0 : insets.top, width: width, height: min(width * 9 / 16, tallest).rounded())
     }
 
     var full: CGRect { CGRect(origin: .zero, size: screen) }
@@ -63,7 +68,8 @@ struct PadFrame {
     /// O mini-leitor, num dos cantos.
     func mini(left: Bool, top: Bool) -> CGRect {
         let width: CGFloat = screen.width >= 1000 ? 304 : 272, height = width * 9 / 16
-        return CGRect(x: left ? docked + 18 : screen.width - width - 18, y: top ? Desktop.bar + 8 : screen.height - 22 - height, width: width, height: height)
+        return CGRect(x: left ? docked + 18 : screen.width - width - 18, y: top ? insets.top + Desktop.strip + 8 : screen.height - max(insets.bottom, 18) - 4 - height,
+                      width: width, height: height)
     }
 }
 
@@ -71,6 +77,7 @@ struct PadMain: View {
     @Environment(AppModel.self) private var model
     @Environment(\.played) private var played
     @Environment(\.layoutDirection) private var direction
+    @Environment(\.scenePhase) private var scenePhase
     @Binding var tab: PhoneTab
     @Binding var home: Bool
     @Binding var stopped: Bool
@@ -185,11 +192,9 @@ struct PadMain: View {
 
     /// O canal passa para a janela pequena, e a app fica na página de onde ele se abriu.
     private func smallWindow() {
-        if page == .watch { open(back == .watch ? .home : back) }
-        SmallWindow.shared.show(model, onBack: {
-            NSApp.activate(ignoringOtherApps: true)
-            open(.watch)
-        }, onClose: stop)
+        // (No iPad a janela pequena é a do sistema, e a página fica como está.)
+        if Desktop.on, page == .watch { open(back == .watch ? .home : back) }
+        SmallWindow.shared.show(model, onBack: { open(.watch) }, onClose: stop)
     }
 
     /// Fecha tudo o que está a dar (o X do mini-leitor).
@@ -227,11 +232,8 @@ struct PadMain: View {
             hud.jumps.jump(model, forward: key == .forward)
         case .louder, .quieter:
             guard watching else { return false }
-            MacVolume.shared.step(up: key == .louder)
-            return true
-        case .mute:
-            MacVolume.shared.mute()
-            return true
+            return soundKey(key)
+        case .mute: return soundKey(key)
         case .previousChannel: tiles.zap(-1)
         case .nextChannel: tiles.zap(1)
         case .lastChannel: model.playPrevious()
@@ -263,7 +265,7 @@ struct PadMain: View {
     private func measures(_ geo: GeometryProxy) -> PadFrame {
         let i = geo.safeAreaInsets
         let screen = CGSize(width: geo.size.width + i.leading + i.trailing, height: geo.size.height + i.top + i.bottom)
-        return PadFrame(screen: screen, docked: compact(screen) ? PadFrame.rail : PadFrame.menu)
+        return PadFrame(screen: screen, insets: i, docked: compact(screen) ? PadFrame.rail : PadFrame.menu)
     }
 
     private var mirrored: Bool { direction == .rightToLeft }
@@ -277,7 +279,7 @@ struct PadMain: View {
 
     /// No início, um canal só dá na imagem grande de lá (um com PIN não: fica no mini-leitor).
     private var liveAtHome: Bool {
-        page == .home && !stopped && !tiles.several && !model.isRadio && !SmallWindow.shared.open && model.current.map { MacHome.open($0, model) } == true
+        page == .home && !stopped && !tiles.several && !model.isRadio && !SmallWindow.shared.open && model.current.map { HomePage.open($0, model) } == true
     }
 
     /// O vídeo por cima das páginas: com o canal em grande, ou no mini-leitor. (Na janela pequena não está aqui.)
@@ -293,33 +295,31 @@ struct PadMain: View {
                     side(compact: compact(frame.screen)).frame(width: frame.docked)
                     // O guia trata do espaço dele.
                     content(frame, room)
+                        // (No iPad, por baixo da procura; o início vai até ao cimo.)
+                        .padding(.top, page == .watch || page == .home ? 0 : Desktop.strip)
                         .pageRoom(page == .guide ? 0 : room)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         // O que desliza sai por baixo da procura, e não por trás dela.
-                        .clipShape(PageClip(whole: page == .watch || page == .home))
+                        .clipShape(PageClip(top: page == .watch || page == .home ? -400 : Desktop.strip))
                 }
                 if page != .watch {
-                    DesktopStrip(text: Binding(get: { searching }, set: search), results: page == .search, asked: $asked,
-                                 onLeave: { search(""); if page == .search { open(beforeSearch) } })
+                    SearchStrip(text: Binding(get: { searching }, set: search), results: page == .search, asked: $asked, onOpen: { open(.search) },
+                                onLeave: { search(""); if page == .search { open(beforeSearch) } })
                         .padding(.leading, frame.docked)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                        .ignoresSafeArea(edges: .top)
+                        .ignoresSafeArea(edges: Desktop.on ? .top : [])
                 }
-                if staged { stage(frame) }
+                if staged { stage(frame, buttons) }
                 if !(page == .watch && expanded) { wholeMenu }
             }
             .environment(\.windowButtons, buttons)
         }
+        // O teclado do iPad (na procura) não encolhe o ecrã todo: o mini-leitor saltava.
+        .ignoresSafeArea(.keyboard)
         .foregroundStyle(Theme.text)
         .appVolume(model)
-        .background(PlayerKeys { pressed($0) })
-        // Os menus da barra do Mac.
-        .onAppear {
-            MacCommand.shared.press = { pressed($0, typed: false) }
-            MacCommand.shared.open = open
-            MacCommand.shared.search = askSearch
-        }
-        .onDisappear { MacCommand.shared.press = nil }
+        .background(PlayerKeys(on: page == .watch) { pressed($0) })
+        .menuBar(press: { pressed($0, typed: false) }, open: open, search: askSearch)
         .background {
             // (Nas outras páginas é a própria procura que a tem.)
             if page == .watch { Button("", action: askSearch).keyboardShortcut("k", modifiers: .command).opacity(0).accessibilityHidden(true) }
@@ -337,6 +337,9 @@ struct PadMain: View {
                 expanded = false
             }
             if new != .search { searching = "" }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .inactive, !stopped { LastPictures.shared.keep(model) }
         }
         // A última imagem do canal: uns segundos depois de abrir, e de vez em quando.
         .task(id: "\(stopped)|\(model.current?.key ?? "")") {
@@ -377,16 +380,16 @@ struct PadMain: View {
     private var litGroup: String? {
         switch page {
         case .group(let id): id
-        case .guide: MacGuide.shown(model, guide.group)
+        case .guide: GuidePage.shown(model, guide.group)
         default: nil
         }
     }
 
     private func side(compact: Bool) -> some View {
-        MacSide(compact: compact, page: page, group: litGroup, onOpen: open, onChannels: openChannels, onGroup: openGroup,
+        SideMenu(compact: compact, page: page, group: litGroup, onOpen: open, onChannels: openChannels, onGroup: openGroup,
                 onSports: { menuOpen = false; onSports() },
                 onAddList: { menuOpen = false; opened = .playlist },
-                onHover: { if compact { overIcons($0) } })
+                onHover: { if compact, Desktop.on { overIcons($0) } }, onWhole: { menuOpen = true })
     }
 
     /// O rato parado nos ícones abre o menu inteiro (e não só ao passar por eles).
@@ -405,20 +408,22 @@ struct PadMain: View {
         menuTask?.cancel()
         guard !on else { return }
         menuTask = Task {
-            repeat { try? await Task.sleep(for: .milliseconds(140)) } while MacMenus.shared.open && !Task.isCancelled
+            repeat { try? await Task.sleep(for: .milliseconds(140)) } while OpenMenus.shared.open && !Task.isCancelled
             if !Task.isCancelled, !menuOver { menuOpen = false }
         }
     }
 
-    /// O menu inteiro por cima da página: abre com o rato nos ícones e fecha quando ele sai.
+    /// O menu inteiro por cima da página: abre com o rato nos ícones e fecha quando ele sai; no iPad abre com um botão e fecha com um toque
+    /// fora dele.
     private var wholeMenu: some View {
         ZStack(alignment: .leading) {
             if menuOpen {
+                if !Desktop.on { Color.black.opacity(0.45).ignoresSafeArea().onTapGesture { menuOpen = false }.transition(.opacity) }
                 side(compact: false)
                     .frame(width: PadFrame.menu)
                     .background(Theme.sheet.ignoresSafeArea())
                     .shadow(color: .black.opacity(0.45), radius: 24, x: 6)
-                    .onHover(perform: overMenu)
+                    .onHover { if Desktop.on { overMenu($0) } }
                     .transition(.move(edge: .leading).combined(with: .opacity))
             }
         }
@@ -434,14 +439,15 @@ struct PadMain: View {
 
     // MARK: O vídeo
 
-    private func stage(_ f: PadFrame) -> some View {
-        let place: MacStage.Place = page == .watch ? (expanded ? .full : .page) : .mini
+    private func stage(_ f: PadFrame, _ buttons: CGSize) -> some View {
+        let place: Stage.Place = page == .watch ? (expanded ? .full : .page) : .mini
         let mini = place == .mini
         let rect = turned(mini ? miniRect(f) : (place == .full ? f.full : f.video), f)
         let shape = RoundedRectangle(cornerRadius: mini ? 14 : 0, style: .continuous)
-        return MacStage(place: place, hud: hud, tiles: tiles, actions: actions)
+        return Stage(place: place, hud: hud, tiles: tiles, actions: actions)
+            .environment(\.windowTop, buttons != .zero && place == .full ? f.insets.top : 0)
             .allowsHitTesting(!mini)
-            .overlay { if mini { MacMini(focus: focus, onOpen: { open(.watch) }, onClose: stop) } }
+            .overlay { if mini { MiniControls(focus: focus, onOpen: { open(.watch) }, onClose: stop) } }
             .frame(width: rect.width, height: rect.height)
             .clipShape(shape)
             // A sombra é de uma forma à parte: a do vídeo refazia-se a cada imagem.
@@ -480,13 +486,14 @@ struct PadMain: View {
         let width = f.screen.width - f.docked
         switch page {
         case .watch:
-            MacWatch(frame: f, tiles: tiles, actions: actions, epgFor: $epgFor)
+            WatchPage(frame: f, tiles: tiles, actions: actions, epgFor: $epgFor)
         case .home:
-            MacHome(playing: !stopped, live: liveAtHome, size: CGSize(width: width, height: f.screen.height), epgFor: $epgFor, onOpen: open, onStop: stop)
+            HomePage(playing: !stopped, live: liveAtHome, size: CGSize(width: width, height: f.screen.height), top: f.insets.top + Desktop.strip, epgFor: $epgFor,
+                     onOpen: open, onStop: stop)
         case .group(let id):
-            MacChannels(id: id, width: width, epgFor: $epgFor)
+            ChannelsPage(id: id, width: width, picker: compact(f.screen), epgFor: $epgFor, onGroup: openGroup)
         case .guide:
-            MacGuide(state: guide, width: width, room: room, epgFor: $epgFor, onGroup: openGroup)
+            GuidePage(state: guide, width: width, room: room, epgFor: $epgFor, onGroup: openGroup)
         case .favorites:
             PhoneFavorites(epgFor: $epgFor).padding(.horizontal, 6)
         case .recordings:
@@ -499,9 +506,9 @@ struct PadMain: View {
     }
 }
 
-/// Uma página acaba onde começa a procura; [whole]: vai até ao cimo da janela.
+/// Uma página acaba onde começa a procura, a [top] da margem de cima (ou vai até ao cimo da janela).
 private struct PageClip: Shape {
-    let whole: Bool
+    let top: CGFloat
 
-    func path(in rect: CGRect) -> Path { Path(whole ? rect.insetBy(dx: 0, dy: -400) : CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + 400)) }
+    func path(in rect: CGRect) -> Path { Path(CGRect(x: rect.minX, y: rect.minY + top, width: rect.width, height: rect.height + 800)) }
 }

@@ -173,7 +173,8 @@ struct PhoneHome: View {
     }
 }
 
-/// Um canal visto há pouco: logótipo, o que está a dar, quanto falta e "Ver".
+/// Um canal visto há pouco: logótipo, o que está a dar, quanto falta e "Ver". O cartão é escuro em todas as cores (as do iPad), e o que está
+/// escrito nele claro.
 private struct ContinueCard: View {
     @Environment(AppModel.self) private var model
     let channel: Channel
@@ -189,13 +190,13 @@ private struct ContinueCard: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 0) {
                 // Sem guia o título já é o nome do canal: o logótipo fica maior e por cima fica só "Continuar" (ou nada).
-                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: current == nil ? CGSize(width: 78, height: 52) : CGSize(width: 68, height: 44))
+                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: current == nil ? CGSize(width: 78, height: 52) : CGSize(width: 68, height: 44), plate: true)
                     .frame(width: current == nil ? 96 : 84, height: current == nil ? 64 : 56)
                     .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 Spacer(minLength: 0)
                 if let overline {
                     Text(overline.capitals)
-                        .font(.goat(size: 12, weight: .semibold)).tracking(0.5).foregroundStyle(Theme.textDim).lineLimit(1)
+                        .font(.goat(size: 12, weight: .semibold)).tracking(0.5).foregroundStyle(OnPicture.phoneDim).lineLimit(1)
                 }
                 Text(current?.title ?? channel.name).font(.goat(size: 24, weight: .heavy)).lineLimit(1).padding(.top, 2)
                 HStack(spacing: 12) {
@@ -216,7 +217,7 @@ private struct ContinueCard: View {
                             }
                             .frame(height: 3)
                             Text("\(hhmm(current.start)) – \(hhmm(current.end)) · \(s.r("minutes_left", "\(max(0, (current.endMs - now + 59_999) / 60_000))"))")
-                                .font(.goat(.caption1)).foregroundStyle(Theme.textDim).lineLimit(1)
+                                .font(.goat(.caption1)).foregroundStyle(OnPicture.phoneDim).lineLimit(1)
                         }
                     }
                 }
@@ -235,7 +236,7 @@ private struct ContinueCard: View {
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Theme.text)
+        .foregroundStyle(OnPicture.phoneText)
         .task(id: channel.key) { model.requestShortEpg(channel) }
     }
 }
@@ -269,7 +270,7 @@ private struct OnNowCard: View {
                 GeometryReader { geo in
                     if let current {
                         ZStack(alignment: .leading) {
-                            Capsule().fill(Color.white.opacity(0.12))
+                            Capsule().fill(Theme.ink.opacity(0.12))
                             Capsule().fill(Theme.accent).frame(width: geo.size.width * CGFloat(min(max(current.progress(now: now), 0), 1)))
                         }
                     }
@@ -321,4 +322,4 @@ private struct GroupTile: View {
     }
 }
 
-private let tileFill = Color.white.opacity(0.06)
+private var tileFill: Color { Theme.ink.opacity(0.06) }

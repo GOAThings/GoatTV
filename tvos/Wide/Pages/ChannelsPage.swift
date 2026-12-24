@@ -2,27 +2,30 @@ import GoatCore
 import SwiftUI
 
 /// Os canais de um grupo: em cartões com a imagem do que está a dar, ou numa lista simples (a escolha fica guardada). Com o rato
-/// parado num cartão abre-se um maior por cima dele, com o que vem a seguir e o que se pode fazer ao canal.
-struct MacChannels: View {
+/// parado num cartão abre-se um maior por cima dele, com o que vem a seguir e o que se pode fazer ao canal; com o dedo parado, o menu dele.
+struct ChannelsPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.played) private var played
     let id: String
     let width: CGFloat
+    /// O menu ao lado só tem os ícones: os grupos escolhem-se no título.
+    let picker: Bool
     @Binding var epgFor: Channel?
+    let onGroup: (ChannelGroup) -> Void
     @AppStorage("channels_as_list") private var asList = false
 
     var body: some View {
         let s = model.strings, channels = model.channels(in: id)
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(model.groups.first { $0.id == id }?.name ?? "").font(.goat(size: 28, weight: .bold)).lineLimit(1)
+                GroupTitle(id: id, picks: picker, onPick: onGroup)
                 Text(channelCount(s, channels.count)).font(.goat(size: 15)).foregroundStyle(Theme.textDim).fixedSize()
                 Spacer(minLength: 12)
                 PicturesOrList(asList: $asList).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 9 }
             }
             .padding(.horizontal, 24).padding(.top, 8).padding(.bottom, 16)
             if channels.isEmpty {
-                Text(s.r(id == SpecialCategory.favorites ? "no_favorites_yet" : "no_channels_in_group")).font(.goat(size: 16)).foregroundStyle(Theme.textDim)
+                Text(s.r(id == SpecialCategory.favorites ? "favorites_hint" : "no_channels_in_group")).font(.goat(size: 16)).foregroundStyle(Theme.textDim)
                     .multilineTextAlignment(.center).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 TimelineView(.periodic(from: .now, by: 30)) { _ in
@@ -61,7 +64,7 @@ private struct PicturesOrList: View {
     private func half(_ symbol: String, _ title: String, on: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(on ? Theme.text : Theme.textFaint)
-                .frame(width: 44, height: 30)
+                .frame(width: Desktop.touch(44), height: Desktop.on ? 30 : 38)
                 .background(Theme.ink.opacity(on ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .contentShape(Rectangle())
         }
@@ -206,7 +209,7 @@ private struct BigCard: View {
                 if let now = pair.now { line(now, now: true, s) } else { Text(s.r("no_guide")).font(.goat(size: 14.5)).foregroundStyle(Theme.textDim) }
                 if let next = pair.next { line(next, now: false, s) }
                 HStack(spacing: 7) {
-                    MacButton(symbol: "play.fill", title: s.r("watch"), main: true, height: 38, action: onPlay)
+                    WideButton(symbol: "play.fill", title: s.r("watch"), main: true, height: 38, action: onPlay)
                     IconButton(symbol: model.isFavorite(channel) ? "star.fill" : "star", title: s.r("favorite"), tint: model.isFavorite(channel) ? Theme.star : nil, size: 38) { model.toggleFavorite(channel) }
                     if let now = pair.now {
                         let marked = ChannelActions.recording(channel, now, model)

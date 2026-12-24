@@ -13,7 +13,7 @@ struct GuideScroll {
     fileprivate let link = Link()
 
     /// Já, sem deslizar (a arrastar a linha do dia, ou a rodar o rato em cima dos canais).
-    @MainActor func move(to point: CGPoint) { Self.go(link, point) }
+    @MainActor func move(to point: CGPoint) { if link.scroll == nil { link.waiting = point } else { Self.go(link, point) } }
 
     /// A roda do rato num sítio que não desliza mas que anda com a grelha.
     @MainActor func wheel(_ event: NSEvent) { link.scroll?.scrollWheel(with: event) }
@@ -43,9 +43,8 @@ struct GuideScroll {
 }
 
 extension View {
-    func guideScroll<T: Equatable>(_ position: Binding<GuideScroll>, shown: @escaping (CGRect) -> T, onShown: @escaping (T) -> Void,
-                                   onMove: @escaping (CGPoint) -> Void) -> some View {
-        background(ScrollWatch(link: position.wrappedValue.link, shown: shown, onShown: onShown, onMove: onMove))
+    func guideScroll<T: Equatable>(_ scroll: GuideScroll, shown: @escaping (CGRect) -> T, onShown: @escaping (T) -> Void, onMove: @escaping (CGPoint) -> Void) -> some View {
+        background(ScrollWatch(link: scroll.link, shown: shown, onShown: onShown, onMove: onMove))
     }
 }
 

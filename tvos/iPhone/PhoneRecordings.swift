@@ -82,7 +82,7 @@ struct PhoneRecordings: View {
                 }
             }
             .scrollContentBackground(page ? .hidden : .automatic)
-            .background(page ? Theme.page : .clear)
+            .pageGround(page)
             .navigationTitle(s.r("recordings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

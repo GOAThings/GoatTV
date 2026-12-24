@@ -2,12 +2,12 @@ import GoatCore
 import SwiftUI
 
 /*
- * O que está por cima do vídeo num computador (HUD 41, o da TV): em ecrã inteiro o canal em grande com o programa por baixo; a
- * barra do programa; e uma barra de vidro com os botões, que acaba com o volume, a janela pequena e o ecrã inteiro. Na página do
+ * O que está por cima do vídeo no iPad e no Mac (HUD 41, o de todas as apps): em ecrã inteiro o canal em grande com o programa por
+ * baixo; a barra do programa; e uma barra de vidro com os botões, que acaba com o que só esse aparelho tem (ver HudEnds). Na página do
  * canal o nome e o programa já estão escritos por baixo do vídeo: ficam só as duas barras.
  */
 
-struct MacHud: View {
+struct StageHud: View {
     @Environment(AppModel.self) private var model
     let full: Bool
     let hud: HudState
@@ -41,6 +41,7 @@ struct MacHud: View {
         .animation(.smooth(duration: 0.25), value: hud.channels)
         .contentShape(Rectangle())
         .frame(maxHeight: .infinity, alignment: .bottom)
+        .overlay(alignment: .top) { if full { StageTop(tiles: tiles, actions: actions, hud: hud) } }
     }
 }
 
@@ -138,7 +139,8 @@ private struct HudProgress: View {
                 if model.catchup != nil { Text(PlayerClock.text(duration)) }
             }
             .font(.goat(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(OnPicture.dim)
-            .frame(height: 20)
+            // (Para um dedo, apanha-se também um pouco por cima e por baixo.)
+            .frame(height: Desktop.on ? 20 : 44).padding(.vertical, Desktop.on ? 0 : -12)
         }
     }
 
@@ -193,8 +195,9 @@ private struct HudButtons: View {
         // Com o canal ainda a abrir, a pausa já lá está: não aparece de repente no meio dos outros.
         let canPause = model.catchup != nil || ts.available || halted || (model.player.timeshiftEnabled && model.player.state != .playing)
         let record = model.catchup == nil && (recording || ts.feed != nil)
-        // (Na página, os canais já estão ao lado da imagem.)
-        return HudItem.bar(canPause: canPause, offLive: !clock.live, canStartOver: clock.canStartOver, canRecord: record).filter { full || $0.key != .channels }
+        let bar = HudItem.bar(canPause: canPause, offLive: !clock.live, canStartOver: clock.canStartOver, canRecord: record)
+        // Na página, os canais já estão ao lado da imagem; num tablet em ecrã inteiro, o "Mais" está em cima (ver StageTop).
+        return bar.filter { full ? Desktop.on || $0.key != .more : $0.key != .channels }
     }
 
     private var halted: Bool { model.player.paused || model.remoteStopped }
@@ -221,19 +224,11 @@ private struct HudButtons: View {
     var body: some View {
         let items = self.items, size: HudSize = full ? .full : .page
         GeometryReader { geo in
-            let fit = HudFit(items, titles: items.map { title($0.key) }, size: size, width: geo.size.width)
+            let fit = HudFit(items, titles: items.map { title($0.key) }, size: size, width: geo.size.width, full: full)
             HStack(spacing: HudSize.gap) {
                 ForEach(items) { button($0.key, size, fit.edge, fit.named.contains($0.id)) }
                 Spacer(minLength: 0)
-                Rectangle().fill(OnPicture.text.opacity(0.18)).frame(width: 1, height: size.bar * 0.46).padding(.horizontal, 8)
-                if fit.slider {
-                    VolumeControl { hud.touch() }.padding(.trailing, 4)
-                } else {
-                    bar("mute", MacVolume.shared.symbol, model.strings.r("mute"), size, fit.edge) { MacVolume.shared.mute() }
-                }
-                bar("small", "pip.enter", model.strings.r("picture_in_picture"), size, min(fit.edge, size.tight), action: actions.smallWindow)
-                bar("full", full ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                    model.strings.r(full ? "leave_full_screen" : "full_screen"), size, min(fit.edge, size.tight), action: actions.fullScreen)
+                HudEnds(full: full, size: size, fit: fit, hud: hud, actions: actions)
             }
             .padding(.horizontal, 7)
             .frame(height: size.bar)
@@ -241,15 +236,6 @@ private struct HudButtons: View {
         .frame(height: size.bar)
         .pictureGlass(size.radius)
         .opacity(hud.channels ? 0.72 : 1)
-    }
-
-    /// Um dos do fim da barra: só o ícone.
-    private func bar(_ id: String, _ symbol: String, _ title: String, _ size: HudSize, _ edge: CGFloat, action: @escaping () -> Void) -> some View {
-        HudBarButton(symbol: symbol, title: title, size: size, edge: edge, named: false) {
-            action()
-            hud.touch()
-        }
-        .id(id)
     }
 
     @ViewBuilder private func button(_ key: HudKey, _ size: HudSize, _ edge: CGFloat, _ named: Bool) -> some View {
@@ -264,6 +250,7 @@ private struct HudButtons: View {
         case .more:
             Menu { PlayerMenu(tiles: tiles, actions: actions) } label: { HudBarLabel(symbol: symbol(key), title: title(key), size: size, edge: edge, named: named) }
                 .buttonStyle(.plain)
+                .marksOpening()
                 .fixedSize()
                 .accessibilityLabel(title(key))
         default:
