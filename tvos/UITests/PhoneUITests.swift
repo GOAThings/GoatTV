@@ -374,6 +374,38 @@ final class PadTests: TouchTests {
         watch(); tap("More"); shot("91-other-corners-more")
     }
 
+    /// Os menus pretos, que crescem do que se carregou: o de um canal com o dedo parado nele, as listas de favoritos da estrela, os três pontos da página, o
+    /// segundo canal escolhido com o nome, os números no canto da imagem, e os canais de reserva na ilha.
+    func testMenus() {
+        lie()
+        open(["-AppColors", "black", "-UITestSettings", "favorite_lists_on=true", "-UITestSpare", "1"])
+        watch()
+        find("Orbit Movies")?.press(forDuration: 0.9); pause(2); shot("n0-out-of-a-channel")
+        tap("Favourite", wait: 2); shot("n1-lists-of-a-channel")
+        tap("New list", wait: 2); shot("n2-a-new-list")
+        touch(0.3, 0.9); gone("New list")
+        tap("Favourite", wait: 2); shot("n3-out-of-the-star")
+        touch(0.3, 0.95)
+        tap("Channels", wait: 2)
+        find("Nova Films")?.press(forDuration: 0.9); pause(2); shot("n4-out-of-a-card")
+        touch(0.02, 0.98)
+        open(["-AppColors", "black", "-UITestSpare", "1"])
+        watch()
+        tap("Add channel", wait: 2); shot("n5-second-channel")
+        tap("Demo", wait: 2); shot("n6-its-groups")
+        tap("Search", wait: 2); app.typeText("atlas"); pause(2); shot("n7-search")
+        tap("Atlas Plus", wait: 8); shot("n8-two-channels")
+        tap("Close this channel", wait: 3)
+        tap("Backup channel", wait: 3); shot("n9-backup-channels")
+        tap("Add a channel", wait: 3); shot("n10-add-a-backup-channel")
+        touch(0.3, 0.95, wait: 2); touch(0.3, 0.95, wait: 2)
+        // Em claro e ao alto.
+        stand()
+        open(["-AppColors", "light", "-UITestSpare", "1"])
+        watch(); tap("More", wait: 2); shot("n11-more-in-light")
+        tap("Stream info", wait: 3); shot("n12-numbers-in-light")
+    }
+
     func testSeveralChannels() {
         lie()
         open(["-AppColors", "black"])
@@ -590,10 +622,10 @@ final class PhoneTests: TouchTests {
         watch(["-UITestSettings", "favorite_lists_on=true", "-UITestSpare", "1"])
         tap("Entertainment", wait: 2)
         hold("Atlas Plus"); shot("m0-out-of-a-channel")
-        tap("Add to favourites", wait: 2); shot("m1-lists-of-a-channel")
+        tap("Favourite", wait: 2); shot("m1-lists-of-a-channel")
         tap("New list", wait: 2); shot("m2-a-new-list")
         touch(0.02, 0.97); gone("New list")
-        tap("Add to favourites", wait: 2); shot("m3-out-of-the-star")
+        tap("Favourite", wait: 2); shot("m3-out-of-the-star")
         touch(0.02, 0.97)
         tap("More", wait: 2); shot("m4-more")
         tap("Sleep timer", wait: 2); shot("m5-sleep-timer")

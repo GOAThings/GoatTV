@@ -712,8 +712,8 @@ menus() {
     note "the menu of a channel, with the favourite lists"
     "$TOOL" right GoatTV 1210 300; sleep 1.5
     whole 24-channel-menu
-    sees "Add to favourites" channel-menu
-    tap "Add to favourites" 1.5
+    sees "Add channel" channel-menu
+    tap Favourite 1.5
     whole 24-channel-lists
     tap "New list" 1.5
     whole 24-channel-new-list

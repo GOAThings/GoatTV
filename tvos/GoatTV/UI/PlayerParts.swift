@@ -31,7 +31,7 @@ struct ChannelRow: View {
                     .frame(width: 64, alignment: .trailing)
             }
             if prefs.showLogos {
-                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 84, height: 52))
+                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 84, height: 52)).modifier(RowRing(round: 10, color: onPlate ? .black : .white))
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text(channel.name).font(Fonts.rowTitle).lineLimit(1)

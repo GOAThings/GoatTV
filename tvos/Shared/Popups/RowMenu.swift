@@ -225,6 +225,17 @@ private struct HoldRing: ViewModifier {
     }
 }
 
+/// O traço à volta do logótipo de uma linha com rowMenu (de quem ela é sabe-se pelo ambiente; fora de uma, não faz nada).
+struct RowRing: ViewModifier {
+    @Environment(RowSpot.self) private var spot: RowSpot?
+    let round: CGFloat
+    let color: Color
+
+    func body(content: Content) -> some View {
+        if let spot { content.holdRing(spot, round: round, color: color) } else { content }
+    }
+}
+
 #if os(macOS)
 /// O botão direito do rato, ou um clique com Control. Os outros são de quem está por baixo.
 private struct RightClick: NSViewRepresentable {
