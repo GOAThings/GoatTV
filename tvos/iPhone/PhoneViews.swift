@@ -309,11 +309,10 @@ struct PhoneMain: View {
     @State private var homePinFor: ChannelGroup?
     /// À espera do PIN de um canal: com ele certo, sai-se do ecrã inicial.
     @State private var afterPin = false
-    /// Uma opção do leitor (o áudio, as legendas, o temporizador…), na folha dela.
+    /// Uma opção do leitor que é numa folha (mandar para a TV, o teletexto).
     @State private var playerOption: PlayerOption?
-    /// A folha do "Mais" do leitor, e o que fazer quando ela acabar de sair (ver PhoneMore).
-    @State private var more = false
-    @State private var afterMore: (() -> Void)?
+    /// O que está à vista por cima da imagem do canal, no telemóvel.
+    @State private var hud = HudModel()
     /// A escolher um canal para juntar, ou para o lugar do que se diz.
     @State private var picking: PickedPlace?
     /// Quantas vezes se pediu para a lista ir ao canal a dar.
@@ -356,8 +355,7 @@ struct PhoneMain: View {
                                            smallWindow: { SmallWindow.shared.show(model, onBack: {}, onClose: {}) },
                                            fullScreen: fill),
                      back: back,
-                     channels: { toPlaying += 1 },
-                     more: { more = true })
+                     channels: { toPlaying += 1 })
     }
 
     /// Uma opção do canal, na folha dela; os números e o teste dele são no canto da imagem.
@@ -447,21 +445,7 @@ struct PhoneMain: View {
                     onOption: option, onLockedGroup: { homePinFor = $0 }, onSports: { showSports = true })
         } else {
             phone
-                .sheet(isPresented: $more, onDismiss: {
-                    let next = afterMore
-                    afterMore = nil
-                    next?()
-                }) { moreSheet }
                 .sheet(item: $picking) { secondPicker($0.slot) }
-        }
-    }
-
-    @ViewBuilder private var moreSheet: some View {
-        if let channel = model.current {
-            PhoneMore(channel: channel, tiles: Tiles(model: model, focus: $focus), actions: actions.player) { next in
-                afterMore = next
-                more = false
-            }
         }
     }
 
@@ -501,7 +485,8 @@ struct PhoneMain: View {
                     if video { mini(row, big: big) }
                 }
                 if video {
-                    VideoPane(full: lying, tiles: Tiles(model: model, focus: $focus), actions: actions, pull: pull)
+                    if !lying { RoomMenuBelow(menu: hud.room, picture: CGSize(width: geo.size.width, height: high), rtl: direction == .rightToLeft) }
+                    VideoPane(full: lying, tiles: Tiles(model: model, focus: $focus), actions: actions, pull: pull, hud: hud)
                         .environment(\.layoutDirection, direction)
                         .frame(width: geo.size.width, height: tall)
                         .modifier(PulledPicture(pull: pull))
@@ -774,19 +759,15 @@ struct PhoneMain: View {
     }
 }
 
-/// O que se escolhe no canal a dar, cada um no seu botão.
+/// O que se pode fazer ao canal a dar, conforme o canal e a lista.
 enum PlayerOption: String, CaseIterable, Identifiable {
-    case audio, subtitles, aspect, quality, backup, sleep, background, sendTv, info, teletext, test
+    case quality, backup, background, sendTv, info, teletext, test
 
     var id: String { rawValue }
     var symbol: String {
         switch self {
-        case .audio: "music.note"
-        case .subtitles: "captions.bubble"
-        case .aspect: "aspectratio"
         case .quality: "slider.horizontal.3"
         case .backup: "arrow.left.arrow.right.circle"
-        case .sleep: "moon.fill"
         case .background: "headphones"
         case .sendTv: "tv"
         case .info: "info.circle"
@@ -796,12 +777,8 @@ enum PlayerOption: String, CaseIterable, Identifiable {
     }
     var key: String {
         switch self {
-        case .audio: "audio"
-        case .subtitles: "subtitles"
-        case .aspect: "aspect"
         case .quality: "hls_quality"
         case .backup: "backup_channel"
-        case .sleep: "sleep_timer"
         case .background: "background_audio"
         case .sendTv: "send_to_tv"
         case .info: "stream_info"
@@ -827,127 +804,13 @@ enum PlayerOption: String, CaseIterable, Identifiable {
     }
 }
 
-/// O áudio, as legendas ou o temporizador do canal a dar.
+/// O que se faz ao canal a dar e é numa folha: mandá-lo para a TV, ou o teletexto.
 struct PlayerOptionsSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     let player: PlayerEngine
     let option: PlayerOption
 
     var body: some View {
-        if option == .sendTv {
-            PhoneSendToTvSheet()
-        } else if option == .teletext {
-            PhoneTeletextSheet(player: player)
-        } else {
-            options
-        }
-    }
-
-    private var options: some View {
-        let s = model.strings
-        return NavigationStack {
-            List {
-                switch option {
-                case .audio:
-                    let tracks = player.audioTracks
-                    if tracks.isEmpty { Text(s.r("no_tracks")).foregroundStyle(Theme.textFaint) }
-                    ForEach(tracks, id: \.id) { track in
-                        row(track.name, track.id == player.currentAudio) { player.selectAudio(track.id) }
-                    }
-                case .subtitles:
-                    let tracks = player.subtitleTracks
-                    if tracks.isEmpty { Text(s.r("no_tracks")).foregroundStyle(Theme.textFaint) }
-                    ForEach(tracks, id: \.id) { track in
-                        row(track.id < 0 ? s.r("subtitles_off") : track.name, track.id == player.currentSubtitle) { player.selectSubtitle(track.id) }
-                    }
-                    // O atalho do aspeto das legendas: cada linha passa à opção seguinte, sem fechar.
-                    Section(s.r("settings_appearance")) {
-                        lookRow("subtitle_size", model.prefs.subtitleSize)
-                        lookRow("subtitle_style", model.prefs.subtitleStyle)
-                        lookRow("subtitle_position", model.prefs.subtitlePosition)
-                    }
-                case .aspect:
-                    // A proporção da imagem só neste canal (fica na memória dele, ver ChannelMemory); a de todos é nas
-                    // Definições, e escolher essa outra vez limpa a do canal.
-                    ForEach([Prefs.Aspect.fit, Prefs.Aspect.zoom, Prefs.Aspect.fill], id: \.self) { aspect in
-                        row(s.r("aspect_\(aspect)"), aspect == model.channelAspect) { model.setChannelAspect(aspect) }
-                    }
-                case .quality:
-                    // Automático (a definição) ou uma qualidade fixa até mudar de canal; por baixo do Automático, a que dá.
-                    if let q = player.hlsQuality, !q.options.isEmpty {
-                        Button {
-                            player.selectHlsQuality(-1)
-                            dismiss()
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(s.r("auto")).foregroundStyle(Theme.text)
-                                    if let now = q.label { Text(now).font(.goat(.caption1)).foregroundStyle(Theme.textFaint) }
-                                }
-                                Spacer()
-                                if q.selected < 0 { Image(systemName: "checkmark").foregroundStyle(Theme.sky) }
-                            }
-                        }
-                        ForEach(q.options, id: \.index) { o in
-                            row(o.label, o.index == q.selected) { player.selectHlsQuality(o.index) }
-                        }
-                    } else {
-                        Text(s.r("no_tracks")).foregroundStyle(Theme.textFaint)
-                    }
-                case .backup, .sendTv, .info, .teletext, .test:
-                    EmptyView()
-                case .background:
-                    // Só nesta sessão (até a app fechar); para ficar sempre, nas Definições.
-                    Toggle(isOn: Binding(get: { model.backgroundAudioOn }, set: { model.setBackgroundAudioSession($0) })) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(s.r("background_audio")).foregroundStyle(Theme.text)
-                            Text(s.r("background_audio_sub")).font(.goat(.caption1)).foregroundStyle(Theme.textFaint)
-                        }
-                    }
-                    .tint(Theme.sky)
-                case .sleep:
-                    row(s.r("subtitles_off"), model.sleepAt == nil) { model.setSleepTimer(nil) }
-                    ForEach([15, 30, 45, 60, 90, 120], id: \.self) { minutes in
-                        row("\(minutes) min", false) { model.setSleepTimer(minutes) }
-                    }
-                }
-            }
-            .navigationTitle(option == .sleep ? model.sleepAt.map { s.r("sleep_remaining", "\(Int($0.timeIntervalSinceNow / 60) + 1)") } ?? s.r("sleep_timer") : option.title(model))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(s.r("cancel")) { dismiss() } } }
-        }
-        .presentationDetents([.medium, .large])
-        .playerSheet()
-    }
-
-    /// Uma linha do aspeto das legendas: mostra a opção escolhida e passa à seguinte.
-    private func lookRow(_ key: String, _ current: String) -> some View {
-        let s = model.strings
-        let options = s.subtitleLookOptions(key)
-        let i = options.firstIndex { $0.value == current } ?? 0
-        return Button {
-            model.setPref(key, .string(options[(i + 1) % options.count].value))
-        } label: {
-            HStack {
-                Text(s.r(key)).foregroundStyle(Theme.text)
-                Spacer()
-                Text(options[i].label).foregroundStyle(Theme.textFaint)
-            }
-        }
-    }
-
-    private func row(_ title: String, _ checked: Bool, action: @escaping () -> Void) -> some View {
-        Button {
-            action()
-            dismiss()
-        } label: {
-            HStack {
-                Text(title).foregroundStyle(Theme.text)
-                Spacer()
-                if checked { Image(systemName: "checkmark").foregroundStyle(Theme.sky) }
-            }
-        }
+        if option == .teletext { PhoneTeletextSheet(player: player) } else { PhoneSendToTvSheet() }
     }
 }
 
@@ -1122,6 +985,9 @@ private struct GuideSheet: View {
     /// A mudar o nome do canal (o texto escrito; vazio volta ao da lista).
     @State private var renaming = false
     @State private var newName = ""
+    /// As listas de favoritos, que saem da estrela (o menu do ecrã está por trás desta folha).
+    @State private var rows = RowMenu()
+    @State private var star = RowSpot()
 
     var body: some View {
         let now = Int64(Date().timeIntervalSince1970 * 1000)
@@ -1189,12 +1055,13 @@ private struct GuideSheet: View {
                         Button(model.strings.t("Channel logo", "Logótipo do canal")) { pickingLogo = true }
                     } label: { Image(systemName: "ellipsis.circle") }
                 }
-                Button { model.toggleFavorite(channel) } label: { Image(systemName: model.isFavorite(channel) ? "star.fill" : "star") }
+                Button { rows.star(channel, model, from: star) } label: { Image(systemName: model.isFavorite(channel) ? "star.fill" : "star").rowSpot(star, round: 14) }
             }
             .navigationDestination(item: $pickingLogo) { logo in
                 PhoneEpgPick(channel: channel, logo: logo) { dismiss() }
             }
         }
+        .overlay { RowMenuLayer(rows: rows, main: false) }
         .presentationDetents([.medium, .large])
     }
 }

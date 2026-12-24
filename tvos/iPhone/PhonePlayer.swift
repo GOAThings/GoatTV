@@ -10,12 +10,14 @@ import UIKit
 struct VideoPane: View {
     @Environment(AppModel.self) private var model
     @Environment(ChannelTrouble.self) private var trouble
+    @Environment(RowMenu.self) private var rows
     @Environment(\.layoutDirection) private var direction
     let full: Bool
     let tiles: Tiles
     let actions: PhoneActions
     let pull: PhonePull
-    @State private var hud = HudModel()
+    /// (De fora: ao alto, as escolhas das legendas ficam por baixo da imagem. Ver RoomMenuBelow.)
+    let hud: HudModel
     @State private var lastTap = Date.distantPast
     @State private var width: CGFloat = 1
     /// iPad, com vários canais: o que se ouve fica na imagem grande e os outros por baixo (senão, todos iguais).
@@ -31,7 +33,11 @@ struct VideoPane: View {
     private var screen: some View {
         ZStack {
             Color.black
-            pictures
+            // (As legendas e a imagem afastam-na, para se ver logo o que se escolhe.)
+            GeometryReader { geo in
+                pictures.makesRoom(for: hud.room, RoomFit(stage: geo.size, picture: tiles.several || model.channelAspect != Prefs.Aspect.fit ? .zero : model.player.pictureSize,
+                                                          rtl: direction == .rightToLeft, upright: !full))
+            }
             // Uma rádio (só som): o logótipo, o nome e o programa no lugar da imagem preta.
             if model.isRadio, !tiles.several, model.player.state != .failed, let channel = model.current {
                 RadioView(channel: channel, logo: model.logo(for: channel), programme: model.currentProgramme, label: model.strings.r("radio_label"),
@@ -58,7 +64,8 @@ struct VideoPane: View {
         let edges: Edge.Set = full ? .all : []
         return ZStack {
             screen.modifier(PulledCorners(pull: pull)).ignoresSafeArea(edges: edges)
-            if hud.shown, !pull.small { PhoneHud(full: full, hud: hud, tiles: tiles, actions: actions).transition(.opacity) }
+            if hud.shown, !pull.small { PhoneHud(full: full, hud: hud, tiles: tiles, actions: actions).modifier(RoomAside(room: hud.room)).transition(.opacity) }
+            if full { RoomMenuLayer(menu: hud.room, rtl: direction == .rightToLeft).ignoresSafeArea() }
         }
         .animation(.easeOut(duration: 0.18), value: hud.shown)
         .foregroundStyle(OnPicture.text)
@@ -70,7 +77,6 @@ struct VideoPane: View {
 
     var body: some View {
         layers
-        // (Só os grupos da fila dos canais: o resto abre-se em folhas.)
         .hudPops(hud, tiles, actions.player)
         .coordinateSpace(.named(Self.space))
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = max(1, $0) }
@@ -79,8 +85,18 @@ struct VideoPane: View {
         .gesture(finger)
         .background { if pad { PlayerKeys(on: !pull.small || model.island.modal, pop: hud.busy || model.island.hasKeys, digits: model.island.modal) { pressed($0) } } }
         .onChange(of: hud.shown) { _, shown in if shown { model.island.stir() } }
+        // Uma legenda a fingir, enquanto se escolhe o aspeto delas.
+        .onChange(of: hud.room.sampling) { _, on in tiles.player.subtitleSample = on ? model.strings.r("subtitles") : nil }
+        // Com um menu aberto (o "Mais" cresce por cima do ecrã todo) os botões não se escondem.
+        .onChange(of: rows.menu.open) { _, open in
+            hud.over = open
+            if !open, hud.shown { hud.touch() }
+        }
         // Ao rodar, a fila dos canais fecha-se (ao alto a lista está por baixo do vídeo) e os botões mostram-se um bocadinho.
         .onChange(of: full) {
+            rows.menu.shut()
+            hud.room.shut()
+            hud.bar.shut()
             hud.channels = false
             hud.touch()
         }
@@ -93,7 +109,7 @@ struct VideoPane: View {
         .onAppear { if !pull.small { hud.touch() } }
         // Grande outra vez, os botões mostram-se um bocadinho.
         .onChange(of: pull.small) { _, small in if small { hud.close() } else { hud.touch() } }
-        .onChange(of: hud.busy || hud.channels || pull.small, initial: true) { _, busy in
+        .onChange(of: hud.busy || rows.menu.open || hud.channels || pull.small, initial: true) { _, busy in
             trouble.set(busy: busy)
             model.island.set(free: !busy)
         }
@@ -120,6 +136,8 @@ struct VideoPane: View {
     /// O segundo de dois toques seguidos num dos lados salta 30 segundos (à esquerda para trás), se houver para onde; os outros mostram ou
     /// escondem os botões.
     private func tapped(_ at: CGPoint) {
+        // (Na imagem afastada pelas legendas: trá-la de volta.)
+        if hud.busy { return hud.closePops() }
         let again = Date().timeIntervalSince(lastTap) < 0.3, x = at.x / width, clock = PlayerClock(model)
         lastTap = Date()
         if again, x < 0.35 || x > 0.65, clock.canSeek, x < 0.5 || !clock.live {

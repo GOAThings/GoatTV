@@ -112,29 +112,37 @@ struct TouchNotices: View {
     }
 }
 
-/// Uma versão nova: instalar já ou depois. Sem resposta sai ao fim de um bocado (está nas Definições).
+/// Uma versão nova: primeiro uma linha, que não se mete no caminho; com um toque desce para o meio e diz o que traz. Sem resposta sai ao fim de um bocado
+/// (está nas Definições).
 struct UpdateNotice: View {
     @Environment(AppModel.self) private var model
     let onUpdate: () -> Void
+    @State private var open = false
 
     var body: some View {
-        Lasting(key: "update", kind: .update, part: part)
-            .task(id: model.updateNotice) {
-                guard model.updateNotice != nil else { return }
+        MiddleNotice(key: "update", kind: open ? .card : .update, line: line, question: question)
+            .onChange(of: model.updateNotice) { open = false }
+            .task(id: open ? nil : model.updateNotice?.version) {
+                guard !open, model.updateNotice != nil else { return }
                 try? await Task.sleep(for: .seconds(40))
                 if !Task.isCancelled { model.dismissUpdateNotice() }
             }
     }
 
-    private var part: IslandPart? {
+    private var line: IslandPart? {
+        guard !open, let notice = model.updateNotice else { return nil }
+        let s = model.strings
+        return IslandPart(key: "update", title: s.r("update_new"), sub: s.r("update_whats_new", notice.version), icon: "arrow.down", iconColor: IslandColors.blue,
+                          tap: IslandTap { open = true })
+    }
+
+    private var question: MiddleQuestion? {
         guard let notice = model.updateNotice else { return nil }
         let s = model.strings, app = model, go = onUpdate
-        let buttons = [IslandButton(label: s.r("update_now")) {
+        return MiddleQuestion(title: s.r("update_whats_new", notice.version), icon: "arrow.down", points: Array(notice.highlights.prefix(4)), buttons: [PopButton(label: s.r("update_now")) {
             app.dismissUpdateNotice()
             go()
-        }, IslandButton(label: s.r("update_later")) { app.dismissUpdateNotice() }]
-        return IslandPart(key: "update", title: s.r("update_whats_new", notice.version), sub: s.r("update_ready_label"), icon: "arrow.down", iconColor: IslandColors.blue,
-                          card: IslandCard(points: Array(notice.highlights.prefix(3)), buttons: buttons, onBack: { app.dismissUpdateNotice() }))
+        }, PopButton(label: s.r("update_later")) { app.dismissUpdateNotice() }], shade: 0.46, onBack: { app.dismissUpdateNotice() })
     }
 }
 

@@ -144,21 +144,30 @@ struct RoomAside: ViewModifier {
     func body(content: Content) -> some View { content.opacity(room.hud).allowsHitTesting(!room.open) }
 }
 
-/// Onde a imagem fica: [stage], o palco todo; [picture], a parte dele que ela enche mesmo (sem as barras pretas).
+/// Onde a imagem fica: [stage], o palco todo; [picture], a parte dele que ela enche mesmo (sem as barras pretas). [upright]: num telemóvel ao alto as escolhas
+/// ficam por baixo dela, e ela só encolhe um pouco.
 struct RoomFit {
     let stage: CGSize
     let picture: CGRect
     let aside: CGRect
 
-    init(stage: CGSize, picture size: CGSize, rtl: Bool) {
+    /// Quanto da largura a imagem ocupa, num telemóvel ao alto.
+    static let upright: CGFloat = 0.86
+
+    init(stage: CGSize, picture size: CGSize, rtl: Bool, upright: Bool = false) {
         self.stage = stage
         // O que se vê de uma imagem com este tamanho, ao meio do palco (sem ele, enche-o).
         let whole = CGRect(origin: .zero, size: stage), known = size.width > 0 && size.height > 0 ? size : stage
         let shape = known.height > 0 ? known.width / known.height : 16 / 9
         let wide = min(stage.width, stage.height * shape), tall = shape > 0 ? wide / shape : stage.height
         picture = CGRect(x: whole.midX - wide / 2, y: whole.midY - tall / 2, width: wide, height: tall)
-        let width = min(stage.width * MakeRoom.picture, stage.height * 0.8 * shape), height = width / max(0.1, shape)
-        aside = CGRect(x: rtl ? stage.width * MakeRoom.edge : stage.width * (1 - MakeRoom.edge) - width, y: whole.midY - height / 2, width: width, height: height)
+        if upright {
+            let width = wide * Self.upright, gap = (stage.width - width) / 2
+            aside = CGRect(x: gap, y: gap * 0.6, width: width, height: width / max(0.1, shape))
+        } else {
+            let width = min(stage.width * MakeRoom.picture, stage.height * 0.8 * shape), height = width / max(0.1, shape)
+            aside = CGRect(x: rtl ? stage.width * MakeRoom.edge : stage.width * (1 - MakeRoom.edge) - width, y: whole.midY - height / 2, width: width, height: height)
+        }
     }
 }
 
@@ -207,7 +216,7 @@ struct RoomMenuLayer: View {
                     // Os botões do leitor continuam por baixo, sem se verem; tocar na imagem trá-la de volta.
                     if menu.open { Color.clear.contentShape(Rectangle()).onTapGesture { menu.close() }.accessibilityHidden(true) }
                     #endif
-                    RoomRows(menu: menu, page: page, size: geo.size)
+                    RoomRows(menu: menu, page: page, sizes: RoomSizes(geo.size), lead: geo.size.width * MakeRoom.words, tall: geo.size.height)
                         .environment(\.layoutDirection, rtl ? .rightToLeft : .leftToRight)
                     #if os(tvOS)
                     if menu.open {
@@ -225,6 +234,52 @@ struct RoomMenuLayer: View {
     }
 }
 
+#if os(iOS)
+/// O mesmo num telemóvel ao alto: o preto da imagem ([picture], no cimo do ecrã) desce por cima da página até ao fundo, e as escolhas ficam por baixo dela.
+struct RoomMenuBelow: View {
+    let menu: RoomMenu
+    let picture: CGSize
+    let rtl: Bool
+
+    var body: some View {
+        if menu.alive {
+            let page = menu.page(), top = picture.height * RoomFit.upright + picture.width * 0.075
+            GeometryReader { geo in
+                ZStack(alignment: .topLeading) {
+                    RoomCurtain(menu: menu, from: picture.height, top: geo.safeAreaInsets.top)
+                    // (A página continua por baixo, sem se ver.)
+                    if menu.open { Color.clear.contentShape(Rectangle()).onTapGesture { menu.close() }.accessibilityHidden(true) }
+                    RoomRows(menu: menu, page: page, sizes: RoomSizes(below: picture.width), lead: 22, tall: 0)
+                        .frame(height: max(1, geo.size.height - top), alignment: .top).offset(y: top)
+                        .environment(\.layoutDirection, rtl ? .rightToLeft : .leftToRight)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: rtl ? .topTrailing : .topLeading)
+            }
+            .environment(\.layoutDirection, .leftToRight)
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(menu.open ? .isModal : [])
+            .accessibilityAction(.escape) { menu.close() }
+        }
+    }
+}
+
+private struct RoomCurtain: View {
+    let menu: RoomMenu
+    let from: CGFloat
+    /// (E por cima da imagem, onde estão as horas do telemóvel.)
+    let top: CGFloat
+
+    var body: some View {
+        let part = min(1, max(0, menu.room.part(menu.clock.now)))
+        GeometryReader { geo in
+            Color.black.frame(height: max(0, (geo.size.height + geo.safeAreaInsets.bottom - from) * part)).offset(y: from)
+            Color.black.frame(height: top).offset(y: -top).opacity(part)
+        }
+        .allowsHitTesting(false)
+    }
+}
+#endif
+
 /// As medidas das linhas, conforme o palco: as letras, a altura, as bolas e a largura que há.
 private struct RoomSizes {
     let unit: CGFloat
@@ -232,6 +287,9 @@ private struct RoomSizes {
     let row: CGFloat
     let mark: CGFloat
     let width: CGFloat
+
+    /// Por baixo da imagem, num telemóvel com esta largura.
+    init(below wide: CGFloat) { (unit, words, row, mark, width) = (0.3, 20, 50, 46, wide - 44) }
 
     init(_ size: CGSize) {
         unit = size.width / 1280
@@ -251,10 +309,12 @@ private struct RoomSizes {
 private struct RoomRows: View {
     let menu: RoomMenu
     let page: RoomPage
-    let size: CGSize
+    let sizes: RoomSizes
+    /// O que fica antes das linhas, e a altura em que ficam ao meio.
+    let lead: CGFloat
+    let tall: CGFloat
 
     var body: some View {
-        let sizes = RoomSizes(size)
         ScrollViewReader { scroll in
             // (No Mac há outro com este nome, ver Mac/Look.)
             SwiftUI.ScrollView(showsIndicators: false) {
@@ -273,7 +333,7 @@ private struct RoomRows: View {
                     }
                 }
                 .padding(.vertical, 14)
-                .frame(minHeight: size.height, alignment: .leading)
+                .frame(minHeight: tall, alignment: .leading)
             }
             #if os(tvOS)
             // (Anda sozinho com a linha em que se está: o foco é de outro.)
@@ -285,7 +345,7 @@ private struct RoomRows: View {
             }
         }
         .frame(width: max(1, sizes.width))
-        .padding(.leading, size.width * MakeRoom.words)
+        .padding(.leading, lead)
     }
 
     /// O que isto é, com a seta de voltar: a mesma coisa que tocar na imagem.

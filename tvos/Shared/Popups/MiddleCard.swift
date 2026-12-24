@@ -286,6 +286,8 @@ struct MiddleNotice: View {
     @Environment(AppModel.self) private var model
     let key: String
     var kind = IslandKind.question
+    /// Ainda por abrir: só esta linha.
+    var line: IslandPart?
     let question: MiddleQuestion?
     @State private var ask = MiddleAsk()
 
@@ -299,6 +301,7 @@ struct MiddleNotice: View {
 
     private var part: IslandPart? {
         guard let question else { return nil }
+        if let line { return line }
         let panel = IslandPanel(form: key, middle: true, shade: question.shade, keys: ask, onBack: question.onBack, content: AnyView(MiddleNoticeCard(ask: ask, first: question)))
         return IslandPart(key: key, title: question.title, sub: question.text.first, panel: panel, spring: IslandSpring(response: 0.54, damping: 0.80))
     }

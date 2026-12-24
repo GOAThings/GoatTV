@@ -23,6 +23,8 @@ struct PlayerItems {
     let tiles: Tiles
     let actions: PlayerActions
     @Binding var big: Bool
+    /// No telemóvel são dois canais ao mesmo tempo, e a procura e as gravações estão nos separadores.
+    var phone = false
     /// Na barra: a qualidade é ela a passar a ser as escolhas, e o brilho e as cores afastam a imagem. (Longe dela, a qualidade é uma linha com escolhas.)
     var onQuality: (() -> Void)?
     var onPicture: (() -> Void)?
@@ -32,14 +34,17 @@ struct PlayerItems {
     /// Em dois grupos, com um traço entre eles.
     var more: [[PlayerItem]] {
         guard let channel = model.current else { return [] }
-        let shown = PlayerOption.shown(model), favorite = model.isFavorite(channel)
-        var first = [PlayerItem(title: s.r(favorite ? "remove_favorite" : "add_favorite"), symbol: favorite ? "star.slash" : "star") { model.toggleFavorite(channel) },
-                     PlayerItem(title: s.r("search"), symbol: "magnifyingglass", action: actions.search),
-                     PlayerItem(title: s.r("recordings"), symbol: "record.circle", action: actions.recordings), several, aspect]
+        let shown = PlayerOption.shown(model)
+        var first = [favorite(channel)]
+        if !phone {
+            first += [PlayerItem(title: s.r("search"), symbol: "magnifyingglass", action: actions.search), PlayerItem(title: s.r("recordings"), symbol: "record.circle", action: actions.recordings)]
+        }
+        first += [several, aspect]
         if shown.contains(.backup) { first.append(option(.backup)) }
         if model.hasAccount { first.append(PlayerItem(title: s.r("epg_guide_channel"), symbol: "list.bullet.rectangle.portrait") { actions.guideChannel(channel) }) }
         first.append(sleep)
         if !model.isRadio { first.append(PlayerItem(title: s.r("save_picture"), symbol: "camera") { PhonePicture.save(model, channel: channel) }) }
+        if phone, model.player.pictureInPicture != nil { first.append(PlayerItem(title: s.r("picture_in_picture"), symbol: "pip.enter", action: actions.smallWindow)) }
         var second: [PlayerItem] = []
         // Atrás do direto ou num catch-up.
         if model.catchup != nil || model.player.timeshift.shifted {
@@ -72,10 +77,23 @@ struct PlayerItems {
         PlayerItem(title: option.title(model), symbol: option.symbol) { actions.option(option) }
     }
 
-    /// Mais canais ao mesmo tempo (até quatro).
+    /// Sem listas de favoritos muda-os já; com elas, em quais está.
+    private func favorite(_ channel: Channel) -> PlayerItem {
+        let on = model.isFavorite(channel), model = model
+        guard model.prefs.favoriteListsOn else { return PlayerItem(title: s.r(on ? "remove_favorite" : "add_favorite"), symbol: on ? "star.slash" : "star") { model.toggleFavorite(channel) } }
+        var lists = [PlayerItem(title: s.r("favorites"), checked: on, stays: true) { model.toggleMainFavorite(channel, quiet: true) }]
+        lists += model.favoriteLists.map { list in
+            PlayerItem(title: list.name, checked: list.keys.contains(channel.key), stays: true) { model.toggleInFavoriteList(channel, list.id, quiet: true) }
+        }
+        if model.favoriteLists.count < FavoriteLists.maxLists { lists.append(PlayerItem(title: s.r("favorite_list_new"), symbol: "plus", stays: true) { model.addFavoriteList(with: channel, quiet: true) }) }
+        return PlayerItem(title: s.r("add_favorite"), symbol: on ? "star.fill" : "star", items: lists)
+    }
+
+    /// Mais canais ao mesmo tempo (até quatro; num telemóvel, dois).
     private var several: PlayerItem {
         let title = s.r("second_channel"), symbol = "rectangle.split.2x2"
         guard tiles.several else { return PlayerItem(title: title, symbol: symbol) { actions.pick(nil) } }
+        if phone { return PlayerItem(title: s.r("change_second"), symbol: "rectangle.2.swap") { actions.pick(tiles.slot ?? 0) } }
         var items = [PlayerItem(title: s.r("swap_channels"), symbol: "arrow.left.arrow.right") { tiles.swap() },
                      PlayerItem(title: s.r("split_screen"), symbol: big ? "rectangle.split.2x2" : "rectangle.bottomthird.inset.filled") { big.toggle() }]
         if model.extras.count < AppModel.maxExtras { items.append(PlayerItem(title: s.r("add_channel"), symbol: "plus") { actions.pick(nil) }) }

@@ -17,6 +17,8 @@ struct Lasting: View {
         Color.clear
             .frame(width: 0, height: 0)
             .onChange(of: part, initial: true) { _, part in model.island.set(key, kind, part) }
+            // (Passou a ser de outro tipo: a linha que se abriu.)
+            .onChange(of: kind) { _, kind in if let part { model.island.restart(kind, part) } }
             .onDisappear { model.island.finish(key) }
     }
 }

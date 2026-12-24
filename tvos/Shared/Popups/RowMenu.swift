@@ -50,6 +50,14 @@ final class RowMenu {
         asked = Asked(id: last, kind: kind, box: box, round: round)
     }
 
+    /// A estrela de um canal: sem listas de favoritos muda-se já; com elas, saem dela.
+    func star(_ channel: Channel, _ model: AppModel, from spot: RowSpot) {
+        guard model.prefs.favoriteListsOn else { return model.toggleFavorite(channel) }
+        open(.icon, from: spot.box(), round: spot.round, page: { _ in ChannelRows.lists(channel, model) }) { color in
+            Image(systemName: "star.fill").font(.system(size: PopSizes.here.symbol, weight: .semibold)).foregroundStyle(color).frame(maxWidth: .infinity)
+        }
+    }
+
     /// Carregou-se na linha. (Largar o dedo que abriu o menu dela não é carregar nela.)
     func tap(_ act: () -> Void) { if !menu.alive, asked == nil { act() } }
 }

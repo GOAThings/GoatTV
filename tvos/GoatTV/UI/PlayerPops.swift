@@ -143,8 +143,7 @@ struct PlayerPopsLayer: View {
         }
         if at == HudButton.sleep.rawValue {
             var page = title(.sleep)
-            page.items = [PopItem(id: "off", title: s.r("off"), on: model.sleepAt == nil, after: .show) { model.setSleepTimer(nil) }]
-                + [15, 30, 45, 60, 90, 120].map { minutes in PopItem(id: "\(minutes)", title: s.r("minutes", "\(minutes)")) { model.setSleepTimer(minutes) } }
+            page.items = PopPages.sleep(model).items
             return page
         }
         var items = rows.map { row in

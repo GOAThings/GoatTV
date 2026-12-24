@@ -58,6 +58,21 @@ struct IconButton: View {
     }
 }
 
+/// A estrela de um canal, só com o ícone: sem listas de favoritos muda-se já; com elas, saem dela.
+struct StarIcon: View {
+    @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var rows
+    let channel: Channel
+    var size: CGFloat = 46
+    @State private var spot = RowSpot()
+
+    var body: some View {
+        let on = model.isFavorite(channel)
+        IconButton(symbol: on ? "star.fill" : "star", title: model.strings.r(on ? "remove_favorite" : "add_favorite"), tint: on ? Theme.star : nil, size: size) { rows.star(channel, model, from: spot) }
+            .rowSpot(spot, round: size / 2)
+    }
+}
+
 struct IconButtonLabel: View {
     @Environment(\.touchCorners) private var corners
     let symbol: String

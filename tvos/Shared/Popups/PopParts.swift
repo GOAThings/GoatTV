@@ -2,6 +2,8 @@ import GoatCore
 import SwiftUI
 #if os(macOS)
 import AppKit
+#else
+import UIKit
 #endif
 
 /*
@@ -40,8 +42,10 @@ struct PopPage {
 
     /// A que tem o visto, ou a primeira.
     var current: Int { items.firstIndex { $0.on } ?? 0 }
-    /// O que muda o tamanho do que está escrito.
-    var facts: [String] { items.map { "\($0.id)|\($0.title)|\($0.value ?? "")|\($0.on)" } + [note ?? "", title] }
+    /// O que muda o tamanho do que está escrito. (Com muitas linhas a largura é sempre a mesma.)
+    var facts: [String] {
+        (items.count > GrowMenu.many ? ["\(items.count)", items[0].id] : items.map { "\($0.id)|\($0.title)|\($0.value ?? "")|\($0.on)" }) + [note ?? "", title]
+    }
 }
 
 /// Uma tecla do teclado ou do comando, para o popup que está aberto.
@@ -57,10 +61,15 @@ struct PopSizes: Equatable {
     var inside: CGFloat, icon: CGFloat, beside: CGFloat, text: CGFloat, value: CGFloat, symbol: CGFloat
     /// A menor e a maior largura, e a distância às pontas do ecrã.
     var narrow: CGFloat, wide: CGFloat, edge: CGFloat
+    /// Cresce para baixo, se couber (e não para cima).
+    var down = false
 
     /// Para um dedo: cada linha tem 44 pontos.
     static let finger = PopSizes(pill: 44, gap: 2, side: 8, pad: 10, foot: 3, round: 30, inside: 17, icon: 22, beside: 12, text: 16, value: 15, symbol: 16,
                                  narrow: 272, wide: 420, edge: 10)
+    /// O mesmo num telemóvel, onde quase tudo sai de cima do ecrã.
+    static let phone = PopSizes(pill: 46, gap: 2, side: 8, pad: 10, foot: 3, round: 30, inside: 17, icon: 22, beside: 12, text: 16, value: 15, symbol: 16,
+                                narrow: 286, wide: 350, edge: 10, down: true)
     /// Para um rato.
     static let mouse = PopSizes(pill: 38, gap: 2, side: 6, pad: 8, foot: 4, round: 25, inside: 14, icon: 22, beside: 10, text: 14.5, value: 14, symbol: 14,
                                 narrow: 236, wide: 380, edge: 10)
@@ -73,7 +82,7 @@ struct PopSizes: Equatable {
     #elseif os(macOS)
     static let here = mouse
     #else
-    static let here = finger
+    static let here = MainActor.assumeIsolated { UIDevice.current.userInterfaceIdiom == .phone } ? phone : finger
     #endif
 
     var pitch: CGFloat { pill + gap }

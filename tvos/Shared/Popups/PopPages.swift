@@ -20,6 +20,13 @@ enum PopPages {
         return PopPage(title: s.r("audio"), icon: "music.note", items: tracks + [delay])
     }
 
+    /// O temporizador: desligado, ou daqui a quanto tempo.
+    static func sleep(_ model: AppModel) -> PopPage {
+        let s = model.strings
+        let times = [15, 30, 45, 60, 90, 120].map { minutes in PopItem(id: "\(minutes)", title: s.r("minutes", "\(minutes)")) { model.setSleepTimer(minutes) } }
+        return PopPage(title: s.r("sleep_timer"), icon: "moon.fill", items: [PopItem(id: "off", title: s.r("off"), on: model.sleepAt == nil, after: .show) { model.setSleepTimer(nil) }] + times)
+    }
+
     /// As legendas de [player], e o aspeto delas: ao lado da imagem, que mostra logo o que se escolhe.
     static func subtitles(_ model: AppModel, _ player: PlayerEngine) -> RoomPage {
         let s = model.strings, prefs = model.prefs

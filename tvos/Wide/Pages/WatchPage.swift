@@ -130,7 +130,7 @@ private struct ChannelNow: View {
 
     /// Os mais usados à vista; os outros no botão dos três pontos.
     private func buttons(_ channel: Channel, extra: Bool, known: Bool) -> some View {
-        let s = model.strings, ts = model.player.timeshift, favorite = known && model.isFavorite(channel)
+        let s = model.strings, ts = model.player.timeshift
         return HStack(spacing: 9) {
             // Atrás do direto, ou num catch-up: voltar a ele.
             if !extra, model.catchup != nil || ts.shifted {
@@ -138,11 +138,9 @@ private struct ChannelNow: View {
             }
             // Com o temporizador ligado, quanto falta; desligado, está nos três pontos.
             if let at = model.sleepAt {
-                WideButton(symbol: "moon.fill", title: "\(Int(at.timeIntervalSinceNow / 60) + 1) min", tint: Theme.sky, height: 46) { actions.option(.sleep) }
+                SleepButton(at: at)
             }
-            if known {
-                IconButton(symbol: favorite ? "star.fill" : "star", title: s.r(favorite ? "remove_favorite" : "add_favorite"), tint: favorite ? Theme.star : nil) { model.toggleFavorite(channel) }
-            }
+            if known { StarIcon(channel: channel) }
             if !extra, model.recordingOf(channel) != nil {
                 IconButton(symbol: "stop.circle.fill", title: s.r("stop_recording"), tint: .red) { model.stopRecording(channel) }
             } else if !extra, model.canRecord(soon: true) {
@@ -213,6 +211,29 @@ private struct ChannelNow: View {
 }
 
 // MARK: A lista ao lado
+
+/// O temporizador, com o que falta: as escolhas dele crescem do botão.
+private struct SleepButton: View {
+    @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var rows
+    let at: Date
+    @State private var spot = RowSpot()
+
+    var body: some View {
+        let left = "\(Int(at.timeIntervalSinceNow / 60) + 1) min"
+        WideButton(symbol: "moon.fill", title: left, tint: Theme.sky, height: 46) {
+            let model = model
+            rows.open(.button, from: spot.box(), round: spot.round, page: { _ in PopPages.sleep(model) }) { color in
+                HStack(spacing: 8) {
+                    Image(systemName: "moon.fill")
+                    Text(left)
+                }
+                .font(.goat(size: 15, weight: .semibold)).lineLimit(1).foregroundStyle(color).frame(maxWidth: .infinity)
+            }
+        }
+        .rowSpot(spot, round: 23)
+    }
+}
 
 /// Os canais de um grupo ao lado da imagem. Um toque muda o canal que se ouve (com vários no ecrã, o que tem a moldura).
 private struct ChannelsBeside: View {

@@ -258,7 +258,7 @@ private struct BigCard: View {
                 if let next = pair.next { line(next, now: false, s) }
                 HStack(spacing: 7) {
                     WideButton(symbol: "play.fill", title: s.r("watch"), main: true, height: 38, action: onPlay)
-                    IconButton(symbol: model.isFavorite(channel) ? "star.fill" : "star", title: s.r("favorite"), tint: model.isFavorite(channel) ? Theme.star : nil, size: 38) { model.toggleFavorite(channel) }
+                    StarIcon(channel: channel, size: 38)
                     if let now = pair.now {
                         let marked = ChannelRows.recording(channel, now, model)
                         IconButton(symbol: marked ? "stop.circle.fill" : "record.circle", title: s.r(marked ? "cancel_recording" : "record"), tint: marked ? .red : nil, size: 38) {
@@ -448,9 +448,9 @@ private struct ChannelLine: View {
     }
 
     private func buttons(_ entry: EpgEntry?) -> some View {
-        let s = model.strings, favorite = model.isFavorite(channel)
+        let s = model.strings
         return HStack(spacing: 6) {
-            IconButton(symbol: favorite ? "star.fill" : "star", title: s.r("favorite"), tint: favorite ? Theme.star : nil, size: 36) { model.toggleFavorite(channel) }
+            StarIcon(channel: channel, size: 36)
             if let entry {
                 let marked = ChannelRows.recording(channel, entry, model)
                 IconButton(symbol: marked ? "stop.circle.fill" : "record.circle", title: s.r(marked ? "cancel_recording" : "record"), tint: marked ? .red : nil, size: 36) {
