@@ -207,6 +207,21 @@ class HudRulesTest {
     }
 
     @Test
+    fun theFocusComesBackToTheButtonSomethingCameOutOf() {
+        val state = HudState(canPause = true, offLive = false, canStartOver = true, canRecord = true)
+        val bar = HudRules.bar(state)
+        // O "Mais" e tudo o que sai das linhas dele, o áudio, as legendas.
+        for (button in bar) assertEquals(button, HudRules.focused(bar, last = button, moved = true))
+        // Ao abrir, a pausa; também se ela chegar um instante depois do canal.
+        assertEquals(HudButton.PAUSE, HudRules.focused(bar, last = null, moved = false))
+        assertEquals(HudButton.PAUSE, HudRules.focused(bar, last = HudButton.CHANNELS, moved = false))
+        // O botão saiu da barra entretanto.
+        val without = HudRules.bar(state.copy(canPause = false, canStartOver = false, canRecord = false))
+        assertEquals(HudButton.CHANNELS, HudRules.focused(without, last = HudButton.RECORD, moved = true))
+        assertEquals(HudButton.MORE, HudRules.focused(without, last = HudButton.MORE, moved = true))
+    }
+
+    @Test
     fun theStreamIsOneQuietLine() {
         assertEquals("1080p · 50 fps · 5.1", HudRules.streamLine(1080, 50f, "5.1", null))
         assertEquals("4K · 59.94 fps · Stereo · HDR10", HudRules.streamLine(2160, 59.94f, "Stereo", "HDR10"))

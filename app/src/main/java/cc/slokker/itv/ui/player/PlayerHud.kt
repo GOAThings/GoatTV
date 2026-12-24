@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.player
 
+import kotlinx.coroutines.flow.collectLatest
 import cc.slokker.itv.ui.morph.BarHome
 import cc.slokker.itv.ui.morph.BarMenus
 import cc.slokker.itv.ui.morph.RoomMenu
@@ -475,11 +476,15 @@ private fun HudBar(
         }
         Unit
     }
-    // Ao abrir, a pausa; de volta do que um botão abriu, esse botão. E se o botão com o foco sair da barra, outra vez o primeiro.
+    // Ao abrir, a pausa; de volta do que um botão abriu, esse botão: também do que se abriu a partir do "Mais", e das escolhas ao lado da imagem, que
+    // não devolvem o foco a ninguém. E se o botão com o foco sair da barra, outra vez o primeiro.
     LaunchedEffect(active, bar, nav.waits) {
         if (!active) return@LaunchedEffect
-        if (!(nav.onLine && hasLine) && !popups.busy) focusWithRetry(nav.of(nav.button?.takeIf { nav.moved && it in bar } ?: HudRules.first(bar)))
-        nav.play({ !nav.row && !popups.busy }, press)
+        snapshotFlow { popups.busy }.collectLatest { busy ->
+            if (busy) return@collectLatest
+            if (!(nav.onLine && hasLine)) focusWithRetry(nav.of(HudRules.focused(bar, nav.button, nav.moved)))
+            nav.play({ !nav.row && !popups.busy }, press)
+        }
     }
     val labels = bar.map { look.label(it, s) }
     val style = MaterialTheme.typography.labelLarge

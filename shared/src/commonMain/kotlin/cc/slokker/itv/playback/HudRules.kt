@@ -117,6 +117,12 @@ object HudRules {
     fun first(bar: List<HudButton>): HudButton = if (HudButton.PAUSE in bar) HudButton.PAUSE else HudButton.CHANNELS
 
     /**
+     * O botão com o foco, ao abrir e sempre que se fecha o que saiu da barra (um menu, uma página dele, as escolhas ao lado da imagem), seja com OK
+     * ou com Voltar: o último em que se esteve ([last]). Sem se ter mexido ainda ([moved]), ou se ele já não está na barra, o primeiro.
+     */
+    fun focused(bar: List<HudButton>, last: HudButton?, moved: Boolean): HudButton = last?.takeIf { moved && it in bar } ?: first(bar)
+
+    /**
      * Como [bar] cabe em [width]. [names]: quanto o nome de cada botão lhe acrescenta à largura; [icon]: a do ícone; [roomy] e
      * [tight]: o espaço à volta de cada botão, o normal e o mais curto.
      *

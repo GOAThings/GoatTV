@@ -173,7 +173,7 @@ private fun Notices(turn: Turn) {
     val islands = remember {
         val buttons = listOf(PopupButton("Aa") {}, PopupButton("Bb") {})
         val way = RouteShow()
-        val pin = PinAsk(IslandHost(scope), "Aa 0", null, { false }) { "" }
+        val pin = PinAsk(IslandHost(scope), "Aa 0", null, { false }, { "" })
         listOf(
             IslandPanel("card", middle = true, round = 31.5.dp) {
                 MiddleCard("Aa 0", remember { PopupChoice() }, buttons, lead = { Spinning(IslandColors.Amber, it, 0.06f) }) {
