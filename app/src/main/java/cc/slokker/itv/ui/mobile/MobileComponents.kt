@@ -72,7 +72,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Constraints
 
 
 /** O canal está a abrir. */
@@ -230,23 +232,32 @@ internal fun MenuRow(title: String, value: String?, icon: ImageVector? = null, c
                 }
                 Spacer(Modifier.width(14.dp))
             }
-            if (subtitle == null) {
-                Text(title, color = ItvColors.Text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            } else {
-                // Uma linha mais pequena por baixo (ex.: quantos canais a lista de reserva tem).
-                Column(Modifier.weight(1f)) {
+            TitleAndValue(Modifier.weight(1f)) {
+                Column {
                     Text(title, color = ItvColors.Text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(subtitle, color = ItvColors.TextFaint, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    // Uma linha mais pequena por baixo (ex.: quantos canais a lista de reserva tem).
+                    if (subtitle != null) Text(subtitle, color = ItvColors.TextFaint, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-            }
-            if (value != null) {
-                Spacer(Modifier.width(8.dp))
-                Text(value, color = ItvColors.TextFaint, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 140.dp))
+                if (value != null) Text(value, color = ItvColors.TextFaint, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (checked) Icon(ItvIcons.Check, null, tint = accent, modifier = Modifier.size(22.dp))
             if (chevron) Icon(ItvIcons.Chevron, null, tint = ItvColors.TextFaint.copy(alpha = 0.42f), modifier = Modifier.size(22.dp))
         }
         Box(Modifier.padding(start = if (icon != null) 64.dp else 16.dp).fillMaxWidth().height(0.5.dp).background(PhoneColors.RowLine))
+    }
+}
+
+/** O título à esquerda e o valor à direita. O título manda: o valor tem 140 dp, ou tudo o que ele deixar livre. */
+@Composable
+private fun TitleAndValue(modifier: Modifier, content: @Composable () -> Unit) = Layout(content, modifier) { parts, constraints ->
+    val gap = 8.dp.roundToPx()
+    val room = constraints.maxWidth
+    val value = parts.getOrNull(1)?.let { it.measure(Constraints(maxWidth = maxOf(room - gap - parts[0].maxIntrinsicWidth(Constraints.Infinity), 140.dp.roundToPx()).coerceAtMost(room))) }
+    val title = parts[0].measure(Constraints(maxWidth = (room - if (value == null) 0 else value.width + gap).coerceAtLeast(0)))
+    val height = maxOf(title.height, value?.height ?: 0)
+    layout(room, height) {
+        title.placeRelative(0, (height - title.height) / 2)
+        value?.placeRelative(room - value.width, (height - value.height) / 2)
     }
 }
 

@@ -62,6 +62,9 @@ void Chrome::mode(Mode next, RECT& small) {
         placeBefore.length = sizeof placeBefore;
         GetWindowPlacement(window, &placeBefore);
         styleBefore = GetWindowLongPtrW(window, GWL_STYLE);
+        // Fora de todos os ecrãs (os testes, para não taparem o que se está a fazer): fica por lá em todos os modos.
+        GetWindowRect(window, &rectBefore);
+        away = !IsIconic(window) && !MonitorFromWindow(window, MONITOR_DEFAULTTONULL);
     }
     // A moldura por onde se redimensiona não se vê: aos lados e em baixo, a janela é um pouco maior do que parece.
     if (now == SMALL) {
@@ -77,6 +80,11 @@ void Chrome::mode(Mode next, RECT& small) {
     MONITORINFO m{};
     m.cbSize = sizeof m;
     GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &m);
+    if (away) {
+        OffsetRect(&m.rcMonitor, rectBefore.left - m.rcMonitor.left, rectBefore.top - m.rcMonitor.top);
+        m.rcWork = m.rcMonitor;
+        small = {};
+    }
     if (next == FULL) {
         SetWindowLongPtrW(window, GWL_STYLE, styleBefore & ~static_cast<LONG_PTR>(WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZE));
         SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
@@ -95,6 +103,7 @@ void Chrome::mode(Mode next, RECT& small) {
         SetWindowLongPtrW(window, GWL_STYLE, styleBefore & ~static_cast<LONG_PTR>(WS_MAXIMIZE));
         SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         SetWindowPlacement(window, &placeBefore);
+        if (away) SetWindowPos(window, nullptr, rectBefore.left, rectBefore.top, rectBefore.right - rectBefore.left, rectBefore.bottom - rectBefore.top, SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE);
         SetWindowPos(window, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
     }
     DwmSetWindowAttribute(window, NO_TRANSITIONS, &moving, sizeof moving);

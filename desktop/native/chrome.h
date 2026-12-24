@@ -55,4 +55,6 @@ class Chrome {
     Mode now = NORMAL;
     LONG_PTR styleBefore = 0;
     WINDOWPLACEMENT placeBefore{};
+    RECT rectBefore{};
+    bool away = false;
 };
