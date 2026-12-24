@@ -41,6 +41,7 @@ running() { pgrep -x GoatTV >/dev/null; }
 # Fecha a app como uma pessoa (⌘Q) e espera; à força só se ela não fechar.
 quit() {
     running || return 0
+    open -a "$APP"; sleep 1
     "$TOOL" key 12 cmd
     for _ in $(seq 20); do running || return 0; sleep 0.5; done
     bad "the app did not quit with Command-Q"
@@ -107,7 +108,13 @@ if [ "${2:-}" = release ]; then
         arch -$kind /usr/bin/true 2>/dev/null || { note "$kind does not run on this Mac"; continue; }
         quit
         open -n --arch $kind -a "$APP" "goattv://play?name=Lumen%20Cinema" --args -ApplePersistenceIgnoreState YES
-        sleep 25
+        # (No Rosetta, a primeira vez que abre leva o seu tempo.)
+        for _ in $(seq 12); do
+            sleep 7
+            "$TOOL" id GoatTV >/dev/null 2>&1 || continue
+            shot 50-release-$kind-a; sleep 3; shot 50-release-$kind-b
+            [ "$("$TOOL" diff "$SHOTS/50-release-$kind-a.png" "$SHOTS/50-release-$kind-b.png" 520 160 1000 600)" -ge 5 ] && break
+        done
         lsappinfo info -only pid,arch GoatTV
         lsappinfo info GoatTV | grep -i -o "arch=[A-Za-z0-9_]*"
         moving 50-release-$kind
