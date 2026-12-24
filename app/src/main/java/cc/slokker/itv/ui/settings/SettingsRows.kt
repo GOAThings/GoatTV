@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.settings
 
+import cc.slokker.itv.ui.theme.radius
 import android.net.Uri
 import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.glass.fadeEdges
@@ -26,12 +27,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.Dp
-import cc.slokker.itv.ui.theme.ControlRadius
+
 import cc.slokker.itv.ui.glass.panelListState
 import cc.slokker.itv.ui.glass.slidingFocus
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -301,7 +301,7 @@ private fun IconTile(icon: ImageVector, brand: Boolean = false) {
     Box(
         Modifier
             .size(36.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(ItvShapes.Card)
             .then(
                 when {
                     brand -> Modifier.background(LocalAccent.current.brush)
@@ -318,9 +318,9 @@ private fun IconTile(icon: ImageVector, brand: Boolean = false) {
 
 /** O pedaço de bloco por trás de uma linha: fundo leve, cantos redondos em [first]/[last] e um traço por cima, a partir de [inset]. */
 private fun Modifier.cardSegment(first: Boolean, last: Boolean, inset: Dp) = drawBehind {
-    val r = ControlRadius.toPx()
-    val top = if (first) CornerRadius(r) else CornerRadius.Zero
-    val bottom = if (last) CornerRadius(r) else CornerRadius.Zero
+    val r = CornerRadius(ItvShapes.Row.radius(size, this))
+    val top = if (first) r else CornerRadius.Zero
+    val bottom = if (last) r else CornerRadius.Zero
     drawPath(Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), top, top, bottom, bottom)) }, CardFill)
     if (!first) {
         val x = inset.toPx()
@@ -601,7 +601,7 @@ private fun Switch(on: Boolean) {
     Box(
         Modifier
             .size(width = 40.dp, height = 22.dp)
-            .clip(RoundedCornerShape(50))
+            .clip(ItvShapes.Capsule)
             // Desligado: a cor do texto da linha, translúcida (escura na linha com foco, que é branca).
             .then(if (on) Modifier.background(LocalAccent.current.brush) else Modifier.background(LocalContentColor.current.copy(alpha = 0.25f)))
             .padding(3.dp),

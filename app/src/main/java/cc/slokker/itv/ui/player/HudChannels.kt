@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.theme.radius
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -195,7 +196,7 @@ private fun ChannelCard(
                     val w = RING.toPx()
                     drawRoundRect(
                         Color.White, Offset(-w / 2, -w / 2), Size(size.width + w, size.height + w),
-                        CornerRadius(ItvShapes.Picture.topStart.toPx(size, this) + w / 2), style = Stroke(w),
+                        CornerRadius(ItvShapes.Picture.radius(size, this) + w / 2), style = Stroke(w),
                     )
                 },
         ) {

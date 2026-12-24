@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.theme.ItvShapes
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,8 +47,8 @@ import kotlinx.coroutines.delay
 
 private val ErrorRed = Color(0xFFF2777E)
 private val StepBlue = Color(0xFF9FB4FF)
-private val CardShape = RoundedCornerShape(18.dp)
-private val ChipShape = RoundedCornerShape(4.dp)
+private val CardShape = ItvShapes.Panel
+private val ChipShape = ItvShapes.Small
 
 /**
  * Erro de reprodução ao centro ("Compact card"): o vídeo escurece um pouco e, ao centro, o "!" vermelho, o que foi e

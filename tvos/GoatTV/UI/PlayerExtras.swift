@@ -110,7 +110,7 @@ struct CatchupBar: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 5)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Theme.accent(model.prefs.accent)))
+                    .background(RoundedRectangle(cornerRadius: Corners.small).fill(Theme.accent(model.prefs.accent)))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(catchup.title).font(.goat(size: 36, weight: .semibold)).lineLimit(1)
                     Text("\(catchup.channel.name) · \(hhmm(Date(timeIntervalSince1970: Double(catchup.startMs) / 1000))) – \(hhmm(Date(timeIntervalSince1970: Double(catchup.endMs) / 1000)))")
@@ -136,7 +136,7 @@ struct CatchupBar: View {
         .padding(.horizontal, 44)
         .padding(.vertical, 32)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glass(radius: 34)
+        .glass()
     }
 
     static func duration(_ ms: Int64) -> String {
@@ -171,7 +171,7 @@ struct TimeshiftBar: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 5)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Theme.accent(model.prefs.accent)))
+                    .background(RoundedRectangle(cornerRadius: Corners.small).fill(Theme.accent(model.prefs.accent)))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(channel).font(.goat(size: 36, weight: .semibold)).lineLimit(1)
                     Text(s.r("timeshift_saved", "\(max(1, (windowMs + 59_999) / 60_000))"))
@@ -198,7 +198,7 @@ struct TimeshiftBar: View {
         .padding(.horizontal, 44)
         .padding(.vertical, 32)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glass(radius: 34)
+        .glass()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("timeshiftBar")
     }
@@ -216,7 +216,7 @@ struct CatchupPill: View {
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 12)
-        .glass(radius: 30)
+        .glass(radius: Corners.control)
     }
 }
 
@@ -262,7 +262,7 @@ struct ReminderCard: View {
         }
         .padding(44)
         .frame(maxWidth: 1040, alignment: .leading)
-        .glass(radius: 34, notice: true)
+        .glass(notice: true)
         .focusSection()
         .onExitCommand(perform: onDismiss)
         .task {
@@ -341,7 +341,7 @@ struct SleepWarning: View {
             KeyHint(key: "OK", label: s.t("Keep watching", "Continuar a ver"))
         }
         .padding(44)
-        .glass(radius: 34, notice: true)
+        .glass(notice: true)
     }
 }
 

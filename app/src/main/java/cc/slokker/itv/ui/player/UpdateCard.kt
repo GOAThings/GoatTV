@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.player
 
+import androidx.compose.ui.graphics.Shape
 import cc.slokker.itv.ui.i18n.capitals
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,9 +48,9 @@ import cc.slokker.itv.ui.theme.tabular
  * instalar ([state]), o rodapé passa a dizer isso.
  */
 @Composable
-internal fun AppIconImage(size: Dp, corner: Dp) {
+internal fun AppIconImage(size: Dp, shape: Shape) {
     // The adaptive icon's two layers, background then foreground, cropped to the part a launcher shows.
-    Box(Modifier.size(size).clip(RoundedCornerShape(corner))) {
+    Box(Modifier.size(size).clip(shape)) {
         for (layer in intArrayOf(R.mipmap.ic_launcher_background, R.mipmap.ic_launcher_foreground)) {
             Image(
                 painterResource(layer),
@@ -73,7 +73,7 @@ internal fun UpdateCard(release: AppRelease, state: UpdateState, hold: Float, hi
             .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AppIconImage(size = 32.dp, corner = 9.dp)
+            AppIconImage(size = 32.dp, ItvShapes.Card)
             Spacer(Modifier.width(10.dp))
             Column {
                 Text(

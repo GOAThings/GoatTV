@@ -32,7 +32,7 @@ struct WelcomeView: View {
         }
         .padding(70)
         .frame(maxWidth: 1600)
-        .glass(radius: 40)
+        .glass()
         .padding(80)
         .task {
             try? await Task.sleep(for: .milliseconds(80))
@@ -74,7 +74,7 @@ struct CardButtonStyle: ButtonStyle {
                 .foregroundStyle(focused ? Color.black : Theme.text)
                 .padding(36)
                 .frame(minHeight: 300, alignment: .topLeading)
-                .background(RoundedRectangle(cornerRadius: 30, style: .continuous).fill(focused ? Color.white : Color.white.opacity(0.08)))
+                .background(RoundedRectangle(cornerRadius: Corners.panel, style: .continuous).fill(focused ? Color.white : Color.white.opacity(0.08)))
                 .scaleEffect(focused ? 1.03 : 1)
                 .animation(.easeOut(duration: 0.15), value: focused)
         }

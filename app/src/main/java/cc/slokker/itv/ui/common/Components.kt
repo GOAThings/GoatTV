@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.common
 
+import cc.slokker.itv.ui.theme.radius
 import cc.slokker.itv.ui.theme.ItvShapes
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.Layout
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -144,14 +144,14 @@ fun LogoImage(logo: String?, name: String, size: Dp, modifier: Modifier = Modifi
                             color = LOGO_PLATE,
                             topLeft = Offset(-pad, -pad),
                             size = Size(this.size.width + pad * 2, this.size.height + pad * 2),
-                            cornerRadius = CornerRadius(6.dp.toPx()),
+                            cornerRadius = CornerRadius(ItvShapes.Picture.radius(this.size, this)),
                         )
                     }
                 } else {
                     Modifier
                 },
             )
-            .then(if (showInitials) Modifier.clip(RoundedCornerShape(size / 7)).background(Color.White.copy(alpha = 0.10f)) else Modifier),
+            .then(if (showInitials) Modifier.clip(ItvShapes.initials(size)).background(Color.White.copy(alpha = 0.10f)) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         if (showInitials) {
@@ -292,7 +292,7 @@ fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
     Box(
         modifier
             .height(4.dp)
-            .clip(RoundedCornerShape(2.dp))
+            .clip(ItvShapes.Capsule)
             .background(Color.White.copy(alpha = 0.18f)),
     ) {
         Box(

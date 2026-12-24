@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.theme.ItvShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import androidx.compose.runtime.Composable
@@ -85,9 +85,9 @@ private fun IdleCard(title: String, text: String?, button: String, scrim: Color,
             Spacer(Modifier.height(28.dp))
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(50))
+                    .clip(ItvShapes.Capsule)
                     .background(if (focused) accent.start.copy(alpha = 0.35f) else Color(0x33FFFFFF))
-                    .border(2.dp, if (focused) accent.start else Color.Transparent, RoundedCornerShape(50))
+                    .border(2.dp, if (focused) accent.start else Color.Transparent, ItvShapes.Capsule)
                     .onFocusChanged { focused = it.isFocused }
                     .focusRequester(focus)
                     .clickable(onClick = onButton)

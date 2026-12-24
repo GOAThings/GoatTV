@@ -2,6 +2,9 @@
 
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.theme.radius
+import cc.slokker.itv.ui.theme.ItvShapes
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Animatable
@@ -78,7 +81,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -1322,8 +1324,8 @@ fun PlayerScreen(vm: AppViewModel) {
                     for (position in 1 until tileCount) {
                         // Mudar entre dividido e imagem na imagem troca a vista (SurfaceView ⇄ TextureView com cantos).
                         key(position, split) {
-                            Box(tileModifiers[position].background(Color.Black, if (split) RectangleShape else RoundedCornerShape(PipCorner))) {
-                                val pipCorner = with(LocalDensity.current) { if (split) 0f else PipCorner.toPx() }
+                            Box(tileModifiers[position].background(Color.Black, if (split) RectangleShape else ItvShapes.Pip)) {
+                                val pipCorner = if (split) 0f else ItvShapes.Pip.radius(Size.Zero, LocalDensity.current)
                                 AndroidView(
                                     factory = { ctx -> VideoView(ctx, overlay = true, rounded = !split).also { smallViews[position - 1] = it } },
                                     update = { it.cornerRadius = pipCorner },

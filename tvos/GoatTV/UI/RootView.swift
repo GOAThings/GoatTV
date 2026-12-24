@@ -207,7 +207,7 @@ struct ToastView: View {
                     .font(.goat(.headline))
                     .padding(.horizontal, 36)
                     .padding(.vertical, 20)
-                    .glass(radius: 40, notice: true)
+                    .glass(notice: true)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
             Spacer()

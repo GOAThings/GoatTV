@@ -289,7 +289,7 @@ private struct ChainNode: View {
 
     var body: some View {
         let trying = state == .trying
-        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Corners.card, style: .continuous)
         HStack(spacing: 18) {
             Group {
                 switch state {
@@ -459,8 +459,8 @@ struct PlayerErrorCard: View {
             }
             .frame(minWidth: 960, maxWidth: 1160, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
-            .glass(radius: 36, notice: true)
-            .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
+            .glass(notice: true)
+            .clipShape(RoundedRectangle(cornerRadius: Corners.panel, style: .continuous))
         }
     }
 }
@@ -502,8 +502,8 @@ private struct ErrorKey: View {
                 .font(.goat(size: 22, weight: .semibold))
                 .padding(.horizontal, 14)
                 .padding(.vertical, 2)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.06)))
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.white.opacity(0.22), lineWidth: 2))
+                .background(RoundedRectangle(cornerRadius: Corners.small).fill(Color.white.opacity(0.06)))
+                .overlay(RoundedRectangle(cornerRadius: Corners.small).strokeBorder(Color.white.opacity(0.22), lineWidth: 2))
             Text(label).font(.goat(size: 24)).foregroundStyle(Theme.textDim).lineLimit(1)
         }
     }
@@ -607,7 +607,7 @@ struct TrackPicker<Focus: Hashable>: View {
         .padding(.horizontal, 24)
         .padding(.vertical, 32)
         .frame(width: 840)
-        .glass(radius: 36)
+        .glass()
         .focusSection()
         .onAppear {
             let start = options.first { $0.selected }?.id ?? options.first?.id ?? "close"

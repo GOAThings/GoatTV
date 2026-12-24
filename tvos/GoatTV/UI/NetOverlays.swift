@@ -71,13 +71,13 @@ struct NetVerdictCard: View {
     var body: some View {
         let s = model.strings
         let tone = st.verdict.tone
-        let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Corners.panel, style: .continuous)
         HStack(alignment: .top, spacing: 28) {
             Image(systemName: st.verdict == .slow ? st.link.icon : (st.verdict == .good ? "checkmark" : "exclamationmark.triangle.fill"))
                 .font(.system(size: 40, weight: .semibold))
                 .foregroundStyle(tone)
                 .frame(width: 80, height: 80)
-                .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(tone.opacity(0.22)))
+                .background(RoundedRectangle(cornerRadius: Corners.card, style: .continuous).fill(tone.opacity(0.22)))
             VStack(alignment: .leading, spacing: 8) {
                 Text(s.netTitle(st)).font(Fonts.rowTitle)
                 Text(s.netText(st)).font(Fonts.rowSubtitle).foregroundStyle(Theme.textDim).fixedSize(horizontal: false, vertical: true)
@@ -159,7 +159,7 @@ struct NetGraphCard: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.05)))
+        .background(RoundedRectangle(cornerRadius: Corners.card, style: .continuous).fill(Color.white.opacity(0.05)))
     }
 }
 
@@ -223,7 +223,7 @@ struct NetHintCard<Focus: Hashable>: View {
                 .font(.system(size: 44, weight: .semibold))
                 .foregroundStyle(Theme.warning)
                 .frame(width: 88, height: 88)
-                .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Theme.warning.opacity(0.20)))
+                .background(RoundedRectangle(cornerRadius: Corners.card, style: .continuous).fill(Theme.warning.opacity(0.20)))
             VStack(alignment: .leading, spacing: 8) {
                 Text(s.r("net_hint_title")).font(.goat(size: 34, weight: .semibold))
                 Group {

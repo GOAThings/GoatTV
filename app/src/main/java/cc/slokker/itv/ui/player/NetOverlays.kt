@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -103,7 +102,7 @@ internal fun NetLink.icon(): ImageVector = if (cable) ItvIcons.Cable else ItvIco
 internal fun NetVerdictCard(st: NetState, modifier: Modifier = Modifier) {
     val s = LocalStrings.current
     val tone = st.verdict.tone()
-    val shape = RoundedCornerShape(16.dp)
+    val shape = ItvShapes.Panel
     Row(
         modifier
             .fillMaxWidth()
@@ -113,7 +112,7 @@ internal fun NetVerdictCard(st: NetState, modifier: Modifier = Modifier) {
             .padding(16.dp),
     ) {
         Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(tone.copy(alpha = 0.22f)),
+            Modifier.size(40.dp).clip(ItvShapes.Card).background(tone.copy(alpha = 0.22f)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -225,7 +224,7 @@ private fun NetGraphCard(st: NetState, channel: String, modifier: Modifier = Mod
 
 @Composable
 private fun GraphStat(label: String, value: String, color: Color, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.05f)).padding(horizontal = 10.dp, vertical = 8.dp)) {
+    Column(modifier.clip(ItvShapes.Card).background(Color.White.copy(alpha = 0.05f)).padding(horizontal = 10.dp, vertical = 8.dp)) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = ItvColors.TextFaint, maxLines = 1)
         Text(value, style = MaterialTheme.typography.titleSmall.tabular, color = color, maxLines = 1)
     }
@@ -250,7 +249,7 @@ internal fun NetHintCard(monitor: NetMonitor, actions: List<NetHintAction>, focu
             .padding(horizontal = 24.dp, vertical = 20.dp),
     ) {
         Box(
-            Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(GoatPalette.Warning.copy(alpha = 0.20f)),
+            Modifier.size(44.dp).clip(ItvShapes.Card).background(GoatPalette.Warning.copy(alpha = 0.20f)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(ItvIcons.Warning, contentDescription = null, modifier = Modifier.size(24.dp), tint = GoatPalette.Warning)

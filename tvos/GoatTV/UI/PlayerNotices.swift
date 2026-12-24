@@ -153,7 +153,7 @@ struct UpdateCard: View {
             HStack(spacing: 20) {
                 AppIconMark()
                     .frame(width: 64, height: 64)
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Corners.card, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(s.r("update_ready_label").uppercased(with: s.locale))
                         .font(.goat(size: 19, weight: .bold))
@@ -203,7 +203,7 @@ struct UpdateCard: View {
         .padding(.horizontal, 36)
         .padding(.vertical, 32)
         .frame(width: 680, alignment: .leading)
-        .glass(radius: 34, notice: true)
+        .glass(notice: true)
     }
 }
 

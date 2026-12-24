@@ -45,7 +45,7 @@ struct TeletextTv: View {
                                 .foregroundStyle(k == 2 ? Color.black : Color.white)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
-                                .background(teletextKeyColours[k].opacity(link > 0 ? 0.9 : 0.25), in: RoundedRectangle(cornerRadius: 8))
+                                .background(teletextKeyColours[k].opacity(link > 0 ? 0.9 : 0.25), in: RoundedRectangle(cornerRadius: Corners.small))
                         }
                     }
                 }
@@ -75,7 +75,7 @@ struct TeletextTv: View {
             .foregroundStyle(.white)
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
-            .background(Color.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 10))
+            .background(Color.black.opacity(0.65), in: RoundedRectangle(cornerRadius: Corners.control))
     }
 
     /// O teclado no ecrã: 4×4 teclas, a do cursor com uma orla.
@@ -90,7 +90,7 @@ struct TeletextTv: View {
             }
         }
         .padding(12)
-        .background(Color.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 16))
+        .background(Color.black.opacity(0.8), in: RoundedRectangle(cornerRadius: Corners.card))
     }
 
     private func padKey(_ index: Int) -> some View {
@@ -111,9 +111,9 @@ struct TeletextTv: View {
             .font(.goat(size: 26, weight: .bold))
             .foregroundStyle(.white)
             .frame(width: 60, height: 60)
-            .background(fill, in: RoundedRectangle(cornerRadius: 10))
+            .background(fill, in: RoundedRectangle(cornerRadius: Corners.small))
             .overlay {
-                if index == tt.padIndex { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.white, lineWidth: 4) }
+                if index == tt.padIndex { RoundedRectangle(cornerRadius: Corners.small).strokeBorder(Color.white, lineWidth: 4) }
             }
     }
 

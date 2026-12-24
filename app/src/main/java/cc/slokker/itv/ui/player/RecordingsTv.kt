@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -223,7 +222,7 @@ private fun CapsuleCard(header: @Composable () -> Unit, text: String, ok: String
         modifier
             .padding(horizontal = 48.dp, vertical = 27.dp)
             .widthIn(max = 440.dp)
-            .glass(RoundedCornerShape(23.dp))
+            .glass(ItvShapes.Panel)
             .padding(start = 7.dp, end = 18.dp, top = 7.dp, bottom = 16.dp),
     ) {
         header()

@@ -39,7 +39,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
 import androidx.compose.ui.text.font.FontWeight
 import cc.slokker.itv.data.ChannelMatch
@@ -1005,8 +1004,8 @@ private fun SideButton(action: String, label: String, enabled: Boolean, onClick:
                         val p = measurable.measure(Constraints())
                         layout(0, 0) { p.place(52.dp.roundToPx(), -p.height / 2) }
                     }
-                    .background(Color(0xF20D0F13), RoundedCornerShape(12.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
+                    .background(Color(0xF20D0F13), ItvShapes.Card)
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), ItvShapes.Card)
                     .padding(horizontal = 14.dp, vertical = 8.dp),
             )
         }
@@ -1044,7 +1043,7 @@ private fun LiveDot() {
             .padding(start = 8.dp)
             .width(8.dp)
             .height(8.dp)
-            .glass(RoundedCornerShape(50), tint = GoatPalette.Live, fallbackTint = GoatPalette.Live),
+            .glass(ItvShapes.Capsule, tint = GoatPalette.Live, fallbackTint = GoatPalette.Live),
     )
 }
 
@@ -1121,7 +1120,7 @@ private fun QualityBadge(quality: Int) {
         color = color.copy(alpha = 0.8f),
         modifier = Modifier
             .padding(start = 8.dp)
-            .border(1.dp, color.copy(alpha = 0.4f), RoundedCornerShape(5.dp))
+            .border(1.dp, color.copy(alpha = 0.4f), ItvShapes.Small)
             .padding(horizontal = 5.dp, vertical = 2.dp),
     )
 }

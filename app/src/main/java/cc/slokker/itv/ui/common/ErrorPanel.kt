@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -53,7 +52,7 @@ data class ErrorInfo(
 
 private val ErrorRed = Color(0xFFF2777E)
 private val StepBlue = Color(0xFF9FB4FF)
-private val CardShape = RoundedCornerShape(18.dp)
+private val CardShape = ItvShapes.Panel
 
 /**
  * Cartão de erro do arranque ("Compact card", como o do player): o símbolo, o que foi e porquê, os passos numerados e,

@@ -42,7 +42,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -688,7 +687,7 @@ fun GlassIconButton(icon: ImageVector, contentDescription: String, onClick: () -
  * Barra de botões: um fundo claro translúcido, sem contorno, com os [GlassChipButton] lá dentro. Com os cantos dos
  * painéis (em cápsula era mais redonda do que tudo o resto à volta).
  */
-fun Modifier.capsuleBar(): Modifier = background(Color.White.copy(alpha = 0.14f), ItvShapes.Panel).padding(5.dp)
+fun Modifier.capsuleBar(): Modifier = background(Color.White.copy(alpha = 0.14f), ItvShapes.Bar).padding(5.dp)
 
 /**
  * Botão em cápsula com ícone e texto, para uma [capsuleBar] (ex.: o HUD do player).

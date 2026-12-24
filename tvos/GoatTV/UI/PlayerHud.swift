@@ -298,7 +298,7 @@ private struct HudBar: View {
             }
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.14)))
+        .background(RoundedRectangle(cornerRadius: Corners.bar, style: .continuous).fill(Color.white.opacity(0.14)))
         .focusSection()
         .onMoveCommand { if $0 == .down { onDown() } }
     }

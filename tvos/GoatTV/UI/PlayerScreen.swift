@@ -167,10 +167,10 @@ struct PlayerScreen: View {
     private func videoView(_ view: UIView, box: VideoBox, name: String?, audible: Bool, status: String? = nil, inStage: Bool = false) -> some View {
         let small = box.size != nil
         // Mais arredondado no dividido (canais maiores), como no Android.
-        let corner: CGFloat = split ? 30 : 18
+        let corner = split ? Corners.split : Corners.pip
         return VideoSurface(view: view)
             .frame(width: box.size?.width, height: box.size?.height)
-            .clipShape(RoundedRectangle(cornerRadius: small ? corner : (inStage ? StageLayout.corner / StageLayout.scale : 0), style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: small ? corner : (inStage ? Corners.pip / StageLayout.scale : 0), style: .continuous))
             .overlay {
                 if small, !tvGuide {
                     RoundedRectangle(cornerRadius: corner, style: .continuous)
@@ -1675,8 +1675,8 @@ struct PlayerScreen: View {
                                 .fixedSize()
                                 .padding(.horizontal, 20)
                                 .padding(.vertical, 10)
-                                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(red: 0.05, green: 0.06, blue: 0.08).opacity(0.96)))
-                                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+                                .background(RoundedRectangle(cornerRadius: Corners.card, style: .continuous).fill(Color(red: 0.05, green: 0.06, blue: 0.08).opacity(0.96)))
+                                .overlay(RoundedRectangle(cornerRadius: Corners.card, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
                                 .offset(x: 104)
                                 .allowsHitTesting(false)
                         }
@@ -1865,7 +1865,7 @@ struct PlayerScreen: View {
         .padding(10)
         .frame(width: 520)
         // O vidro do tema escolhido, como os outros painéis (antes era uma caixa escura fixa).
-        .glass(radius: 24, notice: true)
+        .glass(radius: Corners.card, notice: true)
         .focusSection()
     }
 
@@ -1925,7 +1925,7 @@ struct PlayerScreen: View {
                     .disabled(playlistMenu)
                     .id(group.id)
                 }
-                .slidingHighlight(plate: true, radius: 16)
+                .slidingHighlight(plate: true)
                 .padding(.vertical, 8)
                 .padding(.horizontal, 6)
                 // Com o menu das listas aberto por cima, os grupos escondem-se.
@@ -2168,7 +2168,7 @@ struct ChipButtonStyle: ButtonStyle {
                 .padding(.horizontal, 26)
                 .padding(.vertical, 14)
                 // Cantos como os dos painéis (em cápsula eram mais redondos do que o resto, como no Android).
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(focused ? Color.white : Color.white.opacity(0.1)))
+                .background(RoundedRectangle(cornerRadius: Corners.control, style: .continuous).fill(focused ? Color.white : Color.white.opacity(0.1)))
                 .scaleEffect(focused ? 1.05 : 1)
                 .animation(.easeOut(duration: 0.12), value: focused)
         }
@@ -2202,7 +2202,7 @@ struct HudChipStyle: ButtonStyle {
                 .padding(.leading, leading)
                 .padding(.trailing, trailing)
                 .padding(.vertical, 16)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .background(RoundedRectangle(cornerRadius: Corners.control, style: .continuous)
                     .fill(lit ? Color.white : (configuration.isPressed ? Color.white.opacity(0.8) : .clear)))
                 .scaleEffect(lit ? 1.05 : 1)
                 .animation(.easeOut(duration: 0.12), value: lit)

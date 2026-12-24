@@ -1,5 +1,7 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.theme.radius
+import cc.slokker.itv.ui.theme.ItvShapes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -36,7 +38,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -299,7 +300,7 @@ private const val EDGE_FADE = 0.3f
 
 @Composable
 private fun ChainNode(label: String, state: NodeState, modifier: Modifier) {
-    val shape = RoundedCornerShape(13.dp)
+    val shape = ItvShapes.Card
     val trying = state == NodeState.Trying
     val spec = tween<Float>(420)
     val fade by animateFloatAsState(
@@ -335,7 +336,7 @@ private fun ChainNode(label: String, state: NodeState, modifier: Modifier) {
                 compositingStrategy = CompositingStrategy.ModulateAlpha
                 alpha = fade
             }
-            .drawBehind { if (glowIn > 0f) glow(this, 13.dp.toPx(), glowIn * breath) }
+            .drawBehind { if (glowIn > 0f) glow(this, shape.radius(size, this), glowIn * breath) }
             .background(NodeFill, shape)
             .border(1.5.dp, border, shape)
             .padding(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
