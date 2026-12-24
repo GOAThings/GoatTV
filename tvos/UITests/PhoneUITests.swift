@@ -83,13 +83,19 @@ class TouchTests: XCTestCase {
     }
 
     func tap(_ text: String, wait: TimeInterval = 1.5, file: StaticString = #filePath, line: UInt = #line) {
-        guard let element = find(text) else { return XCTFail("\"\(text)\" is not on screen", file: file, line: line) }
+        guard let element = find(text) else {
+            // (Para se ver o que lá estava.)
+            shot("failed-\(text.filter(\.isLetter))")
+            return XCTFail("\"\(text)\" is not on screen", file: file, line: line)
+        }
         element.tap()
         pause(wait)
     }
 
     func sees(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
-        if find(text) == nil { XCTFail("\"\(text)\" is not on screen", file: file, line: line) }
+        guard find(text) == nil else { return }
+        shot("failed-\(text.filter(\.isLetter))")
+        XCTFail("\"\(text)\" is not on screen", file: file, line: line)
     }
 
     func gone(_ text: String, file: StaticString = #filePath, line: UInt = #line) {

@@ -398,6 +398,7 @@ struct GroupPicker: View {
     var body: some View {
         let text = query.trimmingCharacters(in: .whitespaces), groups = self.groups ?? model.groups
         let shown = text.isEmpty ? groups : groups.filter { $0.name.localizedCaseInsensitiveContains(text) }
+        let whole = CGFloat(groups.count) * (Desktop.touch(37) + 1) + 2 * corners.menuInset + (groups.count > 12 ? 43 : 0)
         VStack(spacing: 0) {
             if groups.count > 12 {
                 HStack(spacing: 9) {
@@ -411,10 +412,11 @@ struct GroupPicker: View {
                 ScrollView {
                     LazyVStack(spacing: 1) { ForEach(shown, id: \.id) { row($0) } }.padding(corners.menuInset)
                 }
-                .onAppear { proxy.scrollTo(selected, anchor: .center) }
+                // (Só quando não cabem todos: no iPad, a lista a abrir-se ficava rolada, e os primeiros não se viam.)
+                .onAppear { if whole > tallest { proxy.scrollTo(selected, anchor: .center) } }
             }
         }
-        .frame(width: 270, height: min(tallest, CGFloat(groups.count) * (Desktop.touch(37) + 1) + 2 * corners.menuInset + (groups.count > 12 ? 43 : 0)))
+        .frame(width: 270, height: min(tallest, whole))
     }
 
     private func row(_ g: ChannelGroup) -> some View {
