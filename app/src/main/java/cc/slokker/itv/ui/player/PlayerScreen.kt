@@ -2,6 +2,7 @@
 
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.lists.ListSwitches
 import cc.slokker.itv.BuildConfig
 import cc.slokker.itv.ui.lists.BesideFace
 import cc.slokker.itv.ui.lists.NewList
@@ -303,7 +304,7 @@ fun PlayerScreen(vm: AppViewModel) {
     val classicList = listStyle == Prefs.ListStyles.CLASSIC
     val listFace = remember(listStyle) { listFace(listStyle) }
     // Só nas versões de teste: o guião que mede as listas na TV só carrega nas teclas com a lista aberta (senão mudava de canal).
-    if (BuildConfig.LIST_PARTS) LaunchedEffect(panel, listStyle) { Log.i("GoatList", "$panel $listStyle") }
+    if (BuildConfig.LIST_PARTS) LaunchedEffect(panel, listStyle) { ListSwitches.note { "$panel $listStyle" } }
 
     /** As teclas do cartão da ilha. */
     val islandKeys = remember(island) { IslandKeys(island) }
@@ -399,8 +400,11 @@ fun PlayerScreen(vm: AppViewModel) {
         seek.step(ring, forward)
     }
 
+    /** O grupo em que a lista de canais abre: o que está em uso, ou "Todos" se ele voltou a pedir o PIN ("Bloquear outra vez", ou bloqueado agora nas Definições). */
+    fun openGroup(): String = if (vm.isGroupLocked(selectedGroup)) SpecialCategory.ALL else selectedGroup
+
     fun openChannels() {
-        panelGroup = selectedGroup
+        panelGroup = openGroup()
         panel = Panel.Channels
     }
 
@@ -1823,7 +1827,7 @@ fun PlayerScreen(vm: AppViewModel) {
                         onCloseEpg = lists.closeGuide,
                     )
                 }
-                listFace?.let { NewList(it, panel, panelGroup, selectedGroup, current, { playback.ready }, vm, island, playlistMenu, epgPanelChannel, lists) }
+                listFace?.let { NewList(it, panel, panelGroup, openGroup(), current, { playback.ready }, vm, island, playlistMenu, epgPanelChannel, lists) }
             }
 
             // As Definições abrem à esquerda, como as listas, em todos os temas; no Sombra por cima da mesma sombra.

@@ -120,9 +120,7 @@ struct GuidePage: View {
 
     /// O grupo aberto: o escolhido, ou o do canal a dar (que pode não estar à vista).
     static func shown(_ model: AppModel, _ group: String?) -> String {
-        let groups = model.groups, wanted = group ?? model.groupId
-        if groups.contains(where: { $0.id == wanted }) { return wanted }
-        return groups.first { $0.id == model.current?.categoryId }?.id ?? groups.first { !model.isGroupLocked($0.id) }?.id ?? wanted
+        model.shownGroup(group)
     }
 
     var body: some View {

@@ -106,11 +106,11 @@ internal fun favoriteItem(vm: AppViewModel, channel: Channel): MorphItem {
 
 /** A estrela de um canal: sem listas de favoritos muda-se já; com elas, saem dela. [button]: como ela é aqui; [face]: o que se vê dela na forma. */
 @Composable
-internal fun StarMenu(vm: AppViewModel, channel: Channel, face: @Composable () -> Unit, button: @Composable (Modifier, onClick: () -> Unit) -> Unit) {
+internal fun StarMenu(vm: AppViewModel, channel: Channel, sizes: GrowSizes = GrowSizes(), face: @Composable () -> Unit, button: @Composable (Modifier, onClick: () -> Unit) -> Unit) {
     if (!vm.prefs.collectAsStateWithLifecycle().value.favoriteListsOn) return button(Modifier) { vm.toggleFavorite(channel) }
     val morph = LocalMorph.current
     val anchor = remember { MorphAnchor() }
-    val menu = rememberGrowMenu(anchor, kind = GrowKind.ICON, face = face) { favoritePage(vm, channel) }
+    val menu = rememberGrowMenu(anchor, sizes, GrowKind.ICON, face) { favoritePage(vm, channel) }
     button(Modifier.onPlaced { anchor.at = it }.focusRequester(anchor.focus)) { morph?.open(menu) }
 }
 

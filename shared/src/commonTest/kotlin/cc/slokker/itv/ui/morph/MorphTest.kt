@@ -125,6 +125,44 @@ class MorphTest {
     }
 
     @Test
+    fun `paginas dentro de paginas - so a de fora tem o nome do botao no pe`() {
+        val m = grown()
+        m.turn(rows = 5, row = 0, into = true, now = 12.0)
+        assertTrue(m.wordSeen(12.05) > 0f)
+        // Outra por dentro: o título da de antes sai do pé, e o nome do botão não volta.
+        m.turn(rows = 3, row = 0, into = true, now = 14.0, depth = 2)
+        assertEquals(1f, m.footSeen(14.0))
+        assertEquals(0f, m.footSeen(14.2))
+        assertEquals(1f, m.titleSeen(14.2))
+        assertEquals(0f, m.wordSeen(14.05))
+        // De volta à do meio: o título dela fica no pé.
+        m.turn(rows = 5, row = 2, into = false, now = 16.0, depth = 1)
+        assertEquals(0f, m.wordSeen(17.0))
+        assertEquals(1f, m.footSeen(17.0))
+        assertEquals(0f, m.titleSeen(17.0))
+        // Ao recolher-se daí, volta a ler-se o do botão.
+        m.close(18.0)
+        assertEquals(1f, m.wordSeen(18.2))
+        assertEquals(0f, m.footSeen(18.2))
+    }
+
+    @Test
+    fun `sem nada para escolher nao ha pilula, e as linhas que chegam depois nascem na mesma`() {
+        val m = GrowShape(film).apply { open(button, 23f, 916f, 300f, up = true, room = 640f, rows = 1, chosen = 0, now = 10.0, bare = true) }
+        assertEquals(0f, m.pillSeen(11.0))
+        m.fit(916f, 300f, rows = 200, now = 12.0, bare = false)
+        assertEquals(0f, m.rowSeen(0, 12.0))
+        assertEquals(1f, m.rowSeen(0, 12.5))
+        assertEquals(1f, m.pillSeen(12.5))
+        // (E com centenas de linhas não fica a mexer-se à espera das que não se veem.)
+        assertTrue(m.rests(14.0))
+        for (row in listOf(0, 3, 7)) assertEquals(row, m.rowAt(m.rowTop(row, 14.0) + 5, 14.0))
+        // O teclado do ecrã tapa um bocado: fica mais baixa.
+        m.fit(916f, 300f, rows = 200, now = 14.0, room = 300f)
+        assertTrue(m.height(16.0) <= 300f)
+    }
+
+    @Test
     fun `com as animacoes desligadas so aparece e desaparece`() {
         val m = GrowShape(film).apply { still = true; open(button, 23f, 916f, 300f, true, 640f, 8, 2, now = 1.0) }
         near(300f, m.width(1.0))

@@ -1,9 +1,5 @@
 package cc.slokker.itv.ui.lists
 
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.unit.LayoutDirection
-import kotlin.math.round
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -23,6 +19,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
@@ -31,12 +29,14 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import cc.slokker.itv.ui.lists.ListState.Companion.NO_FOOT
 import cc.slokker.itv.ui.theme.Accent
 import cc.slokker.itv.ui.theme.tabular
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
+import kotlin.math.round
 
 /**
  * A imagem dá lugar: o canal encolhe para o lado ([picture], no vídeo) e a lista fica em preto ao pé dele, com os logótipos e os nomes. Tudo o que se
@@ -120,6 +120,8 @@ internal class BesideFace : ListFace() {
         )
     }
 
+    override fun guideAlpha(now: Double): Float = motion.guideAlpha(now) * motion.alpha(now)
+
     /** No lugar da lista, que saiu para o lado. */
     override fun BoxScope.guidePlace(width: Dp, unit: Float, rtl: Boolean): Modifier = Modifier
         .align(Alignment.CenterStart)
@@ -128,7 +130,7 @@ internal class BesideFace : ListFace() {
         .height(DESIGN * (motion.screen - 2 * GUIDE_EDGE))
         .graphicsLayer {
             val now = clock.now
-            alpha = motion.guideAlpha(now) * motion.alpha(now)
+            alpha = guideAlpha(now)
             compositingStrategy = CompositingStrategy.ModulateAlpha
             translationX = (motion.guideX(now) - Beside.GUIDE_LEFT) * unit * (if (rtl) -1 else 1)
         }

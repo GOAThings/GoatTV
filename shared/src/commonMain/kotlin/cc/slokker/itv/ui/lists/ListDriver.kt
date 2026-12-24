@@ -307,6 +307,7 @@ class ListDriver(val style: String) {
             // (Quando mal começou a sair ainda é mais estreita do que alta.)
             s.forms += SceneBox(from, middle - dropHalf, to - from, 2 * dropHalf, min(dropRound, (to - from) / 2))
             s.joinedAt = end
+            s.folded = joined && m.folded(now)
         }
         if (joined && join.sweep < -1) s.corner = listOf(join.x, middle + join.y, join.r, join.from, join.sweep, middle)
         if (aside) {

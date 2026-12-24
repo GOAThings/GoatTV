@@ -88,7 +88,6 @@ ui/mobile/MobileApp.kt
 ui/mobile/MobileChannels.kt
 ui/mobile/MobileComponents.kt
 ui/mobile/MobileEpgPicker.kt
-ui/mobile/MobileFavoritePicker.kt
 ui/mobile/MobileGuide.kt
 ui/mobile/MobileHome.kt
 ui/mobile/MobileLists.kt
@@ -99,7 +98,6 @@ ui/mobile/MobilePlayerControls.kt
 ui/mobile/MobilePlaylists.kt
 ui/mobile/MobileProbe.kt
 ui/mobile/MobileRecordings.kt
-ui/mobile/MobileSecondPicker.kt
 ui/mobile/MobileSettings.kt
 ui/mobile/MobileSports.kt
 ui/mobile/PhoneColors.kt
@@ -114,6 +112,7 @@ ui/lists/MotionTime.kt
 ui/morph/BarMenu.kt
 ui/morph/ChannelGrow.kt
 ui/morph/ChannelNumbers.kt
+ui/morph/ChannelPages.kt
 ui/morph/FailedPanel.kt
 ui/morph/Floats.kt
 ui/morph/FrameClock.kt

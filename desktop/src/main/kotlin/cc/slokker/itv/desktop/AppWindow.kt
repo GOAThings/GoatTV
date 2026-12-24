@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.round
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
@@ -198,7 +197,7 @@ fun AppWindow(app: ItvApp, options: TestOptions, minimized: Boolean, onExit: () 
         // Com alguma coisa por cima de tudo, a faixa de cima é dela: carregar lá fecha-a, em vez de arrastar a janela.
         chrome.caption = if (desktop.covers > 0) 0 else with(density) { CAPTION_HEIGHT.roundToPx() }
         CompositionLocalProvider(LocalDensity provides density) {
-        BoxWithConstraints(Modifier.fillMaxSize().noteTouches(desktop) { vm?.noteInput() == true }) {
+        BoxWithConstraints(Modifier.fillMaxSize().noteTouches { vm?.noteInput() == true }) {
             val configuration = remember(maxWidth, maxHeight) {
                 Configuration(app.resources.configuration).apply {
                     screenWidthDp = maxWidth.value.toInt()
@@ -331,13 +330,12 @@ private val LEAVE_SMALL = setOf(Keys.VK_ESCAPE, Keys.VK_F, Keys.VK_F11, Keys.VK_
 private var lastKey = 0
 
 /** Os cliques também contam ([seen] diz se o clique foi só para fechar o aviso), e o botão de trás do rato volta um passo. */
-private fun Modifier.noteTouches(parts: DesktopParts, seen: () -> Boolean): Modifier = pointerInput(Unit) {
+private fun Modifier.noteTouches(seen: () -> Boolean): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             if (event.type != PointerEventType.Press) continue
             KeyboardUse.on = false
-            parts.clickedAt = event.changes.first().position.round()
             if (seen()) event.changes.forEach { it.consume() }
             if (event.buttons.isBackPressed) BackHandlers.back()
         }

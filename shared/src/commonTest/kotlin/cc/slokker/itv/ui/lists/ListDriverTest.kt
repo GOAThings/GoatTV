@@ -195,6 +195,20 @@ class ListDriverTest {
         assertEquals(1f, d.scene(10.0).alpha, 0.01f, style)
     }
 
+    /** Só dobrada (a abrir, e no OK antes de voar) é que a cápsula faz uma sombra só com a gota. */
+    @Test
+    fun theFoldedCapsuleAndTheDropAreOneShape() {
+        val d = driver(ListDriver.SIDE)
+        assertFalse(d.scene(4.0).folded)
+        d.choose(4.0)
+        val folded = d.scene(4.0 + SideIsland.FOLD - 0.02)
+        assertTrue(folded.folded, "${folded.boxes.map { it.h }}")
+        assertEquals(2, folded.boxes.size)
+        val groups = driver(ListDriver.SIDE)
+        groups.turn(ListLevel.GROUPS, 280f, 4.0)
+        assertFalse(groups.scene(6.0).folded)
+    }
+
     /** O guia aberto fica onde se disse que ia ficar. */
     @Test
     fun theGuideOpensAtItsPlace() = styles.forEach { style ->

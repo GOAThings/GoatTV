@@ -264,6 +264,9 @@ class SideIsland : ListMotion {
             else -> min(tall, 2 * (tileY((count - 1).toFloat()) + TILE_HEIGHT / 2 + TILE_ROOM))
         }
 
+    /** A cápsula está dobrada até à altura da gota (a abrir, e no OK): as duas são uma forma só, com uma sombra só. */
+    fun folded(now: Double): Boolean = !words(now) && !guideSeen(now) && height(now) - dropHeight < FOLDED
+
     /** A cápsula: já se vê alguma coisa dela. */
     fun seen(now: Double): Boolean = open.value(now) > 0.01f
 
@@ -450,6 +453,9 @@ class SideIsland : ListMotion {
 
         private const val FAR = -1e6
         private const val STILL = 0.15f
+
+        /** Quanto a cápsula ainda pode ser mais alta do que a gota para já contar como dobrada. */
+        private const val FOLDED = 8f
 
 
         /** Um toque: afunda e volta. */

@@ -1,21 +1,16 @@
 package cc.slokker.itv.ui.lists
 
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.Fill
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import kotlin.math.round
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -27,6 +22,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -34,6 +31,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.island.IslandHost
@@ -42,6 +41,7 @@ import cc.slokker.itv.ui.lists.ListState.Companion.NO_FOOT
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.round
 import kotlin.math.roundToInt
 
 /** A ilha ao lado: uma cápsula com os logótipos e uma gota com o que o escolhido é. Tudo o que se mexe está no [SideIsland]; aqui desenha-se. */
@@ -117,6 +117,8 @@ internal class SideFace : ListFace() {
         )
     }
 
+    override fun guideAlpha(now: Double): Float = motion.guideWords(now) * motion.alpha(now)
+
     /** Só se vê do guia o que a forma já abriu. */
     override fun BoxScope.guidePlace(width: Dp, unit: Float, rtl: Boolean): Modifier {
         val from = SideIsland.LEFT + SideIsland.WIDTH + SideIsland.GUIDE_GAP
@@ -128,7 +130,7 @@ internal class SideFace : ListFace() {
 
             .graphicsLayer {
                 val now = clock.now
-                alpha = motion.guideWords(now) * motion.alpha(now)
+                alpha = guideAlpha(now)
                 compositingStrategy = CompositingStrategy.ModulateAlpha
                 clip = true
                 val left = (motion.guideLeft(now) - from) * unit
@@ -183,7 +185,9 @@ internal class SideFace : ListFace() {
         val joined = end - side > 1 && soft > 0.5f && join.fit(side, half, round, end, dropHalf, dropRound, soft)
         val from = if (joined) (side - 2 * dropRound).coerceAtLeast(left) else motion.guideLeft(t)
         val drop = joined || aside
-        if (ListSwitches.shadow) {
+        if (ListSwitches.shadow) if (joined && motion.folded(t)) {
+            look.pieces.shadow(dropRound * u)?.run { paint(left * u, middle - dropHalf * u, (end - left) * u, 2 * dropHalf * u) }
+        } else {
             look.pieces.shadow(round * u)?.run { paint(left * u, middle - half * u, (side - left) * u, 2 * half * u) }
             // (A dela só para lá da cápsula: por baixo da outra ficava duas vezes mais escuro.)
             if (drop) clipRect(left = side * u) {

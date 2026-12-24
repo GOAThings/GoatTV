@@ -53,6 +53,8 @@ public struct ListScene {
     public var boxes: [SceneBox] = []
     /// A sombra da segunda forma só se vê daqui para o lado dela.
     public var joinedAt = 0.0
+    /// As duas têm a mesma altura e fazem uma sombra só.
+    public var folded = false
     /// Os cantos macios entre as duas: o meio do círculo de cima, o raio, o arco (graus) e o meio das formas.
     public var corner: [Double] = []
     public var plate: SceneBox?
@@ -70,6 +72,7 @@ public struct ListScene {
         shade = Double(s.shade)
         boxes = s.boxes.map(SceneBox.init)
         joinedAt = Double(s.joinedAt)
+        folded = s.folded
         corner = s.corner.map(\.doubleValue)
         plate = s.plate.map(SceneBox.init)
         plateAlpha = Double(s.plateAlpha)

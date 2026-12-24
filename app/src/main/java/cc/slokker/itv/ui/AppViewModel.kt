@@ -126,6 +126,7 @@ import cc.slokker.itv.data.at
 import cc.slokker.itv.data.after
 import cc.slokker.itv.data.isOn
 import cc.slokker.itv.data.recording.RecordingInfo
+import cc.slokker.itv.data.recording.RecordingLock
 import cc.slokker.itv.data.recording.RecordingPlan
 import cc.slokker.itv.data.recording.RecordingReason
 import cc.slokker.itv.data.recording.RecordingState
@@ -2536,6 +2537,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** O player diz onde vai numa gravação: guarda-se para continuar daí (ver playRecording). */
     fun rememberRecordingPosition(recording: String, positionMs: Long) = c.recordingResume.set(recording, positionMs)
 
+    /** O canal da gravação [info] tem PIN (ele, ou o grupo dele): vê-la pede-o, menos com o que já se deu nesta sessão ([unlocked]). */
+    fun recordingLocked(info: RecordingInfo, unlocked: Set<String> = emptySet()): Boolean {
+        val prefs = prefs.value
+        val group = content.value?.takeIf { it.playlist.id == info.playlistId }?.byKey?.get(info.channelKey)?.categoryId
+        return RecordingLock.asksPin(prefs.pinHash != null, prefs.lockedChannels, prefs.lockedGroups, unlocked, info.playlistId, info.channelKey, group)
+    }
+
     /** Vê uma gravação do disco no player (com a barra e os saltos do catch-up; sem ligação ao fornecedor). */
     fun playRecording(info: RecordingInfo) {
         val content = content.value
@@ -2543,6 +2551,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!file.exists()) return
         val channel = content?.takeIf { it.playlist.id == info.playlistId }?.byKey?.get(info.channelKey)
             ?: Channel(uid = -1, key = "rec:${info.id}", num = 0, name = info.channelName, logo = info.logo, categoryId = "")
+        // De um canal com PIN: primeiro o PIN, como para o abrir.
+        if (recordingLocked(info, unlocked.value)) {
+            _channelPin.value = ChannelPin(channel.copy(key = info.channelKey.orEmpty()), channel.categoryId, playlistId = info.playlistId) { playRecording(info) }
+            return
+        }
         // Sem canal a dar não há player: abre-se o canal da gravação (ou o primeiro) por baixo dela.
         if (playback.playing.value == null) {
             // Um canal com PIN não fica por baixo: ao sair da gravação, dava sem o pedir.

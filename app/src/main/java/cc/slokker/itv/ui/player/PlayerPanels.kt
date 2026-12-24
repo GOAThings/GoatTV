@@ -1,5 +1,8 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.BuildConfig
+import androidx.compose.animation.EnterExitState
+import cc.slokker.itv.ui.lists.ListSwitches
 import cc.slokker.itv.ui.theme.LocalPanelStyle
 import cc.slokker.itv.ui.theme.ItvShapes
 import androidx.compose.animation.AnimatedVisibility
@@ -219,6 +222,7 @@ internal fun SidePanel(
         var shown by remember { mutableStateOf(epgChannel) }
         if (epgChannel != null) shown = epgChannel
         shown?.let { ch -> ChannelEpgPanel(ch, vm, onEpgPlay, onEpgCatchup, onCloseEpg) }
+        if (BuildConfig.LIST_PARTS && transition.currentState == EnterExitState.Visible) LaunchedEffect(Unit) { ListSwitches.note { "guide stands" } }
     }
     }
     }

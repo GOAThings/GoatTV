@@ -61,6 +61,10 @@ class ListScene {
     var joinedAt = 0f
         internal set
 
+    /** As duas têm a mesma altura e fazem uma sombra só, a das duas juntas. */
+    var folded = false
+        internal set
+
     /**
      * Os cantos macios entre as duas: o meio do círculo de cima (o de baixo é ele virado ao contrário), o raio, o arco em graus (onde começa e quanto anda) e a
      * altura do meio das formas. Vazio: não se tocam.
