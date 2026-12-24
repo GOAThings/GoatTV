@@ -18,6 +18,11 @@ on:
         type: choice
         options: [both, tvos, ios]
         default: both
+      runner:
+        description: "Mac (Intel: when no other is free)"
+        type: choice
+        options: [macos-26, macos-26-intel]
+        default: macos-26
       build_number:
         description: "Build number (empty = the one in project.yml)"
         type: string
@@ -33,7 +38,9 @@ jobs:
       fail-fast: false
       matrix:
         platform: [tvos, ios]
-    runs-on: macos-26
+    # GitHub's arm64 Macs are sometimes all taken for hours (a job gives up after 15 minutes); the Intel ones have the same
+    # Xcode. By hand: the runner choice; on a branch push: "[intel]" in the commit message.
+    runs-on: ${{ inputs.runner || (contains(github.event.head_commit.message, '[intel]') && 'macos-26-intel') || 'macos-26' }}
     timeout-minutes: 150
     defaults:
       run:
