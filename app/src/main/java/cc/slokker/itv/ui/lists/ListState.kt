@@ -1,5 +1,7 @@
 package cc.slokker.itv.ui.lists
 
+import android.util.Log
+import cc.slokker.itv.BuildConfig
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import android.view.KeyEvent
 import androidx.compose.foundation.layout.BoxScope
@@ -370,6 +372,7 @@ internal class ListState(private val face: ListFace) {
             clock.startAfter(2) { now ->
                 choosing = false
                 motion.choose(now - 2.0 / 60)
+                if (BuildConfig.LIST_PARTS) Log.i("GoatList", "leaves ${System.nanoTime()}")
             }
         }
         // (A ilha volta a ser dos avisos: o que ela vai dizer é este canal.)

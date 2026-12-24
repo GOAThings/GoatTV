@@ -13,7 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.drawOutline
 import cc.slokker.itv.ui.theme.GoatPalette
-import cc.slokker.itv.ui.glass.panelListState
+import cc.slokker.itv.ui.glass.rememberPanelListState
 import cc.slokker.itv.ui.glass.slidingFocus
 import cc.slokker.itv.ui.glass.RowMark
 import androidx.compose.ui.draw.drawBehind
@@ -307,7 +307,7 @@ private fun ChannelList(
     // O Sombra com seletor branco e o Modo TV Pro: a linha com foco é uma placa branca.
     val white = LocalPanelStyle.current.let { it == Prefs.PanelStyles.SHADOW_WHITE || it == Prefs.PanelStyles.SOLID }
     val startIndex = remember(channels) { channels.indexOfFirst { it.uid == playing.uid }.coerceAtLeast(0) }
-    val state = remember(channels) { panelListState((startIndex - 3).coerceAtLeast(0)) }
+    val state = rememberPanelListState(channels) { (startIndex - 3).coerceAtLeast(0) }
     val initialFocus = remember { FocusRequester() }
     // O canal com foco é um estado lido só dentro das linhas: mudar o foco recompõe as duas linhas
     // envolvidas, não a lista toda (o scroll fica fluido).
@@ -556,7 +556,7 @@ private fun GroupList(
     // No estilo Sombra as listas abrem no lugar dos grupos, na mesma coluna (sem caixa por cima).
     val inline = Prefs.PanelStyles.isShadow(LocalPanelStyle.current)
     val selectedIndex = groups.indexOfFirst { it.id == selected }.coerceAtLeast(0)
-    val state = remember { panelListState((selectedIndex - 3).coerceAtLeast(0)) }
+    val state = rememberPanelListState { (selectedIndex - 3).coerceAtLeast(0) }
     val pillFocus = remember { FocusRequester() }
     // ↑ ↓ andam de grupo em grupo por aqui (como na lista de canais), não pela procura de foco do Compose, que
     // à volta dos botões do cabeçalho às vezes deixava o foco perdido fora da lista.
