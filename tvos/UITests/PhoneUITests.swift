@@ -112,12 +112,16 @@ class TouchTests: XCTestCase {
         pause(1.5)
     }
 
-    /// Com um canal a dar, uma imagem de cada coisa que a ilha diz, a partir dos 12 segundos. (Cada imagem demora: no iPad mudam mais devagar.)
-    func island(_ name: String, _ arguments: [String], every: Int = 6, shots: Int = 16) {
+    /// Com um canal a dar, uma imagem de cada coisa que a ilha diz ([every]: quantos segundos fica cada uma, que as imagens daqui demoram).
+    func island(_ name: String, _ arguments: [String], every: Int = 10) {
         open(["-UITestIsland", "1", "-UITestIslandEvery", "\(every)"] + arguments, until: nil)
         touch(0.45, 0.28, wait: 1)
-        for i in 1...shots {
-            pause(every > 6 ? 1 : 4.6)
+        for i in 0..<13 {
+            guard app.descendants(matching: .any)["island:d\(i)"].firstMatch.waitForExistence(timeout: i == 0 ? 30 : Double(every) + 8) else {
+                XCTFail("the island does not show d\(i) in \(name)")
+                break
+            }
+            pause(0.8)
             shot("\(name)-\(i < 10 ? "0" : "")\(i)")
         }
     }
@@ -399,7 +403,7 @@ final class PadTests: TouchTests {
         tap("Favourite", wait: 0.6); shot("i0-favourite")
         island("i1", ["-AppColors", "black"], every: 14)
         stand()
-        island("i2-arabic", ["-AppColors", "light", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"], every: 14, shots: 9)
+        island("i2-arabic", ["-AppColors", "light", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"], every: 14)
     }
 
     /// Ao lado de outra app (o desenho do iPhone), com as cores do iPad.
