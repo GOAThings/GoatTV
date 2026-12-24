@@ -1,8 +1,8 @@
 import GoatCore
 import SwiftUI
 
-private let cardFill = Color.white.opacity(0.06)
-private let pillFill = Color.white.opacity(0.08)
+private var cardFill: Color { Theme.ink.opacity(0.06) }
+private var pillFill: Color { Theme.ink.opacity(0.08) }
 
 private func nowMillis() -> Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
 
@@ -150,7 +150,7 @@ struct ProgressBarLine: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.1))
+                Capsule().fill(Theme.ink.opacity(0.1))
                 Capsule().fill(tint).frame(width: geo.size.width * min(max(value, 0), 1))
             }
         }
@@ -287,7 +287,7 @@ struct PhoneGuideList: View {
                 }
                 .onAppear { proxy.scrollTo("now", anchor: .center) }
             }
-            Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5)
+            Rectangle().fill(Theme.ink.opacity(0.08)).frame(height: 0.5)
             if channels.isEmpty {
                 Text(s.r("no_channels_in_group")).foregroundStyle(Theme.textFaint)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -306,9 +306,9 @@ struct PhoneGuideList: View {
 
     private func slotButton(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.subheadline.weight(on ? .bold : .regular)).foregroundStyle(on ? Color.black : Theme.textFaint)
+            Text(title).font(.subheadline.weight(on ? .bold : .regular)).foregroundStyle(on ? Theme.onSolid : Theme.textFaint)
                 .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(on ? Color.white : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(on ? Theme.solid : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -355,7 +355,7 @@ private struct PhoneGuideRow: View {
                 }
                 .font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
                 if live, let entry {
-                    ProgressBarLine(value: Double(entry.progress(now: now)), tint: playing ? AnyShapeStyle(Theme.accent(model.prefs.accent)) : AnyShapeStyle(Color.white.opacity(0.34)))
+                    ProgressBarLine(value: Double(entry.progress(now: now)), tint: playing ? AnyShapeStyle(Theme.accent(model.prefs.accent)) : AnyShapeStyle(Theme.ink.opacity(0.34)))
                         .padding(.top, 5)
                 }
                 if let next {
@@ -546,9 +546,9 @@ struct PhoneSearch: View {
 
     private func pill(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(on ? Color.black : Theme.text)
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(on ? Theme.onSolid : Theme.text)
                 .padding(.horizontal, 14).padding(.vertical, 7)
-                .background(on ? Color.white : pillFill, in: Capsule())
+                .background(on ? Theme.solid : pillFill, in: Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -562,7 +562,7 @@ struct PhoneSearch: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.body.weight(.semibold)).lineLimit(1)
                     Text(sub).font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
-                    if let progress { ProgressBarLine(value: progress, tint: AnyShapeStyle(Color.white.opacity(0.34))).padding(.top, 5) }
+                    if let progress { ProgressBarLine(value: progress, tint: AnyShapeStyle(Theme.ink.opacity(0.34))).padding(.top, 5) }
                 }
                 Spacer(minLength: 0)
                 if let action { Text(action).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.sky) }
@@ -684,7 +684,7 @@ struct PhoneFavorites: View {
                         Spacer(minLength: 0)
                     }
                     .padding(14)
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.ink.opacity(0.12)))
                     .padding(.horizontal, 18).padding(.top, 18)
                 }
             }

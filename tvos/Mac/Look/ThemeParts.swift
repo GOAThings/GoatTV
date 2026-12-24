@@ -1,0 +1,726 @@
+import GoatCore
+import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
+
+
+/// Painel de vidro (desfoca o vídeo por trás). A opacidade é a das definições (0 = só desfocado, 100 = escuro).
+/// No tema Sombra é um cartão escuro sólido com um contorno muito leve.
+struct Glass: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.panelLook) private var look
+    var radius: CGFloat = 28
+    /// Um aviso (erro, atualização, lembrete…): o vidro nunca fica abaixo de 75% de opacidade.
+    var notice = false
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        if look == Prefs.PanelLook.solid {
+            // Modo TV Pro: um preto translúcido sobre o vídeo, mais escuro em baixo (como no Android).
+            content
+                .background(LinearGradient(colors: [Theme.solidFrameTop, Theme.solidFrameBottom], startPoint: .top, endPoint: .bottom), in: shape)
+                .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+        } else if look != Prefs.PanelLook.glass {
+            content
+                .background(Theme.shadowCard, in: shape)
+                .overlay(shape.strokeBorder(Color.white.opacity(0.07), lineWidth: 1))
+        } else if #available(iOS 26, tvOS 26, macOS 26, *), model.prefs.glassBlur {
+            // O vidro a sério: o Liquid Glass normal da Apple, que desfoca um pouco e dobra a borda (o transparente parecia
+            // só o véu do vidro limpo). Já escurece sozinho, por isso o véu vai a metade: com ele todo, perdia o brilho.
+            content
+                .background(Theme.hex(0x0A0D16).opacity(opacity / 100 * 0.5), in: shape)
+                .background(SystemGlass(shape: shape))
+        } else {
+            // Vidro limpo: só o véu, na opacidade escolhida, sobre o vídeo nítido (como no Android).
+            content
+                .background(Theme.hex(0x0A0D16).opacity(opacity / 100), in: shape)
+                .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+        }
+    }
+
+    /// A opacidade em %: a das definições; os avisos nunca abaixo de [noticeMinOpacity] (lêem-se sobre qualquer vídeo).
+    private var opacity: Double {
+        let chosen = Double(model.prefs.glassOpacity)
+        return notice ? max(chosen, Glass.noticeMinOpacity) : chosen
+    }
+
+    static let noticeMinOpacity: Double = 75
+}
+
+/// O vidro a sério dos painéis só existe no iOS e tvOS 26; antes deles é sempre o limpo, e a escolha não aparece.
+enum RealGlass {
+    static var available: Bool {
+        if #available(iOS 26, tvOS 26, macOS 26, *) { return true }
+        return false
+    }
+}
+
+/// O vidro desfocado do sistema, só o fundo, para o texto solto por cima da app (os avisos do iPhone): o Liquid Glass
+/// no iOS e tvOS 26; antes dele, o material desfocado.
+struct SystemGlass<S: InsettableShape>: View {
+    let shape: S
+
+    var body: some View {
+        if #available(iOS 26, tvOS 26, macOS 26, *) {
+            Color.clear.glassEffect(.regular, in: shape)
+        } else {
+            shape.fill(.ultraThinMaterial)
+        }
+    }
+}
+
+/// O fundo dos painéis laterais (listas, Definições): vidro no tema Vidro; no Sombra nada (ficam por cima da sombra)
+/// e o texto ganha uma sombra leve para se ler sobre o vídeo.
+struct PanelBackground: ViewModifier {
+    @Environment(\.panelLook) private var look
+
+    func body(content: Content) -> some View {
+        if look == Prefs.PanelLook.glass || look == Prefs.PanelLook.solid {
+            content.glass()
+        } else {
+            content.shadow(color: .black.opacity(0.5), radius: 2, y: 1)
+        }
+    }
+}
+
+extension View {
+    func glass(radius: CGFloat = 28, notice: Bool = false) -> some View { modifier(Glass(radius: radius, notice: notice)) }
+    func panelBackground() -> some View { modifier(PanelBackground()) }
+}
+
+/// Linha de uma lista: sem fundo, com contorno quando tem foco (como no GoatTV Android).
+struct RowButtonStyle: ButtonStyle {
+    var outline: AnyShapeStyle = AnyShapeStyle(Color.white)
+    /// A lista desenha um só destaque que desliza entre as linhas ([slidingHighlight]): a linha não desenha o seu.
+    var sliding = false
+    /// A linha do canal a dar (ver [rowTick]).
+    var marked = false
+    /// A folga por cima e por baixo do conteúdo da linha.
+    static let edge: CGFloat = 10
+
+    func makeBody(configuration: Configuration) -> some View {
+        RowButton(configuration: configuration, outline: outline, sliding: sliding, marked: marked)
+    }
+
+    private struct RowButton: View {
+        let configuration: Configuration
+        let outline: AnyShapeStyle
+        let sliding: Bool
+        let marked: Bool
+        @Environment(\.isFocused) private var focused
+        @Environment(\.panelLook) private var look
+        @Environment(\.rail) private var rail
+
+        var body: some View {
+            if sliding {
+                configuration.label
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, RowButtonStyle.edge)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // Modo TV Pro: cada linha num cartão cinzento.
+                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(look == Prefs.PanelLook.solid ? Theme.solidRow : .clear))
+                    .rowTick(marked, focused: focused)
+                    .contentShape(Rectangle())
+                    .rowFocusAnchor(focused)
+            } else if let rail {
+                railRow(rail)
+            } else {
+                plain
+            }
+        }
+
+        /// Com a barra de luz: a barra por trás da linha com foco, sem contorno nem a linha crescer.
+        private func railRow(_ rail: Color) -> some View {
+            configuration.label
+                .padding(.horizontal, 18)
+                .padding(.vertical, RowButtonStyle.edge)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    if focused {
+                        RailHighlight(color: rail)
+                    } else {
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(configuration.isPressed ? Color.white.opacity(0.2) : (look == Prefs.PanelLook.solid ? Theme.solidRow : .clear))
+                    }
+                }
+                .animation(.easeOut(duration: 0.12), value: focused)
+        }
+
+        private var plain: some View {
+            let soft = look == Prefs.PanelLook.shadow
+            return configuration.label
+                .padding(.horizontal, 18)
+                .padding(.vertical, RowButtonStyle.edge)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(focused ? (soft ? Theme.shadowFocus : Color.white.opacity(0.12))
+                              : (configuration.isPressed ? Color.white.opacity(0.2) : (look == Prefs.PanelLook.solid ? Theme.solidRow : .clear)))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(outline, lineWidth: focused && !soft ? 3 : 0)
+                )
+                .scaleEffect(focused && look == Prefs.PanelLook.glass ? 1.02 : 1)
+                .animation(.easeOut(duration: 0.12), value: focused)
+        }
+    }
+}
+
+/// Botão normal da app (ecrãs de erro, ativação).
+struct PillButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        PillButton(configuration: configuration)
+    }
+
+    private struct PillButton: View {
+        let configuration: Configuration
+        @Environment(\.isFocused) private var focused
+
+        var body: some View {
+            configuration.label
+                .font(.goat(.headline))
+                .foregroundStyle(focused ? Color.black : Theme.text)
+                .padding(.horizontal, 40)
+                .padding(.vertical, 18)
+                .background(Capsule().fill(focused ? Color.white : Color.white.opacity(0.12)))
+                .scaleEffect(focused ? 1.06 : 1)
+                .animation(.easeOut(duration: 0.12), value: focused)
+        }
+    }
+}
+
+/// Logótipo de um canal (vem da lista; sem logótipo, as iniciais).
+struct ChannelLogo: View {
+    let url: URL?
+    let name: String
+    var size = CGSize(width: 96, height: 60)
+    /// Por cima do vídeo (HUD, zapping): uma sombra suave com a forma do logótipo, para se separar da imagem. Os escuros
+    /// sem fundo próprio levam antes um brilho claro (uma sombra escura não os salvava), como no Android.
+    var shadow = false
+    @State private var measured = false
+    /// Escuro: o que já se sabia deste url (logo ao aparecer) ou o que se acabou de medir.
+    private var dark: Bool { measured || (shadow && url.flatMap(LogoTone.cached) == true) }
+
+    var body: some View {
+        ZStack {
+            if let url {
+                AsyncImage(url: url, transaction: Transaction(animation: nil)) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image.resizable().scaledToFit()
+                            .shadow(color: shadow ? (dark ? .white.opacity(0.55) : .black.opacity(0.7)) : .clear,
+                                    radius: shadow ? (dark ? 12 : 4) : 0, y: shadow && !dark ? 1 : 0)
+                            // O brilho dos escuros: um segundo, mais perto, para se ver em cima de imagens claras (o do Android
+                            // desfoca-se numa cópia pequena e fica largo ao crescer).
+                            .shadow(color: shadow && dark ? .white.opacity(0.45) : .clear, radius: shadow && dark ? 4 : 0)
+                    default: initials
+                    }
+                }
+            } else {
+                initials
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .task(id: shadow ? url : nil) {
+            measured = false
+            guard shadow, let url else { return }
+            measured = await LogoTone.isDark(url)
+        }
+    }
+
+    private var initials: some View {
+        Text(String(name.split(separator: " ").prefix(2).compactMap(\.first)).uppercased())
+            .font(.goat(size: size.height * 0.36, weight: .bold))
+            .foregroundStyle(Theme.textFaint)
+    }
+}
+
+/// Barra de progresso do programa.
+struct ProgressLine: View {
+    let value: Double
+    var height: CGFloat = 4
+    /// A cor da barra (escura numa linha com a placa branca do seletor branco).
+    var tint: Color = .white
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(tint.opacity(0.18))
+                Capsule().fill(tint.opacity(0.85)).frame(width: geo.size.width * value)
+            }
+        }
+        .frame(height: height)
+    }
+}
+
+/// Tamanhos de letra dos painéis (os do Android a dobrar: o tvOS desenha 1920×1080 pontos).
+enum Fonts {
+    /// Tamanho do texto das definições (pequeno 0,9, normal 1, grande 1,15).
+    static var scale: CGFloat = 1
+
+    static var panelTitle: Font { .goat(size: 42 * scale, weight: .bold) }
+    static var panelSubtitle: Font { .goat(size: 23 * scale) }
+    static var rowTitle: Font { .goat(size: 29 * scale, weight: .semibold) }
+    /// A altura de uma linha de texto do [rowTitle] (o Inter tem 1,21 vezes o tamanho da letra).
+    static var rowTitleHeight: CGFloat { (29 * scale * 1.21).rounded(.up) }
+    static var rowSubtitle: Font { .goat(size: 23 * scale) }
+    static var rowValue: Font { .goat(size: 25 * scale) }
+    static var section: Font { .goat(size: 22 * scale, weight: .bold) }
+}
+
+/// Linha dos painéis como no Android: com foco fica branca e o texto escuro; a selecionada (ex.: o grupo em que se
+/// está) tem um fundo claro translúcido.
+struct FillRowStyle: ButtonStyle {
+    var selected = false
+    /// Nas listas com o destaque a deslizar: a linha atual (o grupo aberto) leva o traço da esquerda, sem fundo (ver [rowTick]).
+    var marked = false
+    /// A lista desenha um só destaque que desliza ([slidingHighlight]): a linha só diz onde está quando tem foco.
+    var sliding = false
+    /// A folga por cima e por baixo do conteúdo da linha.
+    static let edge: CGFloat = 14
+
+    func makeBody(configuration: Configuration) -> some View {
+        FillRow(configuration: configuration, selected: selected, marked: marked, sliding: sliding)
+    }
+
+    private struct FillRow: View {
+        let configuration: Configuration
+        let selected: Bool
+        let marked: Bool
+        let sliding: Bool
+        @Environment(\.isFocused) private var focused
+        @Environment(\.panelLook) private var look
+        @Environment(\.rail) private var rail
+
+        /// Tema Sombra suave: o foco é um fundo claro e o item atual não leva fundo (pareceria um segundo foco).
+        private var soft: Bool { look == Prefs.PanelLook.shadow }
+
+        var body: some View {
+            if sliding {
+                configuration.label
+                    .foregroundStyle(Theme.text)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, FillRowStyle.edge)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(selected && !focused && !soft ? Color.white.opacity(0.16) : (look == Prefs.PanelLook.solid ? Theme.solidRow : .clear))
+                    )
+                    .rowTick(marked && !soft, focused: focused)
+                    .contentShape(Rectangle())
+                    .rowFocusAnchor(focused)
+            } else if let rail {
+                railRow(rail)
+            } else {
+                plain
+            }
+        }
+
+        /// Com a barra de luz: o texto fica branco e a barra vai por trás (a linha atual mantém o fundo claro).
+        private func railRow(_ rail: Color) -> some View {
+            configuration.label
+                .foregroundStyle(Theme.text)
+                .padding(.horizontal, 24)
+                .padding(.vertical, FillRowStyle.edge)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    if focused {
+                        RailHighlight(color: rail, radius: 16)
+                    } else {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(selected ? Color.white.opacity(0.16) : (look == Prefs.PanelLook.solid ? Theme.solidRow : .clear))
+                    }
+                }
+                .animation(.easeOut(duration: 0.12), value: focused)
+        }
+
+        private var plain: some View {
+            configuration.label
+                .foregroundStyle(focused && !soft ? Color.black : Theme.text)
+                .padding(.horizontal, 24)
+                .padding(.vertical, FillRowStyle.edge)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(focused ? (soft ? Theme.shadowFocus : Color.white)
+                              : (selected && !soft ? Color.white.opacity(0.16) : (look == Prefs.PanelLook.solid ? Theme.solidRow : .clear)))
+                )
+                // No tema Sombra as linhas não crescem com o foco: só muda a cor.
+                .scaleEffect(focused && look == Prefs.PanelLook.glass ? 1.02 : 1)
+                .animation(.easeOut(duration: 0.12), value: focused)
+        }
+    }
+}
+
+/// O conteúdo de uma linha: título, subtítulo opcional por baixo e algo à direita.
+struct RowContent<Trailing: View>: View {
+    let title: String
+    var subtitle: String?
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(spacing: 20) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(Fonts.rowTitle).lineLimit(1)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle).font(Fonts.rowSubtitle).opacity(0.82).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 12)
+            trailing()
+        }
+    }
+}
+
+extension RowContent where Trailing == EmptyView {
+    init(title: String, subtitle: String? = nil) {
+        self.init(title: title, subtitle: subtitle) { EmptyView() }
+    }
+}
+
+/// Interruptor desenhado (o Toggle do tvOS ocupa a linha toda).
+struct SwitchMark: View {
+    let on: Bool
+
+    var body: some View {
+        Capsule()
+            .fill(on ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Color.gray.opacity(0.45)))
+            .frame(width: 64, height: 36)
+            .overlay(alignment: on ? .trailing : .leading) {
+                Circle().fill(Color.white).frame(width: 28, height: 28).padding(4).shadow(radius: 2)
+            }
+            .animation(.easeOut(duration: 0.15), value: on)
+    }
+}
+
+extension EnvironmentValues {
+    /// O aspeto dos painéis (Prefs.panelLook): vidro, sombra, ou sombra com o seletor branco.
+    @Entry var panelLook: String = Prefs.PanelLook.glass
+    /// A cor da barra de luz das listas (Definições → Aspeto → Seletor), ou nil para o contorno (sempre no tema Sombra).
+    @Entry var rail: Color? = nil
+
+    /// Os painéis do player fecham sozinhos sem mexer: cada tecla lá dentro avisa (true enquanto se escreve num
+    /// campo, para não fechar a meio).
+    @Entry var panelActivity: (_ typing: Bool) -> Void = { _ in }
+}
+
+/// Visível (olho) ou escondido (olho riscado, esbatido), como no Android.
+struct EyeMark: View {
+    let visible: Bool
+
+    var body: some View {
+        Image(systemName: visible ? "eye" : "eye.slash")
+            .font(.system(size: 28, weight: .semibold))
+            .opacity(visible ? 1 : 0.4)
+            .frame(width: 64, height: 36)
+    }
+}
+
+/// Teclado numérico para o PIN parental (4 dígitos).
+struct PinPad: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.panelActivity) private var panelActivity
+    let title: String
+    var subtitle: String?
+    /// Devolve false se o PIN estiver errado (limpa e avisa).
+    let onPin: (String) -> Bool
+
+    @State private var digits = ""
+    @State private var wrong = false
+    /// Quanto falta para se poder tentar outra vez, depois de demasiadas tentativas.
+    @State private var waitMessage: String?
+    @FocusState private var focus: String?
+
+    init(title: String, subtitle: String? = nil, onPin: @escaping (String) -> Bool) {
+        self.title = title
+        self.subtitle = subtitle
+        self.onPin = onPin
+    }
+
+    var body: some View {
+        VStack(spacing: 28) {
+            Text(title).font(Fonts.rowTitle)
+            if let subtitle { Text(subtitle).font(Fonts.rowSubtitle).foregroundStyle(Theme.textDim) }
+            HStack(spacing: 22) {
+                ForEach(0..<4, id: \.self) { i in
+                    Circle()
+                        .fill(i < digits.count ? Color.white : Color.white.opacity(0.18))
+                        .frame(width: 22, height: 22)
+                }
+            }
+            .padding(.vertical, 8)
+            if wrong {
+                Text(waitMessage ?? "✕").font(Fonts.rowTitle).foregroundStyle(Theme.error)
+            }
+            VStack(spacing: 14) {
+                ForEach([["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["", "0", "⌫"]], id: \.self) { row in
+                    HStack(spacing: 14) {
+                        ForEach(row, id: \.self) { key in
+                            if key.isEmpty {
+                                Color.clear.frame(width: 110, height: 80)
+                            } else {
+                                Button { press(key) } label: {
+                                    Text(key).font(.goat(size: 34, weight: .semibold)).frame(width: 110, height: 80)
+                                }
+                                .buttonStyle(KeyButtonStyle())
+                                .focused($focus, equals: key)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .onChange(of: digits) { _, _ in panelActivity(false) }
+        .task {
+            try? await Task.sleep(for: .milliseconds(60))
+            focus = "5"
+        }
+    }
+
+    private func press(_ key: String) {
+        wrong = false
+        if key == "⌫" {
+            if !digits.isEmpty { digits.removeLast() }
+            return
+        }
+        guard digits.count < 4 else { return }
+        digits += key
+        if digits.count == 4 {
+            if !onPin(digits) {
+                wrong = true
+                waitMessage = model.pinWaitMessage()
+                digits = ""
+            }
+        }
+    }
+
+    private struct KeyButtonStyle: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View { Key(configuration: configuration) }
+
+        private struct Key: View {
+            let configuration: Configuration
+            @Environment(\.isFocused) private var focused
+
+            var body: some View {
+                configuration.label
+                    .foregroundStyle(focused ? Color.black : Theme.text)
+                    .background(RoundedRectangle(cornerRadius: 18).fill(focused ? Color.white : Color.white.opacity(0.1)))
+                    .scaleEffect(focused ? 1.06 : 1)
+                    .animation(.easeOut(duration: 0.1), value: focused)
+            }
+        }
+    }
+}
+
+// MARK: Destaque que desliza
+
+/// Onde está a linha com foco de uma lista (só a que tem foco publica).
+struct RowFocusKey: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
+/// A barra de luz (como drawRail no Android): sem caixa, uma faixa suave da cor a desvanecer para a direita e uma barra
+/// curta a brilhar na borda esquerda. Duas formas e um gradiente por trás do texto: o seletor mais leve de mover.
+struct RailHighlight: View {
+    let color: Color
+    var radius: CGFloat = 18
+
+    var body: some View {
+        GeometryReader { geo in
+            let h = geo.size.height
+            let bar = h * 0.56
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(LinearGradient(stops: [
+                        .init(color: color.opacity(0.42), location: 0),
+                        .init(color: color.opacity(0.14), location: 0.45),
+                        .init(color: color.opacity(0), location: 0.85),
+                    ], startPoint: .leading, endPoint: .trailing))
+                // O brilho à volta da barra.
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(color.opacity(0.35))
+                    .frame(width: 18, height: bar + 12)
+                    .offset(y: (h - bar) / 2 - 6)
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(color.mix(with: .white, by: 0.25))
+                    .frame(width: 12, height: bar)
+                    .offset(y: (h - bar) / 2)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        }
+    }
+}
+
+/// Como no Android (e na Apple TV): um só destaque que desliza de linha em linha em vez de cada linha acender e apagar.
+private let highlightSpring = Animation.spring(response: 0.28, dampingFraction: 1)
+
+struct SlidingHighlight: ViewModifier {
+    /// A placa branca dos grupos (pintada em "diferença": o texto por baixo fica escuro); senão contorno e véu.
+    let plate: Bool
+    let outline: AnyShapeStyle
+    let radius: CGFloat
+    @Environment(\.panelLook) private var look
+    @Environment(\.rail) private var rail
+
+    func body(content: Content) -> some View {
+        if let rail {
+            // A barra de luz: um só seletor em todas as listas, também nos grupos (sem a placa branca), como no Android.
+            content
+                .backgroundPreferenceValue(RowFocusKey.self) { anchor in
+                    GeometryReader { geo in
+                        if let anchor {
+                            let r = geo[anchor]
+                            RailHighlight(color: rail, radius: radius)
+                                .frame(width: r.width, height: r.height)
+                                .offset(x: r.minX, y: r.minY)
+                                .animation(highlightSpring, value: r)
+                        }
+                    }
+                    .allowsHitTesting(false)
+                }
+        } else if look == Prefs.PanelLook.shadow {
+            // Tema Sombra suave: só um fundo claro por baixo da linha, sem placa nem contorno.
+            content
+                .backgroundPreferenceValue(RowFocusKey.self) { anchor in
+                    GeometryReader { geo in
+                        if let anchor {
+                            let r = geo[anchor]
+                            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                                .fill(Theme.shadowFocus)
+                                .frame(width: r.width, height: r.height)
+                                .offset(x: r.minX, y: r.minY)
+                                .animation(highlightSpring, value: r)
+                        }
+                    }
+                    .allowsHitTesting(false)
+                }
+        } else if plate || look == Prefs.PanelLook.solid {
+            // A placa branca (no Modo TV Pro, sempre: como o seletor branco do Android).
+            content
+                .overlayPreferenceValue(RowFocusKey.self) { anchor in
+                    GeometryReader { geo in
+                        if let anchor {
+                            let r = geo[anchor]
+                            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                                .fill(Color.white)
+                                .frame(width: r.width, height: r.height)
+                                .offset(x: r.minX, y: r.minY)
+                                .animation(highlightSpring, value: r)
+                        }
+                    }
+                    .blendMode(.difference)
+                    .allowsHitTesting(false)
+                }
+                .compositingGroup()
+        } else {
+            content
+                .backgroundPreferenceValue(RowFocusKey.self) { anchor in
+                    GeometryReader { geo in
+                        if let anchor {
+                            let r = geo[anchor]
+                            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                                .fill(Color.white.opacity(0.12))
+                                .frame(width: r.width, height: r.height)
+                                .offset(x: r.minX, y: r.minY)
+                                .animation(highlightSpring, value: r)
+                        }
+                    }
+                    .allowsHitTesting(false)
+                }
+                .overlayPreferenceValue(RowFocusKey.self) { anchor in
+                    GeometryReader { geo in
+                        if let anchor {
+                            let r = geo[anchor]
+                            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                                .strokeBorder(outline, lineWidth: 3)
+                                .frame(width: r.width, height: r.height)
+                                .offset(x: r.minX, y: r.minY)
+                                .animation(highlightSpring, value: r)
+                        }
+                    }
+                    .allowsHitTesting(false)
+                }
+        }
+    }
+}
+
+extension View {
+    /// A linha atual (o grupo aberto, o canal a dar): um traço claro e curto à esquerda, no sítio da barra de luz do
+    /// seletor, que some quando ele lá chega (o RowMark.Tick do Android).
+    func rowTick(_ marked: Bool, focused: Bool) -> some View {
+        overlay(alignment: .leading) {
+            if marked {
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .fill(Color.white.opacity(0.55))
+                    .frame(width: 6, height: 40)
+                    .opacity(focused ? 0 : 1)
+                    .animation(.easeOut(duration: 0.15), value: focused)
+            }
+        }
+    }
+
+    /// Esta linha é a do destaque enquanto tiver foco.
+    func rowFocusAnchor(_ focused: Bool) -> some View {
+        anchorPreference(key: RowFocusKey.self, value: .bounds) { focused ? $0 : nil }
+    }
+
+    /// Desenha o destaque da lista (ver [SlidingHighlight]); as linhas usam o estilo com `sliding: true`.
+    func slidingHighlight(plate: Bool = false, outline: AnyShapeStyle = AnyShapeStyle(Color.white), radius: CGFloat = 18) -> some View {
+        modifier(SlidingHighlight(plate: plate, outline: outline, radius: radius))
+    }
+}
+
+/// Se um logótipo é escuro e sem fundo próprio (como o isDarkLogo do Android): o brilho médio percebido só das partes
+/// não transparentes, numa cópia de 32×32. Com fundo próprio (quase tudo opaco) vê-se sempre. Mede-se uma vez por url.
+enum LogoTone {
+    @MainActor private static var known: [URL: Bool] = [:]
+
+    @MainActor private static var pending: [URL: Task<Bool, Never>] = [:]
+
+    /// Já medido (sem esperar): um logótipo que volta a aparecer nasce logo com o brilho certo.
+    @MainActor static func cached(_ url: URL) -> Bool? { known[url] }
+
+    @MainActor static func isDark(_ url: URL) async -> Bool {
+        if let v = known[url] { return v }
+        // A medição corre à parte da vista: se ela sair do ecrã a meio (o cartão do zapping fecha), não se perde.
+        let task = pending[url] ?? Task { @MainActor in
+            let data = try? await URLSession.shared.data(from: url).0
+            let v = await Task.detached(priority: .utility) { data.map(measure) ?? false }.value
+            if data != nil { known[url] = v }
+            pending[url] = nil
+            return v
+        }
+        pending[url] = task
+        return await task.value
+    }
+
+    private static func measure(_ data: Data) -> Bool {
+        guard let image = UIImage(data: data)?.cgImage else { return false }
+        let side = 32
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buf -> Bool in
+            guard let ctx = CGContext(data: buf.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.interpolationQuality = .medium
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        guard drawn else { return false }
+        var opaque = 0
+        var light = 0.0
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            let a = Double(pixels[i + 3]) / 255
+            if a < 0.5 { continue }
+            opaque += 1
+            // As cores vêm multiplicadas pelo alfa: desfaz-se antes de medir.
+            let r = Double(pixels[i]) / 255 / a, g = Double(pixels[i + 1]) / 255 / a, b = Double(pixels[i + 2]) / 255 / a
+            light += (0.299 * r * r + 0.587 * g * g + 0.114 * b * b).squareRoot()
+        }
+        if opaque == 0 || Double(opaque) > Double(side * side) * 0.85 { return false }
+        return light / Double(opaque) < 0.38
+    }
+}

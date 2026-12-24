@@ -96,7 +96,7 @@ struct PhoneUpdateSheet: View {
         let s = model.strings
         let accent = Theme.accent(model.prefs.accent)
         return VStack(alignment: .leading, spacing: 0) {
-            Capsule().fill(Color.white.opacity(0.25)).frame(width: 38, height: 5).frame(maxWidth: .infinity)
+            Capsule().fill(Theme.ink.opacity(0.25)).frame(width: 38, height: 5).frame(maxWidth: .infinity)
             HStack(spacing: 14) {
                 AppIconMark()
                     .frame(width: 54, height: 54)
@@ -141,11 +141,11 @@ struct PhoneUpdateSheet: View {
             } label: {
                 Text(downloading ? s.t("Downloading…", "A descarregar…") : s.r("update_now"))
                     .font(.goat(size: 15, weight: .bold))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(Theme.onSolid)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 13)
-                    .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(Theme.solid, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             .buttonStyle(.plain)
             .disabled(downloading)
@@ -168,7 +168,7 @@ struct PhoneUpdateSheet: View {
         .frame(maxWidth: .infinity)
         .background(
             UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
-                .fill(Theme.hex(0x151821))
+                .fill(Theme.updateSheet)
                 .ignoresSafeArea(edges: .bottom)
         )
     }

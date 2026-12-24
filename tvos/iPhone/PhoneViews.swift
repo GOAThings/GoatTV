@@ -10,7 +10,7 @@ private func phoneMaskEmail(_ email: String) -> String {
     return "\(first)••••••\(email[at...])"
 }
 
-private let cardFill = Color.white.opacity(0.08)
+private var cardFill: Color { Theme.ink.opacity(0.08) }
 private let cardShape = RoundedRectangle(cornerRadius: 18, style: .continuous)
 
 private let listShape = RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -35,7 +35,7 @@ struct PhoneRoot: View {
 
     var body: some View {
         ZStack {
-            Theme.background.ignoresSafeArea()
+            RootBackdrop()
             switch model.screen {
             case .starting:
                 GoatLogoView(intro: false)
@@ -627,7 +627,7 @@ struct PhoneMain: View {
                 }
                 .foregroundStyle(Theme.text)
                 .padding(14)
-                .background(RoundedRectangle(cornerRadius: 16).fill(Color(white: 0.16)))
+                .background(RoundedRectangle(cornerRadius: 16).fill(Theme.notice))
                 .frame(maxWidth: Self.isPad ? 520 : .infinity)
                 .padding(12)
                 .transition(.move(edge: .top).combined(with: .opacity))
@@ -1388,7 +1388,7 @@ private struct PlaybackErrorSheet: View {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text("\(i + 1)").font(.footnote.weight(.semibold))
                             .frame(width: 24, height: 24)
-                            .background(Color.white.opacity(0.10), in: Circle())
+                            .background(Theme.ink.opacity(0.10), in: Circle())
                         Text(fix).font(.goat(.subheadline))
                     }
                 }
@@ -1749,7 +1749,7 @@ struct ChannelCard: View {
                     if let now {
                         Text(found == nil ? now.title : "\(phoneTime(now.startMs))  \(now.title)").font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
                         if now.startMs <= time {
-                            ThinProgress(value: Double(now.progress(now: time)), color: playing ? Theme.sky : Color.white.opacity(0.34))
+                            ThinProgress(value: Double(now.progress(now: time)), color: playing ? Theme.sky : Theme.ink.opacity(0.34))
                                 .padding(.top, 5)
                         }
                     }
@@ -1772,7 +1772,7 @@ private struct ThinProgress: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.08))
+                Capsule().fill(Theme.ink.opacity(0.08))
                 Capsule().fill(color).frame(width: geo.size.width * min(max(value, 0), 1))
             }
         }
@@ -1916,7 +1916,7 @@ private extension View {
     /// A linha fina por baixo de uma fila das Definições.
     func rowLine(leading: CGFloat = 16) -> some View {
         overlay(alignment: .bottom) {
-            Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5).padding(.leading, leading)
+            Rectangle().fill(Theme.ink.opacity(0.08)).frame(height: 0.5).padding(.leading, leading)
         }
     }
 }
@@ -1938,7 +1938,7 @@ private struct MenuRowLabel: View {
             if let icon {
                 Image(systemName: icon).font(.system(size: 16)).foregroundStyle(Theme.textDim)
                     .frame(width: 34, height: 34)
-                    .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .background(Theme.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .padding(.trailing, 14)
             }
             Text(title).foregroundStyle(Theme.text).lineLimit(1).layoutPriority(1)
@@ -2111,7 +2111,7 @@ struct MenuTab: View {
         if pad {
             Button { open(target) } label: {
                 MenuRowLabel(title: title(of: target), value: value, icon: icon)
-                    .background(page == target ? Color.white.opacity(0.09) : .clear)
+                    .background(page == target ? Theme.ink.opacity(0.09) : .clear)
             }
             .buttonStyle(.plain)
         } else {
@@ -2146,7 +2146,7 @@ struct MenuTab: View {
                 }
                 .frame(width: min(370, max(300, geo.size.width * 0.38)))
                 // (Num computador, por cima está a faixa da janela.)
-                Rectangle().fill(Color.white.opacity(0.07)).frame(width: 1).ignoresSafeArea(edges: Desktop.on ? .bottom : .all)
+                Rectangle().fill(Theme.ink.opacity(0.07)).frame(width: 1).ignoresSafeArea(edges: Desktop.on ? .bottom : .all)
                 NavigationStack(path: $path) {
                     opened(page).navigationDestination(for: Page.self) { opened($0) }
                 }
@@ -2181,11 +2181,11 @@ struct MenuTab: View {
                         // o do mini-leitor. (Num computador é o da página, ver pageRoom.)
                         .padding(.bottom, pad ? (Desktop.on ? 24 : 210) : 72)
                 }
-                .background(Theme.background)
+                .background(Theme.page)
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Theme.background)
+        .background(Theme.page)
         .navigationTitle(title(of: page))
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -2406,10 +2406,10 @@ struct MenuTab: View {
                 Spacer(minLength: 0)
             }
             .padding(16)
-            .background(LinearGradient(colors: [Theme.hex(0x1D2236), Theme.hex(0x12151D)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(Theme.listCard, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay {
                 if pad, page == .playlist(content.playlist.id) {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.3), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.ink.opacity(0.3), lineWidth: 1)
                 }
             }
             .contentShape(Rectangle())
@@ -2429,7 +2429,7 @@ struct MenuTab: View {
             ForEach(others, id: \.id) { pl in
                 Button { if pad { open(.playlist(pl.id)) } else { openedPlaylist = pl } } label: {
                     MenuRowLabel(title: pl.name, value: playlistTypeName(pl.type), icon: "list.bullet", chevron: !pad)
-                        .background(pad && page == .playlist(pl.id) ? Color.white.opacity(0.09) : .clear)
+                        .background(pad && page == .playlist(pl.id) ? Theme.ink.opacity(0.09) : .clear)
                 }
                 .buttonStyle(.plain)
             }
@@ -2453,7 +2453,7 @@ struct MenuTab: View {
                     askingParental = true
                 } label: {
                     MenuRowLabel(title: title(of: .parental), value: s.t("On", "Ligado"), icon: "lock", chevron: !pad)
-                        .background(pad && page == .parental ? Color.white.opacity(0.09) : .clear)
+                        .background(pad && page == .parental ? Theme.ink.opacity(0.09) : .clear)
                 }
                 .buttonStyle(.plain)
             }
@@ -2743,7 +2743,7 @@ struct MenuTab: View {
             }
             // Num cartão, como nas Definições da TV. A linha por baixo da última fila fica de fora.
             VStack(spacing: 0) { rows() }.padding(.bottom, -0.5)
-                .background(Color.white.opacity(0.05))
+                .background(Theme.ink.opacity(0.05))
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .padding(.horizontal, 12)
         }
@@ -3054,7 +3054,7 @@ private struct PhoneSourceTag: View {
     var body: some View {
         Text(text).font(.caption.weight(.medium)).foregroundStyle(Theme.textFaint)
             .padding(.horizontal, 8).padding(.vertical, 2)
-            .background(Color.white.opacity(0.08), in: Capsule())
+            .background(Theme.ink.opacity(0.08), in: Capsule())
     }
 }
 
