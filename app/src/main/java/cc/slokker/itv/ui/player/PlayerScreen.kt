@@ -2,6 +2,18 @@
 
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.morph.LocalMorph
+import cc.slokker.itv.ui.morph.MakeRoom
+import cc.slokker.itv.ui.morph.MorphLayer
+import cc.slokker.itv.ui.morph.RoomFit
+import cc.slokker.itv.ui.morph.RoomLayer
+import cc.slokker.itv.ui.morph.RoomMenu
+import cc.slokker.itv.ui.morph.subtitlesPage
+import cc.slokker.itv.ui.common.focusWithRetry
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
 import cc.slokker.itv.ui.lists.ListSwitches
 import cc.slokker.itv.BuildConfig
 import cc.slokker.itv.ui.lists.BesideFace
@@ -25,7 +37,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.key
 import cc.slokker.itv.playback.HudButton
-import cc.slokker.itv.playback.HudRules
 import cc.slokker.itv.playback.HudState
 import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.ui.state.PlaybackState
@@ -238,7 +249,6 @@ fun PlayerScreen(vm: AppViewModel) {
 
     var showGuide by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
-    var showSleep by remember { mutableStateOf(false) }
     var showBackup by remember { mutableStateOf(false) }
     val backupNav = remember { BackupPanelNav() }
     var showRecordings by remember { mutableStateOf(false) }
@@ -250,8 +260,8 @@ fun PlayerScreen(vm: AppViewModel) {
     /** As Definições abrem já na página Ligação (botão "Detalhes" do aviso). */
     var settingsAtConnection by remember { mutableStateOf(false) }
     var settingsAtNewPlaylist by remember { mutableStateOf(false) }
-    /** Lista de faixas aberta a partir do HUD: C.TRACK_TYPE_AUDIO ou C.TRACK_TYPE_TEXT. */
-    var trackPicker by remember { mutableStateOf<Int?>(null) }
+    /** O que sai da barra completa: os menus dos botões, ela própria a fazer de menu, e as escolhas ao lado da imagem. */
+    val popups = remember { HudPopups() }
     /** EPG aberto ao lado da lista de canais (→ num canal). */
     var epgPanelChannel by remember { mutableStateOf<Channel?>(null) }
     // Lido só onde se usa (.value): as faixas e o tamanho do primeiro frame não recompõem o ecrã inteiro.
@@ -296,7 +306,7 @@ fun PlayerScreen(vm: AppViewModel) {
     // O teletexto (Canal atual → Teletexto): por cima do vídeo, com as teclas todas para ele.
     val teletextOpen by vm.teletextOpen.collectAsStateWithLifecycle()
     val teletext = rememberTeletext(player, teletextOpen)
-    val overlayOpen = teletextOpen || showGuide || showSports || showSearch || showBackup || showRecordings || showSleep || trackPicker != null || showSecondPicker
+    val overlayOpen = teletextOpen || showGuide || showSports || showSearch || showBackup || showRecordings || showSecondPicker
 
     /** Com vários canais ao mesmo tempo, a lista é sempre a clássica (as outras são feitas para uma imagem só). */
     val listStyle = if (extras.isNotEmpty()) Prefs.ListStyles.CLASSIC else ListStyles.of(prefs)
@@ -311,8 +321,8 @@ fun PlayerScreen(vm: AppViewModel) {
     /** Um painel, as Definições ou uma janela tapam o vídeo (a informação e a barra completa ficam escondidas). */
     fun covered() = panel != Panel.None || showSettings || overlayOpen
 
-    /** As teclas são de outro (painel, Definições, janela, PIN ou o "Mais" da barra), não do player. */
-    fun keysTaken() = covered() || pinFor != null || channelPin != null || hud.more
+    /** As teclas são de outro (painel, Definições, janela, PIN ou um menu da barra), não do player. */
+    fun keysTaken() = covered() || pinFor != null || channelPin != null || popups.busy
 
     // Versão nova (ver UpdateCard): aparece com o vídeo livre, ou enquanto descarrega/instala.
     val updateNotice by vm.updateNotice.collectAsStateWithLifecycle()
@@ -336,6 +346,16 @@ fun PlayerScreen(vm: AppViewModel) {
         infoFull = full
         infoVisible = true
         infoToken++
+    }
+
+    // As legendas também se abrem sem a barra (a tecla delas no comando, ou um botão de cor): as escolhas vivem aqui.
+    val subtitlesMenu = remember(popups, playback) { RoomMenu { subtitlesPage(vm, playback) } }
+
+    /** Uma tecla do comando abre o menu de um botão da barra; os que saem dela mostram-na primeiro. */
+    fun openMenu(button: HudButton) {
+        if (button == HudButton.SUBTITLES) return popups.room.open(subtitlesMenu)
+        if (!(infoVisible && infoFull)) showInfo(full = true)
+        popups.asked = button
     }
 
     /** Diz para que canal se mudou: no canto de baixo ou, com uma das listas novas, na ilha (ver [ZapNotice]). */
@@ -503,9 +523,9 @@ fun PlayerScreen(vm: AppViewModel) {
             Prefs.KeyAction.RECORDINGS -> showRecordings = true
             Prefs.KeyAction.SPORTS -> if (SportsHub.ENABLED) showSports = true else return false
             Prefs.KeyAction.SEARCH -> showSearch = true
-            Prefs.KeyAction.AUDIO -> trackPicker = C.TRACK_TYPE_AUDIO
-            Prefs.KeyAction.SUBTITLES -> trackPicker = C.TRACK_TYPE_TEXT
-            Prefs.KeyAction.SLEEP -> showSleep = true
+            Prefs.KeyAction.AUDIO -> openMenu(HudButton.AUDIO)
+            Prefs.KeyAction.SUBTITLES -> openMenu(HudButton.SUBTITLES)
+            Prefs.KeyAction.SLEEP -> openMenu(HudButton.SLEEP)
             else -> return false
         }
         return true
@@ -828,7 +848,7 @@ fun PlayerScreen(vm: AppViewModel) {
     // Com as Definições, o guia, a barra completa ou outro painel abertos, espera que fechem: só aí as teclas são dos botões dele.
     val hintBlocked by rememberUpdatedState(
         showGuide || showSettings || panel != Panel.None || teletextOpen || showSports || showSearch || showBackup ||
-            showRecordings || showSleep || trackPicker != null || showSecondPicker || infoVisible && infoFull,
+            showRecordings || showSecondPicker || infoVisible && infoFull,
     )
     LaunchedEffect(current.key, prefs.netWarnings) {
         netHint = false
@@ -870,7 +890,7 @@ fun PlayerScreen(vm: AppViewModel) {
         derivedStateOf {
             !showGuide && !showSports && (
                 panel != Panel.None || showSettings || infoVisible || playback.failure != null || !playback.ready ||
-                showSearch || showBackup || showRecordings || showSleep || trackPicker != null || showSecondPicker || catchup != null || tsShifted()
+                showSearch || showBackup || showRecordings || showSecondPicker || catchup != null || tsShifted()
                 )
         }
     }
@@ -885,7 +905,7 @@ fun PlayerScreen(vm: AppViewModel) {
             if (!playing) return@collectLatest
             if (infoFull) {
                 lastInput[0] = SystemClock.uptimeMillis()
-                while (hud.more || SystemClock.uptimeMillis() - lastInput[0] < HUD_TIMEOUT_MS) delay(500)
+                while (popups.busy || SystemClock.uptimeMillis() - lastInput[0] < HUD_TIMEOUT_MS) delay(500)
             } else {
                 delay((latestPrefs.infoSeconds.takeIf { it > 0 } ?: 4) * 1_000L)
             }
@@ -896,7 +916,11 @@ fun PlayerScreen(vm: AppViewModel) {
     // A barra completa à vista, e com o foco (que é dos botões dela, ver HudBar): não enquanto se pede um PIN por cima.
     val hudShown = infoVisible && infoFull && !covered()
     val hudOpen = hudShown && pinFor == null && channelPin == null
-    LaunchedEffect(hudShown) { if (!hudShown) hud.more = false }
+    LaunchedEffect(hudShown) { if (!hudShown) popups.close() }
+    // As legendas abertas sem a barra: fechadas, as teclas voltam ao player.
+    LaunchedEffect(popups) {
+        snapshotFlow { popups.busy }.drop(1).collect { busy -> if (!busy && !keysTaken() && !(infoVisible && infoFull)) focusWithRetry(rootFocus) }
+    }
 
     // Teclas numéricas: o número fica à espera de mais algarismos e muda de canal ao fim de um bocado (logo, se
     // nenhum canal tem um número mais comprido que comece assim).
@@ -959,10 +983,8 @@ fun PlayerScreen(vm: AppViewModel) {
             numberEntry = numberEntry.isNotEmpty(),
             pin = pinFor != null || channelPin != null,
             playlistMenu = playlistMenu,
-            more = hud.more,
-            sleep = showSleep,
+            popup = popups.busy,
             secondPicker = showSecondPicker,
-            tracks = trackPicker != null,
             search = showSearch,
             backup = showBackup,
             recordings = showRecordings,
@@ -985,10 +1007,8 @@ fun PlayerScreen(vm: AppViewModel) {
             }
             // Com as opções de uma lista abertas, primeiro volta-se às listas.
             TvBack.CLOSE_PLAYLIST_MENU -> if (playlistMenuBack.stepBack?.invoke() != true) playlistMenu = false
-            TvBack.CLOSE_MORE -> hud.more = false
-            TvBack.CLOSE_SLEEP -> showSleep = false
+            TvBack.POPUP_BACK -> popups.back()
             TvBack.SECOND_PICKER -> if (!secondPicker.back()) showSecondPicker = false
-            TvBack.CLOSE_TRACKS -> trackPicker = null
             TvBack.CLOSE_SEARCH -> showSearch = false
             TvBack.CLOSE_BACKUP -> if (!backupNav.back()) showBackup = false
             TvBack.CLOSE_RECORDINGS -> showRecordings = false
@@ -1024,7 +1044,12 @@ fun PlayerScreen(vm: AppViewModel) {
     // As Definições tratam o seu próprio Voltar (páginas).
     BackHandler(enabled = !showSettings) { goBack() }
 
-    CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
+    // A imagem quando se afasta para o lado de umas escolhas (ver HudPopups.room).
+    val window = LocalWindowInfo.current.containerSize
+    val stage = remember(window) { Rect(0f, 0f, window.width.toFloat(), window.height.toFloat()) }
+    val aside = remember(popups, stage, rtl) { RoomFit(popups.room, stage, stage, rtl, round = stage.width * MakeRoom.ROUND / 1280) }
+
+    CompositionLocalProvider(LocalGlassBackdrop provides backdrop, LocalMorph provides popups.grow) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -1043,6 +1068,8 @@ fun PlayerScreen(vm: AppViewModel) {
                     }
                     // Um cartão da ilha com botões (uma pergunta, um lembrete…), sem mais nada aberto: ← → escolhem, OK faz, Voltar fecha.
                     if (island.hasKeys && islandKeys.onKey(e.type == KeyEventType.KeyDown, code, ok, e.nativeKeyEvent.repeatCount, rtl)) return@onPreviewKeyEvent true
+                    // Um menu da barra aberto: as teclas são dele (o Voltar vai pelo de todos, mais abaixo).
+                    if (code != AndroidKeyEvent.KEYCODE_BACK && popups.onKey(e, rtl)) return@onPreviewKeyEvent true
                     // Cartão de versão nova: manter OK carregado instala; um toque continua a ser o OK de sempre.
                     // Conta-se o tempo aqui, sem depender das repetições da tecla (cada comando manda as suas).
                     val offered = showUpdate && !updateBusy
@@ -1141,12 +1168,10 @@ fun PlayerScreen(vm: AppViewModel) {
                         }
                         // Teclas de comandos com mais botões (ou do GoatRemote, no telemóvel).
                         AndroidKeyEvent.KEYCODE_CAPTIONS -> {
-                            infoVisible = false
-                            trackPicker = C.TRACK_TYPE_TEXT; return@onKeyEvent true
+                            openMenu(HudButton.SUBTITLES); return@onKeyEvent true
                         }
                         AndroidKeyEvent.KEYCODE_MEDIA_AUDIO_TRACK -> {
-                            infoVisible = false
-                            trackPicker = C.TRACK_TYPE_AUDIO; return@onKeyEvent true
+                            openMenu(HudButton.AUDIO); return@onKeyEvent true
                         }
                         AndroidKeyEvent.KEYCODE_SETTINGS -> {
                             infoVisible = false
@@ -1297,7 +1322,7 @@ fun PlayerScreen(vm: AppViewModel) {
             val multi = extras.isNotEmpty() && !showGuide
             val split = multi && dualLayout == DualLayout.SPLIT
             val rects = if (multi) tileRects(tileCount, dualLayout) else listOf(TileRect(0f, 0f, 1f, 1f))
-            BoxWithConstraints(Modifier.fillMaxSize()) {
+            BoxWithConstraints(Modifier.fillMaxSize().stepsAside(aside, stage)) {
                 val tileModifiers = rects.map { r -> Modifier.offset(maxWidth * r.x, maxHeight * r.y).size(maxWidth * r.w, maxHeight * r.h) }
                 Box(tileModifiers[0].then(if (guideStage != null) Modifier.stageFit { stageFit.value } else Modifier).then((listFace as? BesideFace)?.picture ?: Modifier)) {
                     AndroidView(
@@ -1351,6 +1376,7 @@ fun PlayerScreen(vm: AppViewModel) {
                     )
                 }
             }
+            AsideCorners(aside, stage)
 
             // Não com o vidro a sério: a borda dobra o vídeo sem este escurecido, e o meio ficava mais escuro do que ela.
             AnimatedVisibility(panel != Panel.None && classicList && !(realGlass && prefs.panelStyle == Prefs.PanelStyles.GLASS), enter = fadeIn(), exit = fadeOut()) {
@@ -1470,24 +1496,14 @@ fun PlayerScreen(vm: AppViewModel) {
                         showGuide = true
                     }
                     HudButton.RECORD -> if (vm.recordingOf(current) != null) vm.stopRecording(current) else vm.recordNow(current, timeshift.feed)
-                    HudButton.AUDIO -> trackPicker = C.TRACK_TYPE_AUDIO
-                    HudButton.SUBTITLES -> trackPicker = C.TRACK_TYPE_TEXT
-                    HudButton.MORE -> hud.more = true
-                    HudButton.FAVORITE -> vm.toggleFavorite(current)
-                    HudButton.PICTURE_FIT -> vm.channelMemory.setAspect(data.playlist.id, current.key, SideActions.next(SideActions.ASPECTS, aspect), prefs.aspect)
+                    // Abrem um menu, que sai da barra (ver HudMenus).
+                    HudButton.AUDIO, HudButton.SUBTITLES, HudButton.MORE, HudButton.FAVORITE, HudButton.PICTURE_FIT, HudButton.SLEEP -> Unit
                     // O canal com foco passa para a imagem grande (se já lá está, troca com o seguinte).
                     HudButton.SWAP -> bigTile = if (focusTile != order.first()) focusTile else order[1]
                     HudButton.LAYOUT -> dualLayout = if (dualLayout == DualLayout.PIP) DualLayout.SPLIT else DualLayout.PIP
                     HudButton.CLOSE_CHANNEL -> closeFocusedExtra()
-                    HudButton.SLEEP -> {
-                        hud.more = false
-                        showSleep = true
-                    }
                     // A imagem principal, sem os painéis nem as legendas da app.
-                    HudButton.SAVE_PICTURE -> {
-                        hud.more = false
-                        scope.launch { savePicture() }
-                    }
+                    HudButton.SAVE_PICTURE -> scope.launch { savePicture() }
                     HudButton.GUIDE_CHANNEL -> if (!vm.epgPickerAvailable) {
                         // Só com conta: explica como ligar.
                         vm.showToast(I18n.s.epgNeedsAccount)
@@ -1527,7 +1543,15 @@ fun PlayerScreen(vm: AppViewModel) {
                 enter = fadeIn() + slideInVertically { it / 3 },
                 exit = fadeOut() + slideOutVertically { it / 3 },
             ) {
-                PlayerHud(
+                Box(
+                    // A dar lugar às escolhas ao lado da imagem: sai primeiro, e volta no fim.
+                    Modifier.graphicsLayer {
+                        val seen = popups.room.hud()
+                        alpha = seen
+                        translationY = (1 - seen) * 13.dp.toPx()
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                    },
+                ) { PlayerHud(
                     vm, hud,
                     active = hudOpen,
                     channel = current, catchup = catchup, epg = sessionEpg, now = sessionNow,
@@ -1535,14 +1559,17 @@ fun PlayerScreen(vm: AppViewModel) {
                     behind = { if (tsActive()) timeshift.behindMs else 0L },
                     stream = streamLine(stream.value),
                     state = hudState, look = hudLook,
+                    popups = popups, subtitles = subtitlesMenu, playback = playback, radio = radio,
                     onAction = ::runHud,
                     onPick = { channel ->
                         hud.picked = channel.key
                         vm.play(channel, vm.groupFor(channel))
                     },
-                )
+                ) }
             }
-            HudMore(hud.more && hudShown, near = hudShown, hud, remember(hudState) { HudRules.more(hudState) }, hudLook, onAction = ::runHud, onClose = { hud.more = false })
+            RoomLayer(popups.room)
+            MorphLayer(popups.grow)
+            HudBackstage()
 
             catchup?.let { cu ->
                 if (!showGuide && !showSports) {
@@ -1625,16 +1652,6 @@ fun PlayerScreen(vm: AppViewModel) {
                 })
             }
 
-            if (showSleep) {
-                SleepPicker(
-                    current = sleepAt,
-                    onPick = { minutes ->
-                        vm.setSleepTimer(minutes)
-                        showSleep = false
-                    },
-                    modifier = Modifier.align(Alignment.Center),
-                )
-            }
 
             AnimatedVisibility(
                 visible = showSecondPicker,
@@ -1654,19 +1671,6 @@ fun PlayerScreen(vm: AppViewModel) {
                 )
             }
 
-            trackPicker?.let { type ->
-                TrackPicker(
-                    title = if (type == C.TRACK_TYPE_AUDIO) LocalStrings.current.audio else LocalStrings.current.subtitles,
-                    options = trackOptions(stream.value.tracks, type, player, allowOff = type == C.TRACK_TYPE_TEXT, onManual = playback::onManualTrack),
-                    onPicked = { trackPicker = null },
-                    modifier = Modifier.align(Alignment.Center),
-                    footer = if (type == C.TRACK_TYPE_TEXT) {
-                        { SubtitleLookRows(vm, prefs) }
-                    } else {
-                        null
-                    },
-                )
-            }
 
             // O ecrã de parado (definição idle_stop); a pergunta antes dele é da ilha.
             IdleStopped(vm) {

@@ -46,6 +46,8 @@ android {
         debug {
             // O debug instala-se ao lado do release ("i-tv debug"), para testar sem mexer na app do dia a dia.
             applicationIdSuffix = ".debug"
+            // -PemulatorAbi=x86: também para um emulador que não corre código de ARM.
+            providers.gradleProperty("emulatorAbi").orNull?.let { ndk { abiFilters += it } }
         }
         release {
             signingConfig = signingConfigs.findByName("release")

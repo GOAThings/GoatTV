@@ -282,6 +282,12 @@ internal class RoomFit(private val home: RoomHome, stage: Rect, private val pict
         return Rect(left, top, left + rect.width * scale, top + rect.height * scale)
     }
 
+    /** Os cantos da imagem, no tamanho em que ela está. */
+    fun corners(): Float {
+        val menu = home.current ?: return 0f
+        return menu.room.round(round, menu.clock.now)
+    }
+
     /** O que se vê do que está em [rect], com os cantos redondos, contado de dentro dele; null com a imagem no sítio. */
     fun window(rect: Rect): RoundWindow? {
         val menu = home.current ?: return null
