@@ -6,7 +6,7 @@ import SwiftUI
  */
 
 extension View {
-    /// Na raiz da app: vale para tudo o que está dentro, folhas incluídas.
+    /// Na raiz da app: vale para tudo o que está dentro. (Uma folha é outra janela: ver sheetLook.)
     func macLook() -> some View {
         font(.goat(.body))
             .buttonStyle(MacButtonStyle())

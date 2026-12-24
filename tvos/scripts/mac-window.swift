@@ -12,10 +12,12 @@
 //   mac-window scroll <app> <x> <y> <linhas> a roda do rato (para baixo é negativo)
 //   mac-window key <código> [cmd,shift,ctrl,alt]        uma tecla
 //   mac-window type <texto>                  escrever
+//   mac-window media play|next|previous      as teclas de media do teclado
 //   mac-window diff <a.png> <b.png> [x y largura altura]    quantos por cento mudaram de uma imagem para a outra
 import AppKit
 import CoreGraphics
 import ImageIO
+import VideoToolbox
 
 let args = CommandLine.arguments
 
@@ -180,6 +182,8 @@ switch what {
 case "allowed":
     // O que este processo pode fazer: ver o ecrã, mexer no rato, ler as janelas dos outros.
     print("screen \(CGPreflightScreenCaptureAccess()) mouse \(CGPreflightPostEventAccess()) windows \(AXIsProcessTrusted())")
+    // Um Mac virtual pode não ter o descodificador de vídeo: aí os números do processador não dizem nada sobre um a sério.
+    print("hardware video: H.264 \(VTIsHardwareDecodeSupported(kCMVideoCodecType_H264)) HEVC \(VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC))")
 case "screen":
     // O ecrã do CI é pequeno: o modo com pelo menos este tamanho, o mais parecido (os que há ficam escritos).
     let display = CGMainDisplayID()
@@ -272,6 +276,14 @@ case "key":
         }
     }
     press(code, flags)
+case "media":
+    guard let key = ["play": 16, "next": 17, "previous": 18][app] else { fail("unknown media key") }
+    for state in [0xA, 0xB] {
+        let e = NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(state << 8)), timestamp: 0,
+                                   windowNumber: 0, context: nil, subtype: 8, data1: key << 16 | state << 8, data2: -1)
+        e?.cgEvent?.post(tap: .cghidEventTap)
+        usleep(30_000)
+    }
 case "type":
     for c in app { press(0, [], text: String(c)) }
 case "diff":

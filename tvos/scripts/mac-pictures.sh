@@ -2,7 +2,8 @@
 # Abre a app do Mac com a lista de demonstração (UITests/Demo) e guarda imagens dela em build/shots, com um canal a dar.
 # Depois usa-a com o rato e o teclado, como uma pessoa. Falha se a app não abrir, se fechar sozinha, se o vídeo não andar ou
 # se um clique não fizer o que devia. Só com a versão de testes (Debug): é a única que aceita a lista na linha de comandos.
-# Uso: scripts/mac-pictures.sh <GoatTV.app>
+# Com "release", só abre a versão final (a que já tem a lista guardada pela outra), com os dois processadores, e vê se toca.
+# Uso: scripts/mac-pictures.sh <GoatTV.app> [release]
 set -u
 cd "$(dirname "$0")/.."
 APP="$(cd "$1" && pwd)"
@@ -89,6 +90,31 @@ click() { "$TOOL" click GoatTV "$1" "$2"; sleep "${3:-2}"; }
 press() { "$TOOL" key "$@"; sleep 1.5; }
 sees() { "$TOOL" sees GoatTV "$1" || { bad "\"$1\" should be on screen ($2)"; "$TOOL" say GoatTV > "$SHOTS/says-$2.txt" 2>/dev/null; }; }
 gone() { "$TOOL" sees GoatTV "$1" >/dev/null 2>&1 && bad "\"$1\" should be gone ($2)"; }
+# Só para se saber: quanto mudou o vídeo em três segundos (parado, é zero).
+motion() {
+    shot "$1-a"
+    sleep 3
+    shot "$1-b"
+    note "$1: the video changed by $("$TOOL" diff "$SHOTS/$1-a.png" "$SHOTS/$1-b.png" 520 160 1000 600) %"
+}
+
+# MARK: A versão final
+
+if [ "${2:-}" = release ]; then
+    for kind in arm64 x86_64; do
+        note "the final build on $kind"
+        # (Num Mac com processador da Apple, a de Intel corre no Rosetta; sem ele, fica por ver.)
+        arch -$kind /usr/bin/true 2>/dev/null || { note "$kind does not run on this Mac"; continue; }
+        quit
+        open -n --arch $kind -a "$APP" "goattv://play?name=Lumen%20Cinema" --args -ApplePersistenceIgnoreState YES
+        sleep 25
+        lsappinfo info -only pid,arch GoatTV
+        lsappinfo info GoatTV | grep -i -o "arch=[A-Za-z0-9_]*"
+        moving 50-release-$kind
+    done
+    quit
+    exit $FAILED
+fi
 
 # MARK: As páginas
 
@@ -303,6 +329,16 @@ mouse() {
     done
     "$TOOL" resize GoatTV 1360 820
 
+    note "four channels"
+    tap Channels 3
+    for channel in "Bright TV" "Fable Kids" "Atlas Plus"; do
+        tap "Add channel" 3
+        tap Entertainment
+        tap "$channel" 8
+    done
+    shot 41-four-channels
+    note "cpu with four channels: $(ps -A -o %cpu=,comm= | grep "/GoatTV$" | head -1)"
+
     note "closing the window closes the app"
     click 16 16 5
     running && bad "the app is still open without a window"
@@ -310,6 +346,24 @@ mouse() {
     note "open again: the same place and size"
     start && sleep 6
     "$TOOL" list GoatTV
+
+    note "media keys, now playing and picture in picture"
+    tap Channels 10
+    motion 42-playing
+    "$TOOL" media play
+    sleep 2
+    motion 43-media-key-pause
+    "$TOOL" media play
+    sleep 2
+    motion 44-media-key-play
+    # O que está a dar, na barra de menus do Mac.
+    click 1268 -73
+    whole 45-now-playing
+    press 53
+    "$TOOL" tap GoatTV "Add channel" 30
+    sleep 1.5
+    tap "Picture in picture" 5
+    whole 46-picture-in-picture
 }
 
 if "$TOOL" allowed - | grep -q "mouse true windows true"; then mouse; else bad "no permission to use the mouse here"; fi

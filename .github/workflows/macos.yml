@@ -87,6 +87,7 @@ jobs:
       - name: Compilar para todos os Macs
         # Também com uma imagem que não saiu como devia: diz na mesma se compila para todos.
         if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
+        id: release
         run: |
           set -o pipefail
           xcodebuild -project GoatTVMac.xcodeproj -scheme GoatTVMac -configuration Release \
@@ -96,6 +97,9 @@ jobs:
           grep -q "BUILD SUCCEEDED" build/release.log
           lipo -info build/dd/Build/Products/Release/GoatTV.app/Contents/MacOS/GoatTV
           du -sh build/dd/Build/Products/Release/GoatTV.app
+      - name: Abrir a versão final
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+        run: scripts/mac-pictures.sh build/dd/Build/Products/Release/GoatTV.app release
       - name: Erros
         if: failure()
         run: |
