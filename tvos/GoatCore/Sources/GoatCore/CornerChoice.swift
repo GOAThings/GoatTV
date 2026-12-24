@@ -1,7 +1,10 @@
 import GoatShared
 
-/// Que cantos tem cada zona da app: os redondos ou os de sempre. A escolha é a mesma em todas as apps (CornerChoice.kt).
+/// Que cantos tem cada zona da app, em todos os aparelhos: os redondos, como os da ilha dos avisos, ou os de sempre. Muda-se numa linha do
+/// núcleo partilhado (shared/…/ui/theme/CornerChoice.kt).
 public enum CornerChoice {
-    public static let playerRound = GoatShared.CornerChoice.shared.PLAYER_ROUND
-    public static let restRound = GoatShared.CornerChoice.shared.REST_ROUND
+    /// O leitor.
+    public static var playerRound: Bool { GoatShared.CornerChoice.shared.PLAYER_ROUND }
+    /// O resto.
+    public static var restRound: Bool { GoatShared.CornerChoice.shared.REST_ROUND }
 }

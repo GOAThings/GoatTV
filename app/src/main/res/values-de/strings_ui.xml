@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Wenn es weiter passiert, schließe die App und öffne sie erneut.</string>
     <string name="favorite_added">★ %1$s zu Favoriten hinzugefügt</string>
     <string name="favorite_removed">%1$s aus Favoriten entfernt</string>
+    <string name="favorite_added_title">Zu Favoriten hinzugefügt</string>
+    <string name="favorite_removed_title">Aus Favoriten entfernt</string>
     <string name="save_failed">Konnte nicht in deinem Konto gespeichert werden (%1$s).</string>
     <string name="save_offline">Offline: Konnte nicht in deinem Konto gespeichert werden.</string>
     <string name="epg_refreshed">Programmübersicht aktualisiert</string>
@@ -375,6 +377,8 @@
     <string name="reverse_up_down">↑/↓ umkehren</string>
     <string name="reverse_up_down_sub">↑ geht zum nächsten Sender</string>
     <string name="info_on_zap">Infos beim Umschalten</string>
+    <string name="hud_recents">Letzte Sender unter der Player-Leiste</string>
+    <string name="hud_recents_sub">Bei geöffneter Leiste ↓ drücken, um die zuletzt gesehenen Sender zu sehen</string>
     <string name="dont_show">Nicht anzeigen</string>
     <string name="seconds">%1$s Sekunden</string>
     <string name="zap_delay">Verzögerung beim Umschalten</string>
@@ -405,6 +409,7 @@
     <string name="opening_old_tv_silent">Alter Fernseher, ohne Ton</string>
     <string name="opening_original">Original</string>
     <string name="opening_off">Aus</string>
+    <string name="opening_afr">Mit automatischer Bildrate läuft nur die Originalanimation</string>
     <string name="color_default">Standard</string>
     <string name="panel_style">Design</string>
     <string name="panel_style_shadow">Schatten</string>
@@ -733,6 +738,9 @@
     <string name="guide_now">Jetzt</string>
     <string name="player_live">LIVE</string>
     <string name="player_go_live">Zu Live</string>
+    <string name="more">Mehr</string>
+    <string name="next_at">Danach %1$s</string>
+    <string name="watched_lately">Zuletzt gesehen</string>
     <string name="home_screen">Startbildschirm</string>
     <string name="home_continue">Weiterschauen</string>
     <string name="home_on_now">Läuft gerade</string>
@@ -808,6 +816,7 @@
     <string name="net_last_minute">Mbit/s · letzte Minute</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · Versuch %2$d</string>
+    <string name="back_on">Wieder da</string>
     <string name="update_ready_label">Update bereit</string>
     <string name="update_whats_new">Neu in %1$s</string>
     <string name="update_hold_ok">OK gedrückt halten zum Installieren</string>
@@ -1123,4 +1132,19 @@
     <string name="favorite_list_add_to">%1$s hinzufügen zu…</string>
     <string name="favorite_list_added">★ %1$s zu %2$s hinzugefügt</string>
     <string name="favorite_list_removed">%1$s aus %2$s entfernt</string>
+    <string name="full_screen">Vollbild</string>
+    <string name="leave_full_screen">Vollbild beenden</string>
+    <string name="back_to">Zurück zu %1$s</string>
+    <string name="colours">Farben</string>
+    <string name="look_system">Wie das System</string>
+    <string name="look_navy">Marineblau</string>
+    <string name="look_graphite">Graphit</string>
+    <string name="look_channel">Farben des Senders</string>
+    <string name="look_light">Hell</string>
+    <string name="look_warm">Warm</string>
+    <string name="your_channels">Deine Sender</string>
+    <string name="all_channels">Alle Sender</string>
+    <string name="show_pictures">Bilder</string>
+    <string name="column_next">Danach</string>
+    <string name="tonight">Heute Abend</string>
 </resources>

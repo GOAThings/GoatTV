@@ -39,6 +39,80 @@ extension CoreTests {
         try expect(OpenRetry.busyCodes, [403, 406, 458, 503, 509])
     }
 
+    /// A ilha dos avisos é a regra do Kotlin (IslandTest): aqui confere-se que cada tipo e cada hora chegam ao Swift.
+    static func islandFromTheSharedCore() throws {
+        let island = IslandRule()
+        for (i, kind) in IslandKind.allCases.reversed().enumerated() where kind != .notice {
+            island.put(kind.rawValue, kind, now: 0)
+            try expect(island.look(now: 1_000 + Int64(i)).big, kind.rawValue)
+        }
+        for kind in IslandKind.allCases { island.finish(kind.rawValue, now: 2_000) }
+        try expect(island.look(now: 9_000).big, nil)
+        island.say("favorite", chars: 10, now: 20_000)
+        try expect(island.look(now: 20_000), IslandLook(big: "favorite", small: true, next: 21_200))
+        try expect(island.look(now: 23_100), IslandLook(big: nil, small: true, next: 33_100))
+        try expect(island.look(now: 33_100), IslandLook(big: nil, small: false, next: nil))
+        try expect(IslandRule.title("Recording saved: News", name: "News"), "Recording saved")
+        try expect(IslandRule.title("News added", name: "News"), nil)
+        try expect(IslandRule.neck(from: .zero, radius: 28, to: CGPoint(x: 45, y: 0), radius: 15, stick: 1).count, 8)
+        try expect(IslandRule.neck(from: .zero, radius: 28, to: CGPoint(x: 90, y: 0), radius: 15, stick: 1).isEmpty, true)
+        try expect(IslandRule.backMs, 1_400)
+        // Dois botões lado a lado e um por baixo.
+        let spots = [CGPoint(x: 60, y: 0), CGPoint(x: 190, y: 0), CGPoint(x: 70, y: 41)]
+        try expect(IslandRule.button(spots, from: 0, dx: 1, dy: 0), 1)
+        try expect(IslandRule.button(spots, from: 1, dx: 0, dy: 1), 2)
+        try expect(IslandRule.button(spots, from: 0, dx: -1, dy: 0), nil)
+    }
+
+    /// As regras do HUD também vêm de lá (HudRulesTest): aqui confere-se que cada botão chega ao Swift.
+    static func hudRulesFromTheSharedCore() throws {
+        var state = HudState()
+        state.canPause = true
+        state.canStartOver = true
+        state.canRecord = true
+        let bar = HudRules.bar(state)
+        try expect(bar, [.pause, .startOver, .channels, .guide, .record, .audio, .subtitles, .more])
+        try expect(HudRules.first(bar), .pause)
+        try expect(HudRules.first([.startOver, .channels, .guide]), .channels)
+        state.offLive = true
+        try expect(HudRules.bar(state)[1], .goLive)
+        state.settings = true
+        state.backup = true
+        try expect(HudRules.more(state), [.favorite, .search, .recordings, .secondChannel, .pictureFit, .backup, .guideChannel, .sleep, .settings])
+        state.extras = 3
+        state.canAddChannel = false
+        state.canSavePicture = true
+        try expect(HudRules.more(state), [.favorite, .search, .recordings, .swap, .layout, .changeChannel, .closeChannel, .pictureFit, .backup,
+                                          .guideChannel, .sleep, .savePicture, .settings])
+        state.canAddChannel = true
+        try expect(HudRules.more(state)[5], .addChannel)
+        let names = [Double](repeating: 50, count: 8)
+        let all = HudRules.fit(bar, names: names, icon: 10, width: 640, roomy: 20, tight: 10)
+        try expect(all.tight, false)
+        try expect(all.named, [Bool](repeating: true, count: 8))
+        try expect(HudRules.fit(bar, names: names, icon: 10, width: 500, roomy: 20, tight: 10).named, [true, true, true, true, true, false, false, false])
+        try expect(HudRules.watchedLately(["a", "b", "c"], playing: "a", before: nil), ["b", "c"])
+        try expect(HudRules.watchedLately(["a", "b", "c"], playing: "c", before: "a"), ["a", "b"])
+        try expect(HudRules.firstCard(current: -1, count: 2), 0)
+        try expect(HudRules.firstCard(current: 2, count: 10), 3)
+        try expect(ListDividers.isDivider("##### 4K #####"), true)
+        try expect(ListDividers.isDivider("Canal+"), false)
+        try expect(HudRules.streamLine(height: 1080, fps: 50, sound: "5.1", hdr: nil), "1080p · 50 fps · 5.1")
+    }
+
+    static func programmePicturesFromTheSharedCore() throws {
+        func entry(_ minutes: Int64, _ episode: String?) -> EpgEntry {
+            EpgEntry(title: "x", startMs: 0, endMs: minutes * 60_000, info: EpgInfo(episode: episode))
+        }
+        try expect(ProgrammeImage.isFilm(entry(95, nil)), true)
+        try expect(ProgrammeImage.isFilm(entry(95, "S1 E3")), false)
+        try expect(ProgrammeImage.isFilm(entry(30, nil)), false)
+        func hundredths(_ width: Int, _ height: Int, _ film: Bool) -> Int { Int((ProgrammeImage.ratio(width: width, height: height, film: film) * 100).rounded()) }
+        try expect(hundredths(840, 1040, false), 178)
+        try expect(hundredths(840, 1040, true), 67)
+        try expect(hundredths(1280, 960, false), 133)
+    }
+
     static func openRetryBusyTriesFourTimesInThreeSeconds() throws {
         for code in [403, 406, 458, 503, 509] {
             try expect(ladder(code), [250, 500, 1_000, 1_500], "\(code)")

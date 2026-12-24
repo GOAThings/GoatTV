@@ -49,7 +49,7 @@ fun WelcomeScreen(onAccount: () -> Unit, onLocal: () -> Unit) {
             Modifier
                 .align(Alignment.Center)
                 .width(900.dp)
-                .glass(ItvShapes.Panel)
+                .glass(ItvShapes.Side.Panel)
                 .padding(40.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -85,7 +85,7 @@ private fun Choice(title: String, badge: String?, body: String, onClick: () -> U
     Surface(
         onClick = onClick,
         modifier = modifier.fillMaxHeight(),
-        shape = ClickableSurfaceDefaults.shape(ItvShapes.Panel),
+        shape = ClickableSurfaceDefaults.shape(ItvShapes.Side.Panel),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.White.copy(alpha = 0.10f),
             contentColor = ItvColors.Text,
@@ -103,7 +103,7 @@ private fun Choice(title: String, badge: String?, body: String, onClick: () -> U
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White,
                     modifier = Modifier
-                        .background(LocalAccent.current.brush, ItvShapes.Small)
+                        .background(LocalAccent.current.brush, ItvShapes.Side.Small)
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                 )
                 Spacer(Modifier.height(10.dp))

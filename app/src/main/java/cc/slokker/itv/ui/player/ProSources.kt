@@ -48,7 +48,7 @@ internal fun ProSourcesPanel(vm: AppViewModel, channel: Channel, width: Dp, onPi
             .padding(start = 24.dp, top = 24.dp, bottom = 24.dp)
             .width(width)
             .fillMaxHeight()
-            .glass(ItvShapes.Panel)
+            .glass(ItvShapes.Side.Panel)
             .padding(horizontal = 26.dp, vertical = 30.dp),
     ) {
         Text("${channel.name} · ${s.proSources}", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 8.dp))

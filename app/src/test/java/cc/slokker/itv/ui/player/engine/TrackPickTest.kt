@@ -51,6 +51,18 @@ class TrackPickTest {
     }
 
     @Test
+    fun `surround waits until every track's channels are known`() {
+        val early = listOf(t("en", channels = 2, selected = true), t("en", channels = -1))
+        assertNull(TrackPick.audio(early, "en", surround = true))
+        assertFalse(TrackPick.settled(early, surround = true))
+        assertTrue(TrackPick.settled(listOf(t("en", channels = 2, selected = true), t("en", channels = 6)), surround = true))
+        // Sem o surround pedido, com uma faixa só, ou com a outra por tocar neste aparelho, não há nada a esperar.
+        assertTrue(TrackPick.settled(early, surround = false))
+        assertTrue(TrackPick.settled(early.take(1), surround = true))
+        assertTrue(TrackPick.settled(listOf(t("en"), t("en", channels = -1, supported = false)), surround = true))
+    }
+
+    @Test
     fun `unsupported tracks are never picked`() {
         assertNull(TrackPick.audio(listOf(t("en", selected = true), t("pt", supported = false)), "pt", surround = false))
         assertNull(TrackPick.audio(emptyList(), "pt", surround = true))

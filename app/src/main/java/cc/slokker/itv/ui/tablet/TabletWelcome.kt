@@ -3,6 +3,8 @@ package cc.slokker.itv.ui.tablet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,7 +27,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import cc.slokker.itv.ui.common.ErrorInfo
 import cc.slokker.itv.ui.common.Logo
+import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.ChoiceCard
 import cc.slokker.itv.ui.theme.ItvColors
@@ -62,6 +66,34 @@ internal fun TabletWelcome(onAccount: () -> Unit, onLocal: () -> Unit) {
                 Column(Modifier.widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     ChoiceCard(s.welcomeAccount, s.welcomeAccountSub, s.recommended, onAccount)
                     ChoiceCard(s.welcomeLocalTablet, s.welcomeLocalTabletSub, null, onLocal)
+                }
+            }
+        }
+    }
+}
+
+/** Uma lista que não abriu: o que aconteceu, o que se pode fazer e os botões, a meio do ecrã. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TabletLoadError(error: ErrorInfo, onRetry: () -> Unit, onSettings: (() -> Unit)?, onLogout: (() -> Unit)?, onAddPlaylist: (() -> Unit)?) {
+    val s = LocalStrings.current
+    BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(Modifier.widthIn(max = 620.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Logo(size = 30)
+                Text(error.title, Modifier.padding(top = 10.dp), color = ItvColors.Text, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold)
+                error.cause?.let { Text(it, color = ItvColors.TextDim, fontSize = 17.sp, lineHeight = 24.sp) }
+                error.fixes.forEach { Text("• $it", color = ItvColors.TextDim, fontSize = 16.sp, lineHeight = 22.sp) }
+                error.detail?.let { Text(it, color = ItvColors.TextFaint, fontSize = 13.sp) }
+                FlowRow(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    onAddPlaylist?.let { PadButton(ItvIcons.Add, s.addPlaylist.trimStart('+', ' '), filled = true, onClick = it) }
+                    PadButton(ItvIcons.Replay, s.retry, filled = onAddPlaylist == null, onClick = onRetry)
+                    onSettings?.let { PadButton(ItvIcons.Settings, s.settings, onClick = it) }
+                    onLogout?.let { PadButton(ItvIcons.Close, s.logout, onClick = it) }
                 }
             }
         }

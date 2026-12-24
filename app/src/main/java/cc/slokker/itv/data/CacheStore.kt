@@ -239,7 +239,7 @@ class CacheStore(context: Context, private val gson: Gson) {
                     // Escreve para um ficheiro temporário e troca: nunca fica meio escrito.
                     val tmp = File(dir, "$name.tmp")
                     write(tmp)
-                    tmp.renameTo(File(dir, name))
+                    tmp.moveOver(File(dir, name))
                 }
             }
         }

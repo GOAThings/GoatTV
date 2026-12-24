@@ -1,13 +1,13 @@
 package cc.slokker.itv.ui.common
 
+import android.graphics.Bitmap
+import cc.slokker.itv.ui.theme.radius
+import cc.slokker.itv.ui.theme.LocalShapes
 import cc.slokker.itv.ui.theme.ItvShapes
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.layout.Layout
 import androidx.compose.foundation.layout.width
 import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.i18n.LocalStrings
 import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
 import cc.slokker.itv.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,10 +37,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.luminance
 import androidx.tv.material3.LocalContentColor
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -51,18 +50,14 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.EpgEntry
-import cc.slokker.itv.ui.glass.glass
 import cc.slokker.itv.ui.theme.ItvColors
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
-import coil3.SingletonImageLoader
-import coil3.request.SuccessResult
-import coil3.request.allowHardware
-import coil3.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.imageResource
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -70,6 +65,7 @@ import java.util.Locale
 import cc.slokker.itv.ui.theme.tabular
 import cc.slokker.itv.data.at
 import cc.slokker.itv.data.after
+import kotlin.math.roundToInt
 
 /**
  * Logo da app: o logótipo da marca (o do banner e dos ícones, "GOAT" sobre "TV" no gradiente, com o topo de vidro),
@@ -77,12 +73,21 @@ import cc.slokker.itv.data.after
  */
 @Composable
 fun Logo(modifier: Modifier = Modifier, size: Int = 32) {
-    Image(
-        painterResource(R.drawable.goattv_wordmark),
-        contentDescription = "GOAT TV",
-        modifier = modifier.height((size * 1.65f).dp),
-        contentScale = androidx.compose.ui.layout.ContentScale.FillHeight,
-    )
+    val height = (size * 1.65f).dp
+    val px = with(LocalDensity.current) { height.roundToPx() }
+    val picture = ImageBitmap.imageResource(if (ItvColors.OnLight) R.drawable.goattv_wordmark_light else R.drawable.goattv_wordmark)
+    val sharp = remember(picture, px) { picture.shrunk(px) }
+    Image(sharp, contentDescription = "GOAT TV", modifier = modifier.height(height), contentScale = androidx.compose.ui.layout.ContentScale.FillHeight)
+}
+
+/** Com [height] píxeis de altura, a metade de cada vez: encolhida de uma só vez ao desenhar, as letras pequenas ficavam aos dentes. */
+private fun ImageBitmap.shrunk(height: Int): ImageBitmap {
+    var from = asAndroidBitmap()
+    while (from.height > height) {
+        val next = maxOf(height, from.height / 2)
+        from = Bitmap.createScaledBitmap(from, (width * next / this.height.toFloat()).roundToInt().coerceAtLeast(1), next, true)
+    }
+    return from.asImageBitmap()
 }
 
 /**
@@ -120,18 +125,18 @@ fun LogoImage(logo: String?, name: String, size: Dp, modifier: Modifier = Modifi
     // Numa linha com foco (fundo branco, texto escuro) os logos brancos desapareciam: esses (só esses, medidos uma vez)
     // ganham uma placa escura, desenhada por fora do tamanho para não mexer no alinhamento.
     val onWhite = !showInitials && LocalContentColor.current.luminance() < 0.5f
-    val context = LocalContext.current
+    val context = LocalPlatformContext.current
     var light by remember(logo) { mutableStateOf(logo?.let { LightLogos[it] }) }
     if (onWhite && logo != null && light == null) {
         LaunchedEffect(logo) {
-            val request = ImageRequest.Builder(context).data(logo).size(LIGHT_SAMPLE).allowHardware(false).build()
-            val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image ?: return@LaunchedEffect
-            val measured = withContext(Dispatchers.Default) { runCatching { isLightLogo(image.toBitmap()) }.getOrNull() } ?: return@LaunchedEffect
+            val image = logoSample(context, logo, LIGHT_SAMPLE) ?: return@LaunchedEffect
+            val measured = withContext(Dispatchers.Default) { runCatching { isLightLogo(image) }.getOrNull() } ?: return@LaunchedEffect
             LightLogos[logo] = measured
             light = measured
         }
     }
-    val onLight = onWhite && light == true
+    val onLight = onWhite && (light == true || ItvColors.LogosOnPlate)
+    val shapes = LocalShapes.current
     // Só o logo; o fundo arredondado fica para as iniciais (quando não há logo).
     Box(
         modifier = modifier
@@ -144,14 +149,14 @@ fun LogoImage(logo: String?, name: String, size: Dp, modifier: Modifier = Modifi
                             color = LOGO_PLATE,
                             topLeft = Offset(-pad, -pad),
                             size = Size(this.size.width + pad * 2, this.size.height + pad * 2),
-                            cornerRadius = CornerRadius(6.dp.toPx()),
+                            cornerRadius = CornerRadius(shapes.Picture.radius(this.size, this)),
                         )
                     }
                 } else {
                     Modifier
                 },
             )
-            .then(if (showInitials) Modifier.clip(RoundedCornerShape(size / 7)).background(Color.White.copy(alpha = 0.10f)) else Modifier),
+            .then(if (showInitials) Modifier.clip(shapes.initials(size)).background(ItvColors.Ink.copy(alpha = 0.10f)) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         if (showInitials) {
@@ -292,8 +297,8 @@ fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
     Box(
         modifier
             .height(4.dp)
-            .clip(RoundedCornerShape(2.dp))
-            .background(Color.White.copy(alpha = 0.18f)),
+            .clip(ItvShapes.Capsule)
+            .background(ItvColors.Ink.copy(alpha = 0.18f)),
     ) {
         Box(
             Modifier
@@ -304,23 +309,3 @@ fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
     }
 }
 
-/** Aviso curto no topo do ecrã, em vidro, que desaparece sozinho. */
-@Composable
-fun Toast(message: String?, onDismiss: (String) -> Unit, modifier: Modifier = Modifier) {
-    if (message == null) return
-    LaunchedEffect(message) {
-        delay(3_500)
-        onDismiss(message)
-    }
-    Box(modifier.fillMaxWidth().padding(top = 27.dp), contentAlignment = Alignment.TopCenter) {
-        Text(
-            text = message,
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier
-                .widthIn(max = 720.dp)
-                .glass(ItvShapes.Card, notice = true)
-                .padding(horizontal = 28.dp, vertical = 14.dp),
-        )
-    }
-}

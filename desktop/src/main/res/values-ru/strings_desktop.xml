@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="volume">Громкость</string>
+    <string name="mute">Выключить звук</string>
+    <string name="keys">Горячие клавиши</string>
+    <string name="key_space">Пробел</string>
+    <string name="keys_list">Список каналов поверх видео</string>
+    <string name="pro_sources_intro">Сначала лучший; если не работает, включается следующий. Нажмите на источник, чтобы открыть его.</string>
+    <string name="closing_recording">Если закрыть GoatTV, запись остановится.</string>
+    <string name="closing_minimize">Свернуть и продолжить запись</string>
+    <string name="closing_stop">Остановить и закрыть</string>
+    <string name="key_jump">Назад и вперёд на 30 секунд</string>
+    <string name="start_with_windows">Запуск вместе с Windows</string>
+    <string name="start_with_windows_sub">В свёрнутом виде, чтобы работали запланированные записи и напоминания</string>
+    <string name="closed_unexpectedly">Приложение GoatTV неожиданно закрылось</string>
+    <string name="closed_unexpectedly_sub">Отчёт поможет узнать причину. В нём нет паролей и адресов плейлистов.</string>
+    <string name="not_now">Не сейчас</string>
+    <string name="large_window">Большое окно</string>
+    <string name="menu_size">Размер меню</string>
+    <string name="menu_size_sub">Ctrl + и Ctrl − меняют его в любом месте приложения</string>
+    <string name="welcome_local_tablet">Плейлисты на этом компьютере</string>
+    <string name="welcome_local_tablet_sub">Без аккаунта: добавьте плейлисты Xtream или M3U здесь. Всё останется только на этом компьютере.</string>
+    <string name="err_backend_offline_3">Проверьте, что компьютер подключён к сети (Параметры Windows → Сеть и Интернет).</string>
+    <string name="err_playlist_ssl_3">Проверьте дату и время на компьютере (Параметры Windows).</string>
+    <string name="backup_failovers_hint_phone">Щёлкните правой кнопкой, чтобы удалить · Перетащите ≡, чтобы упорядочить</string>
+    <string name="favorites_hint">Чтобы добавить ещё, нажмите на звёздочку канала или щёлкните канал правой кнопкой.</string>
+    <string name="upscale_sub">Делает видео, которое меньше экрана, чётче</string>
+    <string name="audio_level_sub">Одинаковая громкость на всех каналах, с плавной подстройкой</string>
+    <string name="audio_voices_sub">На стереодинамиках объёмный звук сводится с более громкими диалогами</string>
+    <string name="idle_stop_sub">Освобождает подключение к провайдеру (большинство разрешает только одно) и экономит энергию. Если за это время вы не пользовались мышью или клавиатурой, приложение спросит, смотрите ли вы ещё, и без ответа остановит канал</string>
+    <string name="err_channel_rate_limited_3">Подождите 1–2 минуты и повторите попытку.</string>
+    <string name="err_provider_server_3">Подождите несколько минут и повторите попытку.</string>
+    <string name="err_stream_format_3">Повторите попытку.</string>
+    <string name="err_cant_play_3">Повторите попытку.</string>
+    <string name="err_audio_2">Компьютер не смог воспроизвести звук%1$s.</string>
+    <string name="no_favorites_yet">В избранном пока пусто.\nНажмите на звёздочку канала, чтобы добавить его.</string>
+    <string name="playlist_only_here">Сохраняется только на этом компьютере</string>
+    <string name="no_account">Без аккаунта (только этот компьютер)</string>
+    <string name="connect_account_sub">Синхронизирует плейлисты, избранное и настройки между устройствами. Настройки этого компьютера перейдут в аккаунт; плейлисты добавляются на thegoat.systems.</string>
+    <string name="local_profile_moved">Настройки и избранное этого компьютера перенесены в ваш аккаунт</string>
+    <string name="remove_playlist_sub">Удаляет его с этого компьютера</string>
+    <string name="playlist_account_hint">Сохраняется в аккаунте GOAT (на всех устройствах)</string>
+    <string name="remove_playlist_account_sub">Удаляет его из аккаунта, на всех устройствах</string>
+    <string name="playlist_forbidden">Этот компьютер пока не может изменять плейлисты: используйте thegoat.systems</string>
+    <string name="send_report_sub">Отправляет журнал приложения, чтобы мы увидели, что пошло не так</string>
+    <string name="net_slow_sub">Каналу нужно около %1$s Мбит/с, а компьютер получает от сервера только %2$s Мбит/с, поэтому видео останавливается для загрузки.</string>
+    <string name="net_hint_slow">За 10 минут остановок: %1$d. Компьютер получает от сервера %2$s Мбит/с, а каналу нужно %3$s.</string>
+    <string name="logout_this_tv">Выйти на этом компьютере</string>
+    <string name="look_system">Как в Windows</string>
+</resources>

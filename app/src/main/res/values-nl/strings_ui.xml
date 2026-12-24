@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Blijft het gebeuren, sluit de app dan en open hem opnieuw.</string>
     <string name="favorite_added">★ %1$s toegevoegd aan favorieten</string>
     <string name="favorite_removed">%1$s verwijderd uit favorieten</string>
+    <string name="favorite_added_title">Toegevoegd aan favorieten</string>
+    <string name="favorite_removed_title">Verwijderd uit favorieten</string>
     <string name="save_failed">Kan niet opslaan in je account (%1$s).</string>
     <string name="save_offline">Offline: kan niet opslaan in je account.</string>
     <string name="epg_refreshed">Tv-gids vernieuwd</string>
@@ -375,6 +377,8 @@
     <string name="reverse_up_down">↑/↓ omdraaien</string>
     <string name="reverse_up_down_sub">↑ gaat naar de volgende zender</string>
     <string name="info_on_zap">Info bij het wisselen</string>
+    <string name="hud_recents">Laatste zenders onder de spelerbalk</string>
+    <string name="hud_recents_sub">Druk met de balk open op ↓ om de laatst bekeken zenders te zien</string>
     <string name="dont_show">Niet tonen</string>
     <string name="seconds">%1$s seconden</string>
     <string name="zap_delay">Vertraging bij het wisselen</string>
@@ -405,6 +409,7 @@
     <string name="opening_old_tv_silent">Oude tv, zonder geluid</string>
     <string name="opening_original">Origineel</string>
     <string name="opening_off">Uit</string>
+    <string name="opening_afr">Met automatische beeldsnelheid aan wordt alleen de originele animatie afgespeeld</string>
     <string name="color_default">Standaard</string>
     <string name="panel_style">Thema</string>
     <string name="panel_style_shadow">Schaduw</string>
@@ -732,6 +737,9 @@
     <string name="guide_now">Nu</string>
     <string name="player_live">LIVE</string>
     <string name="player_go_live">Naar live</string>
+    <string name="more">Meer</string>
+    <string name="next_at">Straks %1$s</string>
+    <string name="watched_lately">Laatst bekeken</string>
     <string name="home_screen">Startscherm</string>
     <string name="home_continue">Doorgaan</string>
     <string name="home_on_now">Nu op tv</string>
@@ -806,6 +814,7 @@
     <string name="net_mbit">%1$s Mbit/s</string>
     <string name="net_last_minute">Mbit/s · laatste minuut</string>
     <string name="reconnect_attempt">%1$s · poging %2$d</string>
+    <string name="back_on">Weer terug</string>
     <string name="update_ready_label">Update klaar</string>
     <string name="update_whats_new">Nieuw in %1$s</string>
     <string name="update_hold_ok">Houd OK ingedrukt om te installeren</string>
@@ -1102,4 +1111,19 @@
     <string name="favorite_list_add_to">%1$s toevoegen aan…</string>
     <string name="favorite_list_added">★ %1$s toegevoegd aan %2$s</string>
     <string name="favorite_list_removed">%1$s verwijderd uit %2$s</string>
+    <string name="full_screen">Volledig scherm</string>
+    <string name="leave_full_screen">Volledig scherm sluiten</string>
+    <string name="back_to">Terug naar %1$s</string>
+    <string name="colours">Kleuren</string>
+    <string name="look_system">Zoals het systeem</string>
+    <string name="look_navy">Marineblauw</string>
+    <string name="look_graphite">Grafiet</string>
+    <string name="look_channel">Kleuren van de zender</string>
+    <string name="look_light">Licht</string>
+    <string name="look_warm">Warm</string>
+    <string name="your_channels">Jouw zenders</string>
+    <string name="all_channels">Alle zenders</string>
+    <string name="show_pictures">Beelden</string>
+    <string name="column_next">Straks</string>
+    <string name="tonight">Vanavond</string>
 </resources>

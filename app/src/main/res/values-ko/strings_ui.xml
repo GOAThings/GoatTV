@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">계속 발생하면 앱을 닫았다가 다시 여세요.</string>
     <string name="favorite_added">★ %1$s을(를) 즐겨찾기에 추가했어요</string>
     <string name="favorite_removed">%1$s을(를) 즐겨찾기에서 삭제했어요</string>
+    <string name="favorite_added_title">즐겨찾기에 추가했어요</string>
+    <string name="favorite_removed_title">즐겨찾기에서 삭제했어요</string>
     <string name="save_failed">계정에 저장할 수 없어요(%1$s).</string>
     <string name="save_offline">오프라인: 계정에 저장할 수 없어요.</string>
     <string name="epg_refreshed">편성표를 새로고침했어요</string>
@@ -375,6 +377,8 @@
     <string name="reverse_up_down">↑/↓ 반대로</string>
     <string name="reverse_up_down_sub">↑로 다음 채널로 이동해요</string>
     <string name="info_on_zap">전환할 때 정보 표시</string>
+    <string name="hud_recents">플레이어 표시줄 아래에 최근 채널</string>
+    <string name="hud_recents_sub">표시줄이 열려 있을 때 ↓를 누르면 최근 본 채널이 보여요</string>
     <string name="dont_show">표시 안 함</string>
     <string name="seconds">%1$s초</string>
     <string name="zap_delay">채널 전환 지연</string>
@@ -405,6 +409,7 @@
     <string name="opening_old_tv_silent">옛날 TV, 소리 없음</string>
     <string name="opening_original">기본</string>
     <string name="opening_off">끄기</string>
+    <string name="opening_afr">자동 프레임 레이트가 켜져 있으면 기본 애니메이션만 재생됩니다</string>
     <string name="color_default">기본</string>
     <string name="panel_style">테마</string>
     <string name="panel_style_shadow">그림자</string>
@@ -730,6 +735,9 @@
     <string name="guide_now">지금</string>
     <string name="player_live">라이브</string>
     <string name="player_go_live">라이브로</string>
+    <string name="more">더보기</string>
+    <string name="next_at">다음 %1$s</string>
+    <string name="watched_lately">최근 본 채널</string>
     <string name="home_screen">홈 화면</string>
     <string name="home_continue">이어 보기</string>
     <string name="home_on_now">방송 중</string>
@@ -805,6 +813,7 @@
     <string name="net_last_minute">Mbit/s · 최근 1분</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · %2$d번째 시도</string>
+    <string name="back_on">다시 연결됐어요</string>
     <string name="update_ready_label">업데이트 준비 완료</string>
     <string name="update_whats_new">%1$s의 새로운 기능</string>
     <string name="update_hold_ok">설치하려면 OK를 길게 누르세요</string>
@@ -1120,4 +1129,19 @@
     <string name="favorite_list_add_to">%1$s 추가할 곳…</string>
     <string name="favorite_list_added">★ %1$s을(를) %2$s에 추가했어요</string>
     <string name="favorite_list_removed">%1$s을(를) %2$s에서 뺐어요</string>
+    <string name="full_screen">전체 화면</string>
+    <string name="leave_full_screen">전체 화면 종료</string>
+    <string name="back_to">%1$s(으)로 돌아가기</string>
+    <string name="colours">색상</string>
+    <string name="look_system">시스템과 같게</string>
+    <string name="look_navy">네이비</string>
+    <string name="look_graphite">그래파이트</string>
+    <string name="look_channel">채널 색상</string>
+    <string name="look_light">밝게</string>
+    <string name="look_warm">따뜻하게</string>
+    <string name="your_channels">내 채널</string>
+    <string name="all_channels">모든 채널</string>
+    <string name="show_pictures">사진</string>
+    <string name="column_next">다음</string>
+    <string name="tonight">오늘 밤</string>
 </resources>

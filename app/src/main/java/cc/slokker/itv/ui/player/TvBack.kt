@@ -1,12 +1,14 @@
 package cc.slokker.itv.ui.player
 
 /**
- * O que o Voltar faz no player da TV. Recua um nível, por esta ordem: avisos → PIN → janelas (pesquisa, guia…) →
+ * O que o Voltar faz no player da TV (os cartões da ilha tratam do deles). Recua um nível, por esta ordem: número → PIN → janelas (pesquisa, guia…) →
  * grupos → canais → informação → catch-up (volta ao direto) → pausa do direto → segundo canal → guia ou sair,
  * conforme as definições.
  */
 internal enum class TvBack {
-    DISMISS_REMINDER, CLEAR_NUMBER, CLOSE_NET_HINT, CLOSE_PIN, CLOSE_PLAYLIST_MENU, CLOSE_SLEEP,
+    CLEAR_NUMBER, CLOSE_PIN, CLOSE_PLAYLIST_MENU,
+    /** O "Mais" da barra completa: volta a ela. */
+    CLOSE_MORE, CLOSE_SLEEP,
     /** Recua no seletor do segundo canal (da lista de canais para os grupos) ou fecha-o. */
     SECOND_PICKER,
     CLOSE_TRACKS, CLOSE_SEARCH,
@@ -21,11 +23,10 @@ internal enum class TvBack {
 
 /** O que está aberto (ou a decorrer) no player quando se carrega no Voltar. */
 internal class TvBackState(
-    val reminder: Boolean = false,
     val numberEntry: Boolean = false,
-    val netHint: Boolean = false,
     val pin: Boolean = false,
     val playlistMenu: Boolean = false,
+    val more: Boolean = false,
     val sleep: Boolean = false,
     val secondPicker: Boolean = false,
     val tracks: Boolean = false,
@@ -54,11 +55,10 @@ internal const val DOUBLE_BACK_MS = 2_500L
 /** O que o Voltar faz com [state] aberto, [sinceLastBackMs] depois do último Voltar que contou para sair. */
 internal fun tvBack(state: TvBackState, sinceLastBackMs: Long): TvBack = with(state) {
     when {
-        reminder -> TvBack.DISMISS_REMINDER
         numberEntry -> TvBack.CLEAR_NUMBER
-        netHint -> TvBack.CLOSE_NET_HINT
         pin -> TvBack.CLOSE_PIN
         playlistMenu -> TvBack.CLOSE_PLAYLIST_MENU
+        more -> TvBack.CLOSE_MORE
         sleep -> TvBack.CLOSE_SLEEP
         secondPicker -> TvBack.SECOND_PICKER
         tracks -> TvBack.CLOSE_TRACKS

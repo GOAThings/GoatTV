@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -28,8 +29,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.round
 
 /**
@@ -39,6 +45,9 @@ import kotlin.math.round
 internal class TabletGuideMemory : ViewModel() {
     /** O grupo escolhido em cima; null = ainda nenhum (vê-se o do canal a dar). */
     var group by mutableStateOf<String?>(null)
+
+    /** O grupo que se está mesmo a ver (num computador, o menu ao lado mostra-o e muda-o). */
+    var shown by mutableStateOf<String?>(null)
 
     /** A linha de cima e quanto dela já saiu do ecrã, em píxeis. */
     var row = 0
@@ -114,6 +123,11 @@ internal class GuideScroll(
         return x != from || rowsMoved
     }
 
+    /** Põe a hora que está em [to] encostada aos canais, já (a linha das 24 horas do computador a arrastar-se). */
+    fun place(to: Float) {
+        offset.floatValue = geometry.clamp(to, view)
+    }
+
     /** Vai para a hora [time], sem mudar de canais. */
     suspend fun goTo(time: Long) = state.scroll {
         val to = geometry.scrollTo(time, view)
@@ -134,9 +148,10 @@ internal class GuideScroll(
 
 /**
  * Os gestos da grelha: um dedo leva-a para todos os lados ao mesmo tempo, com impulso. A roda do rato e os dois dedos no
- * trackpad também (há tablets com teclado), que o scrollable2D não os conhece.
+ * trackpad também (há tablets com teclado), que o scrollable2D não os conhece. [mouse]: é um computador, onde cada passo da
+ * roda anda mais e a grelha vai atrás dele sem saltar.
  */
-internal fun Modifier.guideGestures(scroll: GuideScroll, overscroll: OverscrollEffect?): Modifier = this
+internal fun Modifier.guideGestures(scroll: GuideScroll, overscroll: OverscrollEffect?, mouse: Boolean = false): Modifier = this
     .pointerInput(scroll) {
         awaitEachGesture {
             // Antes de todos (Initial): quando a grelha começar a andar já se sabe para onde.
@@ -151,25 +166,60 @@ internal fun Modifier.guideGestures(scroll: GuideScroll, overscroll: OverscrollE
             }
         }
     }
-    .pointerInput(scroll) {
-        awaitPointerEventScope {
-            while (true) {
-                val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull() ?: continue
-                // As duas dizem para onde se quer ir, ao contrário do dedo (que leva a grelha consigo).
-                val delta = when (event.type) {
-                    PointerEventType.Scroll -> change.scrollDelta * -WHEEL_STEP.toPx()
-                    PointerEventType.PanMove -> change.historical.fold(-change.panOffset) { sum, earlier -> sum - earlier.panOffset }
-                    else -> continue
+    .pointerInput(scroll, mouse) {
+        coroutineScope {
+            val glide = GuideGlide(scroll, this)
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull() ?: continue
+                    // As duas dizem para onde se quer ir, ao contrário do dedo (que leva a grelha consigo).
+                    val delta = when (event.type) {
+                        PointerEventType.Scroll -> change.scrollDelta * -(if (mouse) MOUSE_STEP else WHEEL_STEP).toPx()
+                        PointerEventType.PanMove -> change.historical.fold(-change.panOffset) { sum, earlier -> sum - earlier.panOffset }
+                        else -> continue
+                    }
+                    if (mouse) {
+                        glide.add(delta)
+                        change.consume()
+                    } else if (scroll.move(delta.x, delta.y)) {
+                        change.consume()
+                    }
                 }
-                if (scroll.move(delta.x, delta.y)) change.consume()
             }
         }
     }
     .scrollable2D(scroll.state, overscrollEffect = overscroll)
 
-/** Quanto anda a grelha com um passo da roda do rato. */
+/** O que a roda do rato já pediu e a grelha ainda não andou: em cada imagem anda uma parte do que falta. */
+private class GuideGlide(private val scroll: GuideScroll, private val scope: CoroutineScope) {
+    private var left = Offset.Zero
+    private var running: Job? = null
+
+    fun add(delta: Offset) {
+        left += delta
+        if (running?.isActive == true) return
+        running = scope.launch {
+            var last = withFrameNanos { it }
+            while (left.getDistance() > 0.5f) {
+                val now = withFrameNanos { it }
+                val step = left * (1 - exp((last - now) / 1e9f * GLIDE_PER_SECOND))
+                last = now
+                if (!scroll.move(step.x, step.y)) break
+                left -= step
+            }
+            left = Offset.Zero
+        }
+    }
+
+    private companion object {
+        const val GLIDE_PER_SECOND = 17f
+    }
+}
+
+/** Quanto anda a grelha com um passo da roda do rato: num tablet, e num computador. */
 private val WHEEL_STEP = 64.dp
+private val MOUSE_STEP = 116.dp
 
 /** A hora certa, de minuto a minuto. Lê-se no desenho, para o guia não se refazer com o relógio. */
 @Composable

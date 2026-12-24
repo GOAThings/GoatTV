@@ -1,0 +1,265 @@
+import Accessibility
+import GoatCore
+import SwiftUI
+
+/// As cores da ilha: as mesmas em todos os temas, sem a cor de destaque.
+enum IslandColors {
+    static let amber = Theme.hex(0xFFB340)
+    static let blue = Theme.hex(0x7FB6FF)
+    static let gold = Theme.hex(0xFFC83D)
+    static let red = Theme.hex(0xFF5A50)
+    static let green = Theme.hex(0x34D17A)
+    static let violet = Theme.hex(0xB9A6FF)
+    static let grey = Theme.hex(0xA9ABB4)
+}
+
+/// O que está à direita: um anel ou um sinal.
+enum IslandEnd: Equatable {
+    /// A ligar: um pedaço de anel às voltas; [closed], já abriu e o anel fecha-se.
+    case turning(Color, closed: Bool = false)
+    /// À espera até [until], de [seconds]: o anel enche-se, com os segundos no meio.
+    case countdown(until: Date, seconds: Double, Color)
+    case mark(String, Color)
+}
+
+/// Um botão de um cartão.
+struct IslandButton: Equatable {
+    let label: String
+    let run: () -> Void
+
+    static func == (a: IslandButton, b: IslandButton) -> Bool { a.label == b.label }
+}
+
+/// Com isto a ilha cresce e fica um cartão.
+struct IslandCard: Equatable {
+    /// O que explica, por baixo do título.
+    var text: String?
+    /// Uma lista curta (as novidades de uma versão).
+    var points: [String] = []
+    var buttons: [IslandButton] = []
+    /// Só se responde a isto: o foco vem para cá mesmo com outra coisa aberta.
+    var modal = false
+    /// Voltar.
+    var onBack: () -> Void = {}
+
+    static func == (a: IslandCard, b: IslandCard) -> Bool {
+        a.text == b.text && a.points == b.points && a.buttons == b.buttons && a.modal == b.modal
+    }
+}
+
+/// O que uma coisa diz na ilha: à esquerda o canal ou um símbolo, ao meio uma ou duas linhas, à direita o anel ou o sinal.
+struct IslandPart: Equatable {
+    /// O mesmo aviso tem sempre a mesma chave: outra vez, muda no sítio.
+    let key: String
+    var title: String
+    var sub: String?
+    var channel: Channel?
+    var icon: String?
+    var iconColor = IslandColors.blue
+    var end: IslandEnd?
+    var card: IslandCard?
+    /// A pequena de que isto fala: não se vê ao lado enquanto se diz.
+    var hides: String?
+    /// Do que é, quando o resto pode ser igual (outra gravação do mesmo programa).
+    var of = ""
+}
+
+/// Uma pequena: um ponto ou um símbolo, e um texto curto que se volta a ler de segundo a segundo. [of]: do que é (outra gravação).
+struct IslandSmall: Equatable, Identifiable {
+    static let recording = "recording", sleep = "sleep", behind = "behind"
+
+    let key: String
+    var icon: String?
+    let color: Color
+    var of = ""
+    let text: @MainActor () -> String
+
+    var id: String { key }
+
+    static func == (a: IslandSmall, b: IslandSmall) -> Bool { a.key == b.key && a.icon == b.icon && a.color == b.color && a.of == b.of }
+}
+
+extension AppNotice {
+    /// Como a ilha o diz: em duas linhas quando tem título, com o canal à esquerda e o símbolo à direita.
+    var part: IslandPart {
+        let look: (icon: String, color: Color) = switch mark {
+        case .info: ("info", IslandColors.blue)
+        case .done: ("checkmark", IslandColors.green)
+        case .warning: ("exclamationmark.triangle.fill", IslandColors.amber)
+        case .star: ("star.fill", IslandColors.gold)
+        case .unstar: ("star", IslandColors.gold)
+        case .record: ("record.circle", IslandColors.red)
+        case .bell: ("bell.fill", IslandColors.blue)
+        case .off: ("xmark", IslandColors.grey)
+        case .sleep: ("moon.fill", IslandColors.violet)
+        case .aspect: ("aspectratio", IslandColors.blue)
+        case .sound: ("waveform", IslandColors.blue)
+        case .picture: ("slider.horizontal.3", IslandColors.blue)
+        case .theme: ("paintpalette.fill", IslandColors.blue)
+        case .quality: ("sparkles.tv", IslandColors.blue)
+        case .source: ("arrow.left.arrow.right", IslandColors.blue)
+        }
+        var part = IslandPart(key: key, title: title ?? text, sub: title == nil ? nil : sub, channel: channel)
+        if channel == nil {
+            part.icon = look.icon
+            part.iconColor = look.color
+        } else {
+            part.end = .mark(look.icon, look.color)
+        }
+        part.hides = mark == .record ? IslandSmall.recording : mark == .sleep ? IslandSmall.sleep : nil
+        return part
+    }
+}
+
+/// O que a TV tem para dizer, e o que a ilha mostra agora. Quem decide é a regra partilhada com o Android (IslandRule); aqui guarda-se o
+/// que cada coisa diz e volta-se a perguntar à hora que ela disser.
+@MainActor
+@Observable
+final class IslandHost {
+    struct Big: Equatable, Identifiable {
+        let id: Int
+        var part: IslandPart
+    }
+
+    /// A grande que está à vista.
+    private(set) var big: Big?
+    /// O que está a decorrer sem pedir atenção: a gravar, o temporizador, atrás do direto.
+    private(set) var small: [IslandSmall] = []
+    private var smallShown = false
+    /// Não há mais nada aberto (listas, a barra, o PIN): um cartão com botões fica com as teclas.
+    private(set) var free = false
+    /// O botão escolhido no cartão.
+    private(set) var choice = 0
+    /// Onde estão os botões do cartão: o meio e o cimo de cada um (para ↑ ↓, quando não cabem numa linha).
+    @ObservationIgnored private var spots: [CGPoint] = []
+
+    @ObservationIgnored private let rule = IslandRule()
+    @ObservationIgnored private var parts: [String: IslandPart] = [:]
+    @ObservationIgnored private var order: [String] = []
+    @ObservationIgnored private var lasting: Set<String> = []
+    @ObservationIgnored private var timer: Task<Void, Never>?
+    @ObservationIgnored private var ids = 0
+
+    /// As pequenas que se veem agora.
+    var pills: [IslandSmall] { smallShown ? small.filter { $0.key != big?.part.hides } : [] }
+
+    /// As teclas são do cartão que está à vista. (O foco fica no leitor, que as passa para aqui: esta camada está por cima dele, e o foco
+    /// não chegava aos botões.)
+    var hasKeys: Bool {
+        guard let card = big?.part.card, !card.buttons.isEmpty else { return false }
+        return card.modal || free
+    }
+
+    func place(_ button: Int, _ spot: CGPoint) {
+        while spots.count <= button { spots.append(.zero) }
+        spots[button] = spot
+    }
+
+    /// Uma seta: ← → escolhem, e ↑ ↓ também, quando os botões não cabem numa linha. true: a tecla é do cartão.
+    func move(_ dx: Int, _ dy: Int) -> Bool {
+        guard hasKeys, let card = big?.part.card else { return false }
+        if let to = IslandRule.button(spots, from: choice, dx: dx, dy: dy) {
+            choice = to
+            if card.buttons.indices.contains(to) { AccessibilityNotification.Announcement(card.buttons[to].label).post() }
+            return true
+        }
+        return dx != 0 || card.modal || spots.contains { $0.y != spots[0].y }
+    }
+
+    /// OK no botão escolhido.
+    func press() {
+        guard hasKeys, let buttons = big?.part.card?.buttons, buttons.indices.contains(choice) else { return }
+        buttons[choice].run()
+    }
+
+    /// Voltar.
+    func back() {
+        if hasKeys { big?.part.card?.onBack() }
+    }
+
+    private var now: Int64 { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
+
+    /// Um aviso curto.
+    func say(_ part: IslandPart) {
+        keep(part)
+        rule.say(part.key, chars: part.title.count + (part.sub?.count ?? 0), now: now)
+        look()
+    }
+
+    /// Uma coisa que dura enquanto [part] não for nil: começa, muda no sítio ou acaba.
+    func set(_ key: String, _ kind: IslandKind, _ part: IslandPart?) {
+        guard let part else { return finish(key) }
+        keep(part)
+        if lasting.insert(key).inserted { rule.put(key, kind, now: now) }
+        look()
+    }
+
+    /// Começa outra vez (outro canal a abrir), ou passa a ser de outro tipo.
+    func restart(_ kind: IslandKind, _ part: IslandPart) {
+        keep(part)
+        lasting.insert(part.key)
+        rule.put(part.key, kind, now: now)
+        look()
+    }
+
+    /// Acabou; à vista, fica mais [stay] a dizer [last].
+    func finish(_ key: String, stay: Int64 = 0, last: IslandPart? = nil) {
+        guard lasting.remove(key) != nil else { return }
+        if let last { keep(last) }
+        rule.finish(key, now: now, stay: stay)
+        look()
+    }
+
+    /// As pequenas que há.
+    func set(small now: [IslandSmall]) {
+        if small != now { small = now }
+    }
+
+    /// Não há mais nada aberto por cima do vídeo.
+    func set(free now: Bool) {
+        if free != now { free = now }
+    }
+
+    /// Mexeu-se em alguma coisa: as pequenas voltam a ver-se.
+    func stir() {
+        rule.stir(now: now)
+        look()
+    }
+
+    /// Durante a abertura da app não se mostra nada.
+    func hush(_ on: Bool) {
+        rule.hush(on, now: now)
+        look()
+    }
+
+    private func keep(_ part: IslandPart) {
+        if parts.updateValue(part, forKey: part.key) == nil { order.append(part.key) }
+        // As frases são chaves delas próprias: não se guardam para sempre.
+        if order.count > 40, let i = order.firstIndex(where: { $0 != big?.part.key && !lasting.contains($0) }) { parts[order.remove(at: i)] = nil }
+    }
+
+    private func look() {
+        let at = now
+        let look = rule.look(now: at)
+        if let key = look.big, let part = parts[key] {
+            if big?.part.key == key {
+                if big?.part != part { big?.part = part }
+            } else {
+                ids += 1
+                choice = 0
+                spots = []
+                big = Big(id: ids, part: part)
+            }
+        } else if big != nil {
+            big = nil
+        }
+        if smallShown != look.small { smallShown = look.small }
+        timer?.cancel()
+        timer = look.next.map { next in
+            Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(max(1, next - at)))
+                if !Task.isCancelled { self?.look() }
+            }
+        }
+    }
+}

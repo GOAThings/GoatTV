@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="volume">वॉल्यूम</string>
+    <string name="mute">म्यूट करें</string>
+    <string name="keys">कीबोर्ड शॉर्टकट</string>
+    <string name="key_space">स्पेसबार</string>
+    <string name="keys_list">तस्वीर के ऊपर चैनल सूची</string>
+    <string name="pro_sources_intro">सबसे अच्छा पहले; विफल होने पर अगला चलता है। खोलने के लिए किसी एक पर क्लिक करें।</string>
+    <string name="closing_recording">GoatTV बंद करने से रिकॉर्डिंग रुक जाएगी।</string>
+    <string name="closing_minimize">मिनिमाइज़ करें और रिकॉर्डिंग जारी रखें</string>
+    <string name="closing_stop">रोकें और बंद करें</string>
+    <string name="key_jump">30 सेकंड पीछे और आगे</string>
+    <string name="start_with_windows">Windows के साथ शुरू करें</string>
+    <string name="start_with_windows_sub">मिनिमाइज़ होकर खुलता है, ताकि तय की गई रिकॉर्डिंग और रिमाइंडर काम करें</string>
+    <string name="closed_unexpectedly">GoatTV अचानक बंद हो गया</string>
+    <string name="closed_unexpectedly_sub">रिपोर्ट से वजह पता करने में मदद मिलती है। इसमें पासवर्ड या प्लेलिस्ट के पते नहीं होते।</string>
+    <string name="not_now">अभी नहीं</string>
+    <string name="large_window">बड़ी विंडो</string>
+    <string name="menu_size">मेन्यू का आकार</string>
+    <string name="menu_size_sub">ऐप में कहीं भी Ctrl + और Ctrl − से बदलें</string>
+    <string name="welcome_local_tablet">इस कंप्यूटर पर प्लेलिस्ट</string>
+    <string name="welcome_local_tablet_sub">बिना खाते के: यहीं Xtream या M3U प्लेलिस्ट जोड़ें। सब कुछ सिर्फ़ इसी कंप्यूटर पर रहता है।</string>
+    <string name="err_backend_offline_3">देखें कि कंप्यूटर कनेक्ट है (Windows सेटिंग → नेटवर्क और इंटरनेट)।</string>
+    <string name="err_playlist_ssl_3">कंप्यूटर की तारीख और समय जाँचें (Windows सेटिंग)।</string>
+    <string name="backup_failovers_hint_phone">हटाने के लिए राइट-क्लिक करें · क्रम बदलने के लिए ≡ खींचें</string>
+    <string name="favorites_hint">और जोड़ने के लिए, किसी चैनल के तारे पर क्लिक करें या उस पर राइट-क्लिक करें।</string>
+    <string name="upscale_sub">स्क्रीन से छोटे वीडियो को ज़्यादा साफ़ दिखाता है</string>
+    <string name="audio_level_sub">हर चैनल पर एक जैसी आवाज़, धीरे-धीरे समायोजित</string>
+    <string name="audio_voices_sub">स्टीरियो स्पीकर पर सराउंड साउंड को ऊँचे संवाद के साथ मिलाया जाता है</string>
+    <string name="idle_stop_sub">प्रदाता का कनेक्शन मुक्त करता है (ज़्यादातर प्रदाता केवल एक की अनुमति देते हैं) और बिजली बचाता है। इतनी देर माउस या कीबोर्ड के बिना रहने पर पूछा जाता है कि क्या आप अब भी देख रहे हैं, और जवाब न मिलने पर चैनल रुक जाता है</string>
+    <string name="err_channel_rate_limited_3">1 से 2 मिनट रुकें और फिर से कोशिश करें।</string>
+    <string name="err_provider_server_3">कुछ मिनट रुकें और फिर से कोशिश करें।</string>
+    <string name="err_stream_format_3">फिर से कोशिश करें।</string>
+    <string name="err_cant_play_3">फिर से कोशिश करें।</string>
+    <string name="err_audio_2">कंप्यूटर ऑडियो%1$s नहीं चला सका।</string>
+    <string name="no_favorites_yet">अभी कोई पसंदीदा नहीं।\nजोड़ने के लिए किसी चैनल के तारे पर क्लिक करें।</string>
+    <string name="playlist_only_here">सिर्फ़ इस कंप्यूटर पर सेव होती है</string>
+    <string name="no_account">कोई खाता नहीं (सिर्फ़ यह कंप्यूटर)</string>
+    <string name="connect_account_sub">आपके सभी डिवाइस पर प्लेलिस्ट, पसंदीदा और सेटिंग सिंक करता है। इस कंप्यूटर की सेटिंग खाते में चली जाती हैं; प्लेलिस्ट thegoat.systems पर जोड़ी जाती हैं।</string>
+    <string name="local_profile_moved">इस कंप्यूटर की सेटिंग और पसंदीदा आपके खाते में चले गए</string>
+    <string name="remove_playlist_sub">इसे इस कंप्यूटर से हटाता है</string>
+    <string name="playlist_account_hint">आपके GOAT खाते में सेव होती है (हर डिवाइस पर)</string>
+    <string name="remove_playlist_account_sub">इसे खाते से, हर डिवाइस से हटाता है</string>
+    <string name="playlist_forbidden">यह कंप्यूटर अभी प्लेलिस्ट नहीं बदल सकता: thegoat.systems इस्तेमाल करें</string>
+    <string name="send_report_sub">ऐप का लॉग भेजता है ताकि हम देख सकें कि क्या गलत हुआ</string>
+    <string name="net_slow_sub">चैनल को लगभग %1$s Mbit/s चाहिए और कंप्यूटर को सर्वर से सिर्फ़ %2$s Mbit/s मिल रहे हैं, इसलिए यह लोड करने के लिए रुकता है।</string>
+    <string name="net_hint_slow">10 मिनट में %1$d बार रुका। कंप्यूटर को सर्वर से %2$s Mbit/s मिल रहे हैं और चैनल को %3$s चाहिए।</string>
+    <string name="logout_this_tv">इस कंप्यूटर से साइन आउट करें</string>
+    <string name="look_system">Windows जैसा</string>
+</resources>

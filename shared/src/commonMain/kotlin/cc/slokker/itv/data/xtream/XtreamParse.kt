@@ -37,6 +37,9 @@ class XtreamLoginInfo(
  * as listas grandes (canais) leem-se aos poucos com [JsonRows]. Uma resposta que não é o JSON esperado dá [BadJson].
  */
 object XtreamParse {
+    /** De quantos em quantos canais se diz que chegaram mais. */
+    const val ARRIVED_STEP = 500
+
     private val CATEGORY_KEYS = setOf("category_id", "category_name")
     private val STREAM_KEYS = setOf("num", "name", "stream_id", "stream_icon", "category_id", "epg_channel_id", "tv_archive", "tv_archive_duration", "stream_type")
 
@@ -48,9 +51,12 @@ object XtreamParse {
             Category(id, c["category_name"]?.trim().orEmpty().ifEmpty { id })
         }
 
-    /** `get_live_streams`, com o nome a dar aos canais sem nome ([channelName] do id). */
+    /**
+     * `get_live_streams`, com o nome a dar aos canais sem nome ([channelName] do id). [arrived]: os que já se leram, de
+     * tantos em tantos (sempre a mesma lista, que continua a crescer), para quem os quer mostrar antes do fim.
+     */
     @Throws(BadJson::class)
-    fun streams(input: (CharArray) -> Int, channelName: (String) -> String): List<Channel> {
+    fun streams(input: (CharArray) -> Int, channelName: (String) -> String, arrived: (List<Channel>) -> Unit = {}): List<Channel> {
         val out = ArrayList<Channel>()
         var row = 0
         JsonRows(input, STREAM_KEYS).each { s ->
@@ -68,6 +74,7 @@ object XtreamParse {
                 archiveDays = CatchupRules.xtreamArchiveDays(s["tv_archive"], s["tv_archive_duration"]),
                 radio = RadioRules.xtreamHint(s["stream_type"]).takeIf { it },
             )
+            if (out.size % ARRIVED_STEP == 0) arrived(out)
         }
         return out
     }

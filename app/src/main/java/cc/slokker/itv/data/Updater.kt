@@ -36,9 +36,8 @@ class Updater(private val context: Context, private val http: OkHttpClient, priv
     /** Motivos de instalações falhadas (do instalador do Android), para a app os mostrar por extenso. */
     val installFailures: SharedFlow<String> = _installFailures
 
-    fun reportInstallFailure(message: String) {
-        _installFailures.tryEmit(message)
-    }
+    /** true: a app está aberta e di-lo ela (na TV, na ilha). */
+    fun reportInstallFailure(message: String): Boolean = _installFailures.tryEmit(message) && _installFailures.subscriptionCount.value > 0
 
     /** Só a app "a sério" se atualiza (as versões de teste têm outro id e não podem receber o APK release). */
     val enabled: Boolean = BuildConfig.APPLICATION_ID == RELEASE_APP_ID

@@ -33,6 +33,9 @@ class Strings(context: Context) {
     private fun s(id: Int, vararg args: Any?): String = res.getString(id, *args)
     private fun p(id: Int, n: Int, vararg args: Any?): String = res.getQuantityString(id, n, *args)
 
+    /** Um texto que só a app do Windows tem, na língua destes. */
+    fun text(id: Int, vararg args: Any?): String = if (args.isEmpty()) s(id) else s(id, *args)
+
     fun activateExpiresText(min: Long, sec: Long) = s(R.string.activate_expires_text, min, sec)
     fun streamsLimit(n: Int) = p(R.plurals.streams_limit, n, n)
     fun hiddenGroups(n: Int) = p(R.plurals.hidden_groups, n, n)
@@ -138,6 +141,21 @@ class Strings(context: Context) {
     val guideNow get() = s(R.string.guide_now)
     val playerLive get() = s(R.string.player_live)
     val playerGoLive get() = s(R.string.player_go_live)
+    val more get() = s(R.string.more)
+    /** "A seguir 03:30" (o [next] é o mesmo em maiúsculas). */
+    fun nextAt(time: String) = s(R.string.next_at, time)
+    /** O título da fila dos últimos canais, por baixo da barra do player. */
+    val watchedLately get() = s(R.string.watched_lately)
+    // Os ecrãs grandes (computadores e tablets): o início, os grupos, o guia, as cores e o vídeo no ecrã todo.
+    val yourChannels get() = s(R.string.your_channels)
+    val allChannels get() = s(R.string.all_channels)
+    val showPictures get() = s(R.string.show_pictures)
+    val columnNext get() = s(R.string.column_next)
+    val tonight get() = s(R.string.tonight)
+    val colours get() = s(R.string.colours)
+    val fullScreen get() = s(R.string.full_screen)
+    val leaveFullScreen get() = s(R.string.leave_full_screen)
+    fun backTo(channel: String) = s(R.string.back_to, channel)
     val changeSecond get() = s(R.string.change_second)
     val addChannel get() = s(R.string.add_channel)
     val changeThisChannel get() = s(R.string.change_this_channel)
@@ -678,6 +696,8 @@ class Strings(context: Context) {
     // ---- Conta / gravação ----
     fun favoriteAdded(name: String) = s(R.string.favorite_added, name)
     fun favoriteRemoved(name: String) = s(R.string.favorite_removed, name)
+    val favoriteAddedTitle get() = s(R.string.favorite_added_title)
+    val favoriteRemovedTitle get() = s(R.string.favorite_removed_title)
     val favoriteLists get() = s(R.string.favorite_lists)
     val favoriteListsSub get() = s(R.string.favorite_lists_sub)
     val favoriteListNew get() = s(R.string.favorite_list_new)
@@ -698,6 +718,7 @@ class Strings(context: Context) {
     val tuning get() = s(R.string.tuning)
     val reconnecting get() = s(R.string.reconnecting)
     fun reconnectAttempt(channel: String, n: Int) = s(R.string.reconnect_attempt, channel, n)
+    val backOn get() = s(R.string.back_on)
     val cantOpenChannel get() = s(R.string.cant_open_channel)
     fun groupLocked(name: String) = s(R.string.group_locked, name)
     val wrongPinRetry get() = s(R.string.wrong_pin_retry)
@@ -792,6 +813,8 @@ class Strings(context: Context) {
     val reverseUpDown get() = s(R.string.reverse_up_down)
     val reverseUpDownSub get() = s(R.string.reverse_up_down_sub)
     val infoOnZap get() = s(R.string.info_on_zap)
+    val hudRecents get() = s(R.string.hud_recents)
+    val hudRecentsSub get() = s(R.string.hud_recents_sub)
     val dontShow get() = s(R.string.dont_show)
     fun seconds(n: Int) = s(R.string.seconds, n)
     fun secondsShort(n: Int) = s(R.string.seconds_short, n)
@@ -820,6 +843,7 @@ class Strings(context: Context) {
     val whiteSelector get() = s(R.string.panel_style_shadow_white)
     val whiteSelectorSub get() = s(R.string.white_selector_sub)
     val opening get() = s(R.string.opening)
+    val openingAfr get() = s(R.string.opening_afr)
     fun openingName(id: String) = s(
         when (id) {
             "through" -> R.string.opening_through

@@ -22,16 +22,53 @@ enum GoatFont {
         let key = "\(size)/\(value(weight))"
         lock.lock(); defer { lock.unlock() }
         if let font = cache[key] { return font }
-        let font: Font
-        if let descriptor {
-            let weighted = CTFontDescriptorCreateCopyWithVariation(descriptor, NSNumber(value: weightAxis) as CFNumber, value(weight))
-            let varied = CTFontDescriptorCreateCopyWithVariation(weighted, NSNumber(value: opticalSizeAxis) as CFNumber, min(max(size, 14), 32))
-            font = Font(CTFontCreateWithFontDescriptor(varied, size, nil))
-        } else {
-            font = .system(size: size, weight: weight)
-        }
+        let font = core(size, weight).map { Font($0) } ?? .system(size: size, weight: weight)
         cache[key] = font
         return font
+    }
+
+    private static func core(_ size: CGFloat, _ weight: Font.Weight) -> CTFont? {
+        guard let descriptor else { return nil }
+        let weighted = CTFontDescriptorCreateCopyWithVariation(descriptor, NSNumber(value: weightAxis) as CFNumber, value(weight))
+        let varied = CTFontDescriptorCreateCopyWithVariation(weighted, NSNumber(value: opticalSizeAxis) as CFNumber, min(max(size, 14), 32))
+        return CTFontCreateWithFontDescriptor(varied, size, nil)
+    }
+
+    /// How wide a line of text is in this font.
+    static func width(_ text: String, size: CGFloat, weight: Font.Weight) -> CGFloat {
+        let font = core(size, weight).map { $0 as UIFont } ?? UIFont.systemFont(ofSize: size, weight: weight == .semibold ? .semibold : .regular)
+        return (text as NSString).size(withAttributes: [.font: font]).width
+    }
+
+    nonisolated(unsafe) private static var measured: [String: CGFloat?] = [:]
+
+    /// The narrowest width at which a sentence still takes two lines (so both are about as long); nil when it fits on one within [most].
+    static func twoLines(_ text: String, size: CGFloat, weight: Font.Weight, most: CGFloat) -> CGFloat? {
+        let key = "\(size)/\(value(weight))/\(most)/\(text)"
+        lock.lock(); defer { lock.unlock() }
+        if let known = measured[key] { return known }
+        if measured.count > 40 { measured.removeAll() }
+        let found = balanced(text, size: size, weight: weight, most: most)
+        measured[key] = .some(found)
+        return found
+    }
+
+    private static func balanced(_ text: String, size: CGFloat, weight: Font.Weight, most: CGFloat) -> CGFloat? {
+        let one = width(text, size: size, weight: weight)
+        if one <= most { return nil }
+        if one / 2 >= most { return most }
+        let font = core(size, weight).map { $0 as UIFont } ?? UIFont.systemFont(ofSize: size, weight: weight == .semibold ? .semibold : .regular)
+        func height(_ width: CGFloat) -> CGFloat {
+            (text as NSString).boundingRect(with: CGSize(width: width, height: 10_000), options: [.usesLineFragmentOrigin, .usesFontLeading],
+                                            attributes: [.font: font], context: nil).height
+        }
+        let two = height(100_000) * 2.2
+        var low = one / 2, high = most
+        for _ in 0..<7 {
+            let middle = (low + high) / 2
+            if height(middle) <= two { high = middle } else { low = middle }
+        }
+        return high.rounded(.up) + 4
     }
 
     private static func value(_ weight: Font.Weight) -> CGFloat {

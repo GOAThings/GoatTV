@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Dacă se repetă, închide și redeschide aplicația.</string>
     <string name="favorite_added">★ Adăugat la favorite: %1$s</string>
     <string name="favorite_removed">Eliminat din favorite: %1$s</string>
+    <string name="favorite_added_title">Adăugat la favorite</string>
+    <string name="favorite_removed_title">Eliminat din favorite</string>
     <string name="save_failed">Nu s-a putut salva în cont (%1$s).</string>
     <string name="save_offline">Offline: nu s-a putut salva în cont.</string>
     <string name="epg_refreshed">Ghidul TV a fost actualizat</string>
@@ -375,6 +377,8 @@
     <string name="reverse_up_down">Inversează ↑/↓</string>
     <string name="reverse_up_down_sub">↑ merge la canalul următor</string>
     <string name="info_on_zap">Informații la schimbare</string>
+    <string name="hud_recents">Ultimele canale sub bara playerului</string>
+    <string name="hud_recents_sub">Cu bara deschisă, apasă ↓ pentru a vedea ultimele canale urmărite</string>
     <string name="dont_show">Nu afișa</string>
     <string name="seconds">%1$s secunde</string>
     <string name="zap_delay">Întârziere la schimbare</string>
@@ -405,6 +409,7 @@
     <string name="opening_old_tv_silent">Televizor vechi, fără sunet</string>
     <string name="opening_original">Originală</string>
     <string name="opening_off">Dezactivată</string>
+    <string name="opening_afr">Cu cadența automată activată, se redă doar cea originală</string>
     <string name="color_default">Implicit</string>
     <string name="panel_style">Temă</string>
     <string name="panel_style_shadow">Umbră</string>
@@ -735,6 +740,9 @@
     <string name="guide_now">Acum</string>
     <string name="player_live">DIRECT</string>
     <string name="player_go_live">La direct</string>
+    <string name="more">Mai multe</string>
+    <string name="next_at">Urmează %1$s</string>
+    <string name="watched_lately">Vizionate recent</string>
     <string name="home_screen">Ecran principal</string>
     <string name="home_continue">Continuă</string>
     <string name="home_on_now">Acum la TV</string>
@@ -809,6 +817,7 @@
     <string name="net_mbit">%1$s Mbit/s</string>
     <string name="net_last_minute">Mbit/s · ultimul minut</string>
     <string name="reconnect_attempt">%1$s · încercarea %2$d</string>
+    <string name="back_on">Din nou conectat</string>
     <string name="update_ready_label">Actualizare pregătită</string>
     <string name="update_whats_new">Noutăți în %1$s</string>
     <string name="update_hold_ok">Ține apăsat OK pentru instalare</string>
@@ -1105,4 +1114,19 @@
     <string name="favorite_list_add_to">Adaugă %1$s la…</string>
     <string name="favorite_list_added">★ %1$s adăugat la %2$s</string>
     <string name="favorite_list_removed">%1$s eliminat din %2$s</string>
+    <string name="full_screen">Ecran complet</string>
+    <string name="leave_full_screen">Ieși din ecran complet</string>
+    <string name="back_to">Înapoi la %1$s</string>
+    <string name="colours">Culori</string>
+    <string name="look_system">Ca în sistem</string>
+    <string name="look_navy">Bleumarin</string>
+    <string name="look_graphite">Grafit</string>
+    <string name="look_channel">Culorile canalului</string>
+    <string name="look_light">Luminos</string>
+    <string name="look_warm">Cald</string>
+    <string name="your_channels">Canalele tale</string>
+    <string name="all_channels">Toate canalele</string>
+    <string name="show_pictures">Imagini</string>
+    <string name="column_next">Urmează</string>
+    <string name="tonight">Diseară</string>
 </resources>

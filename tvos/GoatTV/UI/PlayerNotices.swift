@@ -1,9 +1,7 @@
 import SwiftUI
 
 /*
- * Os avisos nos cantos do player, iguais aos do GoatTV Android (PlayerOverlays.TuningPill e UpdateCard): a cápsula a
- * sintonizar / a voltar a ligar e o cartão de versão nova. A cápsula serve também o iPhone deitado, em ecrã inteiro
- * (mais pequena, ver [TuningPill.scale]); o cartão é só da Apple TV.
+ * A cápsula a sintonizar / a voltar a ligar do iPhone deitado, em ecrã inteiro, e os anéis dela, que a ilha dos avisos da Apple TV também usa.
  */
 
 /// Quanto tempo o cartão de versão nova fica no ecrã (como no Android).
@@ -136,74 +134,6 @@ struct SpinnerRing: View {
                 .rotationEffect(.degrees(turn - 90))
         }
         .padding(lineWidth / 2)
-    }
-}
-
-/// No canto do vídeo: há uma versão nova. Mostra até três novidades das notas da versão e desaparece sozinho
-/// ([hidesIn] segundos). Na Apple TV não se instala por dentro da app: o rodapé diz onde (Definições → Atualizar).
-struct UpdateCard: View {
-    @Environment(AppModel.self) private var model
-    let notice: AppModel.UpdateNotice
-    let hidesIn: Int
-
-    var body: some View {
-        let s = model.strings
-        let accent = Theme.accent(model.prefs.accent)
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 20) {
-                AppIconMark()
-                    .frame(width: 64, height: 64)
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(s.r("update_ready_label").uppercased(with: s.locale))
-                        .font(.goat(size: 19, weight: .bold))
-                        .tracking(2.4)
-                        .foregroundStyle(Theme.textDim)
-                    Text(s.r("update_whats_new", notice.version))
-                        .font(.goat(size: 32, weight: .semibold).monospacedDigit())
-                        .lineLimit(1)
-                }
-            }
-            if !notice.highlights.isEmpty {
-                VStack(alignment: .leading, spacing: 12) {
-                    ForEach(Array(notice.highlights.enumerated()), id: \.offset) { _, line in
-                        HStack(alignment: .top, spacing: 20) {
-                            Circle().fill(accent).frame(width: 10, height: 10).padding(.top, 11)
-                            Text(line)
-                                .font(.goat(size: 24))
-                                .foregroundStyle(Theme.text.opacity(0.85))
-                                .lineLimit(2)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
-                .padding(.top, 20)
-            }
-            Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1).padding(.top, 24)
-            HStack(spacing: 20) {
-                // No Android este anel enche-se a manter OK; aqui conta o tempo até o cartão sair.
-                ZStack {
-                    ProgressRing(fraction: Double(hidesIn) / Double(updateCardSeconds), lineWidth: 3.5)
-                        .animation(.linear(duration: 1), value: hidesIn)
-                    Image(systemName: "arrow.down").font(.system(size: 18, weight: .bold))
-                }
-                .frame(width: 48, height: 48)
-                Text(s.r("update_install_settings"))
-                    .font(.goat(size: 24, weight: .semibold))
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 12)
-                Text(s.r("update_hides_in", "\(hidesIn)"))
-                    .font(.goat(size: 22).monospacedDigit())
-                    .foregroundStyle(Theme.textDim)
-                    .fixedSize()
-            }
-            .padding(.top, 20)
-        }
-        .padding(.horizontal, 36)
-        .padding(.vertical, 32)
-        .frame(width: 680, alignment: .leading)
-        .glass(radius: 34, notice: true)
     }
 }
 

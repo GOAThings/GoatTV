@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="volume">Volume</string>
+    <string name="mute">Mute</string>
+    <string name="keys">Keyboard shortcuts</string>
+    <string name="key_space">Space</string>
+    <string name="keys_list">Channels over the picture</string>
+    <string name="pro_sources_intro">The best first; if it fails, the next one plays. Click one to open it.</string>
+    <string name="closing_recording">Closing GoatTV stops the recording.</string>
+    <string name="closing_minimize">Minimize and keep recording</string>
+    <string name="closing_stop">Stop and close</string>
+    <string name="key_jump">Back and forward 30 seconds</string>
+    <string name="start_with_windows">Start with Windows</string>
+    <string name="start_with_windows_sub">Minimized, so scheduled recordings and reminders work</string>
+    <string name="closed_unexpectedly">GoatTV closed unexpectedly</string>
+    <string name="closed_unexpectedly_sub">A report helps to find out why. It has no passwords or playlist addresses.</string>
+    <string name="not_now">Not now</string>
+    <string name="large_window">Large window</string>
+    <string name="menu_size">Menu size</string>
+    <string name="menu_size_sub">Ctrl + and Ctrl − change it anywhere in the app</string>
+    <string name="welcome_local_tablet">Playlists on this computer</string>
+    <string name="welcome_local_tablet_sub">No account: add Xtream or M3U playlists here. Everything stays on this computer only.</string>
+    <string name="err_backend_offline_3">Check that the computer is connected (Windows Settings → Network &amp; internet).</string>
+    <string name="err_playlist_ssl_3">Check the computer\'s date and time (Windows Settings).</string>
+    <string name="backup_failovers_hint_phone">Right-click to remove · Drag ≡ to reorder</string>
+    <string name="favorites_hint">To add more, click the star on a channel or right-click it.</string>
+    <string name="upscale_sub">Makes video smaller than the screen look sharper</string>
+    <string name="audio_level_sub">The same loudness on every channel, adjusted gently</string>
+    <string name="audio_voices_sub">With stereo speakers, surround sound is mixed with louder dialogue</string>
+    <string name="idle_stop_sub">Frees the provider connection (most providers allow only one) and saves power. After this long without the mouse or the keyboard, you are asked if you are still watching, and the channel stops if nobody answers</string>
+    <string name="err_channel_rate_limited_3">Wait 1 to 2 minutes and try again.</string>
+    <string name="err_provider_server_3">Wait a few minutes and try again.</string>
+    <string name="err_stream_format_3">Try again.</string>
+    <string name="err_cant_play_3">Try again.</string>
+    <string name="err_audio_2">The computer couldn\'t play the audio%1$s.</string>
+    <string name="no_favorites_yet">No favourites yet.\nClick the star on a channel to add it.</string>
+    <string name="playlist_only_here">Saved on this computer only</string>
+    <string name="no_account">No account (this computer only)</string>
+    <string name="connect_account_sub">Syncs playlists, favourites and settings across your devices. This computer\'s settings move to the account; you add playlists at thegoat.systems.</string>
+    <string name="local_profile_moved">This computer\'s settings and favourites moved to your account</string>
+    <string name="remove_playlist_sub">Deletes it from this computer</string>
+    <string name="playlist_account_hint">Saved to your GOAT account (every device)</string>
+    <string name="remove_playlist_account_sub">Deletes it from your account, on every device</string>
+    <string name="playlist_forbidden">This computer can\'t change playlists yet: use thegoat.systems</string>
+    <string name="send_report_sub">Sends the app\'s log so we can see what went wrong</string>
+    <string name="net_slow_sub">The channel needs about %1$s Mbit/s and the computer is only getting %2$s Mbit/s from the server, so it stops to load.</string>
+    <string name="net_hint_slow">It stopped %1$d times in 10 minutes. The computer is getting %2$s Mbit/s from the server and the channel needs %3$s.</string>
+    <string name="logout_this_tv">Sign out of this computer</string>
+    <string name="look_system">Follow Windows</string>
+</resources>

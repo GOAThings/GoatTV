@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Якщо це повторюється, закрийте й знову відкрийте застосунок.</string>
     <string name="favorite_added">★ Додано до вибраного: %1$s</string>
     <string name="favorite_removed">Прибрано з вибраного: %1$s</string>
+    <string name="favorite_added_title">Додано до вибраного</string>
+    <string name="favorite_removed_title">Прибрано з вибраного</string>
     <string name="save_failed">Не вдалося зберегти в обліковому записі (%1$s).</string>
     <string name="save_offline">Офлайн: не вдалося зберегти в обліковому записі.</string>
     <string name="epg_refreshed">Телепрограму оновлено</string>
@@ -375,6 +377,8 @@
     <string name="reverse_up_down">Поміняти ↑/↓</string>
     <string name="reverse_up_down_sub">↑ вмикає наступний канал</string>
     <string name="info_on_zap">Інформація під час перемикання</string>
+    <string name="hud_recents">Останні канали під панеллю плеєра</string>
+    <string name="hud_recents_sub">Коли панель відкрита, натисніть ↓, щоб побачити останні переглянуті канали</string>
     <string name="dont_show">Не показувати</string>
     <string name="seconds">%1$s с</string>
     <string name="zap_delay">Затримка перемикання</string>
@@ -405,6 +409,7 @@
     <string name="opening_old_tv_silent">Старий телевізор, без звуку</string>
     <string name="opening_original">Оригінальна</string>
     <string name="opening_off">Вимкнено</string>
+    <string name="opening_afr">Коли ввімкнено автоматичну частоту кадрів, показується лише оригінальна</string>
     <string name="color_default">Типово</string>
     <string name="panel_style">Тема</string>
     <string name="panel_style_shadow">Тінь</string>
@@ -738,6 +743,9 @@
     <string name="guide_now">Зараз</string>
     <string name="player_live">ЕФІР</string>
     <string name="player_go_live">До ефіру</string>
+    <string name="more">Ще</string>
+    <string name="next_at">Далі %1$s</string>
+    <string name="watched_lately">Нещодавно переглянуті</string>
     <string name="home_screen">Головний екран</string>
     <string name="home_continue">Продовжити</string>
     <string name="home_on_now">Зараз в ефірі</string>
@@ -812,6 +820,7 @@
     <string name="net_mbit">%1$s Мбіт/с</string>
     <string name="net_last_minute">Мбіт/с · остання хвилина</string>
     <string name="reconnect_attempt">%1$s · спроба %2$d</string>
+    <string name="back_on">Знову в ефірі</string>
     <string name="update_ready_label">Оновлення готове</string>
     <string name="update_whats_new">Що нового в %1$s</string>
     <string name="update_hold_ok">Утримуйте OK, щоб установити</string>
@@ -1108,4 +1117,19 @@
     <string name="favorite_list_add_to">Додати %1$s до…</string>
     <string name="favorite_list_added">★ %1$s додано до «%2$s»</string>
     <string name="favorite_list_removed">%1$s видалено з «%2$s»</string>
+    <string name="full_screen">На весь екран</string>
+    <string name="leave_full_screen">Вийти з повноекранного режиму</string>
+    <string name="back_to">Назад до плейлиста %1$s</string>
+    <string name="colours">Кольори</string>
+    <string name="look_system">Як у системі</string>
+    <string name="look_navy">Темно-синій</string>
+    <string name="look_graphite">Графітовий</string>
+    <string name="look_channel">Кольори каналу</string>
+    <string name="look_light">Світлий</string>
+    <string name="look_warm">Теплий</string>
+    <string name="your_channels">Ваші канали</string>
+    <string name="all_channels">Усі канали</string>
+    <string name="show_pictures">Зображення</string>
+    <string name="column_next">Далі</string>
+    <string name="tonight">Увечері</string>
 </resources>

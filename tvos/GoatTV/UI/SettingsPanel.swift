@@ -445,10 +445,10 @@ struct SettingsPanel: View {
                             }
                         }
                         // No tema Sombra não há blocos: as linhas ficam soltas sobre a sombra, como a lista de canais.
-                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(cards ? 0.04 : 0)))
+                        .background(RoundedRectangle(cornerRadius: Corners.side.row, style: .continuous).fill(Color.white.opacity(cards ? 0.04 : 0)))
                     }
                 }
-                .slidingHighlight(outline: outline, radius: 16)
+                .slidingHighlight(outline: outline)
                 .padding(.top, 8)
                 .padding(.bottom, 56)
                 .padding(.horizontal, 8)
@@ -523,7 +523,7 @@ struct SettingsPanel: View {
                 .foregroundStyle(id == "update" ? AnyShapeStyle(Color.white) : cards ? AnyShapeStyle(Theme.text.opacity(0.85)) : AnyShapeStyle(.primary))
                 .frame(width: 60, height: 60)
                 .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    RoundedRectangle(cornerRadius: Corners.side.card, style: .continuous)
                         .fill(id == "update" ? AnyShapeStyle(Theme.accent(model.prefs.accent)) : AnyShapeStyle(Color.white.opacity(cards ? 0.08 : 0)))
                 )
         }
@@ -557,7 +557,7 @@ struct SettingsPanel: View {
                         .id(id)
                     }
                 }
-                .slidingHighlight(outline: outline, radius: 16)
+                .slidingHighlight(outline: outline)
                 .padding(.vertical, 8)
                 .padding(.horizontal, 8)
             }
@@ -1084,6 +1084,7 @@ struct SettingsPanel: View {
                         subtitle: s.t("↑ goes to the next channel", "↑ passa para o canal seguinte")) { model.setPref("reverse_zap", .bool($0)) },
                 pickItem("zap_delay_ms", subtitle: s.r("zap_delay_sub")),
                 pickItem("info_seconds"),
+                .toggle("hud_recents", s.r("hud_recents"), prefs.hudRecents, subtitle: s.r("hud_recents_sub")) { model.setPref("hud_recents", .bool($0)) },
                 pickItem("back_action"),
             ]
 
@@ -1109,7 +1110,7 @@ struct SettingsPanel: View {
             // A cor é só do guia com a imagem em cima.
             list.append(pickItem("guide_style"))
             if prefs.guideStyle == Prefs.GuideStyle.stage { list.append(pickItem("guide_color")) }
-            list.append(pickItem("opening"))
+            list.append(pickItem("opening", subtitle: prefs.afrMode == Prefs.AfrMode.off ? nil : s.r("opening_afr")))
             list.append(pickItem("panel_timeout"))
             return list
 
@@ -2068,8 +2069,9 @@ struct SettingsPanel: View {
                     [o(.string(Prefs.Opening.doors), s.r("opening_doors")), o(.string(Prefs.Opening.through), s.r("opening_through")),
                      o(.string(Prefs.Opening.corner), s.r("opening_corner")), o(.string(Prefs.Opening.oldTv), s.r("opening_old_tv")),
                      o(.string(Prefs.Opening.oldTvSilent), s.r("opening_old_tv_silent")), o(.string(Prefs.Opening.original), s.r("opening_original")),
-                     o(.string(Prefs.Opening.off), s.r("opening_off"))],
-                    .string(p.opening))
+                     o(.string(Prefs.Opening.off), s.r("opening_off"))]
+                        .filter { option in p.afrMode == Prefs.AfrMode.off || Prefs.Opening.withAfr.contains { option.value == JSON.string($0) } },
+                    .string(p.openingShown))
         case "guide_style":
             return (s.r("guide_style"),
                     [o(.string(Prefs.GuideStyle.classic), s.r("guide_style_classic")), o(.string(Prefs.GuideStyle.stage), s.r("guide_style_stage"))],

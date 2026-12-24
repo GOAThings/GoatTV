@@ -13,6 +13,8 @@ import cc.slokker.itv.playback.HudButton
 import cc.slokker.itv.playback.HudFit
 import cc.slokker.itv.playback.HudRules
 import cc.slokker.itv.playback.HudState
+import cc.slokker.itv.playback.Island
+import cc.slokker.itv.playback.IslandKind
 import cc.slokker.itv.playback.PictureName
 import cc.slokker.itv.playback.PlaybackJournal
 import cc.slokker.itv.playback.ChannelMemory
@@ -78,6 +80,8 @@ object AppleBridge {
 
     fun prefsHashPin(pin: String): String = Prefs.hashPin(pin)
 
+    fun openingShown(opening: String, afrMode: String): String = Prefs.Openings.shown(opening, afrMode)
+
     /** [SettingsPatch] em texto JSON (objetos); um texto estragado conta como {}. */
     fun settingsDiff(base: String, target: String): String = SettingsPatch.diff(obj(base), obj(target)).toString()
 
@@ -124,6 +128,16 @@ object AppleBridge {
     /** [HudRules.fit], nas medidas de quem desenha. */
     fun hudFit(bar: List<String>, names: List<Double>, icon: Double, width: Double, roomy: Double, tight: Double, grows: Boolean): HudFit =
         HudRules.fit(bar.map(HudButton::valueOf), names.map { it.toFloat() }, icon.toFloat(), width.toFloat(), roomy.toFloat(), tight.toFloat(), grows)
+
+    // ---- A ilha dos avisos (ver Island) ----
+    fun islandPut(island: Island, key: String, kind: String, now: Long) = island.put(key, IslandKind.valueOf(kind), now)
+
+    /** O botão de um cartão a que uma seta leva ([Island.button]); -1 se não há. */
+    fun islandButton(xs: List<Int>, ys: List<Int>, from: Int, dx: Int, dy: Int): Int = Island.button(xs, ys, from, dx, dy)
+
+    /** O pescoço entre duas gotas ([Island.neck]): dezasseis números, ou nenhum se já não se tocam. */
+    fun islandNeck(x1: Double, y1: Double, r1: Double, x2: Double, y2: Double, r2: Double, stick: Double): List<Double> =
+        Island.neck(x1.toFloat(), y1.toFloat(), r1.toFloat(), x2.toFloat(), y2.toFloat(), r2.toFloat(), stick.toFloat())?.map { it.toDouble() }.orEmpty()
 
     // ---- Enviar para a TV (ver SendToTv) ----
 

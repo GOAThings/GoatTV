@@ -36,6 +36,7 @@ import cc.slokker.itv.ui.glass.LocalGlassBackdrop
 import cc.slokker.itv.ui.glass.glass
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.theme.ItvColors
+import cc.slokker.itv.ui.theme.PlayerShapes
 import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.theme.LocalAccent
 
@@ -56,7 +57,7 @@ fun FavoritePickerDialog(vm: AppViewModel) {
 }
 
 @Composable
-private fun FavoritePickerMenu(vm: AppViewModel, channel: Channel) {
+private fun FavoritePickerMenu(vm: AppViewModel, channel: Channel) = PlayerShapes {
     val s = LocalStrings.current
     // Para os visto (✓) seguirem o que muda.
     val prefs by vm.prefs.collectAsStateWithLifecycle()
@@ -72,8 +73,8 @@ private fun FavoritePickerMenu(vm: AppViewModel, channel: Channel) {
     Column(
         Modifier
             .width(360.dp)
-            .glass(ItvShapes.Card, notice = true)
-            .padding(6.dp)
+            .glass(ItvShapes.Player.Panel, notice = true)
+            .padding(ItvShapes.Player.Inset)
             .onPreviewKeyEvent { e ->
                 val code = e.key.nativeKeyCode
                 val ok = code == AndroidKeyEvent.KEYCODE_DPAD_CENTER || code == AndroidKeyEvent.KEYCODE_ENTER || code == AndroidKeyEvent.KEYCODE_NUMPAD_ENTER

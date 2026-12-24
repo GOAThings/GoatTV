@@ -516,6 +516,8 @@ internal class ChannelPlayback(
         freezeWatch.reset()
         verificationSince = -1L
         if (!engine.watchesFreeze) verifying = null
+        // Outra tentativa ou uma reconexão: o player volta às faixas do stream, e as nossas (e as escolhidas à mão) põem-se outra vez.
+        tracks.onOpen(req.channel.key)
         engine.open(
             candidate, req.channel,
             OpenOptions(

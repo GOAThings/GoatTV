@@ -156,6 +156,8 @@ data class Prefs(
     /** O atraso ao mudar de canal, em ms ([ZapDelay]: automático, desligado ou um tempo fixo). */
     val zapDelayMs: Int = ZapDelay.AUTO,
     val infoSeconds: Int = 4,
+    /** TV: ↓ nos botões da barra do player mostra os últimos canais vistos (ver HudRules.watchedLately). */
+    val hudRecents: Boolean = true,
     val startup: String = Startup.LAST,
     /** Telemóvel: ao abrir, o ecrã inicial (recentes e grupos) ou já o último canal a dar. */
     val phoneStartup: String = PhoneStartup.HOME,
@@ -357,6 +359,7 @@ data class Prefs(
         const val SIDE_BUTTONS = "side_buttons"
         const val ZAP_DELAY = "zap_delay_ms"
         const val INFO_SECONDS = "info_seconds"
+        const val HUD_RECENTS = "hud_recents"
         const val STARTUP = "startup"
         const val PHONE_STARTUP = "phone_startup"
         const val SHOW_NUMBERS = "show_numbers"
@@ -516,6 +519,15 @@ data class Prefs(
         const val ORIGINAL = "original"
         const val OFF = "off"
         val IDS = listOf(DOORS, THROUGH, CORNER, OLD_TV, OLD_TV_SILENT, ORIGINAL, OFF)
+
+        /** As que passam com o Auto frame rate ligado; ver [shown]. */
+        val WITH_AFR = listOf(ORIGINAL, OFF)
+
+        /**
+         * A que passa mesmo. O Auto frame rate muda a TV de modo quando o canal chega, e ela fica preta uns 2 s: era quando as
+         * outras abriam para ele, e não se viam. A original não espera pelo canal, e a TV só muda quando o logo dela pára.
+         */
+        fun shown(opening: String, afrMode: String): String = if (afrMode == AfrMode.OFF || opening in WITH_AFR) opening else ORIGINAL
     }
 
     object GuideStyles {
@@ -810,6 +822,7 @@ data class Prefs(
                 sideButtons = SideButtons.clean(strings(s[Key.SIDE_BUTTONS])),
                 zapDelayMs = int(Key.ZAP_DELAY, d.zapDelayMs).takeIf { it in ZapDelay.ALL } ?: d.zapDelayMs,
                 infoSeconds = int(Key.INFO_SECONDS, d.infoSeconds).coerceIn(0, 30),
+                hudRecents = bool(Key.HUD_RECENTS, d.hudRecents),
                 startup = str(Key.STARTUP, d.startup, Startup.ALL),
                 phoneStartup = str(Key.PHONE_STARTUP, d.phoneStartup, PhoneStartup.ALL),
                 showNumbers = bool(Key.SHOW_NUMBERS, d.showNumbers),

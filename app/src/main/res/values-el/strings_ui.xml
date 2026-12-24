@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Αν συνεχιστεί, κλείστε και ανοίξτε ξανά την εφαρμογή.</string>
     <string name="favorite_added">★ Προστέθηκε στα αγαπημένα: %1$s</string>
     <string name="favorite_removed">Αφαιρέθηκε από τα αγαπημένα: %1$s</string>
+    <string name="favorite_added_title">Προστέθηκε στα αγαπημένα</string>
+    <string name="favorite_removed_title">Αφαιρέθηκε από τα αγαπημένα</string>
     <string name="save_failed">Δεν ήταν δυνατή η αποθήκευση στον λογαριασμό σας (%1$s).</string>
     <string name="save_offline">Εκτός σύνδεσης: δεν έγινε αποθήκευση στον λογαριασμό σας.</string>
     <string name="epg_refreshed">Ο οδηγός τηλεόρασης ανανεώθηκε</string>
@@ -375,6 +377,8 @@
     <string name="reverse_up_down">Αντιστροφή ↑/↓</string>
     <string name="reverse_up_down_sub">Το ↑ πηγαίνει στο επόμενο κανάλι</string>
     <string name="info_on_zap">Πληροφορίες στην αλλαγή</string>
+    <string name="hud_recents">Τελευταία κανάλια κάτω από τη γραμμή αναπαραγωγής</string>
+    <string name="hud_recents_sub">Με ανοιχτή τη γραμμή, πατήστε ↓ για να δείτε τα τελευταία κανάλια που παρακολουθήσατε</string>
     <string name="dont_show">Χωρίς εμφάνιση</string>
     <string name="seconds">%1$s δευτερόλεπτα</string>
     <string name="zap_delay">Καθυστέρηση αλλαγής καναλιού</string>
@@ -405,6 +409,7 @@
     <string name="opening_old_tv_silent">Παλιά τηλεόραση, χωρίς ήχο</string>
     <string name="opening_original">Αρχική</string>
     <string name="opening_off">Ανενεργή</string>
+    <string name="opening_afr">Με ενεργό τον αυτόματο ρυθμό καρέ, παίζει μόνο η αρχική</string>
     <string name="color_default">Προεπιλογή</string>
     <string name="panel_style">Θέμα</string>
     <string name="panel_style_shadow">Σκιά</string>
@@ -732,6 +737,9 @@
     <string name="guide_now">Τώρα</string>
     <string name="player_live">ΖΩΝΤΑΝΑ</string>
     <string name="player_go_live">Στο ζωντανό</string>
+    <string name="more">Περισσότερα</string>
+    <string name="next_at">Μετά %1$s</string>
+    <string name="watched_lately">Είδατε πρόσφατα</string>
     <string name="home_screen">Αρχική οθόνη</string>
     <string name="home_continue">Συνέχεια</string>
     <string name="home_on_now">Παίζει τώρα</string>
@@ -806,6 +814,7 @@
     <string name="net_mbit">%1$s Mbit/s</string>
     <string name="net_last_minute">Mbit/s · τελευταίο λεπτό</string>
     <string name="reconnect_attempt">%1$s · προσπάθεια %2$d</string>
+    <string name="back_on">Επανήλθε</string>
     <string name="update_ready_label">Έτοιμη ενημέρωση</string>
     <string name="update_whats_new">Τι νέο υπάρχει στην %1$s</string>
     <string name="update_hold_ok">Παρατεταμένο OK για εγκατάσταση</string>
@@ -1102,4 +1111,19 @@
     <string name="favorite_list_add_to">Προσθήκη %1$s σε…</string>
     <string name="favorite_list_added">★ %1$s: προστέθηκε σε %2$s</string>
     <string name="favorite_list_removed">%1$s: αφαιρέθηκε από %2$s</string>
+    <string name="full_screen">Πλήρης οθόνη</string>
+    <string name="leave_full_screen">Έξοδος από πλήρη οθόνη</string>
+    <string name="back_to">Επιστροφή στη λίστα %1$s</string>
+    <string name="colours">Χρώματα</string>
+    <string name="look_system">Όπως το σύστημα</string>
+    <string name="look_navy">Σκούρο μπλε</string>
+    <string name="look_graphite">Γραφίτης</string>
+    <string name="look_channel">Χρώματα του καναλιού</string>
+    <string name="look_light">Ανοιχτό</string>
+    <string name="look_warm">Ζεστό</string>
+    <string name="your_channels">Τα κανάλια σας</string>
+    <string name="all_channels">Όλα τα κανάλια</string>
+    <string name="show_pictures">Εικόνες</string>
+    <string name="column_next">Μετά</string>
+    <string name="tonight">Απόψε</string>
 </resources>

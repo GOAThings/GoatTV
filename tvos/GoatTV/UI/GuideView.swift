@@ -11,7 +11,6 @@ private let channelColumn: CGFloat = 420
 private let classicRowHeight: CGFloat = 84
 /// A informação do programa escolhido, entre os grupos e a grelha.
 private let heroHeight: CGFloat = 250
-private let cellRadius: CGFloat = 14
 private let plateSpring = Animation.spring(response: 0.28, dampingFraction: 1)
 /// Linhas desenhadas fora da vista, em cima e em baixo da grelha.
 private let scrollMargin = 4
@@ -35,7 +34,6 @@ struct StageColors {
 /// Onde fica o vídeo com este guia aberto, e onde começa o painel da grelha.
 enum StageLayout {
     static let video = CGRect(x: 1140, y: 40, width: 720, height: 405)
-    static let corner: CGFloat = 24
     static let scale: CGFloat = 720 / 1920
     static let sheetTop: CGFloat = 470
 }
@@ -63,7 +61,7 @@ private struct StageHole: Shape {
     func path(in rect: CGRect) -> Path {
         let s = 1 + (StageLayout.scale - 1) * progress
         let hole = CGRect(x: StageLayout.video.minX * progress, y: StageLayout.video.minY * progress, width: 1920 * s, height: 1080 * s)
-        let r = StageLayout.corner * progress
+        let r = Corners.side.pip * progress
         return Path(band).subtracting(Path(roundedRect: hole, cornerSize: CGSize(width: r, height: r), style: .continuous))
     }
 }
@@ -323,7 +321,7 @@ struct GuideView: View {
                         .foregroundStyle(Theme.hex(0x0B0B0B))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 3)
-                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.hex(0xF2777E)))
+                        .background(RoundedRectangle(cornerRadius: Corners.side.small, style: .continuous).fill(Theme.hex(0xF2777E)))
                         .fixedSize()
                         .frame(width: 160)
                         .offset(x: nowX - 80, y: 8)
@@ -337,7 +335,7 @@ struct GuideView: View {
                     let rect = CGRect(x: channelColumn + CGFloat(start - windowStart) * perMs,
                                       y: rulerHeight + CGFloat(row - top) * rowHeight + 4,
                                       width: max(0, CGFloat(end - start) * perMs - 6), height: rowHeight - 8)
-                    RoundedRectangle(cornerRadius: cellRadius, style: .continuous)
+                    RoundedRectangle(cornerRadius: Corners.side.cell, style: .continuous)
                         .fill(Color.white)
                         .frame(width: rect.width, height: rect.height)
                         .offset(x: rect.minX, y: rect.minY)
@@ -570,9 +568,9 @@ struct GuideView: View {
             }
             .hudShadow()
             // O que o guia diz do programa (episódio, género, descrição, imagem), à direita, onde há espaço (como no Android).
-            if let info = e?.info, !onHeader {
+            if let e, let info = e.info, !onHeader {
                 Spacer(minLength: 48)
-                programmeDetails(info)
+                ProgrammeDetails(entry: e, info: info)
                     .frame(width: 880, alignment: .bottomLeading)
                     .padding(.trailing, 40)
             }
@@ -603,31 +601,6 @@ struct GuideView: View {
         }
     }
 
-    /// A imagem do programa (se houver) e, ao lado, o episódio · género e a descrição.
-    private func programmeDetails(_ info: EpgInfo) -> some View {
-        HStack(alignment: .bottom, spacing: 24) {
-            if let image = info.image, let url = URL(string: image) {
-                AsyncImage(url: url, transaction: Transaction(animation: nil)) { phase in
-                    if let img = phase.image {
-                        img.resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        Color.clear
-                    }
-                }
-                .frame(width: 256, height: 144)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                if let line = info.line {
-                    Text(line).font(.goat(size: 24, weight: .semibold)).foregroundStyle(Theme.textDim).lineLimit(1)
-                }
-                if let summary = info.summary {
-                    Text(summary).font(.goat(size: 24)).foregroundStyle(Theme.textDim).lineLimit(4)
-                }
-            }
-            .hudShadow()
-        }
-    }
 
     private func ruler(_ timelineWidth: CGFloat) -> some View {
         HStack(spacing: 0) {
@@ -664,8 +637,8 @@ struct GuideView: View {
         return Int64(floored.timeIntervalSince1970 * 1000)
     }
 
-    /// "Hoje", "Ontem", "Amanhã" ou o dia da semana.
-    static func dayLabel(_ s: Strings, _ t: Int64) -> String {
+    /// "Hoje", "Ontem", "Amanhã" ou o dia da semana (com [long], por extenso: "segunda-feira 28").
+    static func dayLabel(_ s: Strings, _ t: Int64, long: Bool = false) -> String {
         let date = Date(timeIntervalSince1970: Double(t) / 1000)
         let cal = Calendar.current
         if cal.isDateInToday(date) { return s.t("Today", "Hoje") }
@@ -673,7 +646,7 @@ struct GuideView: View {
         if cal.isDateInTomorrow(date) { return s.t("Tomorrow", "Amanhã") }
         let f = DateFormatter()
         f.locale = s.locale
-        f.setLocalizedDateFormatFromTemplate("EEEd")
+        f.setLocalizedDateFormatFromTemplate(long ? "EEEEd" : "EEEd")
         return f.string(from: date)
     }
 }
@@ -726,7 +699,7 @@ private struct GuideRow: View {
             }
             .padding(.horizontal, 16)
             .frame(width: channelColumn - 12, height: rowHeight - 8)
-            .background(RoundedRectangle(cornerRadius: cellRadius, style: .continuous).fill(selected != nil ? (stage?.selected ?? Color.white.opacity(0.08)) : Color.clear))
+            .background(RoundedRectangle(cornerRadius: Corners.side.cell, style: .continuous).fill(selected != nil ? (stage?.selected ?? Color.white.opacity(0.08)) : Color.clear))
             .padding(.trailing, 12)
 
             ZStack(alignment: .topLeading) {
@@ -813,7 +786,7 @@ private struct GuideRow: View {
             .padding(.horizontal, 16)
             .frame(width: width, height: rowHeight - 8, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: cellRadius, style: .continuous)
+                RoundedRectangle(cornerRadius: Corners.side.cell, style: .continuous)
                     .fill(stage.map { c.selected ? .clear : (c.past ? $0.past : $0.cell) } ?? Color.white.opacity(c.live ? 0.1 : (c.past ? 0.025 : 0.06)))
             )
             // O que está a dar: quanto já passou, numa barra fina em baixo.
@@ -833,8 +806,37 @@ private struct GuideRow: View {
     }
 }
 
+/// Os detalhes de um programa no cimo do guia: a imagem (se houver e se se conseguir ir buscar) e, ao lado, o episódio ·
+/// género e a descrição.
+private struct ProgrammeDetails: View {
+    let entry: EpgEntry
+    let info: EpgInfo
+    /// A imagem que não se conseguiu ir buscar.
+    @State private var missing: URL?
+
+    var body: some View {
+        let picture = info.image.flatMap(URL.init(string:))
+        HStack(alignment: .bottom, spacing: 24) {
+            if let picture, picture != missing {
+                ProgrammePicture(url: picture, film: ProgrammeImage.isFilm(entry), size: CGSize(width: 256, height: 144)) { missing = picture }
+                    .clipShape(RoundedRectangle(cornerRadius: Corners.side.picture(256), style: .continuous))
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                if let line = info.line {
+                    Text(line).font(.goat(size: 24, weight: .semibold)).foregroundStyle(Theme.textDim).lineLimit(1)
+                }
+                if let summary = info.summary {
+                    Text(summary).font(.goat(size: 24)).foregroundStyle(Theme.textDim).lineLimit(4)
+                }
+            }
+            .hudShadow()
+        }
+    }
+}
+
 /// Uma tecla do comando com o que faz (ex.: "OK  Ver").
 struct KeyHint: View {
+    @Environment(\.corners) private var corners
     let key: String
     let label: String
 
@@ -844,7 +846,7 @@ struct KeyHint: View {
                 .font(.goat(size: 21, weight: .bold))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 4)
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.white.opacity(0.4), lineWidth: 2))
+                .overlay(RoundedRectangle(cornerRadius: corners.small).strokeBorder(Color.white.opacity(0.4), lineWidth: 2))
             Text(label).font(.goat(size: 25)).foregroundStyle(Theme.textDim).lineLimit(1)
         }
     }

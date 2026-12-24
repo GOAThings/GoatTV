@@ -63,6 +63,7 @@ import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.mobile.Corners
 import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.PlayerOption
 import cc.slokker.itv.ui.mobile.PlayerSeek
@@ -128,8 +129,6 @@ internal fun rememberExtraPlayers(vm: AppViewModel, extras: List<PlaybackState.S
 /** O que os botões do vídeo mudam fora dele (ver TabletMain). Um canal diz-se pelo leitor dele; null = o principal. */
 @Stable
 internal class StageActions(
-    val onMenu: () -> Unit,
-    val onMinimize: () -> Unit,
     /** Entra no ecrã inteiro ou sai dele. */
     val onExpand: () -> Unit,
     /** Todos os canais iguais, ou o que se ouve em grande. */
@@ -171,6 +170,16 @@ internal class StageState {
         touched++
     }
 
+    /** Há um rato em cima dos botões: não se escondem. */
+    var held by mutableStateOf(false)
+
+    /** Os canais por baixo dos botões, em ecrã inteiro (ver ChannelStrip), e o grupo escolhido neles; null: o do canal a dar. */
+    var stripOpen by mutableStateOf(false)
+    var stripGroup by mutableStateOf<String?>(null)
+
+    /** O que um teclado faz neles, com eles à vista. */
+    var strip: StripKeys? = null
+
     val motion = StageMotion()
 
     /** Quanto o dedo já levou o mini-leitor. */
@@ -200,7 +209,7 @@ internal fun TabletStage(
     val density = LocalDensity.current
     val target = remember(rect, density) { rect.toPx(density) }
     val mini = place == StagePlace.Mini
-    val corner = if (mini) with(density) { MINI_CORNER.toPx() } else 0f
+    val corner = if (mini) with(density) { Corners.player.mini.toPx() } else 0f
     val multi = extras.isNotEmpty()
     // Com vários canais, as imagens não encostam às pontas (nem aos cantos redondos do ecrã).
     val framed = multi && (place == StagePlace.Page || place == StagePlace.Full)
@@ -226,11 +235,17 @@ internal fun TabletStage(
     LaunchedEffect(boxes, corner, state.drops) { state.motion.run() }
 
     val seek = rememberPlayerSeek(vm, channel, playback)
-    HideControls(state, seek, channel.key)
+    HideControls(vm, state, seek, channel.key)
     // Ao mudar de sítio, os botões mostram-se um bocadinho.
     LaunchedEffect(place) { state.show() }
     val buttons by rememberUpdatedState(place == StagePlace.Page || place == StagePlace.Full)
     val zap by rememberUpdatedState(actions.onZap)
+    val desktop = LocalDesktop.current
+    // Com um rato, os botões aparecem ao mexê-lo: o clique não os esconde.
+    val tapped = { if (desktop == null) state.toggle() else state.show() }
+    if (!mini) desktop?.Keys(vm, channel, playback, seek, state, actions, place == StagePlace.Full)
+    // Fora do ecrã inteiro a lista já está ao lado.
+    if (place != StagePlace.Full) SideEffect { state.stripOpen = false }
     Box(Modifier.fillMaxSize().graphicsLayer { translationX = state.drag.x; translationY = state.drag.y }) {
         if (mini) MiniShadow(state.motion)
         Box(
@@ -241,8 +256,11 @@ internal fun TabletStage(
                 }
                 .background(Color.Black)
                 // Deslizar na vertical muda de canal (o que se ouve); tocar fora das imagens mostra os botões.
-                .pointerInput(Unit) { detectTapGestures { if (buttons) state.toggle() } }
-                .pointerInput(Unit) {
+                .pointerInput(Unit) { detectTapGestures { if (buttons) tapped() } }
+                .then(if (desktop != null && !mini) desktop.stage(state, place == StagePlace.Full, live = playback.playing) else Modifier)
+                .pointerInput(desktop) {
+                    // (Arrastar com o rato não é o gesto de mudar de canal.)
+                    if (desktop != null) return@pointerInput
                     var drag = 0f
                     detectVerticalDragGestures(
                         onDragStart = { drag = 0f },
@@ -257,7 +275,8 @@ internal fun TabletStage(
                     val shape = rememberPictureShape(core?.player)
                     val fit = PictureFit(shape, if (engine == null) aspect else Prefs.Aspect.FIT)
                     val box = boxes.getValue(engine ?: MAIN)
-                    val video = Modifier.videoFit(fit.view(if (LAYERS_MOVE) views[engine ?: MAIN] ?: box.size else box.size), fit)
+                    // (Num computador a vista tem a forma do sítio: é por ela que se cortam as barras pretas, e não há superfície a mudar de tamanho.)
+                    val video = Modifier.videoFit(fit.view(if (LAYERS_MOVE && desktop == null) views[engine ?: MAIN] ?: box.size else box.size), fit)
                     StageTile(
                         engine ?: MAIN, box, state, fit,
                         name = extra?.channel?.name ?: channel.name, status = if (multi) extraStatus(core, LocalStrings.current) else null,
@@ -271,7 +290,7 @@ internal fun TabletStage(
                                 }
                                 // Dois toques seguidos: o ecrã inteiro (o primeiro já mostrou ou escondeu os botões).
                                 again -> actions.onExpand()
-                                else -> state.toggle()
+                                else -> tapped()
                             }
                         },
                         onClose = {
@@ -288,7 +307,7 @@ internal fun TabletStage(
                 when (place) {
                     StagePlace.Page, StagePlace.Full -> StageOverlay(vm, channel, playback, seek, extras, heard, big, place == StagePlace.Full, state, actions)
                     StagePlace.Mini -> MiniOverlay(vm, channel, playback, extras.firstOrNull { it.engine == heard }?.channel, heard?.let { players[it].core }, target, state, actions)
-                    StagePlace.Pip -> Unit
+                    StagePlace.Pip -> desktop?.Pip(vm, channel, playback, state)
                 }
             }
         }
@@ -298,10 +317,15 @@ internal fun TabletStage(
 
 /** Esconde os botões ao fim de uns segundos sem mexer (à parte, para um toque não redesenhar o vídeo todo). */
 @Composable
-private fun HideControls(state: StageState, seek: PlayerSeek, channel: String) {
-    LaunchedEffect(state.controls, state.touched, channel, seek.scrub) {
-        if (!state.controls || seek.scrub != null) return@LaunchedEffect
-        delay(CONTROLS_MS)
+private fun HideControls(vm: AppViewModel, state: StageState, seek: PlayerSeek, channel: String) {
+    val desktop = LocalDesktop.current != null
+    // Num computador, ao mudar de canal ficam o tempo da definição "Informação ao mudar", como na TV.
+    val changed = remember { arrayOf(channel to 0L) }
+    if (changed[0].first != channel) changed[0] = channel to SystemClock.uptimeMillis()
+    LaunchedEffect(state.controls, state.touched, channel, seek.scrub, state.held) {
+        if (!state.controls || seek.scrub != null || state.held) return@LaunchedEffect
+        val fresh = desktop && SystemClock.uptimeMillis() - changed[0].second < CONTROLS_MS
+        delay(if (!desktop) CONTROLS_MS else if (fresh) maxOf(MOUSE_CONTROLS_MS, vm.prefs.value.infoSeconds * 1_000L) else MOUSE_CONTROLS_MS)
         state.controls = false
     }
 }
@@ -364,7 +388,7 @@ private fun StageTile(
     onTap: (again: Boolean) -> Unit, onClose: () -> Unit, content: @Composable BoxScope.() -> Unit,
 ) {
     val tap by rememberUpdatedState(onTap)
-    val shape = RoundedCornerShape(TILE_CORNER)
+    val shape = RoundedCornerShape(Corners.player.tile)
     val accent = LocalAccent.current
     Box(
         Modifier.moving(id, target, state.motion, picture)
@@ -385,23 +409,23 @@ private fun StageTile(
         if (status != null) {
             PadText(
                 status, 13f, Modifier.align(Alignment.Center).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 12.dp, vertical = 6.dp),
-                color = ItvColors.TextDim,
+                color = ItvColors.OnPictureDim,
             )
         }
         if (framed && state.controls) {
+            // Em cima: em baixo estão os botões do leitor.
             Row(
-                Modifier.align(Alignment.BottomStart).padding(10.dp).widthIn(max = 220.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 10.dp, vertical = 6.dp),
+                Modifier.align(Alignment.TopStart).padding(10.dp).widthIn(max = 220.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 10.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (audible) Icon(TabletIcons.Sound, null, tint = Color.White, modifier = Modifier.size(14.dp))
                 PadText(name, 13f, weight = FontWeight.SemiBold, color = Color.White)
             }
-            // Em baixo: em cima estão os botões do leitor.
             if (closable) {
                 val close = LocalStrings.current.closeThisChannel
                 Box(
-                    Modifier.align(Alignment.BottomEnd).size(46.dp).clip(CircleShape).clickable(onClick = onClose).semantics { contentDescription = close },
+                    Modifier.align(Alignment.TopEnd).size(46.dp).onWindowTop().clip(CircleShape).clickable(onClick = onClose).semantics { contentDescription = close },
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(Modifier.size(30.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
@@ -415,7 +439,7 @@ private fun StageTile(
 
 /** Tapa de preto os cantos da imagem, por cima dela (ver SplitCornerMask, na TV): à volta dos canais é tudo preto. */
 private fun Modifier.blackCorners(): Modifier = drawWithCache {
-    val round = CornerRadius(TILE_CORNER.toPx())
+    val round = CornerRadius(Corners.player.tile.toPx())
     val outside = Path().apply {
         fillType = PathFillType.EvenOdd
         addRect(Rect(Offset.Zero, size))
@@ -427,8 +451,7 @@ private fun Modifier.blackCorners(): Modifier = drawWithCache {
     }
 }
 
-private val TILE_CORNER = 12.dp
-internal val MINI_CORNER = 14.dp
+
 
 /** Quanto se desliza para mudar de canal, e o tempo entre dois toques seguidos. */
 private val ZAP_DRAG = 44.dp
@@ -443,3 +466,6 @@ private const val MAIN = -1
 
 /** Quanto tempo os botões ficam por cima do vídeo sem mexer. */
 private const val CONTROLS_MS = 4_000L
+
+/** Com um rato somem-se mais depressa: basta mexê-lo para os ter outra vez. */
+private const val MOUSE_CONTROLS_MS = 2_500L

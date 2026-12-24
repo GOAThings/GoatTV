@@ -27,8 +27,8 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.theme.LocalOutlineBrush
+import cc.slokker.itv.ui.theme.LocalShapes
 import cc.slokker.itv.ui.theme.LocalRail
 import cc.slokker.itv.ui.theme.LocalPanelStyle
 import cc.slokker.itv.data.Prefs
@@ -78,6 +78,7 @@ fun Modifier.slidingFocus(state: LazyListState, plate: Boolean = false, fill: Co
     val height = remember { Animatable(0f) }
     var focused by remember { mutableStateOf(false) }
     val brush = LocalOutlineBrush.current
+    val shape = LocalShapes.current.Row
     // With the light rail, the groups list drops its white plate too: one selector everywhere.
     val rail = LocalRail.current
     // Estilo Sombra suave: as listas que não escolhem (ex.: Definições) também levam o fundo claro em vez do contorno.
@@ -114,7 +115,7 @@ fun Modifier.slidingFocus(state: LazyListState, plate: Boolean = false, fill: Co
             .drawWithContent {
                 drawContent()
                 if (!focused || height.value <= 0f) return@drawWithContent
-                val outline = ItvShapes.Row.createOutline(Size(size.width, height.value), layoutDirection, this)
+                val outline = shape.createOutline(Size(size.width, height.value), layoutDirection, this)
                 translate(top = top.value) { drawOutline(outline, Color.White, blendMode = BlendMode.Difference) }
             }
     }
@@ -123,7 +124,7 @@ fun Modifier.slidingFocus(state: LazyListState, plate: Boolean = false, fill: Co
             .clipToBounds()
             .drawWithContent {
                 if (focused && height.value > 0f) {
-                    val outline = ItvShapes.Row.createOutline(Size(size.width, height.value), layoutDirection, this)
+                    val outline = shape.createOutline(Size(size.width, height.value), layoutDirection, this)
                     translate(top = top.value) { drawOutline(outline, fill) }
                 }
                 drawContent()
@@ -131,7 +132,7 @@ fun Modifier.slidingFocus(state: LazyListState, plate: Boolean = false, fill: Co
     }
     return onFocusChanged { focused = it.hasFocus }
         .clipToBounds()
-        .drawWithContent { if (focused) drawSlidingFocus(top.value, height.value, brush, rail) else drawContent() }
+        .drawWithContent { if (focused) drawSlidingFocus(top.value, height.value, shape, brush, rail) else drawContent() }
 }
 
 /** O destaque que desliza: rápido o bastante para acompanhar o comando carregado, sem ressaltar. */
@@ -139,16 +140,18 @@ private val HighlightSpring = spring<Float>(dampingRatio = Spring.DampingRatioNo
 
 /**
  * A lista desvanece nas pontas quando há mais para ver (em cima só com [top]): uma linha a meio de sair não fica
- * cortada a direito por baixo do título.
+ * cortada a direito por baixo do título. Com [cutOnly], em cima só o que ficou mesmo cortado: uma linha inteira encostada ao
+ * cimo fica como está.
  */
-fun Modifier.fadeEdges(state: LazyListState, top: Boolean = true) =
+fun Modifier.fadeEdges(state: LazyListState, top: Boolean = true, cutOnly: Boolean = false) =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
         val h = 40.dp.toPx()
-        if (top && state.canScrollBackward) {
+        val up = if (cutOnly) minOf(h, state.firstVisibleItemScrollOffset.toFloat()) else h
+        if (top && up > 0f && state.canScrollBackward) {
             drawRect(
-                Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = h),
-                size = Size(size.width, h),
+                Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = up),
+                size = Size(size.width, up),
                 blendMode = BlendMode.DstIn,
             )
         }

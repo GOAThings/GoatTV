@@ -71,13 +71,13 @@ struct NetVerdictCard: View {
     var body: some View {
         let s = model.strings
         let tone = st.verdict.tone
-        let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Corners.side.panel, style: .continuous)
         HStack(alignment: .top, spacing: 28) {
             Image(systemName: st.verdict == .slow ? st.link.icon : (st.verdict == .good ? "checkmark" : "exclamationmark.triangle.fill"))
                 .font(.system(size: 40, weight: .semibold))
                 .foregroundStyle(tone)
                 .frame(width: 80, height: 80)
-                .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(tone.opacity(0.22)))
+                .background(RoundedRectangle(cornerRadius: Corners.side.card, style: .continuous).fill(tone.opacity(0.22)))
             VStack(alignment: .leading, spacing: 8) {
                 Text(s.netTitle(st)).font(Fonts.rowTitle)
                 Text(s.netText(st)).font(Fonts.rowSubtitle).foregroundStyle(Theme.textDim).fixedSize(horizontal: false, vertical: true)
@@ -148,7 +148,7 @@ struct NetGraphCard: View {
         .padding(.horizontal, 36)
         .padding(.vertical, 32)
         .frame(width: 680)
-        .glass(notice: true)
+        .glass(radius: Corners.player.panel, notice: true)
     }
 
     private func stat(_ label: String, _ value: String, _ color: Color) -> some View {
@@ -159,7 +159,7 @@ struct NetGraphCard: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.05)))
+        .background(RoundedRectangle(cornerRadius: Corners.player.card, style: .continuous).fill(Color.white.opacity(0.05)))
     }
 }
 
@@ -197,59 +197,3 @@ private struct NetChart: View {
     }
 }
 
-/// Um botão do aviso; a ação já fecha o aviso.
-struct NetHintAction: Identifiable {
-    let id: String
-    let icon: String
-    let text: String
-    let perform: () -> Void
-}
-
-/**
- * O aviso "este canal está sempre a parar": a causa, com os números, e o que experimentar.
- * Aparece sozinho (uma vez por canal) quando o canal parou várias vezes em 10 minutos.
- */
-struct NetHintCard<Focus: Hashable>: View {
-    @Environment(AppModel.self) private var model
-    let st: NetState
-    let actions: [NetHintAction]
-    let focus: FocusState<Focus?>.Binding
-    let focusValue: (String) -> Focus
-
-    var body: some View {
-        let s = model.strings
-        HStack(alignment: .top, spacing: 32) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 44, weight: .semibold))
-                .foregroundStyle(Theme.warning)
-                .frame(width: 88, height: 88)
-                .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Theme.warning.opacity(0.20)))
-            VStack(alignment: .leading, spacing: 8) {
-                Text(s.r("net_hint_title")).font(.goat(size: 34, weight: .semibold))
-                Group {
-                    if st.verdict == .slow, let getting = st.gettingKbps, let needs = st.needsKbps {
-                        Text(s.r("net_hint_slow", "\(st.stops)", mbps(getting), mbps(needs)))
-                    } else {
-                        Text(s.r("net_hint_gaps", "\(st.stops)"))
-                    }
-                }
-                .font(Fonts.rowSubtitle)
-                .foregroundStyle(Theme.textDim)
-                .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 4) {
-                    ForEach(actions) { a in
-                        Button(action: a.perform) { Label(a.text, systemImage: a.icon) }
-                            .buttonStyle(HudChipStyle())
-                            .focused(focus, equals: focusValue(a.id))
-                    }
-                }
-                .padding(.top, 20)
-                .focusSection()
-            }
-        }
-        .padding(.horizontal, 48)
-        .padding(.vertical, 40)
-        .frame(maxWidth: 1520, alignment: .leading)
-        .glass(notice: true)
-    }
-}

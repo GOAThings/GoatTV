@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Si sigue pasando, cierra y vuelve a abrir la app.</string>
     <string name="favorite_added">★ %1$s añadido a favoritos</string>
     <string name="favorite_removed">%1$s quitado de favoritos</string>
+    <string name="favorite_added_title">Añadido a favoritos</string>
+    <string name="favorite_removed_title">Quitado de favoritos</string>
     <string name="save_failed">No se pudo guardar en tu cuenta (%1$s).</string>
     <string name="save_offline">Sin conexión: no se pudo guardar en tu cuenta.</string>
     <string name="epg_refreshed">Guía de TV actualizada</string>
@@ -375,6 +377,8 @@
     <string name="reverse_up_down">Invertir ↑/↓</string>
     <string name="reverse_up_down_sub">↑ pasa al canal siguiente</string>
     <string name="info_on_zap">Info al cambiar</string>
+    <string name="hud_recents">Últimos canales bajo la barra del reproductor</string>
+    <string name="hud_recents_sub">Con la barra abierta, pulsa ↓ para ver los últimos canales que has visto</string>
     <string name="dont_show">No mostrar</string>
     <string name="seconds">%1$s segundos</string>
     <string name="zap_delay">Retardo al cambiar de canal</string>
@@ -405,6 +409,7 @@
     <string name="opening_old_tv_silent">Tele antigua, sin sonido</string>
     <string name="opening_original">Original</string>
     <string name="opening_off">Desactivada</string>
+    <string name="opening_afr">Con la frecuencia automática activada, solo se muestra la original</string>
     <string name="color_default">Predeterminado</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Sombra</string>
@@ -735,6 +740,9 @@
     <string name="guide_now">Ahora</string>
     <string name="player_live">EN DIRECTO</string>
     <string name="player_go_live">Ir al directo</string>
+    <string name="more">Más</string>
+    <string name="next_at">Después %1$s</string>
+    <string name="watched_lately">Vistos hace poco</string>
     <string name="home_screen">Pantalla de inicio</string>
     <string name="home_continue">Continuar</string>
     <string name="home_on_now">En emisión</string>
@@ -810,6 +818,7 @@
     <string name="net_last_minute">Mbit/s · último minuto</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · intento %2$d</string>
+    <string name="back_on">De vuelta</string>
     <string name="update_ready_label">Actualización lista</string>
     <string name="update_whats_new">Novedades de la %1$s</string>
     <string name="update_hold_ok">Mantén OK para instalar</string>
@@ -1125,4 +1134,19 @@
     <string name="favorite_list_add_to">Añadir %1$s a…</string>
     <string name="favorite_list_added">★ %1$s añadido a %2$s</string>
     <string name="favorite_list_removed">%1$s quitado de %2$s</string>
+    <string name="full_screen">Pantalla completa</string>
+    <string name="leave_full_screen">Salir de pantalla completa</string>
+    <string name="back_to">Volver a %1$s</string>
+    <string name="colours">Colores</string>
+    <string name="look_system">Igual que el sistema</string>
+    <string name="look_navy">Azul marino</string>
+    <string name="look_graphite">Grafito</string>
+    <string name="look_channel">Colores del canal</string>
+    <string name="look_light">Claro</string>
+    <string name="look_warm">Cálido</string>
+    <string name="your_channels">Tus canales</string>
+    <string name="all_channels">Todos los canales</string>
+    <string name="show_pictures">Imágenes</string>
+    <string name="column_next">Después</string>
+    <string name="tonight">Esta noche</string>
 </resources>

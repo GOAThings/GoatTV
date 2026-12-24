@@ -1,5 +1,7 @@
 package cc.slokker.itv.data
 
+import cc.slokker.itv.playback.HudRules
+
 /**
  * Quem vai ver a lista: o ecrã desta sessão, onde um grupo desbloqueado com o PIN conta como aberto, ou o que fica
  * fora dela e sem PIN (o ecrã inicial do Android TV, o telemóvel), onde vale o bloqueio tal como está nas definições.
@@ -198,6 +200,14 @@ class ChannelCatalog(
 
     /** As chaves dos Recentes da lista, o mais recente primeiro (sem filtro: quem lê decide o que conta). */
     fun recentKeys(): List<String> = playlistId?.let { recents[it] }.orEmpty()
+
+    /**
+     * Os últimos canais vistos (a fila por baixo da barra do player na TV): os dos Recentes sem o que está a dar ([playing]), e
+     * primeiro o de onde se veio ([before]); ver HudRules.watchedLately. Nem os que pedem PIN, nem os separadores das listas.
+     */
+    fun watchedLately(playing: String?, before: String?): List<Channel> =
+        HudRules.watchedLately(recentKeys(), playing, before).mapNotNull { content?.byKey?.get(it) }
+            .filter { isVisible(it) && !isChannelLocked(it) && !ListDividers.isDivider(it.name) }
 
     fun isFavorite(channel: Channel): Boolean {
         val playlistId = playlistId ?: return false

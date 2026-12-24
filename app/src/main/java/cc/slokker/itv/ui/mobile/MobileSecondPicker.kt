@@ -99,7 +99,7 @@ internal fun PhoneSecondPicker(
         )
         if (title != null && content != null) Field(s.searchChannels, query, Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) { query = it }
         when {
-            state.loading -> Spinner(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
+            state.loading -> Spinner(Modifier.align(Alignment.CenterHorizontally).padding(24.dp), ItvColors.Ink)
 
             content == null -> {
                 val allowed = playlists.filter { vm.secondAllowed(it, replacing) }
