@@ -111,25 +111,25 @@ private fun Failed(card: FailedCard, channel: Channel, trouble: ChannelTrouble, 
  * desfaz-se.
  */
 @Composable
-internal fun BehindFailure(vm: AppViewModel, channel: Channel, shown: Boolean) {
+internal fun BehindFailure(vm: AppViewModel, channel: Channel, shown: Boolean, blurred: Boolean = true) {
     val seen = animateFloatAsState(if (shown) 1f else 0f, tween(if (shown) 350 else 450), label = "failed")
     val gone by remember { derivedStateOf { seen.value == 0f } }
     if (gone && !shown) return
     val url = rememberEpg(channel, vm::cachedEpg, vm::epgFor).at(System.currentTimeMillis())?.info?.image
     val last = vm.content.value?.playlist?.id?.let { rememberLastPicture(it, channel) }
-    SoftPicture(Modifier.graphicsLayer { alpha = seen.value }) {
+    SoftPicture(Modifier.graphicsLayer { alpha = seen.value }, blurred) {
         if (url != null) AsyncImage(ImageRequest.Builder(LocalPlatformContext.current).data(url).size(SMALL).build(), null, it, contentScale = ContentScale.Crop, filterQuality = FilterQuality.High)
         else if (last != null) Image(last, null, it, contentScale = ContentScale.Crop)
     }
 }
 
-/** Uma imagem desfocada e escura. (Sem desfoque, até ao Android 11, uma cópia pequena esticada faz o mesmo.) */
+/** Uma imagem desfocada e escura. Até ao Android 11, e na TV (sem [blurred]), uma cópia pequena esticada faz o mesmo. */
 @Composable
-internal fun SoftPicture(modifier: Modifier = Modifier, picture: @Composable (Modifier) -> Unit) = Box(modifier.fillMaxSize().background(Color.Black).clipToBounds()) {
+internal fun SoftPicture(modifier: Modifier = Modifier, blurred: Boolean = true, picture: @Composable (Modifier) -> Unit) = Box(modifier.fillMaxSize().background(Color.Black).clipToBounds()) {
     picture(Modifier.fillMaxSize().graphicsLayer {
         scaleX = 1.12f
         scaleY = 1.12f
-    }.blur(20.dp))
+    }.then(if (blurred) Modifier.blur(20.dp) else Modifier))
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.68f)))
 }
 

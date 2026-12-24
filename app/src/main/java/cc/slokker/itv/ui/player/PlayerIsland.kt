@@ -1,5 +1,12 @@
 package cc.slokker.itv.ui.player
 
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import cc.slokker.itv.ui.morph.PopupTyping
+import cc.slokker.itv.ui.morph.BehindFailure
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -399,6 +406,27 @@ private fun String.asLabel(s: Strings) = replaceFirstChar { if (it.isLowerCase()
  * se carregou já com ele à vista: o OK de abrir um canal não responde ao lembrete que apareceu entretanto.
  */
 internal class IslandKeys(private val island: IslandHost) {
+    private val typing = PopupTyping()
+
+    /** A tecla que se carregou com um painel aberto: larga-se já com ele fechado, e ainda é dele. */
+    private var taken: Key? = null
+
+    /**
+     * As de um painel (o PIN, o canal que não abre, as reservas), antes de quem tiver o foco. O que não pede resposta só as tem sem mais nada aberto. true: a
+     * tecla é dele.
+     */
+    fun onPanel(e: KeyEvent, rtl: Boolean): Boolean {
+        val panel = island.big?.panel?.takeIf { it.shade != null || island.free }
+        val used = panel?.keys?.let { typing.onKey(it, panel.onBack, e, rtl) } == true
+        if (e.type == KeyEventType.KeyDown) {
+            if (used) taken = e.key else if (taken == e.key) taken = null
+            return used
+        }
+        val mine = taken == e.key
+        if (mine) taken = null
+        return used || mine
+    }
+
     private var pressed: Pair<String, Int>? = null
 
     /** true: a tecla é do cartão. */
@@ -485,3 +513,7 @@ private const val ZAP = "zap"
 /** Até aqui abrir um canal é normal, e o anel nem aparece; e quanto ele fica cheio depois de o canal abrir. */
 private const val SLOW_MS = 900L
 private const val RING_OUT_MS = 500L
+
+/** Na TV, por trás de um canal que não abre (ver [BehindFailure]). Lê-se só aqui: o resto do ecrã não se refaz por isso. */
+@Composable
+internal fun BehindTrouble(vm: AppViewModel, channel: Channel, trouble: ChannelTrouble) = BehindFailure(vm, channel, trouble.failing, blurred = false)

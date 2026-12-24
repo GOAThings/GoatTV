@@ -1,11 +1,14 @@
 package cc.slokker.itv
 
+import cc.slokker.itv.ui.player.IslandKeys
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import cc.slokker.itv.ui.lists.ListStyles
 import cc.slokker.itv.ui.lists.ListSwitches
 import cc.slokker.itv.ui.island.IslandHost
 import cc.slokker.itv.ui.island.IslandLayer
 import cc.slokker.itv.ui.island.LocalIsland
-import cc.slokker.itv.ui.island.part
 import androidx.compose.runtime.rememberCoroutineScope
 import android.app.PictureInPictureParams
 import android.content.res.Configuration
@@ -486,10 +489,14 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
             OpeningGate.moving.value = false
         }
     }
+    // Na TV, as teclas do que a ilha tem aberto (o PIN, o canal que não abre) são dele, seja qual for o ecrã por baixo.
+    val islandKeys = remember(island) { IslandKeys(island) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
         Modifier
             .fillMaxSize()
             .semanticsOnlyForScreenReaders()
+            .onPreviewKeyEvent { !phone && islandKeys.onPanel(it, rtl) }
             .background(ItvColors.Background),
     ) {
         if (looks) Backdrop(vm)

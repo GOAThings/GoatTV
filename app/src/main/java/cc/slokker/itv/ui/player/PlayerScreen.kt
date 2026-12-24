@@ -2,6 +2,7 @@
 
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.morph.ChannelTrouble
 import cc.slokker.itv.ui.morph.LocalMorph
 import cc.slokker.itv.ui.morph.MakeRoom
 import cc.slokker.itv.ui.morph.MorphLayer
@@ -139,7 +140,6 @@ import cc.slokker.itv.ui.player.engine.resizeModeFor
 import cc.slokker.itv.ui.player.engine.PLAYER_LOGS
 import cc.slokker.itv.ui.player.engine.ZapTrace
 import cc.slokker.itv.ui.player.engine.videoFormat
-import cc.slokker.itv.ui.player.engine.titleCard
 import cc.slokker.itv.ui.player.engine.status
 import cc.slokker.itv.ui.player.engine.rememberChannelAspect
 import cc.slokker.itv.ui.player.engine.rememberChannelPlayback
@@ -426,6 +426,17 @@ fun PlayerScreen(vm: AppViewModel) {
     fun openChannels() {
         panelGroup = openGroup()
         panel = Panel.Channels
+    }
+
+    // O que se pode fazer quando o canal não abre: di-lo a ilha, no meio da imagem dele (ver [ConnectionNotice]).
+    val trouble = remember { ChannelTrouble() }
+    val latestOthers by rememberUpdatedState(::openChannels)
+    val showOthers = remember { { latestOthers() } }
+    val showReserves = remember {
+        {
+            backupNav.adding = false
+            showBackup = true
+        }
     }
 
     // Um canal só de som (uma rádio): o ecrã da rádio em vez da imagem preta (ver RadioView).
@@ -774,10 +785,6 @@ fun PlayerScreen(vm: AppViewModel) {
         onDispose { player.removeListener(listener) }
     }
 
-    // Não arrancou: a informação do canal aparece com o erro.
-    LaunchedEffect(playback.failure?.analysing) {
-        if (playback.failure?.analysing == true) sayChannel()
-    }
 
     // Um jogo aberto no Sports Hub não arrancou: passa ao canal seguinte do jogo (país e língua primeiro).
     LaunchedEffect(playback.failure != null) {
@@ -905,12 +912,12 @@ fun PlayerScreen(vm: AppViewModel) {
     // Sem desfocagem não há cópias do vídeo: o vidro é só o véu (estilo TiviMate).
     GlassBackdropEffect(glassVisible && realGlass, videoView, backdrop, prefs.glassOpacity, lastInput, player)
 
-    // A informação esconde-se 4 s depois de o canal arrancar (fica enquanto sintoniza ou há erro).
+    // A informação esconde-se 4 s depois de o canal arrancar (fica enquanto sintoniza), ou de não abrir: aí é a ilha que o diz.
     // A barra completa (OK) tem botões: fica enquanto se mexe no comando.
     // O "a dar" lê-se num snapshotFlow e não como chave: lido aqui, o arranque do canal recompunha o ecrã inteiro.
     LaunchedEffect(infoToken, infoFull, playback) {
-        snapshotFlow { playback.ready && playback.failure == null }.collectLatest { playing ->
-            if (!playing) return@collectLatest
+        snapshotFlow { playback.ready || playback.failure != null }.collectLatest { told ->
+            if (!told) return@collectLatest
             if (infoFull) {
                 lastInput[0] = SystemClock.uptimeMillis()
                 while (popups.busy || SystemClock.uptimeMillis() - lastInput[0] < HUD_TIMEOUT_MS) delay(500)
@@ -1000,7 +1007,7 @@ fun PlayerScreen(vm: AppViewModel) {
             guide = showGuide,
             epgPanel = epgPanelChannel != null,
             panel = panel != Panel.None,
-            info = infoVisible && playback.failure == null,
+            info = infoVisible && (infoFull || playback.failure == null),
             catchup = catchup != null,
             shifted = tsShifted(),
             second = extras.isNotEmpty(),
@@ -1130,8 +1137,10 @@ fun PlayerScreen(vm: AppViewModel) {
                             numberEntry = ""
                             if (n != null && !vm.playNumber(n)) vm.showToast(I18n.s.noChannelNumber(n), NoticeMark.WARNING)
                         } else {
-                            if (playback.failure != null) playback.retry()
-                            showInfo(full = true)
+                            // (Sem o cartão da ilha, que tem as teclas: com vários canais, ou ainda por abrir.)
+                            val failed = playback.failure != null
+                            if (failed) playback.retry()
+                            if (!failed || extras.isNotEmpty()) showInfo(full = true)
                         }
                         return@onKeyEvent true
                     }
@@ -1350,6 +1359,7 @@ fun PlayerScreen(vm: AppViewModel) {
                     if (order.first() == 0 && radio && playback.failure == null) {
                         RadioView(current, programme, playing = playback.playing && !seek.paused, compact = multi)
                     }
+                    if (!multi) BehindTrouble(vm, current, trouble)
                 }
 
                 // Os canais extra: as imagens pequenas (por cima da grande) ou os outros lugares do dividido.
@@ -1373,7 +1383,7 @@ fun PlayerScreen(vm: AppViewModel) {
                     TileDecorations(
                         tiles = order.map { tile ->
                             if (tile == 0) {
-                                TileInfo(current.name, audible = focusTile == 0, status = null)
+                                TileInfo(current.name, audible = focusTile == 0, status = if (playback.failure == null) null else extraStatus(playback, s))
                             } else {
                                 TileInfo(extras[tile - 1].channel.name, audible = focusTile == tile, status = extraStatus(extraPlaybacks[tile - 1], s))
                             }
@@ -1430,20 +1440,11 @@ fun PlayerScreen(vm: AppViewModel) {
             val still = !playback.ready && playback.failure == null
             val connecting = (playback.reconnects > 0 && playback.failure == null || still) && !tsShifted()
             val said = zapInIsland && zapSaid == current.key
-            ConnectionNotice(island, current, playback, connecting, hidden = showGuide || showSports, told = said)
+            ConnectionNotice(island, current, playback, connecting, hidden = showGuide || showSports, trouble, told = said)
             ZapNotice(island, vm, current, playback, connecting, shown = said && !showGuide && !showSports, zapToken, stayMs = prefs.infoSeconds * 1_000L)
             // Enquanto o vídeo por trás não anda, o fundo do vidro não se copia (60 fps nas animações).
             SideEffect { backdrop.hold = (connecting || still) && !showGuide && !showSports }
 
-            // O erro sai da frente enquanto há outra coisa por cima (a lista, as Definições, a barra completa, o PIN):
-            // os painéis deixam ver o que está por trás e os textos misturavam-se. Volta quando isso fecha.
-            val errorCovered = covered() || hudOpen || pinFor != null || channelPin != null
-            if (!showGuide && !showSports && !errorCovered) {
-                playback.failure?.let { f ->
-                    val s = LocalStrings.current
-                    ErrorCard(f.titleCard(s), f.status(s), f.retry, f.maxRetries, f.retrySeconds, Modifier.align(Alignment.Center))
-                }
-            }
 
             AnimatedVisibility(
                 visible = infoVisible && !infoFull && !covered() && catchup == null,
@@ -1477,6 +1478,13 @@ fun PlayerScreen(vm: AppViewModel) {
                 canSavePicture = !radio,
                 opening = prefs.timeshift && catchup == null && extras.isEmpty() && !noPause && playback.failure == null,
             ).let { remember(it) { it } }
+            // O cartão do canal que não abre é só uma linha enquanto há outra coisa por cima (a lista, as Definições, a barra completa, o PIN), e com vários
+            // canais: aí ← → são para passar de um para o outro. Volta a abrir-se quando isso fecha.
+            SideEffect {
+                trouble.busy = covered() || hudOpen || pinFor != null || channelPin != null || multi
+                trouble.onBackup = showReserves.takeIf { hudState.backup }
+                trouble.onOthers = showOthers
+            }
             val hudLook = HudLook(
                 paused = seek.paused, recording = recordingThis, favorite = current.key in favorites[data.playlist.id].orEmpty(),
                 aspect = aspect, layout = dualLayout, pro = data.pro != null, sleepAt = sleepAt,
@@ -1725,7 +1733,9 @@ fun PlayerScreen(vm: AppViewModel) {
             )
             // Outro canal, uma lista ou uma das barras: as pequenas voltam a ver-se um bocado.
             LaunchedEffect(current.key, hudShown, panel, showSettings, seek.paused, seek.barToken) { island.stir() }
-            SideEffect { island.free = !keysTaken() && !(infoVisible && infoFull) }
+            // (Num efeito seu: um menu da barra a abrir ou a fechar não recompõe o ecrã.)
+            val alone by rememberUpdatedState { !keysTaken() && !(infoVisible && infoFull) }
+            LaunchedEffect(island) { snapshotFlow { alone() }.collect { island.free = it } }
 
             // Estilo Sombra: sem painel, uma sombra à esquerda do ecrã por baixo das listas (só aparece e desaparece).
             BuiltFirstVisibility(
