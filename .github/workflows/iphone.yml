@@ -3,6 +3,10 @@ name: iPhone
 # A app de iPhone (tvos/iphone.yml): compila e tira prints no simulador.
 on:
   workflow_dispatch:
+    inputs:
+      before:
+        description: "iPad pictures too, of this version and of another one to compare with (for example main)"
+        default: ""
   push:
     branches: [main, mobile]
     paths: ["tvos/**", "shared/**", ".github/workflows/iphone.yml"]
@@ -70,4 +74,52 @@ jobs:
         if: always()
         with:
           name: iphone-screenshots
+          path: tvos/build/shots
+
+  # Os mesmos ecrãs num iPad, desta versão e da [before], para ver se uma mudança lhe tocou. Só à mão.
+  ipad:
+    if: ${{ inputs.before != '' }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: tvos
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Núcleo partilhado (GoatShared)
+        run: scripts/build-shared.sh
+        env:
+          GOATSHARED_SLICES: "iossim"
+      - name: XcodeGen
+        run: scripts/fetch-xcodegen.sh
+      - name: Compilar as duas versões
+        env:
+          BEFORE: ${{ inputs.before }}
+        run: |
+          HERE=$PWD; OTHER=$RUNNER_TEMP/before; mkdir -p build
+          git fetch --depth 1 origin "$BEFORE" && git worktree add "$OTHER" FETCH_HEAD
+          mkdir -p "$OTHER/tvos/GoatCore/Frameworks" && cp -R GoatCore/Frameworks/GoatShared.xcframework "$OTHER/tvos/GoatCore/Frameworks/"
+          for place in "$HERE" "$OTHER/tvos"; do
+            cd "$place" && mkdir -p build && /tmp/xcodegen/xcodegen/bin/xcodegen generate --spec iphone.yml
+            xcodebuild -project GoatTVPhone.xcodeproj -scheme GoatTV -configuration Debug -sdk iphonesimulator \
+              -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim -clonedSourcePackagesDirPath "$HERE/build/packages" \
+              ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > build/sim.log 2>&1 || { grep -E "error:" build/sim.log | head -40; tail -40 build/sim.log; exit 1; }
+          done
+      - name: Prints no iPad
+        run: |
+          scripts/ipad-pictures.sh build/sim/Build/Products/Debug-iphonesimulator/GoatTV.app build/shots/now
+          scripts/ipad-pictures.sh "$RUNNER_TEMP/before/tvos/build/sim/Build/Products/Debug-iphonesimulator/GoatTV.app" build/shots/before
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ipad-screenshots
           path: tvos/build/shots

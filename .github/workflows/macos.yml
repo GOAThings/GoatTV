@@ -80,6 +80,8 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee build/debug.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | sort -u || true
           grep -q "BUILD SUCCEEDED" build/debug.log
+          # Os avisos do nosso código (os dos pacotes não interessam aqui).
+          grep "warning:" build/debug.log | grep -v SourcePackages | sed "s|$PWD/||" | sort -u | head -60 || true
       - name: Imagens
         run: scripts/mac-pictures.sh build/dd/Build/Products/Debug/GoatTV.app
       - name: Compilar para todos os Macs

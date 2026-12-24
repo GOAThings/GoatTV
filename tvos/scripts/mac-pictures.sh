@@ -271,6 +271,10 @@ mouse() {
     note "closing the window closes the app"
     click 16 16 5
     running && bad "the app is still open without a window"
+
+    note "open again: the same place and size"
+    start && sleep 6
+    "$TOOL" list GoatTV
 }
 
 if "$TOOL" allowed - | grep -q "mouse true windows true"; then mouse; else bad "no permission to use the mouse here"; fi
