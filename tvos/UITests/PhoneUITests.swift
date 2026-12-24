@@ -174,6 +174,8 @@ class TouchTests: XCTestCase {
         tap("Stop recording and switch", wait: 7)
         XCTAssertNil(counted("recording"), "still recording")
         moving("c6-after-the-question")
+        // (Os outros testes começam pelo último canal.)
+        tap("Lumen Cinema", wait: 4)
     }
 
     // MARK: Imagens
@@ -379,7 +381,7 @@ final class PadTests: TouchTests {
             tap("Settings"); tap("Appearance"); shot("66-light-appearance")
             stand()
             tap("Home screen", wait: 3); shot("67-light-standing-home")
-            lie()
+            lie(); shot("68-light-home-live")
         }
     }
 
