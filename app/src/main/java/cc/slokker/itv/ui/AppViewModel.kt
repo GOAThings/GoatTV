@@ -125,6 +125,7 @@ import java.io.IOException
 import cc.slokker.itv.data.at
 import cc.slokker.itv.data.after
 import cc.slokker.itv.data.isOn
+import cc.slokker.itv.data.withoutLocked
 import cc.slokker.itv.data.recording.RecordingInfo
 import cc.slokker.itv.data.recording.RecordingLock
 import cc.slokker.itv.data.recording.RecordingPlan
