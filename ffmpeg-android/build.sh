@@ -8,7 +8,9 @@ VERSION=n8.1.4
 API=23
 TOOLS="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
 
-VIDEO=wmv1,wmv2,wmv3,vc1,mss1,mss2,msmpeg4v1,msmpeg4v2,msmpeg4v3,mpeg4,mpeg1video,mpeg2video,h261,h263,h263i,h263p,flv,flashsv,flashsv2
+# Os de hoje: o que a box não descodifica (um perfil a mais, um aparelho sem HEVC), que era de um segundo FFmpeg na app.
+VIDEO=h264,hevc,vp8,vp9
+VIDEO+=,wmv1,wmv2,wmv3,vc1,mss1,mss2,msmpeg4v1,msmpeg4v2,msmpeg4v3,mpeg4,mpeg1video,mpeg2video,h261,h263,h263i,h263p,flv,flashsv,flashsv2
 VIDEO+=,vp3,theora,vp5,vp6,vp6a,vp6f,vp7,rv10,rv20,rv30,rv40,rv60,svq1,svq3,cavs,dirac,cinepak,indeo2,indeo3,indeo4,indeo5
 VIDEO+=,mjpeg,mjpegb,dvvideo,prores,huffyuv,ffvhuff,ffv1,msvideo1,msrle,qtrle,rpza,smc,rawvideo
 AUDIO=wmav1,wmav2,wmapro,wmalossless,wmavoice,cook,ra_144,ra_288,sipr,ralf,atrac3,atrac3p,nellymoser,speex,qdm2,qdmc,imc,iac,on2avc
