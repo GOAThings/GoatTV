@@ -358,7 +358,7 @@ class PersistedFormatTest {
         "selectorStyle" to (Prefs.Key.SELECTOR_STYLE to Prefs.SelectorStyles.OUTLINE),
         "guideStyle" to (Prefs.Key.GUIDE_STYLE to Prefs.GuideStyles.STAGE),
         "guideColor" to (Prefs.Key.GUIDE_COLOR to Prefs.GuideColors.GREY),
-        "desktopColors" to (Prefs.Key.DESKTOP_COLORS to Prefs.DesktopColors.NAVY),
+        "appColors" to (Prefs.Key.APP_COLORS to Prefs.AppColors.NAVY),
         "opening" to (Prefs.Key.OPENING to Prefs.Openings.CORNER),
         "panelStyle" to (Prefs.Key.PANEL_STYLE to "shadow"),
         "whiteSelector" to (Prefs.Key.WHITE_SELECTOR to true),
