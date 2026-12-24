@@ -13,9 +13,6 @@
     <string name="key_jump">30 सेकंड पीछे और आगे</string>
     <string name="start_with_windows">Windows के साथ शुरू करें</string>
     <string name="start_with_windows_sub">मिनिमाइज़ होकर खुलता है, ताकि तय की गई रिकॉर्डिंग और रिमाइंडर काम करें</string>
-    <string name="closed_unexpectedly">GoatTV अचानक बंद हो गया</string>
-    <string name="closed_unexpectedly_sub">रिपोर्ट से वजह पता करने में मदद मिलती है। इसमें पासवर्ड या प्लेलिस्ट के पते नहीं होते।</string>
-    <string name="not_now">अभी नहीं</string>
     <string name="large_window">बड़ी विंडो</string>
     <string name="menu_size">मेन्यू का आकार</string>
     <string name="menu_size_sub">ऐप में कहीं भी Ctrl + और Ctrl − से बदलें</string>

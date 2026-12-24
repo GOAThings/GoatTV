@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.player
 
+import androidx.compose.ui.focus.focusProperties
 import cc.slokker.itv.ui.theme.radius
 import cc.slokker.itv.ui.theme.PlayerShapes
 import android.view.KeyEvent as AndroidKeyEvent
@@ -69,7 +70,7 @@ import cc.slokker.itv.ui.common.LocalChannelLogos
 
 import cc.slokker.itv.ui.common.focusWithRetry
 import cc.slokker.itv.ui.common.rememberNow
-import cc.slokker.itv.ui.glass.panelListState
+import cc.slokker.itv.ui.glass.rememberPanelListState
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.ItvShapes
@@ -102,7 +103,7 @@ internal fun HudChannels(
     val minute = rememberNow() / 60_000
     val images = remember(guide, minute) { HashMap<String, ProgrammeImage>() }
     val start = remember(channels) { HudRules.firstCard(channels.indexOfFirst { it.key == playing.key }, channels.size) }
-    val state = remember { panelListState(start) }
+    val state = rememberPanelListState { start }
     // O cartão com o foco: só as teclas o leem (mudar de cartão só volta a desenhar os dois).
     val at = remember(channels) { intArrayOf(start) }
     var target by remember(channels) { mutableIntStateOf(start) }
@@ -138,6 +139,7 @@ internal fun HudChannels(
             LazyRow(
                 Modifier
                     .fillMaxWidth()
+                    .fillsUp(CARD_WIDTH + CARD_GAP, across = true)
                     // (O OK é do cartão com o foco.)
                     .onKeyEvent { e ->
                         val code = e.key.nativeKeyCode
@@ -154,7 +156,8 @@ internal fun HudChannels(
                     ChannelCard(
                         vm, channel, images,
                         guide = guide, minute = minute, number = prefs.showNumbers, logo = prefs.showLogos,
-                        modifier = if (i == target) Modifier.focusRequester(focus) else Modifier,
+                        // Enquanto a fila só está preparada, ninguém lá vai parar.
+                        modifier = Modifier.focusProperties { canFocus = nav.row }.then(if (i == target) Modifier.focusRequester(focus) else Modifier),
                         onFocus = { at[0] = i },
                         onClick = { onPick(channel) },
                     )

@@ -26,7 +26,7 @@ import cc.slokker.itv.ui.AppNotice
 import cc.slokker.itv.ui.NoticeMark
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.lists.IslandFlight
-import cc.slokker.itv.ui.morph.MotionTime
+import cc.slokker.itv.ui.lists.MotionTime
 import cc.slokker.itv.ui.morph.Popup
 import cc.slokker.itv.ui.morph.PopupKeys
 import cc.slokker.itv.ui.player.CONNECTION
@@ -127,6 +127,8 @@ internal data class IslandPart(
     val card: IslandCard? = null,
     /** A pequena de que isto fala: não se vê ao lado enquanto se diz. */
     val hides: String? = null,
+    /** Antes do título, mais apagado: o número do canal. */
+    val lead: String? = null,
     val panel: IslandPanel? = null,
     /** Quanto do que se está a descarregar já cá está (0 a 1): um anel à volta do símbolo. */
     val progress: Float? = null,
@@ -307,9 +309,9 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
 
     /**
      * O que uma lista de canais manda para aqui: a forma preta com o logótipo, no sítio onde ela a deixou. [tileX]: onde está o meio dele, a
-     * contar do lado de onde a forma começa; [tileWidth]: a largura que tem. [at]: a hora a que partiu, no relógio de quem o mandou.
+     * contar do lado de onde a forma começa; [tileWidth]: a largura que tem.
      */
-    class Arrival(val flight: IslandFlight, val radius: Float, val tile: ImageBitmap?, val channel: Channel, val tileX: Float, val tileWidth: Float, val at: Double)
+    class Arrival(val flight: IslandFlight, val radius: Float, val tile: ImageBitmap?, val channel: Channel, val tileX: Float, val tileWidth: Float)
 
     /** Uma lista está a dobrar-se para vir para aqui: a ilha não se abre sozinha entretanto. */
     var arriving by mutableStateOf(false)
@@ -338,6 +340,9 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
         }
         return true
     }
+
+    /** Mudou-se de canal: o que se disser dele vê-se logo, sem esperar para ver se ele demora. */
+    fun atOnce() = rule.arrive(clock() + AT_ONCE_MS)
 
     /** Afinal a lista já não manda nada. */
     fun release() {
@@ -376,6 +381,7 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
     fun put(part: IslandPart, kind: IslandKind) {
         keep(part)
         rule.put(part.key, kind, clock())
+        if (kind == IslandKind.RECONNECTING) dropped = part.key else if (dropped == part.key) dropped = null
         look()
     }
 
@@ -388,6 +394,7 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
     /** Acabou; à vista, fica mais [stay] a dizer [last]. */
     fun finish(key: String, stay: Long = 0, last: IslandPart? = null) {
         if (key !in parts) return
+        if (dropped == key) dropped = null
         last?.let(::keep)
         rule.finish(key, clock(), stay)
         look()
@@ -401,7 +408,26 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
 
     /** Durante a abertura da app não se mostra nada. */
     fun hush(on: Boolean) {
-        rule.hush(on, clock())
+        quiet = on
+        rest()
+    }
+
+    /** A lista de canais está aberta no sítio da ilha: os avisos esperam que ela feche. */
+    fun lend(on: Boolean) {
+        if (lent == on) return
+        lent = on
+        rest()
+    }
+
+    private var quiet = false
+    private var lent = false
+    private var dropped by mutableStateOf<String?>(null)
+
+    /** O canal caiu e está a voltar (para quem tem a ilha emprestada o dizer). */
+    val reconnecting: Boolean get() = dropped != null
+
+    private fun rest() {
+        rule.hush(quiet || lent, clock())
         look()
     }
 
@@ -457,6 +483,8 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
 
         /** Do OK na lista até "a abrir" poder sair: o voo, e um instante para se ler. */
         const val ARRIVE_MS = 2_000L
+
+        const val AT_ONCE_MS = 400L
 
         /** Uma lista demora menos do que isto a dobrar-se. */
         const val EXPECT_MS = 1_000L

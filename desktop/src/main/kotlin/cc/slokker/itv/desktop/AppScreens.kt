@@ -19,18 +19,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.slokker.itv.ItvApp
-import cc.slokker.itv.R
 import cc.slokker.itv.desktop.ui.CAPTION_HEIGHT
-import cc.slokker.itv.desktop.ui.desktopText
-import cc.slokker.itv.playback.IslandKind
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.CrashNotice
 import cc.slokker.itv.ui.NoticeMark
 import cc.slokker.itv.ui.Screen
 import cc.slokker.itv.ui.activation.ActivationScreen
 import cc.slokker.itv.ui.common.LocalChannelLogos
-import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
-import cc.slokker.itv.ui.island.IslandColors
 import cc.slokker.itv.ui.island.IslandHost
 import cc.slokker.itv.ui.island.LocalIsland
 import cc.slokker.itv.ui.loading.GoatLoading
@@ -42,8 +38,6 @@ import cc.slokker.itv.ui.mobile.MobileUpdateNotice
 import cc.slokker.itv.ui.mobile.PinDialog
 import cc.slokker.itv.ui.mobile.PlaylistFormPage
 import cc.slokker.itv.ui.mobile.TouchIsland
-import cc.slokker.itv.ui.morph.MiddleNotice
-import cc.slokker.itv.ui.morph.PopupButton
 import cc.slokker.itv.ui.tablet.Backdrop
 import cc.slokker.itv.ui.tablet.LocalTablet
 import cc.slokker.itv.ui.tablet.TabletWelcome
@@ -140,27 +134,12 @@ internal fun AppScreens(vm: AppViewModel, stage: Boolean, small: Boolean) {
                 }
             }
             MobileUpdateNotice(vm)
-            CrashNotice(vm, asks = Crashes.ask && screen != Screen.Starting && screen !is Screen.Loading)
+            if (screen != Screen.Starting && screen !is Screen.Loading) CrashNotice(vm)
             // (Na janela pequena não cabe nada.)
             LaunchedEffect(small) { island.hush(small) }
             TouchIsland(island, logos = prefs.showLogos)
         }
     }
-}
-
-/** A app fechou-se sozinha da última vez: mandar o relatório? */
-@Composable
-private fun CrashNotice(vm: AppViewModel, asks: Boolean) {
-    val s = LocalStrings.current
-    val title = desktopText(R.string.closed_unexpectedly)
-    val text = desktopText(R.string.closed_unexpectedly_sub)
-    val later = desktopText(R.string.not_now)
-    if (!asks) return
-    val send = PopupButton(s.sendReport) {
-        Crashes.done()
-        vm.sendReport("App closed unexpectedly (sent from the prompt at launch)")
-    }
-    MiddleNotice("crash", title, ItvIcons.Report, IslandColors.Blue, listOf(send, PopupButton(later) { Crashes.done() }), listOf(text), onBack = { Crashes.done() }, kind = IslandKind.CARD)
 }
 
 /** O "A iniciar" e o "A carregar" sem erro mostram o mesmo logo a mexer-se. */

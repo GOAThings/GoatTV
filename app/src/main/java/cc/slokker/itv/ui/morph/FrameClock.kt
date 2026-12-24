@@ -5,12 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import cc.slokker.itv.ui.lists.MotionTime
 import kotlinx.coroutines.channels.Channel
-
-/** A velocidade das animações do sistema, para o que se mexe por contas a seguir como o Compose (2 = duas vezes mais devagar). */
-internal object MotionTime {
-    var scale = 1f
-}
 
 /**
  * Conta a hora de um movimento (em segundos) pelos frames, e não pelo relógio: um que demora mais, como a primeira vez que se escreve um menu,

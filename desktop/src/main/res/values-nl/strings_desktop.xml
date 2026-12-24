@@ -13,9 +13,6 @@
     <string name="key_jump">30 seconden terug en vooruit</string>
     <string name="start_with_windows">Starten met Windows</string>
     <string name="start_with_windows_sub">Geminimaliseerd, zodat geplande opnames en herinneringen werken</string>
-    <string name="closed_unexpectedly">GoatTV is onverwacht gesloten</string>
-    <string name="closed_unexpectedly_sub">Een rapport helpt om de oorzaak te vinden. Er staan geen wachtwoorden of adressen van afspeellijsten in.</string>
-    <string name="not_now">Niet nu</string>
     <string name="large_window">Groot venster</string>
     <string name="menu_size">Grootte van de menu\'s</string>
     <string name="menu_size_sub">Ctrl + en Ctrl − veranderen dit overal in de app</string>

@@ -261,6 +261,78 @@ final class GoatTVUITests: XCTestCase {
 
     /// A ilha dos avisos: a sintonizar, um favorito, o temporizador, e o que num teste não acontece (ver IslandDemo), com uma e com duas
     /// pequenas ao lado. As teclas são do cartão que tem botões. Também em alemão e em árabe (ver as capturas).
+    /// As listas de canais novas, em cada uma: abrir, um passo, a correr, os grupos e os botões deles, o guia de um canal, e OK (a forma que voa para a ilha).
+    func testLists() {
+        for style in ["island", "beside", "top"] {
+            app.terminate()
+            app.launchArguments = arguments("list_style=\(style)")
+            app.launch()
+            pause(26)
+            press(.left, wait: 0.1); shot("\(style)-opening")
+            pause(1.5); shot("\(style)-open")
+            XCTAssertTrue(app.buttons["newlist"].exists, "a lista \(style) não abriu")
+            press(.down, wait: 0.05); shot("\(style)-step")
+            pause(1.2); shot("\(style)-next")
+            for _ in 0..<5 { press(.down, wait: 0.01) }
+            shot("\(style)-running")
+            pause(1.8)
+            press(.left, wait: 0.1); shot("\(style)-turning")
+            pause(1.5); shot("\(style)-groups")
+            press(.left, wait: 1); shot("\(style)-buttons")
+            press(.up, wait: 0.6)
+            press(.right, wait: 1.8)
+            press(.right, wait: 0.15); shot("\(style)-guide-opening")
+            pause(2); shot("\(style)-guide")
+            press(.down, wait: 0.8); shot("\(style)-guide-next")
+            press(.left, wait: 1.5); shot("\(style)-back")
+            press(.down, wait: 1.2)
+            press(.select, wait: 0.1); shot("\(style)-leaving")
+            shot("\(style)-flying")
+            pause(1.2); shot("\(style)-island")
+            XCTAssertFalse(app.buttons["newlist"].exists, "a lista \(style) não fechou")
+            pause(8)
+            press(.left, wait: 1.5)
+            press(.menu, wait: 1.5); shot("\(style)-closed")
+            XCTAssertFalse(app.buttons["newlist"].exists, "Voltar não fechou a lista \(style)")
+            XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+        }
+        for style in ["island", "beside", "top"] {
+            app.terminate()
+            app.launchArguments = arguments("list_style=\(style)", language: "ar", locale: "ar")
+            app.launch()
+            pause(26)
+            press(.left, wait: 1.8)
+            if !app.buttons["newlist"].exists { press(.right, wait: 1.8) }
+            press(.down, wait: 1.2); shot("\(style)-ar")
+            press(.left, wait: 2); shot("\(style)-ar-left")
+        }
+    }
+
+    /// As listas novas em filme (film=true no workflow): o que se mexe só se vê assim. No fim de cada uma, OK com a ilha livre: a forma voa para ela.
+    func testListsFilm() {
+        for style in ["island", "beside", "top"] {
+            app.terminate()
+            app.launchArguments = arguments("list_style=\(style)")
+            app.launch()
+            pause(24)
+            calm(); press(.left, wait: 2)
+            press(.down, wait: 1.2); press(.down, wait: 1.2)
+            press(.right, wait: 2.5); press(.left, wait: 1.5)
+            press(.left, wait: 1.5); press(.right, wait: 1.5)
+            press(.down, wait: 1.2)
+            calm(); press(.select, wait: 0.01)
+            for i in 0..<4 { shot("film-\(style)-\(i)") }
+            pause(3)
+            XCTAssertFalse(app.buttons["newlist"].exists, "a lista \(style) não fechou")
+        }
+    }
+
+    /// Espera que a ilha não tenha nada a dizer da ligação (os canais de demonstração são públicos e às vezes param).
+    private func calm() {
+        let busy = app.descendants(matching: .any)["island:connection"]
+        for _ in 0..<40 where busy.exists { pause(1) }
+    }
+
     func testIsland() {
         app.launch()
         pause(22)

@@ -1,9 +1,7 @@
 package cc.slokker.itv.desktop
 
 import android.content.Context
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import cc.slokker.itv.data.BugReport
 import java.io.File
 
 /** Se a app se fechou sozinha da última vez: pergunta-se, ao abrir, se se envia um relatório (como na Apple TV). */
@@ -12,9 +10,6 @@ internal object Crashes {
     private const val LAST = "last_crash.txt"
     private const val NATIVE = "native_crash.txt"
     private const val SEEN = "crash_seen"
-
-    var ask by mutableStateOf(false)
-        private set
 
     fun find(context: Context) {
         val last = File(context.filesDir, LAST)
@@ -27,10 +22,6 @@ internal object Crashes {
         val at = last.lastModified()
         if (at == 0L || at <= store.getLong(SEEN, 0L)) return
         store.edit().putLong(SEEN, at).apply()
-        ask = true
-    }
-
-    fun done() {
-        ask = false
+        BugReport.asks.value = true
     }
 }

@@ -19,9 +19,9 @@ import kotlin.math.sin
  * Aqui está tudo o que se mexe, igual em todas as apps: a cada uma, só o desenho. As medidas são as do desenho, num ecrã com 1280 de
  * largura e [screen] de altura, contadas da esquerda (em árabe a app espelha-as); as horas são em segundos.
  */
-class SideIsland {
+class SideIsland : ListMotion {
     /** A altura do ecrã nas medidas do desenho (menos de 720 com a interface em grande). */
-    var screen = 720f
+    override var screen = 720f
 
     /** A altura da gota: cresce com o texto em grande. */
     var dropHeight = DROP
@@ -30,16 +30,16 @@ class SideIsland {
     var rowHeight = ROW
 
     /** Quantos canais tem a lista: com poucos, a cápsula só tem a altura deles. */
-    var count = Int.MAX_VALUE
+    override var count = Int.MAX_VALUE
 
     /** Animações desligadas no aparelho: nada se mexe, só aparece e desaparece ([alpha]). */
-    var still = false
+    override var still = false
 
     /** A largura do painel do guia de um canal. */
     var guideWidth = 560f
 
     /** Quantas filas de botões há ao pé dos grupos; 0: em vez deles há um título por cima das linhas ([titleY]) e uma ajuda ao fundo ([hintY]). */
-    var footRows = 1
+    override var footRows = 1
 
     /** Onde vai a roda: a posição (ver [ListWheel]) que está no meio. */
     private val wheel = Moving()
@@ -83,7 +83,7 @@ class SideIsland {
     val fliesAt: Double get() = chosenAt + FOLD
 
     /** Abre no canal da posição [at]; [words]: a largura das palavras dele. */
-    fun open(at: Int, words: Float, now: Double) {
+    override fun open(at: Int, words: Float, now: Double) {
         wheel.snap(at.toFloat())
         folded.snap(0f)
         wide.snap(0f)
@@ -103,6 +103,8 @@ class SideIsland {
             bornAt = FAR
             return
         }
+        // (Podem ter-se ligado as animações entretanto.)
+        all.snap(1f)
         open.go(1f, 0.42f, 0.78f, now)
         grown.go(1f, 0.52f, 0.80f, now, after = 0.10)
         shade.go(1f, 0.42f, 1f, now)
@@ -113,7 +115,7 @@ class SideIsland {
     }
 
     /** Fecha para onde saiu. */
-    fun close(now: Double) {
+    override fun close(now: Double) {
         if (closed) return
         closing = true
         if (still) {
@@ -132,7 +134,7 @@ class SideIsland {
     }
 
     /** Outro canal no meio. [run]: com a tecla carregada (as palavras mudam logo, sem se cruzarem). */
-    fun step(to: Int, words: Float, now: Double, run: Boolean) {
+    override fun step(to: Int, words: Float, now: Double, run: Boolean) {
         way = if (to >= wheel.to) 1f else -1f
         fast = run
         stepAt = now
@@ -146,7 +148,7 @@ class SideIsland {
     }
 
     /** As palavras do canal que está no meio mudaram de tamanho (chegou o guia dele). */
-    fun fit(words: Float, now: Double) {
+    override fun fit(words: Float, now: Double) {
         if (drop.to > 0f && drop.to != length(words)) if (still) drop.snap(length(words)) else drop.go(length(words), 0.44f, 0.80f, now)
     }
 
@@ -154,7 +156,7 @@ class SideIsland {
      * A mesma cápsula fica mais larga, com os grupos em palavras, e a gota recolhe-se; ou volta aos logótipos, com o canal da posição [at] no
      * meio e as palavras dele ([words]).
      */
-    fun groups(on: Boolean, at: Int, words: Float, now: Double) {
+    override fun groups(on: Boolean, at: Int, words: Float, now: Double) {
         if (!on) wheel.snap(at.toFloat())
         // O que lá está sai antes de o outro chegar (se já se vê alguma coisa).
         turnedAt = if (on != named && !still && open.value(now) > 0.5f) now else FAR
@@ -180,7 +182,7 @@ class SideIsland {
     }
 
     /** O grupo escolhido é o [index] de [count]; [jump]: acabou de abrir, já nesse sítio. */
-    fun group(index: Int, count: Int, now: Double, jump: Boolean) {
+    override fun group(index: Int, count: Int, now: Double, jump: Boolean) {
         val room = rowsBottom - rowsTop
         val most = (count * rowHeight - room).coerceAtLeast(0f)
         val to = ((index + 0.5f) * rowHeight - room / 2).coerceIn(0f, most)
@@ -194,7 +196,7 @@ class SideIsland {
     }
 
     /** A gota cresce até ser o guia do canal ([guideWidth]), ou volta a ser a gota. */
-    fun guide(on: Boolean, now: Double) {
+    override fun guide(on: Boolean, now: Double) {
         if (still) {
             aside.snap(if (on) 1f else 0f)
             spoken.snap(if (on) 0f else 1f)
@@ -205,20 +207,20 @@ class SideIsland {
     }
 
     /** A posição muda sem se ver: os canais da lista são outros. */
-    fun jump(at: Int, now: Double) {
+    override fun jump(at: Int, now: Double) {
         wheel.snap(at.toFloat())
         if (still) high.snap(needed) else high.go(needed, 0.46f, 0.84f, now)
     }
 
     /** As linhas de palavras são outras (das listas de canais para as opções de uma, por exemplo). */
-    fun renew(now: Double) {
+    override fun renew(now: Double) {
         if (still) return
         turnedAt = now - TURN
         bornAt = now - TURN
     }
 
     /** OK: tudo se dobra para dentro da gota, que levanta voo em [fliesAt]. */
-    fun choose(now: Double) {
+    override fun choose(now: Double) {
         chosenAt = now
         // Acaba de se dobrar no instante em que ela levanta voo.
         folded.go(1 / Moving.spring(FOLD - 0.03, 0.30f, 1f), 0.30f, 1f, now, after = 0.03)
@@ -226,7 +228,7 @@ class SideIsland {
     }
 
     /** A gota já voou: daqui não se desenha mais nada. */
-    fun gone() {
+    override fun gone() {
         listOf(open, grown, folded, drop, wide, shade, inside, spoken, aside).forEach { it.snap(0f) }
         chosenAt = FAR
         stepAt = FAR
@@ -236,7 +238,7 @@ class SideIsland {
     }
 
     /** Nada se mexe: não é preciso voltar a desenhar. */
-    fun rests(now: Double): Boolean =
+    override fun rests(now: Double): Boolean =
         listOf(open, grown, folded, wide, shade, inside, spoken, wheel, aside, group, all).all { it.rests(now, 0.002f) } &&
             listOf(drop, scroll, high).all { it.rests(now, 0.3f) } && now - stepAt > 0.9 && now - bornAt > 0.9 && now - chosenAt > 0.9
 

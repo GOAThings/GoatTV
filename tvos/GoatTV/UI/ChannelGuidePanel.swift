@@ -10,6 +10,7 @@ import SwiftUI
 struct ChannelGuidePanel<Focus: Hashable>: View {
     @Environment(AppModel.self) private var model
     @Environment(\.panelLook) private var look
+    @Environment(\.layoutDirection) private var direction
     let channel: Channel
     let now: Int64
     let focus: FocusState<Focus?>.Binding
@@ -20,6 +21,8 @@ struct ChannelGuidePanel<Focus: Hashable>: View {
     /// Um OK conta como uso: o painel não fecha sozinho logo a seguir (ex.: depois do aviso do catch-up).
     @Environment(\.panelActivity) private var panelActivity
     let onBack: () -> Void
+    /// Sem painel seu, a encher o sítio que lhe dão: o fundo é de quem o mostra (as listas de canais novas).
+    var bare: CGSize?
     /// O primeiro programa à vista (pelo início): é dele o dia do cabeçalho.
     @State private var first: Int64?
 
@@ -34,7 +37,8 @@ struct ChannelGuidePanel<Focus: Hashable>: View {
 
     /// Mais largo do que a lista de canais, sem passar da margem direita do ecrã (com a lista larga, ou a interface em grande).
     private var width: CGFloat {
-        min(model.panelPoints(model.prefs.panelWidth + Self.wider), 1920 - 40 - model.panelPoints(model.prefs.panelWidth) - 20 - 54)
+        if let bare { return bare.width }
+        return min(model.panelPoints(model.prefs.panelWidth + Self.wider), 1920 - 40 - model.panelPoints(model.prefs.panelWidth) - 20 - 54)
     }
 
     /// As imagens crescem com a interface, e num painel estreito encolhem com ele, para o texto ter onde caber.
@@ -54,13 +58,14 @@ struct ChannelGuidePanel<Focus: Hashable>: View {
             }
             .padding(.top, 28)
             .padding(.horizontal, 16)
-            .frame(width: width)
-            .frame(maxHeight: .infinity, alignment: .top)
+            .frame(width: width, height: bare?.height, alignment: .top)
+            .frame(maxHeight: bare == nil ? .infinity : nil, alignment: .top)
             // A última linha à vista acaba na borda do painel.
             .clipShape(RoundedRectangle(cornerRadius: Corners.side.panel, style: .continuous))
         )
         .focusSection()
-        .onMoveCommand { if $0 == .left { onBack() } }
+        // (A lista nova está do outro lado em árabe, e a seta que volta para ela também.)
+        .onMoveCommand { if $0 == (bare != nil && direction == .rightToLeft ? .right : .left) { onBack() } }
         .onExitCommand(perform: onBack)
         // Sem guia completo deste canal: pede o EPG curto (Xtream).
         .task(id: channel.key) { if shown.isEmpty { model.requestShortEpg(channel) } }
@@ -123,7 +128,7 @@ struct ChannelGuidePanel<Focus: Hashable>: View {
     /// Nos temas com caixa, o vidro ou o preto da lista de canais; no Sombra nada (fica por cima da sombra, ver PlayerScreen).
     @ViewBuilder
     private func boxed(_ content: some View) -> some View {
-        if look == Prefs.PanelLook.glass || look == Prefs.PanelLook.solid { content.glass(radius: Corners.side.panel) } else { content }
+        if bare == nil, look == Prefs.PanelLook.glass || look == Prefs.PanelLook.solid { content.glass(radius: Corners.side.panel) } else { content }
     }
 
     private func row(_ e: EpgEntry, scale: CGFloat) -> some View {

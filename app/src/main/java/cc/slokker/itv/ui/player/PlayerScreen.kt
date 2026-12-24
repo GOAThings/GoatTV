@@ -2,9 +2,12 @@
 
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.BuildConfig
+import cc.slokker.itv.ui.lists.BesideFace
+import cc.slokker.itv.ui.lists.NewList
+import cc.slokker.itv.ui.lists.listFace
 import cc.slokker.itv.ui.lists.ListActions
 import cc.slokker.itv.ui.lists.ListStyles
-import cc.slokker.itv.ui.lists.SideIslandList
 import cc.slokker.itv.ui.AppNotice
 import cc.slokker.itv.ui.NoticeMark
 import cc.slokker.itv.ui.island.LocalIsland
@@ -104,6 +107,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.CrashNotice
 import cc.slokker.itv.ui.glass.GlassBackdrop
 import cc.slokker.itv.ui.glass.RealGlass
 import cc.slokker.itv.ui.glass.LocalGlassBackdrop
@@ -207,7 +211,11 @@ fun PlayerScreen(vm: AppViewModel) {
     /** As Definições abrem já na escolha do guia do canal (botão "Canal do guia" do HUD). */
     var settingsAtEpg by remember { mutableStateOf(false) }
     var infoToken by remember { mutableIntStateOf(0) }
-    var infoVisible by remember { mutableStateOf(true) }
+    /** Com uma das listas novas, o canal para onde se muda diz-se na ilha: de quem ela fala, e cada vez que se diz. */
+    val zapInIsland = ListStyles.of(prefs) != Prefs.ListStyles.CLASSIC
+    var zapSaid by remember { mutableStateOf<String?>(null) }
+    var zapToken by remember { mutableIntStateOf(0) }
+    var infoVisible by remember { mutableStateOf(!zapInIsland) }
     /** false: cartão compacto (ao mudar de canal); true: barra completa (OK / Info). */
     var infoFull by remember { mutableStateOf(false) }
     // Hora da última tecla. Não é estado do Compose: escrevê-la a cada tecla não deve recompor o ecrã.
@@ -291,8 +299,11 @@ fun PlayerScreen(vm: AppViewModel) {
     val overlayOpen = teletextOpen || showGuide || showSports || showSearch || showBackup || showRecordings || showSleep || trackPicker != null || showSecondPicker
 
     /** Com vários canais ao mesmo tempo, a lista é sempre a clássica (as outras são feitas para uma imagem só). */
-    val listStyle = if (extras.isNotEmpty()) Prefs.ListStyles.CLASSIC else prefs.listStyle.takeIf { it in ListStyles.BUILT } ?: Prefs.ListStyles.CLASSIC
+    val listStyle = if (extras.isNotEmpty()) Prefs.ListStyles.CLASSIC else ListStyles.of(prefs)
     val classicList = listStyle == Prefs.ListStyles.CLASSIC
+    val listFace = remember(listStyle) { listFace(listStyle) }
+    // Só nas versões de teste: o guião que mede as listas na TV só carrega nas teclas com a lista aberta (senão mudava de canal).
+    if (BuildConfig.LIST_PARTS) LaunchedEffect(panel, listStyle) { Log.i("GoatList", "$panel $listStyle") }
 
     /** As teclas do cartão da ilha. */
     val islandKeys = remember(island) { IslandKeys(island) }
@@ -325,6 +336,14 @@ fun PlayerScreen(vm: AppViewModel) {
         infoFull = full
         infoVisible = true
         infoToken++
+    }
+
+    /** Diz para que canal se mudou: no canto de baixo ou, com uma das listas novas, na ilha (ver [ZapNotice]). */
+    fun sayChannel() {
+        if (!zapInIsland) return showInfo()
+        infoVisible = false
+        zapSaid = current.key
+        zapToken++
     }
 
     fun zap(delta: Int) = vm.zap(if (prefs.reverseZap) -delta else delta)
@@ -516,13 +535,14 @@ fun PlayerScreen(vm: AppViewModel) {
         // Escolhido na fila por baixo da barra completa: ela fica, já com o canal novo.
         val fromHud = hud.picked == current.key && infoVisible && infoFull
         hud.picked = null
+        if (cu != null || fromHud || prefs.infoSeconds <= 0) zapSaid = null
         when {
             cu != null -> {
                 infoVisible = false
                 seek.showBar()
             }
             fromHud -> Unit
-            prefs.infoSeconds > 0 -> showInfo()
+            prefs.infoSeconds > 0 -> sayChannel()
             else -> infoVisible = false
         }
         playback.tune(PlaybackRequest.of(data, current, cu, streamFormat, vm.stalkerLinks, latestPrefs.catchupOffsetMin))
@@ -732,7 +752,7 @@ fun PlayerScreen(vm: AppViewModel) {
 
     // Não arrancou: a informação do canal aparece com o erro.
     LaunchedEffect(playback.failure?.analysing) {
-        if (playback.failure?.analysing == true) showInfo()
+        if (playback.failure?.analysing == true) sayChannel()
     }
 
     // Um jogo aberto no Sports Hub não arrancou: passa ao canal seguinte do jogo (país e língua primeiro).
@@ -1283,7 +1303,7 @@ fun PlayerScreen(vm: AppViewModel) {
             val rects = if (multi) tileRects(tileCount, dualLayout) else listOf(TileRect(0f, 0f, 1f, 1f))
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val tileModifiers = rects.map { r -> Modifier.offset(maxWidth * r.x, maxHeight * r.y).size(maxWidth * r.w, maxHeight * r.h) }
-                Box(tileModifiers[0].then(if (guideStage != null) Modifier.stageFit { stageFit.value } else Modifier)) {
+                Box(tileModifiers[0].then(if (guideStage != null) Modifier.stageFit { stageFit.value } else Modifier).then((listFace as? BesideFace)?.picture ?: Modifier)) {
                     AndroidView(
                         factory = { ctx ->
                             VideoView(ctx).also { view ->
@@ -1379,7 +1399,9 @@ fun PlayerScreen(vm: AppViewModel) {
             // (Um salto na pausa do direto é no disco: não é sintonizar.)
             val still = !playback.ready && playback.failure == null
             val connecting = (playback.reconnects > 0 && playback.failure == null || still) && !tsShifted()
-            ConnectionNotice(island, current, playback, connecting, hidden = showGuide || showSports)
+            val said = zapInIsland && zapSaid == current.key
+            ConnectionNotice(island, current, playback, connecting, hidden = showGuide || showSports, told = said)
+            ZapNotice(island, vm, current, playback, connecting, shown = said && !showGuide && !showSports, zapToken, stayMs = prefs.infoSeconds * 1_000L)
             // Enquanto o vídeo por trás não anda, o fundo do vidro não se copia (60 fps nas animações).
             SideEffect { backdrop.hold = (connecting || still) && !showGuide && !showSports }
 
@@ -1524,7 +1546,7 @@ fun PlayerScreen(vm: AppViewModel) {
                     },
                 )
             }
-            HudMore(hud.more && hudShown, hud, remember(hudState) { HudRules.more(hudState) }, hudLook, onAction = ::runHud, onClose = { hud.more = false })
+            HudMore(hud.more && hudShown, near = hudShown, hud, remember(hudState) { HudRules.more(hudState) }, hudLook, onAction = ::runHud, onClose = { hud.more = false })
 
             catchup?.let { cu ->
                 if (!showGuide && !showSports) {
@@ -1683,6 +1705,7 @@ fun PlayerScreen(vm: AppViewModel) {
                 },
                 onClose = { netHint = false },
             )
+            CrashNotice(vm, tv = true)
             UpdateNotice(island, updateNotice.takeIf { showUpdate }, update, hold = { updateHold }, hidesIn = updateHides)
             val away = playback.ready || playback.failure != null
             SmallNotices(
@@ -1800,9 +1823,7 @@ fun PlayerScreen(vm: AppViewModel) {
                         onCloseEpg = lists.closeGuide,
                     )
                 }
-                if (listStyle == Prefs.ListStyles.ISLAND) {
-                    SideIslandList(panel, panelGroup, current, vm, island, playlistMenu, epgPanelChannel, lists)
-                }
+                listFace?.let { NewList(it, panel, panelGroup, selectedGroup, current, { playback.ready }, vm, island, playlistMenu, epgPanelChannel, lists) }
             }
 
             // As Definições abrem à esquerda, como as listas, em todos os temas; no Sombra por cima da mesma sombra.

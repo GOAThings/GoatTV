@@ -711,6 +711,9 @@
     <string name="too_many_requests">요청이 너무 많아요: 1분 뒤에 다시 시도하세요.</string>
     <string name="send_report">보고서 보내기</string>
     <string name="send_report_sub">문제를 확인할 수 있도록 이 TV의 로그를 보냅니다</string>
+    <string name="closed_unexpectedly">GoatTV가 예기치 않게 종료됐어요</string>
+    <string name="closed_unexpectedly_sub">보고서는 원인을 찾는 데 도움이 돼요. 비밀번호나 재생목록 주소는 들어 있지 않아요.</string>
+    <string name="not_now">나중에</string>
     <string name="playback_history">재생 기록</string>
     <string name="playback_history_sub">지난 3일 동안 이 기기에서 플레이어가 한 일</string>
     <string name="playback_history_empty">이 기기에서 아직 재생된 것이 없습니다.</string>

@@ -716,6 +716,9 @@
     <string name="too_many_requests">Prea multe cereri: așteaptă un minut și încearcă din nou.</string>
     <string name="send_report">Trimite un raport</string>
     <string name="send_report_sub">Trimite jurnalul acestui televizor, ca să vedem ce nu a mers</string>
+    <string name="closed_unexpectedly">GoatTV s-a închis pe neașteptate</string>
+    <string name="closed_unexpectedly_sub">Un raport ne ajută să aflăm de ce. Nu conține parole sau adrese de playlisturi.</string>
+    <string name="not_now">Nu acum</string>
     <string name="playback_history">Istoricul redării</string>
     <string name="playback_history_sub">Ce a făcut playerul pe acest dispozitiv în ultimele 3 zile</string>
     <string name="playback_history_empty">Încă nu s-a redat nimic pe acest dispozitiv.</string>

@@ -3,6 +3,7 @@ package cc.slokker.itv.ui.theme
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -113,8 +114,12 @@ data class LogoTile(
                 return box.copy(color = color.rgb, ink = if (color.light > PALE) LogoInk.BLACK else LogoInk.WHITE)
             }
             val dark = if (hue in MUDDY_FROM..MUDDY_TO) GRAPHITE else hsv(hue, DEEP_SATURATION, DEEP_VALUE)
-            return box.copy(color = legible(colors, dark), ink = LogoInk.OWN)
+            return box.copy(color = legible(colors, if (fades(colors, dark)) GRAPHITE else dark), ink = LogoInk.OWN)
         }
+
+        /** Boa parte do logótipo tem pouco contraste com o tom profundo da cor dele (letras vermelhas em vermelho escuro): em grafite lê-se. */
+        private fun fades(colors: List<Tone>, tile: Int): Boolean =
+            Tone(tile).let { t -> colors.count { it.contrast(t) < READABLE } } >= colors.size * MAY_FADE
 
         /** De um só cinzento (ou branco, ou preto) passa a branco; com vários, ou com um pormenor de cor (não [plain]), fica como é. */
         private fun neutral(colors: List<Tone>, plain: Boolean, box: LogoTile): LogoTile {
@@ -211,6 +216,15 @@ data class LogoTile(
                 return Tone((channel(r) shl 16) or (channel(g) shl 8) or channel(b))
             }
 
+            /** O contraste das regras de acessibilidade, de 1 a 21. */
+            fun contrast(o: Tone): Float = (max(shine, o.shine) + 0.05f) / (min(shine, o.shine) + 0.05f)
+
+            private val shine: Float
+                get() {
+                    fun linear(c: Float) = if (c <= 0.04045f) c / 12.92f else ((c + 0.055f) / 1.055f).pow(2.4f)
+                    return 0.2126f * linear(r) + 0.7152f * linear(g) + 0.0722f * linear(b)
+                }
+
             fun distance(o: Tone): Float = sqrt((2 * (r - o.r) * (r - o.r) + 4 * (g - o.g) * (g - o.g) + 3 * (b - o.b) * (b - o.b)) / 9f)
         }
 
@@ -245,6 +259,10 @@ data class LogoTile(
         /** Uma parte do logótipo perde-se num mosaico quase da mesma cor. */
         private const val LOST = 0.19f
         private const val MAY_LOSE = 0.34f
+
+        /** Letras com menos contraste do que isto leem-se mal ao longe; se são esta parte do logótipo, o mosaico dele não serve. */
+        private const val READABLE = 3f
+        private const val MAY_FADE = 0.40f
 
         /** Uma caixa: cheia, e com a borda fechada (menos os cantos). */
         private const val FULL = 0.90f

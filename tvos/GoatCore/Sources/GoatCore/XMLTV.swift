@@ -112,7 +112,7 @@ public struct XMLTVParser {
                 case .displayName:
                     if let got { names.append(got) }
                 case .title:
-                    if title == nil { title = got }
+                    if title == nil, let got { title = got.contains("u00") ? rules.mend(text: got) : got }
                 case .desc:
                     if desc == nil, let got { desc = Self.clean(got, limit: longest) ? got : rules.summary(raw: got) }
                 case .category:

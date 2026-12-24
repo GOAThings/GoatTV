@@ -136,7 +136,8 @@ internal fun islandTexts(part: IslandPart, base: TextStyle): List<Pair<String, T
     val card = part.card
     return listOfNotNull(
         part.digits?.let { it to base.at(25, FontWeight.Bold).tabular },
-        part.title to if (card != null) base.at(if (part.sub != null) 16 else 15, FontWeight.Bold).tabular else base.at(14, FontWeight.SemiBold).let { if (part.sub != null) it.tabular else it },
+        part.lead?.let { it to base.at(14, FontWeight.SemiBold).tabular },
+        part.title to if (card != null) base.at(if (part.sub != null) 16 else 15, FontWeight.Bold).tabular else base.at(14, FontWeight.SemiBold).let { if (part.sub != null || part.lead != null) it.tabular else it },
         part.sub?.let { it to base.at(12, FontWeight.Normal).tabular },
         card?.text?.let { it to base.at(12, FontWeight.Normal).tabular },
     ) + card?.points.orEmpty().map { it to base.at(12, FontWeight.Normal) } + card?.buttons.orEmpty().map { it.label to base.at(13, FontWeight.SemiBold) }
@@ -166,12 +167,15 @@ private fun Line(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             val title = type(14, FontWeight.SemiBold)
-            if (part.sub == null) {
-                Sentence(part.title, title, most = fit.line - SENTENCE_SIDES)
-            } else {
-                Text(part.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = title.tabular)
-                Text(part.sub, color = subColor, maxLines = subLines, overflow = TextOverflow.Ellipsis, style = type(12, FontWeight.Normal).tabular)
+            when {
+                part.lead != null -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(part.lead, color = Dim, maxLines = 1, style = title.tabular)
+                    Text(part.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = title.tabular)
+                }
+                part.sub == null -> Sentence(part.title, title, most = fit.line - SENTENCE_SIDES)
+                else -> Text(part.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = title.tabular)
             }
+            part.sub?.let { Text(it, color = subColor, maxLines = subLines, overflow = TextOverflow.Ellipsis, style = type(12, FontWeight.Normal).tabular) }
         }
         part.end?.let { End(it, step >= 2, pop) }
     }
@@ -356,7 +360,7 @@ private fun End(end: IslandEnd, ready: Boolean, pop: () -> Float) = when (end) {
 
 /** Um pedaço de anel às voltas (só a camada roda: não se volta a desenhar); quando abre, fecha-se. */
 @Composable
-private fun TurningRing(color: Color, closed: Boolean) {
+internal fun TurningRing(color: Color, closed: Boolean = false) {
     val turn = rememberInfiniteTransition(label = "ring").animateFloat(0f, 360f, infiniteRepeatable(tween(1_090, easing = LinearEasing)), label = "turn")
     val sweep = animateFloatAsState(if (closed) 360f else 104f, tween(280), label = "sweep")
     Canvas(Modifier.size(RING).graphicsLayer { rotationZ = turn.value }) { ring(color, sweep.value) }

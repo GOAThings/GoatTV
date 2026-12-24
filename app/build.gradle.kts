@@ -23,6 +23,8 @@ android {
         targetSdk = 35
         versionCode = 94
         versionName = "0.32.0"
+        // Testes na TV: as partes das listas novas que se podem tirar uma a uma (ver ListSwitches).
+        buildConfigField("boolean", "LIST_PARTS", "true")
         // As boxes de TV são ARM. Sem x86 (só emuladores): o FFmpeg traz bibliotecas nativas por arquitetura.
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -47,6 +49,8 @@ android {
         }
         release {
             signingConfig = signingConfigs.findByName("release")
+            // Nunca na versão pública; -PlistParts=true só para medir na TV com a app e as listas de sempre.
+            buildConfigField("boolean", "LIST_PARTS", (providers.gradleProperty("listParts").orNull == "true").toString())
             // Otimização da app inteira. Não usar `packageScope`: otimizar só alguns pacotes deixou classes
             // a estender classes privadas de outro pacote (IllegalAccessError no Android 11 da SHIELD).
             optimization {
@@ -59,6 +63,7 @@ android {
             // -PstagingDebuggable=false: igual ao release também aqui (medir a fluidez na TV; sem run-as nem modo de teste).
             isDebuggable = providers.gradleProperty("stagingDebuggable").orNull != "false"
             applicationIdSuffix = ".staging"
+            buildConfigField("boolean", "LIST_PARTS", "true")
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
         }

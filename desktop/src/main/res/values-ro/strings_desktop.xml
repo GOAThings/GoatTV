@@ -13,9 +13,6 @@
     <string name="key_jump">Înapoi și înainte 30 de secunde</string>
     <string name="start_with_windows">Pornește odată cu Windows</string>
     <string name="start_with_windows_sub">Cu fereastra minimizată, ca să funcționeze înregistrările programate și mementourile</string>
-    <string name="closed_unexpectedly">GoatTV s-a închis pe neașteptate</string>
-    <string name="closed_unexpectedly_sub">Un raport ne ajută să aflăm de ce. Nu conține parole sau adrese de playlisturi.</string>
-    <string name="not_now">Nu acum</string>
     <string name="large_window">Fereastră mare</string>
     <string name="menu_size">Dimensiunea meniurilor</string>
     <string name="menu_size_sub">Ctrl + și Ctrl − o schimbă oriunde în aplicație</string>

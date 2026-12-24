@@ -28,7 +28,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.Dp
 
-import cc.slokker.itv.ui.glass.panelListState
+import cc.slokker.itv.ui.glass.rememberPanelListState
 import cc.slokker.itv.ui.glass.slidingFocus
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -151,7 +151,7 @@ internal fun ItemList(items: List<Item>, focusKey: String?, enabled: Boolean) {
         ?: focusable.firstOrNull()
     val focus = remember { FocusRequester() }
     val start = remember { items.indexOf(target).coerceAtLeast(0) }
-    val state = remember { panelListState((start - 3).coerceAtLeast(0)) }
+    val state = rememberPanelListState { (start - 3).coerceAtLeast(0) }
     LaunchedEffect(page.count) { if (target != null) focusWithRetry(focus) }
     // Como na lista de canais: um só contorno que desliza até à linha com foco (lido só no desenho).
     var focusedKey by remember { mutableStateOf<String?>(null) }
@@ -361,7 +361,7 @@ internal fun ChannelsOrderPage(vm: AppViewModel, groupId: String, enabled: Boole
 private fun OrderPage(groups: List<Pair<String, String>>, enabled: Boolean, onMove: (id: String, delta: Int) -> Unit) {
     val s = LocalStrings.current
     var moving by remember { mutableStateOf<String?>(null) }
-    val state = remember { panelListState(0) }
+    val state = rememberPanelListState { 0 }
     val first = remember { FocusRequester() }
     var focusedId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { focusWithRetry(first) }

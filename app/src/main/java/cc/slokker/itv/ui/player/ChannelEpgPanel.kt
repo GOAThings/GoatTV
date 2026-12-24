@@ -88,7 +88,7 @@ import cc.slokker.itv.ui.glass.ShadowFocusFill
 import cc.slokker.itv.ui.glass.darkFocus
 import cc.slokker.itv.ui.glass.fadeEdges
 import cc.slokker.itv.ui.glass.glass
-import cc.slokker.itv.ui.glass.panelListState
+import cc.slokker.itv.ui.glass.rememberPanelListState
 import cc.slokker.itv.ui.glass.rowPlate
 import cc.slokker.itv.ui.glass.rowText
 import cc.slokker.itv.ui.glass.slidingFocus
@@ -136,7 +136,7 @@ internal fun ChannelEpgPanel(
     }
     val current = remember(shown) { shown.indexOfFirst { it.endMs > System.currentTimeMillis() }.coerceAtLeast(0) }
     // Abre com o que está a dar em cima; ↑ mostra os que já acabaram.
-    val state = remember(channel) { panelListState(current) }
+    val state = rememberPanelListState(channel) { current }
     val focus = remember { FocusRequester() }
     // Gravar um canal com PIN pede-o por cima disto: ao fechar, o foco volta para o programa de onde se pediu.
     val pin by vm.channelPin.collectAsStateWithLifecycle()

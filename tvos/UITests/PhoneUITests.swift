@@ -1,0 +1,547 @@
+import UIKit
+import XCTest
+
+/// A app do iPad e do iPhone usada com o dedo, no simulador, com uma imagem do que se vê em cada passo (ver scripts/phone-pictures.sh). Usa a
+/// lista de demonstração de UITests/Demo, servida em :8765.
+class TouchTests: XCTestCase {
+    let app = XCUIApplication()
+    /// Para onde vão as imagens. (O simulador escreve no disco do Mac.)
+    private let folder = ProcessInfo.processInfo.environment["SHOTS"] ?? NSTemporaryDirectory()
+
+    override func setUp() {
+        continueAfterFailure = true
+        XCUIDevice.shared.appearance = .dark
+        stand()
+    }
+
+    /// Abre a app e espera que ela mostre [until]; nil: uns segundos. (Os botões do leitor ficam à vista muito tempo: os passos daqui são lentos.)
+    /// [list]: a lista que ela abre; nil: nenhuma, como da primeira vez.
+    func open(_ arguments: [String] = [], until: String? = "Home screen", list: String? = "http://127.0.0.1:8765/demo.m3u") {
+        app.terminate()
+        app.launchArguments = (list.map { ["-UITestPlaylist", $0] } ?? []) + ["-HudSeconds", "120"] + arguments
+        if !arguments.contains("-AppleLanguages") { app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] }
+        app.launch()
+        if lying { turn(true) }
+        guard let until else { return pause(16) }
+        // (O primeiro pedido à rede num simulador acabado de ligar pode demorar quase um minuto.)
+        if find(until, seconds: 100) == nil { XCTFail("the app does not show \"\(until)\"") }
+        // (O guia e as imagens chegam a seguir.)
+        pause(4)
+    }
+
+    func pause(_ seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
+
+    /// Deitado: também as vezes seguintes que a app abrir.
+    private var lying = false
+
+    func lie() { turn(true) }
+    func stand() { turn(false) }
+
+    private var wide: Bool {
+        let size = XCUIScreen.main.screenshot().image.size
+        return size.width > size.height
+    }
+
+    private func turn(_ lying: Bool) {
+        self.lying = lying
+        XCUIDevice.shared.orientation = lying ? .landscapeLeft : .portrait
+        var tries = UIDevice.current.userInterfaceIdiom == .pad ? 2 : 8
+        while wide != lying, tries > 0 {
+            pause(1)
+            tries -= 1
+        }
+        // (O iPad não liga à orientação que se lhe dá daqui: roda-o o Simulator, como uma pessoa.)
+        tries = 4
+        while wide != lying, tries > 0 {
+            ask(lying ? "left" : "right")
+            tries -= 1
+        }
+        if wide != lying { XCTFail("the device does not turn") }
+        pause(1)
+    }
+
+    /// Pede ao script que corre no Mac o que daqui não se pode fazer, com um papel na pasta das imagens (ver phone-pictures.sh).
+    func ask(_ what: String) {
+        let paper = URL(fileURLWithPath: folder).appendingPathComponent("please-\(what)")
+        try? Data().write(to: paper)
+        for _ in 0..<40 where FileManager.default.fileExists(atPath: paper.path) { pause(0.5) }
+        pause(2)
+    }
+
+    // MARK: Tocar
+
+    /// O que diz [text] e se pode tocar: um botão, se houver. ("Go live*": o que começa assim.)
+    func find(_ text: String, seconds: TimeInterval = 10) -> XCUIElement? {
+        let start = text.hasSuffix("*") ? String(text.dropLast()) : text + ","
+        let says = NSPredicate(format: "label == %@ OR label BEGINSWITH %@ OR placeholderValue == %@", text, start, text)
+        let until = Date().addingTimeInterval(seconds)
+        repeat {
+            for all in [app.buttons.matching(says), app.descendants(matching: .any).matching(says)] {
+                // (Um botão que está a ir-se embora já não tem tamanho, e perguntar se se pode tocar nele é um erro.)
+                if let hit = all.allElementsBoundByIndex.first(where: { !$0.frame.isEmpty && $0.isHittable }) { return hit }
+            }
+            pause(0.5)
+        } while Date() < until
+        return nil
+    }
+
+    func tap(_ text: String, wait: TimeInterval = 1.5, file: StaticString = #filePath, line: UInt = #line) {
+        if let element = find(text) {
+            element.tap()
+            return pause(wait)
+        }
+        // Está à vista, mas o teste diz que há alguma coisa por cima: com o dedo no sítio dele, como uma pessoa. (O que lá está fica escrito.)
+        shot("failed-\(text.filter(\.isLetter))")
+        let says = NSPredicate(format: "label == %@ OR label BEGINSWITH %@", text, text + ","), whole = CGRect(origin: .zero, size: app.frame.size)
+        guard let covered = app.buttons.matching(says).allElementsBoundByIndex.first(where: { whole.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }) else {
+            return XCTFail("\"\(text)\" is not on screen", file: file, line: line)
+        }
+        print("== something covers \"\(text)\" at \(covered.frame)")
+        try? app.debugDescription.write(toFile: folder + "/covered-\(text.filter(\.isLetter)).txt", atomically: true, encoding: .utf8)
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: covered.frame.midX, dy: covered.frame.midY)).tap()
+        pause(wait)
+    }
+
+    func sees(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        guard find(text) == nil else { return }
+        shot("failed-\(text.filter(\.isLetter))")
+        XCTFail("\"\(text)\" is not on screen", file: file, line: line)
+    }
+
+    func gone(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        if find(text, seconds: 0.5) != nil { XCTFail("\"\(text)\" is still on screen", file: file, line: line) }
+    }
+
+    /// O nome do grupo por onde se anda (por cima da fila dos canais, ou da grelha do guia): o do canal a dar, ou o de todos.
+    func tapGroup() { tap(find("Movies", seconds: 1) == nil ? "All" : "Movies") }
+
+    /// Um sítio do ecrã, em partes dele.
+    func at(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+
+    func touch(_ x: CGFloat, _ y: CGFloat, wait: TimeInterval = 1) {
+        at(x, y).tap()
+        pause(wait)
+    }
+
+    func swipe(_ from: (CGFloat, CGFloat), _ to: (CGFloat, CGFloat)) {
+        at(from.0, from.1).press(forDuration: 0.02, thenDragTo: at(to.0, to.1), withVelocity: .default, thenHoldForDuration: 0)
+        pause(1.5)
+    }
+
+    /// Com um canal a dar, uma imagem de cada coisa que a ilha diz ([every]: quantos segundos fica cada uma, que as imagens daqui demoram).
+    /// [behind]: o que se tem de poder tocar enquanto ela diz uma linha.
+    func island(_ name: String, _ arguments: [String], every: Int = 10, behind: String? = nil) {
+        open(["-UITestIsland", "1", "-UITestIslandEvery", "\(every)"] + arguments, until: nil)
+        touch(0.45, 0.28, wait: 1)
+        for i in 0..<13 {
+            guard app.descendants(matching: .any)["island:d\(i)"].firstMatch.waitForExistence(timeout: i == 0 ? 30 : Double(every) + 8) else {
+                XCTFail("the island does not show d\(i) in \(name)")
+                break
+            }
+            pause(0.8)
+            shot("\(name)-\(i < 10 ? "0" : "")\(i)")
+            if i == 1, let behind, find(behind, seconds: 1) == nil { XCTFail("the island is in the way of \(behind)") }
+        }
+    }
+
+    /// Os segundos que a pequena ilha [key] diz ("−0:08", "1:05"); nil se não está à vista.
+    private func counted(_ key: String) -> Int? {
+        let small = app.descendants(matching: .any)["island:small:\(key)"].firstMatch
+        guard small.waitForExistence(timeout: 3) else { return nil }
+        return small.label.filter { $0.isNumber || $0 == ":" }.split(separator: ":").compactMap { Int($0) }.reduce(0) { $0 * 60 + $1 }
+    }
+
+    private func near(_ key: String, since: Date, within: Int, file: StaticString = #filePath, line: UInt = #line) {
+        let says = counted(key), clock = Int(Date().timeIntervalSince(since))
+        print("== \(key): \(says.map(String.init) ?? "nothing") s, the clock says \(clock)")
+        XCTAssertLessThanOrEqual(abs((says ?? 999) - clock), within, "\(key) says \(says ?? -1) s, the clock \(clock)", file: file, line: line)
+    }
+
+    /// Um canal ao ritmo do relógio: em pausa contam-se os segundos que passam, a gravar os que o ficheiro já tem (tudo desde que o canal
+    /// abriu); e mudar de canal pergunta primeiro: um toque fora do cartão é ficar, e o botão muda.
+    func counting(to other: String, inMore: Bool) {
+        tap("Pause", wait: 0)
+        let began = Date()
+        pause(5)
+        near("behind", since: began, within: 3); shot("c1-paused")
+        tap(other, wait: 1.5)
+        sees("Stay here"); shot("c2-behind-question")
+        touch(0.5, 0.8)
+        gone("Stay here")
+        sees("Resume")
+        tap(other, wait: 1.5)
+        let changed = Date()
+        tap("Change channel", wait: 8); shot("c3-changed")
+        if inMore { tap("More") }
+        tap("Record", wait: 5)
+        near("recording", since: changed, within: 8); shot("c4-recording")
+        tap("Orbit Movies", wait: 1.5)
+        sees("Stop recording and switch"); shot("c5-recording-question")
+        tap("Keep recording (stay on this channel)")
+        gone("Stop recording and switch")
+        tap("Orbit Movies", wait: 1.5)
+        tap("Stop recording and switch", wait: 7)
+        XCTAssertNil(counted("recording"), "still recording")
+        moving("c6-after-the-question")
+        // (Os outros testes começam pelo último canal.)
+        tap("Lumen Cinema", wait: 4)
+    }
+
+    // MARK: Imagens
+
+    /// (Direita, também com o aparelho deitado.)
+    private func picture(longest: CGFloat) -> UIImage {
+        let image = XCUIScreen.main.screenshot().image, format = UIGraphicsImageRendererFormat()
+        format.scale = longest / max(image.size.width, image.size.height)
+        return UIGraphicsImageRenderer(size: image.size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: image.size)) }
+    }
+
+    func shot(_ name: String) {
+        let file = URL(fileURLWithPath: folder).appendingPathComponent("\(name).png")
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        do { try picture(longest: 1640).pngData()?.write(to: file) } catch { XCTFail("no picture \(name): \(error)") }
+    }
+
+    private func pixels() -> [UInt8] {
+        guard let image = picture(longest: 160).cgImage else { return [] }
+        var data = [UInt8](repeating: 0, count: image.width * image.height)
+        let gray = CGContext(data: &data, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width, space: CGColorSpaceCreateDeviceGray(),
+                             bitmapInfo: CGImageAlphaInfo.none.rawValue)
+        gray?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return data
+    }
+
+    /// O vídeo anda? Duas imagens com uns segundos no meio.
+    func moving(_ name: String, least: Int = 5, file: StaticString = #filePath, line: UInt = #line) {
+        let before = pixels()
+        pause(3)
+        let after = pixels()
+        shot(name)
+        let moved = before.count == after.count && !before.isEmpty ? zip(before, after).filter { abs(Int($0) - Int($1)) > 8 }.count * 100 / before.count : 0
+        print("== \(name): the picture changed by \(moved) %")
+        XCTAssertGreaterThan(moved, least, "\(name): the video does not move", file: file, line: line)
+    }
+
+    /// O ecrã é claro?
+    var bright: Bool {
+        let data = pixels()
+        return data.reduce(0) { $0 + Int($1) } / max(1, data.count) > 128
+    }
+}
+
+/// O iPad: os ecrãs largos, ao alto e deitado, nas cores todas, ao lado de outra app, e em alemão e árabe.
+final class PadTests: TouchTests {
+    /// Do início ao canal dele, em grande.
+    private func watch(_ wait: TimeInterval = 6) {
+        tap("Watch", wait: wait)
+        // (Da primeira vez, com a lista ainda a chegar, o toque pode perder-se.)
+        guard find("Audio", seconds: 3) == nil else { return }
+        print("== the first tap on Watch did nothing")
+        tap("Watch", wait: wait)
+    }
+
+    /// A primeira vez que a app abre (pelo nome, é o primeiro teste: ainda não há lista): a entrada, ligar a conta, e uma lista que não abre.
+    func testAtFirst() {
+        for look in ["light", "black"] {
+            open(["-AppColors", look], until: "RECOMMENDED", list: nil); shot("00-\(look)-welcome")
+            tap("RECOMMENDED", wait: 5); shot("00-\(look)-sign-in")
+        }
+        for look in ["light", "black"] {
+            open(["-AppColors", look], until: "Try again", list: "http://127.0.0.1:8765/nothing.m3u"); shot("00-\(look)-error")
+        }
+    }
+
+    func testFollowsTheSystem() {
+        open(["-PhoneTab", "menu"], until: "Appearance")
+        tap("Appearance")
+        shot("01-appearance-dark")
+        XCTAssertFalse(bright, "dark system, bright app")
+        XCUIDevice.shared.appearance = .light
+        pause(3)
+        shot("02-appearance-follows-light")
+        XCTAssertTrue(bright, "the app does not follow the system to light")
+        XCUIDevice.shared.appearance = .dark
+        pause(3)
+        XCTAssertFalse(bright, "the app does not follow the system back to dark")
+        tap("Light")
+        XCTAssertTrue(bright, "the chosen colours are not used")
+        tap("Follow iPadOS")
+        XCTAssertFalse(bright, "the system's colours are not used again")
+    }
+
+    func testPlayer() {
+        lie()
+        open(["-AppColors", "black"])
+        shot("10-home")
+        watch(8)
+        tap("Favourite")
+        shot("11-watching")
+        tapGroup(); shot("11-groups"); touch(0.3, 0.85)
+        tap("Audio"); shot("12-audio")
+        touch(0.3, 0.85)
+        tap("Subtitles"); shot("13-subtitles")
+        touch(0.3, 0.85)
+        // Um toque na imagem esconde os botões; outro mostra-os.
+        touch(0.35, 0.25)
+        gone("Subtitles")
+        moving("14-no-buttons")
+        touch(0.35, 0.25)
+        sees("Subtitles")
+        tap("Full screen", wait: 2.5); shot("15-full-screen")
+        tap("Channels"); shot("16-row-of-channels")
+        tap("Reel 24", wait: 8); shot("17-changed-in-the-row")
+        tapGroup(); shot("18-groups-of-the-row")
+        touch(0.5, 0.2)
+        tap("More"); shot("19-more")
+        // Uma linha com escolhas abre-as no mesmo cartão.
+        tap("Aspect ratio"); shot("19-more-aspect")
+        touch(0.5, 0.2)
+        tap("Exit full screen", wait: 2.5)
+        tap("Favourite")
+        tap("Search"); app.typeText("arena"); pause(2); shot("20-search-from-the-channel")
+        tap("Arena Sport 1", wait: 8); shot("21-found")
+        tap("Search"); app.typeText("static"); pause(2)
+        tap("Static 99", wait: 8); shot("21-does-not-open")
+        // (O último canal é por onde os outros testes começam.)
+        tap("Daily World", wait: 5)
+    }
+
+    func testPages() {
+        lie()
+        open(["-AppColors", "black"])
+        watch()
+        tap("Favourite")
+        tap("Home screen", wait: 3); moving("22-home-live", least: 1)
+        swipe((0.6, 0.85), (0.6, 0.35)); shot("23-home-scrolled")
+        tap("Channels", wait: 2); shot("24-channels")
+        // (Um canal em que nenhum outro teste mexe.)
+        find("Nova Films")?.press(forDuration: 1.2); pause(1); shot("25-channel-menu")
+        tap("Favourite")
+        tap("List"); shot("26-channels-list")
+        tap("Pictures")
+        tap("TV guide", wait: 3); shot("27-guide")
+        tapGroup(); shot("27-guide-groups"); tap("Movies")
+        touch(0.62, 0.372); shot("28-guide-balloon")
+        touch(0.5, 0.75)
+        swipe((0.9, 0.6), (0.4, 0.6)); shot("29-guide-later")
+        // Pelos nomes, com três canais (não há para onde ir) e com todos.
+        tapGroup(); tap("Movies")
+        swipe((0.17, 0.75), (0.17, 0.4)); shot("30-guide-by-the-names-of-three")
+        tapGroup(); tap("All")
+        sees("Orbit Movies")
+        swipe((0.17, 0.75), (0.17, 0.4)); shot("30-guide-by-the-names")
+        gone("Orbit Movies")
+        // A parte clara da linha do dia, arrastada para mais tarde.
+        tap("Now")
+        swipe((0.137, 0.204), (0.5, 0.204)); shot("31-guide-by-the-day")
+        tap("Favourites"); shot("32-favourites")
+        tap("Reorder"); tap("Reorder ↓"); shot("33-favourites-order")
+        tap("Done")
+        tap("Recordings"); shot("34-recordings")
+        tap("Settings"); shot("35-settings")
+        tap("Channel or programme"); app.typeText("arena"); pause(2); shot("36-search")
+    }
+
+    /// Os cantos ao contrário (o leitor com os de sempre, o resto redondo): cada zona muda toda.
+    func testCornersTheOtherWay() {
+        lie()
+        open(["-AppColors", "black", "-Corners", "ours,round"]); shot("90-other-corners-home")
+        watch(); tap("More"); shot("91-other-corners-more")
+    }
+
+    func testSeveralChannels() {
+        lie()
+        open(["-AppColors", "black"])
+        watch()
+        for (name, channel) in [("two", "Atlas Plus"), ("three", "Fable Kids"), ("four", "Bright TV")] {
+            tap("Add channel", wait: 2)
+            tap("Entertainment")
+            tap(channel, wait: 8)
+            shot("40-\(name)-channels")
+        }
+        tap("Full screen", wait: 2.5); shot("41-four-full-screen")
+        tap("Exit full screen", wait: 2.5)
+        tap("TV guide", wait: 3); shot("42-four-in-the-corner")
+    }
+
+    func testStanding() {
+        open(["-AppColors", "black"])
+        shot("50-standing-home")
+        tap("Groups"); shot("51-standing-menu")
+        touch(0.9, 0.5)
+        watch(); shot("52-standing-watching")
+        tap("Full screen", wait: 2.5); shot("53-standing-full-screen")
+        tap("Channels"); shot("54-standing-row")
+        tap("Exit full screen", wait: 2.5)
+        tap("Home screen"); tap("Channels", wait: 2); shot("55-standing-channels")
+        tap("TV guide", wait: 3); shot("56-standing-guide")
+        tap("Settings"); shot("57-standing-settings")
+    }
+
+    func testColours() {
+        lie()
+        for look in ["light", "navy", "graphite", "channel", "warm"] {
+            open(["-AppColors", look])
+            shot("60-\(look)-home")
+            watch(); shot("61-\(look)-watching")
+            tap("TV guide", wait: 3); shot("62-\(look)-guide")
+            guard look == "light" else { continue }
+            tap("Channels", wait: 2); shot("63-light-channels")
+            tap("Favourites"); shot("64-light-favourites")
+            tap("Recordings"); shot("65-light-recordings")
+            tap("Settings"); tap("Appearance"); shot("66-light-appearance")
+            stand()
+            tap("Home screen", wait: 3); shot("67-light-standing-home")
+            lie(); shot("68-light-home-live")
+        }
+    }
+
+    func testWords() {
+        lie()
+        open(["-AppColors", "black", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"], until: "Ansehen")
+        shot("70-german-home")
+        tap("Ansehen", wait: 6); shot("71-german-watching")
+        let arabic = ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"]
+        open(["-AppColors", "light"] + arabic, until: nil); shot("72-arabic-home")
+        // (A imagem grande abre o canal.)
+        touch(0.3, 0.3, wait: 6); shot("73-arabic-watching")
+        tap("المزيد"); shot("73-arabic-more")
+        open(["-AppColors", "black", "-PhoneTab", "guide"] + arabic, until: nil); shot("74-arabic-guide")
+        open(["-AppColors", "black", "-PhoneTab", "menu"] + arabic, until: nil); shot("75-arabic-settings")
+    }
+
+    /// Quanto se está atrás do direto, quanto tem uma gravação, e os cartões que perguntam (ver counting).
+    func testCounting() {
+        lie()
+        open(["-AppColors", "black"])
+        watch(4)
+        counting(to: "Reel 24", inMore: false)
+    }
+
+    /// A ilha dos avisos: um favorito, e cada coisa que ela diz (ver IslandDemo), deitado e em árabe ao alto.
+    func testIsland() {
+        lie()
+        open(["-AppColors", "light"])
+        watch()
+        tap("Favourite", wait: 0.6); shot("i0-favourite")
+        island("i1", ["-AppColors", "black"], every: 14, behind: "Settings")
+        stand()
+        island("i2-arabic", ["-AppColors", "light", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"], every: 14)
+    }
+
+    /// Ao lado de outra app (o desenho do iPhone), com as cores do iPad.
+    func testNarrow() {
+        for look in ["black", "light"] {
+            open(["-PadWidth", "400", "-AppColors", look], until: "Groups")
+            shot("80-narrow-\(look)-home")
+            // (O cartão do último canal é um botão inteiro.)
+            touch(0.24, 0.19, wait: 6); shot("81-narrow-\(look)-watching")
+            tap("More"); shot("82-narrow-\(look)-more")
+        }
+    }
+}
+
+/// O iPhone: o leitor ao alto e deitado, a folha do "Mais", a fila dos canais, dois canais, e em alemão e árabe.
+final class PhoneTests: TouchTests {
+    /// O início, e o último canal. (O cartão dele é um botão inteiro.)
+    private func watch(_ arguments: [String] = []) {
+        open(arguments, until: arguments.isEmpty ? "Groups" : nil)
+        touch(0.45, 0.28, wait: 8)
+        // (Às vezes o início ainda está a chegar.)
+        if arguments.isEmpty, find("Subtitles", seconds: 3) == nil { touch(0.45, 0.28, wait: 8) }
+    }
+
+    func testStanding() {
+        open(until: "Groups"); shot("01-home")
+        touch(0.45, 0.28, wait: 8); shot("02-standing")
+        moving("03-standing-moves", least: 1)
+        // Um toque na imagem esconde os botões; outro mostra-os. Dois seguidos num dos lados saltam 30 segundos.
+        touch(0.5, 0.19)
+        gone("Subtitles")
+        touch(0.5, 0.19)
+        sees("Subtitles")
+        at(0.12, 0.19).doubleTap()
+        shot("04-two-taps-on-the-left")
+        pause(3); shot("05-after-the-jump")
+        tap("Go live*", wait: 2.5)
+        tap("Entertainment"); shot("06-another-group")
+        tap("Channels"); shot("07-list-at-the-channel")
+        tap("More"); shot("08-more")
+        swipe((0.5, 0.85), (0.5, 0.3)); shot("09-more-all")
+        tap("Close")
+        tap("Audio"); shot("10-audio")
+        tap("Cancel")
+        tap("More"); tap("Aspect ratio"); shot("11-aspect-ratio")
+        tap("Cancel")
+        tap("Favourite")
+        tap("Back", wait: 2.5); shot("12-small-player")
+        touch(0.4, 0.865, wait: 2)
+        swipe((0.9, 0.515), (0.2, 0.515))
+        tap("News"); tap("Static 99", wait: 8); shot("13-does-not-open")
+        // (O último canal é por onde os outros testes começam.)
+        tap("Daily World", wait: 5)
+    }
+
+    /// Quanto se está atrás do direto, quanto tem uma gravação, e os cartões que perguntam (ver counting).
+    func testCounting() {
+        watch()
+        counting(to: "Reel 24", inMore: true)
+    }
+
+    /// A ilha dos avisos: um favorito, e cada coisa que ela diz (ver IslandDemo), ao alto, deitado e em árabe.
+    func testIsland() {
+        watch()
+        tap("Favourite", wait: 0.6); shot("i0-favourite")
+        island("i1", [], behind: "Settings")
+        lie()
+        island("i2-lying", ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"])
+        stand()
+        island("i3-arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"])
+    }
+
+    func testLying() {
+        watch()
+        tap("Full screen", wait: 3); shot("20-lying")
+        moving("21-lying-moves")
+        tap("Channels", wait: 3); shot("22-row-of-channels")
+        tap("Reel 24", wait: 8); shot("23-changed-in-the-row")
+        tapGroup(); shot("24-groups-of-the-row")
+        touch(0.9, 0.2)
+        // Voltar fecha primeiro a fila.
+        tap("Exit full screen")
+        gone("Orbit Movies")
+        sees("Subtitles")
+        tap("More"); shot("25-more")
+        tap("Close")
+        at(0.9, 0.4).doubleTap()
+        shot("26-two-taps-on-the-right")
+        tap("Exit full screen", wait: 3); shot("27-standing-again")
+    }
+
+    func testTwoChannels() {
+        watch()
+        tap("More"); tap("Second channel", wait: 2); shot("30-pick-a-channel")
+        tap("Entertainment"); tap("Atlas Plus", wait: 8); shot("31-two-standing")
+        tap("Full screen", wait: 3); shot("32-two-lying")
+        tap("Exit full screen", wait: 3)
+        tap("Close this channel")
+        gone("Close this channel")
+        shot("33-one-again")
+    }
+
+    func testWords() {
+        watch(["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]); shot("40-german-standing")
+        lie(); shot("41-german-lying"); stand()
+        let arabic = ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"]
+        open(arabic, until: nil); shot("42-arabic-home")
+        touch(0.55, 0.28, wait: 8); shot("43-arabic-standing")
+        // Em árabe a barra anda da direita para a esquerda: perto da ponta direita é o princípio do programa.
+        touch(0.85, 0.247, wait: 4); shot("43-arabic-back-in-the-line")
+        lie(); shot("44-arabic-lying")
+        tap("القنوات"); shot("44-arabic-row"); stand()
+        for tab in ["guide", "menu", "search"] {
+            open(arabic + ["-PhoneTab", tab], until: nil)
+            shot("45-arabic-\(tab)")
+        }
+    }
+}

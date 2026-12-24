@@ -78,8 +78,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import cc.slokker.itv.playback.Island
+import cc.slokker.itv.ui.lists.MotionTime
 import cc.slokker.itv.ui.loading.OpeningChoice
-import cc.slokker.itv.ui.morph.FrameTime
 import cc.slokker.itv.ui.morph.PinKeys
 import cc.slokker.itv.ui.morph.PopupTyping
 import cc.slokker.itv.ui.morph.Prepares
@@ -416,8 +416,7 @@ private class IslandMotion(private val density: Density, private val scope: Coro
         late.clear()
         was = goal
         // (Continua a hora de quem o mandou: a forma não dá um salto ao passar de um para o outro.)
-        val frames = FrameTime(from.at)
-        tick = from.at
+        tick = MotionTime.now()
         from.flight.go(screen / 2, top + goal.down, goal.w, goal.h, tick)
         alive = true
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -428,7 +427,7 @@ private class IslandMotion(private val density: Density, private val scope: Coro
             small.snapTo(if (goal.pills) 1f else 0f)
             // A pequena que já lá estava afasta-se para a grande caber.
             if (goal.pills) start(120) { side.animateTo(1f, phoneSpring(0.50f, 0.90f, 0.001f)) }
-            while (!from.flight.landed(tick)) withFrameNanos { tick = frames.next(it) }
+            MotionTime.whileMoving { while (!from.flight.landed(tick)) withFrameNanos { tick = MotionTime.frame(it) } }
             // Daqui em diante as palavras são as da ilha, já à vista de todo.
             host.slots.lastOrNull()?.takeIf { !it.leaving }?.let {
                 it.alpha.snapTo(1f)

@@ -13,7 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.drawOutline
 import cc.slokker.itv.ui.theme.GoatPalette
-import cc.slokker.itv.ui.glass.panelListState
+import cc.slokker.itv.ui.glass.rememberPanelListState
 import cc.slokker.itv.ui.glass.slidingFocus
 import cc.slokker.itv.ui.glass.RowMark
 import androidx.compose.ui.draw.drawBehind
@@ -160,6 +160,14 @@ internal fun SidePanel(
     val content = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 12.dp)
     // Mais a coluna de botões (⇄, gravações, definições) à esquerda dos grupos.
     val groupsWidth = (prefs.panelWidth * 0.85f + 56).dp
+    // A lista que abre escondida só se compõe depois de a outra ter entrado (ou quando se pede): as duas no mesmo frame viam-se.
+    val opened = remember { mode }
+    var both by remember { mutableStateOf(false) }
+    if (mode != opened && !both) both = true
+    LaunchedEffect(Unit) {
+        delay(AHEAD_MS)
+        both = true
+    }
     // Com os grupos abertos, a lista de canais (escondida) acompanha o grupo com foco (→ abre-o já pronto).
     var preview by remember(group) { mutableStateOf(group) }
     val shownGroup = if (mode == Panel.Groups) preview else group
@@ -180,7 +188,7 @@ internal fun SidePanel(
             .clip(shape)
             .focusProperties { canFocus = mode == Panel.Groups },
     ) {
-        Box(content.graphicsLayer { alpha = toGroups.value }) {
+        if (both || mode == Panel.Groups) Box(content.graphicsLayer { alpha = toGroups.value }) {
             GroupList(group, vm, onSelectGroup, { preview = it }, onSettings, onRecordings, onSports, onAddPlaylist, playlistMenu, onPlaylistMenu, active = mode == Panel.Groups, onSideButton = onSideButton)
         }
     }
@@ -196,7 +204,7 @@ internal fun SidePanel(
             .clip(shape)
             .focusProperties { canFocus = mode == Panel.Channels },
     ) {
-        Box(content) {
+        if (both || mode == Panel.Channels) Box(content) {
             ChannelList(shownGroup, playing, vm, onPlay, onOpenGroups, onClose, onOpenEpg, active = mode == Panel.Channels && epgChannel == null)
         }
     }
@@ -299,7 +307,7 @@ private fun ChannelList(
     // O Sombra com seletor branco e o Modo TV Pro: a linha com foco é uma placa branca.
     val white = LocalPanelStyle.current.let { it == Prefs.PanelStyles.SHADOW_WHITE || it == Prefs.PanelStyles.SOLID }
     val startIndex = remember(channels) { channels.indexOfFirst { it.uid == playing.uid }.coerceAtLeast(0) }
-    val state = remember(channels) { panelListState((startIndex - 3).coerceAtLeast(0)) }
+    val state = rememberPanelListState(channels) { (startIndex - 3).coerceAtLeast(0) }
     val initialFocus = remember { FocusRequester() }
     // O canal com foco é um estado lido só dentro das linhas: mudar o foco recompõe as duas linhas
     // envolvidas, não a lista toda (o scroll fica fluido).
@@ -412,7 +420,7 @@ private fun ChannelList(
             // No Modo TV Pro as linhas são cartões: um pouco de ar entre eles.
             verticalArrangement = Arrangement.spacedBy(if (LocalPanelStyle.current == Prefs.PanelStyles.SOLID) 8.dp else 2.dp),
             contentPadding = PaddingValues(vertical = 4.dp),
-            modifier = if (white) Modifier else Modifier.slidingFocus(state, fill = ShadowFocus.takeIf { shadow }) { focusedUid },
+            modifier = Modifier.fillsUp(TWO_ROWS).then(if (white) Modifier else Modifier.slidingFocus(state, fill = ShadowFocus.takeIf { shadow }) { focusedUid }),
         ) {
             items(channels, key = { it.uid }) { ch ->
                 val isPlaying = ch.uid == playing.uid
@@ -548,7 +556,7 @@ private fun GroupList(
     // No estilo Sombra as listas abrem no lugar dos grupos, na mesma coluna (sem caixa por cima).
     val inline = Prefs.PanelStyles.isShadow(LocalPanelStyle.current)
     val selectedIndex = groups.indexOfFirst { it.id == selected }.coerceAtLeast(0)
-    val state = remember { panelListState((selectedIndex - 3).coerceAtLeast(0)) }
+    val state = rememberPanelListState { (selectedIndex - 3).coerceAtLeast(0) }
     val pillFocus = remember { FocusRequester() }
     // ↑ ↓ andam de grupo em grupo por aqui (como na lista de canais), não pela procura de foco do Compose, que
     // à volta dos botões do cabeçalho às vezes deixava o foco perdido fora da lista.
@@ -707,7 +715,7 @@ private fun GroupList(
         PanelHeader(title = s.groups, subtitle = data.playlist.name)
         LazyColumn(
             state = state,
-            modifier = Modifier.slidingFocus(state, plate = !soft, fill = ShadowFocus.takeIf { soft }) { focusedGroup?.let { "g:$it" } },
+            modifier = Modifier.fillsUp(TWO_ROWS).slidingFocus(state, plate = !soft, fill = ShadowFocus.takeIf { soft }) { focusedGroup?.let { "g:$it" } },
             verticalArrangement = Arrangement.spacedBy(2.dp),
             contentPadding = PaddingValues(vertical = 4.dp),
         ) {

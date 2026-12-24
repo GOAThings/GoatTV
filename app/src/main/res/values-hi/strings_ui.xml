@@ -714,6 +714,9 @@
     <string name="too_many_requests">बहुत ज़्यादा अनुरोध: एक मिनट रुककर फिर कोशिश करें।</string>
     <string name="send_report">रिपोर्ट भेजें</string>
     <string name="send_report_sub">इस टीवी का लॉग भेजता है ताकि हम देख सकें कि क्या गलत हुआ</string>
+    <string name="closed_unexpectedly">GoatTV अचानक बंद हो गया</string>
+    <string name="closed_unexpectedly_sub">रिपोर्ट से वजह पता करने में मदद मिलती है। इसमें पासवर्ड या प्लेलिस्ट के पते नहीं होते।</string>
+    <string name="not_now">अभी नहीं</string>
     <string name="playback_history">प्लेबैक इतिहास</string>
     <string name="playback_history_sub">पिछले 3 दिनों में इस डिवाइस पर प्लेयर ने क्या किया</string>
     <string name="playback_history_empty">इस डिवाइस पर अभी तक कुछ नहीं चला है।</string>

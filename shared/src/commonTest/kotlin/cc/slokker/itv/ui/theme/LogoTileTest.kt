@@ -8,6 +8,39 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LogoTileTest {
+    /** Letras com estas cores e a parte que cada uma tem do logótipo (em cem), como na cópia pequena de um a sério. */
+    private fun letters(vararg shares: Pair<Int, Int>): LogoTile {
+        val colors = shares.flatMap { (color, share) -> List(share) { color } }
+        // Uma coluna sim, outra não: letras, e não uma caixa.
+        val w = 32
+        val h = (colors.size + 15) / 16
+        val pixels = IntArray(w * h)
+        colors.forEachIndexed { i, c -> pixels[i % h * w + i / h * 2] = 0xFF000000.toInt() or c }
+        return assertNotNull(LogoTile.of(pixels, w, h))
+    }
+
+    @Test
+    fun `letras quase da cor do mosaico ficam em grafite`() {
+        val logos = mapOf(
+            "ODISSEIA" to letters(0xA33870 to 30, 0x5E4593 to 27, 0xDF2B50 to 26, 0x394DA7 to 14, 0x823E81 to 3),
+            "ZAP VIVA" to letters(0x007DC5 to 55, 0xE95B31 to 15, 0xD1D82F to 11, 0x0EA489 to 11, 0x08A3FE to 8),
+            "V+ TVI" to letters(
+                0xAE4A91 to 18, 0x9355AB to 11, 0x714FEA to 10, 0xD4386C to 9, 0x5772E9 to 7, 0xEB374B to 8, 0x8C47C8 to 6, 0x3A97E7 to 5, 0x4789E4 to 5,
+                0x4B8BDB to 4, 0x30A4E8 to 3, 0x8362B6 to 3, 0xC54178 to 4, 0x9D549E to 2, 0xC33986 to 3, 0xDE3B5B to 2,
+            ),
+            "TVCINE TOP" to letters(0x1BAA63 to 64, 0xFFFFFF to 36),
+            "TVCINE ACTION" to letters(0xD22027 to 82, 0xFFFFFF to 18),
+        )
+        for ((name, tile) in logos) {
+            assertEquals(LogoTile.GRAPHITE, tile.color, name)
+            assertEquals(LogoInk.OWN, tile.ink, name)
+        }
+        // Com letras claras, a cor dele continua a ser o mosaico (a STAR CRIME: branco e azul vivo).
+        val clear = letters(0xFFFFFF to 78, 0x1FA8E8 to 22)
+        assertEquals(LogoInk.OWN, clear.ink)
+        assertTrue(clear.color != LogoTile.GRAPHITE && clear.color != LogoTile.LIGHT)
+    }
+
     private val none = 0x00000000
     private val white = 0xFFFFFF
     private val black = 0x000000

@@ -81,7 +81,7 @@ class Island {
      * que ele abra num instante.
      */
     fun arrive(until: Long) {
-        arrivesUntil = until
+        arrivesUntil = maxOf(arrivesUntil, until)
     }
 
     /** Começa (ou muda, no sítio) uma coisa que dura até [finish]: a ligar, uma pergunta, um cartão, o número. */

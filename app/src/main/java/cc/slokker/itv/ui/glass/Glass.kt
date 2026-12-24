@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.glass
 
+import androidx.compose.ui.unit.IntOffset
 import cc.slokker.itv.ui.i18n.capitals
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -131,8 +132,7 @@ const val DEFAULT_GLASS_OPACITY = 0.6f
 const val NOTICE_MIN_OPACITY = 0.75f
 
 /**
- * A sombra por fora dos painéis grandes: uma só sombra desfocada, feita uma vez numa imagem quando o painel muda de
- * tamanho (anéis por camadas viam-se aos degraus na TV).
+ * A sombra por fora dos painéis grandes: uma só sombra desfocada, feita uma vez numa imagem (anéis por camadas viam-se aos degraus na TV).
  */
 private val SHADOW_BLUR = 14.dp
 private val SHADOW_MIN = 120.dp
@@ -203,9 +203,7 @@ fun Modifier.glass(
             // Um fio fino e discreto: com mais traço e mais branco o contorno parecia uma moldura na TV.
             val stroke = Stroke(width = 1.dp.toPx())
             // Sombra só nos painéis grandes (nos botões redondos ficava pesada).
-            val shadowPad = SHADOW_BLUR.toPx() * 2
-            val shadow = if (minOf(size.width, size.height) < SHADOW_MIN.toPx()) null else
-                panelShadow(path, size, shadowPad, SHADOW_BLUR.toPx(), drop = 3.dp.toPx())
+            val shadow = PanelShadow.of(outline, size, SHADOW_BLUR.toPx(), drop = 3.dp.toPx(), least = SHADOW_MIN.toPx())
             // O contorno apanha a cor da cena; só se refaz quando ela muda a sério.
             var rimColor = Color.Unspecified
             var rim: Brush = Brush.verticalGradient(listOf(Color.White, Color.White))
@@ -218,7 +216,7 @@ fun Modifier.glass(
             // A lente só existe onde há vidro a sério (Android 13+) e numa forma com cantos conhecidos.
             val lens = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && outline !is Outline.Generic) GlassLens(LENS_BEZEL.toPx(), LENS_FROST.toPx()) else null
             onDrawBehind {
-                if (shadow != null) drawImage(shadow, Offset(-shadowPad, -shadowPad))
+                shadow?.run { paint() }
                 val image = backdrop?.image?.takeIf { backdrop.blur }
                 val video = backdrop?.videoBounds ?: Rect.Zero
                 val scene = if (image != null && !video.isEmpty) backdrop.average else Color.White

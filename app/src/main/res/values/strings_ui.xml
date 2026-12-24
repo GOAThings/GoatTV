@@ -715,6 +715,9 @@
     <string name="too_many_requests">Too many requests: wait a minute and try again.</string>
     <string name="send_report">Send a report</string>
     <string name="send_report_sub">Sends this TV\'s log so we can see what went wrong</string>
+    <string name="closed_unexpectedly">GoatTV closed unexpectedly</string>
+    <string name="closed_unexpectedly_sub">A report helps to find out why. It has no passwords or playlist addresses.</string>
+    <string name="not_now">Not now</string>
     <string name="playback_history">Playback history</string>
     <string name="playback_history_sub">What the player did on this device in the last 3 days</string>
     <string name="playback_history_empty">Nothing has played on this device yet.</string>

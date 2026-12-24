@@ -220,19 +220,24 @@ internal fun PlayerHud(
     val lately = remember(nav.row, channel.key) { if (nav.row) vm.watchedLately() else emptyList() }
     val open = lately.isNotEmpty()
     if (nav.row && !open) SideEffect { nav.row = false }
-    // A fila: compõe-se primeiro fora do ecrã, e só depois sobe (compor as imagens a meio da animação fazia-a saltar).
+    // A fila: compõe-se fora do ecrã enquanto a barra está à espera, e só depois sobe (compor as imagens a meio da animação fazia-a saltar).
     val last = remember { arrayOf(emptyList<Channel>()) }
     if (open) last[0] = lately
     var row by remember { mutableStateOf(open) }
     val lift = remember { Animatable(if (open) 1f else 0f) }
     LaunchedEffect(open) {
         if (open) {
-            row = true
-            repeat(2) { withFrameNanos { } }
+            if (!row) {
+                row = true
+                repeat(2) { withFrameNanos { } }
+            }
             lift.animateTo(1f, tween(ROW_ENTER_MS, easing = FastOutSlowInEasing))
-        } else if (row) {
+        } else if (lift.value > 0f) {
             lift.animateTo(0f, tween(ROW_EXIT_MS, easing = FastOutLinearInEasing))
-            row = false
+        } else if (prefs.hudRecents) {
+            delay(AHEAD_MS)
+            last[0] = vm.watchedLately()
+            row = last[0].isNotEmpty()
         }
     }
 
