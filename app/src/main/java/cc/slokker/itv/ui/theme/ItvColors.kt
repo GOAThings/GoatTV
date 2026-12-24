@@ -2,8 +2,6 @@ package cc.slokker.itv.ui.theme
 
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 
 /** As cores da app: nas TVs e nos telemóveis são sempre estas; nos computadores e nos tablets são as que se escolheram (ver [Looks]). */
 object ItvColors {
@@ -47,15 +45,8 @@ object ItvColors {
     /** A página é clara: por trás de todos os logótipos vai uma placa escura (muitos são brancos). */
     val LogosOnPlate: Boolean get() = light
 
-    /** O logótipo da app: numa página clara, o branco fica escuro. */
-    val LogoFilter: ColorFilter? get() = if (light) DARK_LOGO else null
+    /** A página é clara (o logótipo da app tem um desenho para ela). */
+    val OnLight: Boolean get() = light
 
     private val light: Boolean get() = Looks.on && Looks.now.light
-
-    /** O branco fica escuro, e o azul continua azul (inverte-se, e roda-se a cor meia volta). */
-    private val DARK_LOGO by lazy {
-        ColorFilter.colorMatrix(
-            ColorMatrix(floatArrayOf(0.574f, -1.43f, -0.144f, 0f, 255f, -0.426f, -0.43f, -0.144f, 0f, 255f, -0.426f, -1.43f, 0.856f, 0f, 255f, 0f, 0f, 0f, 1f, 0f)),
-        )
-    }
 }

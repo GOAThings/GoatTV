@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.common
 
+import android.graphics.Bitmap
 import cc.slokker.itv.ui.theme.radius
 import cc.slokker.itv.ui.theme.ItvShapes
 import androidx.compose.ui.unit.Constraints
@@ -39,7 +40,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.luminance
 import androidx.tv.material3.LocalContentColor
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +64,7 @@ import coil3.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.imageResource
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -67,6 +72,7 @@ import java.util.Locale
 import cc.slokker.itv.ui.theme.tabular
 import cc.slokker.itv.data.at
 import cc.slokker.itv.data.after
+import kotlin.math.roundToInt
 
 /**
  * Logo da app: o logótipo da marca (o do banner e dos ícones, "GOAT" sobre "TV" no gradiente, com o topo de vidro),
@@ -74,13 +80,21 @@ import cc.slokker.itv.data.after
  */
 @Composable
 fun Logo(modifier: Modifier = Modifier, size: Int = 32) {
-    Image(
-        painterResource(R.drawable.goattv_wordmark),
-        contentDescription = "GOAT TV",
-        modifier = modifier.height((size * 1.65f).dp),
-        contentScale = androidx.compose.ui.layout.ContentScale.FillHeight,
-        colorFilter = ItvColors.LogoFilter,
-    )
+    val height = (size * 1.65f).dp
+    val px = with(LocalDensity.current) { height.roundToPx() }
+    val picture = ImageBitmap.imageResource(if (ItvColors.OnLight) R.drawable.goattv_wordmark_light else R.drawable.goattv_wordmark)
+    val sharp = remember(picture, px) { picture.shrunk(px) }
+    Image(sharp, contentDescription = "GOAT TV", modifier = modifier.height(height), contentScale = androidx.compose.ui.layout.ContentScale.FillHeight)
+}
+
+/** Com [height] píxeis de altura, a metade de cada vez: encolhida de uma só vez ao desenhar, as letras pequenas ficavam aos dentes. */
+private fun ImageBitmap.shrunk(height: Int): ImageBitmap {
+    var from = asAndroidBitmap()
+    while (from.height > height) {
+        val next = maxOf(height, from.height / 2)
+        from = Bitmap.createScaledBitmap(from, (width * next / this.height.toFloat()).roundToInt().coerceAtLeast(1), next, true)
+    }
+    return from.asImageBitmap()
 }
 
 /**

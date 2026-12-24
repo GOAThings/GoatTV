@@ -73,6 +73,7 @@ import retrofit2.HttpException
 import java.io.IOException
 import cc.slokker.itv.ui.theme.tabular
 import androidx.tv.material3.LocalTextStyle
+import cc.slokker.itv.ui.theme.LocalAccent
 
 @Stable
 private class ActivationState {
@@ -144,7 +145,7 @@ fun ActivationScreen(
             ) {
                 Text(
                     state.code ?: "· · ·", maxLines = 1,
-                    style = TextStyle(brush = ItvColors.Accent, fontSize = 42.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
+                    style = TextStyle(brush = LocalAccent.current.brush, fontSize = 42.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(if (copied) "✓ ${s.copied}" else s.copyCode, color = ItvColors.TextFaint, fontSize = 13.sp)
@@ -165,7 +166,7 @@ fun ActivationScreen(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(ItvColors.Accent)
+                        .background(LocalAccent.current.brush)
                         .clickable {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(state.approveUrl))) }
                         }
