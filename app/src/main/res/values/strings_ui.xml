@@ -287,6 +287,8 @@
     <string name="err_cant_play_5">If it keeps happening, close and reopen the app.</string>
     <string name="favorite_added">★ %1$s added to favourites</string>
     <string name="favorite_removed">%1$s removed from favourites</string>
+    <string name="favorite_added_title">Added to favourites</string>
+    <string name="favorite_removed_title">Removed from favourites</string>
     <string name="save_failed">Couldn\'t save to your account (%1$s).</string>
     <string name="save_offline">Offline: couldn\'t save to your account.</string>
     <string name="epg_refreshed">TV guide refreshed</string>
@@ -815,6 +817,7 @@
     <string name="net_last_minute">Mbit/s · last minute</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · attempt %2$d</string>
+    <string name="back_on">Back on</string>
     <string name="update_ready_label">Update ready</string>
     <string name="update_whats_new">What\'s new in %1$s</string>
     <string name="update_hold_ok">Hold OK to install</string>

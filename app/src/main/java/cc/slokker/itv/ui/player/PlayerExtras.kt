@@ -12,11 +12,6 @@ import android.content.Intent
 import cc.slokker.itv.ui.theme.ItvShapes
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,11 +25,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -63,9 +55,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Catchup
-import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.Prefs
-import cc.slokker.itv.data.Reminder
 import cc.slokker.itv.ui.settings.SettingValues
 import cc.slokker.itv.ui.settings.SettingsCatalog
 import cc.slokker.itv.ui.settings.saveSetting
@@ -246,45 +236,6 @@ internal fun SearchPanel(vm: AppViewModel, width: Dp, onPick: (AppViewModel.Sear
                 )
             }
         }
-    }
-}
-
-/** Número a ser escrito no comando, com o canal que lhe corresponde. */
-@Composable
-internal fun NumberEntryBadge(number: String, channel: Channel?, modifier: Modifier = Modifier) {
-    Column(
-        modifier
-            .padding(horizontal = 48.dp, vertical = 27.dp)
-            .widthIn(min = 160.dp)
-            .glass(ItvShapes.Card, notice = true)
-            .padding(horizontal = 24.dp, vertical = 14.dp),
-        horizontalAlignment = Alignment.End,
-    ) {
-        Text(number, style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold))
-        Text(
-            channel?.name ?: "—",
-            color = ItvColors.TextDim,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 280.dp),
-        )
-    }
-}
-
-/** Cápsula "CATCH-UP" no canto, sempre visível enquanto não se está em direto (na pausa do direto: quanto vai atrás). */
-@Composable
-internal fun CatchupPill(paused: Boolean, modifier: Modifier = Modifier, label: String = LocalStrings.current.catchupLabel) {
-    Row(
-        modifier
-            .padding(horizontal = 48.dp, vertical = 27.dp)
-            .glass(ItvShapes.Control)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(if (paused) ItvIcons.Pause else ItvIcons.History, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
     }
 }
 
@@ -510,71 +461,5 @@ internal fun SubtitleLookRows(vm: AppViewModel, prefs: Prefs) {
             title = setting.title(s),
             subtitle = options[current].second,
         )
-    }
-}
-
-/** Aviso 1 minuto antes de o temporizador parar a app. */
-@Composable
-internal fun SleepWarning(secondsLeft: Int, modifier: Modifier = Modifier) {
-    val s = LocalStrings.current
-    Column(
-        modifier
-            .widthIn(max = 620.dp)
-            .glass(ItvShapes.Panel, notice = true)
-            .padding(horizontal = 32.dp, vertical = 26.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(ItvIcons.Sleep, contentDescription = null, modifier = Modifier.size(28.dp))
-            Spacer(Modifier.width(14.dp))
-            Text(s.sleepSoon(secondsLeft), style = MaterialTheme.typography.titleLarge.tabular)
-        }
-        Spacer(Modifier.height(18.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            KeyHint("OK", s.keepWatching)
-        }
-    }
-}
-
-/** Um programa com lembrete vai começar. */
-@Composable
-internal fun ReminderCard(reminder: Reminder, switchingIn: Int?, modifier: Modifier = Modifier) {
-    val s = LocalStrings.current
-    val pulse by rememberInfiniteTransition(label = "bell").animateFloat(
-        initialValue = 0.5f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
-        label = "pulse",
-    )
-    Column(
-        modifier
-            .padding(48.dp)
-            .widthIn(max = 520.dp)
-            .glass(ItvShapes.Panel, notice = true)
-            .padding(horizontal = 28.dp, vertical = 22.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(40.dp).alpha(pulse).clip(CircleShape).background(LocalAccent.current.brush),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(ItvIcons.Bell, contentDescription = null, modifier = Modifier.size(22.dp), tint = Color.White)
-            }
-            Spacer(Modifier.width(14.dp))
-            Column {
-                Text(s.startingNow, color = ItvColors.TextDim, style = MaterialTheme.typography.labelLarge)
-                Text(reminder.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("${formatTime(reminder.startMs)} · ${reminder.channelName}", color = ItvColors.TextDim, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-        // A mudar sozinho: quantos segundos faltam (Voltar fica neste canal).
-        if (switchingIn != null) {
-            Spacer(Modifier.height(12.dp))
-            Text(s.recordingSwitchingIn(switchingIn), style = MaterialTheme.typography.bodyMedium.tabular)
-        }
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            KeyHint("OK", s.watch)
-            KeyHint(s.backKeyName, s.dismiss)
-        }
     }
 }

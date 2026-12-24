@@ -58,6 +58,7 @@ import cc.slokker.itv.data.Playlist
 import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.NoticeMark
 import cc.slokker.itv.ui.state.PlaybackState
 import cc.slokker.itv.ui.common.ChannelLogo
 import cc.slokker.itv.ui.common.explainPlaylistError
@@ -204,7 +205,7 @@ internal class SecondPickerState {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                vm.showToast(explainPlaylistError(I18n.s, p.name, e).title)
+                vm.showToast(explainPlaylistError(I18n.s, p.name, e).title, NoticeMark.WARNING)
             } finally {
                 loading = false
             }

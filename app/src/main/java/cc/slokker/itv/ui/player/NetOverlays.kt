@@ -3,7 +3,6 @@ package cc.slokker.itv.ui.player
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,16 +16,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -41,7 +36,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import cc.slokker.itv.ui.glass.GlassChipButton
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.glass.glass
 import cc.slokker.itv.ui.i18n.LocalStrings
@@ -227,53 +221,6 @@ private fun GraphStat(label: String, value: String, color: Color, modifier: Modi
     Column(modifier.clip(ItvShapes.Card).background(Color.White.copy(alpha = 0.05f)).padding(horizontal = 10.dp, vertical = 8.dp)) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = ItvColors.TextFaint, maxLines = 1)
         Text(value, style = MaterialTheme.typography.titleSmall.tabular, color = color, maxLines = 1)
-    }
-}
-
-/** Um botão do aviso; [onClick] já fecha o aviso. */
-internal class NetHintAction(val icon: ImageVector, val text: String, val onClick: () -> Unit)
-
-/**
- * O aviso "este canal está sempre a parar": a causa, com os números, e o que experimentar.
- * Aparece sozinho (uma vez por canal) quando o canal parou várias vezes em 10 minutos.
- */
-@Composable
-internal fun NetHintCard(monitor: NetMonitor, actions: List<NetHintAction>, focus: FocusRequester, modifier: Modifier = Modifier) {
-    val s = LocalStrings.current
-    val st by monitor.state.collectAsStateWithLifecycle()
-    Row(
-        modifier
-            .padding(horizontal = 48.dp, vertical = 32.dp)
-            .widthIn(max = 760.dp)
-            .glass(ItvShapes.Panel, notice = true)
-            .padding(horizontal = 24.dp, vertical = 20.dp),
-    ) {
-        Box(
-            Modifier.size(44.dp).clip(ItvShapes.Card).background(GoatPalette.Warning.copy(alpha = 0.20f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(ItvIcons.Warning, contentDescription = null, modifier = Modifier.size(24.dp), tint = GoatPalette.Warning)
-        }
-        Spacer(Modifier.width(16.dp))
-        Column {
-            Text(s.netHintTitle, style = MaterialTheme.typography.titleMedium)
-            val text = if (st.verdict == NetVerdict.SLOW && st.gettingKbps != null && st.needsKbps != null) {
-                s.netHintSlow(st.stops, mbps(st.gettingKbps!!), mbps(st.needsKbps!!))
-            } else {
-                s.netHintGaps(st.stops)
-            }
-            Text(text, style = MaterialTheme.typography.bodySmall, color = ItvColors.TextDim, modifier = Modifier.padding(top = 4.dp))
-            Spacer(Modifier.height(14.dp))
-            // Os botões direto no vidro: a calha em cápsula (pontas redondas) dentro do cartão de cantos curtos não batia certo.
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                actions.forEachIndexed { i, a ->
-                    GlassChipButton(a.icon, a.text, a.onClick, if (i == 0) Modifier.focusRequester(focus) else Modifier)
-                }
-            }
-        }
     }
 }
 

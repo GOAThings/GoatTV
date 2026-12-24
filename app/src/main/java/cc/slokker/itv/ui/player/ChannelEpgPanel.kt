@@ -74,6 +74,7 @@ import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.data.isOn
 import cc.slokker.itv.data.minutesLeft
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.NoticeMark
 import cc.slokker.itv.ui.common.ChannelLogo
 import cc.slokker.itv.ui.common.dayLabel
 import cc.slokker.itv.ui.common.focusWithRetry
@@ -145,7 +146,7 @@ internal fun ChannelEpgPanel(
             e.isOn(t) -> onPlay(channel)
             e.startMs > t -> vm.toggleReminder(channel, e)
             vm.canCatchup(channel, e) -> onCatchup(channel, e)
-            else -> vm.showToast(s.noCatchup)
+            else -> vm.showToast(s.noCatchup, NoticeMark.WARNING)
         }
     }
 

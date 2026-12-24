@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">如果问题持续，请关闭并重新打开应用。</string>
     <string name="favorite_added">★ 已将 %1$s 添加到收藏</string>
     <string name="favorite_removed">已从收藏中移除 %1$s</string>
+    <string name="favorite_added_title">已添加到收藏</string>
+    <string name="favorite_removed_title">已从收藏中移除</string>
     <string name="save_failed">无法保存到你的账户（%1$s）。</string>
     <string name="save_offline">离线：无法保存到你的账户。</string>
     <string name="epg_refreshed">节目指南已刷新</string>
@@ -811,6 +813,7 @@
     <string name="net_last_minute">Mbit/s · 最近 1 分钟</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · 第 %2$d 次尝试</string>
+    <string name="back_on">已恢复播放</string>
     <string name="update_ready_label">更新已就绪</string>
     <string name="update_whats_new">%1$s 新功能</string>
     <string name="update_hold_ok">长按 OK 安装</string>

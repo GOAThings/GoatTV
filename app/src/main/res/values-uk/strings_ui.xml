@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Якщо це повторюється, закрийте й знову відкрийте застосунок.</string>
     <string name="favorite_added">★ Додано до вибраного: %1$s</string>
     <string name="favorite_removed">Прибрано з вибраного: %1$s</string>
+    <string name="favorite_added_title">Додано до вибраного</string>
+    <string name="favorite_removed_title">Прибрано з вибраного</string>
     <string name="save_failed">Не вдалося зберегти в обліковому записі (%1$s).</string>
     <string name="save_offline">Офлайн: не вдалося зберегти в обліковому записі.</string>
     <string name="epg_refreshed">Телепрограму оновлено</string>
@@ -818,6 +820,7 @@
     <string name="net_mbit">%1$s Мбіт/с</string>
     <string name="net_last_minute">Мбіт/с · остання хвилина</string>
     <string name="reconnect_attempt">%1$s · спроба %2$d</string>
+    <string name="back_on">Знову в ефірі</string>
     <string name="update_ready_label">Оновлення готове</string>
     <string name="update_whats_new">Що нового в %1$s</string>
     <string name="update_hold_ok">Утримуйте OK, щоб установити</string>

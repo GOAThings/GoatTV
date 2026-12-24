@@ -39,6 +39,18 @@ object ItvShapes {
     val Split = RoundedCornerShape(15.dp)
     val Pip = RoundedCornerShape(12.dp)
 
+    /**
+     * A ilha dos avisos: com uma linha (56 dp de altura), em cartão, as pequenas (30 dp) e o ponto de onde sai (33 dp); e, dentro dela, os
+     * botões, a placa do logótipo e a dos símbolos. (Com os cantos dos painéis de hoje: 12, 12, 8, 8, 8, 7 e 7.)
+     */
+    val Island = RoundedCornerShape(28.dp)
+    val IslandCard = RoundedCornerShape(27.dp)
+    val IslandSmall = RoundedCornerShape(15.dp)
+    val IslandDot = RoundedCornerShape(16.5.dp)
+    val IslandButton = RoundedCornerShape(50)
+    val IslandLogo = RoundedCornerShape(50)
+    val IslandMark = RoundedCornerShape(50)
+
     /** O que é sempre redondo: interruptores, separadores, linhas de progresso. */
     val Capsule = RoundedCornerShape(50)
 

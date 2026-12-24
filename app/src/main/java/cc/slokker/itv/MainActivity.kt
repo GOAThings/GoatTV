@@ -1,5 +1,10 @@
 package cc.slokker.itv
 
+import cc.slokker.itv.ui.island.IslandHost
+import cc.slokker.itv.ui.island.IslandLayer
+import cc.slokker.itv.ui.island.LocalIsland
+import cc.slokker.itv.ui.island.part
+import androidx.compose.runtime.rememberCoroutineScope
 import android.app.PictureInPictureParams
 import android.content.res.Configuration
 import android.os.Build
@@ -41,9 +46,9 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.NoticeMark
 import cc.slokker.itv.ui.Screen
 import cc.slokker.itv.ui.activation.ActivationScreen
-import cc.slokker.itv.ui.common.Logo
 import cc.slokker.itv.ui.common.LocalChannelLogos
 import cc.slokker.itv.ui.common.semanticsOnlyForScreenReaders
 import cc.slokker.itv.ui.theme.outlineBrush
@@ -212,6 +217,8 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         openLink(intent)
+        // Testes: um aviso qualquer com a app já aberta (ex.: --es demo_notice "Uma frase comprida").
+        if (BuildConfig.DEBUG) intent.getStringExtra("demo_notice")?.let { vm.showToast(it, NoticeMark.WARNING) }
     }
 
     /** Está na janela pequena: só se mostra o vídeo. */
@@ -288,6 +295,10 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         forced || activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_LEANBACK) == false
     }
     val tablet = phone && rememberIsTablet()
+    // Na TV todos os avisos são da ilha, em cima ao meio; o telemóvel e o tablet têm os deles.
+    val islandScope = rememberCoroutineScope()
+    val island = remember { if (phone) null else IslandHost(islandScope) }
+    if (island != null) LaunchedEffect(island) { vm.notices.collect { island.say(it.part()) } }
 
     // Ao voltar à app, apanha listas/favoritos alterados no site ou noutra TV.
     LifecycleStartEffect(vm) {
@@ -313,6 +324,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         LocalDensity provides scaled,
         LocalChannelLogos provides channelLogos,
         LocalTablet provides tablet,
+        LocalIsland provides island,
     ) {
     // A abertura passa uma vez por arranque (sobrevive a rodar/recriar a atividade); qualquer tecla salta-a.
     // Na TV há várias à escolha (Definições → Aspeto); no telemóvel é a original.
@@ -528,8 +540,14 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         if (phone) MobileUpdateSheet(vm, Modifier.fillMaxSize())
         // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
         if (phone) cc.slokker.itv.ui.mobile.MobileFavoritePicker(vm) else cc.slokker.itv.ui.player.FavoritePickerDialog(vm)
-        // Na TV, "a dar da reserva" aparece no canto do player (SourceNotice); no telemóvel, como os outros avisos.
-        Toast(toast ?: sourceNotice?.takeIf { phone }, { vm.clearToast(it); vm.clearSourceNotice(it) }, Modifier.align(Alignment.TopCenter))
+        if (island == null) {
+            Toast(toast ?: sourceNotice, { vm.clearToast(it); vm.clearSourceNotice(it) }, Modifier.align(Alignment.TopCenter))
+        } else {
+            // Nunca por cima da abertura: os avisos esperam por ela.
+            val covered = if (opening != null) !openingGone else !introDone
+            LaunchedEffect(covered) { island.hush(covered) }
+            IslandLayer(island, logos = prefs.showLogos)
+        }
     }
     }
 }

@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">अगर ऐसा होता रहे, तो ऐप बंद करके फिर से खोलें।</string>
     <string name="favorite_added">★ %1$s पसंदीदा में जोड़ा गया</string>
     <string name="favorite_removed">%1$s पसंदीदा से हटाया गया</string>
+    <string name="favorite_added_title">पसंदीदा में जोड़ा गया</string>
+    <string name="favorite_removed_title">पसंदीदा से हटाया गया</string>
     <string name="save_failed">आपके खाते में सेव नहीं हो सका (%1$s)।</string>
     <string name="save_offline">ऑफ़लाइन: आपके खाते में सेव नहीं हो सका।</string>
     <string name="epg_refreshed">प्रोग्राम गाइड रीफ़्रेश हुई</string>
@@ -814,6 +816,7 @@
     <string name="net_last_minute">Mbit/s · पिछला मिनट</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · प्रयास %2$d</string>
+    <string name="back_on">फिर से चालू</string>
     <string name="update_ready_label">अपडेट तैयार है</string>
     <string name="update_whats_new">%1$s में नया क्या है</string>
     <string name="update_hold_ok">इंस्टॉल करने के लिए OK दबाए रखें</string>

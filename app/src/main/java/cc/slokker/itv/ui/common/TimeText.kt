@@ -8,7 +8,8 @@ internal fun formatDuration(ms: Long): String {
     val h = total / 3600
     val m = (total % 3600) / 60
     val sec = total % 60
-    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
+    // Os mesmos algarismos em todas as línguas, como nas horas do guia (em árabe saíam os outros).
+    return if (h > 0) "%d:%02d:%02d".format(java.util.Locale.ROOT, h, m, sec) else "%d:%02d".format(java.util.Locale.ROOT, m, sec)
 }
 
 /** "Hoje", "Ontem", "Amanhã" ou o dia da semana ("seg. 28"; com [long], "segunda-feira 28"). */

@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">إذا تكرر ذلك، فأغلق التطبيق وأعد فتحه.</string>
     <string name="favorite_added">★ تمت إضافة %1$s إلى المفضلة</string>
     <string name="favorite_removed">تمت إزالة %1$s من المفضلة</string>
+    <string name="favorite_added_title">تمت الإضافة إلى المفضلة</string>
+    <string name="favorite_removed_title">تمت الإزالة من المفضلة</string>
     <string name="save_failed">تعذّر الحفظ في حسابك (%1$s).</string>
     <string name="save_offline">غير متصل: تعذّر الحفظ في حسابك.</string>
     <string name="epg_refreshed">تم تحديث دليل البرامج</string>
@@ -826,6 +828,7 @@
     <string name="net_last_minute">ميغابت/ث · آخر دقيقة</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · المحاولة %2$d</string>
+    <string name="back_on">عاد البث</string>
     <string name="update_ready_label">التحديث جاهز</string>
     <string name="update_whats_new">الجديد في %1$s</string>
     <string name="update_hold_ok">اضغط مطولًا على OK للتثبيت</string>

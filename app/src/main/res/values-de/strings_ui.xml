@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Wenn es weiter passiert, schließe die App und öffne sie erneut.</string>
     <string name="favorite_added">★ %1$s zu Favoriten hinzugefügt</string>
     <string name="favorite_removed">%1$s aus Favoriten entfernt</string>
+    <string name="favorite_added_title">Zu Favoriten hinzugefügt</string>
+    <string name="favorite_removed_title">Aus Favoriten entfernt</string>
     <string name="save_failed">Konnte nicht in deinem Konto gespeichert werden (%1$s).</string>
     <string name="save_offline">Offline: Konnte nicht in deinem Konto gespeichert werden.</string>
     <string name="epg_refreshed">Programmübersicht aktualisiert</string>
@@ -814,6 +816,7 @@
     <string name="net_last_minute">Mbit/s · letzte Minute</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · Versuch %2$d</string>
+    <string name="back_on">Wieder da</string>
     <string name="update_ready_label">Update bereit</string>
     <string name="update_whats_new">Neu in %1$s</string>
     <string name="update_hold_ok">OK gedrückt halten zum Installieren</string>

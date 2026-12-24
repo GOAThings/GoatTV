@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Om det fortsätter, stäng appen och öppna den igen.</string>
     <string name="favorite_added">★ %1$s tillagd i favoriter</string>
     <string name="favorite_removed">%1$s borttagen från favoriter</string>
+    <string name="favorite_added_title">Tillagd i favoriter</string>
+    <string name="favorite_removed_title">Borttagen från favoriter</string>
     <string name="save_failed">Det gick inte att spara på ditt konto (%1$s).</string>
     <string name="save_offline">Offline: det gick inte att spara på ditt konto.</string>
     <string name="epg_refreshed">Tv-guiden är uppdaterad</string>
@@ -812,6 +814,7 @@
     <string name="net_mbit">%1$s Mbit/s</string>
     <string name="net_last_minute">Mbit/s · senaste minuten</string>
     <string name="reconnect_attempt">%1$s · försök %2$d</string>
+    <string name="back_on">Tillbaka igen</string>
     <string name="update_ready_label">Uppdatering klar</string>
     <string name="update_whats_new">Nytt i %1$s</string>
     <string name="update_hold_ok">Håll in OK för att installera</string>

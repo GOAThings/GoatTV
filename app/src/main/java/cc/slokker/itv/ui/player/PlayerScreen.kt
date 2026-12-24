@@ -2,6 +2,11 @@
 
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.AppNotice
+import cc.slokker.itv.ui.NoticeMark
+import cc.slokker.itv.ui.island.LocalIsland
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import cc.slokker.itv.ui.theme.radius
 import cc.slokker.itv.ui.theme.ItvShapes
 import androidx.compose.ui.geometry.Size
@@ -12,16 +17,12 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.key
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.animation.core.animateDpAsState
 import cc.slokker.itv.playback.HudButton
 import cc.slokker.itv.playback.HudRules
 import cc.slokker.itv.playback.HudState
 import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.ui.state.PlaybackState
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
 import androidx.media3.common.Tracks
@@ -105,9 +106,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.animation.core.tween
-import cc.slokker.itv.data.AppRelease
 import cc.slokker.itv.ui.UpdateState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.mutableFloatStateOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -126,7 +125,6 @@ import cc.slokker.itv.ui.player.engine.rememberChannelPlayback
 import cc.slokker.itv.ui.player.engine.PlaybackRequest
 import cc.slokker.itv.ui.player.engine.PlaybackPolicy
 import cc.slokker.itv.ui.player.engine.AppPlaybackHost
-import cc.slokker.itv.ui.common.focusWithRetry
 import cc.slokker.itv.ui.common.LocalChannelLogos
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
@@ -223,6 +221,7 @@ fun PlayerScreen(vm: AppViewModel) {
     val hud = remember { HudNav() }
     /** OK carregado no player, à espera de ser largado (a ação faz-se ao largar). */
     val okPressed = remember { booleanArrayOf(false) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     var showGuide by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
@@ -233,7 +232,8 @@ fun PlayerScreen(vm: AppViewModel) {
     var showSports by remember { mutableStateOf(false) }
     /** Aviso "este canal está sempre a parar" (uma vez por canal; ver NetHintCard). */
     var netHint by remember { mutableStateOf(false) }
-    val netHintFocus = remember { FocusRequester() }
+    /** A ilha dos avisos, em cima ao meio (a app tem uma; ver ItvRoot). */
+    val island = checkNotNull(LocalIsland.current)
     /** As Definições abrem já na página Ligação (botão "Detalhes" do aviso). */
     var settingsAtConnection by remember { mutableStateOf(false) }
     var settingsAtNewPlaylist by remember { mutableStateOf(false) }
@@ -247,7 +247,8 @@ fun PlayerScreen(vm: AppViewModel) {
     var numberEntry by remember { mutableStateOf("") }
     var reminder by rememberDueReminder(vm)
     /** Segundos até o temporizador parar a app (null = sem aviso). */
-    var sleepWarning by remember { mutableStateOf<Int?>(null) }
+    val sleepLeft = remember { mutableStateOf<Int?>(null) }
+    var sleepWarning by sleepLeft
     /** Catch-up: onde vai o vídeo (ms desde o início do programa), para a barra. */
     var catchupPosition by remember { mutableLongStateOf(0L) }
     /** Pausar, recuar e avançar, o mesmo no catch-up e na pausa do direto (ver TvSeek). */
@@ -282,7 +283,10 @@ fun PlayerScreen(vm: AppViewModel) {
     // O teletexto (Canal atual → Teletexto): por cima do vídeo, com as teclas todas para ele.
     val teletextOpen by vm.teletextOpen.collectAsStateWithLifecycle()
     val teletext = rememberTeletext(player, teletextOpen)
-    val overlayOpen = teletextOpen || showGuide || showSports || showSearch || showBackup || showRecordings || showSleep || trackPicker != null || showSecondPicker || netHint
+    val overlayOpen = teletextOpen || showGuide || showSports || showSearch || showBackup || showRecordings || showSleep || trackPicker != null || showSecondPicker
+
+    /** As teclas do cartão da ilha. */
+    val islandKeys = remember(island) { IslandKeys(island) }
 
     /** Um painel, as Definições ou uma janela tapam o vídeo (a informação e a barra completa ficam escondidas). */
     fun covered() = panel != Panel.None || showSettings || overlayOpen
@@ -299,7 +303,8 @@ fun PlayerScreen(vm: AppViewModel) {
             sleepWarning == null && catchup == null && !(timeshift.available && (seek.paused || !timeshift.atLive)) && !(infoVisible && infoFull)
         )
     var updateHold by remember { mutableFloatStateOf(0f) }
-    var updateHidesIn by remember { mutableIntStateOf(UPDATE_CARD_SECONDS) }
+    val updateHides = remember { mutableIntStateOf(UPDATE_CARD_SECONDS) }
+    var updateHidesIn by updateHides
     /** O OK que pode ser o "manter": quando se carregou (uptimeMillis; 0 = não está) e 1 se já passou a manter. */
     val holdFrom = remember { longArrayOf(0L, 0L) }
     val holdJob = remember { arrayOfNulls<Job>(1) }
@@ -351,12 +356,6 @@ fun PlayerScreen(vm: AppViewModel) {
     /** Em pausa, atrás do direto, ou a escolher para onde ir: as teclas são as do catch-up. */
     fun tsShifted() = tsActive() && (seek.paused || !timeshift.atLive || seek.pending != null)
 
-    /** No canto de cima à direita está a cápsula do catch-up ou de quanto se está atrás do direto. */
-    fun cornerPill() = !showGuide && !showSports && (playback.ready || playback.failure != null) &&
-        (catchup != null || tsShifted() && playback.failure == null)
-
-    /** A cápsula da gravação: por baixo da do catch-up/atrás do direto, quando essa está lá. */
-    fun recPillTop() = if (cornerPill()) 44.dp else 0.dp
 
     fun tsToggle() {
         infoVisible = false
@@ -451,6 +450,12 @@ fun PlayerScreen(vm: AppViewModel) {
             }
         },
     )
+
+    /** Guarda a imagem do canal principal nas imagens da TV. */
+    suspend fun savePicture() {
+        val saved = PictureSaver.save(context, videoView, player, current.name)
+        vm.showToast(if (saved) I18n.s.pictureSaved else I18n.s.pictureSaveFailed, if (saved) NoticeMark.DONE else NoticeMark.WARNING)
+    }
 
     /** O que faz um botão de cor (Prefs.KeyAction); false = nada (a tecla segue para quem a quiser). */
     fun runKeyAction(action: String): Boolean {
@@ -642,38 +647,38 @@ fun PlayerScreen(vm: AppViewModel) {
             Prefs.SideButtons.ASPECT -> {
                 val next = SideActions.next(SideActions.ASPECTS, aspect)
                 vm.channelMemory.setAspect(data.playlist.id, current.key, next, prefs.aspect)
-                vm.showToast("${s.aspect}: ${SideActions.aspectName(next, s)}")
+                vm.notify(AppNotice.value(s.aspect, SideActions.aspectName(next, s), NoticeMark.ASPECT))
             }
             Prefs.SideButtons.AUDIO_LEVEL -> {
                 val next = SideActions.next(SideActions.AUDIO_LEVELS, prefs.audioLevel)
                 vm.setPref(Prefs.Key.AUDIO_LEVEL, next)
-                vm.showToast("${s.audioLevel}: ${SideActions.audioLevelName(next, s)}")
+                vm.notify(AppNotice.value(s.audioLevel, SideActions.audioLevelName(next, s), NoticeMark.SOUND))
             }
             Prefs.SideButtons.DEINTERLACE -> {
                 val next = SideActions.next(SideActions.DEINTERLACES, prefs.deinterlace)
                 vm.setPref(Prefs.Key.DEINTERLACE, next)
-                vm.showToast("${s.deinterlace}: ${SideActions.deinterlaceName(next, s)}")
+                vm.notify(AppNotice.value(s.deinterlace, SideActions.deinterlaceName(next, s), NoticeMark.PICTURE))
             }
             Prefs.SideButtons.SAVE_PICTURE -> scope.launch {
-                vm.showToast(if (PictureSaver.save(context, videoView, player, current.name)) s.pictureSaved else s.pictureSaveFailed)
+                savePicture()
             }
             Prefs.SideButtons.NEXT_THEME -> {
                 val next = SideActions.next(SideActions.THEMES, prefs.panelStyle)
                 vm.setPref(Prefs.Key.PANEL_STYLE, next)
-                vm.showToast("${s.panelStyle}: ${s.panelStyleName(next)}")
+                vm.notify(AppNotice.value(s.panelStyle, s.panelStyleName(next), NoticeMark.THEME))
             }
             Prefs.SideButtons.LOCK_AGAIN -> vm.lockAgain()
             // Automático → cada qualidade do stream a dar → Automático; com uma só, diz que não há por onde escolher.
             Prefs.SideButtons.HLS_QUALITY -> {
                 val q = HlsQualityControl.now.value
                 if (q == null || q.options.size < 2) {
-                    vm.showToast(s.sideOneQuality)
+                    vm.showToast(s.sideOneQuality, NoticeMark.QUALITY)
                 } else {
                     val order = listOf(-1) + q.options.map { it.index }
                     val next = order[(order.indexOf(q.selected) + 1).mod(order.size)]
                     HlsQualityControl.pin(next)
                     val name = if (next < 0) s.auto else q.options.first { it.index == next }.label
-                    vm.showToast("${s.hlsQuality}: $name")
+                    vm.notify(AppNotice.value(s.hlsQuality, name, NoticeMark.QUALITY))
                 }
             }
             else -> {
@@ -788,8 +793,7 @@ fun PlayerScreen(vm: AppViewModel) {
 
     // Aviso de paragens: uma vez por canal, quando parou várias vezes e se percebe porquê. drop(1): o estado
     // atual ainda pode ser o do canal anterior (a medição recomeça do zero ao mudar).
-    // Com as Definições, o guia, a barra completa ou outro painel abertos, espera que fechem: o aviso leva o foco, e
-    // aparecer por cima deles tirava-o de lá (o destaque desaparecia até carregar em Voltar).
+    // Com as Definições, o guia, a barra completa ou outro painel abertos, espera que fechem: só aí as teclas são dos botões dele.
     val hintBlocked by rememberUpdatedState(
         showGuide || showSettings || panel != Panel.None || teletextOpen || showSports || showSearch || showBackup ||
             showRecordings || showSleep || trackPicker != null || showSecondPicker || infoVisible && infoFull,
@@ -809,7 +813,6 @@ fun PlayerScreen(vm: AppViewModel) {
         if (showGuide || showSettings || panel != Panel.None) netHint = false
     }
 
-    LaunchedEffect(netHint) { if (netHint) focusWithRetry(netHintFocus) }
 
     // As imagens do ExoPlayer medem a cadência do canal (o TS não a diz).
     DisposableEffect(player) {
@@ -842,8 +845,7 @@ fun PlayerScreen(vm: AppViewModel) {
         derivedStateOf {
             !showGuide && !showSports && (
                 panel != Panel.None || showSettings || infoVisible || playback.failure != null || !playback.ready ||
-                showSearch || showBackup || showRecordings || showSleep || trackPicker != null || showSecondPicker || catchup != null || reminder != null || recordingPrompt != null || switchPrompt != null || sleepWarning != null || numberEntry.isNotEmpty() ||
-                tsShifted()
+                showSearch || showBackup || showRecordings || showSleep || trackPicker != null || showSecondPicker || catchup != null || tsShifted()
                 )
         }
     }
@@ -878,7 +880,7 @@ fun PlayerScreen(vm: AppViewModel) {
         if (numberEntry.length < 4 && vm.numberCanGrow(numberEntry)) delay(NUMBER_COMMIT_MS)
         val n = numberEntry.toIntOrNull()
         numberEntry = ""
-        if (n != null && !vm.playNumber(n)) vm.showToast(I18n.s.noChannelNumber(n))
+        if (n != null && !vm.playNumber(n)) vm.showToast(I18n.s.noChannelNumber(n), NoticeMark.WARNING)
     }
 
     // Temporizador: aviso no último minuto e, no fim, pára e fecha a app.
@@ -929,9 +931,7 @@ fun PlayerScreen(vm: AppViewModel) {
     fun goBack() {
         val now = SystemClock.uptimeMillis()
         val state = TvBackState(
-            reminder = reminder != null,
             numberEntry = numberEntry.isNotEmpty(),
-            netHint = netHint,
             pin = pinFor != null || channelPin != null,
             playlistMenu = playlistMenu,
             more = hud.more,
@@ -953,12 +953,7 @@ fun PlayerScreen(vm: AppViewModel) {
             exitConfirm = prefs.exitConfirm,
         )
         when (tvBack(state, now - lastBack)) {
-            TvBack.DISMISS_REMINDER -> {
-                reminder?.let { vm.consumeReminder(it, watch = false) }
-                reminder = null
-            }
             TvBack.CLEAR_NUMBER -> numberEntry = ""
-            TvBack.CLOSE_NET_HINT -> netHint = false
             TvBack.CLOSE_PIN -> {
                 pinFor = null
                 vm.cancelChannelPin()
@@ -1021,28 +1016,8 @@ fun PlayerScreen(vm: AppViewModel) {
                         if (e.type == KeyEventType.KeyUp) vm.setSleepTimer(null)
                         return@onPreviewKeyEvent true
                     }
-                    // Mudar de canal com uma gravação: OK pára e muda, Voltar fica a gravar; o resto das teclas espera.
-                    if (switchPrompt != null) {
-                        if (e.type == KeyEventType.KeyUp) {
-                            when {
-                                ok -> vm.answerSwitch(stop = true)
-                                code == AndroidKeyEvent.KEYCODE_BACK -> vm.answerSwitch(stop = false)
-                            }
-                        }
-                        return@onPreviewKeyEvent true
-                    }
-                    // Uma marcada noutro canal quase a começar: OK muda (e grava), Voltar não grava.
-                    recordingPrompt?.let { r ->
-                        if (ok || code == AndroidKeyEvent.KEYCODE_BACK) {
-                            if (e.type == KeyEventType.KeyUp) vm.answerRecordingPrompt(r.id, switch = ok)
-                            return@onPreviewKeyEvent true
-                        }
-                    }
-                    // Lembrete no ecrã: OK muda para o programa (Voltar ignora, mais abaixo).
-                    if (reminder != null && ok) {
-                        if (e.type == KeyEventType.KeyUp) reminder?.let(::watchReminder)
-                        return@onPreviewKeyEvent true
-                    }
+                    // Um cartão da ilha com botões (uma pergunta, um lembrete…), sem mais nada aberto: ← → escolhem, OK faz, Voltar fecha.
+                    if (island.hasKeys && islandKeys.onKey(e.type == KeyEventType.KeyDown, code, ok, e.nativeKeyEvent.repeatCount, rtl)) return@onPreviewKeyEvent true
                     // Cartão de versão nova: manter OK carregado instala; um toque continua a ser o OK de sempre.
                     // Conta-se o tempo aqui, sem depender das repetições da tecla (cada comando manda as suas).
                     if (showUpdate && !updateBusy && ok) {
@@ -1093,7 +1068,7 @@ fun PlayerScreen(vm: AppViewModel) {
                         if (numberEntry.isNotEmpty()) {
                             val n = numberEntry.toIntOrNull()
                             numberEntry = ""
-                            if (n != null && !vm.playNumber(n)) vm.showToast(I18n.s.noChannelNumber(n))
+                            if (n != null && !vm.playNumber(n)) vm.showToast(I18n.s.noChannelNumber(n), NoticeMark.WARNING)
                         } else {
                             if (playback.failure != null) playback.retry()
                             showInfo(full = true)
@@ -1391,36 +1366,12 @@ fun PlayerScreen(vm: AppViewModel) {
 
             // Também enquanto espera pela próxima tentativa, com a última imagem ainda no ecrã.
             // Na pausa do direto, a gravar por trás, a cápsula de voltar a ligar não tapa a da pausa.
-            val connecting = (playback.reconnects > 0 && !tsShifted() || !playback.ready) && playback.failure == null && !showGuide && !showSports
-            // A sintonizar e a voltar a ligar, a linha no topo; os failovers ao centro ("Centre stage"). No ecrã dividido, a cápsula no canto.
-            // Enquanto isto está à vista o vídeo por trás não anda: o fundo do vidro não se copia (60 fps nas animações).
-            val stageUp = connecting && extras.isEmpty()
-            SideEffect { backdrop.hold = stageUp }
-            if (stageUp) {
-                val backup = playback.onBackup?.takeIf { !playback.wasPlaying }
-                key(current.key, playback.wasPlaying, backup != null) {
-                    when {
-                        playback.wasPlaying -> ConnectingLine(current.name, reconnecting = true, playback.reconnects, playback.nextTryAt, playback.retryDelayMs)
-                        backup != null -> FailoverStage(current.name, backup)
-                        else -> ConnectingLine(current.name, reconnecting = false, playback.reconnects, playback.nextTryAt, playback.retryDelayMs)
-                    }
-                }
-            }
-            if (connecting && extras.isNotEmpty() && numberEntry.isEmpty()) {
-                // Com o segundo canal no canto direito, o aviso passa para a esquerda.
-                TuningPill(
-                    channel = current.name,
-                    reconnecting = playback.wasPlaying,
-                    attempt = playback.reconnects,
-                    nextTryAt = playback.nextTryAt,
-                    waitMs = playback.retryDelayMs,
-                    failover = playback.onBackup?.takeIf { !playback.wasPlaying }?.let { LocalStrings.current.backupConnectingTo(it.label, it.position, it.total) },
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        // A gravar, fica por baixo da cápsula da gravação (no mesmo canto).
-                        .padding(top = if (activeRecordings.isNotEmpty() && !covered()) recPillTop() + 54.dp else 0.dp),
-                )
-            }
+            // (Um salto na pausa do direto é no disco: não é sintonizar.)
+            val still = !playback.ready && playback.failure == null
+            val connecting = (playback.reconnects > 0 && playback.failure == null || still) && !tsShifted()
+            ConnectionNotice(island, current, playback, connecting, hidden = showGuide || showSports)
+            // Enquanto o vídeo por trás não anda, o fundo do vidro não se copia (60 fps nas animações).
+            SideEffect { backdrop.hold = (connecting || still) && !showGuide && !showSports }
 
             // O erro sai da frente enquanto há outra coisa por cima (a lista, as Definições, a barra completa, o PIN):
             // os painéis deixam ver o que está por trás e os textos misturavam-se. Volta quando isso fecha.
@@ -1439,18 +1390,6 @@ fun PlayerScreen(vm: AppViewModel) {
                 exit = fadeOut(),
             ) {
                 ZapCard(current, vm)
-            }
-            // "A dar da reserva": a linha no topo, como a de sintonizar (esvazia-se enquanto o aviso dura).
-            val notice by vm.sourceNotice.collectAsStateWithLifecycle()
-            var lastSource by remember { mutableStateOf("") }
-            notice?.let { lastSource = it }
-            AnimatedVisibility(
-                visible = notice != null && !covered() && !hudOpen && !showGuide && !showSports,
-                modifier = Modifier.align(Alignment.TopStart).fillMaxWidth(),
-                enter = fadeIn(tween(220)),
-                exit = fadeOut(tween(400)),
-            ) {
-                SourceNotice(lastSource)
             }
             // A barra completa (OK) e, por cima, o "Mais" dela.
             val live = if (catchup == null) sessionEpg.at(sessionNow) else null
@@ -1509,7 +1448,7 @@ fun PlayerScreen(vm: AppViewModel) {
                     // A imagem principal, sem os painéis nem as legendas da app.
                     HudButton.SAVE_PICTURE -> {
                         hud.more = false
-                        scope.launch { vm.showToast(if (PictureSaver.save(context, videoView, player, current.name)) I18n.s.pictureSaved else I18n.s.pictureSaveFailed) }
+                        scope.launch { savePicture() }
                     }
                     HudButton.GUIDE_CHANNEL -> if (!vm.epgPickerAvailable) {
                         // Só com conta: explica como ligar.
@@ -1577,10 +1516,6 @@ fun PlayerScreen(vm: AppViewModel) {
                     ) {
                         CatchupBar(cu, catchupPosition, seek.pending, seek.paused, speed)
                     }
-                    if (playback.ready || playback.failure != null) {
-                        val s = LocalStrings.current
-                        CatchupPill(seek.paused, Modifier.align(Alignment.TopEnd), label = if (cu.recording != null) s.recordingsRecorded.uppercase(s.locale) else s.catchupLabel)
-                    }
                 }
             }
 
@@ -1594,15 +1529,9 @@ fun PlayerScreen(vm: AppViewModel) {
                 ) {
                     TimeshiftBar(current.name, timeshift.behindMs, timeshift.windowMs, seek.pending, seek.paused, timeshift.atLive, speed)
                 }
-                // Atrás do direto, a cápsula no canto diz quanto (como a do catch-up).
-                if (shifted && playback.ready && playback.failure == null) {
-                    BehindPill(seek, timeshift, Modifier.align(Alignment.TopEnd))
-                }
             }
 
-            if (numberEntry.isNotEmpty()) {
-                NumberEntryBadge(numberEntry, numberEntry.toIntOrNull()?.let { vm.channelByNumber(it) }, Modifier.align(Alignment.TopEnd))
-            }
+            NumberNotice(island, numberEntry, vm)
 
             AnimatedVisibility(
                 visible = showSearch,
@@ -1701,10 +1630,8 @@ fun PlayerScreen(vm: AppViewModel) {
                 )
             }
 
-            sleepWarning?.let { SleepWarning(it, Modifier.align(Alignment.Center)) }
-
-            // "Ainda estás a ver?" e o ecrã de parado (definição idle_stop).
-            IdleOverlays(vm) {
+            // O ecrã de parado (definição idle_stop); a pergunta antes dele é da ilha.
+            IdleOverlays(vm, asks = false) {
                 playback.onStart()
                 extraPlaybacks.forEach { it?.onStart() }
             }
@@ -1713,60 +1640,41 @@ fun PlayerScreen(vm: AppViewModel) {
                 NetGraph(vm.net, current.name, Modifier.align(Alignment.TopStart))
             }
 
-            AnimatedVisibility(
-                visible = netHint,
-                modifier = Modifier.align(Alignment.BottomCenter),
-                enter = fadeIn() + slideInVertically { it / 3 },
-                exit = fadeOut() + slideOutVertically { it / 3 },
-            ) {
-                val actions = netHintActions(
-                    LocalStrings.current, vm, prefs, playback, catchup != null,
-                    onDismiss = { netHint = false },
-                    onDetails = {
-                        settingsAtConnection = true
-                        showSettings = true
-                    },
-                )
-                NetHintCard(vm.net, actions, netHintFocus)
-            }
-            reminder?.let { ReminderCard(it, reminderSwitchIn, Modifier.align(Alignment.BottomEnd)) }
-            // Com um painel ou as Definições abertas, a cápsula sai (tapava o cabeçalho deles).
-            // O canto da gravação (o da cápsula de voltar a ligar): à esquerda com o segundo canal à direita.
-            val recCorner = if (extras.isNotEmpty()) Alignment.TopStart else Alignment.TopEnd
-            activeRecordings.firstOrNull()?.let {
-                // O número a escrever tapa o canto por uns segundos: a cápsula sai até ele acabar.
-                if (!covered() && numberEntry.isEmpty() && switchPrompt == null) {
-                    RecPill(it.info, Modifier.align(recCorner).padding(top = recPillTop()))
-                }
-            }
-            recordingPrompt?.let { r ->
-                val from = cc.slokker.itv.data.recording.RecordingPlan.window(r, recordingSchedule.paddingBeforeMin, recordingSchedule.paddingAfterMin).fromMs
-                var left by remember(r.id) { mutableIntStateOf(0) }
-                LaunchedEffect(r.id) {
-                    while (true) {
-                        left = ((from - System.currentTimeMillis() + 999) / 1000).toInt()
-                        delay(1_000)
-                    }
-                }
-                RecordingPromptCard(r, left, Modifier.align(recCorner).padding(top = recPillTop()))
-            }
-            // A cápsula da gravação abre-se no canto com a pergunta (e sai enquanto ela está lá).
-            switchPrompt?.let {
-                if (it.live) BehindLiveSwitchCard(current.name, behindLabel(timeshift.behindMs), Modifier.align(recCorner).padding(top = recPillTop()))
-                else RecordingSwitchCard(it, activeRecordings.firstOrNull()?.info, Modifier.align(recCorner).padding(top = recPillTop()))
-            }
-
-            var lastNotice by remember { mutableStateOf<AppRelease?>(null) }
-            updateNotice?.let { lastNotice = it }
-            val hold by animateFloatAsState(updateHold, tween(if (updateHold == 0f) 250 else 80), label = "updateHold")
-            AnimatedVisibility(
-                visible = showUpdate,
-                modifier = Modifier.align(Alignment.BottomEnd),
-                enter = fadeIn() + slideInHorizontally { it / 4 },
-                exit = fadeOut() + slideOutHorizontally { it / 4 },
-            ) {
-                lastNotice?.let { UpdateCard(it, update, hold, updateHidesIn) }
-            }
+            // O que o leitor tem para dizer na ilha dos avisos: as perguntas, os cartões e as pequenas.
+            SwitchNotice(island, vm, current, activeRecordings.firstOrNull()?.info) { timeshift.behindMs }
+            PlannedRecordingNotice(island, vm, recordingPrompt, recordingSchedule.paddingBeforeMin, recordingSchedule.paddingAfterMin)
+            SleepNotice(island, sleepLeft, sleepAt)
+            StillWatchingNotice(island, vm)
+            ReminderNotice(island, vm, reminder, rememberUpdatedState(reminderSwitchIn), onWatch = ::watchReminder, onDismiss = {
+                reminder?.let { vm.consumeReminder(it, watch = false) }
+                reminder = null
+            })
+            NetHintNotice(
+                island, vm.net, netHint,
+                actions = {
+                    netHintActions(
+                        LocalStrings.current, vm, prefs, playback, catchup != null,
+                        onDismiss = { netHint = false },
+                        onDetails = {
+                            settingsAtConnection = true
+                            showSettings = true
+                        },
+                    )
+                },
+                onClose = { netHint = false },
+            )
+            UpdateNotice(island, updateNotice.takeIf { showUpdate }, update, hold = { updateHold }, hidesIn = updateHides)
+            val away = playback.ready || playback.failure != null
+            SmallNotices(
+                island, activeRecordings.firstOrNull()?.info, sleepAt,
+                archive = catchup?.takeIf { away }?.let { if (it.recording != null) LocalStrings.current.recordingsRecorded else LocalStrings.current.catchupLabel },
+                paused = seek.paused,
+                behind = if (tsShifted() && playback.ready && playback.failure == null) ({ seek.pending ?: timeshift.behindMs }) else null,
+                hidden = showGuide || showSports,
+            )
+            // Outro canal, uma lista ou uma das barras: as pequenas voltam a ver-se um bocado.
+            LaunchedEffect(current.key, hudShown, panel, showSettings, seek.paused, seek.barToken) { island.stir() }
+            SideEffect { island.free = !keysTaken() && !(infoVisible && infoFull) }
 
             // Estilo Sombra: sem painel, uma sombra à esquerda do ecrã por baixo das listas (só aparece e desaparece).
             BuiltFirstVisibility(
@@ -1908,10 +1816,6 @@ fun PlayerScreen(vm: AppViewModel) {
 }
 
 
-/** Quanto se está atrás do direto, no canto. Num sítio seu: muda de meio em meio segundo, e assim só a cápsula se refaz. */
-@Composable
-private fun BehindPill(seek: TvSeek, timeshift: Timeshift, modifier: Modifier) =
-    CatchupPill(seek.paused, modifier, label = behindLabel(seek.pending ?: timeshift.behindMs))
 
 /** A sombra do estilo Sombra: quase preta à esquerda, onde estão as listas, e some antes do meio do ecrã. */
 private val PanelShadow = Brush.horizontalGradient(

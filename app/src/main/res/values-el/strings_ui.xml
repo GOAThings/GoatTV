@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Αν συνεχιστεί, κλείστε και ανοίξτε ξανά την εφαρμογή.</string>
     <string name="favorite_added">★ Προστέθηκε στα αγαπημένα: %1$s</string>
     <string name="favorite_removed">Αφαιρέθηκε από τα αγαπημένα: %1$s</string>
+    <string name="favorite_added_title">Προστέθηκε στα αγαπημένα</string>
+    <string name="favorite_removed_title">Αφαιρέθηκε από τα αγαπημένα</string>
     <string name="save_failed">Δεν ήταν δυνατή η αποθήκευση στον λογαριασμό σας (%1$s).</string>
     <string name="save_offline">Εκτός σύνδεσης: δεν έγινε αποθήκευση στον λογαριασμό σας.</string>
     <string name="epg_refreshed">Ο οδηγός τηλεόρασης ανανεώθηκε</string>
@@ -812,6 +814,7 @@
     <string name="net_mbit">%1$s Mbit/s</string>
     <string name="net_last_minute">Mbit/s · τελευταίο λεπτό</string>
     <string name="reconnect_attempt">%1$s · προσπάθεια %2$d</string>
+    <string name="back_on">Επανήλθε</string>
     <string name="update_ready_label">Έτοιμη ενημέρωση</string>
     <string name="update_whats_new">Τι νέο υπάρχει στην %1$s</string>
     <string name="update_hold_ok">Παρατεταμένο OK για εγκατάσταση</string>

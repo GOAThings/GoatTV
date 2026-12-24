@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Sorun sürerse uygulamayı kapatıp yeniden açın.</string>
     <string name="favorite_added">★ %1$s favorilere eklendi</string>
     <string name="favorite_removed">%1$s favorilerden çıkarıldı</string>
+    <string name="favorite_added_title">Favorilere eklendi</string>
+    <string name="favorite_removed_title">Favorilerden çıkarıldı</string>
     <string name="save_failed">Hesabınıza kaydedilemedi (%1$s).</string>
     <string name="save_offline">Çevrimdışı: hesabınıza kaydedilemedi.</string>
     <string name="epg_refreshed">Yayın akışı yenilendi</string>
@@ -814,6 +816,7 @@
     <string name="net_last_minute">Mbit/sn · son dakika</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · deneme %2$d</string>
+    <string name="back_on">Yeniden bağlandı</string>
     <string name="update_ready_label">Güncelleme hazır</string>
     <string name="update_whats_new">%1$s sürümündeki yenilikler</string>
     <string name="update_hold_ok">Yüklemek için OK\'a basılı tutun</string>

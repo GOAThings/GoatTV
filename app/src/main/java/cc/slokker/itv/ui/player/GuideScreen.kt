@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.NoticeMark
 import cc.slokker.itv.ui.theme.radius
 import cc.slokker.itv.ui.glass.fadeEdgesHorizontal
 import cc.slokker.itv.ui.theme.ItvShapes
@@ -16,7 +17,6 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,7 +73,6 @@ import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.ChannelLogo
 import cc.slokker.itv.ui.common.ChannelNumber
 import cc.slokker.itv.ui.common.KeyHint
-import cc.slokker.itv.ui.common.ProgressBar
 import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
@@ -88,9 +87,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -255,7 +252,7 @@ internal fun TvGuide(
             e == null || e.isOn(t) -> onPlay(ch, group)
             e.startMs > t -> vm.toggleReminder(ch, e)
             vm.canCatchup(ch, e) -> onCatchup(ch, e)
-            else -> vm.showToast(s.noCatchup)
+            else -> vm.showToast(s.noCatchup, NoticeMark.WARNING)
         }
     }
 

@@ -75,6 +75,7 @@ import androidx.tv.material3.Text
 import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.kind
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.NoticeMark
 import cc.slokker.itv.ui.common.LogoImage
 import cc.slokker.itv.ui.glass.GlassRow
 import cc.slokker.itv.ui.glass.ItvIcons
@@ -500,7 +501,7 @@ internal fun SideButtonsPage(
         // Cheio: fica à vista, mas só diz que é preciso tirar um.
         GlassRow(
             enabled = enabled && moving == null,
-            onClick = { if (full) vm.showToast(s.sideButtonsFull(max)) else onAdd() },
+            onClick = { if (full) vm.showToast(s.sideButtonsFull(max), NoticeMark.WARNING) else onAdd() },
             outlineFocus = true,
             title = s.sideButtonAdd,
             subtitle = if (full) s.sideButtonsFull(max) else s.sideButtonsCount(buttons.size, max),

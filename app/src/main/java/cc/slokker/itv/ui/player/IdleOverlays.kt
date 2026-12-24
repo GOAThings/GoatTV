@@ -42,15 +42,15 @@ import androidx.tv.material3.Icon
 /**
  * "Ainda estás a ver?" e o ecrã de parado (definição idle_stop, ver playback/IdleWatch), na TV e no telemóvel.
  * O aviso fecha-se com qualquer tecla ou toque (o MainActivity trata disso); o botão só mostra o que se pode fazer.
- * [onWatchAgain]: reabre o canal parado (o AppViewModel já saiu do estado de parado).
+ * [onWatchAgain]: reabre o canal parado (o AppViewModel já saiu do estado de parado). Sem [asks], a pergunta é de outro (na TV, da ilha).
  */
 @Composable
-internal fun IdleOverlays(vm: AppViewModel, onWatchAgain: () -> Unit) {
+internal fun IdleOverlays(vm: AppViewModel, asks: Boolean = true, onWatchAgain: () -> Unit) {
     val phase by vm.idlePhase.collectAsStateWithLifecycle()
     val left by vm.idleSecondsLeft.collectAsStateWithLifecycle()
     val s = LocalStrings.current
     when (phase) {
-        IdleWatch.PROMPT -> IdleCard(
+        IdleWatch.PROMPT -> if (asks) IdleCard(
             title = s.idlePromptTitle, text = s.idlePromptSub(left), button = s.idleKeep, scrim = Color(0x99000000),
             onButton = { vm.noteInput() },
         )

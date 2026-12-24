@@ -1,5 +1,18 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.common.focusWithRetry
+import cc.slokker.itv.ui.common.formatTime
+import cc.slokker.itv.ui.glass.capsuleBar
+import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.i18n.Strings
+import cc.slokker.itv.ui.player.engine.ChannelPlayback
+import cc.slokker.itv.ui.theme.ItvColors
+import cc.slokker.itv.ui.theme.ItvShapes
+import cc.slokker.itv.ui.theme.LocalAccent
+import cc.slokker.itv.ui.theme.tabular
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.collectLatest
+import cc.slokker.itv.ui.island.IslandButton
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -96,20 +109,6 @@ import cc.slokker.itv.playback.HudButton
 import cc.slokker.itv.playback.HudRules
 import cc.slokker.itv.playback.HudState
 import cc.slokker.itv.ui.AppViewModel
-
-import cc.slokker.itv.ui.common.focusWithRetry
-import cc.slokker.itv.ui.common.formatTime
-import cc.slokker.itv.ui.glass.ItvIcons
-import cc.slokker.itv.ui.glass.capsuleBar
-import cc.slokker.itv.ui.i18n.LocalStrings
-import cc.slokker.itv.ui.i18n.Strings
-import cc.slokker.itv.ui.player.engine.ChannelPlayback
-import cc.slokker.itv.ui.theme.ItvColors
-import cc.slokker.itv.ui.theme.ItvShapes
-import cc.slokker.itv.ui.theme.LocalAccent
-import cc.slokker.itv.ui.theme.tabular
-import kotlin.math.roundToInt
-import kotlinx.coroutines.flow.collectLatest
 
 /**
  * Onde se está no HUD da TV: o botão com o foco e se a fila dos últimos canais está aberta. Vive no ecrã do player, que é quem o
@@ -641,7 +640,7 @@ internal fun netHintActions(
     catchup: Boolean,
     onDismiss: () -> Unit,
     onDetails: () -> Unit,
-): List<NetHintAction> = buildList {
+): List<IslandButton> = buildList {
     // Buffer maior (o player recomeça com ele).
     val bigger = when (prefs.buffer) {
         Prefs.Buffer.LIVE -> Prefs.Buffer.SMALL
@@ -649,7 +648,7 @@ internal fun netHintActions(
         Prefs.Buffer.NORMAL -> Prefs.Buffer.LARGE
         else -> null
     }
-    if (bigger != null) add(NetHintAction(ItvIcons.Buffer, s.netBiggerBuffer) { onDismiss(); vm.setPref(Prefs.Key.BUFFER, bigger) })
+    if (bigger != null) add(IslandButton(s.netBiggerBuffer) { onDismiss(); vm.setPref(Prefs.Key.BUFFER, bigger) })
     // O outro formato (TS ⇄ HLS), quando é mesmo outro endereço (Xtream, ou .ts ⇄ .m3u8); num link sem
     // extensão o "outro" é o mesmo URL, que já falhou nesse formato.
     val candidates = playback.candidates
@@ -660,12 +659,12 @@ internal fun netHintActions(
     }
     if (other != null && !catchup) {
         val format = candidates[other].format
-        add(NetHintAction(ItvIcons.SwapPlaylist, s.netTryFormat(if (format == StreamFormat.HLS) "HLS" else "TS")) {
+        add(IslandButton(s.netTryFormat(if (format == StreamFormat.HLS) "HLS" else "TS")) {
             onDismiss()
             vm.setStreamFormat(format)
             playback.switchTo(other)
         })
     }
-    add(NetHintAction(ItvIcons.Info, s.netDetails) { onDismiss(); onDetails() })
-    add(NetHintAction(ItvIcons.Close, s.netDontShow) { onDismiss(); vm.setPref(Prefs.Key.NET_WARNINGS, false) })
+    add(IslandButton(s.netDetails) { onDismiss(); onDetails() })
+    add(IslandButton(s.netDontShow) { onDismiss(); vm.setPref(Prefs.Key.NET_WARNINGS, false) })
 }
