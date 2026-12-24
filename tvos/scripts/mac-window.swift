@@ -10,7 +10,8 @@
 //   mac-window resize <app> <largura> <altura>    o tamanho da janela
 //   mac-window say <app>                     tudo o que a janela diz, e onde
 //   mac-window drag <app> <x> <y> <x2> <y2>  arrastar
-//   mac-window touch|swipe <app> <x> <y> [x2 y2]        no Simulador: um toque, ou deslizar, em partes do ecrã do aparelho (0 a 1)
+//   mac-window touch|twice|swipe <app> <x> <y> [x2 y2]  no Simulador: um toque, dois seguidos, ou deslizar, em partes do ecrã do
+//                                                      aparelho (0 a 1)
 //   mac-window scroll <app> <x> <y> <linhas> a roda do rato (para baixo é negativo)
 //   mac-window key <código> [cmd,shift,ctrl,alt]        uma tecla
 //   mac-window type <texto>                  escrever
@@ -326,11 +327,14 @@ case "say":
     }
 case "drag":
     drag(point(app, 3), point(app, 5))
-case "touch":
+case "touch", "twice":
     let p = spot(app, 3)
     post(.mouseMoved, p)
-    post(.leftMouseDown, p)
-    post(.leftMouseUp, p)
+    for i in 0..<(what == "twice" ? 2 : 1) {
+        if i > 0 { usleep(90_000) }
+        post(.leftMouseDown, p)
+        post(.leftMouseUp, p)
+    }
 case "swipe":
     drag(spot(app, 3), spot(app, 5))
 case "scroll":

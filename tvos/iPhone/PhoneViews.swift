@@ -38,10 +38,11 @@ struct PhoneRoot: View {
             RootBackdrop()
             switch model.screen {
             case .starting:
-                GoatLogoView(intro: false)
+                GoatLogoView(intro: false).environment(\.layoutDirection, .leftToRight)
             case .loading(let name):
                 // O mesmo logo da abertura, no mesmo sítio, com o que se está a carregar por baixo.
                 GoatLogoView(intro: false, message: name.isEmpty ? nil : model.strings.loading(name))
+                    .environment(\.layoutDirection, .leftToRight)
             case .welcome:
                 PhoneWelcome()
             case .newPlaylist:
@@ -59,6 +60,7 @@ struct PhoneRoot: View {
                 GoatLogoView(intro: true) {
                     withAnimation(.easeOut(duration: 0.45)) { introDone = true }
                 }
+                .environment(\.layoutDirection, .leftToRight)
                 .transition(.opacity)
                 // Ao sair, o SwiftUI punha-a por baixo do resto, e ela cortava em vez de se desvanecer.
                 .zIndex(1)
@@ -87,6 +89,8 @@ struct PhoneRoot: View {
         .favoritePicker()
         // The app closed on its own last time: offer to send the report.
         .crashPrompt()
+        // Em árabe está tudo ao contrário (a língua é a da app, e não só a do sistema), menos as letras GOAT TV.
+        .environment(\.layoutDirection, model.strings.lang == "ar" ? .rightToLeft : .leftToRight)
     }
 }
 
@@ -301,8 +305,15 @@ struct PhoneMain: View {
     @State private var homePinFor: ChannelGroup?
     @State private var homePin = ""
     @State private var channelPinText = ""
-    /// Áudio, legendas ou temporizador, cada um no seu botão (por baixo do vídeo).
+    /// Uma opção do leitor (o áudio, as legendas, o temporizador…), na folha dela.
     @State private var playerOption: PlayerOption?
+    /// A folha do "Mais" do leitor, e o que fazer quando ela acabar de sair (ver PhoneMore).
+    @State private var more = false
+    @State private var afterMore: (() -> Void)?
+    /// A escolher um canal para juntar, ou para o lugar do que se diz.
+    @State private var picking: PickedPlace?
+    /// Quantas vezes se pediu para a lista ir ao canal a dar.
+    @State private var toPlaying = 0
     @State private var showRecordings = PhoneMain.startRecordings
     @State private var showSports = false
     /// iPad: o ecrã inteiro é um botão (lá não se roda para o ter).
@@ -318,6 +329,31 @@ struct PhoneMain: View {
     /// O desenho do iPad (PadMain): só com espaço. Numa janela estreita (Split View) fica o do iPhone.
     private var wide: Bool { Self.isPad && horizontal == .regular && vertical != .compact }
     private static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    private struct PickedPlace: Identifiable {
+        let slot: Int?
+        var id: Int { slot ?? -1 }
+    }
+
+    /// O que os botões por cima do vídeo do iPhone mudam fora dele.
+    private var actions: PhoneActions {
+        PhoneActions(player: PlayerActions(guide: { epgFor = model.current },
+                                           search: { tab = .search },
+                                           recordings: { showRecordings = true },
+                                           option: { playerOption = $0 },
+                                           pick: { picking = PickedPlace(slot: $0) },
+                                           guideChannel: { epgFor = $0 },
+                                           smallWindow: { SmallWindow.shared.show(model, onBack: {}, onClose: {}) },
+                                           fullScreen: fill),
+                     back: { if filled { fill() } else { home = true } },
+                     channels: { toPlaying += 1 },
+                     more: { more = true })
+    }
+
+    /// Entra no ecrã inteiro ou sai dele: o iPhone roda, o iPad só muda o tamanho do vídeo.
+    private func fill() {
+        if Self.isPad { expanded.toggle() } else { PhoneOrientation.force(filled ? .portrait : .landscape) }
+    }
 
     /// O cartão do lembrete: ver o programa (muda de canal) ou ignorar.
     private func answerReminder(_ r: AppModel.Reminder, watch: Bool) {
@@ -370,11 +406,31 @@ struct PhoneMain: View {
         if wide {
             PadMain(tab: $tab, home: $home, stopped: $stopped, homeGroup: $homeGroup, expanded: $expanded, focus: $focus, epgFor: $epgFor,
                     onOption: { playerOption = $0 }, onLockedGroup: { homePinFor = $0 }, onSports: { showSports = true })
-                // Em árabe, os ecrãs largos ficam ao contrário (a língua é a da app, e não só a do sistema).
-                .environment(\.layoutDirection, model.strings.lang == "ar" ? .rightToLeft : .leftToRight)
         } else {
             phone
+                .sheet(isPresented: $more, onDismiss: {
+                    let next = afterMore
+                    afterMore = nil
+                    next?()
+                }) { moreSheet }
+                .sheet(item: $picking) { secondPicker($0.slot) }
         }
+    }
+
+    @ViewBuilder private var moreSheet: some View {
+        if let channel = model.current {
+            PhoneMore(channel: channel, tiles: Tiles(model: model, focus: $focus), actions: actions.player) { next in
+                afterMore = next
+                more = false
+            }
+        }
+    }
+
+    private func secondPicker(_ slot: Int?) -> some View {
+        PhoneSecondPicker(slot: slot) { content, channel, group in
+            model.openExtra(content, channel, groupId: group, slot: slot)
+            picking = nil
+        } onClose: { picking = nil }
     }
 
     private var phone: some View {
@@ -388,9 +444,7 @@ struct PhoneMain: View {
         VStack(spacing: 0) {
             if big {
                 // Ao alto, 16:9 com a largura toda; deitado, o ecrã todo.
-                VideoPane(place: landscape ? .full : .phone, focus: $focus, onGuide: { epgFor = model.current },
-                          onExpand: Self.isPad ? { expanded.toggle() } : nil)
-                    .overlay(alignment: .topLeading) { PhoneRecBadge().padding(.top, landscape ? 0 : buttons.height) }
+                VideoPane(full: landscape, tiles: Tiles(model: model, focus: $focus), actions: actions)
                     .frame(maxWidth: .infinity, maxHeight: landscape ? .infinity : nil)
                     .frame(height: landscape ? nil : geo.size.width * 9 / (model.second == nil ? 16 : 8))
             }
@@ -400,10 +454,8 @@ struct PhoneMain: View {
                     case .tv:
                         if !home {
                             VStack(spacing: 0) {
-                                if let current = model.current {
-                                    NowStrip(channel: current, onGuide: { epgFor = current }, onOption: { playerOption = $0 }) { home = true }
-                                }
-                                ChannelsTab(epgFor: $epgFor)
+                                if let current = model.current { PhoneNow(channel: current) { epgFor = current } }
+                                ChannelsTab(epgFor: $epgFor, toPlaying: toPlaying)
                             }
                         } else if let id = homeGroup {
                             VStack(spacing: 0) {
@@ -411,7 +463,7 @@ struct PhoneMain: View {
                                     Text(model.groups.first { $0.id == id }?.name ?? "").font(.goat(.headline)).lineLimit(1).padding(.horizontal, 70)
                                     HStack {
                                         Button { homeGroup = nil } label: {
-                                            HStack(spacing: 2) { Image(systemName: "chevron.left").font(.body.weight(.semibold)); Text("TV") }
+                                            HStack(spacing: 2) { Image(systemName: "chevron.backward").font(.body.weight(.semibold)); Text("TV") }
                                                 .foregroundStyle(Theme.sky)
                                         }
                                         Spacer()
@@ -639,708 +691,6 @@ struct PhoneMain: View {
     }
 }
 
-struct VideoPane: View {
-    /// Onde está o vídeo: ao alto por cima da lista (`phone`), ou no ecrã todo (`full`). (Nos ecrãs largos é outro: ver Stage.)
-    enum Place { case phone, full }
-
-    @Environment(AppModel.self) private var model
-    @Environment(\.sentToTv) private var sentToTv
-    @Environment(\.windowButtons) private var windowButtons
-    let place: Place
-    /// O canal extra que se ouve (o leitor dele); nil = o principal. A lista do iPad muda o canal que se ouve.
-    @Binding var focus: Int?
-    let onGuide: () -> Void
-    /// Numa janela estreita do iPad: entra no ecrã inteiro e sai dele. No iPhone é nil: roda-se.
-    var onExpand: (() -> Void)?
-    @State private var option: PlayerOption?
-    @State private var seekDelta: Int64 = 0
-    @State private var seekBase: Int64 = 0
-    @State private var seekTask: Task<Void, Never>?
-    @State private var scrub: Double?
-    @State private var controls = true
-    @State private var touched = 0
-    /// A escolher o canal de um lugar: o do extra que muda, ou nil para juntar mais um.
-    @State private var pickSlot: Int?
-    @State private var pickingSecond = false
-    @State private var explaining = false
-    /// iPad, com vários canais: o que se ouve fica na imagem grande e os outros por baixo (senão, todos iguais).
-    @AppStorage("pad_multi_big") private var multiBig = false
-
-    private var fullscreen: Bool { place == .full }
-    private var pad: Bool { onExpand != nil }
-    /// Mais do que um canal no ecrã.
-    private var multi: Bool { !model.extras.isEmpty }
-    /// O canal que se ouve é um extra.
-    private var focusSecond: Bool { focus != nil }
-    /// O lugar do extra que se ouve (nil: o principal).
-    private var focusSlot: Int? { focus.flatMap { e in model.extras.firstIndex { $0.engine == e } } }
-
-    /// Um vídeo. O vídeo é uma vista UIKit: sem desligar os toques, fica com eles e os gestos nem sempre os recebem.
-    /// Com vários canais, tocar num que está em silêncio passa-lhe o som.
-    private func videoTile(_ view: UIView, engine: Int?, name: String, status: String?) -> some View {
-        let audible = focus == engine
-        let framed = pad && multi
-        let shape = RoundedRectangle(cornerRadius: framed ? 12 : 0, style: .continuous)
-        return ZStack {
-            VideoSurface(view: view).allowsHitTesting(false)
-            if multi, let status {
-                Text(status).font(.goat(.footnote)).foregroundStyle(OnPicture.phoneDim)
-                    .padding(.horizontal, pad ? 12 : 0).padding(.vertical, pad ? 6 : 0)
-                    .background(pad ? Color.black.opacity(0.6) : .clear, in: Capsule())
-            }
-            if multi, audible {
-                shape.strokeBorder(Theme.accent(model.prefs.accent), lineWidth: pad ? 3 : 2).allowsHitTesting(false)
-            }
-        }
-        .clipShape(shape)
-        .overlay(alignment: .bottomLeading) {
-            if framed, controls {
-                HStack(spacing: 6) {
-                    if audible { Image(systemName: "speaker.wave.2.fill").font(.system(size: 11, weight: .semibold)) }
-                    Text(name).font(.goat(size: 13, weight: .semibold)).lineLimit(1)
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 10).padding(.vertical, 6)
-                .background(Color.black.opacity(0.6), in: Capsule())
-                .padding(10)
-                .allowsHitTesting(false)
-            }
-        }
-        // Em baixo: em cima estão os botões do leitor.
-        .overlay(alignment: .bottomTrailing) {
-            // O principal só se fecha se outro da mesma lista puder ficar no lugar dele.
-            if framed, controls, engine != nil || heir != nil {
-                Button { closeTile(engine) } label: {
-                    Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
-                        .frame(width: 30, height: 30)
-                        .background(Color.black.opacity(0.6), in: Circle())
-                        .padding(8).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(model.strings.r("close_this_channel"))
-            }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            if multi, !audible {
-                focus = engine
-                controls = true
-            } else {
-                controls.toggle()
-            }
-            touched += 1
-        }
-    }
-
-    /// Enquanto um canal não dá: a sintonizar, ou sem sinal (a voltar a tentar). No iPhone, o nome dele.
-    private func tileStatus(_ p: PlayerEngine, name: String) -> String? {
-        if !pad { return p === model.player || p.state == .playing ? nil : name }
-        switch p.state {
-        case .playing: return p.reconnects > 0 ? model.strings.r("no_signal") : nil
-        case .failed: return model.strings.r("no_signal")
-        default: return p.reconnects > 0 ? model.strings.r("no_signal") : model.strings.r("tuning")
-        }
-    }
-
-    /// O extra que pode passar a principal: o primeiro da lista aberta.
-    private var heir: Int? { model.extras.firstIndex { $0.content.playlist.id == model.content?.playlist.id } }
-
-    /// Fecha um canal; ao fechar o principal, o primeiro extra da mesma lista fica no lugar dele.
-    private func closeTile(_ engine: Int?) {
-        touched += 1
-        if let engine {
-            if let slot = model.extras.firstIndex(where: { $0.engine == engine }) { model.closeExtra(slot) }
-        } else if let heir {
-            let channel = model.extras[heir].channel
-            model.closeExtra(heir)
-            model.play(channel, from: model.groupFor(channel))
-        }
-    }
-
-    private func applyAudio() {
-        if focus != nil, focusSlot == nil { focus = nil }
-        model.player.setMuted(multi && focus != nil)
-        for (i, p) in model.extraPlayers.enumerated() { p.setMuted(i != focus) }
-    }
-
-    private func zap(_ delta: Int) {
-        if let slot = focusSlot { model.zapExtra(slot, delta) } else { model.zap(delta) }
-    }
-
-    /// Com dois canais no iPhone: lado a lado deitado, um por cima do outro ao alto. No iPad, até quatro (TileGrid).
-    private var tileLayout: AnyLayout {
-        if pad { return AnyLayout(TileGrid(big: multiBig ? (focusSlot.map { $0 + 1 } ?? 0) : nil)) }
-        return fullscreen ? AnyLayout(HStackLayout(spacing: 2)) : AnyLayout(VStackLayout(spacing: 2))
-    }
-
-    private var tiles: some View {
-        tileLayout {
-            let main = model.current?.name ?? ""
-            videoTile(model.player.view, engine: nil, name: main, status: tileStatus(model.player, name: main))
-            ForEach(Array(model.extras.enumerated()), id: \.element.engine) { _, extra in
-                let p = model.player(of: extra)
-                videoTile(p.view, engine: extra.engine, name: extra.channel.name, status: tileStatus(p, name: extra.channel.name))
-            }
-        }
-    }
-
-    /// Os vídeos do iPad não encostam às pontas (nem aos cantos redondos do ecrã), e mudam de sítio devagar.
-    @ViewBuilder private var arranged: some View {
-        if pad {
-            tiles
-                .padding(multi ? (fullscreen ? 12 : 8) : 0)
-                .animation(.smooth(duration: 0.35), value: multiBig)
-                .animation(.smooth(duration: 0.35), value: focus)
-                .animation(.smooth(duration: 0.35), value: model.extras.map(\.engine))
-        } else {
-            tiles
-        }
-    }
-
-    /// O que se diz por cima do vídeo quando ele não está a dar: a abrir, a voltar a ligar, um failover, ou o erro.
-    @ViewBuilder private var notices: some View {
-        if model.playbackError != nil, model.player.state == .failed {
-            // O erro explicado fica por cima de tudo (mais abaixo): aqui não há nada a carregar.
-        } else if !controls, (model.player.state == .playing && !model.player.hasPicture) {
-            ProgressView().tint(.white)
-        } else if !controls, model.player.state != .playing, model.player.reconnects == 0, let current = model.current {
-            // A abrir: que está a carregar, e o quê (a voltar a ligar diz-o a pílula, mais abaixo).
-            VStack(spacing: 10) {
-                ProgressView().tint(.white)
-                Text(model.strings.loading(current.name)).font(.goat(.subheadline)).foregroundStyle(OnPicture.phoneDim)
-            }
-        }
-    }
-
-    @ViewBuilder private var warnings: some View {
-        // Não abriu: o erro explicado logo à primeira falha (como na TV), com a tentativa seguinte por baixo. Antes
-        // só aparecia o título ao fim de todas as tentativas, e até lá parecia que estava a carregar.
-        if let error = model.playbackError, model.player.state == .failed {
-            PlaybackErrorCard(info: error, status: model.playbackStatus) { explaining = true }
-        }
-        // A abrir um failover (o canal não abriu): o mesmo, a dizer qual.
-        if let failover = model.failoverConnecting, let current = model.current {
-            VStack {
-                if fullscreen {
-                    TuningPill(channel: current.name, reconnecting: false, attempt: 0, nextTryAt: nil, waitSeconds: 0, scale: 0.55, failover: failover)
-                        .padding(.top, 12)
-                } else {
-                    ReconnectIsland(channel: model.failoverConnectingParts?.name ?? failover, nextTryAt: nil, waitSeconds: 0,
-                                    label: model.strings.r("backup_connecting"), badge: model.failoverConnectingParts?.position)
-                        .padding(.top, 8)
-                }
-                Spacer()
-            }
-            .allowsHitTesting(false)
-        }
-        // Caiu e está a voltar a ligar: ao alto a pílula no topo; em ecrã inteiro a cápsula da TV.
-        if model.player.reconnects > 0, let current = model.current {
-            VStack {
-                if fullscreen {
-                    TuningPill(channel: current.name, reconnecting: true, attempt: model.player.reconnects,
-                               nextTryAt: model.player.nextTryAt, waitSeconds: model.player.retryDelay, scale: 0.55)
-                        .padding(.top, 12)
-                } else {
-                    ReconnectIsland(channel: current.name, nextTryAt: model.player.nextTryAt, waitSeconds: model.player.retryDelay)
-                        .padding(.top, 8)
-                }
-                Spacer()
-            }
-            .allowsHitTesting(false)
-        }
-    }
-
-    private var layers: some View {
-        // No iPad o tamanho já vem certo de fora (até às pontas do ecrã).
-        let edges: Edge.Set = fullscreen && !pad ? .all : []
-        return ZStack {
-            Color.black.ignoresSafeArea(edges: edges)
-            arranged.ignoresSafeArea(edges: edges)
-            // Uma rádio (só som): o logótipo, o nome e o programa no lugar da imagem preta.
-            if model.isRadio, !multi, model.player.state != .failed, let channel = model.current {
-                RadioView(channel: channel, logo: model.logo(for: channel), programme: model.currentProgramme,
-                          label: model.strings.r("radio_label"), playing: model.player.state == .playing && !model.player.paused,
-                          accent: model.prefs.accent, compact: !fullscreen)
-                    .ignoresSafeArea(edges: edges)
-                    .allowsHitTesting(false)
-            }
-            // Com vários canais no iPad, cada imagem diz o que se passa com ela.
-            if !(pad && multi) { notices }
-            if controls { if pad && multi { multiOverlay } else { overlay } }
-            if !(pad && multi) { warnings }
-        }
-    }
-
-    var body: some View {
-        layers
-        // (Por cima do vídeo é sempre escuro, também com as cores claras do iPad.)
-        .environment(\.colorScheme, .dark)
-        .contentShape(Rectangle())
-        .onTapGesture { controls.toggle(); touched += 1 }
-        .gesture(DragGesture(minimumDistance: 40).onEnded { v in
-            guard abs(v.translation.height) > abs(v.translation.width) else { return }
-            zap(v.translation.height < 0 ? 1 : -1)
-        })
-        .background { if pad { keys } }
-        .task(id: touched) {
-            try? await Task.sleep(for: .seconds(4))
-            if !Task.isCancelled, scrub == nil { controls = false }
-        }
-        // Ao mudar de sítio (iPad), os botões mostram-se um bocadinho.
-        .onChange(of: place) { controls = true; touched += 1 }
-        .onChange(of: focus) { applyAudio() }
-        .onChange(of: model.extras.map(\.channel.key)) { applyAudio() }
-        .onChange(of: model.current?.key) { applyAudio() }
-        .sheet(isPresented: $pickingSecond) {
-            PhoneSecondPicker(slot: pickSlot) { content, channel, group in
-                model.openExtra(content, channel, groupId: group, slot: pickSlot)
-                pickingSecond = false
-            } onClose: { pickingSecond = false }
-        }
-        .sheet(item: $option) {
-            PlayerOptionsSheet(player: focus.map { model.extraPlayers[$0] } ?? model.player, option: $0)
-                .environment(\.sentToTv, sentToTv)
-        }
-        .sheet(isPresented: $explaining) {
-            if let error = model.playbackError { PlaybackErrorSheet(info: error) { explaining = false } }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
-            PhoneOrientation.deviceMoved()
-        }
-    }
-
-    /// Com um teclado ligado ao iPad: espaço pára e continua, ⌘↑ ⌘↓ mudam de canal (as setas sozinhas são do sistema), F
-    /// enche o ecrã e Esc sai dele.
-    private var keys: some View {
-        ZStack {
-            Button("") { pauseOrResume() }.keyboardShortcut(.space, modifiers: [])
-            Button("") { zap(-1) }.keyboardShortcut(.upArrow, modifiers: .command)
-            Button("") { zap(1) }.keyboardShortcut(.downArrow, modifiers: .command)
-            Button("") { onExpand?() }.keyboardShortcut("f", modifiers: [])
-            if fullscreen { Button("") { onExpand?() }.keyboardShortcut(.escape, modifiers: []) }
-        }
-        .opacity(0)
-        .accessibilityHidden(true)
-    }
-
-    private func pauseOrResume() {
-        // Parado pelo ecrã bloqueado ou pelo centro de controlo (sem pausa do direto): volta ao direto.
-        if model.remoteStopped { model.remotePlay() } else { model.player.togglePause() }
-        touched += 1
-    }
-
-    /// Escolher um canal para juntar ([slot] nil) ou para o lugar de um extra.
-    private func pickChannel(_ slot: Int?) {
-        pickSlot = slot
-        pickingSecond = true
-        touched += 1
-    }
-
-    /// As margens dos botões de cima: numa janela do iPad, ficam ao lado dos botões dela, que estão nesse canto.
-    private func leading(_ margin: CGFloat) -> CGFloat { max(margin, windowButtons.width + 6) }
-    private func top(_ margin: CGFloat) -> CGFloat { windowButtons == .zero ? margin : 2 }
-
-    /// iPad com vários canais: por cima, só os botões do conjunto (cada imagem tem o nome e o X dela).
-    private var multiOverlay: some View {
-        VStack {
-            HStack(spacing: 10) {
-                if fullscreen { hudButton("arrow.down.right.and.arrow.up.left", action: rotate) }
-                Spacer()
-                AirPlayButton()
-                    .frame(width: 40, height: 40)
-                    .background(buttonFill, in: Circle())
-                // Com a lista ao lado, o resto está nos botões por baixo do vídeo.
-                if fullscreen {
-                    hudButton(multiBig ? "rectangle.split.2x2" : "rectangle.bottomthird.inset.filled") { multiBig.toggle(); touched += 1 }
-                        .accessibilityLabel(model.strings.r("split_screen"))
-                    if let slot = focusSlot {
-                        hudButton("rectangle.2.swap") { pickChannel(slot) }.accessibilityLabel(model.strings.r("change_this_channel"))
-                    }
-                    if model.extras.count < AppModel.maxExtras {
-                        hudButton("plus") { pickChannel(nil) }.accessibilityLabel(model.strings.r("add_channel"))
-                    }
-                } else {
-                    hudButton("arrow.up.left.and.arrow.down.right", action: rotate)
-                }
-            }
-            .padding(.top, top(fullscreen ? 22 : 16)).padding(.leading, leading(fullscreen ? 22 : 16)).padding(.trailing, fullscreen ? 22 : 16)
-            Spacer()
-        }
-        .foregroundStyle(.white)
-    }
-
-    /// Como o HUD da TV: em baixo o logótipo, o canal, o programa, as horas, o seguinte e a barra larga; ao meio
-    /// pausa e ±30 s. Em ecrã inteiro também a hora e os botões; ao alto, os botões ficam por baixo do vídeo.
-    private var overlay: some View {
-        ZStack {
-            // O vídeo escurece um pouco, para os botões se verem mesmo num vídeo claro.
-            Color.black.opacity(0.28).allowsHitTesting(false)
-            // No iPad ficam mesmo ao meio da imagem (o que está em baixo é mais alto do que o que está em cima).
-            if pad { transport }
-            VStack(spacing: 0) {
-                HStack(spacing: 10) {
-                    if fullscreen {
-                        hudButton("arrow.down.right.and.arrow.up.left", action: rotate)
-                    }
-                    Spacer()
-                    if fullscreen { Text(Date(), style: .time).font(.subheadline.weight(.semibold)) }
-                    // AirPlay: o som vai para outro aparelho (colunas, uma Apple TV); ver AirPlayButton.
-                    AirPlayButton()
-                        .frame(width: 40, height: 40)
-                        .background(buttonFill, in: Circle())
-                    // Mais canais ao mesmo tempo (dois no iPhone, até quatro no iPad).
-                    if model.second == nil {
-                        hudButton(pad ? "rectangle.split.2x2" : "rectangle.split.2x1") { pickChannel(nil) }
-                            .accessibilityLabel(model.strings.r("add_channel"))
-                    } else {
-                        hudButton("rectangle.2.swap") { pickChannel(0) }
-                        hudButton("xmark") { model.closeSecond(); touched += 1 }
-                    }
-                }
-                .padding(.leading, leading(fullscreen ? 20 : 10)).padding(.trailing, fullscreen ? 20 : 10).padding(.top, top(fullscreen ? 10 : 8))
-                Spacer()
-                if !pad { transport }
-                Spacer()
-                TimelineView(.periodic(from: .now, by: 1)) { _ in
-                    hud
-                }
-                    .padding(.horizontal, fullscreen ? 24 : 12)
-                    .padding(.top, fullscreen ? 50 : 26)
-                    .padding(.bottom, fullscreen ? (pad ? 22 : 12) : 2)
-                    .background(LinearGradient(colors: [.clear, OnPicture.phoneShade.opacity(0.6), OnPicture.phoneShade.opacity(0.92)], startPoint: .top, endPoint: .bottom))
-            }
-        }
-        .foregroundStyle(.white)
-    }
-
-    /// Pausa e ±30 s.
-    private var transport: some View {
-        HStack(spacing: 28) {
-            // Em direto, recua-se no disco (a pausa do direto) ou para o catch-up do programa a dar; à frente do
-            // direto não há nada.
-            let ts = model.player.timeshift
-            let canSeek = barState?.seekable == true || (model.catchup == nil && ts.available)
-            if canSeek { seekButton("gobackward.30", -seekStep) }
-            // A abrir, a pausa não faz nada: fica o indicador no lugar dela, sem mexer nos outros botões. Na pausa
-            // do direto, continuar é do sítio onde parou (o disco continuou a gravar).
-            if model.player.state == .opening || (model.player.state == .playing && !model.player.hasPicture) {
-                ProgressView().tint(.white).frame(width: 60, height: 60)
-            } else {
-                Button { pauseOrResume() } label: {
-                    Image(systemName: model.player.paused || model.remoteStopped ? "play.fill" : "pause.fill").font(.title2)
-                        .frame(width: 60, height: 60)
-                        .background(Color.white.opacity(0.14), in: Circle())
-                }
-            }
-            if canSeek {
-                let forward = model.catchup != nil || ts.shifted
-                seekButton("goforward.30", seekStep)
-                    .disabled(!forward)
-                    .opacity(forward ? 1 : 0.35)
-            }
-        }
-        // Por cima dos botões, sem os mexer.
-        .overlay(alignment: .top) {
-            if seekDelta != 0 {
-                Text(seekLabel).font(.footnote.weight(.semibold))
-                    .padding(.horizontal, 12).padding(.vertical, 5)
-                    .background(Color.black.opacity(0.55), in: Capsule())
-                    .fixedSize()
-                    .offset(y: -32)
-            }
-        }
-    }
-
-    /// O programa a dar (ou o do catch-up), o seguinte e a barra; em ecrã inteiro também os botões.
-    @ViewBuilder private var hud: some View {
-        if let channel = model.current {
-            let s = model.strings
-            let now = Int64(Date().timeIntervalSince1970 * 1000)
-            let pair = model.nowNext(for: channel)
-            let programme: EpgEntry? = model.catchup.map { EpgEntry(title: $0.title, startMs: $0.startMs, endMs: $0.endMs) } ?? pair.now
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .bottom, spacing: fullscreen ? 16 : 10) {
-                    if model.prefs.showLogos {
-                        ChannelLogo(url: model.logo(for: channel), name: channel.name,
-                                    size: fullscreen ? (pad ? CGSize(width: 116, height: 68) : CGSize(width: 92, height: 52)) : CGSize(width: 56, height: 32))
-                            .shadow(color: .black.opacity(0.6), radius: 6)
-                    }
-                    VStack(alignment: .leading, spacing: 1) {
-                        if fullscreen {
-                            Text((model.prefs.showNumbers ? "\(channel.num)  " : "") + channel.name + (model.isFavorite(channel) ? "  ★" : ""))
-                                .font((pad ? Font.subheadline : .caption).weight(.semibold)).foregroundStyle(OnPicture.phoneDim).lineLimit(1)
-                        }
-                        Text(programme?.title ?? channel.name).font(.goat(size: fullscreen ? (pad ? 30 : 22) : 16, weight: .heavy)).lineLimit(1)
-                        if let programme {
-                            let left = model.catchup == nil ? " · " + s.r("minutes_left", "\(max(0, (programme.endMs - now + 59_999) / 60_000))") : ""
-                            Text("\(hhmm(programme.start)) — \(hhmm(programme.end))" + left)
-                                .font(.goat(size: fullscreen ? (pad ? 15 : 13) : 12)).foregroundStyle(OnPicture.phoneDim).lineLimit(1)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    if fullscreen, model.catchup == nil, let next = pair.next {
-                        VStack(alignment: .trailing, spacing: 1) {
-                            Text(s.r("next", hhmm(next.start))).font(.caption2).foregroundStyle(OnPicture.phoneDim)
-                            Text(next.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                        }
-                        .frame(maxWidth: pad ? 340 : 220, alignment: .trailing)
-                    }
-                    if !fullscreen {
-                        hudButton("arrow.up.left.and.arrow.down.right", action: rotate)
-                    }
-                }
-                progressRow
-                if fullscreen {
-                    HStack(spacing: 8) {
-                        // Num ecrã estreito (ou com textos compridos) as pílulas deslizam; os botões da direita ficam.
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                liveButton
-                                // Catch-up ou atrás do direto: a velocidade (1× → 1,25× → 1,5× → 2×).
-                                if model.catchup != nil || model.player.timeshift.shifted {
-                                    hudPill("gauge.with.dots.needle.67percent", "\(s.r("playback_speed")) \(speedLabel(model.player.speed))") {
-                                        model.player.speed = PlaybackSpeed.next(model.player.speed)
-                                        touched += 1
-                                    }
-                                }
-                                hudPill("calendar", s.r("tab_guide")) { onGuide(); touched += 1 }
-                                hudPill(model.isFavorite(channel) ? "star.fill" : "star", s.r("favorite")) {
-                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                    model.toggleFavorite(channel)
-                                    touched += 1
-                                }
-                                hudPill("list.bullet", s.r("search_channels"), action: rotate)
-                            }
-                        }
-                        // O Picture in Picture (no motor GoatCore): o canal continua num canto fora da app.
-                        if let pip = model.player.pictureInPicture {
-                            hudButton("pip.enter") { pip.startPictureInPicture(); touched += 1 }
-                        }
-                        // A imagem do canal, sem os botões, para a fototeca.
-                        if !model.isRadio {
-                            hudButton("camera") { PhonePicture.save(model, channel: channel); touched += 1 }
-                        }
-                        ForEach(PlayerOption.shown(model)) { o in
-                            hudButton(o.symbol) { option = o; touched += 1 }
-                        }
-                    }
-                    .padding(.top, 4)
-                }
-            }
-        }
-    }
-
-    /// Onde vai e quanto dura: o catch-up, ou o programa a dar. Em direto, só se pode arrastar com a pausa do direto
-    /// ou com catch-up; na pausa do direto, o ponto fica onde está o que se vê.
-    private var barState: (position: Int64, duration: Int64, seekable: Bool)? {
-        if let catchup = model.catchup { return (model.catchupPosition, catchup.durationMs, true) }
-        guard let channel = model.current, let entry = model.nowNext(for: channel).now, entry.endMs > entry.startMs else { return nil }
-        let now = Int64(Date().timeIntervalSince1970 * 1000)
-        let ts = model.player.timeshift
-        return (now - entry.startMs - (ts.available ? ts.behindMs : 0), entry.endMs - entry.startMs, ts.available || model.canCatchup(channel, entry))
-    }
-
-    /// Em direto, as posições contam-se desde o início do programa a dar (ou desde agora, sem guia).
-    private func liveBase(_ now: Int64) -> Int64 {
-        model.current.flatMap { model.nowNext(for: $0).now?.startMs } ?? now
-    }
-
-    /// Onde vai agora: no catch-up, no programa; em direto, desde o início do programa a dar (atrás do direto, na
-    /// pausa do direto).
-    private var currentPosition: Int64 {
-        if model.catchup != nil { return model.catchupPosition }
-        let now = Int64(Date().timeIntervalSince1970 * 1000)
-        let ts = model.player.timeshift
-        return now - (ts.available ? ts.behindMs : 0) - liveBase(now)
-    }
-
-    /// Em direto: quanto [target] fica atrás do direto, se for a pausa do direto (no disco) a lá chegar; senão nil
-    /// (catch-up, ou sem pausa do direto).
-    private func tsBehind(_ target: Int64) -> Int64? {
-        let ts = model.player.timeshift
-        guard model.catchup == nil, ts.available, let channel = model.current else { return nil }
-        let now = Int64(Date().timeIntervalSince1970 * 1000)
-        let behind = now - liveBase(now) - target
-        // Mais atrás do que o disco guarda: o catch-up do programa, se houver.
-        if behind <= ts.windowMs { return max(0, behind) }
-        guard let entry = model.nowNext(for: channel).now, model.canCatchup(channel, entry) else { return ts.windowMs }
-        return nil
-    }
-
-    @ViewBuilder private var progressRow: some View {
-        if let bar = barState {
-            let fraction = scrub ?? min(max(Double(bar.position) / Double(bar.duration), 0), 1)
-            HStack(spacing: 8) {
-                // No catch-up conta onde vai; em direto, as horas já estão por cima (atrás do direto, quanto).
-                if model.catchup != nil { Text(durationText(Int64(fraction * Double(bar.duration)))) }
-                if model.catchup == nil, model.player.timeshift.shifted, scrub == nil { Text(behindLabel(model.player.timeshift.behindMs)) }
-                PlayerBar(progress: fraction, seekable: bar.seekable) { value in
-                    scrub = value
-                    touched += 1
-                } onEnd: { value in
-                    scrub = nil
-                    goTo(Int64(value * Double(bar.duration)), livePosition: bar.position)
-                }
-                if model.catchup != nil { Text(durationText(bar.duration)) }
-            }
-            .font(.caption2.monospacedDigit())
-        }
-    }
-
-    /// O botão do direto: em direto só avisa; em catch-up ou na pausa do direto, volta (e diz quanto vai atrás).
-    private var liveButton: some View {
-        let ts = model.player.timeshift
-        let live = model.catchup == nil && !ts.shifted
-        return Button {
-            if model.catchup != nil { model.exitCatchup() } else { model.player.timeshiftGoLive() }
-        } label: {
-            HStack(spacing: 6) {
-                Circle().fill(live ? Color.red : Color.white.opacity(0.6)).frame(width: 8, height: 8)
-                Text(live ? model.strings.r("player_live") : model.strings.r("player_go_live"))
-                    .font(.footnote.weight(.semibold))
-                if !live, model.catchup == nil {
-                    Text(behindLabel(ts.behindMs)).font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(.white.opacity(0.7))
-                }
-            }
-            .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(live ? Color.clear : Color.white.opacity(0.16), in: Capsule())
-        }
-        .disabled(live)
-    }
-
-    private func durationText(_ ms: Int64) -> String {
-        let total = max(ms, 0) / 1000
-        let hours = total / 3600
-        let minutes = total / 60 % 60
-        let seconds = total % 60
-        return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, seconds) : String(format: "%d:%02d", minutes, seconds)
-    }
-
-    /// Larguei a barra: no catch-up, vai para lá; em direto, entra no catch-up do programa a dar.
-    private func goTo(_ target: Int64, livePosition: Int64) {
-        seekTask?.cancel()
-        seekDelta = 0
-        touched += 1
-        if let behind = tsBehind(target) {
-            model.player.timeshiftSeek(behindMs: behind)
-            return
-        }
-        if model.catchup != nil {
-            model.seekCatchup(target)
-        } else if target < livePosition - 5_000, let channel = model.current, let entry = model.nowNext(for: channel).now {
-            model.playCatchup(channel, entry, positionMs: liveLanding(target, livePosition: livePosition, entry: entry))
-        }
-    }
-
-    /// Onde um salto a partir do direto vai parar: os últimos minutos ainda não estão no arquivo do servidor, e o
-    /// servidor só abre em minutos certos.
-    private func liveLanding(_ target: Int64, livePosition: Int64, entry: EpgEntry) -> Int64 {
-        let wanted = max(0, min(target, livePosition - Catchup.minAgeMs - seekStep))
-        return max(0, wanted - (entry.startMs + wanted) % 60_000)
-    }
-
-    /// Para onde vão os toques em ±30 s.
-    private var seekLabel: String {
-        let target = seekBase + seekDelta
-        if model.catchup != nil {
-            if model.catchupGoesLive(target) { return model.strings.t("Go live", "Ir para o direto") }
-            return "→ " + durationText(model.catchupLanding(target))
-        }
-        if let behind = tsBehind(target) {
-            return behind <= Timeshift.liveSnapMs ? model.strings.r("player_go_live") : behindLabel(behind)
-        }
-        guard let channel = model.current, let entry = model.nowNext(for: channel).now else { return "" }
-        return "→ " + durationText(liveLanding(target, livePosition: seekBase, entry: entry))
-    }
-
-    private var seekStep: Int64 { 30_000 }
-
-    private func seekButton(_ name: String, _ delta: Int64) -> some View {
-        Button { seek(delta) } label: { Image(systemName: name).font(.title).frame(width: 52, height: 52) }
-    }
-
-    /// Vários toques seguidos somam-se, e só depois se pede a posição nova: cada pedido reabre o stream.
-    private func seek(_ delta: Int64) {
-        if seekDelta == 0 { seekBase = currentPosition }
-        seekDelta += delta
-        touched += 1
-        seekTask?.cancel()
-        seekTask = Task {
-            try? await Task.sleep(for: .milliseconds(700))
-            guard !Task.isCancelled else { return }
-            let target = seekBase + seekDelta
-            seekDelta = 0
-            goTo(target, livePosition: seekBase)
-        }
-    }
-
-    /// Entra no ecrã inteiro ou sai dele: o iPhone roda, o iPad só muda o tamanho do vídeo.
-    private func rotate() {
-        touched += 1
-        if let onExpand { onExpand() } else { PhoneOrientation.force(fullscreen ? .portrait : .landscape) }
-    }
-
-    /// O fundo dos botões redondos: no iPad com a lista ao lado (ou com vários canais) o vídeo não escurece tanto.
-    private var buttonFill: Color { pad && (multi || !fullscreen) ? Theme.hex(0x1B1C21).opacity(0.8) : Color.white.opacity(0.14) }
-
-    private func hudButton(_ name: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: name).font(.system(size: 16, weight: .semibold)).frame(width: 40, height: 40)
-                .background(buttonFill, in: Circle())
-        }
-    }
-
-    /// Um botão com texto por cima do vídeo (ecrã inteiro).
-    private func hudPill(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: symbol).font(.system(size: 14, weight: .semibold))
-                Text(title).font(.footnote.weight(.semibold)).lineLimit(1)
-            }
-            .padding(.horizontal, 13).padding(.vertical, 8)
-            .background(Color.white.opacity(0.14), in: Capsule())
-        }
-    }
-}
-
-/// A barra de progresso do leitor, para arrastar.
-/// O canal não abriu: o que se passou e a causa por cima do vídeo, com "Tentar de novo" e "Como resolver".
-private struct PlaybackErrorCard: View {
-    @Environment(AppModel.self) private var model
-    let info: ErrorInfo
-    let status: String?
-    let onExplain: () -> Void
-
-    var body: some View {
-        let s = model.strings
-        VStack(spacing: 6) {
-            Text(info.title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2)
-            if let cause = info.cause {
-                Text(cause).font(.goat(.caption1)).foregroundStyle(OnPicture.phoneDim).multilineTextAlignment(.center).lineLimit(3)
-            }
-            if let status { Text(status).font(.goat(.caption1)).foregroundStyle(OnPicture.phoneFaint) }
-            HStack(spacing: 10) {
-                Button(s.r("retry")) { model.retryPlayback() }
-                    .font(.footnote.weight(.semibold)).foregroundStyle(.white)
-                    .padding(.horizontal, 14).padding(.vertical, 7)
-                    .background(Theme.accent(model.prefs.accent), in: Capsule())
-                if !info.fixes.isEmpty {
-                    Button(s.r("how_to_fix"), action: onExplain)
-                        .font(.footnote.weight(.semibold)).foregroundStyle(.white)
-                        .padding(.horizontal, 14).padding(.vertical, 7)
-                        .background(Color.white.opacity(0.14), in: Capsule())
-                }
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 4)
-        }
-        .padding(14)
-        .frame(maxWidth: 420)
-        .background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .padding(.horizontal, 16)
-    }
-}
-
 /// "Como resolver": o erro por inteiro, com os passos e o código técnico (o que a TV mostra no ecrã do erro).
 struct PlaybackErrorSheet: View {
     @Environment(AppModel.self) private var model
@@ -1376,35 +726,6 @@ struct PlaybackErrorSheet: View {
         .foregroundStyle(Theme.text)
         .background(Theme.background)
         .presentationDetents([.medium, .large])
-    }
-}
-
-private struct PlayerBar: View {
-    @Environment(AppModel.self) private var model
-    let progress: Double
-    let seekable: Bool
-    let onChange: (Double) -> Void
-    let onEnd: (Double) -> Void
-
-    var body: some View {
-        GeometryReader { geo in
-            let width = geo.size.width
-            let fraction = { (x: CGFloat) in Double(min(max(x / max(width, 1), 0), 1)) }
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.22)).frame(height: 4)
-                Capsule().fill(Theme.accent(model.prefs.accent)).frame(width: width * progress, height: 4)
-                // O ponto onde vai, como na barra larga da TV.
-                Circle().fill(Color.white).frame(width: 10, height: 10)
-                    .background(Circle().fill(Color.white.opacity(0.25)).frame(width: 18, height: 18))
-                    .offset(x: width * progress - 5)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(Rectangle())
-            .gesture(seekable ? DragGesture(minimumDistance: 0)
-                .onChanged { onChange(fraction($0.location.x)) }
-                .onEnded { onEnd(fraction($0.location.x)) } : nil)
-        }
-        .frame(height: 30)
     }
 }
 
@@ -1599,6 +920,8 @@ private struct ChannelsTab: View {
     @Environment(AppModel.self) private var model
     @Binding var epgFor: Channel?
     var guide = false
+    /// Muda de cada vez que se pede para ir ao canal a dar (ver PhoneActions).
+    var toPlaying = 0
     @State private var group: String?
     @State private var pinFor: ChannelGroup?
     @State private var pin = ""
@@ -1641,9 +964,10 @@ private struct ChannelsTab: View {
             if guide {
                 PhoneGuideList(channels: model.channels(in: shown), group: shown, epgFor: $epgFor)
             } else {
-                ChannelList(channels: model.channels(in: shown), group: shown, epgFor: $epgFor)
+                ChannelList(channels: model.channels(in: shown), group: shown, epgFor: $epgFor, toPlaying: toPlaying)
             }
         }
+        .onChange(of: toPlaying) { group = nil }
         .alert(model.strings.r("enter_pin"), isPresented: Binding(get: { pinFor != nil }, set: { if !$0 { pinFor = nil } })) {
             SecureField("PIN", text: $pin).keyboardType(.numberPad)
             Button("OK") {
@@ -1662,19 +986,27 @@ private struct ChannelList: View {
     let channels: [Channel]
     let group: String
     @Binding var epgFor: Channel?
+    var toPlaying = 0
 
     var body: some View {
         if channels.isEmpty {
             Text(model.strings.r("no_channels_in_group")).foregroundStyle(Theme.textFaint)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(channels) { channel in
-                        ChannelCard(channel: channel, group: group, epgFor: $epgFor)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(channels) { channel in
+                            ChannelCard(channel: channel, group: group, epgFor: $epgFor)
+                        }
                     }
+                    .padding(.horizontal, 6).padding(.bottom, 12)
                 }
-                .padding(.horizontal, 6).padding(.bottom, 12)
+                // O botão "Canais" do leitor: a lista abre no grupo do canal a dar, e vai a ele.
+                .onChange(of: "\(toPlaying)|\(group)") {
+                    guard toPlaying > 0, let playing = channels.first(where: { $0.key == model.current?.key }) else { return }
+                    withAnimation(.smooth(duration: 0.3)) { proxy.scrollTo(playing.id, anchor: .top) }
+                }
             }
         }
     }
@@ -1917,7 +1249,7 @@ private struct MenuRowLabel: View {
             if let value { Text(value).foregroundStyle(Theme.textFaint).lineLimit(1) }
             if checked { Image(systemName: "checkmark").font(.footnote.weight(.semibold)).foregroundStyle(Theme.sky) }
             if chevron {
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textFaint.opacity(0.7)).padding(.leading, 8)
+                Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textFaint.opacity(0.7)).padding(.leading, 8)
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 14)

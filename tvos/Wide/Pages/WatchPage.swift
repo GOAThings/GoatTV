@@ -383,6 +383,7 @@ private struct ListedChannel: View {
 struct GroupPicker: View {
     @Environment(AppModel.self) private var model
     let selected: String
+    var tallest: CGFloat = 460
     /// Os que se mostram; nil: todos os da lista (também os que têm PIN: quem abre o balão pede-o).
     var groups: [ChannelGroup]?
     let onPick: (ChannelGroup) -> Void
@@ -407,7 +408,7 @@ struct GroupPicker: View {
                 .onAppear { proxy.scrollTo(selected, anchor: .center) }
             }
         }
-        .frame(width: 270, height: min(460, CGFloat(groups.count) * (Desktop.touch(37) + 1) + 15 + (groups.count > 12 ? 43 : 0)))
+        .frame(width: 270, height: min(tallest, CGFloat(groups.count) * (Desktop.touch(37) + 1) + 15 + (groups.count > 12 ? 43 : 0)))
         .balloonLook()
     }
 
@@ -424,7 +425,7 @@ struct GroupPicker: View {
                 }
             }
             .padding(.horizontal, 11).frame(height: Desktop.touch(37))
-            .modifier(MenuRowFill(on: on, radius: 9))
+            .modifier(MenuRowFill(on: on, radius: Corner.row))
         }
         .buttonStyle(.plain)
         .id(g.id)

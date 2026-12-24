@@ -28,7 +28,7 @@ struct Stage: View {
                           playing: model.player.state == .playing && !model.player.paused, accent: model.prefs.accent, compact: !full)
             }
             if place != .mini {
-                if !tiles.several { waiting }
+                if !tiles.several { StageWaiting() }
                 if hud.shown { StageHud(full: full, hud: hud, tiles: tiles, actions: actions).transition(.opacity) }
                 if place == .page, !hud.shown, !tiles.several { StageLine().transition(.opacity) }
                 if !tiles.several {
@@ -92,7 +92,7 @@ struct Stage: View {
         let shape = RoundedRectangle(cornerRadius: framed ? Corner.card : 0, style: .continuous)
         return ZStack {
             VideoSurface(view: player.view).allowsHitTesting(false)
-            if tiles.several, let status = status(player) {
+            if tiles.several, let status = tiles.status(player) {
                 Text(status).font(.goat(size: 13)).foregroundStyle(OnPicture.dim)
                     .padding(.horizontal, 12).padding(.vertical, 6).background(Color.black.opacity(0.6), in: Capsule())
             }
@@ -126,29 +126,7 @@ struct Stage: View {
         .onTapGesture { clicked(engine) }
     }
 
-    /// Enquanto um canal não dá: a sintonizar, ou sem sinal (a voltar a tentar).
-    private func status(_ p: PlayerEngine) -> String? {
-        switch p.state {
-        case .playing: p.reconnects > 0 ? model.strings.r("no_signal") : nil
-        case .failed: model.strings.r("no_signal")
-        default: model.strings.r(p.reconnects > 0 ? "no_signal" : "tuning")
-        }
-    }
-
     // MARK: Os avisos
-
-    /// A abrir: que está a carregar, e o quê.
-    @ViewBuilder private var waiting: some View {
-        let player = model.player
-        if player.state == .playing, !player.hasPicture, !model.isRadio {
-            ProgressView().tint(OnPicture.text)
-        } else if player.state != .playing, player.state != .failed, player.reconnects == 0, model.failoverConnecting == nil, let current = model.current {
-            VStack(spacing: 14) {
-                ProgressView().tint(OnPicture.text)
-                Text(model.strings.loading(current.name)).font(.goat(size: 15)).foregroundStyle(OnPicture.dim)
-            }
-        }
-    }
 
     @ViewBuilder private var warnings: some View {
         let player = model.player, s = model.strings
@@ -166,6 +144,24 @@ struct Stage: View {
         .padding(.top, full ? 40 : 18)
         .frame(maxHeight: .infinity, alignment: .top)
         .allowsHitTesting(false)
+    }
+}
+
+/// A abrir: que está a carregar, e o quê; ou à espera da imagem.
+struct StageWaiting: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let player = model.player
+        if player.state == .playing, !player.hasPicture, !model.isRadio {
+            ProgressView().tint(OnPicture.text)
+        } else if player.state != .playing, player.state != .failed, player.reconnects == 0, model.failoverConnecting == nil, let current = model.current {
+            VStack(spacing: 14) {
+                ProgressView().tint(OnPicture.text)
+                Text(model.strings.loading(current.name)).font(.goat(size: 15)).foregroundStyle(OnPicture.dim).lineLimit(1).padding(.horizontal, 16)
+            }
+            .allowsHitTesting(false)
+        }
     }
 }
 
@@ -187,7 +183,6 @@ private struct StageLine: View {
             }
         }
         .frame(maxHeight: .infinity, alignment: .bottom)
-        .environment(\.layoutDirection, .leftToRight)
         .allowsHitTesting(false)
     }
 }

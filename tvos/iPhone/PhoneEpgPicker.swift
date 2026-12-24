@@ -316,7 +316,7 @@ struct PhoneSecondPicker: View {
                 }
                 if group != nil {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button { group = nil } label: { Image(systemName: "chevron.left") }
+                        Button { group = nil } label: { Image(systemName: "chevron.backward") }
                     }
                 }
             }

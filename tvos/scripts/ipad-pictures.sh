@@ -3,6 +3,7 @@
 # com as cores todas, numa coluna estreita e em alemão e árabe. Depois, no iPhone, as mesmas páginas de duas versões, para ver se
 # alguma mudança lhe tocou. Falha se um toque não fizer o que devia ou se o vídeo não andar (ver .github/workflows/iphone.yml).
 # Uso: scripts/ipad-pictures.sh <pasta das imagens> <GoatTV.app do simulador> [<a outra, a de antes>]
+# PARTS="ipad player compare": o que fazer (o iPad, o leitor do iPhone, e as páginas do iPhone das duas versões).
 set -u
 cd "$(dirname "$0")/.."
 OUT="$1"; NOW="$2"; BEFORE="${3:-}"
@@ -215,7 +216,51 @@ iphone() { # <pasta>
     start; sleep 14; touch_ 0.4 0.28 8; lie; touch_ 0.5 0.4; shot "$1/full"; stand
 }
 
-device '^ *iPad (Air 11|Pro 11|\(A16\))' && {
+# O leitor do iPhone (os botões ao alto e deitado, a folha do "Mais", a fila dos canais, dois canais, e em árabe e alemão).
+iphone_player() {
+    note "iPhone, the player: standing up"
+    mkdir -p "$OUT/iphone-player"
+    start; sleep 18; touch_ 0.4 0.28 12; shot iphone-player/01-standing
+    # Um toque na imagem esconde os botões; outro mostra-os. Dois seguidos num dos lados saltam 30 segundos.
+    touch_ 0.5 0.14; shot iphone-player/02-hidden
+    touch_ 0.5 0.14; sees Subtitles "a touch on the picture"
+    "$TOOL" twice Simulator 0.12 0.14; sleep 0.3; shot iphone-player/03-jump
+    tap Channels 2; shot iphone-player/04-list-at-the-channel
+    tap More 2; shot iphone-player/05-more
+    swipe 0.5 0.8 0.5 0.3; shot iphone-player/06-more-all
+    tap Close 2
+    tap Audio 2; shot iphone-player/07-audio; tap Cancel 2
+    running "the player"
+
+    note "iPhone, the player: lying down"
+    tap "Full screen" 4; wide_ || lie
+    shot iphone-player/10-lying
+    tap Channels 2; shot iphone-player/11-lying-channels
+    tap "Reel 24" 9; shot iphone-player/12-lying-changed
+    tap All 2; shot iphone-player/13-lying-groups; touch_ 0.9 0.3
+    tap More 2; shot iphone-player/14-lying-more; tap Close 2
+    stand
+
+    note "iPhone, the player: two channels"
+    tap More 2; tap "Second channel" 3; shot iphone-player/20-second
+    tap Entertainment; tap "Atlas Plus" 10; shot iphone-player/21-two-standing
+    lie; shot iphone-player/22-two-lying; stand
+    tap "Close this channel" 2
+    tap Back 3; shot iphone-player/23-small-player
+    running "two channels"
+
+    note "iPhone in Arabic and German"
+    start -AppleLanguages "(ar)" -AppleLocale ar_AE; sleep 18; shot iphone-player/30-arabic-home
+    touch_ 0.4 0.28 12; shot iphone-player/31-arabic-standing
+    lie; shot iphone-player/32-arabic-lying; stand
+    for page in guide menu; do start -AppleLanguages "(ar)" -AppleLocale ar_AE -PhoneTab $page; sleep 12; shot iphone-player/33-arabic-$page; done
+    start -AppleLanguages "(de)" -AppleLocale de_DE; sleep 18; touch_ 0.4 0.28 12; shot iphone-player/34-german-standing
+    lie; shot iphone-player/35-german-lying; stand
+}
+
+part() { [[ " ${PARTS:-ipad player compare} " == *" $1 "* ]]; }
+
+part ipad && device '^ *iPad (Air 11|Pro 11|\(A16\))' && {
     install "$NOW"
     ipad_tall
     ipad_narrow
@@ -225,7 +270,11 @@ device '^ *iPad (Air 11|Pro 11|\(A16\))' && {
     ipad_words
     xcrun simctl spawn "$SIM" log show --last 40m --info --predicate 'subsystem == "cc.slokker.goattv"' --style compact > build/ipad.log 2>/dev/null
 }
-if [ -n "$BEFORE" ]; then
+part player && device '^ *iPhone 1[67]' && {
+    install "$NOW"
+    iphone_player
+}
+if part compare && [ -n "$BEFORE" ]; then
     device '^ *iPhone 1[67]' && {
         note "iPhone, before and now"
         install "$BEFORE"; iphone iphone-before

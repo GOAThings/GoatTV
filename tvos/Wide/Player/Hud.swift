@@ -4,7 +4,8 @@ import SwiftUI
 /*
  * O que está por cima do vídeo no iPad e no Mac (HUD 41, o de todas as apps): em ecrã inteiro o canal em grande com o programa por
  * baixo; a barra do programa; e uma barra de vidro com os botões, que acaba com o que só esse aparelho tem (ver HudEnds). Na página do
- * canal o nome e o programa já estão escritos por baixo do vídeo: ficam só as duas barras.
+ * canal o nome e o programa já estão escritos por baixo do vídeo: ficam só as duas barras. O do iPhone faz-se com as mesmas peças (ver
+ * iPhone/PhoneHud.swift).
  */
 
 struct StageHud: View {
@@ -44,45 +45,48 @@ struct StageHud: View {
     }
 }
 
-/// Em ecrã inteiro: o logótipo, o canal em grande e o programa; à direita, o que se está a receber e o que vem a seguir.
-private struct HudChannel: View {
+/// Em ecrã inteiro: o logótipo, o canal em grande e o programa; à direita, o que se está a receber e o que vem a seguir. [small]: as
+/// medidas de um iPhone deitado.
+struct HudChannel: View {
     @Environment(AppModel.self) private var model
+    var small = false
 
     var body: some View {
         if let channel = model.current {
             let s = model.strings
             let pair = model.onNow(channel)
             let shown = model.catchup.map { EpgEntry(title: $0.title, startMs: $0.startMs, endMs: $0.endMs) } ?? pair.now
-            HStack(alignment: .bottom, spacing: 24) {
+            HStack(alignment: .bottom, spacing: small ? 16 : 24) {
                 if model.prefs.showLogos {
-                    ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 150, height: 76), shadow: true)
+                    ChannelLogo(url: model.logo(for: channel), name: channel.name, size: small ? CGSize(width: 92, height: 50) : CGSize(width: 150, height: 76), shadow: true)
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 13) {
+                VStack(alignment: .leading, spacing: small ? 2 : 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: small ? 9 : 13) {
                         if model.prefs.showNumbers { Text(verbatim: "\(channel.num)").foregroundStyle(OnPicture.faint) }
                         Text(channel.name)
-                        if model.isFavorite(channel) { Image(systemName: "star.fill").font(.system(size: 20)) }
+                        if model.isFavorite(channel) { Image(systemName: "star.fill").font(.system(size: small ? 14 : 20)) }
                     }
-                    .font(.goat(size: 38, weight: .bold)).lineLimit(1)
-                    HStack(alignment: .firstTextBaseline, spacing: 14) {
+                    .font(.goat(size: small ? 24 : 38, weight: .bold)).lineLimit(1)
+                    HStack(alignment: .firstTextBaseline, spacing: small ? 10 : 14) {
                         if let shown {
-                            Text(shown.title).font(.goat(size: 18, weight: .semibold)).lineLimit(1)
-                            Text(ProgrammeText.times(shown, s, left: model.catchup == nil)).font(.goat(size: 15.5)).foregroundStyle(OnPicture.dim).lineLimit(1).fixedSize()
+                            Text(shown.title).font(.goat(size: small ? 15 : 18, weight: .semibold)).lineLimit(1)
+                            Text(ProgrammeText.times(shown, s, left: model.catchup == nil)).font(.goat(size: small ? 13.5 : 15.5)).foregroundStyle(OnPicture.dim)
+                                .lineLimit(1).fixedSize()
                         } else {
-                            Text(s.r("no_guide")).font(.goat(size: 16)).foregroundStyle(OnPicture.dim)
+                            Text(s.r("no_guide")).font(.goat(size: small ? 14 : 16)).foregroundStyle(OnPicture.dim)
                         }
                     }
                 }
-                Spacer(minLength: 20)
-                VStack(alignment: .trailing, spacing: 4) {
-                    Text(model.player.hudStream.line(s)).font(.goat(size: 13.5)).foregroundStyle(OnPicture.dim)
+                Spacer(minLength: small ? 12 : 20)
+                VStack(alignment: .trailing, spacing: small ? 1 : 4) {
+                    Text(model.player.hudStream.line(s)).font(.goat(size: small ? 12 : 13.5)).foregroundStyle(OnPicture.dim)
                     if model.catchup == nil, let next = pair.next {
-                        Text("\(s.r("column_next")) \(hhmm(next.start))").font(.goat(size: 14)).foregroundStyle(OnPicture.dim).padding(.top, 3)
-                        Text(next.title).font(.goat(size: 16.5, weight: .semibold))
+                        Text("\(s.r("column_next")) \(hhmm(next.start))").font(.goat(size: small ? 12 : 14)).foregroundStyle(OnPicture.dim).padding(.top, 3)
+                        Text(next.title).font(.goat(size: small ? 14 : 16.5, weight: .semibold))
                     }
                 }
                 .lineLimit(1)
-                .frame(maxWidth: 360, alignment: .trailing)
+                .frame(maxWidth: small ? 200 : 360, alignment: .trailing)
                 .fixedSize(horizontal: true, vertical: false)
             }
             .monospacedDigit()
@@ -116,9 +120,11 @@ extension PlayerEngine.HudStream {
     }
 }
 
-/// A barra do programa, com o botão redondo: arrasta-se quando se pode andar para trás, e diz para onde se vai.
-private struct HudProgress: View {
+/// A barra do programa, com o botão redondo: arrasta-se quando se pode andar para trás, e diz para onde se vai. Em árabe anda da direita
+/// para a esquerda.
+struct HudProgress: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.layoutDirection) private var direction
     let hud: HudModel
     @State private var over = false
 
@@ -145,11 +151,14 @@ private struct HudProgress: View {
 
     private func bar(_ fraction: Double, _ clock: PlayerClock, _ duration: Int64, _ position: Int64) -> some View {
         GeometryReader { geo in
-            let width = geo.size.width, x = width * fraction, busy = over || hud.scrub != nil
+            let width = max(1, geo.size.width), x = width * fraction, busy = over || hud.scrub != nil, mirrored = direction == .rightToLeft
+            // (Os desvios e o dedo contam-se da esquerda em todas as línguas.)
+            let side: CGFloat = mirrored ? -1 : 1
+            let at = { (drag: DragGesture.Value) in Double(min(1, max(0, (mirrored ? width - drag.location.x : drag.location.x) / width))) }
             ZStack(alignment: .leading) {
                 Capsule().fill(OnPicture.text.opacity(0.26)).frame(height: busy ? 6 : 4)
                 Capsule().fill(Theme.accent(model.prefs.accent)).frame(width: max(0, x), height: busy ? 6 : 4)
-                Circle().fill(OnPicture.text).frame(width: 14, height: 14).shadow(color: .black.opacity(0.4), radius: 3).offset(x: min(width - 14, max(0, x - 7)))
+                Circle().fill(OnPicture.text).frame(width: 14, height: 14).shadow(color: .black.opacity(0.4), radius: 3).offset(x: side * min(width - 14, max(0, x - 7)))
             }
             .frame(maxHeight: .infinity)
             .overlay(alignment: .topLeading) {
@@ -158,7 +167,7 @@ private struct HudProgress: View {
                         .padding(.horizontal, 10).padding(.vertical, 4)
                         .background(Color.black.opacity(0.6), in: Capsule())
                         .frame(width: 120)
-                        .offset(x: min(width - 120, max(0, x - 60)), y: -28)
+                        .offset(x: side * min(width - 120, max(0, x - 60)), y: -28)
                         .allowsHitTesting(false)
                 }
             }
@@ -166,33 +175,30 @@ private struct HudProgress: View {
             .onHover { over = $0 && clock.canSeek }
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged {
-                    hud.scrub = Double(min(1, max(0, $0.location.x / width)))
+                    hud.scrub = at($0)
                     hud.touch()
                 }
                 .onEnded {
                     hud.scrub = nil
-                    PlayerClock(model).go(to: Int64(Double(min(1, max(0, $0.location.x / width))) * Double(duration)), from: position)
+                    PlayerClock(model).go(to: Int64(at($0) * Double(duration)), from: position)
                 }, including: clock.canSeek ? .all : .none)
         }
         .animation(.easeOut(duration: 0.12), value: over)
-        .environment(\.layoutDirection, .leftToRight)
     }
 }
 
-/// A barra dos botões.
-private struct HudButtons: View {
-    @Environment(AppModel.self) private var model
-    let full: Bool
+/// O que os botões da barra dizem, mostram e fazem: os mesmos na barra larga e na do iPhone.
+@MainActor
+struct HudControls {
+    let model: AppModel
     let hud: HudModel
     let tiles: Tiles
     let actions: PlayerActions
-    @AppStorage("pad_multi_big") private var big = false
+    /// Com vários canais: o que se ouve na imagem grande.
+    @Binding var big: Bool
 
-    private var items: [HudButton] {
-        if tiles.several {
-            let more: [HudButton] = model.extras.count < AppModel.maxExtras ? [.addChannel] : [], change: [HudButton] = tiles.slot == nil ? [] : [.changeChannel]
-            return [.layout] + more + change + [.audio, .subtitles]
-        }
+    /// Os botões do canal a dar, pelas regras de todas as apps.
+    var one: [HudButton] {
         let ts = model.player.timeshift, clock = PlayerClock(model)
         var state = HudState()
         // Com o canal ainda a abrir, a pausa já lá está: não aparece de repente no meio dos outros.
@@ -200,15 +206,20 @@ private struct HudButtons: View {
         state.offLive = !clock.live
         state.canStartOver = clock.canStartOver
         state.canRecord = model.catchup == nil && (recording || ts.feed != nil)
-        // Na página, os canais já estão ao lado da imagem.
-        return HudRules.bar(state).filter { full || $0 != .channels }
+        return HudRules.bar(state)
+    }
+
+    /// Com vários canais: os do conjunto (cada imagem tem o nome e o X dela).
+    var several: [HudButton] {
+        let more: [HudButton] = model.extras.count < AppModel.maxExtras ? [.addChannel] : [], change: [HudButton] = tiles.slot == nil ? [] : [.changeChannel]
+        return [.layout] + more + change + [.audio, .subtitles]
     }
 
     /// Em pausa. (Um canal ainda a abrir não está: o botão diz "Pausar".)
     private var halted: Bool { model.remoteStopped || (model.player.paused && model.player.state == .playing) }
     private var recording: Bool { model.current.flatMap { model.recordingOf($0) } != nil }
 
-    private func title(_ key: HudButton) -> String {
+    func title(_ key: HudButton) -> String {
         let s = model.strings
         switch key {
         case .pause: return halted ? s.r("resume").capitalizedFirst : s.r("pause_live")
@@ -227,47 +238,7 @@ private struct HudButtons: View {
         }
     }
 
-    var body: some View {
-        let items = self.items, size: HudSize = full ? .full : .page
-        GeometryReader { geo in
-            let fit = HudFit(items, titles: items.map { title($0) }, size: size, width: geo.size.width)
-            HStack(spacing: HudSize.gap) {
-                ForEach(items, id: \.self) { button($0, size, fit.edge, fit.named.contains($0)) }
-                Spacer(minLength: 0)
-                HudEnds(full: full, size: size, fit: fit, hud: hud, actions: actions)
-            }
-            .padding(.horizontal, 7)
-            .frame(height: size.bar)
-        }
-        .frame(height: size.bar)
-        .pictureGlass(size.radius)
-        .opacity(hud.channels ? 0.72 : 1)
-    }
-
-    @ViewBuilder private func button(_ key: HudButton, _ size: HudSize, _ edge: CGFloat, _ named: Bool) -> some View {
-        switch key {
-        case .audio, .subtitles:
-            // Abrem num balão por cima do botão.
-            let option: PlayerOption = key == .audio ? .audio : .subtitles
-            HudBarButton(symbol: symbol(key), title: title(key), size: size, edge: edge, named: named) { hud.open = hud.open == option ? nil : option }
-                .popover(isPresented: Binding(get: { hud.open == option }, set: { if !$0, hud.open == option { hud.open = nil } }), arrowEdge: .top) {
-                    PlayerOptionsSheet(player: tiles.player, option: option).inBalloon(width: 340, height: 400)
-                }
-        case .more:
-            Menu { PlayerMenu(tiles: tiles, actions: actions) } label: { HudBarLabel(symbol: symbol(key), title: title(key), size: size, edge: edge, named: named) }
-                .buttonStyle(.plain)
-                .marksOpening()
-                .fixedSize()
-                .accessibilityLabel(title(key))
-        default:
-            HudBarButton(symbol: symbol(key), title: title(key), size: size, edge: edge, named: named, main: key == .pause, tint: key == .record && recording ? .red : nil) {
-                act(key)
-                hud.touch()
-            }
-        }
-    }
-
-    private func symbol(_ key: HudButton) -> String {
+    func symbol(_ key: HudButton) -> String {
         switch key {
         case .pause: halted ? "play.fill" : "pause.fill"
         case .startOver: "arrow.counterclockwise"
@@ -284,7 +255,10 @@ private struct HudButtons: View {
         }
     }
 
-    private func act(_ key: HudButton) {
+    /// (A gravar, o botão que pára é vermelho.)
+    func tint(_ key: HudButton) -> Color? { key == .record && recording ? .red : nil }
+
+    func act(_ key: HudButton) {
         switch key {
         case .pause: if model.remoteStopped { model.remotePlay() } else { model.player.togglePause() }
         case .startOver: PlayerClock(model).startOver()
@@ -298,6 +272,61 @@ private struct HudButtons: View {
         case .addChannel: actions.pick(nil)
         case .changeChannel: actions.pick(tiles.slot)
         default: break
+        }
+    }
+}
+
+/// A barra dos botões.
+private struct HudButtons: View {
+    @Environment(AppModel.self) private var model
+    let full: Bool
+    let hud: HudModel
+    let tiles: Tiles
+    let actions: PlayerActions
+    @AppStorage("pad_multi_big") private var big = false
+
+    private var controls: HudControls { HudControls(model: model, hud: hud, tiles: tiles, actions: actions, big: $big) }
+
+    var body: some View {
+        let controls = self.controls, size: HudSize = full ? .full : .page
+        // Na página, os canais já estão ao lado da imagem.
+        let items = tiles.several ? controls.several : controls.one.filter { full || $0 != .channels }
+        GeometryReader { geo in
+            let fit = HudFit(items, titles: items.map { controls.title($0) }, size: size, width: geo.size.width)
+            HStack(spacing: HudSize.gap) {
+                ForEach(items, id: \.self) { button($0, controls, size, fit.edge, fit.named.contains($0)) }
+                Spacer(minLength: 0)
+                HudEnds(full: full, size: size, fit: fit, hud: hud, actions: actions)
+            }
+            .padding(.horizontal, 7)
+            .frame(height: size.bar)
+        }
+        .frame(height: size.bar)
+        .pictureGlass(size.radius)
+        .opacity(hud.channels ? 0.72 : 1)
+    }
+
+    @ViewBuilder private func button(_ key: HudButton, _ controls: HudControls, _ size: HudSize, _ edge: CGFloat, _ named: Bool) -> some View {
+        let symbol = controls.symbol(key), title = controls.title(key)
+        switch key {
+        case .audio, .subtitles:
+            // Abrem num balão por cima do botão.
+            let option: PlayerOption = key == .audio ? .audio : .subtitles
+            HudBarButton(symbol: symbol, title: title, size: size, edge: edge, named: named) { hud.open = hud.open == option ? nil : option }
+                .popover(isPresented: Binding(get: { hud.open == option }, set: { if !$0, hud.open == option { hud.open = nil } }), arrowEdge: .top) {
+                    PlayerOptionsSheet(player: tiles.player, option: option).inBalloon(width: 340, height: 400)
+                }
+        case .more:
+            Menu { PlayerMenu(tiles: tiles, actions: actions) } label: { HudBarLabel(symbol: symbol, title: title, size: size, edge: edge, named: named) }
+                .buttonStyle(.plain)
+                .marksOpening()
+                .fixedSize()
+                .accessibilityLabel(title)
+        default:
+            HudBarButton(symbol: symbol, title: title, size: size, edge: edge, named: named, main: key == .pause, tint: controls.tint(key)) {
+                controls.act(key)
+                hud.touch()
+            }
         }
     }
 }

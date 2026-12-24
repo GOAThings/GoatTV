@@ -114,6 +114,15 @@ struct Tiles {
         if let slot { model.zapExtra(slot, delta) } else { model.zap(delta) }
     }
 
+    /// Enquanto um canal não dá: a sintonizar, ou sem sinal (a voltar a tentar).
+    func status(_ p: PlayerEngine) -> String? {
+        switch p.state {
+        case .playing: p.reconnects > 0 ? model.strings.r("no_signal") : nil
+        case .failed: model.strings.r("no_signal")
+        default: model.strings.r(p.reconnects > 0 ? "no_signal" : "tuning")
+        }
+    }
+
     /// Ouve-se um só.
     func applyAudio() {
         if focus != nil, slot == nil { focus = nil }

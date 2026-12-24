@@ -55,9 +55,9 @@ struct PhoneTeletextSheet: View {
                 })
 
             HStack(spacing: 10) {
-                arrow("chevron.left") { tt.step(-1) }
+                arrow("chevron.backward") { tt.step(-1) }
                 Text("\(tt.page)").font(.goat(size: 17, weight: .bold).monospacedDigit()).foregroundStyle(.white)
-                arrow("chevron.right") { tt.step(1) }
+                arrow("chevron.forward") { tt.step(1) }
                 Spacer()
                 if let frame, frame.subpages > 1 {
                     arrow("chevron.backward.circle") { tt.sub(-1) }

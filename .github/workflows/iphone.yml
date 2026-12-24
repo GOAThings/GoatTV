@@ -7,6 +7,9 @@ on:
       before:
         description: "iPad pictures too, and iPhone pictures of this version and of another one to compare with (for example main)"
         default: ""
+      parts:
+        description: "Which pictures: ipad (used with a finger), player (the iPhone player), compare (iPhone pages of both versions)"
+        default: "ipad player compare"
   push:
     branches: [main, mobile]
     paths: ["tvos/**", "shared/**", ".github/workflows/iphone.yml"]
@@ -115,6 +118,8 @@ jobs:
               ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > build/sim.log 2>&1 || { grep -E "error:" build/sim.log | head -40; tail -40 build/sim.log; exit 1; }
           done
       - name: Prints no iPad e no iPhone
+        env:
+          PARTS: ${{ inputs.parts }}
         run: |
           APP=build/sim/Build/Products/Debug-iphonesimulator/GoatTV.app
           scripts/ipad-pictures.sh build/shots "$PWD/$APP" "$RUNNER_TEMP/before/tvos/$APP"

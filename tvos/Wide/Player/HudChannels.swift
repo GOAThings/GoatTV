@@ -7,11 +7,12 @@ import SwiftUI
 struct HudChannels: View {
     @Environment(AppModel.self) private var model
     let hud: HudModel
+    /// A largura de cada cartão, e até que altura o balão dos grupos pode ir (um iPhone deitado é baixo).
+    var width: CGFloat = 176
+    var tallest: CGFloat = 460
     @State private var group: String?
     /// O escolhido com as setas: começa no que está a dar.
     @State private var at = 0
-
-    private static let width: CGFloat = 176
 
     /// Os vistos há pouco, sem o que está a dar: o primeiro é o de antes.
     private var lately: [Channel] { model.channels(in: SpecialCategory.recent).filter { $0.key != model.current?.key } }
@@ -44,15 +45,16 @@ struct HudChannels: View {
             .buttonStyle(.plain)
             .popover(isPresented: Binding(get: { hud.picking }, set: { hud.picking = $0 }), arrowEdge: .top) {
                 // (Sem os que têm PIN: aqui não há onde o pedir.)
-                GroupPicker(selected: id, groups: (lately.isEmpty ? [] : [recent]) + model.groups.filter { $0.id != recent.id && !model.isGroupLocked($0.id) }) { g in
+                GroupPicker(selected: id, tallest: tallest, groups: (lately.isEmpty ? [] : [recent]) + model.groups.filter { $0.id != recent.id && !model.isGroupLocked($0.id) }) { g in
                     hud.picking = false
                     group = g.id
                 }
+                .presentationCompactAdaptation(.popover)
             }
             SideRow(items: channels, start: channels.indices.contains(at) ? channels[at].id : nil, spacing: 16, step: 5) { channel in
-                HudChannelCard(channel: channel, width: Self.width, on: channels.indices.contains(at) && channels[at].key == channel.key) { play(channel) }
+                HudChannelCard(channel: channel, width: width, on: channels.indices.contains(at) && channels[at].key == channel.key) { play(channel) }
             }
-            .frame(height: Self.width * 9 / 16 + 34)
+            .frame(height: width * 9 / 16 + 34)
         }
         .onAppear {
             toCurrent()

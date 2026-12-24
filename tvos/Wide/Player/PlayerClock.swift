@@ -1,8 +1,8 @@
 import Foundation
 import GoatCore
 
-/// Onde vai o que está a dar e para onde se pode ir: o programa (ou o catch-up), a pausa do direto e os saltos. As contas são as do
-/// leitor do iPhone (ver VideoPane). Faz-se um de cada vez que se olha: anda com as horas.
+/// Onde vai o que está a dar e para onde se pode ir: o programa (ou o catch-up), a pausa do direto e os saltos.
+/// Faz-se um de cada vez que se olha: anda com as horas.
 @MainActor
 struct PlayerClock {
     static let step: Int64 = 30_000
