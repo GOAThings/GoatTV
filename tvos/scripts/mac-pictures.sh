@@ -129,6 +129,9 @@ if [ "${2:-}" = release ]; then
         # (Num Mac com processador da Apple a de Intel corre no Rosetta: diz só se abre, porque o vídeo lá não anda como num Intel, que o CI também tem.)
         arch -$kind /usr/bin/true 2>/dev/null || { note "$kind does not run on this Mac"; continue; }
         quit
+        # O que o leitor diz de si, e os erros do sistema.
+        log stream --level info --style compact --predicate 'subsystem == "cc.slokker.goattv" OR (process == "GoatTV" AND (messageType == error OR messageType == fault))' > "$SHOTS/90-release-$kind.log" 2>&1 &
+        LOG=$!
         # (Um canal leve: aqui é o processador que o descodifica, e no Rosetta a passo.)
         open -n --arch $kind -a "$APP" "goattv://play?name=Orbit%20Movies" --args -ApplePersistenceIgnoreState YES
         # (No Rosetta, a primeira vez que abre leva o seu tempo. A primeira mudança pode ser só a imagem a aparecer: contam-se duas.)
@@ -138,14 +141,16 @@ if [ "${2:-}" = release ]; then
             "$TOOL" id GoatTV >/dev/null 2>&1 || continue
             shot 90-release-$kind-a; sleep 3; shot 90-release-$kind-b
             moved=$("$TOOL" diff "$SHOTS/90-release-$kind-a.png" "$SHOTS/90-release-$kind-b.png" 520 160 1000 600)
+            echo "$(date +%T) moved $moved %, cpu $(ps -A -o %cpu=,comm= | awk '/\/GoatTV$/ { print $1; exit }')"
             [ "${moved:-0}" -ge 5 ] && times=$((times + 1))
             [ $times -ge 2 ] && break
         done
         note "90-release-$kind: the video changed by $moved %"
+        kill $LOG 2>/dev/null
         [ $times -ge 2 ] && continue
         # Em que está ela ocupada?
         sample GoatTV 3 -file "$SHOTS/90-release-$kind.txt" >/dev/null 2>&1
-        ps -A -o %cpu=,etime=,comm= | grep "/GoatTV$"
+        tail -60 "$SHOTS/90-release-$kind.log" | cut -c1-220
         if [ $kind = x86_64 ] && [ "$(uname -m)" = arm64 ]; then note "90-release-$kind: not moving in Rosetta"; else bad "90-release-$kind: the video is not moving"; fi
     done
     quit

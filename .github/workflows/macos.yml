@@ -5,6 +5,10 @@ name: Mac
 # depois a verdadeira, para os Macs com Apple e com Intel.
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "release: only the final build (no pictures), on Apple and on Intel"
+        default: ""
   push:
     branches: [macos]
     paths: ["tvos/**", "shared/**", ".github/workflows/macos.yml"]
@@ -72,6 +76,7 @@ jobs:
           du -sh build/dd/SourcePackages
       - name: Compilar para este Mac (testes)
         id: debug
+        if: ${{ inputs.only != 'release' }}
         run: |
           set -o pipefail
           xcodebuild -project GoatTVMac.xcodeproj -scheme GoatTVMac -configuration Debug \
@@ -83,6 +88,7 @@ jobs:
           # Os avisos do nosso código (os dos pacotes não interessam aqui).
           grep "warning:" build/debug.log | grep -v SourcePackages | sed "s|$PWD/||" | sort -u | head -60 || true
       - name: Imagens
+        if: ${{ inputs.only != 'release' }}
         run: scripts/mac-pictures.sh build/dd/Build/Products/Debug/GoatTV.app
       # Já, para se verem enquanto a versão final compila.
       - uses: actions/upload-artifact@v4
@@ -93,7 +99,7 @@ jobs:
           retention-days: 14
       - name: Compilar para todos os Macs
         # Também com uma imagem que não saiu como devia: diz na mesma se compila para todos.
-        if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
+        if: ${{ !cancelled() && (steps.debug.outcome == 'success' || inputs.only == 'release') }}
         id: release
         run: |
           set -o pipefail
