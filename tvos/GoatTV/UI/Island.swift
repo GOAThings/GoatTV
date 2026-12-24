@@ -1,3 +1,4 @@
+import Accessibility
 import GoatCore
 import SwiftUI
 
@@ -125,8 +126,12 @@ final class IslandHost {
     /// O que está a decorrer sem pedir atenção: a gravar, o temporizador, atrás do direto.
     private(set) var small: [IslandSmall] = []
     private var smallShown = false
-    /// Não há mais nada aberto (listas, a barra, o PIN): um cartão com botões fica com o foco.
+    /// Não há mais nada aberto (listas, a barra, o PIN): um cartão com botões fica com as teclas.
     private(set) var free = false
+    /// O botão escolhido no cartão.
+    private(set) var choice = 0
+    /// Onde estão os botões do cartão: o meio e o cimo de cada um (para ↑ ↓, quando não cabem numa linha).
+    @ObservationIgnored private var spots: [CGPoint] = []
 
     @ObservationIgnored private let rule = IslandRule()
     @ObservationIgnored private var parts: [String: IslandPart] = [:]
@@ -138,10 +143,38 @@ final class IslandHost {
     /// As pequenas que se veem agora.
     var pills: [IslandSmall] { smallShown ? small.filter { $0.key != big?.part.hides } : [] }
 
-    /// O foco é dos botões do cartão que está à vista.
+    /// As teclas são do cartão que está à vista. (O foco fica no leitor, que as passa para aqui: esta camada está por cima dele, e o foco
+    /// não chegava aos botões.)
     var hasKeys: Bool {
         guard let card = big?.part.card, !card.buttons.isEmpty else { return false }
         return card.modal || free
+    }
+
+    func place(_ button: Int, _ spot: CGPoint) {
+        while spots.count <= button { spots.append(.zero) }
+        spots[button] = spot
+    }
+
+    /// Uma seta: ← → escolhem, e ↑ ↓ também, quando os botões não cabem numa linha. true: a tecla é do cartão.
+    func move(_ dx: Int, _ dy: Int) -> Bool {
+        guard hasKeys, let card = big?.part.card else { return false }
+        if let to = IslandRule.button(spots, from: choice, dx: dx, dy: dy) {
+            choice = to
+            if card.buttons.indices.contains(to) { AccessibilityNotification.Announcement(card.buttons[to].label).post() }
+            return true
+        }
+        return dx != 0 || card.modal || spots.contains { $0.y != spots[0].y }
+    }
+
+    /// OK no botão escolhido.
+    func press() {
+        guard hasKeys, let buttons = big?.part.card?.buttons, buttons.indices.contains(choice) else { return }
+        buttons[choice].run()
+    }
+
+    /// Voltar.
+    func back() {
+        if hasKeys { big?.part.card?.onBack() }
     }
 
     private var now: Int64 { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
@@ -213,6 +246,8 @@ final class IslandHost {
                 if big?.part != part { big?.part = part }
             } else {
                 ids += 1
+                choice = 0
+                spots = []
                 big = Big(id: ids, part: part)
             }
         } else if big != nil {

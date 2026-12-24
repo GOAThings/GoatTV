@@ -143,6 +143,7 @@ let teletextKeyColours: [Color] = [
 /// A página numa grelha de 40×25 células, em 4:3, o maior possível dentro do espaço (ao centro). No fundo
 /// transparente (e nas legendas e notícias, que só mostram as caixas) o preto não se pinta e o texto leva sombra.
 struct TeletextCanvas: View {
+    @Environment(\.corners) private var corners
     let model: TeletextModel
     /// O "à espera da página NNN", já traduzido.
     let waiting: String
@@ -165,7 +166,7 @@ struct TeletextCanvas: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
-                        .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: Corners.small))
+                        .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: corners.small))
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)

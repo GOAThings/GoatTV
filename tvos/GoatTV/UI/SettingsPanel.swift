@@ -445,7 +445,7 @@ struct SettingsPanel: View {
                             }
                         }
                         // No tema Sombra não há blocos: as linhas ficam soltas sobre a sombra, como a lista de canais.
-                        .background(RoundedRectangle(cornerRadius: Corners.row, style: .continuous).fill(Color.white.opacity(cards ? 0.04 : 0)))
+                        .background(RoundedRectangle(cornerRadius: Corners.side.row, style: .continuous).fill(Color.white.opacity(cards ? 0.04 : 0)))
                     }
                 }
                 .slidingHighlight(outline: outline)
@@ -523,7 +523,7 @@ struct SettingsPanel: View {
                 .foregroundStyle(id == "update" ? AnyShapeStyle(Color.white) : cards ? AnyShapeStyle(Theme.text.opacity(0.85)) : AnyShapeStyle(.primary))
                 .frame(width: 60, height: 60)
                 .background(
-                    RoundedRectangle(cornerRadius: Corners.card, style: .continuous)
+                    RoundedRectangle(cornerRadius: Corners.side.card, style: .continuous)
                         .fill(id == "update" ? AnyShapeStyle(Theme.accent(model.prefs.accent)) : AnyShapeStyle(Color.white.opacity(cards ? 0.08 : 0)))
                 )
         }

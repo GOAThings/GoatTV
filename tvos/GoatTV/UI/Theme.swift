@@ -2,37 +2,91 @@ import GoatCore
 import SwiftUI
 import UIKit
 
-/// Os cantos da app da TV: uma só tabela, com os nomes do Android (ItvShapes) e em pontos (um dp são dois). Mudar aqui muda a app
-/// toda; não há outros números de cantos no código da TV, e o que for novo leva um destes nomes.
+/// Os cantos da app da TV: uma só tabela, com um nome para cada coisa (a do Android é ItvShapes; aqui em pontos, o dobro) e dois conjuntos
+/// de números, os redondos como os da ilha dos avisos ([round]) e os de sempre ([ours]). Qual deles usa cada zona diz-se no núcleo, para
+/// todas as apps (CornerChoice). Quem desenha diz de que zona é, [player] ou [side]; uma peça que serve nas duas usa os da zona onde está
+/// (o `corners` do ambiente). Não há outros números de cantos no código da TV, e o que for novo leva um destes nomes.
 enum Corners {
-    /// Painéis laterais, o guia de um canal, o balão do "Mais", Definições, cartões com texto (erro, atualização, rede).
-    static let panel: CGFloat = 28
+    /// Mais do que metade de qualquer altura: fica uma cápsula.
+    private static let half: CGFloat = 1000
+
+    /// Como a ilha dos avisos. O canto de dentro é o de fora menos a distância entre os dois, e nunca menos de 12. (Uma linha com menos de 72
+    /// de altura fica uma cápsula.)
+    static let round = CornerSet(panel: 56, inset: 20, card: 40, row: 36, control: half, bar: half, picture: 28, smallPicture: 20, small: 16, cell: 20, split: 40, pip: 32,
+                                 island: 56, islandCard: 54, islandSmall: 30, islandDot: 33, islandButton: half, islandLogo: half, islandMark: half)
+
+    /// Os de sempre: arredondados, mas discretos.
+    static let ours = CornerSet(panel: 28, inset: 12, card: 20, row: 18, control: 16, bar: 24, picture: 16, smallPicture: 16, small: 8, cell: 14, split: 30, pip: 24,
+                                island: 24, islandCard: 24, islandSmall: 16, islandDot: 16, islandButton: 16, islandLogo: 14, islandMark: 14)
+
+    /// O leitor: a barra, os menus dela, os avisos e os cartões por cima da imagem, e os canais lado a lado.
+    static let player = of(CornerChoice.playerRound, test: 0)
+    /// O resto: as listas dos canais e dos grupos, o guia, a procura, as gravações, as Definições, o PIN e a entrada.
+    static let side = of(CornerChoice.restRound, test: 1)
+
+    private static func of(_ round: Bool, test place: Int) -> CornerSet {
+        #if DEBUG
+        // Testes: -UITestCorners round (o leitor) ou round,ours (o leitor e o resto), para comparar sem compilar outra vez.
+        let asked = (UserDefaults.standard.string(forKey: "UITestCorners") ?? "").split(separator: ",")
+        if place < asked.count { return asked[place] == "round" ? Self.round : ours }
+        #endif
+        return round ? Self.round : ours
+    }
+}
+
+/// Um conjunto de cantos (ver [Corners]).
+struct CornerSet: Sendable {
+    /// Painéis ao lado, o balão do "Mais", os outros menus do leitor, Definições, cartões com texto (erro, atualização, rede).
+    let panel: CGFloat
+    /// A folga entre a borda de um balão e as linhas dele.
+    let inset: CGFloat
     /// Cartões pequenos, balões de texto e os quadrados dos ícones.
-    static let card: CGFloat = 20
-    /// Linhas das listas (canais, grupos, programas, Definições).
-    static let row: CGFloat = 18
+    let card: CGFloat
+    /// Linhas das listas (canais, grupos, programas, Definições) e dos menus.
+    let row: CGFloat
     /// Botões, campos de texto e etiquetas com texto.
-    static let control: CGFloat = 16
+    let control: CGFloat
     /// A barra de botões do leitor, à volta deles.
-    static let bar: CGFloat = 24
-    /// Imagens dos programas e as placas dos logótipos.
-    static let picture: CGFloat = 16
+    let bar: CGFloat
+    /// Imagens dos programas e as placas dos logótipos: a partir de 180 de largura, e as mais pequenas (ver [picture(_:)]).
+    let picture: CGFloat
+    let smallPicture: CGFloat
     /// Etiquetas pequenas e teclas.
-    static let small: CGFloat = 8
+    let small: CGFloat
     /// Os programas na grelha do guia.
-    static let cell: CGFloat = 14
+    let cell: CGFloat
     /// Os canais lado a lado, e os pequenos por cima do grande (também o vídeo por cima do guia).
-    static let split: CGFloat = 30
-    static let pip: CGFloat = 24
-    /// A ilha dos avisos: com uma linha (112 pt de altura), em cartão, as pequenas (60 pt) e o ponto de onde sai (66 pt); e, dentro dela,
-    /// os botões, a placa do logótipo e a dos símbolos. (Com os cantos dos painéis de hoje: 24, 24, 16, 16, 16, 14 e 14.)
-    static let island: CGFloat = 56
-    static let islandCard: CGFloat = 54
-    static let islandSmall: CGFloat = 30
-    static let islandDot: CGFloat = 33
-    static let islandButton: CGFloat = 33
-    static let islandLogo: CGFloat = 38
-    static let islandMark: CGFloat = 32
+    let split: CGFloat
+    let pip: CGFloat
+    /// A ilha dos avisos: com uma linha (112 de altura), em cartão, as pequenas (60) e o ponto de onde sai (66).
+    let island: CGFloat
+    let islandCard: CGFloat
+    let islandSmall: CGFloat
+    let islandDot: CGFloat
+    /// Dentro dela: os botões, a placa do logótipo e a dos símbolos.
+    let islandButton: CGFloat
+    let islandLogo: CGFloat
+    let islandMark: CGFloat
+
+    /// Uma imagem com [width] de largura.
+    func picture(_ width: CGFloat) -> CGFloat { width >= 180 ? picture : smallPicture }
+}
+
+private struct CornersKey: EnvironmentKey {
+    static let defaultValue = Corners.side
+}
+
+extension EnvironmentValues {
+    /// Os cantos da zona onde se está; fora do leitor ([playerCorners]), os do resto.
+    var corners: CornerSet {
+        get { self[CornersKey.self] }
+        set { self[CornersKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Isto é do leitor, com os cantos dele.
+    func playerCorners() -> some View { environment(\.corners, Corners.player) }
 }
 
 /// As cores do GoatTV (as mesmas do Android).
@@ -160,12 +214,14 @@ enum Theme {
 struct Glass: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(\.panelLook) private var look
-    var radius = Corners.panel
+    @Environment(\.corners) private var corners
+    /// Sem ele, os cantos dos painéis da zona onde está.
+    var radius: CGFloat?
     /// Um aviso (erro, atualização, lembrete…): o vidro nunca fica abaixo de 75% de opacidade.
     var notice = false
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: radius ?? corners.panel, style: .continuous)
         if look == Prefs.PanelLook.solid {
             // Modo TV Pro: um preto translúcido sobre o vídeo, mais escuro em baixo (como no Android).
             content
@@ -235,7 +291,7 @@ struct PanelBackground: ViewModifier {
 }
 
 extension View {
-    func glass(radius: CGFloat = Corners.panel, notice: Bool = false) -> some View { modifier(Glass(radius: radius, notice: notice)) }
+    func glass(radius: CGFloat? = nil, notice: Bool = false) -> some View { modifier(Glass(radius: radius, notice: notice)) }
     func panelBackground() -> some View { modifier(PanelBackground()) }
 }
 
@@ -261,6 +317,7 @@ struct RowButtonStyle: ButtonStyle {
         @Environment(\.isFocused) private var focused
         @Environment(\.panelLook) private var look
         @Environment(\.rail) private var rail
+        @Environment(\.corners) private var corners
 
         var body: some View {
             if sliding {
@@ -269,7 +326,7 @@ struct RowButtonStyle: ButtonStyle {
                     .padding(.vertical, RowButtonStyle.edge)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // Modo TV Pro: cada linha num cartão cinzento.
-                    .background(RoundedRectangle(cornerRadius: Corners.row, style: .continuous).fill(look == Prefs.PanelLook.solid ? Theme.solidRow : .clear))
+                    .background(RoundedRectangle(cornerRadius: corners.row, style: .continuous).fill(look == Prefs.PanelLook.solid ? Theme.solidRow : .clear))
                     .rowTick(marked, focused: focused)
                     .contentShape(Rectangle())
                     .rowFocusAnchor(focused)
@@ -290,7 +347,7 @@ struct RowButtonStyle: ButtonStyle {
                     if focused {
                         RailHighlight(color: rail)
                     } else {
-                        RoundedRectangle(cornerRadius: Corners.row, style: .continuous)
+                        RoundedRectangle(cornerRadius: corners.row, style: .continuous)
                             .fill(configuration.isPressed ? Color.white.opacity(0.2) : (look == Prefs.PanelLook.solid ? Theme.solidRow : .clear))
                     }
                 }
@@ -304,12 +361,12 @@ struct RowButtonStyle: ButtonStyle {
                 .padding(.vertical, RowButtonStyle.edge)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
-                    RoundedRectangle(cornerRadius: Corners.row, style: .continuous)
+                    RoundedRectangle(cornerRadius: corners.row, style: .continuous)
                         .fill(focused ? (soft ? Theme.shadowFocus : Color.white.opacity(0.12))
                               : (configuration.isPressed ? Color.white.opacity(0.2) : (look == Prefs.PanelLook.solid ? Theme.solidRow : .clear)))
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: Corners.row, style: .continuous)
+                    RoundedRectangle(cornerRadius: corners.row, style: .continuous)
                         .strokeBorder(outline, lineWidth: focused && !soft ? 3 : 0)
                 )
                 .scaleEffect(focused && look == Prefs.PanelLook.glass ? 1.02 : 1)
@@ -443,6 +500,7 @@ struct FillRowStyle: ButtonStyle {
         @Environment(\.isFocused) private var focused
         @Environment(\.panelLook) private var look
         @Environment(\.rail) private var rail
+        @Environment(\.corners) private var corners
 
         /// Tema Sombra suave: o foco é um fundo claro e o item atual não leva fundo (pareceria um segundo foco).
         private var soft: Bool { look == Prefs.PanelLook.shadow }
@@ -455,7 +513,7 @@ struct FillRowStyle: ButtonStyle {
                     .padding(.vertical, FillRowStyle.edge)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(
-                        RoundedRectangle(cornerRadius: Corners.row, style: .continuous)
+                        RoundedRectangle(cornerRadius: corners.row, style: .continuous)
                             .fill(selected && !focused && !soft ? Color.white.opacity(0.16) : (look == Prefs.PanelLook.solid ? Theme.solidRow : .clear))
                     )
                     .rowTick(marked && !soft, focused: focused)
@@ -479,7 +537,7 @@ struct FillRowStyle: ButtonStyle {
                     if focused {
                         RailHighlight(color: rail)
                     } else {
-                        RoundedRectangle(cornerRadius: Corners.row, style: .continuous)
+                        RoundedRectangle(cornerRadius: corners.row, style: .continuous)
                             .fill(selected ? Color.white.opacity(0.16) : (look == Prefs.PanelLook.solid ? Theme.solidRow : .clear))
                     }
                 }
@@ -493,7 +551,7 @@ struct FillRowStyle: ButtonStyle {
                 .padding(.vertical, FillRowStyle.edge)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
-                    RoundedRectangle(cornerRadius: Corners.row, style: .continuous)
+                    RoundedRectangle(cornerRadius: corners.row, style: .continuous)
                         .fill(focused ? (soft ? Theme.shadowFocus : Color.white)
                               : (selected && !soft ? Color.white.opacity(0.16) : (look == Prefs.PanelLook.solid ? Theme.solidRow : .clear)))
                 )
@@ -657,7 +715,7 @@ struct PinPad: View {
             var body: some View {
                 configuration.label
                     .foregroundStyle(focused ? Color.black : Theme.text)
-                    .background(RoundedRectangle(cornerRadius: Corners.control).fill(focused ? Color.white : Color.white.opacity(0.1)))
+                    .background(RoundedRectangle(cornerRadius: Corners.side.control).fill(focused ? Color.white : Color.white.opacity(0.1)))
                     .scaleEffect(focused ? 1.06 : 1)
                     .animation(.easeOut(duration: 0.1), value: focused)
             }
@@ -677,9 +735,10 @@ struct RowFocusKey: PreferenceKey {
 /// curta a brilhar na borda esquerda. Duas formas e um gradiente por trás do texto: o seletor mais leve de mover.
 struct RailHighlight: View {
     let color: Color
-    var radius = Corners.row
+    @Environment(\.corners) private var corners
 
     var body: some View {
+        let radius = corners.row
         GeometryReader { geo in
             let h = geo.size.height
             let bar = h * 0.56
@@ -712,11 +771,12 @@ struct SlidingHighlight: ViewModifier {
     /// A placa branca dos grupos (pintada em "diferença": o texto por baixo fica escuro); senão contorno e véu.
     let plate: Bool
     let outline: AnyShapeStyle
-    let radius: CGFloat
     @Environment(\.panelLook) private var look
     @Environment(\.rail) private var rail
+    @Environment(\.corners) private var corners
 
     func body(content: Content) -> some View {
+        let radius = corners.row
         if let rail {
             // A barra de luz: um só seletor em todas as listas, também nos grupos (sem a placa branca), como no Android.
             content
@@ -724,7 +784,7 @@ struct SlidingHighlight: ViewModifier {
                     GeometryReader { geo in
                         if let anchor {
                             let r = geo[anchor]
-                            RailHighlight(color: rail, radius: radius)
+                            RailHighlight(color: rail)
                                 .frame(width: r.width, height: r.height)
                                 .offset(x: r.minX, y: r.minY)
                                 .animation(highlightSpring, value: r)
@@ -819,8 +879,8 @@ extension View {
     }
 
     /// Desenha o destaque da lista (ver [SlidingHighlight]); as linhas usam o estilo com `sliding: true`.
-    func slidingHighlight(plate: Bool = false, outline: AnyShapeStyle = AnyShapeStyle(Color.white), radius: CGFloat = Corners.row) -> some View {
-        modifier(SlidingHighlight(plate: plate, outline: outline, radius: radius))
+    func slidingHighlight(plate: Bool = false, outline: AnyShapeStyle = AnyShapeStyle(Color.white)) -> some View {
+        modifier(SlidingHighlight(plate: plate, outline: outline))
     }
 }
 

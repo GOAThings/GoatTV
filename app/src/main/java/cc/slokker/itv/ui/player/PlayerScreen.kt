@@ -1020,35 +1020,35 @@ fun PlayerScreen(vm: AppViewModel) {
                     if (island.hasKeys && islandKeys.onKey(e.type == KeyEventType.KeyDown, code, ok, e.nativeKeyEvent.repeatCount, rtl)) return@onPreviewKeyEvent true
                     // Cartão de versão nova: manter OK carregado instala; um toque continua a ser o OK de sempre.
                     // Conta-se o tempo aqui, sem depender das repetições da tecla (cada comando manda as suas).
-                    if (showUpdate && !updateBusy && ok) {
-                        if (e.type == KeyEventType.KeyDown) {
-                            if (e.nativeKeyEvent.repeatCount > 0) return@onPreviewKeyEvent true
-                            holdFrom[0] = SystemClock.uptimeMillis()
-                            holdJob[0]?.cancel()
-                            holdJob[0] = scope.launch {
-                                delay(UPDATE_TAP_MS)
-                                holdFrom[1] = 1L
-                                while (true) {
-                                    updateHold = ((SystemClock.uptimeMillis() - holdFrom[0]).toFloat() / UPDATE_HOLD_MS).coerceAtMost(1f)
-                                    if (updateHold >= 1f) {
-                                        vm.installUpdate()
-                                        break
-                                    }
-                                    withFrameMillis { }
+                    val offered = showUpdate && !updateBusy
+                    if (ok && e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount > 0 && (offered || holdFrom[0] != 0L)) return@onPreviewKeyEvent true
+                    if (offered && ok && e.type == KeyEventType.KeyDown) {
+                        holdFrom[0] = SystemClock.uptimeMillis()
+                        holdJob[0]?.cancel()
+                        holdJob[0] = scope.launch {
+                            delay(UPDATE_TAP_MS)
+                            holdFrom[1] = 1L
+                            while (true) {
+                                updateHold = ((SystemClock.uptimeMillis() - holdFrom[0]).toFloat() / UPDATE_HOLD_MS).coerceAtMost(1f)
+                                if (updateHold >= 1f) {
+                                    vm.installUpdate()
+                                    break
                                 }
+                                withFrameMillis { }
                             }
-                            return@onPreviewKeyEvent false
                         }
-                        if (e.type == KeyEventType.KeyUp) {
-                            holdJob[0]?.cancel()
-                            val held = holdFrom[1] == 1L
-                            holdFrom[0] = 0L
-                            holdFrom[1] = 0L
-                            updateHold = 0f
-                            if (held) {
-                                okPressed[0] = false
-                                return@onPreviewKeyEvent true
-                            }
+                        return@onPreviewKeyEvent false
+                    }
+                    // Larga-se o OK, muitas vezes já com o cartão a descarregar: aí não é um OK (abria a barra).
+                    if (ok && e.type == KeyEventType.KeyUp && holdFrom[0] != 0L) {
+                        holdJob[0]?.cancel()
+                        val held = holdFrom[1] == 1L
+                        holdFrom[0] = 0L
+                        holdFrom[1] = 0L
+                        updateHold = 0f
+                        if (held) {
+                            okPressed[0] = false
+                            return@onPreviewKeyEvent true
                         }
                     }
                     // Apanhar o Voltar aqui: senão a 1.ª pressão só tira o foco do painel.
@@ -1299,8 +1299,8 @@ fun PlayerScreen(vm: AppViewModel) {
                     for (position in 1 until tileCount) {
                         // Mudar entre dividido e imagem na imagem troca a vista (SurfaceView ⇄ TextureView com cantos).
                         key(position, split) {
-                            Box(tileModifiers[position].background(Color.Black, if (split) RectangleShape else ItvShapes.Pip)) {
-                                val pipCorner = if (split) 0f else ItvShapes.Pip.radius(Size.Zero, LocalDensity.current)
+                            Box(tileModifiers[position].background(Color.Black, if (split) RectangleShape else ItvShapes.Player.Pip)) {
+                                val pipCorner = if (split) 0f else ItvShapes.Player.Pip.radius(Size.Zero, LocalDensity.current)
                                 AndroidView(
                                     factory = { ctx -> VideoView(ctx, overlay = true, rounded = !split).also { smallViews[position - 1] = it } },
                                     update = { it.cornerRadius = pipCorner },
@@ -1322,6 +1322,7 @@ fun PlayerScreen(vm: AppViewModel) {
                         },
                         modifiers = tileModifiers,
                         split = split,
+                        names = !hudShown,
                     )
                 }
             }

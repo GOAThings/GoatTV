@@ -260,7 +260,7 @@ final class GoatTVUITests: XCTestCase {
     }
 
     /// A ilha dos avisos: a sintonizar, um favorito, o temporizador, e o que num teste não acontece (ver IslandDemo), com uma e com duas
-    /// pequenas ao lado. Os botões de um cartão ficam com o foco. Também em alemão e em árabe (ver as capturas).
+    /// pequenas ao lado. As teclas são do cartão que tem botões. Também em alemão e em árabe (ver as capturas).
     func testIsland() {
         app.launch()
         pause(22)
@@ -285,15 +285,69 @@ final class GoatTVUITests: XCTestCase {
                     break
                 }
                 pause(1.6); shot("island-\(language)-\(i)")
-                // A pergunta com dois botões: o primeiro com o foco, → passa ao outro.
+                // A pergunta com dois botões, um por baixo do outro: o primeiro escolhido, ↓ e → passam ao outro, ↑ volta.
                 if i == 4 {
-                    XCTAssertTrue(app.buttons["island:button:0"].hasFocus, "o cartão não ficou com o foco")
+                    XCTAssertTrue(app.buttons["island:button:0"].isSelected, "o cartão não ficou com as teclas")
                     press(.right, wait: 0.5)
-                    XCTAssertTrue(app.buttons["island:button:1"].hasFocus, "→ não passou ao outro botão")
+                    XCTAssertTrue(app.buttons["island:button:1"].isSelected, "→ não passou ao outro botão")
+                    press(.up, wait: 0.5)
+                    XCTAssertTrue(app.buttons["island:button:0"].isSelected, "↑ não voltou ao primeiro botão")
+                    press(.down, wait: 0.5); shot("island-\(language)-\(i)-other")
+                    XCTAssertTrue(app.buttons["island:button:1"].isSelected, "↓ não passou ao botão de baixo")
                 }
             }
         }
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
+    /// Os cantos redondos do leitor em cada tema: a barra com a fila, o som, as legendas, o Mais, o temporizador e o cartão de erro; uma vez
+    /// também a barra da pausa, a janela pequena e o ecrã dividido (ver as capturas).
+    func testRound() {
+        for theme in ["glass", "shadow", "solid"] {
+            let look = theme == "glass" ? "" : "panel_style=\(theme),"
+            app.terminate()
+            app.launchArguments = arguments(look + "hud_recents=true")
+            app.launch()
+            pause(22); press(.down, wait: 9)
+            press(.select, wait: 1.5); press(.down, wait: 1.5); shot("round-\(theme)-row"); press(.up, wait: 1)
+            for button in ["audio", "subtitles", "more"] where openHud(button) {
+                shot("round-\(theme)-\(button)"); press(.menu, wait: 1.5)
+            }
+            if openHud("more"), focus("more:sleep", .down, steps: 10) {
+                press(.select, wait: 1.5); shot("round-\(theme)-sleep"); press(.menu, wait: 1.5)
+            }
+            if theme == "glass" {
+                closeHud()
+                press(.playPause, wait: 3); shot("round-pause"); press(.menu, wait: 4)
+                // Outro canal ao lado: a lista, o quarto grupo, o segundo canal.
+                if openHud("more"), focus("more:second_channel", .down, steps: 10) {
+                    press(.select, wait: 2); press(.select, wait: 2)
+                    for _ in 0..<3 { press(.down, wait: 0.4) }
+                    press(.select, wait: 2); press(.down, wait: 0.4); press(.select, wait: 10); shot("round-small-window")
+                    if openHud("more"), focus("more:layout", .down, steps: 10) {
+                        press(.select, wait: 1.5); closeHud(); pause(1); shot("round-split")
+                    }
+                }
+            }
+            // Um canal que não abre: o cartão de erro.
+            app.terminate()
+            app.launchArguments = arguments(look + "last_playlist=demo,last_channel=static,last_channel_at=9999999999999")
+            app.launch()
+            pause(14); shot("round-\(theme)-error")
+        }
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
+    /// Abre a barra, se for preciso, e carrega num botão dela.
+    private func openHud(_ button: String) -> Bool {
+        if !app.buttons["hud:more"].exists { press(.select, wait: 1.5) }
+        guard focus("hud:\(button)", .right, steps: 8) else { return false }
+        press(.select, wait: 1.5)
+        return true
+    }
+
+    private func closeHud() {
+        for _ in 0..<3 where app.buttons["hud:more"].exists { press(.menu, wait: 1.2) }
     }
 
     /// O cartão da fila do HUD com o foco ("hudcard:" e a chave do canal).
@@ -371,7 +425,7 @@ final class GoatTVUITests: XCTestCase {
 
         // ↓ outro canal a gravar: a ilha pergunta; Voltar fica a gravar neste canal.
         press(.down, wait: 3); shot("rec-switch-card")
-        XCTAssertTrue(app.buttons["island:button:0"].hasFocus, "sem a pergunta da gravação ao mudar de canal")
+        XCTAssertTrue(app.buttons["island:button:0"].isSelected, "sem a pergunta da gravação ao mudar de canal")
         XCTAssertFalse(recPill.exists, "a pequena da gravação ficou com a pergunta")
         press(.menu, wait: 3); shot("rec-kept")
         XCTAssertTrue(recPill.waitForExistence(timeout: 5), "a gravação parou depois de Voltar")

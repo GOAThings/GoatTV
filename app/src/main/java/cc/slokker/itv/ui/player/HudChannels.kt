@@ -1,6 +1,7 @@
 package cc.slokker.itv.ui.player
 
 import cc.slokker.itv.ui.theme.radius
+import cc.slokker.itv.ui.theme.PlayerShapes
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -94,7 +95,7 @@ internal fun HudChannels(
     onPick: (Channel) -> Unit,
     onUp: () -> Unit,
     modifier: Modifier = Modifier,
-) {
+) = PlayerShapes {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     // As imagens leem-se do guia que está em memória: outra vez quando chega guia novo e de minuto a minuto.
     val guide by vm.epgVersion.collectAsStateWithLifecycle()
@@ -196,7 +197,7 @@ private fun ChannelCard(
                     val w = RING.toPx()
                     drawRoundRect(
                         Color.White, Offset(-w / 2, -w / 2), Size(size.width + w, size.height + w),
-                        CornerRadius(ItvShapes.Picture.radius(size, this) + w / 2), style = Stroke(w),
+                        CornerRadius(ItvShapes.Player.Picture.radius(size, this) + w / 2), style = Stroke(w),
                     )
                 },
         ) {
@@ -240,7 +241,7 @@ private fun CornerLogo(channel: Channel, modifier: Modifier) {
     val url = LocalChannelLogos.current[channel.key] ?: channel.logo
     var missing by remember(url) { mutableStateOf(url == null) }
     if (missing) return
-    Box(modifier.padding(4.dp).size(width = 38.dp, height = 21.dp).background(Plate, ItvShapes.Small)) {
+    Box(modifier.padding(4.dp).size(width = 38.dp, height = 21.dp).background(Plate, ItvShapes.Player.Small)) {
         HudLogo(channel, Modifier.fillMaxSize(), margin = DpSize(5.dp, 3.dp), onMissing = { missing = true })
     }
 }

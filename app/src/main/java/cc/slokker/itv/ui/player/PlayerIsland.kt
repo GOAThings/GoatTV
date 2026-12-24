@@ -301,8 +301,8 @@ private fun String.bare() = trimEnd('…', '.')
 private fun String.asLabel(s: Strings) = replaceFirstChar { if (it.isLowerCase()) it.titlecase(s.locale) else it.toString() }
 
 /**
- * As teclas de um cartão da ilha: ← → escolhem, OK faz, Voltar fecha. Só conta o que se carregou já com ele à vista: o OK de abrir um canal
- * não responde ao lembrete que apareceu entretanto.
+ * As teclas de um cartão da ilha: as setas escolhem (↑ ↓ só quando os botões não cabem numa linha), OK faz, Voltar fecha. Só conta o que
+ * se carregou já com ele à vista: o OK de abrir um canal não responde ao lembrete que apareceu entretanto.
  */
 internal class IslandKeys(private val island: IslandHost) {
     private var pressed: Pair<String, Int>? = null
@@ -312,13 +312,20 @@ internal class IslandKeys(private val island: IslandHost) {
         val part = island.big ?: return false
         val card = part.card ?: return false
         val back = code == AndroidKeyEvent.KEYCODE_BACK
-        val step = when (code) {
+        val dx = when (code) {
             AndroidKeyEvent.KEYCODE_DPAD_LEFT -> -1
             AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> 1
             else -> 0
         } * if (rtl) -1 else 1
-        if (step != 0) {
-            if (down) island.choice = (island.choice + step).coerceIn(0, card.buttons.lastIndex.coerceAtLeast(0))
+        val dy = when (code) {
+            AndroidKeyEvent.KEYCODE_DPAD_UP -> -1
+            AndroidKeyEvent.KEYCODE_DPAD_DOWN -> 1
+            else -> 0
+        }
+        if (dx != 0 || dy != 0) {
+            val to = island.next(dx, dy)
+            if (to < 0) return dx != 0 || card.modal || island.stacked
+            if (down) island.choice = to
             return true
         }
         if (!ok && !back) return card.modal

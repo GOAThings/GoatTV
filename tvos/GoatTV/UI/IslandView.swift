@@ -132,7 +132,7 @@ private struct IslandMotion {
         if scale.value(now) < 0.05 || fade.value(now) < 0.05 {
             w.snap(Self.dot)
             h.snap(min(Self.dot, Double(next.height)))
-            r.snap(Corners.islandDot)
+            r.snap(Corners.player.islandDot)
             scale.snap(0)
             side.snap(0)
             seen.snap(0)
@@ -183,7 +183,7 @@ private struct IslandMotion {
     private mutating func close(_ now: Double) {
         w.go(Self.dot, 0.36, 1, now: now)
         h.go(min(Self.dot, h.value(now)), 0.36, 1, now: now)
-        r.go(Corners.islandDot, 0.36, 1, now: now)
+        r.go(Corners.player.islandDot, 0.36, 1, now: now)
         side.go(0, 0.36, 1, now: now)
         seen.ease(0, 0.15, now: now)
         scale.ease(0, 0.15, after: 0.15, now: now)
@@ -262,7 +262,6 @@ struct IslandView: View {
     /// Nada se mexe: não se volta a desenhar.
     @State private var settled = true
     @State private var turn = 0
-    @FocusState private var chosen: Int?
 
     private static var clock: Double { Date.now.timeIntervalSinceReferenceDate }
 
@@ -274,27 +273,14 @@ struct IslandView: View {
             }
         }
         .ignoresSafeArea()
-        .allowsHitTesting(host.hasKeys)
+        // As teclas passam pelo leitor (ver IslandHost.hasKeys).
+        .allowsHitTesting(false)
         .onChange(of: host.big, initial: true) { _, big in follow(big) }
         .onChange(of: host.pills, initial: true) { _, now in
             if !now.isEmpty { pills = now }
             aim()
         }
-        // As teclas são dos botões do cartão: o primeiro fica escolhido.
-        .onChange(of: host.hasKeys ? host.big?.id : nil, initial: true) { _, id in
-            guard id != nil else {
-                chosen = nil
-                return
-            }
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(120))
-                if host.hasKeys { chosen = 0 }
-            }
-        }
-        .onExitCommand(perform: host.hasKeys ? { back() } : nil)
     }
-
-    private func back() { model.island.big?.part.card?.onBack() }
 
     /// Só a faixa de cima do ecrã, até onde a ilha chega.
     private func drawing(_ width: CGFloat, now: Double) -> some View {
@@ -326,7 +312,8 @@ struct IslandView: View {
 
     private func bigView(_ slot: Slot, _ place: IslandPlace, _ now: Double) -> some View {
         let alpha = min(1, max(0, slot.alpha.value(now)))
-        return IslandBig(part: slot.part, pop: slot.pop.value(now), active: model.island.hasKeys && !slot.leaving, chosen: $chosen)
+        return IslandBig(part: slot.part, pop: slot.pop.value(now), chosen: model.island.hasKeys && !slot.leaving ? model.island.choice : nil,
+                         place: { if !slot.leaving { model.island.place($0, $1) } })
             .fixedSize()
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
                 guard let i = slots.firstIndex(where: { $0.id == slot.id }) else { return }
@@ -360,7 +347,8 @@ struct IslandView: View {
             if still { slot.grown.snap(1) } else { slot.grown.go(1, 0.46, 0.8, after: 0.06, now: now) }
             pop(&slot, after: 0.26, now)
             slots.append(slot)
-            AccessibilityNotification.Announcement([big.part.title, big.part.sub, big.part.card?.text].compactMap { $0 }.joined(separator: ". ")).post()
+            AccessibilityNotification.Announcement([big.part.title, big.part.sub, big.part.card?.text, big.part.card?.buttons.first?.label]
+                .compactMap { $0 }.joined(separator: ". ")).post()
         }
         aim()
     }
@@ -377,10 +365,10 @@ struct IslandView: View {
         let beside = !model.island.pills.isEmpty
         if let slot = slots.last(where: { !$0.leaving }) {
             guard slot.size != .zero else { return wake() }
-            goal = .init(width: slot.size.width, height: slot.size.height, radius: slot.part.card == nil ? Corners.island : Corners.islandCard, big: true, pills: beside)
+            goal = .init(width: slot.size.width, height: slot.size.height, radius: slot.part.card == nil ? Corners.player.island : Corners.player.islandCard, big: true, pills: beside)
         } else if beside, let first = pills.first {
             guard let width = widths[first.key] else { return }
-            goal = .init(width: width, height: IslandMotion.small, radius: Corners.islandSmall, big: false, pills: true)
+            goal = .init(width: width, height: IslandMotion.small, radius: Corners.player.islandSmall, big: false, pills: true)
         }
         motion.go(goal, now: Self.clock, still: still)
         wake()
@@ -421,7 +409,7 @@ private struct IslandForm: View {
             var small: [(path: Path, alpha: Double)] = []
             for (i, rect) in place.small.enumerated() {
                 let alpha: Double = i == 0 ? (place.out > 0.01 ? 1 : 0) : place.seen
-                if alpha > 0 { small.append((path: Path(roundedRect: rect, cornerRadius: Corners.islandSmall, style: .continuous), alpha: alpha)) }
+                if alpha > 0 { small.append((path: Path(roundedRect: rect, cornerRadius: Corners.player.islandSmall, style: .continuous), alpha: alpha)) }
             }
             context.drawLayer { layer in
                 layer.addFilter(.shadow(color: .black.opacity(0.5), radius: 22, y: 10))
@@ -460,9 +448,10 @@ private struct IslandBig: View {
     @Environment(AppModel.self) private var model
     let part: IslandPart
     let pop: Double
-    /// Os botões podem ter o foco.
-    let active: Bool
-    let chosen: FocusState<Int?>.Binding
+    /// O botão escolhido, se as teclas são do cartão.
+    let chosen: Int?
+    /// Onde ficou cada botão: o meio e o cimo dele.
+    let place: @MainActor (Int, CGPoint) -> Void
 
     /// A largura do cartão.
     private static let card: CGFloat = 840
@@ -522,7 +511,7 @@ private struct IslandBig: View {
         if let channel {
             ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: width * 0.62, height: 42))
                 .frame(width: width, height: 76)
-                .background(RoundedRectangle(cornerRadius: Corners.islandLogo, style: .continuous).fill(Theme.hex(0x1D1F26)))
+                .background(RoundedRectangle(cornerRadius: Corners.player.islandLogo, style: .continuous).fill(Theme.hex(0x1D1F26)))
         } else if let icon = part.icon {
             IslandMark(icon: icon, color: part.iconColor)
         }
@@ -577,15 +566,19 @@ private struct IslandBig: View {
             if !card.buttons.isEmpty {
                 IslandButtons(spacing: 16) {
                     ForEach(Array(card.buttons.enumerated()), id: \.offset) { i, button in
-                        Button(button.label, action: button.run)
-                            .buttonStyle(IslandButtonStyle())
-                            .focused(chosen, equals: i)
+                        IslandButtonFace(label: button.label, chosen: i == chosen)
+                            .onGeometryChange(for: CGPoint.self) { proxy in
+                                let frame = proxy.frame(in: .named("island-buttons"))
+                                return CGPoint(x: frame.midX, y: frame.minY)
+                            } action: { place(i, $0) }
+                            .accessibilityElement()
+                            .accessibilityLabel(button.label)
+                            .accessibilityAddTraits(i == chosen ? [.isButton, .isSelected] : .isButton)
                             .accessibilityIdentifier("island:button:\(i)")
                     }
                 }
-                .disabled(!active)
+                .coordinateSpace(.named("island-buttons"))
                 .padding(.top, 28)
-                .focusSection()
             }
         }
         .padding(.horizontal, 36)
@@ -605,7 +598,7 @@ private struct IslandMark: View {
             .font(.system(size: 30, weight: .semibold))
             .foregroundStyle(color)
             .frame(width: 64, height: 64)
-            .background(RoundedRectangle(cornerRadius: Corners.islandMark, style: .continuous).fill(color.opacity(0.14)))
+            .background(RoundedRectangle(cornerRadius: Corners.player.islandMark, style: .continuous).fill(color.opacity(0.14)))
             .accessibilityHidden(true)
     }
 }
@@ -659,25 +652,20 @@ private struct IslandSmallText: View {
     }
 }
 
-/// Um botão de um cartão da ilha: em cápsula, branco o que tem o foco.
-private struct IslandButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration) }
+/// Um botão de um cartão da ilha: em cápsula, branco o escolhido.
+private struct IslandButtonFace: View {
+    let label: String
+    let chosen: Bool
 
-    private struct Face: View {
-        let configuration: Configuration
-        @Environment(\.isFocused) private var focused
-
-        var body: some View {
-            configuration.label
-                .font(.goat(size: 26, weight: .semibold))
-                .foregroundStyle(focused ? Theme.hex(0x0B0C10) : .white)
-                .lineLimit(1)
-                .padding(.horizontal, 32)
-                .frame(minHeight: 66)
-                .background(RoundedRectangle(cornerRadius: Corners.islandButton, style: .continuous).fill(focused ? Color.white : Color.white.opacity(0.13)))
-                .opacity(configuration.isPressed ? 0.8 : 1)
-                .animation(.easeOut(duration: 0.12), value: focused)
-        }
+    var body: some View {
+        Text(label)
+            .font(.goat(size: 26, weight: .semibold))
+            .foregroundStyle(chosen ? Theme.hex(0x0B0C10) : .white)
+            .lineLimit(1)
+            .padding(.horizontal, 32)
+            .frame(minHeight: 66)
+            .background(RoundedRectangle(cornerRadius: Corners.player.islandButton, style: .continuous).fill(chosen ? Color.white : Color.white.opacity(0.13)))
+            .animation(.easeOut(duration: 0.12), value: chosen)
     }
 }
 

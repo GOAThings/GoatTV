@@ -61,7 +61,7 @@ private struct StageHole: Shape {
     func path(in rect: CGRect) -> Path {
         let s = 1 + (StageLayout.scale - 1) * progress
         let hole = CGRect(x: StageLayout.video.minX * progress, y: StageLayout.video.minY * progress, width: 1920 * s, height: 1080 * s)
-        let r = Corners.pip * progress
+        let r = Corners.side.pip * progress
         return Path(band).subtracting(Path(roundedRect: hole, cornerSize: CGSize(width: r, height: r), style: .continuous))
     }
 }
@@ -321,7 +321,7 @@ struct GuideView: View {
                         .foregroundStyle(Theme.hex(0x0B0B0B))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 3)
-                        .background(RoundedRectangle(cornerRadius: Corners.small, style: .continuous).fill(Theme.hex(0xF2777E)))
+                        .background(RoundedRectangle(cornerRadius: Corners.side.small, style: .continuous).fill(Theme.hex(0xF2777E)))
                         .fixedSize()
                         .frame(width: 160)
                         .offset(x: nowX - 80, y: 8)
@@ -335,7 +335,7 @@ struct GuideView: View {
                     let rect = CGRect(x: channelColumn + CGFloat(start - windowStart) * perMs,
                                       y: rulerHeight + CGFloat(row - top) * rowHeight + 4,
                                       width: max(0, CGFloat(end - start) * perMs - 6), height: rowHeight - 8)
-                    RoundedRectangle(cornerRadius: Corners.cell, style: .continuous)
+                    RoundedRectangle(cornerRadius: Corners.side.cell, style: .continuous)
                         .fill(Color.white)
                         .frame(width: rect.width, height: rect.height)
                         .offset(x: rect.minX, y: rect.minY)
@@ -699,7 +699,7 @@ private struct GuideRow: View {
             }
             .padding(.horizontal, 16)
             .frame(width: channelColumn - 12, height: rowHeight - 8)
-            .background(RoundedRectangle(cornerRadius: Corners.cell, style: .continuous).fill(selected != nil ? (stage?.selected ?? Color.white.opacity(0.08)) : Color.clear))
+            .background(RoundedRectangle(cornerRadius: Corners.side.cell, style: .continuous).fill(selected != nil ? (stage?.selected ?? Color.white.opacity(0.08)) : Color.clear))
             .padding(.trailing, 12)
 
             ZStack(alignment: .topLeading) {
@@ -786,7 +786,7 @@ private struct GuideRow: View {
             .padding(.horizontal, 16)
             .frame(width: width, height: rowHeight - 8, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: Corners.cell, style: .continuous)
+                RoundedRectangle(cornerRadius: Corners.side.cell, style: .continuous)
                     .fill(stage.map { c.selected ? .clear : (c.past ? $0.past : $0.cell) } ?? Color.white.opacity(c.live ? 0.1 : (c.past ? 0.025 : 0.06)))
             )
             // O que está a dar: quanto já passou, numa barra fina em baixo.
@@ -819,7 +819,7 @@ private struct ProgrammeDetails: View {
         HStack(alignment: .bottom, spacing: 24) {
             if let picture, picture != missing {
                 ProgrammePicture(url: picture, film: ProgrammeImage.isFilm(entry), size: CGSize(width: 256, height: 144)) { missing = picture }
-                    .clipShape(RoundedRectangle(cornerRadius: Corners.picture, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Corners.side.picture(256), style: .continuous))
             }
             VStack(alignment: .leading, spacing: 6) {
                 if let line = info.line {
@@ -836,6 +836,7 @@ private struct ProgrammeDetails: View {
 
 /// Uma tecla do comando com o que faz (ex.: "OK  Ver").
 struct KeyHint: View {
+    @Environment(\.corners) private var corners
     let key: String
     let label: String
 
@@ -845,7 +846,7 @@ struct KeyHint: View {
                 .font(.goat(size: 21, weight: .bold))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 4)
-                .overlay(RoundedRectangle(cornerRadius: Corners.small).strokeBorder(Color.white.opacity(0.4), lineWidth: 2))
+                .overlay(RoundedRectangle(cornerRadius: corners.small).strokeBorder(Color.white.opacity(0.4), lineWidth: 2))
             Text(label).font(.goat(size: 25)).foregroundStyle(Theme.textDim).lineLimit(1)
         }
     }

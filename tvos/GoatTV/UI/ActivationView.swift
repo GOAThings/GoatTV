@@ -44,7 +44,7 @@ struct ActivationView: View {
             .frame(width: 880, alignment: .leading)
 
             VStack(spacing: 0) {
-                RoundedRectangle(cornerRadius: Corners.panel, style: .continuous)
+                RoundedRectangle(cornerRadius: Corners.side.panel, style: .continuous)
                     .fill(Color.white)
                     .frame(width: 480, height: 480)
                     .overlay {

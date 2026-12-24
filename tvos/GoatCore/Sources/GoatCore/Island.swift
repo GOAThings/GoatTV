@@ -66,6 +66,15 @@ public final class IslandRule {
         GoatShared.Island.companion.title(sentence: sentence, name: name)
     }
 
+    /// O botão de um cartão a que uma seta leva: ← → ([dx]) pela ordem deles, ↑ ↓ ([dy]) à linha de cima ou de baixo; nil se não há nenhum
+    /// para esse lado. [spots]: o meio e o cimo de cada um.
+    public static func button(_ spots: [CGPoint], from: Int, dx: Int, dy: Int) -> Int? {
+        let to = AppleBridge.shared.islandButton(xs: spots.map { KotlinInt(int: Int32($0.x.rounded())) },
+                                                 ys: spots.map { KotlinInt(int: Int32($0.y.rounded())) },
+                                                 from: Int32(from), dx: Int32(dx), dy: Int32(dy))
+        return to < 0 ? nil : Int(to)
+    }
+
     /// O pescoço entre a grande e a pequena que sai dela: a partida, a curva até à outra gota (dois pontos de controlo e a chegada), a linha
     /// para o outro lado dela e a curva de volta; vazio se já não se tocam.
     public static func neck(from a: CGPoint, radius r1: CGFloat, to b: CGPoint, radius r2: CGFloat, stick: CGFloat) -> [CGPoint] {

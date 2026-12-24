@@ -166,10 +166,10 @@ struct PlayerScreen: View {
     private func videoView(_ view: UIView, box: VideoBox, name: String?, audible: Bool, status: String? = nil, inStage: Bool = false) -> some View {
         let small = box.size != nil
         // Mais arredondado no dividido (canais maiores), como no Android.
-        let corner = split ? Corners.split : Corners.pip
+        let corner = split ? Corners.player.split : Corners.player.pip
         return VideoSurface(view: view)
             .frame(width: box.size?.width, height: box.size?.height)
-            .clipShape(RoundedRectangle(cornerRadius: small ? corner : (inStage ? Corners.pip / StageLayout.scale : 0), style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: small ? corner : (inStage ? Corners.side.pip / StageLayout.scale : 0), style: .continuous))
             .overlay {
                 if small, !tvGuide {
                     RoundedRectangle(cornerRadius: corner, style: .continuous)
@@ -184,7 +184,8 @@ struct PlayerScreen: View {
                 }
             }
             .overlay(alignment: .bottomLeading) {
-                if let name, small, !tvGuide {
+                // (Com a barra aberta, o logótipo e o nome dela ficavam em cima da etiqueta.)
+                if let name, small, !tvGuide, !hud {
                     HStack(spacing: 10) {
                         if audible { Image(systemName: "speaker.wave.2.fill") }
                         Text(name).lineLimit(1)
@@ -607,9 +608,12 @@ struct PlayerScreen: View {
 
     private var prompts: some View {
         changes
-        .onChange(of: nothingOpen, initial: true) { _, free in model.island.set(free: free) }
-        // O cartão da ilha que tinha o foco saiu: volta ao vídeo.
-        .onChange(of: model.island.hasKeys) { _, keys in if !keys, nothingOpen { focusLater(.surface) } }
+        .onChange(of: nothingOpen, initial: true) { _, free in
+            model.island.set(free: free)
+            if free, model.island.hasKeys { focusLater(.surface) }
+        }
+        // Um cartão da ilha com botões: as teclas chegam-lhe pelo vídeo, que tem de estar com o foco.
+        .onChange(of: model.island.hasKeys) { _, keys in if keys, nothingOpen { focusLater(.surface) } }
         // Outro canal, uma lista ou uma das barras: as pequenas da ilha voltam a ver-se um bocado.
         .onChange(of: "\(model.current?.key ?? "")|\(hud)|\(panel)|\(model.player.paused)|\(catchupBarToken)") { _, _ in model.island.stir() }
         // A ligação do canal a dar, de segundo a segundo (a página Ligação, o gráfico e o aviso das paragens).
@@ -760,7 +764,7 @@ struct PlayerScreen: View {
         }
         .buttonStyle(InvisibleButtonStyle())
         .focused($focus, equals: .surface)
-        .disabled(!nothingOpen || model.island.hasKeys)
+        .disabled(!nothingOpen)
         .onMoveCommand(perform: move)
         .onPlayPauseCommand(perform: playPause)
         .onExitCommand(perform: backAction)
@@ -779,6 +783,7 @@ struct PlayerScreen: View {
 
     /// OK no vídeo: com a barra do catch-up ou da pausa do direto à vista, pausa e continua; senão abre a barra com os botões.
     private func select() {
+        if model.island.hasKeys { return model.island.press() }
         if trackPicker != nil { return closeTracks() }
         if sleepWarning != nil {
             model.setSleepTimer(nil)
@@ -793,6 +798,7 @@ struct PlayerScreen: View {
 
     /// Play/Pausa: no catch-up e na pausa do direto pausa; senão abre a barra com os botões.
     private func playPause() {
+        if model.island.hasKeys, model.island.big?.part.card?.modal == true { return }
         if model.catchup != nil || tsActive { togglePause() } else if !hud { openHud() }
     }
 
@@ -841,6 +847,7 @@ struct PlayerScreen: View {
     }
 
     private var backAction: (() -> Void)? {
+        if model.island.hasKeys { return { model.island.back() } }
         // O menu das faixas por cima: o Voltar fecha-o primeiro (mesmo que o foco lhe tenha fugido).
         if trackPicker != nil { return { closeTracks() } }
         if model.catchup != nil { return { model.exitCatchup() } }
@@ -908,6 +915,7 @@ struct PlayerScreen: View {
     }
 
     private func move(_ direction: MoveCommandDirection) {
+        if model.island.hasKeys, model.island.move(direction == .left ? -1 : direction == .right ? 1 : 0, direction == .up ? -1 : direction == .down ? 1 : 0) { return }
         if trackPicker != nil { return closeTracks() }
         if sleepWarning != nil {
             model.setSleepTimer(nil)
@@ -1547,8 +1555,8 @@ struct PlayerScreen: View {
                                 .fixedSize()
                                 .padding(.horizontal, 20)
                                 .padding(.vertical, 10)
-                                .background(RoundedRectangle(cornerRadius: Corners.card, style: .continuous).fill(Color(red: 0.05, green: 0.06, blue: 0.08).opacity(0.96)))
-                                .overlay(RoundedRectangle(cornerRadius: Corners.card, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+                                .background(RoundedRectangle(cornerRadius: Corners.side.card, style: .continuous).fill(Color(red: 0.05, green: 0.06, blue: 0.08).opacity(0.96)))
+                                .overlay(RoundedRectangle(cornerRadius: Corners.side.card, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
                                 .offset(x: 104)
                                 .allowsHitTesting(false)
                         }
@@ -1738,7 +1746,7 @@ struct PlayerScreen: View {
         .padding(10)
         .frame(width: 520)
         // O vidro do tema escolhido, como os outros painéis (antes era uma caixa escura fixa).
-        .glass(radius: Corners.card, notice: true)
+        .glass(radius: Corners.side.card, notice: true)
         .focusSection()
     }
 
@@ -2024,30 +2032,6 @@ extension View {
     }
 }
 
-/// Botão da barra (ícone e texto numa cápsula), como os do Android.
-struct ChipButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Chip(configuration: configuration)
-    }
-
-    private struct Chip: View {
-        let configuration: Configuration
-        @Environment(\.isFocused) private var focused
-
-        var body: some View {
-            configuration.label
-                .font(.goat(size: 25, weight: .semibold))
-                .foregroundStyle(focused ? Color.black : Theme.text)
-                .padding(.horizontal, 26)
-                .padding(.vertical, 14)
-                // Cantos como os dos painéis (em cápsula eram mais redondos do que o resto, como no Android).
-                .background(RoundedRectangle(cornerRadius: Corners.control, style: .continuous).fill(focused ? Color.white : Color.white.opacity(0.1)))
-                .scaleEffect(focused ? 1.05 : 1)
-                .animation(.easeOut(duration: 0.12), value: focused)
-        }
-    }
-}
-
 /// Botão da barra do HUD (como o GlassChipButton do Android): sem foco só ícone e texto, sem fundo (a barra clara por
 /// trás é que os junta); com foco, branco com o texto escuro. Cantos de controlo, paralelos aos da barra.
 struct HudChipStyle: ButtonStyle {
@@ -2075,7 +2059,7 @@ struct HudChipStyle: ButtonStyle {
                 .padding(.leading, leading)
                 .padding(.trailing, trailing)
                 .padding(.vertical, 16)
-                .background(RoundedRectangle(cornerRadius: Corners.control, style: .continuous)
+                .background(RoundedRectangle(cornerRadius: Corners.player.control, style: .continuous)
                     .fill(lit ? Color.white : (configuration.isPressed ? Color.white.opacity(0.8) : .clear)))
                 .scaleEffect(lit ? 1.05 : 1)
                 .animation(.easeOut(duration: 0.12), value: lit)

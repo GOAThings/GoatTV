@@ -148,7 +148,7 @@ internal fun SidePanel(
     PanelScale(prefs.textScale) {
     // Estilo Sombra: as listas ficam sem painel por cima da sombra do ecrã (ver PlayerScreen), com o texto sombreado.
     val shadow = Prefs.PanelStyles.isShadow(LocalPanelStyle.current)
-    val shape = ItvShapes.Panel
+    val shape = ItvShapes.Side.Panel
     val panel = if (shadow) Modifier else Modifier.glass(shape)
     // Os grupos abrem num painel próprio, ao lado dos canais, que ficam atrás esbatidos. Os dois ficam montados:
     // abrir é só animar largura e opacidade (lidas no desenho), sem reconstruir as listas.
@@ -911,7 +911,7 @@ private fun PlaylistMenu(
     Column(
         modifier
             .width(240.dp)
-            .glass(ItvShapes.Card, notice = true)
+            .glass(ItvShapes.Side.Card, notice = true)
             .padding(6.dp)
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -1004,8 +1004,8 @@ private fun SideButton(action: String, label: String, enabled: Boolean, onClick:
                         val p = measurable.measure(Constraints())
                         layout(0, 0) { p.place(52.dp.roundToPx(), -p.height / 2) }
                     }
-                    .background(Color(0xF20D0F13), ItvShapes.Card)
-                    .border(1.dp, Color.White.copy(alpha = 0.16f), ItvShapes.Card)
+                    .background(Color(0xF20D0F13), ItvShapes.Side.Card)
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), ItvShapes.Side.Card)
                     .padding(horizontal = 14.dp, vertical = 8.dp),
             )
         }
@@ -1070,7 +1070,7 @@ internal fun SettingsSheet(
             .padding(start = 32.dp, top = 27.dp, bottom = 27.dp)
             .width((prefs.panelWidth + 40).dp)
             .fillMaxHeight()
-            .then(if (shadow) Modifier else Modifier.glass(ItvShapes.Panel))
+            .then(if (shadow) Modifier else Modifier.glass(ItvShapes.Side.Panel))
             .padding(horizontal = 8.dp, vertical = 12.dp),
     ) {
         SettingsContent(vm, player, playing, onClose, startAtEpgFor = playing.takeIf { startAtEpg }, startAtConnection = startAtConnection, startAtNewPlaylist = startAtNewPlaylist, onManualTrack = onManualTrack)
@@ -1092,8 +1092,8 @@ internal fun PinDialog(title: String, error: String?, onDone: (String) -> Unit, 
             modifier
                 .width(420.dp)
                 // Uma base opaca por baixo do vidro: nos temas Sombra e Sólido o painel deixava ver o que está por trás.
-                .background(PinBase, ItvShapes.Panel)
-                .glass(ItvShapes.Panel)
+                .background(PinBase, ItvShapes.Side.Panel)
+                .glass(ItvShapes.Side.Panel)
                 .padding(24.dp),
         ) {
             PinPad(title = title, message = error, onDone = onDone, modifier = Modifier.fillMaxWidth())
@@ -1120,7 +1120,7 @@ private fun QualityBadge(quality: Int) {
         color = color.copy(alpha = 0.8f),
         modifier = Modifier
             .padding(start = 8.dp)
-            .border(1.dp, color.copy(alpha = 0.4f), ItvShapes.Small)
+            .border(1.dp, color.copy(alpha = 0.4f), ItvShapes.Side.Small)
             .padding(horizontal = 5.dp, vertical = 2.dp),
     )
 }

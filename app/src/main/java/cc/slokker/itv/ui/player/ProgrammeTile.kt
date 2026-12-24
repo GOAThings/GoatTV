@@ -20,7 +20,7 @@ import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.common.ProgrammePicture
 import cc.slokker.itv.ui.theme.ItvColors
-import cc.slokker.itv.ui.theme.ItvShapes
+import cc.slokker.itv.ui.theme.LocalShapes
 
 /**
  * A imagem de um programa numa placa do tamanho de [modifier]: a que o guia traz ([url]; [film]: ver EpgInfoRules.isFilm) ou, sem
@@ -41,7 +41,7 @@ internal fun ProgrammeTile(
     over: @Composable BoxScope.(picture: Boolean) -> Unit = {},
 ) {
     var missing by remember(url) { mutableStateOf(false) }
-    Box(modifier.clip(ItvShapes.Picture).background(TilePlate), contentAlignment = Alignment.Center) {
+    Box(modifier.clip(LocalShapes.current.Picture).background(TilePlate), contentAlignment = Alignment.Center) {
         val picture = url != null && !missing
         when {
             waiting -> Unit

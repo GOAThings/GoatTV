@@ -124,8 +124,8 @@ struct PlayerErrorCard: View {
             }
             .frame(minWidth: 960, maxWidth: 1160, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
-            .glass(notice: true)
-            .clipShape(RoundedRectangle(cornerRadius: Corners.panel, style: .continuous))
+            .glass(radius: Corners.player.panel, notice: true)
+            .clipShape(RoundedRectangle(cornerRadius: Corners.player.panel, style: .continuous))
         }
     }
 }
@@ -167,8 +167,8 @@ private struct ErrorKey: View {
                 .font(.goat(size: 22, weight: .semibold))
                 .padding(.horizontal, 14)
                 .padding(.vertical, 2)
-                .background(RoundedRectangle(cornerRadius: Corners.small).fill(Color.white.opacity(0.06)))
-                .overlay(RoundedRectangle(cornerRadius: Corners.small).strokeBorder(Color.white.opacity(0.22), lineWidth: 2))
+                .background(RoundedRectangle(cornerRadius: Corners.player.small).fill(Color.white.opacity(0.06)))
+                .overlay(RoundedRectangle(cornerRadius: Corners.player.small).strokeBorder(Color.white.opacity(0.22), lineWidth: 2))
             Text(label).font(.goat(size: 24)).foregroundStyle(Theme.textDim).lineLimit(1)
         }
     }
@@ -182,6 +182,8 @@ private struct RetryLine: View {
 
     var body: some View {
         LightLine(from: 0, to: fill, fadeStart: false, height: 5)
+            // Só na parte direita do fundo, sem entrar na curva dos cantos.
+            .padding(.horizontal, Corners.player.panel * 0.8)
             .frame(maxWidth: .infinity)
             .onAppear { start() }
             .onChange(of: retry) { _, _ in start() }
@@ -273,6 +275,7 @@ struct TrackPicker<Focus: Hashable>: View {
         .padding(.vertical, 32)
         .frame(width: 840)
         .glass()
+        .playerCorners()
         .focusSection()
         .onAppear {
             let start = options.first { $0.selected }?.id ?? options.first?.id ?? "close"

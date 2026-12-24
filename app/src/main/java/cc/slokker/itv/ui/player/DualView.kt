@@ -240,7 +240,7 @@ internal fun SecondChannelPicker(
             .padding(start = 24.dp, top = 24.dp, bottom = 24.dp)
             .width(width)
             .fillMaxHeight()
-            .glass(ItvShapes.Panel)
+            .glass(ItvShapes.Side.Panel)
             .padding(horizontal = 12.dp, vertical = 16.dp),
     ) {
         Text(
@@ -344,26 +344,27 @@ internal fun extraStatus(playback: ChannelPlayback?, s: cc.slokker.itv.ui.i18n.S
 /**
  * Por cima das imagens: contorno no canal com foco (o que se ouve) e uma etiqueta com o nome, o som e o estado.
  * [modifiers]: os de cada lugar (os mesmos das imagens, filhos da mesma Box); [tiles] pela ordem dos lugares. Na
- * imagem na imagem, o canal em ecrã inteiro não leva etiqueta (para esse há a informação normal).
+ * imagem na imagem, o canal em ecrã inteiro não leva etiqueta (para esse há a informação normal). Sem [names] só há contornos: com a barra
+ * do leitor aberta, o logótipo e o nome dela ficavam em cima das etiquetas.
  */
 @Composable
-internal fun TileDecorations(tiles: List<TileInfo>, modifiers: List<Modifier>, split: Boolean) {
+internal fun TileDecorations(tiles: List<TileInfo>, modifiers: List<Modifier>, split: Boolean, names: Boolean) {
     val accent = LocalAccent.current
     tiles.forEachIndexed { position, tile ->
         val small = !split && position > 0
-        val shape = if (split) ItvShapes.Split else ItvShapes.Pip
+        val shape = if (split) ItvShapes.Player.Split else ItvShapes.Player.Pip
         val border = when {
             tile.audible && (split || small) -> Modifier.border(3.dp, accent.brush, shape)
             small -> Modifier.border(1.dp, Color.White.copy(alpha = 0.35f), shape)
             else -> Modifier
         }
         Box(modifiers[position].then(border)) {
-            if (split || small) {
+            if (names && (split || small)) {
                 Row(
                     Modifier
                         .align(Alignment.BottomStart)
                         .padding(10.dp)
-                        .clip(ItvShapes.Control)
+                        .clip(ItvShapes.Player.Control)
                         .background(Color.Black.copy(alpha = 0.6f))
                         .padding(horizontal = 12.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -395,7 +396,7 @@ internal fun SplitCornerMask(rects: List<TileRect>) {
             fillType = PathFillType.EvenOdd
             addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
             rects.forEach { t ->
-                val r = CornerRadius(ItvShapes.Split.radius(Size(t.w * size.width, t.h * size.height), this@Canvas))
+                val r = CornerRadius(ItvShapes.Player.Split.radius(Size(t.w * size.width, t.h * size.height), this@Canvas))
                 addRoundRect(RoundRect(t.x * size.width, t.y * size.height, (t.x + t.w) * size.width, (t.y + t.h) * size.height, r))
             }
         }

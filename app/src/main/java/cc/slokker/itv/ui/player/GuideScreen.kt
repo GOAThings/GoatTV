@@ -538,7 +538,7 @@ private fun Modifier.guidePlate(target: () -> Rect?): Modifier {
     return drawBehind {
         if (!shown) return@drawBehind
         val plate = Size(right.value - left.value, bottom.value - top.value)
-        drawRoundRect(Color.White, Offset(left.value, top.value), plate, CornerRadius(ItvShapes.Cell.radius(plate, this)))
+        drawRoundRect(Color.White, Offset(left.value, top.value), plate, CornerRadius(ItvShapes.Side.Cell.radius(plate, this)))
     }
 }
 
@@ -723,7 +723,7 @@ private fun ProgrammeDetails(entry: EpgEntry, info: EpgInfo, modifier: Modifier)
             var there by remember(url) { mutableStateOf(true) }
             if (there) {
                 ProgrammePicture(
-                    url, EpgInfoRules.isFilm(entry), Modifier.size(width = 128.dp, height = 72.dp).clip(ItvShapes.Picture),
+                    url, EpgInfoRules.isFilm(entry), Modifier.size(width = 128.dp, height = 72.dp).clip(ItvShapes.Side.Picture),
                     onError = { there = false },
                 )
                 Spacer(Modifier.width(12.dp))
@@ -773,7 +773,7 @@ private fun TimeRuler(windowStart: Long, timelineWidth: Dp, now: Long, s: String
                             val p = measurable.measure(constraints)
                             layout(p.width, p.height) { p.place(x.roundToPx() - p.width / 2, 0) }
                         }
-                        .clip(ItvShapes.Small)
+                        .clip(ItvShapes.Side.Small)
                         .background(GoatPalette.Live)
                         .padding(horizontal = 7.dp, vertical = 2.dp),
                 )
@@ -809,7 +809,7 @@ private fun GuideRow(
                 .width(CHANNEL_COLUMN)
                 .fillMaxHeight()
                 .padding(end = 8.dp)
-                .clip(ItvShapes.Cell)
+                .clip(ItvShapes.Side.Cell)
                 .background(if (rowSelected) Color.White.copy(alpha = stage?.selected ?: 0.08f) else Color.Transparent)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -937,7 +937,7 @@ private fun GuideTimeline(
                 },
                 Offset(left, 0f),
                 Size(width, size.height),
-                CornerRadius(ItvShapes.Cell.radius(Size(width, size.height), this)),
+                CornerRadius(ItvShapes.Side.Cell.radius(Size(width, size.height), this)),
             )
             // O que está a dar: quanto já passou, numa barra fina em baixo.
             if (stage == null && c.live && !c.selected && c.entryStart != null) {
@@ -1067,7 +1067,7 @@ internal fun Modifier.stageBackdrop(c: StageColors, progress: () -> Float): Modi
         val left = size.width * STAGE_VIDEO.x * p
         val top = size.height * STAGE_VIDEO.y * p
         hole.rewind()
-        hole.addRoundRect(RoundRect(Rect(left, top, left + size.width * s, top + size.height * s), CornerRadius(ItvShapes.Pip.radius(size * s, this) * p)))
+        hole.addRoundRect(RoundRect(Rect(left, top, left + size.width * s, top + size.height * s), CornerRadius(ItvShapes.Side.Pip.radius(size * s, this) * p)))
         val edge = size.height * STAGE_TOP
         clipPath(hole, ClipOp.Difference) {
             drawRect(c.top, Offset.Zero, Size(size.width, edge))

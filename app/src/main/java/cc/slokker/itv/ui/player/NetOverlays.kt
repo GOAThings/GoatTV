@@ -96,7 +96,7 @@ internal fun NetLink.icon(): ImageVector = if (cable) ItvIcons.Cable else ItvIco
 internal fun NetVerdictCard(st: NetState, modifier: Modifier = Modifier) {
     val s = LocalStrings.current
     val tone = st.verdict.tone()
-    val shape = ItvShapes.Panel
+    val shape = ItvShapes.Side.Panel
     Row(
         modifier
             .fillMaxWidth()
@@ -106,7 +106,7 @@ internal fun NetVerdictCard(st: NetState, modifier: Modifier = Modifier) {
             .padding(16.dp),
     ) {
         Box(
-            Modifier.size(40.dp).clip(ItvShapes.Card).background(tone.copy(alpha = 0.22f)),
+            Modifier.size(40.dp).clip(ItvShapes.Side.Card).background(tone.copy(alpha = 0.22f)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -163,7 +163,7 @@ private fun NetGraphCard(st: NetState, channel: String, modifier: Modifier = Mod
         modifier
             .padding(horizontal = 48.dp, vertical = 27.dp)
             .width(340.dp)
-            .glass(ItvShapes.Panel, notice = true)
+            .glass(ItvShapes.Player.Panel, notice = true)
             .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -218,7 +218,7 @@ private fun NetGraphCard(st: NetState, channel: String, modifier: Modifier = Mod
 
 @Composable
 private fun GraphStat(label: String, value: String, color: Color, modifier: Modifier) {
-    Column(modifier.clip(ItvShapes.Card).background(Color.White.copy(alpha = 0.05f)).padding(horizontal = 10.dp, vertical = 8.dp)) {
+    Column(modifier.clip(ItvShapes.Player.Card).background(Color.White.copy(alpha = 0.05f)).padding(horizontal = 10.dp, vertical = 8.dp)) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = ItvColors.TextFaint, maxLines = 1)
         Text(value, style = MaterialTheme.typography.titleSmall.tabular, color = color, maxLines = 1)
     }

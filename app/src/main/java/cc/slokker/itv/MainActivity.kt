@@ -113,6 +113,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Testes: os cantos do leitor, ou do leitor e do resto (ex.: --es corners round,ours), sem compilar outra vez.
+        if (BuildConfig.DEBUG) intent.getStringExtra("corners")?.let(ItvShapes::forTests)
         if (BuildConfig.DEBUG && intent.getBooleanExtra("test_mode", false)) {
             (application as ItvApp).container.testMode = true
         }
@@ -132,7 +134,7 @@ class MainActivity : AppCompatActivity() {
                     vm.setPref(k, v.toBooleanStrictOrNull() ?: v)
                 }
             }
-            // O aviso de versão nova (ex.: --es demo_update 0.16.0), para ver o cartão sem publicar nada.
+            // O aviso de versão nova (ex.: --es demo_update 0.16.0), para ver o cartão sem publicar nada; com --es demo_update_url descarrega.
             intent.getStringExtra("demo_update")?.let { version ->
                 lifecycleScope.launch {
                     kotlinx.coroutines.delay(8_000)
@@ -140,7 +142,7 @@ class MainActivity : AppCompatActivity() {
                         cc.slokker.itv.data.AppRelease(
                             version,
                             "- New Shadow panel style, with a white selector option\n- Settings open on the left\n- Playlists switch from the groups column",
-                            apkUrl = "",
+                            apkUrl = intent.getStringExtra("demo_update_url").orEmpty(),
                             size = 0,
                         ),
                     )
@@ -579,8 +581,8 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
         if (phone) MobileUpdateNotice(vm)
         // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
         if (phone) cc.slokker.itv.ui.mobile.MobileFavoritePicker(vm) else cc.slokker.itv.ui.player.FavoritePickerDialog(vm)
-        // Nunca por cima da abertura (os avisos esperam por ela), nem na janela pequena do sistema.
-        val covered = (if (opening != null) !openingGone else !introDone) || (activity as? MainActivity)?.inPip == true
+        // Nunca por cima da abertura, nem do logo enquanto se carrega (os avisos esperam), nem na janela pequena do sistema.
+        val covered = screen.animatedLoading() || (if (opening != null) !openingGone else !introDone) || (activity as? MainActivity)?.inPip == true
         LaunchedEffect(covered) { island.hush(covered) }
         if (phone) TouchIsland(island, logos = prefs.showLogos) else IslandLayer(island, logos = prefs.showLogos)
     }

@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import android.speech.RecognizerIntent
 import android.content.Intent
 import cc.slokker.itv.ui.theme.ItvShapes
+import cc.slokker.itv.ui.theme.PlayerShapes
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import androidx.compose.foundation.background
@@ -135,7 +136,7 @@ internal fun SearchPanel(vm: AppViewModel, width: Dp, onPick: (AppViewModel.Sear
             .padding(start = 24.dp, top = 24.dp, bottom = 24.dp)
             .width(width)
             .fillMaxHeight()
-            .glass(ItvShapes.Panel)
+            .glass(ItvShapes.Side.Panel)
             // A tecla de pesquisa (ou a do assistente) com a pesquisa aberta: ouvir.
             .onPreviewKeyEvent { e ->
                 val code = e.key.nativeKeyCode
@@ -184,7 +185,7 @@ internal fun SearchPanel(vm: AppViewModel, width: Dp, onPick: (AppViewModel.Sear
                     keyboard?.hide()
                     runCatching { firstResult.requestFocus() }.getOrDefault(false)
                 }
-                .clip(ItvShapes.Control)
+                .clip(ItvShapes.Side.Control)
                 .background(Color.White.copy(alpha = 0.12f))
                 .padding(horizontal = 14.dp, vertical = 14.dp),
         )
@@ -196,7 +197,7 @@ internal fun SearchPanel(vm: AppViewModel, width: Dp, onPick: (AppViewModel.Sear
                 Modifier
                     .focusRequester(micFocus)
                     .onFocusChanged { micFocused = it.isFocused }
-                    .clip(ItvShapes.Control)
+                    .clip(ItvShapes.Side.Control)
                     .background(if (micFocused) Color.White else Color.White.copy(alpha = 0.12f))
                     .clickable { startVoice() }
                     .padding(14.dp),
@@ -241,20 +242,20 @@ internal fun SearchPanel(vm: AppViewModel, width: Dp, onPick: (AppViewModel.Sear
 
 /** Barra do catch-up: programa, posição e as teclas (← → recuar/avançar, OK pausa, Voltar direto). */
 @Composable
-internal fun CatchupBar(catchup: Catchup, positionMs: Long, pendingSeekMs: Long?, paused: Boolean, speed: Float = 1f, modifier: Modifier = Modifier) {
+internal fun CatchupBar(catchup: Catchup, positionMs: Long, pendingSeekMs: Long?, paused: Boolean, speed: Float = 1f, modifier: Modifier = Modifier) = PlayerShapes {
     val s = LocalStrings.current
     val shown = pendingSeekMs ?: positionMs
     Column(
         modifier
             .padding(start = 48.dp, end = 48.dp, bottom = 27.dp)
             .fillMaxWidth()
-            .glass(ItvShapes.Panel)
+            .glass(ItvShapes.Player.Panel)
             .padding(horizontal = 28.dp, vertical = 20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
-                    .clip(ItvShapes.Small)
+                    .clip(ItvShapes.Player.Small)
                     .background(LocalAccent.current.brush)
                     .padding(horizontal = 10.dp, vertical = 3.dp),
             ) {
@@ -295,7 +296,7 @@ internal fun CatchupBar(catchup: Catchup, positionMs: Long, pendingSeekMs: Long?
  * teclas (← → recuar/avançar, OK pausa, Voltar direto). [pendingBehindMs]: o salto por confirmar.
  */
 @Composable
-internal fun TimeshiftBar(channel: String, behindMs: Long, windowMs: Long, pendingBehindMs: Long?, paused: Boolean, atLive: Boolean, speed: Float = 1f, modifier: Modifier = Modifier) {
+internal fun TimeshiftBar(channel: String, behindMs: Long, windowMs: Long, pendingBehindMs: Long?, paused: Boolean, atLive: Boolean, speed: Float = 1f, modifier: Modifier = Modifier) = PlayerShapes {
     val s = LocalStrings.current
     val behind = pendingBehindMs ?: behindMs
     val live = atLive && pendingBehindMs == null
@@ -304,18 +305,18 @@ internal fun TimeshiftBar(channel: String, behindMs: Long, windowMs: Long, pendi
         modifier
             .padding(start = 48.dp, end = 48.dp, bottom = 27.dp)
             .fillMaxWidth()
-            .glass(ItvShapes.Panel)
+            .glass(ItvShapes.Player.Panel)
             .padding(horizontal = 28.dp, vertical = 20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
-                    .clip(ItvShapes.Small)
+                    .clip(ItvShapes.Player.Small)
                     .background(LocalAccent.current.brush)
                     .padding(horizontal = 10.dp, vertical = 3.dp),
             ) {
                 Text(
-                    if (live) s.playerLive.capitals() else "−" + formatDuration(behind),
+                    if (live) s.playerLive.capitals() else behindLabel(behind),
                     color = Color.White,
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold).tabular,
                 )
@@ -366,12 +367,12 @@ internal object PlaybackSpeed {
     fun label(speed: Float, s: Strings): String = DecimalFormat("0.##", DecimalFormatSymbols(s.locale)).format(speed) + "×"
 }
 
-/** "−1:05": quanto a pausa do direto vai atrás (para a cápsula no canto). */
-internal fun behindLabel(ms: Long) = "−" + formatDuration(ms)
+/** "−1:05": quanto a pausa do direto vai atrás. (A marca invisível antes do sinal deixa-o à esquerda também em árabe.) */
+internal fun behindLabel(ms: Long) = "\u200E−" + formatDuration(ms)
 
 /** Escolha do temporizador para desligar. */
 @Composable
-internal fun SleepPicker(current: Long?, onPick: (Int?) -> Unit, modifier: Modifier = Modifier) {
+internal fun SleepPicker(current: Long?, onPick: (Int?) -> Unit, modifier: Modifier = Modifier) = PlayerShapes {
     val s = LocalStrings.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusWithRetry(focus) }
@@ -379,7 +380,7 @@ internal fun SleepPicker(current: Long?, onPick: (Int?) -> Unit, modifier: Modif
     Column(
         modifier
             .width(360.dp)
-            .glass(ItvShapes.Panel)
+            .glass(ItvShapes.Player.Panel)
             .padding(horizontal = 12.dp, vertical = 16.dp),
     ) {
         Text(s.sleepTimer, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp))
@@ -406,7 +407,7 @@ internal fun TrackPicker(
     modifier: Modifier = Modifier,
     /** Linhas por baixo das faixas (nas legendas, o atalho do aspeto: [SubtitleLookRows]). */
     footer: (@Composable () -> Unit)? = null,
-) {
+) = PlayerShapes {
     val s = LocalStrings.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusWithRetry(focus) }
@@ -414,7 +415,7 @@ internal fun TrackPicker(
     Column(
         modifier
             .width(420.dp)
-            .glass(ItvShapes.Panel)
+            .glass(ItvShapes.Player.Panel)
             .padding(horizontal = 12.dp, vertical = 16.dp),
     ) {
         Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 12.dp, bottom = 8.dp))

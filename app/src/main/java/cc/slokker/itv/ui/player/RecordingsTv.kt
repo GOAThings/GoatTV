@@ -111,7 +111,7 @@ internal fun RecordingsPanel(vm: AppViewModel, width: Dp, onPlay: (RecordingInfo
             .padding(start = 24.dp, top = 24.dp, bottom = 24.dp)
             .width(width)
             .fillMaxHeight()
-            .glass(ItvShapes.Panel)
+            .glass(ItvShapes.Side.Panel)
             .padding(horizontal = 12.dp, vertical = 16.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.Bottom) {

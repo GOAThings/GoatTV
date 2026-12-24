@@ -163,8 +163,8 @@ internal fun ChannelEpgPanel(
             .width(width)
             .fillMaxHeight()
             // No estilo Sombra não há caixa: as linhas ficam por cima da sombra (ver PlayerScreen).
-            .then(if (shadow) Modifier else Modifier.glass(ItvShapes.Panel))
-            .clip(ItvShapes.Panel)
+            .then(if (shadow) Modifier else Modifier.glass(ItvShapes.Side.Panel))
+            .clip(ItvShapes.Side.Panel)
             .padding(start = 10.dp, end = 10.dp, top = 14.dp)
             .onPreviewKeyEvent { e ->
                 if (e.type == KeyEventType.KeyDown && e.key.nativeKeyCode == AndroidKeyEvent.KEYCODE_DPAD_LEFT) {
@@ -300,7 +300,7 @@ private fun ProgrammeRow(
         // Com a etiqueta no canto, o logótipo (sem imagem no guia) fica por baixo dela.
         val logo = if (now != null) Modifier.padding(top = 18.dp).fillMaxWidth(0.7f).fillMaxHeight(0.72f) else Modifier.fillMaxWidth(0.78f).fillMaxHeight(0.76f)
         ProgrammeTile(channel, info?.image, EpgInfoRules.isFilm(e), logos, Modifier.size(size, size * 9 / 16), logo) {
-            if (now != null) Box(Modifier.align(Alignment.TopStart).padding(7.dp).background(GoatPalette.Live, ItvShapes.Small).padding(horizontal = 7.dp, vertical = 2.dp)) {
+            if (now != null) Box(Modifier.align(Alignment.TopStart).padding(7.dp).background(GoatPalette.Live, ItvShapes.Side.Small).padding(horizontal = 7.dp, vertical = 2.dp)) {
                 Text(s.now, color = Color.White, style = type.labelSmall, maxLines = 1)
             }
         }

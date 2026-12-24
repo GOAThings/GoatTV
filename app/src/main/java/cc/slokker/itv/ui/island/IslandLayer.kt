@@ -12,6 +12,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.Dispatchers
+import androidx.tv.material3.MaterialTheme
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -61,7 +69,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
-
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.min
@@ -100,9 +107,23 @@ internal fun IslandLayer(host: IslandHost, logos: Boolean, modifier: Modifier = 
             }
         }.filterNotNull().collect(motion::go)
     }
-    if (host.slots.isEmpty() && drawn.isEmpty() && !motion.alive) return
+    // Um aviso que chega: os textos medem-se logo noutra thread, enquanto o ecrã espera pelo frame em que o compõe.
+    val fonts = LocalFontFamilyResolver.current
+    val direction = LocalLayoutDirection.current
+    val base = MaterialTheme.typography.titleSmall
+    DisposableEffect(host, fonts, density, direction, base) {
+        host.warm = { part ->
+            scope.launch(Dispatchers.Default) {
+                val measurer = TextMeasurer(fonts, density, direction, cacheSize = 0)
+                islandTexts(part, base).forEach { (text, style) -> measurer.measure(text, style) }
+            }
+        }
+        onDispose { host.warm = null }
+    }
 
-    Box(modifier.fillMaxSize()) {
+    // Fica sempre composta, mesmo vazia: assim um aviso só traz o que ele diz. Numa camada sua, para o que está por baixo não se desenhar
+    // outra vez enquanto ela se mexe.
+    Box(modifier.fillMaxSize().graphicsLayer()) {
         val big = host.big
         if (fit.touch) big?.card?.let { Behind(it) }
         // Para o leitor de ecrã.
@@ -171,9 +192,20 @@ private fun Behind(card: IslandCard) {
 /** O que está em grande: entra depois de a ilha começar a abrir, e sai antes de ela mudar. */
 @Composable
 private fun SlotContent(slot: IslandHost.Slot, host: IslandHost, logos: Boolean, fit: IslandFit) {
+    // Nada se vê nos primeiros 120 ms: os textos primeiro, e o canal e o sinal nos dois frames seguintes.
+    var step by remember(slot) { mutableIntStateOf(0) }
+    LaunchedEffect(slot) {
+        repeat(2) {
+            withFrameNanos { }
+            step++
+        }
+    }
     // (Um toque no cartão não passa para o que está por trás dele.)
     Box(if (fit.touch && slot.part.card != null) Modifier.pointerInput(Unit) { detectTapGestures { } } else Modifier) {
-        IslandBig(slot.part, logos, fit, choice = { if (fit.touch) 0 else if (host.hasKeys) host.choice else -1 }, pop = { slot.pop.value })
+        IslandBig(
+            slot.part, logos, fit, step, choice = { if (fit.touch) 0 else if (host.hasKeys) host.choice else -1 },
+            onPlaced = { button, x, y -> if (!slot.leaving) host.place(button, x, y) }, pop = { slot.pop.value },
+        )
     }
     // Entrar e sair são o mesmo trabalho: o que só esteve um instante não fica a meio de entrar.
     LaunchedEffect(slot, slot.leaving) {
@@ -226,10 +258,10 @@ private class IslandMotion(private val density: Density, private val scope: Coro
     private val lineHeight = with(density) { ISLAND_LINE.toPx() }
     private val dot = px(33f)
     private val gap = px(9f)
-    val lineRadius = ItvShapes.Island.radius(Size(lineHeight * 4, lineHeight), density)
-    val cardRadius = ItvShapes.IslandCard.radius(Size(lineHeight * 7, lineHeight * 3), density)
-    val smallRadius = ItvShapes.IslandSmall.radius(Size(smallHeight * 3, smallHeight), density)
-    private val dotRadius = ItvShapes.IslandDot.radius(Size(dot, dot), density)
+    val lineRadius = ItvShapes.Player.Island.radius(Size(lineHeight * 4, lineHeight), density)
+    val cardRadius = ItvShapes.Player.IslandCard.radius(Size(lineHeight * 7, lineHeight * 3), density)
+    val smallRadius = ItvShapes.Player.IslandSmall.radius(Size(smallHeight * 3, smallHeight), density)
+    private val dotRadius = ItvShapes.Player.IslandDot.radius(Size(dot, dot), density)
 
     private val w = Animatable(0f)
     private val h = Animatable(0f)

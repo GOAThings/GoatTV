@@ -1,11 +1,9 @@
 package cc.slokker.itv.ui.common
 
 import cc.slokker.itv.ui.theme.ItvShapes
-import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.i18n.LocalStrings
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.nativeKeyCode
@@ -115,7 +111,7 @@ fun PinPad(title: String, message: String?, onDone: (String) -> Unit, modifier: 
                 Box(
                     Modifier
                         .size(width = 52.dp, height = 64.dp)
-                        .clip(ItvShapes.Control)
+                        .clip(ItvShapes.Side.Control)
                         .background(if (active) ItvColors.Solid else ItvColors.Ink.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center,
                 ) {

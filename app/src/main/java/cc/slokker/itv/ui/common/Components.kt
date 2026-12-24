@@ -2,14 +2,12 @@ package cc.slokker.itv.ui.common
 
 import android.graphics.Bitmap
 import cc.slokker.itv.ui.theme.radius
+import cc.slokker.itv.ui.theme.LocalShapes
 import cc.slokker.itv.ui.theme.ItvShapes
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.layout.Layout
 import androidx.compose.foundation.layout.width
 import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.i18n.LocalStrings
 import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
 import cc.slokker.itv.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -21,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,13 +38,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.tv.material3.LocalContentColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -56,7 +50,6 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.EpgEntry
-import cc.slokker.itv.ui.glass.glass
 import cc.slokker.itv.ui.theme.ItvColors
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -143,6 +136,7 @@ fun LogoImage(logo: String?, name: String, size: Dp, modifier: Modifier = Modifi
         }
     }
     val onLight = onWhite && (light == true || ItvColors.LogosOnPlate)
+    val shapes = LocalShapes.current
     // Só o logo; o fundo arredondado fica para as iniciais (quando não há logo).
     Box(
         modifier = modifier
@@ -155,14 +149,14 @@ fun LogoImage(logo: String?, name: String, size: Dp, modifier: Modifier = Modifi
                             color = LOGO_PLATE,
                             topLeft = Offset(-pad, -pad),
                             size = Size(this.size.width + pad * 2, this.size.height + pad * 2),
-                            cornerRadius = CornerRadius(ItvShapes.Picture.radius(this.size, this)),
+                            cornerRadius = CornerRadius(shapes.Picture.radius(this.size, this)),
                         )
                     }
                 } else {
                     Modifier
                 },
             )
-            .then(if (showInitials) Modifier.clip(ItvShapes.initials(size)).background(ItvColors.Ink.copy(alpha = 0.10f)) else Modifier),
+            .then(if (showInitials) Modifier.clip(shapes.initials(size)).background(ItvColors.Ink.copy(alpha = 0.10f)) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         if (showInitials) {
