@@ -823,8 +823,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (playByVoice(name)) return
         }
 
-        // Uma gravação deste canal a decorrer (a app foi aberta a meio): abre nele, que é a ligação que já está aberta.
-        activeRecordings.value.firstOrNull { it.playlistId == playlist.id }?.channelKey?.let { loaded.byKey[it] }?.let { channel ->
+        // Uma gravação deste canal a decorrer (a app foi aberta a meio): abre nele, que é a ligação que já está aberta. (Sem PIN por dizer.)
+        activeRecordings.value.firstOrNull { it.playlistId == playlist.id }?.channelKey?.let { loaded.byKey[it] }?.takeUnless { catalog().isBlocked(it) }?.let { channel ->
             playback.playIn(channel, channel.categoryId)
             _screen.value = Screen.Player
             return
@@ -1917,10 +1917,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun numberCanGrow(typed: String): Boolean = catalog().numberCanGrow(typed)
 
-    /** Teclas numéricas: muda já de canal (sem mudar de ecrã) e o zapping passa a ser por "Todos". */
+    /** Teclas numéricas: muda já de canal (sem mudar de ecrã) e o zapping passa a ser por "Todos". Um canal com PIN pede-o primeiro. */
     fun playNumber(n: Int): Boolean {
         val channel = channelByNumber(n) ?: return false
-        guarded(channel) { playback.playIn(channel, SpecialCategory.ALL) }
+        if (catalog().isChannelLocked(channel)) _channelPin.value = ChannelPin(channel, SpecialCategory.ALL)
+        else guarded(channel) { playback.playIn(channel, SpecialCategory.ALL) }
         return true
     }
 
