@@ -62,7 +62,7 @@ private struct RecHeader<Ring: View>: View {
 }
 
 /// Até [width] de largura, mas só o que precisa (o .frame(maxWidth:) estica até ao máximo).
-private struct UpTo: Layout {
+struct UpTo: Layout {
     let width: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
