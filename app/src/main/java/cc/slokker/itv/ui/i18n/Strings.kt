@@ -820,6 +820,7 @@ class Strings(context: Context) {
     val whiteSelector get() = s(R.string.panel_style_shadow_white)
     val whiteSelectorSub get() = s(R.string.white_selector_sub)
     val opening get() = s(R.string.opening)
+    val openingAfr get() = s(R.string.opening_afr)
     fun openingName(id: String) = s(
         when (id) {
             "through" -> R.string.opening_through

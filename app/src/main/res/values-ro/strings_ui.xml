@@ -405,6 +405,7 @@
     <string name="opening_old_tv_silent">Televizor vechi, fără sunet</string>
     <string name="opening_original">Originală</string>
     <string name="opening_off">Dezactivată</string>
+    <string name="opening_afr">Cu cadența automată activată, se redă doar cea originală</string>
     <string name="color_default">Implicit</string>
     <string name="panel_style">Temă</string>
     <string name="panel_style_shadow">Umbră</string>

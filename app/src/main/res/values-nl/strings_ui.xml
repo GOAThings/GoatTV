@@ -405,6 +405,7 @@
     <string name="opening_old_tv_silent">Oude tv, zonder geluid</string>
     <string name="opening_original">Origineel</string>
     <string name="opening_off">Uit</string>
+    <string name="opening_afr">Met automatische beeldsnelheid aan wordt alleen de originele animatie afgespeeld</string>
     <string name="color_default">Standaard</string>
     <string name="panel_style">Thema</string>
     <string name="panel_style_shadow">Schaduw</string>

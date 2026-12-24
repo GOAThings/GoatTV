@@ -74,6 +74,8 @@ object AppleBridge {
 
     fun prefsHashPin(pin: String): String = Prefs.hashPin(pin)
 
+    fun openingShown(opening: String, afrMode: String): String = Prefs.Openings.shown(opening, afrMode)
+
     /** [SettingsPatch] em texto JSON (objetos); um texto estragado conta como {}. */
     fun settingsDiff(base: String, target: String): String = SettingsPatch.diff(obj(base), obj(target)).toString()
 

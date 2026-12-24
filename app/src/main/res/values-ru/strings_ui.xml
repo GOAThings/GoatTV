@@ -405,6 +405,7 @@
     <string name="opening_old_tv_silent">Старый телевизор, без звука</string>
     <string name="opening_original">Оригинальная</string>
     <string name="opening_off">Выкл.</string>
+    <string name="opening_afr">При включённой автоматической частоте кадров показывается только оригинальная</string>
     <string name="color_default">По умолчанию</string>
     <string name="panel_style">Тема</string>
     <string name="panel_style_shadow">Тень</string>

@@ -405,6 +405,7 @@
     <string name="opening_old_tv_silent">Παλιά τηλεόραση, χωρίς ήχο</string>
     <string name="opening_original">Αρχική</string>
     <string name="opening_off">Ανενεργή</string>
+    <string name="opening_afr">Με ενεργό τον αυτόματο ρυθμό καρέ, παίζει μόνο η αρχική</string>
     <string name="color_default">Προεπιλογή</string>
     <string name="panel_style">Θέμα</string>
     <string name="panel_style_shadow">Σκιά</string>

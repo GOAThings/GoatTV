@@ -405,6 +405,7 @@
     <string name="opening_old_tv_silent">Gammal tv, utan ljud</string>
     <string name="opening_original">Original</string>
     <string name="opening_off">Av</string>
+    <string name="opening_afr">När automatisk bildfrekvens är på visas bara originalet</string>
     <string name="color_default">Standard</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Skugga</string>

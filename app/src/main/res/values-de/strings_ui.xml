@@ -405,6 +405,7 @@
     <string name="opening_old_tv_silent">Alter Fernseher, ohne Ton</string>
     <string name="opening_original">Original</string>
     <string name="opening_off">Aus</string>
+    <string name="opening_afr">Mit automatischer Bildrate läuft nur die Originalanimation</string>
     <string name="color_default">Standard</string>
     <string name="panel_style">Design</string>
     <string name="panel_style_shadow">Schatten</string>

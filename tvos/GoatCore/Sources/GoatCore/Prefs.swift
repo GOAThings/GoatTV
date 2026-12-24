@@ -208,7 +208,12 @@ public struct Prefs: Equatable, Sendable {
         public static let doors = "doors", through = "through", corner = "corner", original = "original", off = "off"
         public static let oldTv = "old_tv", oldTvSilent = "old_tv_silent"
         public static let all = [doors, through, corner, oldTv, oldTvSilent, original, off]
+        /// As que passam com o Auto frame rate ligado (a TV fica preta uns segundos ao mudar de modo).
+        public static let withAfr = [original, off]
     }
+
+    /// A abertura que passa mesmo: com o Auto frame rate, a original (ou nenhuma, se foi essa a escolha).
+    public var openingShown: String { AppleBridge.shared.openingShown(opening: opening, afrMode: afrMode) }
     public enum GuideStyle { public static let classic = "classic", stage = "stage" }
     public enum GuideColor { public static let black = "black", grey = "grey" }
 

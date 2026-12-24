@@ -406,6 +406,7 @@
     <string name="opening_old_tv_silent">Old TV, no sound</string>
     <string name="opening_original">Original</string>
     <string name="opening_off">Off</string>
+    <string name="opening_afr">With auto frame rate on, only the original one plays</string>
     <string name="color_default">Default</string>
     <string name="panel_style">Theme</string>
     <string name="panel_style_shadow">Shadow</string>

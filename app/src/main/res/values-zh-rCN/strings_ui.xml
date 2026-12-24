@@ -405,6 +405,7 @@
     <string name="opening_old_tv_silent">老电视（无声）</string>
     <string name="opening_original">原版</string>
     <string name="opening_off">关闭</string>
+    <string name="opening_afr">开启自动帧率时，只播放原版动画</string>
     <string name="color_default">默认</string>
     <string name="panel_style">主题</string>
     <string name="panel_style_shadow">阴影</string>

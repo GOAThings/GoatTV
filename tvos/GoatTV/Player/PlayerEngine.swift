@@ -313,6 +313,8 @@ final class PlayerEngine: NSObject {
     @ObservationIgnored var openingGain: Float = 1 {
         didSet { if oldValue != openingGain { goatCorePlayback?.gain = openingGain } }
     }
+    /// A abertura da app ainda está à vista: o modo da TV só muda quando ela acabar.
+    @ObservationIgnored var openingMoving = false
     /// As escolhas à mão já repostas nesta abertura.
     @ObservationIgnored private var manualApplied: Set<TrackChoice.Kind> = []
 
@@ -1240,6 +1242,10 @@ final class PlayerEngine: NSObject {
             var usedFallback = false
             while !Task.isCancelled {
                 guard let self, self.state == .playing else { return }
+                if self.openingMoving {
+                    try? await Task.sleep(for: .milliseconds(50))
+                    continue
+                }
                 if let fps = self.measuredFps {
                     DebugLog.add("Player: frame rate \(fps) fps")
                     self.matchDisplay(fps: fps)

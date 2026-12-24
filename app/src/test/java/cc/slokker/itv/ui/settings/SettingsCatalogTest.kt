@@ -34,6 +34,15 @@ class SettingsCatalogTest {
     }
 
     @Test
+    fun `with auto frame rate only the original opening and none can be chosen`() {
+        val on = Prefs(opening = Prefs.Openings.DOORS, afr = true, afrMode = Prefs.AfrMode.ALWAYS)
+        val limit = SettingsCatalog.OPENING.limit!!(on, s)!!
+        assertEquals(setOf<Any?>(Prefs.Openings.ORIGINAL, Prefs.Openings.OFF), limit.options)
+        assertTrue(SettingsCatalog.OPENING.read(SettingValues(on, null)) in limit.options)
+        assertEquals(null, SettingsCatalog.OPENING.limit!!(Prefs(), s))
+    }
+
+    @Test
     fun `keys are real Prefs keys`() {
         val prefKeys = Prefs.Key::class.java.declaredFields.filter { it.type == String::class.java }.map { it.get(null) as String }.toSet()
         // "format" é o formato preferido (fora das Prefs); "visible_groups" é só uma linha que abre outra página;

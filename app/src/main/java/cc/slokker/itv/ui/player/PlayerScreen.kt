@@ -510,6 +510,7 @@ fun PlayerScreen(vm: AppViewModel) {
             val fps = measured ?: Prefs.AfrFallback.fps(latestPrefs.afrFallback) ?: frameRate.fps.first { it > 0f }
             val target = fps?.let { afr.onFps(mode, it) }
             if (PLAYER_LOGS) Log.d("Afr", "modo=$mode medida=$measured → ${target ?: "fica"}")
+            if (target != null) cc.slokker.itv.ui.loading.OpeningGate.moving.first { !it }
             target?.let { matcher.match(it, HdrType.of(player.videoFormat())) }
             // A cadência pode ainda ser corrigida (o SPS a chegar depois de um valor cedo): se o AFR mudou a TV para
             // este canal, acompanha (até mudar de canal, que cancela este efeito).

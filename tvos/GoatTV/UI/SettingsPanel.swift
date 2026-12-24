@@ -1109,7 +1109,7 @@ struct SettingsPanel: View {
             // A cor é só do guia com a imagem em cima.
             list.append(pickItem("guide_style"))
             if prefs.guideStyle == Prefs.GuideStyle.stage { list.append(pickItem("guide_color")) }
-            list.append(pickItem("opening"))
+            list.append(pickItem("opening", subtitle: prefs.afrMode == Prefs.AfrMode.off ? nil : s.r("opening_afr")))
             list.append(pickItem("panel_timeout"))
             return list
 
@@ -2068,8 +2068,9 @@ struct SettingsPanel: View {
                     [o(.string(Prefs.Opening.doors), s.r("opening_doors")), o(.string(Prefs.Opening.through), s.r("opening_through")),
                      o(.string(Prefs.Opening.corner), s.r("opening_corner")), o(.string(Prefs.Opening.oldTv), s.r("opening_old_tv")),
                      o(.string(Prefs.Opening.oldTvSilent), s.r("opening_old_tv_silent")), o(.string(Prefs.Opening.original), s.r("opening_original")),
-                     o(.string(Prefs.Opening.off), s.r("opening_off"))],
-                    .string(p.opening))
+                     o(.string(Prefs.Opening.off), s.r("opening_off"))]
+                        .filter { option in p.afrMode == Prefs.AfrMode.off || Prefs.Opening.withAfr.contains { option.value == JSON.string($0) } },
+                    .string(p.openingShown))
         case "guide_style":
             return (s.r("guide_style"),
                     [o(.string(Prefs.GuideStyle.classic), s.r("guide_style_classic")), o(.string(Prefs.GuideStyle.stage), s.r("guide_style_stage"))],

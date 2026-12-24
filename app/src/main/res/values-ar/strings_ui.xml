@@ -405,6 +405,7 @@
     <string name="opening_old_tv_silent">تلفاز قديم، بلا صوت</string>
     <string name="opening_original">الأصلية</string>
     <string name="opening_off">إيقاف</string>
+    <string name="opening_afr">عند تشغيل معدل الإطارات التلقائي، تظهر الحركة الأصلية فقط</string>
     <string name="color_default">افتراضي</string>
     <string name="panel_style">السمة</string>
     <string name="panel_style_shadow">ظل</string>

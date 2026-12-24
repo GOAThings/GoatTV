@@ -324,7 +324,8 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     }
     val original = style == Prefs.Openings.ORIGINAL
     val still = remember { !original && OpeningChoice.reduceMotion(context) }
-    LaunchedEffect(prefs.opening, screen) { if (!phone && screen != Screen.Starting) OpeningChoice.remember(context, prefs.opening) }
+    val shown = Prefs.Openings.shown(prefs.opening, prefs.afrMode)
+    LaunchedEffect(shown, screen) { if (!phone && screen != Screen.Starting) OpeningChoice.remember(context, shown) }
     var introDone by rememberSaveable { mutableStateOf(vm.noVideo || style == Prefs.Openings.OFF) }
     /** As que abrem para o canal (ver TvOpening); null na original, sem abertura ou com as animações desligadas. */
     val opening = remember { if (introDone || original || still) null else OpeningTimeline(style).apply { veiled = true } }
@@ -397,6 +398,8 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     var introStill by remember { mutableStateOf(false) }
     // Até o logo parar, o que está por baixo não se renova (ver IntroCover); depois prepara-se para a saída.
     SideEffect { IntroCover.covering = !introDone && !introStill }
+    // O Auto frame rate espera que ela pare: a TV a mudar de modo fica preta uns segundos.
+    SideEffect { OpeningGate.moving.value = !phone && if (opening != null) !openingGone else !introDone && !introStill }
     val skipOpening by rememberUpdatedState {
         // A mostrar já o canal, só por arrumar: a tecla é para ele.
         val covered = !introDone && openingMirror?.shownAt.let { it == null || it == 0L }
@@ -407,7 +410,10 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     }
     DisposableEffect(Unit) {
         OpeningGate.onKey = { skipOpening() }
-        onDispose { OpeningGate.onKey = null }
+        onDispose {
+            OpeningGate.onKey = null
+            OpeningGate.moving.value = false
+        }
     }
     Box(
         Modifier

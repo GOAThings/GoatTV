@@ -405,6 +405,7 @@
     <string name="opening_old_tv_silent">Stary telewizor, bez dźwięku</string>
     <string name="opening_original">Oryginalna</string>
     <string name="opening_off">Wyłączona</string>
+    <string name="opening_afr">Przy włączonej automatycznej liczbie klatek odtwarzana jest tylko oryginalna</string>
     <string name="color_default">Domyślnie</string>
     <string name="panel_style">Motyw</string>
     <string name="panel_style_shadow">Cień</string>

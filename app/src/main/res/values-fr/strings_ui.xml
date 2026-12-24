@@ -405,6 +405,7 @@
     <string name="opening_old_tv_silent">Vieille télé, sans son</string>
     <string name="opening_original">Originale</string>
     <string name="opening_off">Désactivée</string>
+    <string name="opening_afr">Avec la fréquence d\'images auto activée, seule l\'originale est affichée</string>
     <string name="color_default">Par défaut</string>
     <string name="panel_style">Thème</string>
     <string name="panel_style_shadow">Ombre</string>

@@ -513,6 +513,15 @@ data class Prefs(
         const val ORIGINAL = "original"
         const val OFF = "off"
         val IDS = listOf(DOORS, THROUGH, CORNER, OLD_TV, OLD_TV_SILENT, ORIGINAL, OFF)
+
+        /** As que passam com o Auto frame rate ligado; ver [shown]. */
+        val WITH_AFR = listOf(ORIGINAL, OFF)
+
+        /**
+         * A que passa mesmo. O Auto frame rate muda a TV de modo quando o canal chega, e ela fica preta uns 2 s: era quando as
+         * outras abriam para ele, e não se viam. A original não espera pelo canal, e a TV só muda quando o logo dela pára.
+         */
+        fun shown(opening: String, afrMode: String): String = if (afrMode == AfrMode.OFF || opening in WITH_AFR) opening else ORIGINAL
     }
 
     object GuideStyles {

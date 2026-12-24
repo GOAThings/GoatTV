@@ -405,6 +405,7 @@
     <string name="opening_old_tv_silent">昔のテレビ（音なし）</string>
     <string name="opening_original">オリジナル</string>
     <string name="opening_off">オフ</string>
+    <string name="opening_afr">フレームレート自動切り替えがオンのときは、オリジナルだけが再生されます</string>
     <string name="color_default">デフォルト</string>
     <string name="panel_style">テーマ</string>
     <string name="panel_style_shadow">シャドウ</string>

@@ -521,7 +521,8 @@ object SettingsCatalog {
     val OPENING = Setting.Choice(
         Prefs.Key.OPENING, { it.opening },
         options = { s -> Prefs.Openings.IDS.map { it to s.openingName(it) } },
-        read = { it.prefs.opening },
+        read = { Prefs.Openings.shown(it.prefs.opening, it.prefs.afrMode) },
+        limit = { prefs, s -> if (prefs.afrMode == Prefs.AfrMode.OFF) null else Limit(Prefs.Openings.WITH_AFR.toSet(), s.openingAfr) },
         tv = Place(TvPage.APPEARANCE, 47, TvSection.PANELS_COLOUR),
     )
     val PANEL_TIMEOUT = Setting.Choice(
@@ -747,6 +748,9 @@ fun Place(page: TvPage, order: Int, section: TvSection = TvSection.MAIN) = Place
 @Suppress("FunctionName")
 fun Place(page: PhonePage, order: Int, section: PhoneSection = PhoneSection.MAIN) = Place<PhonePage, PhoneSection>(page, order, section)
 
+/** Só estas [options] valem agora, e [why] (fica por baixo do título). */
+class Limit(val options: Set<Any?>, val why: String)
+
 /** Uma definição do catálogo (ver [SettingsCatalog]). [key] é a chave das Prefs (ou "format"); serve também de chave da linha. */
 sealed class Setting(
     val key: String,
@@ -765,6 +769,8 @@ sealed class Setting(
         val subtitle: ((Strings) -> String)? = null,
         /** Amostras de cor por opção (na TV, ao escolher). */
         val swatches: ((Prefs) -> Map<Any?, Brush>)? = null,
+        /** Com outra definição ligada, só algumas opções valem (na TV). */
+        val limit: ((Prefs, Strings) -> Limit?)? = null,
         tv: Place<TvPage, TvSection>? = null,
         phone: Place<PhonePage, PhoneSection>? = null,
     ) : Setting(key, tv, phone) {
