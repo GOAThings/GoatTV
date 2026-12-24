@@ -14,6 +14,8 @@ enum Desktop {
 struct DesktopStrip: View {
     @Environment(AppModel.self) private var model
     @Binding var text: String
+    /// A página dos resultados está aberta: ao sair dela (abriu-se um canal), o teclado volta a ser do vídeo.
+    let results: Bool
     let onLeave: () -> Void
     @FocusState private var typing: Bool
 
@@ -26,8 +28,15 @@ struct DesktopStrip: View {
         .frame(height: Desktop.bar)
         .background(WindowDrag())
         .background {
-            Button("") { typing = true }.keyboardShortcut("k", modifiers: .command).opacity(0).accessibilityHidden(true)
+            Button("", action: focus).keyboardShortcut("k", modifiers: .command).opacity(0).accessibilityHidden(true)
         }
+        .onChange(of: results) { _, open in if !open { typing = false } }
+    }
+
+    /// ⌘K: a procura, com o que lá está escrito escolhido (o que se escrever fica no lugar dele).
+    private func focus() {
+        typing = true
+        DispatchQueue.main.async { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil) }
     }
 
     private var field: some View {

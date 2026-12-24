@@ -40,14 +40,33 @@ enum MacLook {
     }
 }
 
-/// Um botão sem caixa: carrega-se em toda a área dele, e escurece enquanto se carrega.
+private struct ListRowKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Dentro de uma lista (ver List): um botão com o estilo de sempre é a linha toda.
+    var listRow: Bool {
+        get { self[ListRowKey.self] }
+        set { self[ListRowKey.self] = newValue }
+    }
+}
+
+/// Um botão sem caixa: carrega-se em toda a área dele (numa lista, em toda a linha), e escurece enquanto se carrega. O que
+/// apaga coisas fica a vermelho.
 struct MacButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.listRow) private var row
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        colored(configuration)
+            .frame(maxWidth: row ? .infinity : nil, minHeight: row ? 30 : nil, alignment: .leading)
             .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.6 : (enabled ? 1 : 0.4))
+    }
+
+    @ViewBuilder private func colored(_ configuration: Configuration) -> some View {
+        if configuration.role == .destructive { configuration.label.foregroundStyle(Theme.error) } else { configuration.label }
     }
 }
 
@@ -56,7 +75,8 @@ struct MacButtonStyle: ButtonStyle {
 struct MacToggle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 12) {
-            configuration.label.frame(maxWidth: .infinity, alignment: .leading)
+            // (O nome vai no interruptor, para quem usa o VoiceOver.)
+            configuration.label.frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
             Toggle(isOn: configuration.$isOn) { configuration.label }.labelsHidden().toggleStyle(.switch)
         }
         .contentShape(Rectangle())

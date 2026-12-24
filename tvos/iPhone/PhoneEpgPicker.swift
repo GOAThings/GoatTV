@@ -297,9 +297,9 @@ struct PhoneSecondPicker: View {
                     }
                 }
             }
+            .modifier(PadSearch(on: Self.pad && content != nil, text: $query, prompt: s.r("search_channels")))
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .modifier(PadSearch(on: Self.pad && content != nil, text: $query, prompt: s.r("search_channels")))
             // Procura-se fora da thread principal: numa lista grande são dezenas de milhares de canais.
             .task(id: query) {
                 guard searching, let content else { return found = [] }

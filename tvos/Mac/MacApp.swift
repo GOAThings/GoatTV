@@ -32,7 +32,7 @@ struct GoatMacApp: App {
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.didBecomeActive() }
                 // O canal na Central de Controlo e nas teclas do teclado (ver NowPlaying).
                 .modifier(NowPlayingBridge(model: model))
-                .frame(minWidth: 800, minHeight: 520)
+                .frame(minWidth: 800, minHeight: 520 - MacWindow.titleBar)
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
@@ -66,6 +66,9 @@ final class MacDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Closed while open without a crash = killed by the system (see CrashCapture).
         CrashCapture.onScreen(true)
+        #if DEBUG
+        MacDebug.logClicks()
+        #endif
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

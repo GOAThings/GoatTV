@@ -92,6 +92,18 @@ gone() { "$TOOL" sees GoatTV "$1" >/dev/null 2>&1 && bad "\"$1\" should be gone 
 
 # MARK: As páginas
 
+note "the first start, with no playlist yet"
+defaults delete cc.slokker.goattv.mac 2>/dev/null
+open -n -a "$APP" --args -ApplePersistenceIgnoreState YES
+sleep 5
+shot 00-opening
+sleep 7
+shot 00-welcome
+"$TOOL" say GoatTV > "$SHOTS/says-welcome.txt"
+tap "Playlists on this Mac" 3
+shot 00-add-playlist
+"$TOOL" say GoatTV > "$SHOTS/says-add-playlist.txt"
+
 note "home"
 start && sleep 12
 "$TOOL" list GoatTV
@@ -119,7 +131,7 @@ moving 04-cold-link
 
 mouse() {
     note "search in the strip"
-    start && sleep 10
+    start -LogClicks YES && sleep 10
     click 400 12 1
     "$TOOL" type arena
     sleep 2
@@ -138,9 +150,10 @@ mouse() {
     "$TOOL" type "fable k"
     sleep 2
     "$TOOL" list GoatTV
-    sees "Fable Kids" typing
+    gone "No results." typing
     shot 12-typing
     press 53
+    sees "Add channel" typing-left
 
     note "moving and zooming the window by the strip"
     "$TOOL" drag GoatTV 900 24 860 44
@@ -153,12 +166,11 @@ mouse() {
     sleep 2
     "$TOOL" list GoatTV
 
-    note "the channel's buttons"
+    note "the channel's buttons and menus"
     tap Channels 3
     # O nome do grupo, por cima da lista, abre os outros.
     tap Entertainment
-    shot 14-groups
-    whole 14-groups-screen
+    whole 14-groups
     tap All
     tap Favourite
     tap "Orbit Movies" 10
@@ -166,45 +178,46 @@ mouse() {
     tap Favourite
     tap Audio
     shot 15-audio
-    sees "Audio delay (lip sync)" audio
+    sees Cancel audio
     press 53
-    gone "Audio delay (lip sync)" audio
-    tap "Add channel" 4
-    shot 16-add-channel
-    "$TOOL" say GoatTV > "$SHOTS/says-add-channel.txt"
-    tap Entertainment
-    tap "Bright TV" 10
-    shot 17-two-channels
-    sees "Close this channel" two-channels
-    note "cpu with two channels: $(ps -A -o %cpu=,comm= | grep "/GoatTV$" | head -1)"
-    tap "Close this channel"
-    "$TOOL" say GoatTV > "$SHOTS/says-channel.txt"
-
-    note "menus"
-    "$TOOL" right GoatTV 1170 208
-    sleep 1.5
-    whole 18-right-click
-    press 53
+    gone Cancel audio
     # (O botão dos três pontos, ao lado do de juntar um canal.)
     "$TOOL" tap GoatTV "Add channel" 30
     sleep 1.5
-    whole 19-more
+    whole 16-more
+    sees "Sleep timer" more
+    press 53
+    "$TOOL" right GoatTV 1170 208
+    sleep 1.5
+    whole 17-right-click
     press 53
     tap Playlists
-    whole 20-playlists
+    whole 18-playlists
     press 53
 
     note "controls over the video, and full screen"
     click 500 200 1
-    shot 21-controls
+    shot 19-controls
     press 3
     sleep 2
     "$TOOL" list GoatTV
-    whole 22-full-screen
+    whole 20-full-screen
     press 53
     sleep 2
     "$TOOL" list GoatTV
-    shot 23-back-from-full
+
+    note "two channels"
+    tap "Add channel" 4
+    shot 21-add-channel
+    tap Entertainment
+    tap "Bright TV" 10
+    shot 22-two-channels
+    note "cpu with two channels: $(ps -A -o %cpu=,comm= | grep "/GoatTV$" | head -1)"
+    # Um clique na outra imagem passa-lhe o som.
+    click 800 260 3
+    sees "Close this channel" two-channels
+    shot 23-second-heard
+    tap "Close this channel" 3
 
     note "recording"
     tap Record 6
@@ -213,50 +226,62 @@ mouse() {
     tap "Stop recording" 3
     tap Recordings 3
     shot 25-recordings
-    "$TOOL" say GoatTV > "$SHOTS/says-recordings.txt"
+    click 650 229 8
+    moving 26-recording-played
+    "$TOOL" say GoatTV > "$SHOTS/says-recording.txt"
 
     note "the small player"
     tap "Home screen" 3
-    shot 26-mini
+    shot 27-mini
     "$TOOL" drag GoatTV 1150 700 420 700
     sleep 1.5
-    shot 27-mini-moved
+    shot 28-mini-moved
     "$TOOL" drag GoatTV 400 700 1150 700
     sleep 1.5
     click 1150 700 3
     sees "Add channel" from-mini
+    tap "Home screen" 3
+    # Um cartão ao lado do mini-leitor (na faixa que a página deixa livre em baixo).
+    click 390 745 10
+    sees "Add channel" card-below
+    shot 29-card-below
 
     note "guide"
     tap "TV guide" 4
     tap All
-    shot 28-guide-all
-    tap "Tears of Steel"
-    shot 29-guide-programme
-    "$TOOL" say GoatTV > "$SHOTS/says-guide.txt"
+    shot 30-guide-all
+    click 1000 175
+    shot 31-guide-programme
+    sees "Remind me" guide
     "$TOOL" scroll GoatTV 800 400 -8
     sleep 1.5
-    shot 30-guide-scrolled
+    shot 32-guide-scrolled
 
     note "favourites and a group"
     tap Favourites
     sees "Orbit Movies" favourites
-    shot 31-favourites
+    shot 33-favourites
     tap Movies
-    shot 32-group
+    shot 34-group
 
-    note "settings"
+    note "settings, with the small player open"
     tap Settings
-    "$TOOL" say GoatTV > "$SHOTS/says-settings.txt"
-    shot 33-settings
     tap Appearance
-    shot 34-appearance
+    shot 35-appearance
     sees "Accent colour" appearance
     tap "Accent colour"
-    shot 35-accent
-    press 53
+    shot 36-accent
+    tap Violet
+    gone Mint accent
+    shot 37-violet
+    tap "Accent colour"
+    tap GoatTV
     tap Playback
     tap "Remove black bars"
-    shot 36-switch
+    shot 38-switch
+    tap "Add playlist"
+    shot 39-add-playlist
+    press 53
 
     note "small and large windows"
     for size in "800 520" "1100 700" "1600 960"; do

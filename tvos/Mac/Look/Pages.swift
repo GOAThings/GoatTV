@@ -65,12 +65,27 @@ struct NavigationStack<Root: View>: View {
         .scrollContentBackground(.hidden)
         .frame(idealWidth: SheetSize.width, idealHeight: SheetSize.height)
         .background(Theme.background)
-        // (Numa folha, o fundo e a faixa dos botões também são os da app.)
-        .presentationBackground(Theme.background)
+        .modifier(SheetLook())
     }
 
     // (O que se põe na primeira página não passa para as que se abrem por cima dela.)
     private var first: some View { root.environment(\.stackRoot, true) }
+}
+
+/// A lista do SwiftUI, a dizer aos botões das linhas dela que valem pela linha toda, como no iPhone (ver MacButtonStyle).
+struct List<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+
+    init<Data: RandomAccessCollection, ID: Hashable, Row: View>(_ data: Data, id: KeyPath<Data.Element, ID>,
+                                                               @ViewBuilder rowContent: @escaping (Data.Element) -> Row) where Content == ForEach<Data, ID, Row> {
+        content = ForEach(data, id: id, content: rowContent)
+    }
+
+    var body: some View {
+        SwiftUI.List { content }.environment(\.listRow, true)
+    }
 }
 
 extension View {
@@ -138,6 +153,29 @@ private struct PageSearch: ViewModifier {
     }
 }
 
+/// O aspeto da app numa folha: ela é outra janela, e os estilos da raiz não chegam lá.
+private struct SheetLook: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .macLook()
+            .background(SheetWindow())
+            .presentationBackground(Theme.background)
+    }
+}
+
+/// A cor da janela da folha: vê-se por trás da faixa dos botões.
+private struct SheetWindow: NSViewRepresentable {
+    final class Finder: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            window?.backgroundColor = NSColor(Theme.background)
+        }
+    }
+
+    func makeNSView(context: Context) -> Finder { Finder() }
+    func updateNSView(_ nsView: Finder, context: Context) {}
+}
+
 /// Uma folha do iPad, presa à janela da app: com um tamanho certo, um botão para a fechar e o Esc.
 private struct SheetFrame: ViewModifier {
     @Environment(\.dismiss) private var dismiss
@@ -158,5 +196,6 @@ private struct SheetFrame: ViewModifier {
                 .padding(12)
             }
             .onExitCommand { dismiss() }
+            .modifier(SheetLook())
     }
 }

@@ -58,10 +58,11 @@ struct PadFrame {
     /// O que sobra para o canal e a lista.
     private var room: CGFloat { screen.width - docked }
 
-    /// Deitado: a lista dos canais fica ao lado do vídeo. Ao alto, por baixo.
-    var beside: Bool { room > screen.height && room >= 900 }
-    /// Há espaço para o menu inteiro; senão ficam só os ícones.
-    var roomForMenu: Bool { beside && screen.width >= 1000 }
+    /// Deitado: a lista dos canais fica ao lado do vídeo. Ao alto, por baixo. (Uma janela de computador pode ser larga e muito
+    /// baixa: com a lista por baixo não sobrava nada para ela.)
+    var beside: Bool { room > screen.height && room >= (docked > 0 ? 620 : 900) }
+    /// Há espaço para o menu inteiro; senão ficam só os ícones. (Conta-se o ecrã todo: a largura do menu depende disto.)
+    var roomForMenu: Bool { screen.width > screen.height && screen.width >= 1000 }
 
     /// A altura que o vídeo grande pode ter: por baixo fica o programa. Num computador há mais ecrã para ele.
     private var tallest: CGFloat { screen.height * (docked > 0 ? 0.7 : 0.64) }
@@ -69,7 +70,7 @@ struct PadFrame {
     /// A lista ao lado do vídeo. Numa janela de computador muito larga, é ela que fica com o que o vídeo não enche, em vez
     /// de duas barras pretas.
     private var list: CGFloat {
-        let usual = min(400, max(330, (room * 0.32).rounded()))
+        let usual = min(400, max(docked > 0 ? 270 : 330, (room * 0.32).rounded()))
         return docked > 0 ? min(520, max(usual, room - tallest * 16 / 9)) : usual
     }
 
@@ -198,11 +199,13 @@ struct PadMain: View {
                     }
                     // O guia trata do espaço dele: o programa aberto fica mesmo em baixo.
                     content(frame, room)
-                        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: page == .guide ? 0 : room) }
+                        // (No macOS, um vazio por cima das linhas ficava-lhes com os cliques.)
+                        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: page == .guide ? 0 : room).allowsHitTesting(false) }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 if Desktop.on, !(page == .watch && expanded) {
-                    DesktopStrip(text: Binding(get: { searching }, set: search), onLeave: { search(""); if page == .search { open(beforeSearch) } })
+                    DesktopStrip(text: Binding(get: { searching }, set: search), results: page == .search,
+                                 onLeave: { search(""); if page == .search { open(beforeSearch) } })
                         .padding(.leading, menuWidth(frame))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .ignoresSafeArea(edges: .top)
@@ -236,6 +239,7 @@ struct PadMain: View {
         .onChange(of: model.content?.playlist.id) { _, _ in homeGroup = nil }
         .onChange(of: page) { old, new in
             if new == .watch { back = old } else { expanded = false }
+            if new != .search { searching = "" }
         }
         // A imagem do cartão "Continuar": uns segundos depois de abrir, e de vez em quando.
         .task(id: "\(stopped)|\(model.current?.key ?? "")") {

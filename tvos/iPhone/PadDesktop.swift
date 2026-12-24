@@ -11,6 +11,8 @@ enum Desktop {
 /// A faixa de cima (só num computador).
 struct DesktopStrip: View {
     @Binding var text: String
+    /// A página dos resultados está aberta.
+    let results: Bool
     let onLeave: () -> Void
 
     var body: some View { EmptyView() }

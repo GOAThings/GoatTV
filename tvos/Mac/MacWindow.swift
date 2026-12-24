@@ -2,10 +2,13 @@ import AppKit
 import SwiftUI
 
 /// A janela da app: sem barra de título (os ecrãs vão até ao cimo e os três botões redondos ficam por cima do menu),
-/// escura, e uma só.
+/// escura, e uma só. (Só se mexe nela na thread principal; as medidas dos ecrãs é que se fazem noutras.)
 @Observable
-final class MacWindow {
+final class MacWindow: @unchecked Sendable {
     static let shared = MacWindow()
+
+    /// A altura da barra de título, que não se vê mas o SwiftUI soma à da janela.
+    @MainActor static let titleBar = NSWindow.frameRect(forContentRect: .zero, styleMask: .titled).height
 
     /// Em ecrã inteiro (os botões da janela saem do caminho).
     private(set) var full = false
