@@ -2,6 +2,7 @@
 
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.lists.ListSwitches
 import cc.slokker.itv.BuildConfig
 import cc.slokker.itv.ui.lists.BesideFace
 import cc.slokker.itv.ui.lists.NewList
@@ -302,7 +303,7 @@ fun PlayerScreen(vm: AppViewModel) {
     val classicList = listStyle == Prefs.ListStyles.CLASSIC
     val listFace = remember(listStyle) { listFace(listStyle) }
     // Só nas versões de teste: o guião que mede as listas na TV só carrega nas teclas com a lista aberta (senão mudava de canal).
-    if (BuildConfig.LIST_PARTS) LaunchedEffect(panel, listStyle) { Log.i("GoatList", "$panel $listStyle") }
+    if (BuildConfig.LIST_PARTS) LaunchedEffect(panel, listStyle) { ListSwitches.note { "$panel $listStyle" } }
 
     /** As teclas do cartão da ilha. */
     val islandKeys = remember(island) { IslandKeys(island) }

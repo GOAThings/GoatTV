@@ -1,18 +1,12 @@
 package cc.slokker.itv.ui.lists
 
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.graphics.drawscope.clipRect
-import kotlin.math.round
-import kotlin.math.roundToInt
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -21,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,11 +30,14 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.island.IslandColors
 import cc.slokker.itv.ui.island.IslandHost
@@ -49,6 +47,8 @@ import cc.slokker.itv.ui.theme.Accent
 import cc.slokker.itv.ui.theme.tabular
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.round
+import kotlin.math.roundToInt
 
 /**
  * A lista na ilha: a ilha dos avisos abre-se numa linha com o canal, e é nela que se anda pelos canais. Tudo o que se mexe está no [TopList]; aqui
@@ -155,6 +155,8 @@ internal class TopFace : ListFace() {
         ) { TurningRing(IslandColors.Amber) }
     }
 
+    override fun guideAlpha(now: Double): Float = motion.guideWords(now) * motion.alpha(now)
+
     override fun BoxScope.guidePlace(width: Dp, unit: Float, rtl: Boolean): Modifier {
         val top = TopList.TOP + TopList.HEIGHT + motion.line - TopList.LINE + TopList.GUIDE_GAP
         return Modifier
@@ -165,7 +167,7 @@ internal class TopFace : ListFace() {
 
             .graphicsLayer {
                 val now = clock.now
-                alpha = motion.guideWords(now) * motion.alpha(now)
+                alpha = guideAlpha(now)
                 compositingStrategy = CompositingStrategy.ModulateAlpha
                 clip = true
                 shape = Window(0f, (motion.guideTop(now) - top) * unit, size.width, (motion.guideBottom(now) - top) * unit, motion.guideRadius(now) * unit)

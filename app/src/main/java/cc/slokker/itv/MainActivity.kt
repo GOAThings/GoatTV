@@ -165,6 +165,7 @@ class MainActivity : AppCompatActivity() {
     private var swallowingTouch = false
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) ListSwitches.note { "key ${event.keyCode} ${event.eventTime}" }
         if (event.action == KeyEvent.ACTION_UP && swallowedKeys.remove(event.keyCode)) return true
         if (vm.noteInput()) {
             swallowedKeys += event.keyCode

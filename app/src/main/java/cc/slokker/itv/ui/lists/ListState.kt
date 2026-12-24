@@ -1,8 +1,5 @@
 package cc.slokker.itv.ui.lists
 
-import android.util.Log
-import cc.slokker.itv.BuildConfig
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import android.view.KeyEvent
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
@@ -13,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import cc.slokker.itv.data.Channel
@@ -57,6 +55,9 @@ internal abstract class ListFace {
 
     abstract fun words(type: ListType, info: ChannelInfo): ListText
     abstract fun row(type: ListType, row: WordRow): ListText
+
+    /** Quanto se vê do guia de um canal. */
+    abstract fun guideAlpha(now: Double): Float
 
     /** As medidas que dependem do ecrã (em medidas do desenho), das letras e do guia. */
     open fun fit(wide: Float, high: Float, type: ListType, guide: Float) {
@@ -159,6 +160,8 @@ internal class ListState(private val face: ListFace) {
     /** Escolheu-se um canal, e a lista ainda não começou a sair. */
     private var choosing = false
     private var guideOpen = false
+    /** (Já se disse ao teste que o guia está todo à vista.) */
+    private var guideStood = false
     private val ok = HeldKey()
     private val menu = HeldKey()
 
@@ -169,6 +172,10 @@ internal class ListState(private val face: ListFace) {
     /** Nada se mexe: se estava a fechar, já fechou. */
     fun rests() {
         guideGone()
+        if (guideOpen && !guideStood && face.guideAlpha(clock.now) > 0.95f) {
+            guideStood = true
+            ListSwitches.note { "guide stands" }
+        }
         if (mode == Panel.None && leaving == null && !choosing) shown = false
     }
 
@@ -244,6 +251,7 @@ internal class ListState(private val face: ListFace) {
         }
         if ((guide != null) != guideOpen) {
             guideOpen = guide != null
+            guideStood = false
             if (!guideOpen) motion.guide(false, clock.start()) else if (this.guide != null) growGuide()
         }
         if (guide != null) this.guide = guide
@@ -372,7 +380,7 @@ internal class ListState(private val face: ListFace) {
             clock.startAfter(2) { now ->
                 choosing = false
                 motion.choose(now - 2.0 / 60)
-                if (BuildConfig.LIST_PARTS) Log.i("GoatList", "leaves ${System.nanoTime()}")
+                ListSwitches.note { "leaves ${System.nanoTime()}" }
             }
         }
         // (A ilha volta a ser dos avisos: o que ela vai dizer é este canal.)
