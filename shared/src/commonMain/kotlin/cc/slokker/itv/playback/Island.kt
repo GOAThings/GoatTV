@@ -74,6 +74,15 @@ class Island {
     private var front: Thing? = null
     private var stirredAt: Long? = null
     private var hushed = false
+    private var arrivesUntil = Long.MIN_VALUE
+
+    /**
+     * Um canal escolhido numa lista vem a voar para aqui: "a abrir" mostra-se logo, sem esperar para ver se demora, e fica até [until], mesmo
+     * que ele abra num instante.
+     */
+    fun arrive(until: Long) {
+        arrivesUntil = until
+    }
 
     /** Começa (ou muda, no sítio) uma coisa que dura até [finish]: a ligar, uma pergunta, um cartão, o número. */
     fun put(key: String, kind: IslandKind, now: Long) {
@@ -97,7 +106,7 @@ class Island {
             return
         }
         val least = if (thing.kind.connecting) shownAt + STATE_MIN_MS else now
-        thing.endsAt = maxOf(now + stay, least)
+        thing.endsAt = maxOf(now + stay, least, if (thing.kind == IslandKind.TUNING) arrivesUntil else now)
     }
 
     /** Um aviso curto, com um texto de [chars] letras (quanto maior, mais tempo fica). O mesmo aviso outra vez tem a mesma [key]. */
@@ -184,7 +193,8 @@ class Island {
     }
 
     /** O que se está a ligar só se mostra se demorar: passar canais depressa não pisca. */
-    private fun Thing.ready(now: Long) = !kind.connecting || this === front || now - since >= DELAY_MS
+    private fun Thing.ready(now: Long) =
+        !kind.connecting || this === front || now - since >= DELAY_MS || kind == IslandKind.TUNING && now < arrivesUntil
 
     private fun Thing.doneAt() = (frontAt ?: since) + OPEN_MS + stay
 

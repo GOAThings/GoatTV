@@ -2,6 +2,9 @@
 
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.lists.ListActions
+import cc.slokker.itv.ui.lists.ListStyles
+import cc.slokker.itv.ui.lists.SideIslandList
 import cc.slokker.itv.ui.AppNotice
 import cc.slokker.itv.ui.NoticeMark
 import cc.slokker.itv.ui.island.LocalIsland
@@ -286,6 +289,10 @@ fun PlayerScreen(vm: AppViewModel) {
     val teletextOpen by vm.teletextOpen.collectAsStateWithLifecycle()
     val teletext = rememberTeletext(player, teletextOpen)
     val overlayOpen = teletextOpen || showGuide || showSports || showSearch || showBackup || showRecordings || showSleep || trackPicker != null || showSecondPicker
+
+    /** Com vários canais ao mesmo tempo, a lista é sempre a clássica (as outras são feitas para uma imagem só). */
+    val listStyle = if (extras.isNotEmpty()) Prefs.ListStyles.CLASSIC else prefs.listStyle.takeIf { it in ListStyles.BUILT } ?: Prefs.ListStyles.CLASSIC
+    val classicList = listStyle == Prefs.ListStyles.CLASSIC
 
     /** As teclas do cartão da ilha. */
     val islandKeys = remember(island) { IslandKeys(island) }
@@ -1330,7 +1337,7 @@ fun PlayerScreen(vm: AppViewModel) {
             }
 
             // Não com o vidro a sério: a borda dobra o vídeo sem este escurecido, e o meio ficava mais escuro do que ela.
-            AnimatedVisibility(panel != Panel.None && !(realGlass && prefs.panelStyle == Prefs.PanelStyles.GLASS), enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(panel != Panel.None && classicList && !(realGlass && prefs.panelStyle == Prefs.PanelStyles.GLASS), enter = fadeIn(), exit = fadeOut()) {
                 Box(Modifier.fillMaxSize().sideShade(ListShade))
             }
 
@@ -1681,7 +1688,7 @@ fun PlayerScreen(vm: AppViewModel) {
 
             // Estilo Sombra: sem painel, uma sombra à esquerda do ecrã por baixo das listas (só aparece e desaparece).
             BuiltFirstVisibility(
-                visible = panel != Panel.None && Prefs.PanelStyles.isShadow(LocalPanelStyle.current),
+                visible = panel != Panel.None && classicList && Prefs.PanelStyles.isShadow(LocalPanelStyle.current),
                 modifier = Modifier.fillMaxSize(),
                 slide = 0f,
             ) {
@@ -1690,29 +1697,25 @@ fun PlayerScreen(vm: AppViewModel) {
             }
             // Com o guia de um canal ao lado da lista, a sombra continua até ao fim dele.
             BuiltFirstVisibility(
-                visible = panel == Panel.Channels && epgPanelChannel != null && Prefs.PanelStyles.isShadow(LocalPanelStyle.current),
+                visible = panel == Panel.Channels && classicList && epgPanelChannel != null && Prefs.PanelStyles.isShadow(LocalPanelStyle.current),
                 modifier = Modifier.fillMaxSize(),
                 slide = 0f,
             ) {
                 Box(Modifier.fillMaxSize().sideShade(GuideShadow))
             }
-            BuiltFirstVisibility(
-                visible = panel != Panel.None,
-                modifier = Modifier.align(Alignment.CenterStart),
-                slide = -0.25f,
-            ) {
-                CompositionLocalProvider(LocalPlaylistMenuBack provides playlistMenuBack) {
-                SidePanel(
-                    mode = if (panel == Panel.None) lastPanel else panel,
-                    group = panelGroup,
-                    playing = current,
-                    vm = vm,
-                    onPlay = { ch ->
+            // Os que abrem outra coisa fecham o painel; os outros (atualizar, mudar um valor) deixam-no.
+            val sideButton by rememberUpdatedState<(String) -> Unit> { action ->
+                if (SideActions.closesPanel(action)) panel = Panel.None
+                runSideButton(action)
+            }
+            val lists = remember(vm) {
+                ListActions(
+                    play = { ch ->
                         vm.play(ch, panelGroup)
                         panel = Panel.None
                     },
-                    onOpenGroups = { panel = Panel.Groups },
-                    onSelectGroup = { id ->
+                    openGroups = { panel = Panel.Groups },
+                    pickGroup = { id ->
                         if (vm.isGroupLocked(id)) {
                             pinError = null
                             pinFor = id
@@ -1722,47 +1725,73 @@ fun PlayerScreen(vm: AppViewModel) {
                             panel = Panel.Channels
                         }
                     },
-                    onSettings = {
+                    settings = {
                         panel = Panel.None
                         showSettings = true
                         vm.refreshConfig()
                     },
-                    // Os que abrem outra coisa fecham o painel; os outros (atualizar, mudar um valor) deixam-no.
-                    onSideButton = { action ->
-                        if (SideActions.closesPanel(action)) panel = Panel.None
-                        runSideButton(action)
-                    },
-                    onRecordings = {
+                    recordings = {
                         panel = Panel.None
                         showRecordings = true
                     },
-                    onSports = {
+                    sports = {
                         panel = Panel.None
                         showSports = true
                     },
-                    onAddPlaylist = {
+                    addPlaylist = {
                         panel = Panel.None
                         settingsAtNewPlaylist = true
                         showSettings = true
                     },
-                    onClose = { panel = Panel.None },
-                    playlistMenu = playlistMenu,
-                    onPlaylistMenu = { playlistMenu = it },
-                    epgChannel = epgPanelChannel,
-                    onOpenEpg = { epgPanelChannel = it },
-                    onEpgPlay = { ch ->
+                    sideButton = { sideButton(it) },
+                    playlistMenu = { playlistMenu = it },
+                    close = { panel = Panel.None },
+                    openGuide = { epgPanelChannel = it },
+                    closeGuide = { epgPanelChannel = null },
+                    guidePlay = { ch ->
                         vm.play(ch, panelGroup)
                         epgPanelChannel = null
                         panel = Panel.None
                     },
-                    onEpgCatchup = { ch, entry ->
+                    guideCatchup = { ch, entry ->
                         vm.play(ch, panelGroup)
                         vm.playCatchup(ch, entry)
                         epgPanelChannel = null
                         panel = Panel.None
                     },
-                    onCloseEpg = { epgPanelChannel = null },
                 )
+            }
+            CompositionLocalProvider(LocalPlaylistMenuBack provides playlistMenuBack) {
+                BuiltFirstVisibility(
+                    visible = panel != Panel.None && classicList,
+                    modifier = Modifier.align(Alignment.CenterStart),
+                    slide = -0.25f,
+                ) {
+                    SidePanel(
+                        mode = if (panel == Panel.None) lastPanel else panel,
+                        group = panelGroup,
+                        playing = current,
+                        vm = vm,
+                        onPlay = lists.play,
+                        onOpenGroups = lists.openGroups,
+                        onSelectGroup = lists.pickGroup,
+                        onSettings = lists.settings,
+                        onSideButton = lists.sideButton,
+                        onRecordings = lists.recordings,
+                        onSports = lists.sports,
+                        onAddPlaylist = lists.addPlaylist,
+                        onClose = lists.close,
+                        playlistMenu = playlistMenu,
+                        onPlaylistMenu = lists.playlistMenu,
+                        epgChannel = epgPanelChannel,
+                        onOpenEpg = lists.openGuide,
+                        onEpgPlay = lists.guidePlay,
+                        onEpgCatchup = lists.guideCatchup,
+                        onCloseEpg = lists.closeGuide,
+                    )
+                }
+                if (listStyle == Prefs.ListStyles.ISLAND) {
+                    SideIslandList(panel, panelGroup, current, vm, island, playlistMenu, epgPanelChannel, lists)
                 }
             }
 

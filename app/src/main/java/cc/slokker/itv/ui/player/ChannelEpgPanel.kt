@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.player
 
+import androidx.compose.foundation.layout.fillMaxSize
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -116,6 +117,8 @@ internal fun ChannelEpgPanel(
     onCatchup: (Channel, EpgEntry) -> Unit,
     onBack: () -> Unit,
     onRecord: (EpgEntry) -> Unit = { vm.cycleRecording(channel, it) },
+    /** Sem painel seu, a encher o sítio que lhe dão: o fundo é de quem o mostra (a lista em ilha). */
+    bare: Boolean = false,
 ) {
     val s = LocalStrings.current
     val prefs by vm.prefs.collectAsStateWithLifecycle()
@@ -157,17 +160,18 @@ internal fun ChannelEpgPanel(
     val chosen = remember(channel) { mutableLongStateOf(-1L) }
     val onTop = remember(channel) { NowOnTop() }
     val width = guidePanelWidth(prefs.panelWidth)
+    // A lista em ilha está do outro lado em árabe, e as teclas dela também.
+    val backKey = if (bare && LocalLayoutDirection.current == LayoutDirection.Rtl) AndroidKeyEvent.KEYCODE_DPAD_RIGHT else AndroidKeyEvent.KEYCODE_DPAD_LEFT
     Column(
         Modifier
-            .padding(start = PANEL_GAP)
-            .width(width)
-            .fillMaxHeight()
-            // No estilo Sombra não há caixa: as linhas ficam por cima da sombra (ver PlayerScreen).
-            .then(if (shadow) Modifier else Modifier.glass(ItvShapes.Side.Panel))
-            .clip(ItvShapes.Side.Panel)
-            .padding(start = 10.dp, end = 10.dp, top = 14.dp)
+            .then(
+                // No estilo Sombra não há caixa: as linhas ficam por cima da sombra (ver PlayerScreen).
+                if (bare) Modifier.fillMaxSize().padding(horizontal = 6.dp)
+                else Modifier.padding(start = PANEL_GAP).width(width).fillMaxHeight().then(if (shadow) Modifier else Modifier.glass(ItvShapes.Side.Panel)).clip(ItvShapes.Side.Panel),
+            )
+            .padding(start = 10.dp, end = 10.dp, top = if (bare) 18.dp else 14.dp)
             .onPreviewKeyEvent { e ->
-                if (e.type == KeyEventType.KeyDown && e.key.nativeKeyCode == AndroidKeyEvent.KEYCODE_DPAD_LEFT) {
+                if (e.type == KeyEventType.KeyDown && e.key.nativeKeyCode == backKey) {
                     onBack()
                     true
                 } else {
@@ -381,7 +385,7 @@ private fun Mark(icon: ImageVector, tint: () -> Color) {
 
 /** A largura do painel ao lado de uma lista de canais com [list], sem passar da margem direita do ecrã (a lista larga, a interface em grande). */
 @Composable
-private fun guidePanelWidth(list: Int): Dp {
+internal fun guidePanelWidth(list: Int): Dp {
     val screen = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     return minOf((list + WIDER).dp, screen - LISTS_START - list.dp - PANEL_GAP - RIGHT_MARGIN)
 }

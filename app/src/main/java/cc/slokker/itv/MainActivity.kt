@@ -549,7 +549,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
             // Nunca por cima da abertura, nem do logo enquanto se carrega: os avisos esperam.
             val quiet = screen.animatedLoading() || if (opening != null) !openingGone else !introDone
             LaunchedEffect(quiet) { island.hush(quiet) }
-            IslandLayer(island, logos = prefs.showLogos)
+            IslandLayer(island, logos = prefs.showLogos, tiled = prefs.listStyle != Prefs.ListStyles.CLASSIC)
         }
     }
     }

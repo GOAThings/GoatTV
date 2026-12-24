@@ -33,11 +33,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -46,6 +48,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -57,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,6 +68,9 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
+import cc.slokker.itv.data.Prefs
+import cc.slokker.itv.ui.lists.LogoTiles
+import cc.slokker.itv.ui.lists.SideIsland
 import cc.slokker.itv.ui.player.HudLogo
 import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.theme.tabular
@@ -90,9 +97,19 @@ private val Dark = Color(0xFF0B0C10)
  * [onPlaced]: onde ficou cada botão (qual, o meio e o cimo dele).
  */
 @Composable
-internal fun IslandBig(part: IslandPart, logos: Boolean, step: Int, choice: () -> Int, onPlaced: (Int, Int, Int) -> Unit, pop: () -> Float) {
-    if (part.card == null) Line(part, logos, step, pop) else Card(part, part.card, logos, step, choice, onPlaced, pop)
+internal fun IslandBig(
+    part: IslandPart, logos: Boolean, step: Int, choice: () -> Int, onPlaced: (Int, Int, Int) -> Unit, onLogo: (LayoutCoordinates) -> Unit, pop: () -> Float,
+) {
+    if (part.card == null) Line(part, logos, step, onLogo, pop) else Card(part, part.card, logos, step, choice, onPlaced, onLogo, pop)
 }
+
+/**
+ * Com uma das listas novas escolhida ([Prefs.ListStyles]), os canais na ilha têm o mesmo mosaico de cor que lá ([tiles]), para o logótipo
+ * que vem a voar de lá ser o que cá fica.
+ */
+internal class IslandTiles(val host: IslandHost, val tiles: LogoTiles)
+
+internal val LocalIslandTiles = staticCompositionLocalOf<IslandTiles?> { null }
 
 /** Os textos de [part] e as letras deles, para os medir antes (ver [IslandHost.warm]). [base]: a letra de onde saem as da ilha. */
 internal fun islandTexts(part: IslandPart, base: TextStyle): List<Pair<String, TextStyle>> {
@@ -107,7 +124,7 @@ internal fun islandTexts(part: IslandPart, base: TextStyle): List<Pair<String, T
 
 /** Uma linha: o canal, o símbolo ou os algarismos, o texto (duas linhas), e o anel ou o sinal. */
 @Composable
-private fun Line(part: IslandPart, logos: Boolean, step: Int, pop: () -> Float) {
+private fun Line(part: IslandPart, logos: Boolean, step: Int, onLogo: (LayoutCoordinates) -> Unit, pop: () -> Float) {
     val logo = part.channel?.takeIf { logos }
     Row(
         Modifier
@@ -120,7 +137,7 @@ private fun Line(part: IslandPart, logos: Boolean, step: Int, pop: () -> Float) 
         part.digits?.let {
             Text(it, Modifier.padding(start = 10.dp, end = 3.dp), color = Color.White, maxLines = 1, style = type(25, FontWeight.Bold).tabular)
         }
-        if (logo != null) Logo(logo, 56.dp, step >= 1) else part.icon?.let { Mark(it, part.iconColor, step >= 1) }
+        if (logo != null) Logo(logo, 56.dp, step >= 1, onLogo) else part.icon?.let { Mark(it, part.iconColor, step >= 1) }
         Column(
             // Sem nada à esquerda o texto não encosta à curva.
             Modifier.weight(1f, fill = false).padding(start = if (logo == null && part.icon == null && part.digits == null) 12.dp else 0.dp, end = if (part.end != null) 8.dp else 0.dp),
@@ -161,11 +178,14 @@ private fun Sentence(text: String, style: TextStyle) {
 /** O cartão: em cima o canal ou o símbolo com o título, por baixo o texto e os botões. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Card(part: IslandPart, card: IslandCard, logos: Boolean, step: Int, choice: () -> Int, onPlaced: (Int, Int, Int) -> Unit, pop: () -> Float) {
+private fun Card(
+    part: IslandPart, card: IslandCard, logos: Boolean, step: Int, choice: () -> Int, onPlaced: (Int, Int, Int) -> Unit, onLogo: (LayoutCoordinates) -> Unit,
+    pop: () -> Float,
+) {
     Column(Modifier.width(ISLAND_CARD).padding(start = 18.dp, end = 18.dp, top = 17.dp, bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
             val logo = part.channel?.takeIf { logos }
-            if (logo != null) Logo(logo, 64.dp, step >= 1) else part.icon?.let { Mark(it, part.iconColor, step >= 1) }
+            if (logo != null) Logo(logo, 64.dp, step >= 1, onLogo) else part.icon?.let { Mark(it, part.iconColor, step >= 1) }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 part.sub?.let { Text(it, color = Dim, maxLines = 1, overflow = TextOverflow.Ellipsis, style = type(12, FontWeight.Normal).tabular) }
                 Text(part.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, style = type(if (part.sub != null) 16 else 15, FontWeight.Bold).tabular)
@@ -251,11 +271,30 @@ internal fun IslandSmallContent(small: IslandSmall) {
 
 /** O logótipo do canal, na placa escura; sem ele, as iniciais. Até ser a vez dele ([ready]) só guarda o lugar. */
 @Composable
-private fun Logo(channel: Channel, width: Dp, ready: Boolean) {
+private fun Logo(channel: Channel, width: Dp, ready: Boolean, onLogo: (LayoutCoordinates) -> Unit) {
+    LocalIslandTiles.current?.let { return Tile(channel, it, onLogo) }
     Box(Modifier.size(width, 38.dp).background(Plate, ItvShapes.Player.IslandLogo), contentAlignment = Alignment.Center) {
         if (ready) HudLogo(channel, Modifier.size(width - 6.dp, 32.dp), margin = DpSize(8.dp, 5.dp))
     }
 }
+
+/** O mosaico do canal, como nas listas novas. Enquanto um vem a voar de lá ([IslandHost.arrival]), é esse que se vê. */
+@Composable
+private fun Tile(channel: Channel, look: IslandTiles, onLogo: (LayoutCoordinates) -> Unit) {
+    LaunchedEffect(channel.key, look) { look.tiles.want(listOf(channel)) }
+    Spacer(
+        Modifier.size(ISLAND_TILE).onPlaced(onLogo).drawBehind {
+            look.tiles.painted
+            if (look.host.arrival != null) return@drawBehind
+            val image = look.host.landed?.takeIf { it.channel.key == channel.key }?.tile ?: look.tiles[channel]
+            if (image == null) drawRoundRect(Plate, cornerRadius = CornerRadius(size.height * SideIsland.TILE_RADIUS / SideIsland.TILE_HEIGHT))
+            else drawImage(image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
+        },
+    )
+}
+
+/** Um mosaico na ilha: a forma dos das listas ([SideIsland.TILE_WIDTH] por [SideIsland.TILE_HEIGHT]). */
+internal val ISLAND_TILE = DpSize(56.dp, 38.dp)
 
 /** Um símbolo na sua cor, por cima de um fundo leve dela. */
 @Composable

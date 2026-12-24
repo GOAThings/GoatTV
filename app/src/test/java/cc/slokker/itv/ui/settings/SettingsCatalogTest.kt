@@ -97,7 +97,7 @@ class SettingsCatalogTest {
         assertEquals(
             listOf(
                 TvSection.LANGUAGE_TEXT to listOf(k.LANGUAGE, k.UI_SCALE, k.TEXT_SIZE),
-                TvSection.PANELS_COLOUR to listOf(k.PANEL_STYLE, k.SIDE_BUTTONS, k.PANEL_WIDTH, k.ACCENT, k.SELECTOR_STYLE, k.OUTLINE_COLOR, k.GLASS_BLUR, k.GLASS_OPACITY, k.GUIDE_STYLE, k.GUIDE_COLOR, k.OPENING, k.PANEL_TIMEOUT),
+                TvSection.PANELS_COLOUR to listOf(k.PANEL_STYLE, k.SIDE_BUTTONS, k.PANEL_WIDTH, k.ACCENT, k.SELECTOR_STYLE, k.OUTLINE_COLOR, k.GLASS_BLUR, k.GLASS_OPACITY, k.LIST_STYLE, k.GUIDE_STYLE, k.GUIDE_COLOR, k.OPENING, k.PANEL_TIMEOUT),
             ),
             tv(TvPage.APPEARANCE),
         )
@@ -132,7 +132,7 @@ class SettingsCatalogTest {
         val phoneOnly = SettingsCatalog.ALL.filter { it.tv == null }.map { it.key }.toSet()
         assertTrue(Prefs.Key.AFR in tvOnly && Prefs.Key.AFR_FALLBACK in tvOnly && Prefs.Key.HDR in tvOnly && Prefs.Key.UI_SCALE in tvOnly)
         // A fila por baixo da barra do player só existe nas TVs.
-        assertTrue(Prefs.Key.HUD_RECENTS in tvOnly)
+        assertTrue(Prefs.Key.HUD_RECENTS in tvOnly && Prefs.Key.LIST_STYLE in tvOnly)
         // O atraso ao mudar de canal vale nos dois (o telemóvel também muda de canal a deslizar).
         assertTrue(SettingsCatalog.ZAP_DELAY.tv != null && SettingsCatalog.ZAP_DELAY.phone != null)
         assertEquals(setOf(Prefs.Key.PIP_ENABLED, Prefs.Key.BACKGROUND_AUDIO, Prefs.Key.MOBILE_DATA_QUALITY, Prefs.Key.PHONE_STARTUP, Prefs.Key.PLAYLIST_REFRESH, "visible_groups"), phoneOnly)
