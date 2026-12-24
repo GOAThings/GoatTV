@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import cc.slokker.itv.data.Prefs.DesktopColors
+import cc.slokker.itv.data.Prefs.AppColors
 import cc.slokker.itv.desktop.ChannelLook
 import cc.slokker.itv.desktop.Looks
 import cc.slokker.itv.ui.AppViewModel
@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun Backdrop(vm: AppViewModel) {
     val look = Looks.now
-    val channel = Looks.chosen == DesktopColors.CHANNEL
+    val channel = Looks.chosen == AppColors.CHANNEL
     if (channel) FollowChannel(vm)
     Canvas(Modifier.fillMaxSize()) {
         val wash = look.wash

@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import cc.slokker.itv.data.Prefs.DesktopColors
+import cc.slokker.itv.data.Prefs.AppColors
 import cc.slokker.itv.ui.theme.Accent
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
@@ -19,7 +19,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * As cores do canal ([DesktopColors.CHANNEL]), tiradas da última imagem dele: ela mesma, muito desfocada e escura, por trás de tudo; o
+ * As cores do canal ([AppColors.CHANNEL]), tiradas da última imagem dele: ela mesma, muito desfocada e escura, por trás de tudo; o
  * fundo das folhas no mesmo tom; e a cor mais viva nos destaques. Só contas numa imagem minúscula: aumentada até à janela, já
  * vem desfocada, e desenhá-la não custa nada.
  */
@@ -62,9 +62,9 @@ internal object ChannelLook {
             weight[(c.hue / 360f * HUES).toInt().coerceIn(0, HUES - 1)] += c.saturation * c.saturation * (1 - abs(c.lightness - 0.5f) * 1.6f).coerceAtLeast(0f)
         }
         val best = weight.indices.maxBy { weight[it] }
-        if (weight[best] < r.size * 0.004f) return Accent(DesktopColors.CHANNEL, Color.White, Color(0xFFD5D8DF))
+        if (weight[best] < r.size * 0.004f) return Accent(AppColors.CHANNEL, Color.White, Color(0xFFD5D8DF))
         val hue = (best + 0.5f) * 360f / HUES
-        return Accent(DesktopColors.CHANNEL, Color.hsl(hue, 0.78f, 0.72f), Color.hsl((hue + 26f) % 360f, 0.80f, 0.74f))
+        return Accent(AppColors.CHANNEL, Color.hsl(hue, 0.78f, 0.72f), Color.hsl((hue + 26f) % 360f, 0.80f, 0.74f))
     }
 
     /** Desfoca uma cor da imagem, de lado e depois ao alto (nas bordas repete-se a última). */

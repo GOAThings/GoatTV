@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import cc.slokker.itv.R
 import cc.slokker.itv.data.Prefs
-import cc.slokker.itv.data.Prefs.DesktopColors
+import cc.slokker.itv.data.Prefs.AppColors
 import cc.slokker.itv.desktop.Look
 import cc.slokker.itv.desktop.Looks
 import cc.slokker.itv.ui.AppViewModel
@@ -52,19 +52,19 @@ internal fun LookPicker(vm: AppViewModel) {
         FlowRow(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            DesktopColors.IDS.forEach { id ->
+            AppColors.IDS.forEach { id ->
                 val on = Looks.chosen == id
-                Column(Modifier.width(118.dp).clip(CARD).clickable { vm.setPref(Prefs.Key.DESKTOP_COLORS, id) }.padding(6.dp)) {
+                Column(Modifier.width(118.dp).clip(CARD).clickable { vm.setPref(Prefs.Key.APP_COLORS, id) }.padding(6.dp)) {
                     Box(
                         Modifier.fillMaxWidth().height(70.dp).clip(WINDOW)
                             .then(if (on) Modifier.border(2.5.dp, LocalAccent.current.brush, WINDOW) else Modifier.border(1.dp, TabletColors.Line, WINDOW)),
                     ) {
                         Canvas(Modifier.matchParentSize().padding(if (on) 5.dp else 0.dp).clip(if (on) INSIDE else WINDOW)) {
-                            if (id == DesktopColors.SYSTEM) {
+                            if (id == AppColors.SYSTEM) {
                                 window(Looks.black, null)
-                                clipPath(Path().apply { moveTo(size.width * 0.62f, 0f); lineTo(size.width, 0f); lineTo(size.width, size.height); lineTo(size.width * 0.38f, size.height); close() }) { window(Looks.of(DesktopColors.LIGHT), null) }
+                                clipPath(Path().apply { moveTo(size.width * 0.62f, 0f); lineTo(size.width, 0f); lineTo(size.width, size.height); lineTo(size.width * 0.38f, size.height); close() }) { window(Looks.of(AppColors.LIGHT), null) }
                             } else {
-                                window(Looks.of(id), if (id == DesktopColors.CHANNEL) Looks.picture else null)
+                                window(Looks.of(id), if (id == AppColors.CHANNEL) Looks.picture else null)
                             }
                         }
                     }
@@ -93,8 +93,8 @@ private fun DrawScope.window(look: Look, picture: ImageBitmap?) {
 }
 
 private val NAMES = mapOf(
-    DesktopColors.SYSTEM to R.string.look_system, DesktopColors.BLACK to R.string.guide_color_black, DesktopColors.NAVY to R.string.look_navy, DesktopColors.GRAPHITE to R.string.look_graphite,
-    DesktopColors.CHANNEL to R.string.look_channel, DesktopColors.LIGHT to R.string.look_light, DesktopColors.WARM to R.string.look_warm,
+    AppColors.SYSTEM to R.string.look_system, AppColors.BLACK to R.string.guide_color_black, AppColors.NAVY to R.string.look_navy, AppColors.GRAPHITE to R.string.look_graphite,
+    AppColors.CHANNEL to R.string.look_channel, AppColors.LIGHT to R.string.look_light, AppColors.WARM to R.string.look_warm,
 )
 private val CARD = RoundedCornerShape(14.dp)
 private val WINDOW = RoundedCornerShape(11.dp)

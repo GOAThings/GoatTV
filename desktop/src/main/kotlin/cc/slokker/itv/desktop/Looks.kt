@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.compositeOver
 import cc.slokker.itv.data.Prefs
-import cc.slokker.itv.data.Prefs.DesktopColors
+import cc.slokker.itv.data.Prefs.AppColors
 import cc.slokker.itv.ui.theme.Accent
 import org.jetbrains.skiko.SystemTheme
 import org.jetbrains.skiko.currentSystemTheme
@@ -52,7 +52,7 @@ internal fun isSystemLight(): Boolean = runCatching { currentSystemTheme == Syst
 
 /**
  * As cores da app no Windows. Por omissão seguem o modo do Windows (preto no escuro, claro no claro); nas Definições → Aspeto
- * escolhe-se uma das seis (ver Prefs.desktopColors). Os ecrãs partilhados leem-nas pelos nomes de sempre (ItvColors,
+ * escolhe-se uma das seis (ver Prefs.appColors). Os ecrãs partilhados leem-nas pelos nomes de sempre (ItvColors,
  * TabletColors, PhoneColors), que aqui vêm de [now]: mudar de cores redesenha-os.
  */
 internal object Looks {
@@ -84,8 +84,8 @@ internal object Looks {
     private var store: SharedPreferences? = null
     private var systemLight by mutableStateOf(false)
 
-    /** A escolha, uma de [DesktopColors.IDS]. */
-    var chosen by mutableStateOf(DesktopColors.SYSTEM)
+    /** A escolha, uma de [AppColors.IDS]. */
+    var chosen by mutableStateOf(AppColors.SYSTEM)
         private set
 
     /** As do canal: vêm da imagem dele, e a [picture] fica desfocada por trás de tudo. */
@@ -101,7 +101,7 @@ internal object Looks {
     /** As da última vez, para a primeira imagem da janela: as definições da conta só chegam a seguir. */
     fun load(from: SharedPreferences) {
         store = from
-        chosen = asked ?: from.getString(KEY, null)?.takeIf { it in DesktopColors.IDS } ?: DesktopColors.SYSTEM
+        chosen = asked ?: from.getString(KEY, null)?.takeIf { it in AppColors.IDS } ?: AppColors.SYSTEM
         systemLight = isSystemLight()
     }
 
@@ -122,14 +122,14 @@ internal object Looks {
         this.picture = picture
     }
 
-    /** As cores de uma das [DesktopColors.IDS]. */
+    /** As cores de uma das [AppColors.IDS]. */
     fun of(id: String): Look = when (id) {
-        DesktopColors.SYSTEM -> if (systemLight) light else black
-        DesktopColors.NAVY -> navy
-        DesktopColors.GRAPHITE -> graphite
-        DesktopColors.CHANNEL -> channel
-        DesktopColors.LIGHT -> light
-        DesktopColors.WARM -> warm
+        AppColors.SYSTEM -> if (systemLight) light else black
+        AppColors.NAVY -> navy
+        AppColors.GRAPHITE -> graphite
+        AppColors.CHANNEL -> channel
+        AppColors.LIGHT -> light
+        AppColors.WARM -> warm
         else -> black
     }
 }

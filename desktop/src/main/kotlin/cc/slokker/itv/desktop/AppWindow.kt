@@ -53,7 +53,7 @@ import cc.slokker.itv.ItvApp
 import cc.slokker.itv.MainActivity
 import cc.slokker.itv.data.PlaylistForm
 import cc.slokker.itv.data.PlaylistType
-import cc.slokker.itv.data.Prefs.DesktopColors
+import cc.slokker.itv.data.Prefs.AppColors
 import cc.slokker.itv.desktop.player.MediaPanel
 import cc.slokker.itv.desktop.player.VideoSpot
 import cc.slokker.itv.desktop.ui.AppVolume
@@ -220,7 +220,7 @@ fun AppWindow(app: ItvApp, options: TestOptions, minimized: Boolean, onExit: () 
 /** Com as cores a seguir o Windows, vê-se de vez em quando em que modo ele está (não avisa quando muda). */
 @Composable
 private fun FollowSystemLook() {
-    val following = Looks.chosen == DesktopColors.SYSTEM
+    val following = Looks.chosen == AppColors.SYSTEM
     LaunchedEffect(following) {
         while (following) {
             Looks.system(light = withContext(Dispatchers.IO) { isSystemLight() })
