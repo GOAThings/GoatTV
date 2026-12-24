@@ -1,0 +1,246 @@
+import CoreGraphics
+import Foundation
+import GoatShared
+
+/*
+ * Os movimentos dos popups do leitor (shared/…/ui/morph): os sítios e as molas são os mesmos em todas as apps, nas medidas de quem desenha (aqui,
+ * pontos) e com as horas em segundos. Isto só os passa para o Swift; o que se desenha em cada frame vem todo de uma vez, num Frame.
+ */
+
+/// Um menu que é o próprio botão a crescer: a forma preta sai dele, a pílula branca trepa até à linha escolhida, e ao fechar volta tudo para lá.
+public final class GrowShape {
+    /// As medidas: de uma linha à seguinte, a pílula, o que fica dos lados dela, antes e depois das linhas, por baixo do pé, e os cantos.
+    public struct Look: Equatable, Sendable {
+        public var pitch, pill, side, pad, foot, round: CGFloat
+
+        public init(pitch: CGFloat, pill: CGFloat, side: CGFloat, pad: CGFloat, foot: CGFloat, round: CGFloat) {
+            (self.pitch, self.pill, self.side, self.pad, self.foot, self.round) = (pitch, pill, side, pad, foot, round)
+        }
+    }
+
+    /// Onde está cada coisa num momento.
+    public struct Frame: Equatable, Sendable {
+        /// A forma: os cantos, quanto já é preta (nasce branca, da cor da pílula), quanto se veem a sombra e a orla, e quanto se vê dela.
+        public var box = CGRect.zero
+        public var round: CGFloat = 0
+        public var black = 1.0, edge = 0.0, seen = 0.0, openness = 0.0
+        /// Quanto a pílula branca já não está noutro sítio.
+        public var taken = 0.0
+        public var pill = CGRect.zero
+        public var pillSeen = 0.0
+        /// O nome do botão no pé; o título de umas escolhas, e quanto está fora do sítio; as linhas que estão a sair.
+        public var word = 1.0, title = 0.0, old = 0.0
+        public var titleShift: CGFloat = 0
+
+        public init() {}
+    }
+
+    private let shape: GoatShared.GrowShape
+
+    public init(_ look: Look) {
+        shape = GoatShared.GrowShape(look: GoatShared.GrowShape.Look(pitch: Float(look.pitch), pill: Float(look.pill), side: Float(look.side), pad: Float(look.pad),
+                                                                     foot: Float(look.foot), round: Float(look.round)))
+    }
+
+    /// Com as animações do sistema reduzidas não há molas: aparece e desaparece.
+    public var still: Bool {
+        get { shape.still }
+        set { shape.still = newValue }
+    }
+
+    public var up: Bool { shape.up }
+    public var rows: Int { Int(shape.rows) }
+    public var chosen: Int { Int(shape.chosen) }
+    public var closing: Bool { shape.closing }
+    /// Quanto as linhas podem deslizar.
+    public var most: CGFloat { CGFloat(shape.most) }
+
+    /// Sai de [button] (com os cantos [round]) e fica em [left], com [width]; [room]: a maior altura; [plain]: sai de uma linha, e não de um botão.
+    public func open(_ button: CGRect, round: CGFloat, left: CGFloat, width: CGFloat, up: Bool, room: CGFloat, rows: Int, chosen: Int, plain: Bool = false, now: Double) {
+        let from = GoatShared.Spot(left: Float(button.minX), top: Float(button.minY), width: Float(button.width), height: Float(button.height))
+        shape.open(button: from, round: Float(round), left: Float(left), width: Float(width), up: up, room: Float(room), rows: Int32(clamping: rows),
+                   chosen: Int32(clamping: chosen), now: now, plain: plain)
+    }
+
+    public func again(_ now: Double) { shape.again(now: now) }
+    public func shut() { shape.shut() }
+
+    public func fit(left: CGFloat, width: CGFloat, rows: Int, now: Double) {
+        shape.fit(left: Float(left), width: Float(width), rows: Int32(clamping: rows), now: now)
+    }
+
+    /// Volta para dentro do botão, que entretanto pode ter andado para o lado.
+    public func close(left: CGFloat, width: CGFloat, now: Double) { shape.close(now: now, left: Float(left), width: Float(width)) }
+
+    /// Outras [rows] no lugar destas, com a pílula na [row]. [into]: a linha escolhida passa a título, e estas são as escolhas dela.
+    public func turn(rows: Int, row: Int, into: Bool, now: Double) { shape.turn(rows: Int32(clamping: rows), row: Int32(clamping: row), into: into, now: now) }
+
+    public func tick(_ now: Double) { shape.tick(now: now) }
+    public func choose(_ row: Int, now: Double) { shape.choose(row: Int32(clamping: row), now: now) }
+    public func press(_ now: Double) { shape.press(now: now) }
+    public func check(_ now: Double) { shape.check(now: now) }
+    /// O dedo, ou a roda do rato, desliza as linhas; devolve o que se usou.
+    public func slide(_ by: CGFloat) -> CGFloat { CGFloat(shape.slide(by: Float(by))) }
+
+    public func frame(_ now: Double) -> Frame {
+        var f = Frame()
+        f.box = CGRect(x: CGFloat(shape.left(now: now)), y: CGFloat(shape.top(now: now)), width: CGFloat(shape.width(now: now)), height: CGFloat(shape.height(now: now)))
+        f.round = CGFloat(shape.round(now: now))
+        (f.black, f.edge, f.seen) = (Double(shape.black(now: now)), Double(shape.edge(now: now)), Double(shape.seen(now: now)))
+        f.openness = Double(min(1, max(0, shape.openness(now: now))))
+        f.taken = Double(shape.taken(now: now))
+        f.pill = CGRect(x: CGFloat(shape.pillLeft(now: now)), y: CGFloat(shape.pillTop(now: now)), width: CGFloat(shape.pillWidth(now: now)), height: CGFloat(shape.pillHeight(now: now)))
+        f.pillSeen = Double(shape.pillSeen(now: now))
+        (f.word, f.title, f.old) = (Double(shape.wordSeen(now: now)), Double(shape.titleSeen(now: now)), Double(shape.oldSeen(now: now)))
+        f.titleShift = CGFloat(shape.titleShift(now: now))
+        return f
+    }
+
+    /// O cimo da linha [row], quanto se vê dela, e o tamanho do visto.
+    public func rowTop(_ row: Int, _ now: Double) -> CGFloat { CGFloat(shape.rowTop(row: Int32(clamping: row), now: now)) }
+    public func rowSeen(_ row: Int, _ now: Double) -> Double { Double(shape.rowSeen(row: Int32(clamping: row), now: now) * shape.inside(row: Int32(clamping: row), now: now)) }
+    public func checkScale(_ row: Int, _ now: Double) -> CGFloat { max(0.01, CGFloat(shape.checkScale(row: Int32(clamping: row), now: now))) }
+    /// A linha que está em [y]; nil se nenhuma.
+    public func row(at y: CGFloat, _ now: Double) -> Int? {
+        let row = Int(shape.rowAt(y: Float(y), now: now))
+        return row < 0 ? nil : row
+    }
+
+    /// Das linhas que há, as que se podem ver agora.
+    public func visible(_ now: Double) -> ClosedRange<Int> { Int(shape.first(now: now))...max(Int(shape.first(now: now)), Int(shape.last(now: now))) }
+    public func closed(_ now: Double) -> Bool { shape.closed(now: now) }
+    public func rests(_ now: Double) -> Bool { shape.rests(now: now) }
+}
+
+/// A barra do leitor a passar ela a ser as escolhas: os outros botões fogem para os lados e as escolhas entram umas atrás das outras. Conta-se do
+/// princípio da barra (em árabe, da direita).
+public final class BarChoices {
+    /// As medidas: onde fica o título e o que a seta de voltar ocupa antes dele; entre duas escolhas, entre o título e a primeira, e no fim da barra; quanto
+    /// os outros botões se afastam (e mais por cada um que está no meio); e de onde as escolhas vêm e para onde vão.
+    public struct Look: Equatable, Sendable {
+        public var inset, chevron, gap, after, end, shove, spread, come, leave: CGFloat
+
+        public init(inset: CGFloat, chevron: CGFloat, gap: CGFloat, after: CGFloat, end: CGFloat, shove: CGFloat, spread: CGFloat, come: CGFloat, leave: CGFloat) {
+            (self.inset, self.chevron, self.gap, self.after, self.end) = (inset, chevron, gap, after, end)
+            (self.shove, self.spread, self.come, self.leave) = (shove, spread, come, leave)
+        }
+    }
+
+    public struct Frame: Equatable, Sendable {
+        /// Quanto a barra já é a das escolhas, e quanto se vê dos outros botões.
+        public var openness = 0.0, others = 1.0
+        public var titleX: CGFloat = 0
+        public var chevron = 0.0, title = 1.0, oldTitle = 0.0, old = 0.0
+        public var pillX: CGFloat = 0, pillWidth: CGFloat = 0, pillSunk: CGFloat = 0
+        public var pillSeen = 0.0
+        /// Quanto ainda há escondido no fim.
+        public var more: CGFloat = 0
+
+        public init() {}
+    }
+
+    private let bar: GoatShared.BarChoices
+
+    public init(_ look: Look) {
+        bar = GoatShared.BarChoices(look: GoatShared.BarChoices.Look(inset: Float(look.inset), chevron: Float(look.chevron), gap: Float(look.gap), after: Float(look.after),
+                                                                     end: Float(look.end), shove: Float(look.shove), spread: Float(look.spread), come: Float(look.come),
+                                                                     leave: Float(look.leave)))
+    }
+
+    public var still: Bool {
+        get { bar.still }
+        set { bar.still = newValue }
+    }
+
+    public var chosen: Int { Int(bar.chosen) }
+    public var closing: Bool { bar.closing }
+    /// Quando a barra volta sozinha ao que era; nil: não volta.
+    public var backAt: Double? { bar.backAt >= GoatShared.BarChoices.companion.NEVER ? nil : bar.backAt }
+
+    /// Sai do botão em [x], com [width]; o que está escrito nele começa em [inside].
+    public func open(x: CGFloat, width: CGFloat, inside: CGFloat, chosen: Int, now: Double) {
+        bar.open(x: Float(x), width: Float(width), inside: Float(inside), chosen: Int32(clamping: chosen), now: now)
+    }
+
+    public func again(_ now: Double) { bar.again(now: now) }
+    public func shut() { bar.shut() }
+    /// Outras escolhas no lugar destas, com o título delas.
+    public func turn(chosen: Int, now: Double) { bar.turn(chosen: Int32(clamping: chosen), now: now) }
+
+    /// O tamanho da barra, do título e de cada escolha, sempre que mudem. true: alguma coisa vai mexer-se.
+    @discardableResult public func lay(bar width: CGFloat, title: CGFloat, widths: [CGFloat], now: Double) -> Bool {
+        let all = KotlinFloatArray(size: Int32(widths.count))
+        for (i, one) in widths.enumerated() { all.set(index: Int32(i), value: Float(one)) }
+        return bar.lay(bar: Float(width), title: Float(title), widths: all, now: now)
+    }
+
+    public func choose(_ at: Int, now: Double) { bar.choose(at: Int32(clamping: at), now: now) }
+    public func pick(_ now: Double) { bar.pick(now: now) }
+    public func close(_ now: Double) { bar.close(now: now) }
+    public func slide(_ by: CGFloat) -> CGFloat { CGFloat(bar.slide(by: Float(by))) }
+
+    public func frame(_ now: Double) -> Frame {
+        var f = Frame()
+        (f.openness, f.others) = (Double(bar.openness(now: now)), Double(bar.otherSeen(now: now)))
+        f.titleX = CGFloat(bar.titleX(now: now))
+        (f.chevron, f.title, f.oldTitle, f.old) = (Double(bar.chevronSeen(now: now)), Double(bar.titleSeen(now: now)), Double(bar.oldTitleSeen(now: now)), Double(bar.oldSeen(now: now)))
+        (f.pillX, f.pillWidth, f.pillSunk) = (CGFloat(bar.pillX(now: now)), CGFloat(bar.pillWidth(now: now)), CGFloat(bar.pillSunk(now: now)))
+        f.pillSeen = Double(bar.pillSeen(now: now))
+        f.more = CGFloat(bar.hidden(end: true, now: now))
+        return f
+    }
+
+    /// Um botão a [d] botões do que se carregou (menos do que 0: antes dele): quanto se afastou.
+    public func otherShift(_ d: Int, _ now: Double) -> CGFloat { CGFloat(bar.otherShift(d: Int32(clamping: d), now: now)) }
+    public func optionX(_ at: Int, _ now: Double) -> CGFloat { CGFloat(bar.optionX(at: Int32(clamping: at), now: now)) }
+    public func optionSeen(_ at: Int, _ now: Double) -> Double { Double(bar.optionSeen(at: Int32(clamping: at), now: now) * bar.inside(at: Int32(clamping: at), now: now)) }
+    public func checkScale(_ now: Double) -> CGFloat { max(0.01, CGFloat(bar.checkScale(now: now))) }
+    public func option(at x: CGFloat, _ now: Double) -> Int? {
+        let at = Int(bar.optionAt(x: Float(x), now: now))
+        return at < 0 ? nil : at
+    }
+
+    public func closed(_ now: Double) -> Bool { bar.closed(now: now) }
+    public func rests(_ now: Double) -> Bool { bar.rests(now: now) }
+}
+
+/// A imagem afasta-se para o lado, e as escolhas ficam no preto que ela deixou: o que se escolhe vê-se logo nela.
+public final class MakeRoom {
+    /// Quanto do ecrã a imagem tem ao lado, o que fica livre depois dela e onde as escolhas começam (partes da largura), e os cantos dela num ecrã de 1280.
+    public static let picture = CGFloat(GoatShared.MakeRoom.companion.PICTURE)
+    public static let edge = CGFloat(GoatShared.MakeRoom.companion.EDGE)
+    public static let words = CGFloat(GoatShared.MakeRoom.companion.WORDS)
+    public static let round = CGFloat(GoatShared.MakeRoom.companion.ROUND)
+
+    private let room = GoatShared.MakeRoom()
+
+    public init() {}
+
+    public var still: Bool {
+        get { room.still }
+        set { room.still = newValue }
+    }
+
+    public var chosen: Int { Int(room.chosen) }
+    public var closing: Bool { room.closing }
+
+    public func open(_ chosen: Int, now: Double) { room.open(chosen: Int32(clamping: chosen), now: now) }
+    public func close(_ now: Double) { room.close(now: now) }
+    public func shut() { room.shut() }
+    public func choose(_ row: Int, now: Double) { room.choose(row: Int32(clamping: row), now: now) }
+    public func check(_ now: Double) { room.check(now: now) }
+    public func press(_ now: Double) { room.press(now: now) }
+
+    /// Quanto a imagem já se afastou, e quanto se veem os botões do leitor.
+    public func part(_ now: Double) -> CGFloat { CGFloat(room.part(now: now)) }
+    public func hud(_ now: Double) -> Double { Double(room.hud(now: now)) }
+    public func round(_ round: CGFloat, _ now: Double) -> CGFloat { CGFloat(room.round(round: Float(round), now: now)) }
+
+    public func rowSeen(_ row: Int, _ now: Double) -> Double { Double(room.rowSeen(row: Int32(clamping: row), now: now)) }
+    public func rowAlpha(_ row: Int, _ now: Double) -> Double { Double(room.rowAlpha(row: Int32(clamping: row), now: now)) }
+    public func rowScale(_ row: Int, _ now: Double) -> CGFloat { CGFloat(room.rowScale(row: Int32(clamping: row), now: now)) }
+    public func checkScale(_ now: Double) -> CGFloat { max(0.01, CGFloat(room.checkScale(now: now))) }
+    public func sunk(_ now: Double) -> CGFloat { CGFloat(room.sunk(now: now)) }
+    public func closed(_ now: Double) -> Bool { room.closed(now: now) }
+    public func rests(_ now: Double) -> Bool { room.rests(now: now) }
+}

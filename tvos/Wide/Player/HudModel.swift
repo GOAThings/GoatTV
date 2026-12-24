@@ -21,8 +21,13 @@ final class HudModel {
     var group: String?
     /// As setas e o Enter, com ela aberta: quem a desenha diz se usou a tecla.
     @ObservationIgnored var strip: ((PlayerKey) -> Bool)?
-    /// O cartão que um dos botões abriu (ver HudCards).
-    var open: HudPage?
+    /// Os popups que saem dos botões (ver HudPops): o "Mais", os grupos da fila, a barra a passar ela a ser as escolhas, e as que afastam a imagem.
+    let more = GrowMenu(), groups = GrowMenu(), bar = BarMenu(), room = RoomMenu()
+    /// O que se pediu para abrir: quem sabe onde está o botão abre-o.
+    var asked: HudPage?
+    /// Como está cada botão na barra.
+    @ObservationIgnored private(set) var faces: [HudButton: HudFace] = [:]
+    func placed(_ button: HudButton, _ face: HudFace) { faces[button] = face }
     /// Onde se está a arrastar a barra do programa (0 a 1).
     var scrub: Double?
     let jumps = PlayerJumps()
@@ -44,7 +49,7 @@ final class HudModel {
                 // (Com a fila dos canais aberta ficam mais tempo: anda-se nela com os olhos.)
                 try? await Task.sleep(for: .seconds(max(Self.stay, self?.channels == true ? 8 : 0)))
                 guard let self, !Task.isCancelled else { return }
-                if self.over || OpenMenus.shared.open || self.open != nil || self.scrub != nil { continue }
+                if self.over || OpenMenus.shared.open || self.busy || self.scrub != nil { continue }
                 self.close()
                 return
             }
@@ -56,12 +61,34 @@ final class HudModel {
         hide = nil
         // (O rato pode estar em cima dos botões que saem: ninguém avisa que saiu.)
         over = false
-        (shown, channels, open) = (false, false, nil)
+        (shown, channels) = (false, false)
+        closePops()
         Pointer.hide()
     }
 
-    /// O botão de um dos cartões abre-o, ou fecha-o.
-    func toggle(_ page: HudPage) { open = open == page ? nil : page }
+    /// Há um popup aberto: as teclas são dele, e os botões não se escondem.
+    var busy: Bool { more.open || groups.open || bar.open || room.open }
+
+    /// Quanto a pílula branca já não está na pausa: só há uma, e com um popup aberto está lá. (Lê a hora deles: quem pergunta volta a perguntar em cada frame.)
+    var taken: Double {
+        max([more, groups].map { $0.alive ? $0.shape.frame($0.clock.now).taken : 0 }.max() ?? 0, bar.alive ? bar.motion.frame(bar.clock.now).openness : 0)
+    }
+
+    func closePops() {
+        more.close()
+        groups.close()
+        bar.close()
+        room.close()
+    }
+
+    /// Uma tecla, com um deles aberto. (As que não são de um popup não fazem nada.)
+    func press(_ key: PopKey, rtl: Bool) {
+        if more.open { more.key(key) } else if groups.open { groups.key(key) } else if bar.open { bar.key(key) } else if room.open { room.key(key, rtl: rtl) }
+        touch()
+    }
+
+    /// O botão de um dos popups abre-o, ou fecha-o.
+    func toggle(_ page: HudPage) { if busy { closePops() } else { asked = page } }
 
     /// Um clique na imagem.
     func toggle() { if shown { close() } else { touch() } }

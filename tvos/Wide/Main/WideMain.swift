@@ -211,6 +211,11 @@ struct PadMain: View {
             card.onBack()
             return true
         }
+        // Com um popup aberto as teclas são dele. (As outras não fazem nada: o que está por trás dele não muda.)
+        if hud.busy {
+            if let pop = PopKey(key) { hud.press(pop, rtl: direction == .rightToLeft) }
+            return true
+        }
         if number.typing, key == .choose || key == .leave {
             if key == .choose { number.enter(model, open: openByNumber) } else { number.clear(model) }
             return true
@@ -218,10 +223,6 @@ struct PadMain: View {
         if case .digit(let digit) = key {
             guard watching || page == .home else { return false }
             number.type(digit, model, open: openByNumber)
-            return true
-        }
-        if key == .leave, hud.open != nil {
-            hud.open = nil
             return true
         }
         if key == .leave, page == .guide, guide.open != nil {
@@ -307,8 +308,7 @@ struct PadMain: View {
             ZStack(alignment: .topLeading) {
                 HStack(spacing: 0) {
                     side(compact: compact(frame.screen)).frame(width: frame.docked)
-                        // (Por baixo do menu inteiro, os ícones não se veem. Um destes por vista: com outro à volta, ao sair do ecrã inteiro os desenhos
-                        // ficavam soltos dos botões deles.)
+                        // (Nem por baixo do menu inteiro.)
                         .accessibilityHidden(behind || menuOpen)
                     // O guia trata do espaço dele.
                     content(frame, room)
@@ -330,7 +330,7 @@ struct PadMain: View {
                 if staged { stage(frame) }
                 if !(page == .watch && expanded) { wholeMenu }
             }
-            .hudCards(hud, tiles, actions)
+            .hudPops(hud, tiles, actions)
             // A ilha dos avisos fica por cima da imagem, e não do meio da janela, quando ela não a enche.
             .onChange(of: page == .watch && !expanded && staged ? turned(frame.video, frame).midX : nil, initial: true) { _, x in model.island.set(middle: x) }
             .environment(\.windowButtons, buttons)
@@ -339,7 +339,7 @@ struct PadMain: View {
         .ignoresSafeArea(.keyboard)
         .foregroundStyle(Theme.text)
         .appVolume(model)
-        .background(PlayerKeys(on: page == .watch) { pressed($0) })
+        .background(PlayerKeys(on: page == .watch, pop: hud.busy) { pressed($0) })
         .menuBar(press: { pressed($0, typed: false) }, open: open, search: askSearch)
         .background {
             // (Nas outras páginas é a própria procura que a tem.)
