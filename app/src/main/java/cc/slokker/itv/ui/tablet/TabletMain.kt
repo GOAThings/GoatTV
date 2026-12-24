@@ -87,6 +87,7 @@ import cc.slokker.itv.ui.mobile.RecordingsPage
 import cc.slokker.itv.ui.mobile.SportsPage
 import cc.slokker.itv.ui.mobile.TabletPage
 import cc.slokker.itv.ui.mobile.pauseOrResume
+import cc.slokker.itv.ui.morph.ChannelTrouble
 import cc.slokker.itv.ui.player.SecondPickerState
 import cc.slokker.itv.ui.player.engine.ChannelPlayback
 import cc.slokker.itv.ui.player.engine.rememberChannelAspect
@@ -112,7 +113,7 @@ internal fun TabletMain(
     pip: Boolean, onPip: (() -> Unit)?, epgFor: Channel?, onEpg: (Channel?) -> Unit, epgPick: Pair<Channel, Boolean>?, onEpgPick: (Pair<Channel, Boolean>?) -> Unit,
     /** Uma opção do leitor, e o canal de que é (null: o principal). */
     onOption: (PlayerOption, ChannelPlayback?) -> Unit,
-    onLockedGroup: (id: String, then: () -> Unit) -> Unit, onAddPlaylist: () -> Unit,
+    onLockedGroup: (id: String, then: () -> Unit) -> Unit, onAddPlaylist: () -> Unit, trouble: ChannelTrouble,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -282,10 +283,24 @@ internal fun TabletMain(
             val aspect = rememberChannelAspect(vm, data.playlist.id, current.key, prefs.aspect)
             // Com o canal em grande, a ilha dos avisos fica por cima da imagem dele, e não do meio da janela.
             val island = LocalIsland.current
-            val picture = if (watching && !nav.expanded) frame.placed(frame.video, rtl).center.x * density.density else null
-            SideEffect { island?.middle = picture }
-            DisposableEffect(island) { onDispose { island?.middle = null } }
-            PlayerCorners { TabletStage(vm, current, playback, extras, players, focus, big, place, frame.placed(rect, rtl), frame, rtl, aspect, state, actions) }
+            val picture = if (watching && !nav.expanded) frame.placed(frame.video, rtl).center * density.density else null
+            SideEffect {
+                island?.middle = picture?.x
+                island?.deep = picture?.y
+                // O canal não abre: em ecrã inteiro os outros estão na fila por baixo dos botões; senão, já se veem ao lado.
+                trouble.onOthers = if (!nav.expanded) null else ({
+                    state.stripOpen = true
+                    state.show()
+                })
+                trouble.busy = nav.expanded && state.stripOpen && state.controls
+            }
+            DisposableEffect(island) {
+                onDispose {
+                    island?.middle = null
+                    island?.deep = null
+                }
+            }
+            PlayerCorners { TabletStage(vm, current, playback, extras, players, focus, big, place, frame.placed(rect, rtl), frame, rtl, aspect, state, actions, trouble.failing) }
             if (watching && !pip) {
                 TabletKeys(full = nav.expanded) { key ->
                     when (key) {

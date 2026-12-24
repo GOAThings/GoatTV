@@ -8,6 +8,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LongState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import cc.slokker.itv.data.Channel
@@ -48,6 +49,9 @@ internal interface Desktop {
 
     /** Quantos menus em balão estão abertos: enquanto houver um, as teclas são dele. */
     var menus: Int
+
+    /** As teclas do popup da ilha que está à vista: vê-as antes da app, e diz se eram dele. */
+    var popup: ((KeyEvent) -> Boolean)?
 
     /** Quantas coisas tapam a janela (menus, cartões, janelas ao meio): enquanto houver uma, não se arrasta a janela pela faixa de cima. */
     var covers: Int
@@ -102,9 +106,6 @@ internal interface Desktop {
     /** Uma fila que passa para o lado: a roda do rato, que só anda para cima e para baixo, também a leva. */
     fun across(state: ScrollableState): Modifier
 
-    /** O que dá no lugar de [channel] quando ele não abre (os canais de reserva, ou as fontes do Modo TV Pro). */
-    @Composable
-    fun Backup(vm: AppViewModel, channel: Channel, playback: MobilePlayback, onClose: () -> Unit)
 
     /** As linhas a mais do menu de um canal (o botão direito): o que na TV está nas Definições e no HUD. [onGuideOf]: escolher o guia ou (true) o logótipo dele. */
     @Composable
@@ -114,9 +115,6 @@ internal interface Desktop {
     @Composable
     fun moreItems(vm: AppViewModel, playback: MobilePlayback): List<MorphItem>
 
-    /** O canal não abriu: o botão que leva aos de reserva. */
-    @Composable
-    fun FailedButton(channel: Channel, button: @Composable (title: String, onClick: () -> Unit) -> Unit)
 
     /** O que abre por cima de tudo (ver DesktopLayer). */
     @Composable

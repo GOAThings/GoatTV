@@ -15,23 +15,27 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.Reminder
+import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.UpdateState
+import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.island.IslandColors
 import cc.slokker.itv.ui.island.IslandFit
 import cc.slokker.itv.ui.island.IslandHost
 import cc.slokker.itv.ui.island.IslandLayer
 import cc.slokker.itv.ui.island.LocalIsland
+import cc.slokker.itv.ui.morph.ChannelTrouble
+import cc.slokker.itv.ui.morph.MiddleNotice
+import cc.slokker.itv.ui.morph.PopupButton
+import cc.slokker.itv.ui.morph.UpdateIsland
 import cc.slokker.itv.ui.player.ConnectionNotice
 import cc.slokker.itv.ui.player.PlannedRecordingNotice
 import cc.slokker.itv.ui.player.ReminderNotice
 import cc.slokker.itv.ui.player.SleepNotice
 import cc.slokker.itv.ui.player.SmallNotices
-import cc.slokker.itv.ui.player.StillWatchingNotice
 import cc.slokker.itv.ui.player.SwitchNotice
-import cc.slokker.itv.ui.player.UpdateNotice
 import cc.slokker.itv.ui.tablet.LocalDesktop
-import kotlinx.coroutines.delay
 
 /** A ilha dos avisos no telemóvel, nos tablets e nos computadores: a mesma da TV, logo por baixo da barra do sistema, com botões para o dedo e o rato. */
 @Composable
@@ -52,11 +56,12 @@ internal fun TouchIsland(host: IslandHost, logos: Boolean) {
 /**
  * O que se diz na ilha com o canal [current], além dos avisos curtos (AppViewModel.notices): a abrir ou a voltar a ligar, as perguntas das
  * gravações, os lembretes e o temporizador. [watching]: o canal está em grande; noutra página a ligação dele não interessa. [several]: com
- * outros ao lado, cada um diz no sítio dele que está a abrir. [onSwitched]: uma das respostas mudou de canal.
+ * outros ao lado, cada um diz no sítio dele que está a abrir. [trouble]: o que se pode fazer quando ele não abre. [onSwitched]: uma das
+ * respostas mudou de canal.
  */
 @Composable
 internal fun MobileNotices(
-    vm: AppViewModel, current: Channel, playback: MobilePlayback, watching: Boolean, several: Boolean, sleepLeft: State<Int?>,
+    vm: AppViewModel, current: Channel, playback: MobilePlayback, watching: Boolean, several: Boolean, trouble: ChannelTrouble, sleepLeft: State<Int?>,
     reminder: Reminder?, reminderIn: Int?, onReminder: (Reminder, watch: Boolean) -> Unit, onSwitched: () -> Unit,
 ) {
     val island = LocalIsland.current ?: return
@@ -69,11 +74,11 @@ internal fun MobileNotices(
     val recording = recordings.firstOrNull()?.info
     val ts = playback.timeshift
     val opening = !playback.ready || playback.reconnects > 0
-    ConnectionNotice(island, current, playback.core, connecting = opening && playback.failure == null && !ts.shifted, hidden = !watching || several)
+    ConnectionNotice(island, current, playback.core, connecting = opening && playback.failure == null && !ts.shifted, hidden = !watching || several, trouble)
     SwitchNotice(island, vm, current, recording, onSwitched) { ts.behindMs }
     PlannedRecordingNotice(island, vm, prompt, plan.paddingBeforeMin, plan.paddingAfterMin, onSwitched)
     SleepNotice(island, sleepLeft, sleepAt) { vm.setSleepTimer(null) }
-    StillWatchingNotice(island, vm)
+    StillWatching(vm) { playback.core.onStart() }
     ReminderNotice(
         island, vm, reminder, rememberUpdatedState(reminderIn), onWatch = { onReminder(it, true) }, onDismiss = { reminder?.let { onReminder(it, false) } },
     )
@@ -85,26 +90,40 @@ internal fun MobileNotices(
     LaunchedEffect(current.key, watching, playback.playing) { island.stir() }
 }
 
-/** Uma versão nova: instalar já ou depois; sem resposta, sai ao fim de um bocado (está nas Definições). */
+/** "Ainda estás a ver?" e, sem resposta, parado até se dizer que sim ([onWatchAgain]). */
+@Composable
+private fun StillWatching(vm: AppViewModel, onWatchAgain: () -> Unit) {
+    val s = LocalStrings.current
+    val phase by vm.idlePhase.collectAsStateWithLifecycle()
+    when (phase) {
+        IdleWatch.PROMPT -> {
+            val left by vm.idleSecondsLeft.collectAsStateWithLifecycle()
+            MiddleNotice(
+                "idle", s.idlePromptTitle, ItvIcons.Tv, IslandColors.Blue, listOf(PopupButton(s.idleKeep) { vm.noteInput() }), listOf(s.idlePromptSub(left)), shade = 0.4f, onBack = { vm.noteInput() },
+            )
+        }
+        IdleWatch.STOPPED -> {
+            val again = PopupButton(s.idleWatchAgain) {
+                vm.idleWatchAgain()
+                onWatchAgain()
+            }
+            MiddleNotice("stopped", s.idleStoppedTitle, ItvIcons.Sleep, IslandColors.Violet, listOf(again), shade = 0.95f)
+        }
+    }
+}
+
+/** Uma versão nova (ver [UpdateIsland]). */
 @Composable
 internal fun MobileUpdateNotice(vm: AppViewModel) {
     val island = LocalIsland.current ?: return
     val notice by vm.updateNotice.collectAsStateWithLifecycle()
     val update by vm.update.collectAsStateWithLifecycle()
-    val busy = update is UpdateState.Downloading || update is UpdateState.Installing
-    val shown = notice != null && (update is UpdateState.Available || busy)
+    val shown = update is UpdateState.Available || update is UpdateState.Downloading || update is UpdateState.Ready || update is UpdateState.Installing
     // Falhou a descarregar: o erro fica nas Definições → Atualizar.
     LaunchedEffect(update) { if (update is UpdateState.Failed) vm.dismissUpdateNotice() }
-    LaunchedEffect(shown, busy) {
-        if (!shown || busy) return@LaunchedEffect
-        delay(UPDATE_MS)
-        vm.dismissUpdateNotice()
-    }
-    UpdateNotice(island, notice.takeIf { shown }, update, onUpdate = { vm.installUpdate() }, onLater = { vm.dismissUpdateNotice() })
+    UpdateIsland(island, notice.takeIf { shown }, update, onLoad = { vm.installUpdate(ask = true) }, onInstall = { vm.installUpdate() }, onLater = { vm.dismissUpdateNotice() })
 }
 
 /** Até esta largura (dp) é um telemóvel ao alto; e quanto ocupa um botão numa ponta do vídeo. */
 private const val NARROW = 600
 private const val CORNER_BUTTON = 52
-
-private const val UPDATE_MS = 40_000L

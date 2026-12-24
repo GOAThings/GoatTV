@@ -38,6 +38,9 @@ class TestOptions(args: Array<String>) {
     /** O temporizador para adormecer, já ligado com estes minutos. */
     val sleep = args.after("--sleep")?.toIntOrNull()
 
+    /** O aviso de uma versão nova, sem haver nenhuma: "0.99.0", ou "0.99.0,http://…" para também a descarregar. */
+    val update = args.after("--update")?.split(',', limit = 2)
+
     /** Fecha sozinha ao fim destes segundos. */
     val seconds = args.after("--seconds")?.toLongOrNull()
 

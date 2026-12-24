@@ -53,6 +53,9 @@ internal abstract class Popup {
         private set
     val scenes = ArrayList<GraphicsLayer>(1)
 
+    /** Os momentos do primeiro ensaio, em segundos. */
+    open val whole: List<Double> get() = WHOLE
+
     /** Já não há mais nada a preparar. */
     var ready by mutableStateOf(false)
         private set
@@ -178,15 +181,15 @@ internal fun <P : Popup> Waits(home: Popups<P>?, popup: P, after: Long = SETTLED
 
 /**
  * Prepara [popup] (com [lines] linhas) enquanto ninguém o abre. O primeiro de cada espécie ([kind]) ensaia o movimento todo, frame a frame: o que
- * a placa gráfica tem de saber muda com o sítio das coisas. Os outros, só o meio e o fim, por causa do que têm escrito.
+ * a placa gráfica tem de saber muda com o sítio das coisas. Os outros, e os que não têm espécie, só o meio e o fim, por causa do que têm escrito.
  */
 @Composable
-internal fun Prepares(popup: Popup, kind: String, lines: () -> Int) {
+internal fun Prepares(popup: Popup, kind: String?, lines: () -> Int) {
     LaunchedEffect(popup) {
         // Um de cada vez.
         PREPARING.withLock {
-            val first = REHEARSED.add(kind)
-            popup.prepare(lines, if (first) WHOLE else BRIEF, pace = if (first) PACE_MS else 0)
+            val first = kind != null && REHEARSED.add(kind)
+            popup.prepare(lines, if (first) popup.whole else BRIEF, pace = if (first) PACE_MS else 0)
         }
     }
 }
@@ -252,7 +255,7 @@ private val PREPARING = Mutex()
 private val REHEARSED = HashSet<String>()
 
 /** Os momentos de um ensaio, em segundos: o movimento todo, ou só o meio e o fim. */
-private val WHOLE = (1..36).map { it / 60.0 } + listOf(0.75, 1.0)
+internal val WHOLE = (1..36).map { it / 60.0 } + listOf(0.75, 1.0)
 private val BRIEF = listOf(0.26, 1.0)
 
 /** Entre os momentos do primeiro ensaio: o que mais se mexer não pode ficar à espera dele. */

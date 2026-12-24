@@ -1,5 +1,7 @@
 package cc.slokker.itv.ui.tablet
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import cc.slokker.itv.playback.HudButton
 import cc.slokker.itv.playback.HudRules
+import cc.slokker.itv.ui.island.LocalIsland
 import cc.slokker.itv.ui.mobile.LocalCorners
 import cc.slokker.itv.ui.morph.BarHome
 import cc.slokker.itv.ui.morph.BarMenus
@@ -95,7 +98,9 @@ internal fun HudBar(items: List<HudItem>, home: BarHome, endWidth: Dp, modifier:
 internal fun HudItemButton(item: HudItem, named: Boolean, side: Dp, modifier: Modifier = Modifier, anchor: MorphAnchor? = null) {
     val main = item.button == HudButton.PAUSE
     val morph = LocalMorph.current
-    val taken = { morph?.taken() ?: 0f }
+    val asked = LocalIsland.current?.big?.panel?.keys != null
+    val away = animateFloatAsState(if (asked && main) 1f else 0f, tween(180), label = "away")
+    val taken = { maxOf(morph?.taken() ?: 0f, away.value) }
     val button: @Composable () -> Unit = {
         Box(
             modifier.then(if (anchor == null) Modifier else Modifier.onPlaced { anchor.at = it }.focusRequester(anchor.focus)).clip(LocalCorners.current.barButton)
@@ -103,7 +108,7 @@ internal fun HudItemButton(item: HudItem, named: Boolean, side: Dp, modifier: Mo
                 .then(if (named) Modifier else Modifier.semantics { contentDescription = item.title }),
         ) {
             if (!main) return@Box HudItemFace(item, named, side)
-            // Só há uma pílula branca: com um menu aberto está lá, e a pausa fica como os outros botões.
+            // Só há uma pílula branca: com um menu aberto, ou uma pergunta na ilha, está lá, e a pausa fica como os outros botões.
             HudItemFace(item, named, side, Modifier.graphicsLayer { alpha = 1f - taken() }, DARK)
             HudItemFace(item, named, side, Modifier.graphicsLayer { alpha = taken() }.clearAndSetSemantics { })
         }

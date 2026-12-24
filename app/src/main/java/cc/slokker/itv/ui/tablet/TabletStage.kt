@@ -68,6 +68,7 @@ import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.PlayerOption
 import cc.slokker.itv.ui.mobile.PlayerSeek
 import cc.slokker.itv.ui.mobile.rememberPlayerSeek
+import cc.slokker.itv.ui.morph.BehindFailure
 import cc.slokker.itv.ui.morph.MakeRoom
 import cc.slokker.itv.ui.morph.RoomFit
 import cc.slokker.itv.ui.morph.RoomHome
@@ -202,12 +203,13 @@ internal class StageState {
  * O vídeo dos tablets, por cima das páginas: grande com a lista ao lado, no ecrã todo ou no canto, com um a quatro canais. É
  * sempre a mesma vista que muda de sítio e de tamanho, por isso o canal não pára nem pisca ao mudar de página. A
  * superfície do vídeo fica por trás da janela e vê-se por um buraco: tudo o que o corta (os cantos) corta o buraco.
- * [rect]: onde fica na janela, em dp ([frame]). [heard]: o canal extra que se ouve; null = o principal ([channel]).
+ * [rect]: onde fica na janela, em dp ([frame]). [heard]: o canal extra que se ouve; null = o principal ([channel]). [failing]: ele não abre, e a
+ * ilha está a dizê-lo.
  */
 @Composable
 internal fun TabletStage(
     vm: AppViewModel, channel: Channel, playback: MobilePlayback, extras: List<PlaybackState.SecondView>, players: List<ExtraPlayer>,
-    heard: Int?, big: Boolean, place: StagePlace, rect: Rect, frame: TabletFrame, rtl: Boolean, aspect: String, state: StageState, actions: StageActions,
+    heard: Int?, big: Boolean, place: StagePlace, rect: Rect, frame: TabletFrame, rtl: Boolean, aspect: String, state: StageState, actions: StageActions, failing: Boolean,
 ) {
     val density = LocalDensity.current
     val target = remember(rect, density) { rect.toPx(density) }
@@ -315,7 +317,12 @@ internal fun TabletStage(
                             state.touch()
                         },
                     ) {
-                        if (engine == null) MainPicture(channel, playback, video, compact = multi || place != StagePlace.Full) else ExtraPicture(players[engine], video)
+                        if (engine == null) {
+                            MainPicture(channel, playback, video, compact = multi || place != StagePlace.Full)
+                            BehindFailure(vm, channel, failing)
+                        } else {
+                            ExtraPicture(players[engine], video)
+                        }
                     }
                 }
             }

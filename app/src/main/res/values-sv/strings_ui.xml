@@ -1133,4 +1133,16 @@
     <string name="subtitle_look_size">Storlek</string>
     <string name="subtitle_look_style">Stil</string>
     <string name="subtitle_look_position">Position</string>
+    <string name="channel_not_opening">%1$s öppnas inte</string>
+    <string name="tries_by_itself">GoatTV försöker igen av sig själv.</string>
+    <string name="other_channels">Andra kanaler</string>
+    <string name="no_answer">Inget svar</string>
+    <string name="picture_stopped">Bilden stannade</string>
+    <string name="source_on">%1$s är igång</string>
+    <string name="update_new">Ett nytt GoatTV är här</string>
+    <string name="update_keep_watching">Du kan fortsätta titta</string>
+    <string name="update_install">Installera nu</string>
+    <string name="pin_locked">Låst</string>
+    <string name="pin_unlocked">Upplåst</string>
+    <string name="backup_your_order">Din ordning</string>
 </resources>

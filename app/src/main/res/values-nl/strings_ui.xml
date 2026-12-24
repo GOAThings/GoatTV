@@ -1133,4 +1133,16 @@
     <string name="subtitle_look_size">Grootte</string>
     <string name="subtitle_look_style">Stijl</string>
     <string name="subtitle_look_position">Positie</string>
+    <string name="channel_not_opening">%1$s gaat niet open</string>
+    <string name="tries_by_itself">GoatTV probeert het vanzelf opnieuw.</string>
+    <string name="other_channels">Andere zenders</string>
+    <string name="no_answer">Geen antwoord</string>
+    <string name="picture_stopped">Het beeld staat stil</string>
+    <string name="source_on">%1$s doet het</string>
+    <string name="update_new">Er is een nieuwe GoatTV</string>
+    <string name="update_keep_watching">Je kunt verder kijken</string>
+    <string name="update_install">Nu installeren</string>
+    <string name="pin_locked">Vergrendeld</string>
+    <string name="pin_unlocked">Ontgrendeld</string>
+    <string name="backup_your_order">Jouw volgorde</string>
 </resources>

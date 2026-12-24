@@ -1,5 +1,7 @@
 package cc.slokker.itv.ui.morph
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +41,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -50,8 +54,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
+import cc.slokker.itv.data.Channel
 import cc.slokker.itv.playback.HudButton
+import cc.slokker.itv.playback.IslandKind
 import cc.slokker.itv.ui.glass.ItvIcons
+import cc.slokker.itv.ui.island.IslandColors
+import cc.slokker.itv.ui.island.IslandEnd
+import cc.slokker.itv.ui.island.IslandFit
+import cc.slokker.itv.ui.island.IslandHost
+import cc.slokker.itv.ui.island.IslandLayer
+import cc.slokker.itv.ui.island.IslandPanel
+import cc.slokker.itv.ui.island.IslandPart
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -97,10 +110,16 @@ internal fun Rehearsal(bar: @Composable (BarHome, seen: () -> Float) -> Unit) {
             }
             menu
         }
+        3 -> {
+            val turn = remember { Turn() }
+            Bits(turn)
+            turn
+        }
         else -> {
-            val bits = remember { Bits() }
-            Bits(bits)
-            bits
+            // (Esta anda à hora verdadeira, e demora mais do que um menu a abrir.)
+            val turn = remember { Turn(List(96) { it / 60.0 }) }
+            Notices(turn)
+            turn
         }
     }
     if (popup.ready) LaunchedEffect(popup) {
@@ -131,8 +150,8 @@ private fun Picture(menu: RoomMenu) {
     }
 }
 
-/** O que muda com o sítio de cada coisa, e que nos ensaios de cima só calhava às vezes: os cantos por cima dela, e os desfoques cortados. */
-private class Bits : Popup() {
+/** O que não é um popup, mas se ensaia como eles: só conta o tempo. */
+private class Turn(override val whole: List<Double> = WHOLE) : Popup() {
     var from = 0.0
         private set
 
@@ -143,8 +162,53 @@ private class Bits : Popup() {
     }
 }
 
+/**
+ * A ilha: abre-se numa linha, cresce para o que lá se pode pôr (aqui um de cada, todos ao mesmo tempo), e recolhe-se. Para em cada uma: parados,
+ * os cantos dela desenham-se de outra maneira.
+ */
 @Composable
-private fun Bits(popup: Bits) {
+private fun Notices(turn: Turn) {
+    val scope = rememberCoroutineScope()
+    val channel = remember { Channel(0, "aa", 0, "Aa 0", null, "") }
+    val islands = remember {
+        val buttons = listOf(PopupButton("Aa") {}, PopupButton("Bb") {})
+        val way = RouteShow()
+        val pin = PinAsk(IslandHost(scope), "Aa 0", null, { false }) { "" }
+        listOf(
+            IslandPanel("card", middle = true, round = 31.5.dp) {
+                MiddleCard("Aa 0", remember { PopupChoice() }, buttons, lead = { Spinning(IslandColors.Amber, it, 0.06f) }) {
+                    CardText("Aa 0", first = true)
+                    CardMark(ItvIcons.Warning, FAILED, 40.dp)
+                    Canvas(Modifier.size(40.dp)) { arc(IslandColors.Amber, 250f, 0.06f) }
+                }
+            },
+            routePanel(way, channel),
+            IslandPanel("sources", round = 31.5.dp) { SampleSources() },
+            IslandPanel("pin", round = 37.5.dp) { PinBody(pin, it) },
+        ).map { it to IslandHost(scope) }.also { way.show(List(3) { k -> RouteStop("Aa $k", "") }, listOf(SourceMark.FAILED, SourceMark.TRYING, SourceMark.WAITING)) }
+    }
+    val picture = remember { ImageBitmap(8, 8) }
+    Box(Modifier.waits(turn).size(BAR, 540.dp)) {
+        SoftPicture { Image(picture, null, it, contentScale = ContentScale.Crop) }
+        islands.forEach { (_, island) -> IslandLayer(island, logos = true, fit = IslandFit(touch = true)) }
+    }
+    LaunchedEffect(islands, turn.ghost) {
+        if (!turn.ghost) return@LaunchedEffect
+        val line = IslandPart("aa", "Aa 0", "Bb 1", icon = ItvIcons.Star, end = IslandEnd.Turning(IslandColors.Blue))
+        islands.forEach { (_, island) -> island.put(line, IslandKind.QUESTION) }
+        delay(1_100)
+        islands.forEach { (_, island) -> island.update(line.copy(channel = channel, end = IslandEnd.Mark(ItvIcons.Check, IslandColors.Green))) }
+        delay(300)
+        islands.forEach { (panel, island) -> island.put(line.copy(panel = panel, end = null), IslandKind.QUESTION) }
+        delay(1_700)
+        islands.forEach { (_, island) -> island.finish("aa") }
+    }
+    Prepares(turn, "island") { 0 }
+}
+
+/** O que muda com o sítio de cada coisa, e que nos ensaios de cima só calhava às vezes: os cantos por cima dela, e os desfoques cortados. */
+@Composable
+private fun Bits(popup: Turn) {
     val most = with(LocalDensity.current) { 5.dp.toPx() } * BLUR_RADIUS * 1.25f
     val steps = remember(most) { BLUR_STEPS.filter { it <= most } }
     // Um desfoque de cada vez, em vários tamanhos: inteiros, e cortados de cada lado.
@@ -178,6 +242,7 @@ private fun Bits(popup: Bits) {
             val cell: @Composable (@Composable (Modifier) -> Unit) -> Unit = { what -> Box(Modifier.size(side).then(cut)) { what(Modifier.offset(at, at).size(side)) } }
             cell { Spacer(it.background(Color.White.copy(alpha = 0.2f))) }
             cell { Spacer(it.background(Brush.horizontalGradient(listOf(Color.White, Color.Gray)))) }
+
             cell { Icon(ItvIcons.Star, null, it, tint = Color.White) }
             cell { Text("MM", it, color = Color.White, fontSize = 26.sp, softWrap = false) }
             cell { Spacer(it.graphicsLayer { alpha = 0.5f }.background(Color.White)) }
@@ -185,7 +250,7 @@ private fun Bits(popup: Bits) {
             cell { Spacer(it.drawBehind { drawRoundRect(Color.Transparent, cornerRadius = CornerRadius(8f), blendMode = BlendMode.Clear) }) }
         }
     }
-    Prepares(popup, "bits", { 0 })
+    Prepares(popup, "bits") { 0 }
 }
 
 /** Uns cantos um nada mais altos do que largos: é como ficam os outros quando as contas não batem certo. */
@@ -200,4 +265,4 @@ private val BAR = 960.dp
 
 /** Quanto se espera pela app: o que ela tem para mostrar ao abrir passa à frente. */
 private const val START_MS = 2_500L
-private const val LAST = 4
+private const val LAST = 5

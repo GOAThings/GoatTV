@@ -1139,4 +1139,16 @@
     <string name="subtitle_look_size">Rozmiar</string>
     <string name="subtitle_look_style">Styl</string>
     <string name="subtitle_look_position">Położenie</string>
+    <string name="channel_not_opening">%1$s się nie otwiera</string>
+    <string name="tries_by_itself">GoatTV sam spróbuje jeszcze raz.</string>
+    <string name="other_channels">Inne kanały</string>
+    <string name="no_answer">Brak odpowiedzi</string>
+    <string name="picture_stopped">Obraz się zatrzymał</string>
+    <string name="source_on">%1$s działa</string>
+    <string name="update_new">Nowy GoatTV jest gotowy</string>
+    <string name="update_keep_watching">Możesz oglądać dalej</string>
+    <string name="update_install">Zainstaluj teraz</string>
+    <string name="pin_locked">Zablokowane</string>
+    <string name="pin_unlocked">Odblokowane</string>
+    <string name="backup_your_order">Twoja kolejność</string>
 </resources>

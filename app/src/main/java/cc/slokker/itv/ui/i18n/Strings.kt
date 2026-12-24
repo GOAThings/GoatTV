@@ -169,6 +169,9 @@ class Strings(context: Context) {
     fun downloading(p: Int) = s(R.string.downloading, p)
     val installing get() = s(R.string.installing)
     val updateReadyLabel get() = s(R.string.update_ready_label)
+    val updateNew get() = s(R.string.update_new)
+    val updateKeepWatching get() = s(R.string.update_keep_watching)
+    val updateInstall get() = s(R.string.update_install)
     fun updateWhatsNew(v: String) = s(R.string.update_whats_new, v)
     val updateHoldOk get() = s(R.string.update_hold_ok)
     val updateNow get() = s(R.string.update_now)
@@ -720,6 +723,21 @@ class Strings(context: Context) {
     fun reconnectAttempt(channel: String, n: Int) = s(R.string.reconnect_attempt, channel, n)
     val backOn get() = s(R.string.back_on)
     val cantOpenChannel get() = s(R.string.cant_open_channel)
+
+    /** Quando um canal não abre: a linha, e o cartão em que ela se torna. */
+    val noAnswer get() = s(R.string.no_answer)
+    val pictureStopped get() = s(R.string.picture_stopped)
+    fun notOpening(channel: String) = s(R.string.channel_not_opening, channel)
+    val triesByItself get() = s(R.string.tries_by_itself)
+    val otherChannels get() = s(R.string.other_channels)
+
+    /** Voltou, ou abriu de outra fonte (e a ordem delas foi escolhida à mão). */
+    fun sourceOn(channel: String) = s(R.string.source_on, channel)
+    val backupYourOrder get() = s(R.string.backup_your_order)
+
+    /** O PIN de um canal ou de um grupo. */
+    val pinLocked get() = s(R.string.pin_locked)
+    val pinUnlocked get() = s(R.string.pin_unlocked)
     fun groupLocked(name: String) = s(R.string.group_locked, name)
     val wrongPinRetry get() = s(R.string.wrong_pin_retry)
     val noFavoritesYet get() = s(R.string.no_favorites_yet)
@@ -898,6 +916,7 @@ class Strings(context: Context) {
     val backupPlaylist get() = s(R.string.backup_playlist)
     val backupPlaylistSub get() = s(R.string.backup_playlist_sub)
     val backupPlaylistNone get() = s(R.string.backup_playlist_none)
+    val backupFailoverRemove get() = s(R.string.backup_failover_remove)
     val backupChecking get() = s(R.string.backup_checking)
     fun backupCoverage(backup: String, matched: Int, total: Int, unsure: Int) = s(R.string.backup_coverage, backup, matched, total, unsure)
     fun backupUnavailable(backup: String) = s(R.string.backup_unavailable, backup)

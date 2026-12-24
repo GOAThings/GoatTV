@@ -134,6 +134,7 @@ import cc.slokker.itv.data.recording.ScheduledRecording
 import cc.slokker.itv.data.recording.SeriesRule
 import cc.slokker.itv.recording.RecordingManager
 import cc.slokker.itv.ui.player.ChannelFeed
+import java.io.File
 
 /** Estado das atualizações da app. */
 sealed interface UpdateState {
@@ -142,6 +143,9 @@ sealed interface UpdateState {
     data object UpToDate : UpdateState
     data class Available(val release: AppRelease) : UpdateState
     data class Downloading(val release: AppRelease, val progress: Float) : UpdateState
+
+    /** Descarregada, à espera de se dizer que sim. */
+    data class Ready(val release: AppRelease, val file: File) : UpdateState
     data class Installing(val release: AppRelease) : UpdateState
     data class Failed(val message: String) : UpdateState
 }
@@ -2936,7 +2940,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val state = _update.value
-        if (state is UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing) return
+        if (state is UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Ready || state is UpdateState.Installing) return
         lastUpdateCheck = System.currentTimeMillis()
         _update.value = UpdateState.Checking
         viewModelScope.launch {
@@ -3000,9 +3004,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _updateNotice.value = null
     }
 
-    /** Descarrega e instala a versão nova (o Android pede confirmação). */
-    fun installUpdate() {
-        val release = (_update.value as? UpdateState.Available)?.release
+    /** Descarrega e instala a versão nova (o Android pede confirmação). [ask]: descarregada, espera que se diga outra vez que sim. */
+    fun installUpdate(ask: Boolean = false) {
+        val loaded = _update.value as? UpdateState.Ready
+        val release = loaded?.release ?: (_update.value as? UpdateState.Available)?.release
             ?: (_update.value as? UpdateState.Failed)?.let { return checkForUpdate(manual = true) }
             ?: return
         // Da primeira vez, o Android tem de autorizar a GoatTV a instalar apps.
@@ -3013,11 +3018,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             try {
-                _update.value = UpdateState.Downloading(release, 0f)
-                val apk = c.updater.download(release) { p -> _update.value = UpdateState.Downloading(release, p) }
+                val file = loaded?.file ?: run {
+                    _update.value = UpdateState.Downloading(release, 0f)
+                    c.updater.download(release) { p -> _update.value = UpdateState.Downloading(release, p) }
+                }
+                if (loaded == null && ask) {
+                    _update.value = UpdateState.Ready(release, file)
+                    return@launch
+                }
                 _update.value = UpdateState.Installing(release)
                 flushLastChannel()
-                c.updater.install(apk)
+                c.updater.install(file)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

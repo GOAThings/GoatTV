@@ -1139,4 +1139,16 @@
     <string name="subtitle_look_size">Розмір</string>
     <string name="subtitle_look_style">Стиль</string>
     <string name="subtitle_look_position">Розташування</string>
+    <string name="channel_not_opening">%1$s не відкривається</string>
+    <string name="tries_by_itself">GoatTV спробує ще раз сам.</string>
+    <string name="other_channels">Інші канали</string>
+    <string name="no_answer">Немає відповіді</string>
+    <string name="picture_stopped">Зображення зупинилося</string>
+    <string name="source_on">%1$s працює</string>
+    <string name="update_new">Вийшов новий GoatTV</string>
+    <string name="update_keep_watching">Можна дивитися далі</string>
+    <string name="update_install">Встановити зараз</string>
+    <string name="pin_locked">Заблоковано</string>
+    <string name="pin_unlocked">Розблоковано</string>
+    <string name="backup_your_order">Ваш порядок</string>
 </resources>

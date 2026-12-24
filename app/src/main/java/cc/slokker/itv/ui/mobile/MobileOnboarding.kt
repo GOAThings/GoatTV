@@ -20,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -28,9 +27,11 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import cc.slokker.itv.ui.common.ErrorInfo
 import cc.slokker.itv.ui.common.Logo
+import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
-import cc.slokker.itv.ui.tablet.LocalTablet
-import cc.slokker.itv.ui.tablet.TabletLoadError
+import cc.slokker.itv.ui.morph.FAILED
+import cc.slokker.itv.ui.morph.MiddleNotice
+import cc.slokker.itv.ui.morph.PopupButton
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 
@@ -69,25 +70,16 @@ internal fun ChoiceCard(title: String, body: String, badge: String?, onClick: ()
     }
 }
 
-/** Erro ao carregar uma lista, com botões de toque. */
+/** A lista não carregou: porquê, o que se pode fazer e, por baixo, as saídas. (Não há canais para mostrar: a ilha está sozinha no ecrã.) */
 @Composable
 fun MobileLoadError(error: ErrorInfo, onRetry: () -> Unit, onSettings: (() -> Unit)?, onLogout: (() -> Unit)?, onAddPlaylist: (() -> Unit)?) {
-    if (LocalTablet.current) return TabletLoadError(error, onRetry, onSettings, onLogout, onAddPlaylist)
     val s = LocalStrings.current
-    Column(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Logo(size = 26)
-        Spacer(Modifier.height(8.dp))
-        Text(error.title, color = ItvColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        error.cause?.let { Text(it, color = ItvColors.TextDim, fontSize = 15.sp) }
-        error.fixes.forEach { Text("• $it", color = ItvColors.TextDim, fontSize = 14.sp) }
-        error.detail?.let { Text(it, color = ItvColors.TextFaint, fontSize = 12.sp) }
-        Spacer(Modifier.height(8.dp))
-        onAddPlaylist?.let { MenuRow(s.addPlaylist, null, onClick = it) }
-        MenuRow(s.retry, null, onClick = onRetry)
-        onSettings?.let { MenuRow(s.settings, null, onClick = it) }
-        onLogout?.let { MenuRow(s.logout, null, onClick = it) }
-    }
+    MiddleNotice(
+        "load", error.title, ItvIcons.Warning, FAILED,
+        listOfNotNull(
+            onAddPlaylist?.let { PopupButton(s.addPlaylist.trimStart('+', ' '), it) }, PopupButton(s.retry, onRetry),
+            onSettings?.let { PopupButton(s.settings, it) }, onLogout?.let { PopupButton(s.logout, it) },
+        ),
+        listOfNotNull(error.cause), error.fixes, error.detail,
+    )
 }

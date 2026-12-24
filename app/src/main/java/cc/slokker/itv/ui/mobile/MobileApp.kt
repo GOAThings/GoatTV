@@ -26,6 +26,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -59,14 +60,18 @@ import cc.slokker.itv.ui.player.reminderCountdown
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.ui.glass.ItvIcons
-import cc.slokker.itv.ui.player.IdleStopped
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.morph.BarMenus
 import cc.slokker.itv.ui.morph.BarSizes
+import cc.slokker.itv.ui.morph.ChannelTrouble
 import cc.slokker.itv.ui.morph.LocalMorph
 import cc.slokker.itv.ui.morph.MorphHost
 import cc.slokker.itv.ui.morph.MorphLayer
+import cc.slokker.itv.ui.morph.PinPopup
 import cc.slokker.itv.ui.morph.Rehearsal
+import cc.slokker.itv.ui.morph.Reserves
+import cc.slokker.itv.ui.morph.SourcesPopup
+import cc.slokker.itv.ui.morph.playFrom
 import cc.slokker.itv.ui.tablet.LocalDesktop
 import cc.slokker.itv.ui.tablet.LocalTablet
 import cc.slokker.itv.ui.tablet.SampleHud
@@ -221,6 +226,14 @@ fun MobileMain(vm: AppViewModel) {
         if (openedFromOutside) { played(); vm.openedFromOutsideHandled() }
     }
 
+    // O que se pode fazer quando o canal não abre (di-lo a ilha, por cima da imagem dele).
+    val trouble = remember { ChannelTrouble() }
+    val reserves = PlayerOption.BACKUP in shownOptions(vm, playback)
+    SideEffect {
+        trouble.onBackup = if (reserves) ({ options = PlayerOption.BACKUP; optionsOf = null }) else null
+        // (Num tablet, ver TabletMain.) Ao alto os canais estão por baixo da imagem.
+        if (!nav.wide) trouble.onOthers = if (landscape) ({ fill(false); jump++ }) else null
+    }
     // Os menus que saem dos botões desenham-se por cima de tudo (ver MorphLayer, no fim).
     val morph = remember { MorphHost() }
     CompositionLocalProvider(LocalOnPlayed provides played, LocalBarSpace provides if (mini) BAR_SPACE + MINI_SPACE else BAR_SPACE, LocalMorph provides morph) {
@@ -229,7 +242,7 @@ fun MobileMain(vm: AppViewModel) {
                 vm, data, current, playback, nav, go = { nav = it(nav) }, pip = pip, onPip = pipAction,
                 epgFor = epgFor, onEpg = { epgFor = it }, epgPick = epgPick, onEpgPick = { epgPick = it },
                 onOption = { option, heard -> options = option; optionsOf = heard },
-                onLockedGroup = { id, then -> homePinFor = id; homePinThen = then }, onAddPlaylist = { addingPlaylist = true },
+                onLockedGroup = { id, then -> homePinFor = id; homePinThen = then }, onAddPlaylist = { addingPlaylist = true }, trouble = trouble,
             )
             return@CompositionLocalProvider
         }
@@ -257,7 +270,7 @@ fun MobileMain(vm: AppViewModel) {
                             onOption = { options = it; optionsOf = null },
                             onFullscreen = { fill(!landscape) },
                             more = moreOpen, onMore = { moreOpen = true }, picking = picking, onPicking = { picking = it },
-                            keepExtras = { nav.wide },
+                            keepExtras = { nav.wide }, failing = trouble.failing,
                         )
                     }
                 }
@@ -348,16 +361,22 @@ fun MobileMain(vm: AppViewModel) {
         Rehearsal { bar, seen -> if (tablet) SampleHud(bar, seen) else BarMenus(bar, BarSizes(), Modifier.fillMaxWidth().height(48.dp)) }
         MorphLayer(morph)
     }
+    if (!pip) Reserves(open = options == PlayerOption.BACKUP, morph, trouble) { waits ->
+        SourcesPopup(vm, current, onTry = { vm.playFrom(playback.core, current, it) }, onAddPlaylist = { addingPlaylist = true }, waits) { options = null }
+    }
     options?.let {
         if (pip) return@let
-        // O teletexto em ecrã inteiro, por cima de tudo (o resto das opções numa folha).
-        if (it == PlayerOption.TELETEXT) cc.slokker.itv.ui.player.PhoneTeletext(playback.player) { options = null }
-        else PlayerCorners { PlayerOptionsSheet(vm, playback, it, onSent = sentToTv, heard = optionsOf ?: playback.core) { options = null } }
+        when (it) {
+            // O teletexto em ecrã inteiro, por cima de tudo; os canais de reserva na ilha (em cima); o resto das opções numa folha.
+            PlayerOption.TELETEXT -> cc.slokker.itv.ui.player.PhoneTeletext(playback.player) { options = null }
+            PlayerOption.BACKUP -> Unit
+            else -> PlayerCorners { PlayerOptionsSheet(vm, playback, it, onSent = sentToTv, heard = optionsOf ?: playback.core) { options = null } }
+        }
     }
     if (choosingPlaylist) PlaylistSheet(vm, data, onAdd = { choosingPlaylist = false; addingPlaylist = true }) { choosingPlaylist = false }
     if (addingPlaylist) PlaylistFormPage(vm) { addingPlaylist = false }
     homePinFor?.let { id ->
-        PinDialog(LocalStrings.current.enterPin, onClose = { homePinFor = null }, rejected = vm::pinRejected) { pin ->
+        PinPopup(data.categoryName(id), null, onClose = { homePinFor = null }, rejected = vm::pinRejected) { pin ->
             vm.unlockGroup(id, pin).also {
                 if (it) {
                     homePinThen?.invoke() ?: run { nav = nav.openGroup(id) }
@@ -369,7 +388,7 @@ fun MobileMain(vm: AppViewModel) {
     // Um canal com PIN pedido em qualquer sítio (lista, guia, lembrete): o PIN e depois abre.
     val channelPin by vm.channelPin.collectAsStateWithLifecycle()
     channelPin?.let { request ->
-        PinDialog(if (request.removeLock) LocalStrings.current.enterPin else LocalStrings.current.groupLocked(request.channel.name), onClose = vm::cancelChannelPin, rejected = vm::pinRejected) { pin -> vm.unlockChannel(pin) }
+        PinPopup(request.channel.name, request.channel, onClose = vm::cancelChannelPin, rejected = vm::pinRejected) { pin -> vm.unlockChannel(pin) }
     }
     var reminder by remember { mutableStateOf<Reminder?>(null) }
     LaunchedEffect(Unit) {
@@ -392,11 +411,11 @@ fun MobileMain(vm: AppViewModel) {
     LaunchedEffect(wantsNotifications) {
         if (wantsNotifications && activity != null) askNotificationsOnce(activity)
     }
-    if (!pip) IdleStopped(vm) { playback.core.onStart() }
+
     // Já tratado de fora (aberto pela notificação): o cartão sai.
     if (reminder != null && reminder !in reminders) reminder = null
     MobileNotices(
-        vm, current, playback, watching = if (nav.wide) nav.page == TabletPage.Watch else big || landscape, several = extras.isNotEmpty(), sleepLeft, reminder, reminderSwitchIn,
+        vm, current, playback, watching = if (nav.wide) nav.page == TabletPage.Watch else big || landscape, several = extras.isNotEmpty(), trouble, sleepLeft, reminder, reminderSwitchIn,
         onReminder = { r, watch ->
             vm.consumeReminder(r, watch)
             reminder = null

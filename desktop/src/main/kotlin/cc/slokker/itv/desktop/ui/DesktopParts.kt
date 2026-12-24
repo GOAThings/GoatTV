@@ -53,6 +53,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.nativeKeyCode
@@ -123,6 +124,7 @@ import java.awt.image.BufferedImage
 internal class DesktopParts(override val bar: Float, private val window: Window, override val startsQuiet: Boolean = false) : Desktop {
     override var menuAt: IntOffset? = null
     override var menus = 0
+    override var popup: ((ComposeKeyEvent) -> Boolean)? = null
     override var covers by mutableIntStateOf(0)
 
     @Composable
@@ -372,14 +374,6 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
         }
     }
 
-    @Composable
-    override fun Backup(vm: AppViewModel, channel: Channel, playback: MobilePlayback, onClose: () -> Unit) {
-        // Abre-se sempre no mesmo cartão, venha de onde vier.
-        LaunchedEffect(channel.key) {
-            onClose()
-            open(Opened.Backup(channel))
-        }
-    }
 
     @Composable
     override fun ChannelRows(vm: AppViewModel, channel: Channel, onGuideOf: (logo: Boolean) -> Unit, onClose: () -> Unit) {
@@ -415,9 +409,6 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
             MorphItem("keys", keys, KeyboardIcon) { open(Opened.Keys) },
         )
     }
-
-    @Composable
-    override fun FailedButton(channel: Channel, button: @Composable (title: String, onClick: () -> Unit) -> Unit) = button(LocalStrings.current.backupChannels) { open(Opened.Backup(channel)) }
 
 
     @Composable

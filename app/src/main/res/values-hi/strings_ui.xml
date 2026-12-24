@@ -1154,4 +1154,16 @@
     <string name="subtitle_look_size">आकार</string>
     <string name="subtitle_look_style">शैली</string>
     <string name="subtitle_look_position">जगह</string>
+    <string name="channel_not_opening">%1$s नहीं खुल रहा</string>
+    <string name="tries_by_itself">GoatTV अपने आप फिर कोशिश करेगा।</string>
+    <string name="other_channels">दूसरे चैनल</string>
+    <string name="no_answer">कोई जवाब नहीं</string>
+    <string name="picture_stopped">तस्वीर रुक गई</string>
+    <string name="source_on">%1$s चल रहा है</string>
+    <string name="update_new">नया GoatTV तैयार है</string>
+    <string name="update_keep_watching">आप देखते रह सकते हैं</string>
+    <string name="update_install">अभी इंस्टॉल करें</string>
+    <string name="pin_locked">लॉक है</string>
+    <string name="pin_unlocked">अनलॉक हो गया</string>
+    <string name="backup_your_order">आपका क्रम</string>
 </resources>
