@@ -65,6 +65,8 @@ struct NavigationStack<Root: View>: View {
         .scrollContentBackground(.hidden)
         .frame(idealWidth: SheetSize.width, idealHeight: SheetSize.height)
         .background(Theme.background)
+        // (Numa folha, o fundo e a faixa dos botões também são os da app.)
+        .presentationBackground(Theme.background)
     }
 
     // (O que se põe na primeira página não passa para as que se abrem por cima dela.)

@@ -26,6 +26,20 @@ extension View {
     }
 }
 
+enum MacLook {
+    /// As barras de deslocamento finas, por cima do que se vê e só a deslizar, também com um rato ligado (as largas, sempre à
+    /// vista, comiam a ponta das listas). Quem as pediu sempre à vista nas Definições do Sistema continua a tê-las. Vale só
+    /// enquanto a app está aberta: não fica gravado.
+    static func thinScrollBars() {
+        let key = "AppleShowScrollBars", defaults = UserDefaults.standard
+        guard defaults.string(forKey: key) != "Always" else { return }
+        var arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        arguments[key] = "WhenScrolling"
+        defaults.removeVolatileDomain(forName: UserDefaults.argumentDomain)
+        defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+    }
+}
+
 /// Um botão sem caixa: carrega-se em toda a área dele, e escurece enquanto se carrega.
 struct MacButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
@@ -37,13 +51,16 @@ struct MacButtonStyle: ButtonStyle {
     }
 }
 
-/// Um interruptor na ponta da linha, com o texto à esquerda (no macOS ficavam os dois encostados).
+/// Um interruptor na ponta da linha, com o texto à esquerda (no macOS ficavam os dois encostados). Um clique em qualquer sítio da
+/// linha muda-o.
 struct MacToggle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 12) {
             configuration.label.frame(maxWidth: .infinity, alignment: .leading)
-            Toggle("", isOn: configuration.$isOn).labelsHidden().toggleStyle(.switch)
+            Toggle(isOn: configuration.$isOn) { configuration.label }.labelsHidden().toggleStyle(.switch)
         }
+        .contentShape(Rectangle())
+        .onTapGesture { configuration.isOn.toggle() }
     }
 }
 

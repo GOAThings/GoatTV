@@ -359,6 +359,10 @@ struct PhoneMain: View {
         return .tv
     }
 
+    /// Nada deve estar a dar. (Num computador a app já está à frente quando lhe pedem um canal de fora: ele começa logo, e não
+    /// ao voltar à app, como num telemóvel.)
+    private var silent: Bool { stopped && !(Desktop.on && model.openedFromOutside) }
+
     /// O vídeo no ecrã todo: o iPhone deitado, ou o botão no iPad.
     private var filled: Bool { !stopped && tab == .tv && !home && (vertical == .compact || (Self.isPad && expanded)) }
 
@@ -516,11 +520,11 @@ struct PhoneMain: View {
         .onAppear {
             home = model.prefs.phoneStartup == Prefs.PhoneStartup.home
             stopped = home
-            if stopped { model.player.stop() }
+            if silent { model.player.stop() }
         }
         // O modelo abre canais sozinho (ao carregar a lista, ao voltar à app): sem nada a dar, ficam fechados.
         .onChange(of: model.zapCount) { _, _ in
-            if stopped { model.player.stop() }
+            if silent { model.player.stop() }
         }
         // Nas Definições o canal fecha-se (e liberta a ligação); ao sair, volta a dar. No iPad fica no mini-leitor.
         .onChange(of: tab) { old, new in
@@ -2141,7 +2145,8 @@ struct MenuTab: View {
                     .padding(.top, 18).padding(.bottom, 24)
                 }
                 .frame(width: min(370, max(300, geo.size.width * 0.38)))
-                Rectangle().fill(Color.white.opacity(0.07)).frame(width: 1).ignoresSafeArea()
+                // (Num computador, por cima está a faixa da janela.)
+                Rectangle().fill(Color.white.opacity(0.07)).frame(width: 1).ignoresSafeArea(edges: Desktop.on ? .bottom : .all)
                 NavigationStack(path: $path) {
                     opened(page).navigationDestination(for: Page.self) { opened($0) }
                 }

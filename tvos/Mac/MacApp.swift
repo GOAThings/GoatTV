@@ -12,6 +12,7 @@ struct GoatMacApp: App {
         // What made the app close last time (for the bug report): first, so it sees everything after.
         CrashCapture.install(version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?")
         URLCache.shared = URLCache(memoryCapacity: 64 << 20, diskCapacity: 256 << 20, directory: nil)
+        MacLook.thinScrollBars()
     }
 
     var body: some Scene {
