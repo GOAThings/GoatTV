@@ -9,6 +9,9 @@ on:
       only:
         description: "release: only the final build (no pictures); intel: only the Intel Mac"
         default: ""
+      ref:
+        description: "another commit of this branch"
+        default: ""
   push:
     branches: [macos]
     paths: ["tvos/**", "shared/**", ".github/workflows/macos.yml"]
@@ -27,6 +30,8 @@ jobs:
         working-directory: tvos
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
       - name: O Mac do CI
         run: |
           mkdir -p build/shots
@@ -140,6 +145,8 @@ jobs:
         working-directory: tvos
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
       - name: O Mac do CI
         run: |
           mkdir -p build/shots
