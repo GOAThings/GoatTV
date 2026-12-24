@@ -182,7 +182,8 @@ class TouchTests: XCTestCase {
         tap("Orbit Movies", wait: 1.5)
         tap("Stop recording and switch", wait: 7)
         XCTAssertNil(counted("recording"), "still recording")
-        moving("c6-after-the-question")
+        // (Num iPhone ao alto, a imagem é só um quarto do ecrã.)
+        moving("c6-after-the-question", least: 1)
         // (Os outros testes começam pelo último canal.)
         tap("Lumen Cinema", wait: 4)
     }
