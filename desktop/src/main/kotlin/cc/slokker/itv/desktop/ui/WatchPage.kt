@@ -203,7 +203,7 @@ private fun Heading(channel: Channel, entry: EpgEntry?, now: Long, behind: Boole
 @Composable
 private fun NowAndLater(vm: AppViewModel, channel: Channel, shown: EpgEntry?, later: List<EpgEntry>, rows: RowState, now: Long) {
     val s = LocalStrings.current
-    val about = shown?.info?.summary
+    val about = EpgInfoRules.text(shown?.info)
     val kind = EpgInfoRules.line(shown?.info)
     if (about == null && kind == null && later.isEmpty()) return
     BoxWithConstraints(Modifier.padding(top = 24.dp)) {

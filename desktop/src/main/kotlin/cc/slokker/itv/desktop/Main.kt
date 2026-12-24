@@ -28,6 +28,9 @@ class TestOptions(args: Array<String>) {
     /** Não abre canal nenhum (a ligação da lista pode estar a ser usada). */
     val noVideo = "--no-video" in args
 
+    /** As cores da app, sem mexer nas definições (Prefs.DesktopColors). */
+    val colors = args.after("--colors")
+
     /** Fecha sozinha ao fim destes segundos. */
     val seconds = args.after("--seconds")?.toLongOrNull()
 

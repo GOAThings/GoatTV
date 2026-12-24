@@ -33,7 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -55,6 +57,7 @@ import androidx.tv.material3.Text
 import cc.slokker.itv.R
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.EpgInfoRules
+import cc.slokker.itv.data.ListDividers
 import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.data.at
@@ -95,9 +98,13 @@ internal fun HomePage(vm: AppViewModel, data: PlaylistContent, current: Channel,
     val unlocked by vm.unlocked.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val played = LocalOnPlayed.current
-    // Sem os canais e os grupos com PIN: o início está sempre à vista.
-    val open = { c: Channel -> !vm.isGroupLocked(c.categoryId) && !vm.isChannelLocked(c) }
-    val last = remember(data, recents, current, prefs, unlocked) { (listOf(current) + vm.channelsOf(SpecialCategory.RECENT)).firstOrNull(open) }
+    // Sem os canais e os grupos com PIN: o início está sempre à vista. (Os separadores das listas não são canais.)
+    val open = { c: Channel -> !vm.isGroupLocked(c.categoryId) && !vm.isChannelLocked(c) && !ListDividers.isDivider(c.name) }
+    // O canal aberto por omissão pode nunca se ter visto (é o primeiro da lista): os vistos há pouco contam antes dele.
+    val last = remember(data, recents, current, prefs, unlocked, playing) {
+        val seen = vm.channelsOf(SpecialCategory.RECENT)
+        ((if (playing || seen.any { it.key == current.key }) listOf(current) else emptyList()) + seen + current).firstOrNull(open)
+    }
     val lately = remember(data, recents, last, prefs, unlocked) { vm.channelsOf(SpecialCategory.RECENT).filter { it.key != last?.key && open(it) }.distinctBy { it.key } }
     val mine = remember(data, favorites, prefs, unlocked) {
         val own = vm.channelsOf(SpecialCategory.FAVORITES).filter(open)
@@ -112,7 +119,7 @@ internal fun HomePage(vm: AppViewModel, data: PlaylistContent, current: Channel,
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val sizes = remember(maxWidth) { CardSizes.of(maxWidth) }
-        val tall = (maxHeight * 0.537f).coerceIn(340.dp, 660.dp)
+        val tall = (maxHeight * 0.537f).coerceIn(360.dp, 660.dp)
         val list = rememberLazyListState()
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 28.dp + bottomSpace)) {
             item("last", contentType = "last") {
@@ -187,7 +194,12 @@ private fun LastChannel(vm: AppViewModel, data: PlaylistContent, channel: Channe
     val parts = LocalDesktop.current as? DesktopParts
     SideEffect { parts?.pictureOnTop = picture && atTop }
     DisposableEffect(parts) { onDispose { parts?.pictureOnTop = false } }
-    Box(Modifier.fillMaxWidth().height(height).clickable(remember { MutableInteractionSource() }, null, onClick = onWatch)) {
+    // Sem imagem nenhuma o espaço dela não fica vazio: os canais sobem.
+    val glow = LocalAccent.current.start
+    Box(
+        Modifier.fillMaxWidth().height(if (picture) height else minOf(height, 360.dp)).clickable(remember { MutableInteractionSource() }, null, onClick = onWatch)
+            .then(if (picture) Modifier else Modifier.drawBehind { drawRect(Brush.radialGradient(listOf(glow.copy(alpha = 0.16f), Color.Transparent), Offset(size.width * if (layoutDirection == LayoutDirection.Rtl) 0.2f else 0.8f, 0f), size.width * 0.5f)) }),
+    ) {
         if (picture) {
             Box(Modifier.fillMaxSize().fadedPicture()) {
                 if (last != null) {

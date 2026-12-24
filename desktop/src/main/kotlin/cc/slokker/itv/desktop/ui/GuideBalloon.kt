@@ -95,7 +95,7 @@ internal fun GuideBalloon(vm: AppViewModel, hover: GuideHover, spot: GuideSpot, 
                 ).joinToString(" · "),
                 13.5f, Modifier.padding(top = 4.dp), color = ItvColors.TextDim, lines = 2,
             )
-            entry.info?.summary?.let { PadText(it, 14.5f, Modifier.padding(top = 10.dp), color = ItvColors.TextDim, lines = 6) }
+            EpgInfoRules.text(entry.info)?.let { PadText(it, 14.5f, Modifier.padding(top = 10.dp), color = ItvColors.TextDim, lines = 6) }
             FlowRow(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 GuideBarButtons(
                     vm, spot.pick, now, 38.dp,

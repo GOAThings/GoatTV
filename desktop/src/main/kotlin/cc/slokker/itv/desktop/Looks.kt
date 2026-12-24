@@ -78,6 +78,9 @@ internal object Looks {
         selected = Color(0xFFFFC76B), accent = Accent("warm", Color(0xFFFFB648), Color(0xFFFF8A4C)), onAccent = Color(0xFF1A1206), solid = Color(0xFFFFC056), onSolid = Color(0xFF1A1206), plate = Color(0xFF2F271C),
     )
 
+    /** As que os testes pediram (ver TestOptions); null: as das definições. */
+    var asked: String? = null
+
     private var store: SharedPreferences? = null
     private var systemLight by mutableStateOf(false)
 
@@ -98,13 +101,13 @@ internal object Looks {
     /** As da última vez, para a primeira imagem da janela: as definições da conta só chegam a seguir. */
     fun load(from: SharedPreferences) {
         store = from
-        chosen = from.getString(KEY, null)?.takeIf { it in DesktopColors.IDS } ?: DesktopColors.SYSTEM
+        chosen = asked ?: from.getString(KEY, null)?.takeIf { it in DesktopColors.IDS } ?: DesktopColors.SYSTEM
         systemLight = isSystemLight()
     }
 
     /** As que estão nas definições. */
     fun use(id: String) {
-        if (id == chosen) return
+        if (id == chosen || asked != null) return
         chosen = id
         store?.edit()?.putString(KEY, id)?.apply()
     }

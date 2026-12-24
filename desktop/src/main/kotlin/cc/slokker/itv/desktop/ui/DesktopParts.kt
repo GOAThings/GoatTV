@@ -297,7 +297,12 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
                 in KeyEvent.VK_0..KeyEvent.VK_9 -> if (number.length < 4) number += code - KeyEvent.VK_0
                 in KeyEvent.VK_NUMPAD0..KeyEvent.VK_NUMPAD9 -> if (number.length < 4) number += code - KeyEvent.VK_NUMPAD0
                 KeyEvent.VK_BACK_SPACE -> if (number.isNotEmpty()) number = number.dropLast(1) else if (!vm.playPrevious()) vm.showToast(s.noPreviousChannel)
-                KeyEvent.VK_L -> if (full) channelsOpen = !channelsOpen else return@rememberUpdatedState false
+                // (Escondida com os botões, a fila volta com eles.)
+                KeyEvent.VK_L -> {
+                    if (!full) return@rememberUpdatedState false
+                    channelsOpen = !(channelsOpen && state.controls)
+                    state.show()
+                }
                 KeyEvent.VK_G -> actions.onGuide()
                 KeyEvent.VK_B -> open(Opened.Backup(channel))
                 KeyEvent.VK_W -> actions.onPip?.invoke()

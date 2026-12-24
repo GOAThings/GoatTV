@@ -25,7 +25,9 @@ object ItvColors {
     val Accent = Brush.linearGradient(listOf(Sky, Indigo))
 
     /** O logótipo para um fundo claro: o branco fica escuro, e o azul continua azul (inverte-se, e roda-se a cor meia volta). */
-    private val DARK_LOGO = ColorFilter.colorMatrix(
-        ColorMatrix(floatArrayOf(0.574f, -1.43f, -0.144f, 0f, 255f, -0.426f, -0.43f, -0.144f, 0f, 255f, -0.426f, -1.43f, 0.856f, 0f, 255f, 0f, 0f, 0f, 1f, 0f)),
-    )
+    private val DARK_LOGO by lazy {
+        ColorFilter.colorMatrix(
+            ColorMatrix(floatArrayOf(0.574f, -1.43f, -0.144f, 0f, 255f, -0.426f, -0.43f, -0.144f, 0f, 255f, -0.426f, -1.43f, 0.856f, 0f, 255f, 0f, 0f, 0f, 1f, 0f)),
+        )
+    }
 }

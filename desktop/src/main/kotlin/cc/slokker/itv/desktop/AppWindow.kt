@@ -84,7 +84,10 @@ import kotlinx.coroutines.withContext
 /** A janela da app: sem a barra de título do Windows, com o palco dos vídeos por baixo dos menus. */
 @Composable
 fun AppWindow(app: ItvApp, options: TestOptions, minimized: Boolean, onExit: () -> Unit) {
-    val memory = remember { WindowMemory(app) }
+    val memory = remember {
+        Looks.asked = options.colors
+        WindowMemory(app)
+    }
     val asked = options.size?.let { (w, h) -> DpSize(w.dp, h.dp) }
     val state = rememberWindowState(
         isMinimized = minimized,
