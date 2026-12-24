@@ -66,11 +66,7 @@ struct PadGuide: View {
 
     var body: some View {
         let groups = model.groups
-        // O grupo pode não estar à vista (ex.: "Todos" escondido): fica o do canal a dar, ou o primeiro.
-        let wanted = group ?? model.groupId
-        let shown = groups.contains { $0.id == wanted } ? wanted
-            : groups.first { $0.id == model.current?.categoryId }?.id
-            ?? groups.first { !model.isGroupLocked($0.id) }?.id ?? wanted
+        let shown = model.shownGroup(group)
         let channels = model.channels(in: shown)
         TimelineView(.everyMinute) { context in
             let now = Int64(context.date.timeIntervalSince1970 * 1000)

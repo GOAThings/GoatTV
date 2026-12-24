@@ -278,13 +278,7 @@ private struct PadChannels: View {
     @State private var pin = ""
     @FocusState private var typing: Bool
 
-    /// O grupo pode não estar à vista (ex.: "Todos" escondido): fica o do canal a dar, ou o primeiro.
-    private var shown: String {
-        let groups = model.groups
-        let wanted = group ?? model.groupId
-        if groups.contains(where: { $0.id == wanted }) { return wanted }
-        return groups.first { $0.id == model.current?.categoryId }?.id ?? groups.first { !model.isGroupLocked($0.id) }?.id ?? wanted
-    }
+    private var shown: String { model.shownGroup(group) }
 
     private var focused: AppModel.SecondView? { focus.flatMap { e in model.extras.first { $0.engine == e } } }
 

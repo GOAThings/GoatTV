@@ -398,8 +398,11 @@ fun PlayerScreen(vm: AppViewModel) {
         seek.step(ring, forward)
     }
 
+    /** O grupo em que a lista de canais abre: o que está em uso, ou "Todos" se ele voltou a pedir o PIN ("Bloquear outra vez", ou bloqueado agora nas Definições). */
+    fun openGroup(): String = if (vm.isGroupLocked(selectedGroup)) SpecialCategory.ALL else selectedGroup
+
     fun openChannels() {
-        panelGroup = selectedGroup
+        panelGroup = openGroup()
         panel = Panel.Channels
     }
 
@@ -1821,7 +1824,7 @@ fun PlayerScreen(vm: AppViewModel) {
                         onCloseEpg = lists.closeGuide,
                     )
                 }
-                listFace?.let { NewList(it, panel, panelGroup, selectedGroup, current, { playback.ready }, vm, island, playlistMenu, epgPanelChannel, lists) }
+                listFace?.let { NewList(it, panel, panelGroup, openGroup(), current, { playback.ready }, vm, island, playlistMenu, epgPanelChannel, lists) }
             }
 
             // As Definições abrem à esquerda, como as listas, em todos os temas; no Sombra por cima da mesma sombra.

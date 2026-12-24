@@ -1153,6 +1153,19 @@ final class AppModel {
 
     func isGroupLocked(_ groupId: String) -> Bool { library?.isGroupLocked(groupId) ?? false }
 
+    /// O grupo em que uma lista pode abrir: [groupId] ou, se ele voltou a pedir o PIN ("Bloquear outra vez", ou bloqueado agora nas Definições), "Todos".
+    func openGroup(_ groupId: String) -> String { isGroupLocked(groupId) ? SpecialCategory.all : groupId }
+
+    /// O grupo que uma lista com os grupos por cima mostra (iPhone e iPad): [wanted], ou o que está em uso. Pode não estar à vista (ex.: "Todos" escondido) ou
+    /// pedir o PIN: fica o do canal a dar, ou o primeiro que se possa ver.
+    func shownGroup(_ wanted: String?) -> String {
+        let groups = self.groups
+        for id in [wanted ?? groupId, current?.categoryId] {
+            if let id, groups.contains(where: { $0.id == id }), !isGroupLocked(id) { return id }
+        }
+        return groups.first { !isGroupLocked($0.id) }?.id ?? SpecialCategory.all
+    }
+
     func isGroupLockable(_ groupId: String) -> Bool {
         guard let id = content?.playlist.id else { return false }
         return prefs.isLocked(id, groupId)
