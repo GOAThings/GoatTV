@@ -138,6 +138,7 @@ enum CoreTests {
         ("languagesEveryChoiceHasAName", languagesEveryChoiceHasAName),
         ("trackPickPreferredLanguage", trackPickPreferredLanguage),
         ("trackPickSurround", trackPickSurround),
+        ("trackPickSurroundWaitsForTheChannels", trackPickSurroundWaitsForTheChannels),
         ("trackPickSubtitles", trackPickSubtitles),
         ("trackChoiceKeepsAManualPick", trackChoiceKeepsAManualPick),
         ("m3uCatchupAttributes", m3uCatchupAttributes),
