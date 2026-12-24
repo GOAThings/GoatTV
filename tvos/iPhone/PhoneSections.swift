@@ -214,6 +214,11 @@ private struct PhoneGuideRow: View {
         let live = entry.map { $0.startMs <= now && $0.endMs > now } == true
         let playing = slot == nil && model.current?.key == channel.key
         let catchup = slot != nil && entry.map { $0.endMs <= now && model.canCatchup(channel, $0) } == true
+        // O episódio e o género vão no fim, se o guia os disser (como no Android).
+        let line = entry.map { e in
+            let left = live ? " · " + s.r("minutes_left", "\(max(0, (e.endMs - now + 59_999) / 60_000))") : "", kind = e.info?.line.map { " · " + $0 } ?? ""
+            return hhmm(e.start) + " – " + hhmm(e.end) + left + kind
+        }
         HStack(spacing: 14) {
             if model.prefs.showLogos {
                 ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 56, height: 38))
@@ -224,16 +229,8 @@ private struct PhoneGuideRow: View {
                     // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
                     if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.footnote).foregroundStyle(Theme.textFaint) }
                 }
-                Group {
-                    if let entry {
-                        // O episódio e o género vão no fim, se o guia os disser (como no Android).
-                        Text("\(hhmm(entry.start)) – \(hhmm(entry.end))" + (live ? " · " + s.r("minutes_left", "\(max(0, (entry.endMs - now + 59_999) / 60_000))") : "")
-                             + (entry.info?.line.map { " · " + $0 } ?? ""))
-                    } else {
-                        Text(s.r("no_guide"))
-                    }
-                }
-                .font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
+                Text(line ?? s.r("no_guide"))
+                    .font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
                 if live, let entry {
                     ProgressBarLine(value: Double(entry.progress(now: now)), tint: playing ? AnyShapeStyle(Theme.accent(model.prefs.accent)) : AnyShapeStyle(Theme.ink.opacity(0.34)))
                         .padding(.top, 5)

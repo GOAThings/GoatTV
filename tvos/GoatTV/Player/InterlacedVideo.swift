@@ -331,8 +331,11 @@ final class InterlacedVideo {
         let bt601 = matrix == (kCVImageBufferYCbCrMatrix_ITU_R_601_4 as String) || (matrix == nil && h < 720)
         // k[0]: o preto e a escala do Y, a escala do CbCr; k[1]: o Cr no R, o Cb e o Cr no G, o Cb no B; k[2]: o Kr e o
         // Kb da matriz (para voltar a Y'CbCr).
-        var k: [Float] = full ? [0, 1, 1, 0] : [16.0 / 255.0, 255.0 / 219.0, 255.0 / 224.0, 0]
-        k += bt601 ? [1.402, -0.344136, -0.714136, 1.772, 0.299, 0.114, 0, 0] : [1.5748, -0.187324, -0.468124, 1.8556, 0.2126, 0.0722, 0, 0]
+        // (Uma lista de cada vez: um compilador mais antigo perdia-se com elas na mesma linha.)
+        let levels: [Float] = [16.0 / 255.0, 255.0 / 219.0, 255.0 / 224.0, 0], whole: [Float] = [0, 1, 1, 0]
+        let bt601Colours: [Float] = [1.402, -0.344136, -0.714136, 1.772, 0.299, 0.114, 0, 0]
+        let bt709Colours: [Float] = [1.5748, -0.187324, -0.468124, 1.8556, 0.2126, 0.0722, 0, 0]
+        var k = (full ? whole : levels) + (bt601 ? bt601Colours : bt709Colours)
         var keep: [CVMetalTexture] = []
         var outputs: [CVPixelBuffer] = []
         var commandsOK = true

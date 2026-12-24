@@ -513,7 +513,8 @@ struct PhoneMain: View {
         }
     }
 
-    var body: some View {
+    /// O ecrã com as folhas e as perguntas dele. (À parte do resto do body: tudo junto era de mais para o compilador.)
+    private var screens: some View {
         layout
         .sheet(item: $epgFor) { GuideSheet(channel: $0).environment(\.played, played) }
         .sheet(item: $playerOption) {
@@ -546,6 +547,10 @@ struct PhoneMain: View {
             }
             Button(model.strings.r("cancel"), role: .cancel) { channelPinText = "" }
         }
+    }
+
+    var body: some View {
+        screens
         // Ao abrir: o ecrã inicial, ou (nas Definições) já o último canal.
         .onAppear {
             home = model.prefs.phoneStartup == Prefs.PhoneStartup.home
