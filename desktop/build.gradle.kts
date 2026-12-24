@@ -59,9 +59,13 @@ val aarJars = tasks.register<Sync>("aarJars") {
     aar.files.forEach { file -> from(zipTree(file)) { include("classes.jar"); rename { "${file.nameWithoutExtension}.jar" } } }
 }
 
+// O Compose traz o desenho (Skia) para o Windows, o Mac e o Linux de uma vez, 43 MB: aqui só serve o do Windows.
+configurations.configureEach { exclude("org.jetbrains.skiko", "skiko-awt-runtime-all") }
+
 dependencies {
     implementation(project(":shared"))
     implementation(libs.compose.desktop.windows)
+    runtimeOnly(libs.skiko.windows)
     implementation(libs.compose.desktop.lifecycle.viewmodel)
     implementation(libs.compose.desktop.lifecycle.runtime)
     implementation(libs.compose.desktop.navigationevent)

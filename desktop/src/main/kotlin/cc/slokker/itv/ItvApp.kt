@@ -13,6 +13,7 @@ import cc.slokker.itv.ui.i18n.Strings
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import okio.Path.Companion.toOkioPath
 import java.io.File
@@ -37,6 +38,8 @@ class ItvApp(folder: File, configuration: Configuration) : Application(folder, c
                     add(SmoothDecoder.Factory())
                     add(OkHttpNetworkFetcherFactory(callFactory = { container.iptvHttp }))
                 }
+                // Por defeito era um quarto do que o Java pode ocupar: com muitos logos e imagens a app não parava de crescer.
+                .memoryCache { MemoryCache.Builder().maxSizeBytes(64L * 1024 * 1024).build() }
                 .diskCache { DiskCache.Builder().directory(File(cacheDir, "logos").toOkioPath()).maxSizeBytes(200L * 1024 * 1024).build() }
                 .build()
         }
