@@ -74,9 +74,10 @@ struct TeletextTv: View {
         Text(text)
             .font(.goat(size: 22))
             .foregroundStyle(.white)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 7)
-            .background(Color.black.opacity(0.65), in: RoundedRectangle(cornerRadius: Corners.player.control))
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            // A forma das linhas: o texto pode ter três, e metade da altura cortava-lhe as pontas.
+            .background(Color.black.opacity(0.65), in: RoundedRectangle(cornerRadius: Corners.player.row))
     }
 
     /// O teclado no ecrã: 4×4 teclas, a do cursor com uma orla.

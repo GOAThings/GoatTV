@@ -426,7 +426,8 @@ private fun Chip(label: String) {
         color = Color.White,
         fontSize = 11.sp,
         textAlign = TextAlign.End,
-        modifier = Modifier.clip(ItvShapes.Player.Control).background(Color.Black.copy(alpha = 0.65f)).padding(horizontal = 8.dp, vertical = 4.dp),
+        // A forma das linhas: o texto pode ter três, e metade da altura cortava-lhe as pontas.
+        modifier = Modifier.clip(ItvShapes.Player.Row).background(Color.Black.copy(alpha = 0.65f)).padding(horizontal = 10.dp, vertical = 5.dp),
     )
 }
 
