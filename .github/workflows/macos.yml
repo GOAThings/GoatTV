@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "release: only the final build (no pictures), on Apple and on Intel"
+        description: "release: only the final build (no pictures); intel: only the Intel Mac"
         default: ""
   push:
     branches: [macos]
@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ inputs.only != 'intel' }}
     runs-on: macos-26
     timeout-minutes: 60
     defaults:
@@ -110,15 +111,6 @@ jobs:
           grep -q "BUILD SUCCEEDED" build/release.log
           lipo -info build/dd/Build/Products/Release/GoatTV.app/Contents/MacOS/GoatTV
           du -sh build/dd/Build/Products/Release/GoatTV.app
-      # Para a abrir também num Mac com processador da Intel (ver o trabalho seguinte). Pela cache, que não é de quem passa.
-      - name: Guardar a versão final
-        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
-        run: ditto -c -k --keepParent build/dd/Build/Products/Release/GoatTV.app build/GoatTV.zip
-      - uses: actions/cache/save@v4
-        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
-        with:
-          path: tvos/build/GoatTV.zip
-          key: mac-app-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Abrir a versão final
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         run: scripts/mac-pictures.sh build/dd/Build/Products/Release/GoatTV.app release
@@ -139,28 +131,51 @@ jobs:
             tvos/build/*.log
           retention-days: 14
 
-  # A versão final num Mac com processador da Intel, que tem também o macOS anterior.
+  # A versão final num Mac com processador da Intel, que tem também o macOS anterior. Compila-a ele, para não esperar pelo outro.
   intel:
-    needs: build
-    if: ${{ !cancelled() && needs.build.result != 'cancelled' }}
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: tvos
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache/restore@v4
-        with:
-          path: tvos/build/GoatTV.zip
-          key: mac-app-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: mac-app-${{ github.run_id }}-
-          fail-on-cache-miss: true
-      - name: Abrir a versão final
+      - name: O Mac do CI
         run: |
-          sw_vers; uname -m; system_profiler SPDisplaysDataType | head -30
-          ditto -x -k build/GoatTV.zip build/final
-          scripts/mac-pictures.sh build/final/GoatTV.app release
+          mkdir -p build/shots
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version; sw_vers; uname -m
+          system_profiler SPDisplaysDataType | head -30
+      - name: Núcleo partilhado guardado
+        id: shared
+        uses: actions/cache/restore@v4
+        with:
+          path: tvos/GoatCore/Frameworks/GoatShared.xcframework
+          key: goatshared-mac-${{ hashFiles('shared/**', 'gradle/libs.versions.toml') }}
+      - uses: actions/setup-java@v4
+        if: steps.shared.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - name: Núcleo partilhado (GoatShared)
+        if: steps.shared.outputs.cache-hit != 'true'
+        run: scripts/build-shared.sh
+        env:
+          GOATSHARED_SLICES: "macos,macosx64"
+      - name: XcodeGen
+        run: scripts/fetch-xcodegen.sh
+      - run: /tmp/xcodegen/xcodegen/bin/xcodegen generate --spec macos.yml
+      - name: Compilar para um Intel
+        run: |
+          set -o pipefail
+          xcodebuild -project GoatTVMac.xcodeproj -scheme GoatTVMac -configuration Release \
+            -destination 'platform=macOS,arch=x86_64' -derivedDataPath build/dd ARCHS=x86_64 \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build/release.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | sort -u || true
+          grep -q "BUILD SUCCEEDED" build/release.log || { grep "error:" -A4 build/release.log | head -200; tail -40 build/release.log; exit 1; }
+      - name: Abrir a versão final
+        run: scripts/mac-pictures.sh build/dd/Build/Products/Release/GoatTV.app release
       - uses: actions/upload-artifact@v4
         if: always()
         with:
