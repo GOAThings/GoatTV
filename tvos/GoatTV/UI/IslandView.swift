@@ -345,7 +345,8 @@ struct IslandView: View {
 
     /// Só a faixa de cima do ecrã, até onde a ilha chega.
     private func drawing(_ width: CGFloat, now: Double) -> some View {
-        let place = motion.place(now, width: Double(width), pills: pills.map { Double(widths[$0.key] ?? 0) }, mirrored: direction == .rightToLeft)
+        let sizes = pills.map { Double(widths[$0.key] ?? 0) }, mirrored = direction == .rightToLeft
+        let place = motion.place(now, width: Double(width), pills: sizes, mirrored: mirrored)
         return ZStack(alignment: .topLeading) {
             if place.main.width > 0 { IslandForm(place: place, fit: fit) }
             ZStack(alignment: .topLeading) {
@@ -370,8 +371,8 @@ struct IslandView: View {
         }
         .frame(width: width, height: fit.top + max(motion.reach, motion.line) + fit(72), alignment: .topLeading)
         .opacity(place.alpha)
-        // (Só o cartão recebe os toques: ver IslandHost.catches.)
-        .onChange(of: settled ? place.main : .zero) { _, now in model.island.set(frame: now) }
+        // (Só o cartão recebe os toques, ver IslandHost.catches: desde que aparece, no sítio onde vai ficar.)
+        .onChange(of: motion.place(.infinity, width: Double(width), pills: sizes, mirrored: mirrored).main) { _, now in model.island.set(frame: now) }
     }
 
     private func bigView(_ slot: Slot, _ place: IslandPlace, _ now: Double) -> some View {

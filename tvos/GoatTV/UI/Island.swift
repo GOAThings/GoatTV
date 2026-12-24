@@ -132,7 +132,7 @@ final class IslandHost {
     private(set) var free = false
     /// O meio da imagem por cima da qual ela fica, quando não enche a janela; nil: o meio do ecrã.
     private(set) var middle: CGFloat?
-    /// Onde está a grande, quando não se mexe.
+    /// Onde a grande está, ou vai ficar quando parar.
     @ObservationIgnored private var frame = CGRect.zero
     /// O botão escolhido no cartão.
     private(set) var choice = 0
