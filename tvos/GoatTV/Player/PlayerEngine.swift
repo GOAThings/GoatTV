@@ -1423,13 +1423,15 @@ extension PlayerEngine {
             return
         }
         guard trackChoice.pending(.audio) else { return }
-        trackChoice.done(.audio)
+        let infos = options.map(\.info)
         // O que se escolheu à mão neste canal noutra vez ganha à língua; se a faixa hoje não existe, vale a língua.
-        if let i = TrackMemory.find(options.map(\.info), memo: rememberedAudio) {
+        if let i = TrackMemory.find(infos, memo: rememberedAudio) {
+            trackChoice.done(.audio)
             if !options[i].info.selected { setAudio(options[i].id) }
             return
         }
-        if let i = TrackPick.audio(options.map(\.info), language: preferredAudioLanguage, surround: preferSurround) { setAudio(options[i].id) }
+        if TrackPick.settled(infos, surround: preferSurround) { trackChoice.done(.audio) }
+        if let i = TrackPick.audio(infos, language: preferredAudioLanguage, surround: preferSurround) { setAudio(options[i].id) }
     }
 
     private func chooseSubtitle() {

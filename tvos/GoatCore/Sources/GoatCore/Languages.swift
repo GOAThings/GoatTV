@@ -73,6 +73,12 @@ public enum TrackPick {
         GoatShared.TrackPick.shared.audio(tracks: tracks.map(\.shared), language: language, surround: surround).map { Int($0.int32Value) }
     }
 
+    /// O áudio já se pode decidir de vez. Quantos canais tem uma faixa só se sabe depois de lhe ler um bocado: com
+    /// [surround] pedido e um por saber, escolhe-se agora e outra vez quando se souber.
+    public static func settled(_ tracks: [TrackInfo], surround: Bool) -> Bool {
+        GoatShared.TrackPick.shared.settled(tracks: tracks.map(\.shared), surround: surround)
+    }
+
     /// As legendas a ligar (índice em [tracks]) para [language], ou nil para não mexer: sem língua escolhida, ou sem
     /// legendas nessa língua. Entre as dessa língua, as completas antes das forçadas.
     public static func text(_ tracks: [TrackInfo], language: String?) -> Int? {
