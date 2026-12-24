@@ -1,0 +1,2 @@
+A small update with one fix:
+• Some channels nearly stood still, lost their sound after a few seconds and kept reconnecting. They play normally now.

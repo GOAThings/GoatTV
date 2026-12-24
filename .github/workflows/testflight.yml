@@ -161,8 +161,10 @@ jobs:
             python3 scripts/testflight-submit.py systems.thegoat.goattv ${{ matrix.platform == 'tvos' && 'TV_OS' || 'IOS' }} "$NUMBER" internal-notes.txt --internal
             exit ;;
           esac
-          # "What to Test": the latest release's notes, without the Markdown.
-          gh release view --json body --jq .body 2>/dev/null | sed -E 's/\*\*//g; s/^- /• /' > build/whats-new.txt || true
+          # "What to Test": whats-new-BUILD.txt if there is one (an update for Apple only), else the latest release's notes, without the Markdown.
+          if [ -f "whats-new-$NUMBER.txt" ]; then cp "whats-new-$NUMBER.txt" build/whats-new.txt; else
+            gh release view --json body --jq .body 2>/dev/null | sed -E 's/\*\*//g; s/^- /• /' > build/whats-new.txt || true
+          fi
           python3 scripts/testflight-submit.py systems.thegoat.goattv ${{ matrix.platform == 'tvos' && 'TV_OS' || 'IOS' }} "$NUMBER" build/whats-new.txt
       - name: Export log
         if: failure()
