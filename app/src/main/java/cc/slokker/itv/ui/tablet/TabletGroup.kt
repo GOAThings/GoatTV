@@ -1,4 +1,4 @@
-package cc.slokker.itv.desktop.ui
+package cc.slokker.itv.ui.tablet
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
-import cc.slokker.itv.R
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.EpgEntry
 import cc.slokker.itv.data.PlaylistContent
@@ -54,7 +53,6 @@ import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.data.after
 import cc.slokker.itv.data.at
 import cc.slokker.itv.data.minutesLeft
-import cc.slokker.itv.desktop.Looks
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.common.menuClick
@@ -66,13 +64,6 @@ import cc.slokker.itv.ui.mobile.LocalOnPlayed
 import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.RowState
 import cc.slokker.itv.ui.mobile.rememberRowState
-import cc.slokker.itv.ui.tablet.ChannelMenu
-import cc.slokker.itv.ui.tablet.LocalDesktop
-import cc.slokker.itv.ui.tablet.PadLogo
-import cc.slokker.itv.ui.tablet.PadProgress
-import cc.slokker.itv.ui.tablet.PadText
-import cc.slokker.itv.ui.tablet.TabletColors
-import cc.slokker.itv.ui.tablet.TabletIcons
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 
@@ -81,7 +72,7 @@ import cc.slokker.itv.ui.theme.LocalAccent
  * favoritos são um grupo como os outros, que se pode pôr por ordem.
  */
 @Composable
-internal fun ChannelsPage(vm: AppViewModel, data: PlaylistContent, id: String, current: Channel, playing: Boolean, bottomSpace: Dp, menu: ChannelMenu) {
+internal fun TabletGroup(vm: AppViewModel, data: PlaylistContent, id: String, current: Channel, playing: Boolean, bottomSpace: Dp, menu: ChannelMenu) {
     val s = LocalStrings.current
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val recents by vm.recents.collectAsStateWithLifecycle()
@@ -120,13 +111,14 @@ internal fun ChannelsPage(vm: AppViewModel, data: PlaylistContent, id: String, c
             view.list -> ChannelTable(vm, channels, id, current.key.takeIf { playing }, rows, menu, bottomSpace, ::play)
             else -> BoxWithConstraints(Modifier.fillMaxSize()) {
                 val sizes = remember(maxWidth) { CardSizes.of(maxWidth) }
-                val hover = remember { CardHover() }
+                val desktop = LocalDesktop.current
+                val hover = remember(desktop) { desktop?.hover() }
                 val list = rememberLazyListState()
                 LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 4.dp, bottom = 20.dp + bottomSpace)) {
                     cards(channels, sizes) { ch -> ChannelCard(vm, data.playlist.id, ch, sizes, rows, menu, hover, playing && ch.key == current.key, { id }) { play(ch) } }
                 }
-                LocalDesktop.current?.ScrollBar(this, list)
-                HoverCard(vm, data.playlist.id, hover, rows, menu) { list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }
+                desktop?.ScrollBar(this, list)
+                hover?.Card(vm, data.playlist.id, rows, menu) { list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }
             }
         }
     }
@@ -141,7 +133,7 @@ private fun OrderList(vm: AppViewModel, channels: List<Channel>, rows: RowState,
             itemsIndexed(channels, key = { _, it -> it.uid }) { i, ch ->
                 Row(Modifier.fillMaxWidth().height(ROW), horizontalArrangement = Arrangement.spacedBy(COLUMN), verticalAlignment = Alignment.CenterVertically) {
                     PadText("${i + 1}", 15f, Modifier.width(26.dp), color = ItvColors.TextFaint, digits = true)
-                    Box(Modifier.size(LOGO, 48.dp).clip(LOGO_SHAPE).background(Looks.now.plate), contentAlignment = Alignment.Center) { PadLogo(ch, 50.dp, 30.dp, initials = !rows.showLogos, ink = ON_PLATE) }
+                    Box(Modifier.size(LOGO, 48.dp).clip(LOGO_SHAPE).background(TabletColors.Plate), contentAlignment = Alignment.Center) { PadLogo(ch, 50.dp, 30.dp, initials = !rows.showLogos, ink = ON_PLATE) }
                     PadText(ch.name, 17f, Modifier.weight(1f), weight = FontWeight.SemiBold)
                     MoveButton(up = true, enabled = i > 0) { vm.moveFavorite(ch, -1) }
                     MoveButton(up = false, enabled = i < channels.lastIndex) { vm.moveFavorite(ch, 1) }
@@ -160,7 +152,7 @@ private fun MoveButton(up: Boolean, enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Como se veem os canais neste computador: em imagens ou numa lista. */
+/** Como se veem os canais neste aparelho: em imagens ou numa lista. */
 internal class ChannelsView(private val store: SharedPreferences) {
     var list by mutableStateOf(store.getBoolean(KEY, false))
         private set
@@ -185,14 +177,14 @@ private fun rememberChannelsView(): ChannelsView {
 private fun ViewSwitch(view: ChannelsView) {
     val s = LocalStrings.current
     Row(Modifier.clip(SWITCH).background(TabletColors.Pill.copy(alpha = 0.07f)).padding(3.dp)) {
-        SwitchHalf(PicturesIcon, desktopText(R.string.show_pictures), on = !view.list) { view.show(list = false) }
+        SwitchHalf(PicturesIcon, s.showPictures, on = !view.list) { view.show(list = false) }
         SwitchHalf(ItvIcons.Channels, s.favoriteListBase, on = view.list) { view.show(list = true) }
     }
 }
 
 @Composable
 private fun SwitchHalf(icon: ImageVector, title: String, on: Boolean, onClick: () -> Unit) {
-    WithTip(title) {
+    Tip(title) {
         Box(
             Modifier.size(50.dp, 36.dp).clip(SWITCH_HALF).background(if (on) TabletColors.Raised.copy(alpha = 0.15f) else Color.Transparent).clickable(onClick = onClick)
                 .semantics { contentDescription = title; selected = on },
@@ -217,7 +209,7 @@ private fun ChannelTable(vm: AppViewModel, channels: List<Channel>, id: String, 
                 Spacer(Modifier.width(NUMBER + LOGO))
                 Spacer(Modifier.weight(NAME))
                 Caption(s.guideNow, Modifier.weight(NOW))
-                if (columns > 1) Caption(desktopText(R.string.column_next), Modifier.weight(NEXT))
+                if (columns > 1) Caption(s.columnNext, Modifier.weight(NEXT))
                 if (columns > 2) Caption(s.searchLater, Modifier.weight(NEXT))
             }
             Spacer(Modifier.padding(horizontal = PAGE_SIDE).fillMaxWidth().height(1.dp).background(TabletColors.Line))
@@ -254,7 +246,7 @@ private fun TableRow(vm: AppViewModel, channel: Channel, playing: Boolean, colum
         ) {
             Row(Modifier.width(NUMBER + LOGO), verticalAlignment = Alignment.CenterVertically) {
                 PadText(if (rows.showNumbers) "${channel.num}" else "", if (channel.num > 9_999) 13f else 15f, Modifier.width(NUMBER), color = ItvColors.TextFaint, digits = true)
-                Box(Modifier.size(LOGO, 48.dp).clip(LOGO_SHAPE).background(Looks.now.plate), contentAlignment = Alignment.Center) { PadLogo(channel, 50.dp, 30.dp, initials = !rows.showLogos, ink = ON_PLATE) }
+                Box(Modifier.size(LOGO, 48.dp).clip(LOGO_SHAPE).background(TabletColors.Plate), contentAlignment = Alignment.Center) { PadLogo(channel, 50.dp, 30.dp, initials = !rows.showLogos, ink = ON_PLATE) }
             }
             Row(Modifier.weight(NAME), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                 PadText(channel.name, 17f, Modifier.weight(1f, fill = false), weight = FontWeight.SemiBold, color = if (playing) LocalAccent.current.start else ItvColors.Text)
@@ -267,12 +259,12 @@ private fun TableRow(vm: AppViewModel, channel: Channel, playing: Boolean, colum
         }
         Spacer(Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp).fillMaxWidth().height(1.dp).background(TabletColors.Line))
         // Na linha com o rato em cima, o que se pode fazer com o canal.
-        if (over || focused && KeyboardUse.on || open) {
+        if (over || focused && LocalDesktop.current?.keyboard == true || open) {
             Row(
                 Modifier.align(Alignment.CenterEnd).padding(end = 10.dp).clip(ROW_SHAPE).background(TabletColors.Balloon).padding(4.dp).keepsHover(source), horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 menu.Buttons(vm, channel, entry, { id }, rows, onClose = {}) { icon, title, tint, click -> SquareButton(icon, title, tint, size = 38.dp, onClick = click) }
-                SquareButton(ItvIcons.More, desktopText(R.string.more), ItvColors.Text, size = 38.dp) { open = true }
+                SquareButton(ItvIcons.More, s.more, ItvColors.Text, size = 38.dp) { open = true }
             }
         }
         if (open) menu.Show(vm, channel, { id }, rows) { open = false }

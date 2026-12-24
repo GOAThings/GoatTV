@@ -12,7 +12,7 @@ class TvBackTest {
         // Tudo aberto: cada Voltar fecha o de cima; depois de o fechar, o seguinte é o próximo da lista.
         val order = listOf(
             TvBack.DISMISS_REMINDER, TvBack.CLEAR_NUMBER, TvBack.CLOSE_NET_HINT, TvBack.CLOSE_PIN, TvBack.CLOSE_PLAYLIST_MENU,
-            TvBack.CLOSE_SLEEP, TvBack.SECOND_PICKER, TvBack.CLOSE_TRACKS, TvBack.CLOSE_SEARCH, TvBack.CLOSE_BACKUP, TvBack.CLOSE_RECORDINGS,
+            TvBack.CLOSE_MORE, TvBack.CLOSE_SLEEP, TvBack.SECOND_PICKER, TvBack.CLOSE_TRACKS, TvBack.CLOSE_SEARCH, TvBack.CLOSE_BACKUP, TvBack.CLOSE_RECORDINGS,
             TvBack.CLOSE_SPORTS, TvBack.CLOSE_GUIDE,
             TvBack.CLOSE_EPG_PANEL, TvBack.CLOSE_PANEL, TvBack.HIDE_INFO, TvBack.EXIT_CATCHUP, TvBack.GO_LIVE, TvBack.CLOSE_SECOND,
         )
@@ -51,6 +51,7 @@ class TvBackTest {
         netHint = TvBack.CLOSE_NET_HINT in open,
         pin = TvBack.CLOSE_PIN in open,
         playlistMenu = TvBack.CLOSE_PLAYLIST_MENU in open,
+        more = TvBack.CLOSE_MORE in open,
         sleep = TvBack.CLOSE_SLEEP in open,
         secondPicker = TvBack.SECOND_PICKER in open,
         tracks = TvBack.CLOSE_TRACKS in open,

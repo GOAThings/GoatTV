@@ -1,4 +1,4 @@
-package cc.slokker.itv.desktop
+package cc.slokker.itv.ui.theme
 
 import android.content.SharedPreferences
 import androidx.compose.runtime.Immutable
@@ -10,9 +10,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.compositeOver
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.data.Prefs.AppColors
-import cc.slokker.itv.ui.theme.Accent
-import org.jetbrains.skiko.SystemTheme
-import org.jetbrains.skiko.currentSystemTheme
 
 /** Um conjunto de cores da app (ver [Looks]). */
 @Immutable
@@ -47,15 +44,17 @@ internal data class Look(
     fun over(alpha: Float): Color = text.copy(alpha = alpha).compositeOver(background)
 }
 
-/** O Windows está no modo claro (Definições → Personalização → Cores). */
-internal fun isSystemLight(): Boolean = runCatching { currentSystemTheme == SystemTheme.LIGHT }.getOrDefault(false)
 
 /**
- * As cores da app no Windows. Por omissão seguem o modo do Windows (preto no escuro, claro no claro); nas Definições → Aspeto
- * escolhe-se uma das seis (ver Prefs.appColors). Os ecrãs partilhados leem-nas pelos nomes de sempre (ItvColors,
- * TabletColors, PhoneColors), que aqui vêm de [now]: mudar de cores redesenha-os.
+ * As cores da app nos computadores e nos tablets. Por omissão seguem o modo do sistema (preto no escuro, claro no claro); nas
+ * Definições → Aspeto escolhe-se uma das seis (ver Prefs.appColors). Os ecrãs leem-nas pelos nomes de sempre (ItvColors,
+ * TabletColors, PhoneColors), que aqui vêm de [now]: mudar de cores redesenha-os. Nas TVs e nos telemóveis não se escolhem
+ * ([on] a false), e os nomes são cores fixas.
  */
 internal object Looks {
+    /** As cores escolhem-se neste aparelho. Diz-se uma vez, antes do primeiro ecrã (e outra ao abrir ou fechar um dobrável). */
+    var on = false
+
     private const val KEY = "look"
 
     private val GOAT = Accent(Prefs.Accents.DEFAULT, Color(0xFF46B3F8), Color(0xFF7A93F8))
@@ -98,11 +97,12 @@ internal object Looks {
     /** A cor de destaque: a destas cores, se na conta não se escolheu outra. */
     fun accent(id: String): Accent = if (id == Prefs.Accents.DEFAULT) now.accent else Accent.byId(id)
 
-    /** As da última vez, para a primeira imagem da janela: as definições da conta só chegam a seguir. */
-    fun load(from: SharedPreferences) {
+    /** As da última vez, para a primeira imagem da app: as definições da conta só chegam a seguir. [light]: o sistema está no modo claro. */
+    fun load(from: SharedPreferences, light: Boolean) {
+        on = true
         store = from
         chosen = asked ?: from.getString(KEY, null)?.takeIf { it in AppColors.IDS } ?: AppColors.SYSTEM
-        systemLight = isSystemLight()
+        systemLight = light
     }
 
     /** As que estão nas definições. */

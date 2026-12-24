@@ -115,6 +115,8 @@ enum CoreTests {
         ("ringServerStopCutsAWaitingResponse", ringServerStopCutsAWaitingResponse),
         ("openRetryBusyTriesFourTimesInThreeSeconds", openRetryBusyTriesFourTimesInThreeSeconds),
         ("playbackRulesFromTheSharedCore", playbackRulesFromTheSharedCore),
+        ("hudRulesFromTheSharedCore", hudRulesFromTheSharedCore),
+        ("programmePicturesFromTheSharedCore", programmePicturesFromTheSharedCore),
         ("m3uKeysMatchTheBackendFixture", m3uKeysMatchTheBackendFixture),
         ("openRetryTooManyRequestsWaitsForReal", openRetryTooManyRequestsWaitsForReal),
         ("openRetryNotFoundOnceMore", openRetryNotFoundOnceMore),
@@ -853,7 +855,7 @@ enum CoreTests {
 
     static func prefs() throws {
         let s: JSON = .object([
-            "show_numbers": false, "sort": "name", "info_seconds": 99, "logo_source": "pt", "stream_format": "m3u8",
+            "show_numbers": false, "sort": "name", "info_seconds": 99, "logo_source": "pt", "stream_format": "m3u8", "hud_recents": false,
             "hidden_groups": .strings(["p:g"]), "channel_order": .object(["p:g": .strings(["b", "a"])]),
             "parental_pin_sha256": .string(String(repeating: "a", count: 64)), "epg_refresh_hours": 7,
             "merge_variants": .object(["p": true, "q": false]),
@@ -867,6 +869,8 @@ enum CoreTests {
         try expect(p.showNumbers, false)
         try expect(p.sort, "name")
         try expect(p.infoSeconds, 30)
+        try expect(p.hudRecents, false)
+        try expect(Prefs(settings: .object([:])).hudRecents, true)
         try expect(p.logoSource, "pt")
         try expect(p.streamFormat, "m3u8")
         try expect(p.isHidden("p", "g"), true)
@@ -1013,6 +1017,11 @@ enum CoreTests {
         lib = Library(content: content, prefs: Prefs(settings: .object(settings)), favorites: [], recents: ["n1"])
         try expect(lib.groups(favoritesName: "F", recentName: "R", allName: "A", othersName: "O").first?.id, "kids")
         try expect(lib.groups(favoritesName: "F", recentName: "R", allName: "A", othersName: "O", forGuide: true).first?.id, SpecialCategory.all)
+        // Os vistos há pouco (por baixo da barra do player): sem o que está a dar, sem o grupo com PIN, e primeiro o de onde se veio.
+        lib = Library(content: content, prefs: Prefs(settings: .object(settings)), favorites: [], recents: ["n1", "a1", "gone", "k1", "o1"])
+        try expect(lib.watchedLately(playing: "n1", before: nil).map(\.key), ["k1", "o1"])
+        try expect(lib.watchedLately(playing: "k1", before: "n2").map(\.key), ["n2", "n1", "o1"])
+        try expect(lib.watchedLately(playing: "n1", before: "a1").map(\.key), ["k1", "o1"])
     }
 
     /// Várias listas de favoritos: desligadas não aparecem; ligadas são grupos a seguir aos Favoritos, pela ordem delas.

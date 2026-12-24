@@ -145,6 +145,14 @@ public struct Library: Sendable {
         return list
     }
 
+    /// Os últimos canais vistos (a fila por baixo da barra do player): os dos Recentes sem o que está a dar ([playing]), e primeiro
+    /// o de onde se veio ([before]). Nem os que pedem PIN, nem os separadores das listas. Como no Android (ChannelCatalog).
+    public func watchedLately(playing: String?, before: String?) -> [Channel] {
+        HudRules.watchedLately(recents, playing: playing, before: before).compactMap { content.byKey[$0] }.filter {
+            !isBlocked($0) && !isGroupHidden($0.categoryId) && !isChannelHidden($0) && !ListDividers.isDivider($0.name)
+        }
+    }
+
     /// O logótipo a mostrar: o escolhido para o canal, senão o da lista. (Os do guia ficam para depois.)
     public func logo(for channel: Channel) -> String? {
         if let chosen = prefs.channelLogos["\(playlistId):\(channel.key)"], !chosen.isEmpty { return chosen }

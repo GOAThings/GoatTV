@@ -75,7 +75,6 @@ import cc.slokker.itv.ui.mobile.LocalOnPlayed
 import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.PhoneBack
 import cc.slokker.itv.ui.mobile.PhoneColors
-import cc.slokker.itv.ui.mobile.PhoneFavorites
 import cc.slokker.itv.ui.mobile.PhoneNav
 import cc.slokker.itv.ui.mobile.PhoneSearch
 import cc.slokker.itv.ui.mobile.PhoneSecondPicker
@@ -94,12 +93,12 @@ import cc.slokker.itv.ui.theme.ItvColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** O menu à vista em cada página. */
-private enum class SideMenu { Hidden, Icons, Full }
+/** O menu à vista em cada página: só os ícones, ou inteiro. */
+private enum class SideMenu { Icons, Full }
 
 /**
- * A GoatTV nos tablets, com o desenho do iPad: o menu com os grupos à esquerda, o canal com a lista ao lado, o guia em grelha e
- * até quatro canais ao mesmo tempo. O vídeo ([TabletStage]) é sempre a mesma vista, por cima das páginas: grande com a lista ao
+ * A GoatTV nos tablets e nos computadores: o menu com os grupos à esquerda, o canal com a lista ao lado, o guia em grelha e até
+ * quatro canais ao mesmo tempo. O vídeo ([TabletStage]) é sempre a mesma vista, por cima das páginas: grande com a lista ao
  * lado, no ecrã todo ou no mini-leitor. O estado é o do telemóvel (ver MobileMain): [nav] diz a página, e [go] muda-a. Numa
  * janela estreita fica o desenho do telemóvel.
  */
@@ -194,20 +193,16 @@ internal fun TabletMain(
             val right = bars.getRight(this, LayoutDirection.Ltr).toDp().value
             TabletFrame(maxWidth.value, maxHeight.value, FrameInsets(if (rtl) right else left, bars.getTop(this).toDp().value + (desktop?.bar ?: 0f), if (rtl) left else right, bars.getBottom(this).toDp().value))
         }
-        // O menu à vista: inteiro quando há espaço, só os ícones no guia (a grelha precisa da largura) e ao alto, nenhum com o
-        // canal em grande (abre-se por cima dele). Num computador, com o canal em grande ficam os ícones: com o rato estão à mão.
+        // O menu à vista: inteiro quando há espaço, só os ícones ao alto, com o canal em grande e, sem largura de sobra, no guia
+        // (a grelha precisa dela). O ícone de cima abre-o por cima da página.
         val side = when {
-            watching -> if (desktop == null) SideMenu.Hidden else SideMenu.Icons
-            whole.roomForMenu && (page != TabletPage.Guide || desktop != null && whole.width >= DESKTOP_MENU) -> SideMenu.Full
+            watching -> SideMenu.Icons
+            whole.roomForMenu && (page != TabletPage.Guide || whole.width >= MENU_AND_GUIDE) -> SideMenu.Full
             else -> SideMenu.Icons
         }
-        val sideWidth = when (side) {
-            SideMenu.Hidden -> 0f
-            SideMenu.Icons -> TabletFrame.RAIL + whole.insets.start
-            SideMenu.Full -> TabletFrame.MENU + whole.insets.start
-        }
+        val sideWidth = whole.insets.start + if (side == SideMenu.Icons) TabletFrame.RAIL else TabletFrame.MENU
         // (Num computador a imagem começa mesmo no cimo da janela.)
-        val frame = if (watching) whole.copy(docked = sideWidth, insets = if (desktop == null) whole.insets else whole.insets.copy(top = 0f)) else whole
+        val frame = if (watching) whole.copy(docked = sideWidth - whole.insets.start, insets = if (desktop == null) whole.insets else whole.insets.copy(top = 0f)) else whole
         val lift = if (guideBar && page == TabletPage.Guide) GUIDE_BAR_HEIGHT.value else 0f
         val mini = frame.mini(corner, sideWidth, lift)
         // O espaço que as páginas deixam no fim, para o mini-leitor não tapar as últimas linhas.
@@ -215,13 +210,11 @@ internal fun TabletMain(
         // Na janela pequena do sistema só se vê o vídeo.
         if (!pip) {
             Row(Modifier.fillMaxSize()) {
-                if (side != SideMenu.Hidden) {
-                    key(data.playlist.id) {
-                        TabletSide(
-                            vm, data, page, compact = side == SideMenu.Icons, frame, onOpen = open, onLockedGroup = { id -> onLockedGroup(id) { open(TabletPage.Group(id)) } },
-                            onAddPlaylist = onAddPlaylist, onExpand = { menuOpen = true }, Modifier.width(sideWidth.dp),
-                        )
-                    }
+                key(data.playlist.id) {
+                    TabletSide(
+                        vm, data, page, compact = side == SideMenu.Icons, frame, onOpen = open, onLockedGroup = { id -> onLockedGroup(id) { open(TabletPage.Group(id)) } },
+                        onAddPlaylist = onAddPlaylist, onExpand = { menuOpen = true }, Modifier.width(sideWidth.dp),
+                    )
                 }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     // Outra lista começa do princípio: o que as páginas guardam é pelo uid do canal, que se repete em todas.
@@ -267,7 +260,7 @@ internal fun TabletMain(
             }
             val state = remember { StageState() }
             val actions = StageActions(
-                onMenu = { menuOpen = true }, onMinimize = { go { it.minimize() } }, onExpand = { go { it.expand(!it.expanded) } }, onBig = setBig,
+                onExpand = { go { it.expand(!it.expanded) } }, onBig = setBig,
                 onPick = { picking = Picking(it) }, onPip = onPip, onGuide = { onEpg(current) }, onOption = { onOption(it, null) }, onHear = { focus = it },
                 onCloseTile = closeTile, onZap = zap, onOpen = { go { it.openPlayer() } },
                 onStop = {
@@ -354,16 +347,15 @@ private fun PageArea(
     CompositionLocalProvider(LocalBarSpace provides bottom + 16.dp) {
         when (val page = nav.page) {
             TabletPage.Watch -> {}
-            // (Num computador a imagem do último canal vai até ao cimo da janela.)
-            TabletPage.Home -> Box(if (desktop == null) top else Modifier.fillMaxSize()) { TabletHome(vm, data, current, nav.video, bottom, open, menu) }
+            // (A imagem do último canal vai até ao cimo da janela.)
+            TabletPage.Home -> Box(Modifier.fillMaxSize().padding(end = frame.insets.end.dp)) { TabletHome(vm, data, current, nav.video, frame.insets.top.dp, bottom, open, menu) }
             is TabletPage.Group -> key(page.id) { Box(top) { TabletGroup(vm, data, page.id, current, nav.video, bottom, menu) } }
             TabletPage.Guide -> {
                 // Ao sair do guia, a barra dele já não tapa nada.
                 DisposableEffect(Unit) { onDispose { onGuideBar(false) } }
                 Box(framed) { TabletGuide(vm, current, narrow = !frame.beside, bottomSpace = room.dp, onBar = onGuideBar, onEpg = onEpg) }
             }
-            // (Num computador são cartões como os dos outros grupos.)
-            TabletPage.Favorites -> if (desktop != null) Box(top) { TabletGroup(vm, data, SpecialCategory.FAVORITES, current, nav.video, bottom, menu) } else Box(top.padding(start = 10.dp, end = 10.dp, top = 14.dp)) { PhoneFavorites(vm, current, onEpg) }
+            TabletPage.Favorites -> Box(top) { TabletGroup(vm, data, SpecialCategory.FAVORITES, current, nav.video, bottom, menu) }
             TabletPage.Recordings -> Box(top.padding(start = 10.dp, end = 10.dp, top = 14.dp)) {
                 RecordingsPage(vm, onBack = { open(TabletPage.Home) }, page = true) { info ->
                     vm.playRecording(info)
@@ -465,8 +457,8 @@ internal fun TabletWindowEffects(vm: AppViewModel, nav: PhoneNav) {
     DisposableEffect(vm) { onDispose { vm.closeExtras() } }
 }
 
-/** A largura da janela a partir da qual, num computador, o menu inteiro cabe também ao lado do canal e do guia. */
-private const val DESKTOP_MENU = 1_240f
+/** A largura da janela a partir da qual o menu inteiro cabe também ao lado do guia. */
+private const val MENU_AND_GUIDE = 1_240f
 
 private const val STORE = "tablet"
 private const val MINI_START = "mini_start"

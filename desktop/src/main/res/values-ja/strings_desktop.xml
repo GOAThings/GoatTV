@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
 <resources>
-    <string name="full_screen">全画面</string>
-    <string name="leave_full_screen">全画面を終了</string>
     <string name="volume">音量</string>
     <string name="mute">ミュート</string>
     <string name="keys">キーボードショートカット</string>
     <string name="key_space">スペース</string>
     <string name="keys_list">映像の上にチャンネル一覧</string>
-    <string name="back_to">%1$s に戻る</string>
     <string name="pro_sources_intro">最良のものから順に。失敗したら次へ。クリックで開きます。</string>
     <string name="closing_recording">GoatTV を閉じると録画は止まります。</string>
     <string name="closing_minimize">最小化して録画を続ける</string>
@@ -50,18 +47,5 @@
     <string name="net_slow_sub">このチャンネルには約 %1$s Mbit/s が必要ですが、パソコンはサーバーから %2$s Mbit/s しか受け取れていないため、読み込みのために止まります。</string>
     <string name="net_hint_slow">10 分間に %1$d 回止まりました。パソコンはサーバーから %2$s Mbit/s を受信しており、チャンネルには %3$s が必要です。</string>
     <string name="logout_this_tv">このパソコンからサインアウト</string>
-    <string name="colours">配色</string>
     <string name="look_system">Windows に合わせる</string>
-    <string name="look_navy">ネイビー</string>
-    <string name="look_graphite">グラファイト</string>
-    <string name="look_channel">チャンネルの色</string>
-    <string name="look_light">ライト</string>
-    <string name="look_warm">暖色</string>
-    <string name="watched_lately">最近見たチャンネル</string>
-    <string name="your_channels">お気に入りのチャンネル</string>
-    <string name="all_channels">すべてのチャンネル</string>
-    <string name="show_pictures">画像</string>
-    <string name="column_next">次</string>
-    <string name="tonight">今夜</string>
-    <string name="more">その他</string>
 </resources>

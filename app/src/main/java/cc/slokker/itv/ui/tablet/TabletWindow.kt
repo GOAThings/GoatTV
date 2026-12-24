@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,3 +82,18 @@ internal fun rememberTabletLayout(pip: Boolean): Boolean {
 }
 
 private const val PIP_SETTLE_MS = 700L
+
+/**
+ * No cimo da janela está uma imagem: o que o sistema escreve por cima dela (o relógio e as barras do Android, os botões da
+ * janela no Windows) fica branco, seja qual for a cor da app.
+ */
+internal object WindowTop {
+    var picture by mutableStateOf(false)
+}
+
+/** Enquanto está à vista, diz ao [WindowTop] se tem uma imagem encostada ao cimo da janela. */
+@Composable
+internal fun PictureOnTop(on: Boolean) {
+    SideEffect { WindowTop.picture = on }
+    DisposableEffect(Unit) { onDispose { WindowTop.picture = false } }
+}

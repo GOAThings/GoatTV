@@ -19,7 +19,6 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.slokker.itv.ItvApp
 import cc.slokker.itv.R
-import cc.slokker.itv.desktop.ui.Backdrop
 import cc.slokker.itv.desktop.ui.CAPTION_HEIGHT
 import cc.slokker.itv.desktop.ui.NoticeCard
 import cc.slokker.itv.desktop.ui.desktopText
@@ -39,6 +38,7 @@ import cc.slokker.itv.ui.mobile.MobileMenu
 import cc.slokker.itv.ui.mobile.MobileUpdateSheet
 import cc.slokker.itv.ui.mobile.PinDialog
 import cc.slokker.itv.ui.mobile.PlaylistFormPage
+import cc.slokker.itv.ui.tablet.Backdrop
 import cc.slokker.itv.ui.tablet.LocalTablet
 import cc.slokker.itv.ui.tablet.PadButton
 import cc.slokker.itv.ui.tablet.TabletWelcome
@@ -47,6 +47,7 @@ import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.theme.LocalOutlineBrush
 import cc.slokker.itv.ui.theme.LocalPanelStyle
 import cc.slokker.itv.ui.theme.LocalRail
+import cc.slokker.itv.ui.theme.Looks
 import cc.slokker.itv.ui.theme.outlineBrush
 import cc.slokker.itv.ui.theme.railFor
 

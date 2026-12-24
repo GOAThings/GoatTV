@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
 <resources>
-    <string name="full_screen">Ecran complet</string>
-    <string name="leave_full_screen">Ieși din ecran complet</string>
     <string name="volume">Volum</string>
     <string name="mute">Oprește sunetul</string>
     <string name="keys">Scurtături de tastatură</string>
     <string name="key_space">Spațiu</string>
     <string name="keys_list">Lista de canale peste imagine</string>
-    <string name="back_to">Înapoi la %1$s</string>
     <string name="pro_sources_intro">Cea mai bună prima; dacă pică, se redă următoarea. Dă clic pe una ca să o deschizi.</string>
     <string name="closing_recording">Dacă închizi GoatTV, înregistrarea se oprește.</string>
     <string name="closing_minimize">Minimizează și continuă înregistrarea</string>
@@ -50,18 +47,5 @@
     <string name="net_slow_sub">Canalul are nevoie de circa %1$s Mbit/s, iar computerul primește de la server doar %2$s Mbit/s, așa că se oprește ca să încarce.</string>
     <string name="net_hint_slow">Opriri în 10 minute: %1$d. Computerul primește de la server %2$s Mbit/s, iar canalul are nevoie de %3$s.</string>
     <string name="logout_this_tv">Deconectează acest computer</string>
-    <string name="colours">Culori</string>
     <string name="look_system">Ca în Windows</string>
-    <string name="look_navy">Bleumarin</string>
-    <string name="look_graphite">Grafit</string>
-    <string name="look_channel">Culorile canalului</string>
-    <string name="look_light">Luminos</string>
-    <string name="look_warm">Cald</string>
-    <string name="watched_lately">Vizionate recent</string>
-    <string name="your_channels">Canalele tale</string>
-    <string name="all_channels">Toate canalele</string>
-    <string name="show_pictures">Imagini</string>
-    <string name="column_next">Urmează</string>
-    <string name="tonight">Diseară</string>
-    <string name="more">Mai mult</string>
 </resources>

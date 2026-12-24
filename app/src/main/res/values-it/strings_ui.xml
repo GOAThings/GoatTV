@@ -375,6 +375,8 @@
     <string name="reverse_up_down">Inverti ↑/↓</string>
     <string name="reverse_up_down_sub">↑ passa al canale successivo</string>
     <string name="info_on_zap">Info al cambio canale</string>
+    <string name="hud_recents">Ultimi canali sotto la barra del player</string>
+    <string name="hud_recents_sub">Con la barra aperta, premi ↓ per vedere gli ultimi canali guardati</string>
     <string name="dont_show">Non mostrare</string>
     <string name="seconds">%1$s secondi</string>
     <string name="zap_delay">Ritardo cambio canale</string>
@@ -405,6 +407,7 @@
     <string name="opening_old_tv_silent">Vecchia TV, senza audio</string>
     <string name="opening_original">Originale</string>
     <string name="opening_off">Disattivata</string>
+    <string name="opening_afr">Con la frequenza automatica attiva, viene mostrata solo quella originale</string>
     <string name="color_default">Predefinito</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Ombra</string>
@@ -735,6 +738,9 @@
     <string name="guide_now">Ora</string>
     <string name="player_live">IN DIRETTA</string>
     <string name="player_go_live">Vai alla diretta</string>
+    <string name="more">Altro</string>
+    <string name="next_at">Dopo %1$s</string>
+    <string name="watched_lately">Visti di recente</string>
     <string name="home_screen">Schermata iniziale</string>
     <string name="home_continue">Continua</string>
     <string name="home_on_now">In onda</string>
@@ -1125,4 +1131,19 @@
     <string name="favorite_list_add_to">Aggiungi %1$s a…</string>
     <string name="favorite_list_added">★ %1$s aggiunto a %2$s</string>
     <string name="favorite_list_removed">%1$s rimosso da %2$s</string>
+    <string name="full_screen">Schermo intero</string>
+    <string name="leave_full_screen">Esci da schermo intero</string>
+    <string name="back_to">Torna a %1$s</string>
+    <string name="colours">Colori</string>
+    <string name="look_system">Come il sistema</string>
+    <string name="look_navy">Blu notte</string>
+    <string name="look_graphite">Grafite</string>
+    <string name="look_channel">Colori del canale</string>
+    <string name="look_light">Chiaro</string>
+    <string name="look_warm">Caldo</string>
+    <string name="your_channels">I tuoi canali</string>
+    <string name="all_channels">Tutti i canali</string>
+    <string name="show_pictures">Immagini</string>
+    <string name="column_next">Dopo</string>
+    <string name="tonight">Stasera</string>
 </resources>

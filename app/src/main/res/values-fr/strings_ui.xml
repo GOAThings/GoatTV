@@ -375,6 +375,8 @@
     <string name="reverse_up_down">Inverser ↑/↓</string>
     <string name="reverse_up_down_sub">↑ passe à la chaîne suivante</string>
     <string name="info_on_zap">Infos au changement de chaîne</string>
+    <string name="hud_recents">Dernières chaînes sous la barre du lecteur</string>
+    <string name="hud_recents_sub">Barre ouverte, appuyez sur ↓ pour voir les dernières chaînes regardées</string>
     <string name="dont_show">Ne pas afficher</string>
     <string name="seconds">%1$s secondes</string>
     <string name="zap_delay">Délai de changement de chaîne</string>
@@ -405,6 +407,7 @@
     <string name="opening_old_tv_silent">Vieille télé, sans son</string>
     <string name="opening_original">Originale</string>
     <string name="opening_off">Désactivée</string>
+    <string name="opening_afr">Avec la fréquence d\'images auto activée, seule l\'originale est affichée</string>
     <string name="color_default">Par défaut</string>
     <string name="panel_style">Thème</string>
     <string name="panel_style_shadow">Ombre</string>
@@ -735,6 +738,9 @@
     <string name="guide_now">Maintenant</string>
     <string name="player_live">EN DIRECT</string>
     <string name="player_go_live">Revenir au direct</string>
+    <string name="more">Plus</string>
+    <string name="next_at">À suivre %1$s</string>
+    <string name="watched_lately">Regardées récemment</string>
     <string name="home_screen">Écran d\'accueil</string>
     <string name="home_continue">Reprendre</string>
     <string name="home_on_now">En cours</string>
@@ -1125,4 +1131,19 @@
     <string name="favorite_list_add_to">Ajouter %1$s à…</string>
     <string name="favorite_list_added">★ %1$s ajoutée à %2$s</string>
     <string name="favorite_list_removed">%1$s retirée de %2$s</string>
+    <string name="full_screen">Plein écran</string>
+    <string name="leave_full_screen">Quitter le plein écran</string>
+    <string name="back_to">Revenir à %1$s</string>
+    <string name="colours">Couleurs</string>
+    <string name="look_system">Comme le système</string>
+    <string name="look_navy">Bleu marine</string>
+    <string name="look_graphite">Graphite</string>
+    <string name="look_channel">Couleurs de la chaîne</string>
+    <string name="look_light">Clair</string>
+    <string name="look_warm">Chaud</string>
+    <string name="your_channels">Vos chaînes</string>
+    <string name="all_channels">Toutes les chaînes</string>
+    <string name="show_pictures">Images</string>
+    <string name="column_next">Ensuite</string>
+    <string name="tonight">Ce soir</string>
 </resources>

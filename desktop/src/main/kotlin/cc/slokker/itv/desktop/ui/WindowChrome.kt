@@ -33,9 +33,9 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import cc.slokker.itv.desktop.Look
 import cc.slokker.itv.desktop.player.GoatNative
 import cc.slokker.itv.ui.theme.ItvColors
+import cc.slokker.itv.ui.theme.Look
 
 /**
  * A janela da app sem a barra de título do Windows: os menus e o vídeo vão até ao cimo, com os três botões pequenos no

@@ -197,6 +197,9 @@ object ItvIcons {
 
     val Pause: ImageVector by lazy { icon("Pause", "M6,19h4V5H6v14zm8,-14v14h4V5h-4z") }
 
+    /** Ir para o direto (o fim do que há para ver). */
+    val ToLive: ImageVector by lazy { icon("ToLive", "M6,18l8.5,-6L6,6v12zM16,6v12h2V6h-2z") }
+
     // Ícones das secções das Definições.
     val PlayCircle: ImageVector by lazy { icon("PlayCircle", "M10 16.5l6-4.5-6-4.5v9zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z") }
     val SwapVert: ImageVector by lazy { icon("SwapVert", "M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3zM9 3L5 6.99h3V14h2V6.99h3L9 3z") }
@@ -263,6 +266,8 @@ object ItvIcons {
     val RecordSeries: ImageVector by lazy {
         icon("RecordSeries", "M12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z")
     }
+    /** Gravar, no HUD: o ponto dentro de um aro (o desenho de [RecordSeries]; sozinho, o ponto parecia já estar a gravar). */
+    val RecordRing: ImageVector get() = RecordSeries
     val Recordings: ImageVector by lazy {
         icon("Recordings", "M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z")
     }

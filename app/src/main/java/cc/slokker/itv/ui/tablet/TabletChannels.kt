@@ -1,10 +1,7 @@
 package cc.slokker.itv.ui.tablet
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,9 +40,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -64,9 +58,6 @@ import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.data.at
 import cc.slokker.itv.ui.AppViewModel
-import cc.slokker.itv.ui.common.menuClick
-import cc.slokker.itv.ui.common.rememberEpg
-import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.PhoneColors
@@ -205,8 +196,7 @@ internal fun TabletChannels(
                         focus.clearFocus()
                         onPick(ch, group(ch))
                     }
-                    val desktop = LocalDesktop.current
-                    if (desktop == null) ChannelLine(vm, ch, on = ch.key == playing, rows, menu, { group(ch) }, pick) else desktop.ChannelLine(vm, ch, on = ch.key == playing, rows, menu, { group(ch) }, pick)
+                    SideChannel(vm, ch, on = ch.key == playing, rows, menu, { group(ch) }, pick)
                 }
             }
             LocalDesktop.current?.ScrollBar(this, list)
@@ -328,49 +318,6 @@ private fun GroupPicker(groups: List<Category>, selected: String?, locked: Set<S
 internal fun QuickButton(icon: ImageVector, title: String, tint: Color = ItvColors.TextDim, onClick: () -> Unit) {
     Box(Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onClick).semantics { contentDescription = title }, contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
-    }
-}
-
-/** Um canal na lista: o logótipo, o nome, o que está a dar, quanto já passou, o cadeado e o número. */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun ChannelLine(vm: AppViewModel, channel: Channel, on: Boolean, rows: RowState, menu: ChannelMenu, group: () -> String, onClick: () -> Unit) {
-    val accent = LocalAccent.current
-    val now = rememberNow()
-    val entry = rememberEpg(channel, vm::cachedEpg, vm::epgFor).at(now)?.takeIf { rows.epgInList }
-    val haptics = LocalHapticFeedback.current
-    var open by remember { mutableStateOf(false) }
-    // Só um rato (ou um dedo mantido) passa por cima sem tocar: mostra o que se pode fazer sem abrir o menu.
-    val source = remember { MutableInteractionSource() }
-    val over by source.collectIsHoveredAsState()
-    Box {
-        Row(
-            // Com o programa ainda por chegar, a linha já tem a altura dele: a lista não salta.
-            Modifier.fillMaxWidth().heightIn(min = if (rows.epgInList) 66.dp else 58.dp).clip(TabletShapes.Row).background(if (on) TabletColors.Raised else Color.Transparent)
-                .menuClick(onMenu = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    open = true
-                }, interactionSource = source, onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (rows.showLogos) PadLogo(channel, 58.dp, 40.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PadText(channel.name, 16f, Modifier.weight(1f), weight = FontWeight.SemiBold)
-
-                    // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
-                    if (rows.isLocked(channel)) Icon(ItvIcons.Lock, null, tint = ItvColors.TextFaint, modifier = Modifier.size(13.dp))
-                    if (rows.showNumbers) PadText("${channel.num}", 12.5f, color = ItvColors.TextFaint.copy(alpha = 0.42f), digits = true)
-                }
-                if (entry != null) {
-                    PadText(entry.title, 13.5f, color = ItvColors.TextFaint)
-                    PadProgress(entry.progress(now), accent.takeIf { on }, Modifier.padding(top = 5.dp))
-                }
-            }
-            if (over) menu.Quick(vm, channel, group, rows)
-        }
-        if (open) menu.Show(vm, channel, group, rows) { open = false }
     }
 }
 

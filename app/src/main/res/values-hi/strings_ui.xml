@@ -375,6 +375,8 @@
     <string name="reverse_up_down">↑/↓ उलटें</string>
     <string name="reverse_up_down_sub">↑ अगले चैनल पर जाता है</string>
     <string name="info_on_zap">चैनल बदलने पर जानकारी</string>
+    <string name="hud_recents">प्लेयर पट्टी के नीचे पिछले चैनल</string>
+    <string name="hud_recents_sub">पट्टी खुली होने पर, पिछले देखे गए चैनल देखने के लिए ↓ दबाएँ</string>
     <string name="dont_show">न दिखाएँ</string>
     <string name="seconds">%1$s सेकंड</string>
     <string name="zap_delay">चैनल बदलने में देरी</string>
@@ -405,6 +407,7 @@
     <string name="opening_old_tv_silent">पुराना टीवी, बिना आवाज़</string>
     <string name="opening_original">मूल</string>
     <string name="opening_off">बंद</string>
+    <string name="opening_afr">ऑटो फ़्रेम रेट चालू होने पर केवल मूल एनिमेशन चलता है</string>
     <string name="color_default">डिफ़ॉल्ट</string>
     <string name="panel_style">थीम</string>
     <string name="panel_style_shadow">छाया</string>
@@ -733,6 +736,9 @@
     <string name="guide_now">अभी</string>
     <string name="player_live">लाइव</string>
     <string name="player_go_live">लाइव पर जाएं</string>
+    <string name="more">और</string>
+    <string name="next_at">आगे %1$s</string>
+    <string name="watched_lately">हाल में देखे गए</string>
     <string name="home_screen">होम स्क्रीन</string>
     <string name="home_continue">जारी रखें</string>
     <string name="home_on_now">अभी चल रहा है</string>
@@ -1123,4 +1129,19 @@
     <string name="favorite_list_add_to">%1$s को इसमें जोड़ें…</string>
     <string name="favorite_list_added">★ %1$s, %2$s में जोड़ा गया</string>
     <string name="favorite_list_removed">%1$s, %2$s से हटाया गया</string>
+    <string name="full_screen">पूर्ण स्क्रीन</string>
+    <string name="leave_full_screen">पूर्ण स्क्रीन बंद करें</string>
+    <string name="back_to">%1$s पर लौटें</string>
+    <string name="colours">रंग</string>
+    <string name="look_system">सिस्टम जैसा</string>
+    <string name="look_navy">गहरा नीला</string>
+    <string name="look_graphite">ग्रेफ़ाइट</string>
+    <string name="look_channel">चैनल के रंग</string>
+    <string name="look_light">हल्का</string>
+    <string name="look_warm">गर्माहट भरा</string>
+    <string name="your_channels">आपके चैनल</string>
+    <string name="all_channels">सभी चैनल</string>
+    <string name="show_pictures">तस्वीरें</string>
+    <string name="column_next">आगे</string>
+    <string name="tonight">आज रात</string>
 </resources>

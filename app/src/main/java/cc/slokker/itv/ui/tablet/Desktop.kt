@@ -1,14 +1,15 @@
 package cc.slokker.itv.ui.tablet
 
+import androidx.compose.foundation.Indication
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LongState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import cc.slokker.itv.data.Channel
-import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.Picking
@@ -17,11 +18,10 @@ import cc.slokker.itv.ui.mobile.RowState
 import cc.slokker.itv.ui.settings.PhonePage
 import cc.slokker.itv.ui.settings.PhoneSection
 import cc.slokker.itv.ui.settings.Setting
-import cc.slokker.itv.ui.state.PlaybackState
 
 /**
  * O que uma janela de computador tem a mais do que um tablet: o rato, a faixa de cima com os botões da janela e o volume. Os
- * ecrãs são os mesmos; onde o desenho muda, perguntam por isto. Só o Windows o dá (ver desktop/); no Android é sempre null.
+ * ecrãs e o desenho são os mesmos; só o que é do rato ou da janela pergunta por isto. No Android é sempre null.
  */
 internal interface Desktop {
     /** Abriu-se sozinha com o Windows: fica no início, sem dar nada. */
@@ -29,6 +29,16 @@ internal interface Desktop {
 
     /** A altura da faixa de cima (a procura, os botões da janela), em dp. */
     val bar: Float
+
+    /** A altura dos botões da janela, no canto de cima. */
+    val caption: Dp
+
+    /** Anda-se pelo teclado: só então se vê onde está o foco. */
+    val keyboard: Boolean
+
+    /** Como se vê o que está por baixo do rato: numa página, e por cima de uma imagem (onde tudo é branco). */
+    val onPage: Indication
+    val onPicture: Indication
 
     /** Onde se carregou com o botão direito do rato (píxeis da janela); null se o último clique foi outro. */
     val menuAt: IntOffset?
@@ -43,12 +53,22 @@ internal interface Desktop {
     @Composable
     fun Search(text: String, onText: (String) -> Unit, onLeave: () -> Unit, modifier: Modifier)
 
-    /** Os botões por cima do vídeo: com um rato cabem todos numa linha em baixo, com o volume. */
+    /** Parado em cima de [content], o rato mostra o que faz ([title]). */
     @Composable
-    fun Controls(
-        vm: AppViewModel, data: PlaylistContent?, channel: Channel, playback: MobilePlayback, seek: PlayerSeek, extras: List<PlaybackState.SecondView>, heard: Int?, big: Boolean,
-        full: Boolean, state: StageState, actions: StageActions,
-    )
+    fun Tip(title: String, content: @Composable () -> Unit)
+
+    /** O cartão maior de uma página de canais. */
+    fun hover(): CardHover
+
+    /** O volume da app, no fim da barra do HUD, e a largura dele. */
+    val volumeWidth: Dp
+
+    @Composable
+    fun Volume(onTouch: () -> Unit)
+
+    /** O volume a mudar com os botões escondidos (a roda do rato, o teclado). */
+    @Composable
+    fun VolumeNotice(modifier: Modifier, shown: Boolean)
 
     /** O que está por cima do vídeo na janela pequena, com o rato em cima dela. */
     @Composable
@@ -61,10 +81,6 @@ internal interface Desktop {
     /** As teclas do canal em grande que só fazem sentido num computador (o volume, os saltos, o número do canal…). [full]: enche o ecrã. */
     @Composable
     fun Keys(vm: AppViewModel, channel: Channel, playback: MobilePlayback, seek: PlayerSeek, state: StageState, actions: StageActions, full: Boolean)
-
-    /** O cimo do guia: o grupo, os dias e uma linha de 24 horas que se arrasta. */
-    @Composable
-    fun GuideHead(tabs: List<GuideTab>, shown: String, scroll: GuideScroll, now: LongState, onRefresh: () -> Unit, onTab: (GuideTab) -> Unit, onGo: (Long) -> Unit)
 
     /** O balão do programa por baixo do rato no guia ([spot]): o que é, e o que se pode fazer com ele. */
     @Composable
@@ -80,11 +96,6 @@ internal interface Desktop {
     /** As linhas a mais do menu de um canal (o botão direito): o que na TV está nas Definições e no HUD. [onGuideOf]: escolher o guia ou (true) o logótipo dele. */
     @Composable
     fun ChannelRows(vm: AppViewModel, channel: Channel, onGuideOf: (logo: Boolean) -> Unit, onClose: () -> Unit)
-
-    /** Um canal na lista ao lado da imagem. */
-    @Composable
-    fun ChannelLine(vm: AppViewModel, channel: Channel, on: Boolean, rows: RowState, menu: ChannelMenu, group: () -> String, onClick: () -> Unit)
-
 
     /** As linhas a mais do menu dos três pontos do canal a dar. */
     @Composable
@@ -108,10 +119,6 @@ internal interface Desktop {
     @Composable
     fun SectionRows(page: PhonePage, section: PhoneSection, vm: AppViewModel, pick: (Picking) -> Unit)
 
-    /** O princípio das Definições → Aspeto: as cores da app. */
-    @Composable
-    fun AppearanceTop(vm: AppViewModel)
-
     /** As linhas a mais das Definições → Aspeto. */
     @Composable
     fun AppearanceRows(pick: (Picking) -> Unit)
@@ -119,6 +126,18 @@ internal interface Desktop {
     /** A barra de deslizar, à direita de uma lista comprida. */
     @Composable
     fun ScrollBar(scope: BoxScope, state: ScrollableState)
+}
+
+/** Com o rato parado em cima de um canal abre-se um cartão maior, com o que se pode fazer com ele. */
+internal interface CardHover {
+    /** O cartão de [channel]; carregar no maior faz [onOpen]. [group]: o grupo por onde se anda nele. */
+    fun on(channel: Channel, group: () -> String, onOpen: () -> Unit): Modifier
+
+    fun close()
+
+    /** O maior, por cima da página. [moved]: muda quando ela desliza por baixo do rato, e ele fecha-se. */
+    @Composable
+    fun Card(vm: AppViewModel, playlist: String, rows: RowState, menu: ChannelMenu, moved: () -> Any)
 }
 
 internal val LocalDesktop = staticCompositionLocalOf<Desktop?> { null }

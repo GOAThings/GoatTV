@@ -1,4 +1,4 @@
-package cc.slokker.itv.desktop.ui
+package cc.slokker.itv.ui.tablet
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
@@ -32,23 +32,23 @@ import androidx.compose.ui.unit.dp
 import cc.slokker.itv.R
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.data.Prefs.AppColors
-import cc.slokker.itv.desktop.Look
-import cc.slokker.itv.desktop.Looks
+import cc.slokker.itv.ui.theme.Look
+import cc.slokker.itv.ui.theme.Looks
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.Section
-import cc.slokker.itv.ui.tablet.PadText
-import cc.slokker.itv.ui.tablet.TabletColors
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 import kotlin.math.roundToInt
 
-/** As cores da app: a primeira segue o modo do Windows. Cada uma mostra uma janela pequena, e muda logo tudo. */
+/** As cores da app: a primeira segue o modo do sistema. Cada uma mostra uma janela pequena, e muda logo tudo. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LookPicker(vm: AppViewModel) {
     // (Para a amostra das cores do canal, também quando não são as escolhidas.)
     FollowChannel(vm)
-    Section(desktopText(R.string.colours)) {
+    val s = LocalStrings.current
+    Section(s.colours) {
         FlowRow(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -69,7 +69,7 @@ internal fun LookPicker(vm: AppViewModel) {
                         }
                     }
                     PadText(
-                        desktopText(NAMES.getValue(id)), 13.5f, Modifier.padding(start = 2.dp, top = 8.dp), weight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                        s.text(NAMES.getValue(id)), 13.5f, Modifier.padding(start = 2.dp, top = 8.dp), weight = if (on) FontWeight.SemiBold else FontWeight.Medium,
                         color = if (on) ItvColors.Text else ItvColors.TextDim, lines = 2,
                     )
                 }

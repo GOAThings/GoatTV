@@ -99,6 +99,8 @@ public struct Prefs: Equatable, Sendable {
     /// O atraso ao mudar de canal, em ms ([ZapDelay]: automático, desligado ou um tempo fixo).
     public var zapDelayMs = ZapDelay.auto
     public var infoSeconds = 4
+    /// ↓ nos botões da barra do player mostra os últimos canais vistos (`hud_recents`).
+    public var hudRecents = true
     public var startup = Startup.last
     /// Telemóvel: ao abrir, o ecrã inicial (recentes e grupos) ou já o último canal a dar.
     public var phoneStartup = PhoneStartup.home
@@ -208,7 +210,12 @@ public struct Prefs: Equatable, Sendable {
         public static let doors = "doors", through = "through", corner = "corner", original = "original", off = "off"
         public static let oldTv = "old_tv", oldTvSilent = "old_tv_silent"
         public static let all = [doors, through, corner, oldTv, oldTvSilent, original, off]
+        /// As que passam com o Auto frame rate ligado (a TV fica preta uns segundos ao mudar de modo).
+        public static let withAfr = [original, off]
     }
+
+    /// A abertura que passa mesmo: com o Auto frame rate, a original (ou nenhuma, se foi essa a escolha).
+    public var openingShown: String { AppleBridge.shared.openingShown(opening: opening, afrMode: afrMode) }
     public enum GuideStyle { public static let classic = "classic", stage = "stage" }
     public enum GuideColor { public static let black = "black", grey = "grey" }
 
@@ -378,6 +385,7 @@ public struct Prefs: Equatable, Sendable {
         reverseZap = p.reverseZap
         zapDelayMs = Int(p.zapDelayMs)
         infoSeconds = Int(p.infoSeconds)
+        hudRecents = p.hudRecents
         startup = p.startup
         phoneStartup = p.phoneStartup
         backAction = p.backAction

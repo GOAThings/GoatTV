@@ -162,11 +162,57 @@ final class GoatTVUITests: XCTestCase {
         pickAppearance("guide_color", downs: 1)
         guide(open: true); shot("guide-grey")
         guide(open: false); shot("guide-closed")
-        // A barra de botões: o botão com foco não fica por baixo do esbatido da ponta.
-        pause(8); press(.select, wait: 2)
-        for _ in 0..<7 { press(.right, wait: 0.5) }
-        shot("hud-scrolled")
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
+    /// O HUD (OK): abre com um botão escolhido, ↓ mostra os últimos canais vistos (primeiro o de antes: OK, OK vai e volta), ↑ volta
+    /// aos botões, o "Mais" regressa ao botão dele e "Canais" abre a lista. Em alemão e em árabe a barra cabe (ver as capturas).
+    func testHud() {
+        app.launch()
+        pause(22)
+        press(.select, wait: 2); shot("hud")
+        XCTAssertTrue(app.buttons["hud:pause"].hasFocus || app.buttons["hud:channels"].hasFocus, "o HUD abriu sem o foco nos botões")
+        press(.menu, wait: 1.5)
+        // Mais dois canais, cada um tempo que chegue para contar como visto.
+        press(.down, wait: 9); press(.down, wait: 9)
+        press(.select, wait: 1.5); press(.down, wait: 1.5); shot("hud-row")
+        let before = focusedCard()
+        XCTAssertNotNil(before, "↓ não abriu a fila com o foco num cartão")
+        press(.right, wait: 1); shot("hud-row-right"); press(.left, wait: 1)
+        press(.select, wait: 4); shot("hud-row-changed")
+        let left = focusedCard()
+        XCTAssertTrue(left != nil && left != before, "a fila não ficou aberta com o canal que se deixou")
+        press(.select, wait: 4); shot("hud-row-back")
+        XCTAssertEqual(focusedCard(), before, "OK, OK não foi e voltou")
+        press(.up, wait: 1.5); shot("hud-buttons")
+        XCTAssertNil(focusedCard(), "a fila ficou aberta")
+        if focus("hud:more", .right, steps: 8) {
+            press(.select, wait: 1.5); shot("hud-more")
+            XCTAssertTrue(app.buttons["more:favorite"].hasFocus, "o Mais abriu sem foco")
+            press(.menu, wait: 1.5)
+            XCTAssertTrue(app.buttons["hud:more"].hasFocus, "Voltar do Mais não regressou ao botão")
+        }
+        if focus("hud:channels", .left, steps: 8) {
+            press(.select, wait: 2.5); shot("hud-channels")
+            XCTAssertFalse(app.buttons["hud:channels"].exists, "o HUD ficou aberto por trás da lista")
+            press(.menu, wait: 1.5)
+        }
+        press(.select, wait: 1.5); press(.menu, wait: 1.5); shot("hud-closed")
+        XCTAssertFalse(app.buttons["hud:more"].exists, "Voltar não fechou o HUD")
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+        for language in ["de", "ar"] {
+            app.terminate()
+            app.launchArguments = ["-UITestPlaylist", "http://127.0.0.1:8765/demo.m3u", "-AppleLanguages", "(\(language))", "-AppleLocale", language]
+            app.launch()
+            pause(22)
+            press(.select, wait: 2); shot("hud-" + language)
+            press(.down, wait: 2); shot("hud-row-" + language)
+        }
+    }
+
+    /// O cartão da fila do HUD com o foco ("hudcard:" e a chave do canal).
+    private func focusedCard() -> String? {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'hudcard:'")).allElementsBoundByIndex.first { $0.hasFocus }?.identifier
     }
 
     /// Voltar até o guia estar aberto (ou fechado): a informação do canal à vista gasta um Voltar.
@@ -243,9 +289,10 @@ final class GoatTVUITests: XCTestCase {
         press(.menu, wait: 3); shot("rec-kept")
         XCTAssertTrue(recPill.waitForExistence(timeout: 3), "a gravação parou depois de Voltar")
 
-        // O painel das gravações (OK → Gravações) e ver a gravação, com a barra e o "GRAVADO".
+        // O painel das gravações (OK → Mais → Gravações) e ver a gravação, com a barra e o "GRAVADO".
         press(.select, wait: 2)
-        if focusHud("hud:recordings") { press(.select, wait: 3) }
+        if focusHud("hud:more") { press(.select, wait: 1.5) }
+        if focus("more:recordings") { press(.select, wait: 3) }
         shot("rec-panel")
         press(.select, wait: 10); shot("rec-playback")
         XCTAssertTrue(app.staticTexts["RECORDED"].exists, "a ver a gravação sem o \"RECORDED\"")
@@ -345,12 +392,10 @@ final class GoatTVUITests: XCTestCase {
         return false
     }
 
-    /// Um botão da barra do player: com a pausa do direto a barra abre na linha do tempo, e os botões ficam ↓ dela.
+    /// Um botão da barra do player, que abre na pausa: os outros ficam à direita.
     private func focusHud(_ id: String) -> Bool {
-        let bar = app.buttons["hud:bar"]
-        if bar.waitForExistence(timeout: 2), bar.hasFocus { press(.down, wait: 0.5) }
         shot("hud-buttons")
-        return focus(id, .left, steps: 7)
+        return focus(id, .right, steps: 7)
     }
 
     /// O ⚙ na coluna à esquerda dos grupos, por baixo do botão das gravações: ← chega à coluna e ↓ ao ⚙.

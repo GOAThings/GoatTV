@@ -3,6 +3,8 @@ package cc.slokker.itv.ui.tablet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -171,6 +173,30 @@ internal fun PadIconPill(icon: ImageVector, title: String, onClick: () -> Unit) 
         contentAlignment = Alignment.Center,
     ) { Icon(icon, null, tint = ItvColors.Text, modifier = Modifier.size(20.dp)) }
 }
+
+/** Um botão só com o ícone, com a forma dos das páginas; num computador, o rato parado em cima dele mostra o que faz. */
+@Composable
+internal fun SquareButton(icon: ImageVector, title: String, tint: Color = ItvColors.Text, size: Dp = 42.dp, onClick: () -> Unit) {
+    Tip(title) {
+        Box(
+            Modifier.size(size).clip(TabletShapes.Pill).background(TabletColors.Pill).clickable(onClick = onClick).semantics { contentDescription = title }, contentAlignment = Alignment.Center,
+        ) { Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.46f)) }
+    }
+}
+
+/** Num computador, o rato parado em cima de [content] mostra o que faz ([title]). */
+@Composable
+internal fun Tip(title: String, content: @Composable () -> Unit) {
+    val desktop = LocalDesktop.current
+    if (desktop == null) content() else desktop.Tip(title, content)
+}
+
+/** Os botões que aparecem com o rato em cima de uma linha ([row]) contam como ela: ir até eles não os esconde. */
+@Composable
+internal fun Modifier.keepsHover(row: MutableInteractionSource): Modifier = hoverable(row)
+
+/** Vê-se onde está o foco: num computador, só depois de se andar com o teclado (com o rato era um contorno a mais). */
+internal val Desktop?.showsFocus: Boolean get() = this == null || keyboard
 
 // ---- Menus em balão ----
 

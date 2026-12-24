@@ -20,16 +20,22 @@ enum GoatFont {
         let key = "\(size)/\(value(weight))"
         lock.lock(); defer { lock.unlock() }
         if let font = cache[key] { return font }
-        let font: Font
-        if let descriptor {
-            let weighted = CTFontDescriptorCreateCopyWithVariation(descriptor, NSNumber(value: weightAxis) as CFNumber, value(weight))
-            let varied = CTFontDescriptorCreateCopyWithVariation(weighted, NSNumber(value: opticalSizeAxis) as CFNumber, min(max(size, 14), 32))
-            font = Font(CTFontCreateWithFontDescriptor(varied, size, nil))
-        } else {
-            font = .system(size: size, weight: weight)
-        }
+        let font = core(size, weight).map { Font($0) } ?? .system(size: size, weight: weight)
         cache[key] = font
         return font
+    }
+
+    private static func core(_ size: CGFloat, _ weight: Font.Weight) -> CTFont? {
+        guard let descriptor else { return nil }
+        let weighted = CTFontDescriptorCreateCopyWithVariation(descriptor, NSNumber(value: weightAxis) as CFNumber, value(weight))
+        let varied = CTFontDescriptorCreateCopyWithVariation(weighted, NSNumber(value: opticalSizeAxis) as CFNumber, min(max(size, 14), 32))
+        return CTFontCreateWithFontDescriptor(varied, size, nil)
+    }
+
+    /// How wide a line of text is in this font.
+    static func width(_ text: String, size: CGFloat, weight: Font.Weight) -> CGFloat {
+        let font = core(size, weight).map { $0 as UIFont } ?? UIFont.systemFont(ofSize: size, weight: weight == .semibold ? .semibold : .regular)
+        return (text as NSString).size(withAttributes: [.font: font]).width
     }
 
     private static func value(_ weight: Font.Weight) -> CGFloat {

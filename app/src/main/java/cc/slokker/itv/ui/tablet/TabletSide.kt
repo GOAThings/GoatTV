@@ -112,15 +112,14 @@ private fun SidePages(vm: AppViewModel, page: TabletPage, compact: Boolean, onOp
         val on = page == target
         SideItem(title, if (on) filled else icon, on, compact, dot) { onOpen(target) }
     }
-    val desktop = LocalDesktop.current != null
     item(TabletPage.Home, s.homeScreen, TabletIcons.HomeOutline, TabletIcons.Home)
-    // Num computador, os canais são a página do grupo por onde se anda (e também o canal em grande), e a procura está na faixa
-    // de cima, menos com o canal em grande.
-    if (desktop) SideItem(s.searchChannels, ItvIcons.Tv, on = page is TabletPage.Group || page == TabletPage.Watch, compact, dot = null) { onOpen(TabletPage.Group(vm.browsedGroup())) }
+    // Os canais são a página do grupo por onde se anda (e também o canal em grande).
+    SideItem(s.searchChannels, ItvIcons.Tv, on = page is TabletPage.Group || page == TabletPage.Watch, compact, dot = null) { onOpen(TabletPage.Group(vm.browsedGroup())) }
     item(TabletPage.Guide, s.tvGuide, ItvIcons.Calendar)
     item(TabletPage.Favorites, s.favorites, ItvIcons.StarOutline, ItvIcons.Star)
     item(TabletPage.Recordings, s.recordings, ItvIcons.RecordSeries, dot = PhoneColors.LiveRed.takeIf { recordings.isNotEmpty() })
-    if (!desktop || page == TabletPage.Watch) item(TabletPage.Search, s.search, ItvIcons.Search)
+    // (Num computador a procura está na faixa de cima, menos com o canal em grande.)
+    if (LocalDesktop.current == null || page == TabletPage.Watch) item(TabletPage.Search, s.search, ItvIcons.Search)
     if (SportsHub.ENABLED) item(TabletPage.Sports, s.sportsHub, ItvIcons.Sports)
     // Há versão nova: as Definições dizem o que traz e instalam-na.
     item(TabletPage.Settings, s.settings, ItvIcons.Settings, dot = ItvColors.Sky.takeIf { update is UpdateState.Available })
@@ -154,8 +153,8 @@ private fun SideItem(title: String, icon: ImageVector, on: Boolean, compact: Boo
 }
 
 /**
- * Os grupos da lista aberta (os Favoritos já estão em cima, e os Recentes no início), por baixo de [head], se desliza com
- * eles. Um bloqueado pede o PIN.
+ * Os grupos da lista aberta (os vistos há pouco são o primeiro, e os Favoritos já estão em cima), por baixo de [head], se desliza
+ * com eles. Um bloqueado pede o PIN. No guia mudam o grupo dele.
  */
 @Composable
 private fun SideGroups(
@@ -166,13 +165,10 @@ private fun SideGroups(
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val unlocked by vm.unlocked.collectAsStateWithLifecycle()
     val s = LocalStrings.current
-    // (Num computador há espaço: os vistos há pouco são o primeiro grupo.)
-    val desktop = LocalDesktop.current != null
-    val recents = if (desktop) vm.recents.collectAsStateWithLifecycle().value else null
-    val groups = remember(data, prefs, favorites, unlocked, s, desktop) { vm.groupsWithLocked().filter { (desktop || it.id != SpecialCategory.RECENT) && it.id != SpecialCategory.FAVORITES } }
+    val recents by vm.recents.collectAsStateWithLifecycle()
+    val groups = remember(data, prefs, favorites, unlocked, s) { vm.groupsWithLocked().filter { it.id != SpecialCategory.FAVORITES } }
     val list = rememberLazyListState()
-    // (No guia de um computador, os grupos do menu são os dele.)
-    val guide = if (desktop && page == TabletPage.Guide) viewModel(key = "guide:" + data.playlist.id) { TabletGuideMemory() } else null
+    val guide = if (page == TabletPage.Guide) viewModel(key = "guide:" + data.playlist.id) { TabletGuideMemory() } else null
     Box(modifier.fillMaxWidth()) {
     LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
         if (head != null) item("pages", contentType = "pages") { head() }

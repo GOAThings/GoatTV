@@ -375,6 +375,8 @@
     <string name="reverse_up_down">Balik ↑/↓</string>
     <string name="reverse_up_down_sub">↑ pindah ke saluran berikutnya</string>
     <string name="info_on_zap">Info saat ganti saluran</string>
+    <string name="hud_recents">Saluran terakhir di bawah bilah pemutar</string>
+    <string name="hud_recents_sub">Saat bilah terbuka, tekan ↓ untuk melihat saluran yang terakhir ditonton</string>
     <string name="dont_show">Jangan tampilkan</string>
     <string name="seconds">%1$s detik</string>
     <string name="zap_delay">Jeda ganti saluran</string>
@@ -405,6 +407,7 @@
     <string name="opening_old_tv_silent">TV lama, tanpa suara</string>
     <string name="opening_original">Asli</string>
     <string name="opening_off">Mati</string>
+    <string name="opening_afr">Saat frame rate otomatis aktif, hanya animasi asli yang diputar</string>
     <string name="color_default">Bawaan</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Bayangan</string>
@@ -731,6 +734,9 @@
     <string name="guide_now">Sekarang</string>
     <string name="player_live">LANGSUNG</string>
     <string name="player_go_live">Ke siaran langsung</string>
+    <string name="more">Lainnya</string>
+    <string name="next_at">Berikutnya %1$s</string>
+    <string name="watched_lately">Baru ditonton</string>
     <string name="home_screen">Layar utama</string>
     <string name="home_continue">Lanjutkan</string>
     <string name="home_on_now">Sedang tayang</string>
@@ -1121,4 +1127,19 @@
     <string name="favorite_list_add_to">Tambahkan %1$s ke…</string>
     <string name="favorite_list_added">★ %1$s ditambahkan ke %2$s</string>
     <string name="favorite_list_removed">%1$s dihapus dari %2$s</string>
+    <string name="full_screen">Layar penuh</string>
+    <string name="leave_full_screen">Keluar dari layar penuh</string>
+    <string name="back_to">Kembali ke %1$s</string>
+    <string name="colours">Warna</string>
+    <string name="look_system">Ikuti sistem</string>
+    <string name="look_navy">Biru tua</string>
+    <string name="look_graphite">Grafit</string>
+    <string name="look_channel">Warna saluran</string>
+    <string name="look_light">Terang</string>
+    <string name="look_warm">Hangat</string>
+    <string name="your_channels">Saluranmu</string>
+    <string name="all_channels">Semua saluran</string>
+    <string name="show_pictures">Gambar</string>
+    <string name="column_next">Berikutnya</string>
+    <string name="tonight">Malam ini</string>
 </resources>

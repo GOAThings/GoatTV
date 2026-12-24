@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
 <resources>
-    <string name="full_screen">Πλήρης οθόνη</string>
-    <string name="leave_full_screen">Έξοδος από πλήρη οθόνη</string>
     <string name="volume">Ένταση ήχου</string>
     <string name="mute">Σίγαση</string>
     <string name="keys">Συντομεύσεις πληκτρολογίου</string>
     <string name="key_space">Διάστημα</string>
     <string name="keys_list">Λίστα καναλιών πάνω στην εικόνα</string>
-    <string name="back_to">Επιστροφή στη λίστα %1$s</string>
     <string name="pro_sources_intro">Πρώτα η καλύτερη· αν αποτύχει, παίζει η επόμενη. Κάντε κλικ σε μία για να την ανοίξετε.</string>
     <string name="closing_recording">Αν κλείσετε το GoatTV, η εγγραφή σταματά.</string>
     <string name="closing_minimize">Ελαχιστοποίηση και συνέχεια εγγραφής</string>
@@ -50,18 +47,5 @@
     <string name="net_slow_sub">Το κανάλι χρειάζεται περίπου %1$s Mbit/s και ο υπολογιστής παίρνει μόνο %2$s Mbit/s από τον διακομιστή, γι’ αυτό σταματά για φόρτωση.</string>
     <string name="net_hint_slow">Σταμάτησε %1$d φορές σε 10 λεπτά. Ο υπολογιστής παίρνει %2$s Mbit/s από τον διακομιστή και το κανάλι χρειάζεται %3$s.</string>
     <string name="logout_this_tv">Αποσύνδεση από αυτόν τον υπολογιστή</string>
-    <string name="colours">Χρώματα</string>
     <string name="look_system">Όπως τα Windows</string>
-    <string name="look_navy">Σκούρο μπλε</string>
-    <string name="look_graphite">Γραφίτης</string>
-    <string name="look_channel">Χρώματα του καναλιού</string>
-    <string name="look_light">Ανοιχτό</string>
-    <string name="look_warm">Ζεστό</string>
-    <string name="watched_lately">Είδατε πρόσφατα</string>
-    <string name="your_channels">Τα κανάλια σας</string>
-    <string name="all_channels">Όλα τα κανάλια</string>
-    <string name="show_pictures">Εικόνες</string>
-    <string name="column_next">Μετά</string>
-    <string name="tonight">Απόψε</string>
-    <string name="more">Περισσότερα</string>
 </resources>

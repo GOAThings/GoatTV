@@ -1,61 +1,68 @@
 package cc.slokker.itv.ui.tablet
 
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
+import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
+import cc.slokker.itv.data.EpgInfoRules
+import cc.slokker.itv.data.ListDividers
 import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.data.at
 import cc.slokker.itv.data.minutesLeft
+import cc.slokker.itv.ui.theme.Looks
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.common.ProgrammePicture
 import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
@@ -67,222 +74,208 @@ import cc.slokker.itv.ui.mobile.TabletPage
 import cc.slokker.itv.ui.mobile.rememberRowState
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
-import java.util.Calendar
-import kotlin.math.roundToInt
 
-/** A margem das páginas de cartões, à volta. */
-private val PAGE = 28.dp
-
-/** Quantos canais aparecem em "A dar agora". */
-private const val ON_NOW = 12
+/** Quantos dos favoritos (ou dos primeiros da lista) aparecem no início. */
+private const val MINE = 40
 
 /**
- * O início nos tablets: o último canal num cartão grande, com a última imagem que se viu dele, e o que está a dar agora. Não
- * abre nenhum canal sozinho. [playing]: o último canal já está a dar no mini-leitor ("Ver" só o abre em grande).
+ * O início: o último canal com a imagem dele até às bordas da janela, os vistos há pouco e os canais de quem vê. Só canais: o
+ * programa é sempre a segunda linha. Não abre nenhum sozinho. [playing]: o último já está a dar na janela pequena. [top] e
+ * [bottomSpace]: o que tapa o cimo da página (as barras do sistema, a procura) e o fim dela.
  */
 @Composable
-internal fun TabletHome(vm: AppViewModel, data: PlaylistContent, current: Channel, playing: Boolean, bottomSpace: Dp, onOpen: (TabletPage) -> Unit, menu: ChannelMenu) {
+internal fun TabletHome(vm: AppViewModel, data: PlaylistContent, current: Channel, playing: Boolean, top: Dp, bottomSpace: Dp, onOpen: (TabletPage) -> Unit, menu: ChannelMenu) {
     val s = LocalStrings.current
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val recents by vm.recents.collectAsStateWithLifecycle()
     val unlocked by vm.unlocked.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val played = LocalOnPlayed.current
-    // Sem os canais e os grupos com PIN: o início está sempre à vista.
-    val open = { c: Channel -> !vm.isGroupLocked(c.categoryId) && !vm.isChannelLocked(c) }
-    val last = remember(data, recents, current, prefs, unlocked) { (listOf(current) + vm.channelsOf(SpecialCategory.RECENT)).firstOrNull(open) }
-    val cards = remember(data, favorites, recents, last, prefs, unlocked) {
-        onNow(vm.channelsOf(SpecialCategory.FAVORITES), vm.channelsOf(SpecialCategory.RECENT), vm.channelsOf(SpecialCategory.ALL), last, open)
+    // Sem os canais e os grupos com PIN: o início está sempre à vista. (Os separadores das listas não são canais.)
+    val open = { c: Channel -> !vm.isGroupLocked(c.categoryId) && !vm.isChannelLocked(c) && !ListDividers.isDivider(c.name) }
+    // O canal aberto por omissão pode nunca se ter visto (é o primeiro da lista): os vistos há pouco contam antes dele.
+    val last = remember(data, recents, current, prefs, unlocked, playing) {
+        val seen = vm.channelsOf(SpecialCategory.RECENT)
+        ((if (playing || seen.any { it.key == current.key }) listOf(current) else emptyList()) + seen + current).firstOrNull(open)
     }
-    val anyFavorite = remember(data, favorites, prefs, unlocked) { vm.channelsOf(SpecialCategory.FAVORITES).isNotEmpty() }
+    val lately = remember(data, recents, last, prefs, unlocked) { vm.channelsOf(SpecialCategory.RECENT).filter { it.key != last?.key && open(it) }.distinctBy { it.key } }
+    val mine = remember(data, favorites, prefs, unlocked) {
+        val own = vm.channelsOf(SpecialCategory.FAVORITES).filter(open)
+        // (Sem favoritos, os primeiros da lista; só se percorrem os que cabem: podem ser dezenas de milhares.)
+        own.ifEmpty { vm.channelsOf(SpecialCategory.ALL).asSequence().filter(open).distinctBy { it.key }.take(MINE).toList() }
+    }
     val rows = rememberRowState(vm)
+    val desktop = LocalDesktop.current
+    val hover = remember(desktop) { desktop?.hover() }
     fun play(channel: Channel) {
         vm.play(channel, if (channel.key == current.key) vm.selectedCategory.value else vm.groupFor(channel))
         played()
     }
-    CardGrid(bottomSpace) {
-        wide("greeting") {
-            val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
-            PadText(s.greeting(hour), 30f, Modifier.padding(bottom = 4.dp), weight = FontWeight.ExtraBold)
-        }
-        if (last != null) {
-            wide("continue") {
-                ContinueCard(vm, data, last, rows, Modifier.padding(bottom = 12.dp), onGuide = { onOpen(TabletPage.Guide) }) {
-                    if (playing && current.key == last.key) onOpen(TabletPage.Watch) else play(last)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val sizes = remember(maxWidth) { CardSizes.of(maxWidth) }
+        val tall = (maxHeight * 0.537f).coerceIn(360.dp, 660.dp)
+        val list = rememberLazyListState()
+        val atTop by remember { derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < 40 } }
+        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 28.dp + bottomSpace)) {
+            item("last", contentType = "last") {
+                if (last == null) {
+                    Box(Modifier.height(top))
+                } else {
+                    LastChannel(vm, data, last, rows, tall, atTop, onGuide = { onOpen(TabletPage.Guide) }) {
+                        if (playing && current.key == last.key) onOpen(TabletPage.Watch) else play(last)
+                    }
                 }
             }
-        }
-        if (cards.isNotEmpty()) {
-            wide("on now") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    PadText(s.homeOnNow, 20f, Modifier.weight(1f), weight = FontWeight.Bold)
-                    PadText(
-                        if (anyFavorite) s.favorites else s.all, 15f,
-                        Modifier.clip(RoundedCornerShape(8.dp)).clickable { onOpen(if (anyFavorite) TabletPage.Favorites else TabletPage.Group(SpecialCategory.ALL)) }.padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
-                        weight = FontWeight.SemiBold, color = ItvColors.TextFaint,
-                    )
+            if (lately.isNotEmpty()) {
+                item("lately title", contentType = "title") { RowTitle(s.watchedLately, s.tvGuide) { onOpen(TabletPage.Guide) } }
+                item("lately", contentType = "cards") {
+                    CardRow(lately.take(sizes.columns)) { ch -> ChannelCard(vm, data.playlist.id, ch, sizes, rows, menu, hover, playing && ch.key == current.key, { vm.groupFor(ch) }) { play(ch) } }
                 }
             }
-            items(cards, key = { it.uid }) { ch -> ChannelTile(vm, ch, ch.key == current.key && playing, rows, menu, { vm.groupFor(ch) }) { play(ch) } }
+            if (mine.isNotEmpty()) {
+                item("mine title", contentType = "title") {
+                    RowTitle(s.yourChannels, s.allChannels) { onOpen(TabletPage.Group(vm.widestGroup())) }
+                }
+                cards(mine, sizes) { ch -> ChannelCard(vm, data.playlist.id, ch, sizes, rows, menu, hover, playing && ch.key == current.key, { vm.groupFor(ch) }) { play(ch) } }
+            }
         }
+        desktop?.ScrollBar(this, list)
+        hover?.Card(vm, data.playlist.id, rows, menu) { list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }
+        // (Num tablet a página desliza por baixo do relógio: atrás dele o fundo não deixa ver os cartões.)
+        if (desktop == null && !atTop && top > 0.dp) Box(Modifier.fillMaxWidth().height(top).background(Looks.now.background.copy(alpha = 0.86f)))
     }
 }
 
-/**
- * O que está a dar agora, no início: os favoritos, depois os vistos há pouco e os primeiros da lista, sem repetir nem o do
- * cartão grande ([last]). Só percorre os que cabem: a lista pode ter dezenas de milhares.
- */
-internal fun onNow(favorites: List<Channel>, recents: List<Channel>, all: List<Channel>, last: Channel?, open: (Channel) -> Boolean): List<Channel> {
-    val seen = hashSetOf(last?.key)
-    return (favorites.asSequence().filter(open) + recents.asSequence().filter(open) + all.asSequence().filter(open)).filter { seen.add(it.key) }.take(ON_NOW).toList()
+/** O grupo com todos os canais; escondido nas definições, o primeiro que se possa abrir. */
+internal fun AppViewModel.widestGroup(): String {
+    val groups = groupsWithLocked().filter { !isGroupLocked(it.id) }
+    return (groups.firstOrNull { it.id == SpecialCategory.ALL } ?: groups.firstOrNull { it.id != SpecialCategory.RECENT && it.id != SpecialCategory.FAVORITES } ?: groups.firstOrNull())?.id ?: SpecialCategory.ALL
 }
 
-/** Os canais de um grupo em cartões, com o que está a dar. */
+/** Os cartões de [channels], em filas de [sizes].columns; cada fila só se faz quando se vê. */
+internal fun LazyListScope.cards(channels: List<Channel>, sizes: CardSizes, card: @Composable (Channel) -> Unit) {
+    val columns = sizes.columns
+    items((channels.size + columns - 1) / columns, key = { channels[it * columns].uid }, contentType = { "cards" }) { row ->
+        CardRow(channels.subList(row * columns, minOf((row + 1) * columns, channels.size)), card)
+    }
+}
+
 @Composable
-internal fun TabletGroup(vm: AppViewModel, data: PlaylistContent, id: String, current: Channel, playing: Boolean, bottomSpace: Dp, menu: ChannelMenu) {
+private fun CardRow(channels: List<Channel>, card: @Composable (Channel) -> Unit) {
+    Row(Modifier.padding(start = PAGE_SIDE, end = PAGE_SIDE, bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(CARD_GAP)) {
+        channels.forEach { ch -> key(ch.uid) { card(ch) } }
+    }
+}
+
+/** O nome de uma fila, e aonde se vai para ver mais. */
+@Composable
+private fun RowTitle(title: String, link: String, onLink: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = PAGE_SIDE, end = PAGE_SIDE - 8.dp, top = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        PadText(title, 22f, Modifier.weight(1f), weight = FontWeight.SemiBold)
+        PadText(link, 16.5f, Modifier.clip(LINK).clickable(onClick = onLink).padding(horizontal = 8.dp, vertical = 5.dp), weight = FontWeight.Medium, color = ItvColors.TextDim)
+    }
+}
+
+/** O último canal: a imagem até às bordas da janela, a desvanecer-se para o lado do texto e para baixo, e o que está a dar nele. */
+@Composable
+private fun LastChannel(vm: AppViewModel, data: PlaylistContent, channel: Channel, rows: RowState, height: Dp, atTop: Boolean, onGuide: () -> Unit, onWatch: () -> Unit) {
     val s = LocalStrings.current
-    val favorites by vm.favorites.collectAsStateWithLifecycle()
-    val recents by vm.recents.collectAsStateWithLifecycle()
-    val unlocked by vm.unlocked.collectAsStateWithLifecycle()
-    val prefs by vm.prefs.collectAsStateWithLifecycle()
-    // Um grupo que voltou a ficar bloqueado não mostra nada.
-    val channels = remember(data, id, favorites, recents, prefs, unlocked) { if (vm.isGroupLocked(id)) emptyList() else vm.channelsOf(id) }
-    val name = remember(data, id, prefs, s) { vm.groupsWithLocked().firstOrNull { it.id == id }?.name?.ifBlank { null } ?: data.categoryName(id) }
-    val rows = rememberRowState(vm)
-    val played = LocalOnPlayed.current
-    CardGrid(bottomSpace) {
-        wide("title") {
-            Column(Modifier.padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                PadText(name, 30f, weight = FontWeight.ExtraBold)
-                PadText(s.groupChannels(channels.size), 14f, color = ItvColors.TextFaint)
-            }
-        }
-        if (channels.isEmpty()) {
-            wide("empty") { Box(Modifier.fillMaxWidth().padding(top = 80.dp), contentAlignment = Alignment.Center) { PadText(s.noChannelsInGroup, 15f, color = ItvColors.TextFaint) } }
-        }
-        items(channels, key = { it.uid }) { ch ->
-            ChannelTile(vm, ch, ch.key == current.key && playing, rows, menu, { id }) {
-                vm.play(ch, id)
-                played()
-            }
-        }
-    }
-}
-
-/** Uma página de cartões, duas a quatro colunas conforme a largura. */
-@Composable
-private fun CardGrid(bottomSpace: Dp, content: LazyGridScope.() -> Unit) {
-    LazyVerticalGrid(
-        GridCells.Adaptive(250.dp), Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = PAGE, end = PAGE, top = 18.dp, bottom = PAGE + bottomSpace),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
-        content = content,
-    )
-}
-
-/** Uma linha a toda a largura no meio dos cartões. */
-private fun LazyGridScope.wide(key: String, content: @Composable () -> Unit) = item(key, span = { GridItemSpan(maxLineSpan) }, contentType = key) { content() }
-
-/** O último canal: o que está a dar nele, "Ver" e o guia, com a última imagem vista à direita. */
-@Composable
-private fun ContinueCard(vm: AppViewModel, data: PlaylistContent, channel: Channel, rows: RowState, modifier: Modifier, onGuide: () -> Unit, onWatch: () -> Unit) {
-    val s = LocalStrings.current
-    val accent = LocalAccent.current
-    val now = rememberNow()
-    val current = rememberEpg(channel, vm::cachedEpg, vm::epgFor).at(now)
-    Box(modifier.fillMaxWidth().height(304.dp).clip(TabletShapes.Hero).background(TabletColors.Card).lastPicture(rememberLastPicture(data.playlist.id, channel), accent.start).clickable(onClick = onWatch)) {
-        Column(Modifier.widthIn(max = 460.dp).fillMaxHeight().padding(26.dp)) {
-            PadLogo(channel, 92.dp, 60.dp, initials = !rows.showLogos)
-            Spacer(Modifier.weight(1f))
-            PadText(if (current == null) s.homeContinue else "${s.homeContinue} · ${channel.name}", 14f, weight = FontWeight.SemiBold, color = ItvColors.TextDim)
-            PadText(current?.title ?: channel.name, 34f, Modifier.padding(top = 4.dp), weight = FontWeight.ExtraBold, lines = 2)
-            if (current != null) {
-                PadText("${formatTime(current.startMs)} – ${formatTime(current.endMs)} · ${s.minutesLeft(current.minutesLeft(now))}", 15f, Modifier.padding(top = 6.dp), color = ItvColors.TextDim)
-                PadProgress(current.progress(now), accent, Modifier.widthIn(max = 300.dp).padding(top = 12.dp), height = 4.dp)
-            }
-            Row(Modifier.padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PadButton(ItvIcons.Play, s.watch, filled = true, onClick = onWatch)
-                PadButton(ItvIcons.Calendar, s.tvGuide, onClick = onGuide)
-            }
-        }
-    }
-}
-
-@Composable
-private fun rememberLastPicture(playlistId: String, channel: Channel): ImageBitmap? {
-    val context = LocalContext.current
-    val version by LastPictures.version.collectAsStateWithLifecycle()
-    // Pela lista e pelo canal: noutro, a do anterior sai logo.
-    var picture by remember(playlistId, channel.key) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(playlistId, channel.key, version) { picture = LastPictures.load(context, playlistId, channel) }
-    return picture
-}
-
-/**
- * A imagem a encher a direita do cartão, desvanecida para o lado do texto. Sem imagem ainda, um brilho da cor de destaque,
- * para o cartão não ser um bloco liso.
- */
-private fun Modifier.lastPicture(picture: ImageBitmap?, glow: Color): Modifier = drawWithCache {
-    val rtl = layoutDirection == LayoutDirection.Rtl
-    if (picture == null) {
-        val center = Offset(size.width * if (rtl) 0.15f else 0.85f, size.height * 0.2f)
-        val light = Brush.radialGradient(listOf(glow.copy(alpha = 0.24f), Color.Transparent), center, size.width * 0.5f)
-        return@drawWithCache onDrawBehind { drawRect(light) }
-    }
-    val width = minOf(size.width * 0.72f, size.height * 2.15f)
-    val left = if (rtl) 0f else size.width - width
-    // Enche o espaço dela sem se deformar (o que sobra corta-se).
-    val scale = maxOf(width / picture.width, size.height / picture.height)
-    val shown = IntSize((picture.width * scale).roundToInt(), (picture.height * scale).roundToInt())
-    val at = IntOffset((left + (width - shown.width) / 2).roundToInt(), ((size.height - shown.height) / 2).roundToInt())
-    val edge = if (rtl) left + width else left
-    val fade = Brush.horizontalGradient(listOf(TabletColors.Card, TabletColors.Card.copy(alpha = 0f)), startX = edge, endX = edge + width * if (rtl) -0.6f else 0.6f)
-    onDrawBehind {
-        clipRect(left, 0f, left + width, size.height) {
-            drawImage(picture, dstOffset = at, dstSize = shown, filterQuality = FilterQuality.Medium)
-            drawRect(fade)
-        }
-    }
-}
-
-/**
- * Um canal num cartão: o logótipo, o que está a dar e quanto já passou. Manter o dedo abre o menu dele ([menu]). [group]: o
- * grupo por onde se anda nele, só visto quando faz falta (procurá-lo percorre a lista).
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun ChannelTile(vm: AppViewModel, channel: Channel, playing: Boolean, rows: RowState, menu: ChannelMenu, group: () -> String, onClick: () -> Unit) {
-    val s = LocalStrings.current
-    val accent = LocalAccent.current
     val now = rememberNow()
     val entry = rememberEpg(channel, vm::cachedEpg, vm::epgFor).at(now)
-    val haptics = LocalHapticFeedback.current
-    var open by remember { mutableStateOf(false) }
-    Box {
-        Row(
-            Modifier.fillMaxWidth().height(94.dp).clip(TileShape).background(TabletColors.Card)
-                .combinedClickable(onClick = onClick, onLongClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    open = true
-                })
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Com os logótipos desligados, só as iniciais (um buraco ficava mal no cartão).
-            PadLogo(channel, 62.dp, 42.dp, initials = !rows.showLogos)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                PadText(entry?.title ?: channel.name, 16f, weight = FontWeight.SemiBold, color = if (playing) accent.start else ItvColors.Text)
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PadText(if (entry == null) s.noGuideInfo else channel.name, 13f, Modifier.weight(1f, fill = false), color = ItvColors.TextFaint)
-                    if (rows.isLocked(channel)) Icon(ItvIcons.Lock, null, tint = ItvColors.TextFaint, modifier = Modifier.size(12.dp))
+    val last = rememberLastPicture(data.playlist.id, channel)
+    val url = entry?.info?.image
+    var failed by remember(url) { mutableStateOf(false) }
+    val picture = last != null || url != null && !failed
+    PictureOnTop(picture && atTop)
+    // Sem imagem nenhuma o espaço dela não fica vazio: os canais sobem.
+    val glow = LocalAccent.current.start
+    Box(
+        Modifier.fillMaxWidth().height(if (picture) height else minOf(height, 360.dp)).clickable(remember { MutableInteractionSource() }, null, onClick = onWatch)
+            .then(if (picture) Modifier else Modifier.drawBehind { drawRect(Brush.radialGradient(listOf(glow.copy(alpha = 0.16f), Color.Transparent), Offset(size.width * if (layoutDirection == LayoutDirection.Rtl) 0.2f else 0.8f, 0f), size.height * 1.02f)) }),
+    ) {
+        if (picture) {
+            Box(Modifier.fillMaxSize().fadedPicture()) {
+                if (last != null) {
+                    Image(last, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.High)
+                } else {
+                    ProgrammePicture(url!!, EpgInfoRules.isFilm(entry), Modifier.fillMaxSize(), align = POSTER, onError = { failed = true })
                 }
-                // Sem guia não há barra (vazia parecia um programa no início), mas o cartão fica da mesma altura.
-                if (entry != null) PadProgress(entry.progress(now), accent.takeIf { playing }, Modifier.padding(top = 6.dp)) else Spacer(Modifier.height(9.dp))
             }
         }
-        if (open) menu.Show(vm, channel, group, rows) { open = false }
+        Column(Modifier.align(Alignment.BottomStart).padding(start = PAGE_SIDE + 2.dp, end = PAGE_SIDE, bottom = 40.dp).widthIn(max = 720.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                // (Nas cores claras com a placa escura por trás: muitos logótipos são brancos.)
+                if (rows.showLogos && channel.hasLogo()) {
+                    if (Looks.now.light) {
+                        Box(Modifier.size(124.dp, 74.dp).clip(RoundedCornerShape(18.dp)).background(TabletColors.Plate), contentAlignment = Alignment.Center) { PadLogo(channel, 92.dp, 48.dp, ink = ON_PLATE) }
+                    } else {
+                        PadLogo(channel, 118.dp, 58.dp)
+                    }
+                }
+                BigName(channel.name)
+            }
+            if (entry != null) {
+                PadText(entry.title, 21.5f, Modifier.padding(top = 14.dp), weight = FontWeight.SemiBold, lines = 2)
+                Row(Modifier.padding(top = 11.dp), horizontalArrangement = Arrangement.spacedBy(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PadText(formatTime(entry.startMs), 16.5f, color = ItvColors.TextDim, digits = true)
+                    PadProgress(entry.progress(now), LocalAccent.current, Modifier.width(210.dp), height = 4.5.dp)
+                    PadText(formatTime(entry.endMs), 16.5f, color = ItvColors.TextDim, digits = true)
+                    PadText(s.minutesLeft(entry.minutesLeft(now)), 16.5f, color = ItvColors.TextDim, digits = true)
+                }
+            } else {
+                PadText(s.noGuideInfo, 16.5f, Modifier.padding(top = 12.dp), color = ItvColors.TextDim)
+            }
+            Row(Modifier.padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LargeButton(ItvIcons.Play, s.watch, filled = true, onClick = onWatch)
+                LargeButton(ItvIcons.Calendar, s.tvGuide, onClick = onGuide)
+            }
+        }
     }
 }
 
-private val TileShape = RoundedCornerShape(16.dp)
+/** O nome do canal em grande; um nome comprido fica mais pequeno, para caber. */
+@Composable
+internal fun BigName(name: String, largest: Float = 58f, modifier: Modifier = Modifier) {
+    val size = largest * when {
+        name.length <= 12 -> 1f
+        name.length <= 18 -> 0.8f
+        name.length <= 26 -> 0.64f
+        else -> 0.52f
+    }
+    Text(name, modifier, color = ItvColors.Text, fontSize = size.sp, lineHeight = 1.1.em, fontWeight = FontWeight.Bold, letterSpacing = (-0.03).em, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable
+internal fun LargeButton(icon: ImageVector, title: String, filled: Boolean = false, onClick: () -> Unit) {
+    val ink = if (filled) ItvColors.OnSolid else ItvColors.Text
+    Row(
+        Modifier.height(48.dp).clip(LARGE).background(if (filled) ItvColors.Solid else TabletColors.Raised.copy(alpha = 0.17f)).clickable(onClick = onClick).padding(start = 18.dp, end = 22.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = ink, modifier = Modifier.size(21.dp))
+        PadText(title, 17f, weight = FontWeight.SemiBold, color = ink)
+    }
+}
+
+/** Some-se para baixo e para o lado do texto, sem uma borda em lado nenhum (a imagem desenha-se à parte, e a máscara corta-a). */
+private fun Modifier.fadedPicture(): Modifier = graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithCache {
+    // Inteira só depois do texto: numa janela estreita ele chega mais longe.
+    val whole = (maxOf(size.width * 0.58f, 640.dp.toPx()) / size.width).coerceAtMost(1f)
+    val stops = listOf(0f to 0.04f, 0.345f * whole to 0.2f, 0.69f * whole to 0.62f, whole to 1f).map { (at, alpha) -> at to Color.Black.copy(alpha = alpha) }
+    val side = Brush.horizontalGradient(*(if (layoutDirection == LayoutDirection.Rtl) stops.map { (at, color) -> 1f - at to color }.reversed() else stops).toTypedArray())
+    onDrawWithContent {
+        drawContent()
+        // Um pouco mais escura no cimo, para os botões da janela se verem em qualquer imagem.
+        drawRect(TOP)
+        drawRect(DOWN, blendMode = BlendMode.DstIn)
+        drawRect(side, blendMode = BlendMode.DstIn)
+    }
+}
+
+private val TOP = Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.42f), 0.22f to Color.Transparent)
+private val DOWN = Brush.verticalGradient(0.38f to Color.Black, 0.66f to Color.Black.copy(alpha = 0.5f), 0.99f to Color.Transparent)
+
+/** Um cartaz fica à direita, longe do texto. */
+private val POSTER = BiasAlignment(0.5f, 0f)
+private val LARGE = RoundedCornerShape(14.dp)
+private val LINK = RoundedCornerShape(8.dp)

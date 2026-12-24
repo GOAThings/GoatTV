@@ -14,27 +14,26 @@ internal data class MiniCorner(val start: Boolean = false, val top: Boolean = fa
 /**
  * As medidas da janela e onde fica o vídeo em cada sítio, em dp (PadFrame no iPad, com os mesmos números). A janela conta
  * inteira, com o que o sistema tapa ([insets]) lá dentro. Conta-se do lado onde começa a leitura: em árabe é o direito (ver
- * [placed]). [docked]: a largura do menu que fica ao lado do canal em grande (só num computador). Só contas, sem Compose.
+ * [placed]). [docked]: a largura do menu que fica ao lado do canal em grande. Só contas, sem Compose.
  */
 internal data class TabletFrame(val width: Float, val height: Float, val insets: FrameInsets = FrameInsets(), val docked: Float = 0f) {
     /** O que sobra para o canal e a lista. */
     private val room: Float get() = width - docked
 
     /** Deitado: a lista dos canais fica ao lado do vídeo. Ao alto, por baixo. */
-    val beside: Boolean get() = room > height && room >= 900f
+    val beside: Boolean get() = width > height && width >= 900f
 
     /** Há espaço para o menu inteiro; senão ficam só os ícones. */
     val roomForMenu: Boolean get() = beside && width >= 1000f
 
-    /** A altura que o vídeo grande pode ter: por baixo fica o programa. (Com o menu preso ao lado, o ecrã é o de um computador.) */
-    private val tallest: Float get() = height * if (docked > 0f) 0.7f else 0.64f
+    /** A altura que o vídeo grande pode ter: por baixo fica o programa. */
+    private val tallest: Float get() = height * 0.7f
 
     /**
-     * A largura da lista ao lado do vídeo (sem a margem do sistema à direita dela). Num computador é mais estreita, para a
-     * imagem; numa janela muito larga é ela que fica com o que o vídeo não enche, em vez de duas barras pretas.
+     * A largura da lista ao lado do vídeo (sem a margem do sistema à direita dela): estreita, para a imagem. Numa janela muito
+     * larga é ela que fica com o que o vídeo não enche, em vez de duas barras pretas.
      */
-    val list: Float
-        get() = if (docked > 0f) (room - tallest * 16 / 9).coerceIn(342f, 520f) else (room * 0.32f).roundToInt().toFloat().coerceIn(330f, 400f)
+    val list: Float get() = (room - tallest * 16 / 9).coerceIn(if (width < 1_100f) 300f else 342f, 520f)
 
     /** O vídeo grande, com a lista ao lado ou por baixo. */
     val video: Rect

@@ -52,12 +52,14 @@ struct RootView: View {
             }
             ToastView().zIndex(2)
         }
-        .onChange(of: model.prefs.opening, initial: true) { _, style in
+        .onChange(of: model.prefs.openingShown, initial: true) { _, style in
             if model.screen != .starting { OpeningChoice.remember(style) }
         }
         .onChange(of: model.screen) { _, screen in
-            if screen != .starting { OpeningChoice.remember(model.prefs.opening) }
+            if screen != .starting { OpeningChoice.remember(model.prefs.openingShown) }
         }
+        // O Auto frame rate espera que ela acabe: a TV a mudar de modo fica preta uns segundos.
+        .onChange(of: introDone, initial: true) { _, done in model.player.openingMoving = !done }
         // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
         .favoritePicker()
         // The app closed on its own last time: offer to send the report.

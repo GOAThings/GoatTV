@@ -1,7 +1,5 @@
 package cc.slokker.itv.ui.player
 
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.runtime.withFrameMillis
@@ -19,18 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import android.view.KeyEvent as AndroidKeyEvent
-import androidx.compose.foundation.focusable
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.nativeKeyCode
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -49,45 +35,38 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Brush
-import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.i18n.LocalStrings
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import cc.slokker.itv.data.EpgEntry
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
-import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.ProgressBar
 import cc.slokker.itv.ui.common.formatTime
@@ -97,184 +76,40 @@ import cc.slokker.itv.ui.glass.glass
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.tabular
 import cc.slokker.itv.data.at
-import cc.slokker.itv.data.after
 import cc.slokker.itv.data.minutesLeft
 
-/**
- * Barra "a ver agora" em baixo, sem cartão de vidro: o vídeo escurece em baixo e por cima ficam o logótipo, o programa
- * (horas, quanto falta e os dados da stream), o seguinte, a barra de progresso larga e os botões.
- * [actions] são os botões por baixo (pesquisa, guia, favorito…), que recebem o programa atual.
- */
+/** Número e nome do canal, pequenos, por cima do programa. Sem [showNumber] (Definições → Números dos canais desligado), só o nome. */
 @Composable
-internal fun NowPlayingBar(
-    channel: Channel,
-    data: PlaylistContent,
-    vm: AppViewModel,
-    badges: List<String> = emptyList(),
-    /** A barra de progresso recebe o foco e OK chama isto (pausar o direto); null = só para ver. */
-    onBarClick: (() -> Unit)? = null,
-    barFocus: FocusRequester? = null,
-    actions: (@Composable RowScope.(current: EpgEntry?) -> Unit)? = null,
-) {
-    val now = rememberNow()
-    val epg = rememberEpg(channel, vm::cachedEpg, vm::epgFor)
-    val prefs by vm.prefs.collectAsStateWithLifecycle()
-    val favorites by vm.favorites.collectAsStateWithLifecycle()
-    val isFavorite = channel.key in favorites[data.playlist.id].orEmpty()
-    val current = epg.at(now)
-    val next = epg.after(current, now)
-    val s = LocalStrings.current
-
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(HudScrim)
-            .padding(start = 48.dp, end = 48.dp, top = 150.dp, bottom = 27.dp),
-    ) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            if (prefs.showLogos) {
-                HudLogo(channel, Modifier.size(width = 132.dp, height = 76.dp))
-                Spacer(Modifier.width(20.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                ChannelLine(channel, isFavorite, prefs.showNumbers)
-                Text(
-                    current?.title ?: channel.name,
-                    style = MaterialTheme.typography.headlineSmall.copy(shadow = TextShadow),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
-                )
-                // Se as etiquetas não couberem ao lado das horas (o "A seguir" fica com o resto), passam juntas para a linha de baixo.
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (current != null) {
-                        // A barra larga por baixo já mostra o progresso: aqui só as horas.
-                        ProgrammeTimes(current, now, Modifier.padding(end = 8.dp), bar = false)
-                    } else if (epg.isEmpty()) {
-                        Text(s.noGuide, color = ItvColors.TextDim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(end = 8.dp))
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { badges.forEach { QualityBadge(it) } }
-                }
-            }
-            if (next != null) {
-                Spacer(Modifier.width(24.dp))
-                Column(Modifier.widthIn(max = 260.dp), horizontalAlignment = Alignment.End) {
-                    Text(s.next(formatTime(next.startMs)), color = ItvColors.TextDim, style = MaterialTheme.typography.labelSmall)
-                    Text(next.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        WideProgress(current?.progress(now), onBarClick, barFocus)
-        if (actions != null) {
-            Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                actions(current)
-            }
-        }
-    }
-}
-
-/** Número e nome do canal (com ★ se for favorito), pequenos, por cima do programa. Sem [showNumber] (Definições →
- * Números dos canais desligado), só o nome. */
-@Composable
-internal fun ChannelLine(channel: Channel, isFavorite: Boolean, showNumber: Boolean, style: TextStyle = MaterialTheme.typography.labelLarge) {
+internal fun ChannelLine(channel: Channel, showNumber: Boolean, style: TextStyle = MaterialTheme.typography.labelLarge) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (showNumber) {
             Text(channel.num.toString(), color = ItvColors.TextDim, style = style.copy(shadow = TextShadow).tabular)
             Spacer(Modifier.width(8.dp))
         }
-        Text(
-            if (isFavorite) "${channel.name}  ★" else channel.name,
-            style = style.copy(shadow = TextShadow),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Text(channel.name, style = style.copy(shadow = TextShadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-/** "14:15 — 15:45", uma barra curta ([bar]) e quanto falta. */
+/** "14:15 — 15:45", uma barra curta e quanto falta. */
 @Composable
-internal fun ProgrammeTimes(current: EpgEntry, now: Long, modifier: Modifier = Modifier, bar: Boolean = true) {
+internal fun ProgrammeTimes(current: EpgEntry, now: Long, modifier: Modifier = Modifier) {
     val style = MaterialTheme.typography.bodySmall.copy(shadow = TextShadow).tabular
     val left = current.minutesLeft(now)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Text("${formatTime(current.startMs)} — ${formatTime(current.endMs)}", style = style)
-        if (bar) ProgressBar(current.progress(now), Modifier.padding(horizontal = 12.dp).width(56.dp)) else Text("  ·  ", style = style)
+        ProgressBar(current.progress(now), Modifier.padding(horizontal = 12.dp).width(56.dp))
         Text(LocalStrings.current.minutesLeft(left), style = style)
     }
 }
 
 /**
- * A barra de progresso larga do HUD, com um ponto no sítio onde o programa vai. Sem guia fica só o traço. Com [onClick]
- * recebe o foco (o ponto cresce e ganha um aro) e OK pausa; ← → não fazem nada aqui (não mudam de canal).
- */
-@Composable
-private fun WideProgress(progress: Float?, onClick: (() -> Unit)?, focus: FocusRequester?) {
-    val brush = LocalAccent.current.brush
-    var focused by remember { mutableStateOf(false) }
-    val focusManager = LocalFocusManager.current
-    Spacer(
-        Modifier
-            .fillMaxWidth()
-            .height(18.dp)
-            .then(
-                if (onClick != null) {
-                    Modifier
-                        .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
-                        .onFocusChanged { focused = it.isFocused }
-                        .onKeyEvent { e ->
-                            when (e.key.nativeKeyCode) {
-                                AndroidKeyEvent.KEYCODE_DPAD_LEFT, AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> true
-                                // ↓ vai aos botões aqui mesmo: sem isto, a tecla subia ao player e mudava de canal.
-                                AndroidKeyEvent.KEYCODE_DPAD_DOWN -> {
-                                    if (e.type == KeyEventType.KeyDown) focusManager.moveFocus(FocusDirection.Down)
-                                    true
-                                }
-                                AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                                    if (e.type == KeyEventType.KeyUp) onClick()
-                                    true
-                                }
-                                else -> false
-                            }
-                        }
-                        .focusable()
-                } else {
-                    Modifier
-                },
-            )
-            .drawBehind {
-                val h = (if (focused) 6.dp else 4.dp).toPx()
-                val y = (size.height - h) / 2
-                val r = CornerRadius(h / 2)
-                drawRoundRect(Color.White.copy(alpha = if (focused) 0.32f else 0.22f), Offset(0f, y), Size(size.width, h), r)
-                val p = progress ?: if (focused) 0f else return@drawBehind
-                val x = size.width * p.coerceIn(0f, 1f)
-                if (progress != null) drawRoundRect(brush, Offset(0f, y), Size(x, h), r)
-                val c = Offset(x, size.height / 2)
-                if (focused) {
-                    drawCircle(Color.White.copy(alpha = 0.3f), radius = 12.dp.toPx(), center = c)
-                    drawCircle(Color.White, radius = 8.dp.toPx(), center = c)
-                } else {
-                    drawCircle(Color.White.copy(alpha = 0.25f), radius = 7.dp.toPx(), center = c)
-                    drawCircle(Color.White, radius = 5.dp.toPx(), center = c)
-                }
-            },
-    )
-}
-
-/**
  * O logótipo sem placa, a ocupar a caixa toda (os largos ficam largos), com uma sombra suave com a forma dele para se
  * separar do vídeo. Os escuros sem fundo próprio levam antes um brilho claro (uma sombra escura não os salvava).
- * Sem logo (ou se falhar), as iniciais.
+ * Sem logo (ou se falhar), as iniciais; com [onMissing], quem chama põe outra coisa. [margin]: à volta do logótipo, onde fica
+ * a sombra.
  */
 @Composable
-internal fun HudLogo(channel: Channel, modifier: Modifier) {
+internal fun HudLogo(channel: Channel, modifier: Modifier, margin: DpSize = DpSize(10.dp, 8.dp), onMissing: (() -> Unit)? = null) {
     val url = LocalChannelLogos.current[channel.key] ?: channel.logo
     var failed by remember(url) { mutableStateOf(url == null) }
     var look by remember(url) { mutableStateOf(url?.let { LogoLooks[it] }) }
@@ -292,7 +127,7 @@ internal fun HudLogo(channel: Channel, modifier: Modifier) {
             val l = look ?: return@drawBehind
             if (failed) return@drawBehind
             // Onde o ContentScale.Fit põe o logótipo dentro do padding; a sombra (maior, com o desfoque) à volta.
-            val scale = minOf((size.width - 20.dp.toPx()) / l.width, (size.height - 16.dp.toPx()) / l.height)
+            val scale = minOf((size.width - 2 * margin.width.toPx()) / l.width, (size.height - 2 * margin.height.toPx()) / l.height)
             val left = (size.width - l.width * scale) / 2 + l.dx * scale
             val top = (size.height - l.height * scale) / 2 + l.dy * scale + if (l.dark) 0f else 1.dp.toPx()
             drawImage(
@@ -305,7 +140,7 @@ internal fun HudLogo(channel: Channel, modifier: Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         if (failed || url == null) {
-            Text(
+            if (onMissing == null) Text(
                 channel.name.take(2).uppercase(),
                 style = MaterialTheme.typography.headlineSmall.copy(shadow = TextShadow),
                 color = ItvColors.OnPictureDim,
@@ -315,8 +150,11 @@ internal fun HudLogo(channel: Channel, modifier: Modifier) {
                 model = url,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                onError = { failed = true },
-                modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp),
+                onError = {
+                    failed = true
+                    onMissing?.invoke()
+                },
+                modifier = Modifier.fillMaxSize().padding(horizontal = margin.width, vertical = margin.height),
             )
         }
     }
@@ -362,20 +200,6 @@ private const val LOGO_BLUR = 3.5f
 private val LogoShadow = Color.Black.copy(alpha = 0.7f)
 private val LogoGlow = Color.White.copy(alpha = 0.55f)
 
-@Composable
-private fun QualityBadge(text: String) {
-    Text(
-        text,
-        maxLines = 1,
-        softWrap = false,
-        style = MaterialTheme.typography.labelMedium,
-        color = ItvColors.Text.copy(alpha = 0.85f),
-        modifier = Modifier
-            .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(6.dp))
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-    )
-}
-
 /**
  * Ao mudar de canal, no mesmo estilo do HUD mas sem botões nem cartão: o canto de baixo escurece um pouco
  * e o texto leva sombra, para se ler em cima de imagens claras.
@@ -412,7 +236,7 @@ internal fun ZapCard(channel: Channel, vm: AppViewModel) {
             Spacer(Modifier.width(16.dp))
         }
         Column {
-            ChannelLine(channel, isFavorite = false, showNumber = prefs.showNumbers, style = MaterialTheme.typography.labelMedium)
+            ChannelLine(channel, showNumber = prefs.showNumbers, style = MaterialTheme.typography.labelMedium)
             Text(
                 current?.title ?: channel.name,
                 style = MaterialTheme.typography.titleLarge.copy(shadow = TextShadow),
@@ -439,18 +263,6 @@ private fun ZapCorner(center: Offset, radius: Float) = Brush.radialGradient(
 /** Sombra do texto do HUD e do zapping (sem cartão por trás). */
 // Curta e escura: contorna as letras (lê-se por cima de qualquer imagem) sem parecer uma mancha.
 internal val TextShadow = Shadow(Color.Black.copy(alpha = 0.9f), Offset(0f, 1f), 4f)
-
-/** O escurecido do HUD: transparente em cima, quase preto junto aos botões. */
-private val HudScrim = Brush.verticalGradient(
-    // Começa devagar, para não se ver onde acaba.
-    0f to Color.Transparent,
-    0.15f to Color.Black.copy(alpha = 0.08f),
-    0.35f to Color.Black.copy(alpha = 0.38f),
-    0.55f to Color.Black.copy(alpha = 0.66f),
-    0.75f to Color.Black.copy(alpha = 0.82f),
-    1f to Color.Black.copy(alpha = 0.9f),
-)
-
 
 /**
  * No canto: a sintonizar um canal, a voltar a ligar depois de ele cair ([reconnecting]), ou a abrir um failover dele

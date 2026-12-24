@@ -1,4 +1,4 @@
-package cc.slokker.itv.desktop.ui
+package cc.slokker.itv.ui.tablet
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -15,10 +15,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.slokker.itv.data.Prefs.AppColors
-import cc.slokker.itv.desktop.ChannelLook
-import cc.slokker.itv.desktop.Looks
+import cc.slokker.itv.ui.theme.ChannelLook
+import cc.slokker.itv.ui.theme.Looks
 import cc.slokker.itv.ui.AppViewModel
-import cc.slokker.itv.ui.tablet.LastPictures
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt

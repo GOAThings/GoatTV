@@ -6,12 +6,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** As medidas dos tablets, com os números do iPad: um de 10" (1280×800), um de 8" (960×600) e ao alto. */
+/** As medidas dos ecrãs grandes com o canal em grande, ao lado dos ícones do menu: um tablet de 10" (1280×800), um de 8" (960×600), ao alto, e as janelas de um computador. */
 class TabletFrameTest {
+    private val rail = TabletFrame.RAIL
     private val bars = FrameInsets(top = 24f, bottom = 48f)
-    private val ten = TabletFrame(1280f, 800f, bars)
-    private val eight = TabletFrame(960f, 600f, bars)
-    private val upright = TabletFrame(800f, 1280f, bars)
+    private val ten = TabletFrame(1280f, 800f, bars, rail)
+    private val eight = TabletFrame(960f, 600f, bars, rail)
+    private val upright = TabletFrame(800f, 1280f, bars, rail)
 
     @Test
     fun `lying down the list sits beside the video, upright below it`() {
@@ -26,22 +27,31 @@ class TabletFrameTest {
 
     @Test
     fun `the video is 16 by 9 beside the list and never too tall`() {
-        // 32 % da largura, entre 330 e 400.
-        assertEquals(400f, ten.list, 0f)
-        assertEquals(330f, eight.list, 0f)
-        assertEquals(378f, TabletFrame(1180f, 820f).list, 0f)
-        assertEquals(Rect(0f, 24f, 880f, 24f + 495f), ten.video)
-        assertEquals(Rect(0f, 24f, 630f, 24f + 354f), eight.video)
-        assertEquals(Rect(0f, 24f, 800f, 24f + 450f), upright.video)
-        // Uma janela larga e baixa: a altura fica em 64 % da janela.
-        assertEquals(320f, TabletFrame(853f, 500f).video.height, 0f)
+        // A lista é estreita, e mais ainda num tablet pequeno.
+        assertEquals(342f, ten.list, 0f)
+        assertEquals(300f, eight.list, 0f)
+        assertEquals(Rect(rail, 24f, 1280f - 342f, 24f + 485f), ten.video)
+        assertEquals(Rect(rail, 24f, 960f - 300f, 24f + 329f), eight.video)
+        assertEquals(Rect(rail, 24f, 800f, 24f + 407f), upright.video)
+        // Uma janela larga e baixa: a altura fica em 70 % da janela.
+        assertEquals(350f, TabletFrame(853f, 500f, docked = rail).video.height, 0f)
+    }
+
+    @Test
+    fun `in a very wide window the list takes what the video leaves`() {
+        val full = TabletFrame(1920f, 1080f, docked = rail)
+        assertEquals(756f, full.video.height, 0f)
+        assertEquals(16f / 9, full.video.width / full.video.height, 0.001f)
+        assertEquals(1920f, full.video.right + full.list, 0.01f)
+        // Mas não passa de 520.
+        assertEquals(520f, TabletFrame(2560f, 1200f, docked = rail).list, 0f)
     }
 
     @Test
     fun `the screen's cutouts keep the video and the mini player inside`() {
-        val cut = TabletFrame(1280f, 800f, FrameInsets(start = 30f, top = 24f, end = 20f, bottom = 48f))
-        assertEquals(30f, cut.video.left, 0f)
-        assertEquals(1280f - 20f - 400f, cut.video.right, 0f)
+        val cut = TabletFrame(1280f, 800f, FrameInsets(start = 30f, top = 24f, end = 20f, bottom = 48f), rail)
+        assertEquals(30f + rail, cut.video.left, 0f)
+        assertEquals(1280f - 20f - 342f, cut.video.right, 0f)
         assertEquals(1280f - 20f - 18f, cut.mini(MiniCorner(), TabletFrame.MENU + 30f, 0f).right, 0f)
         assertEquals(TabletFrame.MENU + 30f + 18f, cut.mini(MiniCorner(start = true), TabletFrame.MENU + 30f, 0f).left, 0f)
         // O ecrã inteiro vai mesmo até às pontas.
@@ -89,7 +99,7 @@ class TabletFrameTest {
         assertEquals(mini.width, mirrored.width, 0f)
         assertEquals(mini.top, mirrored.top, 0f)
         // O vídeo fica à direita, com a lista à esquerda dele.
-        assertEquals(400f, ten.placed(ten.video, rtl = true).left, 0f)
+        assertEquals(342f, ten.placed(ten.video, rtl = true).left, 0f)
         assertEquals(ten.full, ten.placed(ten.full, rtl = true))
     }
 

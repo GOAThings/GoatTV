@@ -1,5 +1,6 @@
-package cc.slokker.itv.desktop.ui
+package cc.slokker.itv.ui.tablet
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -16,12 +17,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -52,7 +57,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
-import cc.slokker.itv.R
 import cc.slokker.itv.data.Catchup
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.EpgEntry
@@ -86,34 +90,29 @@ import cc.slokker.itv.ui.player.channelsLabel
 import cc.slokker.itv.ui.player.rememberStreamState
 import cc.slokker.itv.ui.player.selectedFormat
 import cc.slokker.itv.ui.state.PlaybackState
-import cc.slokker.itv.ui.tablet.LocalDesktop
-import cc.slokker.itv.ui.tablet.PadMenuRow
-import cc.slokker.itv.ui.tablet.PadPopup
-import cc.slokker.itv.ui.tablet.PadText
-import cc.slokker.itv.ui.tablet.StageActions
-import cc.slokker.itv.ui.tablet.StageState
-import cc.slokker.itv.ui.tablet.TabletIcons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /**
- * O HUD num computador, o mesmo das TVs e dos telemóveis (ver HudRules): em ecrã inteiro o canal em grande com o programa por
- * baixo, a barra do programa, a de vidro com os botões e, ao pedi-los, os canais por baixo dela. Fora do ecrã inteiro o canal já
- * está escrito por baixo da imagem: ficam só as duas barras. Aparece ao mexer o rato. Por cima da imagem tudo é branco, em todas
- * as cores da app.
+ * O HUD dos computadores e dos tablets, o mesmo das TVs e dos telemóveis (ver HudRules): em ecrã inteiro o canal em grande com o
+ * programa por baixo, a barra do programa, a de vidro com os botões e, ao pedi-los, os canais por baixo dela. Fora do ecrã inteiro
+ * o canal já está escrito por baixo da imagem: ficam só as duas barras. Aparece ao mexer o rato ou com um toque. Por cima da
+ * imagem tudo é branco, em todas as cores da app.
  */
 @Composable
-internal fun StageBar(
-    vm: AppViewModel, data: PlaylistContent?, channel: Channel, playback: MobilePlayback, seek: PlayerSeek, extras: List<PlaybackState.SecondView>, heard: Int?, big: Boolean,
+internal fun StageHud(
+    vm: AppViewModel, channel: Channel, playback: MobilePlayback, seek: PlayerSeek, extras: List<PlaybackState.SecondView>, heard: Int?, big: Boolean,
     full: Boolean, state: StageState, actions: StageActions,
-) = CompositionLocalProvider(LocalIndication provides OverPicture) {
+) = CompositionLocalProvider(LocalIndication provides (LocalDesktop.current?.onPicture ?: LocalIndication.current)) {
+    val data = vm.content.collectAsStateWithLifecycle().value
     val source = remember { MutableInteractionSource() }
     val over by source.collectIsHoveredAsState()
     // (Com o menu do "Mais" aberto o rato já não está por cima dos botões, mas eles ficam: o menu é deles.)
     val held = (over || moreOpen.value) && state.controls
     SideEffect { state.held = held }
     DisposableEffect(state) { onDispose { state.held = false } }
+    // Voltar fecha primeiro a fila dos canais.
+    BackHandler(full && state.stripOpen && state.controls) { state.stripOpen = false }
     Box(Modifier.fillMaxSize()) {
         if (extras.isEmpty()) Waiting(playback, Modifier.align(Alignment.Center))
         // O gráfico da ligação (Ligação → Gráfico no vídeo).
@@ -122,14 +121,14 @@ internal fun StageBar(
         // (Também com o canal por abrir: é quando mais fazem falta a lista, o anterior e os canais de reserva.)
         AnimatedVisibility(state.controls, Modifier.align(Alignment.BottomCenter), enter = fadeIn(tween(140)), exit = fadeOut(tween(220))) {
             Column(
-                Modifier.fillMaxWidth().background(FADE)
+                Modifier.fillMaxWidth().background(FADE).then(if (full) Modifier.windowInsetsPadding(WindowInsets.displayCutout) else Modifier)
                     .padding(start = if (full) 44.dp else 16.dp, end = if (full) 44.dp else 16.dp, top = if (full) 130.dp else 54.dp, bottom = if (full) 26.dp else 14.dp)
                     .hoverable(source),
             ) {
                 if (extras.isEmpty()) OneChannel(vm, data, channel, playback, seek, full, state, actions) else ManyChannels(extras, heard, big, full, state, actions)
             }
         }
-        VolumeNotice(Modifier.align(Alignment.TopCenter).padding(top = if (full) 34.dp else 16.dp), shown = !state.controls)
+        LocalDesktop.current?.VolumeNotice(Modifier.align(Alignment.TopCenter).padding(top = if (full) 34.dp else 16.dp), shown = !state.controls)
     }
 }
 
@@ -150,7 +149,6 @@ private fun Waiting(playback: MobilePlayback, modifier: Modifier) {
 @Composable
 private fun OneChannel(vm: AppViewModel, data: PlaylistContent?, channel: Channel, playback: MobilePlayback, seek: PlayerSeek, full: Boolean, state: StageState, actions: StageActions) {
     val s = LocalStrings.current
-    val parts = LocalDesktop.current as? DesktopParts
     val catchup by vm.catchup.collectAsStateWithLifecycle()
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
@@ -185,7 +183,7 @@ private fun OneChannel(vm: AppViewModel, data: PlaylistContent?, channel: Channe
                 state.touch()
             }
             HudButton.START_OVER -> HudItem(button, ItvIcons.Replay, s.startOver) { entry?.let { vm.playCatchup(channel, it) }; state.touch() }
-            HudButton.CHANNELS -> HudItem(button, ItvIcons.Channels, s.searchChannels) { parts?.let { it.channelsOpen = !it.channelsOpen }; state.touch() }
+            HudButton.CHANNELS -> HudItem(button, ItvIcons.Channels, s.searchChannels) { state.stripOpen = !state.stripOpen; state.touch() }
             HudButton.GUIDE -> HudItem(button, ItvIcons.Calendar, s.tvGuide) { actions.onGuide(); state.touch() }
             HudButton.RECORD -> if (recording) {
                 HudItem(button, ItvIcons.Stop, s.stopRecording, PhoneColors.LiveRed) { vm.stopRecording(channel); state.touch() }
@@ -194,20 +192,29 @@ private fun OneChannel(vm: AppViewModel, data: PlaylistContent?, channel: Channe
             }
             HudButton.AUDIO -> HudItem(button, ItvIcons.Audio, s.audio) { actions.onOption(PlayerOption.AUDIO); state.touch() }
             HudButton.SUBTITLES -> HudItem(button, ItvIcons.Subtitles, s.subtitles) { actions.onOption(PlayerOption.SUBTITLES); state.touch() }
-            else -> HudItem(button, ItvIcons.More, desktopText(R.string.more)) { moreOpen.value = true }
+            else -> HudItem(button, ItvIcons.More, s.more) { moreOpen.value = true }
         }
     }
     HudBar(
-        items, endWidth = if (actions.onPip != null) 230.dp else 188.dp, Modifier.padding(top = if (full) 8.dp else 4.dp),
+        items, endWidth = barEnd(buttons = if (actions.onPip != null) 2 else 1), Modifier.padding(top = if (full) 8.dp else 4.dp),
         extra = { if (it.button == HudButton.MORE) MoreMenu(vm, channel, playback, offLive, state, actions) },
-    ) {
-        VolumeBar(desktopText(R.string.volume), state::touch)
-        actions.onPip?.let { BarButton(ItvIcons.Pip, s.pictureInPicture, onClick = it) }
-        BarButton(if (full) ItvIcons.FullscreenExit else ItvIcons.Fullscreen, desktopText(if (full) R.string.leave_full_screen else R.string.full_screen), onClick = actions.onExpand)
+    ) { BarEnd(full, state, actions, pip = true) }
+    AnimatedVisibility(full && state.stripOpen && data != null, enter = fadeIn(tween(200)) + expandVertically(tween(240)), exit = fadeOut(tween(160)) + shrinkVertically(tween(220))) {
+        if (data != null) ChannelStrip(vm, data, channel, state)
     }
-    AnimatedVisibility(full && parts?.channelsOpen == true && data != null, enter = fadeIn(tween(200)) + expandVertically(tween(240)), exit = fadeOut(tween(160)) + shrinkVertically(tween(220))) {
-        if (parts != null && data != null) ChannelStrip(vm, data, channel, parts, state)
-    }
+}
+
+/** A largura do fim da barra: o volume (num computador) e [buttons] botões. */
+@Composable
+private fun barEnd(buttons: Int): Dp = (LocalDesktop.current?.volumeWidth ?: 0.dp) + BAR_BUTTON * buttons
+
+/** O fim da barra: o volume (num computador), a janela pequena ([pip]) e o ecrã inteiro. */
+@Composable
+private fun BarEnd(full: Boolean, state: StageState, actions: StageActions, pip: Boolean) {
+    val s = LocalStrings.current
+    LocalDesktop.current?.Volume(state::touch)
+    if (pip) actions.onPip?.let { BarButton(ItvIcons.Pip, s.pictureInPicture, onClick = it) }
+    BarButton(if (full) ItvIcons.FullscreenExit else ItvIcons.Fullscreen, if (full) s.leaveFullScreen else s.fullScreen, onClick = actions.onExpand)
 }
 
 /** Dá um canal de reserva no lugar do da lista: de qual, e o botão para voltar ao da lista. */
@@ -216,7 +223,7 @@ private fun FromBackup(playback: MobilePlayback, state: StageState) {
     val origin = playback.core.onBackup ?: return
     val main = playback.core.request?.backup?.main ?: return
     val scope = rememberCoroutineScope()
-    WithTip(desktopText(R.string.back_to, origin.mainName)) {
+    Tip(LocalStrings.current.backTo(origin.mainName)) {
         Row(
             Modifier.padding(bottom = 6.dp).height(32.dp).clip(RoundedCornerShape(10.dp)).background(GLASS).clickable {
                 scope.launch { playback.core.tune(main) }
@@ -260,7 +267,7 @@ private fun ChannelNow(vm: AppViewModel, channel: Channel, playback: MobilePlayb
             val stream = streamLine(playback)
             if (stream.isNotEmpty()) PadText(stream, 15f, color = DIM, digits = true)
             if (next != null) {
-                PadText("${desktopText(R.string.column_next)} ${formatTime(next.startMs)}", 15f, Modifier.padding(top = 4.dp), color = DIM, digits = true)
+                PadText("${s.columnNext} ${formatTime(next.startMs)}", 15f, Modifier.padding(top = 4.dp), color = DIM, digits = true)
                 PadText(next.title, 17f, weight = FontWeight.SemiBold, color = Color.White)
             }
         }
@@ -288,10 +295,7 @@ private fun ManyChannels(extras: List<PlaybackState.SecondView>, heard: Int?, bi
         add(HudItem(HudButton.AUDIO, ItvIcons.Audio, s.audio) { actions.onOption(PlayerOption.AUDIO); state.touch() })
         add(HudItem(HudButton.SUBTITLES, ItvIcons.Subtitles, s.subtitles) { actions.onOption(PlayerOption.SUBTITLES); state.touch() })
     }
-    HudBar(items, endWidth = 188.dp) {
-        VolumeBar(desktopText(R.string.volume), state::touch)
-        BarButton(if (full) ItvIcons.FullscreenExit else ItvIcons.Fullscreen, desktopText(if (full) R.string.leave_full_screen else R.string.full_screen), onClick = actions.onExpand)
-    }
+    HudBar(items, endWidth = barEnd(buttons = 1)) { BarEnd(full, state, actions, pip = false) }
 }
 
 /** O menu do "Mais" está aberto. */
@@ -318,47 +322,27 @@ private fun MoreMenu(vm: AppViewModel, channel: Channel, playback: MobilePlaybac
         action()
     }
     val rows = rememberRowState(vm)
+    val desktop = LocalDesktop.current
     val options = shownOptions(vm, playback).filter { it != PlayerOption.AUDIO && it != PlayerOption.SUBTITLES }
-    CompositionLocalProvider(LocalIndication provides HoverIndication) {
+    CompositionLocalProvider(LocalIndication provides (desktop?.onPage ?: LocalIndication.current)) {
         PadPopup({ open = false }, width = 290.dp, height = 620.dp) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
                 val favorite = rows.isFavorite(channel)
                 PadMenuRow(if (favorite) s.removeFavorite else s.addFavorite, if (favorite) ItvIcons.Star else ItvIcons.StarOutline, onClick = then { vm.toggleFavorite(channel) })
                 PadMenuRow(s.addChannel, TabletIcons.Tiles, onClick = then { actions.onPick(null) })
                 if (offLive) PadMenuRow("${s.playbackSpeed} ${PlaybackSpeed.label(playback.speed, s)}", ItvIcons.Replay) { playback.speed = PlaybackSpeed.next(playback.speed) }
-                options.forEach { option -> PadMenuRow(option.label(), option.icon, onClick = then { actions.onOption(option) }) }
+                options.forEach { option -> PadMenuRow(if (option == PlayerOption.BACKUP && vm.proMode) s.proSources else option.label(), option.icon, onClick = then { actions.onOption(option) }) }
                 if (!playback.radio) {
                     PadMenuRow(s.savePicture, ItvIcons.Camera, onClick = then {
                         scope.launch { vm.showToast(if (PictureSaver.save(context, playback.view, playback.player, channel.name)) s.pictureSaved else s.pictureSaveFailed) }
                     })
                 }
-                val parts = LocalDesktop.current as? DesktopParts
-                PadMenuRow(if (vm.proMode) s.proSources else s.backupChannels, ItvIcons.SwapPlaylist, onClick = then { parts?.open(Opened.Backup(channel)) })
-                LocalDesktop.current?.MoreRows(vm, channel, playback) { open = false }
+                desktop?.MoreRows(vm, channel, playback) { open = false }
             }
         }
     }
 }
 
-/** O volume a mudar com a roda do rato ou o teclado, quando os botões estão escondidos. */
-@Composable
-private fun VolumeNotice(modifier: Modifier, shown: Boolean) {
-    var visible by remember { mutableStateOf(false) }
-    val changes = AppVolume.changes
-    val first = remember { changes }
-    LaunchedEffect(changes) {
-        if (changes == first) return@LaunchedEffect
-        visible = true
-        delay(1_100)
-        visible = false
-    }
-    AnimatedVisibility(visible && shown, modifier, enter = fadeIn(tween(80)), exit = fadeOut(tween(200))) {
-        PadText(
-            "${if (AppVolume.muted) 0 else (AppVolume.level * 100).roundToInt()} %", 17f,
-            Modifier.clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 16.dp, vertical = 8.dp), weight = FontWeight.Bold, color = Color.White, digits = true,
-        )
-    }
-}
 
 private val DIM = Color.White.copy(alpha = 0.7f)
 private val FADE = Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color.Black.copy(alpha = 0.5f), 1f to Color.Black.copy(alpha = 0.88f))

@@ -1,22 +1,15 @@
-package cc.slokker.itv.desktop
+package cc.slokker.itv.ui.theme
 
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import cc.slokker.itv.data.Prefs.AppColors
-import cc.slokker.itv.ui.theme.Accent
-import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.ColorAlphaType
-import org.jetbrains.skia.ColorType
-import org.jetbrains.skia.ImageInfo
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
  * As cores do canal ([AppColors.CHANNEL]), tiradas da última imagem dele: ela mesma, muito desfocada e escura, por trás de tudo; o
@@ -83,19 +76,17 @@ internal object ChannelLook {
 
     /** A imagem já por cima do fundo, para se desenhar de uma só vez. */
     private fun baked(r: FloatArray, g: FloatArray, b: FloatArray, background: Color): ImageBitmap {
-        val bytes = ByteArray(r.size * 4)
-        fun mix(v: Float, under: Float) = ((v * SHOWN + under * (1 - SHOWN)) * 255).roundToInt().coerceIn(0, 255).toByte()
+        val image = ImageBitmap(WIDTH, HEIGHT)
+        val canvas = Canvas(image)
+        val paint = Paint()
+        fun mix(v: Float, under: Float) = v * SHOWN + under * (1 - SHOWN)
         for (i in r.indices) {
-            bytes[i * 4] = mix(r[i], background.red)
-            bytes[i * 4 + 1] = mix(g[i], background.green)
-            bytes[i * 4 + 2] = mix(b[i], background.blue)
-            bytes[i * 4 + 3] = -1
+            paint.color = Color(mix(r[i], background.red), mix(g[i], background.green), mix(b[i], background.blue))
+            val x = (i % WIDTH).toFloat()
+            val y = (i / WIDTH).toFloat()
+            canvas.drawRect(x, y, x + 1, y + 1, paint)
         }
-        return Bitmap().apply {
-            allocPixels(ImageInfo(WIDTH, HEIGHT, ColorType.RGBA_8888, ColorAlphaType.OPAQUE))
-            installPixels(bytes)
-            setImmutable()
-        }.asComposeImageBitmap()
+        return image
     }
 
     /** A metade de cada vez: de uma só vez perdiam-se linhas, e as cores tremiam de imagem para imagem. */

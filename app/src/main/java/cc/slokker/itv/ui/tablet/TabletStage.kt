@@ -128,8 +128,6 @@ internal fun rememberExtraPlayers(vm: AppViewModel, extras: List<PlaybackState.S
 /** O que os botões do vídeo mudam fora dele (ver TabletMain). Um canal diz-se pelo leitor dele; null = o principal. */
 @Stable
 internal class StageActions(
-    val onMenu: () -> Unit,
-    val onMinimize: () -> Unit,
     /** Entra no ecrã inteiro ou sai dele. */
     val onExpand: () -> Unit,
     /** Todos os canais iguais, ou o que se ouve em grande. */
@@ -173,6 +171,13 @@ internal class StageState {
 
     /** Há um rato em cima dos botões: não se escondem. */
     var held by mutableStateOf(false)
+
+    /** Os canais por baixo dos botões, em ecrã inteiro (ver ChannelStrip), e o grupo escolhido neles; null: o do canal a dar. */
+    var stripOpen by mutableStateOf(false)
+    var stripGroup by mutableStateOf<String?>(null)
+
+    /** O que um teclado faz neles, com eles à vista. */
+    var strip: StripKeys? = null
 
     val motion = StageMotion()
 
@@ -238,6 +243,8 @@ internal fun TabletStage(
     // Com um rato, os botões aparecem ao mexê-lo: o clique não os esconde.
     val tapped = { if (desktop == null) state.toggle() else state.show() }
     if (!mini) desktop?.Keys(vm, channel, playback, seek, state, actions, place == StagePlace.Full)
+    // Fora do ecrã inteiro a lista já está ao lado.
+    if (place != StagePlace.Full) SideEffect { state.stripOpen = false }
     Box(Modifier.fillMaxSize().graphicsLayer { translationX = state.drag.x; translationY = state.drag.y }) {
         if (mini) MiniShadow(state.motion)
         Box(
@@ -405,10 +412,9 @@ private fun StageTile(
             )
         }
         if (framed && state.controls) {
-            // Em baixo: em cima estão os botões do leitor. (Num computador é ao contrário.)
-            val above = LocalDesktop.current != null
+            // Em cima: em baixo estão os botões do leitor.
             Row(
-                Modifier.align(if (above) Alignment.TopStart else Alignment.BottomStart).padding(10.dp).widthIn(max = 220.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 10.dp, vertical = 6.dp),
+                Modifier.align(Alignment.TopStart).padding(10.dp).widthIn(max = 220.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 10.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -418,7 +424,7 @@ private fun StageTile(
             if (closable) {
                 val close = LocalStrings.current.closeThisChannel
                 Box(
-                    Modifier.align(if (above) Alignment.TopEnd else Alignment.BottomEnd).size(46.dp).clip(CircleShape).clickable(onClick = onClose).semantics { contentDescription = close },
+                    Modifier.align(Alignment.TopEnd).size(46.dp).clip(CircleShape).clickable(onClick = onClose).semantics { contentDescription = close },
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(Modifier.size(30.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {

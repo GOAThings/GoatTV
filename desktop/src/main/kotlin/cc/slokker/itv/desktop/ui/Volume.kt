@@ -2,20 +2,30 @@ package cc.slokker.itv.desktop.ui
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -25,10 +35,14 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cc.slokker.itv.desktop.player.GoatNative
 import cc.slokker.itv.desktop.player.VideoSpot
+import cc.slokker.itv.ui.tablet.BarButton
+import cc.slokker.itv.ui.tablet.PadText
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** O volume da app: vale para todos os canais e fica guardado neste computador. */
 internal object AppVolume {
@@ -81,7 +95,7 @@ internal fun VolumeBar(title: String, onTouch: () -> Unit) {
             onTouch()
         }
         Canvas(
-            Modifier.width(96.dp).height(38.dp).pointerInput(Unit) {
+            Modifier.width(VOLUME_WIDTH).height(38.dp).pointerInput(Unit) {
                 fun at(x: Float) = AppVolume.set((x - KNOB.toPx()) / (size.width - KNOB.toPx() * 2))
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -110,6 +124,28 @@ internal fun VolumeBar(title: String, onTouch: () -> Unit) {
     }
 }
 
+/** O volume a mudar com a roda do rato ou o teclado, quando os botões do vídeo estão escondidos ([shown]). */
+@Composable
+internal fun VolumeChange(modifier: Modifier, shown: Boolean) {
+    var visible by remember { mutableStateOf(false) }
+    val changes = AppVolume.changes
+    val first = remember { changes }
+    LaunchedEffect(changes) {
+        if (changes == first) return@LaunchedEffect
+        visible = true
+        delay(1_100)
+        visible = false
+    }
+    AnimatedVisibility(visible && shown, modifier, enter = fadeIn(tween(80)), exit = fadeOut(tween(200))) {
+        PadText(
+            "${if (AppVolume.muted) 0 else (AppVolume.level * 100).roundToInt()} %", 17f,
+            Modifier.clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 16.dp, vertical = 8.dp), weight = FontWeight.Bold, color = Color.White, digits = true,
+        )
+    }
+}
+
+/** A largura da barra do volume (sem o altifalante). */
+internal val VOLUME_WIDTH = 96.dp
 private val KNOB = 6.dp
 
 internal object VolumeIcons {

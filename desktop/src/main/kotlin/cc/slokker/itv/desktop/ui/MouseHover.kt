@@ -9,7 +9,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -33,9 +32,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
@@ -43,8 +40,6 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -66,11 +61,13 @@ import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
-import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.RowState
+import cc.slokker.itv.ui.tablet.CardHover
 import cc.slokker.itv.ui.tablet.ChannelMenu
+import cc.slokker.itv.ui.tablet.ChannelPicture
 import cc.slokker.itv.ui.tablet.PadRaised
 import cc.slokker.itv.ui.tablet.PadText
+import cc.slokker.itv.ui.tablet.SquareButton
 import cc.slokker.itv.ui.tablet.TabletColors
 import cc.slokker.itv.ui.theme.ItvColors
 import kotlinx.coroutines.delay
@@ -81,7 +78,7 @@ internal class CardSpot(val channel: Channel, val place: IntRect, val group: () 
 
 /** O rato parado em cima de um cartão abre um maior no lugar dele, com o que se pode fazer. */
 @Stable
-internal class CardHover {
+internal class MouseHover : CardHover {
     /** O cartão por baixo do rato. */
     var over by mutableStateOf<CardSpot?>(null)
 
@@ -91,36 +88,37 @@ internal class CardHover {
     /** O rato está em cima do aberto. */
     var inside by mutableStateOf(false)
 
-    fun close() {
+    override fun close() {
         over = null
         open = null
         inside = false
     }
-}
 
-/** O rato por cima do cartão de [channel]. */
-internal fun Modifier.cardHover(hover: CardHover, channel: Channel, group: () -> String, onOpen: () -> Unit): Modifier {
-    val place = arrayOfNulls<LayoutCoordinates>(1)
-    return onGloballyPositioned { place[0] = it }.pointerInput(channel.uid, hover) {
-        awaitPointerEventScope {
-            while (true) {
-                when (awaitPointerEvent().type) {
-                    PointerEventType.Exit -> if (hover.over?.channel?.uid == channel.uid) hover.over = null
-                    // (Depois de se carregar, só volta a abrir quando o rato se mexer.)
-                    PointerEventType.Enter, PointerEventType.Move -> {
-                        if (hover.over?.channel?.uid == channel.uid) continue
-                        val bounds = place[0]?.takeIf { it.isAttached }?.boundsInWindow() ?: continue
-                        hover.over = CardSpot(channel, bounds.roundToIntRect(), group, onOpen)
+    override fun on(channel: Channel, group: () -> String, onOpen: () -> Unit): Modifier {
+        val place = arrayOfNulls<LayoutCoordinates>(1)
+        return Modifier.onGloballyPositioned { place[0] = it }.pointerInput(channel.uid, this) {
+            awaitPointerEventScope {
+                while (true) {
+                    when (awaitPointerEvent().type) {
+                        PointerEventType.Exit -> if (over?.channel?.uid == channel.uid) over = null
+                        // (Depois de se carregar, só volta a abrir quando o rato se mexer.)
+                        PointerEventType.Enter, PointerEventType.Move -> {
+                            if (over?.channel?.uid == channel.uid) continue
+                            val bounds = place[0]?.takeIf { it.isAttached }?.boundsInWindow() ?: continue
+                            over = CardSpot(channel, bounds.roundToIntRect(), group, onOpen)
+                        }
                     }
                 }
             }
         }
     }
+
+    @Composable
+    override fun Card(vm: AppViewModel, playlist: String, rows: RowState, menu: ChannelMenu, moved: () -> Any) = HoverCard(vm, playlist, this, rows, menu, moved)
 }
 
-/** O cartão maior de uma página. [moved]: muda quando a página desliza por baixo do rato, e ele fecha-se. */
 @Composable
-internal fun HoverCard(vm: AppViewModel, playlist: String, hover: CardHover, rows: RowState, menu: ChannelMenu, moved: () -> Any) {
+private fun HoverCard(vm: AppViewModel, playlist: String, hover: MouseHover, rows: RowState, menu: ChannelMenu, moved: () -> Any) {
     LaunchedEffect(hover) {
         snapshotFlow { hover.over to hover.inside }.collectLatest { (over, inside) ->
             when {
@@ -164,7 +162,7 @@ internal fun HoverCard(vm: AppViewModel, playlist: String, hover: CardHover, row
 }
 
 @Composable
-private fun BigCard(vm: AppViewModel, playlist: String, spot: CardSpot, hover: CardHover, rows: RowState, menu: ChannelMenu) {
+private fun BigCard(vm: AppViewModel, playlist: String, spot: CardSpot, hover: MouseHover, rows: RowState, menu: ChannelMenu) {
     val s = LocalStrings.current
     val channel = spot.channel
     val now = rememberNow()
@@ -212,15 +210,6 @@ private fun Line(time: String, title: String, left: String?, modifier: Modifier,
     }
 }
 
-/** Um botão só com o ícone; parado em cima dele, o rato mostra o que faz. */
-@Composable
-internal fun SquareButton(icon: ImageVector, title: String, tint: Color = ItvColors.Text, size: androidx.compose.ui.unit.Dp = BUTTON, onClick: () -> Unit) {
-    WithTip(title) {
-        Box(
-            Modifier.size(size).clip(BUTTON_SHAPE).background(TabletColors.Pill).clickable(onClick = onClick).semantics { contentDescription = title }, contentAlignment = Alignment.Center,
-        ) { Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.46f)) }
-    }
-}
 
 /** Ao meio do cartão de onde saiu, por cima dele, sempre dentro da janela (e por baixo da faixa de cima). */
 private class OverCard(private val card: IntRect, private val shade: Int, private val top: Int) : PopupPositionProvider {

@@ -375,6 +375,8 @@
     <string name="reverse_up_down">عكس ↑/↓</string>
     <string name="reverse_up_down_sub">↑ ينتقل إلى القناة التالية</string>
     <string name="info_on_zap">المعلومات عند التبديل</string>
+    <string name="hud_recents">آخر القنوات أسفل شريط المشغّل</string>
+    <string name="hud_recents_sub">مع فتح الشريط، اضغط ↓ لرؤية آخر القنوات التي شاهدتها</string>
     <string name="dont_show">عدم العرض</string>
     <string name="seconds">%1$s ثوانٍ</string>
     <string name="zap_delay">تأخير تبديل القناة</string>
@@ -405,6 +407,7 @@
     <string name="opening_old_tv_silent">تلفاز قديم، بلا صوت</string>
     <string name="opening_original">الأصلية</string>
     <string name="opening_off">إيقاف</string>
+    <string name="opening_afr">عند تشغيل معدل الإطارات التلقائي، تظهر الحركة الأصلية فقط</string>
     <string name="color_default">افتراضي</string>
     <string name="panel_style">السمة</string>
     <string name="panel_style_shadow">ظل</string>
@@ -745,6 +748,9 @@
     <string name="guide_now">الآن</string>
     <string name="player_live">مباشر</string>
     <string name="player_go_live">إلى البث المباشر</string>
+    <string name="more">المزيد</string>
+    <string name="next_at">التالي %1$s</string>
+    <string name="watched_lately">شاهدتها مؤخرًا</string>
     <string name="home_screen">الشاشة الرئيسية</string>
     <string name="home_continue">متابعة</string>
     <string name="home_on_now">يُعرض الآن</string>
@@ -1135,4 +1141,19 @@
     <string name="favorite_list_add_to">إضافة %1$s إلى…</string>
     <string name="favorite_list_added">★ تمت إضافة %1$s إلى %2$s</string>
     <string name="favorite_list_removed">تمت إزالة %1$s من %2$s</string>
+    <string name="full_screen">ملء الشاشة</string>
+    <string name="leave_full_screen">إنهاء ملء الشاشة</string>
+    <string name="back_to">العودة إلى %1$s</string>
+    <string name="colours">الألوان</string>
+    <string name="look_system">مثل النظام</string>
+    <string name="look_navy">كحلي</string>
+    <string name="look_graphite">رمادي داكن</string>
+    <string name="look_channel">ألوان القناة</string>
+    <string name="look_light">فاتح</string>
+    <string name="look_warm">دافئ</string>
+    <string name="your_channels">قنواتك</string>
+    <string name="all_channels">كل القنوات</string>
+    <string name="show_pictures">صور</string>
+    <string name="column_next">التالي</string>
+    <string name="tonight">الليلة</string>
 </resources>

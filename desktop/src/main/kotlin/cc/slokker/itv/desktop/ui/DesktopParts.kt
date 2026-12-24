@@ -4,6 +4,7 @@ package cc.slokker.itv.desktop.ui
 
 import androidx.activity.compose.BackHandlers
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Indication
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.TooltipArea
@@ -18,8 +19,6 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,9 +50,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.nativeKeyCode
@@ -67,10 +64,9 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,15 +75,12 @@ import androidx.tv.material3.Icon
 import cc.slokker.itv.MainActivity
 import cc.slokker.itv.R
 import cc.slokker.itv.data.Channel
-import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.data.at
 import cc.slokker.itv.desktop.AutoStart
-import cc.slokker.itv.desktop.Looks
+import cc.slokker.itv.ui.theme.Looks
 import cc.slokker.itv.desktop.MenuSize
 import cc.slokker.itv.ui.AppViewModel
-import cc.slokker.itv.ui.common.rememberEpg
-import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.MenuRow
@@ -95,26 +88,21 @@ import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.Picking
 import cc.slokker.itv.ui.mobile.PlayerSeek
-import cc.slokker.itv.ui.mobile.RowState
 import cc.slokker.itv.ui.mobile.ToggleRow
-import cc.slokker.itv.ui.player.qualityBadges
-import cc.slokker.itv.ui.player.rememberStreamState
 import cc.slokker.itv.ui.settings.PhonePage
 import cc.slokker.itv.ui.settings.PhoneSection
 import cc.slokker.itv.ui.settings.Setting
 import cc.slokker.itv.ui.settings.SettingsCatalog
 import cc.slokker.itv.ui.settings.saveSetting
-import cc.slokker.itv.ui.state.PlaybackState
-import cc.slokker.itv.ui.tablet.ChannelMenu
+import cc.slokker.itv.ui.tablet.BAR_BUTTON
+import cc.slokker.itv.ui.tablet.CardHover
 import cc.slokker.itv.ui.tablet.Desktop
 import cc.slokker.itv.ui.tablet.GuideActions
 import cc.slokker.itv.ui.tablet.GuideHover
-import cc.slokker.itv.ui.tablet.GuideScroll
 import cc.slokker.itv.ui.tablet.GuideSpot
-import cc.slokker.itv.ui.tablet.GuideTab
+import cc.slokker.itv.ui.tablet.PAGE_SIDE
 import cc.slokker.itv.ui.tablet.PadMenuLine
 import cc.slokker.itv.ui.tablet.PadMenuRow
-import cc.slokker.itv.ui.tablet.PadPill
 import cc.slokker.itv.ui.tablet.PadText
 import cc.slokker.itv.ui.tablet.StageActions
 import cc.slokker.itv.ui.tablet.StageState
@@ -176,17 +164,9 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
     /** O que está aberto por cima da janela (ver DesktopLayer). */
     var opened by mutableStateOf<Opened?>(null)
         private set
-    /** Os canais por baixo dos botões do canal em ecrã inteiro estão à vista. */
-    var channelsOpen by mutableStateOf(false)
 
-    /** O grupo escolhido nessa fila; null: o do canal a dar. */
-    var stripGroup by mutableStateOf<String?>(null)
-
-    /** As setas e o Enter na fila dos canais por baixo dos botões (ver ChannelStrip). */
-    var stripKeys: ((code: Int) -> Boolean)? = null
-
-    /** No cimo da janela está uma imagem (a do último canal, no início): os botões dela ficam brancos. */
-    var pictureOnTop by mutableStateOf(false)
+    /** O canal em grande que está à vista. */
+    private var stage: StageState? = null
 
     /** O número de canal que se está a escrever. */
     var number by mutableStateOf("")
@@ -210,8 +190,7 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
         closing != null -> true.also { closing = null }
         opened != null -> true.also { opened = null }
         number.isNotEmpty() -> true.also { number = "" }
-        channelsOpen -> true.also { channelsOpen = false }
-        else -> false
+        else -> stage?.takeIf { it.stripOpen }?.also { it.stripOpen = false } != null
     }
 
     @Composable
@@ -262,11 +241,23 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
         }
     }
 
+    override val caption: Dp get() = CAPTION_HEIGHT
+    override val keyboard: Boolean get() = KeyboardUse.on
+    override val onPage: Indication get() = HoverIndication
+    override val onPicture: Indication get() = OverPicture
+
+    override fun hover(): CardHover = MouseHover()
+
     @Composable
-    override fun Controls(
-        vm: AppViewModel, data: PlaylistContent?, channel: Channel, playback: MobilePlayback, seek: PlayerSeek, extras: List<PlaybackState.SecondView>, heard: Int?, big: Boolean,
-        full: Boolean, state: StageState, actions: StageActions,
-    ) = StageBar(vm, data, channel, playback, seek, extras, heard, big, full, state, actions)
+    override fun Tip(title: String, content: @Composable () -> Unit) = WithTip(title, content)
+
+    override val volumeWidth: Dp get() = BAR_BUTTON + VOLUME_WIDTH
+
+    @Composable
+    override fun Volume(onTouch: () -> Unit) = VolumeBar(desktopText(R.string.volume), onTouch)
+
+    @Composable
+    override fun VolumeNotice(modifier: Modifier, shown: Boolean) = VolumeChange(modifier, shown)
 
     @Composable
     override fun Pip(vm: AppViewModel, channel: Channel, playback: MobilePlayback, state: StageState) = SmallWindow(vm, channel, playback, state, window)
@@ -302,7 +293,7 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
                 // (Escondida com os botões, a fila volta com eles.)
                 KeyEvent.VK_L -> {
                     if (!full) return@rememberUpdatedState false
-                    channelsOpen = !(channelsOpen && state.controls)
+                    state.stripOpen = !(state.stripOpen && state.controls)
                     state.show()
                 }
                 KeyEvent.VK_G -> actions.onGuide()
@@ -321,13 +312,14 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
                 number = ""
             }
         }
-        // Fora do ecrã inteiro a lista já está ao lado.
-        if (!full) channelsOpen = false
-        val now by rememberUpdatedState(playback)
         DisposableEffect(this, seek, state) {
+            stage = state
             val mine: (Int) -> Boolean = { code ->
+                val strip = state.strip.takeIf { state.stripOpen }
                 val used = when {
-                    channelsOpen && stripKeys?.invoke(code) == true -> true
+                    strip != null && code == KeyEvent.VK_LEFT -> true.also { strip.move(-1) }
+                    strip != null && code == KeyEvent.VK_RIGHT -> true.also { strip.move(1) }
+                    strip != null && code == KeyEvent.VK_ENTER -> true.also { strip.pick() }
                     code == KeyEvent.VK_UP -> true.also { AppVolume.step(up = true) }
                     code == KeyEvent.VK_DOWN -> true.also { AppVolume.step(up = false) }
                     code == KeyEvent.VK_LEFT -> true.also { seek.step(forward = false) }
@@ -338,13 +330,13 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
                 used
             }
             keys = mine
-            onDispose { if (keys === mine) keys = null }
+            onDispose {
+                if (keys === mine) keys = null
+                if (stage === state) stage = null
+            }
         }
     }
 
-    @Composable
-    override fun GuideHead(tabs: List<GuideTab>, shown: String, scroll: GuideScroll, now: LongState, onRefresh: () -> Unit, onTab: (GuideTab) -> Unit, onGo: (Long) -> Unit) =
-        cc.slokker.itv.desktop.ui.GuideHead(tabs, shown, scroll, now, onRefresh, onTab, onGo)
 
     @Composable
     override fun GuideBalloon(vm: AppViewModel, hover: GuideHover, spot: GuideSpot, now: LongState, actions: GuideActions) =
@@ -412,8 +404,6 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
     @Composable
     override fun FailedButton(channel: Channel, button: @Composable (title: String, onClick: () -> Unit) -> Unit) = button(LocalStrings.current.backupChannels) { open(Opened.Backup(channel)) }
 
-    @Composable
-    override fun ChannelLine(vm: AppViewModel, channel: Channel, on: Boolean, rows: RowState, menu: ChannelMenu, group: () -> String, onClick: () -> Unit) = SideChannel(vm, channel, on, rows, menu, group, onClick)
 
     @Composable
     override fun Layer(vm: AppViewModel, playback: MobilePlayback, watching: Boolean, onAddPlaylist: () -> Unit) = DesktopLayer(this, vm, playback, watching, onAddPlaylist)
@@ -439,8 +429,6 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
         }
     }
 
-    @Composable
-    override fun AppearanceTop(vm: AppViewModel) = LookPicker(vm)
 
     @Composable
     override fun AppearanceRows(pick: (Picking) -> Unit) {
@@ -510,24 +498,6 @@ internal fun WithTip(title: String, content: @Composable () -> Unit) = TooltipAr
 
 private val TIP = RoundedCornerShape(8.dp)
 
-/** Um botão da linha por cima do vídeo. */
-@Composable
-internal fun BarButton(icon: ImageVector, title: String, tint: Color = Color.White, enabled: Boolean = true, onClick: () -> Unit) {
-    WithTip(title) {
-        Box(
-            Modifier.size(42.dp, 38.dp).clip(RoundedCornerShape(9.dp)).clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = title },
-            contentAlignment = Alignment.Center,
-        ) { Icon(icon, null, tint = if (enabled) tint else tint.copy(alpha = 0.35f), modifier = Modifier.size(23.dp)) }
-    }
-}
-
-/** O mesmo, com um texto curto no lugar do ícone (os saltos de 30 s, a velocidade). */
-@Composable
-internal fun BarText(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(Modifier.height(38.dp).clip(RoundedCornerShape(9.dp)).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-        PadText(text, 14.5f, weight = FontWeight.Bold, color = if (enabled) Color.White else Color.White.copy(alpha = 0.35f), digits = true)
-    }
-}
 
 /** Um texto que só o Windows tem (desktop/src/main/res), na língua escolhida na app, como os outros. */
 @Composable

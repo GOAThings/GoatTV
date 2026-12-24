@@ -1,5 +1,6 @@
-package cc.slokker.itv.desktop.ui
+package cc.slokker.itv.ui.tablet
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -7,6 +8,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,7 +48,6 @@ import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.EpgEntry
 import cc.slokker.itv.data.EpgInfoRules
 import cc.slokker.itv.data.at
-import cc.slokker.itv.desktop.Looks
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.LocalChannelLogos
 import cc.slokker.itv.ui.common.ProgrammePicture
@@ -57,10 +58,6 @@ import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.RowState
-import cc.slokker.itv.ui.tablet.ChannelMenu
-import cc.slokker.itv.ui.tablet.LastPictures
-import cc.slokker.itv.ui.tablet.PadLogo
-import cc.slokker.itv.ui.tablet.PadText
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 
@@ -84,13 +81,13 @@ internal class CardSizes(val columns: Int, val width: Dp) {
 }
 
 /**
- * Um canal: a imagem do que está a dar, com o logótipo num canto, e por baixo o número, o nome e o programa. Com o rato parado
- * em cima abre-se um cartão maior ([hover]), e o botão direito abre o menu dele. [group]: o grupo por onde se anda nele, só
- * visto quando faz falta (procurá-lo percorre a lista).
+ * Um canal: a imagem do que está a dar, com o logótipo num canto, e por baixo o número, o nome e o programa. Manter o dedo nele
+ * (ou o botão direito do rato) abre o menu, e num computador o rato parado abre um cartão maior ([hover]). [group]: o grupo por
+ * onde se anda nele, só visto quando faz falta (procurá-lo percorre a lista).
  */
 @Composable
 internal fun ChannelCard(
-    vm: AppViewModel, playlist: String, channel: Channel, sizes: CardSizes, rows: RowState, menu: ChannelMenu, hover: CardHover, playing: Boolean, group: () -> String, onClick: () -> Unit,
+    vm: AppViewModel, playlist: String, channel: Channel, sizes: CardSizes, rows: RowState, menu: ChannelMenu, hover: CardHover?, playing: Boolean, group: () -> String, onClick: () -> Unit,
 ) {
     val now = rememberNow()
     val entry = rememberEpg(channel, vm::cachedEpg, vm::epgFor).at(now)
@@ -100,19 +97,19 @@ internal fun ChannelCard(
     var open by remember { mutableStateOf(false) }
     Box(Modifier.width(sizes.width)) {
         Column(
-            Modifier.cardHover(hover, channel, group, onClick).menuClick(
+            (hover?.on(channel, group, onClick) ?: Modifier).menuClick(
                 onMenu = {
-                    hover.close()
+                    hover?.close()
                     open = true
                 },
                 interactionSource = source, indication = null,
                 onClick = {
-                    hover.close()
+                    hover?.close()
                     onClick()
                 },
             ),
         ) {
-            val lit = over || focused && KeyboardUse.on
+            val lit = over || focused && LocalDesktop.current.showsFocus
             ChannelPicture(
                 vm, playlist, channel, entry, now, rows,
                 Modifier.fillMaxWidth().height(sizes.height).clip(CARD_SHAPE)
@@ -142,9 +139,9 @@ internal fun ChannelPicture(vm: AppViewModel, playlist: String, channel: Channel
     var failed by remember(url) { mutableStateOf(false) }
     val last = if (locked || url != null && !failed) null else rememberLastPicture(playlist, channel)
     val picture = !locked && (url != null && !failed || last != null)
-    Box(modifier.background(Looks.now.plate)) {
+    Box(modifier.background(TabletColors.Plate)) {
         if (last != null) {
-            androidx.compose.foundation.Image(last, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.Medium)
+            Image(last, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.Medium)
         } else if (url != null && !failed) {
             ProgrammePicture(url, EpgInfoRules.isFilm(entry), Modifier.fillMaxSize(), onError = { failed = true })
         }
@@ -164,7 +161,7 @@ internal fun ChannelPicture(vm: AppViewModel, playlist: String, channel: Channel
 /** O logótipo ao meio de uma placa escura (também nas cores claras: muitos são brancos). */
 @Composable
 internal fun PlateLogo(channel: Channel, rows: RowState, share: Float, modifier: Modifier) {
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         PadLogo(channel, maxWidth * share, maxHeight * 0.46f, initials = !rows.showLogos, ink = ON_PLATE)
     }
 }

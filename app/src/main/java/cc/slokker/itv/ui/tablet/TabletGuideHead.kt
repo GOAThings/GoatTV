@@ -1,4 +1,4 @@
-package cc.slokker.itv.desktop.ui
+package cc.slokker.itv.ui.tablet
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,22 +46,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
-import cc.slokker.itv.R
-import cc.slokker.itv.desktop.Looks
+import cc.slokker.itv.ui.theme.Looks
 import cc.slokker.itv.ui.common.dayLabel
 import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.tablet.GUIDE_HALF_HOUR
-import cc.slokker.itv.ui.tablet.GuideMenu
-import cc.slokker.itv.ui.tablet.GuideOption
-import cc.slokker.itv.ui.tablet.GuideScroll
-import cc.slokker.itv.ui.tablet.GuideTab
-import cc.slokker.itv.ui.tablet.PadMenuRow
-import cc.slokker.itv.ui.tablet.PadPopup
-import cc.slokker.itv.ui.tablet.PadText
-import cc.slokker.itv.ui.tablet.QuickButton
-import cc.slokker.itv.ui.tablet.TabletColors
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.ItvFont
 import cc.slokker.itv.ui.theme.tabular
@@ -120,7 +110,7 @@ private fun Days(scroll: GuideScroll, now: LongState, onGo: (Long) -> Unit) {
     val tonight = evening(0).takeIf { it > now.longValue + 2 * GUIDE_HALF_HOUR }
     val today = day(now.longValue)
     DayTab(s.guideNow, here) { onGo(System.currentTimeMillis()) }
-    if (tonight != null) DayTab(desktopText(R.string.tonight), !here && day(shownTime) == today && shownTime >= tonight - 2 * GUIDE_HALF_HOUR) { onGo(tonight) }
+    if (tonight != null) DayTab(s.tonight, !here && day(shownTime) == today && shownTime >= tonight - 2 * GUIDE_HALF_HOUR) { onGo(tonight) }
     for (days in 1L..2L) {
         val time = evening(days)
         if (time < geometry.end) DayTab(dayLabel(s, time), !here && day(shownTime) == today.plusDays(days)) { onGo(time) }

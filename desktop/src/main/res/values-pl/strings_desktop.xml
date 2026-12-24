@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
 <resources>
-    <string name="full_screen">Pełny ekran</string>
-    <string name="leave_full_screen">Zamknij pełny ekran</string>
     <string name="volume">Głośność</string>
     <string name="mute">Wycisz</string>
     <string name="keys">Skróty klawiszowe</string>
     <string name="key_space">Spacja</string>
     <string name="keys_list">Lista kanałów na obrazie</string>
-    <string name="back_to">Wróć do playlisty %1$s</string>
     <string name="pro_sources_intro">Najlepsze pierwsze; gdy zawiedzie, włącza się następne. Kliknij źródło, aby je otworzyć.</string>
     <string name="closing_recording">Zamknięcie GoatTV zatrzyma nagrywanie.</string>
     <string name="closing_minimize">Zminimalizuj i nagrywaj dalej</string>
@@ -50,18 +47,5 @@
     <string name="net_slow_sub">Kanał potrzebuje około %1$s Mbit/s, a komputer dostaje z serwera tylko %2$s Mbit/s, więc zatrzymuje się, aby wczytać dane.</string>
     <string name="net_hint_slow">Liczba zatrzymań w 10 minut: %1$d. Komputer dostaje z serwera %2$s Mbit/s, a kanał potrzebuje %3$s.</string>
     <string name="logout_this_tv">Wyloguj ten komputer</string>
-    <string name="colours">Kolory</string>
     <string name="look_system">Jak w Windows</string>
-    <string name="look_navy">Granatowy</string>
-    <string name="look_graphite">Grafitowy</string>
-    <string name="look_channel">Kolory kanału</string>
-    <string name="look_light">Jasny</string>
-    <string name="look_warm">Ciepły</string>
-    <string name="watched_lately">Ostatnio oglądane</string>
-    <string name="your_channels">Twoje kanały</string>
-    <string name="all_channels">Wszystkie kanały</string>
-    <string name="show_pictures">Obrazy</string>
-    <string name="column_next">Następnie</string>
-    <string name="tonight">Wieczorem</string>
-    <string name="more">Więcej</string>
 </resources>

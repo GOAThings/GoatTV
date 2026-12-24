@@ -9,7 +9,7 @@ enum class HudButton {
     START_OVER,
     GO_LIVE,
 
-    /** Os canais do grupo, por baixo da barra. */
+    /** A lista dos canais com os grupos (num computador ou telemóvel, a fila por baixo da barra). */
     CHANNELS,
     GUIDE,
 
@@ -133,7 +133,18 @@ object HudRules {
 
     private val FIRST_WITHOUT_NAME = setOf(HudButton.AUDIO, HudButton.SUBTITLES, HudButton.MORE)
 
-    /** Que cartão se escolhe ao abrir a fila dos canais: o seguinte ao que está a dar ([current]); no último, ele mesmo. */
+    /**
+     * A fila "Vistos há pouco", por baixo da barra (na TV, ↓ nos botões): [recents], do mais recente para o mais antigo, sem o que
+     * está a dar ([playing]). O canal de onde se veio agora ([before]) é sempre o primeiro, mesmo que não se tenha ficado nele o
+     * bastante para contar como visto: OK, OK vai e volta.
+     */
+    fun watchedLately(recents: List<String>, playing: String?, before: String?): List<String> =
+        (listOfNotNull(before) + recents).distinct().filter { it != playing }
+
+    /**
+     * Que cartão se escolhe ao abrir uma fila de canais. Nos vistos há pouco o primeiro, que é o canal de antes: o que está a dar
+     * não está lá ([current] é −1). Nos canais de um grupo, o seguinte ao que está a dar; no último, ele mesmo.
+     */
     fun firstCard(current: Int, count: Int): Int = (current + 1).coerceAtMost(count - 1).coerceAtLeast(0)
 
     /**

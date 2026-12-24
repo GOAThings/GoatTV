@@ -6,29 +6,15 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.recalculateWindowInsets
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -44,14 +30,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -59,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Category
 import cc.slokker.itv.data.Channel
@@ -67,8 +46,6 @@ import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.data.isOn
 import cc.slokker.itv.ui.AppViewModel
-import cc.slokker.itv.ui.common.dayLabel
-import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.LocalOnPlayed
 import cc.slokker.itv.ui.theme.ItvColors
@@ -96,8 +73,7 @@ internal fun TabletGuide(vm: AppViewModel, current: Channel, narrow: Boolean, bo
     val density = LocalDensity.current
     val limited = remember(density) { Density(density.density, density.fontScale.coerceAtMost(MAX_FONT_SCALE)) }
     CompositionLocalProvider(LocalDensity provides limited) {
-        val column = if (LocalDesktop.current == null) (if (narrow) 154.dp else 218.dp) else if (narrow) 216.dp else 262.dp
-        GuidePage(vm, data, current, column, bottomSpace, onBar, onEpg)
+        GuidePage(vm, data, current, column = if (narrow) 216.dp else 262.dp, bottomSpace, onBar, onEpg)
     }
 }
 
@@ -175,13 +151,13 @@ private fun GuidePage(vm: AppViewModel, data: PlaylistContent, current: Channel,
         Column(Modifier.fillMaxSize()) {
             val tab = { tab: GuideTab -> if (tab.locked) pinFor = tab else memory.group = tab.id }
             val go = { time: Long -> scope.launch { scroll.goTo(time) }; Unit }
-            if (desktop == null) GuideTop(tabs, shown, scroll, now, tab, go) else desktop.GuideHead(tabs, shown, scroll, now, vm::refreshEpg, tab, go)
+            GuideHead(tabs, shown, scroll, now, vm::refreshEpg, tab, go)
             if (channels.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(s.noChannelsInGroup, color = ItvColors.TextFaint, fontSize = 15.sp) }
             } else {
                 val system = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 val bottom = system + bottomSpace + if (barOpen) GUIDE_BAR_HEIGHT else 0.dp
-                GuideGrid(vm, channels, current, scroll, now, picked, actions, column, bottom, Modifier.fillMaxSize().padding(start = if (desktop == null) 0.dp else 13.dp), hover)
+                GuideGrid(vm, channels, current, scroll, now, picked, actions, column, bottom, Modifier.fillMaxSize().padding(start = 13.dp), hover)
             }
         }
         // Ao fechar, a barra desce ainda com o programa que tinha.
@@ -247,73 +223,5 @@ internal fun shownTab(tabs: List<GuideTab>, wanted: String, playing: String): St
     return (free.firstOrNull { it.id == wanted } ?: free.firstOrNull { it.id == playing } ?: free.firstOrNull())?.id ?: SpecialCategory.ALL
 }
 
-/** Os grupos em separadores, o botão que volta ao agora (branco enquanto ele se vê) e o dia que se está a ver, que se muda ali. */
-@Composable
-private fun GuideTop(tabs: List<GuideTab>, shown: String, scroll: GuideScroll, now: LongState, onTab: (GuideTab) -> Unit, onGo: (Long) -> Unit) {
-    val s = LocalStrings.current
-    val list = rememberLazyListState()
-    // O grupo em uso fica ao meio: já lá está ao abrir, e desliza ao mudar.
-    var placed by remember { mutableStateOf(false) }
-    LaunchedEffect(shown, tabs.size) {
-        list.centre(tabs.indexOfFirst { it.id == shown }, animated = placed)
-        placed = true
-    }
-    Row(
-        Modifier.fillMaxWidth().padding(end = 18.dp, top = 12.dp, bottom = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LazyRow(Modifier.weight(1f), list, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            items(tabs, key = { it.id }) { tab ->
-                val on = tab.id == shown
-                GuidePill(
-                    if (tab.locked) "🔒 ${tab.name}" else tab.name, if (on) TabletColors.Raised else Color.Transparent,
-                    if (on) ItvColors.Text else ItvColors.TextFaint,
-                ) { onTab(tab) }
-            }
-        }
-        val here by remember(scroll) { derivedStateOf { scroll.view == 0f || scroll.geometry.nowVisible(scroll.x, scroll.view, now.longValue) } }
-        GuidePill(s.guideNow, if (here) ItvColors.Solid else TabletColors.Pill, if (here) ItvColors.OnSolid else ItvColors.Text) { onGo(System.currentTimeMillis()) }
-        GuideDays(scroll, now, onGo)
-    }
-}
-
-/** O dia que se está a ver; tocar mostra os que o guia tem. */
-@Composable
-private fun GuideDays(scroll: GuideScroll, now: LongState, onGo: (Long) -> Unit) {
-    val s = LocalStrings.current
-    val zone = remember { TimeZone.getDefault() }
-    fun dayOf(time: Long) = (time + zone.getOffset(time)).floorDiv(DAY_MS)
-    // O dia muda poucas vezes; a hora muda a cada imagem enquanto a grelha desliza.
-    val day by remember(scroll) { derivedStateOf { dayOf(scroll.geometry.shownTime(scroll.x)) } }
-    val today by remember(scroll) { derivedStateOf { dayOf(now.longValue) } }
-    val label = remember(day, today, s) { dayLabel(s, (day * DAY_MS + DAY_MS / 2).let { it - zone.getOffset(it) }) }
-    GuideMenu(
-        options = {
-            scroll.geometry.days(System.currentTimeMillis()).map { time -> GuideOption(dayLabel(s, time), checked = dayOf(time) == day) { onGo(time) } }
-        },
-    ) { open -> GuidePill(label, TabletColors.Pill, ItvColors.Text, ItvIcons.Chevron, open) }
-}
-
-@Composable
-private fun GuidePill(label: String, back: Color, ink: Color, chevron: ImageVector? = null, onClick: () -> Unit) {
-    Row(
-        Modifier.height(38.dp).clip(CircleShape).background(back).clickable(onClick = onClick).padding(start = 16.dp, end = if (chevron == null) 16.dp else 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (chevron != null) Icon(chevron, null, tint = ink, modifier = Modifier.padding(start = 2.dp).size(20.dp).rotate(90f))
-    }
-}
-
-/** Põe a posição [index] ao meio do que se vê. */
-private suspend fun LazyListState.centre(index: Int, animated: Boolean) {
-    if (index < 0) return
-    if (layoutInfo.visibleItemsInfo.none { it.index == index }) scrollToItem(index)
-    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return
-    val away = item.offset + item.size / 2f - (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2f
-    if (animated) animateScrollBy(away) else scrollBy(away)
-}
-
 private const val MAX_FONT_SCALE = 1.3f
 private const val BAR_MS = 280
-private const val DAY_MS = 24 * 3_600_000L

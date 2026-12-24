@@ -111,9 +111,10 @@ internal class PageNav(
     /** A linha de uma escolha do catálogo: o valor à direita; carregar abre as opções (com amostras de cor, se as tem). */
     fun choice(setting: Setting.Choice, values: SettingValues, s: Strings, subtitle: String? = setting.subtitle?.invoke(s)): Item {
         val title = setting.title(s)
-        val options = setting.options(s)
+        val limit = setting.limit?.invoke(values.prefs, s)
+        val options = setting.options(s).filter { limit == null || it.first in limit.options }
         val selected = setting.read(values)
-        return Item.Nav(setting.key, title, options.firstOrNull { it.first == selected }?.second, subtitle) {
+        return Item.Nav(setting.key, title, options.firstOrNull { it.first == selected }?.second, limit?.why ?: subtitle) {
             push(
                 Route.Pick(title, options, selected, swatches = setting.swatches?.invoke(values.prefs).orEmpty()) { v ->
                     vm.saveSetting(setting, v)

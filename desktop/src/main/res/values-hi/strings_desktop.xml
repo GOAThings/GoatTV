@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
 <resources>
-    <string name="full_screen">पूर्ण स्क्रीन</string>
-    <string name="leave_full_screen">पूर्ण स्क्रीन बंद करें</string>
     <string name="volume">वॉल्यूम</string>
     <string name="mute">म्यूट करें</string>
     <string name="keys">कीबोर्ड शॉर्टकट</string>
     <string name="key_space">स्पेसबार</string>
     <string name="keys_list">तस्वीर के ऊपर चैनल सूची</string>
-    <string name="back_to">%1$s पर लौटें</string>
     <string name="pro_sources_intro">सबसे अच्छा पहले; विफल होने पर अगला चलता है। खोलने के लिए किसी एक पर क्लिक करें।</string>
     <string name="closing_recording">GoatTV बंद करने से रिकॉर्डिंग रुक जाएगी।</string>
     <string name="closing_minimize">मिनिमाइज़ करें और रिकॉर्डिंग जारी रखें</string>
@@ -50,18 +47,5 @@
     <string name="net_slow_sub">चैनल को लगभग %1$s Mbit/s चाहिए और कंप्यूटर को सर्वर से सिर्फ़ %2$s Mbit/s मिल रहे हैं, इसलिए यह लोड करने के लिए रुकता है।</string>
     <string name="net_hint_slow">10 मिनट में %1$d बार रुका। कंप्यूटर को सर्वर से %2$s Mbit/s मिल रहे हैं और चैनल को %3$s चाहिए।</string>
     <string name="logout_this_tv">इस कंप्यूटर से साइन आउट करें</string>
-    <string name="colours">रंग</string>
     <string name="look_system">Windows जैसा</string>
-    <string name="look_navy">गहरा नीला</string>
-    <string name="look_graphite">ग्रेफ़ाइट</string>
-    <string name="look_channel">चैनल के रंग</string>
-    <string name="look_light">हल्का</string>
-    <string name="look_warm">गर्माहट भरा</string>
-    <string name="watched_lately">हाल में देखे गए</string>
-    <string name="your_channels">आपके चैनल</string>
-    <string name="all_channels">सभी चैनल</string>
-    <string name="show_pictures">तस्वीरें</string>
-    <string name="column_next">आगे</string>
-    <string name="tonight">आज रात</string>
-    <string name="more">और</string>
 </resources>

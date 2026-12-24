@@ -141,6 +141,21 @@ class Strings(context: Context) {
     val guideNow get() = s(R.string.guide_now)
     val playerLive get() = s(R.string.player_live)
     val playerGoLive get() = s(R.string.player_go_live)
+    val more get() = s(R.string.more)
+    /** "A seguir 03:30" (o [next] é o mesmo em maiúsculas). */
+    fun nextAt(time: String) = s(R.string.next_at, time)
+    /** O título da fila dos últimos canais, por baixo da barra do player. */
+    val watchedLately get() = s(R.string.watched_lately)
+    // Os ecrãs grandes (computadores e tablets): o início, os grupos, o guia, as cores e o vídeo no ecrã todo.
+    val yourChannels get() = s(R.string.your_channels)
+    val allChannels get() = s(R.string.all_channels)
+    val showPictures get() = s(R.string.show_pictures)
+    val columnNext get() = s(R.string.column_next)
+    val tonight get() = s(R.string.tonight)
+    val colours get() = s(R.string.colours)
+    val fullScreen get() = s(R.string.full_screen)
+    val leaveFullScreen get() = s(R.string.leave_full_screen)
+    fun backTo(channel: String) = s(R.string.back_to, channel)
     val changeSecond get() = s(R.string.change_second)
     val addChannel get() = s(R.string.add_channel)
     val changeThisChannel get() = s(R.string.change_this_channel)
@@ -795,6 +810,8 @@ class Strings(context: Context) {
     val reverseUpDown get() = s(R.string.reverse_up_down)
     val reverseUpDownSub get() = s(R.string.reverse_up_down_sub)
     val infoOnZap get() = s(R.string.info_on_zap)
+    val hudRecents get() = s(R.string.hud_recents)
+    val hudRecentsSub get() = s(R.string.hud_recents_sub)
     val dontShow get() = s(R.string.dont_show)
     fun seconds(n: Int) = s(R.string.seconds, n)
     fun secondsShort(n: Int) = s(R.string.seconds_short, n)
@@ -823,6 +840,7 @@ class Strings(context: Context) {
     val whiteSelector get() = s(R.string.panel_style_shadow_white)
     val whiteSelectorSub get() = s(R.string.white_selector_sub)
     val opening get() = s(R.string.opening)
+    val openingAfr get() = s(R.string.opening_afr)
     fun openingName(id: String) = s(
         when (id) {
             "through" -> R.string.opening_through

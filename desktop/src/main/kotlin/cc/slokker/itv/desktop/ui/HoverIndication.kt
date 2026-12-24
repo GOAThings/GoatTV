@@ -1,13 +1,10 @@
 package cc.slokker.itv.desktop.ui
 
 import androidx.compose.foundation.IndicationNodeFactory
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.HoverInteraction
 import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -80,6 +77,3 @@ private class HoverNode(private val source: InteractionSource, private val overP
     }
 }
 
-/** Os botões que aparecem com o rato em cima de uma linha ([row]) contam como ela: ir até eles não os esconde. */
-@Composable
-internal fun Modifier.keepsHover(row: MutableInteractionSource): Modifier = hoverable(row)

@@ -1,4 +1,4 @@
-package cc.slokker.itv.desktop.ui
+package cc.slokker.itv.ui.tablet
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import cc.slokker.itv.playback.HudButton
 import cc.slokker.itv.playback.HudRules
-import cc.slokker.itv.ui.tablet.PadText
 import cc.slokker.itv.ui.theme.ItvFont
 
 /** Um botão da barra do HUD. [tint]: a cor do ícone (o da gravação a decorrer é vermelho). */
@@ -43,8 +42,8 @@ internal class HudItem(val button: HudButton, val icon: ImageVector, val title: 
 
 /**
  * A barra de vidro com os botões do canal, a mesma em todas as apps (ver HudRules): cabem sempre todos, e os que perdem o nome
- * dizem-no com o rato parado em cima. A pausa é a branca. À direita, depois de um traço, o que só um computador tem ([end], com
- * a largura [endWidth]).
+ * dizem-no com o rato parado em cima. A pausa é a branca. À direita, depois de um traço, o volume (num computador), a janela
+ * pequena e o ecrã inteiro ([end], com a largura [endWidth]).
  */
 @Composable
 internal fun HudBar(items: List<HudItem>, endWidth: Dp, modifier: Modifier = Modifier, extra: @Composable (HudItem) -> Unit = {}, end: @Composable RowScope.() -> Unit) {
@@ -88,8 +87,22 @@ private fun HudItemButton(item: HudItem, named: Boolean, side: Dp) {
             if (named) PadText(item.title, 16f, weight = FontWeight.SemiBold, color = ink)
         }
     }
-    if (named) button() else WithTip(item.title, button)
+    if (named) button() else Tip(item.title, button)
 }
+
+/** Um botão do fim da barra, só com o ícone. */
+@Composable
+internal fun BarButton(icon: ImageVector, title: String, tint: Color = Color.White, enabled: Boolean = true, onClick: () -> Unit) {
+    Tip(title) {
+        Box(
+            Modifier.size(BAR_BUTTON, 38.dp).clip(RoundedCornerShape(9.dp)).clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = title },
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, null, tint = if (enabled) tint else tint.copy(alpha = 0.35f), modifier = Modifier.size(23.dp)) }
+    }
+}
+
+/** A largura de um [BarButton]. */
+internal val BAR_BUTTON = 42.dp
 
 /** O vidro da barra e do que mais houver por cima da imagem. (A imagem está por baixo da app: não se pode desfocar daqui.) */
 internal val GLASS = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.21f), Color.White.copy(alpha = 0.12f)))

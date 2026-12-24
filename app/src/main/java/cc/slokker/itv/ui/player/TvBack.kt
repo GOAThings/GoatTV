@@ -6,7 +6,9 @@ package cc.slokker.itv.ui.player
  * conforme as definições.
  */
 internal enum class TvBack {
-    DISMISS_REMINDER, CLEAR_NUMBER, CLOSE_NET_HINT, CLOSE_PIN, CLOSE_PLAYLIST_MENU, CLOSE_SLEEP,
+    DISMISS_REMINDER, CLEAR_NUMBER, CLOSE_NET_HINT, CLOSE_PIN, CLOSE_PLAYLIST_MENU,
+    /** O "Mais" da barra completa: volta a ela. */
+    CLOSE_MORE, CLOSE_SLEEP,
     /** Recua no seletor do segundo canal (da lista de canais para os grupos) ou fecha-o. */
     SECOND_PICKER,
     CLOSE_TRACKS, CLOSE_SEARCH,
@@ -26,6 +28,7 @@ internal class TvBackState(
     val netHint: Boolean = false,
     val pin: Boolean = false,
     val playlistMenu: Boolean = false,
+    val more: Boolean = false,
     val sleep: Boolean = false,
     val secondPicker: Boolean = false,
     val tracks: Boolean = false,
@@ -59,6 +62,7 @@ internal fun tvBack(state: TvBackState, sinceLastBackMs: Long): TvBack = with(st
         netHint -> TvBack.CLOSE_NET_HINT
         pin -> TvBack.CLOSE_PIN
         playlistMenu -> TvBack.CLOSE_PLAYLIST_MENU
+        more -> TvBack.CLOSE_MORE
         sleep -> TvBack.CLOSE_SLEEP
         secondPicker -> TvBack.SECOND_PICKER
         tracks -> TvBack.CLOSE_TRACKS

@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
+import cc.slokker.itv.ui.theme.Looks
 import java.awt.GraphicsEnvironment
 import java.awt.Image
 import java.awt.Rectangle
@@ -21,7 +22,7 @@ import javax.imageio.ImageIO
 
 /** Onde a janela ficou da última vez, neste computador: o sítio, o tamanho, se enchia o ecrã, e a janela pequena. */
 internal class WindowMemory(context: Context) {
-    private val store: SharedPreferences = context.getSharedPreferences("window", Context.MODE_PRIVATE).also(MenuSize::load).also(Looks::load)
+    private val store: SharedPreferences = context.getSharedPreferences("window", Context.MODE_PRIVATE).also(MenuSize::load).also { Looks.load(it, isSystemLight()) }
     private val saved = Rectangle(store.getInt("x", 0), store.getInt("y", 0), store.getInt("width", 0), store.getInt("height", 0))
 
     val maximized = store.getBoolean("maximized", false)

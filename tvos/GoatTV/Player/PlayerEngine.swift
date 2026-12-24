@@ -313,6 +313,8 @@ final class PlayerEngine: NSObject {
     @ObservationIgnored var openingGain: Float = 1 {
         didSet { if oldValue != openingGain { goatCorePlayback?.gain = openingGain } }
     }
+    /// A abertura da app ainda está à vista: o modo da TV só muda quando ela acabar.
+    @ObservationIgnored var openingMoving = false
     /// As escolhas à mão já repostas nesta abertura.
     @ObservationIgnored private var manualApplied: Set<TrackChoice.Kind> = []
 
@@ -1240,6 +1242,10 @@ final class PlayerEngine: NSObject {
             var usedFallback = false
             while !Task.isCancelled {
                 guard let self, self.state == .playing else { return }
+                if self.openingMoving {
+                    try? await Task.sleep(for: .milliseconds(50))
+                    continue
+                }
                 if let fps = self.measuredFps {
                     DebugLog.add("Player: frame rate \(fps) fps")
                     self.matchDisplay(fps: fps)
@@ -1363,13 +1369,12 @@ extension PlayerEngine {
         return h > 0 ? "\(h)p" : nil
     }
 
-    /// O que o HUD mostra da stream em etiquetas (como qualityBadges no Android): imagem, cadência, HDR, formatos.
+    /// O que se sabe da stream para a linha do HUD e a página da imagem: o tamanho, a cadência, o HDR e os formatos.
     struct HudStream {
         var height = 0
         var fps: Double = 0
         var hdr: String?
         var videoCodec = ""
-        var audioCodec = ""
         var audioChannels = 0
     }
 
@@ -1384,7 +1389,7 @@ extension PlayerEngine {
         }
         h.videoCodec = g.tracks.first { $0.kind == .video }?.codec ?? ""
         let audio = g.audioTracks.first { $0.pid == (g.selectedAudio ?? g.audioTracks.first?.pid) }
-        h.audioCodec = audio?.codec ?? ""
+
         h.audioChannels = audio?.channels ?? 0
         return h
     }

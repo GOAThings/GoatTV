@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
 <resources>
-    <string name="full_screen">ملء الشاشة</string>
-    <string name="leave_full_screen">إنهاء ملء الشاشة</string>
     <string name="volume">مستوى الصوت</string>
     <string name="mute">كتم الصوت</string>
     <string name="keys">اختصارات لوحة المفاتيح</string>
     <string name="key_space">مسافة</string>
     <string name="keys_list">قائمة القنوات فوق الصورة</string>
-    <string name="back_to">العودة إلى %1$s</string>
     <string name="pro_sources_intro">الأفضل أولاً؛ إذا فشل يُنتقل إلى التالي. انقر على أحدها لفتحه.</string>
     <string name="closing_recording">إغلاق GoatTV يوقف التسجيل.</string>
     <string name="closing_minimize">تصغير ومتابعة التسجيل</string>
@@ -50,18 +47,5 @@
     <string name="net_slow_sub">تحتاج القناة إلى نحو %1$s ميغابت/ث بينما يتلقى الكمبيوتر %2$s ميغابت/ث فقط من الخادم، لذا تتوقف للتحميل.</string>
     <string name="net_hint_slow">توقفت %1$d مرات خلال 10 دقائق. يتلقى الكمبيوتر %2$s ميغابت/ث من الخادم والقناة تحتاج إلى %3$s.</string>
     <string name="logout_this_tv">تسجيل الخروج من هذا الكمبيوتر</string>
-    <string name="colours">الألوان</string>
     <string name="look_system">مثل Windows</string>
-    <string name="look_navy">كحلي</string>
-    <string name="look_graphite">رمادي داكن</string>
-    <string name="look_channel">ألوان القناة</string>
-    <string name="look_light">فاتح</string>
-    <string name="look_warm">دافئ</string>
-    <string name="watched_lately">شاهدتها مؤخرًا</string>
-    <string name="your_channels">قنواتك</string>
-    <string name="all_channels">كل القنوات</string>
-    <string name="show_pictures">صور</string>
-    <string name="column_next">التالي</string>
-    <string name="tonight">الليلة</string>
-    <string name="more">المزيد</string>
 </resources>

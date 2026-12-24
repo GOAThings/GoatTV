@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
 <resources>
-    <string name="full_screen">Tam ekran</string>
-    <string name="leave_full_screen">Tam ekrandan çık</string>
     <string name="volume">Ses düzeyi</string>
     <string name="mute">Sesi kapat</string>
     <string name="keys">Klavye kısayolları</string>
     <string name="key_space">Boşluk</string>
     <string name="keys_list">Görüntünün üzerinde kanal listesi</string>
-    <string name="back_to">%1$s listesine dön</string>
     <string name="pro_sources_intro">En iyisi önce; olmazsa sıradakine geçer. Açmak için birine tıklayın.</string>
     <string name="closing_recording">GoatTV\'yi kapatırsanız kayıt durur.</string>
     <string name="closing_minimize">Küçült ve kayda devam et</string>
@@ -50,18 +47,5 @@
     <string name="net_slow_sub">Kanalın yaklaşık %1$s Mbit/sn’ye ihtiyacı var ama bilgisayar sunucudan yalnızca %2$s Mbit/sn alıyor, bu yüzden yüklemek için duruyor.</string>
     <string name="net_hint_slow">10 dakikada %1$d kez durdu. Bilgisayar sunucudan %2$s Mbit/sn alıyor, kanalın ihtiyacı %3$s.</string>
     <string name="logout_this_tv">Bu bilgisayarda oturumu kapat</string>
-    <string name="colours">Renkler</string>
     <string name="look_system">Windows ile aynı</string>
-    <string name="look_navy">Lacivert</string>
-    <string name="look_graphite">Grafit</string>
-    <string name="look_channel">Kanalın renkleri</string>
-    <string name="look_light">Açık</string>
-    <string name="look_warm">Sıcak</string>
-    <string name="watched_lately">Son izlenenler</string>
-    <string name="your_channels">Kanallarınız</string>
-    <string name="all_channels">Tüm kanallar</string>
-    <string name="show_pictures">Resimler</string>
-    <string name="column_next">Sırada</string>
-    <string name="tonight">Bu akşam</string>
-    <string name="more">Daha fazla</string>
 </resources>

@@ -1,7 +1,6 @@
-package cc.slokker.itv.desktop.ui
+package cc.slokker.itv.ui.tablet
 
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -40,7 +39,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
-import cc.slokker.itv.R
 import cc.slokker.itv.data.Category
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.PlaylistContent
@@ -51,23 +49,21 @@ import cc.slokker.itv.ui.common.menuClick
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
+import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.RowState
 import cc.slokker.itv.ui.mobile.rememberRowState
-import cc.slokker.itv.ui.tablet.PadMenuRow
-import cc.slokker.itv.ui.tablet.PadPopup
-import cc.slokker.itv.ui.tablet.PadText
-import cc.slokker.itv.ui.tablet.StageState
-import java.awt.event.KeyEvent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
 /**
- * Os canais por baixo dos botões, em ecrã inteiro (o botão "Canais" ou o L): os vizinhos do que está a dar, com a imagem de cada
- * um. Carregar num muda de canal e a fila fica; as setas e o Enter fazem o mesmo. O nome por cima muda-a para outro grupo, ou para
- * os vistos há pouco (na TV, são esses que aparecem ao carregar para baixo).
+ * Os canais por baixo dos botões, em ecrã inteiro (o botão "Canais", ou o L num computador): os vizinhos do que está a dar, com a
+ * imagem de cada um. Carregar num muda de canal e a fila fica; num computador as setas e o Enter fazem o mesmo. O nome por cima
+ * muda-a para outro grupo, ou para os vistos há pouco (na TV, são esses que aparecem ao carregar para baixo).
  */
 @Composable
-internal fun ChannelStrip(vm: AppViewModel, data: PlaylistContent, current: Channel, parts: DesktopParts, state: StageState) {
+internal fun ChannelStrip(vm: AppViewModel, data: PlaylistContent, current: Channel, state: StageState) {
+    val s = LocalStrings.current
+    val desktop = LocalDesktop.current
     val selected by vm.selectedCategory.collectAsStateWithLifecycle()
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val recents by vm.recents.collectAsStateWithLifecycle()
@@ -75,11 +71,11 @@ internal fun ChannelStrip(vm: AppViewModel, data: PlaylistContent, current: Chan
     val unlocked by vm.unlocked.collectAsStateWithLifecycle()
     // Os vistos há pouco, sem o que está a dar: o primeiro é o de antes.
     val lately = remember(data, recents, prefs, unlocked, current.key) { vm.channelsOf(SpecialCategory.RECENT).filter { it.key != current.key } }
-    val latelyName = desktopText(R.string.watched_lately)
+    val latelyName = s.watchedLately
     val groups = remember(data, favorites, recents, prefs, unlocked, latelyName) {
         listOf(Category(SpecialCategory.RECENT, latelyName)) + vm.groupsWithLocked().filter { !vm.isGroupLocked(it.id) && it.id != SpecialCategory.RECENT }
     }
-    var chosen by parts::stripGroup
+    var chosen by state::stripGroup
     val byGroup = groups.drop(1)
     // O grupo pode não estar à vista (escondido, ou outra vez bloqueado): fica o do canal a dar, ou o primeiro.
     val group = groups.first().takeIf { chosen == it.id && lately.isNotEmpty() }
@@ -105,18 +101,12 @@ internal fun ChannelStrip(vm: AppViewModel, data: PlaylistContent, current: Chan
             delay(1_000)
         }
     }
-    val key by rememberUpdatedState<(Int) -> Boolean> { code ->
-        when (code) {
-            KeyEvent.VK_LEFT -> true.also { at = (at - 1).coerceAtLeast(0) }
-            KeyEvent.VK_RIGHT -> true.also { at = (at + 1).coerceAtMost(channels.lastIndex) }
-            KeyEvent.VK_ENTER -> true.also { channels.getOrNull(at)?.let(::play) }
-            else -> false
-        }
-    }
-    DisposableEffect(parts) {
-        val mine: (Int) -> Boolean = { key(it) }
-        parts.stripKeys = mine
-        onDispose { if (parts.stripKeys === mine) parts.stripKeys = null }
+    val move by rememberUpdatedState<(Int) -> Unit> { step -> at = (at + step).coerceIn(0, channels.lastIndex) }
+    val pick by rememberUpdatedState { channels.getOrNull(at)?.let(::play); Unit }
+    DisposableEffect(state) {
+        val keys = StripKeys({ move(it) }, { pick() })
+        state.strip = keys
+        onDispose { if (state.strip === keys) state.strip = null }
     }
     // O escolhido fica a meio; ao abrir, sem deslizar.
     var opened by remember(group.id) { mutableStateOf(false) }
@@ -135,7 +125,7 @@ internal fun ChannelStrip(vm: AppViewModel, data: PlaylistContent, current: Chan
                 Icon(ItvIcons.Chevron, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(18.dp).rotate(90f))
             }
             if (picking) {
-                CompositionLocalProvider(LocalIndication provides HoverIndication) {
+                CompositionLocalProvider(LocalIndication provides (desktop?.onPage ?: LocalIndication.current)) {
                     PadPopup({ picking = false }, width = 280.dp, height = 460.dp) {
                         val first = groups.indexOfFirst { it.id == group.id }
                         LazyColumn(Modifier.weight(1f, fill = false), rememberLazyListState((first - 4).coerceAtLeast(0))) {
@@ -156,10 +146,11 @@ internal fun ChannelStrip(vm: AppViewModel, data: PlaylistContent, current: Chan
                 }
             }
         }
-        LazyRow(Modifier.fillMaxWidth().padding(top = 8.dp).then(parts.across(list)), list, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        LazyRow(Modifier.fillMaxWidth().padding(top = 8.dp).then(desktop?.across(list) ?: Modifier), list, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(channels.size, key = { channels[it].uid }) { i ->
                 val channel = channels[i]
-                StripCard(vm, data.playlist.id, channel, rows, picked = i == at) { play(channel) }
+                // (Sem teclado, o marcado é o que está a dar.)
+                StripCard(vm, data.playlist.id, channel, rows, picked = if (desktop != null) i == at else channel.key == current.key) { play(channel) }
             }
         }
     }
@@ -182,6 +173,9 @@ private fun StripCard(vm: AppViewModel, playlist: String, channel: Channel, rows
         }
     }
 }
+
+/** O que um teclado faz na fila: andar nela, e dar o escolhido. */
+internal class StripKeys(val move: (step: Int) -> Unit, val pick: () -> Unit)
 
 private val WIDTH = 186.dp
 private val CARD = RoundedCornerShape(13.dp)

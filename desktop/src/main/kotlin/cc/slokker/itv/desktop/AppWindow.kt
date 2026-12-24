@@ -4,7 +4,6 @@ import android.content.res.Configuration
 import android.view.View
 import androidx.activity.compose.BackHandlers
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -73,7 +72,9 @@ import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.Screen
 import cc.slokker.itv.ui.common.KeyRepeats
 import cc.slokker.itv.ui.tablet.LocalDesktop
+import cc.slokker.itv.ui.tablet.WindowTop
 import cc.slokker.itv.ui.theme.ItvTheme
+import cc.slokker.itv.ui.theme.Looks
 import java.awt.KeyboardFocusManager
 import java.awt.event.KeyEvent as Keys
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +83,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.jetbrains.skiko.SystemTheme
+import org.jetbrains.skiko.currentSystemTheme
 
 /** A janela da app: sem a barra de título do Windows, com o palco dos vídeos por baixo dos menus. */
 @Composable
@@ -211,7 +214,7 @@ fun AppWindow(app: ItvApp, options: TestOptions, minimized: Boolean, onExit: () 
                     CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                         WindowButtons(
                             maximized = state.placement == WindowPlacement.Maximized, onMinimize = { state.isMinimized = true }, onClose = close,
-                            modifier = Modifier.align(if (rtl) Alignment.TopStart else Alignment.TopEnd), onPicture = desktop.pictureOnTop,
+                            modifier = Modifier.align(if (rtl) Alignment.TopStart else Alignment.TopEnd), onPicture = WindowTop.picture,
                         )
                     }
                 }
@@ -220,6 +223,9 @@ fun AppWindow(app: ItvApp, options: TestOptions, minimized: Boolean, onExit: () 
         }
     }
 }
+
+/** O Windows está no modo claro (Definições → Personalização → Cores). */
+internal fun isSystemLight(): Boolean = runCatching { currentSystemTheme == SystemTheme.LIGHT }.getOrDefault(false)
 
 /** Com as cores a seguir o Windows, vê-se de vez em quando em que modo ele está (não avisa quando muda). */
 @Composable

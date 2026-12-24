@@ -47,7 +47,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -86,7 +85,9 @@ import cc.slokker.itv.ui.settings.Setting
 import cc.slokker.itv.ui.settings.SettingValues
 import cc.slokker.itv.ui.settings.SettingsCatalog
 import cc.slokker.itv.ui.settings.saveSetting
+import cc.slokker.itv.ui.tablet.LookPicker
 import cc.slokker.itv.ui.tablet.tabletColumn
+import cc.slokker.itv.ui.theme.Looks
 
 /** As páginas das Definições (o tablet tem mais algumas, ver SettingsPage). */
 internal enum class MenuPage { Playback, Channels, Guide, Appearance, Parental, History }
@@ -423,7 +424,8 @@ internal fun MenuAppearance(vm: AppViewModel, pick: (Picking) -> Unit) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val format by vm.streamFormat.collectAsStateWithLifecycle()
     val desktop = LocalDesktop.current
-    desktop?.AppearanceTop(vm)
+    // Num ecrã grande, as cores da app.
+    if (Looks.on) LookPicker(vm)
     CatalogSections(PhonePage.APPEARANCE, vm, SettingValues(prefs, format), pick, after = { if (it == PhoneSection.MAIN) desktop?.AppearanceRows(pick) }) { false }
 }
 

@@ -375,6 +375,8 @@
     <string name="reverse_up_down">↑/↓ yönünü ters çevir</string>
     <string name="reverse_up_down_sub">↑ sonraki kanala geçer</string>
     <string name="info_on_zap">Kanal değiştirirken bilgi</string>
+    <string name="hud_recents">Oynatıcı çubuğunun altında son kanallar</string>
+    <string name="hud_recents_sub">Çubuk açıkken, son izlediğiniz kanalları görmek için ↓ tuşuna basın</string>
     <string name="dont_show">Gösterme</string>
     <string name="seconds">%1$s saniye</string>
     <string name="zap_delay">Kanal değiştirme gecikmesi</string>
@@ -405,6 +407,7 @@
     <string name="opening_old_tv_silent">Eski TV, sessiz</string>
     <string name="opening_original">Orijinal</string>
     <string name="opening_off">Kapalı</string>
+    <string name="opening_afr">Otomatik kare hızı açıkken yalnızca orijinal animasyon gösterilir</string>
     <string name="color_default">Varsayılan</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Gölge</string>
@@ -733,6 +736,9 @@
     <string name="guide_now">Şimdi</string>
     <string name="player_live">CANLI</string>
     <string name="player_go_live">Canlıya git</string>
+    <string name="more">Diğer</string>
+    <string name="next_at">Sonraki %1$s</string>
+    <string name="watched_lately">Son izlenenler</string>
     <string name="home_screen">Ana ekran</string>
     <string name="home_continue">Devam et</string>
     <string name="home_on_now">Şimdi yayında</string>
@@ -1123,4 +1129,19 @@
     <string name="favorite_list_add_to">%1$s şuraya ekle…</string>
     <string name="favorite_list_added">★ %1$s, %2$s listesine eklendi</string>
     <string name="favorite_list_removed">%1$s, %2$s listesinden çıkarıldı</string>
+    <string name="full_screen">Tam ekran</string>
+    <string name="leave_full_screen">Tam ekrandan çık</string>
+    <string name="back_to">%1$s listesine dön</string>
+    <string name="colours">Renkler</string>
+    <string name="look_system">Sistemle aynı</string>
+    <string name="look_navy">Lacivert</string>
+    <string name="look_graphite">Grafit</string>
+    <string name="look_channel">Kanalın renkleri</string>
+    <string name="look_light">Açık</string>
+    <string name="look_warm">Sıcak</string>
+    <string name="your_channels">Kanallarınız</string>
+    <string name="all_channels">Tüm kanallar</string>
+    <string name="show_pictures">Resimler</string>
+    <string name="column_next">Sırada</string>
+    <string name="tonight">Bu akşam</string>
 </resources>

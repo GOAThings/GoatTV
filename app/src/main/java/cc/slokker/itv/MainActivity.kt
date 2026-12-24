@@ -1,6 +1,7 @@
 package cc.slokker.itv
 
 import android.app.PictureInPictureParams
+import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import android.util.Rational
@@ -43,7 +44,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.Screen
 import cc.slokker.itv.ui.activation.ActivationScreen
-import cc.slokker.itv.ui.common.Logo
 import cc.slokker.itv.ui.common.LocalChannelLogos
 import cc.slokker.itv.ui.common.semanticsOnlyForScreenReaders
 import cc.slokker.itv.ui.theme.outlineBrush
@@ -86,14 +86,22 @@ import cc.slokker.itv.ui.tablet.TabletWelcome
 import cc.slokker.itv.ui.tablet.rememberIsTablet
 import cc.slokker.itv.ui.tablet.tabletColumn
 import android.content.pm.PackageManager
+import android.graphics.Color as AndroidColor
+import android.graphics.drawable.ColorDrawable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowCompat
 import cc.slokker.itv.ui.mobile.MobileLoadError
 import cc.slokker.itv.ui.mobile.MobileMain
 import cc.slokker.itv.ui.mobile.MobileMenu
 import cc.slokker.itv.ui.mobile.MobileWelcome
 import cc.slokker.itv.ui.mobile.PlaylistFormPage
+import cc.slokker.itv.ui.tablet.Backdrop
+import cc.slokker.itv.ui.tablet.WindowTop
 import cc.slokker.itv.ui.welcome.WelcomeScreen
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.ItvTheme
+import cc.slokker.itv.ui.theme.Looks
 
 class MainActivity : AppCompatActivity() {
     private val vm: AppViewModel by viewModels()
@@ -270,6 +278,30 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
+/** Com a app clara, o relógio e as barras do Android ficam escuros; por cima de uma imagem, brancos (ver WindowTop). */
+@Composable
+private fun TabletBars(activity: ComponentActivity?) {
+    val light = Looks.now.light
+    val picture = WindowTop.picture
+    val back = Looks.now.background
+    LaunchedEffect(back) {
+        val window = activity?.window ?: return@LaunchedEffect
+        window.setBackgroundDrawable(ColorDrawable(back.toArgb()))
+        // Por trás das barras vê-se a app (a partir do Android 15 já é sempre assim).
+        @Suppress("DEPRECATION")
+        window.statusBarColor = AndroidColor.TRANSPARENT
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = AndroidColor.TRANSPARENT
+    }
+    LaunchedEffect(light, picture) {
+        val window = activity?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = light && !picture
+            isAppearanceLightNavigationBars = light
+        }
+    }
+}
+
 @Composable
 private fun ItvRoot(vm: AppViewModel = viewModel()) {
     val screen by vm.screen.collectAsStateWithLifecycle()
@@ -288,6 +320,19 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         forced || activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_LEANBACK) == false
     }
     val tablet = phone && rememberIsTablet()
+    // Num tablet escolhem-se as cores da app, e por omissão seguem o modo do sistema (ver Looks). Nas TVs e nos telemóveis são fixas.
+    val lightSystem = !isSystemInDarkTheme()
+    val app = LocalContext.current.applicationContext
+    remember(tablet) { if (tablet) Looks.load(app.getSharedPreferences("window", Context.MODE_PRIVATE), lightSystem) else Looks.on = false }
+    if (tablet) {
+        SideEffect {
+            Looks.system(lightSystem)
+            // (Enquanto as definições não chegam, ficam as da última vez.)
+            if (screen != Screen.Starting) Looks.use(prefs.appColors)
+        }
+        TabletBars(activity)
+    }
+    val accent = if (tablet) Looks.accent(prefs.accent) else Accent.byId(prefs.accent)
 
     // Ao voltar à app, apanha listas/favoritos alterados no site ou noutra TV.
     LifecycleStartEffect(vm) {
@@ -305,8 +350,8 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     }
     CompositionLocalProvider(
         LocalStrings provides strings,
-        LocalAccent provides Accent.byId(prefs.accent),
-        LocalOutlineBrush provides outlineBrush(prefs.outlineColor, Accent.byId(prefs.accent)),
+        LocalAccent provides accent,
+        LocalOutlineBrush provides outlineBrush(prefs.outlineColor, accent),
         cc.slokker.itv.ui.theme.LocalRail provides cc.slokker.itv.ui.theme.railFor(prefs),
         // O Modo TV Pro segue o tema escolhido, como as listas normais.
         cc.slokker.itv.ui.theme.LocalPanelStyle provides prefs.panelLook,
@@ -324,7 +369,8 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     }
     val original = style == Prefs.Openings.ORIGINAL
     val still = remember { !original && OpeningChoice.reduceMotion(context) }
-    LaunchedEffect(prefs.opening, screen) { if (!phone && screen != Screen.Starting) OpeningChoice.remember(context, prefs.opening) }
+    val shown = Prefs.Openings.shown(prefs.opening, prefs.afrMode)
+    LaunchedEffect(shown, screen) { if (!phone && screen != Screen.Starting) OpeningChoice.remember(context, shown) }
     var introDone by rememberSaveable { mutableStateOf(vm.noVideo || style == Prefs.Openings.OFF) }
     /** As que abrem para o canal (ver TvOpening); null na original, sem abertura ou com as animações desligadas. */
     val opening = remember { if (introDone || original || still) null else OpeningTimeline(style).apply { veiled = true } }
@@ -397,6 +443,8 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     var introStill by remember { mutableStateOf(false) }
     // Até o logo parar, o que está por baixo não se renova (ver IntroCover); depois prepara-se para a saída.
     SideEffect { IntroCover.covering = !introDone && !introStill }
+    // O Auto frame rate espera que ela pare: a TV a mudar de modo fica preta uns segundos.
+    SideEffect { OpeningGate.moving.value = !phone && if (opening != null) !openingGone else !introDone && !introStill }
     val skipOpening by rememberUpdatedState {
         // A mostrar já o canal, só por arrumar: a tecla é para ele.
         val covered = !introDone && openingMirror?.shownAt.let { it == null || it == 0L }
@@ -407,7 +455,10 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     }
     DisposableEffect(Unit) {
         OpeningGate.onKey = { skipOpening() }
-        onDispose { OpeningGate.onKey = null }
+        onDispose {
+            OpeningGate.onKey = null
+            OpeningGate.moving.value = false
+        }
     }
     Box(
         Modifier
@@ -415,6 +466,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
             .semanticsOnlyForScreenReaders()
             .background(ItvColors.Background),
     ) {
+        if (tablet) Backdrop(vm)
         // Terminar sessão nos ecrãs de erro: com PIN, pede-o primeiro.
         var logoutPin by remember { mutableStateOf(false) }
         val logout = { if (vm.logoutNeedsPin()) logoutPin = true else vm.logoutThisTv() }

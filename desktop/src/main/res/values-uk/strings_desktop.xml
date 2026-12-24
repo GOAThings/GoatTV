@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
 <resources>
-    <string name="full_screen">На весь екран</string>
-    <string name="leave_full_screen">Вийти з повноекранного режиму</string>
     <string name="volume">Гучність</string>
     <string name="mute">Вимкнути звук</string>
     <string name="keys">Гарячі клавіші</string>
     <string name="key_space">Пробіл</string>
     <string name="keys_list">Список каналів поверх відео</string>
-    <string name="back_to">Назад до плейлиста %1$s</string>
     <string name="pro_sources_intro">Найкраще перше; якщо воно не працює, вмикається наступне. Клацніть джерело, щоб відкрити його.</string>
     <string name="closing_recording">Якщо закрити GoatTV, запис зупиниться.</string>
     <string name="closing_minimize">Згорнути й записувати далі</string>
@@ -50,18 +47,5 @@
     <string name="net_slow_sub">Каналу потрібно близько %1$s Мбіт/с, а комп\'ютер отримує із сервера лише %2$s Мбіт/с, тому він зупиняється для завантаження.</string>
     <string name="net_hint_slow">Зупинок за 10 хвилин: %1$d. Комп\'ютер отримує із сервера %2$s Мбіт/с, а каналу потрібно %3$s.</string>
     <string name="logout_this_tv">Вийти на цьому комп\'ютері</string>
-    <string name="colours">Кольори</string>
     <string name="look_system">Як у Windows</string>
-    <string name="look_navy">Темно-синій</string>
-    <string name="look_graphite">Графітовий</string>
-    <string name="look_channel">Кольори каналу</string>
-    <string name="look_light">Світлий</string>
-    <string name="look_warm">Теплий</string>
-    <string name="watched_lately">Нещодавно переглянуті</string>
-    <string name="your_channels">Ваші канали</string>
-    <string name="all_channels">Усі канали</string>
-    <string name="show_pictures">Зображення</string>
-    <string name="column_next">Далі</string>
-    <string name="tonight">Увечері</string>
-    <string name="more">Ще</string>
 </resources>
