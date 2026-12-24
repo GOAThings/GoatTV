@@ -120,7 +120,6 @@ import cc.slokker.itv.ui.UpdateState
 import androidx.compose.runtime.mutableFloatStateOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import androidx.media3.exoplayer.ExoPlayer
 import cc.slokker.itv.ui.player.engine.FREEZE_HEIGHT
 import cc.slokker.itv.ui.player.engine.FREEZE_WIDTH
 import cc.slokker.itv.ui.player.engine.aspectOrNull
@@ -169,23 +168,23 @@ fun PlayerScreen(vm: AppViewModel) {
     val latestPrefs by rememberUpdatedState(prefs)
     val latestData by rememberUpdatedState(data)
     var videoView by remember { mutableStateOf<VideoView?>(null) }
-    // A reprodução (tentativas, voltar a ligar, o ExoPlayer de reserva, pausa do direto, ligação): a mesma do telemóvel e do segundo
-    // canal. O player recria-se quando mudam as definições dele, ou quando este canal passa para o ExoPlayer.
+    // A reprodução (tentativas, voltar a ligar, pausa do direto, ligação): a mesma do telemóvel e do segundo canal. O player recria-se
+    // quando mudam as definições dele.
     val host = remember { AppPlaybackHost(vm, { latestPrefs }, { latestData }) }
     // Gravações: a que decorre (o cartão "REC"), a pergunta antes de largar a ligação dela, o aviso de uma marcada e
-    // o canal cuja ligação é de uma gravação (o player abre-o pelo anel dela: o GoatCore ou o ExoPlayer).
+    // o canal cuja ligação é de uma gravação (o player abre-o pelo anel dela).
     val activeRecordings by vm.activeRecordings.collectAsStateWithLifecycle()
     val switchPrompt by vm.switchPrompt.collectAsStateWithLifecycle()
     val recordingPrompt by vm.recordingPrompt.collectAsStateWithLifecycle()
     val recordingRing by vm.recordingRing.collectAsStateWithLifecycle()
     val recordingSchedule by vm.recordingSchedule.collectAsStateWithLifecycle()
     val ringRecording = recordingRing?.let { it.playlistId == data.playlist.id && it.channelKey == current.key } == true
-    val playback = rememberChannelPlayback(PlaybackPolicy.TV, host, prefs, net = vm.net, ringHls = ringRecording && vm.recordingRingIsHls()) {
+    val playback = rememberChannelPlayback(PlaybackPolicy.TV, host, prefs, net = vm.net) {
         if (latestPrefs.freezeFrame) videoView?.capture(FREEZE_WIDTH, FREEZE_HEIGHT)?.asImageBitmap() else null
     }
     val player = checkNotNull(playback.player)
     val frameRateMatcher = remember { (context as? Activity)?.let { FrameRateMatcher(it) } }
-    /** AFR: a cadência do canal (medida pelas imagens, ver FpsEstimator) e quando se muda o modo da TV. */
+    /** AFR: a cadência do canal (ver FrameRateProbe) e quando se muda o modo da TV. */
     val frameRate = remember { FrameRateProbe() }
     val afr = remember { AfrSession() }
     /** Pausar o direto (ver Timeshift): o anel em disco do canal a dar. */
@@ -741,7 +740,7 @@ fun PlayerScreen(vm: AppViewModel) {
             }
 
             override fun onTracksChanged(tracks: Tracks) {
-                // AFR: a cadência que o formato diz (HLS com FRAME-RATE); no TS mede-se pelas imagens.
+                // AFR: a cadência que o formato diz, ou a que o motor mediu pelas imagens.
                 val video = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }?.getTrackFormat(0)
                 frameRate.fromFormat(video?.frameRate ?: player.videoFormat()?.frameRate ?: 0f)
             }
@@ -799,7 +798,7 @@ fun PlayerScreen(vm: AppViewModel) {
     }
 
     // Box em segundo plano / ecrã desligado: parar o stream (e libertar a ligação Xtream). Ao recriar o player
-    // (definições, o ExoPlayer de reserva) o canal só volta a abrir pelo efeito acima, uma vez.
+    // (definições) o canal só volta a abrir pelo efeito acima, uma vez.
     LifecycleStartEffect(playback) {
         playback.onStart()
         vm.onPlayerVisible(true)
@@ -846,13 +845,6 @@ fun PlayerScreen(vm: AppViewModel) {
         if (showGuide || showSettings || panel != Panel.None) netHint = false
     }
 
-
-    // As imagens do ExoPlayer medem a cadência do canal (o TS não a diz).
-    DisposableEffect(player) {
-        val exo = player as? ExoPlayer
-        exo?.let(frameRate::attach)
-        onDispose { exo?.let(frameRate::detach) }
-    }
 
     LaunchedEffect(prefs.glassOpacity) { backdrop.opacity = prefs.glassOpacity / 100f }
     // O vidro a sério só onde o aparelho o faz bem; nos outros, o limpo (sem mexer na escolha, que é da conta).

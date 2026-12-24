@@ -1248,7 +1248,7 @@ private fun accountItems(route: Route, vm: AppViewModel, nav: PageNav): List<Ite
             Item.Info("source", s.sourceCode, "github.com/GOAThings/GoatTV"),
             Item.Info("goattv", "GoatTV", "GPL-3.0"),
             Item.Info("media3", "AndroidX, Media3 (ExoPlayer)", "Apache-2.0"),
-            Item.Info("ffmpeg", "FFmpeg, nextlib", "GPL-3.0 / LGPL-2.1"),
+            Item.Info("ffmpeg", "FFmpeg", "LGPL-2.1"),
             Item.Info("net", "OkHttp, Retrofit, Gson", "Apache-2.0"),
             Item.Info("coil", "Coil, ZXing", "Apache-2.0"),
             Item.Info("font", "Inter", "OFL-1.1"),

@@ -11,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
 import cc.slokker.itv.data.Playlist
 import cc.slokker.itv.data.StreamFormat
 import cc.slokker.itv.playback.RollingBitrate
@@ -44,7 +43,7 @@ internal class StreamStatsMeter {
         val info = snap?.video
         val size = player?.videoSize
         val audio = snap?.audio
-        // Sem o motor (o ExoPlayer de reserva): o que as faixas do Media3 dizem.
+        // Sem os números do motor: o que as faixas do Media3 dizem.
         fun readable(mime: String?) = codecName(mime)?.substringBefore(" (").orEmpty()
         val videoCodec = snap?.videoCodec?.takeIf { it.isNotEmpty() } ?: readable(v?.sampleMimeType)
         val container = when {
@@ -85,18 +84,14 @@ internal class StreamStatsMeter {
             audioSampleRate = snap?.audioOutputRate?.takeIf { it > 0 } ?: audio?.sampleRate ?: a?.sampleRate?.takeIf { it > 0 } ?: 0,
             audioTrack = tracks?.audioLabel().orEmpty(),
             bitrateKbps = bitrate.kbps(),
-            bufferMs = snap?.bufferedMs ?: if (player is ExoPlayer) player.totalBufferedDuration else -1L,
+            bufferMs = snap?.bufferedMs ?: -1L,
             droppedFrames = snap?.framesLate ?: -1,
             renderedFrames = snap?.framesRendered ?: -1,
             decodeErrors = snap?.decoderErrors ?: -1,
             concealedFrames = snap?.concealedFrames ?: -1,
             reconnects = playback?.sessionReconnects ?: 0,
-            engine = when (player) {
-                is GoatCoreMediaPlayer -> "GoatCore"
-                is ExoPlayer -> "ExoPlayer"
-                else -> ""
-            },
-            fallback = player is ExoPlayer,
+            engine = if (player is GoatCoreMediaPlayer) "GoatCore" else "",
+            fallback = false,
             source = request?.let { listOfNotNull(it.channel.name, listName).joinToString(" · ") }.orEmpty(),
             failover = playback?.onBackup != null,
         )

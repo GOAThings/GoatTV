@@ -20,6 +20,7 @@ import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.data.ProviderOutage
 import cc.slokker.itv.data.StreamCandidate
 import cc.slokker.itv.data.StreamDrm
+import cc.slokker.itv.playback.AdaptiveBuffer
 import cc.slokker.itv.playback.AttemptFailure
 import cc.slokker.itv.playback.FreezeWatch
 import cc.slokker.itv.playback.NextStep
@@ -40,8 +41,8 @@ import java.net.SocketTimeoutException
 /**
  * A reprodução de um canal, igual na TV, no telemóvel e no segundo canal (as diferenças estão na [PlaybackPolicy]):
  * abrir as tentativas por ordem (ts ⇄ m3u8), pedir o link novo ao Stalker, mostrar o erro e tentar mais umas vezes,
- * voltar a ligar quando cai (sempre a começar pelo primeiro formato), continuar o catch-up onde ia, passar para o
- * ExoPlayer quando o GoatCore não toca o canal, a pausa do direto e a medição da ligação.
+ * voltar a ligar quando cai (sempre a começar pelo primeiro formato), continuar o catch-up onde ia, a pausa do direto
+ * e a medição da ligação.
  *
  * Uma ligação ao fornecedor de cada vez: cada tentativa é uma geração do [gate], que só abre a stream nova depois
  * de fechar a anterior (também ao mudar de player).
@@ -65,7 +66,7 @@ internal class ChannelPlayback(
 ) {
     private var engine: StreamEngine? = null
 
-    /** O player atual (muda quando se recria: definições, ou o ExoPlayer para este canal). */
+    /** O player atual (muda quando se recria, com as definições dele). */
     var player: Player? by mutableStateOf(null)
         private set
 
@@ -502,7 +503,7 @@ internal class ChannelPlayback(
         failure = null
         ready = false
         val prefs = host.prefs
-        // Pausar o direto: pelo anel (só no ExoPlayer, em direto). Sem ele, o anel (e a ligação dele) fecha antes;
+        // Pausar o direto: pelo anel (só em direto). Sem ele, o anel (e a ligação dele) fecha antes;
         // uma gravação deste canal também abre pelo anel, para o player ler a ligação dela.
         val ring = policy.timeshift && timeshift != null && (prefs.timeshift || candidate.url == recordingUrl) && req.live && engine.supportsRing
         when {
@@ -527,6 +528,7 @@ internal class ChannelPlayback(
                 reconnectMs = prefs.reconnectSeconds * 1_000L,
                 startMs = seekMs,
                 adaptiveBuffer = prefs.buffer == Prefs.Buffer.AUTO && req.live,
+                bufferLevel = AdaptiveBuffer.levelOf(prefs.buffer),
             ),
         )
         // Um direto que não começa a dar no tempo do buffer (e mais um pouco): o servidor não está a responder.
