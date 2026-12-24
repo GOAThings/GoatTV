@@ -93,7 +93,14 @@ public enum HudRules {
         return Fit(tight: fit.tight, named: fit.named.map(\.boolValue))
     }
 
-    /// Que cartão se escolhe ao abrir a fila dos canais: o seguinte ao que está a dar ([current]); no último, ele mesmo.
+    /// A fila "Vistos há pouco" (↓ na barra): [recents], do mais recente para o mais antigo, sem o que está a dar ([playing]), e
+    /// primeiro o canal de onde se veio agora ([before]).
+    public static func watchedLately(_ recents: [String], playing: String?, before: String?) -> [String] {
+        GoatShared.HudRules.shared.watchedLately(recents: recents, playing: playing, before: before)
+    }
+
+    /// Que cartão se escolhe ao abrir uma fila de canais: nos vistos há pouco o primeiro (o que está a dar não está lá, [current] é
+    /// −1); nos canais de um grupo, o seguinte ao que está a dar.
     public static func firstCard(current: Int, count: Int) -> Int {
         Int(GoatShared.HudRules.shared.firstCard(current: Int32(clamping: current), count: Int32(clamping: count)))
     }
@@ -102,4 +109,9 @@ public enum HudRules {
     public static func streamLine(height: Int, fps: Double, sound: String?, hdr: String?) -> String {
         GoatShared.HudRules.shared.streamLine(height: Int32(clamping: height), fps: Float(fps), sound: sound, hdr: hdr)
     }
+}
+
+/// Os separadores que muitas listas trazem no meio dos canais ("##### 4K #####"): não servem para sugerir (ver ListDividers.kt).
+public enum ListDividers {
+    public static func isDivider(_ name: String) -> Bool { GoatShared.ListDividers.shared.isDivider(name: name) }
 }

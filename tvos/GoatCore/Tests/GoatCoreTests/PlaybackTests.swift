@@ -66,8 +66,12 @@ extension CoreTests {
         try expect(all.tight, false)
         try expect(all.named, [Bool](repeating: true, count: 8))
         try expect(HudRules.fit(bar, names: names, icon: 10, width: 500, roomy: 20, tight: 10).named, [true, true, true, true, true, false, false, false])
+        try expect(HudRules.watchedLately(["a", "b", "c"], playing: "a", before: nil), ["b", "c"])
+        try expect(HudRules.watchedLately(["a", "b", "c"], playing: "c", before: "a"), ["a", "b"])
+        try expect(HudRules.firstCard(current: -1, count: 2), 0)
         try expect(HudRules.firstCard(current: 2, count: 10), 3)
-        try expect(HudRules.firstCard(current: 9, count: 10), 9)
+        try expect(ListDividers.isDivider("##### 4K #####"), true)
+        try expect(ListDividers.isDivider("Canal+"), false)
         try expect(HudRules.streamLine(height: 1080, fps: 50, sound: "5.1", hdr: nil), "1080p · 50 fps · 5.1")
     }
 

@@ -49,6 +49,30 @@ class ChannelCatalogTest {
     }
 
     @Test
+    fun `the last channels watched leave out the one playing and those that ask for a pin`() {
+        val recents = mapOf("p1" to listOf("n1", "k1", "a1", "s1", "gone", "n2", "x1"))
+        // Sem o grupo com PIN, o escondido, nem o canal que já não existe; o de onde se veio é o primeiro.
+        assertEquals(listOf("k1", "n2", "x1"), catalog(recents = recents).watchedLately(playing = "n1", before = null).keys())
+        assertEquals(listOf("x1", "n1", "n2"), catalog(recents = recents).watchedLately(playing = "k1", before = "x1").keys())
+        // Um canal com PIN próprio também não, mesmo que se venha dele; desbloqueado nesta sessão, sim.
+        val pin = prefs.copy(lockedChannels = setOf("p1:k1"))
+        assertEquals(listOf("n2", "x1"), catalog(pin, recents = recents).watchedLately(playing = "n1", before = "k1").keys())
+        val open = catalog(pin, recents = recents, unlocked = setOf("p1:adult", ChannelCatalog.channelUnlockKey("p1", "k1")))
+        assertEquals(listOf("k1", "a1", "n2", "x1"), open.watchedLately(playing = "n1", before = null).keys())
+        assertEquals(emptyList<String>(), catalog(recents = emptyMap()).watchedLately(playing = "n1", before = null).keys())
+    }
+
+    @Test
+    fun `the last channels watched leave out a playlist's dividers`() {
+        val list = PlaylistContent.build(
+            playlist, listOf(Category("news", "Notícias")),
+            listOf(Channel(0, "a", 1, "RTP 1", null, "news"), Channel(1, "d", 2, "##### 4K #####", null, "news"), Channel(2, "b", 3, "Canal+", null, "news")),
+        )
+        val c = ChannelCatalog(list, Prefs(), emptyMap(), mapOf("p1" to listOf("a", "d", "b")), emptySet())
+        assertEquals(listOf("b"), c.watchedLately(playing = "a", before = "d").keys())
+    }
+
+    @Test
     fun `a group unlocked with the pin shows its channels for this session`() {
         val c = catalog(unlocked = setOf("p1:adult"))
         assertFalse(c.isGroupLocked("adult"))

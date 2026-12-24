@@ -149,13 +149,41 @@ class HudRulesTest {
         assertEquals(listOf(true, false, false, false, false), fit(210f, bar, List(5) { 50f }).named)
     }
 
+    // ---- Os canais por baixo da barra -------------------------------------------------------------
+
     @Test
-    fun theChannelsOpenOnTheNextOne() {
+    fun theLastWatchedComeFirstWithoutTheOnePlaying() {
+        assertEquals(listOf("b", "c", "d"), HudRules.watchedLately(listOf("a", "b", "c", "d"), playing = "a", before = null))
+        // O que está a dar pode ainda não contar como visto (acabou de abrir).
+        assertEquals(listOf("a", "b"), HudRules.watchedLately(listOf("a", "b"), playing = "x", before = "a"))
+        // Só se viu este canal, ou ainda nenhum: não há fila.
+        assertEquals(emptyList(), HudRules.watchedLately(listOf("a"), playing = "a", before = null))
+        assertEquals(emptyList(), HudRules.watchedLately(emptyList(), playing = "a", before = null))
+    }
+
+    @Test
+    fun okTwiceGoesBackAndForth() {
+        val recents = listOf("a", "b", "c", "d")
+        // A dar o a: escolhe-se o c, e o a passa para o princípio; outra vez OK e é o c.
+        assertEquals("a", HudRules.watchedLately(recents, playing = "c", before = "a").first())
+        assertEquals("c", HudRules.watchedLately(recents, playing = "a", before = "c").first())
+        // Também com um canal que se deixou logo (não chegou aos vistos), e sem mudar de sítio quando o novo lá chega.
+        val row = HudRules.watchedLately(recents, playing = "b", before = "x")
+        assertEquals(listOf("x", "a", "c", "d"), row)
+        assertEquals(row, HudRules.watchedLately(listOf("b", "a", "c", "d"), playing = "b", before = "x"))
+        // O de antes nunca é o que está a dar.
+        assertEquals(listOf("b", "c", "d"), HudRules.watchedLately(recents, playing = "a", before = "a"))
+    }
+
+    @Test
+    fun aRowOpensOnTheChannelBeforeOrOnTheNextOfTheGroup() {
+        // Os vistos há pouco: o que está a dar não está na fila.
+        assertEquals(0, HudRules.firstCard(-1, 5))
+        assertEquals(0, HudRules.firstCard(-1, 1))
+        // Os canais de um grupo.
         assertEquals(3, HudRules.firstCard(2, 10))
         assertEquals(9, HudRules.firstCard(9, 10))
         assertEquals(0, HudRules.firstCard(0, 1))
-        // O canal não está na lista (acabou de sair dela): o primeiro.
-        assertEquals(0, HudRules.firstCard(-1, 5))
     }
 
     @Test
