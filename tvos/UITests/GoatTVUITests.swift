@@ -296,6 +296,56 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
     }
 
+    /// Os cantos redondos do leitor em cada tema: a barra com a fila, o som, as legendas, o Mais, o temporizador e o cartão de erro; uma vez
+    /// também a barra da pausa, a janela pequena e o ecrã dividido (ver as capturas).
+    func testRound() {
+        for theme in ["glass", "shadow", "solid"] {
+            let look = theme == "glass" ? "" : "panel_style=\(theme),"
+            app.terminate()
+            app.launchArguments = arguments(look + "hud_recents=true")
+            app.launch()
+            pause(22); press(.down, wait: 9)
+            press(.select, wait: 1.5); press(.down, wait: 1.5); shot("round-\(theme)-row"); press(.up, wait: 1)
+            for button in ["audio", "subtitles", "more"] where openHud(button) {
+                shot("round-\(theme)-\(button)"); press(.menu, wait: 1.5)
+            }
+            if openHud("more"), focus("more:sleep", .down, steps: 10) {
+                press(.select, wait: 1.5); shot("round-\(theme)-sleep"); press(.menu, wait: 1.5)
+            }
+            if theme == "glass" {
+                closeHud()
+                press(.playPause, wait: 3); shot("round-pause"); press(.menu, wait: 4)
+                // Outro canal ao lado: a lista, o quarto grupo, o segundo canal.
+                if openHud("more"), focus("more:second_channel", .down, steps: 10) {
+                    press(.select, wait: 2); press(.select, wait: 2)
+                    for _ in 0..<3 { press(.down, wait: 0.4) }
+                    press(.select, wait: 2); press(.down, wait: 0.4); press(.select, wait: 10); shot("round-small-window")
+                    if openHud("more"), focus("more:layout", .down, steps: 10) {
+                        press(.select, wait: 1.5); closeHud(); pause(1); shot("round-split")
+                    }
+                }
+            }
+            // Um canal que não abre: o cartão de erro.
+            app.terminate()
+            app.launchArguments = arguments(look + "last_playlist=demo,last_channel=static,last_channel_at=9999999999999")
+            app.launch()
+            pause(14); shot("round-\(theme)-error")
+        }
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
+    /// Abre a barra, se for preciso, e carrega num botão dela.
+    private func openHud(_ button: String) -> Bool {
+        if !app.buttons["hud:more"].exists { press(.select, wait: 1.5) }
+        guard focus("hud:\(button)", .right, steps: 8) else { return false }
+        press(.select, wait: 1.5)
+        return true
+    }
+
+    private func closeHud() {
+        for _ in 0..<3 where app.buttons["hud:more"].exists { press(.menu, wait: 1.2) }
+    }
+
     /// O cartão da fila do HUD com o foco ("hudcard:" e a chave do canal).
     private func focusedCard() -> String? {
         app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'hudcard:'")).allElementsBoundByIndex.first { $0.hasFocus }?.identifier
