@@ -551,8 +551,8 @@ struct HudMore: View {
             GoatFont.width(look.label(row, s), size: 29 * Fonts.scale, weight: .semibold)
                 + (look.value(row, s).map { 24 + GoatFont.width($0, size: 25 * Fonts.scale, weight: .regular) } ?? 0)
         }.max() ?? 0
-        // As margens da linha, o ícone, e os espaços depois dele e do nome.
-        return min(max(widest.rounded(.up) + 2 * 24 + 44 + 24 + 24 + 12, 472), 660) + 2 * edge
+        // As margens da linha, o ícone, os espaços depois dele e do nome, e uma folga (à justa, o SwiftUI corta o nome).
+        return min(max(widest.rounded(.up) + 2 * 24 + 44 + 24 + 24 + 12 + 8, 472), 660) + 2 * edge
     }
 
     private func focusFirst() {

@@ -116,6 +116,7 @@ enum CoreTests {
         ("openRetryBusyTriesFourTimesInThreeSeconds", openRetryBusyTriesFourTimesInThreeSeconds),
         ("playbackRulesFromTheSharedCore", playbackRulesFromTheSharedCore),
         ("hudRulesFromTheSharedCore", hudRulesFromTheSharedCore),
+        ("islandFromTheSharedCore", islandFromTheSharedCore),
         ("programmePicturesFromTheSharedCore", programmePicturesFromTheSharedCore),
         ("m3uKeysMatchTheBackendFixture", m3uKeysMatchTheBackendFixture),
         ("openRetryTooManyRequestsWaitsForReal", openRetryTooManyRequestsWaitsForReal),

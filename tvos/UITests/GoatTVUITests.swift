@@ -259,6 +259,43 @@ final class GoatTVUITests: XCTestCase {
         }
     }
 
+    /// A ilha dos avisos: a sintonizar, um favorito, o temporizador, e o que num teste não acontece (ver IslandDemo), com uma e com duas
+    /// pequenas ao lado. Os botões de um cartão ficam com o foco. Também em alemão e em árabe (ver as capturas).
+    func testIsland() {
+        app.launch()
+        pause(22)
+        press(.down, wait: 0.9); shot("island-tuning")
+        pause(8)
+        press(.select, wait: 1.5)
+        if focus("hud:more", .right, steps: 8) {
+            press(.select, wait: 1.5); press(.select, wait: 1.2); shot("island-favorite")
+            if focus("more:sleep", .down, steps: 10) {
+                press(.select, wait: 2); press(.down, wait: 0.5); press(.select, wait: 1.2); shot("island-sleep")
+                pause(5); shot("island-sleep-small")
+                XCTAssertTrue(app.descendants(matching: .any)["island:small:sleep"].exists, "sem a pequena do temporizador")
+            }
+        }
+        for language in ["en", "de", "ar"] {
+            app.terminate()
+            app.launchArguments = arguments(language: language, locale: language == "en" ? "en_US" : language) + ["-UITestIsland", "1"]
+            app.launch()
+            for i in 0..<12 {
+                guard app.descendants(matching: .any)["island:d\(i)"].waitForExistence(timeout: i == 0 ? 60 : 12) else {
+                    XCTFail("a ilha não mostrou d\(i) em \(language)")
+                    break
+                }
+                pause(1.6); shot("island-\(language)-\(i)")
+                // A pergunta com dois botões: o primeiro com o foco, → passa ao outro.
+                if i == 4 {
+                    XCTAssertTrue(app.buttons["island:button:0"].hasFocus, "o cartão não ficou com o foco")
+                    press(.right, wait: 0.5)
+                    XCTAssertTrue(app.buttons["island:button:1"].hasFocus, "→ não passou ao outro botão")
+                }
+            }
+        }
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
     /// O cartão da fila do HUD com o foco ("hudcard:" e a chave do canal).
     private func focusedCard() -> String? {
         app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'hudcard:'")).allElementsBoundByIndex.first { $0.hasFocus }?.identifier
@@ -296,14 +333,14 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertNil(behind(), "atrás do direto sem se ter pausado")
 
         // Play/Pausa: pausa; a gravação continua por trás.
-        press(.playPause, wait: 8); shot("ts-paused")
+        press(.playPause, wait: 6); shot("ts-paused")
         XCTAssertTrue(app.otherElements["timeshiftBar"].exists, "sem a barra da pausa do direto")
         let paused = behind() ?? -1
-        XCTAssertTrue((5...14).contains(paused), "8 s em pausa, mas vai \(paused) s atrás")
+        XCTAssertTrue((4...12).contains(paused), "6 s em pausa, mas vai \(paused) s atrás")
 
         // ← recua 10 s: primeiro por confirmar, depois o salto (o leitor reabre noutro ponto do anel).
         press(.left, wait: 0.5); shot("ts-rewind-pending")
-        pause(9); shot("ts-rewound")
+        pause(6); shot("ts-rewound")
         let rewound = behind() ?? -1
         XCTAssertTrue(rewound >= paused + 6, "recuou de \(paused) s para \(rewound) s")
 
@@ -323,28 +360,30 @@ final class GoatTVUITests: XCTestCase {
         press(.select, wait: 2)
         if focusHud("hud:record") { press(.select, wait: 4) }
         shot("rec-started")
-        XCTAssertTrue(recPill.waitForExistence(timeout: 5), "sem a cápsula da gravação")
-        press(.menu, wait: 10); shot("rec-watching")
+        XCTAssertTrue(recPill.waitForExistence(timeout: 8), "sem a pequena da gravação na ilha")
+        press(.menu, wait: 14); shot("rec-watching")
+        XCTAssertFalse(recPill.exists, "a pequena da gravação não se apagou")
 
-        // Em pausa a gravar: a cápsula da gravação fica por baixo da de quanto se está atrás do direto. Voltar: o direto.
+        // Em pausa a gravar: a pequena da gravação volta, ao lado da de quanto se está atrás do direto. Voltar: o direto.
         press(.playPause, wait: 5); shot("rec-paused")
-        XCTAssertTrue(recPill.exists, "a cápsula da gravação saiu com a pausa")
+        XCTAssertTrue(recPill.exists, "a pequena da gravação não voltou com a pausa")
         press(.menu, wait: 8)
 
-        // ↓ outro canal a gravar: o cartão "Estás a gravar"; Voltar fica a gravar neste canal.
+        // ↓ outro canal a gravar: a ilha pergunta; Voltar fica a gravar neste canal.
         press(.down, wait: 3); shot("rec-switch-card")
-        XCTAssertTrue(app.buttons["recording-card"].exists, "sem o cartão da gravação ao mudar de canal")
-        XCTAssertFalse(recPill.exists, "a cápsula da gravação ficou com o cartão")
+        XCTAssertTrue(app.buttons["island:button:0"].hasFocus, "sem a pergunta da gravação ao mudar de canal")
+        XCTAssertFalse(recPill.exists, "a pequena da gravação ficou com a pergunta")
         press(.menu, wait: 3); shot("rec-kept")
-        XCTAssertTrue(recPill.waitForExistence(timeout: 3), "a gravação parou depois de Voltar")
+        XCTAssertTrue(recPill.waitForExistence(timeout: 5), "a gravação parou depois de Voltar")
 
         // O painel das gravações (OK → Mais → Gravações) e ver a gravação, com a barra e o "GRAVADO".
         press(.select, wait: 2)
         if focusHud("hud:more") { press(.select, wait: 1.5) }
         if focus("more:recordings") { press(.select, wait: 3) }
         shot("rec-panel")
-        press(.select, wait: 10); shot("rec-playback")
-        XCTAssertTrue(app.staticTexts["RECORDED"].exists, "a ver a gravação sem o \"RECORDED\"")
+        press(.select, wait: 1)
+        XCTAssertTrue(app.staticTexts["RECORDED"].waitForExistence(timeout: 5), "a ver a gravação sem o \"RECORDED\"")
+        pause(8); shot("rec-playback")
         // Voltar: o direto do canal que se grava, pela mesma ligação.
         press(.menu, wait: 10); shot("rec-back-live")
         XCTAssertFalse(app.staticTexts["RECORDED"].exists, "ainda na gravação depois de Voltar")
@@ -353,17 +392,17 @@ final class GoatTVUITests: XCTestCase {
         press(.select, wait: 2)
         if focusHud("hud:record") { press(.select, wait: 4) }
         press(.menu, wait: 3); shot("rec-stopped")
-        XCTAssertFalse(recPill.exists, "a cápsula da gravação ficou depois de parar")
+        XCTAssertFalse(recPill.exists, "a pequena da gravação ficou depois de parar")
 
         // ↓ o canal HLS ao vivo: a pausa do direto com o gravador.
         press(.down, wait: 25); shot("hls-live")
         XCTAssertNil(behind(), "HLS: atrás do direto sem se ter pausado")
-        press(.playPause, wait: 10); shot("hls-paused")
+        press(.playPause, wait: 8); shot("hls-paused")
         XCTAssertTrue(app.otherElements["timeshiftBar"].exists, "HLS: sem a barra da pausa do direto")
         let hlsPaused = behind() ?? -1
         // O fim da janela do HLS anda aos saltos de um bocado (4 s aqui) e o AVPlayer relê a lista mesmo em pausa: a
         // conta do "atrás" tem essa folga (já se viram 2, 3 e 7 s depois de 10 s em pausa).
-        XCTAssertTrue((1...16).contains(hlsPaused), "HLS: 10 s em pausa, mas vai \(hlsPaused) s atrás")
+        XCTAssertTrue((1...16).contains(hlsPaused), "HLS: 8 s em pausa, mas vai \(hlsPaused) s atrás")
         press(.left, wait: 8); shot("hls-rewound")
         let hlsRewound = behind() ?? -1
         XCTAssertTrue(hlsRewound >= hlsPaused + 5, "HLS: recuou de \(hlsPaused) s para \(hlsRewound) s")
@@ -396,12 +435,12 @@ final class GoatTVUITests: XCTestCase {
         }
     }
 
-    /// A cápsula da gravação no canto.
-    private var recPill: XCUIElement { app.descendants(matching: .any)["rec-pill"] }
+    /// A pequena da gravação, na ilha.
+    private var recPill: XCUIElement { app.descendants(matching: .any)["island:small:recording"] }
 
-    /// Quanto a cápsula da pausa do direto diz que vai atrás ("−0:18" → 18), ou nil sem ela.
+    /// Quanto a pequena da pausa do direto diz que vai atrás ("−0:18" → 18), ou nil sem ela (apaga-se 10 s depois de se mexer).
     private func behind() -> Int? {
-        let pill = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "−")).firstMatch
+        let pill = app.descendants(matching: .any)["island:small:behind"]
         guard pill.exists else { return nil }
         let parts = pill.label.dropFirst().split(separator: ":").compactMap { Int($0) }
         return parts.reduce(0) { $0 * 60 + $1 }

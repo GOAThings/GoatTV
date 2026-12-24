@@ -221,7 +221,7 @@ private struct EqualizerBars: View {
 }
 
 /// "Ainda estás a ver?" e o ecrã de parado (definição idle_stop, ver AppModel.noteInput): o aviso tem a contagem de 60 s e
-/// fecha-se com qualquer tecla ou toque; depois de parar, "Ver outra vez" volta a abrir o canal. Igual no Apple TV e no iPhone.
+/// fecha-se com qualquer tecla ou toque; depois de parar, "Ver outra vez" volta a abrir o canal. Na Apple TV a pergunta é da ilha.
 struct IdleOverlay: View {
     @Environment(AppModel.self) private var model
     @FocusState private var focused: Bool
@@ -232,8 +232,12 @@ struct IdleOverlay: View {
         case .watching:
             EmptyView()
         case .prompt:
+            #if !os(tvOS)
             card(title: s.r("idle_prompt_title"), text: s.r("idle_prompt_sub", "\(model.idleSecondsLeft)"),
                  button: s.r("idle_keep"), scrim: 0.6) { model.noteInput() }
+            #else
+            EmptyView()
+            #endif
         case .stopped:
             card(title: s.r("idle_stopped_title"), text: nil, button: s.r("idle_watch_again"), scrim: 0.95) { model.watchAgain() }
         }

@@ -24,6 +24,15 @@ enum Corners {
     /// Os canais lado a lado, e os pequenos por cima do grande (também o vídeo por cima do guia).
     static let split: CGFloat = 30
     static let pip: CGFloat = 24
+    /// A ilha dos avisos: com uma linha (112 pt de altura), em cartão, as pequenas (60 pt) e o ponto de onde sai (66 pt); e, dentro dela,
+    /// os botões, a placa do logótipo e a dos símbolos. (Com os cantos dos painéis de hoje: 24, 24, 16, 16, 16, 14 e 14.)
+    static let island: CGFloat = 56
+    static let islandCard: CGFloat = 54
+    static let islandSmall: CGFloat = 30
+    static let islandDot: CGFloat = 33
+    static let islandButton: CGFloat = 33
+    static let islandLogo: CGFloat = 38
+    static let islandMark: CGFloat = 32
 }
 
 /// As cores do GoatTV (as mesmas do Android).

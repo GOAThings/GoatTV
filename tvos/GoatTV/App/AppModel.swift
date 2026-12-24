@@ -132,9 +132,10 @@ final class AppModel {
     var failoversFailed: [String] = []
     /// A ligação do canal a dar (a página Ligação, o gráfico e o aviso das paragens); medida pelo PlayerScreen.
     @ObservationIgnored let net = NetMonitor()
-    /// "A lista X não responde. A dar da Y.": na TV, a linha no topo durante 5 s (SourceNotice, como no Android).
-    var sourceNotice: String?
-    @ObservationIgnored var sourceNoticeTask: Task<Void, Never>?
+    #if os(tvOS)
+    /// Os avisos da TV, todos no mesmo sítio (ver IslandView).
+    @ObservationIgnored let island = IslandHost()
+    #endif
     @ObservationIgnored private var secondContents: [String: PlaylistContent] = [:]
     /// A última vista de cada lista do segundo canal (ou da reserva), para não a refazer a cada pedido.
     @ObservationIgnored private var secondViews: [String: (options: ContentView.Options, content: PlaylistContent)] = [:]
@@ -1103,7 +1104,7 @@ final class AppModel {
     func lockAgain() {
         unlocked = []
         settingsUnlocked = false
-        showToast(strings.r("side_locked_again"))
+        showToast(strings.r("side_locked_again"), .done)
     }
 
     // MARK: Controlo parental
@@ -1479,7 +1480,7 @@ final class AppModel {
         epgMappings = [:]
         mappingsLoadedFor = nil
         screen = .welcome
-        if let message { showToast(message) }
+        if let message { showToast(message, .warning) }
     }
 
     func retry() {
@@ -1721,7 +1722,7 @@ final class AppModel {
         guard let account = content.account, let ends = account.expiresAtMs,
               account.endsSoon(nowMs: Int64(Date().timeIntervalSince1970 * 1000)),
               subscriptionWarned.insert(content.playlist.id).inserted else { return }
-        showToast(strings.r("subscription_ends", content.playlist.name, strings.date(ms: ends)))
+        showToast(strings.r("subscription_ends", content.playlist.name, strings.date(ms: ends)), .warning)
     }
 
     /// Põe a lista no ecrã. [resume]: abre o último canal visto (ou o primeiro). [fresh]: os canais acabam de vir do fornecedor.
@@ -1741,7 +1742,7 @@ final class AppModel {
                 users += 1
                 return users > limit
             }
-            if extras.count < before { showToast(strings.r("second_closed_same_account")) }
+            if extras.count < before { showToast(strings.r("second_closed_same_account"), .warning) }
         }
         rawContent = raw
         shownOptions = options
@@ -1797,7 +1798,7 @@ final class AppModel {
                 player.stop()
                 catchup = nil
                 current = nil
-                showToast(strings.t("Every channel in this playlist is locked", "Todos os canais desta lista estão bloqueados"))
+                showToast(strings.t("Every channel in this playlist is locked", "Todos os canais desta lista estão bloqueados"), .warning)
             }
         } else if let current, let updated = loaded.byKey[current.key] {
             self.current = updated
@@ -2129,11 +2130,14 @@ final class AppModel {
         guard let id = content?.playlist.id else { return }
         if let i = reminders.firstIndex(where: { $0.playlistId == id && $0.channelKey == channel.key && $0.startMs == entry.startMs }) {
             reminders.remove(at: i)
-            showToast(strings.t("Reminder removed", "Lembrete tirado"))
+            let text = strings.t("Reminder removed", "Lembrete tirado")
+            notify(AppNotice(text, .off, channel: channel, title: text, sub: entry.title, key: "reminder"))
         } else {
             reminders.append(Reminder(playlistId: id, channelKey: channel.key, channelName: channel.name, title: entry.title, startMs: entry.startMs))
             reminders.sort { $0.startMs < $1.startMs }
-            showToast(strings.t("You'll be reminded: %@", "Lembrete marcado: %@", "\(entry.title)"))
+            let set = strings.r("reminder_set", entry.title)
+            notify(AppNotice(strings.t("You'll be reminded: %@", "Lembrete marcado: %@", "\(entry.title)"), .bell, channel: channel,
+                             title: IslandRule.title(set, name: entry.title) ?? set, sub: "\(entry.title) · \(Self.time(entry.startMs))", key: "reminder"))
         }
         saveReminders()
     }
@@ -2150,11 +2154,14 @@ final class AppModel {
         saveReminders()
         guard watch, let content, let channel = content.byKey[reminder.channelKey] else { return }
         if library?.isGroupLocked(channel.categoryId) ?? true {
-            showToast(strings.r("group_locked", content.categoryName(channel.categoryId) ?? channel.categoryId))
+            showToast(strings.r("group_locked", content.categoryName(channel.categoryId) ?? channel.categoryId), .warning)
             return
         }
         play(channel, from: groupFor(channel))
     }
+
+    /// Uma hora ("21:30") para um aviso.
+    static func time(_ ms: Int64) -> String { hhmm(Date(timeIntervalSince1970: Double(ms) / 1000)) }
 
     /// Com "os lembretes mudam de canal": os segundos até o lembrete mudar sozinho (como no Android).
     static let reminderSwitchSeconds = 10
@@ -2164,14 +2171,16 @@ final class AppModel {
     func setSleepTimer(_ minutes: Int?, announce: Bool = true) {
         sleepAt = minutes.map { Date().addingTimeInterval(Double($0) * 60) }
         guard announce else { return }
+        let title = strings.t("Sleep timer", "Temporizador")
         if let minutes {
             #if os(tvOS)
-            showToast(strings.t("The TV turns off in %@ min", "Desliga daqui a %@ min", "\(minutes)"))
+            let text = strings.t("The TV turns off in %@ min", "Desliga daqui a %@ min", "\(minutes)")
             #else
-            showToast(strings.r("sleep_set", "\(minutes)"))
+            let text = strings.r("sleep_set", "\(minutes)")
             #endif
+            notify(AppNotice(text, .sleep, title: title, sub: text, key: "sleep"))
         } else {
-            showToast(strings.t("Sleep timer off", "Temporizador desligado"))
+            notify(AppNotice(strings.t("Sleep timer off", "Temporizador desligado"), .sleep, title: title, sub: strings.t("Off", "Desligado"), key: "sleep"))
         }
     }
 
@@ -2382,7 +2391,7 @@ final class AppModel {
         // Uma gravação pode ter ficado com a ligação enquanto se escolhia o canal.
         let replacing = slot.flatMap { extras.indices.contains($0) ? $0 + 1 : nil }
         guard connectionFree(c.playlist, limit: c.account?.maxConnections, except: replacing) else {
-            return showToast(strings.r("second_one_connection"))
+            return showToast(strings.r("second_one_connection"), .warning)
         }
         // Um canal com PIN: primeiro o PIN, como no principal.
         if secondLibrary(c).isChannelLocked(channel) {
@@ -2504,8 +2513,14 @@ final class AppModel {
         let added = !list.contains(channel.key)
         if added { list.append(channel.key) } else { list.removeAll { $0 == channel.key } }
         favorites[id] = list
-        showToast(added ? strings.favoriteAdded(channel.name) : strings.favoriteRemoved(channel.name))
+        notifyFavorite(added ? strings.favoriteAdded(channel.name) : strings.favoriteRemoved(channel.name), channel, added)
         saveFavorites()
+    }
+
+    /// Um favorito posto ou tirado, dos Favoritos de sempre ou da lista [list].
+    private func notifyFavorite(_ text: String, _ channel: Channel, _ added: Bool, list: String? = nil) {
+        notify(AppNotice(text, added ? .star : .unstar, channel: channel, title: strings.r(added ? "favorite_added_title" : "favorite_removed_title"),
+                         sub: [channel.name, list].compactMap { $0 }.joined(separator: " · "), key: "favorite"))
     }
 
     // MARK: Várias listas de favoritos (Definições → Canais, desligado por defeito)
@@ -2530,7 +2545,7 @@ final class AppModel {
         guard let name = lists.first(where: { $0.id == listId })?.name else { return }
         let (updated, added) = FavoriteLists.toggle(lists, id: listId, key: channel.key)
         saveFavoriteLists(id, updated)
-        showToast(added ? strings.r("favorite_list_added", channel.name, name) : strings.r("favorite_list_removed", channel.name, name))
+        notifyFavorite(added ? strings.r("favorite_list_added", channel.name, name) : strings.r("favorite_list_removed", channel.name, name), channel, added, list: name)
     }
 
     /// Uma lista nova ("Lista 2"…), já com [channel] se vier; nil se já há o máximo.
@@ -2544,7 +2559,7 @@ final class AppModel {
         if let channel { updated = FavoriteLists.toggle(updated, id: listId, key: channel.key).lists }
         saveFavoriteLists(id, updated)
         let made = updated.first { $0.id == listId }
-        if let channel, let made { showToast(strings.r("favorite_list_added", channel.name, made.name)) }
+        if let channel, let made { notifyFavorite(strings.r("favorite_list_added", channel.name, made.name), channel, true, list: made.name) }
         return made
     }
 
@@ -2578,9 +2593,9 @@ final class AppModel {
             guard let self else { return }
             do {
                 let (status, _) = try await self.backend.updateProfile(["favorites": body])
-                if !(200..<300).contains(status), status != 401 { self.showToast(self.strings.saveFailed(status)) }
+                if !(200..<300).contains(status), status != 401 { self.showToast(self.strings.saveFailed(status), .warning) }
             } catch {
-                self.showToast(self.strings.saveOffline)
+                self.showToast(self.strings.saveOffline, .warning)
             }
         }
     }
@@ -2682,13 +2697,13 @@ final class AppModel {
         guard let id = content?.playlist.id, let guideId = guide.id else { return false }
         let r = await epgCall { try await backend.putEpgMapping(playlistId: id, channelKey: channel.key, country: country, channelId: guideId, channelName: channel.name) }
         if case .error(let message) = r {
-            showToast(message)
+            showToast(message, .warning)
             return false
         }
         let name = guide.name ?? guideId
         epgMappings[channel.key] = EpgMapping(country: country, channelId: guideId, channelName: channel.name, guideName: name, icon: guide.icon)
         mappingsLoadedFor = id
-        showToast(strings.t("%@ now uses the guide of %@", "%@ passa a usar o guia de %@", "\(channel.name)", "\(name)"))
+        showToast(strings.t("%@ now uses the guide of %@", "%@ passa a usar o guia de %@", "\(channel.name)", "\(name)"), .done)
         refreshAccountGuide(again: guide.now == nil)
         return true
     }
@@ -2698,11 +2713,11 @@ final class AppModel {
         guard let id = content?.playlist.id else { return false }
         let r = await epgCall { try await backend.deleteEpgMapping(playlistId: id, channelKey: channel.key) }
         if case .error(let message) = r {
-            showToast(message)
+            showToast(message, .warning)
             return false
         }
         epgMappings.removeValue(forKey: channel.key)
-        showToast(strings.t("%@ uses the playlist's guide again", "%@ volta ao guia da lista", "\(channel.name)"))
+        showToast(strings.t("%@ uses the playlist's guide again", "%@ volta ao guia da lista", "\(channel.name)"), .done)
         refreshAccountGuide(again: false)
         return true
     }
@@ -2716,14 +2731,14 @@ final class AppModel {
             let guide: [EpgGuideChannel]
             switch await epgCountryChannels(country) {
             case .error(let message):
-                showToast(message)
+                showToast(message, .warning)
                 return
             case .ok(let r):
                 guide = r.channels.filter { $0.id != nil }
             }
             let matches = Guide.match(content.channels.filter { epgMappings[$0.key] == nil }, guide)
             if matches.isEmpty {
-                showToast(strings.t("No channel of this playlist is in %@'s guide", "Nenhum canal desta lista está no guia de %@", "\(countryName)"))
+                showToast(strings.t("No channel of this playlist is in %@'s guide", "Nenhum canal desta lista está no guia de %@", "\(countryName)"), .warning)
                 return
             }
             var added = 0
@@ -2746,7 +2761,7 @@ final class AppModel {
             }
             mappingsLoadedFor = id
             showToast(added > 0 ? strings.t("%@ channels now use %@'s guide", "%@ canais passam a usar o guia de %@", "\(added)", "\(countryName)")
-                      : lastError ?? strings.t("No connection to the guide server", "Sem ligação ao servidor do guia"))
+                      : lastError ?? strings.t("No connection to the guide server", "Sem ligação ao servidor do guia"), added > 0 ? .done : .warning)
             if added > 0 { refreshAccountGuide(again: true) }
         }
     }
@@ -2762,7 +2777,7 @@ final class AppModel {
                 case .error(let message): lastError = message
                 }
             }
-            showToast(lastError ?? strings.t("Every channel uses the playlist's guide again", "Todos os canais voltaram ao guia da lista"))
+            showToast(lastError ?? strings.t("Every channel uses the playlist's guide again", "Todos os canais voltaram ao guia da lista"), lastError == nil ? .done : .warning)
             refreshAccountGuide(again: false)
         }
     }
@@ -2980,7 +2995,7 @@ final class AppModel {
                 let status = result.status
                 let reply = result.body
                 guard (200..<300).contains(status) || status == 409 else {
-                    if status != 401 { self.showToast(self.strings.saveFailed(status)) }
+                    if status != 401 { self.showToast(self.strings.saveFailed(status), .warning) }
                     return
                 }
                 if let rev = reply?["settings_rev"]?.int { self.settingsRev = Int64(rev) }
@@ -3254,18 +3269,26 @@ final class AppModel {
     func clearFailovers() {
         sourceHistory.clear()
         proHealth.clear()
-        showToast(strings.r("failovers_cleared"))
+        showToast(strings.r("failovers_cleared"), .done)
     }
 
-    func showToast(_ message: String) {
-        toast = message
+    /// Um aviso curto: na TV vai para a ilha, no iPhone é a frase dele, durante 3 s.
+    func notify(_ notice: AppNotice) {
+        #if os(tvOS)
+        island.say(notice.part)
+        #else
+        toast = notice.text
         toastTask?.cancel()
         toastTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(3))
             guard !Task.isCancelled else { return }
             self?.toast = nil
         }
+        #endif
     }
+
+    /// Uma frase.
+    func showToast(_ message: String, _ mark: NoticeMark = .info) { notify(AppNotice(message, mark)) }
 
     /// A app vai para segundo plano: guarda o canal, para o vídeo (liberta a ligação Xtream), fecha o segundo canal
     /// e devolve a TV ao modo normal.
@@ -3392,7 +3415,7 @@ final class AppModel {
         var seen = Set<String>()
         let partial = allowed.filter { $0.name.localizedCaseInsensitiveContains(wanted) && seen.insert($0.key).inserted }
         guard let channel = TvSend.byName(wanted, pool: pool).flatMap({ content.byKey[$0] }) ?? (partial.count == 1 ? partial[0] : nil) else {
-            showToast(strings.r("no_channel_number", wanted))
+            showToast(strings.r("no_channel_number", wanted), .warning)
             return
         }
         play(channel, from: groupFor(channel))
@@ -3500,7 +3523,7 @@ final class AppModel {
     @ObservationIgnored private var updateCheckedAt: Date?
 
     /// Versão nova encontrada sozinha, por avisar, com as novidades das notas da versão: na Apple TV um cartão no
-    /// player (ver UpdateCard), no iPhone uma folha em baixo (ver PhoneUpdateSheet).
+    /// player (ver UpdateReadyNotice), no iPhone uma folha em baixo (ver PhoneUpdateSheet).
     struct UpdateNotice: Equatable {
         let version: String
         let highlights: [String]
@@ -3531,11 +3554,11 @@ final class AppModel {
                   (response as? HTTPURLResponse)?.statusCode == 200,
                   let json = try? JSON.parse(data),
                   let version = AppUpdate.version(fromLatest: json) else {
-                if force { self?.showToast(self?.strings.r("update_check_failed") ?? "") }
+                if force { self?.showToast(self?.strings.r("update_check_failed") ?? "", .warning) }
                 return
             }
             guard AppUpdate.isNewer(version, than: current) else {
-                if force { self?.showToast(self?.strings.r("up_to_date") ?? "") }
+                if force { self?.showToast(self?.strings.r("up_to_date") ?? "", .done) }
                 return
             }
             let highlights = AppUpdate.highlights(AppUpdate.notes(fromLatest: json))
@@ -3672,28 +3695,31 @@ extension AppModel {
                 // A primeira vez: o tvOS pode apagar a cache (onde ficam as gravações) com pouco espaço.
                 if !UserDefaults.standard.bool(forKey: warnedKey) {
                     UserDefaults.standard.set(true, forKey: warnedKey)
-                    self.showToast(s.r("recording_now", info.title) + " · " + Self.cacheWarning(s))
+                    self.showToast(s.r("recording_now", info.title) + " · " + Self.cacheWarning(s), .record)
                     return
                 }
                 #endif
-                self.showToast(s.r("recording_now", info.title))
+                self.notifyRecordingNow(info)
             case .finished(let info):
                 if info.reason == RecordingReason.appEnded { return }
                 if info.state == RecordingState.done || info.reason == RecordingReason.user {
-                    self.showToast(s.r("recording_saved", info.title))
+                    let minutes = (info.fileEndMs - info.fileStartMs) / 60_000
+                    self.notify(.of(s.r("recording_saved", info.title), info.title, .done, channel: self.channel(info.playlistId, info.channelKey),
+                                    more: minutes > 0 ? s.r("minutes", "\(minutes)") : nil, key: "recording"))
                 } else if info.reason == RecordingReason.lowSpace {
-                    self.showToast(s.r("recording_stopped_space"))
+                    self.showToast(s.r("recording_stopped_space"), .warning)
                 } else if info.state != RecordingState.failed || info.reason == RecordingReason.connection {
-                    self.showToast(s.r("recording_stopped_connection"))
+                    self.showToast(s.r("recording_stopped_connection"), .warning)
                 }
             case .skipped(let r, let reason):
                 switch reason {
                 case RecordingPlan.skipUser: break
-                case RecordingPlan.skipHls: self.showToast(s.r("recording_hls_only"))
-                case RecordingPlan.skipSpace: self.showToast(s.r("recording_no_space"))
+                case RecordingPlan.skipHls: self.showToast(s.r("recording_hls_only"), .warning)
+                case RecordingPlan.skipSpace: self.showToast(s.r("recording_no_space"), .warning)
                 case RecordingPlan.skipConnectionLimit:
-                    self.showToast(s.r("recording_skipped", r.title) + " · " + s.r("second_one_connection"))
-                default: self.showToast(s.r("recording_skipped", r.title))
+                    self.showToast(s.r("recording_skipped", r.title) + " · " + s.r("second_one_connection"), .warning)
+                default:
+                    self.notify(.of(s.r("recording_skipped", r.title), r.title, .off, channel: self.channel(r.playlistId, r.channelKey), key: "recording"))
                 }
             }
         }
@@ -3777,11 +3803,25 @@ extension AppModel {
 
     private func logoString(_ channel: Channel) -> String? { logo(for: channel)?.absoluteString ?? channel.logo }
 
+    /// O canal [key] da lista [playlistId], se for a que está aberta (para o logótipo dele num aviso).
+    func channel(_ playlistId: String?, _ key: String?) -> Channel? {
+        guard let content, content.playlist.id == playlistId, let key else { return nil }
+        return content.byKey[key]
+    }
+
+    /// "A gravar", o programa e até quando (com guia).
+    private func notifyRecordingNow(_ info: RecordingInfo) {
+        let guide = info.programmeEndMs - info.programmeStartMs < RecordingPlan.maxNoEpgMs
+        let times = guide ? "\(Self.time(info.programmeStartMs)) – \(Self.time(info.programmeEndMs))" : nil
+        notify(AppNotice(strings.r("recording_now", info.title), .record, channel: channel(info.playlistId, info.channelKey), title: strings.r("recording_pill"),
+                         sub: [info.title, times].compactMap { $0 }.joined(separator: " · "), key: "recording"))
+    }
+
     /// "Gravar" no leitor: o programa a dar, desde o início que o anel da pausa do direto ainda tem.
     func recordNow(_ channel: Channel) {
         let s = strings
         guard catchup == nil, channel.key == current?.key, let feed = player.timeshift.feed else {
-            return showToast(s.r("recording_not_recordable"))
+            return showToast(s.r("recording_not_recordable"), .warning)
         }
         let p = nowNext(for: channel).now
         let meta = RecordingManager.Meta(playlistId: content?.playlist.id, channelKey: channel.key, channelName: channel.name,
@@ -3789,10 +3829,11 @@ extension AppModel {
                                          programmeEndMs: p?.endMs)
         switch recordings.recordNow(feed: feed, meta: meta) {
         case nil: break
-        case .noSpace?: showToast(s.r("recording_no_space"))
-        case .otherChannel?: showToast(s.r("recording_other_channel"))
-        case .already?: showToast(s.r("recording_now", p?.title ?? channel.name))
-        case .notRecordable?: showToast(s.r("recording_not_recordable"))
+        case .noSpace?: showToast(s.r("recording_no_space"), .warning)
+        case .otherChannel?: showToast(s.r("recording_other_channel"), .warning)
+        case .already?:
+            if let info = recordingOf(channel) { notifyRecordingNow(info) } else { showToast(s.r("recording_now", p?.title ?? channel.name), .record) }
+        case .notRecordable?: showToast(s.r("recording_not_recordable"), .warning)
         }
     }
 
@@ -3808,17 +3849,17 @@ extension AppModel {
         if catchup?.recording == recordings.files.videoFile(id).absoluteString { exitCatchup() }
         recordingResume.removeObject(forKey: recordings.files.videoFile(id).absoluteString)
         recordings.delete(id)
-        showToast(strings.r("recording_deleted"))
+        showToast(strings.r("recording_deleted"), .done)
     }
 
     func cancelScheduled(_ id: String) {
         recordings.cancel(id)
-        showToast(strings.r("recording_cancelled"))
+        showToast(strings.r("recording_cancelled"), .off)
     }
 
     func cancelSeries(_ seriesId: String) {
         recordings.cancelSeries(seriesId)
-        showToast(strings.r("recording_cancelled"))
+        showToast(strings.r("recording_cancelled"), .off)
     }
 
     /// Como está marcado um programa no guia.
@@ -3862,10 +3903,10 @@ extension AppModel {
         // Um canal com PIN: a gravação marcada muda para ele à hora sem o pedir, por isso pede-se aqui.
         if asksPin(channel, { [weak self] in self?.recordProgramme(channel, entry) }) { return }
         if entry.startMs <= now, current?.key == channel.key, catchup == nil { return recordNow(channel) }
-        guard let r = scheduledRecording(channel, entry) else { return showToast(s.r("recording_not_recordable")) }
-        guard r.url != nil else { return showToast(s.r("recording_hls_only")) }
-        let overlap = recordings.add(r)
-        showToast(overlap.first.map { s.r("recording_overlap", $0.title) } ?? s.r("recording_scheduled", entry.title))
+        guard let r = scheduledRecording(channel, entry) else { return showToast(s.r("recording_not_recordable"), .warning) }
+        guard r.url != nil else { return showToast(s.r("recording_hls_only"), .warning) }
+        if let overlap = recordings.add(r).first { return showToast(s.r("recording_overlap", overlap.title), .warning) }
+        notify(.of(s.r("recording_scheduled", entry.title), entry.title, .record, channel: channel, more: Self.time(entry.startMs), key: "recording"))
     }
 
     /// "Gravar a série": este programa (se ainda não grava) e os seguintes com o mesmo título neste canal.
@@ -3877,7 +3918,7 @@ extension AppModel {
         var first = recordings.scheduledFor(id, channel.key, entry.startMs) ?? (entry.startMs > nowMs() ? scheduledRecording(channel, entry) : nil)
         first?.seriesId = rule.id
         recordings.addSeries(rule, first: first) { [weak self] rule, entry in self?.seriesInstance(rule, entry) }
-        showToast(strings.r("recording_series_scheduled", entry.title))
+        notify(.of(strings.r("recording_series_scheduled", entry.title), entry.title, .record, channel: channel, key: "recording"))
     }
 
     /// Desmarca o programa (e a série dele).
@@ -3886,7 +3927,8 @@ extension AppModel {
         if let rule = recordings.seriesFor(id, channel.key, entry.title) { recordings.cancelSeries(rule.id) }
         if let r = recordings.scheduledFor(id, channel.key, entry.startMs) { recordings.cancel(r.id) }
         if let active = recordingOf(channel), active.programmeStartMs == entry.startMs { recordings.stop(active.id) }
-        showToast(strings.r("recording_cancelled"))
+        let text = strings.r("recording_cancelled")
+        notify(AppNotice(text, .off, channel: channel, title: text, sub: entry.title, key: "recording"))
     }
 
     /// O botão de gravar num programa (telemóvel), como a tecla Menu do Android: gravar → gravar a série → desmarcar.

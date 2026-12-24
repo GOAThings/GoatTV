@@ -204,85 +204,6 @@ struct TimeshiftBar: View {
     }
 }
 
-/// Cápsula "CATCH-UP" no canto, sempre visível enquanto não se está em direto (na pausa do direto: quanto vai atrás).
-struct CatchupPill: View {
-    let paused: Bool
-    var label = "CATCH-UP"
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: paused ? "pause.fill" : "clock.arrow.circlepath").font(.system(size: 24))
-            Text(label).font(.goat(size: 22, weight: .bold).monospacedDigit())
-        }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 12)
-        .glass(radius: Corners.control)
-    }
-}
-
-/// Um programa com lembrete vai começar.
-struct ReminderCard: View {
-    @Environment(AppModel.self) private var model
-    let reminder: AppModel.Reminder
-    let onWatch: () -> Void
-    let onDismiss: () -> Void
-    @FocusState private var focus: String?
-    /// Com a definição, os segundos até mudar sozinho.
-    @State private var left: Int?
-
-    init(reminder: AppModel.Reminder, onWatch: @escaping () -> Void, onDismiss: @escaping () -> Void) {
-        self.reminder = reminder
-        self.onWatch = onWatch
-        self.onDismiss = onDismiss
-    }
-
-    var body: some View {
-        let s = model.strings
-        VStack(alignment: .leading, spacing: 26) {
-            HStack(spacing: 24) {
-                Image(systemName: "bell.fill")
-                    .font(.system(size: 34))
-                    .foregroundStyle(.white)
-                    .frame(width: 80, height: 80)
-                    .background(Circle().fill(Theme.accent(model.prefs.accent)))
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(s.t("Starting now", "Vai começar")).font(Fonts.rowSubtitle).foregroundStyle(Theme.textDim)
-                    Text(reminder.title).font(.goat(size: 36, weight: .semibold)).lineLimit(2)
-                    Text("\(hhmm(Date(timeIntervalSince1970: Double(reminder.startMs) / 1000))) · \(reminder.channelName)")
-                        .font(Fonts.rowSubtitle).foregroundStyle(Theme.textDim)
-                    if let left {
-                        Text(s.r("recording_switching_in", "\(left)")).font(Fonts.rowSubtitle).monospacedDigit()
-                    }
-                }
-            }
-            HStack(spacing: 20) {
-                Button(s.t("Watch", "Ver"), action: onWatch).buttonStyle(ChipButtonStyle()).focused($focus, equals: "watch")
-                Button(s.t("Dismiss", "Ignorar"), action: onDismiss).buttonStyle(ChipButtonStyle()).focused($focus, equals: "dismiss")
-            }
-        }
-        .padding(44)
-        .frame(maxWidth: 1040, alignment: .leading)
-        .glass(notice: true)
-        .focusSection()
-        .onExitCommand(perform: onDismiss)
-        .task {
-            try? await Task.sleep(for: .milliseconds(80))
-            focus = "watch"
-        }
-        // Com "os lembretes mudam de canal": conta até mudar sozinho (Ignorar fica neste canal).
-        .task(id: reminder.id) {
-            guard model.prefs.reminderSwitch else { return }
-            for s in stride(from: AppModel.reminderSwitchSeconds, through: 1, by: -1) {
-                left = s
-                try? await Task.sleep(for: .seconds(1))
-                if Task.isCancelled { return }
-            }
-            left = nil
-            onWatch()
-        }
-    }
-}
-
 /// Escolha do temporizador para desligar.
 struct SleepPicker: View {
     @Environment(\.panelActivity) private var panelActivity
@@ -323,25 +244,6 @@ struct SleepPicker: View {
             try? await Task.sleep(for: .milliseconds(80))
             focus = 0
         }
-    }
-}
-
-/// Aviso no último minuto do temporizador: qualquer tecla mostra que há alguém a ver.
-struct SleepWarning: View {
-    @Environment(AppModel.self) private var model
-    let seconds: Int
-
-    var body: some View {
-        let s = model.strings
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(spacing: 18) {
-                Image(systemName: "moon.zzz.fill").font(.system(size: 40))
-                Text(s.t("Turning off in %@ s", "Vai desligar daqui a %@ s", "\(seconds)")).font(.goat(size: 36, weight: .semibold))
-            }
-            KeyHint(key: "OK", label: s.t("Keep watching", "Continuar a ver"))
-        }
-        .padding(44)
-        .glass(notice: true)
     }
 }
 

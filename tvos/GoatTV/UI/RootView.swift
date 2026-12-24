@@ -50,7 +50,8 @@ struct RootView: View {
                     TvOpening(style: opening) { introDone = true }.zIndex(1)
                 }
             }
-            ToastView().zIndex(2)
+            // Os avisos, por cima de tudo (durante a abertura esperam).
+            IslandView().zIndex(2)
         }
         .onChange(of: model.prefs.openingShown, initial: true) { _, style in
             if model.screen != .starting { OpeningChoice.remember(style) }
@@ -59,7 +60,10 @@ struct RootView: View {
             if screen != .starting { OpeningChoice.remember(model.prefs.openingShown) }
         }
         // O Auto frame rate espera que ela acabe: a TV a mudar de modo fica preta uns segundos.
-        .onChange(of: introDone, initial: true) { _, done in model.player.openingMoving = !done }
+        .onChange(of: introDone, initial: true) { _, done in
+            model.player.openingMoving = !done
+            model.island.hush(!done)
+        }
         // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
         .favoritePicker()
         // The app closed on its own last time: offer to send the report.
@@ -197,26 +201,6 @@ struct ErrorScreen: View {
     }
 }
 
-struct ToastView: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        VStack {
-            if let toast = model.toast {
-                Text(toast)
-                    .font(.goat(.headline))
-                    .padding(.horizontal, 36)
-                    .padding(.vertical, 20)
-                    .glass(notice: true)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
-            Spacer()
-        }
-        .padding(.top, 40)
-        .animation(.easeOut(duration: 0.2), value: model.toast)
-        .allowsHitTesting(false)
-    }
-}
 #endif
 
 /// The app closed on its own last time (CrashCapture): offers to send the report at once, since a crash can come back
