@@ -300,13 +300,16 @@ struct PadMain: View {
     var body: some View {
         GeometryReader { geo in
             let buttons = geo.windowButtons, frame = measures(geo), mini = staged && page != .watch
+            // (Com o vídeo a encher o ecrã, o que está por trás dele não se lê em voz alta nem se toca.)
+            let behind = page == .watch && expanded
             // O espaço que as páginas deixam no fim, para o mini-leitor não tapar as últimas linhas.
             let room = mini && !miniTop ? miniRect(frame).height + 24 : 0
             ZStack(alignment: .topLeading) {
                 HStack(spacing: 0) {
                     side(compact: compact(frame.screen)).frame(width: frame.docked)
-                        // (Por baixo do menu inteiro, os ícones não se veem.)
-                        .accessibilityHidden(menuOpen)
+                        // (Por baixo do menu inteiro, os ícones não se veem. Um destes por vista: com outro à volta, ao sair do ecrã inteiro os desenhos
+                        // ficavam soltos dos botões deles.)
+                        .accessibilityHidden(behind || menuOpen)
                     // O guia trata do espaço dele.
                     content(frame, room)
                         // (No iPad, por baixo da procura; o início vai até ao cimo.)
@@ -315,9 +318,8 @@ struct PadMain: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         // O que desliza sai por baixo da procura, e não por trás dela.
                         .clipShape(PageClip(top: page == .watch || page == .home ? -400 : Desktop.strip))
+                        .accessibilityHidden(behind)
                 }
-                // (Com o vídeo a encher o ecrã, o que está por trás dele não se lê em voz alta nem se toca.)
-                .accessibilityHidden(page == .watch && expanded)
                 if page != .watch {
                     SearchStrip(text: Binding(get: { searching }, set: search), results: page == .search, asked: $asked, onOpen: { open(.search) },
                                 onLeave: { search(""); if page == .search { open(beforeSearch) } })
