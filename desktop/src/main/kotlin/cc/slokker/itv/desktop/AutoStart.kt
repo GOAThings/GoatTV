@@ -21,7 +21,8 @@ internal object AutoStart {
 
     fun set(next: Boolean) {
         val app = program ?: return
-        val done = if (next) reg("add", KEY, "/v", NAME, "/t", "REG_SZ", "/d", "\"$app\" $ARGUMENT", "/f") else reg("delete", KEY, "/v", NAME, "/f")
+        // As aspas têm de chegar ao registo (a pasta pode ter espaços no nome): sem a barra, o reg ficava com elas.
+        val done = if (next) reg("add", KEY, "/v", NAME, "/t", "REG_SZ", "/d", "\\\"$app\\\" $ARGUMENT", "/f") else reg("delete", KEY, "/v", NAME, "/f")
         if (done == 0) on = next
     }
 
