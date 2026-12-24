@@ -1,24 +1,23 @@
 package cc.slokker.itv.ui.lists
 
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Canvas
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import kotlin.math.ceil
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -37,9 +36,13 @@ import androidx.compose.ui.unit.sp
 import cc.slokker.itv.ui.theme.Accent
 import cc.slokker.itv.ui.theme.ItvFont
 import cc.slokker.itv.ui.theme.tabular
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** O que se diz do canal escolhido numa lista nova: tudo o que a linha dele diz na lista clássica. */
 internal data class ChannelInfo(
@@ -60,6 +63,19 @@ internal data class ChannelInfo(
     /** Quanto falta, só o tempo ("67 min"). */
     val minutes: String? = null,
 )
+
+/**
+ * Onde se medem e pintam as letras antes de serem precisas: fora da thread do ecrã. No Windows não, porque lá só a thread do ecrã lhes pode mexer (a app ia
+ * abaixo): ficam nela, e quem tem várias para fazer deixa passar os frames entre duas (yield).
+ */
+internal object Letters {
+    private val anywhere = System.getProperty("java.vm.name") == "Dalvik"
+
+    suspend fun <T> work(block: suspend CoroutineScope.() -> T): T = withContext(if (anywhere) Dispatchers.Default else Dispatchers.Main, block)
+
+    /** Para quem já está fora da thread do ecrã. */
+    suspend fun paint(block: () -> Unit) = if (anywhere) block() else withContext(Dispatchers.Main) { block() }
+}
 
 /** As medidas do desenho (1280 na largura do ecrã) em pontos do ecrã: letras com o "Tamanho do texto" das Definições ([scale]). */
 internal class ListType(fonts: FontFamily.Resolver, val density: Density, val direction: LayoutDirection, val unit: Float, val scale: Float) {

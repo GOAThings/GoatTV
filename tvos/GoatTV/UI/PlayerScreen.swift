@@ -273,7 +273,7 @@ struct PlayerScreen: View {
                 GuideView(
                     playing: playing,
                     stage: StageColors.of(model.prefs),
-                    startGroup: model.groupId,
+                    startGroup: model.openGroup(model.groupId),
                     onPlay: { channel, group in
                         model.play(channel, from: group)
                         closeGuide(fromBack: false)
@@ -1237,7 +1237,7 @@ struct PlayerScreen: View {
 
     private func newListView(_ list: ListController) -> some View {
         let level: ListDriver.Level? = panel == .channels ? .channels : panel == .groups ? (playlistMenu ? .playlists : .groups) : nil
-        return NewChannelList(controller: list, level: level, group: listOpen ? browseGroup : model.groupId, guide: panel == .channels && showGuide ? guideChannel : nil, now: now,
+        return NewChannelList(controller: list, level: level, group: model.openGroup(listOpen ? browseGroup : model.groupId), guide: panel == .channels && showGuide ? guideChannel : nil, now: now,
                               focus: $focus, buttons: listButtons, run: { runList($0, list) }, back: listBack, touch: touch, onPlay: { channel in
             model.play(channel, from: browseGroup)
             closePanel()
@@ -1337,7 +1337,7 @@ struct PlayerScreen: View {
     }
 
     private func openChannels(guide: Bool = false) {
-        browseGroup = model.groupId
+        browseGroup = model.openGroup(model.groupId)
         lastRows.channel = nil
         showGuide = guide
         zapCard = false
@@ -1992,7 +1992,7 @@ struct PlayerScreen: View {
     }
 
     private func showChannels(of group: String) {
-        browseGroup = group
+        browseGroup = model.openGroup(group)
         lastRows.channel = nil
         panel = .channels
         touch()

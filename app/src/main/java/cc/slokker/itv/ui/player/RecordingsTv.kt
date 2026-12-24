@@ -156,7 +156,11 @@ internal fun RecordingsPanel(vm: AppViewModel, width: Dp, onPlay: (RecordingInfo
                     },
                     title = info.title,
                     subtitle = if (confirm == key) s.pressAgainToConfirm else recordingLine(s, info),
-                    trailing = { Text(if (running) s.stopRecording else sizeLabel(info.bytes), color = LocalContentColor.current.copy(alpha = 0.6f), style = MaterialTheme.typography.labelMedium) },
+                    trailing = {
+                        // De um canal com PIN: o cadeado, como na lista de canais.
+                        if (vm.recordingLocked(info)) Icon(ItvIcons.Lock, null, modifier = Modifier.size(14.dp), tint = LocalContentColor.current.copy(alpha = 0.75f))
+                        Text(if (running) s.stopRecording else sizeLabel(info.bytes), color = LocalContentColor.current.copy(alpha = 0.6f), style = MaterialTheme.typography.labelMedium)
+                    },
                     modifier = Modifier
                         .then(if (scheduled.isEmpty() && info == recorded.first()) Modifier.focusRequester(first) else Modifier)
                         .menuKey { longPress(key) { if (running) vm.stopRecording(info.id) else vm.deleteRecording(info.id) } },

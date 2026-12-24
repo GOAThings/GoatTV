@@ -231,9 +231,7 @@ private struct ChannelsBeside: View {
 
     /// O grupo pode não estar à vista (ex.: "Todos" escondido): fica o do canal a dar, ou o primeiro.
     private var shown: String {
-        let groups = model.groups, wanted = group ?? model.groupId
-        if groups.contains(where: { $0.id == wanted }) { return wanted }
-        return groups.first { $0.id == model.current?.categoryId }?.id ?? groups.first { !model.isGroupLocked($0.id) }?.id ?? wanted
+        model.shownGroup(group)
     }
 
     private var heard: String? { tiles.slot.map { model.extras[$0].channel.key } ?? model.current?.key }

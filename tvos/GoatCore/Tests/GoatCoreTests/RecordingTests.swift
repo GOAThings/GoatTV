@@ -53,6 +53,21 @@ extension CoreTests {
         try expect(files.loadSchedule(), schedule)
     }
 
+    /// Uma gravação de um canal com PIN pede-o (a regra é a do Kotlin, RecordingLockTest); com o canal já desbloqueado, não.
+    static func recordingsOfPinChannels() throws {
+        let info = try expectValue(RecordingFiles.parseInfo(Data(recordingFixture.utf8)))
+        var prefs = Prefs()
+        prefs.lockedChannels = ["local0123456789abcdef:101"]
+        try expect(RecordingLock.asksPin(info, prefs, unlocked: [], group: nil), false, "sem PIN posto")
+        prefs.pinHash = Prefs.hashPin("1234")
+        try expect(RecordingLock.asksPin(info, prefs, unlocked: [], group: nil), true)
+        try expect(RecordingLock.asksPin(info, prefs, unlocked: [Library.channelUnlockKey("local0123456789abcdef", "101")], group: nil), false, "já desbloqueado")
+        prefs.lockedChannels = []
+        prefs.lockedGroups = ["local0123456789abcdef:7"]
+        try expect(RecordingLock.asksPin(info, prefs, unlocked: [], group: "7"), true, "o grupo")
+        try expect(RecordingLock.asksPin(info, prefs, unlocked: ["local0123456789abcdef:7"], group: "7"), false, "o grupo desbloqueado")
+    }
+
     private static func expectValue<T>(_ v: T?, line: Int = #line) throws -> T {
         guard let v else { throw Failure(description: "linha \(line): veio nil") }
         return v

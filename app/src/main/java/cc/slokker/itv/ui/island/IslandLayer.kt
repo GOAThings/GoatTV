@@ -287,6 +287,7 @@ private fun SlotContent(slot: IslandHost.Slot, host: IslandHost, logos: Boolean,
 
 @Composable
 private fun Slot(slot: IslandHost.Slot, host: IslandHost, logos: Boolean, fit: IslandFit) {
+    val still = OpeningChoice.reduceMotion(LocalContext.current)
     // Nada se vê nos primeiros 120 ms: os textos primeiro, e o canal e o sinal nos dois frames seguintes.
     var step by remember(slot) { mutableIntStateOf(0) }
     LaunchedEffect(slot) {
@@ -319,6 +320,12 @@ private fun Slot(slot: IslandHost.Slot, host: IslandHost, logos: Boolean, fit: I
         }
         // Composto e medido primeiro.
         withFrameNanos { }
+        // (Com as animações desligadas a ilha já está aberta: não fica à espera das palavras.)
+        if (still) {
+            slot.grown.snapTo(1f)
+            slot.alpha.snapTo(1f)
+            return@LaunchedEffect
+        }
         launch {
             delay(60)
             slot.grown.animateTo(1f, phoneSpring(0.46f, 0.8f, 0.001f))

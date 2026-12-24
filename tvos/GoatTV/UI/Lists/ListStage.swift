@@ -185,20 +185,24 @@ final class ListStage: UIView {
 
     private func shadow(_ i: Int, _ frame: CGRect, _ radius: CGFloat, _ scene: ListScene) {
         let layer = shadows[i], image = radius > 50 * unit ? bigShadow : smallShadow ?? bigShadow
-        guard let image else { return layer.isHidden = true }
+        // Dobrada até à altura da gota, a cápsula faz com ela uma sombra só: a da segunda, com as duas lá dentro.
+        guard let image, i == 1 || !scene.folded else { return layer.isHidden = true }
         if layer.contents == nil || (layer.contents as! CGImage) !== image {
             layer.contents = image
             // Estica-se só o meio: os cantos ficam como são.
             let one = 2 / CGFloat(image.width)
             layer.contentsCenter = CGRect(x: 0.5 - one / 2, y: 0.5 - one / 2, width: one, height: one)
         }
-        var place = frame.insetBy(dx: -reach, dy: -reach)
+        var place = (scene.folded ? frame.union(blacks[0].frame) : frame).insetBy(dx: -reach, dy: -reach)
         if i == 1 {
             // Só para lá da primeira: por baixo da outra ficava duas vezes mais escuro. (O guia por baixo da ilha tem a dele inteira.)
             var hole = bounds
-            if scene.joinedAt > 0 {
+            layer.opacity = 1
+            if scene.joinedAt > 0, !scene.folded {
                 let edge = CGFloat(scene.joinedAt) * unit
                 hole = CGRect(x: rtl ? 0 : edge, y: 0, width: bounds.width - edge, height: bounds.height)
+                // (Enquanto ainda é curta, fica mais fraca.)
+                layer.opacity = Float(min(1, (scene.boxes[1].x + scene.boxes[1].width - scene.joinedAt) / 120))
             }
             shadowHole.frame = hole
             place = place.offsetBy(dx: -hole.minX, dy: -hole.minY)

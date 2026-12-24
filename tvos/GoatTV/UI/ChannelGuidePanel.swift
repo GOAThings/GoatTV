@@ -119,8 +119,12 @@ struct ChannelGuidePanel<Focus: Hashable>: View {
             .task(id: channel.key) {
                 guard let start = current?.startMs else { return }
                 proxy.scrollTo(start, anchor: .top)
-                try? await Task.sleep(for: .milliseconds(80))
-                focus.wrappedValue = focusValue(start)
+                // Com a app ocupada a abrir tudo, a linha pode ainda não estar pronta para o receber: pede-se até o foco cá estar (nesta ou noutra).
+                for _ in 0..<12 {
+                    try? await Task.sleep(for: .milliseconds(80))
+                    if Task.isCancelled || shown.contains(where: { focusValue($0.startMs) == focus.wrappedValue }) { return }
+                    focus.wrappedValue = focusValue(start)
+                }
             }
         }
     }

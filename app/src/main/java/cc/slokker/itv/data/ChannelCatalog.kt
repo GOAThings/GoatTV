@@ -1,5 +1,6 @@
 package cc.slokker.itv.data
 
+import cc.slokker.itv.data.recording.RecordingLock
 import cc.slokker.itv.playback.HudRules
 
 /**
@@ -231,7 +232,7 @@ class ChannelCatalog(
 
     companion object {
         /** Os canais desbloqueados com o PIN vão no conjunto dos grupos, com outro prefixo (uma chave pode parecer um grupo). */
-        fun channelUnlockKey(playlistId: String, channelKey: String) = "ch|$playlistId:$channelKey"
+        fun channelUnlockKey(playlistId: String, channelKey: String) = RecordingLock.channelUnlockKey(playlistId, channelKey)
 
         /** A regra de bloqueio, para quem não tem um catálogo à mão (o JSON do telemóvel). */
         fun isLocked(prefs: Prefs, unlocked: Set<String>, playlistId: String, groupId: String, audience: Audience): Boolean = when (audience) {

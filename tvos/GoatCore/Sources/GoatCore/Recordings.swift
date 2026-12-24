@@ -715,3 +715,12 @@ public enum RecordingResume {
         GoatShared.RecordingResumeRules.shared.startAt(savedMs: savedMs, durationMs: durationMs)
     }
 }
+
+/// As gravações de um canal com PIN também o pedem para se ver (a regra é a do Kotlin, RecordingLock).
+public enum RecordingLock {
+    /// [group]: o grupo do canal dela, se a lista dele estiver aberta. [unlocked]: o que já se desbloqueou nesta sessão.
+    public static func asksPin(_ info: RecordingInfo, _ prefs: Prefs, unlocked: Set<String>, group: String?) -> Bool {
+        GoatShared.RecordingLock.shared.asksPin(hasPin: prefs.pinHash != nil, lockedChannels: prefs.lockedChannels, lockedGroups: prefs.lockedGroups, unlocked: unlocked,
+                                                playlistId: info.playlistId, channelKey: info.channelKey, groupId: group)
+    }
+}

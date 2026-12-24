@@ -169,6 +169,8 @@ struct RecordingsPanel: View {
             HStack(spacing: 16) {
                 if running { Circle().fill(Color.red).frame(width: 14, height: 14) }
                 RowContent(title: info.title, subtitle: recordingLine(s, info)) {
+                    // De um canal com PIN: o cadeado, como na lista de canais.
+                    if model.recordingLocked(info) { Image(systemName: "lock.fill").font(.caption).opacity(0.6) }
                     // Na cor da linha (escura com foco), um pouco esbatido, como no Android.
                     Text(running ? s.r("stop_recording") : recordingSizeLabel(info.bytes)).font(Fonts.rowSubtitle).opacity(0.6)
                 }
