@@ -71,6 +71,23 @@ device() { # <expressão do nome>
     xcrun simctl spawn "$SIM" log stream --level info --style compact --predicate 'subsystem == "cc.slokker.goattv"' > "$OUT/app-${SIM%%-*}.log" 2>/dev/null &
 }
 
+# Um simulador acabado de ligar demora meio minuto no que depois faz num instante (a rede, os tipos de letra), e um canal sem imagem ao fim de
+# oito segundos dá erro: os testes só começam quando a app abre depressa. (E como da primeira vez: sem lista nenhuma.)
+warm() {
+    local log="$OUT/app-${SIM%%-*}.log" began seen
+    for _ in 1 2 3 4 5 6; do
+        xcrun simctl uninstall "$SIM" $ID 2>/dev/null
+        xcrun simctl install "$SIM" "$NOW"
+        seen=$(grep -c "Guide: " "$log"); began=$SECONDS
+        xcrun simctl launch "$SIM" $ID -UITestPlaylist http://127.0.0.1:8765/demo.m3u >/dev/null
+        until [ "$(grep -c "Guide: " "$log")" -gt "$seen" ] || [ $((SECONDS - began)) -gt 90 ]; do sleep 1; done
+        note "the simulator opens the app and its guide in $((SECONDS - began)) s"
+        [ $((SECONDS - began)) -lt 12 ] && break
+    done
+    xcrun simctl uninstall "$SIM" $ID
+    return 0
+}
+
 # Testes neste aparelho: uma classe inteira, ou só alguns ("PadTests/testPages").
 try() { # <pasta das imagens> <testes>...
     local out="$1"
@@ -91,7 +108,7 @@ try() { # <pasta das imagens> <testes>...
 run() { # <parte> <expressão do nome> <classe>
     local tests=$3
     part "$1" || tests=$(printf "%s\n" ${PARTS:-} | grep "^$3/")
-    [ -n "$tests" ] && device "$2" && try "$1" $tests
+    [ -n "$tests" ] && device "$2" && warm && try "$1" $tests
 }
 
 # As páginas que se abrem só com um argumento.

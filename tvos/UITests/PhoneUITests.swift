@@ -77,7 +77,8 @@ class TouchTests: XCTestCase {
         let until = Date().addingTimeInterval(seconds)
         repeat {
             for all in [app.buttons.matching(says), app.descendants(matching: .any).matching(says)] {
-                if let hit = all.allElementsBoundByIndex.first(where: \.isHittable) { return hit }
+                // (Um botão que está a ir-se embora já não tem tamanho, e perguntar se se pode tocar nele é um erro.)
+                if let hit = all.allElementsBoundByIndex.first(where: { !$0.frame.isEmpty && $0.isHittable }) { return hit }
             }
             pause(0.5)
         } while Date() < until
