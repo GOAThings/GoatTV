@@ -337,6 +337,9 @@ watching() {
 
     note "a channel that does not open"
     watch Static%2099 9
+    # (Entre duas tentativas diz outra vez que está a sintonizar.)
+    for _ in $(seq 20); do "$TOOL" sees GoatTV "Try again" >/dev/null 2>&1 && break; sleep 0.5; done
+    sees "Try again" error-card
     shot 32-error
     watch Fable%20Kids 12
 
