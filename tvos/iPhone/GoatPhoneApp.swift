@@ -9,6 +9,8 @@ struct GoatPhoneApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        // (As cores do iPad, ou as de sempre no iPhone: perguntam-se aqui pela primeira vez, na thread principal.)
+        _ = Looks.shared
         // What made the app close last time (for the bug report): first, so it sees everything after.
         CrashCapture.install(version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?")
         URLCache.shared = URLCache(memoryCapacity: 64 << 20, diskCapacity: 256 << 20, directory: nil)
@@ -24,7 +26,12 @@ struct GoatPhoneApp: App {
             PhoneRoot()
                 .font(.goat(.body))
                 .environment(model)
-                .preferredColorScheme(.dark)
+                // (O iPhone é sempre escuro; no iPad é o SystemLook que trata disto.)
+                .preferredColorScheme(Looks.phone ? .dark : nil)
+                .background { if !Looks.phone { SystemLook(light: Looks.shared.now.light) } }
+                #if DEBUG
+                .modifier(TestWidth())
+                #endif
                 .onAppear {
                     model.start()
                     // Um toque na notificação de um lembrete, ou a Siri, abre o canal (como um link da Top Shelf).
@@ -78,6 +85,7 @@ final class PhoneOrientation: NSObject, UIApplicationDelegate {
     }
 
     private static func apply() {
-        scene?.windows.first?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        // (Todas: a ilha dos avisos tem a janela dela, por cima da app.)
+        scene?.windows.forEach { $0.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations() }
     }
 }

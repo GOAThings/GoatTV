@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import GoatCore
 import MachO
 
 /// What happened the last time the app closed on its own, for the bug report. Without a Mac there is no other way to
@@ -33,7 +34,7 @@ enum CrashCapture {
     private static let signals: [Int32] = [SIGABRT, SIGSEGV, SIGBUS, SIGILL, SIGTRAP, SIGFPE, SIGSYS]
 
     private static var file: URL {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("last-crash.txt")
+        AppFolders.caches.appendingPathComponent("last-crash.txt")
     }
 
     /// At launch, before anything else: reads what the last run left and arms the handlers for this one.

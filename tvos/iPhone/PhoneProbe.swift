@@ -40,6 +40,7 @@ struct PhoneChannelTestSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(s.r("cancel")) { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
+        .playerSheet()
         .task { run() }
         .onDisappear { probe.clear() }
     }
@@ -74,6 +75,7 @@ struct PhoneStreamInfoSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(s.r("cancel")) { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
+        .playerSheet()
         .task {
             stats.reset()
             while !Task.isCancelled {

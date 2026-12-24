@@ -1,77 +1,11 @@
 import SwiftUI
 
 /*
- * A cápsula a sintonizar / a voltar a ligar do iPhone deitado, em ecrã inteiro, e os anéis dela, que a ilha dos avisos da Apple TV também usa.
+ * Os anéis da ilha dos avisos: à espera (enche-se, com os segundos no meio) e a ligar (roda).
  */
 
 /// Quanto tempo o cartão de versão nova fica no ecrã (como no Android).
 let updateCardSeconds = 12
-
-/// No canto: a sintonizar um canal, a voltar a ligar depois de ele cair ([reconnecting]), ou a abrir um failover dele
-/// ([failover]: "RTP 1 HD (BackupTV) · 1 de 2"). A ligar, o anel roda; à espera da próxima tentativa ([nextTryAt]),
-/// enche-se durante [waitSeconds] com os segundos no meio.
-struct TuningPill: View {
-    @Environment(AppModel.self) private var model
-    let channel: String
-    let reconnecting: Bool
-    /// A tentativa de voltar a ligar (0 = não caiu: só o nome do canal).
-    let attempt: Int
-    let nextTryAt: Date?
-    let waitSeconds: TimeInterval
-    /// 1 na TV; no iPhone a mesma cápsula, à escala do ecrã dele.
-    var scale: CGFloat = 1
-    var failover: String? = nil
-
-    var body: some View {
-        let s = model.strings
-        // O nome não estica a cápsula: um nome muito comprido fica cortado (no Android, 220 dp no máximo).
-        let shown = failover ?? channel
-        let name = shown.count > 34 ? String(shown.prefix(33)) + "…" : shown
-        CapsuleRow(title: reconnecting ? s.r("reconnecting") : (failover != nil ? s.r("backup_connecting") : s.r("tuning")), scale: scale) {
-            CountdownRing(nextTryAt: nextTryAt, waitSeconds: waitSeconds, lineWidth: 4.5 * scale, fontSize: 22 * scale)
-        } detail: {
-            if attempt > 0 || !name.isEmpty {
-                Text(attempt > 0 ? s.r("reconnect_attempt", name, "\(attempt)") : name).lineLimit(1)
-            }
-        }
-        .fixedSize()
-        .capsuleGlass(scale: scale, notice: true)
-    }
-}
-
-/// A linha da cápsula do canto: o anel (60 pt) e duas linhas, a de cima e o pormenor por baixo, esbatido. É a da
-/// cápsula de voltar a ligar e a da gravação (RecordingsTv), para serem iguais.
-struct CapsuleRow<Ring: View, Detail: View>: View {
-    let title: String
-    var scale: CGFloat = 1
-    @ViewBuilder let ring: () -> Ring
-    @ViewBuilder let detail: () -> Detail
-
-    var body: some View {
-        HStack(spacing: 20 * scale) {
-            ring().frame(width: 60 * scale, height: 60 * scale)
-            VStack(alignment: .leading, spacing: 2 * scale) {
-                Text(title).font(.goat(size: 26 * scale, weight: .semibold))
-                detail()
-                    .font(.goat(size: 21 * scale).monospacedDigit())
-                    .foregroundStyle(Theme.textDim)
-            }
-        }
-    }
-}
-
-/// O que a cápsula do canto mede: o anel com as margens à volta (o canto é metade disto).
-let capsuleHeight: CGFloat = 60 + 2 * 14
-
-extension View {
-    /// As margens e o vidro da cápsula do canto (a de voltar a ligar; a da gravação é igual).
-    func capsuleGlass(scale: CGFloat = 1, notice: Bool = false) -> some View {
-        padding(.leading, 14 * scale)
-            .padding(.trailing, 32 * scale)
-            .padding(.vertical, 14 * scale)
-            .glass(radius: capsuleHeight / 2 * scale, notice: notice)
-    }
-}
 
 /// À espera da próxima tentativa ([nextTryAt], ao fim de [waitSeconds]): o anel enche-se com os segundos no meio. A
 /// tentar (nil ou já passou): o anel roda.
@@ -134,17 +68,5 @@ struct SpinnerRing: View {
                 .rotationEffect(.degrees(turn - 90))
         }
         .padding(lineWidth / 2)
-    }
-}
-
-/// O ícone da app: o logo GOAT TV (o mesmo da abertura, já parado) ampliado no centro, sobre o fundo dele.
-struct AppIconMark: View {
-    var body: some View {
-        Canvas { context, size in
-            // O logo ocupa 72% da largura do desenho e as letras só uma parte dele: desenha-se maior e corta-se.
-            let big = size.width * 2.8
-            context.translateBy(x: (size.width - big) / 2, y: (size.height - big) / 2)
-            GoatLogoView.draw(&context, size: CGSize(width: big, height: big), t: 10, intro: true)
-        }
     }
 }

@@ -21,8 +21,8 @@ extension CoreTests {
         return try Data(contentsOf: url)
     }
 
-    private static func run(_ name: String, from offset: Int = 0, pipeline: MediaPipeline = MediaPipeline()) throws -> Run {
-        let bytes = try fixture(name).dropFirst(offset)
+    private static func run(_ name: String, from offset: Int = 0, pipeline: MediaPipeline = MediaPipeline(), change: (Data) -> Data = { $0 }) throws -> Run {
+        let bytes = change(try fixture(name)).dropFirst(offset)
         var r = Run()
         pipeline.onTracks = { r.tracks = $0 }
         pipeline.onVideo = { r.video.append($0) }
@@ -129,6 +129,33 @@ extension CoreTests {
         try expect(size.1, 180)
         // O áudio a 48 kHz: cada bloco AAC são 1024 amostras.
         try expect(CMSampleBufferGetDuration(r.audio[0]).seconds, 1024.0 / 48000.0)
+    }
+
+    /// Um canal com mais de 1 s entre o DTS e o PTS das imagens (um filme antigo passado a canal): o relógio não pode tomar isso por saltos.
+    /// As imagens saem com os mesmos PTS, e nenhuma se perde.
+    static func goatCoreFarDecodeTimes() throws {
+        let near = try run("h264_aac"), far = try run("h264_aac") { dtsBack($0, pid: 0x100, by: 99_000) }
+        func times(_ r: Run) -> [Double] { r.video.map { CMSampleBufferGetPresentationTimeStamp($0).seconds } }
+        try expect(times(far), times(near))
+        // (E o DTS de uma imagem que o tem à parte ficou mesmo para trás.)
+        try expect(far.video.contains { (CMSampleBufferGetPresentationTimeStamp($0) - CMSampleBufferGetDecodeTimeStamp($0)).seconds > 1.1 }, true)
+    }
+
+    /// O mesmo TS com o DTS das imagens da faixa [pid] mais para trás [ticks] (90 kHz).
+    private static func dtsBack(_ ts: Data, pid: Int, by ticks: Int64) -> Data {
+        var out = [UInt8](ts)
+        for at in stride(from: 0, to: out.count - 187, by: 188) {
+            guard out[at + 1] & 0x40 != 0, Int(out[at + 1] & 0x1F) << 8 | Int(out[at + 2]) == pid else { continue }
+            let pes = at + 4 + (out[at + 3] & 0x20 != 0 ? 1 + Int(out[at + 4]) : 0)
+            guard pes + 19 <= at + 188, out[pes] == 0, out[pes + 1] == 0, out[pes + 2] == 1, out[pes + 7] & 0xC0 == 0xC0 else { continue }
+            let d = out[(pes + 14)..<(pes + 19)].map(Int64.init)
+            let high: Int64 = (d[0] >> 1 & 7) << 30, middle: Int64 = d[1] << 22 | (d[2] >> 1) << 15, low: Int64 = d[3] << 7 | d[4] >> 1
+            let back: Int64 = ((high | middle | low) - ticks) & 0x1_FFFF_FFFF
+            let first: Int64 = 0x11 | back >> 29 & 0x0E, third: Int64 = 1 | back >> 14 & 0xFE, last: Int64 = 1 | back << 1 & 0xFE
+            let bytes: [Int64] = [first, back >> 22 & 0xFF, third, back >> 7 & 0xFF, last]
+            for (i, b) in bytes.enumerated() { out[pes + 14 + i] = UInt8(b) }
+        }
+        return Data(out)
     }
 
     static func goatCoreHevcAc3() throws {

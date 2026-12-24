@@ -1,6 +1,8 @@
 import GoatCore
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// Uma linha da lista de canais: número, logótipo, nome e o programa a dar (com a barra de progresso).
 struct ChannelRow: View {

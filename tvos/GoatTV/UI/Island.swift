@@ -56,6 +56,8 @@ struct IslandPart: Equatable {
     var channel: Channel?
     var icon: String?
     var iconColor = IslandColors.blue
+    /// O número que se está a escrever, em grande.
+    var digits: String?
     var end: IslandEnd?
     var card: IslandCard?
     /// A pequena de que isto fala: não se vê ao lado enquanto se diz.
@@ -130,6 +132,10 @@ final class IslandHost {
     private var smallShown = false
     /// Não há mais nada aberto (listas, a barra, o PIN): um cartão com botões fica com as teclas.
     private(set) var free = false
+    /// O meio da imagem por cima da qual ela fica, quando não enche a janela; nil: o meio do ecrã.
+    private(set) var middle: CGFloat?
+    /// Onde a grande está, ou vai ficar quando parar.
+    @ObservationIgnored private var frame = CGRect.zero
     /// O botão escolhido no cartão.
     private(set) var choice = 0
     /// Onde estão os botões do cartão: o meio e o cimo de cada um (para ↑ ↓, quando não cabem numa linha).
@@ -224,6 +230,18 @@ final class IslandHost {
     /// As pequenas que há.
     func set(small now: [IslandSmall]) {
         if small != now { small = now }
+    }
+
+    func set(middle now: CGFloat?) {
+        if middle != now { middle = now }
+    }
+
+    func set(frame now: CGRect) { frame = now }
+
+    /// Sem comando: um toque em [point] é para a ilha (no cartão, ou em qualquer sítio quando ela espera uma resposta).
+    func catches(_ point: CGPoint) -> Bool {
+        guard let card = big?.part.card else { return false }
+        return card.modal || frame.contains(point)
     }
 
     /// Não há mais nada aberto por cima do vídeo.
