@@ -2665,11 +2665,19 @@ class GoatCorePlayer(
                     return DirectEnd.MARK
                 }
                 if (!started) {
+                    // O relógio do sistema não espera por ninguém. De um servidor que só manda ao ritmo do canal não há nada à frente: as imagens chegavam depois da
+                    // hora (as entrelaçadas ainda levam uns campos a descodificar) e metade saltava-se. O que faltar para [DIRECT_LEAD_US] espera-se aqui, uma vez.
+                    if (clockBasePtsUs == Long.MIN_VALUE) {
+                        val ahead = lastQueuedPtsUs.takeIf { it != Long.MIN_VALUE }?.let { it - u.ptsUs } ?: 0L
+                        val short = (DIRECT_LEAD_US - ahead).coerceIn(0L, DIRECT_LEAD_US)
+                        startWallClock(u.ptsUs - short)
+                        if (short > 0) Log.i(TAG, "audio passthrough: ${ahead / 1000} ms ahead, starting ${short / 1000} ms later")
+                    }
                     if (!startAudioAt(u.ptsUs)) continue
                     started = true
                     // Em passthrough a posição que o AudioTrack dá não é de confiança (no AC-3 mono da SHIELD andava a
                     // metade): o relógio é o do sistema a partir daqui, e o som, escrito ao ritmo dele, acompanha.
-                    if (clockBasePtsUs == Long.MIN_VALUE || nowPtsUs() < u.ptsUs - 40_000) startWallClock(u.ptsUs)
+                    if (nowPtsUs() < u.ptsUs - 40_000) startWallClock(u.ptsUs)
                     bitstreamTrack = t
                     t.setVolume(volume)
                     if (!paused && speed == 1f) t.play()
@@ -2820,6 +2828,9 @@ class GoatCorePlayer(
         private const val DIRECT_ACQUIRE_MS = 3_000L
         /** Passthrough: uma saída a tocar que não aceita som há este tempo parou (o HDMI caiu). */
         private const val DIRECT_STALL_MS = 1_500L
+
+        /** Quanto vídeo tem de haver à frente quando o som em bruto começa. */
+        private const val DIRECT_LEAD_US = 400_000L
         /** Passthrough: quantas vezes se abre a saída direta num canal antes de descodificar aqui. */
         private const val DIRECT_MAX_OPENS = 4
 
