@@ -278,10 +278,10 @@ final class PadTests: TouchTests {
         tap("Favourite")
         shot("11-watching")
         tapGroup(); shot("11-groups"); touch(0.3, 0.85)
-        tap("Audio"); shot("12-audio")
-        touch(0.3, 0.85)
-        tap("Subtitles"); shot("13-subtitles")
-        touch(0.3, 0.85)
+        // A barra passa ela a ser as escolhas; o título, com a seta, volta.
+        tap("Audio"); shot("12-audio"); tap("Audio delay*"); shot("12-audio-delay"); tap("Audio delay*"); tap("Audio")
+        // A imagem vai para o lado; tocar nela trá-la de volta.
+        tap("Subtitles", wait: 2.5); shot("13-subtitles"); tap("Size, Large"); shot("13-subtitles-size"); tap("Size, Normal"); tap("Subtitles", wait: 2)
         // Um toque na imagem esconde os botões; outro mostra-os.
         touch(0.35, 0.25)
         gone("Subtitles")

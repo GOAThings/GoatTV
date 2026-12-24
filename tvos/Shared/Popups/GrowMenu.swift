@@ -1,0 +1,390 @@
+import GoatCore
+import SwiftUI
+
+/// Um menu que cresce do seu botão (o "Mais" do leitor), ou da linha de um canal: a forma preta sai dele, a pílula branca trepa até à primeira linha, e ao
+/// fechar volta tudo para lá. Uma linha com escolhas passa ela a título, e as escolhas abrem-se na mesma forma. (Tudo o que se mexe: ver GrowShape.)
+@MainActor @Observable
+final class GrowMenu {
+    /// De que é que sai: um botão, com o nome dele no pé da forma; um nome que é a escolha de agora (as outras ficam alinhadas com ele); ou uma linha, e a
+    /// forma é logo preta e cresce para baixo se couber.
+    enum Kind { case button, name, row }
+
+    let clock = PopClock()
+    /// Aberto: as teclas e os toques são dele. À vista: aberto, ou ainda a recolher-se.
+    private(set) var open = false
+    private(set) var alive = false
+    /// As páginas por onde se entrou, e a linha de cada uma na de antes.
+    private var steps: [(page: String, row: Int)] = []
+    var at: String? { steps.last?.page }
+    /// A linha em que se está.
+    private(set) var chosen = 0
+    /// As linhas que ainda estão a sair, e onde estavam.
+    private(set) var leaving: PopPage?
+    @ObservationIgnored private(set) var leftTops: [Int: CGFloat] = [:]
+
+    /// As linhas de cada página (a primeira é a nil), com o que o modelo diz agora.
+    @ObservationIgnored var page: (String?) -> PopPage = { _ in PopPage(title: "", items: []) }
+    /// Já se recolheu.
+    @ObservationIgnored var gone: () -> Void = {}
+
+    @ObservationIgnored private(set) var shape = GrowShape(PopSizes.here.look)
+    @ObservationIgnored private(set) var sizes = PopSizes.here
+    @ObservationIgnored private(set) var kind = Kind.button
+    /// Onde estava o botão ao abrir, onde está agora (os outros podem tê-lo empurrado), e onde a forma pode ficar.
+    @ObservationIgnored private(set) var button = CGRect.zero
+    @ObservationIgnored private var home = CGRect.zero
+    @ObservationIgnored private var span: ClosedRange<CGFloat> = 0...0
+    @ObservationIgnored private var area = CGRect.zero
+    @ObservationIgnored private(set) var rtl = false
+    /// Aberto do princípio ao fim: a largura das linhas, e quantas ocupa o que se diz quando não há nenhuma.
+    @ObservationIgnored private(set) var width: CGFloat = 0
+    @ObservationIgnored private(set) var noteRows = 0
+    @ObservationIgnored private var count = 0
+    @ObservationIgnored private var closesAt: Double?
+    @ObservationIgnored private var then: (() -> Void)?
+
+    /// Quanto espera antes de se recolher: o bastante para se ver a pílula afundar, ou o visto a mudar de linha.
+    private static let soon = 0.10, shown = 0.60
+    /// Com mais linhas do que isto não se medem todas.
+    static let many = 40
+
+    init() { clock.tick = { [weak self] in self?.tick($0) ?? false } }
+
+    // MARK: Abrir e fechar
+
+    /// Sai de [button], com os cantos [round] (sem isso é redondo de todo). [area]: onde pode ficar; [span]: entre que pontas, se não forem as dela.
+    func show(_ kind: Kind = .button, from button: CGRect, round: CGFloat = .greatestFiniteMagnitude, in area: CGRect, span: ClosedRange<CGFloat>? = nil,
+              sizes: PopSizes = .here, rtl: Bool, still: Bool) {
+        guard !open else { return }
+        if alive, steps.isEmpty, kind == self.kind {
+            // Ia a recolher-se, e volta para trás.
+            (open, then) = (true, nil)
+            return shape.again(clock.start())
+        }
+        (self.kind, self.sizes, self.button, home, self.area, self.rtl) = (kind, sizes, button, button, area, rtl)
+        self.span = span ?? area.minX...max(area.minX, area.maxX)
+        (steps, leaving, closesAt, then) = ([], nil, nil, nil)
+        shape = GrowShape(sizes.look)
+        shape.still = still
+        let page = self.page(nil), left = lay(page)
+        let above = button.maxY + sizes.foot - area.minY, below = area.maxY - button.minY + sizes.foot
+        let whole = sizes.pad * 2 + CGFloat(count) * sizes.pitch + button.height + sizes.foot
+        let up = kind == .row ? whole > below && above > below : whole <= above || above >= below
+        (open, alive) = (true, true)
+        shape.open(button, round: min(round, button.height / 2), left: left, width: width, up: up, room: up ? above : below, rows: count, chosen: page.start,
+                   plain: kind == .row, now: clock.start())
+        chosen = shape.chosen
+    }
+
+    func close() {
+        guard open else { return }
+        (open, closesAt) = (false, nil)
+        shape.close(left: home.minX, width: home.width, now: clock.start())
+    }
+
+    /// Desaparece já (o que está por baixo mudou de sítio).
+    func shut() {
+        guard alive else { return }
+        then = nil
+        shape.shut()
+        end()
+    }
+
+    /// Onde está o botão agora. Se foi a janela que mudou de tamanho, já não está onde estava: fecha-se.
+    func moved(_ button: CGRect, in area: CGRect) {
+        guard alive else { return }
+        if abs(area.width - self.area.width) > 1 || abs(area.height - self.area.height) > 1 { return shut() }
+        home = button
+    }
+
+    /// Onde está o que está escrito no botão.
+    func wordLeft(_ openness: Double) -> CGFloat { home.minX + (button.minX - home.minX) * CGFloat(openness) }
+
+    private func end() {
+        let next = then
+        (open, alive, steps, leaving, then) = (false, false, [], nil, nil)
+        gone()
+        next?()
+    }
+
+    private func tick(_ now: Double) -> Bool {
+        shape.tick(now)
+        if let at = closesAt, now >= at { close() }
+        if leaving != nil {
+            let f = shape.frame(now)
+            if f.old <= 0, at != nil || f.title <= 0 { leaving = nil }
+        }
+        if !open, alive, shape.closed(now) {
+            end()
+            return false
+        }
+        return alive && (!shape.rests(now) || closesAt != nil)
+    }
+
+    // MARK: As linhas
+
+    private var items: [PopItem] { page(at).items }
+
+    /// O rato ou o dedo está na linha [row].
+    func point(_ row: Int) {
+        guard open, closesAt == nil, items.indices.contains(row), row != shape.chosen else { return }
+        shape.choose(row, now: clock.start())
+        chosen = row
+    }
+
+    /// Uma linha mais longe do botão, ou mais perto; antes da primeira é ele, e o menu recolhe-se (ou volta à página de antes).
+    private func move(_ by: Int) {
+        guard open, closesAt == nil else { return }
+        let to = shape.chosen + by
+        if to < 0 { back() } else { point(to) }
+    }
+
+    func pick(_ row: Int? = nil) {
+        let items = self.items, row = row ?? shape.chosen
+        guard open, closesAt == nil, items.indices.contains(row) else { return }
+        let item = items[row], now = clock.start()
+        shape.choose(row, now: now)
+        chosen = row
+        if let into = item.into {
+            // (O nome desta linha passa a ser o título: não se apaga com as outras.)
+            leave(but: row, now)
+            steps.append((into, row))
+            let next = page(into), left = lay(next)
+            shape.turn(rows: count, row: next.current, into: true, now: now)
+            chosen = shape.chosen
+            return shape.fit(left: left, width: width, rows: count, now: now)
+        }
+        shape.press(now)
+        switch item.after {
+        case .close: closesAt = now + Self.soon
+        case .then:
+            closesAt = now + Self.soon
+            then = item.act
+            return
+        case .show:
+            shape.check(now)
+            closesAt = now + Self.shown
+        case .stay: if !item.on { shape.check(now) }
+        }
+        item.act()
+    }
+
+    /// Volta à página de antes; na primeira, recolhe-se.
+    func back() {
+        guard open else { return }
+        guard let last = steps.last else { return close() }
+        let now = clock.start()
+        leave(but: nil, now)
+        steps.removeLast()
+        let left = lay(page(at))
+        shape.turn(rows: count, row: last.row, into: false, now: now)
+        chosen = shape.chosen
+        shape.fit(left: left, width: width, rows: count, now: now)
+    }
+
+    private func leave(but row: Int?, _ now: Double) {
+        let page = self.page(at), seen = shape.visible(now)
+        leftTops = Dictionary(uniqueKeysWithValues: page.items.indices.filter { $0 != row && seen.contains($0) }.map { ($0, shape.rowTop($0, now)) })
+        leaving = page
+    }
+
+    /// O que as linhas dizem mudou.
+    func refit(_ page: PopPage) {
+        guard open else { return }
+        let left = lay(page)
+        shape.fit(left: left, width: width, rows: count, now: clock.start())
+    }
+
+    /// Mede a página, e diz onde a forma fica.
+    private func lay(_ page: PopPage) -> CGFloat {
+        let from = min(max(span.lowerBound, area.minX), button.minX), to = max(min(span.upperBound, area.maxX), button.maxX)
+        width = min(max(min(max(sizes.width(of: page), sizes.narrow), sizes.wide), button.width), max(1, area.width))
+        noteRows = page.note.map { sizes.lines($0, width: width) } ?? 0
+        count = page.items.count + noteRows
+        // (Ao meio do botão; num nome, as linhas alinhadas com o que ele diz, do lado por onde se começa a ler.)
+        let out = sizes.side + sizes.inside
+        var left = button.midX - width / 2
+        if kind == .name, button.width + 2 * out <= width { left = rtl ? button.maxX + out - width : button.minX - out }
+        left = min(max(left, from), max(from, to - width))
+        return min(left, max(area.minX, area.maxX - width))
+    }
+
+    /// Uma tecla, com ele aberto.
+    func key(_ key: PopKey) {
+        switch key {
+        case .up: move(shape.up ? 1 : -1)
+        case .down: move(shape.up ? -1 : 1)
+        case .left, .right:
+            let items = self.items
+            if (key == .right) != rtl { if items.indices.contains(shape.chosen), items[shape.chosen].into != nil { pick() } } else if at != nil { back() }
+        case .enter: pick()
+        case .back: back()
+        }
+    }
+
+    /// O dedo, ou a roda do rato, desliza as linhas. (Para cima é ver as que estão por baixo.)
+    func slide(_ by: CGFloat) {
+        guard open else { return }
+        let used = shape.up ? shape.slide(by) : -shape.slide(-by)
+        if used != 0 { _ = clock.start() }
+    }
+}
+
+extension PopSizes {
+    var look: GrowShape.Look { GrowShape.Look(pitch: pitch, pill: pill, side: side, pad: pad, foot: foot, round: round) }
+
+    /// A largura que as linhas pedem.
+    func width(of page: PopPage) -> CGFloat {
+        guard page.items.count <= GrowMenu.many else { return wide }
+        var widest: CGFloat = 0
+        for item in page.items {
+            var one = GoatFont.width(item.title, size: text, weight: .semibold)
+            if item.icon != nil { one += icon + beside }
+            if let shown = item.value { one += beside + GoatFont.width(shown, size: value, weight: .medium) }
+            widest = max(widest, one)
+        }
+        // (O visto passa de uma linha para outra: o lugar dele conta em todas.)
+        if page.items.contains(where: \.on) { widest += beside + icon }
+        // (À justa, o SwiftUI corta o nome.)
+        return (widest + 2 * (side + inside) + 4).rounded(.up)
+    }
+
+    /// Quantas linhas uma frase ocupa, das de um menu com esta largura.
+    func lines(_ note: String, width: CGFloat) -> Int {
+        let room = max(1, width - 2 * (side + inside)), rows = (GoatFont.width(note, size: value, weight: .regular) * 1.08 / room).rounded(.up)
+        return max(1, Int(((rows * value * 1.32 + 18) / pitch).rounded(.up)))
+    }
+}
+
+/// O menu no ecrã, por cima de tudo o que está na mesma camada. [face]: o que está escrito no botão, tal e qual, numa cor.
+struct GrowMenuLayer<Face: View>: View {
+    let menu: GrowMenu
+    /// Para os testes, com a linha em que se está (só na TV).
+    var name = "menu"
+    @ViewBuilder let face: (Color) -> Face
+
+    var body: some View {
+        if menu.alive {
+            let page = menu.page(menu.at)
+            ZStack(alignment: .topLeading) {
+                // Um toque fora fecha-o.
+                #if !os(tvOS)
+                if menu.open { Color.clear.contentShape(Rectangle()).onTapGesture { menu.close() }.ignoresSafeArea().accessibilityHidden(true) }
+                #endif
+                Grown(menu: menu, page: page, face: face)
+                #if os(tvOS)
+                if menu.open { PopRemote(name: name, page: page, chosen: menu.chosen, key: menu.key) }
+                #endif
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .onChange(of: page.facts) { menu.refit(menu.page(menu.at)) }
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(menu.open ? .isModal : [])
+            .accessibilityAction(.escape) { menu.back() }
+            // (Os sítios contam-se da esquerda, em todas as línguas.)
+            .environment(\.layoutDirection, .leftToRight)
+        }
+    }
+}
+
+/// A forma e o que está escrito nela, num momento.
+private struct Grown<Face: View>: View {
+    let menu: GrowMenu
+    let page: PopPage
+    @ViewBuilder let face: (Color) -> Face
+
+    var body: some View {
+        let now = menu.clock.now, f = menu.shape.frame(now)
+        PopBlack(box: f.box, round: f.round, black: f.black, edge: f.edge, seen: f.seen)
+        PopInk(window: f.box, round: f.round, pill: f.pill, pillSeen: f.pillSeen) { color in
+            GrowInk(menu: menu, page: page, f: f, now: now, color: color, face: face(color))
+        }
+        .opacity(f.seen)
+        #if !os(tvOS)
+        .modifier(PopSlides(on: menu.open && menu.shape.most > 0, box: f.box, slide: menu.slide))
+        #endif
+    }
+}
+
+private struct GrowInk<Face: View>: View {
+    let menu: GrowMenu
+    let page: PopPage
+    let f: GrowShape.Frame
+    let now: Double
+    let color: Color
+    let face: Face
+
+    /// O que se escreve em branco também se carrega; por baixo da pílula é só o desenho.
+    private var live: Bool { color == .white && menu.open }
+
+    var body: some View {
+        let shape = menu.shape, sizes = menu.sizes, width = menu.width, x = menu.rtl ? f.box.maxX - width : f.box.minX, seen = shape.visible(now)
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(page.items.enumerated()).filter { seen.contains($0.offset) }, id: \.element.id) { i, item in
+                let shown = shape.rowSeen(i, now)
+                row(item, i, check: shape.checkScale(i, now), hit: live && shown > 0.3)
+                    .modifier(PopPlace(x: x, y: shape.rowTop(i, now), width: width, height: sizes.pill, seen: shown, rtl: menu.rtl))
+            }
+            if let old = menu.leaving {
+                ForEach(menu.leftTops.sorted { $0.key < $1.key }, id: \.key) { i, top in
+                    if old.items.indices.contains(i) {
+                        PopRow(item: old.items[i], sizes: sizes, color: color)
+                            .modifier(PopPlace(x: x, y: top, width: width, height: sizes.pill, seen: f.old, rtl: menu.rtl))
+                    }
+                }
+                .accessibilityHidden(true)
+            }
+            if let note = page.note {
+                Text(note).font(.goat(size: sizes.value)).foregroundStyle(color.opacity(0.66)).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, sizes.side + sizes.inside)
+                    .modifier(PopPlace(x: x, y: shape.rowTop(page.items.count + (shape.up ? menu.noteRows - 1 : 0), now), width: width,
+                                       height: CGFloat(menu.noteRows) * sizes.pitch, seen: shape.rowSeen(page.items.count, now), rtl: menu.rtl))
+            }
+            // O nome do botão, no pé; nas escolhas de uma linha, o título delas, que é ela.
+            face
+                .modifier(PopPlace(x: menu.wordLeft(f.openness), y: menu.button.minY, width: menu.button.width, height: menu.button.height, seen: f.word, rtl: menu.rtl))
+                .accessibilityHidden(true)
+            if let titled = menu.at != nil ? page : (menu.open ? menu.leaving : nil) {
+                title(titled)
+                    .modifier(PopPlace(x: x, y: menu.button.midY - sizes.pill / 2 + f.titleShift, width: width, height: sizes.pill, seen: f.title, rtl: menu.rtl))
+            }
+        }
+    }
+
+    @ViewBuilder private func row(_ item: PopItem, _ i: Int, check: CGFloat, hit: Bool) -> some View {
+        let row = PopRow(item: item, sizes: menu.sizes, color: color, check: item.on ? check : 1).frame(maxHeight: .infinity)
+        #if os(tvOS)
+        row.accessibilityHidden(true)
+        #else
+        if hit {
+            Button { menu.pick(i) } label: { row }
+                .buttonStyle(PopTouch { menu.point(i) })
+                .onHover { if $0 { menu.point(i) } }
+                .accessibilityLabel(item.title)
+                .accessibilityValue(item.value ?? "")
+                .accessibilityAddTraits(item.on ? .isSelected : [])
+        } else {
+            row.accessibilityHidden(true)
+        }
+        #endif
+    }
+
+    /// O título de umas escolhas, no pé: a linha de onde se entrou, com a seta de voltar antes dela.
+    @ViewBuilder private func title(_ page: PopPage) -> some View {
+        let sizes = menu.sizes
+        let words = PopRow(item: PopItem(id: "title", title: page.title, icon: page.icon), sizes: sizes, color: color)
+            .frame(maxHeight: .infinity)
+            .overlay(alignment: .leading) {
+                Image(systemName: "chevron.backward").font(.system(size: sizes.symbol * 0.8, weight: .bold)).foregroundStyle(color.opacity(0.62)).padding(.leading, sizes.side)
+            }
+        #if os(tvOS)
+        words.accessibilityHidden(true)
+        #else
+        if live {
+            Button { menu.back() } label: { words }.buttonStyle(PopTouch {}).accessibilityLabel(page.title).accessibilityAddTraits(.isHeader)
+        } else {
+            words.accessibilityHidden(true)
+        }
+        #endif
+    }
+}

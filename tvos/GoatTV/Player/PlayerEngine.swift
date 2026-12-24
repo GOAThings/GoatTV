@@ -1371,6 +1371,13 @@ extension PlayerEngine {
         return h > 0 ? "\(h)p" : nil
     }
 
+    /// O tamanho da imagem que está a dar, para saber onde ela acaba e começam as barras pretas.
+    var pictureSize: CGSize { goatCorePlayback?.view.videoSize ?? .zero }
+    /// Uma legenda a fingir, enquanto se escolhe o aspeto delas (ver RoomMenu).
+    @ObservationIgnored var subtitleSample: String? {
+        didSet { goatCorePlayback?.view.sample = subtitleSample }
+    }
+
     /// O que se sabe da stream para a linha do HUD e a página da imagem: o tamanho, a cadência, o HDR e os formatos.
     struct HudStream {
         var height = 0
