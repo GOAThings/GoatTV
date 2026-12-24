@@ -437,7 +437,7 @@ private fun FullscreenBars(fullscreen: Boolean) {
 private fun BottomBar(tab: PhoneTab, modifier: Modifier = Modifier, onTab: (PhoneTab) -> Unit) {
     val s = LocalStrings.current
     Column(modifier.fillMaxWidth().background(PhoneColors.TabBar).navigationBarsPadding()) {
-        Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color.White.copy(alpha = 0.1f)))
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(ItvColors.Ink.copy(alpha = 0.1f)))
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp)) {
             BarItem("TV", ItvIcons.Guide, tab == PhoneTab.Tv) { onTab(PhoneTab.Tv) }
             BarItem(s.tabGuide, ItvIcons.Calendar, tab == PhoneTab.Guide) { onTab(PhoneTab.Guide) }

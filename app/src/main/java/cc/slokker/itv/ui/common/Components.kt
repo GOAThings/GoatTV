@@ -78,6 +78,7 @@ fun Logo(modifier: Modifier = Modifier, size: Int = 32) {
         contentDescription = "GOAT TV",
         modifier = modifier.height((size * 1.65f).dp),
         contentScale = androidx.compose.ui.layout.ContentScale.FillHeight,
+        colorFilter = ItvColors.LogoFilter,
     )
 }
 
@@ -146,7 +147,7 @@ fun LogoImage(logo: String?, name: String, size: Dp, modifier: Modifier = Modifi
                     Modifier
                 },
             )
-            .then(if (showInitials) Modifier.clip(RoundedCornerShape(size / 7)).background(Color.White.copy(alpha = 0.10f)) else Modifier),
+            .then(if (showInitials) Modifier.clip(RoundedCornerShape(size / 7)).background(ItvColors.Ink.copy(alpha = 0.10f)) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         if (showInitials) {
@@ -288,7 +289,7 @@ fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
         modifier
             .height(4.dp)
             .clip(RoundedCornerShape(2.dp))
-            .background(Color.White.copy(alpha = 0.18f)),
+            .background(ItvColors.Ink.copy(alpha = 0.18f)),
     ) {
         Box(
             Modifier

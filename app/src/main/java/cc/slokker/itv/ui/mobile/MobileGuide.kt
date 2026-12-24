@@ -80,7 +80,7 @@ internal fun GuideList(vm: AppViewModel, channels: List<Channel>, groupId: Strin
                 SlotChip(formatTime(time), slot == time) { slot = time }
             }
         }
-        Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color.White.copy(alpha = 0.08f)))
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(ItvColors.Ink.copy(alpha = 0.08f)))
         if (channels.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(s.noChannelsInGroup, color = ItvColors.TextFaint, fontSize = 15.sp) }
         } else {
@@ -96,8 +96,8 @@ internal fun GuideList(vm: AppViewModel, channels: List<Channel>, groupId: Strin
 @Composable
 private fun SlotChip(label: String, on: Boolean, onClick: () -> Unit) {
     Text(
-        label, color = if (on) Color.Black else ItvColors.TextFaint, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1,
-        modifier = Modifier.clip(PhoneShapes.List).background(if (on) Color.White else Color.Transparent).clickable(onClick = onClick)
+        label, color = if (on) ItvColors.OnSolid else ItvColors.TextFaint, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1,
+        modifier = Modifier.clip(PhoneShapes.List).background(if (on) ItvColors.Solid else Color.Transparent).clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
     )
 }

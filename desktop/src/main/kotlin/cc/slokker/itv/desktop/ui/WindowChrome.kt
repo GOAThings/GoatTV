@@ -25,11 +25,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
+import cc.slokker.itv.desktop.Look
 import cc.slokker.itv.desktop.player.GoatNative
+import cc.slokker.itv.ui.theme.ItvColors
 
 /**
  * A janela da app sem a barra de título do Windows: os menus e o vídeo vão até ao cimo, com os três botões pequenos no
@@ -73,6 +76,9 @@ class WindowChrome(window: Long) {
     /** Muda a janela para [mode]; [small]: onde fica a pequena (ver GoatNative.chromeMode). */
     fun mode(mode: WindowMode, small: IntArray) = GoatNative.chromeMode(handle, mode.ordinal, small)
 
+    /** A moldura nas cores de [look]. */
+    internal fun look(look: Look) = GoatNative.chromeLook(handle, dark = !look.light, look.over(if (look.light) 0.18f else 0.12f).toArgb() and 0xFFFFFF)
+
     fun close() {
         GoatNative.onMaximizeHover = null
         GoatNative.chromeRemove(handle)
@@ -109,7 +115,7 @@ fun WindowButtons(maximized: Boolean, onMinimize: () -> Unit, onClose: () -> Uni
         // Este é do Windows (o menu de encaixe aparece com o rato em cima dele): só se desenha.
         Box(
             Modifier.size(BUTTON_WIDTH, BUTTON_HEIGHT).onGloballyPositioned { chrome?.maximize(it.place()) }
-                .background(if (chrome?.maximizeHovered == true) Color.White.copy(alpha = 0.10f) else Color.Transparent),
+                .background(if (chrome?.maximizeHovered == true) ItvColors.Ink.copy(alpha = 0.10f) else Color.Transparent),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.size(BUTTON_WIDTH, BUTTON_HEIGHT)) {
@@ -136,17 +142,17 @@ fun WindowButtons(maximized: Boolean, onMinimize: () -> Unit, onClose: () -> Uni
 }
 
 @Composable
-private fun WindowButton(modifier: Modifier, onClick: () -> Unit, hover: Color = Color.White.copy(alpha = 0.10f), icon: DrawScope.(Color) -> Unit) {
+private fun WindowButton(modifier: Modifier, onClick: () -> Unit, hover: Color = ItvColors.Ink.copy(alpha = 0.10f), icon: DrawScope.(Color) -> Unit) {
     val touches = remember { MutableInteractionSource() }
     val over by touches.collectIsHoveredAsState()
     Canvas(modifier.size(BUTTON_WIDTH, BUTTON_HEIGHT).hoverable(touches).background(if (over) hover else Color.Transparent).clickable(touches, null, onClick = onClick)) {
-        icon(if (over) Color.White else INK)
+        icon(if (over && hover == CLOSE) Color.White else INK)
     }
 }
 
 private val BUTTON_WIDTH = 52.dp
 private val BUTTON_HEIGHT = 48.dp
-private val INK = Color.White.copy(alpha = 0.86f)
+private val INK: Color get() = ItvColors.Ink.copy(alpha = 0.86f)
 private val CLOSE = Color(0xFFC42B1C)
 
 /** A altura da faixa de cima (os botões, a procura) e por onde se arrasta a janela. */

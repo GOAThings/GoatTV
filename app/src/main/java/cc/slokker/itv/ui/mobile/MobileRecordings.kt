@@ -158,7 +158,7 @@ private fun RecordingRow(info: RecordingInfo, running: Boolean, confirming: Bool
 @Composable
 private fun RowLine(icon: ImageVector, iconTint: Color, title: String, sub: String, action: ImageVector, onClick: () -> Unit, onAction: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.07f)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(34.dp).clip(CircleShape).background(ItvColors.Ink.copy(alpha = 0.07f)), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = iconTint, modifier = Modifier.size(19.dp))
         }
         Spacer(Modifier.width(14.dp))
@@ -188,8 +188,8 @@ internal fun PhonePromptCard(overline: String, title: String, text: String, prim
             Text(text, color = ItvColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
             Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    primary, color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2,
-                    modifier = Modifier.fillMaxWidth().clip(CircleShape).background(Color.White).clickable(onClick = onPrimary).padding(horizontal = 16.dp, vertical = 10.dp),
+                    primary, color = ItvColors.OnSolid, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2,
+                    modifier = Modifier.fillMaxWidth().clip(CircleShape).background(ItvColors.Solid).clickable(onClick = onPrimary).padding(horizontal = 16.dp, vertical = 10.dp),
                 )
                 Text(
                     secondary, color = accent.start, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2,

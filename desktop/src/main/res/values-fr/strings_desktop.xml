@@ -50,4 +50,18 @@
     <string name="net_slow_sub">La chaîne a besoin d’environ %1$s Mbit/s et l’ordinateur ne reçoit que %2$s Mbit/s du serveur, elle s’arrête donc pour charger.</string>
     <string name="net_hint_slow">Elle s’est arrêtée %1$d fois en 10 minutes. L’ordinateur reçoit %2$s Mbit/s du serveur et la chaîne a besoin de %3$s.</string>
     <string name="logout_this_tv">Se déconnecter de cet ordinateur</string>
+    <string name="colours">Couleurs</string>
+    <string name="look_system">Comme Windows</string>
+    <string name="look_navy">Bleu marine</string>
+    <string name="look_graphite">Graphite</string>
+    <string name="look_channel">Couleurs de la chaîne</string>
+    <string name="look_light">Clair</string>
+    <string name="look_warm">Chaud</string>
+    <string name="watched_lately">Regardées récemment</string>
+    <string name="your_channels">Vos chaînes</string>
+    <string name="all_channels">Toutes les chaînes</string>
+    <string name="show_pictures">Images</string>
+    <string name="column_next">Ensuite</string>
+    <string name="tonight">Ce soir</string>
+    <string name="more">Plus</string>
 </resources>

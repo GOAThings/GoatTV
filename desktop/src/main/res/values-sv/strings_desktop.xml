@@ -50,4 +50,18 @@
     <string name="net_slow_sub">Kanalen behöver ungefär %1$s Mbit/s och datorn får bara %2$s Mbit/s från servern, så den stannar för att läsa in.</string>
     <string name="net_hint_slow">Den stannade %1$d gånger på 10 minuter. Datorn får %2$s Mbit/s från servern och kanalen behöver %3$s.</string>
     <string name="logout_this_tv">Logga ut från den här datorn</string>
+    <string name="colours">Färger</string>
+    <string name="look_system">Som i Windows</string>
+    <string name="look_navy">Marinblå</string>
+    <string name="look_graphite">Grafit</string>
+    <string name="look_channel">Kanalens färger</string>
+    <string name="look_light">Ljus</string>
+    <string name="look_warm">Varm</string>
+    <string name="watched_lately">Nyligen sedda</string>
+    <string name="your_channels">Dina kanaler</string>
+    <string name="all_channels">Alla kanaler</string>
+    <string name="show_pictures">Bilder</string>
+    <string name="column_next">Härnäst</string>
+    <string name="tonight">I kväll</string>
+    <string name="more">Mer</string>
 </resources>

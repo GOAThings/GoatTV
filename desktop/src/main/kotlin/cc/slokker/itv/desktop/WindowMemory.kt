@@ -21,7 +21,7 @@ import javax.imageio.ImageIO
 
 /** Onde a janela ficou da última vez, neste computador: o sítio, o tamanho, se enchia o ecrã, e a janela pequena. */
 internal class WindowMemory(context: Context) {
-    private val store: SharedPreferences = context.getSharedPreferences("window", Context.MODE_PRIVATE).also(MenuSize::load)
+    private val store: SharedPreferences = context.getSharedPreferences("window", Context.MODE_PRIVATE).also(MenuSize::load).also(Looks::load)
     private val saved = Rectangle(store.getInt("x", 0), store.getInt("y", 0), store.getInt("width", 0), store.getInt("height", 0))
 
     val maximized = store.getBoolean("maximized", false)

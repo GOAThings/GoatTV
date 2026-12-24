@@ -72,7 +72,7 @@ import cc.slokker.itv.ui.theme.LocalAccent
 @Composable
 internal fun GuideBar(vm: AppViewModel, pick: GuidePick, now: LongState, onWatch: () -> Unit, onAgain: () -> Unit, onClose: () -> Unit) {
     // Um toque na barra não chega à grelha por baixo dela.
-    Column(Modifier.fillMaxWidth().background(TabletColors.Side).pointerInput(Unit) { detectTapGestures { } }) {
+    Column(Modifier.fillMaxWidth().background(TabletColors.Panel).pointerInput(Unit) { detectTapGestures { } }) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(TabletColors.Line))
         BoxWithConstraints(Modifier.fillMaxWidth().navigationBarsPadding().height(GUIDE_BAR_HEIGHT - 1.dp)) {
             if (maxWidth >= 700.dp) {
@@ -179,9 +179,9 @@ private fun cancelRecording(vm: AppViewModel, pick: GuidePick) {
 /** Um botão do iPad: branco (o principal) ou cinzento. */
 @Composable
 private fun GuideButton(icon: ImageVector, title: String, height: Dp, filled: Boolean = false, tint: Color? = null, onClick: () -> Unit) {
-    val ink = if (filled) Color.Black else ItvColors.Text
+    val ink = if (filled) ItvColors.OnSolid else ItvColors.Text
     Row(
-        Modifier.height(height).clip(TabletShapes.Row).background(if (filled) Color.White else TabletColors.Pill).clickable(onClick = onClick).padding(horizontal = 18.dp),
+        Modifier.height(height).clip(TabletShapes.Row).background(if (filled) ItvColors.Solid else TabletColors.Pill).clickable(onClick = onClick).padding(horizontal = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = tint ?: ink, modifier = Modifier.size(19.dp))

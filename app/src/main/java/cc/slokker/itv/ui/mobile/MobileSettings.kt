@@ -423,6 +423,7 @@ internal fun MenuAppearance(vm: AppViewModel, pick: (Picking) -> Unit) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val format by vm.streamFormat.collectAsStateWithLifecycle()
     val desktop = LocalDesktop.current
+    desktop?.AppearanceTop(vm)
     CatalogSections(PhonePage.APPEARANCE, vm, SettingValues(prefs, format), pick, after = { if (it == PhoneSection.MAIN) desktop?.AppearanceRows(pick) }) { false }
 }
 
@@ -488,11 +489,11 @@ private fun PlaylistCard(name: String, detail: String, chevron: Boolean = true, 
     Row(
         Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(PhoneShapes.Card)
             .background(Brush.linearGradient(listOf(PhoneColors.HeroTop, PhoneColors.PlaylistCardBottom)))
-            .then(if (on) Modifier.border(1.dp, Color.White.copy(alpha = 0.3f), PhoneShapes.Card) else Modifier).clickable(onClick = onClick).padding(16.dp),
+            .then(if (on) Modifier.border(1.dp, ItvColors.Ink.copy(alpha = 0.3f), PhoneShapes.Card) else Modifier).clickable(onClick = onClick).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(accent.brush), contentAlignment = Alignment.Center) {
-            Icon(ItvIcons.Playlist, null, tint = Color.White, modifier = Modifier.size(24.dp))
+            Icon(ItvIcons.Playlist, null, tint = ItvColors.Ink, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -810,8 +811,8 @@ internal fun PlaylistFormFields(vm: AppViewModel, editing: Playlist?, onDone: ()
         types.filter { !typeLocked || it.first == form.type }.forEach { (type, label) ->
             val on = form.type == type
             Text(
-                label, color = if (on) Color.Black else ItvColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(CircleShape).background(if (on) Color.White else PhoneColors.Card).clickable(enabled = !typeLocked) { form = form.withType(type, vm.deviceMac) }.padding(horizontal = 18.dp, vertical = 9.dp),
+                label, color = if (on) ItvColors.OnSolid else ItvColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(CircleShape).background(if (on) ItvColors.Solid else PhoneColors.Card).clickable(enabled = !typeLocked) { form = form.withType(type, vm.deviceMac) }.padding(horizontal = 18.dp, vertical = 9.dp),
             )
         }
     }
@@ -834,7 +835,7 @@ internal fun PlaylistFormFields(vm: AppViewModel, editing: Playlist?, onDone: ()
     Field(s.epgUrl, form.epgUrl, keyboard = KeyboardType.Uri) { form = form.copy(epgUrl = it) }
     error?.let { Text(it, color = ItvColors.Error, fontSize = 14.sp) }
     Text(
-        s.save, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+        s.save, color = ItvColors.OnAccent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
         modifier = Modifier.clip(PhoneShapes.Card).background(LocalAccent.current.brush).clickable {
             val problem = form.problem()
             if (problem != null) {
@@ -887,9 +888,9 @@ internal fun BackupChannelsPage(vm: AppViewModel, playlistId: String, onClose: (
                 val on = f == filter
                 Text(
                     "${f.label(s)} (${counts[f]})",
-                    color = if (on) Color.Black else ItvColors.Text,
+                    color = if (on) ItvColors.OnSolid else ItvColors.Text,
                     fontSize = 14.sp,
-                    modifier = Modifier.clip(CircleShape).background(if (on) Color.White else PhoneColors.Card).clickable { filter = f }.padding(horizontal = 12.dp, vertical = 7.dp),
+                    modifier = Modifier.clip(CircleShape).background(if (on) ItvColors.Solid else PhoneColors.Card).clickable { filter = f }.padding(horizontal = 12.dp, vertical = 7.dp),
                 )
             }
         }

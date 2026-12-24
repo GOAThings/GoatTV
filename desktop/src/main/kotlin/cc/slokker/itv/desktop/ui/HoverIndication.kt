@@ -9,7 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import cc.slokker.itv.ui.theme.ItvColors
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.node.DelegatableNode
@@ -60,8 +60,8 @@ internal object HoverIndication : IndicationNodeFactory {
 
         override fun ContentDrawScope.draw() {
             drawContent()
-            if (pressed > 0) drawRect(Color.White.copy(alpha = 0.10f)) else if (hovered > 0) drawRect(Color.White.copy(alpha = 0.055f))
-            if (focused > 0 && KeyboardUse.on) drawRect(Color.White.copy(alpha = 0.7f), style = Stroke(3.dp.toPx()))
+            if (pressed > 0) drawRect(ItvColors.Ink.copy(alpha = 0.10f)) else if (hovered > 0) drawRect(ItvColors.Ink.copy(alpha = 0.055f))
+            if (focused > 0 && KeyboardUse.on) drawRect(ItvColors.Ink.copy(alpha = 0.7f), style = Stroke(3.dp.toPx()))
         }
     }
 }

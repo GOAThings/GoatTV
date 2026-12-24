@@ -137,7 +137,7 @@ internal class GuidePen(
             val left = round(g.x(from)) - scroll.pixel
             val width = g.width(from, to)
             if (index == GUIDE_NO_PROGRAMME) {
-                block(HoleColor, left, width)
+                block(TabletColors.Hole, left, width)
                 write(holeText, left + g.textShift(left, width) + g.padding(width), (size.height - holeText.size.height) / 2, ItvColors.TextFaint)
             } else {
                 if (first < 0) first = index
@@ -156,13 +156,13 @@ internal class GuidePen(
         val width = g.width(entry.startMs, entry.endMs) - line
         val top = CELL_MARGIN.toPx() + line / 2
         if (width <= 0f) return
-        drawRoundRect(Color.White.copy(alpha = 0.62f), Offset(place(left, width), top), Size(width, size.height - 2 * top), CornerRadius(CORNER.toPx() - line / 2), style = Stroke(line))
+        drawRoundRect(ItvColors.Ink.copy(alpha = 0.62f), Offset(place(left, width), top), Size(width, size.height - 2 * top), CornerRadius(CORNER.toPx() - line / 2), style = Stroke(line))
     }
 
     private fun DrawScope.programme(cells: GuideCells, index: Int, marks: GuideMarks, g: GuideGeometry, left: Float, width: Float, now: Long, on: Boolean) {
         val entry = cells.entries[index]
         val past = entry.endMs <= now
-        block(if (on) PickedColor else if (past) PastColor else CellColor, left, width)
+        block(if (on) TabletColors.PickedCell else if (past) TabletColors.PastCell else TabletColors.Cell, left, width)
         if (!g.hasText(width)) return
         val text = textOf(cells, index, g, width)
         val x = left + g.textShift(left, width) + g.padding(width)
@@ -178,13 +178,13 @@ internal class GuidePen(
     /** O título, a hora e as marcas de um programa. */
     private fun DrawScope.words(entry: EpgEntry, index: Int, text: GuideCellText, marks: GuideMarks, x: Float, now: Long, past: Boolean, on: Boolean) {
         val y = (size.height - text.title.size.height - LINE_GAP.toPx() - text.time.size.height) / 2
-        write(text.title, x, y, if (on) Color.Black else if (past) ItvColors.TextFaint else ItvColors.Text)
+        write(text.title, x, y, if (on) ItvColors.OnSolid else if (past) ItvColors.TextFaint else ItvColors.Text)
         val timeY = y + text.title.size.height + LINE_GAP.toPx()
-        write(text.time, x, timeY, if (on) Color.Black.copy(alpha = 0.6f) else ItvColors.TextFaint)
+        write(text.time, x, timeY, if (on) ItvColors.OnSolid.copy(alpha = 0.6f) else ItvColors.TextFaint)
         val middle = timeY + text.time.size.height / 2f
         var next = x + text.time.size.width + MARK_GAP.toPx()
         if (past) {
-            if (marks.has(index, GuideMark.AGAIN)) icon(again, next, middle, if (on) Color.Black else ItvColors.TextFaint)
+            if (marks.has(index, GuideMark.AGAIN)) icon(again, next, middle, if (on) ItvColors.OnSolid else ItvColors.TextFaint)
             return
         }
         if (marks.has(index, GuideMark.RECORD)) {
@@ -192,7 +192,7 @@ internal class GuidePen(
             drawCircle(PhoneColors.LiveRed, dot / 2, Offset(place(next + dot / 2, 0f), middle))
             next += dot + MARK_GAP.toPx()
         }
-        if (entry.startMs > now && marks.has(index, GuideMark.REMIND)) icon(bell, next, middle, if (on) Color.Black else accent)
+        if (entry.startMs > now && marks.has(index, GuideMark.REMIND)) icon(bell, next, middle, if (on) ItvColors.OnSolid else accent)
     }
 
     private fun textOf(cells: GuideCells, index: Int, g: GuideGeometry, width: Float): GuideCellText =
@@ -227,10 +227,6 @@ internal class GuidePen(
     private fun DrawScope.place(x: Float, width: Float): Float = if (rtl) size.width - x - width else x
 
     private companion object {
-        val CellColor = Color(0xFF1C1D21)
-        val PastColor = Color(0xFF121316)
-        val HoleColor = Color(0xFF101114)
-        val PickedColor = Color(0xFFF2F2F3)
         val CORNER = 9.dp
         val OUTLINE = 1.75.dp
         val CELL_MARGIN = 3.dp

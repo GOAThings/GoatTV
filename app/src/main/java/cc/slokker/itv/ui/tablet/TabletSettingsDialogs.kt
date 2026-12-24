@@ -112,7 +112,7 @@ internal fun SettingsText(
         Text(note, color = ItvColors.TextDim, fontSize = 14.sp, lineHeight = 19.sp)
         Field(hint, text, Modifier.focusOnOpen(), keyboard = keyboard) { text = it }
         Text(
-            save, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+            save, color = ItvColors.OnAccent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.clip(PhoneShapes.Card).background(LocalAccent.current.brush).clickable {
                 onSave(text)
                 onClose()

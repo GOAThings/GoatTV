@@ -150,7 +150,7 @@ private fun UpdateSheetContent(release: AppRelease, state: UpdateState, onUpdate
             .navigationBarsPadding()
             .padding(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 18.dp),
     ) {
-        Box(Modifier.align(Alignment.CenterHorizontally).size(width = 38.dp, height = 5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f)))
+        Box(Modifier.align(Alignment.CenterHorizontally).size(width = 38.dp, height = 5.dp).clip(CircleShape).background(ItvColors.Ink.copy(alpha = 0.25f)))
         Spacer(Modifier.height(18.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             AppIconImage(size = 54.dp, corner = 14.dp)
@@ -183,12 +183,12 @@ private fun UpdateSheetContent(release: AppRelease, state: UpdateState, onUpdate
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color.White)
+                .background(ItvColors.Solid)
                 .clickable(enabled = state is UpdateState.Available, onClick = onUpdate)
                 .padding(vertical = 13.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(label, color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center, style = LocalTextStyle.current.tabular)
+            Text(label, color = ItvColors.OnSolid, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center, style = LocalTextStyle.current.tabular)
         }
         if (state is UpdateState.Available) {
             Text(

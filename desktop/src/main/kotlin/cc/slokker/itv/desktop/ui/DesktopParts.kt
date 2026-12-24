@@ -202,8 +202,8 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
         Box(modifier, contentAlignment = Alignment.CenterStart) {
             Row(
                 Modifier.padding(start = 18.dp, end = BESIDE_BUTTONS).widthIn(max = 460.dp).fillMaxWidth().height(36.dp).windowControl().clip(FIELD)
-                    .background(Color.White.copy(alpha = if (focused) 0.10f else 0.065f))
-                    .then(if (focused) Modifier.border(1.dp, Color.White.copy(alpha = 0.22f), FIELD) else Modifier)
+                    .background(ItvColors.Ink.copy(alpha = if (focused) 0.10f else 0.065f))
+                    .then(if (focused) Modifier.border(1.dp, ItvColors.Ink.copy(alpha = 0.22f), FIELD) else Modifier)
                     .clickable(remember { MutableInteractionSource() }, null) { search.requestFocus() }
                     .onPreviewKeyEvent { e ->
                         if (e.key.nativeKeyCode != KeyEvent.VK_ESCAPE) return@onPreviewKeyEvent false
@@ -221,14 +221,14 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
                     if (text.isEmpty()) PadText(s.searchHint, 14.5f, color = ItvColors.TextFaint)
                     BasicTextField(
                         text, onText, Modifier.fillMaxWidth().focusRequester(search), singleLine = true, interactionSource = source,
-                        textStyle = TextStyle(color = ItvColors.Text, fontSize = 14.5.sp, fontFamily = ItvFont), cursorBrush = SolidColor(Color.White),
+                        textStyle = TextStyle(color = ItvColors.Text, fontSize = 14.5.sp, fontFamily = ItvFont), cursorBrush = SolidColor(ItvColors.Ink),
                     )
                 }
                 if (text.isNotEmpty()) {
                     Icon(ItvIcons.Close, s.close, tint = ItvColors.TextFaint, modifier = Modifier.size(17.dp).clickable(remember { MutableInteractionSource() }, null) { onText("") })
                 } else if (!focused) {
                     PadText(
-                        "Ctrl K", 12f, Modifier.clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 7.dp, vertical = 2.dp),
+                        "Ctrl K", 12f, Modifier.clip(RoundedCornerShape(5.dp)).background(ItvColors.Ink.copy(alpha = 0.08f)).padding(horizontal = 7.dp, vertical = 2.dp),
                         weight = FontWeight.SemiBold, color = ItvColors.TextFaint,
                     )
                 }
@@ -423,6 +423,9 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
     }
 
     @Composable
+    override fun AppearanceTop(vm: AppViewModel) = LookPicker(vm)
+
+    @Composable
     override fun AppearanceRows(pick: (Picking) -> Unit) {
         val title = desktopText(R.string.menu_size)
         MenuRow(title, "${MenuSize.percent} %", chevron = true, subtitle = desktopText(R.string.menu_size_sub)) {
@@ -466,9 +469,9 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
         val FIELD = RoundedCornerShape(9.dp)
         val CARD = RoundedCornerShape(16.dp)
         val TAG = RoundedCornerShape(6.dp)
-        val SCROLL = ScrollbarStyle(
+        val SCROLL get() = ScrollbarStyle(
             minimalHeight = 32.dp, thickness = 7.dp, shape = RoundedCornerShape(4.dp), hoverDurationMillis = 200,
-            unhoverColor = Color.White.copy(alpha = 0.10f), hoverColor = Color.White.copy(alpha = 0.32f),
+            unhoverColor = ItvColors.Ink.copy(alpha = 0.12f), hoverColor = ItvColors.Ink.copy(alpha = 0.32f),
         )
 
         /** Um ponteiro vazio: em ecrã inteiro, o do rato some-se com os botões. */

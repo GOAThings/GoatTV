@@ -219,8 +219,8 @@ private fun LazyListScope.caption(text: String) {
 @Composable
 private fun Pill(label: String, on: Boolean, onClick: () -> Unit) {
     Text(
-        label, color = if (on) Color.Black else ItvColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.clip(CircleShape).background(if (on) Color.White else PhoneColors.Card).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp),
+        label, color = if (on) ItvColors.OnSolid else ItvColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.clip(CircleShape).background(if (on) ItvColors.Solid else PhoneColors.Card).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp),
     )
 }
 
@@ -314,7 +314,7 @@ internal fun PhoneFavorites(vm: AppViewModel, current: Channel, onEpg: (Channel)
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(
                     Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp)).padding(14.dp),
+                        .border(1.dp, ItvColors.Ink.copy(alpha = 0.12f), RoundedCornerShape(14.dp)).padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(ItvIcons.StarOutline, null, tint = ItvColors.TextDim, modifier = Modifier.size(22.dp))

@@ -116,14 +116,14 @@ fun PinPad(title: String, message: String?, onDone: (String) -> Unit, modifier: 
                     Modifier
                         .size(width = 52.dp, height = 64.dp)
                         .clip(ItvShapes.Control)
-                        .background(if (active) Color.White else Color.White.copy(alpha = 0.14f)),
+                        .background(if (active) ItvColors.Solid else ItvColors.Ink.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         // Os dígitos já passados ficam escondidos.
                         if (i < index) "•" else d.toString(),
                         style = MaterialTheme.typography.headlineMedium,
-                        color = if (active) Color.Black else ItvColors.Text,
+                        color = if (active) ItvColors.OnSolid else ItvColors.Text,
                     )
                 }
             }

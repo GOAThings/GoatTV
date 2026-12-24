@@ -299,7 +299,7 @@ private fun KeysCard(onClose: () -> Unit) {
                         rows.forEach { (what, keys) ->
                             Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 PadText(what.replaceFirstChar { it.titlecase(s.locale) }, 15f, Modifier.weight(1f), weight = FontWeight.Medium)
-                                keys.forEach { PadText(it, 13f, Modifier.clip(KEY).background(Color.White.copy(alpha = 0.10f)).padding(horizontal = 9.dp, vertical = 4.dp), weight = FontWeight.SemiBold) }
+                                keys.forEach { PadText(it, 13f, Modifier.clip(KEY).background(ItvColors.Ink.copy(alpha = 0.10f)).padding(horizontal = 9.dp, vertical = 4.dp), weight = FontWeight.SemiBold) }
                             }
                         }
                     }

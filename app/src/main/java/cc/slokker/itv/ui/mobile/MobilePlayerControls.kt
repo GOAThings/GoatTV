@@ -339,11 +339,11 @@ internal fun VideoArea(
                         .padding(horizontal = 20.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ControlButton(ItvIcons.FullscreenExit, Modifier.size(40.dp).clip(CircleShape).background(PhoneColors.HudButton), onClick = onFullscreen)
+                    ControlButton(ItvIcons.FullscreenExit, Modifier.size(40.dp).clip(CircleShape).background(PhoneColors.HudButton), tint = Color.White, onClick = onFullscreen)
                     Spacer(Modifier.weight(1f))
                     Text(formatTime(System.currentTimeMillis()), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp), style = LocalTextStyle.current.tabular)
                     SecondButtons(second != null, onAdd = { picking = true }, onClose = { vm.closeExtras() })
-                    onPip?.let { ControlButton(ItvIcons.Pip, Modifier.size(40.dp).clip(CircleShape).background(PhoneColors.HudButton), onClick = it) }
+                    onPip?.let { ControlButton(ItvIcons.Pip, Modifier.size(40.dp).clip(CircleShape).background(PhoneColors.HudButton), tint = Color.White, onClick = it) }
                 }
             } else {
                 // Ao alto: os botões do segundo canal no canto de cima.
@@ -396,7 +396,7 @@ internal fun VideoArea(
                             Text(next.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    if (!fullscreen) ControlButton(ItvIcons.Fullscreen, Modifier.size(38.dp).clip(CircleShape).background(PhoneColors.HudButton), onClick = onFullscreen)
+                    if (!fullscreen) ControlButton(ItvIcons.Fullscreen, Modifier.size(38.dp).clip(CircleShape).background(PhoneColors.HudButton), tint = Color.White, onClick = onFullscreen)
                 }
                 SeekRow(vm, seek, playback, channel, cu, entry, now, onTouch = { touched++ })
                 if (fullscreen) {
@@ -426,7 +426,7 @@ internal fun VideoArea(
                         }
                         // O que estava no "mais": cada um no seu botão.
                         shownOptions(vm, playback).forEach { option ->
-                            ControlButton(option.icon, Modifier.size(40.dp).clip(CircleShape).background(PhoneColors.HudButton)) { onOption(option); touched++ }
+                            ControlButton(option.icon, Modifier.size(40.dp).clip(CircleShape).background(PhoneColors.HudButton), tint = Color.White) { onOption(option); touched++ }
                         }
                     }
                 }
@@ -704,10 +704,10 @@ internal fun PlayerOptionsSheet(
 private fun SecondButtons(open: Boolean, onAdd: () -> Unit, onClose: () -> Unit) {
     val m = Modifier.size(40.dp).clip(CircleShape).background(PhoneColors.HudButton)
     if (!open) {
-        ControlButton(ItvIcons.Split, m, onClick = onAdd)
+        ControlButton(ItvIcons.Split, m, tint = Color.White, onClick = onAdd)
     } else {
-        ControlButton(ItvIcons.SwapPlaylist, m, onClick = onAdd)
-        ControlButton(ItvIcons.Close, m, onClick = onClose)
+        ControlButton(ItvIcons.SwapPlaylist, m, tint = Color.White, onClick = onAdd)
+        ControlButton(ItvIcons.Close, m, tint = Color.White, onClick = onClose)
     }
 }
 
@@ -881,7 +881,7 @@ private fun FailoverRow(state: BackupPanelState, choices: AppViewModel.BackupCho
         }
         Text(
             state.source(f, s), color = ItvColors.TextDim, fontSize = 12.sp, maxLines = 1,
-            modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 8.dp, vertical = 2.dp),
+            modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(6.dp)).background(ItvColors.Ink.copy(alpha = 0.08f)).padding(horizontal = 8.dp, vertical = 2.dp),
         )
         Box(
             Modifier.size(48.dp).pointerInput(f) {

@@ -50,4 +50,18 @@
     <string name="net_slow_sub">このチャンネルには約 %1$s Mbit/s が必要ですが、パソコンはサーバーから %2$s Mbit/s しか受け取れていないため、読み込みのために止まります。</string>
     <string name="net_hint_slow">10 分間に %1$d 回止まりました。パソコンはサーバーから %2$s Mbit/s を受信しており、チャンネルには %3$s が必要です。</string>
     <string name="logout_this_tv">このパソコンからサインアウト</string>
+    <string name="colours">配色</string>
+    <string name="look_system">Windows に合わせる</string>
+    <string name="look_navy">ネイビー</string>
+    <string name="look_graphite">グラファイト</string>
+    <string name="look_channel">チャンネルの色</string>
+    <string name="look_light">ライト</string>
+    <string name="look_warm">暖色</string>
+    <string name="watched_lately">最近見たチャンネル</string>
+    <string name="your_channels">お気に入りのチャンネル</string>
+    <string name="all_channels">すべてのチャンネル</string>
+    <string name="show_pictures">画像</string>
+    <string name="column_next">次</string>
+    <string name="tonight">今夜</string>
+    <string name="more">その他</string>
 </resources>

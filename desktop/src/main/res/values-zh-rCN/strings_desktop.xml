@@ -50,4 +50,18 @@
     <string name="net_slow_sub">这个频道需要约 %1$s Mbit/s，而电脑从服务器只收到 %2$s Mbit/s，所以会停下来加载。</string>
     <string name="net_hint_slow">10 分钟内卡顿了 %1$d 次。电脑从服务器收到 %2$s Mbit/s，而频道需要 %3$s。</string>
     <string name="logout_this_tv">在此电脑上退出登录</string>
+    <string name="colours">配色</string>
+    <string name="look_system">跟随 Windows</string>
+    <string name="look_navy">藏蓝</string>
+    <string name="look_graphite">石墨灰</string>
+    <string name="look_channel">频道的颜色</string>
+    <string name="look_light">浅色</string>
+    <string name="look_warm">暖色</string>
+    <string name="watched_lately">最近看过</string>
+    <string name="your_channels">你的频道</string>
+    <string name="all_channels">所有频道</string>
+    <string name="show_pictures">图片</string>
+    <string name="column_next">接下来</string>
+    <string name="tonight">今晚</string>
+    <string name="more">更多</string>
 </resources>

@@ -315,6 +315,8 @@ JNIEXPORT void FN(chromeLayout)(JNIEnv* env, jclass, jlong h, jint caption, jint
     reinterpret_cast<Chrome*>(static_cast<intptr_t>(h))->layout(caption, std::move(places), {m[0], m[1], m[2], m[3]});
 }
 
+JNIEXPORT void FN(chromeLook)(JNIEnv*, jclass, jlong h, jboolean dark, jint line) { if (h) reinterpret_cast<Chrome*>(h)->look(dark, static_cast<uint32_t>(line)); }
+
 /** [small]: x, y, largura e altura da janela pequena; lê-se ao entrar nela e escreve-se ao sair. */
 JNIEXPORT void FN(chromeMode)(JNIEnv* env, jclass, jlong h, jint mode, jintArray small) {
     jint at[4];

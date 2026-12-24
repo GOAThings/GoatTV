@@ -24,12 +24,16 @@ Chrome::Chrome(HWND window) : window(window) {
         c->contents.push_back({h, reinterpret_cast<WNDPROC>(SetWindowLongPtrW(h, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(contentProc)))});
         return TRUE;
     }, reinterpret_cast<LPARAM>(this));
-    const BOOL dark = TRUE;
-    const COLORREF line = RGB(0x26, 0x28, 0x30);
-    DwmSetWindowAttribute(window, DARK_MODE, &dark, sizeof dark);
-    DwmSetWindowAttribute(window, BORDER_COLOR, &line, sizeof line);
+    look(true, 0x262830);
     // Duas vezes: à primeira muda a moldura, à segunda o Java vê a que já está (é assim que ele sabe onde começa o conteúdo).
     for (int i = 0; i < 2; i++) SetWindowPos(window, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+}
+
+void Chrome::look(bool dark, uint32_t line) {
+    const BOOL on = dark;
+    const COLORREF color = RGB(line >> 16 & 255, line >> 8 & 255, line & 255);
+    DwmSetWindowAttribute(window, DARK_MODE, &on, sizeof on);
+    DwmSetWindowAttribute(window, BORDER_COLOR, &color, sizeof color);
 }
 
 Chrome::~Chrome() {

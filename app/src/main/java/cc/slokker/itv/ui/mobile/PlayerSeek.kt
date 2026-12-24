@@ -213,7 +213,7 @@ internal fun PlayerTransport(
             if (playback.failure == null && (!playback.ready || playback.freeze != null)) {
                 Box(Modifier.size(60.dp), contentAlignment = Alignment.Center) { Spinner() }
             } else {
-                ControlButton(if (playback.playing) ItvIcons.Pause else ItvIcons.Play, Modifier.size(60.dp).clip(CircleShape).background(PhoneColors.HudButton)) {
+                ControlButton(if (playback.playing) ItvIcons.Pause else ItvIcons.Play, Modifier.size(60.dp).clip(CircleShape).background(PhoneColors.HudButton), tint = Color.White) {
                     playback.pauseOrResume(catchup)
                     onTouch()
                 }

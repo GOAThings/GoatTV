@@ -256,7 +256,7 @@ private fun PadField(value: String, hint: String, modifier: Modifier = Modifier,
         if (value.isEmpty()) PadText(hint, 16f, color = ItvColors.TextFaint)
         BasicTextField(
             value, onChange, Modifier.fillMaxWidth().focusRequester(focus),
-            textStyle = TextStyle(color = ItvColors.Text, fontSize = 16.sp, fontFamily = ItvFont), cursorBrush = SolidColor(Color.White), singleLine = true,
+            textStyle = TextStyle(color = ItvColors.Text, fontSize = 16.sp, fontFamily = ItvFont), cursorBrush = SolidColor(ItvColors.Ink), singleLine = true,
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { manager.clearFocus() }),
         )

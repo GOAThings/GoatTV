@@ -69,7 +69,7 @@ import coil3.request.ImageRequest
 // As peças pequenas dos ecrãs dos tablets, com os tamanhos do iPad.
 
 /** O fundo dos menus em balão e dos botões redondos por cima do vídeo. */
-internal val PadRaised = Color(0xFF1B1C21)
+internal val PadRaised: Color get() = TabletColors.Balloon
 
 /**
  * Um texto com [size] sp. A altura da linha acompanha o tamanho: a do tema é sempre 24 sp, e os títulos grandes em duas
@@ -125,12 +125,12 @@ internal fun PadProgress(value: Float, accent: Accent?, modifier: Modifier = Mod
     Spacer(
         modifier.fillMaxWidth().height(height).drawBehind {
             val round = CornerRadius(size.height / 2)
-            drawRoundRect(Color.White.copy(alpha = 0.1f), cornerRadius = round)
+            drawRoundRect(ItvColors.Ink.copy(alpha = 0.1f), cornerRadius = round)
             val done = size.width * value.coerceIn(0f, 1f)
             if (done <= 0f) return@drawBehind
             // Em árabe a barra enche-se da direita.
             val from = if (layoutDirection == LayoutDirection.Rtl) size.width - done else 0f
-            val fill = accent?.let { Brush.horizontalGradient(listOf(it.start, it.end), from, from + done) } ?: SolidColor(Color.White.copy(alpha = 0.55f))
+            val fill = accent?.let { Brush.horizontalGradient(listOf(it.start, it.end), from, from + done) } ?: SolidColor(ItvColors.Ink.copy(alpha = 0.55f))
             drawRoundRect(fill, Offset(from, 0f), Size(done, size.height), round)
         },
     )
@@ -139,9 +139,9 @@ internal fun PadProgress(value: Float, accent: Accent?, modifier: Modifier = Mod
 /** Um botão: branco (o principal) ou cinzento. */
 @Composable
 internal fun PadButton(icon: ImageVector, title: String, filled: Boolean = false, tint: Color? = null, onClick: () -> Unit) {
-    val ink = if (filled) Color.Black else ItvColors.Text
+    val ink = if (filled) ItvColors.OnSolid else ItvColors.Text
     Row(
-        Modifier.height(44.dp).clip(TabletShapes.Row).background(if (filled) Color.White else TabletColors.Pill).clickable(onClick = onClick).padding(start = 16.dp, end = 18.dp),
+        Modifier.height(44.dp).clip(TabletShapes.Row).background(if (filled) ItvColors.Solid else TabletColors.Pill).clickable(onClick = onClick).padding(start = 16.dp, end = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

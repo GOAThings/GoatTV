@@ -168,7 +168,7 @@ private fun GuidePage(vm: AppViewModel, data: PlaylistContent, current: Channel,
     DisposableEffect(Unit) { onDispose { tellBar(false) } }
     BackHandler(barOpen) { picked.value = null }
 
-    Box(Modifier.fillMaxSize().recalculateWindowInsets().background(ItvColors.Background).statusBarsPadding()) {
+    Box(Modifier.fillMaxSize().recalculateWindowInsets().background(TabletColors.Page).statusBarsPadding()) {
         Column(Modifier.fillMaxSize()) {
             GuideTop(tabs, shown, scroll, now, onRefresh = if (desktop == null) null else vm::refreshEpg, onTab = { if (it.locked) pinFor = it else memory.group = it.id }) { time -> scope.launch { scroll.goTo(time) } }
             if (channels.isEmpty()) {
@@ -268,7 +268,7 @@ private fun GuideTop(tabs: List<GuideTab>, shown: String, scroll: GuideScroll, n
             }
         }
         val here by remember(scroll) { derivedStateOf { scroll.view == 0f || scroll.geometry.nowVisible(scroll.x, scroll.view, now.longValue) } }
-        GuidePill(s.guideNow, if (here) Color.White else TabletColors.Pill, if (here) Color.Black else ItvColors.Text) { onGo(System.currentTimeMillis()) }
+        GuidePill(s.guideNow, if (here) ItvColors.Solid else TabletColors.Pill, if (here) ItvColors.OnSolid else ItvColors.Text) { onGo(System.currentTimeMillis()) }
         GuideDays(scroll, now, onGo)
         // Pedir o guia outra vez já (nos tablets está nas Definições).
         if (onRefresh != null) QuickButton(ItvIcons.Replay, s.refreshEpg, onClick = onRefresh)

@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -52,6 +53,7 @@ import cc.slokker.itv.ItvApp
 import cc.slokker.itv.MainActivity
 import cc.slokker.itv.data.PlaylistForm
 import cc.slokker.itv.data.PlaylistType
+import cc.slokker.itv.data.Prefs.DesktopColors
 import cc.slokker.itv.desktop.player.MediaPanel
 import cc.slokker.itv.desktop.player.VideoSpot
 import cc.slokker.itv.desktop.ui.AppVolume
@@ -71,10 +73,12 @@ import cc.slokker.itv.ui.tablet.LocalDesktop
 import cc.slokker.itv.ui.theme.ItvTheme
 import java.awt.KeyboardFocusManager
 import java.awt.event.KeyEvent as Keys
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 /** A janela da app: sem a barra de título do Windows, com o palco dos vídeos por baixo dos menus. */
 @Composable
@@ -167,6 +171,12 @@ fun AppWindow(app: ItvApp, options: TestOptions, minimized: Boolean, onExit: () 
         val screen = LocalDensity.current
         val density = remember(screen, MenuSize.scale) { Density(screen.density * MenuSize.scale, screen.fontScale) }
         chrome.caption = with(density) { CAPTION_HEIGHT.roundToPx() }
+        FollowSystemLook()
+        val look = Looks.now
+        LaunchedEffect(look) {
+            chrome.look(look)
+            VideoSpot.background(look.background.toArgb() and 0xFFFFFF)
+        }
         val desktop = remember {
             DesktopParts(CAPTION_HEIGHT.value, window, startsQuiet = minimized).also {
                 it.onMinimize = { state.isMinimized = true }
@@ -199,6 +209,18 @@ fun AppWindow(app: ItvApp, options: TestOptions, minimized: Boolean, onExit: () 
                 }
             }
         }
+        }
+    }
+}
+
+/** Com as cores a seguir o Windows, vê-se de vez em quando em que modo ele está (não avisa quando muda). */
+@Composable
+private fun FollowSystemLook() {
+    val following = Looks.chosen == DesktopColors.SYSTEM
+    LaunchedEffect(following) {
+        while (following) {
+            Looks.system(light = withContext(Dispatchers.IO) { isSystemLight() })
+            delay(2_000)
         }
     }
 }

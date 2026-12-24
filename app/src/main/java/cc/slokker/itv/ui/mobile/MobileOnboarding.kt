@@ -57,7 +57,7 @@ internal fun ChoiceCard(title: String, body: String, badge: String?, onClick: ()
     Column(modifier.fillMaxWidth().clip(PhoneShapes.Card).background(PhoneColors.Card).clickable(onClick = onClick).padding(18.dp)) {
         if (badge != null) {
             Text(
-                badge.capitals(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                badge.capitals(), color = ItvColors.OnAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.background(LocalAccent.current.brush, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
             )
             Spacer(Modifier.height(10.dp))

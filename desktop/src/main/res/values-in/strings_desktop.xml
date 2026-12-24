@@ -50,4 +50,18 @@
     <string name="net_slow_sub">Saluran butuh sekitar %1$s Mbit/s, tetapi komputer hanya menerima %2$s Mbit/s dari server, jadi berhenti untuk memuat.</string>
     <string name="net_hint_slow">Berhenti %1$d kali dalam 10 menit. Komputer menerima %2$s Mbit/s dari server dan saluran butuh %3$s.</string>
     <string name="logout_this_tv">Keluar dari komputer ini</string>
+    <string name="colours">Warna</string>
+    <string name="look_system">Ikuti Windows</string>
+    <string name="look_navy">Biru tua</string>
+    <string name="look_graphite">Grafit</string>
+    <string name="look_channel">Warna saluran</string>
+    <string name="look_light">Terang</string>
+    <string name="look_warm">Hangat</string>
+    <string name="watched_lately">Baru ditonton</string>
+    <string name="your_channels">Saluranmu</string>
+    <string name="all_channels">Semua saluran</string>
+    <string name="show_pictures">Gambar</string>
+    <string name="column_next">Berikutnya</string>
+    <string name="tonight">Malam ini</string>
+    <string name="more">Lainnya</string>
 </resources>

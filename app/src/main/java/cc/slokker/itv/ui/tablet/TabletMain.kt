@@ -183,7 +183,7 @@ internal fun TabletMain(
         ChannelMenu(canAdd, add, onEpg, desktop?.let { d -> { ch, close -> d.ChannelRows(vm, ch, onGuideOf = { logo -> guideOf(ch to logo) }, onClose = close) } })
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(ItvColors.Background)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(TabletColors.Page)) {
         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         val density = LocalDensity.current
         val bars = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
@@ -306,7 +306,7 @@ internal fun TabletMain(
                 key(data.playlist.id) {
                     TabletChannels(
                         vm, data, current, playing = heard?.channel?.key ?: current.key, 0.dp, menu, onLockedGroup,
-                        Modifier.width(420.dp).fillMaxHeight().background(TabletColors.Side.copy(alpha = 0.95f)).pointerInput(Unit) { detectTapGestures { } },
+                        Modifier.width(420.dp).fillMaxHeight().background(TabletColors.Panel.copy(alpha = 0.95f)).pointerInput(Unit) { detectTapGestures { } },
                     ) { channel, group -> if (heard != null) vm.openExtra(data, channel, group, extras.indexOf(heard)) else vm.play(channel, group) }
                 }
             }
@@ -315,7 +315,7 @@ internal fun TabletMain(
             SlidingMenu(menuOpen, onClose = { menuOpen = false }) {
                 TabletSide(
                     vm, data, page, compact = false, frame, onOpen = open, onLockedGroup = { id -> menuOpen = false; onLockedGroup(id) { open(TabletPage.Group(id)) } },
-                    onAddPlaylist = { menuOpen = false; onAddPlaylist() }, onExpand = {}, Modifier.width((TabletFrame.MENU + 24f + frame.insets.start).dp),
+                    onAddPlaylist = { menuOpen = false; onAddPlaylist() }, onExpand = {}, Modifier.width((TabletFrame.MENU + 24f + frame.insets.start).dp).background(TabletColors.Panel),
                 )
             }
         }

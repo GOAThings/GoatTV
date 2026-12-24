@@ -106,6 +106,10 @@ internal interface Desktop {
     @Composable
     fun SectionRows(page: PhonePage, section: PhoneSection, vm: AppViewModel, pick: (Picking) -> Unit)
 
+    /** O princípio das Definições → Aspeto: as cores da app. */
+    @Composable
+    fun AppearanceTop(vm: AppViewModel)
+
     /** As linhas a mais das Definições → Aspeto. */
     @Composable
     fun AppearanceRows(pick: (Picking) -> Unit)

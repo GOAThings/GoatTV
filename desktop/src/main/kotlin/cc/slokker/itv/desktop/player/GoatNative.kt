@@ -39,6 +39,9 @@ internal object GoatNative {
     /** A janela normal (0), o ecrã todo (1) ou pequena por cima das outras (2); [small]: onde fica a pequena, e ao sair onde ficou (x, y, largura, altura). */
     @JvmStatic external fun chromeMode(chrome: Long, mode: Int, small: IntArray)
 
+    /** A moldura da janela escura ou clara, com o traço à volta em [line] (0xRRGGBB). */
+    @JvmStatic external fun chromeLook(chrome: Long, dark: Boolean, line: Int)
+
     @Volatile var onMaximizeHover: ((Boolean) -> Unit)? = null
 
     /** Chamado pela parte nativa. */

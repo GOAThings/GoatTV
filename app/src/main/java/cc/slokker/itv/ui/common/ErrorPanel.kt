@@ -112,7 +112,7 @@ fun ErrorPanel(
         }
         Spacer(Modifier.height(18.dp))
         if (footer != null || info.detail != null) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(ItvColors.Ink.copy(alpha = 0.08f)))
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -132,8 +132,8 @@ fun KeyHint(key: String, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
-                .border(1.dp, Color.White.copy(alpha = 0.22f), ItvShapes.Small)
-                .background(Color.White.copy(alpha = 0.06f), ItvShapes.Small)
+                .border(1.dp, ItvColors.Ink.copy(alpha = 0.22f), ItvShapes.Small)
+                .background(ItvColors.Ink.copy(alpha = 0.06f), ItvShapes.Small)
                 .padding(horizontal = 10.dp, vertical = 3.dp),
         ) {
             Text(key, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))

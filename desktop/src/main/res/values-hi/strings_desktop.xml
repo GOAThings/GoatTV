@@ -50,4 +50,18 @@
     <string name="net_slow_sub">चैनल को लगभग %1$s Mbit/s चाहिए और कंप्यूटर को सर्वर से सिर्फ़ %2$s Mbit/s मिल रहे हैं, इसलिए यह लोड करने के लिए रुकता है।</string>
     <string name="net_hint_slow">10 मिनट में %1$d बार रुका। कंप्यूटर को सर्वर से %2$s Mbit/s मिल रहे हैं और चैनल को %3$s चाहिए।</string>
     <string name="logout_this_tv">इस कंप्यूटर से साइन आउट करें</string>
+    <string name="colours">रंग</string>
+    <string name="look_system">Windows जैसा</string>
+    <string name="look_navy">गहरा नीला</string>
+    <string name="look_graphite">ग्रेफ़ाइट</string>
+    <string name="look_channel">चैनल के रंग</string>
+    <string name="look_light">हल्का</string>
+    <string name="look_warm">गर्माहट भरा</string>
+    <string name="watched_lately">हाल में देखे गए</string>
+    <string name="your_channels">आपके चैनल</string>
+    <string name="all_channels">सभी चैनल</string>
+    <string name="show_pictures">तस्वीरें</string>
+    <string name="column_next">आगे</string>
+    <string name="tonight">आज रात</string>
+    <string name="more">और</string>
 </resources>

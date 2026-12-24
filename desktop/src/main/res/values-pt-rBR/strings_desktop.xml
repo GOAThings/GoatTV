@@ -50,4 +50,18 @@
     <string name="net_slow_sub">O canal precisa de cerca de %1$s Mbit/s e o computador só está recebendo %2$s Mbit/s do servidor, então o canal para para carregar.</string>
     <string name="net_hint_slow">Parou %1$d vezes em 10 minutos. O computador está recebendo %2$s Mbit/s do servidor e o canal precisa de %3$s.</string>
     <string name="logout_this_tv">Sair neste computador</string>
+    <string name="colours">Cores</string>
+    <string name="look_system">Igual ao Windows</string>
+    <string name="look_navy">Azul-marinho</string>
+    <string name="look_graphite">Grafite</string>
+    <string name="look_channel">Cores do canal</string>
+    <string name="look_light">Claro</string>
+    <string name="look_warm">Quente</string>
+    <string name="watched_lately">Vistos recentemente</string>
+    <string name="your_channels">Seus canais</string>
+    <string name="all_channels">Todos os canais</string>
+    <string name="show_pictures">Imagens</string>
+    <string name="column_next">A seguir</string>
+    <string name="tonight">Hoje à noite</string>
+    <string name="more">Mais</string>
 </resources>

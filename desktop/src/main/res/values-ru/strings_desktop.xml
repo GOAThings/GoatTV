@@ -50,4 +50,18 @@
     <string name="net_slow_sub">Каналу нужно около %1$s Мбит/с, а компьютер получает от сервера только %2$s Мбит/с, поэтому видео останавливается для загрузки.</string>
     <string name="net_hint_slow">За 10 минут остановок: %1$d. Компьютер получает от сервера %2$s Мбит/с, а каналу нужно %3$s.</string>
     <string name="logout_this_tv">Выйти на этом компьютере</string>
+    <string name="colours">Цвета</string>
+    <string name="look_system">Как в Windows</string>
+    <string name="look_navy">Тёмно-синий</string>
+    <string name="look_graphite">Графитовый</string>
+    <string name="look_channel">Цвета канала</string>
+    <string name="look_light">Светлый</string>
+    <string name="look_warm">Тёплый</string>
+    <string name="watched_lately">Недавно смотрели</string>
+    <string name="your_channels">Ваши каналы</string>
+    <string name="all_channels">Все каналы</string>
+    <string name="show_pictures">Картинки</string>
+    <string name="column_next">Далее</string>
+    <string name="tonight">Вечером</string>
+    <string name="more">Ещё</string>
 </resources>

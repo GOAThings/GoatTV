@@ -30,24 +30,6 @@ object GoatPalette {
     val Warning = Color(0xFFE5B454)
 }
 
-object ItvColors {
-    val Sky = Color(0xFF38BDF8)
-    val Indigo = Color(0xFF818CF8)
-    val Background = Color(0xFF05070D)
-
-    // Cores de texto ao estilo Apple (label / secondaryLabel / tertiaryLabel).
-    val Text = Color(0xFFF5F5F7)
-    val TextDim = Color(0xD9EBEBF5)
-    val TextFaint = Color(0x99EBEBF5)
-
-    /** Elemento com foco: vidro claro, texto branco e contorno no gradiente da marca. */
-    val Focus = Color(0x33FFFFFF)
-    val OnFocus = Text
-
-    val Error = Color(0xFFFF6961)
-
-    val Accent = Brush.linearGradient(listOf(Sky, Indigo))
-}
 
 /** Cor de destaque (contorno de foco, interruptores, progresso). Escolhe-se em Aspeto → Cor de destaque. */
 @Immutable

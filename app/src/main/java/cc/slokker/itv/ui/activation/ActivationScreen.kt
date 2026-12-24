@@ -134,7 +134,7 @@ fun ActivationScreen(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
+                    .background(ItvColors.Ink.copy(alpha = 0.08f))
                     .clickable(enabled = state.code != null) {
                         state.code?.let { clipboard.setText(AnnotatedString(it)) }
                         copied = true
@@ -172,7 +172,7 @@ fun ActivationScreen(
                         .padding(vertical = 15.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(s.signInToApprove, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(s.signInToApprove, color = ItvColors.OnAccent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(4.dp))
                 // A página de aprovar também cria a conta (com signup=1 abre já nesse separador).

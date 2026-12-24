@@ -75,22 +75,22 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 
 /** O canal está a abrir. */
 @Composable
-internal fun Spinner(modifier: Modifier = Modifier) {
+internal fun Spinner(modifier: Modifier = Modifier, color: Color = Color.White) {
     val turn by rememberInfiniteTransition(label = "spinner").animateFloat(
         0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "turn",
     )
     Canvas(modifier.size(28.dp)) {
         val stroke = 2.dp.toPx()
-        drawArc(Color.White, turn, 270f, false, topLeft = Offset(stroke / 2, stroke / 2), size = Size(size.width - stroke, size.height - stroke), style = Stroke(stroke, cap = StrokeCap.Round))
+        drawArc(color, turn, 270f, false, topLeft = Offset(stroke / 2, stroke / 2), size = Size(size.width - stroke, size.height - stroke), style = Stroke(stroke, cap = StrokeCap.Round))
     }
 }
 
 @Composable
-internal fun ControlButton(icon: ImageVector, modifier: Modifier = Modifier.size(44.dp), onClick: () -> Unit) {
+internal fun ControlButton(icon: ImageVector, modifier: Modifier = Modifier.size(44.dp), tint: Color = ItvColors.Ink, onClick: () -> Unit) {
     Box(
         modifier.clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp)) }
+    ) { Icon(icon, null, tint = tint, modifier = Modifier.size(26.dp)) }
 }
 
 @Composable
@@ -104,7 +104,7 @@ internal fun Field(hint: String, value: String, modifier: Modifier = Modifier, s
             value, onChange,
             singleLine = true,
             textStyle = TextStyle(color = ItvColors.Text, fontSize = 16.sp, fontFamily = ItvFont),
-            cursorBrush = SolidColor(Color.White),
+            cursorBrush = SolidColor(ItvColors.Ink),
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false),
             modifier = Modifier.fillMaxWidth(),
@@ -215,7 +215,7 @@ internal fun MenuRow(title: String, value: String?, icon: ImageVector? = null, c
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
-                Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.07f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(ItvColors.Ink.copy(alpha = 0.07f)), contentAlignment = Alignment.Center) {
                     Icon(icon, null, tint = ItvColors.TextDim, modifier = Modifier.size(19.dp))
                 }
                 Spacer(Modifier.width(14.dp))
@@ -251,9 +251,9 @@ internal fun ToggleRow(title: String, on: Boolean, subtitle: String? = null, onC
             }
             Spacer(Modifier.width(10.dp))
             Box(
-                Modifier.size(44.dp, 26.dp).clip(CircleShape).then(if (on) Modifier.background(accent.brush) else Modifier.background(Color.White.copy(alpha = 0.18f))).padding(3.dp),
+                Modifier.size(44.dp, 26.dp).clip(CircleShape).then(if (on) Modifier.background(accent.brush) else Modifier.background(ItvColors.Ink.copy(alpha = 0.18f))).padding(3.dp),
                 contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
-            ) { Box(Modifier.size(20.dp).clip(CircleShape).background(Color.White)) }
+            ) { Box(Modifier.size(20.dp).clip(CircleShape).background(if (on) ItvColors.OnAccent else Color.White)) }
         }
         Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(0.5.dp).background(PhoneColors.RowLine))
     }

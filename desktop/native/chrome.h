@@ -3,6 +3,7 @@
 #pragma once
 #include <windows.h>
 
+#include <cstdint>
 #include <functional>
 #include <mutex>
 #include <vector>
@@ -25,6 +26,9 @@ class Chrome {
      * se vê dela, em píxeis do ecrã; vazio: no canto de baixo), e ao sair dela onde ficou.
      */
     void mode(Mode next, RECT& small);
+
+    /** A moldura da janela numa cor escura ou clara, com o traço à volta em [line] (0xRRGGBB). */
+    void look(bool dark, uint32_t line);
 
     /** O rato entrou ou saiu do botão de maximizar (que o Windows trata como dele). */
     std::function<void(bool)> onMaximizeHover;

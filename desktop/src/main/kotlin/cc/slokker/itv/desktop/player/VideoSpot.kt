@@ -73,6 +73,11 @@ internal class VideoSpot {
             return stage != 0L
         }
 
+        /** A cor por trás dos vídeos (vê-se por instantes ao mudar o tamanho da janela). */
+        fun background(rgb: Int) {
+            if (stage != 0L) GoatNative.stageBackground(stage, rgb)
+        }
+
         fun close() {
             val s = stage
             stage = 0L

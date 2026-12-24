@@ -50,4 +50,18 @@
     <string name="net_slow_sub">De zender heeft ongeveer %1$s Mbit/s nodig en de computer krijgt maar %2$s Mbit/s van de server, dus hij stopt om te laden.</string>
     <string name="net_hint_slow">Hij stopte %1$d keer in 10 minuten. De computer krijgt %2$s Mbit/s van de server en de zender heeft %3$s nodig.</string>
     <string name="logout_this_tv">Uitloggen op deze computer</string>
+    <string name="colours">Kleuren</string>
+    <string name="look_system">Zoals Windows</string>
+    <string name="look_navy">Marineblauw</string>
+    <string name="look_graphite">Grafiet</string>
+    <string name="look_channel">Kleuren van de zender</string>
+    <string name="look_light">Licht</string>
+    <string name="look_warm">Warm</string>
+    <string name="watched_lately">Laatst bekeken</string>
+    <string name="your_channels">Jouw zenders</string>
+    <string name="all_channels">Alle zenders</string>
+    <string name="show_pictures">Beelden</string>
+    <string name="column_next">Straks</string>
+    <string name="tonight">Vanavond</string>
+    <string name="more">Meer</string>
 </resources>

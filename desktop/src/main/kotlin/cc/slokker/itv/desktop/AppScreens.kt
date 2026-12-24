@@ -1,6 +1,5 @@
 package cc.slokker.itv.desktop
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -20,6 +19,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.slokker.itv.ItvApp
 import cc.slokker.itv.R
+import cc.slokker.itv.desktop.ui.Backdrop
 import cc.slokker.itv.desktop.ui.CAPTION_HEIGHT
 import cc.slokker.itv.desktop.ui.NoticeCard
 import cc.slokker.itv.desktop.ui.desktopText
@@ -43,8 +43,6 @@ import cc.slokker.itv.ui.tablet.LocalTablet
 import cc.slokker.itv.ui.tablet.PadButton
 import cc.slokker.itv.ui.tablet.TabletWelcome
 import cc.slokker.itv.ui.tablet.tabletColumn
-import cc.slokker.itv.ui.theme.Accent
-import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.theme.LocalOutlineBrush
 import cc.slokker.itv.ui.theme.LocalPanelStyle
@@ -65,6 +63,8 @@ internal fun AppScreens(vm: AppViewModel, stage: Boolean) {
     val local by vm.local.collectAsStateWithLifecycle()
     val api = remember { vm.getApplication<ItvApp>().container.backend }
 
+    // (Enquanto as definições não chegam, ficam as da última vez: ver Looks.load.)
+    SideEffect { if (screen != Screen.Starting) Looks.use(prefs.desktopColors) }
     // As mudanças da conta (feitas no site ou noutra TV) chegam enquanto a app está aberta.
     LifecycleStartEffect(vm) {
         vm.onAppStart()
@@ -74,15 +74,16 @@ internal fun AppScreens(vm: AppViewModel, stage: Boolean) {
     }
     CompositionLocalProvider(
         LocalStrings provides strings,
-        LocalAccent provides Accent.byId(prefs.accent),
-        LocalOutlineBrush provides outlineBrush(prefs.outlineColor, Accent.byId(prefs.accent)),
+        LocalAccent provides Looks.accent(prefs.accent),
+        LocalOutlineBrush provides outlineBrush(prefs.outlineColor, Looks.accent(prefs.accent)),
         LocalRail provides railFor(prefs),
         LocalPanelStyle provides prefs.panelLook,
         LocalChannelLogos provides channelLogos,
         LocalTablet provides true,
         LocalLayoutDirection provides if (strings.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
     ) {
-        Box(Modifier.fillMaxSize().background(ItvColors.Background)) {
+        Box(Modifier.fillMaxSize()) {
+            Backdrop(vm)
             // Terminar sessão nos ecrãs de erro: com PIN, pede-o primeiro.
             var logoutPin by remember { mutableStateOf(false) }
             val logout = { if (vm.logoutNeedsPin()) logoutPin = true else vm.logoutThisTv() }

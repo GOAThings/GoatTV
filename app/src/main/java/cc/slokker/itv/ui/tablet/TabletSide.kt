@@ -129,7 +129,7 @@ private val ItemShape = RoundedCornerShape(12.dp)
 /** Uma página do menu. Um ponto ([dot]) diz que há lá alguma coisa: a gravar, ou uma versão nova. */
 @Composable
 private fun SideItem(title: String, icon: ImageVector, on: Boolean, compact: Boolean, dot: Color?, onClick: () -> Unit) {
-    val ink = if (on) ItvColors.Text else ItvColors.TextDim
+    val ink = if (on) TabletColors.Selected else ItvColors.TextDim
     Row(
         (if (compact) Modifier.size(50.dp, 48.dp) else Modifier.fillMaxWidth().height(44.dp)).clip(ItemShape)
             .background(if (on) TabletColors.Raised else Color.Transparent).clickable(onClick = onClick)
@@ -195,7 +195,7 @@ private fun SidePlaylist(vm: AppViewModel, data: PlaylistContent, onAdd: () -> U
     var open by remember { mutableStateOf(false) }
     Box {
         Row(
-            Modifier.fillMaxWidth().height(48.dp).clip(ItemShape).background(Color.White.copy(alpha = 0.06f)).clickable { open = true }.padding(horizontal = 12.dp),
+            Modifier.fillMaxWidth().height(48.dp).clip(ItemShape).background(ItvColors.Ink.copy(alpha = 0.06f)).clickable { open = true }.padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
