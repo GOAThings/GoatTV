@@ -232,6 +232,7 @@ private struct BigCard: View {
         .clipShape(shape)
         .overlay { shape.strokeBorder(Theme.ink.opacity(0.1), lineWidth: 1).allowsHitTesting(false) }
         .shadow(color: .black.opacity(Looks.shared.now.light ? 0.25 : 0.6), radius: 28, y: 14)
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 12, style: .continuous))
         .contextMenu { ChannelMenu(channel: channel, group: group, epgFor: $epgFor) }
     }
 
@@ -364,6 +365,7 @@ private struct ChannelLine: View {
         .buttonStyle(.plain)
         .overlay(alignment: .trailing) { if over { buttons(entry).padding(.trailing, 10) } }
         .onHover { over = $0 }
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 12, style: .continuous))
         .contextMenu { ChannelMenu(channel: channel, group: group, epgFor: $epgFor) }
         .task(id: channel.key) { model.requestShortEpg(channel) }
         .accessibilityLabel([channel.name, entry?.title].compactMap { $0 }.joined(separator: ", "))

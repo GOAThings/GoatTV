@@ -128,6 +128,9 @@ private struct WheelVolume: NSViewRepresentable {
     func updateNSView(_ nsView: Catcher, context: Context) {}
 
     final class Catcher: NSView {
+        /// (Só ouve a roda: os cliques são de quem está por baixo.)
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
         private var monitor: Any?
         private var travelled: CGFloat = 0
 
@@ -181,6 +184,9 @@ private struct WheelTo: NSViewRepresentable {
     func updateNSView(_ nsView: Catcher, context: Context) {}
 
     final class Catcher: NSView {
+        /// (Só ouve a roda: os cliques são de quem está por baixo.)
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
         private let scroll: GuideScroll
         private var monitor: Any?
 

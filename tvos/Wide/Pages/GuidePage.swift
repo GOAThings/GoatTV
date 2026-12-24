@@ -542,6 +542,7 @@ private struct GuideName: View {
         }
         .buttonStyle(.plain)
         .onHover { over = $0 }
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 12, style: .continuous))
         .contextMenu { ChannelMenu(channel: channel, group: model.groupFor(channel), epgFor: $epgFor) }
         .accessibilityLabel(channel.name)
     }

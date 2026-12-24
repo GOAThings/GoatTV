@@ -243,6 +243,11 @@ watching() {
     press 36; sleep 9
     hud
     whole 27-full-changed
+    # O nome por cima da fila muda-a para os vistos há pouco.
+    press 37
+    tap All; tap "Watched lately" 2
+    whole 27-full-lately
+    press 53
     press 53; press 53
     sleep 2
     "$TOOL" list GoatTV
