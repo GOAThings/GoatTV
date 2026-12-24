@@ -71,30 +71,35 @@ jobs:
       - name: A app
         run: ./gradlew --no-daemon :desktop:runFile -Pgoat.release=true "-Pgoat.desktop.tools=$(cygpath -m "$PWD")/tools"
       - name: O instalador
-        run: |
-          export PATH="$PATH:/c/Program Files (x86)/WiX Toolset v3.14/bin"
-          JDK="$JAVA_HOME_25_X64" bash desktop/installer/pack.sh out
-      - name: Instalar, abrir e ver
+        run: JDK="$JAVA_HOME_25_X64" bash desktop/installer/pack.sh out
+      # Instala, abre-se sozinha; outra vez por cima, com ela aberta, como uma versão nova; e desinstala.
+      - name: Instalar, abrir, atualizar e desinstalar
         shell: pwsh
         run: |
-          $msi = (Get-ChildItem out/*.msi).FullName
-          $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait -PassThru; "install: $($p.ExitCode)"
-          $exe = "$env:LOCALAPPDATA\Programs\GoatTV\GoatTV.exe"
-          if (-not (Test-Path $exe)) { Get-Content install.log -Tail 60; exit 1 }
-          "installed: {0:N0} MB" -f ((Get-ChildItem "$env:LOCALAPPDATA\Programs\GoatTV" -Recurse | Measure-Object Length -Sum).Sum / 1MB)
-          Start-Process $exe; Start-Sleep 30
-          $app = Get-Process GoatTV -ErrorAction SilentlyContinue | Sort-Object WorkingSet64 -Descending | Select-Object -First 1
-          if ($app) { "running: {0:N0} MB, window '{1}'" -f ($app.WorkingSet64 / 1MB), $app.MainWindowTitle } else { "NOT RUNNING" }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); New-Item -ItemType Directory look -Force | Out-Null; $i.Save("$pwd\look\opened.png")
+          New-Item -ItemType Directory look -Force | Out-Null
+          $setup = (Get-ChildItem out/*.exe).FullName; $folder = "$env:LOCALAPPDATA\Programs\GoatTV"; $exe = "$folder\GoatTV.exe"; $bad = @()
+          function Look($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save("$pwd\look\$name.png")
+          }
+          function App { Get-Process GoatTV -ErrorAction SilentlyContinue | Where-Object Path -eq $exe | Sort-Object WorkingSet64 -Descending | Select-Object -First 1 }
+          $t = Get-Date; $p = Start-Process $setup -ArgumentList "/SILENT /SUPPRESSMSGBOXES /LOG=`"$pwd\look\install.log`"" -PassThru; Start-Sleep 3; Look "1-installing"; $p.WaitForExit()
+          "install: $($p.ExitCode), {0:N0} s, {1:N0} MB" -f ((Get-Date) - $t).TotalSeconds, ((Get-ChildItem $folder -Recurse -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum / 1MB)
+          if (-not (Test-Path $exe)) { Get-Content look/install.log -Tail 40; exit 1 }
+          Start-Sleep 30; $one = App; Look "2-opened"
+          if ($one) { "running: {0:N0} MB, window '{1}'" -f ($one.WorkingSet64 / 1MB), $one.MainWindowTitle } else { $bad += "did not open by itself" }
+          $p = Start-Process $setup -ArgumentList "/SILENT /SUPPRESSMSGBOXES /LOG=`"$pwd\look\update.log`"" -PassThru; Start-Sleep 3; Look "3-updating"; $p.WaitForExit(); "update over the open app: $($p.ExitCode)"
+          Start-Sleep 20; $two = App; Look "4-updated"
+          if ($two -and $one -and $two.Id -ne $one.Id) { "opened again" } else { $bad += "not opened again after the update" }
           Get-ChildItem "$env:LOCALAPPDATA\GoatTV" -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 20 | ForEach-Object { $_.FullName }
-          Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter *Goat* | ForEach-Object { "menu: " + $_.FullName }
-          if ($app) { [void]$app.CloseMainWindow(); Start-Sleep 5 }
-          $p = Start-Process msiexec -ArgumentList "/x `"$msi`" /qn" -Wait -PassThru; "uninstall: $($p.ExitCode), app gone: $(-not (Test-Path $exe)), settings kept: $(Test-Path "$env:LOCALAPPDATA\GoatTV")"
-          if (-not $app) { exit 1 }
+          Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs", "$env:USERPROFILE\Desktop" -Recurse -Filter *Goat* | ForEach-Object { "shortcut: " + $_.FullName }
+          Start-Process "$folder\unins000.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES"; for ($i = 0; $i -lt 40 -and (Test-Path $folder); $i++) { Start-Sleep 1 }
+          "uninstalled: $(-not (Test-Path $folder)), settings kept: $(Test-Path "$env:LOCALAPPDATA\GoatTV")"
+          if (Test-Path $folder) { $bad += "left behind: " + ((Get-ChildItem $folder -Recurse | Select-Object -First 5).FullName -join ", ") }
+          if ($bad) { $bad; exit 1 }
       - name: Cifrar
-        run: for f in out/*.msi; do ls -l "$f"; "/c/Program Files/Git/usr/bin/openssl" cms -encrypt -binary -aes256 -in "$f" -outform DER -out "$f.cms" .github/test-builds.pem; rm "$f"; done
+        run: for f in out/*.exe; do ls -l "$f"; "/c/Program Files/Git/usr/bin/openssl" cms -encrypt -binary -aes256 -in "$f" -outform DER -out "$f.cms" .github/test-builds.pem; rm "$f"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
