@@ -17,7 +17,7 @@ SINTEL=https://download.blender.org/durian/trailer/sintel_trailer-720p.mp4
 # O bocado, o filme, a que segundo começa, e os canais que o dão. (Ficam com o endereço de sempre um HLS, um MP4 e o que não abre.)
 pieces() {
     cat <<LIST
-bunny-1 $BUNNY 40 Lumen Cinema
+bunny-1 $BUNNY 92 Lumen Cinema
 bunny-2 $BUNNY 215 Bright TV
 bunny-3 $BUNNY 330 Fable Kids
 steel-1 $STEEL 24 Orbit Movies
