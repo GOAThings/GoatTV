@@ -16,6 +16,13 @@ enum Desktop {
     /// A altura do princípio de cada página, com a procura, e o que ela acrescenta à margem de cima.
     static let bar: CGFloat = 60
     static let strip: CGFloat = 60
+    /// A largura do menu: inteiro, e só com os ícones.
+    static let menu: CGFloat = 236
+    static let rail: CGFloat = 76
+    /// A partir de que largura da janela a lista dos canais fica ao lado da imagem, e quanto ocupa. (As dos tablets Android, ver
+    /// TabletFrame.kt.)
+    static let beside: CGFloat = 900
+    static func list(_ window: CGFloat) -> CGFloat { window < 1100 ? 300 : 342 }
     /// O tamanho de um botão: para um dedo, nunca menos de 44 pontos.
     static func touch(_ size: CGFloat) -> CGFloat { max(size, 44) }
 }
@@ -205,75 +212,30 @@ final class SmallWindow {
 }
 
 struct StageExtras: View {
-    let hud: HudState
+    let hud: HudModel
     let full: Bool
 
     var body: some View { EmptyView() }
 }
 
-/// O cimo da imagem em ecrã inteiro: voltar à página, as horas, o AirPlay, a janela pequena e o "Mais".
-struct StageTop: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.windowButtons) private var windowButtons
-    @Environment(\.windowTop) private var windowTop
-    let tiles: Tiles
-    let actions: PlayerActions
-    let hud: HudState
-
-    var body: some View {
-        let s = model.strings
-        HStack(spacing: 10) {
-            button("chevron.backward", s.r("leave_full_screen"), actions.fullScreen)
-            Spacer()
-            Text(Date(), style: .time).font(.goat(size: 16, weight: .semibold)).monospacedDigit().foregroundStyle(OnPicture.dim).padding(.trailing, 6)
-            AirPlayButton().frame(width: 46, height: 46).pictureGlass(15)
-            if model.player.pictureInPicture != nil { button("pip.enter", s.r("picture_in_picture"), actions.smallWindow) }
-            Menu { PlayerMenu(tiles: tiles, actions: actions) } label: { label("ellipsis") }
-                .buttonStyle(.plain)
-                .marksOpening()
-                .accessibilityLabel(s.r("more"))
-        }
-        // (Numa janela, ao lado dos botões dela, que estão nesse canto.)
-        .padding(.leading, max(28, windowButtons.width + 6)).padding(.trailing, 28)
-        .padding(.top, windowTop + (windowButtons == .zero ? 24 : 2)).padding(.bottom, 50)
-        .background(LinearGradient(colors: [.black.opacity(0.5), .clear], startPoint: .top, endPoint: .bottom).allowsHitTesting(false))
-    }
-
-    private func button(_ symbol: String, _ title: String, _ action: @escaping () -> Void) -> some View {
-        Button {
-            action()
-            hud.touch()
-        } label: { label(symbol) }
-            .buttonStyle(.plain)
-            .accessibilityLabel(title)
-    }
-
-    private func label(_ symbol: String) -> some View {
-        Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(OnPicture.text)
-            .frame(width: 46, height: 46).contentShape(Rectangle()).pictureGlass(15)
-    }
-}
-
-/// O fim da barra dos botões: na página, o AirPlay, a janela pequena e o ecrã inteiro; em ecrã inteiro estão em cima (ver StageTop).
+/// O fim da barra dos botões: o AirPlay, a janela pequena e o ecrã inteiro (nele, o botão que sai).
 struct HudEnds: View {
     @Environment(AppModel.self) private var model
     let full: Bool
     let size: HudSize
     let fit: HudFit
-    let hud: HudState
+    let hud: HudModel
     let actions: PlayerActions
 
     static let sizes = [true]
-    static func width(_ size: HudSize, _ edge: CGFloat, full: Bool, whole: Bool) -> CGFloat { full ? 0 : 17 + 3 * (size.glyph + 2 * edge + HudSize.gap) }
+    static func width(_ size: HudSize, _ edge: CGFloat, whole: Bool) -> CGFloat { 17 + 3 * (size.glyph + 2 * edge + HudSize.gap) }
 
     var body: some View {
-        if !full {
-            let s = model.strings, edge = min(fit.edge, size.tight)
-            Rectangle().fill(OnPicture.text.opacity(0.18)).frame(width: 1, height: size.bar * 0.46).padding(.horizontal, 8)
-            AirPlayButton().frame(width: size.glyph + 2 * edge, height: size.button)
-            if model.player.pictureInPicture != nil { button("pip.enter", s.r("picture_in_picture"), edge, actions.smallWindow) }
-            button("arrow.up.left.and.arrow.down.right", s.r("full_screen"), edge, actions.fullScreen)
-        }
+        let s = model.strings, edge = min(fit.edge, size.tight)
+        Rectangle().fill(OnPicture.text.opacity(0.18)).frame(width: 1, height: size.bar * 0.46).padding(.horizontal, 8)
+        AirPlayButton().frame(width: size.glyph + 2 * edge, height: size.button)
+        if model.player.pictureInPicture != nil { button("pip.enter", s.r("picture_in_picture"), edge, actions.smallWindow) }
+        button(full ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", s.r(full ? "leave_full_screen" : "full_screen"), edge, actions.fullScreen)
     }
 
     private func button(_ symbol: String, _ title: String, _ edge: CGFloat, _ action: @escaping () -> Void) -> some View {

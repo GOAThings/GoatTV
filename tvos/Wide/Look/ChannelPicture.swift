@@ -50,7 +50,7 @@ struct ChannelPicture: View {
             if let chip, now?.image != nil, model.prefs.showLogos, let url = model.logo(for: channel) {
                 ChannelLogo(url: url, name: channel.name, size: CGSize(width: chip.width - 12, height: chip.height - 10), plate: true)
                     .frame(width: chip.width, height: chip.height)
-                    .background(Look.black.background.color.opacity(0.72), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .background(Look.black.background.color.opacity(0.72), in: RoundedRectangle(cornerRadius: Corner.plate(chip.height), style: .continuous))
                     .padding(8)
             }
         }

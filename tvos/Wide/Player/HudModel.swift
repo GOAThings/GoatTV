@@ -4,7 +4,7 @@ import SwiftUI
 /// O que está à vista por cima do vídeo. Os botões aparecem ao mexer o rato (ou com o teclado) e saem ao fim de uns segundos, menos
 /// com o rato em cima deles, um menu ou um balão aberto, ou a arrastar a barra.
 @MainActor @Observable
-final class HudState {
+final class HudModel {
     /// Quanto tempo ficam à vista. (Com o dedo um pouco mais do que com o rato, que os mostra só de mexer.)
     private static let stay: Double = {
         #if DEBUG

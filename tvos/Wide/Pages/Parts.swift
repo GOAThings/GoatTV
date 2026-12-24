@@ -28,7 +28,7 @@ struct WideButtonLabel: View {
     @State private var over = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: height * 0.28, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Corner.control(height), style: .continuous)
         HStack(spacing: 9) {
             Image(systemName: symbol).font(.system(size: height * 0.34, weight: .semibold)).foregroundStyle(tint ?? (main ? Theme.onSolid : Theme.text))
             Text(title).font(.goat(size: height * 0.35, weight: .semibold)).lineLimit(1)
@@ -66,7 +66,7 @@ struct IconButtonLabel: View {
     var body: some View {
         Image(systemName: symbol).font(.system(size: size * 0.36, weight: .semibold)).foregroundStyle(tint ?? Theme.text)
             .frame(width: size, height: size)
-            .background(Theme.ink.opacity(over ? 0.16 : 0.08), in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+            .background(Theme.ink.opacity(over ? 0.16 : 0.08), in: RoundedRectangle(cornerRadius: Corner.control(size), style: .continuous))
             .contentShape(Rectangle())
             .onHover { over = $0 }
     }
@@ -99,7 +99,9 @@ struct GroupTitle: View {
     @State private var picking = false
 
     var body: some View {
-        let name = Text(model.groups.first { $0.id == id }?.name ?? "").font(.goat(size: 28, weight: .bold)).lineLimit(1)
+        // (Os Favoritos podem não ser um dos grupos à vista.)
+        let title = id == SpecialCategory.favorites ? model.strings.r("favorites") : model.groups.first { $0.id == id }?.name ?? ""
+        let name = Text(title).font(.goat(size: 28, weight: .bold)).lineLimit(1)
         if picks {
             Button { picking = true } label: {
                 HStack(spacing: 9) {
@@ -121,14 +123,14 @@ struct GroupTitle: View {
     }
 }
 
-/// Quantos cartões cabem numa largura: uma janela maior mostra mais, e não maiores (até uns 240 pontos cada um).
+/// Quantos cartões cabem numa largura: uma janela maior mostra mais, e não maiores (de 200 pontos para cima, como nos tablets Android).
 struct CardColumns {
     static let gap: CGFloat = 20
     let count: Int
     let width: CGFloat
 
     init(_ room: CGFloat) {
-        count = max(2, Int(((room + Self.gap) / (240 + Self.gap)).rounded(.up)))
+        count = max(2, Int((room + Self.gap) / (200 + Self.gap)))
         width = max(80, ((room - CGFloat(count - 1) * Self.gap) / CGFloat(count)).rounded(.down))
     }
 }
@@ -187,7 +189,7 @@ struct PictureCard: View {
 
     var body: some View {
         let entry = model.onNow(channel).now
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Corner.card, style: .continuous)
         Button(action: onPlay) {
             VStack(alignment: .leading, spacing: 10) {
                 ChannelPicture(channel: channel, entry: entry, size: CGSize(width: width, height: (width * 9 / 16).rounded()))
@@ -201,7 +203,7 @@ struct PictureCard: View {
         }
         .buttonStyle(.plain)
         .onHover { over = $0 }
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .contextMenu { ChannelMenu(channel: channel, group: group, epgFor: $epgFor) }
         .task(id: channel.key) { model.requestShortEpg(channel) }
         .accessibilityLabel([channel.name, entry?.title].compactMap { $0 }.joined(separator: ", "))

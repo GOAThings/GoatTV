@@ -70,7 +70,7 @@ private struct WideLogo: View {
             }
         }
         .frame(width: size.width, height: size.height)
-        .background { if own { RoundedRectangle(cornerRadius: size.height * 0.2, style: .continuous).fill(Theme.plate) } }
+        .background { if own { RoundedRectangle(cornerRadius: Corner.plate(size.height), style: .continuous).fill(Theme.plate) } }
         .task(id: url) {
             guard let url, picture == nil else { return }
             let picture = await Pictures.shared.load(url, size)

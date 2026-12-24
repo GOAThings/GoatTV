@@ -323,7 +323,7 @@ private struct GuideTabs: View {
     private func label(_ title: String, on: Bool) -> some View {
         Text(title).font(.goat(size: 15, weight: .semibold)).foregroundStyle(on ? Theme.onSolid : Theme.textDim).lineLimit(1).fixedSize()
             .padding(.horizontal, 15).frame(height: Desktop.on ? 34 : 38)
-            .background { if on { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.solid) } }
+            .background { if on { RoundedRectangle(cornerRadius: Corner.control(34), style: .continuous).fill(Theme.solid) } }
             .contentShape(Rectangle().inset(by: Desktop.on ? 0 : -3))
     }
 }
@@ -361,10 +361,12 @@ private struct GuideDay: View {
 
     private func clock(_ time: Int64) -> String { hhmm(Date(timeIntervalSince1970: Double(time) / 1000)) }
 
-    /// "01:30 – 04:00" ("3:30 – 6:05 AM"), de cinco em cinco minutos: a arrastar, os minutos não correm.
-    private func seen(_ from: Int64, _ to: Int64) -> String {
+    /// O que se escreve na parte clara, com a largura [width]: "01:30 – 04:00" ("3:30 – 6:05 AM") ou, não cabendo, só a primeira hora. De cinco
+    /// em cinco minutos: a arrastar, os minutos não correm.
+    private func seen(_ from: Int64, _ to: Int64, _ width: CGFloat) -> String {
         func date(_ time: Int64) -> Date { Date(timeIntervalSince1970: Double((time + 150_000) / 300_000 * 300)) }
-        return (date(from)..<max(date(to), date(from).addingTimeInterval(60))).formatted(.interval.hour().minute())
+        let both = (date(from)..<max(date(to), date(from).addingTimeInterval(60))).formatted(.interval.hour().minute())
+        return [both, hhmm(date(from))].first { TextWidth.of($0, size: 13.5, weight: 700) + 16 < width } ?? ""
     }
 
     var body: some View {
@@ -372,7 +374,7 @@ private struct GuideDay: View {
         GeometryReader { geo in
             let width = geo.size.width, perMs = max(0.000_000_1, width / CGFloat(Self.day))
             let from = min(width, max(0, CGFloat(left - base) * perMs)), to = min(width, max(0, CGFloat(right - base) * perMs))
-            let shape = RoundedRectangle(cornerRadius: 11, style: .continuous), light = Looks.shared.now.light
+            let shape = RoundedRectangle(cornerRadius: Corner.row, style: .continuous), light = Looks.shared.now.light
             ZStack(alignment: .leading) {
                 shape.fill(Theme.ink.opacity(0.055))
                 ForEach(hours(base), id: \.self) { time in
@@ -381,8 +383,7 @@ private struct GuideDay: View {
                         Text(clock(time)).font(.goat(size: 13.5, weight: .medium)).foregroundStyle(Theme.textFaint).fixedSize().frame(width: 0).offset(x: at)
                     }
                 }
-                Text(seen(left, right)).font(.goat(size: 13.5, weight: .bold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
-                    .padding(.horizontal, 6)
+                Text(seen(left, right, to - from)).font(.goat(size: 13.5, weight: .bold)).foregroundStyle(Theme.text).lineLimit(1).fixedSize()
                     .frame(width: max(0, to - from), height: Self.height)
                     .background(light ? Theme.sheet : Theme.ink.opacity(held == nil ? 0.17 : 0.24), in: shape)
                     .overlay { shape.strokeBorder(Theme.ink.opacity(light ? 0.3 : 0.42), lineWidth: 1.5) }
@@ -424,7 +425,7 @@ private struct GuideHours: View {
         ZStack(alignment: .topLeading) {
             Color.clear
             GuideMarks(scale: scale, first: first, count: Int(state.size.width / half) + 2, now: now).equatable().offset(x: CGFloat(first) * half - offset)
-            GuideMarks.hour(now).foregroundStyle(.white).padding(.horizontal, 8).background(PadTheme.tag, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            GuideMarks.hour(now).foregroundStyle(.white).padding(.horizontal, 8).background(PadTheme.tag, in: RoundedRectangle(cornerRadius: Corner.tag, style: .continuous))
                 .fixedSize().frame(width: tag)
                 // (Encostada à ponta, a etiqueta fica inteira.)
                 .offset(x: x < 0 ? x - tag / 2 : max(0, x - tag / 2))
@@ -537,12 +538,12 @@ private struct GuideName: View {
             }
             .padding(.leading, wide ? 4 : 8).padding(.trailing, 8)
             .frame(width: width, height: GuideScale.cell)
-            .background(Theme.ink.opacity(on ? 0.12 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(Theme.ink.opacity(on ? 0.12 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: Corner.row, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { over = $0 }
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .contextMenu { ChannelMenu(channel: channel, group: model.groupFor(channel), epgFor: $epgFor) }
         .accessibilityLabel(channel.name)
     }
@@ -577,7 +578,7 @@ private struct GuideLine: View, Equatable {
                 let width = scale.x(to) - scale.x(from)
                 sticky(Text(model.strings.r("no_guide")).font(.goat(size: 14)).foregroundStyle(Theme.textFaint), width: width)
                     .frame(width: width, height: GuideScale.cell, alignment: .leading)
-                    .background(Theme.ink.opacity(0.03), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .background(Theme.ink.opacity(0.03), in: RoundedRectangle(cornerRadius: Corner.cell, style: .continuous))
                     .contentShape(Rectangle())
                     .onTapGesture(perform: onWatch)
                     .offset(x: scale.x(from))
@@ -588,7 +589,7 @@ private struct GuideLine: View, Equatable {
 
     private func cell(_ e: EpgEntry) -> some View {
         let width = max(4, scale.x(e.endMs) - scale.x(e.startMs) - 6), on = open == e.startMs, past = e.endMs <= now
-        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Corner.cell, style: .continuous)
         return ZStack(alignment: .leading) {
             shape.fill(on ? Theme.solid : Theme.ink.opacity(past ? 0.03 : 0.07))
             // O que já passou do programa que está a dar.
@@ -666,13 +667,13 @@ private struct GuideBalloon: View {
     }
 
     private func card(_ open: GuideState.Open) -> some View {
-        let s = model.strings, e = open.entry, channel = open.channel, shape = RoundedRectangle(cornerRadius: 17, style: .continuous)
+        let s = model.strings, e = open.entry, channel = open.channel, shape = RoundedRectangle(cornerRadius: Corner.panel, style: .continuous)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 13) {
                 if model.prefs.showLogos {
                     ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 44, height: 28), plate: true)
                         .frame(width: 56, height: 40)
-                        .background(Theme.plate, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .background(Theme.plate, in: RoundedRectangle(cornerRadius: Corner.plate(40), style: .continuous))
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(channel.name).font(.goat(size: 15.5, weight: .bold))

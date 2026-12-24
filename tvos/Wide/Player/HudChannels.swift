@@ -6,7 +6,7 @@ import SwiftUI
 /// que aparecem ao carregar para baixo).
 struct HudChannels: View {
     @Environment(AppModel.self) private var model
-    let hud: HudState
+    let hud: HudModel
     @State private var group: String?
     /// O escolhido com as setas: começa no que está a dar.
     @State private var at = 0
@@ -82,7 +82,7 @@ private struct HudChannelCard: View {
     @State private var over = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous), entry = model.onNow(channel).now
+        let shape = RoundedRectangle(cornerRadius: Corner.card, style: .continuous), entry = model.onNow(channel).now
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
                 ChannelPicture(channel: channel, entry: entry, size: CGSize(width: width, height: width * 9 / 16), chip: CGSize(width: 44, height: 29))

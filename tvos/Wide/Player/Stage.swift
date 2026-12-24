@@ -9,7 +9,7 @@ struct Stage: View {
 
     @Environment(AppModel.self) private var model
     let place: Place
-    let hud: HudState
+    let hud: HudModel
     let tiles: Tiles
     let actions: PlayerActions
     /// Com vários canais: o que se ouve na imagem grande e os outros por baixo (senão, todos iguais).
@@ -89,7 +89,7 @@ struct Stage: View {
 
     private func tile(_ player: PlayerEngine, engine: Int?, name: String) -> some View {
         let heard = tiles.focus == engine, framed = tiles.several && place != .mini
-        let shape = RoundedRectangle(cornerRadius: framed ? 12 : 0, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: framed ? Corner.card : 0, style: .continuous)
         return ZStack {
             VideoSurface(view: player.view).allowsHitTesting(false)
             if tiles.several, let status = status(player) {
@@ -232,7 +232,7 @@ private struct StagePill: View {
         .padding(.leading, 9).padding(.trailing, 20).padding(.vertical, 8)
         .frame(maxWidth: 420)
         .fixedSize(horizontal: true, vertical: false)
-        .pictureGlass(25)
+        .pictureGlass(Corner.pill)
     }
 }
 
@@ -258,7 +258,7 @@ private struct StageError: View {
         .multilineTextAlignment(.center)
         .padding(20)
         .frame(maxWidth: 460)
-        .background(Color.black.opacity(0.74), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(Color.black.opacity(0.74), in: RoundedRectangle(cornerRadius: Corner.panel, style: .continuous))
         .padding(16)
     }
 }

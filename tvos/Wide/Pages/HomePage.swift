@@ -20,13 +20,15 @@ struct HomePage: View {
 
     /// Quantos dos favoritos (ou dos primeiros da lista) aparecem.
     private static let own = 40
+    /// A página já deslizou para cima.
+    @State private var moved = false
 
     /// Sem os canais e os grupos com PIN (o início está sempre à vista) nem os separadores da lista.
     static func open(_ channel: Channel, _ model: AppModel) -> Bool { !model.hasPadlock(channel) && !model.isGroupLocked(channel.categoryId) && !channel.isDivider }
     private func open(_ channel: Channel) -> Bool { Self.open(channel, model) }
 
-    /// A altura da imagem grande: metade da janela; ao alto (um iPad de pé), a da largura.
-    private var hero: CGFloat { max(360, min(660, size.height * 0.537, size.width * 0.68)) }
+    /// A altura da imagem grande: metade da janela; ao alto (um iPad de pé) não tanto, era quase quadrada.
+    private var hero: CGFloat { max(360, min(660, size.height * 0.537, size.width * 0.72)) }
 
     private func play(_ channel: Channel) {
         model.play(channel, from: channel.key == model.current?.key ? model.groupId : model.groupFor(channel))
@@ -60,7 +62,11 @@ struct HomePage: View {
                     }
                     .padding(.horizontal, 24).padding(.bottom, 28)
                 }
+                .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -40 } action: { moved = $0 }
             }
+            // O que desliza passa por baixo da procura (e das horas de um iPad) sem se ver.
+            .overlay(alignment: .top) { if moved { Theme.background.opacity(0.88).frame(height: top).allowsHitTesting(false).transition(.opacity) } }
+            .animation(.easeOut(duration: 0.15), value: moved)
             .ignoresSafeArea(edges: .top)
         }
     }
@@ -152,6 +158,13 @@ private struct HomeHero: View {
             LinearGradient(stops: [.init(color: .black.opacity(0.06), location: 0), .init(color: .black.opacity(0.18), location: 0.2), .init(color: .black.opacity(0.7), location: 0.44),
                                    .init(color: .black, location: 0.6)], startPoint: direction == .rightToLeft ? .trailing : .leading,
                            endPoint: direction == .rightToLeft ? .leading : .trailing)
+        }
+        // No iPad, as horas por cima dela: no claro são escuras, nas outras cores brancas.
+        .overlay(alignment: .top) {
+            if !Desktop.on {
+                LinearGradient(colors: [Theme.background.opacity(Looks.shared.now.light ? 0.85 : 0.45), Theme.background.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: size.height * 0.2)
+            }
         }
         .contentShape(Rectangle())
         .onTapGesture(perform: onWatch)

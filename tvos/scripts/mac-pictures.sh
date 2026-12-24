@@ -163,6 +163,10 @@ opening() {
     # Ao voltar ao início, o canal está a dar lá mesmo.
     tap "Home screen" 3
     moving 03-home-live
+    "$TOOL" scroll GoatTV 900 600 -4
+    sleep 1.5
+    shot 03-home-scrolled
+    "$TOOL" scroll GoatTV 900 600 6
 
     note "opened by a link when it was closed"
     start "goattv://play?name=Orbit%20Movies" && sleep 14
@@ -260,6 +264,8 @@ watching() {
     tap Entertainment
     tap "Fable Kids" 10
     moving 29-other-channel
+    # (Um segundo favorito, para os pôr por ordem.)
+    tap Favourite 1
     "$TOOL" right GoatTV 1210 100
     sleep 1.5
     whole 30-right-click
@@ -365,6 +371,10 @@ pages() {
     note "favourites and settings"
     tap Favourites 3
     shot 50-favourites
+    tap Reorder 1
+    tap "Reorder ↓" 1
+    shot 50-favourites-order
+    tap Done 1
     tap Settings
     tap Appearance
     shot 51-appearance

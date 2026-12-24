@@ -39,7 +39,7 @@ private struct LookChoice: View {
 
     var body: some View {
         let on = Looks.shared.choice == choice
-        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Corner.card, style: .continuous)
         Button { model.setPref("app_colors", .string(choice.rawValue)) } label: {
             VStack(alignment: .leading, spacing: 8) {
                 window

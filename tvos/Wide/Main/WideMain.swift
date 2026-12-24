@@ -36,9 +36,6 @@ extension EnvironmentValues {
 
 /// As medidas da janela, em pontos, e onde fica o vídeo em cada sítio.
 struct PadFrame {
-    static let menu: CGFloat = 216
-    static let rail: CGFloat = 68
-
     let screen: CGSize
     /// As margens seguras: a barra das horas do iPad, ou no Mac a faixa da procura.
     var insets = EdgeInsets()
@@ -47,15 +44,15 @@ struct PadFrame {
 
     /// O que sobra para o canal e a lista.
     private var room: CGFloat { screen.width - docked }
-    /// A lista dos canais fica ao lado do vídeo; numa janela muito alta e estreita, por baixo.
-    var beside: Bool { room > screen.height && room >= 620 }
+    /// A lista dos canais fica ao lado do vídeo; numa janela mais alta do que larga, ou estreita, por baixo.
+    var beside: Bool { screen.width > screen.height && screen.width >= Desktop.beside }
     /// Há espaço para o menu inteiro; senão ficam só os ícones.
-    var roomForMenu: Bool { screen.width >= 1000 }
+    var roomForMenu: Bool { beside && screen.width >= 1000 }
 
     private var tallest: CGFloat { screen.height * 0.7 }
 
     /// A lista ao lado do vídeo. Numa janela muito larga, é ela que fica com o que o vídeo não enche, em vez de duas barras pretas.
-    private var list: CGFloat { min(520, max(screen.width >= 1180 ? 292 : 250, room - tallest * 16 / 9)) }
+    var list: CGFloat { min(520, max(Desktop.list(screen.width), room - tallest * 16 / 9)) }
 
     var video: CGRect {
         let width = beside ? room - list : room
@@ -67,7 +64,7 @@ struct PadFrame {
 
     /// O mini-leitor, num dos cantos.
     func mini(left: Bool, top: Bool) -> CGRect {
-        let width: CGFloat = screen.width >= 1000 ? 304 : 272, height = width * 9 / 16
+        let width: CGFloat = roomForMenu ? 304 : 272, height = width * 9 / 16
         return CGRect(x: left ? docked + 18 : screen.width - width - 18, y: top ? insets.top + Desktop.strip + 8 : screen.height - max(insets.bottom, 18) - 4 - height,
                       width: width, height: height)
     }
@@ -102,7 +99,7 @@ struct PadMain: View {
         }
     }
 
-    @State private var hud = HudState()
+    @State private var hud = HudModel()
     /// O menu inteiro por cima da página, quando ao lado dela só há os ícones.
     @State private var menuOpen = false
     /// O rato está no menu inteiro.
@@ -259,13 +256,13 @@ struct PadMain: View {
 
     // MARK: A janela
 
-    /// O menu fica inteiro ao lado das páginas quando há espaço, e só com os ícones ao lado do canal.
-    private func compact(_ screen: CGSize) -> Bool { page == .watch || !PadFrame(screen: screen).roomForMenu }
+    /// O menu fica inteiro ao lado das páginas quando há espaço, e só com os ícones ao lado do canal. (A grelha do guia precisa de mais.)
+    private func compact(_ screen: CGSize) -> Bool { page == .watch || !PadFrame(screen: screen).roomForMenu || page == .guide && screen.width < 1240 }
 
     private func measures(_ geo: GeometryProxy) -> PadFrame {
         let i = geo.safeAreaInsets
         let screen = CGSize(width: geo.size.width + i.leading + i.trailing, height: geo.size.height + i.top + i.bottom)
-        return PadFrame(screen: screen, insets: i, docked: compact(screen) ? PadFrame.rail : PadFrame.menu)
+        return PadFrame(screen: screen, insets: i, docked: compact(screen) ? Desktop.rail : Desktop.menu)
     }
 
     private var mirrored: Bool { direction == .rightToLeft }
@@ -388,7 +385,7 @@ struct PadMain: View {
     }
 
     private func side(compact: Bool) -> some View {
-        SideMenu(compact: compact, page: page, group: litGroup, onOpen: open, onChannels: openChannels, onGroup: openGroup,
+        SideMenu(compact: compact, page: page, group: litGroup, onOpen: open, onChannels: openChannels, onGroup: openGroup, onSearch: askSearch,
                 onSports: { menuOpen = false; onSports() },
                 onAddList: { menuOpen = false; opened = .playlist },
                 onHover: { if compact, Desktop.on { overIcons($0) } }, onWhole: { menuOpen = true })
@@ -422,7 +419,7 @@ struct PadMain: View {
             if menuOpen {
                 if !Desktop.on { Color.black.opacity(0.45).ignoresSafeArea().onTapGesture { menuOpen = false }.transition(.opacity) }
                 side(compact: false)
-                    .frame(width: PadFrame.menu)
+                    .frame(width: Desktop.menu)
                     .background(Theme.sheet.ignoresSafeArea())
                     .shadow(color: .black.opacity(0.45), radius: 24, x: 6)
                     .onHover { if Desktop.on { overMenu($0) } }
@@ -445,7 +442,7 @@ struct PadMain: View {
         let place: Stage.Place = page == .watch ? (expanded ? .full : .page) : .mini
         let mini = place == .mini
         let rect = turned(mini ? miniRect(f) : (place == .full ? f.full : f.video), f)
-        let shape = RoundedRectangle(cornerRadius: mini ? 14 : 0, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: mini ? Corner.mini : 0, style: .continuous)
         return Stage(place: place, hud: hud, tiles: tiles, actions: actions)
             .environment(\.windowTop, buttons != .zero && place == .full ? f.insets.top : 0)
             .allowsHitTesting(!mini)
@@ -497,7 +494,7 @@ struct PadMain: View {
         case .guide:
             GuidePage(state: guide, width: width, room: room, epgFor: $epgFor, onGroup: openGroup)
         case .favorites:
-            PhoneFavorites(epgFor: $epgFor).padding(.horizontal, 6)
+            ChannelsPage(id: SpecialCategory.favorites, width: width, picker: false, epgFor: $epgFor, onGroup: openGroup)
         case .recordings:
             PhoneRecordings(page: true)
         case .search:

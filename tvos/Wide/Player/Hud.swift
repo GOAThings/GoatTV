@@ -10,7 +10,7 @@ import SwiftUI
 struct StageHud: View {
     @Environment(AppModel.self) private var model
     let full: Bool
-    let hud: HudState
+    let hud: HudModel
     let tiles: Tiles
     let actions: PlayerActions
 
@@ -41,7 +41,6 @@ struct StageHud: View {
         .animation(.smooth(duration: 0.25), value: hud.channels)
         .contentShape(Rectangle())
         .frame(maxHeight: .infinity, alignment: .bottom)
-        .overlay(alignment: .top) { if full { StageTop(tiles: tiles, actions: actions, hud: hud) } }
     }
 }
 
@@ -103,7 +102,7 @@ enum ProgrammeText {
 }
 
 extension PlayerEngine.HudStream {
-    /// A linha do HUD (ver StreamLine), com o som na língua da app.
+    /// A linha do HUD ("1080p · 50 fps · 5.1"), com o som na língua da app.
     @MainActor func line(_ s: Strings) -> String {
         let sound: String? = switch audioChannels {
         case ...0: nil
@@ -113,14 +112,14 @@ extension PlayerEngine.HudStream {
         case 8: "7.1"
         default: s.r("channels_audio", "\(audioChannels)")
         }
-        return StreamLine.text(height: height, fps: fps, sound: sound, hdr: hdr)
+        return HudRules.streamLine(height: height, fps: fps, sound: sound, hdr: hdr)
     }
 }
 
 /// A barra do programa, com o botão redondo: arrasta-se quando se pode andar para trás, e diz para onde se vai.
 private struct HudProgress: View {
     @Environment(AppModel.self) private var model
-    let hud: HudState
+    let hud: HudModel
     @State private var over = false
 
     var body: some View {
@@ -184,49 +183,56 @@ private struct HudProgress: View {
 private struct HudButtons: View {
     @Environment(AppModel.self) private var model
     let full: Bool
-    let hud: HudState
+    let hud: HudModel
     let tiles: Tiles
     let actions: PlayerActions
     @AppStorage("pad_multi_big") private var big = false
 
-    private var items: [HudItem] {
-        if tiles.several { return HudItem.several(count: model.extras.count, free: model.extras.count < AppModel.maxExtras, change: tiles.slot != nil) }
+    private var items: [HudButton] {
+        if tiles.several {
+            let more: [HudButton] = model.extras.count < AppModel.maxExtras ? [.addChannel] : [], change: [HudButton] = tiles.slot == nil ? [] : [.changeChannel]
+            return [.layout] + more + change + [.audio, .subtitles]
+        }
         let ts = model.player.timeshift, clock = PlayerClock(model)
+        var state = HudState()
         // Com o canal ainda a abrir, a pausa já lá está: não aparece de repente no meio dos outros.
-        let canPause = model.catchup != nil || ts.available || halted || (model.player.timeshiftEnabled && model.player.state != .playing)
-        let record = model.catchup == nil && (recording || ts.feed != nil)
-        let bar = HudItem.bar(canPause: canPause, offLive: !clock.live, canStartOver: clock.canStartOver, canRecord: record)
-        // Na página, os canais já estão ao lado da imagem; num tablet em ecrã inteiro, o "Mais" está em cima (ver StageTop).
-        return bar.filter { full ? Desktop.on || $0.key != .more : $0.key != .channels }
+        state.canPause = model.catchup != nil || ts.available || halted || (model.player.timeshiftEnabled && model.player.state != .playing)
+        state.offLive = !clock.live
+        state.canStartOver = clock.canStartOver
+        state.canRecord = model.catchup == nil && (recording || ts.feed != nil)
+        // Na página, os canais já estão ao lado da imagem.
+        return HudRules.bar(state).filter { full || $0 != .channels }
     }
 
-    private var halted: Bool { model.player.paused || model.remoteStopped }
+    /// Em pausa. (Um canal ainda a abrir não está: o botão diz "Pausar".)
+    private var halted: Bool { model.remoteStopped || (model.player.paused && model.player.state == .playing) }
     private var recording: Bool { model.current.flatMap { model.recordingOf($0) } != nil }
 
-    private func title(_ key: HudKey) -> String {
+    private func title(_ key: HudButton) -> String {
         let s = model.strings
         switch key {
         case .pause: return halted ? s.r("resume").capitalizedFirst : s.r("pause_live")
         case .startOver: return s.r("start_over")
-        case .goLive: return s.r("player_go_live")
+        // (Com quanto se está atrás.)
+        case .goLive: return s.r("player_go_live") + (model.catchup == nil ? "  " + behindLabel(model.player.timeshift.behindMs) : "")
         case .channels: return s.r("search_channels")
         case .guide: return s.r("tv_guide")
         case .record: return s.r(recording ? "stop_recording" : "record")
         case .audio: return s.r("audio")
         case .subtitles: return s.r("subtitles")
-        case .more: return s.r("more")
         case .layout: return s.r("split_screen")
         case .addChannel: return s.r("add_channel")
         case .changeChannel: return s.r("change_this_channel")
+        default: return s.r("more")
         }
     }
 
     var body: some View {
         let items = self.items, size: HudSize = full ? .full : .page
         GeometryReader { geo in
-            let fit = HudFit(items, titles: items.map { title($0.key) }, size: size, width: geo.size.width, full: full)
+            let fit = HudFit(items, titles: items.map { title($0) }, size: size, width: geo.size.width)
             HStack(spacing: HudSize.gap) {
-                ForEach(items) { button($0.key, size, fit.edge, fit.named.contains($0.id)) }
+                ForEach(items, id: \.self) { button($0, size, fit.edge, fit.named.contains($0)) }
                 Spacer(minLength: 0)
                 HudEnds(full: full, size: size, fit: fit, hud: hud, actions: actions)
             }
@@ -238,7 +244,7 @@ private struct HudButtons: View {
         .opacity(hud.channels ? 0.72 : 1)
     }
 
-    @ViewBuilder private func button(_ key: HudKey, _ size: HudSize, _ edge: CGFloat, _ named: Bool) -> some View {
+    @ViewBuilder private func button(_ key: HudButton, _ size: HudSize, _ edge: CGFloat, _ named: Bool) -> some View {
         switch key {
         case .audio, .subtitles:
             // Abrem num balão por cima do botão.
@@ -261,7 +267,7 @@ private struct HudButtons: View {
         }
     }
 
-    private func symbol(_ key: HudKey) -> String {
+    private func symbol(_ key: HudButton) -> String {
         switch key {
         case .pause: halted ? "play.fill" : "pause.fill"
         case .startOver: "arrow.counterclockwise"
@@ -271,14 +277,14 @@ private struct HudButtons: View {
         case .record: recording ? "stop.circle.fill" : "record.circle"
         case .audio: "music.note"
         case .subtitles: "captions.bubble"
-        case .more: "ellipsis"
         case .layout: big ? "rectangle.split.2x2" : "rectangle.bottomthird.inset.filled"
         case .addChannel: "plus"
         case .changeChannel: "rectangle.2.swap"
+        default: "ellipsis"
         }
     }
 
-    private func act(_ key: HudKey) {
+    private func act(_ key: HudButton) {
         switch key {
         case .pause: if model.remoteStopped { model.remotePlay() } else { model.player.togglePause() }
         case .startOver: PlayerClock(model).startOver()
@@ -291,7 +297,7 @@ private struct HudButtons: View {
         case .layout: big.toggle()
         case .addChannel: actions.pick(nil)
         case .changeChannel: actions.pick(tiles.slot)
-        case .audio, .subtitles, .more: break
+        default: break
         }
     }
 }

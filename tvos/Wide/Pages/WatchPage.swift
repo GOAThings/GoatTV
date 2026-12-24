@@ -9,6 +9,8 @@ struct WatchPage: View {
     let tiles: Tiles
     let actions: PlayerActions
     @Binding var epgFor: Channel?
+    /// A altura do que está por baixo da imagem.
+    @State private var tall: CGFloat = 180
 
     var body: some View {
         let gap = Color.clear.frame(height: frame.video.height), now = ChannelNow(width: frame.video.width, tiles: tiles, actions: actions)
@@ -25,7 +27,12 @@ struct WatchPage: View {
             } else {
                 VStack(spacing: 0) {
                     gap
-                    now.padding(.horizontal, 24).padding(.vertical, 18)
+                    // (Numa janela baixa desliza: a lista fica sempre com umas linhas.)
+                    ScrollView {
+                        now.padding(.horizontal, 24).padding(.vertical, 18).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 }
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(height: min(tall, max(110, frame.screen.height - frame.video.maxY - 230)))
                     list
                 }
             }
@@ -35,7 +42,7 @@ struct WatchPage: View {
     }
 
     private var list: some View {
-        ChannelsBeside(tiles: tiles, small: frame.beside && frame.screen.width < 1180, epgFor: $epgFor)
+        ChannelsBeside(tiles: tiles, small: frame.beside && frame.list < 290, epgFor: $epgFor)
             // (Em árabe fica do lado dos botões da janela: por baixo deles.)
             .padding(.top, frame.beside ? (direction == .rightToLeft ? 34 : 10) : 0)
             .background(alignment: .top) { if frame.beside { WindowDrag().frame(height: 40) } }
@@ -97,7 +104,7 @@ private struct ChannelNow: View {
             if model.prefs.showLogos {
                 ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 74, height: 44), plate: true)
                     .frame(width: 98, height: 66)
-                    .background(Theme.plate, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(Theme.plate, in: RoundedRectangle(cornerRadius: Corner.plate(66), style: .continuous))
             }
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline, spacing: 11) {
@@ -340,7 +347,7 @@ private struct ListedChannel: View {
                 if model.prefs.showLogos {
                     ChannelLogo(url: model.logo(for: channel), name: channel.name, size: small ? CGSize(width: 46, height: 30) : CGSize(width: 62, height: 38), plate: true)
                         .frame(width: small ? 58 : 80, height: small ? 44 : 56)
-                        .background(Theme.plate, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        .background(Theme.plate, in: RoundedRectangle(cornerRadius: Corner.plate(small ? 44 : 56), style: .continuous))
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
@@ -359,12 +366,12 @@ private struct ListedChannel: View {
                 .lineLimit(1)
             }
             .padding(.horizontal, 8).frame(height: 76)
-            .background(Theme.ink.opacity(on ? 0.12 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(Theme.ink.opacity(on ? 0.12 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: Corner.tallRow, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { over = $0 }
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .contextMenu { ChannelMenu(channel: channel, group: group, epgFor: $epgFor) }
         .task(id: channel.key) { model.requestShortEpg(channel) }
         .accessibilityLabel([channel.name, entry?.title].compactMap { $0 }.joined(separator: ", "))

@@ -1,44 +1,12 @@
-import GoatShared
+import GoatCore
 import SwiftUI
 
 /*
  * A barra de vidro com os botões do canal, por cima do vídeo: a mesma em todas as apps. Quais são, por que ordem e quais perdem o
- * nome quando não cabem todos dizem-no as regras partilhadas com o Android e o Windows (HudRules): nunca desliza nem fica cortada.
+ * nome quando não cabem todos dizem-no as regras partilhadas (HudRules): nunca desliza nem fica cortada.
  */
 
-/// Os botões que um computador tem na barra (os nomes são os das regras).
-enum HudKey: String {
-    case pause = "PAUSE", startOver = "START_OVER", goLive = "GO_LIVE", channels = "CHANNELS", guide = "GUIDE", record = "RECORD"
-    case audio = "AUDIO", subtitles = "SUBTITLES", more = "MORE", layout = "LAYOUT", addChannel = "ADD_CHANNEL", changeChannel = "CHANGE_CHANNEL"
-}
-
-struct HudItem: Identifiable {
-    let key: HudKey
-    fileprivate let rule: GoatShared.HudButton
-    var id: String { key.rawValue }
-
-    /// Os da barra com um canal, pela ordem das regras.
-    static func bar(canPause: Bool, offLive: Bool, canStartOver: Bool, canRecord: Bool) -> [HudItem] {
-        items(GoatShared.HudRules.shared.bar(s: state(canPause, offLive, canStartOver, canRecord, extras: 0, more: true)))
-    }
-
-    /// Com vários canais: os do conjunto, e o som e as legendas do que se ouve. [change]: ouve-se um dos extra, que se pode trocar.
-    static func several(count: Int, free: Bool, change: Bool) -> [HudItem] {
-        let now = state(false, false, false, false, extras: count, more: free)
-        let all = items(GoatShared.HudRules.shared.more(s: now) + GoatShared.HudRules.shared.bar(s: now))
-        let wanted: [HudKey] = [.layout, .addChannel] + (change ? [.changeChannel] : []) + [.audio, .subtitles]
-        return wanted.compactMap { key in all.first { $0.key == key } }
-    }
-
-    private static func state(_ canPause: Bool, _ offLive: Bool, _ canStartOver: Bool, _ canRecord: Bool, extras: Int, more: Bool) -> GoatShared.HudState {
-        GoatShared.HudState(canPause: canPause, offLive: offLive, canStartOver: canStartOver, canRecord: canRecord, extras: Int32(extras), canAddChannel: more,
-                            backup: false, canSavePicture: false, settings: false)
-    }
-
-    private static func items(_ rules: [GoatShared.HudButton]) -> [HudItem] { rules.compactMap { rule in HudKey(rawValue: rule.name).map { HudItem(key: $0, rule: rule) } } }
-}
-
-/// As medidas da barra: em ecrã inteiro, e na página (o vídeo é mais pequeno).
+/// As medidas da barra: em ecrã inteiro, e na página (o vídeo é mais pequeno). Num iPad é uma só: um dedo precisa de 44 pontos.
 struct HudSize {
     let bar: CGFloat
     let button: CGFloat
@@ -49,10 +17,9 @@ struct HudSize {
     let roomy: CGFloat
     let tight: CGFloat
 
-    static let full = HudSize(bar: 58, button: 46, radius: 17, text: 15, icon: 16, roomy: 16, tight: 10)
-    /// (Para um dedo, os botões não têm menos de 44 pontos.)
-    static let page = Desktop.on ? HudSize(bar: 50, button: 38, radius: 15, text: 14, icon: 15, roomy: 14, tight: 9)
-        : HudSize(bar: 56, button: 44, radius: 17, text: 15, icon: 17, roomy: 15, tight: 10)
+    static let full = Desktop.on ? HudSize(bar: 58, button: 46, radius: Corner.hudBar, text: 15, icon: 16, roomy: 16, tight: 10) : finger
+    static let page = Desktop.on ? HudSize(bar: 50, button: 38, radius: Corner.hudBarSmall, text: 14, icon: 15, roomy: 14, tight: 9) : finger
+    private static let finger = HudSize(bar: 56, button: 44, radius: Corner.hudBar, text: 16, icon: 17, roomy: 16, tight: 10)
     /// Entre dois botões, e entre o ícone e o nome.
     static let gap: CGFloat = 2, beside: CGFloat = 8
 
@@ -63,32 +30,24 @@ struct HudSize {
 /// Como a barra cabe numa largura: que espaço tem cada botão, quais têm o nome escrito, e se o fim dela (ver HudEnds) cabe inteiro.
 struct HudFit {
     var edge: CGFloat
-    var named: Set<String> = []
+    var named: Set<HudButton> = []
     var whole = true
 
-    /// Num tablet, em ecrã inteiro ([full]) só a pausa tem o nome.
-    init(_ items: [HudItem], titles: [String], size: HudSize, width: CGFloat, full: Bool) {
+    init(_ items: [HudButton], titles: [String], size: HudSize, width: CGFloat) {
         edge = size.tight
         for whole in HudEnds.sizes {
-            let room = width - 14 - HudEnds.width(size, size.tight, full: full, whole: whole)
+            let room = width - 14 - HudEnds.width(size, size.tight, whole: whole)
             guard CGFloat(items.count) * (size.glyph + 2 * size.tight + HudSize.gap) <= room else { continue }
-            let names = titles.map { KotlinFloat(float: Float(TextWidth.of($0, size: size.text, weight: 600) + HudSize.beside + 1)) }
-            let fit = GoatShared.HudRules.shared.fit(bar: items.map(\.rule), names: names, icon: Float(size.glyph), width: Float(room),
-                                                     roomy: Float(2 * size.roomy + HudSize.gap), tight: Float(2 * size.tight + HudSize.gap))
+            let names = titles.map { Double(TextWidth.of($0, size: size.text, weight: 600) + HudSize.beside + 1) }
+            // (Com um dedo ou um rato nenhum botão cresce ao ser escolhido, como na TV: cabem mais nomes.)
+            let fit = HudRules.fit(items, names: names, icon: Double(size.glyph), width: Double(room), roomy: Double(2 * size.roomy + HudSize.gap),
+                                   tight: Double(2 * size.tight + HudSize.gap), grows: false)
             (edge, self.whole) = (fit.tight ? size.tight : size.roomy, whole)
-            named = Set(zip(items, fit.named).filter { $0.1.boolValue }.map { $0.0.id })
-            if full, !Desktop.on { (edge, named) = (size.roomy, named.intersection([HudKey.pause.rawValue])) }
+            named = Set(zip(items, fit.named).filter(\.1).map(\.0))
             return
         }
         // Uma janela muito pequena: só os ícones, encostados.
         (edge, whole) = (4, false)
-    }
-}
-
-/// "1080p · 50 fps · 5.1": o que se está a receber, numa linha sossegada, igual em todas as apps.
-enum StreamLine {
-    static func text(height: Int, fps: Double, sound: String?, hdr: String?) -> String {
-        GoatShared.HudRules.shared.streamLine(height: Int32(height), fps: Float(fps), sound: sound, hdr: hdr)
     }
 }
 
@@ -131,13 +90,13 @@ struct HudBarLabel: View {
         .padding(.horizontal, edge ?? size.roomy)
         .frame(height: size.button)
         .background(main ? AnyShapeStyle(OnPicture.text) : AnyShapeStyle(OnPicture.text.opacity(over ? 0.16 : 0)),
-                    in: RoundedRectangle(cornerRadius: size.radius - 5, style: .continuous))
+                    in: RoundedRectangle(cornerRadius: Corner.inside(size.radius, (size.bar - size.button) / 2), style: .continuous))
         .contentShape(Rectangle())
         .overlay(alignment: .top) {
             if over, !named {
                 Text(title).font(.goat(size: 13, weight: .semibold)).foregroundStyle(OnPicture.text).fixedSize()
                     .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: Corner.tag, style: .continuous))
                     .offset(y: -40)
                     .allowsHitTesting(false)
             }

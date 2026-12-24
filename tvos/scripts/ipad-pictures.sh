@@ -94,6 +94,7 @@ ipad_wide() {
     start -AppColors black; sleep 16
     shot 10-home
     tap Watch 10
+    tap Favourite 1
     shot 11-channel-hud
     tap Audio; shot 12-audio
     touch_ 0.2 0.9
@@ -110,10 +111,12 @@ ipad_wide() {
     tap More; shot 19-more
     touch_ 0.1 0.5
     tap "Exit full screen" 3
+    tap Favourite 1
     running "the player"
 
     note "the pages"
     tap "Home screen" 4; moving 20-home-live
+    swipe 0.6 0.85 0.6 0.35; shot 20-home-scrolled
     tap Channels 4; shot 21-channels
     hold "Arena Sport 1" 1; shot 22-channel-menu
     touch_ 0.95 0.95
@@ -127,6 +130,7 @@ ipad_wide() {
     if "$TOOL" sees Simulator Tonight >/dev/null 2>&1; then tap Tonight 2; else tap Tomorrow 2; fi
     shot 28-guide-evening
     tap Favourites 2; shot 29-favourites
+    tap Reorder 1; tap "Reorder ↓" 1; shot 29-favourites-order; tap Done 1
     tap Recordings 2; shot 30-recordings
     tap Settings 2; shot 31-settings
     tap "Channel or programme" 2; shot 32-search

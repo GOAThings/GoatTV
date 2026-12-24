@@ -9,6 +9,12 @@ enum Desktop {
     static let bar: CGFloat = 60
     /// O que essa faixa acrescenta à margem de cima da página: nada, já conta como margem da janela (ver MacRoot).
     static let strip: CGFloat = 0
+    /// A largura do menu: inteiro, e só com os ícones.
+    static let menu: CGFloat = 216
+    static let rail: CGFloat = 68
+    /// A partir de que largura da janela a lista dos canais fica ao lado da imagem, e quanto ocupa.
+    static let beside: CGFloat = 690
+    static func list(_ window: CGFloat) -> CGFloat { window < 1180 ? 250 : 292 }
     /// O tamanho de um botão: para um rato, o do desenho.
     static func touch(_ size: CGFloat) -> CGFloat { size }
 }

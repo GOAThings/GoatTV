@@ -1,8 +1,9 @@
 import GoatCore
 import SwiftUI
 
-/// Os canais de um grupo: em cartões com a imagem do que está a dar, ou numa lista simples (a escolha fica guardada). Com o rato
-/// parado num cartão abre-se um maior por cima dele, com o que vem a seguir e o que se pode fazer ao canal; com o dedo parado, o menu dele.
+/// Os canais de um grupo: em cartões com a imagem do que está a dar, ou numa lista simples (a escolha fica guardada). Os favoritos são um
+/// grupo como os outros, que se pode pôr por ordem. Com o rato parado num cartão abre-se um maior por cima dele, com o que vem a seguir e o
+/// que se pode fazer ao canal; com o dedo parado, o menu dele.
 struct ChannelsPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.played) private var played
@@ -13,20 +14,34 @@ struct ChannelsPage: View {
     @Binding var epgFor: Channel?
     let onGroup: (ChannelGroup) -> Void
     @AppStorage("channels_as_list") private var asList = false
+    @State private var ordering = false
 
     var body: some View {
-        let s = model.strings, channels = model.channels(in: id)
+        let s = model.strings, channels = model.channels(in: id), favorites = id == SpecialCategory.favorites
+        let arranging = favorites && ordering && channels.count > 1
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 GroupTitle(id: id, picks: picker, onPick: onGroup)
                 Text(channelCount(s, channels.count)).font(.goat(size: 15)).foregroundStyle(Theme.textDim).fixedSize()
                 Spacer(minLength: 12)
-                PicturesOrList(asList: $asList).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 9 }
+                Group {
+                    if favorites, channels.count > 1 {
+                        Button { ordering = !arranging } label: {
+                            Text(s.r(arranging ? "done" : "favorites_reorder")).font(.goat(size: 15, weight: .semibold)).foregroundStyle(Theme.sky).lineLimit(1)
+                                .frame(height: Desktop.on ? 30 : 38).padding(.horizontal, 10).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if !arranging { PicturesOrList(asList: $asList) }
+                }
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 9 }
             }
             .padding(.horizontal, 24).padding(.top, 8).padding(.bottom, 16)
             if channels.isEmpty {
-                Text(s.r(id == SpecialCategory.favorites ? "favorites_hint" : "no_channels_in_group")).font(.goat(size: 16)).foregroundStyle(Theme.textDim)
+                Text(s.r(favorites ? "favorites_hint" : "no_channels_in_group")).font(.goat(size: 16)).foregroundStyle(Theme.textDim)
                     .multilineTextAlignment(.center).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if arranging {
+                FavoriteOrder(channels: channels)
             } else {
                 TimelineView(.periodic(from: .now, by: 30)) { _ in
                     if asList {
@@ -47,6 +62,41 @@ struct ChannelsPage: View {
     }
 }
 
+/// Pôr os favoritos por ordem, um passo de cada vez.
+private struct FavoriteOrder: View {
+    @Environment(AppModel.self) private var model
+    let channels: [Channel]
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(Array(channels.enumerated()), id: \.element.uid) { at, channel in
+                    HStack(spacing: 14) {
+                        Text(verbatim: "\(at + 1)").font(.goat(size: 14)).monospacedDigit().foregroundStyle(Theme.textFaint).frame(width: 30, alignment: .trailing)
+                        ChannelLogo(url: model.prefs.showLogos ? model.logo(for: channel) : nil, name: channel.name, size: CGSize(width: 46, height: 28), plate: true)
+                            .frame(width: 62, height: 42)
+                            .background(Theme.plate, in: RoundedRectangle(cornerRadius: Corner.plate(42), style: .continuous))
+                        Text(channel.name).font(.goat(size: 15.5, weight: .semibold)).lineLimit(1)
+                        Spacer(minLength: 12)
+                        step(channel, -1, "chevron.up", at > 0)
+                        step(channel, 1, "chevron.down", at < channels.count - 1)
+                    }
+                    .frame(height: 62)
+                    .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+                }
+            }
+            .padding(.horizontal, 24).padding(.bottom, 28)
+        }
+        .animation(.snappy(duration: 0.25), value: channels.map(\.uid))
+    }
+
+    private func step(_ channel: Channel, _ by: Int, _ symbol: String, _ on: Bool) -> some View {
+        IconButton(symbol: symbol, title: model.strings.r("favorites_reorder") + (by < 0 ? " ↑" : " ↓"), size: Desktop.touch(38)) { model.moveFavorite(channel, by: by) }
+            .disabled(!on)
+            .opacity(on ? 1 : 0.35)
+    }
+}
+
 /// O interruptor entre as imagens e a lista.
 private struct PicturesOrList: View {
     @Environment(AppModel.self) private var model
@@ -58,14 +108,14 @@ private struct PicturesOrList: View {
             half("list.bullet", model.strings.r("favorite_list_base"), on: asList) { asList = true }
         }
         .padding(3)
-        .background(Theme.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Theme.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
     }
 
     private func half(_ symbol: String, _ title: String, on: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(on ? Theme.text : Theme.textFaint)
                 .frame(width: Desktop.touch(44), height: Desktop.on ? 30 : 38)
-                .background(Theme.ink.opacity(on ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .background(Theme.ink.opacity(on ? 0.14 : 0), in: RoundedRectangle(cornerRadius: Corner.inside(Corner.card, 3), style: .continuous))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -183,7 +233,7 @@ private struct BigCard: View {
     let onDone: () -> Void
 
     var body: some View {
-        let s = model.strings, pair = model.onNow(channel), shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let s = model.strings, pair = model.onNow(channel), shape = RoundedRectangle(cornerRadius: Corner.panel, style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
             Button(action: onPlay) {
                 ChannelPicture(channel: channel, entry: pair.now, size: Self.size, chip: CGSize(width: 62, height: 42))
@@ -232,7 +282,7 @@ private struct BigCard: View {
         .clipShape(shape)
         .overlay { shape.strokeBorder(Theme.ink.opacity(0.1), lineWidth: 1).allowsHitTesting(false) }
         .shadow(color: .black.opacity(Looks.shared.now.light ? 0.25 : 0.6), radius: 28, y: 14)
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(.contextMenuPreview, shape)
         .contextMenu { ChannelMenu(channel: channel, group: group, epgFor: $epgFor) }
     }
 
@@ -336,7 +386,7 @@ private struct ChannelLine: View {
                     if model.prefs.showLogos {
                         ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 46, height: 28), plate: true)
                             .frame(width: 62, height: 42)
-                            .background(Theme.plate, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .background(Theme.plate, in: RoundedRectangle(cornerRadius: Corner.plate(42), style: .continuous))
                     }
                     Text(channel.name).font(.goat(size: 15.5, weight: .semibold)).foregroundStyle(playing ? Theme.sky : Theme.text)
                     if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(Theme.textFaint) }
@@ -359,14 +409,14 @@ private struct ChannelLine: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, ChannelTable.Columns.edge)
             .frame(height: 56)
-            .background(Theme.ink.opacity(playing ? 0.1 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .background(Theme.ink.opacity(playing ? 0.1 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: Corner.row, style: .continuous))
             .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: over ? 0 : 1) }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .overlay(alignment: .trailing) { if over { buttons(entry).padding(.trailing, 10) } }
         .onHover { over = $0 }
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .contextMenu { ChannelMenu(channel: channel, group: group, epgFor: $epgFor) }
         .task(id: channel.key) { model.requestShortEpg(channel) }
         .accessibilityLabel([channel.name, entry?.title].compactMap { $0 }.joined(separator: ", "))
@@ -403,7 +453,7 @@ private struct ChannelLine: View {
         .background {
             LinearGradient(stops: [.init(color: Theme.balloon.opacity(0), location: 0), .init(color: Theme.balloon, location: 0.16)],
                            startPoint: direction == .rightToLeft ? .trailing : .leading, endPoint: direction == .rightToLeft ? .leading : .trailing)
-                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Corner.row, style: .continuous))
                 .padding(.vertical, -6)
         }
     }

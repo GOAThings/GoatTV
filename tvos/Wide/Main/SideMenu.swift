@@ -12,6 +12,7 @@ struct SideMenu: View {
     let onOpen: (PadPage) -> Void
     let onChannels: () -> Void
     let onGroup: (ChannelGroup) -> Void
+    let onSearch: () -> Void
     let onSports: () -> Void
     let onAddList: () -> Void
     /// O rato em cima das páginas: com só os ícones, abre o menu inteiro.
@@ -42,6 +43,8 @@ struct SideMenu: View {
                 item(s.r("tv_guide"), "calendar", on: page == .guide) { onOpen(.guide) }
                 item(s.r("favorites"), "star", on: page == .favorites) { onOpen(.favorites) }
                 item(s.r("recordings"), "record.circle", on: page == .recordings, dot: model.recordings.active.isEmpty ? nil : .red) { onOpen(.recordings) }
+                // (Nas páginas está em cima; a imagem do canal vai até ao cimo.)
+                if page == .watch { item(s.r("search"), "magnifyingglass", on: false, action: onSearch) }
                 if SportsEngine.enabled { item(s.r("sports_hub"), "sportscourt", on: false, action: onSports) }
                 // Há versão nova: as Definições dizem onde a ir buscar.
                 item(s.r("settings"), "gearshape", on: page == .settings, dot: model.updateVersion == nil ? nil : Theme.sky) { onOpen(.settings) }
@@ -81,7 +84,7 @@ struct SideMenu: View {
             .foregroundStyle(on ? Theme.selected : Theme.textDim)
             .padding(.horizontal, compact ? 0 : 10)
             .frame(width: compact ? 46 : nil, height: compact ? 46 : Desktop.touch(40))
-            .modifier(MenuRowFill(on: on, radius: compact ? 13 : 11))
+            .modifier(MenuRowFill(on: on, radius: compact ? Corner.control(46) : Corner.row))
         }
         .buttonStyle(.plain)
         .help(compact ? title : "")
@@ -133,7 +136,7 @@ struct SideMenu: View {
                             }
                         }
                         .padding(.horizontal, 12).frame(height: Desktop.touch(34))
-                        .modifier(MenuRowFill(on: on, radius: 10))
+                        .modifier(MenuRowFill(on: on, radius: Corner.row))
                     }
                     .buttonStyle(.plain)
                 }
@@ -158,7 +161,7 @@ struct SideMenu: View {
                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.textFaint)
             }
             .padding(.horizontal, 9).frame(height: 50)
-            .background(Theme.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(Theme.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
             .contentShape(Rectangle())
         }
     }
@@ -168,7 +171,7 @@ struct SideMenu: View {
         Text((model.content?.playlist.name.first.map(String.init) ?? "–").uppercased())
             .font(.goat(size: 15, weight: .bold)).foregroundStyle(Theme.onAccent)
             .frame(width: 32, height: 32)
-            .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: Corner.control(32), style: .continuous))
             .contentShape(Rectangle())
     }
 }

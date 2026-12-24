@@ -54,7 +54,7 @@ struct SearchStrip: View {
     }
 
     private var field: some View {
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous), height = Desktop.touch(36)
+        let height = Desktop.touch(36), shape = RoundedRectangle(cornerRadius: Corner.control(height), style: .continuous)
         return HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.textFaint)
             TextField(model.strings.r("search_hint"), text: $text)
@@ -73,7 +73,7 @@ struct SearchStrip: View {
             } else if !typing, Desktop.on {
                 Text(verbatim: "⌘ K").font(.goat(size: 11.5, weight: .semibold)).foregroundStyle(Theme.textFaint)
                     .padding(.horizontal, 7).padding(.vertical, 2)
-                    .background(Theme.ink.opacity(0.08), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .background(Theme.ink.opacity(0.08), in: RoundedRectangle(cornerRadius: Corner.tag, style: .continuous))
             }
         }
         .padding(.horizontal, 12)

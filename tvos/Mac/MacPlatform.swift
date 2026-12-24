@@ -47,7 +47,7 @@ extension View {
 
 /// A roda do rato muda o volume, que se mostra um instante quando os botões estão escondidos.
 struct StageExtras: View {
-    let hud: HudState
+    let hud: HudModel
     let full: Bool
 
     var body: some View {
@@ -56,27 +56,18 @@ struct StageExtras: View {
     }
 }
 
-/// O cimo da imagem em ecrã inteiro: num Mac está tudo na barra de baixo.
-struct StageTop: View {
-    let tiles: Tiles
-    let actions: PlayerActions
-    let hud: HudState
-
-    var body: some View { EmptyView() }
-}
-
 /// O fim da barra dos botões: o volume (com a barra dele, se couber), a janela pequena e o ecrã inteiro.
 struct HudEnds: View {
     @Environment(AppModel.self) private var model
     let full: Bool
     let size: HudSize
     let fit: HudFit
-    let hud: HudState
+    let hud: HudModel
     let actions: PlayerActions
 
     /// Com a barra do volume; sem ela, só o altifalante.
     static let sizes = [true, false]
-    static func width(_ size: HudSize, _ edge: CGFloat, full: Bool, whole: Bool) -> CGFloat { 17 + 34 + (whole ? 88 : 0) + 2 * (size.glyph + 2 * edge + HudSize.gap) }
+    static func width(_ size: HudSize, _ edge: CGFloat, whole: Bool) -> CGFloat { 17 + 34 + (whole ? 88 : 0) + 2 * (size.glyph + 2 * edge + HudSize.gap) }
 
     var body: some View {
         let s = model.strings, edge = min(fit.edge, size.tight)
@@ -110,7 +101,7 @@ private struct VolumeNotice: View {
             Text(verbatim: "\(Int((volume.shown * 100).rounded())) %").font(.goat(size: 16, weight: .bold)).monospacedDigit()
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
-        .pictureGlass(12)
+        .pictureGlass(Corner.card)
         .opacity(visible && !hidden ? 1 : 0)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
