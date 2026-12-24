@@ -280,6 +280,7 @@ final class PadTests: TouchTests {
         open(["-AppColors", "light"] + arabic, until: nil); shot("72-arabic-home")
         // (A imagem grande abre o canal.)
         touch(0.3, 0.3, wait: 6); shot("73-arabic-watching")
+        tap("المزيد"); shot("73-arabic-more")
         open(["-AppColors", "black", "-PhoneTab", "guide"] + arabic, until: nil); shot("74-arabic-guide")
         open(["-AppColors", "black", "-PhoneTab", "menu"] + arabic, until: nil); shot("75-arabic-settings")
     }
@@ -372,7 +373,8 @@ final class PhoneTests: TouchTests {
         touch(0.55, 0.28, wait: 8); shot("43-arabic-standing")
         // Em árabe a barra anda da direita para a esquerda: perto da ponta direita é o princípio do programa.
         touch(0.85, 0.247, wait: 4); shot("43-arabic-back-in-the-line")
-        lie(); shot("44-arabic-lying"); stand()
+        lie(); shot("44-arabic-lying")
+        tap("القنوات"); shot("44-arabic-row"); stand()
         for tab in ["guide", "menu", "search"] {
             open(arabic + ["-PhoneTab", tab], until: nil)
             shot("45-arabic-\(tab)")

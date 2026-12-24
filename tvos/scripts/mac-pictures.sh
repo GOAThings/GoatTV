@@ -526,6 +526,10 @@ looks() {
     tour 72-german Sender Programmübersicht Favoriten Aufnahmen Einstellungen
     start -AppleLanguages "(ar)" -AppColors light && sleep 9
     tour 73-arabic القنوات "دليل البرامج" المفضلة التسجيلات الإعدادات
+    watch
+    hud; tap المزيد
+    whole 73-arabic-more
+    press 53
 }
 
 lists() {

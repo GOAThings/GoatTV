@@ -63,6 +63,9 @@ private struct HudCard: View {
                 .frame(maxHeight: bottom - 12, alignment: .bottom)
                 .padding(.leading, left).padding(.bottom, max(0, room.height - bottom))
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape) { hud.open = nil }
         // (As contas são a partir da esquerda, em todas as línguas.)
         .environment(\.layoutDirection, .leftToRight)
         .environment(\.corners, .player)
