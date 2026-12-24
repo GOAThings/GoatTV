@@ -48,8 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import coil3.compose.AsyncImage
+import cc.slokker.itv.ui.common.ProgrammePicture
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -641,7 +640,7 @@ private fun GuideHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot
         val info = e?.info
         if (info != null && !onHeader) {
             Spacer(Modifier.width(24.dp))
-            ProgrammeDetails(info, Modifier.width(440.dp).padding(end = 20.dp))
+            ProgrammeDetails(e, info, Modifier.width(440.dp).padding(end = 20.dp))
         }
     }
 }
@@ -724,18 +723,19 @@ private fun StageHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot
     }
 }
 
-/** Os detalhes de um programa no cimo do guia: a imagem (se houver) e, ao lado, o episódio · género e a descrição. */
+/** Os detalhes de um programa no cimo do guia: a imagem (se houver e se se conseguir ir buscar) e, ao lado, o episódio · género e a descrição. */
 @Composable
-private fun ProgrammeDetails(info: EpgInfo, modifier: Modifier) {
+private fun ProgrammeDetails(entry: EpgEntry, info: EpgInfo, modifier: Modifier) {
     Row(modifier, verticalAlignment = Alignment.Bottom) {
         info.image?.let { url ->
-            AsyncImage(
-                model = url,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(width = 128.dp, height = 72.dp).clip(RoundedCornerShape(8.dp)),
-            )
-            Spacer(Modifier.width(12.dp))
+            var there by remember(url) { mutableStateOf(true) }
+            if (there) {
+                ProgrammePicture(
+                    url, EpgInfoRules.isFilm(entry), Modifier.size(width = 128.dp, height = 72.dp).clip(RoundedCornerShape(8.dp)),
+                    onError = { there = false },
+                )
+                Spacer(Modifier.width(12.dp))
+            }
         }
         Column {
             EpgInfoRules.line(info)?.let {

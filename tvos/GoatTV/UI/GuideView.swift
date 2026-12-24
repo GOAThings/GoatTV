@@ -570,9 +570,9 @@ struct GuideView: View {
             }
             .hudShadow()
             // O que o guia diz do programa (episódio, género, descrição, imagem), à direita, onde há espaço (como no Android).
-            if let info = e?.info, !onHeader {
+            if let e, let info = e.info, !onHeader {
                 Spacer(minLength: 48)
-                programmeDetails(info)
+                ProgrammeDetails(entry: e, info: info)
                     .frame(width: 880, alignment: .bottomLeading)
                     .padding(.trailing, 40)
             }
@@ -603,31 +603,6 @@ struct GuideView: View {
         }
     }
 
-    /// A imagem do programa (se houver) e, ao lado, o episódio · género e a descrição.
-    private func programmeDetails(_ info: EpgInfo) -> some View {
-        HStack(alignment: .bottom, spacing: 24) {
-            if let image = info.image, let url = URL(string: image) {
-                AsyncImage(url: url, transaction: Transaction(animation: nil)) { phase in
-                    if let img = phase.image {
-                        img.resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        Color.clear
-                    }
-                }
-                .frame(width: 256, height: 144)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                if let line = info.line {
-                    Text(line).font(.goat(size: 24, weight: .semibold)).foregroundStyle(Theme.textDim).lineLimit(1)
-                }
-                if let summary = info.summary {
-                    Text(summary).font(.goat(size: 24)).foregroundStyle(Theme.textDim).lineLimit(4)
-                }
-            }
-            .hudShadow()
-        }
-    }
 
     private func ruler(_ timelineWidth: CGFloat) -> some View {
         HStack(spacing: 0) {
@@ -829,6 +804,34 @@ private struct GuideRow: View {
                 }
             }
             .offset(x: left)
+        }
+    }
+}
+
+/// Os detalhes de um programa no cimo do guia: a imagem (se houver e se se conseguir ir buscar) e, ao lado, o episódio ·
+/// género e a descrição.
+private struct ProgrammeDetails: View {
+    let entry: EpgEntry
+    let info: EpgInfo
+    /// A imagem que não se conseguiu ir buscar.
+    @State private var missing: URL?
+
+    var body: some View {
+        let picture = info.image.flatMap(URL.init(string:))
+        HStack(alignment: .bottom, spacing: 24) {
+            if let picture, picture != missing {
+                ProgrammePicture(url: picture, film: ProgrammeImage.isFilm(entry), size: CGSize(width: 256, height: 144)) { missing = picture }
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                if let line = info.line {
+                    Text(line).font(.goat(size: 24, weight: .semibold)).foregroundStyle(Theme.textDim).lineLimit(1)
+                }
+                if let summary = info.summary {
+                    Text(summary).font(.goat(size: 24)).foregroundStyle(Theme.textDim).lineLimit(4)
+                }
+            }
+            .hudShadow()
         }
     }
 }
