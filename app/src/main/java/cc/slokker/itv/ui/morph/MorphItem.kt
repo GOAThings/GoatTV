@@ -3,6 +3,7 @@ package cc.slokker.itv.ui.morph
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import cc.slokker.itv.data.Channel
 
 /** O que acontece ao menu depois de se carregar numa linha dele. */
 internal enum class After {
@@ -29,6 +30,8 @@ internal class MorphItem(
     val key: String,
     val title: String,
     val icon: ImageVector? = null,
+    /** Em vez do ícone, o logótipo deste. */
+    val channel: Channel? = null,
     /** O que está escolhido, do outro lado da linha, ou um sinal. */
     val value: String? = null,
     val mark: ImageVector? = null,
@@ -38,12 +41,24 @@ internal class MorphItem(
     /** A página que se abre no lugar desta (ver [MorphPage]). */
     val into: String? = null,
     val after: After = After.CLOSE,
+    /** Vê-se, mas agora não se pode. */
+    val enabled: Boolean = true,
     val act: () -> Unit = {},
 )
 
 /**
- * Uma página de um menu: o título e as linhas, da mais perto do botão para a mais longe. [note]: o que dizer quando não há nenhuma; [start]: a
- * linha onde se começa; [field]: em vez do título, onde se escreve para procurar nas linhas.
+ * Uma página de um menu: o título e as linhas, da mais perto do botão para a mais longe. [note]: o que dizer quando não há nenhuma; [field]: em vez
+ * do título, onde se escreve para procurar nas linhas.
  */
 @Immutable
-internal class MorphPage(val title: String, val icon: ImageVector?, val items: List<MorphItem>, val note: String? = null, val start: Int = 0, val field: PopupField? = null)
+internal class MorphPage(val title: String, val icon: ImageVector?, val items: List<MorphItem>, val note: String? = null, val field: PopupField? = null) {
+    /** A linha onde se começa: numa escolha, a que está escolhida. */
+    val start: Int get() = if (items is Rows<*>) 0 else items.indexOfFirst { it.on && it.after != After.STAY }.coerceAtLeast(0)
+}
+
+/** As linhas de uma lista que pode ser muito grande, sem nenhuma escolhida: cada uma só se faz quando se vai ver. */
+internal class Rows<T>(private val list: List<T>, private val row: (T) -> MorphItem) : AbstractList<MorphItem>() {
+    private val made = arrayOfNulls<MorphItem>(list.size)
+    override val size: Int get() = list.size
+    override fun get(index: Int): MorphItem = made[index] ?: row(list[index]).also { made[index] = it }
+}

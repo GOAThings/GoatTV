@@ -35,7 +35,6 @@ import cc.slokker.itv.ui.island.IslandHost
 import cc.slokker.itv.ui.island.LocalIsland
 import cc.slokker.itv.ui.loading.GoatLoading
 import cc.slokker.itv.ui.loading.LoadingScreen
-import cc.slokker.itv.ui.mobile.MobileFavoritePicker
 import cc.slokker.itv.ui.mobile.MobileLoadError
 import cc.slokker.itv.ui.mobile.MobileMain
 import cc.slokker.itv.ui.mobile.MobileMenu
@@ -141,7 +140,6 @@ internal fun AppScreens(vm: AppViewModel, stage: Boolean, small: Boolean) {
                 }
             }
             MobileUpdateNotice(vm)
-            MobileFavoritePicker(vm)
             CrashNotice(vm, asks = Crashes.ask && screen != Screen.Starting && screen !is Screen.Loading)
             // (Na janela pequena não cabe nada.)
             LaunchedEffect(small) { island.hush(small) }

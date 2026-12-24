@@ -38,6 +38,7 @@ import cc.slokker.itv.ui.theme.ItvColors
 internal fun TabletWelcome(onAccount: () -> Unit, onLocal: () -> Unit) {
     val s = LocalStrings.current
     BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        val (maxWidth, maxHeight) = space()
         val beside = maxWidth >= 700.dp
         Column(
             // A altura mínima é a da janela: o conjunto fica a meio, e desliza se não couber.

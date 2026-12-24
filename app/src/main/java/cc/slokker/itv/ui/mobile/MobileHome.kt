@@ -76,7 +76,7 @@ internal fun MobileHome(
     onRecordings: () -> Unit,
     onSports: () -> Unit,
     onFavorites: () -> Unit,
-    onPlaylists: () -> Unit,
+    onAddPlaylist: () -> Unit,
 ) {
     val s = LocalStrings.current
     val favorites by vm.favorites.collectAsStateWithLifecycle()
@@ -104,7 +104,7 @@ internal fun MobileHome(
             Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 6.dp), verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
                     Text(s.greeting(hour), color = ItvColors.Text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                    PlaylistPill(data.playlist.name, Modifier.padding(top = 6.dp, end = 12.dp), onPlaylists)
+                    PlaylistPill(vm, data, Modifier.padding(top = 6.dp, end = 12.dp), onAddPlaylist)
                 }
                 // O Sports Hub, as gravações (o ponto fica vermelho enquanto grava) e a pesquisa.
                 if (SportsHub.ENABLED) {

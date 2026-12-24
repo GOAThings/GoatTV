@@ -103,11 +103,9 @@ internal fun rememberMobilePlayback(vm: AppViewModel, channel: Channel, data: Pl
     // Uma gravação usa a ligação deste canal: o player lê o anel dela (ver o efeito mais abaixo).
     val recordingRing by vm.recordingRing.collectAsStateWithLifecycle()
     val ringRecording = recordingRing?.let { it.playlistId == data.playlist.id && it.channelKey == channel.key } == true
-    // Um computador faz o mesmo que a TV: mede a ligação (avisa quando um canal está sempre a parar) e tem o surround por defeito.
-    val desktop = LocalDesktop.current != null
-    val core = rememberChannelPlayback(
-        if (desktop) PlaybackPolicy.TV else PlaybackPolicy.PHONE, host, prefs, net = vm.net.takeIf { desktop }, ringHls = ringRecording && vm.recordingRingIsHls(),
-    ) {
+    // Um computador tem o surround por defeito, como a TV.
+    val policy = if (LocalDesktop.current != null) PlaybackPolicy.TV else PlaybackPolicy.PHONE
+    val core = rememberChannelPlayback(policy, host, prefs, net = vm.net, ringHls = ringRecording && vm.recordingRingIsHls()) {
         if (latestPrefs.freezeFrame) viewState.value?.capture(FREEZE_WIDTH, FREEZE_HEIGHT)?.asImageBitmap() else null
     }
     val playback = remember(core) { MobilePlayback(core, viewState) }

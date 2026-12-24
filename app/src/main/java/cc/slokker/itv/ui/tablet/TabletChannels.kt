@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -93,10 +94,12 @@ internal class ChannelMenu(
     private val onEpg: (Channel) -> Unit,
     /** Num computador há mais linhas (ver Desktop.channelItems). */
     private val more: (@Composable (Channel) -> List<MorphItem>)? = null,
+    /** Num telemóvel só se junta um, o segundo canal. */
+    private val phone: Boolean = false,
 ) {
     private var spot by mutableStateOf<ChannelSpot?>(null)
     private val anchor = MorphAnchor(round = 16.dp)
-    private val menu = GrowMenu(anchor, SIZES, { spot?.face?.invoke() }, GrowKind.ROW) { page(it) }
+    private val menu = GrowMenu(anchor, if (phone) GrowSizes.Phone else GrowSizes(round = 26.dp), { spot?.face?.invoke() }, GrowKind.ROW) { page(it) }
 
     /** Está-se em [to]: o menu fica pronto a sair de lá. */
     fun near(to: ChannelSpot) {
@@ -128,7 +131,7 @@ internal class ChannelMenu(
         return MorphPage(
             channel.name, null,
             listOfNotNull(
-                if (canAdd(channel)) MorphItem("add", s.addChannel, TabletIcons.Tiles) { onAdd(channel, spot.group()) } else null,
+                if (canAdd(channel)) MorphItem("add", if (phone) s.secondChannel else s.addChannel, if (phone) ItvIcons.Split else TabletIcons.Tiles) { onAdd(channel, spot.group()) } else null,
                 favoriteItem(vm, channel),
                 MorphItem("guide", s.tvGuide, ItvIcons.Calendar) { onEpg(channel) },
             ) + more?.invoke(channel).orEmpty(),
@@ -168,11 +171,10 @@ internal class ChannelMenu(
             onEpg(channel)
         }
     }
-
-    private companion object {
-        val SIZES = GrowSizes(round = 26.dp)
-    }
 }
+
+/** O menu dos canais, para as linhas deles num telemóvel. */
+internal val LocalChannelMenu = staticCompositionLocalOf<ChannelMenu?> { null }
 
 
 /**

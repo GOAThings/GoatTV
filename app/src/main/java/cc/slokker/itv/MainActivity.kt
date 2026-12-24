@@ -3,7 +3,6 @@ package cc.slokker.itv
 import cc.slokker.itv.ui.island.IslandHost
 import cc.slokker.itv.ui.island.IslandLayer
 import cc.slokker.itv.ui.island.LocalIsland
-import cc.slokker.itv.ui.island.part
 import androidx.compose.runtime.rememberCoroutineScope
 import android.app.PictureInPictureParams
 import android.content.res.Configuration
@@ -580,8 +579,8 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
         }
         // (Na TV, a versão nova é com o player: mantém-se OK carregado para a instalar.)
         if (phone) MobileUpdateNotice(vm)
-        // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
-        if (phone) cc.slokker.itv.ui.mobile.MobileFavoritePicker(vm) else cc.slokker.itv.ui.player.FavoritePickerDialog(vm)
+        // Várias listas de favoritos: a estrela pergunta para que lista vai o canal. (Num telemóvel saem da própria estrela, ver StarMenu.)
+        if (!phone) cc.slokker.itv.ui.player.FavoritePickerDialog(vm)
         // Nunca por cima da abertura, nem do logo enquanto se carrega (os avisos esperam), nem na janela pequena do sistema.
         val covered = screen.animatedLoading() || (if (opening != null) !openingGone else !introDone) || (activity as? MainActivity)?.inPip == true
         LaunchedEffect(covered) { island.hush(covered) }
