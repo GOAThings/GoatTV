@@ -44,6 +44,12 @@ class Moving(start: Float = 0f) {
         z = damping
     }
 
+    /** O mesmo, com a velocidade com que o dedo o largou ([speed], por segundo): segue daí, sem um salto. */
+    fun fling(target: Float, response: Float, damping: Float, now: Double, speed: Float) {
+        go(target, response, damping, now)
+        this.speed = speed
+    }
+
     /** Vai para [target] em [seconds], a arrancar e a parar devagar. */
     fun ease(target: Float, seconds: Float, now: Double, after: Double = 0.0) {
         from = value(now)
