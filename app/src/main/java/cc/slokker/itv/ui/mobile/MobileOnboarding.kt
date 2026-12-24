@@ -29,7 +29,8 @@ import androidx.tv.material3.Text
 import cc.slokker.itv.ui.common.ErrorInfo
 import cc.slokker.itv.ui.common.Logo
 import cc.slokker.itv.ui.i18n.LocalStrings
-import cc.slokker.itv.ui.tablet.tabletColumn
+import cc.slokker.itv.ui.tablet.LocalTablet
+import cc.slokker.itv.ui.tablet.TabletLoadError
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 
@@ -71,9 +72,10 @@ internal fun ChoiceCard(title: String, body: String, badge: String?, onClick: ()
 /** Erro ao carregar uma lista, com botões de toque. */
 @Composable
 fun MobileLoadError(error: ErrorInfo, onRetry: () -> Unit, onSettings: (() -> Unit)?, onLogout: (() -> Unit)?, onAddPlaylist: (() -> Unit)?) {
+    if (LocalTablet.current) return TabletLoadError(error, onRetry, onSettings, onLogout, onAddPlaylist)
     val s = LocalStrings.current
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).tabletColumn().padding(20.dp),
+        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Logo(size = 26)

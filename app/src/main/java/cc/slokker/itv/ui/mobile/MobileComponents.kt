@@ -75,6 +75,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Constraints
+import cc.slokker.itv.ui.tablet.LocalTablet
+import cc.slokker.itv.ui.tablet.SettingsPin
 
 
 /** O canal está a abrir. */
@@ -136,6 +138,8 @@ internal fun Modifier.focusOnOpen(): Modifier {
 /** Quatro dígitos com o teclado do telefone. [check] devolve true quando o PIN serve; [rejected] diz porque não serviu. */
 @Composable
 internal fun PinDialog(title: String, onClose: (() -> Unit)?, rejected: () -> String = { "" }, check: (String) -> Boolean) {
+    // Num tablet (e num computador), a janela das Definições.
+    if (onClose != null && LocalTablet.current) return SettingsPin(title, onClose, rejected, check)
     val s = LocalStrings.current
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf<String?>(null) }
@@ -145,7 +149,10 @@ internal fun PinDialog(title: String, onClose: (() -> Unit)?, rejected: () -> St
         contentAlignment = Alignment.Center,
     ) {
         Column(Modifier.tabletColumn(420.dp).padding(24.dp).clip(PhoneShapes.Card).background(PhoneColors.Sheet).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, color = ItvColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = ItvColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (onClose != null) ControlButton(ItvIcons.Close, onClick = onClose)
+            }
             // (A dica da TV fala das teclas do comando.)
             Field("PIN", pin, Modifier.focusOnOpen(), secret = true, keyboard = KeyboardType.NumberPassword) { v ->
                 pin = v.filter(Char::isDigit).take(4)
@@ -156,7 +163,6 @@ internal fun PinDialog(title: String, onClose: (() -> Unit)?, rejected: () -> St
                 }
             }
             wrong?.let { Text(it, color = ItvColors.Error, fontSize = 14.sp) }
-            if (onClose != null) ControlButton(ItvIcons.Close, onClick = onClose)
         }
     }
 }
