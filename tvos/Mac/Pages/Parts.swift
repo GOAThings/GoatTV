@@ -155,7 +155,7 @@ struct PictureCard: View {
     @State private var over = false
 
     var body: some View {
-        let entry = model.nowNext(for: channel).now
+        let entry = model.onNow(channel).now
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         Button(action: onPlay) {
             VStack(alignment: .leading, spacing: 10) {
@@ -184,7 +184,10 @@ struct ChannelMenu: View {
     let group: String
     @Binding var epgFor: Channel?
 
-    var body: some View {
+    // (Os ícones de um menu são da cor do que está escrito, e não da de destaque.)
+    var body: some View { items.tint(.primary) }
+
+    @ViewBuilder private var items: some View {
         let s = model.strings
         Button {
             model.play(channel, from: group)
@@ -196,7 +199,7 @@ struct ChannelMenu: View {
         Button { model.toggleFavorite(channel) } label: {
             Label(s.r(model.isFavorite(channel) ? "remove_favorite" : "add_favorite"), systemImage: model.isFavorite(channel) ? "star.slash" : "star")
         }
-        if let entry = model.nowNext(for: channel).now {
+        if let entry = model.onNow(channel).now {
             let marked = ChannelActions.recording(channel, entry, model)
             Button { ChannelActions.record(channel, entry, model) } label: { Label(s.r(marked ? "cancel_recording" : "record"), systemImage: marked ? "stop.circle" : "record.circle") }
         }
@@ -249,5 +252,18 @@ private struct PinAlert: ViewModifier {
             }
             Button(model.strings.r("cancel"), role: .cancel) { pin = "" }
         }
+    }
+}
+
+/// O guia, para um ecrã: lê também a versão dele, para o ecrã se refazer quando o guia chega (ou muda).
+extension AppModel {
+    func onNow(_ channel: Channel) -> (now: EpgEntry?, next: EpgEntry?) {
+        _ = guideVersion
+        return nowNext(for: channel)
+    }
+
+    func schedule(_ channel: Channel) -> [EpgEntry] {
+        _ = guideVersion
+        return programmes(for: channel)
     }
 }

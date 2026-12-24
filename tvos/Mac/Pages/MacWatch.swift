@@ -66,8 +66,8 @@ private struct MacNow: View {
 
     private func now(_ channel: Channel, known: Bool, extra: Bool) -> some View {
         TimelineView(.periodic(from: .now, by: 30)) { _ in
-            let time = nowMs(), list = known ? model.programmes(for: channel) : []
-            let live = known ? (list.first(where: { $0.isOn(at: time) }) ?? model.nowNext(for: channel).now) : nil
+            let time = nowMs(), list = known ? model.schedule(channel) : []
+            let live = known ? (list.first(where: { $0.isOn(at: time) }) ?? model.onNow(channel).now) : nil
             let again: EpgEntry? = extra ? nil : model.catchup.map { c in
                 list.first(where: { $0.startMs == c.startMs }) ?? EpgEntry(title: c.title, startMs: c.startMs, endMs: c.endMs)
             }
@@ -329,7 +329,7 @@ private struct ListedChannel: View {
     @State private var over = false
 
     var body: some View {
-        let entry = model.prefs.epgInList ? model.nowNext(for: channel).now : nil
+        let entry = model.prefs.epgInList ? model.onNow(channel).now : nil
         Button(action: action) {
             HStack(spacing: 14) {
                 if model.prefs.showLogos {

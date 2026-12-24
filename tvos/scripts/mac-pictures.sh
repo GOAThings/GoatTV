@@ -60,9 +60,9 @@ quit() {
 # Abre a app com estes argumentos (antes deles pode ir um link) e espera pela janela. Sem se pedirem outras, as cores são as pretas.
 start() {
     quit
-    local link=() colors=(-DesktopColors black)
+    local link=() colors=(-AppColors black)
     case "${1:-}" in goattv:*) link=("$1"); shift;; esac
-    case " $* " in *" -DesktopColors "*) colors=();; esac
+    case " $* " in *" -AppColors "*) colors=();; esac
     open -n -a "$APP" ${link[@]+"${link[@]}"} --args -UITestPlaylist "$LIST" -ApplePersistenceIgnoreState YES ${colors[@]+"${colors[@]}"} "$@"
     for _ in $(seq 60); do
         "$TOOL" id GoatTV >/dev/null 2>&1 && return 0
@@ -141,7 +141,7 @@ fi
 opening() {
     note "the first start, with no playlist yet"
     defaults delete cc.slokker.goattv.mac 2>/dev/null
-    open -n -a "$APP" --args -ApplePersistenceIgnoreState YES -DesktopColors black
+    open -n -a "$APP" --args -ApplePersistenceIgnoreState YES -AppColors black
     sleep 5
     shot 00-opening
     sleep 7
@@ -193,6 +193,7 @@ searching() {
     "$TOOL" type "fable k"
     sleep 2
     gone "No results." typing
+    sees "Fable Kids" typing
     shot 12-typing
     press 53
 
@@ -224,15 +225,10 @@ watching() {
     hud; tap More
     whole 22-more
     press 53
-    hud; press 37
-    shot 23-channels-row
-    click 300 480 9
-    shot 23-channels-row-changed
-    press 37
     # As setas para cima e para baixo mudam o volume; o M cala.
     point 1200 700 5
-    press 125; press 125; press 125
-    shot 24-volume
+    "$TOOL" key 125; "$TOOL" key 125; "$TOOL" key 125; sleep 0.4
+    shot 23-volume
     press 46; press 46
     press 126; press 126; press 126
     press 3
@@ -240,19 +236,24 @@ watching() {
     "$TOOL" list GoatTV
     hud
     whole 25-full
+    # A fila dos canais: o L abre-a, as setas escolhem e o Enter muda de canal.
     press 37
+    press 124; press 124
     whole 26-full-channels
+    press 36; sleep 9
+    hud
+    whole 27-full-changed
     press 53; press 53
     sleep 2
     "$TOOL" list GoatTV
 
     note "the channel's page and the list"
     tap Favourite
-    shot 27-page
+    shot 28-page
     tap All
     whole 28-groups
     tap Entertainment
-    tap "Bright TV" 10
+    tap "Fable Kids" 10
     moving 29-other-channel
     "$TOOL" right GoatTV 1210 100
     sleep 1.5
@@ -299,7 +300,17 @@ watching() {
     press 13
     sleep 2
     "$TOOL" list GoatTV
-    whole 39-small-window
+    whole 39-small-window-a
+    sleep 3
+    whole 39-small-window-b
+    moved=$("$TOOL" diff "$SHOTS/39-small-window-a.png" "$SHOTS/39-small-window-b.png" 2400 1450 600 300)
+    note "the small window: the video changed by $moved %"
+    [ "${moved:-0}" -ge 5 ] || bad "the small window has no moving video"
+    # Dois cliques nela voltam à app, com o canal em grande.
+    "$TOOL" double GoatTV 1280 713
+    sleep 3
+    hud
+    sees Audio from-small-window
 }
 
 pages() {
@@ -430,7 +441,7 @@ tour() {
 looks() {
     for look in black light; do
         note "every page in $look"
-        start -DesktopColors $look && sleep 9
+        start -AppColors $look && sleep 9
         tour "70-$look" Channels "TV guide" Favourites Recordings Settings
         hud; tap Audio
         whole "70-$look-audio"
@@ -442,7 +453,7 @@ looks() {
     done
     for look in navy graphite channel warm; do
         note "home in $look"
-        start "goattv://play?name=Orbit%20Movies" -DesktopColors $look && sleep 20
+        start "goattv://play?name=Orbit%20Movies" -AppColors $look && sleep 20
         tap "Home screen" 3
         shot "71-$look-home"
         tap Channels 3
@@ -456,7 +467,7 @@ looks() {
     note "German and Arabic"
     start -AppleLanguages "(de)" && sleep 9
     tour 72-german Sender Programmübersicht Favoriten Aufnahmen Einstellungen
-    start -AppleLanguages "(ar)" -DesktopColors light && sleep 9
+    start -AppleLanguages "(ar)" -AppColors light && sleep 9
     tour 73-arabic القنوات "دليل البرامج" المفضلة التسجيلات الإعدادات
 }
 

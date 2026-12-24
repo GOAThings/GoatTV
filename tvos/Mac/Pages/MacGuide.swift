@@ -374,8 +374,11 @@ private struct GuideDay: View {
 
     private func clock(_ time: Int64) -> String { hhmm(Date(timeIntervalSince1970: Double(time) / 1000)) }
 
-    /// De cinco em cinco minutos: a arrastar, os minutos não correm.
-    private func rounded(_ time: Int64) -> Int64 { (time + 150_000) / 300_000 * 300_000 }
+    /// "01:30 – 04:00" ("3:30 – 6:05 AM"), de cinco em cinco minutos: a arrastar, os minutos não correm.
+    private func seen(_ from: Int64, _ to: Int64) -> String {
+        func date(_ time: Int64) -> Date { Date(timeIntervalSince1970: Double((time + 150_000) / 300_000 * 300)) }
+        return (date(from)..<max(date(to), date(from).addingTimeInterval(60))).formatted(.interval.hour().minute())
+    }
 
     var body: some View {
         let left = scale.time(state.offset.x), right = scale.time(state.offset.x + state.size.width), base = self.base(left, right)
@@ -391,7 +394,7 @@ private struct GuideDay: View {
                         Text(clock(time)).font(.goat(size: 13.5, weight: .medium)).foregroundStyle(Theme.textFaint).fixedSize().frame(width: 0).offset(x: at)
                     }
                 }
-                Text("\(clock(rounded(left))) – \(clock(rounded(right)))").font(.goat(size: 13.5, weight: .bold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
+                Text(seen(left, right)).font(.goat(size: 13.5, weight: .bold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
                     .padding(.horizontal, 6)
                     .frame(width: max(0, to - from), height: Self.height)
                     .background(light ? Theme.sheet : Theme.ink.opacity(held == nil ? 0.17 : 0.24), in: shape)
@@ -426,19 +429,22 @@ private struct GuideHours: View {
     let state: GuideState
     let scale: GuideScale
     let now: Int64
+    private static let tag: CGFloat = 70
 
     var body: some View {
         let half = 30 * GuideScale.minute, offset = state.offset.x, first = Int(offset / half), count = Int(state.size.width / half) + 2
+        let x = scale.x(now) - offset
         ZStack(alignment: .topLeading) {
             Color.clear
             ForEach(first..<(first + count), id: \.self) { i in
                 let time = scale.start + Int64(i) * GuideScale.slot
                 // (A etiqueta de agora tapava esta.)
-                if abs(scale.x(time) + 30 - scale.x(now)) > 58 { hour(time).foregroundStyle(Theme.textDim).offset(x: scale.x(time) - offset + 13) }
+                if abs(scale.x(time) + 34 - scale.x(now)) > 34 + Self.tag / 2 { hour(time).foregroundStyle(Theme.textDim).offset(x: scale.x(time) - offset + 13) }
             }
             hour(now).foregroundStyle(.white).padding(.horizontal, 8).background(PadTheme.tag, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .fixedSize().frame(width: 0)
-                .offset(x: scale.x(now) - offset)
+                .fixedSize().frame(width: Self.tag)
+                // (Encostada à ponta, a etiqueta fica inteira.)
+                .offset(x: x < 0 ? x - Self.tag / 2 : max(0, x - Self.tag / 2))
         }
         .frame(height: GuideScale.head)
         .clipped()
@@ -531,7 +537,7 @@ private struct GuideLine: View, Equatable {
     }
 
     var body: some View {
-        let entries = model.programmes(for: channel).filter { $0.endMs > from && $0.startMs < to }
+        let entries = model.schedule(channel).filter { $0.endMs > from && $0.startMs < to }
         ZStack(alignment: .topLeading) {
             Color.clear.frame(width: 1, height: GuideScale.row)
             ForEach(entries, id: \.startMs) { e in cell(e).offset(x: scale.x(e.startMs)) }

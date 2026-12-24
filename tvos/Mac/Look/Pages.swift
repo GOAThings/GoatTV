@@ -30,9 +30,7 @@ extension EnvironmentValues {
 /// O do SwiftUI, a dizer às páginas qual é a primeira e com um tamanho para quando está numa folha (na janela, conta o
 /// espaço que lhe dão).
 struct NavigationStack<Root: View>: View {
-    @Environment(\.isPresented) private var presented
     @Environment(\.balloon) private var balloon
-    @Environment(\.pageRoom) private var room
     private let path: Binding<NavigationPath>?
     private let root: Root
 
@@ -56,11 +54,10 @@ struct NavigationStack<Root: View>: View {
         }
         // (Os de quem a abriu não são desta.)
         .environment(\.pageButtons, [])
-        // (Uma folha não tem o mini-leitor por cima.)
-        .environment(\.pageRoom, presented ? 0 : room)
         .scrollContentBackground(.hidden)
         .frame(idealWidth: SheetSize.width, idealHeight: SheetSize.height)
-        .background(balloon != nil ? Theme.balloon : (presented ? Theme.sheet : Theme.page))
+        // (O de uma folha é o dela, ver sheetLook.)
+        .background(balloon != nil ? Theme.balloon : Theme.page)
         .sheetLook()
     }
 

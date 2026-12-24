@@ -9,7 +9,10 @@ struct PlayerMenu: View {
     let actions: PlayerActions
     @AppStorage("pad_multi_big") private var big = false
 
-    var body: some View {
+    // (Os ícones de um menu são da cor do que está escrito, e não da de destaque.)
+    var body: some View { items.tint(.primary) }
+
+    @ViewBuilder private var items: some View {
         let s = model.strings
         if let channel = model.current {
             let shown = PlayerOption.shown(model)

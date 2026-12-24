@@ -51,7 +51,7 @@ private struct HudChannel: View {
     var body: some View {
         if let channel = model.current {
             let s = model.strings
-            let pair = model.nowNext(for: channel)
+            let pair = model.onNow(channel)
             let shown = model.catchup.map { EpgEntry(title: $0.title, startMs: $0.startMs, endMs: $0.endMs) } ?? pair.now
             HStack(alignment: .bottom, spacing: 24) {
                 if model.prefs.showLogos {

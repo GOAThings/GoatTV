@@ -92,7 +92,7 @@ private struct HomeHero: View {
     private var moving: Bool { live && model.player.hasPicture }
 
     var body: some View {
-        let entry = model.nowNext(for: channel).now, pictured = moving || still != nil
+        let entry = model.onNow(channel).now, pictured = moving || still != nil
         ZStack(alignment: .bottomLeading) {
             if pictured { picture } else { glow }
             words(entry)

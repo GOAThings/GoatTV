@@ -2620,9 +2620,9 @@ struct MenuTab: View {
             }
         case .appearance:
             section(nil) {
+                DesktopAppearanceRows()
                 pick(s.r("language"), "language", languageCode, languageOptions)
                 pick(s.r("accent"), "accent", p.accent, accentOptions)
-                DesktopAppearanceRows()
             }
         case .parental:
             section(nil) {

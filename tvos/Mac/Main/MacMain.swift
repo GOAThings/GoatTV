@@ -203,9 +203,15 @@ struct PadMain: View {
     }
 
     /// As teclas: as setas, a lista e o ecrã inteiro só com o canal em grande; as outras em qualquer página, com um canal a dar.
-    private func pressed(_ key: PlayerKey) -> Bool {
+    /// [typed]: com o teclado, e não num menu.
+    private func pressed(_ key: PlayerKey, typed: Bool = true) -> Bool {
         let watching = page == .watch
-        if key == .guide { open(.guide); return true }
+        // As letras só no canal ou no início: noutra página podia estar-se a escrever, com o teclado ainda a caminho do campo.
+        if typed, [.record, .fullScreen, .smallWindow, .channels, .guide].contains(key), !watching, page != .home { return false }
+        if key == .guide {
+            open(.guide)
+            return true
+        }
         if key == .leave, page == .guide, guide.open != nil {
             guide.close()
             return true
@@ -235,8 +241,9 @@ struct PadMain: View {
         case .fullScreen:
             if watching { expanded.toggle() } else { open(.watch); expanded = true }
         case .smallWindow: smallWindow()
+        // (Na página, os canais já estão ao lado da imagem.)
         case .channels:
-            guard watching else { return false }
+            guard watching, expanded else { return false }
             hud.channels.toggle()
         case .leave:
             guard watching, hud.channels || expanded else { return false }
@@ -305,10 +312,10 @@ struct PadMain: View {
         }
         .foregroundStyle(Theme.text)
         .appVolume(model)
-        .background(PlayerKeys(handle: pressed))
+        .background(PlayerKeys { pressed($0) })
         // Os menus da barra do Mac.
         .onAppear {
-            MacCommand.shared.press = pressed
+            MacCommand.shared.press = { pressed($0, typed: false) }
             MacCommand.shared.open = open
             MacCommand.shared.search = askSearch
         }

@@ -23,7 +23,7 @@ enum Theme {
     static var ink: Color { look.text.color }
     static var selected: Color { (look.selected ?? look.text).color }
 
-    static var card: Color { look.card.color }
+    static var card: Color { look.light ? look.sheet.color : ink.opacity(0.06) }
     static var plate: Color { look.plate.color }
     static var line: Color { ink.opacity(0.08) }
     /// O botão principal e a opção escolhida, e o que está escrito neles.

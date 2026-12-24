@@ -40,13 +40,6 @@ enum MacLook {
     }
 }
 
-extension View {
-    /// A letra do iPad numa linha de uma lista. (A lista do macOS põe a dela, mais pequena, em cada linha: só de dentro é que se muda.)
-    @ViewBuilder fileprivate func rowFont(_ row: Bool) -> some View {
-        if row { font(.goat(.body)) } else { self }
-    }
-}
-
 /// Um botão sem caixa: carrega-se em toda a área dele (numa lista, em toda a linha), e escurece enquanto se carrega. O que
 /// apaga coisas fica a vermelho.
 struct MacButtonStyle: ButtonStyle {
@@ -55,7 +48,6 @@ struct MacButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         colored(configuration)
-            .rowFont(row)
             .frame(maxWidth: row ? .infinity : nil, minHeight: row ? 30 : nil, alignment: .leading)
             .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.6 : (enabled ? 1 : 0.4))
@@ -77,7 +69,6 @@ struct MacToggle: ToggleStyle {
             configuration.label.frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
             Toggle(isOn: configuration.$isOn) { configuration.label }.labelsHidden().toggleStyle(.switch)
         }
-        .rowFont(row)
         .contentShape(Rectangle())
         .onTapGesture { configuration.isOn.toggle() }
     }
@@ -92,7 +83,6 @@ struct MacPair: LabeledContentStyle {
             configuration.label.frame(maxWidth: .infinity, alignment: .leading)
             configuration.content.foregroundStyle(Theme.textFaint)
         }
-        .rowFont(row)
         .contentShape(Rectangle())
     }
 }

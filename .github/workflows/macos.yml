@@ -70,11 +70,6 @@ jobs:
         run: |
           xcodebuild -project GoatTVMac.xcodeproj -scheme GoatTVMac -derivedDataPath build/dd -resolvePackageDependencies | tail -5
           du -sh build/dd/SourcePackages
-      - name: Prova das letras das listas
-        continue-on-error: true
-        run: |
-          xcrun swiftc scripts/mac-probe.swift -o build/mac-probe
-          build/mac-probe build/shots/probe-lists.png
       - name: Compilar para este Mac (testes)
         id: debug
         run: |

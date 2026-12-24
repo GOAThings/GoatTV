@@ -59,7 +59,7 @@ struct ScrollView<Content: View>: View {
     }
 }
 
-/// A do SwiftUI, com o espaço do fim da página e a dizer aos botões das linhas dela
+/// A do SwiftUI, com o espaço do fim da página, a letra do iPad (a do macOS é mais pequena) e a dizer aos botões das linhas dela
 /// que valem pela linha toda, como no iPhone.
 struct List<Content: View>: View {
     @Environment(\.pageRoom) private var room
@@ -74,9 +74,11 @@ struct List<Content: View>: View {
 
     var body: some View {
         SwiftUI.List {
-            content
+            content.font(.goat(.body))
             if room > 0 { Color.clear.frame(height: room).listRowSeparator(.hidden) }
         }
+        // (A uma letra igual à que a lista recebeu de fora, o macOS não liga e põe a dele: assim ela não recebe nenhuma.)
+        .environment(\.font, nil)
         .environment(\.listRow, true)
         .environment(\.pageRoom, 0)
     }

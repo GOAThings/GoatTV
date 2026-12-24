@@ -279,10 +279,14 @@ case "sees":
     let hit = place(app, args[3])
     print("sees \"\(args[3])\" at \(Int(hit.frame.minX)),\(Int(hit.frame.minY)) \(Int(hit.frame.width))x\(Int(hit.frame.height)) (\(hit.role))")
 case "resize":
-    guard let window = windowElements(app).first else { fail("no window of \(app)") }
+    // (Com uma folha a fechar, a primeira janela da app pode ainda ser ela: tenta-se na maior, umas vezes.)
     var size = CGSize(width: number(3), height: number(4))
-    AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, AXValueCreate(.cgSize, &size)!)
-    usleep(300_000)
+    for _ in 0..<5 {
+        guard let window = windowElements(app).max(by: { (box($0)?.width ?? 0) < (box($1)?.width ?? 0) }) else { fail("no window of \(app)") }
+        AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, AXValueCreate(.cgSize, &size)!)
+        usleep(400_000)
+        if abs(mainWindow(app).frame.width - size.width) < 2 { break }
+    }
     let now = mainWindow(app).frame
     print("window \(Int(now.minX)),\(Int(now.minY)) \(Int(now.width))x\(Int(now.height))")
 case "say":

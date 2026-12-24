@@ -15,7 +15,7 @@ struct PlayerClock {
     private var ts: Timeshift { model.player.timeshift }
 
     /// O programa do guia que está a dar em direto.
-    var programme: EpgEntry? { model.current.flatMap { model.nowNext(for: $0).now } }
+    var programme: EpgEntry? { model.current.flatMap { model.onNow($0).now } }
 
     /// Em direto, sem atraso nenhum.
     var live: Bool { model.catchup == nil && !ts.shifted }

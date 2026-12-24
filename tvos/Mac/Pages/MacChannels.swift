@@ -180,7 +180,7 @@ private struct BigCard: View {
     let onDone: () -> Void
 
     var body: some View {
-        let s = model.strings, pair = model.nowNext(for: channel), shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let s = model.strings, pair = model.onNow(channel), shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
             Button(action: onPlay) {
                 ChannelPicture(channel: channel, entry: pair.now, size: Self.size, chip: CGSize(width: 62, height: 42))
@@ -263,8 +263,8 @@ private struct ChannelTable: View {
                 head("", Columns.left)
                 if columns.next > 0 { head(s.r("column_next"), columns.next) }
                 if columns.later > 0 { head(s.r("search_later"), columns.later) }
-                Spacer(minLength: 0)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 24 + Columns.edge).padding(.bottom, 8)
             Rectangle().fill(Theme.line).frame(height: 1).padding(.horizontal, 24)
             ScrollView {
@@ -294,7 +294,7 @@ private struct ChannelTable: View {
         init(width: CGFloat, numbers: Bool, logos: Bool) {
             lead = (numbers ? 46 : 0) + (logos ? 72 : 0) + (width > 820 ? 190 : 140)
             let room = width - 2 * Self.edge - lead - Self.left - 2 * Self.gap
-            if room > 640 {
+            if room > 540 {
                 let each = (room - 2 * Self.gap) / 3.2
                 (now, next, later) = (each * 1.2, each, each)
             } else if room > 380 {
@@ -318,9 +318,9 @@ private struct ChannelLine: View {
     @State private var over = false
 
     var body: some View {
-        let now = nowMs(), list = model.programmes(for: channel), playing = model.current?.key == channel.key && model.player.state != .idle
+        let now = nowMs(), list = model.schedule(channel), playing = model.current?.key == channel.key && model.player.state != .idle
         let i = list.firstIndex { $0.endMs > now } ?? list.count
-        let entry = i < list.count && list[i].startMs <= now ? list[i] : model.nowNext(for: channel).now
+        let entry = i < list.count && list[i].startMs <= now ? list[i] : model.onNow(channel).now
         let after = Array(list.dropFirst(entry == nil ? i : i + 1).prefix(2))
         Button(action: onPlay) {
             HStack(spacing: ChannelTable.Columns.gap) {
@@ -349,9 +349,9 @@ private struct ChannelLine: View {
                 .frame(width: ChannelTable.Columns.left)
                 if columns.next > 0 { coming(after.first, columns.next) }
                 if columns.later > 0 { coming(after.dropFirst().first, columns.later) }
-                Spacer(minLength: 0)
             }
             .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, ChannelTable.Columns.edge)
             .frame(height: 56)
             .background(Theme.ink.opacity(playing ? 0.1 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: 11, style: .continuous))

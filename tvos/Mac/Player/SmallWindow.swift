@@ -14,6 +14,15 @@ final class SmallWindow {
     /// [onBack]: voltar à app, com o canal em grande; [onClose]: fechar o canal.
     func show(_ model: AppModel, onBack: @escaping () -> Void, onClose: @escaping () -> Void) {
         close()
+        open = true
+        // (O vídeo é uma vista só: primeiro sai da janela principal, e só depois entra nesta.)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            guard let self, self.open, self.panel == nil else { return }
+            self.put(model, onBack: onBack, onClose: onClose)
+        }
+    }
+
+    private func put(_ model: AppModel, onBack: @escaping () -> Void, onClose: @escaping () -> Void) {
         let screen = NSApp.mainWindow?.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .zero
         let size = CGSize(width: 432, height: 243)
         let panel = NSPanel(contentRect: CGRect(x: screen.maxX - size.width - 24, y: screen.minY + 24, width: size.width, height: size.height),
@@ -39,13 +48,12 @@ final class SmallWindow {
         panel.setFrameAutosaveName("small-window")
         panel.orderFrontRegardless()
         self.panel = panel
-        open = true
     }
 
     func close() {
+        open = false
         guard let panel else { return }
         self.panel = nil
-        open = false
         panel.orderOut(nil)
         panel.contentView = nil
         panel.close()

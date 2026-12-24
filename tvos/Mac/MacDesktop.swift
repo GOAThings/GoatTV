@@ -42,8 +42,16 @@ struct DesktopStrip: View {
 
     /// ⌘K: a procura, com o que lá está escrito escolhido (o que se escrever fica no lugar dele).
     private func focus() {
-        typing = true
-        DispatchQueue.main.async { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil) }
+        func select() { DispatchQueue.main.async { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil) } }
+        if typing { return select() }
+        // (Numa página que acabou de abrir, o campo só aceita o teclado um instante depois de aparecer.)
+        for wait in [0, 0.06, 0.2] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+                guard !typing else { return }
+                typing = true
+                select()
+            }
+        }
     }
 
     private var field: some View {
