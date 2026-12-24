@@ -100,6 +100,11 @@ extension AppModel {
     /// Parado: em pausa, ou porque o canal não abriu. (Um ainda a abrir não está.)
     var halted: Bool { remoteStopped || player.state == .failed || (player.paused && player.state == .playing) }
 
+    /// O canal pode gravar-se. [soon]: também enquanto abre ou volta a ligar, para o botão não ir e vir no meio dos outros.
+    func canRecord(soon: Bool = false) -> Bool {
+        catchup == nil && (player.timeshift.feed != nil || soon && (player.state == .opening || player.reconnects > 0))
+    }
+
     /// O botão da pausa: pára e continua. Parado pelo ecrã bloqueado, volta ao direto; um canal que não abriu, tenta outra vez.
     func pauseOrResume() {
         if remoteStopped { remotePlay() } else if player.state == .failed { retryPlayback() } else { player.togglePause() }

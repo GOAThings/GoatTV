@@ -168,8 +168,8 @@ final class PadTests: TouchTests {
     /// A primeira vez que a app abre (pelo nome, é o primeiro teste: ainda não há lista): a entrada, ligar a conta, e uma lista que não abre.
     func testAtFirst() {
         for look in ["light", "black"] {
-            open(["-AppColors", look], until: "GOAT account", list: nil); shot("00-\(look)-welcome")
-            tap("GOAT account", wait: 5); shot("00-\(look)-sign-in")
+            open(["-AppColors", look], until: "RECOMMENDED", list: nil); shot("00-\(look)-welcome")
+            tap("RECOMMENDED", wait: 5); shot("00-\(look)-sign-in")
         }
         for look in ["light", "black"] {
             open(["-AppColors", look], until: "Try again", list: "http://127.0.0.1:8765/nothing.m3u"); shot("00-\(look)-error")

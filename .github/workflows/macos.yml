@@ -104,6 +104,15 @@ jobs:
           grep -q "BUILD SUCCEEDED" build/release.log
           lipo -info build/dd/Build/Products/Release/GoatTV.app/Contents/MacOS/GoatTV
           du -sh build/dd/Build/Products/Release/GoatTV.app
+      # Para a abrir também num Mac com processador da Intel (ver o trabalho seguinte). Pela cache, que não é de quem passa.
+      - name: Guardar a versão final
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+        run: ditto -c -k --keepParent build/dd/Build/Products/Release/GoatTV.app build/GoatTV.zip
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+        with:
+          path: tvos/build/GoatTV.zip
+          key: mac-app-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Abrir a versão final
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         run: scripts/mac-pictures.sh build/dd/Build/Products/Release/GoatTV.app release
@@ -122,4 +131,33 @@ jobs:
           path: |
             tvos/build/shots/90-*
             tvos/build/*.log
+          retention-days: 14
+
+  # A versão final num Mac com processador da Intel, que tem também o macOS anterior.
+  intel:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: tvos
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: tvos/build/GoatTV.zip
+          key: mac-app-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: mac-app-${{ github.run_id }}-
+          fail-on-cache-miss: true
+      - name: Abrir a versão final
+        run: |
+          sw_vers; uname -m; system_profiler SPDisplaysDataType | head -30
+          ditto -x -k build/GoatTV.zip build/final
+          scripts/mac-pictures.sh build/final/GoatTV.app release
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-final-build-intel
+          path: tvos/build/shots/90-*
           retention-days: 14

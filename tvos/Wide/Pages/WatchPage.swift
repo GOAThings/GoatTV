@@ -144,8 +144,9 @@ private struct ChannelNow: View {
             }
             if !extra, model.recordingOf(channel) != nil {
                 IconButton(symbol: "stop.circle.fill", title: s.r("stop_recording"), tint: .red) { model.stopRecording(channel) }
-            } else if !extra, model.catchup == nil, ts.feed != nil {
+            } else if !extra, model.canRecord(soon: true) {
                 IconButton(symbol: "record.circle", title: s.r("record")) { model.recordNow(channel) }
+                    .disabled(!model.canRecord())
             }
             if model.extras.count < AppModel.maxExtras { IconButton(symbol: tiles.several ? "plus" : "rectangle.split.2x2", title: s.r("add_channel")) { actions.pick(nil) } }
             if tiles.several { IconButton(symbol: big ? "rectangle.split.2x2" : "rectangle.bottomthird.inset.filled", title: s.r("split_screen")) { big.toggle() } }

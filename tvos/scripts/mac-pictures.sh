@@ -2,7 +2,7 @@
 # Abre a app do Mac com a lista de demonstração (UITests/Demo) e guarda imagens dela em build/shots, com um canal a dar.
 # Depois usa-a com o rato e o teclado, como uma pessoa. Falha se a app não abrir, se fechar sozinha, se o vídeo não andar ou
 # se um clique não fizer o que devia. Só com a versão de testes (Debug): é a única que aceita a lista na linha de comandos.
-# Com "release", só abre a versão final (a que já tem a lista guardada pela outra), com os dois processadores, e vê se toca.
+# Com "release", só abre a versão final, com cada processador que este Mac corre, e vê se toca.
 # Uso: scripts/mac-pictures.sh <GoatTV.app> [release]
 set -u
 cd "$(dirname "$0")/.."
@@ -120,9 +120,13 @@ watch() { open -a "$APP" "goattv://play?name=${1:-Lumen%20Cinema}"; sleep "${2:-
 # MARK: A versão final
 
 if [ "${2:-}" = release ]; then
+    # A lista de demonstração, guardada como a app a guarda (a versão final não a aceita na linha de comandos).
+    json="{\"playlists\":[{\"id\":\"demo\",\"type\":\"m3u\",\"name\":\"Demo\",\"url\":\"$LIST\",\"epg_url\":\"\"}],\"favorites\":{},\"settings\":{}}"
+    defaults write cc.slokker.goattv.mac local.config -data "$(printf %s "$json" | xxd -p | tr -d "\n")"
+    defaults write cc.slokker.goattv.mac local -bool true
     for kind in arm64 x86_64; do
         note "the final build on $kind"
-        # (Num Mac com processador da Apple, a de Intel corre no Rosetta; sem ele, fica por ver.)
+        # (Num Mac com processador da Apple a de Intel corre no Rosetta: diz só se abre, porque o vídeo lá não anda como num Intel, que o CI também tem.)
         arch -$kind /usr/bin/true 2>/dev/null || { note "$kind does not run on this Mac"; continue; }
         quit
         # (Um canal leve: aqui é o processador que o descodifica, e no Rosetta a passo.)
@@ -138,7 +142,11 @@ if [ "${2:-}" = release ]; then
             [ $times -ge 2 ] && break
         done
         note "90-release-$kind: the video changed by $moved %"
-        [ $times -ge 2 ] || bad "90-release-$kind: the video is not moving"
+        [ $times -ge 2 ] && continue
+        # Em que está ela ocupada?
+        sample GoatTV 3 -file "$SHOTS/90-release-$kind.txt" >/dev/null 2>&1
+        ps -A -o %cpu=,etime=,comm= | grep "/GoatTV$"
+        if [ $kind = x86_64 ] && [ "$(uname -m)" = arm64 ]; then note "90-release-$kind: not moving in Rosetta"; else bad "90-release-$kind: the video is not moving"; fi
     done
     quit
     exit $FAILED
@@ -165,7 +173,7 @@ opening() {
         open -n -a "$APP" --args -ApplePersistenceIgnoreState YES -AppColors $look
         sleep 11
         shot 00-$look-welcome
-        tap "GOAT account" 5
+        tap RECOMMENDED 5
         shot 00-$look-sign-in
         LIST=$SITE/nothing.m3u
         start -AppColors $look && sleep 12
@@ -284,6 +292,8 @@ watching() {
     "$TOOL" list GoatTV
 
     note "the channel's page and the list"
+    # (Ao sair do ecrã inteiro as coisas ainda mexem.)
+    sleep 3
     tap Favourite
     shot 28-page
     tap All

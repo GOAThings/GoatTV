@@ -115,6 +115,7 @@ struct PhoneHud: View {
                 HudBarButton(symbol: controls.symbol(key), title: controls.title(key), size: Self.size, named: full && key == .pause, main: key == .pause, tint: controls.tint(key)) {
                     act(key, controls)
                 }
+                .disabled(!controls.ready(key))
                 if !full || key != .more { Spacer(minLength: 0) }
             }
             if !full {

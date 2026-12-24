@@ -205,9 +205,12 @@ struct HudControls {
         state.canPause = model.catchup != nil || ts.available || model.halted || (model.player.timeshiftEnabled && model.player.state != .playing)
         state.offLive = !clock.live
         state.canStartOver = clock.canStartOver
-        state.canRecord = model.catchup == nil && (recording || ts.feed != nil)
+        state.canRecord = recording || model.canRecord(soon: true)
         return HudRules.bar(state)
     }
+
+    /// Já se pode carregar nele.
+    func ready(_ key: HudButton) -> Bool { key != .record || recording || model.canRecord() }
 
     /// Com vários canais: os do conjunto (cada imagem tem o nome e o X dela).
     var several: [HudButton] {
@@ -317,7 +320,7 @@ private struct HudButtons: View {
             if let page { hud.toggle(page) } else { controls.act(key) }
             hud.touch()
         }
-        if let page { button.opens(page) } else { button }
+        if let page { button.opens(page) } else { button.disabled(!controls.ready(key)) }
     }
 }
 
