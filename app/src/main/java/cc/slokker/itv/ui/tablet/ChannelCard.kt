@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -58,6 +59,8 @@ import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.RowState
+import cc.slokker.itv.ui.morph.holdRing
+import cc.slokker.itv.ui.morph.rememberChannelSpot
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 
@@ -94,37 +97,44 @@ internal fun ChannelCard(
     val source = remember { MutableInteractionSource() }
     val over by source.collectIsHoveredAsState()
     val focused by source.collectIsFocusedAsState()
-    var open by remember { mutableStateOf(false) }
-    Box(Modifier.width(sizes.width)) {
-        Column(
-            (hover?.on(channel, group, onClick) ?: Modifier).menuClick(
-                onMenu = {
-                    hover?.close()
-                    open = true
-                },
-                interactionSource = source, indication = null,
-                onClick = {
-                    hover?.close()
-                    onClick()
-                },
-            ),
-        ) {
-            val lit = over || focused && LocalDesktop.current.showsFocus
-            ChannelPicture(
-                vm, playlist, channel, entry, now, rows,
-                Modifier.fillMaxWidth().height(sizes.height).clip(CARD_SHAPE)
-                    .border(if (lit) 2.dp else 1.dp, ItvColors.Ink.copy(alpha = if (lit) 0.55f else 0.08f), CARD_SHAPE),
-            )
-            Row(Modifier.padding(start = 3.dp, end = 3.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (rows.showNumbers) PadText("${channel.num}", 16.5f, weight = FontWeight.Medium, color = ItvColors.TextFaint, digits = true)
-                PadText(channel.name, 16.5f, Modifier.weight(1f, fill = false), weight = FontWeight.SemiBold, color = if (playing) LocalAccent.current.start else ItvColors.Text)
-                if (rows.isLocked(channel)) Icon(ItvIcons.Lock, null, tint = ItvColors.TextFaint, modifier = Modifier.size(13.dp))
-                if (rows.isFavorite(channel)) Icon(ItvIcons.Star, null, tint = PhoneColors.FavoriteGold, modifier = Modifier.size(14.dp))
-            }
-            // (Sem guia a linha fica na mesma: os cartões têm todos a mesma altura.)
-            PadText(entry?.title ?: LocalStrings.current.noGuideInfo, 14.5f, Modifier.padding(start = 3.dp, end = 3.dp, top = 2.dp), color = if (entry == null) ItvColors.TextFaint else ItvColors.TextDim)
+    // (O menu sai do que está escrito por baixo da imagem.)
+    val spot = rememberChannelSpot(channel, menu, source, group) { CardText(channel, entry, rows, playing = false, menu = true, Modifier.padding(horizontal = 14.dp)) }
+    Column(
+        (hover?.on(channel, spot, onClick) ?: Modifier).width(sizes.width).menuClick(
+            onMenu = {
+                hover?.close()
+                menu.open(spot)
+            },
+            interactionSource = source, indication = null,
+            onClick = {
+                hover?.close()
+                onClick()
+            },
+        ),
+    ) {
+        val lit = over || focused && LocalDesktop.current.showsFocus
+        ChannelPicture(
+            vm, playlist, channel, entry, now, rows,
+            Modifier.holdRing(source, 14.dp).fillMaxWidth().height(sizes.height).clip(CARD_SHAPE)
+                .border(if (lit) 2.dp else 1.dp, ItvColors.Ink.copy(alpha = if (lit) 0.55f else 0.08f), CARD_SHAPE),
+        )
+        CardText(channel, entry, rows, playing, menu = false, Modifier.onPlaced { spot.at = it }.padding(horizontal = 3.dp))
+    }
+}
+
+/** O número, o nome e o programa; [menu]: no cimo do menu dele. */
+@Composable
+private fun CardText(channel: Channel, entry: EpgEntry?, rows: RowState, playing: Boolean, menu: Boolean, modifier: Modifier) {
+    val ink = RowInk.of(menu)
+    Column(modifier.fillMaxWidth().padding(top = 10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (rows.showNumbers) PadText("${channel.num}", 16.5f, weight = FontWeight.Medium, color = ink.faint, digits = true)
+            PadText(channel.name, 16.5f, Modifier.weight(1f, fill = false), weight = FontWeight.SemiBold, color = if (playing) LocalAccent.current.start else ink.text)
+            if (rows.isLocked(channel)) Icon(ItvIcons.Lock, null, tint = ink.faint, modifier = Modifier.size(13.dp))
+            if (rows.isFavorite(channel)) Icon(ItvIcons.Star, null, tint = PhoneColors.FavoriteGold, modifier = Modifier.size(14.dp))
         }
-        if (open) menu.Show(vm, channel, group, rows) { open = false }
+        // (Sem guia a linha fica na mesma: os cartões têm todos a mesma altura.)
+        PadText(entry?.title ?: LocalStrings.current.noGuideInfo, 14.5f, Modifier.padding(top = 2.dp), color = if (entry == null) ink.faint else ink.dim)
     }
 }
 

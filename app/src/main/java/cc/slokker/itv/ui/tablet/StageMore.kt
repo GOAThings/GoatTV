@@ -2,7 +2,6 @@ package cc.slokker.itv.ui.tablet
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -11,16 +10,17 @@ import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.MobilePlayback
-import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.PlayerOption
 import cc.slokker.itv.ui.mobile.label
-import cc.slokker.itv.ui.mobile.rememberRowState
 import cc.slokker.itv.ui.mobile.shownOptions
 import cc.slokker.itv.ui.morph.After
+import cc.slokker.itv.ui.morph.LISTS
 import cc.slokker.itv.ui.morph.MorphItem
 import cc.slokker.itv.ui.morph.MorphPage
 import cc.slokker.itv.ui.morph.aspectPage
 import cc.slokker.itv.ui.morph.channelAspect
+import cc.slokker.itv.ui.morph.favoriteItem
+import cc.slokker.itv.ui.morph.favoritePage
 import cc.slokker.itv.ui.morph.qualityPage
 import cc.slokker.itv.ui.morph.sleepLeft
 import cc.slokker.itv.ui.morph.sleepPage
@@ -58,11 +58,12 @@ internal fun morePage(vm: AppViewModel, channel: Channel, playback: MobilePlayba
         ASPECT -> return aspectPage(vm, channel)
         SLEEP -> return sleepPage(vm)
         QUALITY -> return qualities ?: MorphPage(s.hlsQuality, ItvIcons.Tune, emptyList(), s.noTracks)
+        LISTS -> return favoritePage(vm, channel)
     }
     val context = LocalContext.current
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val shown = shownOptions(vm, playback)
-    val favorite = rememberRowState(vm).isFavorite(channel)
+    val favorite = favoriteItem(vm, channel)
     val quality = qualities?.items?.firstOrNull { it.on }
     val aspect = SideActions.aspectName(channelAspect(vm, channel), s)
     val sleep = sleepLeft(vm)
@@ -70,11 +71,7 @@ internal fun morePage(vm: AppViewModel, channel: Channel, playback: MobilePlayba
     val items = buildList {
         actions.onGuide?.let { add(MorphItem("guide", s.tvGuide, ItvIcons.Calendar, act = it)) }
         actions.onAddChannel?.let {
-            add(
-                MorphItem("favorite", if (favorite) s.removeFavorite else s.addFavorite, if (favorite) ItvIcons.Star else ItvIcons.StarOutline, tint = if (favorite) PhoneColors.FavoriteGold else Color.White) {
-                    vm.toggleFavorite(channel)
-                },
-            )
+            add(favorite)
             add(MorphItem("add", s.addChannel, TabletIcons.Tiles, act = it))
         }
         if (offLive) add(MorphItem("speed", s.playbackSpeed, ItvIcons.Replay, value = PlaybackSpeed.label(playback.speed, s), after = After.STAY) { playback.speed = PlaybackSpeed.next(playback.speed) })

@@ -32,7 +32,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isBackPressed
-import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -339,7 +338,6 @@ private fun Modifier.noteTouches(parts: DesktopParts, seen: () -> Boolean): Modi
             if (event.type != PointerEventType.Press) continue
             KeyboardUse.on = false
             parts.clickedAt = event.changes.first().position.round()
-            parts.menuAt = event.changes.first().position.round().takeIf { event.buttons.isSecondaryPressed }
             if (seen()) event.changes.forEach { it.consume() }
             if (event.buttons.isBackPressed) BackHandlers.back()
         }

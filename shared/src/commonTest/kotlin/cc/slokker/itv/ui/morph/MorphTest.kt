@@ -291,6 +291,45 @@ class MorphTest {
     }
 
     @Test
+    fun `de uma linha a forma e logo preta e a pilula nasce com as linhas`() {
+        val m = GrowShape(film)
+        m.open(Spot(1_000f, 100f, 276f, 84f), 16f, 990f, 300f, up = false, room = 700f, rows = 5, chosen = 0, now = 10.0, plain = true)
+        assertEquals(1f, m.black(10.0))
+        assertEquals(0f, m.pillSeen(10.02))
+        // Nunca passa pelo cimo, onde está o nome do canal.
+        near(m.rowTop(0, 10.0), m.pillTop(10.0))
+        near(m.rowTop(0, 12.0), m.pillTop(12.0))
+        assertEquals(1f, m.pillSeen(12.0), 0.01f)
+        assertTrue(m.top(12.0) <= 100f && m.bottom(12.0) > 184f + 5 * 46f)
+        m.close(12.0)
+        assertTrue(m.pillSeen(12.2) < 0.01f)
+        near(100f, m.top(14.0))
+        near(84f, m.height(14.0))
+        assertTrue(m.closed(14.0))
+    }
+
+    @Test
+    fun `so se escrevem as linhas que se podem ver`() {
+        val m = GrowShape(film)
+        m.open(Spot(1_000f, 100f, 276f, 40f), 16f, 990f, 300f, up = false, room = 460f, rows = 200, chosen = 100, now = 10.0)
+        val first = m.first(12.0)
+        val last = m.last(12.0)
+        assertTrue(100 in first..last)
+        assertTrue(last - first < 20)
+        for (row in 0 until 200) if (m.inside(row, 12.0) > 0f) assertTrue(row in first..last, "$row")
+    }
+
+    @Test
+    fun `so salta o visto da linha em que se carregou`() {
+        val m = grown()
+        m.choose(1, 11.0)
+        m.check(11.0)
+        assertEquals(1f, m.checkScale(0, 11.05))
+        assertTrue(m.checkScale(1, 11.05) < 0.5f)
+        near(1f, m.checkScale(1, 13.0))
+    }
+
+    @Test
     fun `a pilula nunca sai da forma`() {
         val m = grown()
         var t = 10.0

@@ -14,15 +14,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LongState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,6 +47,9 @@ import cc.slokker.itv.ui.common.dayLabel
 import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.morph.GrowKind
+import cc.slokker.itv.ui.morph.Picker
+import cc.slokker.itv.ui.morph.PickerItem
 import cc.slokker.itv.ui.tablet.GUIDE_HALF_HOUR
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.ItvFont
@@ -77,23 +76,13 @@ internal fun GuideHead(tabs: List<GuideTab>, shown: String, scroll: GuideScroll,
 }
 
 @Composable
-private fun GroupName(tabs: List<GuideTab>, shown: String, onTab: (GuideTab) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable { open = true }.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        PadText(tabs.firstOrNull { it.id == shown }?.name.orEmpty(), 30f, Modifier.weight(1f, fill = false), weight = FontWeight.Bold)
-        Icon(ItvIcons.Chevron, null, tint = ItvColors.TextFaint, modifier = Modifier.padding(top = 4.dp).size(24.dp).rotate(90f))
-    }
-    if (!open) return
-    PadPopup({ open = false }, width = 300.dp, height = 540.dp) {
-        val first = tabs.indexOfFirst { it.id == shown }
-        LazyColumn(Modifier.weight(1f, fill = false), rememberLazyListState((first - 4).coerceAtLeast(0))) {
-            items(tabs, key = { it.id }) { tab ->
-                PadMenuRow(tab.name, if (tab.locked) ItvIcons.Lock else null, checked = tab.id == shown) {
-                    open = false
-                    onTab(tab)
-                }
-            }
-        }
+private fun GroupName(tabs: List<GuideTab>, shown: String, onTab: (GuideTab) -> Unit) = Picker(
+    { tabs.map { tab -> PickerItem(tab.id, tab.name, on = tab.id == shown, locked = tab.locked) { onTab(tab) } } }, Modifier.clip(RoundedCornerShape(10.dp)), ItvColors.Text,
+    search = LocalStrings.current.search.takeIf { tabs.size > SEARCH_FROM },
+) { ink ->
+    Row(Modifier.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        PadText(tabs.firstOrNull { it.id == shown }?.name.orEmpty(), 30f, Modifier.weight(1f, fill = false), weight = FontWeight.Bold, color = ink)
+        Icon(ItvIcons.Chevron, null, tint = ink.copy(alpha = 0.5f), modifier = Modifier.padding(top = 4.dp).size(24.dp).rotate(90f))
     }
 }
 
@@ -115,9 +104,10 @@ private fun Days(scroll: GuideScroll, now: LongState, onGo: (Long) -> Unit) {
         val time = evening(days)
         if (time < geometry.end) DayTab(dayLabel(s, time), !here && day(shownTime) == today.plusDays(days)) { onGo(time) }
     }
-    GuideMenu(
-        options = { geometry.days(System.currentTimeMillis()).map { time -> GuideOption(dayLabel(s, time), checked = day(time) == day(shownTime)) { onGo(if (day(time) == today) time else day(time).atTime(EVENING).atZone(zone).toInstant().toEpochMilli()) } } },
-    ) { open -> QuickButton(ItvIcons.Calendar, s.tvGuide, onClick = open) }
+    Picker(
+        { geometry.days(System.currentTimeMillis()).map { time -> PickerItem("$time", dayLabel(s, time), on = day(time) == day(shownTime)) { onGo(if (day(time) == today) time else day(time).atTime(EVENING).atZone(zone).toInstant().toEpochMilli()) } } },
+        face = { QuickFace(ItvIcons.Calendar, Color.White) }, s.tvGuide, kind = GrowKind.ICON,
+    ) { modifier, open -> QuickButton(ItvIcons.Calendar, s.tvGuide, modifier = modifier, onClick = open) }
 }
 
 @Composable

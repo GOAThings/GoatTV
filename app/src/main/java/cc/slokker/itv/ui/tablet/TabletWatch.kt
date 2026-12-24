@@ -24,8 +24,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -67,6 +67,9 @@ import cc.slokker.itv.ui.mobile.rememberRowState
 import cc.slokker.itv.ui.mobile.shownOptions
 import cc.slokker.itv.ui.morph.LocalMorph
 import cc.slokker.itv.ui.morph.MorphAnchor
+import cc.slokker.itv.ui.morph.StarMenu
+import cc.slokker.itv.ui.morph.holdRing
+import cc.slokker.itv.ui.morph.rememberChannelSpot
 import cc.slokker.itv.ui.morph.rememberGrowMenu
 import cc.slokker.itv.ui.morph.sleepPage
 import cc.slokker.itv.ui.player.PlaybackSpeed
@@ -260,7 +263,10 @@ private fun NowAndLater(vm: AppViewModel, channel: Channel, shown: EpgEntry?, la
 private fun FavouriteButton(vm: AppViewModel, channel: Channel, rows: RowState) {
     val s = LocalStrings.current
     val on = rows.isFavorite(channel)
-    SquareButton(if (on) ItvIcons.Star else ItvIcons.StarOutline, if (on) s.removeFavorite else s.addFavorite, if (on) PhoneColors.FavoriteGold else ItvColors.Text, ICON) { vm.toggleFavorite(channel) }
+    val star = if (on) ItvIcons.Star else ItvIcons.StarOutline
+    StarMenu(vm, channel, face = { SquareFace(star, ICON, if (on) PhoneColors.FavoriteGold else Color.White) }) { modifier, click ->
+        SquareButton(star, if (on) s.removeFavorite else s.addFavorite, if (on) PhoneColors.FavoriteGold else ItvColors.Text, ICON, modifier, click)
+    }
 }
 
 /** Atrás do direto (catch-up ou a pausa do direto): voltar a ele, e a velocidade. */
@@ -302,37 +308,54 @@ private fun MoreButton(vm: AppViewModel, channel: Channel, playback: MobilePlayb
 internal fun SideChannel(vm: AppViewModel, channel: Channel, on: Boolean, rows: RowState, menu: ChannelMenu, group: () -> String, onClick: () -> Unit) {
     val now = rememberNow()
     val entry = rememberEpg(channel, vm::cachedEpg, vm::epgFor).at(now)?.takeIf { rows.epgInList }
-    var open by remember { mutableStateOf(false) }
     val source = remember { MutableInteractionSource() }
     val over by source.collectIsHoveredAsState()
+    // (A sair dela, o menu tem-na no cimo: igual, mas branca sobre preto.)
+    val spot = rememberChannelSpot(channel, menu, source, group) { SideFace(channel, entry, now, rows, on, source = null) }
     Box {
-        Row(
+        Box(
             // Com o programa ainda por chegar, a linha já tem a altura dele: a lista não salta.
-            Modifier.fillMaxWidth().height(if (rows.epgInList) 84.dp else 70.dp).clip(SIDE_ROW).background(if (on) TabletColors.Raised else Color.Transparent)
-                .menuClick(onMenu = { open = true }, interactionSource = source, onClick = onClick).padding(start = 9.dp, end = 13.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (rows.showLogos) {
-                Box(Modifier.size(84.dp, 58.dp).clip(SIDE_PLATE).background(TabletColors.Plate), contentAlignment = Alignment.Center) { PadLogo(channel, 60.dp, 36.dp, ink = ON_PLATE) }
+            Modifier.fillMaxWidth().height(if (rows.epgInList) 84.dp else 70.dp).onPlaced { spot.at = it }.clip(SIDE_ROW).background(if (on) TabletColors.Raised else Color.Transparent)
+                .menuClick(onMenu = { menu.open(spot) }, interactionSource = source, onClick = onClick),
+        ) { SideFace(channel, entry, now, rows, on, source) }
+        if (over) {
+            Row(Modifier.align(Alignment.CenterEnd).padding(end = 9.dp).clip(SIDE_PLATE).background(TabletColors.Balloon).padding(3.dp).keepsHover(source)) { menu.Quick(channel, group, rows) }
+        }
+    }
+}
+
+/** O que está escrito na linha; [source]: a carregar nela, uma linha corre à volta do logótipo (null: é o cimo do menu). */
+@Composable
+private fun SideFace(channel: Channel, entry: EpgEntry?, now: Long, rows: RowState, on: Boolean, source: MutableInteractionSource?) {
+    val ink = RowInk.of(source == null)
+    Row(Modifier.fillMaxSize().padding(start = 9.dp, end = 13.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (rows.showLogos) {
+            Box((if (source == null) Modifier else Modifier.holdRing(source, 12.dp)).size(84.dp, 58.dp).clip(SIDE_PLATE).background(TabletColors.Plate), contentAlignment = Alignment.Center) { PadLogo(channel, 60.dp, 36.dp, ink = ON_PLATE) }
+        }
+        Column(Modifier.weight(1f)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (rows.showNumbers) PadText("${channel.num}", 16f, weight = FontWeight.Medium, color = ink.faint, digits = true)
+                PadText(channel.name, 16.5f, Modifier.weight(1f, fill = false), weight = FontWeight.SemiBold, color = ink.text)
+                if (rows.isFavorite(channel)) Icon(ItvIcons.Star, null, tint = PhoneColors.FavoriteGold, modifier = Modifier.size(14.dp))
+                // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
+                if (rows.isLocked(channel)) Icon(ItvIcons.Lock, null, tint = ink.faint, modifier = Modifier.size(13.dp))
             }
-            Column(Modifier.weight(1f)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (rows.showNumbers) PadText("${channel.num}", 16f, weight = FontWeight.Medium, color = ItvColors.TextFaint, digits = true)
-                    PadText(channel.name, 16.5f, Modifier.weight(1f, fill = false), weight = FontWeight.SemiBold)
-                    if (rows.isFavorite(channel)) Icon(ItvIcons.Star, null, tint = PhoneColors.FavoriteGold, modifier = Modifier.size(14.dp))
-                    // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
-                    if (rows.isLocked(channel)) Icon(ItvIcons.Lock, null, tint = ItvColors.TextFaint, modifier = Modifier.size(13.dp))
-                }
-                if (entry != null) {
-                    PadText(entry.title, 14.5f, Modifier.padding(top = 2.dp), color = ItvColors.TextDim)
-                    PadProgress(entry.progress(now), LocalAccent.current.takeIf { on }, Modifier.padding(top = 8.dp))
-                }
+            if (entry != null) {
+                PadText(entry.title, 14.5f, Modifier.padding(top = 2.dp), color = ink.dim)
+                PadProgress(entry.progress(now), LocalAccent.current.takeIf { on }, Modifier.padding(top = 8.dp))
             }
         }
-        if (over || open) {
-            Row(Modifier.align(Alignment.CenterEnd).padding(end = 9.dp).clip(SIDE_PLATE).background(TabletColors.Balloon).padding(3.dp).keepsHover(source)) { menu.Quick(vm, channel, group, rows) }
-        }
-        if (open) menu.Show(vm, channel, group, rows) { open = false }
+    }
+}
+
+/** As cores do que está escrito numa linha: as da página, ou, no cimo do menu que sai dela, branco sobre preto. */
+@Immutable
+internal class RowInk(val text: Color, val dim: Color, val faint: Color) {
+    companion object {
+        private val BLACK = RowInk(Color.White, Color.White.copy(alpha = 0.72f), Color.White.copy(alpha = 0.5f))
+
+        @Composable
+        fun of(menu: Boolean): RowInk = if (menu) BLACK else RowInk(ItvColors.Text, ItvColors.TextDim, ItvColors.TextFaint)
     }
 }
 

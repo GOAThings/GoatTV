@@ -1574,11 +1574,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun isInFavoriteList(channel: Channel, listId: String): Boolean =
         favoriteLists().firstOrNull { it.id == listId }?.keys?.contains(channel.key) == true
 
-    /** Adiciona/remove dos Favoritos de sempre (sem perguntar a lista). */
-    fun toggleMainFavorite(channel: Channel) {
+    /** Adiciona/remove dos Favoritos de sempre (sem perguntar a lista). [quiet]: vê-se onde se carregou, e não é preciso dizê-lo. */
+    fun toggleMainFavorite(channel: Channel, quiet: Boolean = false) {
         val playlistId = content.value?.playlist?.id ?: return
         val added = profile.toggleFavorite(playlistId, channel.key)
-        notifyFavorite(if (added) I18n.s.favoriteAdded(channel.name) else I18n.s.favoriteRemoved(channel.name), channel, added)
+        if (!quiet) notifyFavorite(if (added) I18n.s.favoriteAdded(channel.name) else I18n.s.favoriteRemoved(channel.name), channel, added)
     }
 
     /** Um favorito posto ou tirado, dos Favoritos de sempre ou da lista [list]. */
@@ -1610,17 +1610,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Põe ou tira o canal da lista [listId] (com aviso, como os Favoritos). */
-    fun toggleInFavoriteList(channel: Channel, listId: String) {
+    fun toggleInFavoriteList(channel: Channel, listId: String, quiet: Boolean = false) {
         val playlistId = content.value?.playlist?.id ?: return
         val lists = prefs.value.favoriteLists[playlistId].orEmpty()
         val name = lists.firstOrNull { it.id == listId }?.name ?: return
         val (updated, added) = FavoriteLists.toggle(lists, listId, channel.key)
         saveFavoriteLists(playlistId, updated)
-        notifyFavorite(if (added) I18n.s.favoriteListAdded(channel.name, name) else I18n.s.favoriteListRemoved(channel.name, name), channel, added, name)
+        if (!quiet) notifyFavorite(if (added) I18n.s.favoriteListAdded(channel.name, name) else I18n.s.favoriteListRemoved(channel.name, name), channel, added, name)
     }
 
     /** Uma lista nova ("Lista 2"…), já com [channel] se vier; null se já há [FavoriteLists.MAX_LISTS]. */
-    fun addFavoriteList(channel: Channel? = null): FavoriteList? {
+    fun addFavoriteList(channel: Channel? = null, quiet: Boolean = false): FavoriteList? {
         val playlistId = content.value?.playlist?.id ?: return null
         val lists = prefs.value.favoriteLists[playlistId].orEmpty()
         val id = FavoriteLists.makeId()
@@ -1629,7 +1629,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (channel != null) updated = FavoriteLists.toggle(updated, id, channel.key).first
         saveFavoriteLists(playlistId, updated)
         val made = updated.first { it.id == id }
-        if (channel != null) notifyFavorite(I18n.s.favoriteListAdded(channel.name, made.name), channel, added = true, made.name)
+        if (channel != null && !quiet) notifyFavorite(I18n.s.favoriteListAdded(channel.name, made.name), channel, added = true, made.name)
         return made
     }
 

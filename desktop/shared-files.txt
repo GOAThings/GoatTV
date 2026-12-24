@@ -109,12 +109,15 @@ ui/mobile/PlayerSeek.kt
 ui/mobile/SendToTvSheet.kt
 ui/lists/ListStyles.kt
 ui/morph/BarMenu.kt
+ui/morph/ChannelGrow.kt
 ui/morph/FailedPanel.kt
+ui/morph/Floats.kt
 ui/morph/FrameClock.kt
 ui/morph/GrowMenu.kt
 ui/morph/MiddleCard.kt
 ui/morph/MorphItem.kt
 ui/morph/MorphParts.kt
+ui/morph/Picker.kt
 ui/morph/PinPanel.kt
 ui/morph/PlayerPages.kt
 ui/morph/Popup.kt

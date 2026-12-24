@@ -1,32 +1,22 @@
 package cc.slokker.itv.ui.tablet
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LongState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,20 +25,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
@@ -62,8 +44,9 @@ import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.rememberRowState
+import cc.slokker.itv.ui.morph.Picker
+import cc.slokker.itv.ui.morph.PickerItem
 import cc.slokker.itv.ui.theme.ItvColors
-import cc.slokker.itv.ui.theme.LocalAccent
 
 /**
  * O programa tocado, em baixo no guia: o que é, e ver, ver outra vez, lembrar ou gravar. Tem [GUIDE_BAR_HEIGHT] de altura, e
@@ -151,21 +134,22 @@ internal fun GuideBarButtons(vm: AppViewModel, pick: GuidePick, now: LongState, 
     }
     // Já marcado, o botão abre as escolhas: a série toda, ou desmarcar.
     val series = mark == AppViewModel.RecordMark.SERIES
-    GuideMenu(
-        options = {
+    val icon = if (series) ItvIcons.RecordSeries else ItvIcons.Record
+    val title = if (series) s.recordSeries else s.record
+    Picker(
+        {
             if (series) {
-                listOf(GuideOption(s.cancelSeries, danger = true) { vm.cycleRecording(channel, entry) })
+                listOf(PickerItem("stop", s.cancelSeries, icon = ItvIcons.Close, tint = PhoneColors.LiveRed) { vm.cycleRecording(channel, entry) })
             } else {
                 val running = recording.any { it.info.channelKey == channel.key && it.info.programmeStartMs == entry.startMs }
                 listOf(
-                    GuideOption(s.recordSeries) { vm.cycleRecording(channel, entry) },
-                    GuideOption(if (running) s.stopRecording else s.cancelRecording, danger = true) { cancelRecording(vm, pick) },
+                    PickerItem("series", s.recordSeries, icon = ItvIcons.RecordSeries) { vm.cycleRecording(channel, entry) },
+                    PickerItem("stop", if (running) s.stopRecording else s.cancelRecording, icon = ItvIcons.Close, tint = PhoneColors.LiveRed) { cancelRecording(vm, pick) },
                 )
             }
         },
-    ) { open ->
-        GuideButton(if (series) ItvIcons.RecordSeries else ItvIcons.Record, if (series) s.recordSeries else s.record, height, tint = PhoneColors.LiveRed, onClick = open)
-    }
+        face = { GuideButtonFace(icon, title, height, Color.White, PhoneColors.LiveRed) },
+    ) { modifier, open -> GuideButton(icon, title, height, tint = PhoneColors.LiveRed, modifier = modifier, onClick = open) }
 }
 
 /** Gravar o programa, ou desmarcá-lo, num só botão. */
@@ -188,72 +172,23 @@ private fun cancelRecording(vm: AppViewModel, pick: GuidePick) {
 
 /** Um botão do iPad: branco (o principal) ou cinzento. */
 @Composable
-private fun GuideButton(icon: ImageVector, title: String, height: Dp, filled: Boolean = false, tint: Color? = null, onClick: () -> Unit) {
+private fun GuideButton(icon: ImageVector, title: String, height: Dp, filled: Boolean = false, tint: Color? = null, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val ink = if (filled) ItvColors.OnSolid else ItvColors.Text
-    Row(
-        Modifier.height(height).clip(TabletShapes.Row).background(if (filled) ItvColors.Solid else TabletColors.Pill).clickable(onClick = onClick).padding(horizontal = 18.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = tint ?: ink, modifier = Modifier.size(19.dp))
+    Box(modifier.clip(TabletShapes.Row).background(if (filled) ItvColors.Solid else TabletColors.Pill).clickable(onClick = onClick)) { GuideButtonFace(icon, title, height, ink, tint ?: ink) }
+}
+
+/** O que está escrito nele. */
+@Composable
+private fun GuideButtonFace(icon: ImageVector, title: String, height: Dp, ink: Color, tint: Color) =
+    Row(Modifier.height(height).padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(19.dp))
         Text(title, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-}
 
 @Composable
 private fun GuideClose(onClose: () -> Unit) {
     Box(Modifier.size(40.dp, 44.dp).clip(TabletShapes.Row).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
         Icon(ItvIcons.Close, LocalStrings.current.close, tint = ItvColors.TextDim, modifier = Modifier.size(20.dp))
-    }
-}
-
-/** Uma escolha de um [GuideMenu]. */
-internal class GuideOption(val title: String, val checked: Boolean = false, val danger: Boolean = false, val onClick: () -> Unit)
-
-/** Um botão que abre uma lista de escolhas numa janela pequena, por baixo dele (ou por cima, quando não cabe). */
-@Composable
-internal fun GuideMenu(options: () -> List<GuideOption>, button: @Composable (open: () -> Unit) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        button { open = true }
-        if (!open) return@Box
-        val gap = with(LocalDensity.current) { 6.dp.roundToPx() }
-        CoversWindow()
-        Popup(remember(gap) { GuideMenuPlace(gap) }, onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
-            val list = remember { options() }
-            // Abre com a escolha atual à vista (os dias podem ser muitos).
-            val first = (list.indexOfFirst { it.checked } - 3).coerceAtLeast(0)
-            val scroll = rememberScrollState(with(LocalDensity.current) { (OPTION_HEIGHT * first).roundToPx() })
-            Column(
-                Modifier.widthIn(min = 190.dp, max = 340.dp).width(IntrinsicSize.Max).heightIn(max = 400.dp)
-                    .clip(MenuShape).background(PhoneColors.Reminder).border(1.dp, TabletColors.Raised, MenuShape).verticalScroll(scroll).padding(vertical = 6.dp),
-            ) {
-                list.forEach { option ->
-                    Row(
-                        Modifier.fillMaxWidth().height(OPTION_HEIGHT).clickable { open = false; option.onClick() }.padding(horizontal = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            option.title, color = if (option.danger) ItvColors.Error else ItvColors.Text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (option.checked) {
-                            Spacer(Modifier.width(12.dp))
-                            Icon(ItvIcons.Check, null, tint = LocalAccent.current.start, modifier = Modifier.size(20.dp))
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Encostada ao fim do botão, por baixo; perto do fundo do ecrã, por cima. */
-private class GuideMenuPlace(private val gap: Int) : PopupPositionProvider {
-    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
-        val x = if (layoutDirection == LayoutDirection.Rtl) anchorBounds.left else anchorBounds.right - popupContentSize.width
-        val below = anchorBounds.bottom + gap
-        val y = if (below + popupContentSize.height <= windowSize.height) below else anchorBounds.top - gap - popupContentSize.height
-        return IntOffset(x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)), y.coerceAtLeast(0))
     }
 }
 
@@ -266,5 +201,3 @@ internal val BellOutline by lazy {
     )
 }
 
-private val OPTION_HEIGHT = 46.dp
-private val MenuShape = RoundedCornerShape(14.dp)

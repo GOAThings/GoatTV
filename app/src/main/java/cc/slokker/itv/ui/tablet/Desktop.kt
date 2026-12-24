@@ -10,7 +10,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.mobile.CornerSet
@@ -18,6 +17,7 @@ import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.Picking
 import cc.slokker.itv.ui.mobile.PlayerSeek
 import cc.slokker.itv.ui.mobile.RowState
+import cc.slokker.itv.ui.morph.ChannelSpot
 import cc.slokker.itv.ui.morph.MorphItem
 import cc.slokker.itv.ui.settings.PhonePage
 import cc.slokker.itv.ui.settings.PhoneSection
@@ -43,9 +43,6 @@ internal interface Desktop {
     /** Como se vê o que está por baixo do rato: numa página, e por cima de uma imagem (onde tudo é branco). */
     val onPage: Indication
     val onPicture: Indication
-
-    /** Onde se carregou com o botão direito do rato (píxeis da janela); null se o último clique foi outro. */
-    val menuAt: IntOffset?
 
     /** Quantos menus em balão estão abertos: enquanto houver um, as teclas são dele. */
     var menus: Int
@@ -109,7 +106,7 @@ internal interface Desktop {
 
     /** As linhas a mais do menu de um canal (o botão direito): o que na TV está nas Definições e no HUD. [onGuideOf]: escolher o guia ou (true) o logótipo dele. */
     @Composable
-    fun ChannelRows(vm: AppViewModel, channel: Channel, onGuideOf: (logo: Boolean) -> Unit, onClose: () -> Unit)
+    fun channelItems(vm: AppViewModel, channel: Channel, onGuideOf: (logo: Boolean) -> Unit): List<MorphItem>
 
     /** As linhas a mais do "Mais" do canal a dar. */
     @Composable
@@ -141,8 +138,8 @@ internal interface Desktop {
 
 /** Com o rato parado em cima de um canal abre-se um cartão maior, com o que se pode fazer com ele. */
 internal interface CardHover {
-    /** O cartão de [channel]; carregar no maior faz [onOpen]. [group]: o grupo por onde se anda nele. */
-    fun on(channel: Channel, group: () -> String, onOpen: () -> Unit): Modifier
+    /** O cartão de [channel], que está em [spot]; carregar no maior faz [onOpen]. */
+    fun on(channel: Channel, spot: ChannelSpot, onOpen: () -> Unit): Modifier
 
     fun close()
 

@@ -106,8 +106,6 @@ import cc.slokker.itv.ui.tablet.GuideActions
 import cc.slokker.itv.ui.tablet.GuideHover
 import cc.slokker.itv.ui.tablet.GuideSpot
 import cc.slokker.itv.ui.tablet.PAGE_SIDE
-import cc.slokker.itv.ui.tablet.PadMenuLine
-import cc.slokker.itv.ui.tablet.PadMenuRow
 import cc.slokker.itv.ui.tablet.PadText
 import cc.slokker.itv.ui.tablet.StageActions
 import cc.slokker.itv.ui.tablet.StageState
@@ -122,7 +120,6 @@ import java.awt.image.BufferedImage
 
 /** O que a janela do Windows junta aos ecrãs dos tablets (ver [Desktop]). [bar]: a altura da faixa de cima, em dp dos menus. */
 internal class DesktopParts(override val bar: Float, private val window: Window, override val startsQuiet: Boolean = false) : Desktop {
-    override var menuAt: IntOffset? = null
     override var menus = 0
     override var popup: ((ComposeKeyEvent) -> Boolean)? = null
     override var covers by mutableIntStateOf(0)
@@ -376,24 +373,19 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
 
 
     @Composable
-    override fun ChannelRows(vm: AppViewModel, channel: Channel, onGuideOf: (logo: Boolean) -> Unit, onClose: () -> Unit) {
+    override fun channelItems(vm: AppViewModel, channel: Channel, onGuideOf: (logo: Boolean) -> Unit): List<MorphItem> {
         val s = LocalStrings.current
         val prefs by vm.prefs.collectAsStateWithLifecycle()
-        fun then(action: () -> Unit): () -> Unit = {
-            onClose()
-            action()
-        }
-        PadMenuRow(if (vm.proMode) s.proSources else s.backupChannels, ItvIcons.SwapPlaylist, onClick = then { open(Opened.Backup(channel)) })
-        PadMenuLine()
-        PadMenuRow(s.channelRename, ItvIcons.Edit, onClick = then { open(Opened.Rename(channel)) })
         // Sem conta não há guias nem logótipos para escolher: diz-se porquê.
-        fun pick(logo: Boolean) = then { if (vm.epgPickerAvailable) onGuideOf(logo) else vm.showToast(s.epgNeedsAccount) }
-        PadMenuRow(s.epgGuideChannel, ItvIcons.Guide, onClick = pick(false))
-        PadMenuRow(s.channelLogo, ImageIcon, onClick = pick(true))
-        if (prefs.pinHash != null) {
-            val locked = vm.isChannelLockedSetting(channel)
-            PadMenuRow(s.lockChannel, ItvIcons.Lock, checked = locked, onClick = then { if (locked) vm.askToRemoveLock(channel) else vm.toggleChannelLock(channel) })
-        }
+        fun pick(logo: Boolean) = if (vm.epgPickerAvailable) onGuideOf(logo) else vm.showToast(s.epgNeedsAccount)
+        val locked = remember(prefs, channel) { vm.isChannelLockedSetting(channel) }
+        return listOfNotNull(
+            MorphItem("backup", if (vm.proMode) s.proSources else s.backupChannels, ItvIcons.SwapPlaylist) { open(Opened.Backup(channel)) },
+            MorphItem("rename", s.channelRename, ItvIcons.Edit) { open(Opened.Rename(channel)) },
+            MorphItem("guide of", s.epgGuideChannel, ItvIcons.Guide) { pick(false) },
+            MorphItem("logo", s.channelLogo, ImageIcon) { pick(true) },
+            if (prefs.pinHash == null) null else MorphItem("pin", s.lockChannel, ItvIcons.Lock, on = locked) { if (locked) vm.askToRemoveLock(channel) else vm.toggleChannelLock(channel) },
+        )
     }
 
     @Composable

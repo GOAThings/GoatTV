@@ -88,6 +88,8 @@ import cc.slokker.itv.ui.mobile.SportsPage
 import cc.slokker.itv.ui.mobile.TabletPage
 import cc.slokker.itv.ui.mobile.pauseOrResume
 import cc.slokker.itv.ui.morph.ChannelTrouble
+import cc.slokker.itv.ui.morph.LocalMorph
+import cc.slokker.itv.ui.morph.MorphHost
 import cc.slokker.itv.ui.player.SecondPickerState
 import cc.slokker.itv.ui.player.engine.ChannelPlayback
 import cc.slokker.itv.ui.player.engine.rememberChannelAspect
@@ -184,8 +186,13 @@ internal fun TabletMain(
     }
     val canAdd: (Channel) -> Boolean = { nav.video && extras.size < PlaybackState.MAX_EXTRAS && it.key != current.key }
     val guideOf by rememberUpdatedState(onEpgPick)
-    val menu = remember(canAdd, add, onEpg, desktop) {
-        ChannelMenu(canAdd, add, onEpg, desktop?.let { d -> { ch, close -> d.ChannelRows(vm, ch, onGuideOf = { logo -> guideOf(ch to logo) }, onClose = close) } })
+    val mayAdd by rememberUpdatedState(canAdd)
+    val adds by rememberUpdatedState(add)
+    val guide by rememberUpdatedState(onEpg)
+    val morph = LocalMorph.current
+    // (Sempre o mesmo: está à espera do clique, e com outro perdia-se o que já está escrito.)
+    val menu = remember(desktop, morph) {
+        ChannelMenu(vm, morph ?: MorphHost(), { mayAdd(it) }, { channel, group -> adds(channel, group) }, { guide(it) }, desktop?.let { d -> { ch -> d.channelItems(vm, ch) { logo -> guideOf(ch to logo) } } })
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(TabletColors.Page)) {
