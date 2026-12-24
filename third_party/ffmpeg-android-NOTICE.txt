@@ -10,3 +10,7 @@ FFmpeg n8.1.4
   LGPL-2.1-or-later (built without --enable-gpl and without --enable-nonfree, source unmodified).
   The build script, the options and the bridge to the app are in ffmpeg-android/; the library is
   built by .github/workflows/ffmpeg-android.yml and can be rebuilt and replaced from there.
+
+dav1d 1.5.5 (AV1)
+  https://code.videolan.org/videolan/dav1d
+  BSD-2-Clause, Copyright (c) 2018-2025 VideoLAN and dav1d authors.
