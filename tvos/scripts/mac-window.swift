@@ -8,6 +8,7 @@
 //   mac-window sees <app> <texto>            está à vista? (diz onde)
 //   mac-window resize <app> <largura> <altura>    o tamanho da janela
 //   mac-window say <app>                     tudo o que a janela diz, e onde
+//   mac-window read <app> <identificador>   o que diz a coisa com este nome para as provas
 //   mac-window drag <app> <x> <y> <x2> <y2>  arrastar
 //   mac-window scroll <app> <x> <y> <linhas> a roda do rato (para baixo é negativo)
 //   mac-window key <código> [cmd,shift,ctrl,alt]        uma tecla
@@ -289,6 +290,21 @@ case "resize":
     }
     let now = mainWindow(app).frame
     print("window \(Int(now.minX)),\(Int(now.minY)) \(Int(now.width))x\(Int(now.height))")
+case "read":
+    func find(_ e: AXUIElement, _ depth: Int) -> String? {
+        guard depth < 60 else { return nil }
+        if attribute(e, kAXIdentifierAttribute) as? String == args[3] {
+            let texts = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute].compactMap { attribute(e, $0) as? String }
+            if let text = texts.first(where: { !$0.isEmpty }) { return text }
+        }
+        for child in attribute(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
+            if let text = find(child, depth + 1) { return text }
+        }
+        return nil
+    }
+    guard args.count > 3 else { fail("missing name") }
+    guard let text = windowElements(args[2]).lazy.compactMap({ find($0, 0) }).first else { fail("\(args[3]) is not on screen") }
+    print(text)
 case "say":
     for e in seen(app) where !e.texts.isEmpty {
         print("\(e.role) \(Int(e.frame.minX)),\(Int(e.frame.minY)) \(Int(e.frame.width))x\(Int(e.frame.height)) \(e.texts.joined(separator: " | "))")

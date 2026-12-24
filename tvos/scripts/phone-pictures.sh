@@ -20,11 +20,16 @@ bad() { echo "!! $*"; FAILED=1; }
 
 # A lista, com imagens nos programas.
 xcrun swiftc -O scripts/mac-window.swift -o build/mac-window || exit 1
+# (Os canais dão em direto a sério, ao ritmo do relógio.)
+scripts/live-channels.sh pieces
 cp -R UITests/Demo/. build/demo/
+scripts/live-channels.sh list UITests/Demo/demo.m3u > build/live.m3u && cp build/live.m3u build/demo/demo.m3u
 build/mac-window scenes build/demo/scenes
 python3 UITests/Demo/make-guide.py build/demo && python3 scripts/demo-pictures.py build/demo scenes
 (cd build/demo && exec python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1) &
 SERVER=$!
+scripts/live-channels.sh serve > build/live-channels.log 2>&1 &
+LIVE=$!
 # O que os testes não podem fazer pedem-no com um papel na pasta das imagens: rodar o aparelho, que é o Simulator que o faz (⌘← e ⌘→, como uma
 # pessoa), e ver em que está a app ocupada.
 turn() { # <no menu do Simulator> <a tecla dele>
@@ -49,7 +54,7 @@ helper() {
 }
 helper &
 HELPER=$!
-trap 'kill $SERVER $HELPER 2>/dev/null' EXIT
+trap 'kill $SERVER $LIVE $HELPER 2>/dev/null' EXIT
 
 # O primeiro aparelho destes que o Xcode tiver, ligado.
 SIM=""

@@ -122,17 +122,45 @@ class TouchTests: XCTestCase {
         }
     }
 
-    /// Um cartão a sério: em pausa há uns segundos, mudar de canal pergunta primeiro. Um toque fora dele é ficar; o botão muda.
-    func question(_ name: String, to other: String) {
-        tap("Pause", wait: 8)
-        tap(other, wait: 2)
-        sees("Stay here"); shot(name)
+    /// Os segundos que a pequena ilha [key] diz ("−0:08", "1:05"); nil se não está à vista.
+    private func counted(_ key: String) -> Int? {
+        let small = app.descendants(matching: .any)["island:small:\(key)"].firstMatch
+        guard small.waitForExistence(timeout: 3) else { return nil }
+        return small.label.filter { $0.isNumber || $0 == ":" }.split(separator: ":").compactMap { Int($0) }.reduce(0) { $0 * 60 + $1 }
+    }
+
+    private func near(_ key: String, since: Date, within: Int, file: StaticString = #filePath, line: UInt = #line) {
+        let says = counted(key), clock = Int(Date().timeIntervalSince(since))
+        print("== \(key): \(says.map(String.init) ?? "nothing") s, the clock says \(clock)")
+        XCTAssertLessThanOrEqual(abs((says ?? 999) - clock), within, "\(key) says \(says ?? -1) s, the clock \(clock)", file: file, line: line)
+    }
+
+    /// Um canal ao ritmo do relógio: em pausa contam-se os segundos que passam, a gravar os que o ficheiro já tem (tudo desde que o canal
+    /// abriu); e mudar de canal pergunta primeiro: um toque fora do cartão é ficar, e o botão muda.
+    func counting(to other: String, inMore: Bool) {
+        tap("Pause", wait: 0)
+        let began = Date()
+        pause(5)
+        near("behind", since: began, within: 3); shot("c1-paused")
+        tap(other, wait: 1.5)
+        sees("Stay here"); shot("c2-behind-question")
         touch(0.5, 0.8)
         gone("Stay here")
         sees("Resume")
-        tap(other, wait: 2)
-        tap("Change channel", wait: 8)
-        sees("Pause"); shot("\(name)-changed")
+        tap(other, wait: 1.5)
+        let changed = Date()
+        tap("Change channel", wait: 8); shot("c3-changed")
+        if inMore { tap("More") }
+        tap("Record", wait: 5)
+        near("recording", since: changed, within: 8); shot("c4-recording")
+        tap("Orbit Movies", wait: 1.5)
+        sees("Stop recording and switch"); shot("c5-recording-question")
+        tap("Keep recording (stay on this channel)")
+        gone("Stop recording and switch")
+        tap("Orbit Movies", wait: 1.5)
+        tap("Stop recording and switch", wait: 7)
+        XCTAssertNil(counted("recording"), "still recording")
+        moving("c6-after-the-question")
     }
 
     // MARK: Imagens
@@ -355,13 +383,20 @@ final class PadTests: TouchTests {
         open(["-AppColors", "black", "-PhoneTab", "menu"] + arabic, until: nil); shot("75-arabic-settings")
     }
 
+    /// Quanto se está atrás do direto, quanto tem uma gravação, e os cartões que perguntam (ver counting).
+    func testCounting() {
+        lie()
+        open(["-AppColors", "black"])
+        watch(4)
+        counting(to: "Reel 24", inMore: false)
+    }
+
     /// A ilha dos avisos: um favorito, e cada coisa que ela diz (ver IslandDemo), deitado e em árabe ao alto.
     func testIsland() {
         lie()
         open(["-AppColors", "light"])
         watch()
         tap("Favourite", wait: 0.6); shot("i0-favourite")
-        question("i0-question", to: "Orbit Movies")
         island("i1", ["-AppColors", "black"], every: 14)
         stand()
         island("i2-arabic", ["-AppColors", "light", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"], every: 14, shots: 9)
@@ -419,11 +454,16 @@ final class PhoneTests: TouchTests {
         tap("Daily World", wait: 5)
     }
 
+    /// Quanto se está atrás do direto, quanto tem uma gravação, e os cartões que perguntam (ver counting).
+    func testCounting() {
+        watch()
+        counting(to: "Reel 24", inMore: true)
+    }
+
     /// A ilha dos avisos: um favorito, e cada coisa que ela diz (ver IslandDemo), ao alto, deitado e em árabe.
     func testIsland() {
         watch()
         tap("Favourite", wait: 0.6); shot("i0-favourite")
-        question("i0-question", to: "Orbit Movies")
         island("i1", [])
         lie()
         island("i2-lying", ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"])

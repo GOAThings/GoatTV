@@ -29,17 +29,25 @@ if clang -fobjc-arc -framework Foundation -framework CoreGraphics scripts/mac-di
     cat build/display.log
 fi
 kill -0 "${DISPLAY_PID:-999999}" 2>/dev/null || "$TOOL" screen 1920 1080
+# Os canais dão em direto a sério, ao ritmo do relógio.
+scripts/live-channels.sh pieces
+scripts/live-channels.sh list UITests/Demo/demo.m3u > build/live.m3u
 cp -R UITests/Demo/. build/demo/
-cp UITests/Demo/demo.m3u build/plain/
+cp build/live.m3u build/demo/demo.m3u
+cp build/live.m3u build/plain/demo.m3u
 "$TOOL" scenes build/demo/scenes
 python3 UITests/Demo/make-guide.py build/demo && python3 scripts/demo-pictures.py build/demo scenes
 python3 UITests/Demo/make-guide.py build/plain && python3 scripts/demo-pictures.py build/plain
 cp build/plain/guide.xml build/demo/plain.xml
-sed 's#/guide.xml#/plain.xml#' UITests/Demo/demo.m3u > build/demo/plain.m3u
-sed 's# x-tvg-url="[^"]*"##' UITests/Demo/demo.m3u > build/demo/bare.m3u
+sed 's#/guide.xml#/plain.xml#' build/live.m3u > build/demo/plain.m3u
+sed 's# x-tvg-url="[^"]*"##' build/live.m3u > build/demo/bare.m3u
 (cd build/demo && exec python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1) &
 SERVER=$!
-trap 'kill $SERVER ${DISPLAY_PID:-} 2>/dev/null; pkill -x GoatTV 2>/dev/null' EXIT
+scripts/live-channels.sh serve > "$SHOTS/90-live-channels.log" 2>&1 &
+LIVE=$!
+log stream --level info --style compact --predicate 'subsystem == "cc.slokker.goattv"' > "$SHOTS/app.log" 2>/dev/null &
+LOGS=$!
+trap 'kill $SERVER $LIVE $LOGS ${DISPLAY_PID:-} 2>/dev/null; pkill -x GoatTV 2>/dev/null' EXIT
 osascript -e 'set volume output muted true' 2>/dev/null
 for _ in $(seq 50); do curl -fso /dev/null "$LIST" && break; sleep 0.2; done
 
@@ -611,6 +619,37 @@ island() {
     for i in 01 02 03 04 05 06 07 08; do shot 84-island-arabic-$i; sleep 5; done
 }
 
+# Um canal ao ritmo do relógio: em pausa contam-se os segundos que passam, a gravar os que o ficheiro já tem (tudo desde que o canal abriu), e
+# mudar de canal pergunta primeiro.
+counting() {
+    note "counting: behind live, and what a recording has"
+    counted() { "$TOOL" read GoatTV "island:small:$1" | sed "s/[^0-9:]//g" | awk -F: "{ n = 0; for (i = 1; i <= NF; i++) n = n * 60 + \$i; print n }"; }
+    near() { # <o que diz> <o que o relógio diz> <folga> <o quê>
+        local off=$((${1:-999} - $2))
+        if [ ${off#-} -le $3 ]; then note "$4: $1 s (the clock says $2)"; else bad "$4: ${1:-nothing} s, and the clock says $2"; fi
+    }
+    start "goattv://play?name=Orbit%20Movies"
+    local opened began
+    opened=$(date +%s); sleep 15
+    began=$(date +%s); "$TOOL" key 49; sleep 7
+    near "$(counted behind)" $(($(date +%s) - began)) 2 "behind live"
+    shot 86-paused
+    tap "Go live" 3
+    tap Record 5
+    near "$(counted recording)" $(($(date +%s) - opened)) 8 "in the recording"
+    shot 86-recording
+    tap "Reel 24" 1.5
+    sees "Stop recording and switch" recording-question
+    shot 86-recording-question
+    tap "Keep recording (stay on this channel)" 1.5
+    gone "Stop recording and switch" recording-kept
+    sees "Stop recording" recording-kept
+    tap "Reel 24" 1.5
+    tap "Stop recording and switch" 7
+    gone "Stop recording" recording-stopped
+    moving 86-after-the-question
+}
+
 lists() {
     for list in plain bare; do
         note "the list \"$list\""
@@ -638,13 +677,12 @@ lists() {
 }
 
 if "$TOOL" allowed - | grep -q "mouse true windows true"; then
-    opening; searching; watching; pages; island; looks; lists
+    opening; searching; watching; pages; island; counting; looks; lists
 else
     bad "no permission to use the mouse here"
 fi
 quit
 
-log show --last 40m --info --style compact --predicate 'subsystem == "cc.slokker.goattv"' > "$SHOTS/app.log" 2>/dev/null
 grep -n "closed unexpectedly" "$SHOTS/app.log"
 cp ~/Library/Logs/DiagnosticReports/GoatTV* "$SHOTS/" 2>/dev/null
 ls -la "$SHOTS"
