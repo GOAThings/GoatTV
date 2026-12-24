@@ -185,7 +185,9 @@ internal class SideFace : ListFace() {
         val joined = end - side > 1 && soft > 0.5f && join.fit(side, half, round, end, dropHalf, dropRound, soft)
         val from = if (joined) (side - 2 * dropRound).coerceAtLeast(left) else motion.guideLeft(t)
         val drop = joined || aside
-        if (ListSwitches.shadow) {
+        if (ListSwitches.shadow) if (joined && motion.folded(t)) {
+            look.pieces.shadow(dropRound * u)?.run { paint(left * u, middle - dropHalf * u, (end - left) * u, 2 * dropHalf * u) }
+        } else {
             look.pieces.shadow(round * u)?.run { paint(left * u, middle - half * u, (side - left) * u, 2 * half * u) }
             // (A dela só para lá da cápsula: por baixo da outra ficava duas vezes mais escuro.)
             if (drop) clipRect(left = side * u) {
