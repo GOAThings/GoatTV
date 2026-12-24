@@ -28,8 +28,9 @@ public final class GrowShape {
         public var taken = 0.0
         public var pill = CGRect.zero
         public var pillSeen = 0.0
-        /// O nome do botão no pé; o título de umas escolhas, e quanto está fora do sítio; as linhas que estão a sair.
-        public var word = 1.0, title = 0.0, old = 0.0
+        /// O nome do botão no pé; o título de umas escolhas, e quanto está fora do sítio; o que está parado no pé, com páginas dentro de páginas; as linhas que
+        /// estão a sair.
+        public var word = 1.0, title = 0.0, foot = 0.0, old = 0.0
         public var titleShift: CGFloat = 0
 
         public init() {}
@@ -55,25 +56,33 @@ public final class GrowShape {
     /// Quanto as linhas podem deslizar.
     public var most: CGFloat { CGFloat(shape.most) }
 
-    /// Sai de [button] (com os cantos [round]) e fica em [left], com [width]; [room]: a maior altura; [plain]: sai de uma linha, e não de um botão.
-    public func open(_ button: CGRect, round: CGFloat, left: CGFloat, width: CGFloat, up: Bool, room: CGFloat, rows: Int, chosen: Int, plain: Bool = false, now: Double) {
+    /// A maior altura que pode ter.
+    private var room: Float = 0
+
+    /// Sai de [button] (com os cantos [round]) e fica em [left], com [width]; [room]: a maior altura; [plain]: sai de uma linha, e não de um botão. [bare]: não há
+    /// o que escolher, só uma frase no lugar das linhas.
+    public func open(_ button: CGRect, round: CGFloat, left: CGFloat, width: CGFloat, up: Bool, room: CGFloat, rows: Int, chosen: Int, plain: Bool = false, bare: Bool = false, now: Double) {
+        self.room = Float(room)
         let from = GoatShared.Spot(left: Float(button.minX), top: Float(button.minY), width: Float(button.width), height: Float(button.height))
         shape.open(button: from, round: Float(round), left: Float(left), width: Float(width), up: up, room: Float(room), rows: Int32(clamping: rows),
-                   chosen: Int32(clamping: chosen), now: now, plain: plain)
+                   chosen: Int32(clamping: chosen), now: now, plain: plain, bare: bare)
     }
 
     public func again(_ now: Double) { shape.again(now: now) }
     public func shut() { shape.shut() }
 
-    public func fit(left: CGFloat, width: CGFloat, rows: Int, now: Double) {
-        shape.fit(left: Float(left), width: Float(width), rows: Int32(clamping: rows), now: now)
+    public func fit(left: CGFloat, width: CGFloat, rows: Int, bare: Bool = false, now: Double) {
+        shape.fit(left: Float(left), width: Float(width), rows: Int32(clamping: rows), now: now, room: room, bare: bare)
     }
 
     /// Volta para dentro do botão, que entretanto pode ter andado para o lado.
     public func close(left: CGFloat, width: CGFloat, now: Double) { shape.close(now: now, left: Float(left), width: Float(width)) }
 
-    /// Outras [rows] no lugar destas, com a pílula na [row]. [into]: a linha escolhida passa a título, e estas são as escolhas dela.
-    public func turn(rows: Int, row: Int, into: Bool, now: Double) { shape.turn(rows: Int32(clamping: rows), row: Int32(clamping: row), into: into, now: now) }
+    /// Outras [rows] no lugar destas, com a pílula na [row]. [into]: a linha escolhida passa a título, e estas são as escolhas dela. [depth]: em quantas páginas já
+    /// se entrou, com esta.
+    public func turn(rows: Int, row: Int, into: Bool, depth: Int, bare: Bool = false, now: Double) {
+        shape.turn(rows: Int32(clamping: rows), row: Int32(clamping: row), into: into, now: now, depth: Int32(clamping: depth), bare: bare)
+    }
 
     public func tick(_ now: Double) { shape.tick(now: now) }
     public func choose(_ row: Int, now: Double) { shape.choose(row: Int32(clamping: row), now: now) }
@@ -93,6 +102,7 @@ public final class GrowShape {
         f.pillSeen = Double(shape.pillSeen(now: now))
         (f.word, f.title, f.old) = (Double(shape.wordSeen(now: now)), Double(shape.titleSeen(now: now)), Double(shape.oldSeen(now: now)))
         f.titleShift = CGFloat(shape.titleShift(now: now))
+        f.foot = Double(shape.footSeen(now: now))
         return f
     }
 

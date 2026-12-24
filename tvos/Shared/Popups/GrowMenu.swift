@@ -16,8 +16,12 @@ final class GrowMenu {
     /// As páginas por onde se entrou, e a linha de cada uma na de antes.
     private var steps: [(page: String, row: Int)] = []
     var at: String? { steps.last?.page }
+    /// Uma página dentro de outra.
+    var nested: Bool { steps.count > 1 }
     /// A linha em que se está.
     private(set) var chosen = 0
+    /// Entrou-se na página que está à vista (senão, voltou-se a ela).
+    private(set) var forward = true
     /// As linhas que ainda estão a sair, e onde estavam.
     private(set) var leaving: PopPage?
     @ObservationIgnored private(set) var leftTops: [Int: CGFloat] = [:]
@@ -72,7 +76,7 @@ final class GrowMenu {
         let up = kind == .row ? whole > below && above > below : whole <= above || above >= below
         (open, alive) = (true, true)
         shape.open(button, round: min(round, button.height / 2), left: left, width: width, up: up, room: up ? above : below, rows: count, chosen: page.start,
-                   plain: kind == .row, now: clock.start())
+                   plain: kind == .row, bare: page.items.isEmpty, now: clock.start())
         chosen = shape.chosen
     }
 
@@ -150,9 +154,10 @@ final class GrowMenu {
             leave(but: row, now)
             steps.append((into, row))
             let next = page(into), left = lay(next)
-            shape.turn(rows: count, row: next.current, into: true, now: now)
+            forward = true
+            shape.turn(rows: count, row: next.current, into: true, depth: steps.count, bare: next.items.isEmpty, now: now)
             chosen = shape.chosen
-            return shape.fit(left: left, width: width, rows: count, now: now)
+            return shape.fit(left: left, width: width, rows: count, bare: next.items.isEmpty, now: now)
         }
         shape.press(now)
         switch item.after {
@@ -176,10 +181,11 @@ final class GrowMenu {
         let now = clock.start()
         leave(but: nil, now)
         steps.removeLast()
-        let left = lay(page(at))
-        shape.turn(rows: count, row: last.row, into: false, now: now)
+        let page = self.page(at), left = lay(page)
+        forward = false
+        shape.turn(rows: count, row: last.row, into: false, depth: steps.count, bare: page.items.isEmpty, now: now)
         chosen = shape.chosen
-        shape.fit(left: left, width: width, rows: count, now: now)
+        shape.fit(left: left, width: width, rows: count, bare: page.items.isEmpty, now: now)
     }
 
     private func leave(but row: Int?, _ now: Double) {
@@ -192,7 +198,7 @@ final class GrowMenu {
     func refit(_ page: PopPage) {
         guard open else { return }
         let left = lay(page)
-        shape.fit(left: left, width: width, rows: count, now: clock.start())
+        shape.fit(left: left, width: width, rows: count, bare: page.items.isEmpty, now: clock.start())
     }
 
     /// Mede a página, e diz onde a forma fica.
@@ -344,9 +350,13 @@ private struct GrowInk<Face: View>: View {
             face
                 .modifier(PopPlace(x: menu.wordLeft(f.openness), y: menu.button.minY, width: menu.button.width, height: menu.button.height, seen: f.word, rtl: menu.rtl))
                 .accessibilityHidden(true)
-            if let titled = menu.at != nil ? page : (menu.open ? menu.leaving : nil) {
-                title(titled)
+            // (Ao voltar atrás, o título de que se sai sobe para a linha dele; o da página que fica no pé, com umas dentro das outras, aparece lá parado.)
+            if let titled = menu.forward ? (menu.at == nil ? nil : page) : menu.open ? menu.leaving : nil {
+                title(titled, back: menu.forward)
                     .modifier(PopPlace(x: x, y: menu.button.midY - sizes.pill / 2 + f.titleShift, width: width, height: sizes.pill, seen: f.title, rtl: menu.rtl))
+            }
+            if let parked = menu.forward ? (menu.nested ? menu.leaving : nil) : (menu.at == nil ? nil : page) {
+                title(parked, back: !menu.forward).modifier(PopPlace(x: x, y: menu.button.midY - sizes.pill / 2, width: width, height: sizes.pill, seen: f.foot, rtl: menu.rtl))
             }
         }
     }
@@ -369,8 +379,8 @@ private struct GrowInk<Face: View>: View {
         #endif
     }
 
-    /// O título de umas escolhas, no pé: a linha de onde se entrou, com a seta de voltar antes dela.
-    @ViewBuilder private func title(_ page: PopPage) -> some View {
+    /// O título de umas escolhas, no pé: a linha de onde se entrou, com a seta de voltar antes dela. [back]: carrega-se nele para voltar.
+    @ViewBuilder private func title(_ page: PopPage, back: Bool) -> some View {
         let sizes = menu.sizes
         let words = PopRow(item: PopItem(id: "title", title: page.title, icon: page.icon), sizes: sizes, color: color)
             .frame(maxHeight: .infinity)
@@ -380,7 +390,7 @@ private struct GrowInk<Face: View>: View {
         #if os(tvOS)
         words.accessibilityHidden(true)
         #else
-        if live {
+        if live, back {
             Button { menu.back() } label: { words }.buttonStyle(PopTouch {}).accessibilityLabel(page.title).accessibilityAddTraits(.isHeader)
         } else {
             words.accessibilityHidden(true)
