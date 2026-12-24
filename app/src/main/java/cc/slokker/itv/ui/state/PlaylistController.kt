@@ -56,6 +56,8 @@ class PlaylistController(
     private val toast: (String) -> Unit,
     /** Modo TV Pro: as listas da pessoa, pela ordem, que entram na lista única. */
     private val proMembers: () -> List<Playlist> = { emptyList() },
+    /** O que cada uma mostra nele: sem os canais bloqueados (ver [withoutLocked]). */
+    private val proOpen: (PlaylistContent) -> PlaylistContent = { it },
     /** Modo TV Pro: as fontes que falharam, guardadas nesta TV (null nos testes). */
     private val proHealth: ProHealthStore? = null,
     /** A fiabilidade de cada fonte (ver SourceHistory): desempata as fontes do Modo TV Pro (null nos testes). */
@@ -265,7 +267,7 @@ class PlaylistController(
         val ok = loaded.filterNotNull()
         if (ok.isEmpty()) error(I18n.s.errPlaylistEmpty(playlist.name).title)
         // Cada lista com as opções dela (nomes limpos, variantes juntas), como apareceria sozinha.
-        val viewed = ok.map { view(it) }
+        val viewed = ok.map { proOpen(view(it)) }
         return withContext(Dispatchers.Default) { ProContent.build(ProLineup.lineupIdOf(playlist.id), viewed, proHealth, sourceHistory) }
     }
 
