@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.mobile
 
+import android.os.SystemClock
 import cc.slokker.itv.ui.common.menuClick
 import cc.slokker.itv.ui.settings.SettingValues
 import cc.slokker.itv.ui.settings.SettingsCatalog
@@ -14,7 +15,6 @@ import cc.slokker.itv.ui.player.rememberSecondPlayback
 import cc.slokker.itv.ui.player.setAudible
 import cc.slokker.itv.ui.player.extraStatus
 import cc.slokker.itv.ui.player.engine.aspectOrNull
-import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,12 +34,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,19 +48,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.media3.common.C
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
@@ -77,8 +67,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
-import cc.slokker.itv.data.EpgEntry
-import cc.slokker.itv.ui.player.HudLogo
 import cc.slokker.itv.ui.player.BackupPanelState
 import cc.slokker.itv.ui.player.rememberBackupPanel
 import cc.slokker.itv.ui.i18n.Strings
@@ -86,18 +74,12 @@ import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.player.engine.rememberChannelAspect
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.ui.AppViewModel
-import cc.slokker.itv.ui.common.formatTime
-import cc.slokker.itv.ui.common.rememberEpg
-import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.player.TuningPill
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.player.rememberTeletextAvailable
 import cc.slokker.itv.ui.player.VideoView
-import cc.slokker.itv.ui.player.PictureSaver
 import cc.slokker.itv.ui.player.RadioView
-import cc.slokker.itv.ui.player.PlaybackSpeed
-import cc.slokker.itv.ui.player.behindLabel
 import cc.slokker.itv.ui.player.rememberStreamState
 import cc.slokker.itv.ui.player.trackOptions
 import cc.slokker.itv.ui.player.goatcore.HlsQualityControl
@@ -107,13 +89,10 @@ import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import cc.slokker.itv.ui.theme.tabular
-import androidx.tv.material3.LocalTextStyle
 import cc.slokker.itv.ui.player.engine.ChannelPlayback
 import cc.slokker.itv.ui.player.engine.titleCard
 import cc.slokker.itv.ui.player.engine.status
 import cc.slokker.itv.data.at
-import cc.slokker.itv.data.after
 import cc.slokker.itv.data.minutesLeft
 import cc.slokker.itv.ui.player.engine.ZapTrace
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -125,29 +104,49 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.zIndex
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import cc.slokker.itv.ui.tablet.StageState
 
 @Composable
 internal fun VideoArea(
     vm: AppViewModel, channel: Channel, playback: MobilePlayback, fullscreen: Boolean, pip: Boolean, onPip: (() -> Unit)?,
+    /** Ao alto: o canal passa ao mini-leitor. */
+    onBack: () -> Unit,
     onGuide: () -> Unit, onChannels: () -> Unit, onOption: (PlayerOption) -> Unit, onFullscreen: () -> Unit,
+    /** A folha do "Mais" está aberta (é do ecrã todo, ver MobileMain); os botões esperam por ela. */
+    more: Boolean, onMore: () -> Unit,
+    /** Está-se a escolher o segundo canal. */
+    picking: Boolean, onPicking: (Boolean) -> Unit,
     /** Os canais extra ficam abertos ao sair daqui: num tablet, a janela passou a ter espaço para o outro desenho. */
     keepExtras: () -> Boolean = { false },
 ) {
     val s = LocalStrings.current
-    val view = LocalView.current
-    var controls by remember { mutableStateOf(true) }
-    var touched by remember { mutableStateOf(0) }
-    val catchup by vm.catchup.collectAsStateWithLifecycle()
+    val state = remember { StageState() }
     val activeRecordings by vm.activeRecordings.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
-    // O relógio do que está por cima do vídeo (a hora, a barra): só anda com os botões à vista.
-    var tick by remember { mutableStateOf(0) }
     val seek = rememberPlayerSeek(vm, channel, playback)
-    val ts = playback.timeshift
-    LaunchedEffect(controls, touched, channel.key, seek.scrub) {
-        if (controls && seek.scrub == null) {
+    LaunchedEffect(state.controls, state.touched, channel.key, seek.scrub, more) {
+        if (state.controls && seek.scrub == null && !more) {
             delay(CONTROLS_MS)
-            controls = false
+            state.controls = false
+        }
+    }
+    // Ao alto a lista está por baixo do vídeo: a fila dos canais é só do ecrã inteiro.
+    if (!fullscreen) SideEffect { state.stripOpen = false }
+    // Um toque mostra ou esconde os botões; dois seguidos num dos lados saltam 30 s ([x]: onde, de 0 a 1).
+    val lastTap = remember { longArrayOf(0L) }
+    val tapped by rememberUpdatedState<(Float) -> Unit> { x ->
+        val time = SystemClock.uptimeMillis()
+        val again = time - lastTap[0] < DOUBLE_TAP_MS
+        lastTap[0] = time
+        val forward = x > 0.5f
+        if (again && (x < SIDE || x > 1 - SIDE) && seek.canStep(forward)) {
+            seek.step(forward)
+            state.show()
+        } else {
+            state.toggle()
         }
     }
     // O segundo canal (como no iPhone): só em ecrã dividido, um por cima do outro ao alto e lado a lado deitado.
@@ -157,7 +156,6 @@ internal fun VideoArea(
     /** O som (e o deslizar para mudar de canal) estão no segundo canal. */
     var focusSecond by remember { mutableStateOf(false) }
     val latestFocusSecond by rememberUpdatedState(focusSecond && second != null)
-    var picking by remember { mutableStateOf(false) }
     val picker = remember { SecondPickerState() }
     var secondView by remember { mutableStateOf<VideoView?>(null) }
     val secondPlayback = rememberSecondPlayback(vm, 0, second, prefs, streamFormat) { ratio -> secondView?.setAspectRatio(ratio) }
@@ -175,17 +173,11 @@ internal fun VideoArea(
     // Numa janela pequena (PiP do sistema) só cabe um: o segundo fecha (e liberta a ligação dele), como ao sair da app.
     LaunchedEffect(pip) { if (pip) vm.closeExtras() }
     LifecycleStartEffect(Unit) { onStopOrDispose { if (!keepExtras()) vm.closeExtras() } }
-    LaunchedEffect(controls) {
-        while (controls) {
-            delay(1_000)
-            tick++
-        }
-    }
     Box(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .pointerInput(Unit) { detectTapGestures { controls = !controls; touched++ } }
+            .pointerInput(Unit) { detectTapGestures { at -> tapped(at.x / size.width) } }
             // Deslizar na vertical muda de canal.
             .pointerInput(Unit) {
                 var drag = 0f
@@ -209,14 +201,13 @@ internal fun VideoArea(
                 modifier
                     .then(if (second != null && audible) Modifier.border(2.dp, accent.brush, androidx.compose.ui.graphics.RectangleShape) else Modifier)
                     .pointerInput(second != null, audible) {
-                        detectTapGestures {
+                        detectTapGestures { at ->
                             if (second != null && !audible) {
                                 onFocus()
-                                controls = true
+                                state.show()
                             } else {
-                                controls = !controls
+                                tapped(at.x / size.width)
                             }
-                            touched++
                         }
                     },
                 content = content,
@@ -269,7 +260,6 @@ internal fun VideoArea(
                 Text(failure.titleCard(s).title, color = ItvColors.Text, fontSize = 14.sp, textAlign = TextAlign.Center)
                 failure.status(s)?.let { Text(it, color = ItvColors.TextDim, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp)) }
             }
-            controls && !pip -> {}
             playback.freeze != null -> Spinner(Modifier.align(Alignment.Center))
             // A abrir: que está a carregar, e o quê (a voltar a ligar diz-o a pílula, mais abaixo).
             !playback.ready && playback.reconnects == 0 -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -278,7 +268,7 @@ internal fun VideoArea(
             }
         }
         // A gravar: um ponto vermelho com "REC" no canto (também por cima dos botões).
-        if (activeRecordings.isNotEmpty() && !pip) RecBadge(Modifier.align(Alignment.TopStart).padding(10.dp))
+        if (activeRecordings.isNotEmpty() && !pip) RecBadge(Modifier.align(Alignment.TopStart).padding(start = if (state.controls) 52.dp else 10.dp, top = 10.dp))
         // A abrir um failover (o canal não abriu): o mesmo, a dizer qual.
         val failover = playback.core.onBackup?.takeIf { !playback.ready && !playback.core.wasPlaying && playback.reconnects == 0 }
         if (failover != null && !pip) {
@@ -312,155 +302,30 @@ internal fun VideoArea(
         }
         // A escolha do segundo canal (lista → grupo → canal), numa janela; Voltar recua um passo.
         if (picking) {
-            Dialog(onDismissRequest = { if (!picker.back()) { picking = false; picker.reset() } }) {
+            Dialog(onDismissRequest = { if (!picker.back()) { onPicking(false); picker.reset() } }) {
                 PhoneSecondPicker(
                     vm = vm,
                     state = picker,
                     replacing = if (second != null) 0 else null,
                     onPick = { content, ch, group ->
                         vm.openExtra(content, ch, group, if (second != null) 0 else null)
-                        picking = false
+                        onPicking(false)
                         picker.reset()
                     },
                     modifier = Modifier.heightIn(max = 560.dp),
                 )
             }
         }
-        if (controls && !pip) {
+        if (state.controls && !pip) {
             // O vídeo escurece um pouco, para os botões se verem mesmo num vídeo claro.
-            Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.28f)))
-            // Em ecrã inteiro, em cima: sair dele, a hora e a janela pequena.
-            if (fullscreen) {
-                Row(
-                    Modifier.align(Alignment.TopStart).fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)))
-                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ControlButton(ItvIcons.FullscreenExit, Modifier.size(40.dp).clip(CircleShape).background(PhoneColors.HudButton), tint = Color.White, onClick = onFullscreen)
-                    Spacer(Modifier.weight(1f))
-                    Text(formatTime(System.currentTimeMillis()), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp), style = LocalTextStyle.current.tabular)
-                    SecondButtons(second != null, onAdd = { picking = true }, onClose = { vm.closeExtras() })
-                    onPip?.let { ControlButton(ItvIcons.Pip, Modifier.size(40.dp).clip(CircleShape).background(PhoneColors.HudButton), tint = Color.White, onClick = it) }
-                }
-            } else {
-                // Ao alto: os botões do segundo canal no canto de cima.
-                Row(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SecondButtons(second != null, onAdd = { picking = true }, onClose = { vm.closeExtras() })
-                }
-            }
-            tick
-            val now = System.currentTimeMillis()
-            val cu = catchup
-            val entry = if (cu == null) seek.liveEntry(now) else null
-            PlayerTransport(
-                vm, seek, playback, channel, cu, entry, onTouch = { touched++ },
-                modifier = Modifier.align(if (fullscreen) Alignment.Center else BiasAlignment(0f, -0.3f)),
+            Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.18f)))
+            PhoneHud(
+                vm, channel, playback, seek, state, fullscreen, second != null,
+                PhoneHudActions(
+                    onBack = if (fullscreen) onFullscreen else onBack, onFullscreen = onFullscreen, onPip = onPip, onGuide = onGuide, onChannels = onChannels, onOption = onOption,
+                    onMore = onMore, onSecond = { onPicking(true) }, onCloseSecond = { vm.closeExtras() },
+                ),
             )
-            // Em baixo, como o HUD da TV: logótipo, canal, programa, horas, o seguinte e a barra larga.
-            Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, ItvColors.Background.copy(alpha = 0.6f), ItvColors.Background.copy(alpha = 0.92f))))
-                    .then(if (fullscreen) Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)) else Modifier)
-                    .padding(start = if (fullscreen) 24.dp else 12.dp, end = if (fullscreen) 24.dp else 8.dp, top = if (fullscreen) 60.dp else 34.dp, bottom = if (fullscreen) 14.dp else 2.dp),
-            ) {
-                val programme = cu?.let { EpgEntry(it.title, it.startMs, it.endMs) } ?: entry
-                val next = if (cu == null) vm.programmes(channel, seek.epg).after(entry, now) else null
-                Row(verticalAlignment = Alignment.Bottom) {
-                    if (prefs.showLogos) {
-                        HudLogo(channel, Modifier.size(if (fullscreen) 92.dp else 56.dp, if (fullscreen) 52.dp else 32.dp))
-                        Spacer(Modifier.width(if (fullscreen) 16.dp else 10.dp))
-                    }
-                    Column(Modifier.weight(1f)) {
-                        if (fullscreen) {
-                            Text(
-                                (if (prefs.showNumbers) "${channel.num}  " else "") + channel.name + if (vm.isFavorite(channel)) "  ★" else "",
-                                color = ItvColors.TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Text(
-                            programme?.title ?: channel.name, color = Color.White, fontSize = if (fullscreen) 22.sp else 16.sp, fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                        if (programme != null) {
-                            val left = if (cu == null) " · " + s.minutesLeft(programme.minutesLeft(now)) else ""
-                            Text("${formatTime(programme.startMs)} — ${formatTime(programme.endMs)}$left", color = ItvColors.TextDim, fontSize = if (fullscreen) 13.sp else 12.sp, maxLines = 1)
-                        }
-                    }
-                    if (fullscreen && next != null) {
-                        Spacer(Modifier.width(20.dp))
-                        Column(Modifier.widthIn(max = 220.dp), horizontalAlignment = Alignment.End) {
-                            Text(s.next(formatTime(next.startMs)), color = ItvColors.TextDim, fontSize = 11.sp)
-                            Text(next.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    if (!fullscreen) ControlButton(ItvIcons.Fullscreen, Modifier.size(38.dp).clip(CircleShape).background(PhoneColors.HudButton), tint = Color.White, onClick = onFullscreen)
-                }
-                SeekRow(vm, seek, playback, channel, cu, entry, now, onTouch = { touched++ })
-                if (fullscreen) {
-                    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        // Num ecrã estreito (ou com textos compridos) as pílulas deslizam; os botões da direita ficam.
-                        Row(
-                            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            LiveButton(catchup == null && !ts.shifted, behind = behindLabel(ts.behindMs).takeIf { catchup == null }) { if (catchup != null) vm.exitCatchup() else ts.goLive(playback.player) }
-                            // Catch-up ou atrás do direto: a velocidade (1× → 1,25× → 1,5× → 2×).
-                            if (catchup != null || ts.shifted) HudPill(ItvIcons.Replay, "${s.playbackSpeed} ${PlaybackSpeed.label(playback.speed, s)}") { playback.speed = PlaybackSpeed.next(playback.speed); touched++ }
-                            HudPill(ItvIcons.Calendar, s.tabGuide, onClick = onGuide)
-                            HudPill(if (vm.isFavorite(channel)) ItvIcons.Star else ItvIcons.StarOutline, s.favorite) {
-                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                                vm.toggleFavorite(channel)
-                                touched++
-                            }
-                            HudPill(ItvIcons.Channels, s.searchChannels, onClick = onChannels)
-                            val recording = activeRecordings.any { vm.recordingOf(channel)?.info?.id == it.info.id }
-                            if (recording) {
-                                HudPill(ItvIcons.Stop, s.stopRecording) { vm.stopRecording(channel); touched++ }
-                            } else if (catchup == null && ts.available) {
-                                HudPill(ItvIcons.Record, s.record) { vm.recordNow(channel, ts.feed); touched++ }
-                            }
-                        }
-                        // O que estava no "mais": cada um no seu botão.
-                        shownOptions(vm, playback).forEach { option ->
-                            ControlButton(option.icon, Modifier.size(40.dp).clip(CircleShape).background(PhoneColors.HudButton), tint = Color.White) { onOption(option); touched++ }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Um botão com texto por cima do vídeo (ecrã inteiro). */
-@Composable
-internal fun HudPill(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Row(
-        Modifier.clip(CircleShape).background(PhoneColors.HudButton).clickable(onClick = onClick).padding(horizontal = 13.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
-}
-
-
-/** O botão do direto: em direto só avisa; em catch-up ou na pausa do direto, volta ([behind]: quanto vai atrás). [ink]: por cima do vídeo é branco. */
-@Composable
-internal fun LiveButton(live: Boolean, behind: String? = null, ink: Color = Color.White, onClick: () -> Unit) {
-    val s = LocalStrings.current
-    Row(
-        Modifier.clip(CircleShape).background(if (live) Color.Transparent else ink.copy(alpha = 0.16f)).clickable(enabled = !live, onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(if (live) PhoneColors.LiveRed else ink.copy(alpha = 0.6f)))
-        Spacer(Modifier.width(6.dp))
-        Text(if (live) s.playerLive else s.playerGoLive, color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        if (!live && behind != null) {
-            Text("  $behind", color = ink.copy(alpha = 0.7f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = LocalTextStyle.current.tabular)
         }
     }
 }
@@ -469,20 +334,23 @@ internal fun LiveButton(live: Boolean, behind: String? = null, ink: Color = Colo
 @Composable
 internal fun PlayerBar(progress: Float, seekable: Boolean, onChange: (Float) -> Unit, onEnd: () -> Unit, modifier: Modifier = Modifier) {
     val accent = LocalAccent.current.brush
+    // Em árabe a barra enche-se da direita, e o dedo também se conta de lá.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val change by rememberUpdatedState(onChange)
     val end by rememberUpdatedState(onEnd)
     Box(
         modifier.height(30.dp).then(
-            if (!seekable) Modifier else Modifier.pointerInput(Unit) {
+            if (!seekable) Modifier else Modifier.pointerInput(rtl) {
+                fun at(x: Float) = ((if (rtl) size.width - x else x) / size.width).coerceIn(0f, 1f)
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     down.consume()
-                    change((down.position.x / size.width).coerceIn(0f, 1f))
+                    change(at(down.position.x))
                     while (true) {
                         val pointer = awaitPointerEvent().changes.first()
                         pointer.consume()
                         if (!pointer.pressed) break
-                        change((pointer.position.x / size.width).coerceIn(0f, 1f))
+                        change(at(pointer.position.x))
                     }
                     end()
                 }
@@ -498,17 +366,6 @@ internal fun PlayerBar(progress: Float, seekable: Boolean, onChange: (Float) -> 
                 Box(Modifier.size(10.dp).clip(CircleShape).background(Color.White))
             }
         }
-    }
-}
-
-
-/** Recuar ou avançar 30 segundos, ao lado do botão de pausa. */
-@Composable
-internal fun SeekButton(forward: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
-    val tint = if (enabled) Color.White else Color.White.copy(alpha = 0.35f)
-    Box(Modifier.size(52.dp).clip(CircleShape).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(ItvIcons.Replay, null, tint = tint, modifier = Modifier.size(34.dp).graphicsLayer { if (forward) scaleX = -1f })
-        Text("30", color = tint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -698,112 +555,11 @@ internal fun PlayerOptionsSheet(
     }
 }
 
-/** Os botões do segundo canal: abrir um ([open] false), ou mudá-lo e fechá-lo. */
-@Composable
-private fun SecondButtons(open: Boolean, onAdd: () -> Unit, onClose: () -> Unit) {
-    val m = Modifier.size(40.dp).clip(CircleShape).background(PhoneColors.HudButton)
-    if (!open) {
-        ControlButton(ItvIcons.Split, m, tint = Color.White, onClick = onAdd)
-    } else {
-        ControlButton(ItvIcons.SwapPlaylist, m, tint = Color.White, onClick = onAdd)
-        ControlButton(ItvIcons.Close, m, tint = Color.White, onClick = onClose)
-    }
-}
-
-/** Por baixo do vídeo, numa fila que desliza: direto (ou voltar a ele), guia, favorito, áudio, legendas, temporizador e a janela pequena. */
-@Composable
-internal fun PlayerActions(vm: AppViewModel, channel: Channel, playback: MobilePlayback, onGuide: () -> Unit, onPip: (() -> Unit)?, onOption: (PlayerOption) -> Unit) {
-    val s = LocalStrings.current
-    val catchup by vm.catchup.collectAsStateWithLifecycle()
-    val rows = rememberRowState(vm)
-    val sleepAt by vm.sleepAt.collectAsStateWithLifecycle()
-    val activeRecordings by vm.activeRecordings.collectAsStateWithLifecycle()
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Atrás do direto (catch-up ou a pausa do direto): o botão volta a ele.
-        val ts = playback.timeshift
-        LiveButton(catchup == null && !ts.shifted, behind = behindLabel(ts.behindMs).takeIf { catchup == null }, ink = ItvColors.Text) { if (catchup != null) vm.exitCatchup() else ts.goLive(playback.player) }
-        if (catchup != null || ts.shifted) ActionPill(ItvIcons.Replay, "${s.playbackSpeed} ${PlaybackSpeed.label(playback.speed, s)}") { playback.speed = PlaybackSpeed.next(playback.speed) }
-        ActionPill(ItvIcons.Calendar, s.tabGuide, onClick = onGuide)
-        val favorite = rows.isFavorite(channel)
-        ActionPill(if (favorite) ItvIcons.Star else ItvIcons.StarOutline, s.favorite, tint = if (favorite) PhoneColors.FavoriteGold else ItvColors.Text) { vm.toggleFavorite(channel) }
-        // Com um PIN definido: este canal passa a pedi-lo ao abrir. Tirar o bloqueio pede o PIN.
-        val prefs by vm.prefs.collectAsStateWithLifecycle()
-        if (prefs.pinHash != null) {
-            val locked = vm.isChannelLockedSetting(channel)
-            ActionPill(ItvIcons.Lock, s.lockChannel, tint = if (locked) LocalAccent.current.start else ItvColors.Text) {
-                if (!locked) vm.toggleChannelLock(channel) else vm.askToRemoveLock(channel)
-            }
-        }
-        // Gravar o programa a dar (pelo anel da pausa do direto), ou parar a gravação deste canal.
-        val recording = activeRecordings.isNotEmpty() && vm.recordingOf(channel) != null
-        if (recording) {
-            ActionPill(ItvIcons.Stop, s.stopRecording, tint = PhoneColors.LiveRed) { vm.stopRecording(channel) }
-        } else if (catchup == null && ts.available) {
-            ActionPill(ItvIcons.Record, s.record, tint = PhoneColors.LiveRed) { vm.recordNow(channel, ts.feed) }
-        }
-        val quality = hlsQualityShown()
-        val background = playback.backgroundAudio
-        val teletext = rememberTeletextAvailable(playback.player)
-        PlayerOption.entries.filter { (it != PlayerOption.QUALITY || quality) && (it != PlayerOption.BACKGROUND || !playback.radio) && (it != PlayerOption.TELETEXT || teletext) }.forEach { option ->
-            // Com o temporizador ligado, o botão diz quanto falta.
-            val label = if (option == PlayerOption.SLEEP && sleepAt != null) "${minutesLeft(sleepAt!!, System.currentTimeMillis())} min" else option.label()
-            val lit = (option == PlayerOption.SLEEP && sleepAt != null) || (option == PlayerOption.BACKGROUND && background)
-            ActionPill(option.icon, label, tint = if (lit) LocalAccent.current.start else ItvColors.Text) { onOption(option) }
-        }
-        // A imagem do canal (sem os botões nem as legendas da app) para as Imagens do telemóvel.
-        if (!playback.radio) {
-            val context = LocalContext.current
-            val scope = rememberCoroutineScope()
-            ActionPill(ItvIcons.Camera, s.savePicture) {
-                scope.launch { vm.showToast(if (PictureSaver.save(context, playback.view, playback.player, channel.name)) s.pictureSaved else s.pictureSaveFailed) }
-            }
-        }
-        onPip?.let { ActionPill(ItvIcons.Pip, "PiP", onClick = it) }
-    }
-}
-
-@Composable
-private fun ActionPill(icon: ImageVector, label: String, tint: Color = ItvColors.Text, onClick: () -> Unit) {
-    Row(
-        Modifier.clip(CircleShape).background(PhoneColors.Card).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(label, color = ItvColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
-}
-
-/** O programa seguinte do canal a dar, com o lembrete (o que está a dar já se vê no vídeo e na lista). */
-@Composable
-internal fun NextUp(vm: AppViewModel, channel: Channel) {
-    val s = LocalStrings.current
-    val accent = LocalAccent.current
-    val now = rememberNow()
-    val epg = rememberEpg(channel, vm::cachedEpg, vm::epgFor)
-    val entries = remember(epg, channel.key) { vm.programmes(channel, epg) }
-    val rows = rememberRowState(vm)
-    val current = entries.at(now)
-    val next = entries.after(current, now) ?: return
-    val reminded = rows.reminded(channel, next)
-    Row(
-        Modifier.padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 4.dp).fillMaxWidth().clip(PhoneShapes.List).background(PhoneColors.Card)
-            .clickable { vm.toggleReminder(channel, next) }.padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(s.next(formatTime(next.startMs)), color = ItvColors.TextFaint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.width(10.dp))
-        Text(next.title, color = ItvColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Icon(ItvIcons.Bell, s.setReminder, tint = if (reminded) accent.start else ItvColors.TextFaint, modifier = Modifier.padding(start = 8.dp).size(18.dp))
-    }
-}
-
-
 private const val CONTROLS_MS = 4_000L
+
+/** O tempo entre dois toques seguidos, e que parte de cada lado do vídeo salta com eles. */
+private const val DOUBLE_TAP_MS = 300L
+private const val SIDE = 0.35f
 private const val ZAP_DRAG_PX = 120f
 
 /**

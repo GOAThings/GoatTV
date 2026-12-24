@@ -96,6 +96,7 @@ ui/mobile/MobileSecondPicker.kt
 ui/mobile/MobileSettings.kt
 ui/mobile/MobileSports.kt
 ui/mobile/PhoneColors.kt
+ui/mobile/PhoneHud.kt
 ui/mobile/PhoneNav.kt
 ui/mobile/PhoneRows.kt
 ui/mobile/PhoneTheme.kt

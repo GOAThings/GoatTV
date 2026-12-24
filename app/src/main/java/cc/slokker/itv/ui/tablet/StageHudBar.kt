@@ -73,8 +73,9 @@ internal fun HudBar(items: List<HudItem>, endWidth: Dp, modifier: Modifier = Mod
     }
 }
 
+/** Um botão da barra: com o nome ([named]), ou só o ícone. [side]: o espaço de cada lado. */
 @Composable
-private fun HudItemButton(item: HudItem, named: Boolean, side: Dp) {
+internal fun HudItemButton(item: HudItem, named: Boolean, side: Dp) {
     val main = item.button == HudButton.PAUSE
     val ink = if (main) DARK else Color.White
     val button: @Composable () -> Unit = {
@@ -108,7 +109,7 @@ internal val BAR_BUTTON = 42.dp
 internal val GLASS = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.21f), Color.White.copy(alpha = 0.12f)))
 internal val EDGE = Color.White.copy(alpha = 0.16f)
 private val DARK = Color(0xFF0B0C10)
-private val BAR = RoundedCornerShape(17.dp)
+internal val BAR = RoundedCornerShape(17.dp)
 private val BUTTON_SHAPE = RoundedCornerShape(12.dp)
 private val NAME = TextStyle(fontSize = 16.sp, fontFamily = ItvFont, fontWeight = FontWeight.SemiBold)
 private val HEIGHT = 56.dp

@@ -167,6 +167,24 @@ private fun OneChannel(vm: AppViewModel, data: PlaylistContent?, channel: Channe
         )
     }
     SeekRow(vm, seek, playback, channel, catchup, entry, now, state::touch)
+    val items = channelButtons(vm, channel, playback, catchup, entry, state, actions.onGuide, actions.onOption, onMore = { moreOpen.value = true }).filter { full || it.button != HudButton.CHANNELS }
+    HudBar(
+        items, endWidth = barEnd(buttons = if (actions.onPip != null) 2 else 1), Modifier.padding(top = if (full) 8.dp else 4.dp),
+        extra = { if (it.button == HudButton.MORE) MoreMenu(vm, channel, playback, offLive = catchup != null || ts.shifted, state, actions) },
+    ) { BarEnd(full, state, actions, pip = true) }
+    AnimatedVisibility(full && state.stripOpen && data != null, enter = fadeIn(tween(200)) + expandVertically(tween(240)), exit = fadeOut(tween(160)) + shrinkVertically(tween(220))) {
+        if (data != null) ChannelStrip(vm, data, channel, state)
+    }
+}
+
+/** Os botões do canal, pela ordem de todas as apps (ver HudRules.bar). [entry]: o programa a dar; null no catch-up e sem guia. */
+@Composable
+internal fun channelButtons(
+    vm: AppViewModel, channel: Channel, playback: MobilePlayback, catchup: Catchup?, entry: EpgEntry?, state: StageState,
+    onGuide: () -> Unit, onOption: (PlayerOption) -> Unit, onMore: () -> Unit,
+): List<HudItem> {
+    val s = LocalStrings.current
+    val ts = playback.timeshift
     val recordings by vm.activeRecordings.collectAsStateWithLifecycle()
     val recording = recordings.isNotEmpty() && vm.recordingOf(channel) != null
     val offLive = catchup != null || ts.shifted
@@ -176,8 +194,8 @@ private fun OneChannel(vm: AppViewModel, data: PlaylistContent?, channel: Channe
         HudState(
             canPause = true, offLive = offLive, canStartOver = entry != null && vm.canCatchup(channel, entry), canRecord = recording || catchup == null && ts.available,
         ),
-    ).filter { full || it != HudButton.CHANNELS }
-    val items = buttons.map { button ->
+    )
+    return buttons.map { button ->
         when (button) {
             HudButton.PAUSE -> HudItem(button, if (running) ItvIcons.Pause else ItvIcons.Play, (if (running) s.pause else s.resume).replaceFirstChar { it.titlecase(s.locale) }) { playback.pauseOrResume(catchup); state.touch() }
             HudButton.GO_LIVE -> HudItem(button, TabletIcons.ToLive, s.playerGoLive + if (catchup == null) "  ${behindLabel(ts.behindMs)}" else "") {
@@ -186,23 +204,16 @@ private fun OneChannel(vm: AppViewModel, data: PlaylistContent?, channel: Channe
             }
             HudButton.START_OVER -> HudItem(button, ItvIcons.Replay, s.startOver) { entry?.let { vm.playCatchup(channel, it) }; state.touch() }
             HudButton.CHANNELS -> HudItem(button, ItvIcons.Channels, s.searchChannels) { state.stripOpen = !state.stripOpen; state.touch() }
-            HudButton.GUIDE -> HudItem(button, ItvIcons.Calendar, s.tvGuide) { actions.onGuide(); state.touch() }
+            HudButton.GUIDE -> HudItem(button, ItvIcons.Calendar, s.tvGuide) { onGuide(); state.touch() }
             HudButton.RECORD -> if (recording) {
                 HudItem(button, ItvIcons.Stop, s.stopRecording, PhoneColors.LiveRed) { vm.stopRecording(channel); state.touch() }
             } else {
                 HudItem(button, ItvIcons.RecordSeries, s.record) { vm.recordNow(channel, ts.feed); state.touch() }
             }
-            HudButton.AUDIO -> HudItem(button, ItvIcons.Audio, s.audio) { actions.onOption(PlayerOption.AUDIO); state.touch() }
-            HudButton.SUBTITLES -> HudItem(button, ItvIcons.Subtitles, s.subtitles) { actions.onOption(PlayerOption.SUBTITLES); state.touch() }
-            else -> HudItem(button, ItvIcons.More, s.more) { moreOpen.value = true }
+            HudButton.AUDIO -> HudItem(button, ItvIcons.Audio, s.audio) { onOption(PlayerOption.AUDIO); state.touch() }
+            HudButton.SUBTITLES -> HudItem(button, ItvIcons.Subtitles, s.subtitles) { onOption(PlayerOption.SUBTITLES); state.touch() }
+            else -> HudItem(button, ItvIcons.More, s.more, onClick = onMore)
         }
-    }
-    HudBar(
-        items, endWidth = barEnd(buttons = if (actions.onPip != null) 2 else 1), Modifier.padding(top = if (full) 8.dp else 4.dp),
-        extra = { if (it.button == HudButton.MORE) MoreMenu(vm, channel, playback, offLive, state, actions) },
-    ) { BarEnd(full, state, actions, pip = true) }
-    AnimatedVisibility(full && state.stripOpen && data != null, enter = fadeIn(tween(200)) + expandVertically(tween(240)), exit = fadeOut(tween(160)) + shrinkVertically(tween(220))) {
-        if (data != null) ChannelStrip(vm, data, channel, state)
     }
 }
 
@@ -221,7 +232,7 @@ private fun BarEnd(full: Boolean, state: StageState, actions: StageActions, pip:
 
 /** Dá um canal de reserva no lugar do da lista: de qual, e o botão para voltar ao da lista. */
 @Composable
-private fun FromBackup(playback: MobilePlayback, state: StageState) {
+internal fun FromBackup(playback: MobilePlayback, state: StageState) {
     val origin = playback.core.onBackup ?: return
     val main = playback.core.request?.backup?.main ?: return
     val scope = rememberCoroutineScope()

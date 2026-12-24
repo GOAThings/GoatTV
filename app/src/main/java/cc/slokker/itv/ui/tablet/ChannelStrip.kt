@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
@@ -58,10 +59,11 @@ import kotlinx.coroutines.flow.first
 /**
  * Os canais por baixo dos botões, em ecrã inteiro (o botão "Canais", ou o L num computador): os vizinhos do que está a dar, com a
  * imagem de cada um. Carregar num muda de canal e a fila fica; num computador as setas e o Enter fazem o mesmo. O nome por cima
- * muda-a para outro grupo, ou para os vistos há pouco (na TV, são esses que aparecem ao carregar para baixo).
+ * muda-a para outro grupo, ou para os vistos há pouco (na TV, são esses que aparecem ao carregar para baixo). [card]: a largura de
+ * cada um.
  */
 @Composable
-internal fun ChannelStrip(vm: AppViewModel, data: PlaylistContent, current: Channel, state: StageState) {
+internal fun ChannelStrip(vm: AppViewModel, data: PlaylistContent, current: Channel, state: StageState, card: Dp = 186.dp) {
     val s = LocalStrings.current
     val desktop = LocalDesktop.current
     val selected by vm.selectedCategory.collectAsStateWithLifecycle()
@@ -150,22 +152,22 @@ internal fun ChannelStrip(vm: AppViewModel, data: PlaylistContent, current: Chan
             items(channels.size, key = { channels[it].uid }) { i ->
                 val channel = channels[i]
                 // (Sem teclado, o marcado é o que está a dar.)
-                StripCard(vm, data.playlist.id, channel, rows, picked = if (desktop != null) i == at else channel.key == current.key) { play(channel) }
+                StripCard(vm, data.playlist.id, channel, rows, card, picked = if (desktop != null) i == at else channel.key == current.key) { play(channel) }
             }
         }
     }
 }
 
 @Composable
-private fun StripCard(vm: AppViewModel, playlist: String, channel: Channel, rows: RowState, picked: Boolean, onClick: () -> Unit) {
+private fun StripCard(vm: AppViewModel, playlist: String, channel: Channel, rows: RowState, width: Dp, picked: Boolean, onClick: () -> Unit) {
     val now = rememberNow()
     val entry = rememberEpg(channel, vm::cachedEpg, vm::epgFor).at(now)
     val source = remember { MutableInteractionSource() }
     val over by source.collectIsHoveredAsState()
-    Column(Modifier.width(WIDTH).menuClick(onMenu = null, interactionSource = source, indication = null, onClick = onClick)) {
+    Column(Modifier.width(width).menuClick(onMenu = null, interactionSource = source, indication = null, onClick = onClick)) {
         ChannelPicture(
             vm, playlist, channel, entry, now, rows,
-            Modifier.fillMaxWidth().height(WIDTH * 9 / 16).clip(CARD).border(if (picked) 3.dp else if (over) 2.dp else 1.dp, Color.White.copy(alpha = if (picked) 1f else if (over) 0.6f else 0.14f), CARD),
+            Modifier.fillMaxWidth().height(width * 9 / 16).clip(CARD).border(if (picked) 3.dp else if (over) 2.dp else 1.dp, Color.White.copy(alpha = if (picked) 1f else if (over) 0.6f else 0.14f), CARD),
         )
         Row(Modifier.padding(start = 2.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             if (rows.showNumbers) PadText("${channel.num}", 14.5f, weight = FontWeight.Medium, color = Color.White.copy(alpha = 0.6f), digits = true)
@@ -177,7 +179,6 @@ private fun StripCard(vm: AppViewModel, playlist: String, channel: Channel, rows
 /** O que um teclado faz na fila: andar nela, e dar o escolhido. */
 internal class StripKeys(val move: (step: Int) -> Unit, val pick: () -> Unit)
 
-private val WIDTH = 186.dp
 private val CARD = RoundedCornerShape(13.dp)
 
 /** Quantos segundos a fila fica à vista sem se lhe mexer. */

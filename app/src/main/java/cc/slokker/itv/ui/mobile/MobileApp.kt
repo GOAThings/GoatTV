@@ -28,6 +28,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
@@ -36,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -151,6 +151,11 @@ fun MobileMain(vm: AppViewModel) {
     var options by remember { mutableStateOf<PlayerOption?>(null) }
     var optionsOf by remember { mutableStateOf<ChannelPlayback?>(null) }
     val showingOptions = options != null
+    // No telemóvel: a folha do "Mais" do leitor, a escolha do segundo canal, e quantas vezes se pediu para ir ao canal a dar na lista.
+    var moreOpen by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
+    var jump by remember { mutableIntStateOf(0) }
+
     val view = LocalView.current
     var hapticKey by remember { mutableStateOf(current.key) }
     LaunchedEffect(current.key) {
@@ -197,6 +202,11 @@ fun MobileMain(vm: AppViewModel) {
             activity?.requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
         }
     }
+    // O guia do canal está por baixo do vídeo: em ecrã inteiro, volta-se ao alto para o ver.
+    val guideOfCurrent = {
+        if (landscape) fill(false)
+        epgFor = current
+    }
     val back = nav.back(optionsOpen = showingOptions, fullscreen = landscape, epgOpen = epgFor != null)
     BackHandler(back != null) {
         when (back) {
@@ -232,16 +242,11 @@ fun MobileMain(vm: AppViewModel) {
                     // Com o segundo canal, ao alto, os dois 16:9 um por cima do outro (como no iPhone).
                     if (landscape) Modifier.fillMaxSize() else Modifier.fillMaxWidth().statusBarsPadding().aspectRatio(if (extras.isEmpty()) 16f / 9f else 8f / 9f),
                 ) {
-                    // O guia e a lista de canais estão por baixo do vídeo: em ecrã inteiro, volta-se ao alto para os ver.
                     VideoArea(
-                        vm, current, playback, landscape, pip, onPip = pipAction,
-                        onGuide = {
-                            if (landscape) fill(false)
-                            epgFor = current
-                        },
-                        onChannels = { fill(false) },
+                        vm, current, playback, landscape, pip, onPip = pipAction, onBack = { nav = nav.after(PhoneBack.HOME) }, onGuide = guideOfCurrent, onChannels = { jump++ },
                         onOption = { options = it; optionsOf = null },
                         onFullscreen = { fill(!landscape) },
+                        more = moreOpen, onMore = { moreOpen = true }, picking = picking, onPicking = { picking = it },
                         keepExtras = { nav.wide },
                     )
                 }
@@ -251,9 +256,8 @@ fun MobileMain(vm: AppViewModel) {
                     when (tab) {
                         PhoneTab.Tv -> when {
                             !nav.home -> Column(Modifier.fillMaxSize()) {
-                                PlayerActions(vm, current, playback, onGuide = { epgFor = current }, onPip = pipAction, onOption = { options = it; optionsOf = null })
-                                NextUp(vm, current)
-                                ChannelsTab(vm, current) { epgFor = it }
+                                PhoneNow(vm, current) { epgFor = current }
+                                ChannelsTab(vm, current, jump = jump) { epgFor = it }
                             }
                             nav.sports -> SportsPage(vm, onBack = { nav = nav.closeSports() }, onPlayed = { played() })
                             nav.recordings -> RecordingsPage(vm, onBack = { nav = nav.closeRecordings() }) { info ->
@@ -320,6 +324,12 @@ fun MobileMain(vm: AppViewModel) {
     val sentToTv = {
         if (landscape) fill(false)
         nav = nav.sentToTv()
+    }
+    if (moreOpen && !pip && !nav.wide) {
+        PhoneMoreSheet(
+            vm, current, playback, second = extras.isNotEmpty(), onGuide = guideOfCurrent, onSecond = { picking = true }, onPip = pipAction,
+            onOption = { options = it; optionsOf = null }, onClose = { moreOpen = false },
+        )
     }
     options?.let {
         if (pip) return@let

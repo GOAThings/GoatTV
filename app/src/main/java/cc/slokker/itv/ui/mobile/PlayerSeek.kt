@@ -1,13 +1,7 @@
 package cc.slokker.itv.ui.mobile
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -17,9 +11,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
@@ -32,8 +24,6 @@ import cc.slokker.itv.data.at
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.formatDuration
 import cc.slokker.itv.ui.common.rememberEpg
-import cc.slokker.itv.ui.glass.ItvIcons
-import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.i18n.Strings
 import cc.slokker.itv.ui.player.Timeshift
 import cc.slokker.itv.ui.player.behindLabel
@@ -68,6 +58,10 @@ internal class PlayerSeek(private val vm: AppViewModel, private val scope: Corou
 
     /** Está-se atrás do direto (no catch-up, ou na pausa do direto): há para onde avançar. */
     val past: Boolean get() = vm.catchup.value != null || ts.shifted
+
+    /** Há para onde saltar: para trás, com a pausa do direto ou o catch-up do programa a dar. */
+    fun canStep(forward: Boolean): Boolean =
+        if (forward) past else past || ts.available || liveEntry(System.currentTimeMillis())?.let { vm.canCatchup(channel, it) } == true
 
     fun liveEntry(now: Long): EpgEntry? = vm.programmes(channel, epg).at(now)
 
@@ -193,39 +187,6 @@ internal fun MobilePlayback.pauseOrResume(catchup: Catchup?) {
         player.playbackState == Player.STATE_IDLE -> core.onStart()
         catchup == null -> timeshift.resume(player)
         else -> player.play()
-    }
-}
-
-/** Ao meio do vídeo: pausa e ±30 s, com o sítio para onde vão os toques por cima (sem mexer os botões). [entry]: o programa a dar. */
-@Composable
-internal fun PlayerTransport(
-    vm: AppViewModel, seek: PlayerSeek, playback: MobilePlayback, channel: Channel, catchup: Catchup?, entry: EpgEntry?,
-    onTouch: () -> Unit, modifier: Modifier = Modifier,
-) {
-    val s = LocalStrings.current
-    val ts = playback.timeshift
-    Box(modifier) {
-        Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-            // Em direto, recua-se para o catch-up do programa a dar; à frente do direto não há nada.
-            val canSeek = catchup != null || ts.available || (entry != null && vm.canCatchup(channel, entry))
-            if (canSeek) SeekButton(forward = false) { seek.step(forward = false); onTouch() }
-            // A abrir, a pausa não faz nada: fica o indicador no lugar dela, sem mexer nos outros botões.
-            if (playback.failure == null && (!playback.ready || playback.freeze != null)) {
-                Box(Modifier.size(60.dp), contentAlignment = Alignment.Center) { Spinner() }
-            } else {
-                ControlButton(if (playback.playing) ItvIcons.Pause else ItvIcons.Play, Modifier.size(60.dp).clip(CircleShape).background(PhoneColors.HudButton), tint = Color.White) {
-                    playback.pauseOrResume(catchup)
-                    onTouch()
-                }
-            }
-            if (canSeek) SeekButton(forward = true, enabled = catchup != null || ts.shifted) { seek.step(forward = true); onTouch() }
-        }
-        if (seek.delta != 0L) {
-            Text(
-                seek.label(s), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                modifier = Modifier.align(Alignment.TopCenter).offset(y = (-30).dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 12.dp, vertical = 5.dp),
-            )
-        }
     }
 }
 
