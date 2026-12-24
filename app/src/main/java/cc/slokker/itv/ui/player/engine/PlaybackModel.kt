@@ -33,7 +33,7 @@ internal data class PlaybackPolicy(
 
     /** O formato que funcionou depois de outro falhar fica na conta (só vale para a lista principal). */
     val learnFormat: Boolean,
-    /** Alimenta a medição da ligação (a página Ligação e o aviso de paragens, só na TV). */
+    /** Alimenta a medição da ligação (os números do canal, a página Ligação da TV e o aviso de paragens). */
     val diagnostics: Boolean,
     /** Áudio Dolby/DTS em bruto, conforme as definições (o segundo canal é sempre PCM). */
     val passthrough: Boolean,
@@ -53,8 +53,8 @@ internal data class PlaybackPolicy(
             surroundDefault = true, subtitleLanguage = true, failover = true,
         )
 
-        /** Como a TV; a medição da ligação não tem onde aparecer no telemóvel, nem o surround por defeito (é da TV). */
-        val PHONE = TV.copy(diagnostics = false, surroundDefault = false)
+        /** Como a TV, sem o surround por defeito (é dela). */
+        val PHONE = TV.copy(surroundDefault = false)
 
         /**
          * Os canais extra (imagem na imagem, ecrã dividido): sem pausa, PCM, a tentar sempre de 3 em 3 s,

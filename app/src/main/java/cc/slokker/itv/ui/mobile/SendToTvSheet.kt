@@ -9,6 +9,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.slokker.itv.data.SendToTv
@@ -17,6 +20,15 @@ import cc.slokker.itv.data.deviceName
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.morph.After
+import cc.slokker.itv.ui.morph.GrowKind
+import cc.slokker.itv.ui.morph.GrowMenu
+import cc.slokker.itv.ui.morph.GrowSizes
+import cc.slokker.itv.ui.morph.LocalMorph
+import cc.slokker.itv.ui.morph.MorphAnchor
+import cc.slokker.itv.ui.morph.MorphItem
+import cc.slokker.itv.ui.morph.MorphPage
+import cc.slokker.itv.ui.morph.rememberGrowMenu
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -25,8 +37,9 @@ import kotlinx.coroutines.launch
  * (só ids e nome, ver [SendToTv]); a dar na TV, [onSent] para o canal no telemóvel (larga a ligação ao fornecedor).
  */
 @Composable
-internal fun SendToTvSection(vm: AppViewModel, onSent: () -> Unit, onClose: () -> Unit) {
+internal fun sendPage(vm: AppViewModel, onSent: () -> Unit): MorphPage {
     val s = LocalStrings.current
+    val morph = LocalMorph.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val finder = remember { TvFinder(context.applicationContext) }
@@ -44,12 +57,13 @@ internal fun SendToTvSection(vm: AppViewModel, onSent: () -> Unit, onClose: () -
     var last by remember { mutableStateOf(store.getString(LAST, null)) }
     var sending by remember { mutableStateOf<String?>(null) }
     val ordered = SendToTv.order(tvs.map { it.name }, last).map { tvs[it] }
-    Section(s.sendToTv) {
-        ordered.forEach { tv ->
-            MenuRow(tv.name, if (sending == tv.host) "…" else null, icon = ItvIcons.Tv) {
+    return MorphPage(
+        s.sendToTv, CastIcon,
+        ordered.map { tv ->
+            MorphItem(tv.host, tv.name, ItvIcons.Tv, value = if (sending == tv.host) "…" else null, after = After.STAY) {
                 val channel = vm.playing.value
                 val content = vm.content.value
-                if (sending != null || channel == null || content == null) return@MenuRow
+                if (sending != null || channel == null || content == null) return@MorphItem
                 sending = tv.host
                 val body = SendToTv.body(content.playlist.id, channel.key, channel.name, vm.prefs.value.proLineup.orEmpty(), deviceName(context))
                 scope.launch {
@@ -60,8 +74,8 @@ internal fun SendToTvSection(vm: AppViewModel, onSent: () -> Unit, onClose: () -
                             last = tv.name
                             store.edit().putString(LAST, tv.name).apply()
                             vm.showToast(s.sendPlaying(tv.name))
+                            morph?.close()
                             onSent()
-                            onClose()
                         }
                         SendToTv.MISSING -> vm.showToast(s.sendMissing(tv.name))
                         SendToTv.CLOSED -> vm.showToast(s.sendClosed(tv.name))
@@ -69,10 +83,29 @@ internal fun SendToTvSection(vm: AppViewModel, onSent: () -> Unit, onClose: () -
                     }
                 }
             }
-        }
+        },
         // A procurar enquanto não aparece nada (e mais um pouco); sem TVs, o que verificar.
-        if (searching) Note(s.sendSearching) else if (ordered.isEmpty()) Note(s.sendEmpty)
-    }
+        note = if (searching) s.sendSearching else s.sendEmpty.takeIf { ordered.isEmpty() },
+    )
+}
+
+/** O botão disso: as TVs saem dele, e só se procuram com ele aberto. */
+@Composable
+internal fun SendMenu(vm: AppViewModel, onSent: () -> Unit, sizes: GrowSizes, face: @Composable () -> Unit, button: @Composable (Modifier, onClick: () -> Unit) -> Unit) {
+    val s = LocalStrings.current
+    val morph = LocalMorph.current
+    val anchor = remember { MorphAnchor() }
+    val own = remember { arrayOfNulls<GrowMenu>(1) }
+    val menu = rememberGrowMenu(anchor, sizes, GrowKind.ICON, face) { if (own[0]?.alive == true) sendPage(vm, onSent) else MorphPage(s.sendToTv, CastIcon, emptyList(), s.sendSearching) }
+    own[0] = menu
+    button(Modifier.onPlaced { anchor.at = it }.focusRequester(anchor.focus)) { morph?.open(menu) }
+}
+
+internal val CastIcon by lazy {
+    ItvIcons.icon(
+        "Cast",
+        "M21 3H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM1 18v3h3c0-1.66-1.34-3-3-3zm0-4v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7zm0-4v2c4.97 0 9 4.03 9 9h2c0-6.08-4.93-11-11-11z",
+    )
 }
 
 /** O mDNS pode levar uns segundos a responder numa rede com muitos aparelhos. */

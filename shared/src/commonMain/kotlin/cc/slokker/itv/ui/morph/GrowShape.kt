@@ -67,11 +67,18 @@ class GrowShape(private val look: Look) {
     /** O título de umas escolhas: quanto acima ou abaixo do pé ainda está. */
     private val carry = Moving()
 
+    /** 1 havendo o que escolher; 0 com uma só frase no lugar das linhas ([bare]): aí a pílula não tem onde ficar. */
+    private val picks = Moving()
+    private var bare = false
+
     private var openedAt = FAR
     private var rowsAt = FAR
     private var leftAt = FAR
     private var turnedAt = FAR
     private var into = false
+
+    /** Em quantas páginas já se entrou, umas dentro das outras. */
+    private var depth = 0
     private var pressedAt = FAR
     private var checkedAt = FAR
     private var checked = 0
@@ -100,8 +107,9 @@ class GrowShape(private val look: Look) {
 
     /**
      * Sai de [button] (com os cantos [round]) e fica em [left], com [width]; [room]: a maior altura. [chosen]: a linha onde a pílula para.
+     * [bare]: não há (ainda) o que escolher, só o que se diz no lugar disso.
      */
-    fun open(button: Spot, round: Float, left: Float, width: Float, up: Boolean, room: Float, rows: Int, chosen: Int, now: Double, plain: Boolean = false) {
+    fun open(button: Spot, round: Float, left: Float, width: Float, up: Boolean, room: Float, rows: Int, chosen: Int, now: Double, plain: Boolean = false, bare: Boolean = false) {
         from = button
         fromRound = round
         this.plain = plain
@@ -119,6 +127,9 @@ class GrowShape(private val look: Look) {
         checkedAt = FAR
         climbsAt = FAR
         into = false
+        depth = 0
+        this.bare = bare
+        picks.snap(if (bare) 0f else 1f)
         at.snap(this.chosen.toFloat())
         tall.snap(height(rows))
         shift.snap(shown(this.chosen, 0f))
@@ -153,16 +164,27 @@ class GrowShape(private val look: Look) {
         climbsAt = FAR
     }
 
-    /** A largura mudou, com o que as linhas dizem; [rows]: quantas são agora. */
-    fun fit(left: Float, width: Float, rows: Int, now: Double) {
+    /** A largura mudou, com o que as linhas dizem; [rows]: quantas são agora. [room]: a maior altura, que com o teclado do ecrã à vista é menor. */
+    fun fit(left: Float, width: Float, rows: Int, now: Double, room: Float = this.room, bare: Boolean = this.bare) {
         if (closing) return
+        if (bare != this.bare) {
+            strip(bare, now)
+            // As linhas só chegaram agora.
+            if (!bare) rowsAt = now
+        }
         if (left != start.to) if (still) start.snap(left) else start.go(left, TALL, TALL_DAMPING, now)
         if (width != wide.to) if (still) wide.snap(width) else wide.go(width, TALL, TALL_DAMPING, now)
-        if (rows == this.rows) return
+        if (rows == this.rows && room == this.room) return
         this.rows = rows
+        this.room = room
         if (still) tall.snap(height(rows)) else tall.go(height(rows), TALL, TALL_DAMPING, now)
         shift.snap(shift.to.coerceIn(0f, most))
         if (chosen >= rows) choose((rows - 1).coerceAtLeast(0), now)
+    }
+
+    private fun strip(bare: Boolean, now: Double) {
+        this.bare = bare
+        picks.ease(if (bare) 0f else 1f, STILL, now)
     }
 
     /** Volta para dentro do botão, que entretanto pode ter andado para o lado: está em [left], com [width]. */
@@ -183,13 +205,15 @@ class GrowShape(private val look: Look) {
 
     /**
      * Outras [rows] no lugar destas, com a pílula na [row]. [into]: a linha escolhida passa a título e estas são as escolhas dela; senão
-     * volta-se atrás, e o título sobe outra vez para a linha dele, que é a [row].
+     * volta-se atrás, e o título sobe outra vez para a linha dele, que é a [row]. [depth]: em quantas páginas já se entrou, com esta.
      */
-    fun turn(rows: Int, row: Int, into: Boolean, now: Double) {
+    fun turn(rows: Int, row: Int, into: Boolean, now: Double, depth: Int = if (into) 1 else 0, bare: Boolean = false) {
         val pill = pillHome(now)
         val old = rowTop(chosen, now)
+        if (bare != this.bare) strip(bare, now)
         this.rows = rows
         this.into = into
+        this.depth = depth
         chosen = row.coerceIn(0, (rows - 1).coerceAtLeast(0))
         shift.snap(shown(chosen, 0f))
         at.snap(chosen.toFloat())
@@ -323,7 +347,9 @@ class GrowShape(private val look: Look) {
     /** A linha que está em [y]; −1 se nenhuma. */
     fun rowAt(y: Float, now: Double): Int {
         if (y < bandTop(now) || y > bandBottom(now)) return -1
-        return (0 until rows).firstOrNull { y >= rowTop(it, now) && y < rowTop(it, now) + look.pitch } ?: -1
+        val far = (y - rowTop(0, now)) / look.pitch
+        val row = if (up) -floor(far).toInt() else floor(far).toInt()
+        return if (row in 0 until rows) row else -1
     }
 
     /** Das linhas que há, a primeira e a última que se podem ver agora: com muitas, as outras nem se escrevem. */
@@ -341,6 +367,9 @@ class GrowShape(private val look: Look) {
         return born * said(now)
     }
 
+    /** Quanto já se vê do campo onde se procura, no lugar do título da página dele: chega com a primeira linha. */
+    fun fieldSeen(now: Double): Float = if (still) ramp(rowsAt, rowsAt + STILL, now) else ramp(rowsAt + ROW, rowsAt + ROW_SEEN, now)
+
     /** Quanto ainda se vê das linhas que saíram com [turn]. */
     fun oldSeen(now: Double): Float = if (turnedAt == FAR || still) 0f else (1 - ramp(turnedAt, turnedAt + LEAVE, now)) * said(now)
 
@@ -348,7 +377,16 @@ class GrowShape(private val look: Look) {
     private fun said(now: Double): Float = if (leftAt == FAR || still) 1f else 1 - ramp(leftAt - 0.03, leftAt + LEAVE, now)
 
     /** O nome do botão, no pé: sai quando umas escolhas põem lá o título delas, e volta com ele. */
-    fun wordSeen(now: Double): Float = if (turnedAt == FAR) 1f else ramp(turnedAt, turnedAt + LEAVE, now).let { if (into) (1 - it).coerceAtLeast(leftOver(now)) else it }
+    fun wordSeen(now: Double): Float = when {
+        turnedAt == FAR -> 1f
+        depth == 0 -> ramp(turnedAt, turnedAt + LEAVE, now)
+        depth == 1 && into -> (1 - ramp(turnedAt, turnedAt + LEAVE, now)).coerceAtLeast(leftOver(now))
+        else -> leftOver(now)
+    }
+
+    /** O mesmo do título que está parado no pé, com páginas dentro de páginas: o da que se deixou, ou o da que se voltou a abrir. */
+    fun footSeen(now: Double): Float =
+        if (turnedAt == FAR || depth == 0 || depth == 1 && into) 0f else ramp(turnedAt, turnedAt + LEAVE, now).let { if (into) 1 - it else it } * (1 - leftOver(now))
 
     /** O título das escolhas: quanto se vê, e quanto acima (menos do que 0) ou abaixo do pé está. */
     fun titleSeen(now: Double): Float = if (turnedAt == FAR) 0f else if (into) 1 - leftOver(now) else 1 - ramp(turnedAt + LEAVE, turnedAt + 2 * LEAVE, now)
@@ -373,7 +411,7 @@ class GrowShape(private val look: Look) {
     fun pillWidth(now: Double): Float = pillWide(now) * (1 - sunk(now))
 
     /** Com as linhas deslizadas pelo dedo, a pílula pode ter ido com a dela para fora. Sem um botão de onde sair, nasce e vai com as linhas. */
-    fun pillSeen(now: Double): Float = mix(1f, inside(chosen, now), climb.value(now).coerceIn(0f, 1f)) * when {
+    fun pillSeen(now: Double): Float = picks.value(now) * mix(1f, inside(chosen, now), climb.value(now).coerceIn(0f, 1f)) * when {
         !plain || still -> 1f
         turnedAt == FAR -> rowSeen(chosen, now)
         else -> said(now)
@@ -388,8 +426,8 @@ class GrowShape(private val look: Look) {
     /** Nada se mexe. */
     fun rests(now: Double): Boolean =
         climbsAt == FAR && open.rests(now, 0.0005f) && climb.rests(now, 0.0005f) && carry.rests(now, 0.3f) && at.rests(now, 0.002f) &&
-            start.rests(now, 0.3f) && wide.rests(now, 0.3f) && tall.rests(now, 0.3f) && shift.rests(now, 0.3f) &&
-            now - rowsAt > ROW_SEEN + rows * STAGGER && now - pressedAt > 0.8 && now - checkedAt > 1.0
+            start.rests(now, 0.3f) && wide.rests(now, 0.3f) && tall.rests(now, 0.3f) && shift.rests(now, 0.3f) && picks.rests(now, 0.01f) &&
+            now - rowsAt > ROW_SEEN + min(rows.toFloat(), room / look.pitch) * STAGGER && now - pressedAt > 0.8 && now - checkedAt > 1.0
 
     private companion object {
         const val OPEN = 0.44f

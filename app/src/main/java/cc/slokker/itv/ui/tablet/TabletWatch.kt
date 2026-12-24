@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +66,7 @@ import cc.slokker.itv.ui.mobile.RowState
 import cc.slokker.itv.ui.mobile.label
 import cc.slokker.itv.ui.mobile.rememberRowState
 import cc.slokker.itv.ui.mobile.shownOptions
+import cc.slokker.itv.ui.morph.ChannelPicker
 import cc.slokker.itv.ui.morph.LocalMorph
 import cc.slokker.itv.ui.morph.MorphAnchor
 import cc.slokker.itv.ui.morph.StarMenu
@@ -84,10 +86,10 @@ internal class WatchActions(
     val extras: Int,
     val big: Boolean,
     val onBig: () -> Unit,
-    /** Escolher um canal: para juntar (null) ou para o lugar de um extra. */
-    val onPick: (engine: Int?) -> Unit,
     val onClose: (engine: Int?) -> Unit,
     val onOption: (PlayerOption) -> Unit,
+    /** A dar na TV: o canal sai daqui. */
+    val onSent: () -> Unit,
     val onEpg: (Channel) -> Unit,
     val onPip: (() -> Unit)?,
 )
@@ -124,7 +126,6 @@ internal fun TabletWatch(vm: AppViewModel, data: PlaylistContent, current: Chann
     }
 }
 
-
 /** O canal principal: o que está a dar (ou o programa em catch-up), os botões e os três programas seguintes. */
 @Composable
 private fun MainChannel(vm: AppViewModel, channel: Channel, playback: MobilePlayback, actions: WatchActions) {
@@ -149,7 +150,7 @@ private fun MainChannel(vm: AppViewModel, channel: Channel, playback: MobilePlay
         } else if (cu == null && ts.available) {
             SquareButton(ItvIcons.RecordSeries, s.record, size = ICON) { vm.recordNow(channel, ts.feed) }
         }
-        if (actions.extras < PlaybackState.MAX_EXTRAS) SquareButton(TabletIcons.Tiles, s.addChannel, size = ICON) { actions.onPick(null) }
+        if (actions.extras < PlaybackState.MAX_EXTRAS) PickerButton(vm, engine = null, s.addChannel, TabletIcons.Tiles)
         if (actions.extras > 0) SquareButton(if (actions.big) TabletIcons.Tiles else TabletIcons.BigTile, s.splitScreen, size = ICON, onClick = actions.onBig)
         if (PlayerOption.BACKUP in shownOptions(vm, playback)) SquareButton(ItvIcons.SwapPlaylist, if (vm.proMode) s.proSources else s.backupChannels, size = ICON) { actions.onOption(PlayerOption.BACKUP) }
         MoreButton(vm, channel, playback, actions, offLive = cu != null || ts.shifted)
@@ -171,10 +172,10 @@ private fun ExtraChannel(vm: AppViewModel, view: PlaybackState.SecondView, known
     Heading(channel, live, now, behind = false, rows) {
         SleepLeft(vm)
         if (known) FavouriteButton(vm, channel, rows)
-        if (actions.extras < PlaybackState.MAX_EXTRAS) SquareButton(ItvIcons.Add, s.addChannel, size = ICON) { actions.onPick(null) }
+        if (actions.extras < PlaybackState.MAX_EXTRAS) PickerButton(vm, engine = null, s.addChannel, ItvIcons.Add)
         SquareButton(if (actions.big) TabletIcons.Tiles else TabletIcons.BigTile, s.splitScreen, size = ICON, onClick = actions.onBig)
         // (A lista ao lado muda-o por um da mesma lista; aqui também por um de outra.)
-        SquareButton(ItvIcons.SwapPlaylist, s.changeThisChannel, size = ICON) { actions.onPick(view.engine) }
+        PickerButton(vm, view.engine, s.changeThisChannel, ItvIcons.SwapPlaylist)
         SquareButton(ItvIcons.Close, s.closeThisChannel, size = ICON) { actions.onClose(view.engine) }
     }
     NowAndLater(vm, channel, live, if (known) list.asSequence().filter { it.startMs >= (live?.endMs ?: now) }.take(4).toList() else emptyList(), rows, now)
@@ -269,6 +270,11 @@ private fun FavouriteButton(vm: AppViewModel, channel: Channel, rows: RowState) 
     }
 }
 
+/** Juntar um canal, ou mudar o do extra [engine]: os canais saem do botão. */
+@Composable
+private fun PickerButton(vm: AppViewModel, engine: Int?, title: String, icon: ImageVector) =
+    ChannelPicker(vm, engine, title, icon, face = { SquareFace(icon, ICON, Color.White) }) { modifier, open -> SquareButton(icon, title, size = ICON, modifier = modifier, onClick = open) }
+
 /** Atrás do direto (catch-up ou a pausa do direto): voltar a ele, e a velocidade. */
 @Composable
 private fun BehindButtons(vm: AppViewModel, playback: MobilePlayback, catchup: Boolean) {
@@ -298,7 +304,7 @@ private fun MoreButton(vm: AppViewModel, channel: Channel, playback: MobilePlayb
     val shown by rememberUpdatedState(channel)
     val act by rememberUpdatedState(actions)
     val pip = actions.onPip != null
-    val rows = remember(pip) { MoreActions({ act.onOption(it) }, onGuide = { act.onEpg(shown) }, onPip = if (pip) ({ act.onPip?.invoke() }) else null, lock = true) }
+    val rows = remember(pip) { MoreActions({ act.onOption(it) }, onSent = { act.onSent() }, onGuide = { act.onEpg(shown) }, onPip = if (pip) ({ act.onPip?.invoke() }) else null, lock = true) }
     val menu = rememberGrowMenu(anchor, face = { SquareFace(ItvIcons.More, ICON, Color.White) }) { at -> morePage(vm, channel, playback, offLive, rows, at) }
     SquareButton(ItvIcons.More, LocalStrings.current.more, size = ICON, modifier = Modifier.onPlaced { anchor.at = it }.focusRequester(anchor.focus)) { morph?.open(menu) }
 }

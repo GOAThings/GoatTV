@@ -23,10 +23,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -65,12 +63,10 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -86,10 +82,8 @@ import cc.slokker.itv.desktop.MenuSize
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
-import cc.slokker.itv.ui.mobile.CornerSet
 import cc.slokker.itv.ui.mobile.MenuRow
 import cc.slokker.itv.ui.mobile.MobilePlayback
-import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.Picking
 import cc.slokker.itv.ui.mobile.PlayerSeek
 import cc.slokker.itv.ui.mobile.ToggleRow
@@ -131,29 +125,6 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
 
     /** Quem anda de botão em botão com o teclado. */
     var focus: FocusManager? = null
-
-    /** Onde se carregou por último, com qualquer botão (píxeis da janela). */
-    var clickedAt = IntOffset.Zero
-
-    override fun card(corners: CornerSet): Modifier {
-        val at = clickedAt
-        val shape = corners.card
-        return Modifier.layout { measurable, constraints ->
-            val card = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-            val edge = 12.dp.roundToPx()
-            val gap = 30.dp.roundToPx()
-            layout(constraints.maxWidth, constraints.maxHeight) {
-                // Para o lado da janela com mais espaço; não cabendo lá, para o outro.
-                val above = at.y - gap - card.height
-                val below = at.y + gap
-                val y = if (above >= edge && (at.y > constraints.maxHeight / 2 || below + card.height > constraints.maxHeight - edge)) above else below
-                card.place(
-                    (at.x - card.width / 2).coerceIn(edge, (constraints.maxWidth - card.width - edge).coerceAtLeast(edge)),
-                    y.coerceIn(edge, (constraints.maxHeight - card.height - edge).coerceAtLeast(edge)),
-                )
-            }
-        }.width(380.dp).heightIn(max = 620.dp).shadow(18.dp, shape).clip(shape).background(PhoneColors.Sheet).border(1.dp, TabletColors.Line, shape)
-    }
 
     private val search = FocusRequester()
 
