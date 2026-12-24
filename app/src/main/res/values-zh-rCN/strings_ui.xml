@@ -398,6 +398,10 @@
     <string name="guide_style">电视指南外观</string>
     <string name="guide_style_classic">经典</string>
     <string name="guide_style_stage">画面在上方</string>
+    <string name="list_style_classic">经典</string>
+    <string name="list_style_island">侧边的岛</string>
+    <string name="list_style_beside">画面旁边</string>
+    <string name="list_style_top">岛内</string>
     <string name="guide_color">指南颜色</string>
     <string name="guide_color_black">黑色</string>
     <string name="guide_color_grey">灰色</string>

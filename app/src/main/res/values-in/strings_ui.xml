@@ -398,6 +398,10 @@
     <string name="guide_style">Tampilan panduan TV</string>
     <string name="guide_style_classic">Klasik</string>
     <string name="guide_style_stage">Gambar di atas</string>
+    <string name="list_style_classic">Klasik</string>
+    <string name="list_style_island">Pulau di samping</string>
+    <string name="list_style_beside">Di samping gambar</string>
+    <string name="list_style_top">Di dalam pulau</string>
     <string name="guide_color">Warna panduan</string>
     <string name="guide_color_black">Hitam</string>
     <string name="guide_color_grey">Abu-abu</string>

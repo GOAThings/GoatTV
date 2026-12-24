@@ -398,6 +398,10 @@
     <string name="guide_style">TV 가이드 모양</string>
     <string name="guide_style_classic">클래식</string>
     <string name="guide_style_stage">화면을 위에 표시</string>
+    <string name="list_style_classic">클래식</string>
+    <string name="list_style_island">옆쪽 아일랜드</string>
+    <string name="list_style_beside">화면 옆</string>
+    <string name="list_style_top">아일랜드 안</string>
     <string name="guide_color">가이드 색상</string>
     <string name="guide_color_black">검정</string>
     <string name="guide_color_grey">회색</string>
