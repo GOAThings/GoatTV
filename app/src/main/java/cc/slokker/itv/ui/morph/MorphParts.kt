@@ -30,15 +30,25 @@ internal val MORPH_INK = Color(0xFF0B0C10)
 /** Desfocar só é barato no Windows e a partir do Android 12; sem isso, as coisas só se apagam. */
 private val BLURS = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-/** A nascer ou a sair: [seen] diz quanto já se vê, e quanto falta para ficar nítido ([blur], em píxeis, com nada à vista). */
+/**
+ * A nascer ou a sair: [seen] diz quanto já se vê, e quanto falta para ficar nítido ([blur], em píxeis, com nada à vista). O desfoque vai por
+ * degraus ([BLUR_STEPS]): para a placa gráfica cada tamanho é um programa novo, e ela para a fazê-lo da primeira vez.
+ */
 internal fun GraphicsLayerScope.appear(seen: Float, blur: Float) {
     alpha = seen
-    val soft = (1 - seen) * blur
-    renderEffect = if (BLURS && soft > 0.6f && seen > 0.01f) BlurEffect(soft * BLUR_RADIUS, soft * BLUR_RADIUS, TileMode.Decal) else null
+    val soft = (1 - seen) * blur * BLUR_RADIUS
+    soften(if (seen > 0.01f) BLUR_STEPS.lastOrNull { it <= soft * 1.25f } else null)
 }
 
+internal fun GraphicsLayerScope.soften(step: Float?) {
+    renderEffect = if (step == null || !BLURS) null else BlurEffect(step, step, TileMode.Decal)
+}
+
+/** Os desfoques que há, em píxeis. */
+internal val BLUR_STEPS = listOf(1.6f, 4f, 7f, 11f, 17f, 25f)
+
 /** Os filmes contam o desfoque pelo desvio padrão; aqui conta-se pelo raio. */
-private const val BLUR_RADIUS = 1.7f
+internal const val BLUR_RADIUS = 1.7f
 
 /**
  * A forma: uma sombra macia à volta, o preto por dentro (a nascer, ainda com o branco da pílula: [black] de 0 a 1) e uma orla muito fina.

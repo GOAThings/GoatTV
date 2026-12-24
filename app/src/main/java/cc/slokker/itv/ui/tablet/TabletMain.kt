@@ -87,6 +87,9 @@ import cc.slokker.itv.ui.mobile.RecordingsPage
 import cc.slokker.itv.ui.mobile.SportsPage
 import cc.slokker.itv.ui.mobile.TabletPage
 import cc.slokker.itv.ui.mobile.pauseOrResume
+import cc.slokker.itv.ui.morph.ChannelTrouble
+import cc.slokker.itv.ui.morph.LocalMorph
+import cc.slokker.itv.ui.morph.MorphHost
 import cc.slokker.itv.ui.player.SecondPickerState
 import cc.slokker.itv.ui.player.engine.ChannelPlayback
 import cc.slokker.itv.ui.player.engine.rememberChannelAspect
@@ -112,7 +115,7 @@ internal fun TabletMain(
     pip: Boolean, onPip: (() -> Unit)?, epgFor: Channel?, onEpg: (Channel?) -> Unit, epgPick: Pair<Channel, Boolean>?, onEpgPick: (Pair<Channel, Boolean>?) -> Unit,
     /** Uma opção do leitor, e o canal de que é (null: o principal). */
     onOption: (PlayerOption, ChannelPlayback?) -> Unit,
-    onLockedGroup: (id: String, then: () -> Unit) -> Unit, onAddPlaylist: () -> Unit,
+    onLockedGroup: (id: String, then: () -> Unit) -> Unit, onAddPlaylist: () -> Unit, trouble: ChannelTrouble,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -183,8 +186,13 @@ internal fun TabletMain(
     }
     val canAdd: (Channel) -> Boolean = { nav.video && extras.size < PlaybackState.MAX_EXTRAS && it.key != current.key }
     val guideOf by rememberUpdatedState(onEpgPick)
-    val menu = remember(canAdd, add, onEpg, desktop) {
-        ChannelMenu(canAdd, add, onEpg, desktop?.let { d -> { ch, close -> d.ChannelRows(vm, ch, onGuideOf = { logo -> guideOf(ch to logo) }, onClose = close) } })
+    val mayAdd by rememberUpdatedState(canAdd)
+    val adds by rememberUpdatedState(add)
+    val guide by rememberUpdatedState(onEpg)
+    val morph = LocalMorph.current
+    // (Sempre o mesmo: está à espera do clique, e com outro perdia-se o que já está escrito.)
+    val menu = remember(desktop, morph) {
+        ChannelMenu(vm, morph ?: MorphHost(), { mayAdd(it) }, { channel, group -> adds(channel, group) }, { guide(it) }, desktop?.let { d -> { ch -> d.channelItems(vm, ch) { logo -> guideOf(ch to logo) } } })
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(TabletColors.Page)) {
@@ -282,10 +290,24 @@ internal fun TabletMain(
             val aspect = rememberChannelAspect(vm, data.playlist.id, current.key, prefs.aspect)
             // Com o canal em grande, a ilha dos avisos fica por cima da imagem dele, e não do meio da janela.
             val island = LocalIsland.current
-            val picture = if (watching && !nav.expanded) frame.placed(frame.video, rtl).center.x * density.density else null
-            SideEffect { island?.middle = picture }
-            DisposableEffect(island) { onDispose { island?.middle = null } }
-            PlayerCorners { TabletStage(vm, current, playback, extras, players, focus, big, place, frame.placed(rect, rtl), frame, rtl, aspect, state, actions) }
+            val picture = if (watching && !nav.expanded) frame.placed(frame.video, rtl).center * density.density else null
+            SideEffect {
+                island?.middle = picture?.x
+                island?.deep = picture?.y
+                // O canal não abre: em ecrã inteiro os outros estão na fila por baixo dos botões; senão, já se veem ao lado.
+                trouble.onOthers = if (!nav.expanded) null else ({
+                    state.stripOpen = true
+                    state.show()
+                })
+                trouble.busy = nav.expanded && state.stripOpen && state.controls
+            }
+            DisposableEffect(island) {
+                onDispose {
+                    island?.middle = null
+                    island?.deep = null
+                }
+            }
+            PlayerCorners { TabletStage(vm, current, playback, extras, players, focus, big, place, frame.placed(rect, rtl), frame, rtl, aspect, state, actions, trouble.failing) }
             if (watching && !pip) {
                 TabletKeys(full = nav.expanded) { key ->
                     when (key) {

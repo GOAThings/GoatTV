@@ -29,8 +29,9 @@ internal class MorphItem(
     val key: String,
     val title: String,
     val icon: ImageVector? = null,
-    /** O que está escolhido, do outro lado da linha. */
+    /** O que está escolhido, do outro lado da linha, ou um sinal. */
     val value: String? = null,
+    val mark: ImageVector? = null,
     /** É a de agora: tem o visto. */
     val on: Boolean = false,
     val tint: Color = Color.White,
@@ -40,6 +41,9 @@ internal class MorphItem(
     val act: () -> Unit = {},
 )
 
-/** Uma página de um menu: o título e as linhas, da mais perto do botão para a mais longe. [note]: o que dizer quando não há nenhuma. */
+/**
+ * Uma página de um menu: o título e as linhas, da mais perto do botão para a mais longe. [note]: o que dizer quando não há nenhuma; [start]: a
+ * linha onde se começa; [field]: em vez do título, onde se escreve para procurar nas linhas.
+ */
 @Immutable
-internal class MorphPage(val title: String, val icon: ImageVector?, val items: List<MorphItem>, val note: String? = null)
+internal class MorphPage(val title: String, val icon: ImageVector?, val items: List<MorphItem>, val note: String? = null, val start: Int = 0, val field: PopupField? = null)

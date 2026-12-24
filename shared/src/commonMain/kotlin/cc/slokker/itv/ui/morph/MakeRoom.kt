@@ -30,11 +30,18 @@ class MakeRoom {
 
     fun open(chosen: Int, now: Double) {
         this.chosen = chosen
-        openedAt = now
+        // (Se ainda ia a voltar, os botões que já se viam saem daí onde estão.)
+        openedAt = if (still) now else now - HUD * (1 - hud(now))
         leftAt = FAR
         checkedAt = FAR
         at.snap(chosen.toFloat())
         if (still) part.snap(1f) else part.go(1f, OPEN, OPEN_DAMPING, now)
+    }
+
+    /** A imagem no sítio dela, sem se mexer. */
+    fun shut() {
+        part.snap(0f)
+        openedAt = FAR
     }
 
     fun close(now: Double) {
@@ -67,7 +74,7 @@ class MakeRoom {
     fun hud(now: Double): Float = when {
         openedAt == FAR -> 1f
         still -> if (closing) 1f else 0f
-        else -> (1 - ramp(openedAt, openedAt + 0.20, now) + (if (leftAt == FAR) 0f else ramp(leftAt + 0.35, leftAt + 0.60, now))).coerceIn(0f, 1f)
+        else -> (1 - ramp(openedAt, openedAt + HUD, now) + (if (leftAt == FAR) 0f else ramp(leftAt + 0.35, leftAt + 0.60, now))).coerceIn(0f, 1f)
     }
 
     /** Quanto se vê da linha [row], e quanto ainda está para fora (de 1 a 0). */
@@ -112,6 +119,8 @@ class MakeRoom {
         private const val CLOSE_DAMPING = 0.94f
         private const val STEP = 0.34f
         private const val STEP_DAMPING = 0.86f
+        /** Quanto demoram os botões do leitor a sair. */
+        private const val HUD = 0.20
         private const val ROW = 0.16
         private const val ROW_SEEN = 0.44
         private const val STAGGER = 0.05

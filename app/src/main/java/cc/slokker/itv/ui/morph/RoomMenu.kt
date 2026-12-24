@@ -46,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
@@ -123,25 +122,38 @@ internal class RoomMark(val label: String, val size: String? = null, val style: 
 @Immutable
 internal class RoomPage(val title: String, val icon: ImageVector, val rows: List<RoomRow>, val note: String? = null, val sample: String? = null)
 
+/** As escolhas que se podem ter ao lado da imagem, num palco: as que lá estão, e as que esperam pelo clique. */
+@Stable
+internal class RoomHome : Popups<RoomMenu>() {
+    fun close() {
+        current?.close()
+    }
+
+    /** Quanto se veem os botões do leitor, que saem para lhes dar o lugar. */
+    fun hud(): Float {
+        val menu = current ?: return 1f
+        val now = menu.clock.now
+        return menu.room.hud(now)
+    }
+}
+
+/** Umas escolhas para o lado da imagem, que esperam pelo clique enquanto isto estiver no ecrã. */
+@Composable
+internal fun rememberRoomMenu(home: RoomHome, after: Long = SETTLED_MS, page: @Composable () -> RoomPage): RoomMenu {
+    val rows by rememberUpdatedState(page)
+    val menu = remember(home) { RoomMenu { rows() } }
+    Waits(home, menu, after)
+    return menu
+}
+
 /**
  * As escolhas que se veem na imagem (as legendas, o brilho e as cores): ela afasta-se para o lado e elas ficam no preto que deixou (ver
  * [MakeRoom]). O que se escolhe vê-se logo nela; OK ou Voltar trazem-na de volta. Para o comando: [move], [turn], [close].
  */
 @Stable
-internal class RoomMenu {
-    val clock = FrameClock()
+internal class RoomMenu(val page: @Composable () -> RoomPage) : Popup() {
     val room = MakeRoom()
-    private var opened by mutableStateOf<(@Composable () -> RoomPage)?>(null)
-
-    /** Aberto, fica com os toques e as teclas; com a imagem a voltar, já não. */
-    var open by mutableStateOf(false)
-        private set
-
-    /** Há alguma coisa fora do sítio (também enquanto ela volta). */
-    val alive: Boolean get() = opened != null
-
     private var rows: List<RoomRow> = emptyList()
-    val keys = FocusRequester()
 
     /** A linha em que se está, para a coluna não a deixar de fora. */
     var at by mutableIntStateOf(0)
@@ -152,39 +164,36 @@ internal class RoomMenu {
         private set
     private var words: String? = null
 
-    @Composable
-    fun page(): RoomPage? = opened?.invoke()
-
-    fun open(page: @Composable () -> RoomPage) {
-        opened = page
-        open = true
-        rows = emptyList()
-        first = true
-        clock.start()
-    }
-
-    private var first = false
+    /** Aberto, mas ainda sem se saber o que há para escolher. */
+    private var early = false
 
     /** Já se sabe o que há para escolher. */
     fun settle(page: RoomPage, still: Boolean) {
         rows = page.rows
         words = page.sample
-        if (!first) return
-        first = false
         room.still = still
-        at = rows.indexOfFirst { it is RoomRow.Pick && it.on }.coerceAtLeast(0)
-        room.open(at, clock.start())
+        if (early) begin(again = false)
     }
+
+    override fun begin(again: Boolean) {
+        early = rows.isEmpty()
+        pressed = false
+        if (early) return
+        rehearses(clock.start())
+    }
+
+    override fun rehearses(now: Double) {
+        at = rows.indexOfFirst { it is RoomRow.Pick && it.on }.coerceAtLeast(0)
+        room.open(at, now)
+    }
+
+    override fun rests() = room.shut()
 
     fun close() {
         if (!open) return
         open = false
         sample = null
         room.close(clock.start())
-    }
-
-    fun gone() {
-        opened = null
     }
 
     /** Passa para a linha [row]; [act]: numa faixa, é escolhê-la. */
@@ -242,7 +251,7 @@ internal class RoomMenu {
  * Onde a imagem fica: [stage], o palco todo; [picture], a parte dele que ela enche mesmo (sem as barras pretas). Tudo o que está no palco vai com
  * ela, na mesma proporção. [round]: os cantos ao lado.
  */
-internal class RoomFit(private val menu: RoomMenu, stage: Rect, private val picture: Rect, rtl: Boolean, private val round: Float) {
+internal class RoomFit(private val home: RoomHome, stage: Rect, private val picture: Rect, rtl: Boolean, private val round: Float) {
     private val aside: Rect = run {
         val width = minOf(stage.width * MakeRoom.PICTURE, stage.height * TALLEST * picture.width / picture.height)
         val height = width * picture.height / picture.width
@@ -252,8 +261,8 @@ internal class RoomFit(private val menu: RoomMenu, stage: Rect, private val pict
 
     /** Onde se vê agora o que está em [rect]. */
     fun place(rect: Rect): Rect {
+        val menu = home.current ?: return rect
         val now = menu.clock.now
-        if (!menu.alive) return rect
         val room = menu.room
         val scale = room.between(1f, aside.width / picture.width, now)
         val left = room.between(picture.left, aside.left, now) + (rect.left - picture.left) * scale
@@ -263,8 +272,8 @@ internal class RoomFit(private val menu: RoomMenu, stage: Rect, private val pict
 
     /** O que se vê do que está em [rect], com os cantos redondos, contado de dentro dele; null com a imagem no sítio. */
     fun window(rect: Rect): RoundWindow? {
+        val menu = home.current ?: return null
         val now = menu.clock.now
-        if (!menu.alive) return null
         val round = menu.room.round(round, now) / menu.room.between(1f, aside.width / picture.width, now)
         if (round <= 0f) return null
         return RoundWindow(picture.left - rect.left, picture.top - rect.top, picture.right - rect.left, picture.bottom - rect.top, round)
@@ -275,23 +284,27 @@ internal class RoomFit(private val menu: RoomMenu, stage: Rect, private val pict
     }
 }
 
-/** As escolhas, no preto ao lado da imagem: por cima do palco todo, enquanto ela está afastada. */
+/** As escolhas, no preto ao lado da imagem: por cima do palco todo, enquanto ela está afastada. (E as que esperam.) */
 @Composable
-internal fun RoomLayer(menu: RoomMenu, modifier: Modifier = Modifier) {
+internal fun RoomLayer(home: RoomHome, modifier: Modifier = Modifier) = home.all.forEach { menu -> key(menu) { RoomRows(home, menu, modifier) } }
+
+@Composable
+private fun RoomRows(home: RoomHome, menu: RoomMenu, modifier: Modifier) {
     val still = OpeningChoice.reduceMotion(LocalContext.current)
     LaunchedEffect(menu) {
         menu.clock.run { now ->
-            if (!menu.open && menu.room.closed(now)) menu.gone()
+            if (!menu.open && menu.alive && menu.room.closed(now)) home.gone(menu)
             !menu.room.rests(now)
         }
     }
-    val page = menu.page() ?: return
+    val page = menu.page()
     SideEffect { menu.settle(page, still) }
+    Prepares(menu, "room", { page.rows.size })
     if (menu.open) Held(menu)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // (Os botões do leitor continuam por baixo, sem se verem: os toques não passam para eles.)
     val holds = Modifier.pointerInput(menu) { detectTapGestures { } }.onPreviewKeyEvent { menu.onKey(it, rtl) }.focusRequester(menu.keys).focusable()
-    BoxWithConstraints(modifier.fillMaxSize().then(if (menu.open) holds else Modifier)) {
+    BoxWithConstraints(modifier.fillMaxSize().waits(menu).then(if (menu.open) holds else Modifier)) {
         // Tocar na imagem trá-la de volta.
         if (menu.open) Spacer(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(maxWidth * (MakeRoom.PICTURE + MakeRoom.EDGE)).pointerInput(menu) { detectTapGestures { menu.close() } })
         val unit = maxWidth.value / 1280
@@ -306,7 +319,7 @@ internal fun RoomLayer(menu: RoomMenu, modifier: Modifier = Modifier) {
             Spacer(Modifier.height((20 * unit).coerceIn(6f, 26f).dp))
             page.note?.let { Text(it, Modifier.arrives(menu, 1).padding(vertical = 8.dp), color = FAINT, fontSize = (words * 0.62f).sp, lineHeight = 1.35.em) }
             page.rows.forEachIndexed { i, row ->
-                key(row.key) {
+                if (menu.writes(i)) key(row.key) {
                     if (row.apart) Spacer(Modifier.arrives(menu, i).padding(vertical = (14 * unit).coerceAtLeast(7f).dp).fillMaxWidth(0.9f).height(1.dp).background(Color.White.copy(alpha = 0.15f)))
                     RoomLine(menu, row, i, sizes, rtl)
                 }
@@ -347,7 +360,7 @@ private fun RoomLine(menu: RoomMenu, row: RoomRow, index: Int, sizes: RoomSizes,
         transformOrigin = TransformOrigin(if (rtl) 1f else 0f, 0.5f)
     }
     val seen = remember { BringIntoViewRequester() }
-    if (menu.at == index) LaunchedEffect(Unit) { seen.bringIntoView() }
+    if (menu.at == index && menu.open) LaunchedEffect(Unit) { seen.bringIntoView() }
     val base = Modifier.fillMaxWidth().bringIntoViewRequester(seen).heightIn(min = sizes.row).graphicsLayer {
         val now = clock.now
         val seen = room.rowSeen(index, now)

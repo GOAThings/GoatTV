@@ -305,8 +305,9 @@ internal fun MenuRoot(vm: AppViewModel, state: MenuState, actions: MenuActions, 
         // Sem conta: ligar a conta passa as definições deste telemóvel para lá e sincroniza tudo.
         else Entry(s.connectAccount, null, ItvIcons.Account, chevron = true, onClick = vm::connectAccount)
         when (val u = update) {
-            is UpdateState.Available -> Entry(u.release.version, null, ItvIcons.Update, onClick = vm::installUpdate)
+            is UpdateState.Available -> Entry(u.release.version, null, ItvIcons.Update) { vm.installUpdate() }
             is UpdateState.Downloading -> Entry(u.release.version, "${(u.progress * 100).toInt()}%", ItvIcons.Update) { }
+            is UpdateState.Ready -> Entry(s.updateInstall, u.release.version, ItvIcons.Update) { vm.installUpdate() }
             is UpdateState.Installing -> Entry(s.installing, null, ItvIcons.Update) { }
             UpdateState.UpToDate -> Entry(s.upToDate, BuildConfig.VERSION_NAME, ItvIcons.Update) { vm.checkForUpdate(true) }
             else -> Entry(s.checkUpdates, BuildConfig.VERSION_NAME, ItvIcons.Update) { vm.checkForUpdate(true) }
@@ -869,7 +870,7 @@ internal fun BackupChannelsPage(vm: AppViewModel, playlistId: String, onClose: (
         BackHandler { opened = null }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             PageHeader(channel.name, s.backupChannels) { opened = null }
-            BackupSection(vm, channel, playlistId, onTry = null)
+            BackupSection(vm, channel, playlistId)
         }
         return
     }

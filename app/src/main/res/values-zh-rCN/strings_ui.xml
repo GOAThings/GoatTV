@@ -1151,4 +1151,16 @@
     <string name="subtitle_look_size">大小</string>
     <string name="subtitle_look_style">样式</string>
     <string name="subtitle_look_position">位置</string>
+    <string name="channel_not_opening">无法打开 %1$s</string>
+    <string name="tries_by_itself">GoatTV 会自动重试。</string>
+    <string name="other_channels">其他频道</string>
+    <string name="no_answer">没有响应</string>
+    <string name="picture_stopped">画面停住了</string>
+    <string name="source_on">%1$s 已开始播放</string>
+    <string name="update_new">新版 GoatTV 来了</string>
+    <string name="update_keep_watching">你可以继续观看</string>
+    <string name="update_install">立即安装</string>
+    <string name="pin_locked">已锁定</string>
+    <string name="pin_unlocked">已解锁</string>
+    <string name="backup_your_order">你的顺序</string>
 </resources>

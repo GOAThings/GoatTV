@@ -1151,4 +1151,16 @@
     <string name="subtitle_look_size">크기</string>
     <string name="subtitle_look_style">스타일</string>
     <string name="subtitle_look_position">위치</string>
+    <string name="channel_not_opening">%1$s 채널이 열리지 않아요</string>
+    <string name="tries_by_itself">GoatTV가 자동으로 다시 시도해요.</string>
+    <string name="other_channels">다른 채널</string>
+    <string name="no_answer">응답이 없어요</string>
+    <string name="picture_stopped">화면이 멈췄어요</string>
+    <string name="source_on">%1$s 재생 중</string>
+    <string name="update_new">새 GoatTV가 나왔어요</string>
+    <string name="update_keep_watching">계속 보셔도 돼요</string>
+    <string name="update_install">지금 설치</string>
+    <string name="pin_locked">잠겨 있어요</string>
+    <string name="pin_unlocked">잠금을 풀었어요</string>
+    <string name="backup_your_order">내가 정한 순서</string>
 </resources>

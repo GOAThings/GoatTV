@@ -18,7 +18,7 @@ class Spot(val left: Float, val top: Float, val width: Float, val height: Float)
  * Um menu que é o próprio botão a crescer (o "Mais" do leitor), ou a linha de um canal: a forma preta sai dele, para cima ou para baixo, a
  * pílula branca trepa de lá de dentro até à linha escolhida, e as linhas aparecem a começar pela mais perto. O nome do botão fica no pé da
  * forma, a fazer de título. Ao fechar volta tudo para dentro do botão. Uma linha com escolhas passa ela a título, e as escolhas abrem-se da
- * mesma maneira na mesma forma ([turn]).
+ * mesma maneira na mesma forma ([turn]). A linha de um canal não é um botão ([plain]): a forma é logo preta, e a pílula nasce com as linhas.
  *
  * Aqui estão só os sítios e os movimentos, iguais em todas as apps, nas medidas de quem desenha e com as horas em segundos. As linhas
  * contam-se do botão para fora: a 0 é a mais perto dele.
@@ -31,6 +31,8 @@ class GrowShape(private val look: Look) {
     private var from = Spot(0f, 0f, 0f, 0f)
     private var fromRound = 0f
 
+    /** Sai de uma linha (um canal, com o nome dele), e não de um botão. */
+    private var plain = false
 
     /** Cresce para cima. */
     var up = true
@@ -72,6 +74,7 @@ class GrowShape(private val look: Look) {
     private var into = false
     private var pressedAt = FAR
     private var checkedAt = FAR
+    private var checked = 0
 
     /** Quando a pílula, já no pé, volta a trepar (ver [turn]). */
     private var climbsAt = FAR
@@ -98,9 +101,10 @@ class GrowShape(private val look: Look) {
     /**
      * Sai de [button] (com os cantos [round]) e fica em [left], com [width]; [room]: a maior altura. [chosen]: a linha onde a pílula para.
      */
-    fun open(button: Spot, round: Float, left: Float, width: Float, up: Boolean, room: Float, rows: Int, chosen: Int, now: Double) {
+    fun open(button: Spot, round: Float, left: Float, width: Float, up: Boolean, room: Float, rows: Int, chosen: Int, now: Double, plain: Boolean = false) {
         from = button
         fromRound = round
+        this.plain = plain
         start.snap(left)
         wide.snap(width)
         this.up = up
@@ -119,14 +123,34 @@ class GrowShape(private val look: Look) {
         tall.snap(height(rows))
         shift.snap(shown(this.chosen, 0f))
         carry.snap(0f)
-        climb.snap(if (still) 1f else 0f)
+        climb.snap(if (still || plain) 1f else 0f)
         open.snap(0f)
         if (still) {
             open.ease(1f, STILL, now)
         } else {
-            open.go(1f, OPEN, OPEN_DAMPING, now)
-            climb.go(1f, CLIMB, CLIMB_DAMPING, now, after = CLIMB_AFTER)
+            opens(now)
+            if (!plain) climb.go(1f, CLIMB, CLIMB_DAMPING, now, after = CLIMB_AFTER)
         }
+    }
+
+    private fun opens(now: Double) = if (plain) open.go(1f, PLAIN, PLAIN_DAMPING, now) else open.go(1f, OPEN, OPEN_DAMPING, now)
+
+    /** Ia a fechar-se e afinal volta a abrir: daqui onde está. */
+    fun again(now: Double) {
+        if (!closing) return
+        leftAt = FAR
+        rowsAt = now
+        climbsAt = FAR
+        if (still) return open.ease(1f, STILL, now)
+        opens(now)
+        climb.go(1f, CLIMB, CLIMB_DAMPING, now)
+    }
+
+    /** Fechada de todo, sem se mexer. */
+    fun shut() {
+        open.snap(0f)
+        climb.snap(0f)
+        climbsAt = FAR
     }
 
     /** A largura mudou, com o que as linhas dizem; [rows]: quantas são agora. */
@@ -141,13 +165,16 @@ class GrowShape(private val look: Look) {
         if (chosen >= rows) choose((rows - 1).coerceAtLeast(0), now)
     }
 
-    /** Volta para dentro do botão. */
-    fun close(now: Double) {
+    /** Volta para dentro do botão, que entretanto pode ter andado para o lado: está em [left], com [width]. */
+    fun close(now: Double, left: Float = from.left, width: Float = from.width) {
         if (closing) return
+        from = Spot(left, from.top, width, from.height)
         leftAt = now
         climbsAt = FAR
         if (still) {
             open.ease(0f, STILL, now)
+        } else if (plain) {
+            open.go(0f, PLAIN_BACK, PLAIN_BACK_DAMPING, now)
         } else {
             open.go(0f, CLOSE, CLOSE_DAMPING, now)
             climb.go(0f, CLIMB_BACK, 1f, now)
@@ -214,9 +241,11 @@ class GrowShape(private val look: Look) {
         if (!still) pressedAt = now
     }
 
-    /** O visto passou para outra linha: salta para lá. */
+    /** O visto passou para a linha escolhida: salta para lá. */
     fun check(now: Double) {
-        if (!still) checkedAt = now
+        if (still) return
+        checked = chosen
+        checkedAt = now
     }
 
     /** O dedo, ou a roda do rato, desliza as linhas [by]; devolve o que se usou. */
@@ -248,8 +277,8 @@ class GrowShape(private val look: Look) {
         else -> ramp(openedAt, openedAt + BORN, now)
     }
 
-    /** Quanto a forma já é preta: começa branca, da cor da pílula. */
-    fun black(now: Double): Float = if (still || closing) 1f else (open.value(now) * 5).coerceIn(0f, 1f)
+    /** Quanto a forma já é preta: a que sai de um botão começa branca, da cor da pílula. */
+    fun black(now: Double): Float = if (still || closing || plain) 1f else (open.value(now) * 5).coerceIn(0f, 1f)
 
     fun left(now: Double): Float = mix(from.left, start.value(now), openness(now))
     fun width(now: Double): Float = mix(from.width, wide.value(now), openness(now)).coerceAtLeast(1f)
@@ -297,6 +326,10 @@ class GrowShape(private val look: Look) {
         return (0 until rows).firstOrNull { y >= rowTop(it, now) && y < rowTop(it, now) + look.pitch } ?: -1
     }
 
+    /** Das linhas que há, a primeira e a última que se podem ver agora: com muitas, as outras nem se escrevem. */
+    fun first(now: Double): Int = (floor(shift.value(now) / look.pitch).toInt() - 1).coerceAtLeast(0)
+    fun last(now: Double): Int = first(now) + (room / look.pitch).toInt() + 3
+
     /** Quanto há de linhas escondidas do lado longe do botão ([far]) ou do lado dele. */
     fun hidden(far: Boolean, now: Double): Float = shift.value(now).let { if (far) most - it else it }.coerceAtLeast(0f)
 
@@ -339,11 +372,15 @@ class GrowShape(private val look: Look) {
     fun pillLeft(now: Double): Float = left(now) + pillSide(now) + pillWide(now) * sunk(now) / 2
     fun pillWidth(now: Double): Float = pillWide(now) * (1 - sunk(now))
 
-    /** Com as linhas deslizadas pelo dedo, a pílula pode ter ido com a dela para fora. */
-    fun pillSeen(now: Double): Float = mix(1f, inside(chosen, now), climb.value(now).coerceIn(0f, 1f))
+    /** Com as linhas deslizadas pelo dedo, a pílula pode ter ido com a dela para fora. Sem um botão de onde sair, nasce e vai com as linhas. */
+    fun pillSeen(now: Double): Float = mix(1f, inside(chosen, now), climb.value(now).coerceIn(0f, 1f)) * when {
+        !plain || still -> 1f
+        turnedAt == FAR -> rowSeen(chosen, now)
+        else -> said(now)
+    }
 
-    /** O tamanho do visto da escolha de agora: salta quando muda. */
-    fun checkScale(now: Double): Float = if (checkedAt == FAR) 1f else Moving.spring(now - checkedAt - 0.03, 0.40f, 0.52f)
+    /** O tamanho do visto da linha [row]: salta quando ela o ganha. */
+    fun checkScale(row: Int, now: Double): Float = if (checkedAt == FAR || row != checked) 1f else Moving.spring(now - checkedAt - 0.03, 0.40f, 0.52f)
 
     /** Já voltou toda para dentro do botão. */
     fun closed(now: Double): Boolean = closing && open.value(now) < 0.004f && now - leftAt > LEAVE
@@ -359,6 +396,12 @@ class GrowShape(private val look: Look) {
         const val OPEN_DAMPING = 0.76f
         const val CLOSE = 0.36f
         const val CLOSE_DAMPING = 0.96f
+
+        /** O mesmo, a sair de uma linha. */
+        const val PLAIN = 0.48f
+        const val PLAIN_DAMPING = 0.78f
+        const val PLAIN_BACK = 0.42f
+        const val PLAIN_BACK_DAMPING = 0.86f
         const val CLIMB = 0.42f
         const val CLIMB_DAMPING = 0.80f
         const val CLIMB_AFTER = 0.04

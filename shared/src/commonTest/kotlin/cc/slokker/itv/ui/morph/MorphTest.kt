@@ -229,6 +229,107 @@ class MorphTest {
     }
 
     @Test
+    fun `depois do ensaio esta tudo como se nunca se tivesse aberto`() {
+        val m = grown()
+        m.shut()
+        assertTrue(m.closed(10.2) && m.closing)
+        assertEquals(0f, m.seen(10.2))
+        assertEquals(0f, m.taken(10.2))
+        val b = turned()
+        b.shut()
+        assertTrue(b.closed(10.2))
+        assertEquals(1f, b.otherSeen(10.2))
+        assertEquals(0f, b.pillSeen(10.2))
+        val r = MakeRoom()
+        r.open(2, 10.0)
+        r.shut()
+        assertTrue(r.closing)
+        assertEquals(1f, r.hud(10.2))
+        assertEquals(0f, r.part(10.2))
+        // E abre-se outra vez como da primeira.
+        m.open(button, 23f, 916f, 300f, true, 640f, 8, 0, now = 20.0)
+        near(mix(110f, 300f, spring(0.1, 0.44f, 0.76f)), m.width(20.1))
+    }
+
+    @Test
+    fun `reaberto a meio de fechar continua de onde esta`() {
+        val m = grown()
+        m.close(12.0)
+        val was = m.height(12.12)
+        m.again(12.12)
+        assertFalse(m.closing)
+        near(was, m.height(12.12))
+        assertTrue(m.height(12.2) > was)
+        near(m.height(8), m.height(14.0))
+        assertEquals(1f, m.rowSeen(0, 13.0))
+        val b = turned()
+        b.close(12.0)
+        val pill = b.pillX(12.1)
+        val seen = b.otherSeen(12.1)
+        b.again(12.1)
+        near(pill, b.pillX(12.1))
+        assertEquals(seen, b.otherSeen(12.1), 0.01f)
+        assertEquals(1f, b.openness(14.0), 0.01f)
+        val r = MakeRoom()
+        r.open(0, 10.0)
+        r.close(12.0)
+        val part = r.part(12.2)
+        val hud = r.hud(12.5)
+        r.open(0, 12.5)
+        assertTrue(abs(hud - r.hud(12.5)) < 0.12f && part < 1f)
+        assertEquals(0f, r.hud(12.8))
+    }
+
+    @Test
+    fun `ao fechar vai para onde o botao esta agora`() {
+        val m = grown()
+        m.close(12.0, left = 1140f, width = 120f)
+        near(916f, m.left(12.0))
+        near(1140f, m.left(14.0))
+        near(120f, m.width(14.0))
+        near(634f, m.top(14.0))
+    }
+
+    @Test
+    fun `de uma linha a forma e logo preta e a pilula nasce com as linhas`() {
+        val m = GrowShape(film)
+        m.open(Spot(1_000f, 100f, 276f, 84f), 16f, 990f, 300f, up = false, room = 700f, rows = 5, chosen = 0, now = 10.0, plain = true)
+        assertEquals(1f, m.black(10.0))
+        assertEquals(0f, m.pillSeen(10.02))
+        // Nunca passa pelo cimo, onde está o nome do canal.
+        near(m.rowTop(0, 10.0), m.pillTop(10.0))
+        near(m.rowTop(0, 12.0), m.pillTop(12.0))
+        assertEquals(1f, m.pillSeen(12.0), 0.01f)
+        assertTrue(m.top(12.0) <= 100f && m.bottom(12.0) > 184f + 5 * 46f)
+        m.close(12.0)
+        assertTrue(m.pillSeen(12.2) < 0.01f)
+        near(100f, m.top(14.0))
+        near(84f, m.height(14.0))
+        assertTrue(m.closed(14.0))
+    }
+
+    @Test
+    fun `so se escrevem as linhas que se podem ver`() {
+        val m = GrowShape(film)
+        m.open(Spot(1_000f, 100f, 276f, 40f), 16f, 990f, 300f, up = false, room = 460f, rows = 200, chosen = 100, now = 10.0)
+        val first = m.first(12.0)
+        val last = m.last(12.0)
+        assertTrue(100 in first..last)
+        assertTrue(last - first < 20)
+        for (row in 0 until 200) if (m.inside(row, 12.0) > 0f) assertTrue(row in first..last, "$row")
+    }
+
+    @Test
+    fun `so salta o visto da linha em que se carregou`() {
+        val m = grown()
+        m.choose(1, 11.0)
+        m.check(11.0)
+        assertEquals(1f, m.checkScale(0, 11.05))
+        assertTrue(m.checkScale(1, 11.05) < 0.5f)
+        near(1f, m.checkScale(1, 13.0))
+    }
+
+    @Test
     fun `a pilula nunca sai da forma`() {
         val m = grown()
         var t = 10.0

@@ -87,6 +87,22 @@ class BarChoices(private val look: Look) {
         if (still) open.ease(1f, STILL, now) else open.go(1f, OPEN, OPEN_DAMPING, now)
     }
 
+    /** Ia a voltar ao que era e afinal são outra vez as escolhas: daqui onde está. */
+    fun again(now: Double) {
+        if (!closing) return
+        leftAt = FAR
+        comesAt = now
+        if (still) return open.ease(1f, STILL, now)
+        open.go(1f, OPEN, OPEN_DAMPING, now)
+        follow(0.0, now)
+    }
+
+    /** A barra de sempre, sem se mexer. */
+    fun shut() {
+        open.snap(0f)
+        backAt = NEVER
+    }
+
     /** Outras escolhas no lugar destas (o atraso do som), com o título delas. */
     fun turn(chosen: Int, now: Double) {
         this.chosen = chosen

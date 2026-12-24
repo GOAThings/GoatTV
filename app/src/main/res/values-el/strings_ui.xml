@@ -1133,4 +1133,16 @@
     <string name="subtitle_look_size">Μέγεθος</string>
     <string name="subtitle_look_style">Στιλ</string>
     <string name="subtitle_look_position">Θέση</string>
+    <string name="channel_not_opening">Το %1$s δεν ανοίγει</string>
+    <string name="tries_by_itself">Το GoatTV ξαναδοκιμάζει μόνο του.</string>
+    <string name="other_channels">Άλλα κανάλια</string>
+    <string name="no_answer">Καμία απάντηση</string>
+    <string name="picture_stopped">Η εικόνα σταμάτησε</string>
+    <string name="source_on">Το %1$s παίζει</string>
+    <string name="update_new">Ένα νέο GoatTV είναι έτοιμο</string>
+    <string name="update_keep_watching">Μπορείτε να συνεχίσετε να βλέπετε</string>
+    <string name="update_install">Εγκατάσταση τώρα</string>
+    <string name="pin_locked">Κλειδωμένο</string>
+    <string name="pin_unlocked">Ξεκλειδώθηκε</string>
+    <string name="backup_your_order">Η σειρά σας</string>
 </resources>

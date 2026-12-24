@@ -47,9 +47,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import androidx.tv.material3.Icon
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.after
@@ -57,24 +55,27 @@ import cc.slokker.itv.data.at
 import cc.slokker.itv.data.minutesLeft
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.formatTime
+import cc.slokker.itv.ui.common.menuClick
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.RowState
+import cc.slokker.itv.ui.morph.ChannelSpot
+import cc.slokker.itv.ui.morph.Floats
+import cc.slokker.itv.ui.morph.LocalMorph
 import cc.slokker.itv.ui.tablet.CardHover
 import cc.slokker.itv.ui.tablet.ChannelMenu
 import cc.slokker.itv.ui.tablet.ChannelPicture
 import cc.slokker.itv.ui.tablet.PadRaised
 import cc.slokker.itv.ui.tablet.PadText
-import cc.slokker.itv.ui.tablet.SquareButton
 import cc.slokker.itv.ui.tablet.TabletColors
 import cc.slokker.itv.ui.theme.ItvColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
 /** Um cartão e onde está (píxeis da janela). */
-internal class CardSpot(val channel: Channel, val place: IntRect, val group: () -> String, val onOpen: () -> Unit)
+internal class CardSpot(val channel: Channel, val place: IntRect, val spot: ChannelSpot, val onOpen: () -> Unit)
 
 /** O rato parado em cima de um cartão abre um maior no lugar dele, com o que se pode fazer. */
 @Stable
@@ -94,7 +95,7 @@ internal class MouseHover : CardHover {
         inside = false
     }
 
-    override fun on(channel: Channel, group: () -> String, onOpen: () -> Unit): Modifier {
+    override fun on(channel: Channel, spot: ChannelSpot, onOpen: () -> Unit): Modifier {
         val place = arrayOfNulls<LayoutCoordinates>(1)
         return Modifier.onGloballyPositioned { place[0] = it }.pointerInput(channel.uid, this) {
             awaitPointerEventScope {
@@ -105,7 +106,7 @@ internal class MouseHover : CardHover {
                         PointerEventType.Enter, PointerEventType.Move -> {
                             if (over?.channel?.uid == channel.uid) continue
                             val bounds = place[0]?.takeIf { it.isAttached }?.boundsInWindow() ?: continue
-                            over = CardSpot(channel, bounds.roundToIntRect(), group, onOpen)
+                            over = CardSpot(channel, bounds.roundToIntRect(), spot, onOpen)
                         }
                     }
                 }
@@ -119,8 +120,10 @@ internal class MouseHover : CardHover {
 
 @Composable
 private fun HoverCard(vm: AppViewModel, playlist: String, hover: MouseHover, rows: RowState, menu: ChannelMenu, moved: () -> Any) {
+    val morph = LocalMorph.current
     LaunchedEffect(hover) {
-        snapshotFlow { hover.over to hover.inside }.collectLatest { (over, inside) ->
+        // (Com um menu aberto a sair dele, fica.)
+        snapshotFlow { hover.over to (hover.inside || hover.open != null && morph?.busy == true) }.collectLatest { (over, inside) ->
             when {
                 inside -> Unit
                 over == null -> {
@@ -144,7 +147,7 @@ private fun HoverCard(vm: AppViewModel, playlist: String, hover: MouseHover, row
     val spot = hover.open ?: return
     val density = LocalDensity.current
     val place = remember(spot, density) { with(density) { OverCard(spot.place, SHADE.roundToPx(), top = CAPTION_HEIGHT.roundToPx()) } }
-    Popup(place, onDismissRequest = hover::close, properties = PopupProperties(focusable = false)) {
+    Floats(place, onOutside = null) {
         DisposableEffect(spot) { onDispose { hover.inside = false } }
         val shown = remember(spot) { Animatable(0f) }
         LaunchedEffect(spot) { shown.animateTo(1f, tween(150)) }
@@ -174,7 +177,8 @@ private fun BigCard(vm: AppViewModel, playlist: String, spot: CardSpot, hover: M
         action()
     }
     ChannelPicture(
-        vm, playlist, channel, entry, now, rows, Modifier.fillMaxWidth().height(WIDTH * 9 / 16).clickable(remember { MutableInteractionSource() }, null, onClick = then(spot.onOpen)), large = true,
+        vm, playlist, channel, entry, now, rows,
+        Modifier.fillMaxWidth().height(WIDTH * 9 / 16).menuClick(onMenu = then { menu.open(spot.spot) }, remember { MutableInteractionSource() }, null, onClick = then(spot.onOpen)), large = true,
     )
     Column(Modifier.padding(start = 19.dp, end = 19.dp, top = 16.dp, bottom = 19.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -195,7 +199,7 @@ private fun BigCard(vm: AppViewModel, playlist: String, spot: CardSpot, hover: M
                 Icon(ItvIcons.Play, null, tint = ItvColors.OnSolid, modifier = Modifier.size(19.dp))
                 PadText(s.watch, 15.5f, weight = FontWeight.SemiBold, color = ItvColors.OnSolid)
             }
-            menu.Buttons(vm, channel, entry, spot.group, rows, hover::close) { icon, title, tint, click -> SquareButton(icon, title, tint, onClick = click) }
+            menu.Buttons(channel, entry, spot.spot.group, rows, BUTTON, hover::close)
         }
     }
 }

@@ -8,8 +8,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LongState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.mobile.CornerSet
@@ -17,7 +17,9 @@ import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.Picking
 import cc.slokker.itv.ui.mobile.PlayerSeek
 import cc.slokker.itv.ui.mobile.RowState
+import cc.slokker.itv.ui.morph.ChannelSpot
 import cc.slokker.itv.ui.morph.MorphItem
+import cc.slokker.itv.ui.morph.PopupButton
 import cc.slokker.itv.ui.settings.PhonePage
 import cc.slokker.itv.ui.settings.PhoneSection
 import cc.slokker.itv.ui.settings.Setting
@@ -43,11 +45,11 @@ internal interface Desktop {
     val onPage: Indication
     val onPicture: Indication
 
-    /** Onde se carregou com o botão direito do rato (píxeis da janela); null se o último clique foi outro. */
-    val menuAt: IntOffset?
-
     /** Quantos menus em balão estão abertos: enquanto houver um, as teclas são dele. */
     var menus: Int
+
+    /** As teclas do popup da ilha que está à vista: vê-as antes da app, e diz se eram dele. */
+    var popup: ((KeyEvent) -> Boolean)?
 
     /** Quantas coisas tapam a janela (menus, cartões, janelas ao meio): enquanto houver uma, não se arrasta a janela pela faixa de cima. */
     var covers: Int
@@ -102,21 +104,19 @@ internal interface Desktop {
     /** Uma fila que passa para o lado: a roda do rato, que só anda para cima e para baixo, também a leva. */
     fun across(state: ScrollableState): Modifier
 
-    /** O que dá no lugar de [channel] quando ele não abre (os canais de reserva, ou as fontes do Modo TV Pro). */
-    @Composable
-    fun Backup(vm: AppViewModel, channel: Channel, playback: MobilePlayback, onClose: () -> Unit)
 
     /** As linhas a mais do menu de um canal (o botão direito): o que na TV está nas Definições e no HUD. [onGuideOf]: escolher o guia ou (true) o logótipo dele. */
     @Composable
-    fun ChannelRows(vm: AppViewModel, channel: Channel, onGuideOf: (logo: Boolean) -> Unit, onClose: () -> Unit)
+    fun channelItems(vm: AppViewModel, channel: Channel, onGuideOf: (logo: Boolean) -> Unit): List<MorphItem>
 
     /** As linhas a mais do "Mais" do canal a dar. */
     @Composable
     fun moreItems(vm: AppViewModel, playback: MobilePlayback): List<MorphItem>
 
-    /** O canal não abriu: o botão que leva aos de reserva. */
+
+    /** Os botões a mais no cartão dos números do canal: o que se pode experimentar quando ele pára. */
     @Composable
-    fun FailedButton(channel: Channel, button: @Composable (title: String, onClick: () -> Unit) -> Unit)
+    fun numberButtons(vm: AppViewModel, playback: MobilePlayback): List<PopupButton>
 
     /** O que abre por cima de tudo (ver DesktopLayer). */
     @Composable
@@ -143,8 +143,8 @@ internal interface Desktop {
 
 /** Com o rato parado em cima de um canal abre-se um cartão maior, com o que se pode fazer com ele. */
 internal interface CardHover {
-    /** O cartão de [channel]; carregar no maior faz [onOpen]. [group]: o grupo por onde se anda nele. */
-    fun on(channel: Channel, group: () -> String, onOpen: () -> Unit): Modifier
+    /** O cartão de [channel], que está em [spot]; carregar no maior faz [onOpen]. */
+    fun on(channel: Channel, spot: ChannelSpot, onOpen: () -> Unit): Modifier
 
     fun close()
 

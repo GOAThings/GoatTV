@@ -48,6 +48,7 @@ import cc.slokker.itv.data.isOn
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.LocalOnPlayed
+import cc.slokker.itv.ui.morph.PinPopup
 import cc.slokker.itv.ui.theme.ItvColors
 import kotlinx.coroutines.launch
 import java.util.TimeZone
@@ -175,7 +176,7 @@ private fun GuidePage(vm: AppViewModel, data: PlaylistContent, current: Channel,
         }
     }
     pinFor?.let { tab ->
-        SettingsPin(s.enterPin, onClose = { pinFor = null }, rejected = vm::pinRejected) { pin ->
+        PinPopup(tab.name, null, onClose = { pinFor = null }, rejected = vm::pinRejected) { pin ->
             vm.unlockGroup(tab.id, pin).also { if (it) { pinFor = null; memory.group = tab.id } }
         }
     }

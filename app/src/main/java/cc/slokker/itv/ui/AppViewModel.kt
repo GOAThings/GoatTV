@@ -134,6 +134,7 @@ import cc.slokker.itv.data.recording.ScheduledRecording
 import cc.slokker.itv.data.recording.SeriesRule
 import cc.slokker.itv.recording.RecordingManager
 import cc.slokker.itv.ui.player.ChannelFeed
+import java.io.File
 
 /** Estado das atualizações da app. */
 sealed interface UpdateState {
@@ -142,6 +143,9 @@ sealed interface UpdateState {
     data object UpToDate : UpdateState
     data class Available(val release: AppRelease) : UpdateState
     data class Downloading(val release: AppRelease, val progress: Float) : UpdateState
+
+    /** Descarregada, à espera de se dizer que sim. */
+    data class Ready(val release: AppRelease, val file: File) : UpdateState
     data class Installing(val release: AppRelease) : UpdateState
     data class Failed(val message: String) : UpdateState
 }
@@ -823,8 +827,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (playByVoice(name)) return
         }
 
-        // Uma gravação deste canal a decorrer (a app foi aberta a meio): abre nele, que é a ligação que já está aberta.
-        activeRecordings.value.firstOrNull { it.playlistId == playlist.id }?.channelKey?.let { loaded.byKey[it] }?.let { channel ->
+        // Uma gravação deste canal a decorrer (a app foi aberta a meio): abre nele, que é a ligação que já está aberta. (Sem PIN por dizer.)
+        activeRecordings.value.firstOrNull { it.playlistId == playlist.id }?.channelKey?.let { loaded.byKey[it] }?.takeUnless { catalog().isBlocked(it) }?.let { channel ->
             playback.playIn(channel, channel.categoryId)
             _screen.value = Screen.Player
             return
@@ -1570,11 +1574,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun isInFavoriteList(channel: Channel, listId: String): Boolean =
         favoriteLists().firstOrNull { it.id == listId }?.keys?.contains(channel.key) == true
 
-    /** Adiciona/remove dos Favoritos de sempre (sem perguntar a lista). */
-    fun toggleMainFavorite(channel: Channel) {
+    /** Adiciona/remove dos Favoritos de sempre (sem perguntar a lista). [quiet]: vê-se onde se carregou, e não é preciso dizê-lo. */
+    fun toggleMainFavorite(channel: Channel, quiet: Boolean = false) {
         val playlistId = content.value?.playlist?.id ?: return
         val added = profile.toggleFavorite(playlistId, channel.key)
-        notifyFavorite(if (added) I18n.s.favoriteAdded(channel.name) else I18n.s.favoriteRemoved(channel.name), channel, added)
+        if (!quiet) notifyFavorite(if (added) I18n.s.favoriteAdded(channel.name) else I18n.s.favoriteRemoved(channel.name), channel, added)
     }
 
     /** Um favorito posto ou tirado, dos Favoritos de sempre ou da lista [list]. */
@@ -1606,17 +1610,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Põe ou tira o canal da lista [listId] (com aviso, como os Favoritos). */
-    fun toggleInFavoriteList(channel: Channel, listId: String) {
+    fun toggleInFavoriteList(channel: Channel, listId: String, quiet: Boolean = false) {
         val playlistId = content.value?.playlist?.id ?: return
         val lists = prefs.value.favoriteLists[playlistId].orEmpty()
         val name = lists.firstOrNull { it.id == listId }?.name ?: return
         val (updated, added) = FavoriteLists.toggle(lists, listId, channel.key)
         saveFavoriteLists(playlistId, updated)
-        notifyFavorite(if (added) I18n.s.favoriteListAdded(channel.name, name) else I18n.s.favoriteListRemoved(channel.name, name), channel, added, name)
+        if (!quiet) notifyFavorite(if (added) I18n.s.favoriteListAdded(channel.name, name) else I18n.s.favoriteListRemoved(channel.name, name), channel, added, name)
     }
 
     /** Uma lista nova ("Lista 2"…), já com [channel] se vier; null se já há [FavoriteLists.MAX_LISTS]. */
-    fun addFavoriteList(channel: Channel? = null): FavoriteList? {
+    fun addFavoriteList(channel: Channel? = null, quiet: Boolean = false): FavoriteList? {
         val playlistId = content.value?.playlist?.id ?: return null
         val lists = prefs.value.favoriteLists[playlistId].orEmpty()
         val id = FavoriteLists.makeId()
@@ -1625,7 +1629,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (channel != null) updated = FavoriteLists.toggle(updated, id, channel.key).first
         saveFavoriteLists(playlistId, updated)
         val made = updated.first { it.id == id }
-        if (channel != null) notifyFavorite(I18n.s.favoriteListAdded(channel.name, made.name), channel, added = true, made.name)
+        if (channel != null && !quiet) notifyFavorite(I18n.s.favoriteListAdded(channel.name, made.name), channel, added = true, made.name)
         return made
     }
 
@@ -1917,10 +1921,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun numberCanGrow(typed: String): Boolean = catalog().numberCanGrow(typed)
 
-    /** Teclas numéricas: muda já de canal (sem mudar de ecrã) e o zapping passa a ser por "Todos". */
+    /** Teclas numéricas: muda já de canal (sem mudar de ecrã) e o zapping passa a ser por "Todos". Um canal com PIN pede-o primeiro. */
     fun playNumber(n: Int): Boolean {
         val channel = channelByNumber(n) ?: return false
-        guarded(channel) { playback.playIn(channel, SpecialCategory.ALL) }
+        if (catalog().isChannelLocked(channel)) _channelPin.value = ChannelPin(channel, SpecialCategory.ALL)
+        else guarded(channel) { playback.playIn(channel, SpecialCategory.ALL) }
         return true
     }
 
@@ -2935,7 +2940,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val state = _update.value
-        if (state is UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing) return
+        if (state is UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Ready || state is UpdateState.Installing) return
         lastUpdateCheck = System.currentTimeMillis()
         _update.value = UpdateState.Checking
         viewModelScope.launch {
@@ -2999,9 +3004,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _updateNotice.value = null
     }
 
-    /** Descarrega e instala a versão nova (o Android pede confirmação). */
-    fun installUpdate() {
-        val release = (_update.value as? UpdateState.Available)?.release
+    /** Descarrega e instala a versão nova (o Android pede confirmação). [ask]: descarregada, espera que se diga outra vez que sim. */
+    fun installUpdate(ask: Boolean = false) {
+        val loaded = _update.value as? UpdateState.Ready
+        val release = loaded?.release ?: (_update.value as? UpdateState.Available)?.release
             ?: (_update.value as? UpdateState.Failed)?.let { return checkForUpdate(manual = true) }
             ?: return
         // Da primeira vez, o Android tem de autorizar a GoatTV a instalar apps.
@@ -3012,11 +3018,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             try {
-                _update.value = UpdateState.Downloading(release, 0f)
-                val apk = c.updater.download(release) { p -> _update.value = UpdateState.Downloading(release, p) }
+                val file = loaded?.file ?: run {
+                    _update.value = UpdateState.Downloading(release, 0f)
+                    c.updater.download(release) { p -> _update.value = UpdateState.Downloading(release, p) }
+                }
+                if (loaded == null && ask) {
+                    _update.value = UpdateState.Ready(release, file)
+                    return@launch
+                }
                 _update.value = UpdateState.Installing(release)
                 flushLastChannel()
-                c.updater.install(apk)
+                c.updater.install(file)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

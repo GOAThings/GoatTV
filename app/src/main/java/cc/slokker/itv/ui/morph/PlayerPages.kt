@@ -3,7 +3,6 @@ package cc.slokker.itv.ui.morph
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
 import cc.slokker.itv.data.Channel
@@ -12,6 +11,7 @@ import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.playback.SourceHistory
 import cc.slokker.itv.data.minutesLeft
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.player.SideActions
@@ -24,7 +24,6 @@ import cc.slokker.itv.ui.settings.Setting
 import cc.slokker.itv.ui.settings.SettingValues
 import cc.slokker.itv.ui.settings.SettingsCatalog
 import cc.slokker.itv.ui.settings.saveSetting
-import kotlinx.coroutines.launch
 
 /*
  * O que está nos menus do leitor, uma vez para todos os aparelhos: as faixas, o atraso do som, a qualidade, as fontes, a proporção e o
@@ -69,7 +68,6 @@ internal fun qualityPage(): MorphPage? {
 @Composable
 internal fun sourcesPage(vm: AppViewModel, channel: Channel, playback: ChannelPlayback): MorphPage {
     val s = LocalStrings.current
-    val scope = rememberCoroutineScope()
     val content by vm.content.collectAsStateWithLifecycle()
     val sources = remember(content, channel.key) { vm.proSources(channel) }
     val keys = remember(content, channel.key) { content?.pro?.resolve(channel.key).orEmpty().map { (m, c) -> SourceHistory.key(m.playlist.id, c.key) } }
@@ -81,10 +79,7 @@ internal fun sourcesPage(vm: AppViewModel, channel: Channel, playback: ChannelPl
             MorphItem(
                 "source${source.index}", listOfNotNull(qualityName(source.quality), source.playlistName).joinToString(" · "), value = s.proSourceDown.takeIf { source.down },
                 on = keys.getOrNull(source.index) == playing, after = After.SHOW,
-            ) {
-                val data = vm.content.value ?: return@MorphItem
-                scope.launch { playback.playBackup(vm.backupStreams(data, channel, listOf(source.index.toString()))) }
-            }
+            ) { vm.playFrom(playback, channel, listOf(source.index.toString())) }
         },
         note = s.none,
     )
@@ -168,10 +163,11 @@ internal fun picturePage(vm: AppViewModel): RoomPage {
 @Composable
 internal fun sleepLeft(vm: AppViewModel): String {
     val s = LocalStrings.current
-    return vm.sleepAt.collectAsStateWithLifecycle().value?.let { s.minutes(minutesLeft(it, System.currentTimeMillis())) } ?: s.off
+    val at = vm.sleepAt.collectAsStateWithLifecycle().value ?: return s.off
+    return s.minutes(minutesLeft(at, rememberNow()))
 }
 
-private fun qualityName(quality: Int): String? = when (quality) {
+internal fun qualityName(quality: Int): String? = when (quality) {
     ChannelMatch.Quality.SD -> "SD"
     ChannelMatch.Quality.HD -> "HD"
     ChannelMatch.Quality.FHD -> "FHD"

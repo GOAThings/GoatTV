@@ -338,7 +338,7 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
     // Todos os avisos são da ilha, em cima ao meio.
     val islandScope = rememberCoroutineScope()
     val island = remember { IslandHost(islandScope) }
-    LaunchedEffect(island) { vm.notices.collect { island.say(it.part()) } }
+    LaunchedEffect(island) { vm.notices.collect { island.say(it) } }
 
     // Ao voltar à app, apanha listas/favoritos alterados no site ou noutra TV.
     LifecycleStartEffect(vm) {

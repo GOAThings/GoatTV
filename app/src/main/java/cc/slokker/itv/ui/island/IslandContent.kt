@@ -101,7 +101,18 @@ private val Dark = Color(0xFF0B0C10)
 internal fun IslandBig(
     part: IslandPart, logos: Boolean, fit: IslandFit, step: Int, choice: () -> Int, onPlaced: (Int, Int, Int) -> Unit, onLogo: (LayoutCoordinates) -> Unit, pop: () -> Float,
 ) {
-    if (part.card == null) Line(part, logos, fit, step, onLogo, pop) else Card(part, part.card, logos, fit, step, choice, onPlaced, onLogo, pop)
+    when {
+        part.panel != null -> part.panel.content(IslandInk(logos, fit, step, onLogo))
+        part.card == null -> Line(part, logos, fit, step, onLogo, pop)
+        else -> Card(part, part.card, logos, fit, step, choice, onPlaced, onLogo, pop)
+    }
+}
+
+/** Como a ilha escreve, para um painel ([IslandPanel]) escrever da mesma maneira. */
+internal class IslandInk(private val logos: Boolean, private val fit: IslandFit, private val step: Int, private val onLogo: (LayoutCoordinates) -> Unit) {
+    /** Uma linha dela, a toda a largura do painel; [color]: a da segunda, que pode ter até [lines]. */
+    @Composable
+    fun Line(part: IslandPart, color: Color? = null, lines: Int = 1) = Line(part, logos, fit, step, onLogo, { 1f }, color ?: Dim, lines, whole = true)
 }
 
 /**
@@ -133,7 +144,9 @@ internal fun islandTexts(part: IslandPart, base: TextStyle): List<Pair<String, T
 
 /** Uma linha: o canal, o símbolo ou os algarismos, o texto (duas linhas), e o anel ou o sinal. */
 @Composable
-private fun Line(part: IslandPart, logos: Boolean, fit: IslandFit, step: Int, onLogo: (LayoutCoordinates) -> Unit, pop: () -> Float) {
+private fun Line(
+    part: IslandPart, logos: Boolean, fit: IslandFit, step: Int, onLogo: (LayoutCoordinates) -> Unit, pop: () -> Float, subColor: Color = Dim, subLines: Int = 1, whole: Boolean = false,
+) {
     val logo = part.channel?.takeIf { logos }
     Row(
         Modifier
@@ -146,10 +159,10 @@ private fun Line(part: IslandPart, logos: Boolean, fit: IslandFit, step: Int, on
         part.digits?.let {
             Text(it, Modifier.padding(start = 10.dp, end = 3.dp), color = Color.White, maxLines = 1, style = type(25, FontWeight.Bold).tabular)
         }
-        if (logo != null) Logo(logo, 56.dp, step >= 1, onLogo) else part.icon?.let { Mark(it, part.iconColor, step >= 1) }
+        if (logo != null) Logo(logo, 56.dp, step >= 1, onLogo) else part.icon?.let { if (part.progress != null) Filling(it, part.iconColor, part.progress) else Mark(it, part.iconColor, step >= 1) }
         Column(
             // Sem nada à esquerda o texto não encosta à curva.
-            Modifier.weight(1f, fill = false).padding(start = if (logo == null && part.icon == null && part.digits == null) 12.dp else 0.dp, end = if (part.end != null) 8.dp else 0.dp),
+            Modifier.weight(1f, fill = whole).padding(start = if (logo == null && part.icon == null && part.digits == null) 12.dp else 0.dp, end = if (part.end != null && !whole) 8.dp else 0.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             val title = type(14, FontWeight.SemiBold)
@@ -157,7 +170,7 @@ private fun Line(part: IslandPart, logos: Boolean, fit: IslandFit, step: Int, on
                 Sentence(part.title, title, most = fit.line - SENTENCE_SIDES)
             } else {
                 Text(part.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = title.tabular)
-                Text(part.sub, color = Dim, maxLines = 1, overflow = TextOverflow.Ellipsis, style = type(12, FontWeight.Normal).tabular)
+                Text(part.sub, color = subColor, maxLines = subLines, overflow = TextOverflow.Ellipsis, style = type(12, FontWeight.Normal).tabular)
             }
         }
         part.end?.let { End(it, step >= 2, pop) }
@@ -315,6 +328,16 @@ private fun Mark(icon: ImageVector, color: Color, ready: Boolean, modifier: Modi
     }
 }
 
+/** Um símbolo dentro de um anel que se enche. */
+@Composable
+private fun Filling(icon: ImageVector, color: Color, progress: Float) {
+    val seen = animateFloatAsState(progress, tween(300, easing = LinearEasing), label = "progress")
+    Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) { ring(color, 360f * seen.value.coerceIn(0f, 1f)) }
+        Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp), tint = color)
+    }
+}
+
 @Composable
 private fun End(end: IslandEnd, ready: Boolean, pop: () -> Float) = when (end) {
     is IslandEnd.Turning -> if (ready) TurningRing(end.color, end.closed) else Spacer(Modifier.size(RING))
@@ -363,9 +386,14 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.ring(color: Color, 
 }
 
 @Composable
-private fun type(size: Int, weight: FontWeight): TextStyle = MaterialTheme.typography.titleSmall.at(size, weight)
+internal fun islandType(size: Float, weight: FontWeight): TextStyle = MaterialTheme.typography.titleSmall.at(size, weight)
 
-private fun TextStyle.at(size: Int, weight: FontWeight) = copy(fontSize = size.sp, lineHeight = (size * 1.25f).sp, fontWeight = weight, shadow = null)
+@Composable
+private fun type(size: Int, weight: FontWeight): TextStyle = islandType(size.toFloat(), weight)
+
+private fun TextStyle.at(size: Int, weight: FontWeight) = at(size.toFloat(), weight)
+
+private fun TextStyle.at(size: Float, weight: FontWeight) = copy(fontSize = size.sp, lineHeight = (size * 1.25f).sp, fontWeight = weight, shadow = null)
 
 private val RING = 30.dp
 

@@ -68,9 +68,10 @@ import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.PlayerOption
 import cc.slokker.itv.ui.mobile.PlayerSeek
 import cc.slokker.itv.ui.mobile.rememberPlayerSeek
+import cc.slokker.itv.ui.morph.BehindFailure
 import cc.slokker.itv.ui.morph.MakeRoom
 import cc.slokker.itv.ui.morph.RoomFit
-import cc.slokker.itv.ui.morph.RoomMenu
+import cc.slokker.itv.ui.morph.RoomHome
 import cc.slokker.itv.ui.player.RadioView
 import cc.slokker.itv.ui.player.VideoView
 import cc.slokker.itv.ui.player.engine.ChannelPlayback
@@ -202,12 +203,13 @@ internal class StageState {
  * O vídeo dos tablets, por cima das páginas: grande com a lista ao lado, no ecrã todo ou no canto, com um a quatro canais. É
  * sempre a mesma vista que muda de sítio e de tamanho, por isso o canal não pára nem pisca ao mudar de página. A
  * superfície do vídeo fica por trás da janela e vê-se por um buraco: tudo o que o corta (os cantos) corta o buraco.
- * [rect]: onde fica na janela, em dp ([frame]). [heard]: o canal extra que se ouve; null = o principal ([channel]).
+ * [rect]: onde fica na janela, em dp ([frame]). [heard]: o canal extra que se ouve; null = o principal ([channel]). [failing]: ele não abre, e a
+ * ilha está a dizê-lo.
  */
 @Composable
 internal fun TabletStage(
     vm: AppViewModel, channel: Channel, playback: MobilePlayback, extras: List<PlaybackState.SecondView>, players: List<ExtraPlayer>,
-    heard: Int?, big: Boolean, place: StagePlace, rect: Rect, frame: TabletFrame, rtl: Boolean, aspect: String, state: StageState, actions: StageActions,
+    heard: Int?, big: Boolean, place: StagePlace, rect: Rect, frame: TabletFrame, rtl: Boolean, aspect: String, state: StageState, actions: StageActions, failing: Boolean,
 ) {
     val density = LocalDensity.current
     val target = remember(rect, density) { rect.toPx(density) }
@@ -250,14 +252,11 @@ internal fun TabletStage(
     // Fora do ecrã inteiro a lista já está ao lado.
     if (place != StagePlace.Full) SideEffect { state.stripOpen = false }
     // As legendas e as cores: a imagem afasta-se e as escolhas ficam ao lado dela.
-    val room = remember { RoomMenu() }
+    val room = remember { RoomHome() }
     if (!buttons) SideEffect { room.close() }
     LaunchedEffect(target, multi) { room.close() }
     val soundView = if (heard == null) playback.view else players[heard].view
-    DisposableEffect(soundView, room.sample) {
-        soundView?.sample = room.sample
-        onDispose { soundView?.sample = null }
-    }
+    Sample(room, soundView)
     val mainShape = rememberPictureShape(playback.core.player)
     val roomFit = remember(room, target, mainShape, aspect, multi, rtl, density) {
         // Com vários vai tudo junto; sozinha, conta a imagem e não as barras pretas à volta dela.
@@ -318,7 +317,12 @@ internal fun TabletStage(
                             state.touch()
                         },
                     ) {
-                        if (engine == null) MainPicture(channel, playback, video, compact = multi || place != StagePlace.Full) else ExtraPicture(players[engine], video)
+                        if (engine == null) {
+                            MainPicture(channel, playback, video, compact = multi || place != StagePlace.Full)
+                            BehindFailure(vm, channel, failing)
+                        } else {
+                            ExtraPicture(players[engine], video)
+                        }
                     }
                 }
             }
@@ -332,6 +336,16 @@ internal fun TabletStage(
             }
         }
         if (mini) MiniEdge(state.motion)
+    }
+}
+
+/** A legenda a fingir, enquanto se escolhe o aspeto delas (à parte, para o vídeo todo não se escrever outra vez ao abri-lo). */
+@Composable
+private fun Sample(room: RoomHome, view: VideoView?) {
+    val sample = room.current?.sample
+    DisposableEffect(view, sample) {
+        view?.sample = sample
+        onDispose { view?.sample = null }
     }
 }
 

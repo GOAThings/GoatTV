@@ -32,7 +32,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isBackPressed
-import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -56,6 +55,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cc.slokker.itv.ItvApp
 import cc.slokker.itv.MainActivity
+import cc.slokker.itv.data.AppRelease
 import cc.slokker.itv.data.PlaylistForm
 import cc.slokker.itv.data.PlaylistType
 import cc.slokker.itv.data.Prefs.AppColors
@@ -85,6 +85,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.jetbrains.skiko.SystemTheme
@@ -282,6 +283,8 @@ private fun onKey(event: KeyEvent, vm: AppViewModel, activity: MainActivity?, pa
             Keys.VK_0, Keys.VK_NUMPAD0 -> return true.also { MenuSize.set(100) }
         }
     }
+    // Um popup da ilha fica com as dele, e deixa passar as outras (tentar outra vez, o PIN…).
+    if (parts.popup?.invoke(event) == true) return true.also { if (down && code in MOVES) KeyboardUse.on = true }
     if (activity.currentFocus.onCheckIsTextEditor()) return false
     // Um menu aberto fica com as teclas: as setas andam nele, e o Esc fecha só o menu.
     if (parts.menus > 0) {
@@ -335,7 +338,6 @@ private fun Modifier.noteTouches(parts: DesktopParts, seen: () -> Boolean): Modi
             if (event.type != PointerEventType.Press) continue
             KeyboardUse.on = false
             parts.clickedAt = event.changes.first().position.round()
-            parts.menuAt = event.changes.first().position.round().takeIf { event.buttons.isSecondaryPressed }
             if (seen()) event.changes.forEach { it.consume() }
             if (event.buttons.isBackPressed) BackHandlers.back()
         }
@@ -349,11 +351,17 @@ private fun TestStart(vm: AppViewModel, options: TestOptions, onClose: () -> Uni
         // (Várias, separadas por vírgulas: abre-se a primeira.)
         options.demo?.split(',')?.withIndex()?.reversed()?.forEach { (i, url) -> vm.savePlaylist(null, PlaylistForm(type = PlaylistType.M3U, name = if (i == 0) "Demo" else "Demo ${i + 1}", url = url)) }
         options.sleep?.let(vm::setSleepTimer)
+        options.update?.let { launch { showUpdate(vm, it.first(), it.getOrNull(1)) } }
         options.seconds?.let {
             delay(it * 1_000)
             onClose()
         }
     }
+}
+
+private suspend fun showUpdate(vm: AppViewModel, version: String, url: String?) {
+    delay(8_000)
+    vm.showDemoUpdate(AppRelease(version, "- Channel lists that move\n- The guide with pictures\n- Menus inside the player bar", url.orEmpty(), 48_000_000))
 }
 
 /** O que os testes perguntam (ver TestRemote). */
