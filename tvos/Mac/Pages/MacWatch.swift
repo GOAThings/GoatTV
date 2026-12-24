@@ -158,7 +158,7 @@ private struct MacNow: View {
     /// Agora, com o que o guia diz do programa, e os seguintes: tantos quantos cabem.
     @ViewBuilder private func details(_ channel: Channel, _ shown: EpgEntry?, _ later: [EpgEntry]) -> some View {
         let s = model.strings
-        let about = shown?.info?.summary, kind = shown?.info?.line, first = about != nil || kind != nil
+        let about = shown?.info?.text, kind = shown?.info?.line, first = about != nil || kind != nil
         let columns = (width < 620 ? 2 : (width < 860 ? 3 : 4)) - (first ? 1 : 0)
         HStack(alignment: .top, spacing: 26) {
             if first {

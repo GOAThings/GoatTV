@@ -19,8 +19,8 @@ struct MacHome: View {
     /// Quantos dos favoritos (ou dos primeiros da lista) aparecem.
     private static let own = 40
 
-    /// Sem os canais e os grupos com PIN: o início está sempre à vista.
-    static func open(_ channel: Channel, _ model: AppModel) -> Bool { !model.hasPadlock(channel) && !model.isGroupLocked(channel.categoryId) }
+    /// Sem os canais e os grupos com PIN (o início está sempre à vista) nem os separadores da lista.
+    static func open(_ channel: Channel, _ model: AppModel) -> Bool { !model.hasPadlock(channel) && !model.isGroupLocked(channel.categoryId) && !channel.isDivider }
     private func open(_ channel: Channel) -> Bool { Self.open(channel, model) }
 
     private func play(_ channel: Channel) {

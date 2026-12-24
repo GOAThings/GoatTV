@@ -85,6 +85,21 @@ object EpgInfoRules {
         return listOfNotNull(info.episode, info.category).joinToString(" · ").takeIf { it.isNotEmpty() }
     }
 
+    /**
+     * A descrição para mostrar por baixo de [line]: sem o episódio, que já lá está, nem a data que alguns guias lhe põem à
+     * frente ("S3 E20 Filipa Leal…", "qui 24-dez, 02:10 Quando…").
+     */
+    fun text(info: EpgInfo?): String? {
+        val all = info?.summary ?: return null
+        var text = DATE_FIRST.replaceFirst(all, "")
+        info.episode?.let { if (text.startsWith(it, ignoreCase = true)) text = text.substring(it.length) }
+        text = DATE_FIRST.replaceFirst(text.trimStart(*AFTER_EPISODE), "").trimStart(*AFTER_EPISODE)
+        return text.takeIf { it.isNotEmpty() }
+    }
+
+    private val DATE_FIRST = Regex("^\\p{L}{2,4}\\.? \\d{1,2}-\\p{L}{3,4}\\.?,? \\d{1,2}:\\d{2}\\s*")
+    private val AFTER_EPISODE = charArrayOf(' ', '-', '–', '—', ':', '·', '.', ',')
+
     /** Os detalhes, ou null se não houver nenhum (assim um programa sem nada não gasta memória). */
     fun of(summary: String?, category: String?, episode: String?, image: String?): EpgInfo? =
         if (summary == null && category == null && episode == null && image == null) null else EpgInfo(summary, category, episode, image)

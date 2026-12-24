@@ -649,7 +649,7 @@ private struct GuideBalloon: View {
                 .lineLimit(1)
             }
             Text(e.title).font(.goat(size: 17, weight: .bold)).lineLimit(2).padding(.top, 13)
-            if let text = e.info?.summary { Text(text).font(.goat(size: 14)).foregroundStyle(Theme.textDim).lineSpacing(2).lineLimit(4).padding(.top, 6) }
+            if let text = e.info?.text { Text(text).font(.goat(size: 14)).foregroundStyle(Theme.textDim).lineSpacing(2).lineLimit(4).padding(.top, 6) }
             buttons(channel, e, s).padding(.top, 15)
         }
         .padding(18)
