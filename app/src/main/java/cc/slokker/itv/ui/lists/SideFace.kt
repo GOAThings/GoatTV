@@ -1,5 +1,7 @@
 package cc.slokker.itv.ui.lists
 
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.IntOffset
@@ -188,14 +190,17 @@ internal class SideFace : ListFace() {
                 look.pieces.shadow(dropRound * u)?.run { paint(from * u, middle - dropHalf * u, (end - from) * u, 2 * dropHalf * u, ((end - side) / 120).coerceAtMost(1f)) }
             }
         }
-        if (drop) blackShape(from * u, middle - dropHalf * u, (end - from) * u, 2 * dropHalf * u, dropRound * u, Hair, u)
-        blackShape(left * u, middle - half * u, (side - left) * u, 2 * half * u, round * u, Hair, u)
-        if (joined) {
-            // O fio de cada uma passava por cima da outra onde se tocam: tapa-se com o preto da gota, e os cantos macios por cima.
-            drawRect(Color.Black, Offset((side - 2) * u, middle - (dropHalf - 1.2f) * u), Size(minOf(4f, end - side) * u, 2 * (dropHalf - 1.2f) * u))
-            if (ListSwitches.soft) corners.run { paint(join, middle, u, Hair, look.pieces) }
+        // Primeiro os dois fios e só depois os dois pretos: o de cada uma tapa o fio da outra onde se tocam.
+        for (color in if (ListSwitches.hair) Coats else Coats.drop(1)) {
+            if (drop) coat(color, from * u, middle - dropHalf * u, (end - from) * u, 2 * dropHalf * u, dropRound * u, u)
+            coat(color, left * u, middle - half * u, (side - left) * u, 2 * half * u, round * u, u)
         }
+        if (joined && ListSwitches.soft) corners.run { paint(join, middle, u, Hair, look.pieces) }
     }
+
+    /** Uma das duas formas: o fio à volta, ou ela em preto. */
+    private fun DrawScope.coat(color: Color, left: Float, top: Float, width: Float, height: Float, round: Float, unit: Float) =
+        drawRoundRect(color, Offset(left, top), Size(width, height), CornerRadius(round), if (color == Hair) Stroke(2 * unit) else Fill)
 
     /** As posições que se veem, até [reach] do meio. */
     private fun near(t: Double, reach: Float): IntRange {
@@ -353,6 +358,7 @@ internal class SideFace : ListFace() {
         /** O que sobra da gota por cima e por baixo das palavras (medidas do desenho). */
         const val DROP_EDGE = 20f
         val Hair = Color.White.copy(alpha = 0.17f)
+        val Coats = listOf(Hair, Color.Black)
         val Empty = Color(0xFF20242E)
         val Dark = Color(0xFF0B0C10)
     }

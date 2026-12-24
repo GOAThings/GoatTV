@@ -1,5 +1,6 @@
 package cc.slokker.itv
 
+import cc.slokker.itv.ui.lists.ListStyles
 import cc.slokker.itv.ui.lists.ListSwitches
 import cc.slokker.itv.ui.island.IslandHost
 import cc.slokker.itv.ui.island.IslandLayer
@@ -109,8 +110,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         // Testes: os cantos do leitor, ou do leitor e do resto (ex.: --es corners round,ours), sem compilar outra vez.
         if (BuildConfig.DEBUG) intent.getStringExtra("corners")?.let(ItvShapes::forTests)
-        // Também nas versões de teste otimizadas, para medir na TV: as partes das listas novas a tirar (ex.: --es list_parts noshadow,nofade).
-        if (BuildConfig.LIST_PARTS) intent.getStringExtra("list_parts")?.let(ListSwitches::forTests)
+        measured(intent)
         if (BuildConfig.DEBUG && intent.getBooleanExtra("test_mode", false)) {
             (application as ItvApp).container.testMode = true
         }
@@ -223,8 +223,17 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         openLink(intent)
+        measured(intent)
         // Testes: um aviso qualquer com a app já aberta (ex.: --es demo_notice "Uma frase comprida").
         if (BuildConfig.DEBUG) intent.getStringExtra("demo_notice")?.let { vm.showToast(it, NoticeMark.WARNING) }
+    }
+
+    /**
+     * Para medir na TV, nas versões de teste (também nas otimizadas, nunca na pública): que lista usar, sem mexer nas Definições, e as partes dela a tirar
+     * (ex.: --es list_parts list:island,noshadow,nofade).
+     */
+    private fun measured(intent: Intent) {
+        if (BuildConfig.LIST_PARTS) intent.getStringExtra("list_parts")?.let(ListSwitches::forTests)
     }
 
     /** Está na janela pequena: só se mostra o vídeo. */
@@ -552,7 +561,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
             // Nunca por cima da abertura, nem do logo enquanto se carrega: os avisos esperam.
             val quiet = screen.animatedLoading() || if (opening != null) !openingGone else !introDone
             LaunchedEffect(quiet) { island.hush(quiet) }
-            IslandLayer(island, logos = prefs.showLogos, tiled = prefs.listStyle != Prefs.ListStyles.CLASSIC)
+            IslandLayer(island, logos = prefs.showLogos, tiled = ListStyles.of(prefs) != Prefs.ListStyles.CLASSIC)
         }
     }
     }

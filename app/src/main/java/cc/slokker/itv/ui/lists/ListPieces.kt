@@ -38,6 +38,9 @@ import kotlin.math.sin
  * versão pública (BuildConfig.LIST_PARTS, ver MainActivity).
  */
 internal object ListSwitches {
+    /** A lista a usar em vez da escolhida nas Definições, que ficam como estão (`list:island`). */
+    var style by mutableStateOf<String?>(null)
+        private set
     var shadow = true
         private set
 
@@ -61,12 +64,17 @@ internal object ListSwitches {
     var tiles = true
         private set
 
+    /** Na lista ao lado da imagem, a imagem a encolher (sem isto fica onde está, e a lista por cima dela). */
+    var picture = true
+        private set
+
     /** A lista composta só quando se abre, em vez de já pronta. */
     var ready = true
         private set
 
     fun forTests(parts: String) {
         val off = parts.split(',').map { it.trim() }.toSet()
+        style = off.firstOrNull { it.startsWith("list:") }?.removePrefix("list:")
         shadow = "noshadow" !in off
         fade = "nofade" !in off
         shade = "noshade" !in off
@@ -74,6 +82,7 @@ internal object ListSwitches {
         soft = "nosoft" !in off
         words = "nowords" !in off
         tiles = "notiles" !in off
+        picture = "nopicture" !in off
         ready = "noready" !in off
     }
 }

@@ -54,7 +54,8 @@ internal class BesideFace : ListFace() {
 
     private val frame by derivedStateOf {
         val t = clock.now
-        Frame(motion.pictureX(t), motion.pictureY(t), motion.pictureWidth(t), motion.pictureHeight(t), motion.pictureRound(t))
+        if (ListSwitches.picture) Frame(motion.pictureX(t), motion.pictureY(t), motion.pictureWidth(t), motion.pictureHeight(t), motion.pictureRound(t))
+        else Frame(0f, 0f, motion.wide, motion.screen, 0f)
     }
 
     override fun words(type: ListType, info: ChannelInfo) = BesideWords(type, info)

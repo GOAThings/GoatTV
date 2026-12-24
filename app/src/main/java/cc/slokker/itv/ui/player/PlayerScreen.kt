@@ -2,6 +2,7 @@
 
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.BuildConfig
 import cc.slokker.itv.ui.lists.BesideFace
 import cc.slokker.itv.ui.lists.NewList
 import cc.slokker.itv.ui.lists.listFace
@@ -210,7 +211,7 @@ fun PlayerScreen(vm: AppViewModel) {
     var settingsAtEpg by remember { mutableStateOf(false) }
     var infoToken by remember { mutableIntStateOf(0) }
     /** Com uma das listas novas, o canal para onde se muda diz-se na ilha: de quem ela fala, e cada vez que se diz. */
-    val zapInIsland = prefs.listStyle != Prefs.ListStyles.CLASSIC && prefs.listStyle in ListStyles.BUILT
+    val zapInIsland = ListStyles.of(prefs) != Prefs.ListStyles.CLASSIC
     var zapSaid by remember { mutableStateOf<String?>(null) }
     var zapToken by remember { mutableIntStateOf(0) }
     var infoVisible by remember { mutableStateOf(!zapInIsland) }
@@ -297,9 +298,11 @@ fun PlayerScreen(vm: AppViewModel) {
     val overlayOpen = teletextOpen || showGuide || showSports || showSearch || showBackup || showRecordings || showSleep || trackPicker != null || showSecondPicker
 
     /** Com vários canais ao mesmo tempo, a lista é sempre a clássica (as outras são feitas para uma imagem só). */
-    val listStyle = if (extras.isNotEmpty()) Prefs.ListStyles.CLASSIC else prefs.listStyle.takeIf { it in ListStyles.BUILT } ?: Prefs.ListStyles.CLASSIC
+    val listStyle = if (extras.isNotEmpty()) Prefs.ListStyles.CLASSIC else ListStyles.of(prefs)
     val classicList = listStyle == Prefs.ListStyles.CLASSIC
     val listFace = remember(listStyle) { listFace(listStyle) }
+    // Só nas versões de teste: o guião que mede as listas na TV só carrega nas teclas com a lista aberta (senão mudava de canal).
+    if (BuildConfig.LIST_PARTS) LaunchedEffect(panel, listStyle) { Log.i("GoatList", "$panel $listStyle") }
 
     /** As teclas do cartão da ilha. */
     val islandKeys = remember(island) { IslandKeys(island) }

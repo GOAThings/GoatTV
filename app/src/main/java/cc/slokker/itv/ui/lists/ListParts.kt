@@ -164,5 +164,8 @@ internal inline fun DrawScope.mirrored(on: Boolean, block: DrawScope.() -> Unit)
 /** As listas de canais que esta app já tem ([Prefs.ListStyles]). */
 internal object ListStyles {
     val BUILT = listOf(Prefs.ListStyles.CLASSIC, Prefs.ListStyles.ISLAND, Prefs.ListStyles.BESIDE, Prefs.ListStyles.TOP)
+
+    /** A escolhida em [prefs]; uma que esta app não conheça (veio de outra mais nova) é a clássica. */
+    fun of(prefs: Prefs): String = (ListSwitches.style ?: prefs.listStyle).takeIf { it in BUILT } ?: Prefs.ListStyles.CLASSIC
 }
 
