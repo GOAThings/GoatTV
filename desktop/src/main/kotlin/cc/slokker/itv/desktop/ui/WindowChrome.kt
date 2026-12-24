@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import cc.slokker.itv.desktop.Look
 import cc.slokker.itv.desktop.player.GoatNative
@@ -114,7 +115,7 @@ fun WindowButtons(maximized: Boolean, onMinimize: () -> Unit, onClose: () -> Uni
     val hover = over.copy(alpha = if (onPicture) 0.18f else 0.10f)
     // Por cima de uma imagem clara o branco não se via: escurece-se o canto.
     val shade = if (!onPicture) Modifier else Modifier.drawBehind {
-        val corner = Offset(size.width, 0f)
+        val corner = Offset(if (layoutDirection == LayoutDirection.Rtl) 0f else size.width, 0f)
         drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent), corner, size.width * 1.35f), size.width * 1.35f, corner)
     }
     Row(modifier.then(shade)) {

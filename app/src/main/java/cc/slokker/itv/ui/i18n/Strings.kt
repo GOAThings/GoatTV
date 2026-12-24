@@ -33,6 +33,9 @@ class Strings(context: Context) {
     private fun s(id: Int, vararg args: Any?): String = res.getString(id, *args)
     private fun p(id: Int, n: Int, vararg args: Any?): String = res.getQuantityString(id, n, *args)
 
+    /** Um texto que só a app do Windows tem, na língua destes. */
+    fun text(id: Int, vararg args: Any?): String = if (args.isEmpty()) s(id) else s(id, *args)
+
     fun activateExpiresText(min: Long, sec: Long) = s(R.string.activate_expires_text, min, sec)
     fun streamsLimit(n: Int) = p(R.plurals.streams_limit, n, n)
     fun hiddenGroups(n: Int) = p(R.plurals.hidden_groups, n, n)

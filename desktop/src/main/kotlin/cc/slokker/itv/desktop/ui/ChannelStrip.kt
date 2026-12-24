@@ -40,8 +40,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
+import cc.slokker.itv.R
+import cc.slokker.itv.data.Category
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.PlaylistContent
+import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.data.at
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.menuClick
@@ -60,7 +63,8 @@ import kotlinx.coroutines.flow.first
 
 /**
  * Os canais por baixo dos botões, em ecrã inteiro (o botão "Canais" ou o L): os vizinhos do que está a dar, com a imagem de cada
- * um. Carregar num muda de canal e a fila fica; as setas e o Enter fazem o mesmo. O nome do grupo, por cima, muda de grupo.
+ * um. Carregar num muda de canal e a fila fica; as setas e o Enter fazem o mesmo. O nome por cima muda-a para outro grupo, ou para
+ * os vistos há pouco (na TV, são esses que aparecem ao carregar para baixo).
  */
 @Composable
 internal fun ChannelStrip(vm: AppViewModel, data: PlaylistContent, current: Channel, parts: DesktopParts, state: StageState) {
@@ -69,11 +73,19 @@ internal fun ChannelStrip(vm: AppViewModel, data: PlaylistContent, current: Chan
     val recents by vm.recents.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val unlocked by vm.unlocked.collectAsStateWithLifecycle()
-    val groups = remember(data, favorites, recents, prefs, unlocked) { vm.groupsWithLocked().filter { !vm.isGroupLocked(it.id) } }
-    var chosen by remember { mutableStateOf<String?>(null) }
+    // Os vistos há pouco, sem o que está a dar: o primeiro é o de antes.
+    val lately = remember(data, recents, prefs, unlocked, current.key) { vm.channelsOf(SpecialCategory.RECENT).filter { it.key != current.key } }
+    val latelyName = desktopText(R.string.watched_lately)
+    val groups = remember(data, favorites, recents, prefs, unlocked, latelyName) {
+        listOf(Category(SpecialCategory.RECENT, latelyName)) + vm.groupsWithLocked().filter { !vm.isGroupLocked(it.id) && it.id != SpecialCategory.RECENT }
+    }
+    var chosen by parts::stripGroup
+    val byGroup = groups.drop(1)
     // O grupo pode não estar à vista (escondido, ou outra vez bloqueado): fica o do canal a dar, ou o primeiro.
-    val group = groups.firstOrNull { it.id == (chosen ?: selected) } ?: groups.firstOrNull { it.id == current.categoryId } ?: groups.firstOrNull() ?: return
-    val channels = remember(data, group.id, favorites, recents, prefs, unlocked) { vm.channelsOf(group.id) }
+    val group = groups.first().takeIf { chosen == it.id && lately.isNotEmpty() }
+        ?: byGroup.firstOrNull { it.id == (chosen ?: selected) } ?: byGroup.firstOrNull { it.id == current.categoryId } ?: byGroup.firstOrNull() ?: return
+    val recent = group.id == SpecialCategory.RECENT
+    val channels = if (recent) lately else remember(data, group.id, favorites, recents, prefs, unlocked) { vm.channelsOf(group.id) }
     if (channels.isEmpty()) return
     val rows = rememberRowState(vm)
     val list = rememberLazyListState()
@@ -81,8 +93,9 @@ internal fun ChannelStrip(vm: AppViewModel, data: PlaylistContent, current: Chan
     // O escolhido com as setas: começa no que está a dar.
     var at by remember(group.id) { mutableIntStateOf(playing.coerceAtLeast(0)) }
     LaunchedEffect(playing) { if (playing >= 0) at = playing }
+    LaunchedEffect(current.key) { if (recent) at = 0 }
     fun play(channel: Channel) {
-        vm.play(channel, group.id)
+        vm.play(channel, if (recent) vm.groupFor(channel) else group.id)
         state.show()
     }
     // Com a fila aberta os botões ficam mais tempo: anda-se nela com os olhos.
@@ -126,7 +139,7 @@ internal fun ChannelStrip(vm: AppViewModel, data: PlaylistContent, current: Chan
                     PadPopup({ picking = false }, width = 280.dp, height = 460.dp) {
                         val first = groups.indexOfFirst { it.id == group.id }
                         LazyColumn(Modifier.weight(1f, fill = false), rememberLazyListState((first - 4).coerceAtLeast(0))) {
-                            items(groups, key = { it.id }) { g ->
+                            items(if (lately.isEmpty()) byGroup else groups, key = { it.id }) { g ->
                                 PadMenuRow(g.name.ifBlank { data.categoryName(g.id) }, checked = g.id == group.id) {
                                     picking = false
                                     chosen = g.id

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -33,10 +35,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -93,9 +93,9 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun WatchPage(vm: AppViewModel, data: PlaylistContent, current: Channel, playback: MobilePlayback, frame: TabletFrame, actions: WatchActions, channels: @Composable (Modifier) -> Unit) {
     val heard = actions.heard
-    // Os botões da janela ficam por cima da imagem quando a lista não está desse lado.
+    // Os botões da janela ficam por cima da imagem quando a lista não está ao lado.
     val parts = LocalDesktop.current as? DesktopParts
-    val onPicture = !frame.beside || LocalLayoutDirection.current == LayoutDirection.Rtl
+    val onPicture = !frame.beside
     DisposableEffect(parts, onPicture) {
         parts?.pictureOnTop = onPicture
         onDispose { parts?.pictureOnTop = false }
@@ -182,9 +182,22 @@ private fun ExtraChannel(vm: AppViewModel, view: PlaybackState.SecondView, known
     NowAndLater(vm, channel, live, if (known) list.asSequence().filter { it.startMs >= (live?.endMs ?: now) }.take(4).toList() else emptyList(), rows, now)
 }
 
-/** O canal primeiro: a placa do logótipo e o nome em grande; por baixo o programa, as horas e quanto falta; à direita os botões. */
+/**
+ * O canal primeiro: a placa do logótipo e o nome em grande; por baixo o programa, as horas e quanto falta; à direita os botões (numa
+ * janela estreita, por baixo).
+ */
 @Composable
-private fun Heading(channel: Channel, entry: EpgEntry?, now: Long, behind: Boolean, rows: RowState, buttons: @Composable () -> Unit) {
+private fun Heading(channel: Channel, entry: EpgEntry?, now: Long, behind: Boolean, rows: RowState, buttons: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    if (maxWidth >= 800.dp) return@BoxWithConstraints Title(channel, entry, now, behind, rows, buttons)
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Title(channel, entry, now, behind, rows, null)
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) { buttons() }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Title(channel: Channel, entry: EpgEntry?, now: Long, behind: Boolean, rows: RowState, buttons: (@Composable () -> Unit)?) {
     val s = LocalStrings.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
         if (rows.showLogos && channel.hasLogo()) {
@@ -195,17 +208,18 @@ private fun Heading(channel: Channel, entry: EpgEntry?, now: Long, behind: Boole
                 if (rows.showNumbers) PadText("${channel.num}", 25f, weight = FontWeight.Medium, color = ItvColors.TextFaint, digits = true)
                 BigName(channel.name, 36f, Modifier.weight(1f, fill = false))
             }
-            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+            // (Não cabendo ao lado do título, as horas vão para a linha de baixo.)
+            FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(13.dp)) {
                 if (entry == null) {
                     PadText(s.noGuideInfo, 17f, color = ItvColors.TextDim)
                 } else {
-                    PadText(entry.title, 17.5f, Modifier.weight(1f, fill = false), weight = FontWeight.SemiBold)
+                    PadText(entry.title, 17.5f, weight = FontWeight.SemiBold)
                     val left = if (behind) "" else " · ${s.minutesLeft(entry.minutesLeft(now))}"
                     PadText("${formatTime(entry.startMs)} – ${formatTime(entry.endMs)}$left", 17f, color = ItvColors.TextDim, digits = true)
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) { buttons() }
+        if (buttons != null) Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) { buttons() }
     }
 }
 

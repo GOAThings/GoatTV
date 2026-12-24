@@ -66,7 +66,6 @@ import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -179,6 +178,9 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
         private set
     /** Os canais por baixo dos botões do canal em ecrã inteiro estão à vista. */
     var channelsOpen by mutableStateOf(false)
+
+    /** O grupo escolhido nessa fila; null: o do canal a dar. */
+    var stripGroup by mutableStateOf<String?>(null)
 
     /** As setas e o Enter na fila dos canais por baixo dos botões (ver ChannelStrip). */
     var stripKeys: ((code: Int) -> Boolean)? = null
@@ -527,11 +529,11 @@ internal fun BarText(text: String, enabled: Boolean = true, onClick: () -> Unit)
     }
 }
 
-/** Um texto que só o Windows tem (desktop/src/main/res); muda com a língua da app, como os outros (LocalStrings). */
+/** Um texto que só o Windows tem (desktop/src/main/res), na língua escolhida na app, como os outros. */
 @Composable
 internal fun desktopText(id: Int, vararg with: Any): String {
-    val context = LocalContext.current
-    return remember(id, LocalStrings.current, *with) { context.resources.getString(id, *with) }
+    val s = LocalStrings.current
+    return remember(id, s, *with) { s.text(id, *with) }
 }
 
 private val KeyboardIcon by lazy {

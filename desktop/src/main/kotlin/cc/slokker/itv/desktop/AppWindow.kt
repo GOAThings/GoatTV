@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,9 +36,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.window.Window
@@ -206,10 +209,14 @@ fun AppWindow(app: ItvApp, options: TestOptions, minimized: Boolean, onExit: () 
                 ItvTheme { CompositionLocalProvider(LocalDesktop provides desktop, LocalIndication provides HoverIndication) { AppScreens(model, stage) } }
                 TestStart(model, options, close)
                 if (mode == WindowMode.Normal) {
-                    WindowButtons(
-                        maximized = state.placement == WindowPlacement.Maximized, onMinimize = { state.isMinimized = true }, onClose = close,
-                        modifier = Modifier.align(Alignment.TopEnd), onPicture = desktop.pictureOnTop,
-                    )
+                    // Em árabe ficam à esquerda, como nas janelas do Windows nessa língua: à direita está o menu.
+                    val rtl = model.strings.collectAsState().value.rtl
+                    CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                        WindowButtons(
+                            maximized = state.placement == WindowPlacement.Maximized, onMinimize = { state.isMinimized = true }, onClose = close,
+                            modifier = Modifier.align(if (rtl) Alignment.TopStart else Alignment.TopEnd), onPicture = desktop.pictureOnTop,
+                        )
+                    }
                 }
             }
         }
