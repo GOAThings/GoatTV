@@ -1,8 +1,8 @@
 package cc.slokker.itv.ui.lists
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class SteadyTimeTest {
     private val refresh = 1_000_000_000L / 60
@@ -20,7 +20,7 @@ class SteadyTimeTest {
         val before = time.time
         at += 9 * refresh
         val late = time.frame(at)
-        assertTrue("saltou ${(late - before) * 60} frames", late - before < 2.1 * refresh / 1e9)
+        assertTrue(late - before < 2.1 * refresh / 1e9, "saltou ${(late - before) * 60} frames")
         at += refresh
         assertEquals(refresh / 1e9, time.frame(at) - late, 1e-6)
     }
@@ -29,7 +29,7 @@ class SteadyTimeTest {
     @Test
     fun allSlowFramesKeepTheSpeed() {
         for (i in 1..40) time.frame(6 * refresh * i)
-        assertTrue("só passaram ${time.time * 60} de 240 frames", time.time > 225 * refresh / 1e9)
+        assertTrue(time.time > 225 * refresh / 1e9, "só passaram ${time.time * 60} de 240 frames")
     }
 
     /** Com tudo parado conta o tempo de verdade: é por ele que se sabe se duas teclas foram seguidas. */

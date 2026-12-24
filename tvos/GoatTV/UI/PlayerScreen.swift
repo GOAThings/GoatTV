@@ -28,6 +28,8 @@ struct PlayerScreen: View {
 
     enum Focus: Hashable {
         case surface
+        /// Uma das listas de canais novas (as teclas são todas dela).
+        case list
         case channel(Int)
         case group(String)
         case gear
@@ -51,6 +53,7 @@ struct PlayerScreen: View {
         case track(String)
     }
 
+    @Environment(\.accessibilityReduceMotion) private var still
     /// O tema dos painéis (ver Prefs.PanelLook).
     @Environment(\.panelLook) private var look
     private var shadowTheme: Bool { look != Prefs.PanelLook.glass }
@@ -68,6 +71,12 @@ struct PlayerScreen: View {
     @State private var noPause: String?
     @State private var zapCard = false
     @State private var zapToken = 0
+    /// Uma das listas de canais novas (Definições → Aspeto → Lista de canais); nil com a clássica. Prepara-se assim que o primeiro canal dá.
+    @State private var newList: ListController?
+    @State private var newListReady = false
+    /// Com uma delas, o canal para onde se muda diz-se na ilha: de quem ela fala, e a mudança em que isso se decidiu.
+    @State private var zapSaid: String?
+    @State private var zapSeen = 0
     @State private var browseGroup = SpecialCategory.all
     /// A linha com foco da lista de canais e da de grupos, para quando o foco sai de lá (ver LongList).
     @State private var lastRows = LastRows()
@@ -216,7 +225,7 @@ struct PlayerScreen: View {
             videoView(model.player.view, box: box(of: 0), name: model.current?.name, audible: tileCount == 1 || focusTile == 0, inStage: stageOpen)
 
             // Uma rádio (só som): o logótipo, o nome e o programa no lugar da imagem preta (com o principal em grande).
-            if model.isRadio, tvGuide || box(of: 0).size == nil, model.player.state != .failed, let channel = model.current {
+            if model.isRadio, !besideOpen, tvGuide || box(of: 0).size == nil, model.player.state != .failed, let channel = model.current {
                 RadioView(channel: channel, logo: model.logo(for: channel), programme: model.currentProgramme,
                           label: model.strings.r("radio_label"), playing: model.player.state == .playing && !model.player.paused,
                           accent: model.prefs.accent)
@@ -360,13 +369,13 @@ struct PlayerScreen: View {
 
 
             // Tema Sombra: sem painel, as listas e as Definições ficam à esquerda por cima de uma sombra.
-            if shadowTheme, panel == .channels || panel == .groups || isPin || isSettings {
+            if shadowTheme, listOpen && newList == nil || isPin || isSettings {
                 Theme.panelShadow
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
                     .transition(.opacity)
                 // Com o guia de um canal ao lado da lista, a sombra continua até ao fim dele.
-                if panel == .channels, showGuide {
+                if panel == .channels, showGuide, newList == nil {
                     Theme.guideShadow
                         .ignoresSafeArea()
                         .allowsHitTesting(false)
@@ -379,7 +388,9 @@ struct PlayerScreen: View {
                 Color.black.opacity(0.8).ignoresSafeArea().allowsHitTesting(false).zIndex(1.5).transition(.opacity)
             }
 
-            if panel == .channels || panel == .groups || isPin {
+            if let list = newList, newListReady || listOpen { newListView(list) }
+
+            if listOpen && newList == nil || isPin {
                 HStack(alignment: .top, spacing: 20) {
                     sidePanel
                     if panel == .channels, showGuide, let channel = guideChannel ?? focusedChannel {
@@ -529,8 +540,10 @@ struct PlayerScreen: View {
     /// O que o leitor tem para dizer na ilha dos avisos (ver PlayerIsland): a ligação, as perguntas, os cartões e as pequenas.
     private var notices: some View {
         let player = model.player, away = tvGuide || sportsHub
+        let connecting = (player.state == .opening || player.reconnects > 0) && !tsShifted
         return Group {
-            ConnectionNotice(connecting: (player.state == .opening || player.reconnects > 0) && !tsShifted, failed: errorShown, hidden: away)
+            ConnectionNotice(connecting: connecting, failed: errorShown, hidden: away, told: zapInIsland)
+            ZapNotice(connecting: connecting, shown: zapInIsland && !away, token: model.zapCount, stay: Double(model.prefs.infoSeconds))
             SwitchNotice()
             PlannedRecordingNotice()
             SleepNotice(seconds: sleepWarning)
@@ -661,11 +674,22 @@ struct PlayerScreen: View {
         .onChange(of: model.current == nil) { _, empty in
             if empty { showGroups() }
         }
-        .onChange(of: model.zapCount) { _, _ in
+        .onChange(of: model.zapCount) { _, count in
             tsPending = nil
-            guard panel == .none, !hud, model.prefs.infoSeconds > 0 else { return }
-            zapCard = true
+            zapSeen = count
+            guard panel == .none, !hud, model.prefs.infoSeconds > 0 else { return zapSaid = nil }
             zapToken += 1
+            // Com uma das listas novas, di-lo a ilha.
+            if newList != nil { zapSaid = model.current?.key } else { zapCard = true }
+        }
+        .onChange(of: listStyle, initial: true) { _, style in makeList(style) }
+        // A lista prepara-se assim que o primeiro canal dá: na tecla só se mexe.
+        .task(id: newList?.style) {
+            newListReady = false
+            guard newList != nil else { return }
+            while !Task.isCancelled, model.player.state != .playing { try? await Task.sleep(for: .milliseconds(200)) }
+            try? await Task.sleep(for: .milliseconds(1500))
+            if !Task.isCancelled { newListReady = true }
         }
         .onChange(of: focus) { old, new in
             touch()
@@ -1172,6 +1196,129 @@ struct PlayerScreen: View {
         panel = target
     }
 
+    // MARK: As listas de canais novas
+
+    /// A lista escolhida; com vários canais ao mesmo tempo abre a clássica.
+    private var listStyle: String { tileCount > 1 ? Prefs.ListStyle.classic : model.prefs.listStyle }
+    /// Os canais ou os grupos abertos.
+    private var listOpen: Bool { panel == .channels || panel == .groups }
+    /// A imagem do canal está encolhida ao lado da lista.
+    private var besideOpen: Bool { newList?.style == Prefs.ListStyle.beside && (listOpen || newList?.shown == true) }
+    private var zapInIsland: Bool {
+        guard newList != nil else { return false }
+        // Acabou de mudar, e o ecrã ainda não deu por isso (ver o onChange de zapCount): já conta, senão a ilha começava por dizer outra coisa.
+        if zapSeen != model.zapCount { return !hud && model.prefs.infoSeconds > 0 }
+        return zapSaid != nil && zapSaid == model.current?.key
+    }
+
+    private func makeList(_ style: String) {
+        newList?.stop()
+        Self.shrink(model.player.view, to: nil)
+        let island = model.island
+        island.lend(false)
+        guard style != Prefs.ListStyle.classic else {
+            newList = nil
+            island.tileOf = nil
+            return
+        }
+        let list = ListController(style: style), video = model.player.view
+        list.onPicture = { [weak video] rect in if let video { Self.shrink(video, to: rect) } }
+        list.onFly = { island.receive($0) }
+        island.tileOf = { [weak list] channel in list?.tile(channel) }
+        newList = list
+    }
+
+    /// Põe a imagem do canal em [rect], só por transformação: continua a dar sem falhas. nil: em todo o ecrã.
+    private static func shrink(_ video: UIView, to rect: CGRect?) {
+        guard let rect, let space = video.superview?.bounds, space.width > 0 else { return video.transform = .identity }
+        let scale = rect.width / space.width
+        video.transform = CGAffineTransform(translationX: rect.midX - space.midX, y: rect.midY - space.midY).scaledBy(x: scale, y: scale)
+    }
+
+    private func newListView(_ list: ListController) -> some View {
+        let level: ListDriver.Level? = panel == .channels ? .channels : panel == .groups ? (playlistMenu ? .playlists : .groups) : nil
+        return NewChannelList(controller: list, level: level, group: listOpen ? browseGroup : model.groupId, guide: panel == .channels && showGuide ? guideChannel : nil, now: now,
+                              focus: $focus, buttons: listButtons, run: { runList($0, list) }, back: listBack, touch: touch, onPlay: { channel in
+            model.play(channel, from: browseGroup)
+            closePanel()
+        }, onCatchup: { channel, entry in
+            closePanel()
+            model.playCatchup(channel, entry)
+            showCatchupBar()
+        }, onGuideBack: closeChannelGuide)
+            // A lista na ilha está no lugar dos avisos: eles esperam que ela feche.
+            .onChange(of: level != nil) { _, open in if list.style == Prefs.ListStyle.top { model.island.lend(open) } }
+    }
+
+    /// Os botões da coluna dos grupos da lista clássica: as listas, as gravações, os desportos e as Definições; e os laterais escolhidos nelas.
+    private var listButtons: [[ListRow]] {
+        let s = model.strings
+        var main: [ListRow] = []
+        if model.playlists.count > 1, !model.proMode { main.append(ListRow(id: "swap", name: s.r("playlists"), icon: "arrow.left.arrow.right")) }
+        main.append(ListRow(id: "recordings", name: s.r("recordings"), icon: "record.circle"))
+        if SportsEngine.enabled { main.append(ListRow(id: "sports", name: s.r("sports_hub"), icon: "sportscourt")) }
+        main.append(ListRow(id: "gear", name: s.r("settings"), icon: "gearshape.fill"))
+        let side = model.sideButtons.map { ListRow(id: "side:" + $0, name: sideLabel($0), icon: SideActions.symbol($0)) }
+        return side.isEmpty ? [main] : [main, side]
+    }
+
+    private func listBack() {
+        if playlistMenu {
+            playlistMenu = false
+        } else if panel == .groups {
+            showChannels(of: browseGroup)
+        } else {
+            closePanel()
+        }
+    }
+
+    private func runList(_ order: ListController.Order, _ list: ListController) {
+        switch order {
+        case .groups: showGroups()
+        case .close: closePanel()
+        case .back: listBack()
+        case .guide(let channel):
+            guideChannel = channel
+            showGuide = true
+        case .play(let channel):
+            // O canal escolhido voa para a ilha dos avisos, se ela o puder receber; senão a lista fecha-se.
+            let flies = list.driver.flies && !still && channel.uid != model.current?.uid && !model.hasPadlock(channel) && model.prefs.infoSeconds > 0
+            if list.style == Prefs.ListStyle.top { model.island.lend(false) }
+            list.leave(with: channel, fly: flies && model.island.expect())
+            model.play(channel, from: browseGroup)
+            closePanel()
+        case .pick(let row): pickRow(row)
+        case .button(let row): runListButton(row.id)
+        }
+    }
+
+    private func pickRow(_ row: ListRow) {
+        if playlistMenu {
+            playlistMenu = false
+            if row.id == NewChannelList.add { return panel = .settings(.newPlaylistType) }
+            guard let playlist = model.playlists.first(where: { $0.id == row.id }) else { return }
+            model.switchPlaylist(playlist)
+            showChannels(of: SpecialCategory.all)
+        } else if model.isGroupLocked(row.id) {
+            panel = .pin(row.id)
+            touch()
+        } else {
+            showChannels(of: row.id)
+        }
+    }
+
+    private func runListButton(_ id: String) {
+        switch id {
+        case "swap": playlistMenu = true
+        case "recordings": panel = .recordings
+        case "sports":
+            closePanel()
+            sportsHub = true
+        case "gear": panel = .settings(.root)
+        default: runSideButton(String(id.dropFirst("side:".count)))
+        }
+    }
+
     // MARK: Painéis
 
     /// Mexeu-se (uma tecla, o foco, o texto que se escreve): recomeça a contagem para os painéis e a barra fecharem sozinhos
@@ -1282,7 +1429,7 @@ struct PlayerScreen: View {
         guideChannel = nil
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(60))
-            if let uid { focus = .channel(uid) }
+            if newList != nil { focus = .list } else if let uid { focus = .channel(uid) }
         }
     }
 

@@ -32,6 +32,27 @@ enum GoatFont {
         return CTFontCreateWithFontDescriptor(varied, size, nil)
     }
 
+    /// The same font for UIKit, with any weight in between (670) and, for numbers that change, digits of the same width.
+    static func ui(_ size: CGFloat, weight: CGFloat, digits: Bool = false) -> UIFont {
+        let key = "\(size)/\(weight)/\(digits)"
+        lock.lock(); defer { lock.unlock() }
+        if let font = plain[key] { return font }
+        var font = UIFont.systemFont(ofSize: size, weight: weight >= 600 ? .semibold : .medium)
+        if let descriptor {
+            let weighted = CTFontDescriptorCreateCopyWithVariation(descriptor, NSNumber(value: weightAxis) as CFNumber, weight)
+            let varied = CTFontDescriptorCreateCopyWithVariation(weighted, NSNumber(value: opticalSizeAxis) as CFNumber, min(max(size, 14), 32))
+            font = CTFontCreateWithFontDescriptor(varied, size, nil) as UIFont
+        }
+        if digits {
+            let same: [UIFontDescriptor.FeatureKey: Int] = [.type: kNumberSpacingType, .selector: kMonospacedNumbersSelector]
+            font = UIFont(descriptor: font.fontDescriptor.addingAttributes([.featureSettings: [same]]), size: size)
+        }
+        plain[key] = font
+        return font
+    }
+
+    nonisolated(unsafe) private static var plain: [String: UIFont] = [:]
+
     /// How wide a line of text is in this font.
     static func width(_ text: String, size: CGFloat, weight: Font.Weight) -> CGFloat {
         let font = core(size, weight).map { $0 as UIFont } ?? UIFont.systemFont(ofSize: size, weight: weight == .semibold ? .semibold : .regular)
