@@ -375,6 +375,8 @@
     <string name="reverse_up_down">Balik ↑/↓</string>
     <string name="reverse_up_down_sub">↑ pindah ke saluran berikutnya</string>
     <string name="info_on_zap">Info saat ganti saluran</string>
+    <string name="hud_recents">Saluran terakhir di bawah bilah pemutar</string>
+    <string name="hud_recents_sub">Saat bilah terbuka, tekan ↓ untuk melihat saluran yang terakhir ditonton</string>
     <string name="dont_show">Jangan tampilkan</string>
     <string name="seconds">%1$s detik</string>
     <string name="zap_delay">Jeda ganti saluran</string>
@@ -734,6 +736,7 @@
     <string name="player_go_live">Ke siaran langsung</string>
     <string name="more">Lainnya</string>
     <string name="next_at">Berikutnya %1$s</string>
+    <string name="watched_lately">Baru ditonton</string>
     <string name="home_screen">Layar utama</string>
     <string name="home_continue">Lanjutkan</string>
     <string name="home_on_now">Sedang tayang</string>

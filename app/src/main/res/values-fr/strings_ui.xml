@@ -375,6 +375,8 @@
     <string name="reverse_up_down">Inverser ↑/↓</string>
     <string name="reverse_up_down_sub">↑ passe à la chaîne suivante</string>
     <string name="info_on_zap">Infos au changement de chaîne</string>
+    <string name="hud_recents">Dernières chaînes sous la barre du lecteur</string>
+    <string name="hud_recents_sub">Barre ouverte, appuyez sur ↓ pour voir les dernières chaînes regardées</string>
     <string name="dont_show">Ne pas afficher</string>
     <string name="seconds">%1$s secondes</string>
     <string name="zap_delay">Délai de changement de chaîne</string>
@@ -738,6 +740,7 @@
     <string name="player_go_live">Revenir au direct</string>
     <string name="more">Plus</string>
     <string name="next_at">À suivre %1$s</string>
+    <string name="watched_lately">Regardées récemment</string>
     <string name="home_screen">Écran d\'accueil</string>
     <string name="home_continue">Reprendre</string>
     <string name="home_on_now">En cours</string>

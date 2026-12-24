@@ -375,6 +375,8 @@
     <string name="reverse_up_down">↑/↓ omdraaien</string>
     <string name="reverse_up_down_sub">↑ gaat naar de volgende zender</string>
     <string name="info_on_zap">Info bij het wisselen</string>
+    <string name="hud_recents">Laatste zenders onder de spelerbalk</string>
+    <string name="hud_recents_sub">Druk met de balk open op ↓ om de laatst bekeken zenders te zien</string>
     <string name="dont_show">Niet tonen</string>
     <string name="seconds">%1$s seconden</string>
     <string name="zap_delay">Vertraging bij het wisselen</string>
@@ -735,6 +737,7 @@
     <string name="player_go_live">Naar live</string>
     <string name="more">Meer</string>
     <string name="next_at">Straks %1$s</string>
+    <string name="watched_lately">Laatst bekeken</string>
     <string name="home_screen">Startscherm</string>
     <string name="home_continue">Doorgaan</string>
     <string name="home_on_now">Nu op tv</string>

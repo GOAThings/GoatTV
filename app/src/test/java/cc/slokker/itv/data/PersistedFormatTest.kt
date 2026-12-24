@@ -340,6 +340,7 @@ class PersistedFormatTest {
         "reverseZap" to (Prefs.Key.REVERSE_ZAP to true),
         "zapDelayMs" to (Prefs.Key.ZAP_DELAY to 1_000),
         "infoSeconds" to (Prefs.Key.INFO_SECONDS to 8),
+        "hudRecents" to (Prefs.Key.HUD_RECENTS to false),
         "startup" to (Prefs.Key.STARTUP to Prefs.Startup.LIST),
         "phoneStartup" to (Prefs.Key.PHONE_STARTUP to Prefs.PhoneStartup.LAST),
         "backAction" to (Prefs.Key.BACK_ACTION to Prefs.BackAction.EXIT),

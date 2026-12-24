@@ -375,6 +375,8 @@
     <string name="reverse_up_down">Inversează ↑/↓</string>
     <string name="reverse_up_down_sub">↑ merge la canalul următor</string>
     <string name="info_on_zap">Informații la schimbare</string>
+    <string name="hud_recents">Ultimele canale sub bara playerului</string>
+    <string name="hud_recents_sub">Cu bara deschisă, apasă ↓ pentru a vedea ultimele canale urmărite</string>
     <string name="dont_show">Nu afișa</string>
     <string name="seconds">%1$s secunde</string>
     <string name="zap_delay">Întârziere la schimbare</string>
@@ -738,6 +740,7 @@
     <string name="player_go_live">La direct</string>
     <string name="more">Mai multe</string>
     <string name="next_at">Urmează %1$s</string>
+    <string name="watched_lately">Vizionate recent</string>
     <string name="home_screen">Ecran principal</string>
     <string name="home_continue">Continuă</string>
     <string name="home_on_now">Acum la TV</string>

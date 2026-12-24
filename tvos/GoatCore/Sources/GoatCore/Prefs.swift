@@ -99,6 +99,8 @@ public struct Prefs: Equatable, Sendable {
     /// O atraso ao mudar de canal, em ms ([ZapDelay]: automático, desligado ou um tempo fixo).
     public var zapDelayMs = ZapDelay.auto
     public var infoSeconds = 4
+    /// ↓ nos botões da barra do player mostra os últimos canais vistos (`hud_recents`).
+    public var hudRecents = true
     public var startup = Startup.last
     /// Telemóvel: ao abrir, o ecrã inicial (recentes e grupos) ou já o último canal a dar.
     public var phoneStartup = PhoneStartup.home
@@ -383,6 +385,7 @@ public struct Prefs: Equatable, Sendable {
         reverseZap = p.reverseZap
         zapDelayMs = Int(p.zapDelayMs)
         infoSeconds = Int(p.infoSeconds)
+        hudRecents = p.hudRecents
         startup = p.startup
         phoneStartup = p.phoneStartup
         backAction = p.backAction

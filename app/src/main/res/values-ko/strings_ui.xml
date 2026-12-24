@@ -375,6 +375,8 @@
     <string name="reverse_up_down">↑/↓ 반대로</string>
     <string name="reverse_up_down_sub">↑로 다음 채널로 이동해요</string>
     <string name="info_on_zap">전환할 때 정보 표시</string>
+    <string name="hud_recents">플레이어 표시줄 아래에 최근 채널</string>
+    <string name="hud_recents_sub">표시줄이 열려 있을 때 ↓를 누르면 최근 본 채널이 보여요</string>
     <string name="dont_show">표시 안 함</string>
     <string name="seconds">%1$s초</string>
     <string name="zap_delay">채널 전환 지연</string>
@@ -733,6 +735,7 @@
     <string name="player_go_live">라이브로</string>
     <string name="more">더보기</string>
     <string name="next_at">다음 %1$s</string>
+    <string name="watched_lately">최근 본 채널</string>
     <string name="home_screen">홈 화면</string>
     <string name="home_continue">이어 보기</string>
     <string name="home_on_now">방송 중</string>

@@ -375,6 +375,8 @@
     <string name="reverse_up_down">↑/↓ उलटें</string>
     <string name="reverse_up_down_sub">↑ अगले चैनल पर जाता है</string>
     <string name="info_on_zap">चैनल बदलने पर जानकारी</string>
+    <string name="hud_recents">प्लेयर पट्टी के नीचे पिछले चैनल</string>
+    <string name="hud_recents_sub">पट्टी खुली होने पर, पिछले देखे गए चैनल देखने के लिए ↓ दबाएँ</string>
     <string name="dont_show">न दिखाएँ</string>
     <string name="seconds">%1$s सेकंड</string>
     <string name="zap_delay">चैनल बदलने में देरी</string>
@@ -736,6 +738,7 @@
     <string name="player_go_live">लाइव पर जाएं</string>
     <string name="more">और</string>
     <string name="next_at">आगे %1$s</string>
+    <string name="watched_lately">हाल में देखे गए</string>
     <string name="home_screen">होम स्क्रीन</string>
     <string name="home_continue">जारी रखें</string>
     <string name="home_on_now">अभी चल रहा है</string>

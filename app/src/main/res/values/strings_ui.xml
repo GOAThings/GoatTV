@@ -376,6 +376,8 @@
     <string name="reverse_up_down">Reverse ↑/↓</string>
     <string name="reverse_up_down_sub">↑ goes to the next channel</string>
     <string name="info_on_zap">Info when switching</string>
+    <string name="hud_recents">Last channels under the player bar</string>
+    <string name="hud_recents_sub">With the bar open, press ↓ to see the last channels you watched</string>
     <string name="dont_show">Don\'t show</string>
     <string name="seconds">%1$s seconds</string>
     <string name="zap_delay">Channel switch delay</string>
@@ -737,6 +739,7 @@
     <string name="player_go_live">Go live</string>
     <string name="more">More</string>
     <string name="next_at">Next %1$s</string>
+    <string name="watched_lately">Watched lately</string>
     <string name="home_screen">Home screen</string>
     <string name="home_continue">Continue</string>
     <string name="home_on_now">On now</string>

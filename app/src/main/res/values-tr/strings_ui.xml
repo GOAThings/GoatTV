@@ -375,6 +375,8 @@
     <string name="reverse_up_down">↑/↓ yönünü ters çevir</string>
     <string name="reverse_up_down_sub">↑ sonraki kanala geçer</string>
     <string name="info_on_zap">Kanal değiştirirken bilgi</string>
+    <string name="hud_recents">Oynatıcı çubuğunun altında son kanallar</string>
+    <string name="hud_recents_sub">Çubuk açıkken, son izlediğiniz kanalları görmek için ↓ tuşuna basın</string>
     <string name="dont_show">Gösterme</string>
     <string name="seconds">%1$s saniye</string>
     <string name="zap_delay">Kanal değiştirme gecikmesi</string>
@@ -736,6 +738,7 @@
     <string name="player_go_live">Canlıya git</string>
     <string name="more">Diğer</string>
     <string name="next_at">Sonraki %1$s</string>
+    <string name="watched_lately">Son izlenenler</string>
     <string name="home_screen">Ana ekran</string>
     <string name="home_continue">Devam et</string>
     <string name="home_on_now">Şimdi yayında</string>

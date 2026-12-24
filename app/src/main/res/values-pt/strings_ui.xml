@@ -375,6 +375,8 @@
     <string name="reverse_up_down">Inverter ↑/↓</string>
     <string name="reverse_up_down_sub">↑ passa para o canal seguinte</string>
     <string name="info_on_zap">Informação ao mudar de canal</string>
+    <string name="hud_recents">Últimos canais por baixo da barra do player</string>
+    <string name="hud_recents_sub">Com a barra aberta, carrega em ↓ para ver os últimos canais que viste</string>
     <string name="dont_show">Não mostrar</string>
     <string name="seconds">%1$s segundos</string>
     <string name="zap_delay">Atraso ao mudar de canal</string>
@@ -738,6 +740,7 @@
     <string name="player_go_live">Ir para o direto</string>
     <string name="more">Mais</string>
     <string name="next_at">A seguir %1$s</string>
+    <string name="watched_lately">Vistos há pouco</string>
     <string name="home_screen">Ecrã inicial</string>
     <string name="home_continue">Continuar</string>
     <string name="home_on_now">A dar agora</string>

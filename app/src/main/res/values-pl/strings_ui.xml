@@ -375,6 +375,8 @@
     <string name="reverse_up_down">Odwróć ↑/↓</string>
     <string name="reverse_up_down_sub">↑ włącza następny kanał</string>
     <string name="info_on_zap">Informacje przy zmianie</string>
+    <string name="hud_recents">Ostatnie kanały pod paskiem odtwarzacza</string>
+    <string name="hud_recents_sub">Przy otwartym pasku naciśnij ↓, aby zobaczyć ostatnio oglądane kanały</string>
     <string name="dont_show">Nie pokazuj</string>
     <string name="seconds">%1$s s</string>
     <string name="zap_delay">Opóźnienie zmiany kanału</string>
@@ -741,6 +743,7 @@
     <string name="player_go_live">Przejdź na żywo</string>
     <string name="more">Więcej</string>
     <string name="next_at">Dalej %1$s</string>
+    <string name="watched_lately">Ostatnio oglądane</string>
     <string name="home_screen">Ekran główny</string>
     <string name="home_continue">Kontynuuj</string>
     <string name="home_on_now">Teraz w TV</string>

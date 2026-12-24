@@ -141,6 +141,8 @@ class Strings(context: Context) {
     val more get() = s(R.string.more)
     /** "A seguir 03:30" (o [next] é o mesmo em maiúsculas). */
     fun nextAt(time: String) = s(R.string.next_at, time)
+    /** O título da fila dos últimos canais, por baixo da barra do player. */
+    val watchedLately get() = s(R.string.watched_lately)
     val changeSecond get() = s(R.string.change_second)
     val addChannel get() = s(R.string.add_channel)
     val changeThisChannel get() = s(R.string.change_this_channel)
@@ -795,6 +797,8 @@ class Strings(context: Context) {
     val reverseUpDown get() = s(R.string.reverse_up_down)
     val reverseUpDownSub get() = s(R.string.reverse_up_down_sub)
     val infoOnZap get() = s(R.string.info_on_zap)
+    val hudRecents get() = s(R.string.hud_recents)
+    val hudRecentsSub get() = s(R.string.hud_recents_sub)
     val dontShow get() = s(R.string.dont_show)
     fun seconds(n: Int) = s(R.string.seconds, n)
     fun secondsShort(n: Int) = s(R.string.seconds_short, n)

@@ -375,6 +375,8 @@
     <string name="reverse_up_down">↑/↓ umkehren</string>
     <string name="reverse_up_down_sub">↑ geht zum nächsten Sender</string>
     <string name="info_on_zap">Infos beim Umschalten</string>
+    <string name="hud_recents">Letzte Sender unter der Player-Leiste</string>
+    <string name="hud_recents_sub">Bei geöffneter Leiste ↓ drücken, um die zuletzt gesehenen Sender zu sehen</string>
     <string name="dont_show">Nicht anzeigen</string>
     <string name="seconds">%1$s Sekunden</string>
     <string name="zap_delay">Verzögerung beim Umschalten</string>
@@ -736,6 +738,7 @@
     <string name="player_go_live">Zu Live</string>
     <string name="more">Mehr</string>
     <string name="next_at">Danach %1$s</string>
+    <string name="watched_lately">Zuletzt gesehen</string>
     <string name="home_screen">Startbildschirm</string>
     <string name="home_continue">Weiterschauen</string>
     <string name="home_on_now">Läuft gerade</string>

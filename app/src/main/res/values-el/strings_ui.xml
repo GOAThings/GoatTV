@@ -375,6 +375,8 @@
     <string name="reverse_up_down">Αντιστροφή ↑/↓</string>
     <string name="reverse_up_down_sub">Το ↑ πηγαίνει στο επόμενο κανάλι</string>
     <string name="info_on_zap">Πληροφορίες στην αλλαγή</string>
+    <string name="hud_recents">Τελευταία κανάλια κάτω από τη γραμμή αναπαραγωγής</string>
+    <string name="hud_recents_sub">Με ανοιχτή τη γραμμή, πατήστε ↓ για να δείτε τα τελευταία κανάλια που παρακολουθήσατε</string>
     <string name="dont_show">Χωρίς εμφάνιση</string>
     <string name="seconds">%1$s δευτερόλεπτα</string>
     <string name="zap_delay">Καθυστέρηση αλλαγής καναλιού</string>
@@ -735,6 +737,7 @@
     <string name="player_go_live">Στο ζωντανό</string>
     <string name="more">Περισσότερα</string>
     <string name="next_at">Μετά %1$s</string>
+    <string name="watched_lately">Είδατε πρόσφατα</string>
     <string name="home_screen">Αρχική οθόνη</string>
     <string name="home_continue">Συνέχεια</string>
     <string name="home_on_now">Παίζει τώρα</string>

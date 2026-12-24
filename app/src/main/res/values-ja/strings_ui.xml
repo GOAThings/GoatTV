@@ -375,6 +375,8 @@
     <string name="reverse_up_down">↑/↓ を反転</string>
     <string name="reverse_up_down_sub">↑ で次のチャンネルへ</string>
     <string name="info_on_zap">切り替え時の情報表示</string>
+    <string name="hud_recents">プレーヤーのバーの下に最近のチャンネル</string>
+    <string name="hud_recents_sub">バーを開いているときに ↓ を押すと、最近見たチャンネルが表示されます</string>
     <string name="dont_show">表示しない</string>
     <string name="seconds">%1$s 秒</string>
     <string name="zap_delay">チャンネル切り替えの遅延</string>
@@ -733,6 +735,7 @@
     <string name="player_go_live">ライブへ</string>
     <string name="more">その他</string>
     <string name="next_at">次 %1$s</string>
+    <string name="watched_lately">最近見たチャンネル</string>
     <string name="home_screen">ホーム画面</string>
     <string name="home_continue">続きを見る</string>
     <string name="home_on_now">放送中</string>

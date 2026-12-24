@@ -156,6 +156,8 @@ data class Prefs(
     /** O atraso ao mudar de canal, em ms ([ZapDelay]: automático, desligado ou um tempo fixo). */
     val zapDelayMs: Int = ZapDelay.AUTO,
     val infoSeconds: Int = 4,
+    /** TV: ↓ nos botões da barra do player mostra os últimos canais vistos (ver HudRules.watchedLately). */
+    val hudRecents: Boolean = true,
     val startup: String = Startup.LAST,
     /** Telemóvel: ao abrir, o ecrã inicial (recentes e grupos) ou já o último canal a dar. */
     val phoneStartup: String = PhoneStartup.HOME,
@@ -355,6 +357,7 @@ data class Prefs(
         const val SIDE_BUTTONS = "side_buttons"
         const val ZAP_DELAY = "zap_delay_ms"
         const val INFO_SECONDS = "info_seconds"
+        const val HUD_RECENTS = "hud_recents"
         const val STARTUP = "startup"
         const val PHONE_STARTUP = "phone_startup"
         const val SHOW_NUMBERS = "show_numbers"
@@ -802,6 +805,7 @@ data class Prefs(
                 sideButtons = SideButtons.clean(strings(s[Key.SIDE_BUTTONS])),
                 zapDelayMs = int(Key.ZAP_DELAY, d.zapDelayMs).takeIf { it in ZapDelay.ALL } ?: d.zapDelayMs,
                 infoSeconds = int(Key.INFO_SECONDS, d.infoSeconds).coerceIn(0, 30),
+                hudRecents = bool(Key.HUD_RECENTS, d.hudRecents),
                 startup = str(Key.STARTUP, d.startup, Startup.ALL),
                 phoneStartup = str(Key.PHONE_STARTUP, d.phoneStartup, PhoneStartup.ALL),
                 showNumbers = bool(Key.SHOW_NUMBERS, d.showNumbers),

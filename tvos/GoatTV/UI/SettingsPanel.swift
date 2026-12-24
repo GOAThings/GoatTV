@@ -1084,6 +1084,7 @@ struct SettingsPanel: View {
                         subtitle: s.t("↑ goes to the next channel", "↑ passa para o canal seguinte")) { model.setPref("reverse_zap", .bool($0)) },
                 pickItem("zap_delay_ms", subtitle: s.r("zap_delay_sub")),
                 pickItem("info_seconds"),
+                .toggle("hud_recents", s.r("hud_recents"), prefs.hudRecents, subtitle: s.r("hud_recents_sub")) { model.setPref("hud_recents", .bool($0)) },
                 pickItem("back_action"),
             ]
 

@@ -375,6 +375,8 @@
     <string name="reverse_up_down">عكس ↑/↓</string>
     <string name="reverse_up_down_sub">↑ ينتقل إلى القناة التالية</string>
     <string name="info_on_zap">المعلومات عند التبديل</string>
+    <string name="hud_recents">آخر القنوات أسفل شريط المشغّل</string>
+    <string name="hud_recents_sub">مع فتح الشريط، اضغط ↓ لرؤية آخر القنوات التي شاهدتها</string>
     <string name="dont_show">عدم العرض</string>
     <string name="seconds">%1$s ثوانٍ</string>
     <string name="zap_delay">تأخير تبديل القناة</string>
@@ -748,6 +750,7 @@
     <string name="player_go_live">إلى البث المباشر</string>
     <string name="more">المزيد</string>
     <string name="next_at">التالي %1$s</string>
+    <string name="watched_lately">شاهدتها مؤخرًا</string>
     <string name="home_screen">الشاشة الرئيسية</string>
     <string name="home_continue">متابعة</string>
     <string name="home_on_now">يُعرض الآن</string>

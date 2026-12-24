@@ -375,6 +375,8 @@
     <string name="reverse_up_down">Inverti ↑/↓</string>
     <string name="reverse_up_down_sub">↑ passa al canale successivo</string>
     <string name="info_on_zap">Info al cambio canale</string>
+    <string name="hud_recents">Ultimi canali sotto la barra del player</string>
+    <string name="hud_recents_sub">Con la barra aperta, premi ↓ per vedere gli ultimi canali guardati</string>
     <string name="dont_show">Non mostrare</string>
     <string name="seconds">%1$s secondi</string>
     <string name="zap_delay">Ritardo cambio canale</string>
@@ -738,6 +740,7 @@
     <string name="player_go_live">Vai alla diretta</string>
     <string name="more">Altro</string>
     <string name="next_at">Dopo %1$s</string>
+    <string name="watched_lately">Visti di recente</string>
     <string name="home_screen">Schermata iniziale</string>
     <string name="home_continue">Continua</string>
     <string name="home_on_now">In onda</string>

@@ -375,6 +375,8 @@
     <string name="reverse_up_down">Поменять ↑/↓</string>
     <string name="reverse_up_down_sub">↑ переключает на следующий канал</string>
     <string name="info_on_zap">Информация при переключении</string>
+    <string name="hud_recents">Последние каналы под панелью плеера</string>
+    <string name="hud_recents_sub">При открытой панели нажмите ↓, чтобы увидеть последние просмотренные каналы</string>
     <string name="dont_show">Не показывать</string>
     <string name="seconds">%1$s с</string>
     <string name="zap_delay">Задержка переключения</string>
@@ -742,6 +744,7 @@
     <string name="player_go_live">В эфир</string>
     <string name="more">Ещё</string>
     <string name="next_at">Далее %1$s</string>
+    <string name="watched_lately">Недавно смотрели</string>
     <string name="home_screen">Главный экран</string>
     <string name="home_continue">Продолжить</string>
     <string name="home_on_now">Сейчас в эфире</string>
