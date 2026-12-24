@@ -37,6 +37,8 @@ data class RecordingInfo(
     val gaps: Int = 0,
     /** A gravação marcada que a fez (ver [ScheduledRecording]); null quando foi "gravar agora". */
     val scheduledId: String? = null,
+    /** O grupo do canal: com outra lista aberta não se sabia se estava bloqueado (ver [RecordingLock]). null nas de versões antigas. */
+    val groupId: String? = null,
 ) {
     val durationMs: Long get() = (fileEndMs - fileStartMs).coerceAtLeast(0)
     val recording: Boolean get() = state == RecordingState.RECORDING
@@ -83,6 +85,8 @@ data class ScheduledRecording(
     val userAgent: String,
     val referrer: String? = null,
     val seriesId: String? = null,
+    /** O grupo do canal (ver [RecordingInfo.groupId]). */
+    val groupId: String? = null,
 ) {
     /** O programa (lista, canal e início): é assim que se reconhece no guia e nas séries. */
     val instanceKey: String get() = instanceKey(playlistId, channelKey, startMs)

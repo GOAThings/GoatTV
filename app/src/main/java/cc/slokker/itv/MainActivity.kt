@@ -212,6 +212,12 @@ class MainActivity : AppCompatActivity() {
         return if (swallow) true else super.dispatchTouchEvent(event)
     }
 
+    override fun onStart() {
+        // (Antes de o leitor voltar a ligar: o canal que estava a dar pode ter voltado a pedir o PIN.)
+        vm.cameBack()
+        super.onStart()
+    }
+
     override fun onResume() {
         super.onResume()
         // (A velocidade das animações muda-se nas definições do Android, e ao voltar de lá já conta.)

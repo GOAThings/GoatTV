@@ -112,6 +112,7 @@ internal fun TabletMain(
     onLockedGroup: (id: String, then: () -> Unit) -> Unit, onAddPlaylist: () -> Unit, trouble: ChannelTrouble,
 ) {
     val context = LocalContext.current
+    val played = LocalOnPlayed.current
     val scope = rememberCoroutineScope()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val streamFormat by vm.streamFormat.collectAsStateWithLifecycle()
@@ -147,7 +148,7 @@ internal fun TabletMain(
         if (next == TabletPage.Watch && !nav.video) {
             // Sem nenhum a dar, abre-se o último (se tiver PIN, primeiro pede-o).
             vm.play(current, vm.selectedCategory.value)
-            if (vm.channelPin.value == null) go { it.played() }
+            played()
         } else {
             go { it.open(next) }
         }
