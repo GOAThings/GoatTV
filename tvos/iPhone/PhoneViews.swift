@@ -14,7 +14,7 @@ private var cardFill: Color { Theme.ink.opacity(0.08) }
 private let cardShape = RoundedRectangle(cornerRadius: 18, style: .continuous)
 
 private let listShape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-private let selectedFill = Theme.sky.opacity(0.13)
+private var selectedFill: Color { Theme.sky.opacity(0.13) }
 
 private let timeFormatter: DateFormatter = {
     let formatter = DateFormatter()
@@ -131,7 +131,7 @@ private struct PhoneWelcome: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 4) {
                 if let badge {
-                    Text(badge.capitals).font(.caption2.weight(.semibold)).foregroundStyle(.white)
+                    Text(badge.capitals).font(.caption2.weight(.semibold)).foregroundStyle(Theme.onAccent)
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: 6))
                         .padding(.bottom, 6)
@@ -200,7 +200,7 @@ private struct PhoneActivation: View {
             if let text = a.qrText ?? a.url, let url = URL(string: text.contains("://") ? text : "https://\(text)") {
                 Link(destination: url) {
                     Text(s.t("Sign in to approve", "Entrar para aprovar"))
-                        .font(.goat(.headline)).foregroundStyle(.white)
+                        .font(.goat(.headline)).foregroundStyle(Theme.onAccent)
                         .frame(maxWidth: .infinity).padding(.vertical, 15)
                         .background(Theme.accent(model.prefs.accent), in: cardShape)
                 }
@@ -637,17 +637,15 @@ struct PhoneMain: View {
     }
 }
 
-/// O vídeo com o que está por cima dele: um canal ou vários, os botões, os avisos e o erro. (As peças dele não são privadas:
-/// os botões de um computador são outros e estão num ficheiro à parte, ver desktopControls.)
 struct VideoPane: View {
     /// Onde está o vídeo: ao alto por cima da lista (`phone`), no ecrã todo (`full`), no iPad com a lista ao lado (`page`)
     /// ou no canto do iPad (`mini`, sem botões nenhuns aqui: ver PadMini).
     enum Place { case phone, full, page, mini }
 
-    @Environment(AppModel.self) var model
-    @Environment(\.sentToTv) var sentToTv
-    @Environment(\.windowButtons) var windowButtons
-    @Environment(\.windowTop) var windowTop
+    @Environment(AppModel.self) private var model
+    @Environment(\.sentToTv) private var sentToTv
+    @Environment(\.windowButtons) private var windowButtons
+    @Environment(\.windowTop) private var windowTop
     let place: Place
     /// O canal extra que se ouve (o leitor dele); nil = o principal. A lista do iPad muda o canal que se ouve.
     @Binding var focus: Int?
@@ -658,32 +656,32 @@ struct VideoPane: View {
     var onMenu: (() -> Void)?
     /// iPad: encolhe para o mini-leitor e volta à página de onde se veio.
     var onMinimize: (() -> Void)?
-    @State var option: PlayerOption?
-    @State var seekDelta: Int64 = 0
-    @State var seekBase: Int64 = 0
-    @State var seekTask: Task<Void, Never>?
-    @State var scrub: Double?
-    @State var controls = true
-    @State var touched = 0
+    @State private var option: PlayerOption?
+    @State private var seekDelta: Int64 = 0
+    @State private var seekBase: Int64 = 0
+    @State private var seekTask: Task<Void, Never>?
+    @State private var scrub: Double?
+    @State private var controls = true
+    @State private var touched = 0
     /// A escolher o canal de um lugar: o do extra que muda, ou nil para juntar mais um.
-    @State var pickSlot: Int?
-    @State var pickingSecond = false
-    @State var explaining = false
+    @State private var pickSlot: Int?
+    @State private var pickingSecond = false
+    @State private var explaining = false
     /// iPad, com vários canais: o que se ouve fica na imagem grande e os outros por baixo (senão, todos iguais).
-    @AppStorage("pad_multi_big") var multiBig = false
+    @AppStorage("pad_multi_big") private var multiBig = false
 
-    var fullscreen: Bool { place == .full }
-    var pad: Bool { onExpand != nil }
+    private var fullscreen: Bool { place == .full }
+    private var pad: Bool { onExpand != nil }
     /// Mais do que um canal no ecrã.
-    var multi: Bool { !model.extras.isEmpty }
+    private var multi: Bool { !model.extras.isEmpty }
     /// O canal que se ouve é um extra.
-    var focusSecond: Bool { focus != nil }
+    private var focusSecond: Bool { focus != nil }
     /// O lugar do extra que se ouve (nil: o principal).
-    var focusSlot: Int? { focus.flatMap { e in model.extras.firstIndex { $0.engine == e } } }
+    private var focusSlot: Int? { focus.flatMap { e in model.extras.firstIndex { $0.engine == e } } }
 
     /// Um vídeo. O vídeo é uma vista UIKit: sem desligar os toques, fica com eles e os gestos nem sempre os recebem.
     /// Com vários canais, tocar num que está em silêncio passa-lhe o som.
-    func videoTile(_ view: UIView, engine: Int?, name: String, status: String?) -> some View {
+    private func videoTile(_ view: UIView, engine: Int?, name: String, status: String?) -> some View {
         let audible = focus == engine
         let framed = pad && multi && place != .mini
         let shape = RoundedRectangle(cornerRadius: framed ? 12 : 0, style: .continuous)
@@ -739,7 +737,7 @@ struct VideoPane: View {
     }
 
     /// Enquanto um canal não dá: a sintonizar, ou sem sinal (a voltar a tentar). No iPhone, o nome dele.
-    func tileStatus(_ p: PlayerEngine, name: String) -> String? {
+    private func tileStatus(_ p: PlayerEngine, name: String) -> String? {
         if !pad { return p === model.player || p.state == .playing ? nil : name }
         switch p.state {
         case .playing: return p.reconnects > 0 ? model.strings.r("no_signal") : nil
@@ -749,10 +747,10 @@ struct VideoPane: View {
     }
 
     /// O extra que pode passar a principal: o primeiro da lista aberta.
-    var heir: Int? { model.extras.firstIndex { $0.content.playlist.id == model.content?.playlist.id } }
+    private var heir: Int? { model.extras.firstIndex { $0.content.playlist.id == model.content?.playlist.id } }
 
     /// Fecha um canal; ao fechar o principal, o primeiro extra da mesma lista fica no lugar dele.
-    func closeTile(_ engine: Int?) {
+    private func closeTile(_ engine: Int?) {
         touched += 1
         if let engine {
             if let slot = model.extras.firstIndex(where: { $0.engine == engine }) { model.closeExtra(slot) }
@@ -763,23 +761,23 @@ struct VideoPane: View {
         }
     }
 
-    func applyAudio() {
+    private func applyAudio() {
         if focus != nil, focusSlot == nil { focus = nil }
         model.player.setMuted(multi && focus != nil)
         for (i, p) in model.extraPlayers.enumerated() { p.setMuted(i != focus) }
     }
 
-    func zap(_ delta: Int) {
+    private func zap(_ delta: Int) {
         if let slot = focusSlot { model.zapExtra(slot, delta) } else { model.zap(delta) }
     }
 
     /// Com dois canais no iPhone: lado a lado deitado, um por cima do outro ao alto. No iPad, até quatro (TileGrid).
-    var tileLayout: AnyLayout {
+    private var tileLayout: AnyLayout {
         if pad { return AnyLayout(TileGrid(big: multiBig ? (focusSlot.map { $0 + 1 } ?? 0) : nil, gap: place == .mini ? 2 : 6)) }
         return fullscreen ? AnyLayout(HStackLayout(spacing: 2)) : AnyLayout(VStackLayout(spacing: 2))
     }
 
-    var tiles: some View {
+    private var tiles: some View {
         tileLayout {
             let main = model.current?.name ?? ""
             videoTile(model.player.view, engine: nil, name: main, status: tileStatus(model.player, name: main))
@@ -791,7 +789,7 @@ struct VideoPane: View {
     }
 
     /// Os vídeos do iPad não encostam às pontas (nem aos cantos redondos do ecrã), e mudam de sítio devagar.
-    @ViewBuilder var arranged: some View {
+    @ViewBuilder private var arranged: some View {
         if pad {
             tiles
                 .padding(multi && place != .mini ? (fullscreen ? 12 : 8) : 0)
@@ -804,7 +802,7 @@ struct VideoPane: View {
     }
 
     /// O que se diz por cima do vídeo quando ele não está a dar: a abrir, a voltar a ligar, um failover, ou o erro.
-    @ViewBuilder var notices: some View {
+    @ViewBuilder private var notices: some View {
         if model.playbackError != nil, model.player.state == .failed {
             // O erro explicado fica por cima de tudo (mais abaixo): aqui não há nada a carregar.
         } else if !controls, (model.player.state == .playing && !model.player.hasPicture) {
@@ -818,7 +816,7 @@ struct VideoPane: View {
         }
     }
 
-    @ViewBuilder var warnings: some View {
+    @ViewBuilder private var warnings: some View {
         // Não abriu: o erro explicado logo à primeira falha (como na TV), com a tentativa seguinte por baixo. Antes
         // só aparecia o título ao fim de todas as tentativas, e até lá parecia que estava a carregar.
         if let error = model.playbackError, model.player.state == .failed {
@@ -856,7 +854,7 @@ struct VideoPane: View {
         }
     }
 
-    var layers: some View {
+    private var layers: some View {
         // No iPad o tamanho já vem certo de fora (até às pontas do ecrã).
         let edges: Edge.Set = fullscreen && !pad ? .all : []
         return ZStack {
@@ -873,7 +871,7 @@ struct VideoPane: View {
             if place != .mini {
                 // Com vários canais no iPad, cada imagem diz o que se passa com ela.
                 if !(pad && multi) { notices }
-                if controls { if Desktop.on { desktopControls } else if pad && multi { multiOverlay } else { overlay } }
+                if controls { if pad && multi { multiOverlay } else { overlay } }
                 if !(pad && multi) { warnings }
             }
         }
@@ -883,11 +881,10 @@ struct VideoPane: View {
         layers
         .contentShape(Rectangle())
         .onTapGesture { controls.toggle(); touched += 1 }
-        // (Com um rato, arrastar não é o gesto de mudar de canal.)
         .gesture(DragGesture(minimumDistance: 40).onEnded { v in
             guard abs(v.translation.height) > abs(v.translation.width) else { return }
             zap(v.translation.height < 0 ? 1 : -1)
-        }, including: Desktop.on ? .subviews : .all)
+        })
         .background { if pad, place != .mini { keys } }
         .task(id: touched) {
             try? await Task.sleep(for: .seconds(4))
@@ -918,7 +915,7 @@ struct VideoPane: View {
 
     /// Com um teclado ligado ao iPad: espaço pára e continua, ⌘↑ ⌘↓ mudam de canal (as setas sozinhas são do sistema), F
     /// enche o ecrã e Esc sai dele.
-    var keys: some View {
+    private var keys: some View {
         ZStack {
             Button("") { pauseOrResume() }.keyboardShortcut(.space, modifiers: [])
             Button("") { zap(-1) }.keyboardShortcut(.upArrow, modifiers: .command)
@@ -930,25 +927,25 @@ struct VideoPane: View {
         .accessibilityHidden(true)
     }
 
-    func pauseOrResume() {
+    private func pauseOrResume() {
         // Parado pelo ecrã bloqueado ou pelo centro de controlo (sem pausa do direto): volta ao direto.
         if model.remoteStopped { model.remotePlay() } else { model.player.togglePause() }
         touched += 1
     }
 
     /// Escolher um canal para juntar ([slot] nil) ou para o lugar de um extra.
-    func pickChannel(_ slot: Int?) {
+    private func pickChannel(_ slot: Int?) {
         pickSlot = slot
         pickingSecond = true
         touched += 1
     }
 
     /// As margens dos botões de cima: numa janela do iPad, ficam ao lado dos botões dela, que estão nesse canto.
-    func leading(_ margin: CGFloat) -> CGFloat { max(margin, windowButtons.width + 6) }
-    func top(_ margin: CGFloat) -> CGFloat { windowTop + (windowButtons == .zero ? margin : 2) }
+    private func leading(_ margin: CGFloat) -> CGFloat { max(margin, windowButtons.width + 6) }
+    private func top(_ margin: CGFloat) -> CGFloat { windowTop + (windowButtons == .zero ? margin : 2) }
 
     /// Os botões do iPad no canto de cima, à esquerda: sair do ecrã inteiro, ou o menu e o mini-leitor.
-    @ViewBuilder var padCorner: some View {
+    @ViewBuilder private var padCorner: some View {
         if fullscreen {
             hudButton("arrow.down.right.and.arrow.up.left", action: rotate)
         } else {
@@ -958,7 +955,7 @@ struct VideoPane: View {
     }
 
     /// iPad com vários canais: por cima, só os botões do conjunto (cada imagem tem o nome e o X dela).
-    var multiOverlay: some View {
+    private var multiOverlay: some View {
         VStack {
             HStack(spacing: 10) {
                 padCorner
@@ -988,7 +985,7 @@ struct VideoPane: View {
 
     /// Como o HUD da TV: em baixo o logótipo, o canal, o programa, as horas, o seguinte e a barra larga; ao meio
     /// pausa e ±30 s. Em ecrã inteiro também a hora e os botões; ao alto, os botões ficam por baixo do vídeo.
-    var overlay: some View {
+    private var overlay: some View {
         ZStack {
             // O vídeo escurece um pouco, para os botões se verem mesmo num vídeo claro.
             Color.black.opacity(0.28).allowsHitTesting(false)
@@ -1033,7 +1030,7 @@ struct VideoPane: View {
     }
 
     /// Pausa e ±30 s.
-    var transport: some View {
+    private var transport: some View {
         HStack(spacing: 28) {
             // Em direto, recua-se no disco (a pausa do direto) ou para o catch-up do programa a dar; à frente do
             // direto não há nada.
@@ -1072,7 +1069,7 @@ struct VideoPane: View {
 
     /// iPad com a lista ao lado: o programa já está escrito por baixo do vídeo, aqui fica só o direto, a barra e o ecrã
     /// inteiro.
-    var pageBar: some View {
+    private var pageBar: some View {
         HStack(spacing: 12) {
             liveButton
             progressRow.frame(maxWidth: .infinity)
@@ -1082,7 +1079,7 @@ struct VideoPane: View {
     }
 
     /// O programa a dar (ou o do catch-up), o seguinte e a barra; em ecrã inteiro também os botões.
-    @ViewBuilder var hud: some View {
+    @ViewBuilder private var hud: some View {
         if let channel = model.current {
             let s = model.strings
             let now = Int64(Date().timeIntervalSince1970 * 1000)
@@ -1162,7 +1159,7 @@ struct VideoPane: View {
 
     /// Onde vai e quanto dura: o catch-up, ou o programa a dar. Em direto, só se pode arrastar com a pausa do direto
     /// ou com catch-up; na pausa do direto, o ponto fica onde está o que se vê.
-    var barState: (position: Int64, duration: Int64, seekable: Bool)? {
+    private var barState: (position: Int64, duration: Int64, seekable: Bool)? {
         if let catchup = model.catchup { return (model.catchupPosition, catchup.durationMs, true) }
         guard let channel = model.current, let entry = model.nowNext(for: channel).now, entry.endMs > entry.startMs else { return nil }
         let now = Int64(Date().timeIntervalSince1970 * 1000)
@@ -1171,13 +1168,13 @@ struct VideoPane: View {
     }
 
     /// Em direto, as posições contam-se desde o início do programa a dar (ou desde agora, sem guia).
-    func liveBase(_ now: Int64) -> Int64 {
+    private func liveBase(_ now: Int64) -> Int64 {
         model.current.flatMap { model.nowNext(for: $0).now?.startMs } ?? now
     }
 
     /// Onde vai agora: no catch-up, no programa; em direto, desde o início do programa a dar (atrás do direto, na
     /// pausa do direto).
-    var currentPosition: Int64 {
+    private var currentPosition: Int64 {
         if model.catchup != nil { return model.catchupPosition }
         let now = Int64(Date().timeIntervalSince1970 * 1000)
         let ts = model.player.timeshift
@@ -1186,7 +1183,7 @@ struct VideoPane: View {
 
     /// Em direto: quanto [target] fica atrás do direto, se for a pausa do direto (no disco) a lá chegar; senão nil
     /// (catch-up, ou sem pausa do direto).
-    func tsBehind(_ target: Int64) -> Int64? {
+    private func tsBehind(_ target: Int64) -> Int64? {
         let ts = model.player.timeshift
         guard model.catchup == nil, ts.available, let channel = model.current else { return nil }
         let now = Int64(Date().timeIntervalSince1970 * 1000)
@@ -1197,7 +1194,7 @@ struct VideoPane: View {
         return nil
     }
 
-    @ViewBuilder var progressRow: some View {
+    @ViewBuilder private var progressRow: some View {
         if let bar = barState {
             let fraction = scrub ?? min(max(Double(bar.position) / Double(bar.duration), 0), 1)
             HStack(spacing: 8) {
@@ -1218,7 +1215,7 @@ struct VideoPane: View {
     }
 
     /// O botão do direto: em direto só avisa; em catch-up ou na pausa do direto, volta (e diz quanto vai atrás).
-    var liveButton: some View {
+    private var liveButton: some View {
         let ts = model.player.timeshift
         let live = model.catchup == nil && !ts.shifted
         return Button {
@@ -1238,7 +1235,7 @@ struct VideoPane: View {
         .disabled(live)
     }
 
-    func durationText(_ ms: Int64) -> String {
+    private func durationText(_ ms: Int64) -> String {
         let total = max(ms, 0) / 1000
         let hours = total / 3600
         let minutes = total / 60 % 60
@@ -1247,7 +1244,7 @@ struct VideoPane: View {
     }
 
     /// Larguei a barra: no catch-up, vai para lá; em direto, entra no catch-up do programa a dar.
-    func goTo(_ target: Int64, livePosition: Int64) {
+    private func goTo(_ target: Int64, livePosition: Int64) {
         seekTask?.cancel()
         seekDelta = 0
         touched += 1
@@ -1264,13 +1261,13 @@ struct VideoPane: View {
 
     /// Onde um salto a partir do direto vai parar: os últimos minutos ainda não estão no arquivo do servidor, e o
     /// servidor só abre em minutos certos.
-    func liveLanding(_ target: Int64, livePosition: Int64, entry: EpgEntry) -> Int64 {
+    private func liveLanding(_ target: Int64, livePosition: Int64, entry: EpgEntry) -> Int64 {
         let wanted = max(0, min(target, livePosition - Catchup.minAgeMs - seekStep))
         return max(0, wanted - (entry.startMs + wanted) % 60_000)
     }
 
     /// Para onde vão os toques em ±30 s.
-    var seekLabel: String {
+    private var seekLabel: String {
         let target = seekBase + seekDelta
         if model.catchup != nil {
             if model.catchupGoesLive(target) { return model.strings.t("Go live", "Ir para o direto") }
@@ -1283,14 +1280,14 @@ struct VideoPane: View {
         return "→ " + durationText(liveLanding(target, livePosition: seekBase, entry: entry))
     }
 
-    var seekStep: Int64 { 30_000 }
+    private var seekStep: Int64 { 30_000 }
 
-    func seekButton(_ name: String, _ delta: Int64) -> some View {
+    private func seekButton(_ name: String, _ delta: Int64) -> some View {
         Button { seek(delta) } label: { Image(systemName: name).font(.title).frame(width: 52, height: 52) }
     }
 
     /// Vários toques seguidos somam-se, e só depois se pede a posição nova: cada pedido reabre o stream.
-    func seek(_ delta: Int64) {
+    private func seek(_ delta: Int64) {
         if seekDelta == 0 { seekBase = currentPosition }
         seekDelta += delta
         touched += 1
@@ -1305,15 +1302,15 @@ struct VideoPane: View {
     }
 
     /// Entra no ecrã inteiro ou sai dele: o iPhone roda, o iPad só muda o tamanho do vídeo.
-    func rotate() {
+    private func rotate() {
         touched += 1
         if let onExpand { onExpand() } else { PhoneOrientation.force(fullscreen ? .portrait : .landscape) }
     }
 
     /// O fundo dos botões redondos: no iPad com a lista ao lado (ou com vários canais) o vídeo não escurece tanto.
-    var buttonFill: Color { pad && (multi || !fullscreen) ? Theme.hex(0x1B1C21).opacity(0.8) : Color.white.opacity(0.14) }
+    private var buttonFill: Color { pad && (multi || !fullscreen) ? Theme.hex(0x1B1C21).opacity(0.8) : Color.white.opacity(0.14) }
 
-    func hudButton(_ name: String, action: @escaping () -> Void) -> some View {
+    private func hudButton(_ name: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: name).font(.system(size: 16, weight: .semibold)).frame(width: 40, height: 40)
                 .background(buttonFill, in: Circle())
@@ -1321,7 +1318,7 @@ struct VideoPane: View {
     }
 
     /// Um botão com texto por cima do vídeo (ecrã inteiro).
-    func hudPill(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
+    private func hudPill(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: symbol).font(.system(size: 14, weight: .semibold))
@@ -1372,7 +1369,7 @@ private struct PlaybackErrorCard: View {
 }
 
 /// "Como resolver": o erro por inteiro, com os passos e o código técnico (o que a TV mostra no ecrã do erro).
-private struct PlaybackErrorSheet: View {
+struct PlaybackErrorSheet: View {
     @Environment(AppModel.self) private var model
     let info: ErrorInfo
     let onClose: () -> Void
@@ -1394,7 +1391,7 @@ private struct PlaybackErrorSheet: View {
                 }
                 if let detail = info.detail { Text(detail).font(.goat(.caption1)).foregroundStyle(Theme.textFaint).padding(.top, 8) }
                 Button(s.r("retry")) { onClose(); model.retryPlayback() }
-                    .font(.goat(.headline)).foregroundStyle(.white)
+                    .font(.goat(.headline)).foregroundStyle(Theme.onAccent)
                     .frame(maxWidth: .infinity).padding(.vertical, 12)
                     .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .buttonStyle(.plain)
@@ -2396,7 +2393,7 @@ struct MenuTab: View {
         // A lista em uso em destaque, como o canal atual nas Definições da TV; as outras por baixo.
         if let content = model.content {
             HStack(spacing: 14) {
-                Image(systemName: "list.bullet").font(.system(size: 20, weight: .semibold)).foregroundStyle(.white)
+                Image(systemName: "list.bullet").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.onAccent)
                     .frame(width: 48, height: 48)
                     .background(Theme.accent(p.accent), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
