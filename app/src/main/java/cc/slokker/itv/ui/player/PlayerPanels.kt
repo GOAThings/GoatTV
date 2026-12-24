@@ -302,8 +302,9 @@ private fun ChannelList(
     val content by vm.content.collectAsStateWithLifecycle()
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
+    val unlocked by vm.unlocked.collectAsStateWithLifecycle()
     val data = content ?: return
-    val channels = remember(data, group, favorites, prefs.sort, prefs.hiddenChannels, prefs.channelOrder) { vm.channelsOf(group) }
+    val channels = remember(data, group, favorites, prefs.sort, prefs.hiddenChannels, prefs.channelOrder, prefs.pinHash, prefs.lockedGroups, unlocked) { vm.channelsOf(group) }
     val favoriteKeys = remember(favorites, data) { favorites[data.playlist.id].orEmpty().toSet() }
 
     val shadow = Prefs.PanelStyles.isShadow(LocalPanelStyle.current)

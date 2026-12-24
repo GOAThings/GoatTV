@@ -187,6 +187,13 @@ class ChannelCatalog(
     /** Não se abre sem PIN: o grupo ou o próprio canal (para o CH+/CH−, o arranque e o canal anterior saltarem-no). */
     fun isBlocked(channel: Channel): Boolean = isGroupLocked(channel.categoryId) || isChannelLocked(channel)
 
+    /**
+     * Falta o PIN para abrir [channel] agora: o dele ou o do grupo, por onde quer que se tenha chegado a ele (uma lista que ficou aberta, uma ligação, outro
+     * canal parecido). Com o PIN certo abre só ele ([isBlocked] continua a dizer que o grupo está bloqueado).
+     */
+    fun asksPin(channel: Channel): Boolean =
+        RecordingLock.asksPin(prefs.pinHash != null, prefs.lockedChannels, prefs.lockedGroups, unlocked, playlistId, channel.key, channel.categoryId)
+
     /** Canal com o número [n] (teclas numéricas do comando). Os bloqueados e os escondidos (canal ou grupo) não contam. */
     fun channelByNumber(n: Int): Channel? = content?.channels?.firstOrNull { it.num == n && isVisible(it) }
 

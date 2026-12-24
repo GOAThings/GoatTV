@@ -246,6 +246,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             playback.onContentRefreshed(fresh)
         },
         proMembers = { playlists.value.filterNot { it.id in prefs.value.proSkip } },
+        proOpen = { it.withoutLocked(prefs.value) },
         proHealth = c.proHealth,
         sourceHistory = c.sourceHistory,
         sentIndexes = c.sentIndexes,
@@ -811,23 +812,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
 
-        // Aberta por um link do ecrã inicial: vai para esse canal.
+        // Aberta de fora (um link do ecrã inicial, a voz): vai para esse canal. Se ele pede o PIN, o teclado precisa do leitor: abre-se por baixo o canal do
+        // costume, e o teclado fica por cima, à espera.
+        val before = _channelPin.value
+        if (openAsked(playlist, loaded) && _channelPin.value === before) return
+        val asked = _channelPin.value.takeIf { it !== before }
+        openUsual(playlist, loaded, resume)
+        if (asked != null) _channelPin.value = asked
+    }
+
+    /** O canal que se pediu de fora com a app a arrancar; false se não se pediu nenhum (ou não o há). */
+    private fun openAsked(playlist: Playlist, loaded: PlaylistContent): Boolean {
         pendingLink?.takeIf { it.first == playlist.id }?.let { (_, key) ->
             pendingLink = null
             loaded.byKey[key]?.takeIf { !isGroupLocked(it.categoryId) }?.let { channel ->
                 play(channel, channel.categoryId)
                 consumeReminderOpened(key)
                 _openedFromOutside.value = true
-                return
+                return true
             }
         }
+        val name = pendingVoice ?: return false
+        pendingVoice = null
+        return playByVoice(name)
+    }
 
-        // Aberta pela voz: o canal com esse nome.
-        pendingVoice?.let { name ->
-            pendingVoice = null
-            if (playByVoice(name)) return
-        }
-
+    /** Ninguém disse que canal: o que uma gravação já está a usar, o último que se viu, ou o primeiro. */
+    private suspend fun openUsual(playlist: Playlist, loaded: PlaylistContent, resume: Boolean) {
         // Uma gravação deste canal a decorrer (a app foi aberta a meio): abre nele, que é a ligação que já está aberta. (Sem PIN por dizer.)
         activeRecordings.value.firstOrNull { it.playlistId == playlist.id }?.channelKey?.let { loaded.byKey[it] }?.takeUnless { catalog().isBlocked(it) }?.let { channel ->
             playback.playIn(channel, channel.categoryId)
@@ -1437,6 +1448,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Confere o PIN; se estiver certo, desbloqueia [groupId] até a app fechar. */
     fun unlockGroup(groupId: String, pin: String): Boolean = parental.unlockGroup(content.value?.playlist?.id, groupId, pin)
 
+    /** Quando o leitor deixou de estar à vista (elapsedRealtime); 0 = está, ou continua a dar por trás (a rádio, só o som). */
+    private var hiddenAt = 0L
+
+    /**
+     * A app voltou ao ecrã, antes de o leitor voltar a ligar. Ao fim de [RELOCK_MS] sem ela à vista (a TV em standby de um dia para o outro) o que se
+     * desbloqueou volta a pedir o PIN: o Android não fecha a app, e "até ela fechar" podiam ser dias.
+     */
+    fun cameBack() {
+        val away = if (hiddenAt == 0L) 0L else idleClock() - hiddenAt
+        if (away >= RELOCK_MS) relock()
+    }
+
+    /** Tudo volta a pedir o PIN; se for o caso do canal que está a dar, fica outro no lugar dele, com o teclado por cima. */
+    private fun relock() {
+        if (parental.unlocked.value.isEmpty() && parental.settingsNeedPin() == prefs.value.settingsPin) return
+        parental.reset()
+        val playing = playback.playing.value ?: return
+        if (!catalog().asksPin(playing)) return
+        val open = catalog().let { cat -> cat.firstOfAll()?.takeIf { !cat.isBlocked(it) } ?: content.value?.channels?.firstOrNull { !cat.isBlocked(it) } } ?: return
+        playback.playIn(open, SpecialCategory.ALL)
+        _channelPin.value = ChannelPin(playing, playing.categoryId)
+    }
+
     /** Botão lateral "Bloquear outra vez": os grupos desbloqueados com o PIN (e as Definições) voltam a pedi-lo. */
     fun lockAgain() {
         parental.reset()
@@ -1486,9 +1520,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** O canal pede o PIN para abrir agora (desbloqueado nesta sessão já não). */
     fun isChannelLocked(channel: Channel): Boolean = catalog().isChannelLocked(channel)
 
+    /** Com "Juntar variantes", as outras cópias do canal (SD, HD…) vão com ele: separadas outra vez, abriam sem o PIN. */
     fun toggleChannelLock(channel: Channel) {
-        val playlistId = content.value?.playlist?.id ?: return
-        parental.toggleChannelLock(playlistId, channel.key)
+        val content = content.value ?: return
+        parental.toggleChannelLock(content.playlist.id, channel.key, content.variants[channel.key].orEmpty())
     }
 
     /** Os canais desta lista que pedem o PIN, pela ordem da lista (Controlo parental → Canais bloqueados). */
@@ -1530,7 +1565,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * true = há que esperar por ele.
      */
     private fun asksPin(channel: Channel, then: () -> Unit): Boolean {
-        if (playback.playing.value?.key == channel.key || !catalog().isChannelLocked(channel)) return false
+        if (playback.playing.value?.key == channel.key || !catalog().asksPin(channel)) return false
         _channelPin.value = ChannelPin(channel, channel.categoryId, then = then)
         return true
     }
@@ -1703,11 +1738,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun play(channel: Channel, groupId: String) {
         // Escolher um canal (também o mesmo) é um comando: tira do ecrã de parado.
         idleWatchAgain()
-        // Um canal com PIN: primeiro o PIN (o ecrã pergunta, ver [channelPin]).
-        if (catalog().isChannelLocked(channel)) {
+        // Um canal com PIN, ou de um grupo bloqueado: primeiro o PIN (o ecrã pergunta, ver [channelPin]).
+        if (catalog().asksPin(channel)) {
             _channelPin.value = ChannelPin(channel, groupId)
+            // (O teclado é do leitor.)
+            if (playback.playing.value != null) _screen.value = Screen.Player
             return
         }
+        _channelPin.value = null
         // Com uma gravação de outro canal a decorrer, pergunta antes de largar a ligação dela.
         guarded(channel) {
             playback.playIn(channel, groupId)
@@ -1925,7 +1963,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Teclas numéricas: muda já de canal (sem mudar de ecrã) e o zapping passa a ser por "Todos". Um canal com PIN pede-o primeiro. */
     fun playNumber(n: Int): Boolean {
         val channel = channelByNumber(n) ?: return false
-        if (catalog().isChannelLocked(channel)) _channelPin.value = ChannelPin(channel, SpecialCategory.ALL)
+        if (catalog().asksPin(channel)) _channelPin.value = ChannelPin(channel, SpecialCategory.ALL)
         else guarded(channel) { playback.playIn(channel, SpecialCategory.ALL) }
         return true
     }
@@ -2153,6 +2191,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             idleWatch.onInput(idleClock())
             return
         }
+        // Parou sozinha ao fim de horas sem ninguém: o que se desbloqueou também já não conta.
+        if (idleWatch.phase() == IdleWatch.STOPPED) relock()
         idleWatch.watchAgain(idleClock())
         publishIdle()
     }
@@ -2295,6 +2335,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** O player está à vista (a TV, ou o telemóvel com o canal aberto) ou não. */
     fun onPlayerVisible(visible: Boolean) {
         playerVisible = visible
+        hiddenAt = if (visible) 0L else idleClock()
         updateWatching()
     }
 
@@ -2383,7 +2424,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val p = programmeNow(channel)
         val refusal = recordings.recordNow(
             feed,
-            RecordingManager.Meta(content?.playlist?.id, channel.key, channel.name, logoOf(channel), p?.title ?: channel.name, p?.startMs, p?.endMs),
+            RecordingManager.Meta(content?.playlist?.id, channel.key, channel.name, logoOf(channel), p?.title ?: channel.name, p?.startMs, p?.endMs, groupId = channel.categoryId),
         )
         when (refusal) {
             null -> Unit
@@ -2482,6 +2523,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             title = entry.title, startMs = entry.startMs, endMs = entry.endMs, candidates = candidates,
             userAgent = SafeInput.headerSafe(channel.userAgent ?: prefs.value.userAgent).ifBlank { IPTV_USER_AGENT },
             referrer = channel.referrer, seriesId = seriesId,
+            groupId = channel.categoryId,
         )
     }
 
@@ -2540,7 +2582,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** O canal da gravação [info] tem PIN (ele, ou o grupo dele): vê-la pede-o, menos com o que já se deu nesta sessão ([unlocked]). */
     fun recordingLocked(info: RecordingInfo, unlocked: Set<String> = emptySet()): Boolean {
         val prefs = prefs.value
-        val group = content.value?.takeIf { it.playlist.id == info.playlistId }?.byKey?.get(info.channelKey)?.categoryId
+        val group = info.groupId ?: content.value?.takeIf { it.playlist.id == info.playlistId }?.byKey?.get(info.channelKey)?.categoryId
         return RecordingLock.asksPin(prefs.pinHash != null, prefs.lockedChannels, prefs.lockedGroups, unlocked, info.playlistId, info.channelKey, group)
     }
 
@@ -2653,7 +2695,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         // Um canal com PIN: primeiro o PIN, como no principal.
-        if (catalogFor(content).isChannelLocked(channel)) {
+        if (catalogFor(content).asksPin(channel)) {
             _channelPin.value = ChannelPin(channel, groupId, playlistId = content.playlist.id) { openExtra(content, channel, groupId, slot) }
             return
         }
@@ -2910,22 +2952,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return withContext(Dispatchers.Default) {
             val entry = ChannelMatch.entry(channel, mainContent)
             val auto = matcher.find(entry.name, entry.epgId, null, entry.group)
-            val similar = matcher.ranked(channel.name, channel.epgId, BACKUP_SIMILAR).mapNotNull { backupContent.channels.getOrNull(it) }
+            val closed = catalogFor(backupContent)
+            val similar = matcher.ranked(channel.name, channel.epgId, BACKUP_SIMILAR).mapNotNull { backupContent.channels.getOrNull(it) }.filterNot(closed::asksPin)
             // Na própria lista: os parecidos sem o canal (o mesmo canal noutra qualidade, ou noutro grupo).
             val similarMain = mainContent?.let { m ->
-                ChannelMatch.Matcher(m.channels.map { ChannelMatch.entry(it, m) }).ranked(channel.name, channel.epgId, BACKUP_SIMILAR + 1)
-                    .mapNotNull { m.channels.getOrNull(it) }.filter { it.key != channel.key }.take(BACKUP_SIMILAR)
+                val open = open(m)
+                ChannelMatch.Matcher(open.map { ChannelMatch.entry(it, m) }).ranked(channel.name, channel.epgId, BACKUP_SIMILAR + 1)
+                    .mapNotNull(open::getOrNull).filter { it.key != channel.key }.take(BACKUP_SIMILAR)
             }.orEmpty()
             val variants = mainContent?.variants?.get(channel.key).orEmpty().map(ChannelMatch::mainFailover)
             BackupChoices(id, backup, backupContent, mainContent, auto, similar, similarMain, backupChoice(id, channel.key), backupManual(id), variants)
         }
     }
 
+    /** Os canais de [content] que não pedem o PIN agora: os outros não se oferecem como reserva (abriam por aí sem ele). */
+    private fun open(content: PlaylistContent?): List<Channel> {
+        val catalog = catalogFor(content)
+        return content?.channels.orEmpty().filterNot(catalog::asksPin)
+    }
+
     /** Pesquisa nos canais da reserva e da própria lista (pelo nome, sem acentos nem maiúsculas): os da reserva primeiro. */
     fun searchBackup(choices: BackupChoices, query: String): List<Pair<Channel, Boolean>> {
         val q = searchKey(query.trim())
         if (q.length < 2) return emptyList()
-        fun hits(c: PlaylistContent?) = c?.channels.orEmpty().asSequence().filter { q in searchKey(it.name) }
+        fun hits(c: PlaylistContent?) = open(c).asSequence().filter { q in searchKey(it.name) }
         return (hits(choices.content).map { it to false } + hits(choices.main).map { it to true }).take(MAX_SEARCH).toList()
     }
 
@@ -3212,6 +3262,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val TAG = "GoatTV"
+        /** Ao fim disto sem a app à vista, o que se desbloqueou volta a pedir o PIN. */
+        const val RELOCK_MS = 10 * 60_000L
         /** Sem nada por que esperar (sem sessão, a arrancar): volta a ver de tanto em tanto. */
         const val LIVE_IDLE_MS = 5_000L
 
