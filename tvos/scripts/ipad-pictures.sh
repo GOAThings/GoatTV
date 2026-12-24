@@ -112,7 +112,9 @@ ipad_wide() {
     touch_ 0.62 0.45 1; shot 25-guide-balloon
     swipe 0.9 0.6 0.5 0.6; shot 26-guide-later
     swipe 0.3 0.8 0.3 0.5; shot 27-guide-names
-    tap Tomorrow 2; shot 28-guide-tomorrow
+    # (Conforme a hora a que se corre, há a noite de hoje, o dia de amanhã, ou os dois.)
+    if "$TOOL" sees Simulator Tonight >/dev/null 2>&1; then tap Tonight 2; else tap Tomorrow 2; fi
+    shot 28-guide-evening
     tap Now 2
     tap Favourites 2; shot 29-favourites
     tap Recordings 2; shot 30-recordings

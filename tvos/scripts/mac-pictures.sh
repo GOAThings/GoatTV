@@ -344,8 +344,9 @@ pages() {
     "$TOOL" scroll GoatTV 800 500 -6
     sleep 1.5
     shot 47-guide-scrolled
-    tap Tomorrow
-    shot 48-guide-tomorrow
+    # (Conforme a hora a que se corre, há a noite de hoje, o dia de amanhã, ou os dois.)
+    if "$TOOL" sees GoatTV Tonight >/dev/null 2>&1; then tap Tonight; else tap Tomorrow; fi
+    shot 48-guide-evening
     tap Now
     # A parte clara da linha do dia, arrastada para mais tarde.
     "$TOOL" drag GoatTV 290 134 760 134

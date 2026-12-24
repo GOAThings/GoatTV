@@ -81,6 +81,7 @@ struct HomePage: View {
 /// traz do programa. Sem nenhuma, o espaço dela não fica vazio: os canais sobem.
 private struct HomeHero: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.layoutDirection) private var direction
     let channel: Channel
     let live: Bool
     let size: CGSize
@@ -95,6 +96,12 @@ private struct HomeHero: View {
     }
 
     private var moving: Bool { live && model.player.hasPicture }
+
+    /// A forma da imagem que está a dar. (Um filme largo traz barras pretas por cima e por baixo: aqui ficam de fora.)
+    private var shape: CGFloat {
+        let video = model.player.view.subviews.lazy.compactMap { $0 as? GoatCoreView }.first?.videoSize ?? .zero
+        return video.width > 0 && video.height > 0 ? video.width / video.height : 16 / 9
+    }
 
     var body: some View {
         let entry = model.onNow(channel).now, pictured = moving || still != nil
@@ -121,14 +128,19 @@ private struct HomeHero: View {
 
     // MARK: A imagem
 
-    /// Da ponta do menu à da janela: some-se para baixo e para a esquerda, sem borda nenhuma, sobre qualquer fundo.
+    /// Da ponta do menu à da janela: some-se para baixo e para o lado do que está escrito, sem borda nenhuma, sobre qualquer fundo.
     private var picture: some View {
         ZStack(alignment: .top) {
             if let still, !moving {
                 Image(decorative: still.image, scale: 1).resizable().interpolation(.high)
                     .frame(width: max(size.width, size.height * still.ratio), height: max(size.height, size.width / still.ratio))
             }
-            if moving { VideoSurface(view: model.player.view).allowsHitTesting(false).frame(width: max(size.width, size.height * 16 / 9), height: max(size.height, size.width * 9 / 16)) }
+            if moving {
+                let shape = self.shape, wide = shape > 16 / 9
+                let width: CGFloat = max(size.width, wide ? size.height * shape : max(size.width / shape, size.height) * 16 / 9)
+                VideoSurface(view: model.player.view).allowsHitTesting(false).frame(width: width, height: width * 9 / 16)
+                    .offset(y: wide ? (width / shape - width * 9 / 16) / 2 : 0)
+            }
         }
         .frame(width: size.width, height: size.height, alignment: .top)
         .clipped()
@@ -138,7 +150,8 @@ private struct HomeHero: View {
         }
         .mask {
             LinearGradient(stops: [.init(color: .black.opacity(0.06), location: 0), .init(color: .black.opacity(0.18), location: 0.2), .init(color: .black.opacity(0.7), location: 0.44),
-                                   .init(color: .black, location: 0.6)], startPoint: .leading, endPoint: .trailing)
+                                   .init(color: .black, location: 0.6)], startPoint: direction == .rightToLeft ? .trailing : .leading,
+                           endPoint: direction == .rightToLeft ? .leading : .trailing)
         }
         .contentShape(Rectangle())
         .onTapGesture(perform: onWatch)
@@ -146,7 +159,7 @@ private struct HomeHero: View {
     }
 
     private var glow: some View {
-        RadialGradient(colors: [Theme.accentStart(model.prefs.accent).opacity(0.16), .clear], center: UnitPoint(x: 0.8, y: 0), startRadius: 0, endRadius: size.width * 0.5)
+        RadialGradient(colors: [Theme.accentStart(model.prefs.accent).opacity(0.16), .clear], center: UnitPoint(x: direction == .rightToLeft ? 0.2 : 0.8, y: 0), startRadius: 0, endRadius: size.width * 0.5)
             .contentShape(Rectangle())
             .onTapGesture(perform: onWatch)
             .accessibilityHidden(true)

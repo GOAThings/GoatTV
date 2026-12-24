@@ -314,6 +314,7 @@ private struct ChannelTable: View {
 private struct ChannelLine: View {
     @Environment(AppModel.self) private var model
     @Environment(\.played) private var played
+    @Environment(\.layoutDirection) private var direction
     let channel: Channel
     let group: String
     let columns: ChannelTable.Columns
@@ -400,7 +401,8 @@ private struct ChannelLine: View {
         .padding(.leading, 34)
         // Por cima do que está escrito na ponta da linha.
         .background {
-            LinearGradient(stops: [.init(color: Theme.balloon.opacity(0), location: 0), .init(color: Theme.balloon, location: 0.16)], startPoint: .leading, endPoint: .trailing)
+            LinearGradient(stops: [.init(color: Theme.balloon.opacity(0), location: 0), .init(color: Theme.balloon, location: 0.16)],
+                           startPoint: direction == .rightToLeft ? .trailing : .leading, endPoint: direction == .rightToLeft ? .leading : .trailing)
                 .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .padding(.vertical, -6)
         }

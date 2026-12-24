@@ -293,6 +293,8 @@ struct PadMain: View {
             ZStack(alignment: .topLeading) {
                 HStack(spacing: 0) {
                     side(compact: compact(frame.screen)).frame(width: frame.docked)
+                        // (Por baixo do menu inteiro, os ícones não se veem.)
+                        .accessibilityHidden(menuOpen)
                     // O guia trata do espaço dele.
                     content(frame, room)
                         // (No iPad, por baixo da procura; o início vai até ao cimo.)

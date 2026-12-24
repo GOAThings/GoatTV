@@ -35,7 +35,7 @@ struct WatchPage: View {
     }
 
     private var list: some View {
-        ChannelsBeside(tiles: tiles, epgFor: $epgFor)
+        ChannelsBeside(tiles: tiles, small: frame.beside && frame.screen.width < 1180, epgFor: $epgFor)
             // (Em árabe fica do lado dos botões da janela: por baixo deles.)
             .padding(.top, frame.beside ? (direction == .rightToLeft ? 34 : 10) : 0)
             .background(alignment: .top) { if frame.beside { WindowDrag().frame(height: 40) } }
@@ -160,17 +160,18 @@ private struct ChannelNow: View {
     @ViewBuilder private func details(_ channel: Channel, _ shown: EpgEntry?, _ later: [EpgEntry]) -> some View {
         let s = model.strings
         let about = shown?.info?.text, kind = shown?.info?.line, first = about != nil || kind != nil
-        let columns = (width < 620 ? 2 : (width < 860 ? 3 : 4)) - (first ? 1 : 0)
-        HStack(alignment: .top, spacing: 26) {
+        let count = width < 620 ? 2 : (width < 860 ? 3 : 4), shownLater = later.prefix(count - (first ? 1 : 0))
+        // Com mais do que o nome, o programa de agora fica com um pouco mais de espaço do que cada um dos seguintes.
+        let gap: CGFloat = 26, room = width - 48, lead = shownLater.isEmpty ? room : max(room * 0.3, (room - gap * CGFloat(shownLater.count)) / CGFloat(shownLater.count + 1))
+        HStack(alignment: .top, spacing: gap) {
             if first {
                 column(s.r("guide_now")) {
                     if let kind { Text(kind).font(.goat(size: 14.5, weight: .medium)).foregroundStyle(Theme.textDim).lineLimit(1) }
                     if let about { Text(about).font(.goat(size: 14.5)).foregroundStyle(Theme.textDim).lineSpacing(3).lineLimit(5) }
                 }
-                .frame(minWidth: (width - 48) * 0.3)
-                .layoutPriority(1)
+                .frame(width: lead)
             }
-            ForEach(later.prefix(columns), id: \.startMs) { e in
+            ForEach(shownLater, id: \.startMs) { e in
                 let reminded = model.hasReminder(channel, e)
                 Button { model.toggleReminder(channel, e) } label: {
                     column(hhmm(e.start)) {
@@ -205,6 +206,8 @@ private struct ChannelNow: View {
 private struct ChannelsBeside: View {
     @Environment(AppModel.self) private var model
     let tiles: Tiles
+    /// Numa janela pequena, os logótipos são mais pequenos: o nome fica inteiro.
+    let small: Bool
     @Binding var epgFor: Channel?
     @State private var group: String?
     @State private var picking = false
@@ -245,7 +248,7 @@ private struct ChannelsBeside: View {
                     ScrollView {
                         LazyVStack(spacing: 4) {
                             ForEach(channels) { channel in
-                                ListedChannel(channel: channel, group: id, on: channel.key == heard, epgFor: $epgFor) { pick(channel) }
+                                ListedChannel(channel: channel, group: id, on: channel.key == heard, small: small, epgFor: $epgFor) { pick(channel) }
                             }
                         }
                         .padding(.horizontal, 12).padding(.bottom, 16)
@@ -325,6 +328,7 @@ private struct ListedChannel: View {
     let channel: Channel
     let group: String
     let on: Bool
+    let small: Bool
     @Binding var epgFor: Channel?
     let action: () -> Void
     @State private var over = false
@@ -332,10 +336,10 @@ private struct ListedChannel: View {
     var body: some View {
         let entry = model.prefs.epgInList ? model.onNow(channel).now : nil
         Button(action: action) {
-            HStack(spacing: 14) {
+            HStack(spacing: small ? 11 : 14) {
                 if model.prefs.showLogos {
-                    ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 62, height: 38), plate: true)
-                        .frame(width: 80, height: 56)
+                    ChannelLogo(url: model.logo(for: channel), name: channel.name, size: small ? CGSize(width: 46, height: 30) : CGSize(width: 62, height: 38), plate: true)
+                        .frame(width: small ? 58 : 80, height: small ? 44 : 56)
                         .background(Theme.plate, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                 }
                 VStack(alignment: .leading, spacing: 2) {
