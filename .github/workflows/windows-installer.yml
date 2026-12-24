@@ -55,12 +55,19 @@ jobs:
         with: { distribution: temurin, java-version: "25" }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "21", cache: gradle }
+      # (O compilador que vem com o Windows do GitHub é antigo: faltam-lhe cabeçalhos do WinRT, para as teclas de media.)
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
       - name: A parte nativa
+        shell: msys2 {0}
         run: |
-          export PATH="/c/mingw64/bin:$PATH"
           g++ --version | head -1
           cmake -G Ninja -DCMAKE_CXX_COMPILER=g++ -DFFMPEG="$(cygpath -m "$PWD")/tools/ffmpeg" -DJDK="$(cygpath -m "$JAVA_HOME_25_X64")" -S desktop/native -B desktop/build/native
           cmake --build desktop/build/native
+          objdump -p desktop/build/native/goatplayer.dll | grep "DLL Name"
       - name: A app
         run: ./gradlew --no-daemon :desktop:runFile -Pgoat.release=true "-Pgoat.desktop.tools=$(cygpath -m "$PWD")/tools"
       - name: O instalador
@@ -87,7 +94,6 @@ jobs:
           $p = Start-Process msiexec -ArgumentList "/x `"$msi`" /qn" -Wait -PassThru; "uninstall: $($p.ExitCode), app gone: $(-not (Test-Path $exe)), settings kept: $(Test-Path "$env:LOCALAPPDATA\GoatTV")"
           if (-not $app) { exit 1 }
       - name: Cifrar
-        if: always()
         run: for f in out/*.msi; do ls -l "$f"; "/c/Program Files/Git/usr/bin/openssl" cms -encrypt -binary -aes256 -in "$f" -outform DER -out "$f.cms" .github/test-builds.pem; rm "$f"; done
       - uses: actions/upload-artifact@v4
         if: always()
