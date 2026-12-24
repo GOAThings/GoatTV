@@ -192,8 +192,8 @@ internal class TopFace : ListFace() {
     private fun DrawScope.draw() {
         val t = clock.now
         val look = look ?: return
-        look.tiles.painted
         if (!motion.seen(t)) return warm(look)
+        look.tiles.painted
         val u = look.unit
         val w = motion.width(t) * u
         val h = motion.height(t) * u

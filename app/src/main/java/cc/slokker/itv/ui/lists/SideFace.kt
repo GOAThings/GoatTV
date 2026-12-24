@@ -144,9 +144,9 @@ internal class SideFace : ListFace() {
     private fun DrawScope.draw() {
         val t = clock.now
         val look = look ?: return
+        if (!motion.seen(t)) return warm(look)
         val u = look.unit
         look.tiles.painted
-        if (!motion.seen(t)) return warm(look)
 
         val middle = motion.centre * u
         val left = motion.left(t) * u

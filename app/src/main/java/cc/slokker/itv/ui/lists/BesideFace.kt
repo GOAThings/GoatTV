@@ -138,8 +138,8 @@ internal class BesideFace : ListFace() {
     private fun DrawScope.draw() {
         val t = clock.now
         val look = look ?: return
-        look.tiles.painted
         if (!motion.seen(t)) return warm(look)
+        look.tiles.painted
         val u = look.unit
         val words = motion.words(t)
         val at = motion.position(t)

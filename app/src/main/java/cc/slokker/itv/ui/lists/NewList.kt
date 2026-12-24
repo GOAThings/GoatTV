@@ -293,12 +293,10 @@ private fun Opened(
             }
         }
     }
-    LaunchedEffect(rowWords, foot, paint, hidden) {
-        withContext(Dispatchers.Default) {
-            rowWords.make(if (hidden) null else paint)
-            foot.flatten().forEach { it.name(type) }
-        }
+    LaunchedEffect(rowWords, paint, hidden) {
+        snapshotFlow { state.row }.collectLatest { at -> withContext(Dispatchers.Default) { rowWords.near(at, if (hidden) null else paint) } }
     }
+    LaunchedEffect(foot, type) { withContext(Dispatchers.Default) { foot.flatten().forEach { it.name(type) } } }
     LaunchedEffect(channels, prefs.epgInList) {
         if (!prefs.epgInList) return@LaunchedEffect
         snapshotFlow { state.at }.collectLatest { at ->
@@ -376,18 +374,21 @@ internal class WordCache(private val measure: (ChannelInfo) -> ListText, val inf
     }
 }
 
-/** O mesmo para as linhas de palavras: medem-se todas quando se sabe quais são. */
+/** O mesmo para as linhas de palavras. */
 internal class RowCache(private val rows: List<WordRow>, private val measure: (WordRow) -> ListText) {
     private val made = arrayOfNulls<ListText>(rows.size)
 
     operator fun get(i: Int): ListText = made[i] ?: measure(rows[i]).also { made[i] = it }
 
-    /** Sem [paint], só as mede. */
-    fun make(paint: WordPaint?) = rows.indices.take(MOST).forEach { i -> get(i).let { if (paint != null) it.bake(paint) } }
+    /** Prepara as que estão à volta de [at], das mais perto para as mais longe (sem [paint] só as mede), e larga as que ficaram longe. */
+    fun near(at: Int, paint: WordPaint?) {
+        for (d in 0..NEAR) for (i in setOf(at - d, at + d)) if (i in rows.indices) get(i).let { if (paint != null) it.bake(paint) }
+        for (i in rows.indices) if (i !in at - 2 * NEAR..at + 2 * NEAR) made[i] = null
+    }
 
     private companion object {
-        /** Os grupos para lá disto medem-se e pintam-se letra a letra quando se veem. */
-        const val MOST = 60
+        /** Veem-se umas seis para cada lado; com a tecla carregada passam umas vinte por segundo. */
+        const val NEAR = 10
     }
 }
 

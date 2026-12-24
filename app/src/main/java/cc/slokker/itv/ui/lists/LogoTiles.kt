@@ -177,7 +177,7 @@ internal class LogoTiles(
 
     private companion object {
         /** Quantos mosaicos ficam guardados: os de uma lista à volta de onde se está. */
-        const val KEPT = 160
+        const val KEPT = 64
         const val OPAQUE = 0xFF000000.toInt()
         const val DARK = 0xFF0B0C10.toInt()
 

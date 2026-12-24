@@ -70,7 +70,7 @@ import cc.slokker.itv.ui.common.LocalChannelLogos
 
 import cc.slokker.itv.ui.common.focusWithRetry
 import cc.slokker.itv.ui.common.rememberNow
-import cc.slokker.itv.ui.glass.panelListState
+import cc.slokker.itv.ui.glass.rememberPanelListState
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.ItvShapes
@@ -103,7 +103,7 @@ internal fun HudChannels(
     val minute = rememberNow() / 60_000
     val images = remember(guide, minute) { HashMap<String, ProgrammeImage>() }
     val start = remember(channels) { HudRules.firstCard(channels.indexOfFirst { it.key == playing.key }, channels.size) }
-    val state = remember { panelListState(start) }
+    val state = rememberPanelListState { start }
     // O cartão com o foco: só as teclas o leem (mudar de cartão só volta a desenhar os dois).
     val at = remember(channels) { intArrayOf(start) }
     var target by remember(channels) { mutableIntStateOf(start) }

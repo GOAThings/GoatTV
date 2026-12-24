@@ -1,5 +1,7 @@
 package cc.slokker.itv.ui.lists
 
+import android.util.Log
+import cc.slokker.itv.BuildConfig
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import android.view.KeyEvent
 import androidx.compose.foundation.layout.BoxScope
@@ -144,7 +146,8 @@ internal class ListState(private val face: ListFace) {
         private set
 
     /** A linha escolhida nos grupos, e o botão redondo (a fila é [NO_FOOT] se não é nenhum). */
-    private var row = 0
+    var row by mutableIntStateOf(0)
+        private set
     var footRow = NO_FOOT
         private set
     var footAt = 0
@@ -152,6 +155,9 @@ internal class ListState(private val face: ListFace) {
 
     /** Escolheu-se este canal, e a forma da lista vai voar com ele. */
     private var leaving: Channel? = null
+
+    /** Escolheu-se um canal, e a lista ainda não começou a sair. */
+    private var choosing = false
     private var guideOpen = false
     private val ok = HeldKey()
     private val menu = HeldKey()
@@ -163,7 +169,7 @@ internal class ListState(private val face: ListFace) {
     /** Nada se mexe: se estava a fechar, já fechou. */
     fun rests() {
         guideGone()
-        if (mode == Panel.None && leaving == null) shown = false
+        if (mode == Panel.None && leaving == null && !choosing) shown = false
     }
 
     /** O canal da posição [i] da roda; null onde não há nenhum. */
@@ -204,9 +210,11 @@ internal class ListState(private val face: ListFace) {
         face.says(said)
         if (face.overIsland && (opens || closes)) island?.lend(opens)
         if (closes) {
-            if (leaving == null) motion.close(clock.start())
+            if (leaving == null && !choosing) motion.close(clock.start())
             return
         }
+        // Ainda nos canais: as palavras à volta do grupo deles já se vão preparando.
+        if (level == Level.CHANNELS) row = rows.indexOfFirst { it.id == group }.coerceAtLeast(0)
         if (mode == Panel.None) return
         val inWords = level != Level.CHANNELS
         if (inWords) motion.footRows = if (level == Level.GROUPS) foot.size else 0
@@ -214,6 +222,8 @@ internal class ListState(private val face: ListFace) {
             shown = true
             if (leaving != null) island?.release()
             leaving = null
+            choosing = false
+            clock.forget()
             before = null
             motion.open(at, wide, clock.start())
         }
@@ -254,6 +264,8 @@ internal class ListState(private val face: ListFace) {
     fun dispose() {
         if (leaving != null) island?.release()
         leaving = null
+        choosing = false
+        clock.forget()
         if (face.overIsland) island?.lend(false)
     }
 
@@ -354,7 +366,15 @@ internal class ListState(private val face: ListFace) {
         val ch = chosen ?: return
         val flying = face.flies && leave(ch)
         if (flying) leaving = ch
-        if (flying || !face.flies) motion.choose(clock.start())
+        // Mudar de canal compõe o leitor quase todo nos dois frames seguintes: a lista só começa a sair a seguir (já com o que devia ter andado).
+        if (flying || !face.flies) {
+            choosing = true
+            clock.startAfter(2) { now ->
+                choosing = false
+                motion.choose(now - 2.0 / 60)
+                if (BuildConfig.LIST_PARTS) Log.i("GoatList", "leaves ${System.nanoTime()}")
+            }
+        }
         // (A ilha volta a ser dos avisos: o que ela vai dizer é este canal.)
         if (flying && face.overIsland) island?.lend(false)
         actions?.play?.invoke(ch)
