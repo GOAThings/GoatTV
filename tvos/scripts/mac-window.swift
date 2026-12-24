@@ -4,7 +4,9 @@
 //   mac-window id <app>                      o número da janela principal (para o screencapture -l)
 //   mac-window list <app>                    todas as janelas dela, com o sítio e o tamanho
 //   mac-window click|double|right|move <app> <x> <y>    um clique (ou só o rato), a contar do canto de cima da janela
-//   mac-window tap <app> <texto>             um clique no que tem este texto (point: só o rato)
+//   mac-window tap <app> <texto> [dx]        um clique no que tem este texto, ou [dx] pontos à direita dele (point: só o rato)
+//   mac-window sees <app> <texto>            está à vista? (diz onde)
+//   mac-window resize <app> <largura> <altura>    o tamanho da janela
 //   mac-window say <app>                     tudo o que a janela diz, e onde
 //   mac-window drag <app> <x> <y> <x2> <y2>  arrastar
 //   mac-window scroll <app> <x> <y> <linhas> a roda do rato (para baixo é negativo)
@@ -98,32 +100,44 @@ struct Seen {
     let role: String
     let texts: [String]
     let frame: CGRect
+    /// Dentro de uma folha, de um balão ou de um menu aberto.
+    let modal: Bool
 }
 
-/// Tudo o que a janela mostra: o que é, o que diz e onde está (no ecrã).
-func seen(_ app: String) -> [Seen] {
+func windowElements(_ app: String) -> [AXUIElement] {
     guard let running = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName == app }) else { fail("\(app) is not running") }
-    let root = AXUIElementCreateApplication(running.processIdentifier)
+    return attribute(AXUIElementCreateApplication(running.processIdentifier), kAXWindowsAttribute) as? [AXUIElement] ?? []
+}
+
+/// Tudo o que a janela mostra: o que é, o que diz e onde está (no ecrã). Com uma folha, um balão ou um menu aberto, só isso.
+func seen(_ app: String) -> [Seen] {
     var all: [Seen] = []
-    func walk(_ e: AXUIElement, _ depth: Int) {
+    func walk(_ e: AXUIElement, _ depth: Int, _ inside: Bool) {
         guard depth < 60, all.count < 20_000 else { return }
         let texts = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute, kAXHelpAttribute, kAXPlaceholderValueAttribute]
             .compactMap { attribute(e, $0) as? String }.filter { !$0.isEmpty }
-        if let frame = box(e) { all.append(Seen(role: attribute(e, kAXRoleAttribute) as? String ?? "", texts: texts, frame: frame)) }
-        for child in attribute(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] { walk(child, depth + 1) }
+        let role = attribute(e, kAXRoleAttribute) as? String ?? ""
+        let modal = inside || [kAXSheetRole, "AXPopover", kAXMenuRole].contains(role)
+        if let frame = box(e) { all.append(Seen(role: role, texts: texts, frame: frame, modal: modal)) }
+        for child in attribute(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] { walk(child, depth + 1, modal) }
     }
-    for window in attribute(root, kAXWindowsAttribute) as? [AXUIElement] ?? [] { walk(window, 0) }
-    return all
+    for window in windowElements(app) { walk(window, 0, false) }
+    let modal = all.filter(\.modal)
+    return modal.isEmpty ? all : modal
 }
 
-/// O sítio do texto [wanted] (o elemento mais pequeno que o diz; os botões primeiro).
-func place(_ app: String, _ wanted: String) -> CGRect {
-    let hits = seen(app).filter { $0.texts.contains { $0 == wanted || $0.hasPrefix(wanted + ",") } && $0.frame.width > 1 }
+/// O sítio do texto [wanted] (o elemento mais pequeno que o diz, dos que estão à vista; os botões primeiro).
+func place(_ app: String, _ wanted: String) -> Seen {
+    let window = mainWindow(app).frame
+    let hits = seen(app).filter { e in
+        e.texts.contains { $0 == wanted || $0.hasPrefix(wanted + ",") } && e.frame.width > 1
+            && (e.modal || window.contains(CGPoint(x: e.frame.midX, y: e.frame.midY)))
+    }
     guard let best = hits.min(by: { a, b in
         let first = a.role == kAXButtonRole, second = b.role == kAXButtonRole
         return first == second ? a.frame.width * a.frame.height < b.frame.width * b.frame.height : first
     }) else { fail("\"\(wanted)\" is not on screen") }
-    return best.frame
+    return best
 }
 
 // MARK: Comparar duas imagens
@@ -206,12 +220,25 @@ case "right":
 case "tap", "point":
     // (Com o rato mesmo, e não pela acessibilidade: é o que uma pessoa faz.)
     guard args.count > 3 else { fail("missing text") }
-    let r = place(app, args[3]), p = CGPoint(x: r.midX, y: r.midY)
+    let hit = place(app, args[3]), corner = mainWindow(app).frame.origin
+    let p = CGPoint(x: args.count > 4 ? hit.frame.maxX + number(4) : hit.frame.midX, y: hit.frame.midY)
+    print("\(what) \"\(args[3])\" at \(Int(p.x - corner.x)),\(Int(p.y - corner.y)) (\(hit.role) \(Int(hit.frame.width))x\(Int(hit.frame.height)))")
     post(.mouseMoved, p)
     if what == "tap" {
         post(.leftMouseDown, p)
         post(.leftMouseUp, p)
     }
+case "sees":
+    guard args.count > 3 else { fail("missing text") }
+    let hit = place(app, args[3])
+    print("sees \"\(args[3])\" at \(Int(hit.frame.minX)),\(Int(hit.frame.minY)) \(Int(hit.frame.width))x\(Int(hit.frame.height)) (\(hit.role))")
+case "resize":
+    guard let window = windowElements(app).first else { fail("no window of \(app)") }
+    var size = CGSize(width: number(3), height: number(4))
+    AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, AXValueCreate(.cgSize, &size)!)
+    usleep(300_000)
+    let now = mainWindow(app).frame
+    print("window \(Int(now.minX)),\(Int(now.minY)) \(Int(now.width))x\(Int(now.height))")
 case "say":
     for e in seen(app) where !e.texts.isEmpty {
         print("\(e.role) \(Int(e.frame.minX)),\(Int(e.frame.minY)) \(Int(e.frame.width))x\(Int(e.frame.height)) \(e.texts.joined(separator: " | "))")

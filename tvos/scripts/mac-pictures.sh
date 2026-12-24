@@ -1,7 +1,7 @@
 #!/bin/bash
 # Abre a app do Mac com a lista de demonstração (UITests/Demo) e guarda imagens dela em build/shots, com um canal a dar.
-# Depois usa-a com o rato, como uma pessoa. Falha se a app não abrir, se fechar sozinha ou se o vídeo não andar. Só com a
-# versão de testes (Debug): é a única que aceita a lista na linha de comandos.
+# Depois usa-a com o rato e o teclado, como uma pessoa. Falha se a app não abrir, se fechar sozinha, se o vídeo não andar ou
+# se um clique não fizer o que devia. Só com a versão de testes (Debug): é a única que aceita a lista na linha de comandos.
 # Uso: scripts/mac-pictures.sh <GoatTV.app>
 set -u
 cd "$(dirname "$0")/.."
@@ -33,10 +33,26 @@ SERVER=$!
 trap 'kill $SERVER ${DISPLAY_PID:-} 2>/dev/null; pkill -x GoatTV 2>/dev/null' EXIT
 osascript -e 'set volume output muted true' 2>/dev/null
 
-# Fecha a que estiver aberta e abre outra com estes argumentos; espera pela janela.
+# MARK: Abrir, ver e mexer
+
+running() { pgrep -x GoatTV >/dev/null; }
+
+# Fecha a app como uma pessoa (⌘Q) e espera; à força só se ela não fechar.
+quit() {
+    running || return 0
+    "$TOOL" key 12 cmd
+    for _ in $(seq 20); do running || return 0; sleep 0.5; done
+    bad "the app did not quit with Command-Q"
+    pkill -x GoatTV
+    sleep 1
+}
+
+# Abre a app com estes argumentos (antes deles pode ir um link) e espera pela janela.
 start() {
-    pkill -x GoatTV 2>/dev/null && sleep 1
-    open -n -a "$APP" --args -UITestPlaylist "$LIST" -ApplePersistenceIgnoreState YES "$@"
+    quit
+    local link=()
+    case "${1:-}" in goattv:*) link=("$1"); shift;; esac
+    open -n -a "$APP" ${link[@]+"${link[@]}"} --args -UITestPlaylist "$LIST" -ApplePersistenceIgnoreState YES "$@"
     for _ in $(seq 60); do
         "$TOOL" id GoatTV >/dev/null 2>&1 && return 0
         sleep 0.5
@@ -45,14 +61,15 @@ start() {
     return 1
 }
 
-alive() { pgrep -x GoatTV >/dev/null || bad "the app is not running any more ($1)"; }
-
 shot() {
-    alive "$1"
+    running || bad "the app is not running any more ($1)"
     local id
     id=$("$TOOL" id GoatTV) || return
     screencapture -x -o -l"$id" "$SHOTS/$1.png" || bad "no picture $1"
 }
+
+# O ecrã todo: os menus são janelas à parte.
+whole() { screencapture -x "$SHOTS/$1.png"; }
 
 # Duas imagens com uns segundos pelo meio: o vídeo (à direita do menu, em cima) tem de mudar de uma para a outra.
 moving() {
@@ -61,56 +78,206 @@ moving() {
     shot "$1-b"
     [ -f "$SHOTS/$1-b.png" ] || return
     local moved
-    moved=$("$TOOL" diff "$SHOTS/$1-a.png" "$SHOTS/$1-b.png" 260 80 500 300)
+    moved=$("$TOOL" diff "$SHOTS/$1-a.png" "$SHOTS/$1-b.png" ${2:-520 160 1000 600})
     note "$1: the video changed by $moved %"
     [ "${moved:-0}" -ge 5 ] || bad "$1: the video is not moving"
 }
 
-# Um clique no que tem este texto.
+# Um clique no que tem este texto, e uns segundos para a app responder.
 tap() { "$TOOL" tap GoatTV "$1" || bad "could not click \"$1\""; sleep "${2:-2}"; }
+click() { "$TOOL" click GoatTV "$1" "$2"; sleep "${3:-2}"; }
+press() { "$TOOL" key "$@"; sleep 1.5; }
+sees() { "$TOOL" sees GoatTV "$1" || { bad "\"$1\" should be on screen ($2)"; "$TOOL" say GoatTV > "$SHOTS/says-$2.txt" 2>/dev/null; }; }
+gone() { "$TOOL" sees GoatTV "$1" >/dev/null 2>&1 && bad "\"$1\" should be gone ($2)"; }
+
+# MARK: As páginas
 
 note "home"
-start && sleep 14
+start && sleep 12
 "$TOOL" list GoatTV
 shot 01-home
-screencapture -x "$SHOTS/00-desktop.png"
+whole 00-desktop
 
-note "channel"
+note "a channel opened by a link"
 open -a "$APP" "goattv://play?name=Lumen%20Cinema"
-sleep 14
+sleep 12
 moving 02-channel
 note "cpu with a channel playing: $(ps -A -o %cpu=,comm= | grep "/GoatTV$" | head -1)"
+sudo -n footprint GoatTV > "$SHOTS/memory.txt" 2>&1
 
-for page in guide favorites recordings search menu; do
+for page in guide favorites search menu; do
     note "$page"
-    start -PhoneTab $page && sleep 10
+    start -PhoneTab $page && sleep 8
     shot "03-$page"
 done
 
-if "$TOOL" allowed - | grep -q "mouse true windows true"; then
-    note "with the mouse"
-    start && sleep 12
-    "$TOOL" say GoatTV > "$SHOTS/says.txt"
-    tap Channels 14
-    moving 04-mouse-channel
-    tap Favourite
-    tap "Nova Films" 12
-    tap Favourite
-    shot 05-mouse-other-channel
-    tap "Home screen" 4
-    shot 06-mouse-mini-player
-    tap Favourites
-    shot 07-mouse-favourites
-    tap Movies
-    shot 08-mouse-group
-    tap Settings
-    tap Appearance
-    shot 09-mouse-settings
-else
-    note "no permission to use the mouse here"
-fi
+note "opened by a link when it was closed"
+start "goattv://play?name=Orbit%20Movies" && sleep 14
+moving 04-cold-link
 
-log show --last 15m --info --style compact --predicate 'subsystem == "cc.slokker.goattv"' > "$SHOTS/app.log" 2>/dev/null
+# MARK: Com o rato e o teclado
+
+mouse() {
+    note "search in the strip"
+    start && sleep 10
+    click 400 12 1
+    "$TOOL" type arena
+    sleep 2
+    sees "Arena Sport 1" search
+    shot 10-search
+    press 53
+    sees "On now" search-left
+    press 40 cmd
+    "$TOOL" type fable
+    sleep 2
+    tap "Fable Kids" 10
+    moving 11-found
+
+    note "typing with a channel playing"
+    press 40 cmd
+    "$TOOL" type "fable k"
+    sleep 2
+    "$TOOL" list GoatTV
+    sees "Fable Kids" typing
+    shot 12-typing
+    press 53
+
+    note "moving and zooming the window by the strip"
+    "$TOOL" drag GoatTV 900 24 860 44
+    "$TOOL" list GoatTV
+    "$TOOL" double GoatTV 900 24
+    sleep 2
+    "$TOOL" list GoatTV
+    shot 13-zoomed
+    "$TOOL" double GoatTV 900 24
+    sleep 2
+    "$TOOL" list GoatTV
+
+    note "the channel's buttons"
+    tap Channels 3
+    # O nome do grupo, por cima da lista, abre os outros.
+    tap Entertainment
+    shot 14-groups
+    whole 14-groups-screen
+    tap All
+    tap Favourite
+    tap "Orbit Movies" 10
+    moving 14-other-channel
+    tap Favourite
+    tap Audio
+    shot 15-audio
+    sees "Audio delay (lip sync)" audio
+    press 53
+    gone "Audio delay (lip sync)" audio
+    tap "Add channel" 4
+    shot 16-add-channel
+    "$TOOL" say GoatTV > "$SHOTS/says-add-channel.txt"
+    tap Entertainment
+    tap "Bright TV" 10
+    shot 17-two-channels
+    sees "Close this channel" two-channels
+    note "cpu with two channels: $(ps -A -o %cpu=,comm= | grep "/GoatTV$" | head -1)"
+    tap "Close this channel"
+    "$TOOL" say GoatTV > "$SHOTS/says-channel.txt"
+
+    note "menus"
+    "$TOOL" right GoatTV 1170 208
+    sleep 1.5
+    whole 18-right-click
+    press 53
+    # (O botão dos três pontos, ao lado do de juntar um canal.)
+    "$TOOL" tap GoatTV "Add channel" 30
+    sleep 1.5
+    whole 19-more
+    press 53
+    tap Playlists
+    whole 20-playlists
+    press 53
+
+    note "controls over the video, and full screen"
+    click 500 200 1
+    shot 21-controls
+    press 3
+    sleep 2
+    "$TOOL" list GoatTV
+    whole 22-full-screen
+    press 53
+    sleep 2
+    "$TOOL" list GoatTV
+    shot 23-back-from-full
+
+    note "recording"
+    tap Record 6
+    sees "Stop recording" record
+    shot 24-recording
+    tap "Stop recording" 3
+    tap Recordings 3
+    shot 25-recordings
+    "$TOOL" say GoatTV > "$SHOTS/says-recordings.txt"
+
+    note "the small player"
+    tap "Home screen" 3
+    shot 26-mini
+    "$TOOL" drag GoatTV 1150 700 420 700
+    sleep 1.5
+    shot 27-mini-moved
+    "$TOOL" drag GoatTV 400 700 1150 700
+    sleep 1.5
+    click 1150 700 3
+    sees "Add channel" from-mini
+
+    note "guide"
+    tap "TV guide" 4
+    tap All
+    shot 28-guide-all
+    tap "Tears of Steel"
+    shot 29-guide-programme
+    "$TOOL" say GoatTV > "$SHOTS/says-guide.txt"
+    "$TOOL" scroll GoatTV 800 400 -8
+    sleep 1.5
+    shot 30-guide-scrolled
+
+    note "favourites and a group"
+    tap Favourites
+    sees "Orbit Movies" favourites
+    shot 31-favourites
+    tap Movies
+    shot 32-group
+
+    note "settings"
+    tap Settings
+    "$TOOL" say GoatTV > "$SHOTS/says-settings.txt"
+    shot 33-settings
+    tap Appearance
+    shot 34-appearance
+    sees "Accent colour" appearance
+    tap "Accent colour"
+    shot 35-accent
+    press 53
+    tap Playback
+    tap "Remove black bars"
+    shot 36-switch
+
+    note "small and large windows"
+    for size in "800 520" "1100 700" "1600 960"; do
+        "$TOOL" resize GoatTV $size
+        for page in "Home screen" Channels "TV guide" Settings; do
+            tap "$page" 3
+            shot "40-${size/ /x}-${page// /-}"
+        done
+    done
+    "$TOOL" resize GoatTV 1360 820
+
+    note "closing the window closes the app"
+    click 16 16 5
+    running && bad "the app is still open without a window"
+}
+
+if "$TOOL" allowed - | grep -q "mouse true windows true"; then mouse; else bad "no permission to use the mouse here"; fi
+quit
+
+log show --last 30m --info --style compact --predicate 'subsystem == "cc.slokker.goattv"' > "$SHOTS/app.log" 2>/dev/null
+grep -n "closed unexpectedly" "$SHOTS/app.log"
 cp ~/Library/Logs/DiagnosticReports/GoatTV* "$SHOTS/" 2>/dev/null
 ls -la "$SHOTS"
 exit $FAILED
