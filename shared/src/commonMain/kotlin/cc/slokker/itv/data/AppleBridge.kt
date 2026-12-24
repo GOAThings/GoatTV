@@ -9,6 +9,10 @@ import cc.slokker.itv.data.recording.Schedule
 import cc.slokker.itv.data.recording.ScheduledRecording
 import cc.slokker.itv.data.recording.SeriesRule
 import cc.slokker.itv.media.PictureLook
+import cc.slokker.itv.playback.HudButton
+import cc.slokker.itv.playback.HudFit
+import cc.slokker.itv.playback.HudRules
+import cc.slokker.itv.playback.HudState
 import cc.slokker.itv.playback.PictureName
 import cc.slokker.itv.playback.PlaybackJournal
 import cc.slokker.itv.playback.ChannelMemory
@@ -108,6 +112,18 @@ object AppleBridge {
 
     /** [PictureName.of]: o nome (sem extensão) de uma imagem guardada do canal, com a hora [epochMs]. */
     fun pictureName(channel: String, epochMs: Long): String = PictureName.of(channel, epochMs)
+
+    // ---- O HUD do leitor ([HudRules]), com os botões pelo nome ----
+
+    fun hudBar(state: HudState): List<String> = HudRules.bar(state).map { it.name }
+
+    fun hudMore(state: HudState): List<String> = HudRules.more(state).map { it.name }
+
+    fun hudFirst(bar: List<String>): String = HudRules.first(bar.map(HudButton::valueOf)).name
+
+    /** [HudRules.fit], nas medidas de quem desenha. */
+    fun hudFit(bar: List<String>, names: List<Double>, icon: Double, width: Double, roomy: Double, tight: Double, grows: Boolean): HudFit =
+        HudRules.fit(bar.map(HudButton::valueOf), names.map { it.toFloat() }, icon.toFloat(), width.toFloat(), roomy.toFloat(), tight.toFloat(), grows)
 
     // ---- Enviar para a TV (ver SendToTv) ----
 
