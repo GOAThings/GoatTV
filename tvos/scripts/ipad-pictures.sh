@@ -1,62 +1,226 @@
 #!/bin/bash
-# As páginas da app num iPad (simulador), ao alto e deitado, com a lista de demonstração: as mesmas imagens de duas versões,
-# para ver se uma mudança nos ficheiros partilhados lhe tocou (ver .github/workflows/iphone.yml).
-# Uso: scripts/ipad-pictures.sh <pasta das imagens> <nome>=<GoatTV.app do simulador> [<nome>=<outra>]
+# A app no iPad (simulador) com a lista de demonstração: usa-a com o dedo, como uma pessoa, e guarda imagens dela, deitada e ao alto,
+# com as cores todas, numa coluna estreita e em alemão e árabe. Depois, no iPhone, as mesmas páginas de duas versões, para ver se
+# alguma mudança lhe tocou. Falha se um toque não fizer o que devia ou se o vídeo não andar (ver .github/workflows/iphone.yml).
+# Uso: scripts/ipad-pictures.sh <pasta das imagens> <GoatTV.app do simulador> [<a outra, a de antes>]
 set -u
 cd "$(dirname "$0")/.."
-OUT="$1"
-shift
+OUT="$1"; NOW="$2"; BEFORE="${3:-}"
 TOOL=build/mac-window
 ID=cc.slokker.goattv.phone
 LIST=http://127.0.0.1:8765/demo.m3u
-mkdir -p "$OUT" build/demo
+FAILED=0
+mkdir -p "$OUT" build/demo/scenes
 xcrun swiftc -O scripts/mac-window.swift -o "$TOOL" || exit 1
 osascript -e 'set volume output muted true' 2>/dev/null
 
+note() { echo "== $*"; }
+bad() { echo "!! $*"; FAILED=1; }
+
 cp -R UITests/Demo/. build/demo/
-python3 UITests/Demo/make-guide.py build/demo
+"$TOOL" scenes build/demo/scenes
+python3 UITests/Demo/make-guide.py build/demo scenes
 (cd build/demo && exec python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1) &
 trap 'kill $! 2>/dev/null' EXIT
 
-SIM=$(xcrun simctl list devices available | grep -E '^ *iPad \(A16\)|^ *iPad Air' | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
-xcrun simctl boot "$SIM" 2>/dev/null
-xcrun simctl bootstatus "$SIM" -b >/dev/null
-xcrun simctl status_bar "$SIM" override --time 9:41 --batteryState charged --batteryLevel 100
-open -a Simulator --args -CurrentDeviceUDID "$SIM"
-sleep 10
+# O primeiro aparelho destes que o Xcode tiver, ligado e à vista.
+SIM=""
+device() { # <expressão do nome>
+    [ -n "$SIM" ] && xcrun simctl shutdown "$SIM" 2>/dev/null
+    SIM=$(xcrun simctl list devices available | grep -E "$1" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+    [ -n "$SIM" ] || { bad "no device $1"; return 1; }
+    xcrun simctl boot "$SIM" 2>/dev/null
+    xcrun simctl bootstatus "$SIM" -b >/dev/null
+    xcrun simctl status_bar "$SIM" override --time 9:41 --batteryState charged --batteryLevel 100
+    xcrun simctl ui "$SIM" appearance dark
+    open -a Simulator --args -CurrentDeviceUDID "$SIM"
+    sleep 10
+}
+
+install() { xcrun simctl uninstall "$SIM" $ID 2>/dev/null; xcrun simctl install "$SIM" "$1"; }
 
 start() {
     xcrun simctl terminate "$SIM" $ID 2>/dev/null
-    xcrun simctl launch "$SIM" $ID -UITestPlaylist "$LIST" "$@" >/dev/null
+    xcrun simctl launch "$SIM" $ID -UITestPlaylist "$LIST" "$@" >/dev/null || bad "the app does not open ($*)"
 }
+
+running() { xcrun simctl spawn "$SIM" launchctl list 2>/dev/null | grep -q "$ID" || bad "the app closed by itself ($1)"; }
+shot() { xcrun simctl io "$SIM" screenshot "$OUT/$1.png" >/dev/null 2>&1 || bad "no picture $1"; }
 
 # Um toque no que tem este texto (o Simulador diz ao Mac o que a app mostra); espera por ele uns segundos.
-tap() {
+find_() { # <tap ou hold> <texto> [segundos depois]
     open -a Simulator
-    for _ in $(seq 10); do "$TOOL" tap Simulator "$1" 2>/dev/null && return; sleep 1; done
-    echo "!! \"$1\" is not on screen"
+    for _ in $(seq 8); do "$TOOL" "$1" Simulator "$2" 2>/dev/null && { sleep "${3:-2}"; return; }; sleep 1; done
+    bad "\"$2\" is not on screen"
+}
+tap() { find_ tap "$@"; }
+hold() { find_ hold "$@"; }
+sees() { "$TOOL" sees Simulator "$1" >/dev/null 2>&1 || bad "$2: \"$1\" is not on screen"; }
+touch_() { open -a Simulator; "$TOOL" touch Simulator "$1" "$2"; sleep "${3:-1}"; }
+swipe() { open -a Simulator; "$TOOL" swipe Simulator "$1" "$2" "$3" "$4"; sleep 1.5; }
+
+# O vídeo anda? Duas imagens com uns segundos no meio.
+moving() { # <nome> [parte da imagem]
+    shot "$1-a"; sleep 3; shot "$1-b"
+    local changed
+    changed=$("$TOOL" diff "$OUT/$1-a.png" "$OUT/$1-b.png" "${@:2}")
+    note "$1: the picture changed by $changed %"
+    [ "${changed:-0}" -ge 5 ] || bad "$1: the video does not move"
 }
 
-pages() { # <pasta> <ao alto ou deitado>
-    shot() { xcrun simctl io "$SIM" screenshot "$OUT/$1.png" >/dev/null 2>&1 || echo "!! no picture $1"; }
-    start; sleep 20; shot "$1/$2-home"
-    tap Watch; sleep 14; shot "$1/$2-channel"
-    for page in guide favorites search menu; do
-        start -PhoneTab $page; sleep 12
+# ⌘← no Simulador: deita o iPad; ⌘→ põe-no outra vez ao alto.
+lie() { open -a Simulator; sleep 1; "$TOOL" key 123 cmd; sleep 3; }
+stand() { open -a Simulator; sleep 1; "$TOOL" key 124 cmd; sleep 3; }
+
+# MARK: O iPad
+
+ipad_wide() {
+    note "follow the system: dark, then light, with the app open"
+    start -PhoneTab menu; sleep 14
+    tap Appearance; shot 01-appearance-dark
+    xcrun simctl ui "$SIM" appearance light; sleep 3; shot 02-appearance-follows-light
+    xcrun simctl ui "$SIM" appearance dark; sleep 3
+
+    note "home and a channel"
+    start -AppColors black; sleep 16
+    shot 10-home
+    tap Watch 12
+    moving 11-channel
+    touch_ 0.35 0.3; shot 12-channel-hud
+    tap Audio; shot 13-audio
+    touch_ 0.2 0.9
+    touch_ 0.35 0.3; tap Subtitles; shot 14-subtitles
+    touch_ 0.2 0.9
+    touch_ 0.35 0.3; tap "Full screen" 3
+    shot 15-full
+    touch_ 0.5 0.4 4; touch_ 0.5 0.4; shot 16-full-hud
+    tap Channels; shot 17-strip
+    tap "Reel 24" 9; shot 18-strip-changed
+    touch_ 0.5 0.3; tap More; shot 19-more
+    touch_ 0.1 0.5
+    touch_ 0.5 0.3; tap "Exit full screen" 3
+    running "the player"
+
+    note "the pages"
+    tap "Home screen" 4; moving 20-home-live
+    tap Channels 4; shot 21-channels
+    hold "Arena Sport 1" 1; shot 22-channel-menu
+    touch_ 0.95 0.95
+    tap List 2; shot 23-channels-list
+    tap Pictures 1
+    tap "TV guide" 4; shot 24-guide
+    touch_ 0.62 0.45 1; shot 25-guide-balloon
+    swipe 0.9 0.6 0.5 0.6; shot 26-guide-later
+    swipe 0.3 0.8 0.3 0.5; shot 27-guide-names
+    tap Tomorrow 2; shot 28-guide-tomorrow
+    tap Now 2
+    tap Favourites 2; shot 29-favourites
+    tap Recordings 2; shot 30-recordings
+    tap Settings 2; shot 31-settings
+    tap "Channel or programme" 2; shot 32-search
+    "$TOOL" type arena; sleep 3; shot 33-search-results
+    tap Close 1; tap Close 1; shot 34-search-closed
+    running "the pages"
+
+    note "several channels"
+    tap "Home screen" 2; tap Watch 4
+    tap "Add channel" 3; shot 35-add-channel
+    tap Entertainment; tap "Atlas Plus" 10
+    shot 36-two-channels
+    tap "Add channel" 3; tap Entertainment; tap "Fable Kids" 10
+    touch_ 0.35 0.3; shot 37-three-channels
+    tap "TV guide" 3; shot 38-three-in-the-corner
+    running "several channels"
+}
+
+ipad_looks() {
+    for look in light navy graphite channel warm; do
+        note "$look"
+        start -AppColors $look; sleep 14
+        shot 40-$look-home
+        [ $look = light ] || continue
+        tap Watch 10; touch_ 0.35 0.3; shot 41-light-channel
+        tap Audio; shot 41-light-audio; touch_ 0.2 0.9
+        tap "Home screen" 3; tap Channels 3; shot 41-light-channels
+        tap "TV guide" 3; touch_ 0.62 0.45 1; shot 41-light-guide
+        for page in Favourites Recordings Settings; do tap $page 3; shot 41-light-$page; done
+    done
+    for look in light navy graphite channel warm; do
+        start -AppColors $look -PhoneTab menu; sleep 12; tap Appearance 2; shot 42-$look-appearance
+    done
+    start -AppColors navy -PhoneTab guide; sleep 14; shot 43-navy-guide
+}
+
+ipad_words() {
+    note "German and Arabic"
+    start -AppColors black -AppleLanguages "(de)" -AppleLocale de_DE; sleep 14; shot 50-german-home
+    tap Ansehen 10; touch_ 0.35 0.3; shot 51-german-channel
+    start -AppColors light -AppleLanguages "(ar)" -AppleLocale ar_AE; sleep 14; shot 52-arabic-home
+    start -AppColors light -AppleLanguages "(ar)" -AppleLocale ar_AE -PhoneTab guide; sleep 14; shot 53-arabic-guide
+}
+
+ipad_tall() {
+    note "standing up"
+    start -AppColors black; sleep 14; shot 60-tall-home
+    tap Groups 2; shot 61-tall-menu
+    touch_ 0.9 0.5
+    tap Watch 10; touch_ 0.5 0.2; shot 62-tall-channel
+    tap "Full screen" 3; touch_ 0.5 0.5; shot 63-tall-full
+    tap "Exit full screen" 3
+    tap Channels 3; shot 64-tall-channels
+    tap List 2; shot 65-tall-channels-list; tap Pictures 1
+    tap "TV guide" 3; shot 66-tall-guide
+    tap Settings 3; shot 67-tall-settings
+    start -AppColors light; sleep 14; shot 68-tall-light-home
+}
+
+# Ao lado de outra app (o desenho do iPhone), com as cores do iPad.
+ipad_narrow() {
+    for look in black light navy; do
+        note "narrow, $look"
+        start -PadWidth 400 -AppColors $look; sleep 14; shot 70-narrow-$look-home
+        touch_ 0.24 0.19 8; shot 71-narrow-$look-channel
+        for page in guide favorites search menu; do start -PadWidth 400 -AppColors $look -PhoneTab $page; sleep 10; shot 72-narrow-$look-$page; done
+    done
+}
+
+# MARK: O iPhone, antes e agora
+
+iphone() { # <pasta>
+    mkdir -p "$OUT/$1"
+    start; sleep 18; shot "$1/home"
+    # (O cartão do último canal é um botão inteiro.)
+    touch_ 0.4 0.28 12; shot "$1/channel"
+    for page in guide favorites search menu recordings; do
+        start -PhoneTab $page; sleep 10
         # (A grelha só dá pelo guia que chega no minuto seguinte.)
         [ $page = guide ] && sleep $((65 - 10#$(date +%S)))
-        shot "$1/$2-$page"
+        shot "$1/$page"
     done
+    start; sleep 14; touch_ 0.4 0.28 8; lie; touch_ 0.5 0.4; shot "$1/full"; stand
 }
 
-for side in tall wide; do
-    for version in "$@"; do
-        mkdir -p "$OUT/${version%%=*}"
-        xcrun simctl uninstall "$SIM" $ID 2>/dev/null
-        xcrun simctl install "$SIM" "${version#*=}"
-        pages "${version%%=*}" $side
-    done
-    # ⌘← no Simulador: deita o iPad.
-    [ $side = tall ] && { open -a Simulator; sleep 1; "$TOOL" key 123 cmd; sleep 3; }
-done
-ls -R "$OUT"
+device '^ *iPad (Air 11|Pro 11|\(A16\))' && {
+    install "$NOW"
+    ipad_tall
+    ipad_narrow
+    lie
+    ipad_wide
+    ipad_looks
+    ipad_words
+    xcrun simctl spawn "$SIM" log show --last 40m --predicate 'process == "GoatTV"' --style compact > build/ipad.log 2>/dev/null
+}
+if [ -n "$BEFORE" ]; then
+    device '^ *iPhone 1[67]' && {
+        note "iPhone, before and now"
+        install "$BEFORE"; iphone iphone-before
+        install "$NOW"; iphone iphone-now
+        for page in home guide favorites search menu recordings channel full; do
+            note "iPhone $page: $("$TOOL" diff "$OUT/iphone-before/$page.png" "$OUT/iphone-now/$page.png") % changed"
+        done
+    }
+fi
+# (Metade do tamanho chega para as ver, e descarregam-se depressa.)
+find "$OUT" -name "*.png" -print0 | xargs -0 sips -Z 1640 >/dev/null 2>&1
+ls -R "$OUT" | head -120
+exit $FAILED

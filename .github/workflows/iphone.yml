@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       before:
-        description: "iPad pictures too, of this version and of another one to compare with (for example main)"
+        description: "iPad pictures too, and iPhone pictures of this version and of another one to compare with (for example main)"
         default: ""
   push:
     branches: [main, mobile]
@@ -76,11 +76,11 @@ jobs:
           name: iphone-screenshots
           path: tvos/build/shots
 
-  # Os mesmos ecrãs num iPad, desta versão e da [before], para ver se uma mudança lhe tocou. Só à mão.
+  # A app num iPad, usada com o dedo, e as páginas do iPhone desta versão e da [before], para ver se uma mudança lhe tocou. Só à mão.
   ipad:
     if: ${{ inputs.before != '' }}
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: tvos
@@ -114,12 +114,14 @@ jobs:
               -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim -clonedSourcePackagesDirPath "$HERE/build/packages" \
               ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > build/sim.log 2>&1 || { grep -E "error:" build/sim.log | head -40; tail -40 build/sim.log; exit 1; }
           done
-      - name: Prints no iPad
+      - name: Prints no iPad e no iPhone
         run: |
           APP=build/sim/Build/Products/Debug-iphonesimulator/GoatTV.app
-          scripts/ipad-pictures.sh build/shots "now=$PWD/$APP" "before=$RUNNER_TEMP/before/tvos/$APP"
+          scripts/ipad-pictures.sh build/shots "$PWD/$APP" "$RUNNER_TEMP/before/tvos/$APP"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ipad-screenshots
-          path: tvos/build/shots
+          path: |
+            tvos/build/shots
+            tvos/build/ipad.log

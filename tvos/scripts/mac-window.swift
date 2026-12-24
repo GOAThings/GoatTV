@@ -5,10 +5,12 @@
 //   mac-window list <app>                    todas as janelas dela, com o sítio e o tamanho
 //   mac-window click|double|right|move <app> <x> <y>    um clique (ou só o rato), a contar do canto de cima da janela
 //   mac-window tap <app> <texto> [dx]        um clique no que tem este texto, ou [dx] pontos à direita dele (point: só o rato)
+//   mac-window hold <app> <texto>            carregar e ficar (num iPad do simulador, o dedo parado)
 //   mac-window sees <app> <texto>            está à vista? (diz onde)
 //   mac-window resize <app> <largura> <altura>    o tamanho da janela
 //   mac-window say <app>                     tudo o que a janela diz, e onde
 //   mac-window drag <app> <x> <y> <x2> <y2>  arrastar
+//   mac-window touch|swipe <app> <x> <y> [x2 y2]        no Simulador: um toque, ou deslizar, em partes do ecrã do aparelho (0 a 1)
 //   mac-window scroll <app> <x> <y> <linhas> a roda do rato (para baixo é negativo)
 //   mac-window key <código> [cmd,shift,ctrl,alt]        uma tecla
 //   mac-window type <texto>                  escrever
@@ -143,6 +145,34 @@ func place(_ app: String, _ wanted: String) -> Seen {
     return best
 }
 
+/// O ecrã do aparelho, no Simulador.
+func deviceScreen(_ app: String) -> CGRect {
+    func find(_ e: AXUIElement, _ depth: Int) -> CGRect? {
+        if attribute(e, kAXSubroleAttribute) as? String == "iOSContentGroup" { return box(e) }
+        guard depth < 6 else { return nil }
+        for child in attribute(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] { if let hit = find(child, depth + 1) { return hit } }
+        return nil
+    }
+    for window in windowElements(app) { if let screen = find(window, 0) { return screen } }
+    fail("no device screen in \(app)")
+}
+
+/// Um sítio do ecrã do aparelho, em partes dele (0 a 1).
+func spot(_ app: String, _ i: Int) -> CGPoint {
+    let screen = deviceScreen(app)
+    return CGPoint(x: screen.minX + screen.width * number(i), y: screen.minY + screen.height * number(i + 1))
+}
+
+func drag(_ a: CGPoint, _ b: CGPoint) {
+    post(.mouseMoved, a)
+    post(.leftMouseDown, a)
+    for i in 1...20 {
+        let t = CGFloat(i) / 20
+        post(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t))
+    }
+    post(.leftMouseUp, b)
+}
+
 // MARK: Comparar duas imagens
 
 func pixels(_ path: String) -> (data: [UInt8], width: Int, height: Int) {
@@ -263,15 +293,16 @@ case "right":
     post(.mouseMoved, p)
     post(.rightMouseDown, p, .right)
     post(.rightMouseUp, p, .right)
-case "tap", "point":
+case "tap", "point", "hold":
     // (Com o rato mesmo, e não pela acessibilidade: é o que uma pessoa faz.)
     guard args.count > 3 else { fail("missing text") }
     let hit = place(app, args[3]), corner = mainWindow(app).frame.origin
     let p = CGPoint(x: args.count > 4 ? hit.frame.maxX + number(4) : hit.frame.midX, y: hit.frame.midY)
     print("\(what) \"\(args[3])\" at \(Int(p.x - corner.x)),\(Int(p.y - corner.y)) (\(hit.role) \(Int(hit.frame.width))x\(Int(hit.frame.height)))")
     post(.mouseMoved, p)
-    if what == "tap" {
+    if what != "point" {
         post(.leftMouseDown, p)
+        if what == "hold" { usleep(1_300_000) }
         post(.leftMouseUp, p)
     }
 case "sees":
@@ -294,14 +325,14 @@ case "say":
         print("\(e.role) \(Int(e.frame.minX)),\(Int(e.frame.minY)) \(Int(e.frame.width))x\(Int(e.frame.height)) \(e.texts.joined(separator: " | "))")
     }
 case "drag":
-    let a = point(app, 3), b = point(app, 5)
-    post(.mouseMoved, a)
-    post(.leftMouseDown, a)
-    for i in 1...20 {
-        let t = CGFloat(i) / 20
-        post(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t))
-    }
-    post(.leftMouseUp, b)
+    drag(point(app, 3), point(app, 5))
+case "touch":
+    let p = spot(app, 3)
+    post(.mouseMoved, p)
+    post(.leftMouseDown, p)
+    post(.leftMouseUp, p)
+case "swipe":
+    drag(spot(app, 3), spot(app, 5))
 case "scroll":
     post(.mouseMoved, point(app, 3))
     let lines = Int(number(5))
