@@ -116,8 +116,8 @@ jobs:
           done
       - name: Prints no iPad
         run: |
-          scripts/ipad-pictures.sh build/sim/Build/Products/Debug-iphonesimulator/GoatTV.app build/shots/now
-          scripts/ipad-pictures.sh "$RUNNER_TEMP/before/tvos/build/sim/Build/Products/Debug-iphonesimulator/GoatTV.app" build/shots/before
+          APP=build/sim/Build/Products/Debug-iphonesimulator/GoatTV.app
+          scripts/ipad-pictures.sh build/shots "now=$PWD/$APP" "before=$RUNNER_TEMP/before/tvos/$APP"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
