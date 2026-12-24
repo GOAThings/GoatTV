@@ -89,6 +89,10 @@ final class RecordingManager {
     private let disk = DispatchQueue(label: "recordings-disk")
 
     init() {
+        #if os(macOS)
+        // (A pasta só se faz ao gravar ou ao abrir a página delas: ver freeBytes.)
+        let dir = AppFolders.recordings
+        #else
         let base: URL
         #if os(tvOS)
         // O tvOS só deixa escrever na cache (que pode limpar com pouco espaço): a lista avisa.
@@ -103,6 +107,7 @@ final class RecordingManager {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? dir.setResourceValues(values)
+        #endif
         #endif
         // A lista do que está marcado tem os URLs com as credenciais: fica nas preferências da app, não ao lado dos vídeos.
         files = RecordingFiles(dir: dir, scheduleFile: dir.appendingPathComponent("schedule.json"))

@@ -648,6 +648,8 @@ counting() {
     tap "Stop recording and switch" 7
     gone "Stop recording" recording-stopped
     moving 86-after-the-question
+    # O ficheiro fica onde a pessoa o procura.
+    if ls ~/Movies/GoatTV/*.ts >/dev/null 2>&1; then note "recordings in Movies/GoatTV: $(ls ~/Movies/GoatTV/*.ts | wc -l | tr -d " ")"; else bad "no recording in Movies/GoatTV"; fi
 }
 
 lists() {
