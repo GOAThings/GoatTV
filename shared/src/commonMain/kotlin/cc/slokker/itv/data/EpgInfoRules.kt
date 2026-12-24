@@ -1,5 +1,7 @@
 package cc.slokker.itv.data
 
+import kotlin.math.abs
+
 /**
  * Os detalhes dos programas no guia (descrição, género, episódio, imagem), as mesmas regras no Android e na Apple.
  * Um guia de milhares de canais não cabe na memória da box com todas as descrições: guardam-se só as dos programas
@@ -13,6 +15,10 @@ object EpgInfoRules {
     const val MAX_TOTAL = 4_000_000
     const val MAX_SHORT = 60
     const val MAX_URL = 1_000
+    private const val FILM_MS = 75 * 60_000L
+    private const val SCENE = 16f / 9
+    private const val POSTER = 2f / 3
+    private const val SQUEEZED = 840f / 1040
 
     /** Guardar os detalhes deste programa (lido em [nowMs]). */
     fun wanted(startMs: Long, endMs: Long, nowMs: Long): Boolean = endMs > nowMs - BEFORE_MS && startMs < nowMs + AFTER_MS
@@ -53,6 +59,23 @@ object EpgInfoRules {
             }
             null, "", "onscreen", "sxxexx" -> shortText(text)
             else -> null
+        }
+    }
+
+    /** Um filme: sem episódio e com hora e um quarto ou mais. A imagem dele costuma ser o cartaz, ao alto. */
+    fun isFilm(entry: EpgEntry): Boolean = entry.info?.episode == null && entry.endMs - entry.startMs >= FILM_MS
+
+    /**
+     * A forma verdadeira da imagem de um programa (largura ÷ altura). Há guias que as mandam todas apertadas em 840×1040, que
+     * não é a medida de imagem nenhuma: essas voltam à de uma cena de TV (16:9), ou à de um cartaz (2:3) se for um filme.
+     */
+    fun pictureRatio(width: Int, height: Int, film: Boolean): Float {
+        if (width <= 0 || height <= 0) return SCENE
+        val ratio = width.toFloat() / height
+        return when {
+            abs(ratio - SQUEEZED) > 0.01f -> ratio
+            film -> POSTER
+            else -> SCENE
         }
     }
 
