@@ -33,11 +33,14 @@ struct PhoneHud: View {
     /// Os botões ao alto; os outros estão na folha do "Mais".
     private static let upright: [HudButton] = [.pause, .startOver, .goLive, .channels, .audio, .subtitles]
 
+    /// O canal não abriu: o cartão que o diz fica no lugar do programa e, ao alto, no da barra também (a lista está por baixo).
+    private var failed: Bool { model.playbackError != nil && model.player.state == .failed && !tiles.several }
+
     var body: some View {
         VStack(spacing: 0) {
             top
             Spacer(minLength: 0)
-            bottom
+            if full || !failed { bottom }
         }
         .background {
             // Escurece em cima e em baixo, e um pouco no resto: os botões veem-se mesmo num vídeo claro.
@@ -93,7 +96,7 @@ struct PhoneHud: View {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 VStack(alignment: .leading, spacing: 4) {
                     if full { HudChannel(small: true) }
-                    HudProgress(hud: hud)
+                    if !failed { HudProgress(hud: hud) }
                 }
             }
             .padding(.bottom, full ? 6 : 4)

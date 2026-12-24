@@ -52,16 +52,19 @@ private struct HudCard: View {
 
     var body: some View {
         let width = page == .groups ? 270 : Self.width, left = min(max(12, button.midX - width / 2), max(12, room.width - width - 12))
-        // Por cima do botão. Numa janela baixa, desce o que lhe faltar.
-        let bottom = min(room.height - 12, max(button.minY - 10, 340))
-        ZStack(alignment: .bottomLeading) {
+        // Por cima do botão (numa janela baixa, desce o que lhe faltar). Se lá não couber e houver mais espaço por baixo dele, como num iPad
+        // ao alto, por baixo.
+        let over = button.minY - 10, top = button.maxY + 10, under = wanted > over - 12 && room.height - top > over
+        let bottom = min(room.height - 12, max(over, 340)), tall = under ? room.height - top - 12 : bottom - 12
+        ZStack(alignment: under ? .topLeading : .bottomLeading) {
             // Um toque fora fecha-o.
             Color.clear.contentShape(Rectangle()).onTapGesture { hud.open = nil }.ignoresSafeArea()
-            card(tall: bottom - 12)
+            card(tall: tall)
                 .environment(\.layoutDirection, direction)
                 .frame(width: width)
-                .frame(maxHeight: bottom - 12, alignment: .bottom)
-                .padding(.leading, left).padding(.bottom, max(0, room.height - bottom))
+                .frame(maxHeight: tall, alignment: under ? .top : .bottom)
+                .padding(.leading, left)
+                .padding(under ? .top : .bottom, under ? top : max(0, room.height - bottom))
         }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
@@ -69,6 +72,13 @@ private struct HudCard: View {
         // (As contas são a partir da esquerda, em todas as línguas.)
         .environment(\.layoutDirection, .leftToRight)
         .environment(\.corners, .player)
+    }
+
+    /// A altura que a lista quer, mais ou menos.
+    private var wanted: CGFloat {
+        guard page != .groups else { return 0 }
+        let groups = list
+        return CGFloat(groups.joined().count) * Desktop.touch(35) + CGFloat(groups.count - 1) * 13 + 2 * Corners.player.menuInset + (page == .more ? 0 : 45)
     }
 
     private func card(tall: CGFloat) -> some View {

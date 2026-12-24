@@ -71,8 +71,9 @@ struct PhoneRoot: View {
             }
             if let toast = model.toast {
                 VStack {
-                    Text(toast).font(.goat(.subheadline)).padding(.horizontal, 18).padding(.vertical, 10)
-                        .background(SystemGlass(shape: Capsule()))
+                    Text(toast).font(.goat(.subheadline)).foregroundStyle(OnPicture.text).padding(.horizontal, 18).padding(.vertical, 10)
+                        // (Escuro em todas as cores: por cima de uma imagem clara o vidro ficava claro, e não se lia.)
+                        .background(Color.black.opacity(0.82), in: Capsule())
                     Spacer()
                 }
                 .padding(.top, 8)

@@ -226,36 +226,73 @@ struct HudEnds: View {
 
 // MARK: A grelha do guia
 
-/// Onde a grelha do guia está, e para onde se manda.
-@MainActor @Observable
-final class GuideScroll {
-    fileprivate var position = ScrollPosition()
-    @ObservationIgnored fileprivate var offset = CGPoint.zero
-    /// Até onde se pode deslizar; nil: ainda não se sabe.
-    @ObservationIgnored fileprivate var limit: CGPoint?
+/// Onde a grelha do guia está, e para onde se manda: fala com a vista do sistema que está por baixo da do SwiftUI. (Pelo ScrollPosition dele,
+/// pedir um sítio aonde não se chega, como puxar os nomes de um grupo com poucos canais, deixava a app sem responder.)
+@MainActor
+final class GuideScroll: NSObject {
+    private weak var view: UIScrollView?
+    /// Pedido antes de haver grelha: vai-se para lá assim que ela tiver tamanho.
+    private var asked: CGPoint?
+    private var link: CADisplayLink?
+    private var flight: (from: CGPoint, to: CGPoint, start: CFTimeInterval, time: CFTimeInterval)?
 
-    /// (Um sítio aonde não se chega o SwiftUI tentava-o sempre outra vez, e a app deixava de responder.)
-    private func reach(_ point: CGPoint) -> CGPoint {
-        guard let limit else { return point }
-        return CGPoint(x: min(max(0, point.x), limit.x), y: min(max(0, point.y), limit.y))
+    fileprivate var offset: CGPoint { view?.contentOffset ?? .zero }
+
+    fileprivate func attach(_ view: UIScrollView) {
+        // Desliza numa direção de cada vez.
+        view.isDirectionalLockEnabled = true
+        self.view = view
+        settle()
+    }
+
+    fileprivate func settle() {
+        guard let asked, let view, view.contentSize.width > 0, view.bounds.width > 0 else { return }
+        self.asked = nil
+        view.contentOffset = reach(asked, view)
+    }
+
+    /// O sítio mais perto de [point] aonde se chega.
+    private func reach(_ point: CGPoint, _ view: UIScrollView) -> CGPoint {
+        let inset = view.adjustedContentInset, size = view.contentSize, room = view.bounds.size
+        return CGPoint(x: min(max(0, point.x), max(0, size.width + inset.right - room.width)), y: min(max(0, point.y), max(0, size.height + inset.bottom - room.height)))
     }
 
     /// Já, sem deslizar.
     func move(to point: CGPoint) {
-        let to = reach(point)
-        if to != offset { position.scrollTo(point: to) }
+        land()
+        guard let view, view.contentSize.width > 0, view.bounds.width > 0 else { return asked = point }
+        view.setContentOffset(reach(point, view), animated: false)
     }
 
     /// Para o lado (outra hora) vai a deslizar; para outro grupo, já.
     func scrollTo(point: CGPoint) {
-        guard abs(point.y - offset.y) < 1 else { return move(to: point) }
-        glide(to: point, .smooth(duration: 0.4))
+        if abs(point.y - offset.y) < 1 { glide(to: point, 0.4) } else { move(to: point) }
     }
 
-    /// Larga-se com balanço.
-    fileprivate func glide(to point: CGPoint, _ how: Animation = .easeOut(duration: 0.7)) {
-        let to = reach(point)
-        if to != offset { withAnimation(how) { position.scrollTo(point: to) } }
+    /// Vai a deslizar, a travar. (Com a animação do sistema, os nomes e as horas só sabiam onde ela acabava.)
+    fileprivate func glide(to point: CGPoint, _ time: CFTimeInterval = 0.7) {
+        guard let view else { return }
+        let to = reach(point, view)
+        guard to != view.contentOffset else { return }
+        flight = (view.contentOffset, to, CACurrentMediaTime(), time)
+        guard link == nil else { return }
+        let new = CADisplayLink(target: self, selector: #selector(step))
+        new.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        new.add(to: .main, forMode: .common)
+        link = new
+    }
+
+    @objc private func step() {
+        // (Um dedo na grelha pára-a.)
+        guard let flight, let view, !view.isTracking else { return land() }
+        let t = min(1, (CACurrentMediaTime() - flight.start) / flight.time), done = 1 - pow(1 - t, 3)
+        view.contentOffset = CGPoint(x: flight.from.x + (flight.to.x - flight.from.x) * done, y: flight.from.y + (flight.to.y - flight.from.y) * done)
+        if t == 1 { land() }
+    }
+
+    private func land() {
+        link?.invalidate()
+        (link, flight) = (nil, nil)
     }
 }
 
@@ -263,22 +300,17 @@ extension View {
     /// Liga a grelha a [scroll]. [shown] diz o que interessa do que se vê (só quando muda se chama [onShown]); [onMove] recebe todos os
     /// movimentos.
     func guideScroll<T: Equatable>(_ scroll: GuideScroll, shown: @escaping (CGRect) -> T, onShown: @escaping (T) -> Void, onMove: @escaping (CGPoint) -> Void) -> some View {
-        scrollPosition(Binding(get: { scroll.position }, set: { scroll.position = $0 }))
-            .onScrollGeometryChange(for: T.self) { shown($0.visibleRect) } action: { _, new in onShown(new) }
-            .onScrollGeometryChange(for: CGPoint.self) { g in
-                CGPoint(x: max(0, g.contentSize.width + g.contentInsets.trailing - g.containerSize.width), y: max(0, g.contentSize.height + g.contentInsets.bottom - g.containerSize.height))
-            } action: { _, new in scroll.limit = new }
-            .onScrollGeometryChange(for: CGPoint.self) { $0.contentOffset } action: { _, new in
-                scroll.offset = new
-                onMove(new)
-            }
+        onScrollGeometryChange(for: T.self) { shown($0.visibleRect) } action: { _, new in onShown(new) }
+            // (Assim que a grelha tem tamanho.)
+            .onScrollGeometryChange(for: CGSize.self) { CGSize(width: $0.contentSize.width, height: $0.containerSize.width) } action: { _, _ in scroll.settle() }
+            .onScrollGeometryChange(for: CGPoint.self) { $0.contentOffset } action: { _, new in onMove(new) }
     }
 
     /// Um sítio preso ao lado (ou por cima) da grelha: arrastá-lo leva-a com ele.
     func guideHandle(_ scroll: GuideScroll, _ axis: Axis) -> some View { modifier(GuideHandle(scroll: scroll, axis: axis)) }
 
-    /// A grelha desliza numa direção de cada vez.
-    func oneWay() -> some View { background(DirectionLock()) }
+    /// No que está dentro da grelha: é daqui que se encontra a vista do sistema.
+    func guideContent(_ scroll: GuideScroll) -> some View { background(Finder(scroll: scroll)) }
 }
 
 private struct GuideHandle: ViewModifier {
@@ -304,14 +336,19 @@ private struct GuideHandle: ViewModifier {
     }
 }
 
-private struct DirectionLock: UIViewRepresentable {
-    final class Finder: UIView {
+private struct Finder: UIViewRepresentable {
+    let scroll: GuideScroll
+
+    final class Seeker: UIView {
+        var scroll: GuideScroll?
+
         override func didMoveToWindow() {
             super.didMoveToWindow()
+            guard window != nil else { return }
             var view = superview
             while let v = view {
-                if let scroll = v as? UIScrollView {
-                    scroll.isDirectionalLockEnabled = true
+                if let found = v as? UIScrollView {
+                    scroll?.attach(found)
                     return
                 }
                 view = v.superview
@@ -319,13 +356,14 @@ private struct DirectionLock: UIViewRepresentable {
         }
     }
 
-    func makeUIView(context: Context) -> Finder {
-        let view = Finder()
+    func makeUIView(context: Context) -> Seeker {
+        let view = Seeker()
+        view.scroll = scroll
         view.isUserInteractionEnabled = false
         return view
     }
 
-    func updateUIView(_ uiView: Finder, context: Context) {}
+    func updateUIView(_ uiView: Seeker, context: Context) {}
 }
 
 #if DEBUG

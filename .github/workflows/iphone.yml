@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       parts:
-        description: "Pictures of the app in use: ipad, iphone, compare (iPhone pages against another version)"
+        description: "Pictures of the app in use: ipad, iphone, compare (iPhone pages against another version), or single tests (PadTests/testPages). With build, also the build job"
         default: ""
       before:
         description: "compare: the other version"
@@ -16,6 +16,8 @@ on:
 
 jobs:
   build:
+    # (Só com as imagens da app em uso, este fica de fora: cada um ocupa um Mac.)
+    if: ${{ !inputs.parts || contains(inputs.parts, 'build') }}
     runs-on: macos-26
     timeout-minutes: 45
     defaults:
@@ -132,4 +134,4 @@ jobs:
           name: phone-pictures
           path: |
             tvos/build/shots
-            tvos/build/*Tests.log
+            tvos/build/*-tests.log

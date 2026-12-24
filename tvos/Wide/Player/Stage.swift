@@ -54,7 +54,7 @@ struct Stage: View {
         }, including: Desktop.on || place == .mini ? .subviews : .all)
         // Ao mudar de sítio, ou de canal, os botões mostram-se um bocadinho.
         .onChange(of: place) {
-            hud.open = nil
+            (hud.open, hud.channels) = (nil, false)
             hud.touch()
         }
         .onChange(of: model.current?.key) { hud.touch(); tiles.applyAudio() }
@@ -137,6 +137,8 @@ struct Stage: View {
         // Não abriu: o erro explicado logo à primeira falha, com a tentativa seguinte por baixo.
         if let error = model.playbackError, player.state == .failed {
             StageError(info: error, status: model.playbackStatus) { explaining = true }
+                // (Por cima dos botões.)
+                .padding(.bottom, hud.shown ? (full ? (hud.channels ? 340 : 190) : 62) : 0)
         }
         Group {
             if let failover = model.failoverConnecting {
@@ -235,7 +237,7 @@ private struct StagePill: View {
     }
 }
 
-/// O canal não abriu: o que se passou e a causa, com "Tentar de novo" e "Como resolver".
+/// O canal não abriu: o que se passou e a causa, com "Tentar de novo" e "Como resolver". Numa imagem pequena, só o que se passou.
 private struct StageError: View {
     @Environment(AppModel.self) private var model
     let info: ErrorInfo
@@ -243,22 +245,30 @@ private struct StageError: View {
     let onExplain: () -> Void
 
     var body: some View {
+        ViewThatFits(in: .vertical) {
+            card(whole: true)
+            card(whole: false)
+        }
+        .padding(12)
+    }
+
+    private func card(whole: Bool) -> some View {
         let s = model.strings
-        VStack(spacing: 7) {
-            Text(info.title).font(.goat(size: 18, weight: .bold)).lineLimit(2)
-            if let cause = info.cause { Text(cause).font(.goat(size: 14)).foregroundStyle(OnPicture.dim).lineLimit(4) }
-            if let status { Text(status).font(.goat(size: 13)).monospacedDigit().foregroundStyle(OnPicture.faint) }
+        return VStack(spacing: 7) {
+            Text(info.title).font(.goat(size: 18, weight: .bold)).lineLimit(whole ? 2 : 1)
+            if whole {
+                if let cause = info.cause { Text(cause).font(.goat(size: 14)).foregroundStyle(OnPicture.dim).lineLimit(4) }
+                if let status { Text(status).font(.goat(size: 13)).monospacedDigit().foregroundStyle(OnPicture.faint) }
+            }
             HStack(spacing: 8) {
                 HudBarButton(symbol: "arrow.clockwise", title: s.r("retry"), size: .page, main: true) { model.retryPlayback() }
                 if !info.fixes.isEmpty { HudBarButton(symbol: "questionmark.circle", title: s.r("how_to_fix"), size: .page, action: onExplain) }
             }
-            .padding(.top, 8)
+            .padding(.top, whole ? 8 : 2)
         }
         .multilineTextAlignment(.center)
-        .padding(20)
+        .padding(whole ? 20 : 14)
         .frame(maxWidth: 460)
         .background(Color.black.opacity(0.74), in: RoundedRectangle(cornerRadius: Corners.player.card, style: .continuous))
-        .padding(16)
     }
 }
-

@@ -39,13 +39,13 @@ struct VideoPane: View {
                     .ignoresSafeArea(edges: edges)
                     .allowsHitTesting(false)
             }
-            if !framed { StageWaiting() }
+            // Com vários canais, cada imagem diz o que se passa com ela.
+            if !tiles.several { StageWaiting() }
             if hud.shown { PhoneHud(full: full, hud: hud, tiles: tiles, actions: actions).transition(.opacity) }
             PhoneRecBadge()
                 .padding(.leading, max(hud.shown ? 44 : 0, windowButtons.width))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            // Com vários canais no iPad, cada imagem diz o que se passa com ela.
-            if !framed { warnings }
+            if !tiles.several { warnings }
         }
         .animation(.easeOut(duration: 0.18), value: hud.shown)
         .foregroundStyle(OnPicture.text)
@@ -145,8 +145,7 @@ struct VideoPane: View {
     private func tile(_ player: PlayerEngine, engine: Int?, name: String) -> some View {
         let heard = tiles.focus == engine
         let shape = RoundedRectangle(cornerRadius: framed ? Corners.player.tile : 0, style: .continuous)
-        // (No iPhone, o que se passa com o canal principal já está escrito ao meio.)
-        let status = tiles.several && (pad || engine != nil) ? tiles.status(player) : nil
+        let status = tiles.several ? tiles.status(player) : nil
         return ZStack {
             VideoSurface(view: player.view).allowsHitTesting(false)
             if let status {
@@ -185,8 +184,10 @@ struct VideoPane: View {
     @ViewBuilder private var warnings: some View {
         let s = model.strings
         // Não abriu: o erro explicado logo à primeira falha (como na TV), com a tentativa seguinte por baixo.
-        if let error = model.playbackError, model.player.state == .failed {
+        if let error = model.playbackError, model.player.state == .failed, !hud.channels {
             PlaybackErrorCard(info: error, status: model.playbackStatus) { explaining = true }
+                // (Entre os botões de cima e a barra, que ao alto não está cá: ver PhoneHud. Com a fila dos canais aberta não cabe.)
+                .padding(.top, hud.shown ? 40 : 0).padding(.bottom, hud.shown && full ? 124 : 0)
         }
         // A abrir um failover (o canal não abriu), a dizer qual; ou caiu e está a voltar a ligar. Ao alto a pílula, deitado a cápsula da TV.
         if let current = model.current {
@@ -208,7 +209,8 @@ struct VideoPane: View {
                     }
                 }
             }
-            .padding(.top, full ? 12 : 8)
+            // (Ao alto, por baixo dos botões de cima.)
+            .padding(.top, full ? 12 : (hud.shown ? 48 : 8))
             .frame(maxHeight: .infinity, alignment: .top)
             .allowsHitTesting(false)
         }

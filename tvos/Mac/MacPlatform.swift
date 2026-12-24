@@ -50,7 +50,8 @@ struct StageExtras: View {
     let full: Bool
 
     var body: some View {
-        WheelVolume().allowsHitTesting(false)
+        // (Com um cartão aberto, a roda é dele.)
+        if hud.open == nil { WheelVolume().allowsHitTesting(false) }
         VolumeNotice(hidden: hud.shown).padding(.top, full ? 40 : 18).frame(maxHeight: .infinity, alignment: .top)
     }
 }
@@ -164,8 +165,8 @@ extension View {
     /// Um sítio preso ao lado da grelha do guia: a roda do rato em cima dele anda com ela.
     @ViewBuilder func guideHandle(_ scroll: GuideScroll, _ axis: Axis) -> some View { if axis == .vertical { background(WheelTo(scroll: scroll)) } else { self } }
 
-    /// (Uma direção de cada vez já é o que o AppKit faz.)
-    func oneWay() -> some View { self }
+    /// (A do Mac é toda nossa, ver MacGuideScroll.)
+    func guideContent(_ scroll: GuideScroll) -> some View { self }
 }
 
 private struct WheelTo: NSViewRepresentable {

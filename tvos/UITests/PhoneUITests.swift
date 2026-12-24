@@ -20,11 +20,7 @@ class TouchTests: XCTestCase {
         app.launchArguments = ["-UITestPlaylist", "http://127.0.0.1:8765/demo.m3u", "-HudSeconds", "120"] + arguments
         if !arguments.contains("-AppleLanguages") { app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] }
         app.launch()
-        if lying {
-            XCUIDevice.shared.orientation = .portrait
-            pause(1)
-            lie()
-        }
+        if lying { turn(true) }
         guard let until else { return pause(16) }
         if find(until, seconds: 45) == nil { XCTFail("the app does not show \"\(until)\"") }
         // (O guia e as imagens chegam a seguir.)
@@ -33,19 +29,41 @@ class TouchTests: XCTestCase {
 
     func pause(_ seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
 
-    /// Deitado: também as vezes seguintes que a app abrir (ela abre sempre ao alto).
+    /// Deitado: também as vezes seguintes que a app abrir.
     private var lying = false
 
-    func lie() {
-        lying = true
-        XCUIDevice.shared.orientation = .landscapeLeft
-        pause(2)
+    func lie() { turn(true) }
+    func stand() { turn(false) }
+
+    private var wide: Bool {
+        let size = XCUIScreen.main.screenshot().image.size
+        return size.width > size.height
     }
 
-    func stand() {
-        lying = false
-        XCUIDevice.shared.orientation = .portrait
+    private func turn(_ lying: Bool) {
+        self.lying = lying
+        XCUIDevice.shared.orientation = lying ? .landscapeLeft : .portrait
+        var tries = UIDevice.current.userInterfaceIdiom == .pad ? 2 : 8
+        while wide != lying, tries > 0 {
+            pause(1)
+            tries -= 1
+        }
+        // (O iPad não liga à orientação que se lhe dá daqui: roda-o o Simulator, como uma pessoa.)
+        tries = 4
+        while wide != lying, tries > 0 {
+            ask(lying ? "left" : "right")
+            tries -= 1
+        }
+        if wide != lying { XCTFail("the device does not turn") }
         pause(1)
+    }
+
+    /// Pede ao script que corre no Mac o que daqui não se pode fazer, com um papel na pasta das imagens (ver phone-pictures.sh).
+    func ask(_ what: String) {
+        let paper = URL(fileURLWithPath: folder).appendingPathComponent("please-\(what)")
+        try? Data().write(to: paper)
+        for _ in 0..<40 where FileManager.default.fileExists(atPath: paper.path) { pause(0.5) }
+        pause(2)
     }
 
     // MARK: Tocar
@@ -187,6 +205,8 @@ final class PadTests: TouchTests {
         tap("Arena Sport 1", wait: 8); shot("21-found")
         tap("Search"); app.typeText("static"); pause(2)
         tap("Static 99", wait: 8); shot("21-does-not-open")
+        // (O último canal é por onde os outros testes começam.)
+        tap("Daily World", wait: 5)
     }
 
     func testPages() {
@@ -202,13 +222,18 @@ final class PadTests: TouchTests {
         tap("List"); shot("26-channels-list")
         tap("Pictures")
         tap("TV guide", wait: 3); shot("27-guide")
-        touch(0.62, 0.45); shot("28-guide-balloon")
-        touch(0.97, 0.03)
+        touch(0.62, 0.372); shot("28-guide-balloon")
+        touch(0.5, 0.75)
         swipe((0.9, 0.6), (0.4, 0.6)); shot("29-guide-later")
-        swipe((0.12, 0.8), (0.12, 0.4)); shot("30-guide-by-the-names")
+        // Pelos nomes, com três canais (não há para onde ir) e com todos.
+        swipe((0.17, 0.75), (0.17, 0.4)); ask("look"); shot("30-guide-by-the-names-of-three")
+        tap("Movies"); tap("All")
+        sees("Orbit Movies")
+        swipe((0.17, 0.75), (0.17, 0.4)); shot("30-guide-by-the-names")
+        gone("Orbit Movies")
         // A parte clara da linha do dia, arrastada para mais tarde.
         tap("Now")
-        swipe((0.134, 0.197), (0.5, 0.197)); shot("31-guide-by-the-day")
+        swipe((0.137, 0.204), (0.5, 0.204)); shot("31-guide-by-the-day")
         tap("Favourites"); shot("32-favourites")
         tap("Reorder"); tap("Reorder ↓"); shot("33-favourites-order")
         tap("Done")
@@ -333,13 +358,15 @@ final class PhoneTests: TouchTests {
         touch(0.4, 0.865, wait: 2)
         swipe((0.9, 0.515), (0.2, 0.515))
         tap("News"); tap("Static 99", wait: 8); shot("13-does-not-open")
+        // (O último canal é por onde os outros testes começam.)
+        tap("Daily World", wait: 5)
     }
 
     func testLying() {
         watch()
         tap("Full screen", wait: 3); shot("20-lying")
         moving("21-lying-moves")
-        tap("Channels"); shot("22-row-of-channels")
+        tap("Channels", wait: 3); shot("22-row-of-channels")
         tap("Reel 24", wait: 8); shot("23-changed-in-the-row")
         tapGroupOfRow(); shot("24-groups-of-the-row")
         touch(0.9, 0.2)

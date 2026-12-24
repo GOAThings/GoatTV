@@ -17,12 +17,12 @@ struct StageHud: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // (Com vários canais, cada imagem tem o nome dela, e não há uma barra que seja de todos.)
+            // (Com vários canais, cada imagem tem o nome dela, e não há uma barra que seja de todos. Um que não abriu não tem por onde andar.)
             if !tiles.several {
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     VStack(alignment: .leading, spacing: full ? 14 : 4) {
                         if full { HudChannel() }
-                        HudProgress(hud: hud)
+                        if model.player.state != .failed { HudProgress(hud: hud) }
                     }
                 }
                 .padding(.bottom, full ? 14 : 6)

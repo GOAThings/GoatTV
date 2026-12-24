@@ -209,7 +209,7 @@ struct GuidePage: View {
                         .offset(y: CGFloat(line.index) * GuideScale.row)
                 }
             }
-            .oneWay()
+            .guideContent(state.scroll)
         }
         .defaultScrollAnchor(.topLeading)
         .guideScroll(state.scroll) { r in
