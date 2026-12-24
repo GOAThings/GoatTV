@@ -48,8 +48,8 @@ struct Stage: View {
             guard abs(drag.translation.height) > abs(drag.translation.width) else { return }
             tiles.zap(drag.translation.height < 0 ? 1 : -1)
         }, including: Desktop.on || place == .mini ? .subviews : .all)
-        // Ao mudar de sítio, ou de canal, os botões mostram-se um bocadinho.
         .onChange(of: hud.shown) { _, shown in if shown { model.island.stir() } }
+        // Ao mudar de sítio, ou de canal, os botões mostram-se um bocadinho.
         .onChange(of: place) {
             (hud.open, hud.channels) = (nil, false)
             hud.touch()
