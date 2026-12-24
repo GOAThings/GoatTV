@@ -319,7 +319,8 @@ private extension String {
 }
 
 #if DEBUG
-/// Testes (-UITestIsland 1, ver testIsland): mostra, uma de cada vez e durante 6 s, as coisas que a ilha diz e que num teste não acontecem.
+/// Testes (-UITestIsland 1, ver testIsland): mostra, uma de cada vez e durante 6 s (ou -UITestIslandEvery), as coisas que a ilha diz e que num
+/// teste não acontecem.
 struct IslandDemo: View {
     @Environment(AppModel.self) private var model
 
@@ -329,13 +330,14 @@ struct IslandDemo: View {
             // O canal primeiro, para a ilha não ter mais nada que dizer.
             try? await Task.sleep(for: .seconds(12))
             let island = model.island, s = model.strings, start = nowMs()
+            let every = max(6, UserDefaults.standard.integer(forKey: "UITestIslandEvery"))
             let parts = Self.parts(channel, s)
             for (i, part) in parts.enumerated() {
                 // As pequenas ao lado de algumas: uma, e as duas.
                 if i == 3 { island.set(small: Self.small(start, 1)) }
                 if i == 7 { island.set(small: Self.small(start, 2)) }
                 island.restart(.question, part)
-                try? await Task.sleep(for: .seconds(6))
+                try? await Task.sleep(for: .seconds(every))
                 island.finish(part.key)
             }
             island.set(small: [])
@@ -367,15 +369,31 @@ struct IslandDemo: View {
             card: IslandCard(text: s.r("recording_switching_in", "28"), buttons: go))
         let watch = [IslandButton(label: s.t("Watch", "Ver")) {}, IslandButton(label: s.t("Dismiss", "Ignorar")) {}]
         add(title, "\(s.t("Starting now", "Vai começar")) · \(channel.name) · 21:00", .mark("bell.fill", IslandColors.blue), card: IslandCard(buttons: watch))
+        #if os(tvOS)
         let help = [button("net_bigger_buffer"), button("net_try_format", "HLS"), button("net_details"), button("net_dont_show")]
+        #else
+        let help = [button("net_bigger_buffer"), button("net_try_format", "HLS"), button("net_dont_show")]
+        #endif
         add(s.r("net_hint_title"), nil, nil, logo: false, icon: "exclamationmark.triangle.fill", color: IslandColors.amber,
             card: IslandCard(text: s.r("net_hint_slow", "4", "2.4", "7.9"), buttons: help))
         let points = ["Every notice in one place", "The guide of a channel with pictures", "Rounder corners in the player"]
+        #if os(tvOS)
         add(s.r("update_whats_new", "9.9.9"), "\(s.r("update_ready_label")) · \(s.r("update_hides_in", "12"))", nil, logo: false, icon: "arrow.down",
             card: IslandCard(text: s.r("update_install_settings"), points: points))
         add(s.r("idle_prompt_title"), nil, nil, logo: false, icon: "tv", card: IslandCard(text: s.r("idle_prompt_sub", "42"), buttons: [button("idle_keep")]))
         add(s.t("Turning off in %@ s", "Vai desligar daqui a %@ s", "42"), "OK · " + s.t("Keep watching", "Continuar a ver"),
             .countdown(until: soon.addingTimeInterval(120), seconds: 180, IslandColors.violet), logo: false, icon: "moon.fill", color: IslandColors.violet)
+        #else
+        // Com o dedo e o rato têm botões (ver TouchIsland).
+        add(s.r("update_whats_new", "9.9.9"), s.r("update_ready_label"), nil, logo: false, icon: "arrow.down",
+            card: IslandCard(points: points, buttons: [button("update_now"), button("update_later")]))
+        add(s.r("idle_prompt_title"), nil, nil, logo: false, icon: "tv", card: IslandCard(text: s.r("idle_prompt_sub", "42"), buttons: [button("idle_keep")], modal: true))
+        add(s.t("Turning off in %@ s", "Vai desligar daqui a %@ s", "42"), nil, .countdown(until: soon.addingTimeInterval(120), seconds: 180, IslandColors.violet),
+            logo: false, icon: "moon.fill", color: IslandColors.violet, card: IslandCard(buttons: [IslandButton(label: s.t("Keep watching", "Continuar a ver")) {}]))
+        add(s.t("GoatTV closed unexpectedly", "O GoatTV fechou inesperadamente"), nil, nil, logo: false, icon: "exclamationmark.bubble.fill",
+            card: IslandCard(text: s.t("Send a report so it can be fixed?", "Enviar um relatório para se poder corrigir?"),
+                             buttons: [IslandButton(label: s.t("Send report", "Enviar relatório")) {}, IslandButton(label: s.t("Not now", "Agora não")) {}]))
+        #endif
         add(s.r("recording_overlap", "Two Friends on a Bridge"), nil, nil, logo: false, icon: "exclamationmark.triangle.fill", color: IslandColors.amber)
         return list
     }

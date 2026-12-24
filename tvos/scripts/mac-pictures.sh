@@ -581,7 +581,7 @@ looks() {
 island() {
     note "the island"
     start "goattv://play?name=Orbit%20Movies" -UITestIsland 1 && sleep 15
-    for i in 01 02 03 04 05 06 07 08 09 10 11 12 13 14; do shot 80-island-$i; sleep 5; done
+    for i in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15; do shot 80-island-$i; sleep 5; done
     start "goattv://play?name=Orbit%20Movies" -AppColors light && sleep 14
     tap Favourite 0.7
     shot 81-island-favourite
@@ -596,6 +596,17 @@ island() {
     "$TOOL" key 29; sleep 7
     sees "Daily World" typed-number
     shot 83-island-number-opened
+    # Um cartão a sério: em pausa há uns segundos, mudar de canal pergunta primeiro. O Esc é ficar; o botão muda.
+    "$TOOL" key 49; sleep 8
+    tap "Reel 24" 1.5
+    sees "Stay here" question
+    shot 85-island-question
+    "$TOOL" key 53; sleep 1
+    gone "Stay here" question-esc
+    tap "Reel 24" 1.5
+    tap "Change channel" 7
+    gone "Change channel" question-answered
+    moving 85-island-question-changed
     start "goattv://play?name=Orbit%20Movies" -UITestIsland 1 -AppleLanguages "(ar)" -AppColors light && sleep 15
     for i in 01 02 03 04 05 06 07 08; do shot 84-island-arabic-$i; sleep 5; done
 }

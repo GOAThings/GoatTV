@@ -748,6 +748,8 @@ private struct IslandSmallText: View {
         .padding(.leading, fit(20))
         .padding(.trailing, fit(24))
         .frame(height: fit(60))
+        // (Sem isto, o ponto a pulsar ficava para trás quando ela muda de sítio: a animação dele apanhava também esse caminho.)
+        .geometryGroup()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("island:small:\(small.key)")
     }

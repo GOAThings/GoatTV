@@ -112,14 +112,27 @@ class TouchTests: XCTestCase {
         pause(1.5)
     }
 
-    /// Com um canal a dar, uma imagem de cada coisa que a ilha diz: mudam de 6 em 6 segundos, a partir dos 12.
-    func island(_ name: String, _ arguments: [String]) {
-        open(["-UITestIsland", "1"] + arguments, until: nil)
+    /// Com um canal a dar, uma imagem de cada coisa que a ilha diz, a partir dos 12 segundos. (Cada imagem demora: no iPad mudam mais devagar.)
+    func island(_ name: String, _ arguments: [String], every: Int = 6, shots: Int = 16) {
+        open(["-UITestIsland", "1", "-UITestIslandEvery", "\(every)"] + arguments, until: nil)
         touch(0.45, 0.28, wait: 1)
-        for i in 1...15 {
-            pause(4.6)
+        for i in 1...shots {
+            pause(every > 6 ? 1 : 4.6)
             shot("\(name)-\(i < 10 ? "0" : "")\(i)")
         }
+    }
+
+    /// Um cartão a sério: em pausa há uns segundos, mudar de canal pergunta primeiro. Um toque fora dele é ficar; o botão muda.
+    func question(_ name: String, to other: String) {
+        tap("Pause", wait: 8)
+        tap(other, wait: 2)
+        sees("Stay here"); shot(name)
+        touch(0.5, 0.8)
+        gone("Stay here")
+        sees("Resume")
+        tap(other, wait: 2)
+        tap("Change channel", wait: 8)
+        sees("Pause"); shot("\(name)-changed")
     }
 
     // MARK: Imagens
@@ -348,9 +361,10 @@ final class PadTests: TouchTests {
         open(["-AppColors", "light"])
         watch()
         tap("Favourite", wait: 0.6); shot("i0-favourite")
-        island("i1", ["-AppColors", "black"])
+        question("i0-question", to: "Orbit Movies")
+        island("i1", ["-AppColors", "black"], every: 14)
         stand()
-        island("i2-arabic", ["-AppColors", "light", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"])
+        island("i2-arabic", ["-AppColors", "light", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"], every: 14, shots: 9)
     }
 
     /// Ao lado de outra app (o desenho do iPhone), com as cores do iPad.
@@ -409,6 +423,7 @@ final class PhoneTests: TouchTests {
     func testIsland() {
         watch()
         tap("Favourite", wait: 0.6); shot("i0-favourite")
+        question("i0-question", to: "Orbit Movies")
         island("i1", [])
         lie()
         island("i2-lying", ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"])
