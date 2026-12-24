@@ -1,5 +1,11 @@
 package cc.slokker.itv.ui.player
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import cc.slokker.itv.ui.common.rememberNow
+import cc.slokker.itv.ui.common.rememberEpg
 import android.os.SystemClock
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.runtime.Composable
@@ -69,11 +75,15 @@ private class Connecting(val channel: String, val dropped: Boolean, val backup: 
  * um instante. Com um erro ([ChannelPlayback.failure]) sai: o cartão grande explica. [hidden]: por trás de outro ecrã (o guia).
  */
 @Composable
-internal fun ConnectionNotice(island: IslandHost, channel: Channel, playback: ChannelPlayback, connecting: Boolean, hidden: Boolean) {
+internal fun ConnectionNotice(
+    island: IslandHost, channel: Channel, playback: ChannelPlayback, connecting: Boolean, hidden: Boolean,
+    /** É a [ZapNotice] que diz que o canal está a abrir. */
+    told: Boolean = false,
+) {
     val s = LocalStrings.current
     val dropped = playback.wasPlaying
     val backup = playback.onBackup?.takeIf { !dropped }
-    val part = if (!connecting || hidden) null else when {
+    val part = if (!connecting || hidden || told && !dropped && backup == null) null else when {
         dropped -> IslandPart(
             CONNECTION, s.reconnecting.bare(), if (playback.reconnects > 0) s.reconnectAttempt(channel.name, playback.reconnects) else channel.name, channel,
             end = if (playback.nextTryAt > 0 && playback.retryDelayMs > 0) IslandEnd.Countdown(playback.nextTryAt, playback.retryDelayMs, IslandColors.Amber) else IslandEnd.Turning(IslandColors.Amber),
@@ -325,3 +335,54 @@ internal class IslandKeys(private val island: IslandHost) {
         return true
     }
 }
+
+/**
+ * Com uma das listas novas, é a ilha que diz para que canal se mudou (e não o texto do canto): o canal e o que lá está a dar, logo que se muda,
+ * também quando a gota da lista pousa nela. O anel só aparece se ele demorar mesmo a abrir. A linha sai ao fim do tempo de sempre ([stayMs]),
+ * contado de quando ele abre. Sem guia, "a sintonizar" até lá. [token] muda cada vez que se quer dizer outra vez.
+ */
+@Composable
+internal fun ZapNotice(
+    island: IslandHost, vm: AppViewModel, channel: Channel, playback: ChannelPlayback, connecting: Boolean, shown: Boolean, token: Int, stayMs: Long,
+) {
+    val s = LocalStrings.current
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
+    val now = rememberNow()
+    val programme = rememberEpg(channel, vm::cachedEpg, vm::epgFor).at(now)?.title
+    // Uma fonte de reserva, ou o canal a voltar, já têm as palavras delas.
+    val other = playback.onBackup != null
+    val opening = connecting && !playback.wasPlaying && !other
+    var ring by remember { mutableStateOf<IslandEnd.Turning?>(null) }
+    LaunchedEffect(channel.key, token, opening) {
+        if (opening) {
+            ring = null
+            delay(SLOW_MS)
+            ring = IslandEnd.Turning(Color.White)
+        } else ring?.let {
+            ring = it.copy(closed = true)
+            delay(RING_OUT_MS)
+            ring = null
+        }
+    }
+    val part = IslandPart(
+        ZAP, channel.name, lead = channel.num.takeIf { prefs.showNumbers && it > 0 }?.toString(), sub = programme ?: s.tuning.bare().takeIf { opening }, channel = channel, end = ring,
+    )
+    val latest by rememberUpdatedState(part)
+    val busy by rememberUpdatedState(opening)
+    val stay by rememberUpdatedState(if (other) 0L else stayMs)
+    LaunchedEffect(channel.key, token, shown) {
+        if (!shown) return@LaunchedEffect island.finish(ZAP)
+        island.atOnce()
+        island.put(latest, IslandKind.TUNING)
+        // (Logo a seguir a mudar, o player ainda não sabe que vai abrir outro.)
+        snapshotFlow { busy }.collect { if (it) island.put(latest, IslandKind.TUNING) else island.finish(ZAP, stay) }
+    }
+    LaunchedEffect(part) { island.update(part) }
+    DisposableEffect(island) { onDispose { island.finish(ZAP) } }
+}
+
+private const val ZAP = "zap"
+
+/** Até aqui abrir um canal é normal, e o anel nem aparece; e quanto ele fica cheio depois de o canal abrir. */
+private const val SLOW_MS = 900L
+private const val RING_OUT_MS = 500L

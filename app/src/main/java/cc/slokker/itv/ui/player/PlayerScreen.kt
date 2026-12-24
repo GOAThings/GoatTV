@@ -207,7 +207,11 @@ fun PlayerScreen(vm: AppViewModel) {
     /** As Definições abrem já na escolha do guia do canal (botão "Canal do guia" do HUD). */
     var settingsAtEpg by remember { mutableStateOf(false) }
     var infoToken by remember { mutableIntStateOf(0) }
-    var infoVisible by remember { mutableStateOf(true) }
+    /** Com uma das listas novas, o canal para onde se muda diz-se na ilha: de quem ela fala, e cada vez que se diz. */
+    val zapInIsland = prefs.listStyle != Prefs.ListStyles.CLASSIC && prefs.listStyle in ListStyles.BUILT
+    var zapSaid by remember { mutableStateOf<String?>(null) }
+    var zapToken by remember { mutableIntStateOf(0) }
+    var infoVisible by remember { mutableStateOf(!zapInIsland) }
     /** false: cartão compacto (ao mudar de canal); true: barra completa (OK / Info). */
     var infoFull by remember { mutableStateOf(false) }
     // Hora da última tecla. Não é estado do Compose: escrevê-la a cada tecla não deve recompor o ecrã.
@@ -325,6 +329,14 @@ fun PlayerScreen(vm: AppViewModel) {
         infoFull = full
         infoVisible = true
         infoToken++
+    }
+
+    /** Diz para que canal se mudou: no canto de baixo ou, com uma das listas novas, na ilha (ver [ZapNotice]). */
+    fun sayChannel() {
+        if (!zapInIsland) return showInfo()
+        infoVisible = false
+        zapSaid = current.key
+        zapToken++
     }
 
     fun zap(delta: Int) = vm.zap(if (prefs.reverseZap) -delta else delta)
@@ -516,13 +528,14 @@ fun PlayerScreen(vm: AppViewModel) {
         // Escolhido na fila por baixo da barra completa: ela fica, já com o canal novo.
         val fromHud = hud.picked == current.key && infoVisible && infoFull
         hud.picked = null
+        if (cu != null || fromHud || prefs.infoSeconds <= 0) zapSaid = null
         when {
             cu != null -> {
                 infoVisible = false
                 seek.showBar()
             }
             fromHud -> Unit
-            prefs.infoSeconds > 0 -> showInfo()
+            prefs.infoSeconds > 0 -> sayChannel()
             else -> infoVisible = false
         }
         playback.tune(PlaybackRequest.of(data, current, cu, streamFormat, vm.stalkerLinks, latestPrefs.catchupOffsetMin))
@@ -732,7 +745,7 @@ fun PlayerScreen(vm: AppViewModel) {
 
     // Não arrancou: a informação do canal aparece com o erro.
     LaunchedEffect(playback.failure?.analysing) {
-        if (playback.failure?.analysing == true) showInfo()
+        if (playback.failure?.analysing == true) sayChannel()
     }
 
     // Um jogo aberto no Sports Hub não arrancou: passa ao canal seguinte do jogo (país e língua primeiro).
@@ -1379,7 +1392,9 @@ fun PlayerScreen(vm: AppViewModel) {
             // (Um salto na pausa do direto é no disco: não é sintonizar.)
             val still = !playback.ready && playback.failure == null
             val connecting = (playback.reconnects > 0 && playback.failure == null || still) && !tsShifted()
-            ConnectionNotice(island, current, playback, connecting, hidden = showGuide || showSports)
+            val said = zapInIsland && zapSaid == current.key
+            ConnectionNotice(island, current, playback, connecting, hidden = showGuide || showSports, told = said)
+            ZapNotice(island, vm, current, playback, connecting, shown = said && !showGuide && !showSports, zapToken, stayMs = prefs.infoSeconds * 1_000L)
             // Enquanto o vídeo por trás não anda, o fundo do vidro não se copia (60 fps nas animações).
             SideEffect { backdrop.hold = (connecting || still) && !showGuide && !showSports }
 

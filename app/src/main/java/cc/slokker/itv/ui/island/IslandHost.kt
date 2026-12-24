@@ -87,6 +87,8 @@ internal data class IslandPart(
     val card: IslandCard? = null,
     /** A pequena de que isto fala: não se vê ao lado enquanto se diz. */
     val hides: String? = null,
+    /** Antes do título, mais apagado: o número do canal. */
+    val lead: String? = null,
 )
 
 /** Uma pequena: um ponto ou um símbolo, e um texto curto que pode mudar ([text] lê-se de segundo a segundo). [of]: do que é (outra gravação). */
@@ -246,6 +248,9 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
         return true
     }
 
+    /** Mudou-se de canal: o que se disser dele vê-se logo, sem esperar para ver se ele demora. */
+    fun atOnce() = rule.arrive(clock() + AT_ONCE_MS)
+
     /** Afinal a lista já não manda nada. */
     fun release() {
         waiting?.cancel()
@@ -347,6 +352,8 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
 
         /** Do OK na lista até "a abrir" poder sair: o voo, e um instante para se ler. */
         const val ARRIVE_MS = 2_000L
+
+        const val AT_ONCE_MS = 400L
 
         /** Uma lista demora menos do que isto a dobrar-se. */
         const val EXPECT_MS = 1_000L
