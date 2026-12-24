@@ -43,7 +43,7 @@ struct TouchNotices: View {
             StillWatchingNotice()
             ReminderNotice(reminder: reminder, onAnswer: onReminder)
             NetHintNotice(shown: stopping && watching, actions: stopActions, onClose: { stopping = false })
-            SmallNotices(archive: playing ? model.catchup.map { $0.recording == nil ? "Catch-up" : model.strings.r("recordings_recorded") } : nil,
+            SmallNotices(archive: playing ? model.catchup.map { $0.recording == nil ? "CATCH-UP" : model.strings.r("recordings_recorded") } : nil,
                          behind: playing && model.catchup == nil && player.timeshift.shifted ? { player.timeshift.behindMs } : nil,
                          paused: player.paused, hidden: !watching)
             #if DEBUG
