@@ -1157,4 +1157,7 @@
     <string name="show_pictures">Картинки</string>
     <string name="column_next">Далее</string>
     <string name="tonight">Вечером</string>
+    <string name="subtitle_look_size">Размер</string>
+    <string name="subtitle_look_style">Стиль</string>
+    <string name="subtitle_look_position">Положение</string>
 </resources>

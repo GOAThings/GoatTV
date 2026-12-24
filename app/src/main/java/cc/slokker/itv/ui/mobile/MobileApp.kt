@@ -61,6 +61,9 @@ import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.player.IdleStopped
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.morph.LocalMorph
+import cc.slokker.itv.ui.morph.MorphHost
+import cc.slokker.itv.ui.morph.MorphLayer
 import cc.slokker.itv.ui.tablet.LocalDesktop
 import cc.slokker.itv.ui.tablet.LocalTablet
 import cc.slokker.itv.ui.tablet.TabletMain
@@ -214,7 +217,9 @@ fun MobileMain(vm: AppViewModel) {
         if (openedFromOutside) { played(); vm.openedFromOutsideHandled() }
     }
 
-    CompositionLocalProvider(LocalOnPlayed provides played, LocalBarSpace provides if (mini) BAR_SPACE + MINI_SPACE else BAR_SPACE) {
+    // Os menus que saem dos botões desenham-se por cima de tudo (ver MorphLayer, no fim).
+    val morph = remember { MorphHost() }
+    CompositionLocalProvider(LocalOnPlayed provides played, LocalBarSpace provides if (mini) BAR_SPACE + MINI_SPACE else BAR_SPACE, LocalMorph provides morph) {
         if (nav.wide) {
             TabletMain(
                 vm, data, current, playback, nav, go = { nav = it(nav) }, pip = pip, onPip = pipAction,
@@ -335,6 +340,7 @@ fun MobileMain(vm: AppViewModel) {
             )
         }
     }
+    if (!pip) MorphLayer(morph)
     options?.let {
         if (pip) return@let
         // O teletexto em ecrã inteiro, por cima de tudo (o resto das opções numa folha).

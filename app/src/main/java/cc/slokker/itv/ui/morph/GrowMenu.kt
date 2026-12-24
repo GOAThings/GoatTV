@@ -1,0 +1,605 @@
+package cc.slokker.itv.ui.morph
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Icon
+import androidx.tv.material3.Text
+import cc.slokker.itv.ui.glass.ItvIcons
+import cc.slokker.itv.ui.loading.OpeningChoice
+import cc.slokker.itv.ui.tablet.CoversWindow
+import cc.slokker.itv.ui.tablet.LocalDesktop
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+
+/** As medidas de um menu que cresce, em cada aparelho: as letras e as linhas são do tamanho das da barra de onde sai. */
+@Immutable
+internal data class GrowSizes(
+    /** A pílula branca (e cada linha), o que fica entre duas, dos lados, antes e depois das linhas, e por baixo do pé. */
+    val pill: Dp = 44.dp, val gap: Dp = 2.dp, val side: Dp = 8.dp, val pad: Dp = 10.dp, val foot: Dp = 3.dp,
+    /** Os cantos da forma, e os da pílula (null: redonda de todo). */
+    val round: Dp = 30.dp, val pillRound: Dp? = null,
+    /** O que está numa linha: da ponta da pílula ao ícone, o ícone, dele ao nome, e as letras. */
+    val inside: Dp = 17.dp, val icon: Dp = 20.dp, val beside: Dp = 13.dp, val text: TextUnit = 16.sp, val value: TextUnit = 15.sp,
+    /** A menor e a maior largura, e a distância às pontas do ecrã. */
+    val narrow: Dp = 272.dp, val wide: Dp = 420.dp, val edge: Dp = 10.dp,
+)
+
+/** O sítio de onde um menu sai: o botão (ou a linha), e os cantos dele ([round]; sem isso é redondo de todo). */
+@Stable
+internal class MorphAnchor(val round: Dp? = null) {
+    var at: LayoutCoordinates? = null
+
+    /** Entre que pontas o menu tem de ficar: as da barra do botão; sem ela, as do ecrã. */
+    var span: LayoutCoordinates? = null
+
+    /** Com o teclado, ao fechar o foco volta para aqui. */
+    val focus = FocusRequester()
+}
+
+/** O que está aberto por cima da app a sair de um botão ou de uma linha: um de cada vez. */
+@Stable
+internal class MorphHost {
+    var menu by mutableStateOf<GrowMenu?>(null)
+        private set
+
+    fun open(menu: GrowMenu) {
+        this.menu = menu
+    }
+
+    /** O que estiver aberto recolhe-se. */
+    fun close() {
+        menu?.close()
+    }
+
+    fun gone(menu: GrowMenu) {
+        if (this.menu === menu) this.menu = null
+    }
+
+    /** Há um aberto: a barra de onde saiu não se esconde. */
+    val busy: Boolean get() = menu?.open == true
+
+    /** Quanto a pílula branca já está no menu, e não na barra (de 0 a 1; lê-se só ao desenhar). */
+    fun taken(): Float {
+        val menu = menu ?: return 0f
+        // (Primeiro a hora: a forma ainda pode não existir, e é por ela que se volta a perguntar.)
+        val now = menu.clock.now
+        return menu.shape?.taken(now) ?: 0f
+    }
+}
+
+/** Onde se abrem os menus que saem dos botões (ver [MorphLayer]). */
+internal val LocalMorph = staticCompositionLocalOf<MorphHost?> { null }
+
+/**
+ * Um menu que cresce de um botão, aberto ou a recolher-se (ver [GrowShape] para tudo o que se mexe). [face]: o que está escrito no botão, tal e
+ * qual, que fica no pé da forma; [page]: as linhas de cada página (a primeira é a null). Para o comando: [move], [pick], [back].
+ */
+@Stable
+internal class GrowMenu(
+    val anchor: MorphAnchor, val sizes: GrowSizes = GrowSizes(), val face: @Composable () -> Unit, private val onClosed: () -> Unit = {},
+    val page: @Composable (String?) -> MorphPage,
+) {
+    val clock = FrameClock()
+
+    /** Os sítios e os movimentos. */
+    var shape: GrowShape? = null
+
+    /** Aberto, fica com os toques e as teclas; a recolher-se, já não. */
+    var open by mutableStateOf(true)
+        private set
+
+    /** As páginas por onde se entrou, e a linha de cada uma na de antes. */
+    private val steps = mutableStateListOf<Pair<String, Int>>()
+    val at: String? get() = steps.lastOrNull()?.first
+
+    /** Quem recebe as teclas enquanto está aberto. */
+    val keys = FocusRequester()
+
+    /** O que está à vista, o que ainda está a sair, e onde estavam as linhas dele. */
+    var shown: MorphPage? = null
+    var leaving by mutableStateOf<MorphPage?>(null)
+    var leftTops = FloatArray(0)
+        private set
+
+    /** As linhas mudaram de página e a forma ainda não sabe: true a entrar, false a voltar. */
+    private var turning: Boolean? = null
+    private var backRow = 0
+
+    /** Quando se recolhe sozinho, e o que faz depois de recolhido. */
+    private var closesAt = NEVER
+    private var then: (() -> Unit)? = null
+
+    private val items: List<MorphItem> get() = shown?.items.orEmpty()
+
+    /** Quantas linhas ocupa o que se diz para lá das escolhas ([MorphPage.note]). */
+    var noteRows = 0
+    val waits: Boolean get() = closesAt != NEVER
+
+    /** A linha em que se está. */
+    val chosen: Int get() = shape?.chosen ?: 0
+
+    /** O rato ou o dedo está na linha [row]. */
+    fun point(row: Int) {
+        if (!open || waits || row !in items.indices) return
+        shape?.choose(row, clock.start())
+    }
+
+    /** Uma linha mais longe do botão, ou mais perto; antes da primeira é ele, e o menu recolhe-se (ou volta à página de antes). */
+    fun move(by: Int) {
+        if (!open || waits) return
+        val to = chosen + by
+        if (to < 0) back() else if (to < items.size) point(to)
+    }
+
+    fun pick(row: Int = chosen) {
+        val item = items.getOrNull(row) ?: return
+        val shape = shape ?: return
+        if (!open || waits) return
+        val now = clock.start()
+        shape.choose(row, now)
+        if (item.into != null) {
+            // (O nome desta linha passa a ser o título: não se apaga com as outras.)
+            turn(but = row, into = true)
+            steps += item.into to row
+            return
+        }
+        shape.press(now)
+        when (item.after) {
+            After.CLOSE -> closesAt = now + SOON
+            After.THEN -> {
+                closesAt = now + SOON
+                then = item.act
+                return
+            }
+            After.SHOW -> {
+                shape.check(now)
+                closesAt = now + SHOWN
+            }
+            After.STAY -> {}
+        }
+        item.act()
+    }
+
+    /** Volta à página de antes; na primeira, recolhe-se. */
+    fun back() {
+        if (!open) return
+        if (steps.isEmpty()) return close()
+        turn(but = -1, into = false)
+        backRow = steps.removeAt(steps.lastIndex).second
+    }
+
+    private fun turn(but: Int, into: Boolean) {
+        val shape = shape ?: return
+        val now = clock.start()
+        leftTops = FloatArray(items.size) { if (it == but) Float.NaN else shape.rowTop(it, now) }
+        leaving = shown
+        turning = into
+    }
+
+    fun close() {
+        if (!open) return
+        open = false
+        closesAt = NEVER
+        shape?.close(clock.start())
+    }
+
+    /** Em cada frame. */
+    fun tick(now: Double) {
+        val shape = shape ?: return
+        shape.tick(now)
+        if (now >= closesAt) close()
+        if (leaving != null && shape.oldSeen(now) <= 0f && shape.titleSeen(now).let { at != null || it <= 0f }) leaving = null
+    }
+
+    /** Já está dentro do botão. */
+    fun gone() {
+        onClosed()
+        then?.invoke()
+    }
+
+    /** A forma que já se abriu (com o texto de outro tamanho, a que há é outra). */
+    private var opened: GrowShape? = null
+
+    /** Onde está o botão, a contar do ecrã onde isto se desenha, e o canto do que está escrito na forma. */
+    var button = Rect.Zero
+        private set
+    var inkLeft = 0
+        private set
+    var inkTop = 0
+        private set
+
+    /** O tamanho do botão, para se medir o que lá está escrito. */
+    fun buttonSize(): IntSize = anchor.at?.takeIf { it.isAttached }?.size ?: IntSize(button.width.roundToInt(), button.height.roundToInt())
+
+    /** Medidas as linhas ([ink]: o tamanho de tudo o que está escrito), a forma abre-se, muda de página ou acerta-se. [area]: onde pode ficar. */
+    fun settle(here: LayoutCoordinates, ink: IntSize, area: Rect, look: GrowShape.Look, density: Density) {
+        val shape = shape ?: return
+        val fresh = opened !== shape
+        opened = shape
+        if (fresh) button = anchor.at?.takeIf { it.isAttached }?.let { here.localBoundingBoxOf(it, clipBounds = false) } ?: Rect(area.center, Size(1f, 1f))
+        val span = anchor.span?.takeIf { it.isAttached }?.let { here.localBoundingBoxOf(it, clipBounds = false) } ?: area
+        val from = maxOf(span.left, area.left).coerceAtMost(button.left)
+        val to = minOf(span.right, area.right).coerceAtLeast(button.right)
+        val width = ink.width.toFloat()
+        val left = (button.center.x - width / 2).coerceIn(from, (to - width).coerceAtLeast(from)).coerceAtMost((area.right - width).coerceAtLeast(area.left))
+        val rows = items.size + noteRows
+        if (fresh) {
+            val above = button.bottom + look.foot - area.top
+            val below = area.bottom - button.top + look.foot
+            val whole = look.pad * 2 + rows * look.pitch + button.height + look.foot
+            val up = whole <= above || above >= below
+            val round = minOf(anchor.round?.let { with(density) { it.toPx() } } ?: Float.MAX_VALUE, button.height / 2)
+            shape.open(Spot(button.left, button.top, button.width, button.height), round, left, width, up, if (up) above else below, rows, 0, clock.start())
+        } else {
+            val now = clock.start()
+            turning?.let { into -> shape.turn(rows, if (into) items.indexOfFirst { it.on }.coerceAtLeast(0) else backRow, into, now) }
+            shape.fit(left, width, rows, now)
+        }
+        turning = null
+        inkLeft = left.roundToInt()
+        inkTop = (if (shape.up) button.bottom + look.foot - ink.height else button.top - look.foot).roundToInt()
+    }
+
+    private var pressed = false
+
+    /** As teclas, com ele aberto. true: era dele. */
+    fun onKey(e: KeyEvent, rtl: Boolean): Boolean {
+        val down = e.type == KeyEventType.KeyDown
+        val farther = if (shape?.up != false) Key.DirectionUp else Key.DirectionDown
+        when (e.key) {
+            Key.DirectionUp, Key.DirectionDown -> if (down) move(if (e.key == farther) 1 else -1)
+            Key.Tab -> if (down && items.isNotEmpty()) point((chosen + 1) % items.size)
+            Key.DirectionLeft, Key.DirectionRight -> if (down) {
+                if ((e.key == Key.DirectionRight) != rtl) { if (items.getOrNull(chosen)?.into != null) pick() } else if (steps.isNotEmpty()) back()
+            }
+            // (Só conta o que se carregou já com ele aberto.)
+            Key.Enter, Key.NumPadEnter, Key.DirectionCenter, Key.Spacebar -> if (down) pressed = true else if (pressed) {
+                pressed = false
+                pick()
+            }
+            Key.Escape, Key.Back -> if (down) back()
+            else -> return false
+        }
+        return true
+    }
+
+    private companion object {
+        const val NEVER = 1e12
+
+        /** Quanto espera antes de se recolher: o bastante para se ver a pílula afundar, ou o visto a mudar de linha. */
+        const val SOON = 0.10
+        const val SHOWN = 0.60
+    }
+}
+
+/** Por cima da app: o menu que estiver aberto. */
+@Composable
+internal fun MorphLayer(host: MorphHost) {
+    val menu = host.menu ?: return
+    key(menu) {
+        Grown(menu) {
+            host.gone(menu)
+            menu.gone()
+        }
+    }
+}
+
+@Composable
+private fun Grown(menu: GrowMenu, onGone: () -> Unit) {
+    val sizes = menu.sizes
+    val density = LocalDensity.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val still = OpeningChoice.reduceMotion(LocalContext.current)
+    // Com o texto em grande as linhas crescem com ele.
+    val pill = with(density) { maxOf(sizes.pill, (sizes.text * 1.22f).toDp() + 14.dp) }
+    val look = remember(density, sizes, pill) {
+        with(density) { GrowShape.Look((pill + sizes.gap).toPx(), pill.toPx(), sizes.side.toPx(), sizes.pad.toPx(), sizes.foot.toPx(), sizes.round.toPx()) }
+    }
+    val grow = remember(menu, look) {
+        GrowShape(look).also {
+            it.still = still
+            menu.shape = it
+        }
+    }
+    val page = menu.page(menu.at)
+    SideEffect { menu.shown = page }
+    LaunchedEffect(menu, grow) {
+        menu.clock.run { now ->
+            menu.tick(now)
+            val gone = grow.closed(now) && !menu.open
+            if (gone) onGone()
+            !gone && (!grow.rests(now) || menu.waits)
+        }
+    }
+    if (menu.open) Held(menu)
+    val pillRound = with(density) { sizes.pillRound?.toPx() ?: look.pill }
+    val edge = with(density) { sizes.edge.toPx() }
+    val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val direction = LocalLayoutDirection.current
+    val window = remember { arrayOf(IntSize.Zero) }
+    val here = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    Layout(
+        { Ink(menu, grow, page, pill, pillRound, rtl) },
+        // (Numa camada sua, para o que está por baixo não se desenhar outra vez enquanto isto se mexe.)
+        Modifier.fillMaxSize().onPlaced { here[0] = it }.then(if (menu.open) Modifier.holds(menu, rtl) else Modifier).graphicsLayer().drawBehind {
+            val now = menu.clock.now
+            morphShape(grow.left(now), grow.top(now), grow.width(now), grow.height(now), grow.round(now), grow.black(now), grow.edge(now), grow.seen(now))
+        },
+    ) { measurables, constraints ->
+        val size = IntSize(constraints.maxWidth, constraints.maxHeight)
+        val area = Rect(
+            bars.getLeft(this, direction) + edge, bars.getTop(this) + edge, size.width - bars.getRight(this, direction) - edge, size.height - bars.getBottom(this) - edge,
+        )
+        val ink = measurables.first().measure(Constraints(maxWidth = area.width.roundToInt().coerceAtLeast(0), maxHeight = area.height.roundToInt().coerceAtLeast(0)))
+        layout(size.width, size.height) {
+            // A janela mudou de tamanho: o botão já não está onde estava.
+            if (window[0] != IntSize.Zero && window[0] != size) menu.close()
+            window[0] = size
+            here[0]?.let { menu.settle(it, IntSize(ink.width, ink.height), area, look, density) }
+            ink.placeWithLayer(menu.inkLeft, menu.inkTop) {
+                val now = menu.clock.now
+                val x = menu.inkLeft
+                val y = menu.inkTop
+                compositingStrategy = CompositingStrategy.Offscreen
+                alpha = grow.seen(now)
+                clip = true
+                shape = RoundWindow(grow.left(now) - x, grow.top(now) - y, grow.right(now) - x, grow.bottom(now) - y, grow.round(now))
+            }
+        }
+    }
+}
+
+/** O que está escrito na forma: as linhas, as que estão a sair, o nome do botão no pé (ou o título de umas escolhas), e a pílula por cima. */
+@Composable
+private fun Ink(menu: GrowMenu, grow: GrowShape, page: MorphPage, pill: Dp, pillRound: Float, rtl: Boolean) {
+    val sizes = menu.sizes
+    val clock = menu.clock
+    val slide = rememberScrollableState { by ->
+        val used = if (grow.up) grow.slide(by) else -grow.slide(-by)
+        if (used != 0f) clock.start()
+        used
+    }
+    val titled = if (menu.at != null) page else menu.leaving.takeIf { menu.open }
+    Layout(
+        contents = listOf(
+            {
+                page.items.forEachIndexed { i, item ->
+                    key(menu.at, item.key) {
+                        GrowRow(item, sizes, check = { grow.checkScale(clock.now) }, Modifier.clickable(null, null, role = Role.Button) { menu.pick(i) }.focusProperties { canFocus = false })
+                    }
+                }
+            },
+            { menu.leaving?.items?.forEach { GrowRow(it, sizes, check = { 1f }) } },
+            { page.note?.let { GrowNote(it, sizes) } },
+            { Box(Modifier.clickable(null, null) { menu.back() }.focusProperties { canFocus = false }) { menu.face() } },
+            { if (titled != null) GrowTitle(titled, sizes, rtl) { menu.back() } },
+        ),
+        modifier = Modifier.scrollable(slide, Orientation.Vertical, enabled = menu.open).drawWithContent {
+            drawContent()
+            // O que a pílula cobre passa a preto sozinho, letra a letra: tira de lá o que apanha escrito, e vê-se a forma por baixo.
+            val now = clock.now
+            val width = grow.pillWidth(now)
+            if (width > 1f) {
+                val height = grow.pillHeight(now)
+                drawRoundRect(
+                    Color.White, Offset(grow.pillLeft(now) - menu.inkLeft, grow.pillTop(now) - menu.inkTop), Size(width, height), CornerRadius(minOf(pillRound, height / 2)),
+                    alpha = grow.pillSeen(now), blendMode = BlendMode.Xor,
+                )
+            }
+        },
+    ) { (rows, old, note, face, title), constraints ->
+        val line = pill.roundToPx()
+        val pitch = (pill + sizes.gap).toPx()
+        val button = menu.buttonSize()
+        val widest = (rows + title).maxOfOrNull { it.maxIntrinsicWidth(line) } ?: 0
+        val width = widest.coerceIn(sizes.narrow.roundToPx(), sizes.wide.roundToPx()).coerceAtLeast(button.width).coerceAtMost(constraints.maxWidth)
+        val fixed = Constraints.fixed(width, line)
+        val placed = rows.map { it.measure(fixed) }
+        val gone = old.map { it.measure(fixed) }
+        val said = note.map { it.measure(Constraints.fixedWidth(width)) }
+        menu.noteRows = said.sumOf { ceil(it.height / pitch).toInt() }
+        val foot = face.map { it.measure(Constraints.fixed(button.width.coerceAtMost(width), button.height)) }
+        val name = title.map { it.measure(fixed) }
+        val most = maxOf(rows.size + menu.noteRows, old.size) * pitch + sizes.pad.toPx() * 2 + button.height + sizes.foot.toPx()
+        layout(width, most.roundToInt().coerceAtMost(constraints.maxHeight)) {
+            val blur = 5.dp.toPx()
+            // As linhas nascem com o lado da forma por onde se começa a ler.
+            fun aside(now: Double) = if (rtl) grow.right(now) - menu.inkLeft - width else grow.left(now) - menu.inkLeft
+            placed.forEachIndexed { i, it ->
+                it.placeWithLayer(0, 0) {
+                    val now = clock.now
+                    appear(grow.rowSeen(i, now) * grow.inside(i, now), blur)
+                    translationX = aside(now)
+                    translationY = grow.rowTop(i, now) - menu.inkTop
+                }
+            }
+            gone.forEachIndexed { i, it ->
+                val top = menu.leftTops.getOrElse(i) { Float.NaN }
+                if (!top.isNaN()) it.placeWithLayer(0, 0) {
+                    appear(grow.oldSeen(clock.now), blur)
+                    translationY = top - menu.inkTop
+                }
+            }
+            said.forEach {
+                it.placeWithLayer(0, 0) {
+                    val now = clock.now
+                    // Para lá da última escolha, encostado a ela.
+                    val edge = placed.size + if (grow.up) menu.noteRows - 1 else 0
+                    appear(grow.rowSeen(placed.size, now), blur)
+                    translationX = aside(now)
+                    translationY = grow.rowTop(edge, now) - menu.inkTop + (menu.noteRows * pitch - it.height) / 2
+                }
+            }
+            foot.forEach {
+                it.placeWithLayer((menu.button.left - menu.inkLeft).roundToInt(), (menu.button.top - menu.inkTop).roundToInt()) { alpha = grow.wordSeen(clock.now) }
+            }
+            name.forEach {
+                it.placeWithLayer(0, (menu.button.center.y - menu.inkTop - line / 2f).roundToInt()) {
+                    val now = clock.now
+                    alpha = grow.titleSeen(now)
+                    translationY = grow.titleShift(now)
+                }
+            }
+        }
+    }
+}
+
+/** Uma linha: o ícone, o nome, o que está escolhido, e o visto se é a de agora. */
+@Composable
+private fun GrowRow(item: MorphItem, sizes: GrowSizes, check: () -> Float, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().semantics(mergeDescendants = true) { if (item.on) selected = true }.padding(horizontal = sizes.side + sizes.inside),
+        horizontalArrangement = Arrangement.spacedBy(sizes.beside), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        item.icon?.let { Icon(it, null, Modifier.size(sizes.icon), tint = item.tint) }
+        Text(
+            item.title, Modifier.weight(1f), color = Color.White, fontSize = sizes.text, lineHeight = 1.22.em, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        item.value?.let { Text(it, color = Color.White.copy(alpha = 0.66f), fontSize = sizes.value, lineHeight = 1.22.em, fontWeight = FontWeight.Medium, maxLines = 1) }
+        if (item.on) Icon(ItvIcons.Check, null, Modifier.size(sizes.icon).graphicsLayer { check().coerceAtLeast(0.01f).let { scaleX = it; scaleY = it } }, tint = Color.White)
+    }
+}
+
+/** Uma frase no lugar das escolhas, ou depois delas. */
+@Composable
+private fun GrowNote(text: String, sizes: GrowSizes) = Text(
+    text, Modifier.padding(horizontal = sizes.side + sizes.inside, vertical = 9.dp), color = Color.White.copy(alpha = 0.66f), fontSize = sizes.value, lineHeight = 1.32.em,
+)
+
+/** O título de umas escolhas, no pé: a linha de onde se entrou, com a seta de voltar antes dela. */
+@Composable
+private fun GrowTitle(page: MorphPage, sizes: GrowSizes, rtl: Boolean, onBack: () -> Unit) {
+    Box(Modifier.fillMaxWidth().clickable(null, null) { onBack() }.focusProperties { canFocus = false }, contentAlignment = Alignment.CenterStart) {
+        Icon(ItvIcons.Back, null, Modifier.padding(start = sizes.side).size(sizes.inside).rotate(if (rtl) 180f else 0f), tint = Color.White.copy(alpha = 0.62f))
+        GrowRow(MorphItem("title", page.title, page.icon), sizes, check = { 1f })
+    }
+}
+
+/** Aberto, tocar fora recolhe-o, a pílula vai atrás do rato e do dedo, e as teclas são dele. */
+private fun Modifier.holds(menu: GrowMenu, rtl: Boolean): Modifier =
+    pointerInput(menu) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position
+            val shape = menu.shape ?: return@awaitEachGesture
+            val now = menu.clock.now
+            if (down.x !in shape.left(now)..shape.right(now) || down.y !in shape.top(now)..shape.bottom(now)) {
+                currentEvent.changes.forEach { it.consume() }
+                menu.close()
+            } else {
+                menu.point(shape.rowAt(down.y, now))
+            }
+        }
+    }.pointerInput(menu) {
+        awaitPointerEventScope {
+            // (Também dizem que o rato mexeu quando é o que está por baixo dele que muda.)
+            var last = Offset.Unspecified
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val at = event.changes.first().position
+                if (event.type == PointerEventType.Move && !event.changes.first().pressed && last != Offset.Unspecified && last != at) {
+                    val shape = menu.shape ?: continue
+                    val now = menu.clock.now
+                    if (at.x in shape.left(now)..shape.right(now)) menu.point(shape.rowAt(at.y, now))
+                }
+                last = at
+            }
+        }
+    }.onPreviewKeyEvent { menu.onKey(it, rtl) }.focusRequester(menu.keys).focusable()
+
+/** Enquanto está aberto: Voltar é dele, a faixa de cima da janela também, e com o teclado o foco volta ao botão no fim. */
+@Composable
+private fun Held(menu: GrowMenu) {
+    val desktop = LocalDesktop.current
+    val focus = LocalFocusManager.current
+    val input = LocalInputModeManager.current
+    BackHandler { menu.back() }
+    CoversWindow()
+    DisposableEffect(menu) {
+        if (desktop != null) desktop.menus++
+        onDispose {
+            if (desktop != null) desktop.menus--
+            focus.clearFocus()
+            if (desktop?.keyboard ?: (input.inputMode == InputMode.Keyboard)) runCatching { menu.anchor.focus.requestFocus() }
+        }
+    }
+    LaunchedEffect(menu) { runCatching { menu.keys.requestFocus() } }
+}

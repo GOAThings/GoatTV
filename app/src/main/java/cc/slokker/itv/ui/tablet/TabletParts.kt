@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -169,14 +168,16 @@ internal fun PadButton(icon: ImageVector, title: String, filled: Boolean = false
 
 /** Um botão em pílula, por baixo do vídeo. */
 @Composable
-internal fun PadPill(icon: ImageVector, title: String, tint: Color = ItvColors.Text, onClick: () -> Unit) {
-    Row(
-        Modifier.height(40.dp).clip(LocalCorners.current.pill).background(TabletColors.Pill).clickable(onClick = onClick).padding(start = 13.dp, end = 15.dp),
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+internal fun PadPill(icon: ImageVector, title: String, modifier: Modifier = Modifier, tint: Color = ItvColors.Text, onClick: () -> Unit) {
+    Box(modifier.clip(LocalCorners.current.pill).background(TabletColors.Pill).clickable(onClick = onClick)) { PadPillFace(icon, title, tint, ItvColors.Text) }
+}
+
+/** O que está escrito nele. */
+@Composable
+internal fun PadPillFace(icon: ImageVector, title: String, tint: Color, ink: Color) {
+    Row(Modifier.height(40.dp).padding(start = 13.dp, end = 15.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
-        PadText(title, 14.5f, weight = FontWeight.SemiBold, digits = true)
+        PadText(title, 14.5f, weight = FontWeight.SemiBold, color = ink, digits = true)
     }
 }
 
@@ -191,13 +192,15 @@ internal fun PadIconPill(icon: ImageVector, title: String, onClick: () -> Unit) 
 
 /** Um botão só com o ícone, com a forma dos das páginas; num computador, o rato parado em cima dele mostra o que faz. */
 @Composable
-internal fun SquareButton(icon: ImageVector, title: String, tint: Color = ItvColors.Text, size: Dp = 42.dp, onClick: () -> Unit) {
+internal fun SquareButton(icon: ImageVector, title: String, tint: Color = ItvColors.Text, size: Dp = 42.dp, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Tip(title) {
-        Box(
-            Modifier.size(size).clip(LocalCorners.current.pill).background(TabletColors.Pill).clickable(onClick = onClick).semantics { contentDescription = title }, contentAlignment = Alignment.Center,
-        ) { Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.46f)) }
+        Box(modifier.clip(LocalCorners.current.pill).background(TabletColors.Pill).clickable(onClick = onClick).semantics { contentDescription = title }) { SquareFace(icon, size, tint) }
     }
 }
+
+/** O ícone dele. */
+@Composable
+internal fun SquareFace(icon: ImageVector, size: Dp, tint: Color) = Box(Modifier.size(size), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.46f)) }
 
 /** Num computador, o rato parado em cima de [content] mostra o que faz ([title]). */
 @Composable

@@ -1151,4 +1151,7 @@
     <string name="show_pictures">Resimler</string>
     <string name="column_next">Sırada</string>
     <string name="tonight">Bu akşam</string>
+    <string name="subtitle_look_size">Boyut</string>
+    <string name="subtitle_look_style">Stil</string>
+    <string name="subtitle_look_position">Konum</string>
 </resources>

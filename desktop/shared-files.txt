@@ -107,6 +107,13 @@ ui/mobile/PhoneRows.kt
 ui/mobile/PhoneTheme.kt
 ui/mobile/PlayerSeek.kt
 ui/mobile/SendToTvSheet.kt
+ui/morph/BarMenu.kt
+ui/morph/FrameClock.kt
+ui/morph/GrowMenu.kt
+ui/morph/MorphItem.kt
+ui/morph/MorphParts.kt
+ui/morph/PlayerPages.kt
+ui/morph/RoomMenu.kt
 ui/player/BackupChannel.kt
 ui/player/ChannelFeed.kt
 ui/player/ChannelProbe.kt
@@ -164,6 +171,7 @@ ui/tablet/LookPicker.kt
 ui/tablet/StageControls.kt
 ui/tablet/StageHud.kt
 ui/tablet/StageHudBar.kt
+ui/tablet/StageMore.kt
 ui/tablet/StageMotion.kt
 ui/tablet/TabletChannels.kt
 ui/tablet/TabletColors.kt

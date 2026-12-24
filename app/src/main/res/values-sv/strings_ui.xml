@@ -1130,4 +1130,7 @@
     <string name="show_pictures">Bilder</string>
     <string name="column_next">Härnäst</string>
     <string name="tonight">I kväll</string>
+    <string name="subtitle_look_size">Storlek</string>
+    <string name="subtitle_look_style">Stil</string>
+    <string name="subtitle_look_position">Position</string>
 </resources>

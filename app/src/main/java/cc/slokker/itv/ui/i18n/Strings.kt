@@ -1292,6 +1292,11 @@ class Strings(context: Context) {
     val subtitlePositionNormal get() = s(R.string.subtitle_position_normal)
     val subtitlePositionRaised get() = s(R.string.subtitle_position_raised)
 
+    /** Ao lado da imagem, por baixo de "Legendas": só "Tamanho", "Estilo" e "Posição". */
+    val subtitleLookSize get() = s(R.string.subtitle_look_size)
+    val subtitleLookStyle get() = s(R.string.subtitle_look_style)
+    val subtitleLookPosition get() = s(R.string.subtitle_look_position)
+
     // ---- Nivelar o volume ----
     val audioLevel get() = s(R.string.audio_level)
     val audioLevelSub get() = s(R.string.audio_level_sub)

@@ -1163,4 +1163,7 @@
     <string name="show_pictures">صور</string>
     <string name="column_next">التالي</string>
     <string name="tonight">الليلة</string>
+    <string name="subtitle_look_size">الحجم</string>
+    <string name="subtitle_look_style">النمط</string>
+    <string name="subtitle_look_position">الموضع</string>
 </resources>

@@ -1152,4 +1152,7 @@
     <string name="show_pictures">Pictures</string>
     <string name="column_next">Next</string>
     <string name="tonight">Tonight</string>
+    <string name="subtitle_look_size">Size</string>
+    <string name="subtitle_look_style">Style</string>
+    <string name="subtitle_look_position">Position</string>
 </resources>

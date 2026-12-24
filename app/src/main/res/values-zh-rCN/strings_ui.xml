@@ -1148,4 +1148,7 @@
     <string name="show_pictures">图片</string>
     <string name="column_next">接下来</string>
     <string name="tonight">今晚</string>
+    <string name="subtitle_look_size">大小</string>
+    <string name="subtitle_look_style">样式</string>
+    <string name="subtitle_look_position">位置</string>
 </resources>

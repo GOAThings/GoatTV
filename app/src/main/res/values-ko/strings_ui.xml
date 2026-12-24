@@ -1148,4 +1148,7 @@
     <string name="show_pictures">사진</string>
     <string name="column_next">다음</string>
     <string name="tonight">오늘 밤</string>
+    <string name="subtitle_look_size">크기</string>
+    <string name="subtitle_look_style">스타일</string>
+    <string name="subtitle_look_position">위치</string>
 </resources>

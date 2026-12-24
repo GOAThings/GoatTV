@@ -1130,4 +1130,7 @@
     <string name="show_pictures">Εικόνες</string>
     <string name="column_next">Μετά</string>
     <string name="tonight">Απόψε</string>
+    <string name="subtitle_look_size">Μέγεθος</string>
+    <string name="subtitle_look_style">Στιλ</string>
+    <string name="subtitle_look_position">Θέση</string>
 </resources>

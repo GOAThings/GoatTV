@@ -1130,4 +1130,7 @@
     <string name="show_pictures">Beelden</string>
     <string name="column_next">Straks</string>
     <string name="tonight">Vanavond</string>
+    <string name="subtitle_look_size">Grootte</string>
+    <string name="subtitle_look_style">Stijl</string>
+    <string name="subtitle_look_position">Positie</string>
 </resources>

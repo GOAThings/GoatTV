@@ -27,13 +27,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,13 +65,15 @@ import cc.slokker.itv.ui.mobile.RowState
 import cc.slokker.itv.ui.mobile.label
 import cc.slokker.itv.ui.mobile.rememberRowState
 import cc.slokker.itv.ui.mobile.shownOptions
-import cc.slokker.itv.ui.player.PictureSaver
+import cc.slokker.itv.ui.morph.GrowMenu
+import cc.slokker.itv.ui.morph.LocalMorph
+import cc.slokker.itv.ui.morph.MorphAnchor
+import cc.slokker.itv.ui.morph.sleepPage
 import cc.slokker.itv.ui.player.PlaybackSpeed
 import cc.slokker.itv.ui.player.behindLabel
 import cc.slokker.itv.ui.state.PlaybackState
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
-import kotlinx.coroutines.launch
 
 /** O que os botões por baixo do vídeo mudam fora daqui (ver TabletMain). [heard]: o canal extra que se ouve; null = o principal. */
 internal class WatchActions(
@@ -133,7 +136,7 @@ private fun MainChannel(vm: AppViewModel, channel: Channel, playback: MobilePlay
     val shown = if (cu == null) live else list.firstOrNull { it.startMs == cu.startMs } ?: EpgEntry(cu.title, cu.startMs, cu.endMs)
     Heading(channel, shown, now, behind = cu != null, rows) {
         BehindButtons(vm, playback, cu != null)
-        SleepLeft(vm, actions)
+        SleepLeft(vm)
         FavouriteButton(vm, channel, rows)
         val recordings by vm.activeRecordings.collectAsStateWithLifecycle()
         val ts = playback.timeshift
@@ -146,7 +149,7 @@ private fun MainChannel(vm: AppViewModel, channel: Channel, playback: MobilePlay
         if (actions.extras < PlaybackState.MAX_EXTRAS) SquareButton(TabletIcons.Tiles, s.addChannel, size = ICON) { actions.onPick(null) }
         if (actions.extras > 0) SquareButton(if (actions.big) TabletIcons.Tiles else TabletIcons.BigTile, s.splitScreen, size = ICON, onClick = actions.onBig)
         if (PlayerOption.BACKUP in shownOptions(vm, playback)) SquareButton(ItvIcons.SwapPlaylist, if (vm.proMode) s.proSources else s.backupChannels, size = ICON) { actions.onOption(PlayerOption.BACKUP) }
-        MoreButton(vm, channel, playback, actions)
+        MoreButton(vm, channel, playback, actions, offLive = cu != null || ts.shifted)
     }
     val later = if (cu == null) list.asSequence().filter { it.startMs >= (live?.endMs ?: now) }.take(4).toList() else emptyList()
     NowAndLater(vm, channel, shown, later, rows, now)
@@ -163,7 +166,7 @@ private fun ExtraChannel(vm: AppViewModel, view: PlaybackState.SecondView, known
     val list = remember(epg, channel, now, known) { if (known) vm.programmes(channel, epg) else emptyList() }
     val live = list.at(now)
     Heading(channel, live, now, behind = false, rows) {
-        SleepLeft(vm, actions)
+        SleepLeft(vm)
         if (known) FavouriteButton(vm, channel, rows)
         if (actions.extras < PlaybackState.MAX_EXTRAS) SquareButton(ItvIcons.Add, s.addChannel, size = ICON) { actions.onPick(null) }
         SquareButton(if (actions.big) TabletIcons.Tiles else TabletIcons.BigTile, s.splitScreen, size = ICON, onClick = actions.onBig)
@@ -272,42 +275,26 @@ private fun BehindButtons(vm: AppViewModel, playback: MobilePlayback, catchup: B
 
 /** Com o temporizador ligado, quanto falta; desligado, está nos três pontos. */
 @Composable
-private fun SleepLeft(vm: AppViewModel, actions: WatchActions) {
+private fun SleepLeft(vm: AppViewModel) {
     val at = vm.sleepAt.collectAsStateWithLifecycle().value ?: return
-    PadPill(ItvIcons.Sleep, "${minutesLeft(at, rememberNow())} min", tint = LocalAccent.current.start) { actions.onOption(PlayerOption.SLEEP) }
+    val morph = LocalMorph.current
+    val anchor = remember { MorphAnchor() }
+    val left by rememberUpdatedState(LocalStrings.current.minutes(minutesLeft(at, rememberNow())))
+    PadPill(ItvIcons.Sleep, left, Modifier.onPlaced { anchor.at = it }.focusRequester(anchor.focus), LocalAccent.current.start) {
+        morph?.open(GrowMenu(anchor, face = { PadPillFace(ItvIcons.Sleep, left, Color.White, Color.White) }) { sleepPage(vm) })
+    }
 }
 
 /** Os três pontos: o guia do canal, o resto das opções, a imagem, a janela pequena e o PIN. */
 @Composable
-private fun MoreButton(vm: AppViewModel, channel: Channel, playback: MobilePlayback, actions: WatchActions) {
-    val s = LocalStrings.current
-    var open by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    Box {
-        SquareButton(ItvIcons.More, s.more, size = ICON) { open = true }
-        if (!open) return@Box
-        val prefs by vm.prefs.collectAsStateWithLifecycle()
-        val options = shownOptions(vm, playback).filter { it != PlayerOption.AUDIO && it != PlayerOption.SUBTITLES && it != PlayerOption.BACKUP }
-        fun then(action: () -> Unit): () -> Unit = { open = false; action() }
-        PadPopup({ open = false }, width = 290.dp, height = 620.dp) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
-                PadMenuRow(s.tvGuide, ItvIcons.Calendar, onClick = then { actions.onEpg(channel) })
-                options.forEach { o -> PadMenuRow(o.label(), o.icon, onClick = then { actions.onOption(o) }) }
-                if (!playback.radio) {
-                    PadMenuRow(s.savePicture, ItvIcons.Camera, onClick = then {
-                        scope.launch { vm.showToast(if (PictureSaver.save(context, playback.view, playback.player, channel.name)) s.pictureSaved else s.pictureSaveFailed) }
-                    })
-                }
-                actions.onPip?.let { PadMenuRow(s.pictureInPicture, ItvIcons.Pip, onClick = then(it)) }
-                LocalDesktop.current?.MoreRows(vm, channel, playback) { open = false }
-                // Com um PIN definido: este canal passa a pedi-lo ao abrir. Tirar o bloqueio pede o PIN.
-                if (prefs.pinHash != null) {
-                    val locked = vm.isChannelLockedSetting(channel)
-                    PadMenuRow(s.lockChannel, ItvIcons.Lock, checked = locked, onClick = then { if (locked) vm.askToRemoveLock(channel) else vm.toggleChannelLock(channel) })
-                }
-            }
-        }
+private fun MoreButton(vm: AppViewModel, channel: Channel, playback: MobilePlayback, actions: WatchActions, offLive: Boolean) {
+    val morph = LocalMorph.current
+    val anchor = remember { MorphAnchor() }
+    val shown by rememberUpdatedState(channel)
+    val off by rememberUpdatedState(offLive)
+    SquareButton(ItvIcons.More, LocalStrings.current.more, size = ICON, modifier = Modifier.onPlaced { anchor.at = it }.focusRequester(anchor.focus)) {
+        val rows = MoreActions(actions.onOption, onGuide = { actions.onEpg(shown) }, onPip = actions.onPip, lock = true)
+        morph?.open(GrowMenu(anchor, face = { SquareFace(ItvIcons.More, ICON, Color.White) }) { at -> morePage(vm, shown, playback, off, rows, at) })
     }
 }
 

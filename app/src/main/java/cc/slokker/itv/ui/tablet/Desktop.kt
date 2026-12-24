@@ -17,6 +17,7 @@ import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.Picking
 import cc.slokker.itv.ui.mobile.PlayerSeek
 import cc.slokker.itv.ui.mobile.RowState
+import cc.slokker.itv.ui.morph.MorphItem
 import cc.slokker.itv.ui.settings.PhonePage
 import cc.slokker.itv.ui.settings.PhoneSection
 import cc.slokker.itv.ui.settings.Setting
@@ -109,9 +110,9 @@ internal interface Desktop {
     @Composable
     fun ChannelRows(vm: AppViewModel, channel: Channel, onGuideOf: (logo: Boolean) -> Unit, onClose: () -> Unit)
 
-    /** As linhas a mais do menu dos três pontos do canal a dar. */
+    /** As linhas a mais do "Mais" do canal a dar. */
     @Composable
-    fun MoreRows(vm: AppViewModel, channel: Channel, playback: MobilePlayback, onClose: () -> Unit)
+    fun moreItems(vm: AppViewModel, playback: MobilePlayback): List<MorphItem>
 
     /** O canal não abriu: o botão que leva aos de reserva. */
     @Composable

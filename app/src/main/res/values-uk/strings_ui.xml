@@ -1136,4 +1136,7 @@
     <string name="show_pictures">Зображення</string>
     <string name="column_next">Далі</string>
     <string name="tonight">Увечері</string>
+    <string name="subtitle_look_size">Розмір</string>
+    <string name="subtitle_look_style">Стиль</string>
+    <string name="subtitle_look_position">Розташування</string>
 </resources>

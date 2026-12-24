@@ -1153,4 +1153,7 @@
     <string name="show_pictures">Images</string>
     <string name="column_next">Ensuite</string>
     <string name="tonight">Ce soir</string>
+    <string name="subtitle_look_size">Taille</string>
+    <string name="subtitle_look_style">Style</string>
+    <string name="subtitle_look_position">Position</string>
 </resources>

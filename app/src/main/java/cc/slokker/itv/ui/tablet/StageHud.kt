@@ -10,6 +10,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,9 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -39,13 +39,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -79,14 +82,22 @@ import cc.slokker.itv.ui.mobile.Spinner
 import cc.slokker.itv.ui.mobile.label
 import cc.slokker.itv.ui.mobile.pauseOrResume
 import cc.slokker.itv.ui.mobile.rememberRowState
-import cc.slokker.itv.ui.mobile.shownOptions
+import cc.slokker.itv.ui.morph.BarMenu
+import cc.slokker.itv.ui.morph.GrowMenu
+import cc.slokker.itv.ui.morph.LocalMorph
+import cc.slokker.itv.ui.morph.MorphPage
+import cc.slokker.itv.ui.morph.RoomMenu
+import cc.slokker.itv.ui.morph.audioPage
+import cc.slokker.itv.ui.morph.picturePage
+import cc.slokker.itv.ui.morph.qualityPage
+import cc.slokker.itv.ui.morph.sourcesPage
+import cc.slokker.itv.ui.morph.subtitlesPage
 import cc.slokker.itv.ui.player.HdrType
 import cc.slokker.itv.ui.player.HudLogo
 import cc.slokker.itv.ui.player.NetGraph
-import cc.slokker.itv.ui.player.PictureSaver
-import cc.slokker.itv.ui.player.PlaybackSpeed
 import cc.slokker.itv.ui.player.behindLabel
 import cc.slokker.itv.ui.player.channelsLabel
+import cc.slokker.itv.ui.player.engine.ChannelPlayback
 import cc.slokker.itv.ui.player.rememberStreamState
 import cc.slokker.itv.ui.player.selectedFormat
 import cc.slokker.itv.ui.state.PlaybackState
@@ -101,19 +112,35 @@ import kotlinx.coroutines.launch
  */
 @Composable
 internal fun StageHud(
-    vm: AppViewModel, channel: Channel, playback: MobilePlayback, seek: PlayerSeek, extras: List<PlaybackState.SecondView>, heard: Int?, big: Boolean,
+    vm: AppViewModel, channel: Channel, playback: MobilePlayback, seek: PlayerSeek, extras: List<PlaybackState.SecondView>, heard: Int?, sound: ChannelPlayback, room: RoomMenu, big: Boolean,
     full: Boolean, state: StageState, actions: StageActions,
 ) = CompositionLocalProvider(LocalIndication provides (LocalDesktop.current?.onPicture ?: LocalIndication.current)) {
     val data = vm.content.collectAsStateWithLifecycle().value
     val source = remember { MutableInteractionSource() }
     val over by source.collectIsHoveredAsState()
-    // (Com o menu do "Mais" aberto o rato já não está por cima dos botões, mas eles ficam: o menu é deles.)
-    val held = (over || moreOpen.value) && state.controls
+    val morph = LocalMorph.current
+    val menu = remember { BarMenu() }
+    // (Com um menu aberto o rato pode já não estar por cima dos botões, mas eles ficam: o menu é deles.)
+    val open = menu.open || room.alive || morph?.busy == true
+    val held = (over || open) && state.controls
     SideEffect { state.held = held }
-    DisposableEffect(state) { onDispose { state.held = false } }
+    // Ao fechá-lo, o tempo dos botões recomeça.
+    LaunchedEffect(open) { if (!open) state.touch() }
+    DisposableEffect(state) {
+        onDispose {
+            state.held = false
+            morph?.close()
+        }
+    }
+    val audio: () -> Unit = { menu.open(HudButton.AUDIO) { at -> audioPage(vm, sound, at) } }
+    val heardBy by rememberUpdatedState(sound)
+    val subtitles: () -> Unit = { room.open { subtitlesPage(vm, heardBy) } }
+    val drop = with(LocalDensity.current) { 17.dp.toPx() }
     // Voltar fecha primeiro a fila dos canais.
     BackHandler(full && state.stripOpen && state.controls) { state.stripOpen = false }
     Box(Modifier.fillMaxSize()) {
+        // Com a barra a fazer de menu, tocar fora dela é voltar.
+        if (menu.open) Spacer(Modifier.matchParentSize().pointerInput(menu) { detectTapGestures(onPress = { menu.close() }) })
         if (extras.isEmpty()) Waiting(playback, Modifier.align(Alignment.Center))
         // O gráfico da ligação (Ligação → Gráfico no vídeo).
         val prefs by vm.prefs.collectAsStateWithLifecycle()
@@ -121,11 +148,17 @@ internal fun StageHud(
         // (Também com o canal por abrir: é quando mais fazem falta a lista, o anterior e os canais de reserva.)
         AnimatedVisibility(state.controls, Modifier.align(Alignment.BottomCenter), enter = fadeIn(tween(140)), exit = fadeOut(tween(220))) {
             Column(
-                Modifier.fillMaxWidth().background(FADE).then(if (full) Modifier.windowInsetsPadding(WindowInsets.displayCutout) else Modifier)
+                // Com a imagem a afastar-se os botões saem primeiro, e voltam no fim.
+                Modifier.graphicsLayer {
+                    val now = room.clock.now
+                    val seen = if (room.alive) room.room.hud(now) else 1f
+                    alpha = seen
+                    translationY = (1 - seen) * drop
+                }.fillMaxWidth().background(FADE).then(if (full) Modifier.windowInsetsPadding(WindowInsets.displayCutout) else Modifier)
                     .padding(start = if (full) 44.dp else 16.dp, end = if (full) 44.dp else 16.dp, top = if (full) 130.dp else 54.dp, bottom = if (full) 26.dp else 14.dp)
                     .hoverable(source),
             ) {
-                if (extras.isEmpty()) OneChannel(vm, data, channel, playback, seek, full, state, actions) else ManyChannels(extras, heard, big, full, state, actions)
+                if (extras.isEmpty()) OneChannel(vm, data, channel, playback, seek, menu, room, audio, subtitles, full, state, actions) else ManyChannels(extras, heard, big, menu, audio, subtitles, full, state, actions)
             }
         }
         LocalDesktop.current?.VolumeNotice(shown = !state.controls)
@@ -147,8 +180,12 @@ private fun Waiting(playback: MobilePlayback, modifier: Modifier) {
 }
 
 @Composable
-private fun OneChannel(vm: AppViewModel, data: PlaylistContent?, channel: Channel, playback: MobilePlayback, seek: PlayerSeek, full: Boolean, state: StageState, actions: StageActions) {
+private fun OneChannel(
+    vm: AppViewModel, data: PlaylistContent?, channel: Channel, playback: MobilePlayback, seek: PlayerSeek, menu: BarMenu, room: RoomMenu, onAudio: () -> Unit,
+    onSubtitles: () -> Unit, full: Boolean, state: StageState, actions: StageActions,
+) {
     val s = LocalStrings.current
+    val morph = LocalMorph.current
     val catchup by vm.catchup.collectAsStateWithLifecycle()
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
@@ -167,11 +204,28 @@ private fun OneChannel(vm: AppViewModel, data: PlaylistContent?, channel: Channe
         )
     }
     SeekRow(vm, seek, playback, channel, catchup, entry, now, state::touch)
-    val items = channelButtons(vm, channel, playback, catchup, entry, state, actions.onGuide, actions.onOption, onMore = { moreOpen.value = true }).filter { full || it.button != HudButton.CHANNELS }
-    HudBar(
-        items, endWidth = barEnd(buttons = if (actions.onPip != null) 2 else 1), Modifier.padding(top = if (full) 8.dp else 4.dp),
-        extra = { if (it.button == HudButton.MORE) MoreMenu(vm, channel, playback, offLive = catchup != null || ts.shifted, state, actions) },
-    ) { BarEnd(full, state, actions, pip = true) }
+    val offLive by rememberUpdatedState(catchup != null || ts.shifted)
+    val shown by rememberUpdatedState(channel)
+    val more = {
+        val quality = { menu.open(HudButton.MORE) { qualityPage() ?: MorphPage(s.hlsQuality, ItvIcons.Tune, emptyList(), s.noTracks) } }
+        val rows = MoreActions(
+            actions.onOption, onAddChannel = { actions.onPick(null) }, onQuality = quality, onSources = { menu.open(HudButton.MORE) { sourcesPage(vm, shown, playback.core) } },
+            onPicture = { room.open { picturePage(vm) } },
+        )
+        val face = HudItem(HudButton.MORE, ItvIcons.More, s.more) {}
+        val look = menu.faces[HudButton.MORE]
+        morph?.open(GrowMenu(menu.anchor(HudButton.MORE), face = { HudItemFace(face, look?.named != false, look?.side ?: 0.dp) }) { at -> morePage(vm, shown, playback, offLive, rows, at) })
+        Unit
+    }
+    val option = { chosen: PlayerOption ->
+        when (chosen) {
+            PlayerOption.AUDIO -> onAudio()
+            PlayerOption.SUBTITLES -> onSubtitles()
+            else -> actions.onOption(chosen)
+        }
+    }
+    val items = channelButtons(vm, channel, playback, catchup, entry, state, actions.onGuide, option, more).filter { full || it.button != HudButton.CHANNELS }
+    HudBar(items, menu, endWidth = barEnd(buttons = if (actions.onPip != null) 2 else 1), Modifier.padding(top = if (full) 8.dp else 4.dp)) { BarEnd(full, state, actions, pip = true) }
     AnimatedVisibility(full && state.stripOpen && data != null, enter = fadeIn(tween(200)) + expandVertically(tween(240)), exit = fadeOut(tween(160)) + shrinkVertically(tween(220))) {
         if (data != null) ChannelStrip(vm, data, channel, state)
     }
@@ -299,61 +353,18 @@ internal fun streamLine(playback: MobilePlayback): String {
 
 /** Com vários canais: os botões do conjunto (cada imagem já tem o nome e o X dela). */
 @Composable
-private fun ManyChannels(extras: List<PlaybackState.SecondView>, heard: Int?, big: Boolean, full: Boolean, state: StageState, actions: StageActions) {
+private fun ManyChannels(
+    extras: List<PlaybackState.SecondView>, heard: Int?, big: Boolean, menu: BarMenu, onAudio: () -> Unit, onSubtitles: () -> Unit, full: Boolean, state: StageState, actions: StageActions,
+) {
     val s = LocalStrings.current
     val items = buildList {
         add(HudItem(HudButton.LAYOUT, if (big) TabletIcons.Tiles else TabletIcons.BigTile, s.splitScreen) { actions.onBig(); state.touch() })
         if (extras.size < PlaybackState.MAX_EXTRAS) add(HudItem(HudButton.ADD_CHANNEL, ItvIcons.Add, s.addChannel) { actions.onPick(null); state.touch() })
         if (heard != null) add(HudItem(HudButton.CHANGE_CHANNEL, ItvIcons.SwapPlaylist, s.changeThisChannel) { actions.onPick(heard); state.touch() })
-        add(HudItem(HudButton.AUDIO, ItvIcons.Audio, s.audio) { actions.onOption(PlayerOption.AUDIO); state.touch() })
-        add(HudItem(HudButton.SUBTITLES, ItvIcons.Subtitles, s.subtitles) { actions.onOption(PlayerOption.SUBTITLES); state.touch() })
+        add(HudItem(HudButton.AUDIO, ItvIcons.Audio, s.audio) { onAudio(); state.touch() })
+        add(HudItem(HudButton.SUBTITLES, ItvIcons.Subtitles, s.subtitles) { onSubtitles(); state.touch() })
     }
-    HudBar(items, endWidth = barEnd(buttons = 1)) { BarEnd(full, state, actions, pip = false) }
-}
-
-/** O menu do "Mais" está aberto. */
-private val moreOpen = mutableStateOf(false)
-
-/** O resto das opções do canal, num menu. [offLive]: fora do direto muda-se também a velocidade. */
-@Composable
-private fun MoreMenu(vm: AppViewModel, channel: Channel, playback: MobilePlayback, offLive: Boolean, state: StageState, actions: StageActions) {
-    val s = LocalStrings.current
-    var open by moreOpen
-    val scope = rememberCoroutineScope()
-    DisposableEffect(Unit) { onDispose { open = false } }
-    val context = LocalContext.current
-    if (!open) return
-    // Com o menu aberto os botões não se escondem por baixo dele.
-    LaunchedEffect(Unit) {
-        while (true) {
-            state.touch()
-            delay(1_000)
-        }
-    }
-    fun then(action: () -> Unit): () -> Unit = {
-        open = false
-        action()
-    }
-    val rows = rememberRowState(vm)
-    val desktop = LocalDesktop.current
-    val options = shownOptions(vm, playback).filter { it != PlayerOption.AUDIO && it != PlayerOption.SUBTITLES }
-    CompositionLocalProvider(LocalIndication provides (desktop?.onPage ?: LocalIndication.current)) {
-        PadPopup({ open = false }, width = 290.dp, height = 620.dp) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
-                val favorite = rows.isFavorite(channel)
-                PadMenuRow(if (favorite) s.removeFavorite else s.addFavorite, if (favorite) ItvIcons.Star else ItvIcons.StarOutline, onClick = then { vm.toggleFavorite(channel) })
-                PadMenuRow(s.addChannel, TabletIcons.Tiles, onClick = then { actions.onPick(null) })
-                if (offLive) PadMenuRow("${s.playbackSpeed} ${PlaybackSpeed.label(playback.speed, s)}", ItvIcons.Replay) { playback.speed = PlaybackSpeed.next(playback.speed) }
-                options.forEach { option -> PadMenuRow(if (option == PlayerOption.BACKUP && vm.proMode) s.proSources else option.label(), option.icon, onClick = then { actions.onOption(option) }) }
-                if (!playback.radio) {
-                    PadMenuRow(s.savePicture, ItvIcons.Camera, onClick = then {
-                        scope.launch { vm.showToast(if (PictureSaver.save(context, playback.view, playback.player, channel.name)) s.pictureSaved else s.pictureSaveFailed) }
-                    })
-                }
-                desktop?.MoreRows(vm, channel, playback) { open = false }
-            }
-        }
-    }
+    HudBar(items, menu, endWidth = barEnd(buttons = 1)) { BarEnd(full, state, actions, pip = false) }
 }
 
 

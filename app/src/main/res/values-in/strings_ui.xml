@@ -1149,4 +1149,7 @@
     <string name="show_pictures">Gambar</string>
     <string name="column_next">Berikutnya</string>
     <string name="tonight">Malam ini</string>
+    <string name="subtitle_look_size">Ukuran</string>
+    <string name="subtitle_look_style">Gaya</string>
+    <string name="subtitle_look_position">Posisi</string>
 </resources>

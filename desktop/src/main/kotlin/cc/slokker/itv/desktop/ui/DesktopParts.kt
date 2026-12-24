@@ -92,6 +92,7 @@ import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.Picking
 import cc.slokker.itv.ui.mobile.PlayerSeek
 import cc.slokker.itv.ui.mobile.ToggleRow
+import cc.slokker.itv.ui.morph.MorphItem
 import cc.slokker.itv.ui.settings.PhonePage
 import cc.slokker.itv.ui.settings.PhoneSection
 import cc.slokker.itv.ui.settings.Setting
@@ -402,18 +403,17 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
     }
 
     @Composable
-    override fun MoreRows(vm: AppViewModel, channel: Channel, playback: MobilePlayback, onClose: () -> Unit) {
+    override fun moreItems(vm: AppViewModel, playback: MobilePlayback): List<MorphItem> {
         val s = LocalStrings.current
         val unlocked by vm.unlocked.collectAsStateWithLifecycle()
-        fun then(action: () -> Unit): () -> Unit = {
-            onClose()
-            action()
-        }
-        PadMenuRow(s.sideReconnect, ItvIcons.Replay, onClick = then { playback.core.retry() })
-        PadMenuRow(s.keyActionLast, ItvIcons.History, onClick = then { if (!vm.playPrevious()) vm.showToast(s.noPreviousChannel) })
-        PadMenuRow(s.connection, ItvIcons.Wifi, onClick = then { open(Opened.Connection) })
-        if (unlocked.isNotEmpty()) PadMenuRow(s.sideLockAgain, ItvIcons.Lock, onClick = then { vm.lockAgain() })
-        PadMenuRow(desktopText(R.string.keys), KeyboardIcon, onClick = then { open(Opened.Keys) })
+        val keys = desktopText(R.string.keys)
+        return listOfNotNull(
+            MorphItem("reconnect", s.sideReconnect, ItvIcons.Replay) { playback.core.retry() },
+            MorphItem("last", s.keyActionLast.replaceFirstChar { it.titlecase(s.locale) }, ItvIcons.History) { if (!vm.playPrevious()) vm.showToast(s.noPreviousChannel) },
+            MorphItem("connection", s.connection, ItvIcons.Wifi) { open(Opened.Connection) },
+            if (unlocked.isEmpty()) null else MorphItem("lock", s.sideLockAgain, ItvIcons.Lock) { vm.lockAgain() },
+            MorphItem("keys", keys, KeyboardIcon) { open(Opened.Keys) },
+        )
     }
 
     @Composable

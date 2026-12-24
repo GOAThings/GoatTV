@@ -37,6 +37,9 @@ import cc.slokker.itv.ui.mobile.LocalCorners
 import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.PlayerSeek
+import cc.slokker.itv.ui.morph.RoomLayer
+import cc.slokker.itv.ui.morph.RoomMenu
+import cc.slokker.itv.ui.player.engine.ChannelPlayback
 import cc.slokker.itv.ui.player.engine.status
 import cc.slokker.itv.ui.player.engine.titleCard
 import cc.slokker.itv.ui.state.PlaybackState
@@ -45,18 +48,19 @@ import cc.slokker.itv.ui.theme.LocalAccent
 
 /**
  * O que está por cima do vídeo grande ([full]: no ecrã todo): os botões, todos em baixo (ver [StageHud]), e o erro do canal. (O resto
- * diz-se na ilha, ver MobileNotices.) Com vários, cada imagem tem o nome, o X e o estado dela.
+ * diz-se na ilha, ver MobileNotices.) Com vários, cada imagem tem o nome, o X e o estado dela. [sound]: o canal que se ouve.
  */
 @Composable
 internal fun StageOverlay(
     vm: AppViewModel, channel: Channel, playback: MobilePlayback, seek: PlayerSeek, extras: List<PlaybackState.SecondView>,
-    heard: Int?, big: Boolean, full: Boolean, state: StageState, actions: StageActions,
+    heard: Int?, sound: ChannelPlayback, room: RoomMenu, big: Boolean, full: Boolean, state: StageState, actions: StageActions,
 ) {
     val island = LocalIsland.current
     LaunchedEffect(state.controls) { if (state.controls) island?.stir() }
     Box(Modifier.fillMaxSize()) {
-        StageHud(vm, channel, playback, seek, extras, heard, big, full, state, actions)
+        StageHud(vm, channel, playback, seek, extras, heard, sound, room, big, full, state, actions)
         if (extras.isEmpty()) StageError(channel, playback)
+        RoomLayer(room)
     }
 }
 

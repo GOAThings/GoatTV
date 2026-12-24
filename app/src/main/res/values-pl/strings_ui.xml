@@ -1136,4 +1136,7 @@
     <string name="show_pictures">Obrazy</string>
     <string name="column_next">Następnie</string>
     <string name="tonight">Wieczorem</string>
+    <string name="subtitle_look_size">Rozmiar</string>
+    <string name="subtitle_look_style">Styl</string>
+    <string name="subtitle_look_position">Położenie</string>
 </resources>

@@ -1151,4 +1151,7 @@
     <string name="show_pictures">तस्वीरें</string>
     <string name="column_next">आगे</string>
     <string name="tonight">आज रात</string>
+    <string name="subtitle_look_size">आकार</string>
+    <string name="subtitle_look_style">शैली</string>
+    <string name="subtitle_look_position">जगह</string>
 </resources>
