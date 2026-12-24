@@ -92,7 +92,8 @@ private struct ChannelNow: View {
                     HStack(spacing: 20) {
                         heading(channel, again ?? live, live: again == nil)
                         Spacer(minLength: 0)
-                        buttons(channel, extra: extra, known: known)
+                        // (Os botões ficam inteiros; o nome e as horas é que cedem.)
+                        buttons(channel, extra: extra, known: known).fixedSize(horizontal: true, vertical: false)
                     }
                 }
                 details(channel, again ?? live, later).padding(.top, 24)
