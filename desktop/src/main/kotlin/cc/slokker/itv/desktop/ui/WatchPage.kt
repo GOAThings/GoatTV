@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,8 +33,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -90,6 +93,13 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun WatchPage(vm: AppViewModel, data: PlaylistContent, current: Channel, playback: MobilePlayback, frame: TabletFrame, actions: WatchActions, channels: @Composable (Modifier) -> Unit) {
     val heard = actions.heard
+    // Os botões da janela ficam por cima da imagem quando a lista não está desse lado.
+    val parts = LocalDesktop.current as? DesktopParts
+    val onPicture = !frame.beside || LocalLayoutDirection.current == LayoutDirection.Rtl
+    DisposableEffect(parts, onPicture) {
+        parts?.pictureOnTop = onPicture
+        onDispose { parts?.pictureOnTop = false }
+    }
     val under: @Composable () -> Unit = {
         if (heard == null) MainChannel(vm, current, playback, actions) else ExtraChannel(vm, heard, known = heard.content.playlist.id == data.playlist.id, actions)
     }

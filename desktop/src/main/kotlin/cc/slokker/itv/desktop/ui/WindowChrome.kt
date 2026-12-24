@@ -19,9 +19,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -110,7 +112,12 @@ fun WindowButtons(maximized: Boolean, onMinimize: () -> Unit, onClose: () -> Uni
     val over = if (onPicture) Color.White else ItvColors.Ink
     val lines = over.copy(alpha = if (onPicture) 0.95f else 0.86f)
     val hover = over.copy(alpha = if (onPicture) 0.18f else 0.10f)
-    Row(modifier) {
+    // Por cima de uma imagem clara o branco não se via: escurece-se o canto.
+    val shade = if (!onPicture) Modifier else Modifier.drawBehind {
+        val corner = Offset(size.width, 0f)
+        drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent), corner, size.width * 1.35f), size.width * 1.35f, corner)
+    }
+    Row(modifier.then(shade)) {
         WindowButton(Modifier.windowControl(), onMinimize, lines, hover) { ink ->
             val y = size.height / 2
             drawLine(ink, Offset(size.width / 2 - 5.dp.toPx(), y), Offset(size.width / 2 + 5.dp.toPx(), y), 1.dp.toPx())

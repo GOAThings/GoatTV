@@ -34,7 +34,7 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -265,19 +265,22 @@ internal fun LargeButton(icon: ImageVector, title: String, filled: Boolean = fal
 }
 
 /** Some-se para baixo e para o lado do texto, sem uma borda em lado nenhum (a imagem desenha-se à parte, e a máscara corta-a). */
-private fun Modifier.fadedPicture(): Modifier = graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
-    drawContent()
-    // Um pouco mais escura no cimo, para os botões da janela se verem em qualquer imagem.
-    drawRect(TOP)
-    drawRect(DOWN, blendMode = BlendMode.DstIn)
-    drawRect(if (layoutDirection == LayoutDirection.Rtl) TO_THE_RIGHT else TO_THE_LEFT, blendMode = BlendMode.DstIn)
+private fun Modifier.fadedPicture(): Modifier = graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithCache {
+    // Inteira só depois do texto: numa janela estreita ele chega mais longe.
+    val whole = (maxOf(size.width * 0.58f, 640.dp.toPx()) / size.width).coerceAtMost(1f)
+    val stops = listOf(0f to 0.04f, 0.345f * whole to 0.2f, 0.69f * whole to 0.62f, whole to 1f).map { (at, alpha) -> at to Color.Black.copy(alpha = alpha) }
+    val side = Brush.horizontalGradient(*(if (layoutDirection == LayoutDirection.Rtl) stops.map { (at, color) -> 1f - at to color }.reversed() else stops).toTypedArray())
+    onDrawWithContent {
+        drawContent()
+        // Um pouco mais escura no cimo, para os botões da janela se verem em qualquer imagem.
+        drawRect(TOP)
+        drawRect(DOWN, blendMode = BlendMode.DstIn)
+        drawRect(side, blendMode = BlendMode.DstIn)
+    }
 }
 
 private val TOP = Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.42f), 0.22f to Color.Transparent)
 private val DOWN = Brush.verticalGradient(0.38f to Color.Black, 0.66f to Color.Black.copy(alpha = 0.5f), 0.99f to Color.Transparent)
-private val SIDE = arrayOf(0f to Color.Black.copy(alpha = 0.04f), 0.2f to Color.Black.copy(alpha = 0.2f), 0.4f to Color.Black.copy(alpha = 0.62f), 0.58f to Color.Black)
-private val TO_THE_LEFT = Brush.horizontalGradient(*SIDE)
-private val TO_THE_RIGHT = Brush.horizontalGradient(*SIDE.map { (at, color) -> 1f - at to color }.reversed().toTypedArray())
 
 /** Um cartaz fica à direita, longe do texto. */
 private val POSTER = BiasAlignment(0.5f, 0f)

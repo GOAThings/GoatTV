@@ -96,7 +96,8 @@ internal fun TabletGuide(vm: AppViewModel, current: Channel, narrow: Boolean, bo
     val density = LocalDensity.current
     val limited = remember(density) { Density(density.density, density.fontScale.coerceAtMost(MAX_FONT_SCALE)) }
     CompositionLocalProvider(LocalDensity provides limited) {
-        GuidePage(vm, data, current, if (narrow) 154.dp else if (LocalDesktop.current == null) 218.dp else 262.dp, bottomSpace, onBar, onEpg)
+        val column = if (LocalDesktop.current == null) (if (narrow) 154.dp else 218.dp) else if (narrow) 216.dp else 262.dp
+        GuidePage(vm, data, current, column, bottomSpace, onBar, onEpg)
     }
 }
 

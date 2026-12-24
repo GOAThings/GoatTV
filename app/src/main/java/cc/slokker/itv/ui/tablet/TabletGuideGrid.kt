@@ -155,7 +155,7 @@ private fun GuideChannel(channel: Channel, width: Dp, rows: RowState, playing: B
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val desktop = LocalDesktop.current != null
-        if (rows.showNumbers && desktop) PadText("${channel.num}", if (channel.num > 9_999) 11.5f else 14f, Modifier.width(38.dp), color = ItvColors.TextFaint, digits = true)
+        if (rows.showNumbers && desktop && width >= NUMBER_COLUMN) PadText("${channel.num}", if (channel.num > 9_999) 11.5f else 14f, Modifier.width(38.dp), color = ItvColors.TextFaint, digits = true)
         if (rows.showLogos) {
             Box(Modifier.clip(LogoShape).background(TabletColors.LogoPlate).padding(if (desktop) 4.dp else 0.dp)) { if (wide) GuideLogo(channel, 58.dp, 40.dp) else GuideLogo(channel, 46.dp, 32.dp) }
             Spacer(Modifier.width(if (wide) 12.dp else 9.dp))
@@ -272,6 +272,9 @@ internal fun GuideLogo(channel: Channel, width: Dp, height: Dp) {
 
 /** A partir desta largura a coluna dos canais tem espaço para os logótipos grandes (deitado). */
 private val WIDE_COLUMN = 180.dp
+
+/** Num computador, a partir desta também para os números. */
+private val NUMBER_COLUMN = 250.dp
 private val ChannelShape = RoundedCornerShape(11.dp)
 private val LogoShape = RoundedCornerShape(9.dp)
 
