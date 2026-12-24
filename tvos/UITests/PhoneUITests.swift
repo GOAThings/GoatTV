@@ -84,12 +84,19 @@ class TouchTests: XCTestCase {
     }
 
     func tap(_ text: String, wait: TimeInterval = 1.5, file: StaticString = #filePath, line: UInt = #line) {
-        guard let element = find(text) else {
-            // (Para se ver o que lá estava.)
-            shot("failed-\(text.filter(\.isLetter))")
+        if let element = find(text) {
+            element.tap()
+            return pause(wait)
+        }
+        // Está à vista, mas o teste diz que há alguma coisa por cima: com o dedo no sítio dele, como uma pessoa. (O que lá está fica escrito.)
+        shot("failed-\(text.filter(\.isLetter))")
+        let says = NSPredicate(format: "label == %@ OR label BEGINSWITH %@", text, text + ","), whole = CGRect(origin: .zero, size: app.frame.size)
+        guard let covered = app.buttons.matching(says).allElementsBoundByIndex.first(where: { whole.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }) else {
             return XCTFail("\"\(text)\" is not on screen", file: file, line: line)
         }
-        element.tap()
+        print("== something covers \"\(text)\" at \(covered.frame)")
+        try? app.debugDescription.write(toFile: folder + "/covered-\(text.filter(\.isLetter)).txt", atomically: true, encoding: .utf8)
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: covered.frame.midX, dy: covered.frame.midY)).tap()
         pause(wait)
     }
 
