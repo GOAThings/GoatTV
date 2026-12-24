@@ -144,8 +144,8 @@ public struct Prefs: Equatable, Sendable {
     public var guideStyle = GuideStyle.classic
     /// A cor do guia com a imagem em cima (`guide_color`): "black" ou "grey".
     public var guideColor = GuideColor.black
-    /// As cores da app nos computadores (`desktop_colors`), as mesmas no Windows e no Mac; a TV, o iPhone e o iPad não ligam.
-    public var desktopColors = DesktopColors.system
+    /// As cores da app nos computadores (`app_colors`), as mesmas no Windows e no Mac; a TV, o iPhone e o iPad não ligam.
+    public var appColors = AppColors.system
     /// Ligação: o gráfico da velocidade num canto do vídeo, e o aviso quando o canal está sempre a parar (como no Android).
     public var netGraph = false
     public var netWarnings = true
@@ -214,7 +214,7 @@ public struct Prefs: Equatable, Sendable {
     public enum GuideStyle { public static let classic = "classic", stage = "stage" }
     public enum GuideColor { public static let black = "black", grey = "grey" }
     /// As do sistema (preto no modo escuro, claro no modo claro), ou uma das seis, pela ordem das Definições. "channel": as da imagem do canal.
-    public enum DesktopColors {
+    public enum AppColors {
         public static let system = "system", black = "black", navy = "navy", graphite = "graphite", channel = "channel", light = "light", warm = "warm"
         public static let all = [system, black, navy, graphite, channel, light, warm]
     }
@@ -408,7 +408,7 @@ public struct Prefs: Equatable, Sendable {
         opening = p.opening
         guideStyle = p.guideStyle
         guideColor = p.guideColor
-        desktopColors = p.desktopColors
+        appColors = p.appColors
         netGraph = p.netGraph
         netWarnings = p.netWarnings
         panelStyle = p.panelStyle
