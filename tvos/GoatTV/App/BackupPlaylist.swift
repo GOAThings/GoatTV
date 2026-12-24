@@ -421,19 +421,12 @@ extension AppModel {
 
     static func uptimeMs() -> Int64 { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
 
-    /// A abrir um failover (o canal não abriu): "RTP 1 HD (BackupTV) · 1 de 2", para a cápsula "A tentar um failover";
+    /// A abrir um failover (o canal não abriu): "RTP 1 HD (BackupTV) · 1 de 2", para a ilha;
     /// nil fora disso (e depois de ele dar e cair, que é "a voltar a ligar").
     var failoverConnecting: String? {
         guard player.onBackup, player.state == .opening, !player.wasPlaying, player.reconnects == 0, let now = failoverNow else { return nil }
         let position = failoversFailed.count + 1
         return strings.r("backup_connecting_to", now.label, "\(position)", "\(position + failoverQueue.count)")
-    }
-
-    /// O mesmo para a ilha do iPhone: o failover e a posição à parte ("2 de 3"; nil com um só), que nunca se corta.
-    var failoverConnectingParts: (name: String, position: String?)? {
-        guard failoverConnecting != nil, let now = failoverNow else { return nil }
-        let position = failoversFailed.count + 1, total = position + failoverQueue.count
-        return (now.label, total > 1 ? strings.r("backup_position", "\(position)", "\(total)") : nil)
     }
 
 

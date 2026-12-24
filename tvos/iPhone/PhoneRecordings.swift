@@ -84,7 +84,7 @@ struct PhoneRecordings: View {
                 }
             }
             .scrollContentBackground(page ? .hidden : .automatic)
-            .background(page ? Theme.background : .clear)
+            .pageGround(page)
             .navigationTitle(s.r("recordings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -95,26 +95,6 @@ struct PhoneRecordings: View {
                 }
             }
             .task(id: recorded.count) { free = recordings.freeBytes() }
-        }
-    }
-}
-
-/// O botão de gravar (e parar) por baixo do vídeo, e a cápsula REC por cima dele.
-struct PhoneRecBadge: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        if let rec = model.recordings.active.first {
-            HStack(spacing: 6) {
-                Circle().fill(Color.red).frame(width: 8, height: 8)
-                Text(model.strings.r("rec_badge")).font(.caption.weight(.bold))
-                Text(rec.title).font(.goat(.caption1)).foregroundStyle(Theme.textDim).lineLimit(1)
-            }
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            .background(.black.opacity(0.55), in: Capsule())
-            .padding(10)
-            .frame(maxWidth: 260, alignment: .leading)
-            .allowsHitTesting(false)
         }
     }
 }

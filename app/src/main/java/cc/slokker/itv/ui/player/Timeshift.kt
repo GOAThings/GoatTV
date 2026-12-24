@@ -21,7 +21,6 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
-import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
@@ -29,6 +28,7 @@ import androidx.media3.extractor.ExtractorsFactory
 import cc.slokker.itv.data.StreamCandidate
 import cc.slokker.itv.data.TimeshiftRing
 import cc.slokker.itv.ui.player.engine.StreamGate
+import cc.slokker.itv.ui.player.engine.ringMedia
 import java.io.InterruptedIOException
 
 /**
@@ -348,10 +348,7 @@ internal class Timeshift(context: Context) {
             general = { playlist?.takeIf { ring.isTs != true || notTs }?.invoke() ?: sourceAt(offset) },
         )
 
-        fun sourceAt(offset: Long): MediaSource =
-            ProgressiveMediaSource.Factory({ RingDataSource(this) }, extractors)
-                .setLoadErrorHandlingPolicy(ringErrors)
-                .createMediaSource(MediaItem.fromUri(Uri.parse("timeshift://ring/${feed.id}?at=$offset")))
+        fun sourceAt(offset: Long): MediaSource = ringMedia("timeshift://ring/${feed.id}?at=$offset", { RingDataSource(this) }, extractors, ringErrors)
 
         /**
          * A ligação já tentou as vezes que devia: quando o anel acabou com um erro, o ExoPlayer não volta a ler o

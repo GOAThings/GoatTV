@@ -39,7 +39,7 @@ fun Modifier.leftGoesBack(enabled: Boolean, onBack: () -> Unit): Modifier {
         .focusGroup()
         .onKeyEvent { e ->
             if (e.key.nativeKeyCode != AndroidKeyEvent.KEYCODE_DPAD_LEFT || e.type != KeyEventType.KeyDown) return@onKeyEvent false
-            if (!focusManager.moveFocus(FocusDirection.Left) && e.nativeKeyEvent.repeatCount == 0) onBack()
+            if (!focusManager.moveFocus(FocusDirection.Left) && e.repeats == 0) onBack()
             true
         }
 }

@@ -45,6 +45,7 @@ import cc.slokker.itv.ui.tablet.LocalTablet
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.data.at
+import cc.slokker.itv.ui.tablet.LocalDesktop
 
 /** O que a interface do telemóvel precisa de saber do leitor: o [ChannelPlayback] (o mesmo da TV) e a imagem. */
 @Stable
@@ -102,7 +103,11 @@ internal fun rememberMobilePlayback(vm: AppViewModel, channel: Channel, data: Pl
     // Uma gravação usa a ligação deste canal: o player lê o anel dela (ver o efeito mais abaixo).
     val recordingRing by vm.recordingRing.collectAsStateWithLifecycle()
     val ringRecording = recordingRing?.let { it.playlistId == data.playlist.id && it.channelKey == channel.key } == true
-    val core = rememberChannelPlayback(PlaybackPolicy.PHONE, host, prefs, ringHls = ringRecording && vm.recordingRingIsHls()) {
+    // Um computador faz o mesmo que a TV: mede a ligação (avisa quando um canal está sempre a parar) e tem o surround por defeito.
+    val desktop = LocalDesktop.current != null
+    val core = rememberChannelPlayback(
+        if (desktop) PlaybackPolicy.TV else PlaybackPolicy.PHONE, host, prefs, net = vm.net.takeIf { desktop }, ringHls = ringRecording && vm.recordingRingIsHls(),
+    ) {
         if (latestPrefs.freezeFrame) viewState.value?.capture(FREEZE_WIDTH, FREEZE_HEIGHT)?.asImageBitmap() else null
     }
     val playback = remember(core) { MobilePlayback(core, viewState) }

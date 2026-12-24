@@ -10,6 +10,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -43,6 +45,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -69,9 +72,9 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.Prefs
-import cc.slokker.itv.ui.lists.LogoTiles
 import cc.slokker.itv.ui.lists.SideIsland
 import cc.slokker.itv.ui.player.HudLogo
+import cc.slokker.itv.ui.tablet.onWindowTop
 import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.theme.tabular
 import kotlinx.coroutines.delay
@@ -82,8 +85,6 @@ internal val ISLAND_LINE = 56.dp
 internal val ISLAND_SMALL = 30.dp
 internal val ISLAND_CARD = 420.dp
 
-/** A maior largura de uma linha. */
-internal val ISLAND_MAX = 560.dp
 
 private val Dim = Color.White.copy(alpha = 0.62f)
 private val Track = Color.White.copy(alpha = 0.16f)
@@ -98,16 +99,35 @@ private val Dark = Color(0xFF0B0C10)
  */
 @Composable
 internal fun IslandBig(
-    part: IslandPart, logos: Boolean, step: Int, choice: () -> Int, onPlaced: (Int, Int, Int) -> Unit, onLogo: (LayoutCoordinates) -> Unit, pop: () -> Float,
+    part: IslandPart, logos: Boolean, fit: IslandFit, step: Int, choice: () -> Int, onPlaced: (Int, Int, Int) -> Unit, onLogo: (LayoutCoordinates) -> Unit, pop: () -> Float,
 ) {
-    if (part.card == null) Line(part, logos, step, onLogo, pop) else Card(part, part.card, logos, step, choice, onPlaced, onLogo, pop)
+    when {
+        part.panel != null -> part.panel.content(IslandInk(logos, fit, step, onLogo))
+        part.card == null -> Line(part, logos, fit, step, onLogo, pop)
+        else -> Card(part, part.card, logos, fit, step, choice, onPlaced, onLogo, pop)
+    }
+}
+
+/** Como a ilha escreve, para um painel ([IslandPanel]) escrever da mesma maneira. */
+internal class IslandInk(private val logos: Boolean, private val fit: IslandFit, private val step: Int, private val onLogo: (LayoutCoordinates) -> Unit) {
+    /** Uma linha dela, a toda a largura do painel; [color]: a da segunda, que pode ter até [lines]. */
+    @Composable
+    fun Line(part: IslandPart, color: Color? = null, lines: Int = 1) = Line(part, logos, fit, step, onLogo, { 1f }, color ?: Dim, lines, whole = true)
 }
 
 /**
  * Com uma das listas novas escolhida ([Prefs.ListStyles]), os canais na ilha têm o mesmo mosaico de cor que lá ([tiles]), para o logótipo
  * que vem a voar de lá ser o que cá fica.
  */
-internal class IslandTiles(val host: IslandHost, val tiles: LogoTiles)
+@Stable
+internal interface IslandTiles {
+    /** Conta os que chegaram: quem desenha volta a desenhar. */
+    val painted: Int
+
+    /** Este vai ver-se. */
+    fun want(channel: Channel)
+    operator fun get(channel: Channel): ImageBitmap?
+}
 
 internal val LocalIslandTiles = staticCompositionLocalOf<IslandTiles?> { null }
 
@@ -125,11 +145,13 @@ internal fun islandTexts(part: IslandPart, base: TextStyle): List<Pair<String, T
 
 /** Uma linha: o canal, o símbolo ou os algarismos, o texto (duas linhas), e o anel ou o sinal. */
 @Composable
-private fun Line(part: IslandPart, logos: Boolean, step: Int, onLogo: (LayoutCoordinates) -> Unit, pop: () -> Float) {
+private fun Line(
+    part: IslandPart, logos: Boolean, fit: IslandFit, step: Int, onLogo: (LayoutCoordinates) -> Unit, pop: () -> Float, subColor: Color = Dim, subLines: Int = 1, whole: Boolean = false,
+) {
     val logo = part.channel?.takeIf { logos }
     Row(
         Modifier
-            .widthIn(max = ISLAND_MAX)
+            .widthIn(max = fit.line)
             .heightIn(min = ISLAND_LINE)
             .padding(start = if (logo != null && part.digits == null) 9.dp else 12.dp, end = if (part.end != null) 14.dp else 26.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -138,10 +160,10 @@ private fun Line(part: IslandPart, logos: Boolean, step: Int, onLogo: (LayoutCoo
         part.digits?.let {
             Text(it, Modifier.padding(start = 10.dp, end = 3.dp), color = Color.White, maxLines = 1, style = type(25, FontWeight.Bold).tabular)
         }
-        if (logo != null) Logo(logo, 56.dp, step >= 1, onLogo) else part.icon?.let { Mark(it, part.iconColor, step >= 1) }
+        if (logo != null) Logo(logo, 56.dp, step >= 1, onLogo) else part.icon?.let { if (part.progress != null) Filling(it, part.iconColor, part.progress) else Mark(it, part.iconColor, step >= 1) }
         Column(
             // Sem nada à esquerda o texto não encosta à curva.
-            Modifier.weight(1f, fill = false).padding(start = if (logo == null && part.icon == null && part.digits == null) 12.dp else 0.dp, end = if (part.end != null) 8.dp else 0.dp),
+            Modifier.weight(1f, fill = whole).padding(start = if (logo == null && part.icon == null && part.digits == null) 12.dp else 0.dp, end = if (part.end != null && !whole) 8.dp else 0.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             val title = type(14, FontWeight.SemiBold)
@@ -150,10 +172,10 @@ private fun Line(part: IslandPart, logos: Boolean, step: Int, onLogo: (LayoutCoo
                     Text(part.lead, color = Dim, maxLines = 1, style = title.tabular)
                     Text(part.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = title.tabular)
                 }
-                part.sub == null -> Sentence(part.title, title)
+                part.sub == null -> Sentence(part.title, title, most = fit.line - SENTENCE_SIDES)
                 else -> Text(part.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = title.tabular)
             }
-            part.sub?.let { Text(it, color = Dim, maxLines = 1, overflow = TextOverflow.Ellipsis, style = type(12, FontWeight.Normal).tabular) }
+            part.sub?.let { Text(it, color = subColor, maxLines = subLines, overflow = TextOverflow.Ellipsis, style = type(12, FontWeight.Normal).tabular) }
         }
         part.end?.let { End(it, step >= 2, pop) }
     }
@@ -161,15 +183,15 @@ private fun Line(part: IslandPart, logos: Boolean, step: Int, onLogo: (LayoutCoo
 
 /** Uma frase: numa linha ou, se for comprida, em duas do mesmo tamanho (a ilha fica só com a largura delas). */
 @Composable
-private fun Sentence(text: String, style: TextStyle) {
+private fun Sentence(text: String, style: TextStyle, most: Dp) {
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val density = LocalDensity.current
     val width = remember(text, style, density) {
         val one = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width
-        val most = with(density) { SENTENCE_MAX.roundToPx() }
-        if (one <= most) return@remember null
+        val widest = with(density) { most.roundToPx() }
+        if (one <= widest) return@remember null
         var low = one / 2
-        var high = most
+        var high = widest
         repeat(6) {
             val middle = (low + high) / 2
             if (measurer.measure(text, style, constraints = Constraints(maxWidth = middle)).lineCount <= 2) high = middle else low = middle
@@ -183,7 +205,7 @@ private fun Sentence(text: String, style: TextStyle) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Card(
-    part: IslandPart, card: IslandCard, logos: Boolean, step: Int, choice: () -> Int, onPlaced: (Int, Int, Int) -> Unit, onLogo: (LayoutCoordinates) -> Unit,
+    part: IslandPart, card: IslandCard, logos: Boolean, fit: IslandFit, step: Int, choice: () -> Int, onPlaced: (Int, Int, Int) -> Unit, onLogo: (LayoutCoordinates) -> Unit,
     pop: () -> Float,
 ) {
     Column(Modifier.width(ISLAND_CARD).padding(start = 18.dp, end = 18.dp, top = 17.dp, bottom = 16.dp)) {
@@ -211,22 +233,23 @@ private fun Card(
         ) {
             card.buttons.forEachIndexed { i, button ->
                 val place = Modifier.onPlaced { onPlaced(i, it.positionInParent().x.roundToInt() + it.size.width / 2, it.positionInParent().y.roundToInt()) }
-                CardButton(button.label, { choice() == i }, card.hold, place)
+                CardButton(button.label, { choice() == i }, card.hold, place, button.onClick.takeIf { fit.touch })
             }
         }
     }
 }
 
-/** Um botão: em cápsula, branco o escolhido. A manter OK carregado, enche-se. */
+/** Um botão: em cápsula, branco o escolhido (sem comando, o primeiro). A manter OK carregado, enche-se. [onTouch]: carrega-se com o dedo ou o rato. */
 @Composable
-private fun CardButton(label: String, chosen: () -> Boolean, hold: (() -> Float)?, modifier: Modifier) {
+private fun CardButton(label: String, chosen: () -> Boolean, hold: (() -> Float)?, modifier: Modifier, onTouch: (() -> Unit)?) {
     val on by remember(chosen) { derivedStateOf(chosen) }
     val lit = animateFloatAsState(if (on) 1f else 0f, tween(120), label = "button")
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
         modifier
-            .heightIn(min = 33.dp)
+            .then(if (onTouch == null) Modifier.heightIn(min = 33.dp) else Modifier.onWindowTop().heightIn(min = 40.dp))
             .clip(ItvShapes.Player.IslandButton)
+            .then(if (onTouch == null) Modifier else Modifier.clickable(onClick = onTouch))
             .drawBehind {
                 drawRect(lerp(ButtonFill, Color.White, lit.value))
                 val held = hold?.invoke() ?: 0f
@@ -284,13 +307,14 @@ private fun Logo(channel: Channel, width: Dp, ready: Boolean, onLogo: (LayoutCoo
 
 /** O mosaico do canal, como nas listas novas. Enquanto um vem a voar de lá ([IslandHost.arrival]), é esse que se vê. */
 @Composable
-private fun Tile(channel: Channel, look: IslandTiles, onLogo: (LayoutCoordinates) -> Unit) {
-    LaunchedEffect(channel.key, look) { look.tiles.want(listOf(channel)) }
+private fun Tile(channel: Channel, tiles: IslandTiles, onLogo: (LayoutCoordinates) -> Unit) {
+    val host = LocalIsland.current ?: return
+    LaunchedEffect(channel.key, tiles) { tiles.want(channel) }
     Spacer(
         Modifier.size(ISLAND_TILE).onPlaced(onLogo).drawBehind {
-            look.tiles.painted
-            if (look.host.arrival != null) return@drawBehind
-            val image = look.host.landed?.takeIf { it.channel.key == channel.key }?.tile ?: look.tiles[channel]
+            tiles.painted
+            if (host.arrival != null) return@drawBehind
+            val image = host.landed?.takeIf { it.channel.key == channel.key }?.tile ?: tiles[channel]
             if (image == null) drawRoundRect(Plate, cornerRadius = CornerRadius(size.height * SideIsland.TILE_RADIUS / SideIsland.TILE_HEIGHT))
             else drawImage(image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
         },
@@ -305,6 +329,16 @@ internal val ISLAND_TILE = DpSize(56.dp, 38.dp)
 private fun Mark(icon: ImageVector, color: Color, ready: Boolean, modifier: Modifier = Modifier) {
     Box(modifier.size(32.dp).background(color.copy(alpha = 0.14f), ItvShapes.Player.IslandMark), contentAlignment = Alignment.Center) {
         if (ready) Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = color)
+    }
+}
+
+/** Um símbolo dentro de um anel que se enche. */
+@Composable
+private fun Filling(icon: ImageVector, color: Color, progress: Float) {
+    val seen = animateFloatAsState(progress, tween(300, easing = LinearEasing), label = "progress")
+    Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) { ring(color, 360f * seen.value.coerceIn(0f, 1f)) }
+        Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp), tint = color)
     }
 }
 
@@ -356,11 +390,16 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.ring(color: Color, 
 }
 
 @Composable
-private fun type(size: Int, weight: FontWeight): TextStyle = MaterialTheme.typography.titleSmall.at(size, weight)
+internal fun islandType(size: Float, weight: FontWeight): TextStyle = MaterialTheme.typography.titleSmall.at(size, weight)
 
-private fun TextStyle.at(size: Int, weight: FontWeight) = copy(fontSize = size.sp, lineHeight = (size * 1.25f).sp, fontWeight = weight, shadow = null)
+@Composable
+private fun type(size: Int, weight: FontWeight): TextStyle = islandType(size.toFloat(), weight)
+
+private fun TextStyle.at(size: Int, weight: FontWeight) = at(size.toFloat(), weight)
+
+private fun TextStyle.at(size: Float, weight: FontWeight) = copy(fontSize = size.sp, lineHeight = (size * 1.25f).sp, fontWeight = weight, shadow = null)
 
 private val RING = 30.dp
 
-/** O que sobra da maior largura para uma frase, com o símbolo e as folgas. */
-private val SENTENCE_MAX = ISLAND_MAX - 12.dp - 32.dp - 13.dp - 26.dp
+/** O que uma linha gasta à volta de uma frase: o símbolo e as folgas. */
+private val SENTENCE_SIDES = 12.dp + 32.dp + 13.dp + 26.dp

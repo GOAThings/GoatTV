@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import cc.slokker.itv.data.CacheStore
+import cc.slokker.itv.data.EarlyList
 import cc.slokker.itv.data.Calm
 import cc.slokker.itv.data.SentIndexes
 import cc.slokker.itv.data.EpgRepository
@@ -54,6 +55,9 @@ private const val LOGOUT_TIMEOUT_MS = 5_000L
 
 private const val TAG = "GoatTV"
 
+/** O que uma conta só de leitura ([AppContainer.readOnly]) ainda pede sem ser a ler. */
+private val WRITES_ALLOWED = listOf("/api/devices/start", "/api/devices/poll", "/auth-refresh")
+
 /** Dependências da app (injeção manual). */
 class AppContainer(context: Context) {
 
@@ -76,6 +80,10 @@ class AppContainer(context: Context) {
     @Volatile
     var testMode = false
 
+    /** Só em debug: a conta lê-se e os canais dão, mas nada do que se faz aqui se grava nela (as TVs ficam como estão). */
+    @Volatile
+    var readOnly = false
+
     /** Só em debug (`--el sports_now <ms>`): a hora do Sports Hub, para testar com um guia antigo do emulador. */
     @Volatile
     var debugNow = 0L
@@ -90,13 +98,19 @@ class AppContainer(context: Context) {
     val sessionEnded: SharedFlow<Unit> = _sessionEnded
 
     /** `goattv/<versão> (<plataforma>)`, por exemplo `goattv/0.8.8 (android-tv)`. */
-    val platform = if (android.os.Build.MANUFACTURER.equals("Amazon", true)) "fire-tv" else "android-tv"
+    val platform = when (android.os.Build.MANUFACTURER.lowercase()) {
+        "amazon" -> "fire-tv"
+        "windows" -> "windows"
+        else -> "android-tv"
+    }
     private val goatClient = "goattv/${BuildConfig.VERSION_NAME} ($platform)"
 
     private val backendHttp = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .addInterceptor { chain ->
+            // A conta só de leitura: nem um pedido que mude alguma coisa nela (só renovar o token e ligar o aparelho).
+            if (readOnly && chain.request().method != "GET" && WRITES_ALLOWED.none { it in chain.request().url.encodedPath }) throw IOException("Read-only account")
             // Um pedido que já traz o seu token (o logout) fica com ele, e o 401 dele não termina a sessão atual.
             val current = token.takeIf { chain.request().header("Authorization") == null }
             // Sem "Bearer": o backend espera o token tal como está. O X-Goat-Client diz ao site a app, a versão e o
@@ -154,6 +168,9 @@ class AppContainer(context: Context) {
      */
     val streamsDisabled: Boolean get() = testMode || noVideo
 
+    /** Uma lista que demora a chegar abre-se com os primeiros canais (ver EarlyList). Para já, só no computador. */
+    var opensEarly = false
+
     /** User-Agent para os servidores IPTV (o das definições, ou o predefinido). Escrito na thread principal, lido nas do OkHttp. */
     @Volatile
     var userAgent: String = IPTV_USER_AGENT
@@ -187,12 +204,15 @@ class AppContainer(context: Context) {
     val recordingResume = cc.slokker.itv.data.recording.RecordingResume(context)
 
     /** O registo diz quanto demorou ou porque falhou, sem endereços nem nomes: sem isto um relatório não explica nada. */
-    suspend fun loadPlaylist(playlist: Playlist): PlaylistContent {
+    suspend fun loadPlaylist(playlist: Playlist): PlaylistContent = loadPlaylist(playlist, null)
+
+    /** [early]: abre a lista com os primeiros canais, se os outros demorarem (ver EarlyList). */
+    suspend fun loadPlaylist(playlist: Playlist, early: EarlyList?): PlaylistContent {
         val started = SystemClock.elapsedRealtime()
         fun ms() = SystemClock.elapsedRealtime() - started
         Log.i(TAG, "Lista: a pedir (${playlist.type.name.lowercase()})")
         return try {
-            fetchPlaylist(playlist).also { Log.i(TAG, "Lista: ${it.channels.size} canais em ${ms()} ms") }
+            fetchPlaylist(playlist, early).also { Log.i(TAG, "Lista: ${it.channels.size} canais em ${ms()} ms") }
         } catch (e: CancellationException) {
             Log.i(TAG, "Lista: cancelada ao fim de ${ms()} ms")
             throw e
@@ -205,12 +225,12 @@ class AppContainer(context: Context) {
     /** O tipo do erro de origem (a mensagem pode trazer o endereço do servidor). */
     private fun Throwable.rootName(): String = generateSequence(this) { it.cause }.take(5).last().javaClass.name
 
-    private suspend fun fetchPlaylist(playlist: Playlist): PlaylistContent = try {
+    private suspend fun fetchPlaylist(playlist: Playlist, early: EarlyList?): PlaylistContent = try {
         // Fora da thread principal também o que vem depois da rede: montar uma lista de dezenas de milhares de canais.
         Calm.io {
             when (playlist.type) {
-                PlaylistType.XTREAM -> xtream.load(playlist)
-                PlaylistType.M3U -> m3u.load(playlist)
+                PlaylistType.XTREAM -> xtream.load(playlist, early)
+                PlaylistType.M3U -> m3u.load(playlist, early)
                 PlaylistType.STALKER -> stalker.load(playlist)
             }
         }

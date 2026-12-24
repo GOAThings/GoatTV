@@ -127,10 +127,14 @@ private fun PageTitle(title: String) {
 /** As secções de uma página, a deslizar por baixo do título. */
 @Composable
 private fun Scrolling(rows: @Composable () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = LocalBarSpace.current),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) { rows() }
+    val scroll = rememberScrollState()
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 8.dp, bottom = LocalBarSpace.current),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) { rows() }
+        LocalDesktop.current?.ScrollBar(this, scroll)
+    }
 }
 
 /** As categorias do telemóvel, com o que o iPad tem a mais. */

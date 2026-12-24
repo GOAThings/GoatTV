@@ -6,4 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.compose) apply false
     // O núcleo partilhado com a Apple TV e o iPhone (ver shared/).
     alias(libs.plugins.kotlin.multiplatform) apply false
+    // A app do Windows (ver desktop/).
+    alias(libs.plugins.kotlin.jvm) apply false
+    alias(libs.plugins.compose.multiplatform) apply false
 }

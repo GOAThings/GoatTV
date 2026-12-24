@@ -40,9 +40,6 @@ import kotlin.math.sin
  * versão pública (BuildConfig.LIST_PARTS, ver MainActivity).
  */
 internal object ListSwitches {
-    /** A lista a usar em vez da escolhida nas Definições, que ficam como estão (`list:island`). */
-    var style by mutableStateOf<String?>(null)
-        private set
     var shadow = true
         private set
 
@@ -81,7 +78,8 @@ internal object ListSwitches {
 
     fun forTests(parts: String) {
         val off = parts.split(',').map { it.trim() }.toSet()
-        style = off.firstOrNull { it.startsWith("list:") }?.removePrefix("list:")
+        // (`list:island`: a lista a usar em vez da escolhida.)
+        ListStyles.forTests = off.firstOrNull { it.startsWith("list:") }?.removePrefix("list:")
         shadow = "noshadow" !in off
         fade = "nofade" !in off
         shade = "noshade" !in off

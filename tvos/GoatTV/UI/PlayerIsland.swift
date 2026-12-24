@@ -7,7 +7,7 @@ import SwiftUI
  */
 
 /// Uma coisa que dura na ilha enquanto [part] não for nil; [kind] diz a importância dela.
-private struct Lasting: View {
+struct Lasting: View {
     @Environment(AppModel.self) private var model
     let key: String
     let kind: IslandKind
@@ -208,7 +208,7 @@ struct PlannedRecordingNotice: View {
     }
 }
 
-/// O temporizador quase no fim ([seconds]): qualquer tecla desliga-o.
+/// O temporizador quase no fim ([seconds]): qualquer tecla desliga-o, ou o botão.
 struct SleepNotice: View {
     @Environment(AppModel.self) private var model
     let seconds: Int?
@@ -218,9 +218,15 @@ struct SleepNotice: View {
     private var part: IslandPart? {
         guard let seconds, let at = model.sleepAt else { return nil }
         let s = model.strings
+        let keep = s.t("Keep watching", "Continuar a ver"), app = model
+        #if os(tvOS)
+        let sub: String? = "OK · " + keep, card: IslandCard? = nil
+        #else
+        let sub: String? = nil, card: IslandCard? = IslandCard(buttons: [IslandButton(label: keep) { app.setSleepTimer(nil) }])
+        #endif
         return IslandPart(key: "sleepSoon", title: s.t("Turning off in %@ s", "Vai desligar daqui a %@ s", "\(seconds)"),
-                          sub: "OK · " + s.t("Keep watching", "Continuar a ver"), icon: "moon.fill", iconColor: IslandColors.violet,
-                          end: .countdown(until: at, seconds: 60, IslandColors.violet), hides: IslandSmall.sleep)
+                          sub: sub, icon: "moon.fill", iconColor: IslandColors.violet,
+                          end: .countdown(until: at, seconds: 60, IslandColors.violet), card: card, hides: IslandSmall.sleep)
     }
 }
 
@@ -371,7 +377,8 @@ private extension String {
 }
 
 #if DEBUG
-/// Testes (-UITestIsland 1, ver testIsland): mostra, uma de cada vez e durante 6 s, as coisas que a ilha diz e que num teste não acontecem.
+/// Testes (-UITestIsland 1, ver testIsland): mostra, uma de cada vez e durante 6 s (ou -UITestIslandEvery), as coisas que a ilha diz e que num
+/// teste não acontecem.
 struct IslandDemo: View {
     @Environment(AppModel.self) private var model
 
@@ -381,13 +388,14 @@ struct IslandDemo: View {
             // O canal primeiro, para a ilha não ter mais nada que dizer.
             try? await Task.sleep(for: .seconds(12))
             let island = model.island, s = model.strings, start = nowMs()
+            let every = max(6, UserDefaults.standard.integer(forKey: "UITestIslandEvery"))
             let parts = Self.parts(channel, s)
             for (i, part) in parts.enumerated() {
                 // As pequenas ao lado de algumas: uma, e as duas.
                 if i == 3 { island.set(small: Self.small(start, 1)) }
                 if i == 7 { island.set(small: Self.small(start, 2)) }
                 island.restart(.question, part)
-                try? await Task.sleep(for: .seconds(6))
+                try? await Task.sleep(for: .seconds(every))
                 island.finish(part.key)
             }
             island.set(small: [])
@@ -419,15 +427,31 @@ struct IslandDemo: View {
             card: IslandCard(text: s.r("recording_switching_in", "28"), buttons: go))
         let watch = [IslandButton(label: s.t("Watch", "Ver")) {}, IslandButton(label: s.t("Dismiss", "Ignorar")) {}]
         add(title, "\(s.t("Starting now", "Vai começar")) · \(channel.name) · 21:00", .mark("bell.fill", IslandColors.blue), card: IslandCard(buttons: watch))
+        #if os(tvOS)
         let help = [button("net_bigger_buffer"), button("net_try_format", "HLS"), button("net_details"), button("net_dont_show")]
+        #else
+        let help = [button("net_bigger_buffer"), button("net_try_format", "HLS"), button("net_dont_show")]
+        #endif
         add(s.r("net_hint_title"), nil, nil, logo: false, icon: "exclamationmark.triangle.fill", color: IslandColors.amber,
             card: IslandCard(text: s.r("net_hint_slow", "4", "2.4", "7.9"), buttons: help))
         let points = ["Every notice in one place", "The guide of a channel with pictures", "Rounder corners in the player"]
+        #if os(tvOS)
         add(s.r("update_whats_new", "9.9.9"), "\(s.r("update_ready_label")) · \(s.r("update_hides_in", "12"))", nil, logo: false, icon: "arrow.down",
             card: IslandCard(text: s.r("update_install_settings"), points: points))
         add(s.r("idle_prompt_title"), nil, nil, logo: false, icon: "tv", card: IslandCard(text: s.r("idle_prompt_sub", "42"), buttons: [button("idle_keep")]))
         add(s.t("Turning off in %@ s", "Vai desligar daqui a %@ s", "42"), "OK · " + s.t("Keep watching", "Continuar a ver"),
             .countdown(until: soon.addingTimeInterval(120), seconds: 180, IslandColors.violet), logo: false, icon: "moon.fill", color: IslandColors.violet)
+        #else
+        // Com o dedo e o rato têm botões (ver TouchIsland).
+        add(s.r("update_whats_new", "9.9.9"), s.r("update_ready_label"), nil, logo: false, icon: "arrow.down",
+            card: IslandCard(points: points, buttons: [button("update_now"), button("update_later")]))
+        add(s.r("idle_prompt_title"), nil, nil, logo: false, icon: "tv", card: IslandCard(text: s.r("idle_prompt_sub", "42"), buttons: [button("idle_keep")], modal: true))
+        add(s.t("Turning off in %@ s", "Vai desligar daqui a %@ s", "42"), nil, .countdown(until: soon.addingTimeInterval(120), seconds: 180, IslandColors.violet),
+            logo: false, icon: "moon.fill", color: IslandColors.violet, card: IslandCard(buttons: [IslandButton(label: s.t("Keep watching", "Continuar a ver")) {}]))
+        add(s.r("closed_unexpectedly"), nil, nil, logo: false, icon: "exclamationmark.bubble.fill",
+            card: IslandCard(text: s.r("closed_unexpectedly_sub"),
+                             buttons: [button("send_report"), button("not_now")]))
+        #endif
         add(s.r("recording_overlap", "Two Friends on a Bridge"), nil, nil, logo: false, icon: "exclamationmark.triangle.fill", color: IslandColors.amber)
         return list
     }

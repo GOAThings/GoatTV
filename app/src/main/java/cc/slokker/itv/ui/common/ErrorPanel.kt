@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,7 +35,6 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.itv.ui.glass.glass
-import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 
@@ -112,7 +110,7 @@ fun ErrorPanel(
         }
         Spacer(Modifier.height(18.dp))
         if (footer != null || info.detail != null) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(ItvColors.Ink.copy(alpha = 0.08f)))
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -132,8 +130,8 @@ fun KeyHint(key: String, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
-                .border(1.dp, Color.White.copy(alpha = 0.22f), LocalShapes.current.Small)
-                .background(Color.White.copy(alpha = 0.06f), LocalShapes.current.Small)
+                .border(1.dp, ItvColors.Ink.copy(alpha = 0.22f), LocalShapes.current.Small)
+                .background(ItvColors.Ink.copy(alpha = 0.06f), LocalShapes.current.Small)
                 .padding(horizontal = 10.dp, vertical = 3.dp),
         ) {
             Text(key, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))

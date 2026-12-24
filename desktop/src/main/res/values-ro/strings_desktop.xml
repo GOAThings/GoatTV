@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="volume">Volum</string>
+    <string name="mute">Oprește sunetul</string>
+    <string name="keys">Scurtături de tastatură</string>
+    <string name="key_space">Spațiu</string>
+    <string name="keys_list">Lista de canale peste imagine</string>
+    <string name="pro_sources_intro">Cea mai bună prima; dacă pică, se redă următoarea. Dă clic pe una ca să o deschizi.</string>
+    <string name="closing_recording">Dacă închizi GoatTV, înregistrarea se oprește.</string>
+    <string name="closing_minimize">Minimizează și continuă înregistrarea</string>
+    <string name="closing_stop">Oprește și închide</string>
+    <string name="key_jump">Înapoi și înainte 30 de secunde</string>
+    <string name="start_with_windows">Pornește odată cu Windows</string>
+    <string name="start_with_windows_sub">Cu fereastra minimizată, ca să funcționeze înregistrările programate și mementourile</string>
+    <string name="large_window">Fereastră mare</string>
+    <string name="menu_size">Dimensiunea meniurilor</string>
+    <string name="menu_size_sub">Ctrl + și Ctrl − o schimbă oriunde în aplicație</string>
+    <string name="welcome_local_tablet">Playlisturi pe acest computer</string>
+    <string name="welcome_local_tablet_sub">Fără cont: adaugă aici playlisturi Xtream sau M3U. Totul rămâne doar pe acest computer.</string>
+    <string name="err_backend_offline_3">Verifică dacă computerul este conectat (Setări Windows → Rețea și internet).</string>
+    <string name="err_playlist_ssl_3">Verifică data și ora computerului (Setări Windows).</string>
+    <string name="backup_failovers_hint_phone">Clic dreapta pentru a elimina · Trage ≡ pentru a reordona</string>
+    <string name="favorites_hint">Pentru a adăuga mai multe, apasă steaua unui canal sau dă clic dreapta pe el.</string>
+    <string name="upscale_sub">Face mai clar videoul mai mic decât ecranul</string>
+    <string name="audio_level_sub">Același volum pe fiecare canal, ajustat ușor</string>
+    <string name="audio_voices_sub">Cu boxe stereo, sunetul surround este mixat cu dialoguri mai puternice</string>
+    <string name="idle_stop_sub">Eliberează conexiunea la furnizor (majoritatea permit doar una) și economisește energie. După atât timp fără mouse sau tastatură, ești întrebat dacă încă urmărești, iar canalul se oprește dacă nu răspunde nimeni</string>
+    <string name="err_channel_rate_limited_3">Așteaptă 1–2 minute și încearcă din nou.</string>
+    <string name="err_provider_server_3">Așteaptă câteva minute și încearcă din nou.</string>
+    <string name="err_stream_format_3">Încearcă din nou.</string>
+    <string name="err_cant_play_3">Încearcă din nou.</string>
+    <string name="err_audio_2">Computerul nu a putut reda sunetul%1$s.</string>
+    <string name="no_favorites_yet">Încă nu ai favorite.\nDă clic pe steaua unui canal pentru a-l adăuga.</string>
+    <string name="playlist_only_here">Salvat doar pe acest computer</string>
+    <string name="no_account">Fără cont (doar acest computer)</string>
+    <string name="connect_account_sub">Sincronizează playlisturile, favoritele și setările între dispozitivele tale. Setările acestui computer trec în cont; adaugi playlisturi pe thegoat.systems.</string>
+    <string name="local_profile_moved">Setările și favoritele acestui computer au trecut în contul tău</string>
+    <string name="remove_playlist_sub">Îl șterge de pe acest computer</string>
+    <string name="playlist_account_hint">Salvat în contul tău GOAT (pe fiecare dispozitiv)</string>
+    <string name="remove_playlist_account_sub">Îl șterge din contul tău, de pe fiecare dispozitiv</string>
+    <string name="playlist_forbidden">Acest computer nu poate schimba încă playlisturile: folosește thegoat.systems</string>
+    <string name="send_report_sub">Trimite jurnalul aplicației, ca să vedem ce nu a mers</string>
+    <string name="net_slow_sub">Canalul are nevoie de circa %1$s Mbit/s, iar computerul primește de la server doar %2$s Mbit/s, așa că se oprește ca să încarce.</string>
+    <string name="net_hint_slow">Opriri în 10 minute: %1$d. Computerul primește de la server %2$s Mbit/s, iar canalul are nevoie de %3$s.</string>
+    <string name="logout_this_tv">Deconectează acest computer</string>
+    <string name="look_system">Ca în Windows</string>
+</resources>

@@ -463,7 +463,7 @@ public final class MediaPipeline {
             onJump?()
         }
         concealLoss(sample)
-        let sampleDts = sample.dts == sample.pts ? samplePts : videoClock.unwrap(ts: sample.dts)
+        let sampleDts = Self.decodeTime(sample, pts: samplePts)
         readCaptions(sample.data, pts: samplePts)
         // Um canal com intra refresh (sem imagens I) só diz por onde se pode voltar com o SEI recovery point.
         let recovery = conceal.concealing && ErrorConcealment.companion.recoveryPoint(
@@ -529,7 +529,7 @@ public final class MediaPipeline {
             onJump?()
         }
         concealLoss(sample)
-        let sampleDts = sample.dts == sample.pts ? samplePts : videoClock.unwrap(ts: sample.dts)
+        let sampleDts = Self.decodeTime(sample, pts: samplePts)
         let cc = ClosedCaptions.shared.ccData(data: sample.data, hevc: false, mpeg2: true)
         if cc.size > 0 || !captionQueue.isEmpty { queueCaptions(cc, pts: samplePts) }
         if let onAfd { onAfd(samplePts, Int(GoatShared.Afd.shared.code(data: sample.data))) }
@@ -543,6 +543,16 @@ public final class MediaPipeline {
             data = (AppleMedia.shared.data(bytes: header) as Data) + data
         }
         onCodedVideo?(CodedVideo(data: data, pts: unit.pts, dts: unit.dts, keyframe: unit.keyframe))
+    }
+
+    /// O DTS vai preso ao PTS da mesma imagem, que é o que anda no relógio ([pts], como no Android). Contado também ele no relógio, uma imagem
+    /// com mais de 1 s entre os dois (filmes antigos passados a canal) parecia um salto: a imagem quase parava e o som acabava-se.
+    private static func decodeTime(_ sample: TsSample, pts: Int64) -> Int64 {
+        guard sample.dts >= 0, sample.pts >= 0 else { return pts }
+        var ahead = sample.pts - sample.dts
+        let turn: Int64 = 1 << 33
+        if ahead > turn / 2 { ahead -= turn } else if ahead < -turn / 2 { ahead += turn }
+        return pts - ahead
     }
 
     /// Faltaram dados antes desta imagem (não um salto marcado pelo fornecedor, que se descodifica na mesma): ver

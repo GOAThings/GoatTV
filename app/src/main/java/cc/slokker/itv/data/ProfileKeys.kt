@@ -9,7 +9,7 @@ import com.google.gson.JsonObject
  * Só o ProfileStore as lê e escreve.
  */
 object ProfileKeys {
-    /** A lista e o canal onde se saiu (para abrir aí, nesta ou noutra TV). */
+    /** A lista e o canal onde se saiu. Cada aparelho abre nos seus ([SessionStore]); estes são para um que ainda não os tenha. */
     const val LAST_PLAYLIST = "last_playlist"
     const val LAST_CHANNEL = "last_channel"
 

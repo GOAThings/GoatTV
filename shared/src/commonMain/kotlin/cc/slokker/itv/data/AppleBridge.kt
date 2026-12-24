@@ -128,8 +128,8 @@ object AppleBridge {
     fun hudReady(button: String, state: HudState): Boolean = HudRules.ready(HudButton.valueOf(button), state)
 
     /** [HudRules.fit], nas medidas de quem desenha. */
-    fun hudFit(bar: List<String>, names: List<Double>, icon: Double, width: Double, roomy: Double, tight: Double): HudFit =
-        HudRules.fit(bar.map(HudButton::valueOf), names.map { it.toFloat() }, icon.toFloat(), width.toFloat(), roomy.toFloat(), tight.toFloat())
+    fun hudFit(bar: List<String>, names: List<Double>, icon: Double, width: Double, roomy: Double, tight: Double, grows: Boolean): HudFit =
+        HudRules.fit(bar.map(HudButton::valueOf), names.map { it.toFloat() }, icon.toFloat(), width.toFloat(), roomy.toFloat(), tight.toFloat(), grows)
 
     // ---- A ilha dos avisos (ver Island) ----
     fun islandPut(island: Island, key: String, kind: String, now: Long) = island.put(key, IslandKind.valueOf(kind), now)

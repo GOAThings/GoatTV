@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.util.lerp
 import cc.slokker.itv.data.Prefs
+import cc.slokker.itv.ui.morph.RoomFit
 import kotlin.math.roundToInt
 
 /**
@@ -111,13 +112,18 @@ internal data class PictureFit(private val shape: Float, private val mode: Strin
     fun view(box: Size): Size = if (mode == Prefs.Aspect.ZOOM) width(box).let { Size(it, it / shape) } else box
 }
 
-/** Põe a caixa [id] em [target], a ver-se onde o [motion] diz. O que passa dela não se vê. */
-internal fun Modifier.moving(id: Int, target: Rect, motion: StageMotion, picture: PictureFit): Modifier = layout { measurable, constraints ->
+/**
+ * Põe a caixa [id] em [target], a ver-se onde o [motion] diz. O que passa dela não se vê. [room]: a imagem pode estar afastada para o lado, a
+ * dar lugar às escolhas ([alone]: é a única, e fica com os cantos redondos).
+ */
+internal fun Modifier.moving(id: Int, target: Rect, motion: StageMotion, picture: PictureFit, room: RoomFit? = null, alone: Boolean = false): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(fixed(target.size))
     layout(constraints.maxWidth, constraints.maxHeight) {
         placeable.placeWithLayer(target.left.roundToInt(), target.top.roundToInt()) {
             clip = true
-            val now = motion.now(id)
+            val there = motion.now(id)
+            val now = room?.place(there) ?: there
+            if (alone) room?.window(there)?.let { shape = it }
             if (now == target || now.isEmpty) return@placeWithLayer
             val scale = picture.scale(now.size, target.size)
             scaleX = scale.x

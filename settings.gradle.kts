@@ -25,3 +25,5 @@ dependencyResolutionManagement {
 rootProject.name = "i-tv"
 include(":app")
 include(":shared")
+// A app do Windows só se compila no Windows; nos outros (o CI da Apple e o do Android) fica de fora.
+if (System.getProperty("os.name").startsWith("Windows")) include(":desktop")

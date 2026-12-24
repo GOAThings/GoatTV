@@ -331,17 +331,18 @@ internal fun MiniPlayer(vm: AppViewModel, channel: Channel, playback: MobilePlay
     val now = rememberNow()
     val epg = rememberEpg(channel, vm::cachedEpg, vm::epgFor)
     val current = remember(epg, now, channel.key) { vm.programmes(channel, epg).at(now) }
+    val corners = Corners.player
     Box(
         modifier
             .fillMaxWidth()
             .height(62.dp)
-            .shadow(16.dp, PhoneShapes.MiniPlayer)
-            .clip(PhoneShapes.MiniPlayer)
+            .shadow(16.dp, corners.miniBar)
+            .clip(corners.miniBar)
             .background(PhoneColors.MiniPlayer)
             .clickable(onClick = onOpen),
     ) {
         Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(width = 84.dp, height = 47.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black)) {
+            Box(Modifier.size(width = 84.dp, height = 47.dp).clip(corners.miniPicture).background(Color.Black)) {
                 AndroidView(
                     factory = { VideoView(it).also { v -> playback.view = v } },
                     update = { playback.view = it },

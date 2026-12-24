@@ -94,10 +94,10 @@ public enum HudRules {
     }
 
     /// Como [bar] cabe em [width]. [names]: quanto o nome de cada botão lhe acrescenta à largura; [icon]: a do ícone; [roomy] e
-    /// [tight]: o espaço à volta de cada botão, o normal e o mais curto.
-    public static func fit(_ bar: [HudButton], names: [Double], icon: Double, width: Double, roomy: Double, tight: Double) -> Fit {
+    /// [tight]: o espaço à volta de cada botão, o normal e o mais curto; [grows]: um botão sem nome mostra-o enquanto está escolhido (na TV).
+    public static func fit(_ bar: [HudButton], names: [Double], icon: Double, width: Double, roomy: Double, tight: Double, grows: Bool = true) -> Fit {
         let fit = AppleBridge.shared.hudFit(bar: bar.map(\.rawValue), names: names.map { KotlinDouble(double: $0) }, icon: icon, width: width,
-                                            roomy: roomy, tight: tight)
+                                            roomy: roomy, tight: tight, grows: grows)
         return Fit(tight: fit.tight, named: fit.named.map(\.boolValue))
     }
 

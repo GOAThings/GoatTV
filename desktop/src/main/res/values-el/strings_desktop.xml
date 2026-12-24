@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="volume">Ένταση ήχου</string>
+    <string name="mute">Σίγαση</string>
+    <string name="keys">Συντομεύσεις πληκτρολογίου</string>
+    <string name="key_space">Διάστημα</string>
+    <string name="keys_list">Λίστα καναλιών πάνω στην εικόνα</string>
+    <string name="pro_sources_intro">Πρώτα η καλύτερη· αν αποτύχει, παίζει η επόμενη. Κάντε κλικ σε μία για να την ανοίξετε.</string>
+    <string name="closing_recording">Αν κλείσετε το GoatTV, η εγγραφή σταματά.</string>
+    <string name="closing_minimize">Ελαχιστοποίηση και συνέχεια εγγραφής</string>
+    <string name="closing_stop">Διακοπή και κλείσιμο</string>
+    <string name="key_jump">Πίσω και μπροστά 30 δευτερόλεπτα</string>
+    <string name="start_with_windows">Εκκίνηση μαζί με τα Windows</string>
+    <string name="start_with_windows_sub">Ελαχιστοποιημένο, για να λειτουργούν οι προγραμματισμένες εγγραφές και οι υπενθυμίσεις</string>
+    <string name="large_window">Μεγάλο παράθυρο</string>
+    <string name="menu_size">Μέγεθος μενού</string>
+    <string name="menu_size_sub">Αλλάζει με Ctrl + και Ctrl − παντού στην εφαρμογή</string>
+    <string name="welcome_local_tablet">Λίστες σε αυτόν τον υπολογιστή</string>
+    <string name="welcome_local_tablet_sub">Χωρίς λογαριασμό: προσθέστε εδώ λίστες Xtream ή M3U. Όλα μένουν μόνο σε αυτόν τον υπολογιστή.</string>
+    <string name="err_backend_offline_3">Ελέγξτε ότι ο υπολογιστής είναι συνδεδεμένος (Ρυθμίσεις των Windows → Δίκτυο και Internet).</string>
+    <string name="err_playlist_ssl_3">Ελέγξτε την ημερομηνία και την ώρα του υπολογιστή (Ρυθμίσεις των Windows).</string>
+    <string name="backup_failovers_hint_phone">Δεξί κλικ για αφαίρεση · Σύρετε το ≡ για αλλαγή σειράς</string>
+    <string name="favorites_hint">Για να προσθέσετε κι άλλα, κάντε κλικ στο αστέρι ενός καναλιού ή δεξί κλικ στο κανάλι.</string>
+    <string name="upscale_sub">Κάνει πιο ευκρινές το βίντεο που είναι μικρότερο από την οθόνη</string>
+    <string name="audio_level_sub">Ίδια ένταση σε κάθε κανάλι, με ήπια προσαρμογή</string>
+    <string name="audio_voices_sub">Με στερεοφωνικά ηχεία, ο ήχος surround μειγνύεται με πιο δυνατούς διαλόγους</string>
+    <string name="idle_stop_sub">Ελευθερώνει τη σύνδεση του παρόχου (οι περισσότεροι επιτρέπουν μόνο μία) και εξοικονομεί ρεύμα. Μετά από τόση ώρα χωρίς ποντίκι ή πληκτρολόγιο, ερωτάστε αν παρακολουθείτε ακόμα, και το κανάλι σταματά αν δεν απαντήσει κανείς</string>
+    <string name="err_channel_rate_limited_3">Περιμένετε 1 έως 2 λεπτά και δοκιμάστε ξανά.</string>
+    <string name="err_provider_server_3">Περιμένετε λίγα λεπτά και δοκιμάστε ξανά.</string>
+    <string name="err_stream_format_3">Δοκιμάστε ξανά.</string>
+    <string name="err_cant_play_3">Δοκιμάστε ξανά.</string>
+    <string name="err_audio_2">Ο υπολογιστής δεν μπόρεσε να αναπαράγει τον ήχο%1$s.</string>
+    <string name="no_favorites_yet">Δεν υπάρχουν ακόμα αγαπημένα.\nΚάντε κλικ στο αστέρι ενός καναλιού για να το προσθέσετε.</string>
+    <string name="playlist_only_here">Αποθηκευμένο μόνο σε αυτόν τον υπολογιστή</string>
+    <string name="no_account">Χωρίς λογαριασμό (μόνο αυτός ο υπολογιστής)</string>
+    <string name="connect_account_sub">Συγχρονίζει λίστες, αγαπημένα και ρυθμίσεις στις συσκευές σας. Οι ρυθμίσεις αυτού του υπολογιστή μεταφέρονται στον λογαριασμό· προσθέτετε λίστες στο thegoat.systems.</string>
+    <string name="local_profile_moved">Οι ρυθμίσεις και τα αγαπημένα αυτού του υπολογιστή μεταφέρθηκαν στον λογαριασμό σας</string>
+    <string name="remove_playlist_sub">Τη διαγράφει από αυτόν τον υπολογιστή</string>
+    <string name="playlist_account_hint">Αποθηκεύτηκε στον λογαριασμό σας GOAT (σε κάθε συσκευή)</string>
+    <string name="remove_playlist_account_sub">Τη διαγράφει από τον λογαριασμό σας, σε κάθε συσκευή</string>
+    <string name="playlist_forbidden">Αυτός ο υπολογιστής δεν μπορεί ακόμα να αλλάξει λίστες: χρησιμοποιήστε το thegoat.systems</string>
+    <string name="send_report_sub">Στέλνει το αρχείο καταγραφής της εφαρμογής για να δούμε τι πήγε στραβά</string>
+    <string name="net_slow_sub">Το κανάλι χρειάζεται περίπου %1$s Mbit/s και ο υπολογιστής παίρνει μόνο %2$s Mbit/s από τον διακομιστή, γι’ αυτό σταματά για φόρτωση.</string>
+    <string name="net_hint_slow">Σταμάτησε %1$d φορές σε 10 λεπτά. Ο υπολογιστής παίρνει %2$s Mbit/s από τον διακομιστή και το κανάλι χρειάζεται %3$s.</string>
+    <string name="logout_this_tv">Αποσύνδεση από αυτόν τον υπολογιστή</string>
+    <string name="look_system">Όπως τα Windows</string>
+</resources>

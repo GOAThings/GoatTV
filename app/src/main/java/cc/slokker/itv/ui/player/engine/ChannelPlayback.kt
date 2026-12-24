@@ -369,12 +369,12 @@ internal class ChannelPlayback(
      * Passa a dar o primeiro de [backups] (os failovers, pela ordem) no lugar do pedido da lista principal, que falhou
      * com [error] (null: escolhido à mão); se também não abrir, passa ao seguinte. A ligação anterior fecha antes de
      * abrir a nova: é outra geração do [gate], que fecha as anteriores antes de ligar. O ecrã continua na lista
-     * principal; o próximo canal volta a ela. [failed]: os que já falharam; [mainFormat]: o formato da principal.
+     * principal; o próximo canal volta a ela. [tried]: os que já falharam; [mainFormat]: o formato da principal.
      */
     private fun openBackup(
         backups: List<BackupStream>,
         error: PlaybackException?,
-        failed: List<String> = emptyList(),
+        tried: List<BackupStream> = emptyList(),
         mainFormat: String? = currentCandidate?.format,
         quiet: Boolean = false,
     ) {
@@ -382,7 +382,7 @@ internal class ChannelPlayback(
         val backup = backups.firstOrNull() ?: return
         flushWatched()
         countPendingDrop()
-        val origin = BackupOrigin(main, error, mainFormat, backup.mainName, backup.backupName, backup.sameList, backups.drop(1), failed, backup.label, quiet)
+        val origin = BackupOrigin(main, error, mainFormat, backup, backups.drop(1), tried, quiet)
         val req = backup.request.asBackup(origin)
         verifying = null
         held = false
@@ -1018,16 +1018,16 @@ internal class ChannelPlayback(
      */
     private fun nextFailover(error: PlaybackException, req: PlaybackRequest, delayMs: Long?) {
         val origin = req.backup ?: return showFailure(error, req, delayMs, null, currentCandidate?.format)
-        val failed = origin.failed + origin.label
+        val tried = origin.tried + origin.stream
         if (origin.rest.isNotEmpty()) {
-            openBackup(origin.rest, origin.mainError, failed, origin.mainFormat, origin.quiet)
+            openBackup(origin.rest, origin.mainError, tried, origin.mainFormat, origin.quiet)
             return
         }
         request = origin.main
         candidates = origin.main.candidates
         attempt = 0
         onBackup = null
-        showFailure(origin.mainError ?: error, origin.main, delayMs, failed.joinToString(", "), origin.mainFormat)
+        showFailure(origin.mainError ?: error, origin.main, delayMs, tried.joinToString(", ") { it.label }, origin.mainFormat)
     }
 
     /** Não arrancou: mostra o erro (primeiro "a analisar") e tenta mais umas vezes, sem martelar o servidor. */
@@ -1050,7 +1050,7 @@ internal class ChannelPlayback(
         retryLater {
             // Pergunta ao servidor se a conta está mesmo ocupada antes de o dizer.
             val explained = host.explain(error, req, format)
-            if (failure === shown) failure = shown.copy(explained = explained, analysing = false)
+            if (failure === shown) failure = shown.copy(explained = explained, analysing = false, retryAt = if (retry) now() + (delayMs ?: 0L) else 0L)
             if (retry && delayMs != null) {
                 wait(delayMs)
                 start(0)

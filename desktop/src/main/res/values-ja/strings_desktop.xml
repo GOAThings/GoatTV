@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="volume">音量</string>
+    <string name="mute">ミュート</string>
+    <string name="keys">キーボードショートカット</string>
+    <string name="key_space">スペース</string>
+    <string name="keys_list">映像の上にチャンネル一覧</string>
+    <string name="pro_sources_intro">最良のものから順に。失敗したら次へ。クリックで開きます。</string>
+    <string name="closing_recording">GoatTV を閉じると録画は止まります。</string>
+    <string name="closing_minimize">最小化して録画を続ける</string>
+    <string name="closing_stop">停止して閉じる</string>
+    <string name="key_jump">30秒戻る/進む</string>
+    <string name="start_with_windows">Windows と同時に起動</string>
+    <string name="start_with_windows_sub">最小化した状態で起動し、予約した録画とリマインダーが動くようにします</string>
+    <string name="large_window">大きいウィンドウ</string>
+    <string name="menu_size">メニューの大きさ</string>
+    <string name="menu_size_sub">アプリのどこでも Ctrl + と Ctrl − で変えられます</string>
+    <string name="welcome_local_tablet">このパソコンのプレイリスト</string>
+    <string name="welcome_local_tablet_sub">アカウントなし：ここで Xtream または M3U のプレイリストを追加します。すべてこのパソコンだけに保存されます。</string>
+    <string name="err_backend_offline_3">パソコンがネットワークに接続されているか確認してください（Windows の設定 → ネットワークとインターネット）。</string>
+    <string name="err_playlist_ssl_3">パソコンの日付と時刻を確認してください（Windows の設定）。</string>
+    <string name="backup_failovers_hint_phone">右クリックで削除 · ≡ をドラッグで並べ替え</string>
+    <string name="favorites_hint">追加するには、チャンネルの星をクリックするか、チャンネルを右クリックしてください。</string>
+    <string name="upscale_sub">画面より小さい映像をくっきり見せます</string>
+    <string name="audio_level_sub">どのチャンネルも同じ音量に、ゆっくり調整します</string>
+    <string name="audio_voices_sub">ステレオスピーカーでは、サラウンド音声をセリフを大きくしてミックスします</string>
+    <string name="idle_stop_sub">プロバイダーの接続を解放し（多くは1本のみ許可）、電力を節約します。この時間マウスやキーボードの操作がないと、まだ見ているか確認し、応答がなければチャンネルを停止します</string>
+    <string name="err_channel_rate_limited_3">1〜2分待ってから、もう一度お試しください。</string>
+    <string name="err_provider_server_3">数分待ってから、もう一度お試しください。</string>
+    <string name="err_stream_format_3">もう一度お試しください。</string>
+    <string name="err_cant_play_3">もう一度お試しください。</string>
+    <string name="err_audio_2">パソコンで音声%1$sを再生できませんでした。</string>
+    <string name="no_favorites_yet">お気に入りはまだありません。\nチャンネルの星をクリックすると追加できます。</string>
+    <string name="playlist_only_here">このパソコンだけに保存されます</string>
+    <string name="no_account">アカウントなし（このパソコンのみ）</string>
+    <string name="connect_account_sub">デバイス間でプレイリスト、お気に入り、設定を同期します。このパソコンの設定はアカウントに移り、プレイリストは thegoat.systems で追加します。</string>
+    <string name="local_profile_moved">このパソコンの設定とお気に入りをアカウントに移しました</string>
+    <string name="remove_playlist_sub">このパソコンから削除します</string>
+    <string name="playlist_account_hint">GOAT アカウントに保存されます（すべてのデバイス）</string>
+    <string name="remove_playlist_account_sub">アカウントから削除します（すべてのデバイス）</string>
+    <string name="playlist_forbidden">このパソコンではまだプレイリストを変更できません：thegoat.systems を使ってください</string>
+    <string name="send_report_sub">問題を確認できるよう、アプリのログを送信します</string>
+    <string name="net_slow_sub">このチャンネルには約 %1$s Mbit/s が必要ですが、パソコンはサーバーから %2$s Mbit/s しか受け取れていないため、読み込みのために止まります。</string>
+    <string name="net_hint_slow">10 分間に %1$d 回止まりました。パソコンはサーバーから %2$s Mbit/s を受信しており、チャンネルには %3$s が必要です。</string>
+    <string name="logout_this_tv">このパソコンからサインアウト</string>
+    <string name="look_system">Windows に合わせる</string>
+</resources>

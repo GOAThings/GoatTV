@@ -3,7 +3,6 @@ package cc.slokker.itv.ui.mobile
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +48,7 @@ import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.ChannelLogo
 import cc.slokker.itv.ui.common.formatTime
+import cc.slokker.itv.ui.common.menuClick
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
@@ -59,9 +59,12 @@ import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.theme.tabular
 import androidx.tv.material3.LocalTextStyle
 import cc.slokker.itv.data.at
+import cc.slokker.itv.ui.morph.PinPopup
+import cc.slokker.itv.ui.tablet.CoversWindow
 
+/** Os canais por grupos, ou o guia deles ([guide]). [jump]: muda de cada vez que se pede para ir ao canal a dar. */
 @Composable
-internal fun ChannelsTab(vm: AppViewModel, current: Channel, guide: Boolean = false, onEpg: (Channel) -> Unit) {
+internal fun ChannelsTab(vm: AppViewModel, current: Channel, guide: Boolean = false, jump: Int = 0, onEpg: (Channel) -> Unit) {
     val selected by vm.selectedCategory.collectAsStateWithLifecycle()
     val content by vm.content.collectAsStateWithLifecycle()
     val favorites by vm.favorites.collectAsStateWithLifecycle()
@@ -71,6 +74,7 @@ internal fun ChannelsTab(vm: AppViewModel, current: Channel, guide: Boolean = fa
     // As chaves são o que guideGroups() lê: grupos à vista, ordem, favoritos, recentes e o que está desbloqueado.
     val groups = remember(content, favorites, prefs, recents, unlocked) { vm.guideGroups() }
     var group by rememberSaveable { mutableStateOf(selected) }
+    LaunchedEffect(jump) { if (jump > 0) group = selected }
     val locked = remember(content, unlocked, prefs) { vm.orderedGroups(includeHidden = false).filter { vm.isGroupLocked(it.id) } }
     var pinFor by remember { mutableStateOf<String?>(null) }
     // O grupo pode não estar à vista (ex.: "Todos" escondido): fica o do canal a dar, ou o primeiro.
@@ -110,17 +114,17 @@ internal fun ChannelsTab(vm: AppViewModel, current: Channel, guide: Boolean = fa
                 )
             }
         }
-        if (guide) GuideList(vm, channels, shown, current, onEpg) else ChannelList(vm, channels, shown, current, onEpg)
+        if (guide) GuideList(vm, channels, shown, current, onEpg) else ChannelList(vm, channels, shown, current, jump, onEpg)
     }
     pinFor?.let { id ->
-        PinDialog(LocalStrings.current.enterPin, onClose = { pinFor = null }, rejected = vm::pinRejected) { pin ->
+        PinPopup(locked.firstOrNull { it.id == id }?.name.orEmpty(), null, onClose = { pinFor = null }, rejected = vm::pinRejected) { pin ->
             vm.unlockGroup(id, pin).also { if (it) { group = id; pinFor = null } }
         }
     }
 }
 
 @Composable
-internal fun ChannelList(vm: AppViewModel, channels: List<Channel>, groupId: String, current: Channel, onEpg: (Channel) -> Unit) {
+internal fun ChannelList(vm: AppViewModel, channels: List<Channel>, groupId: String, current: Channel, jump: Int = 0, onEpg: (Channel) -> Unit) {
     val s = LocalStrings.current
     if (channels.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(s.noChannelsInGroup, color = ItvColors.TextFaint, fontSize = 15.sp) }
@@ -129,6 +133,7 @@ internal fun ChannelList(vm: AppViewModel, channels: List<Channel>, groupId: Str
     val list = rememberLazyListState()
     val played = LocalOnPlayed.current
     val rows = rememberRowState(vm)
+    LaunchedEffect(jump, groupId) { if (jump > 0) channels.indexOfFirst { it.key == current.key }.takeIf { it >= 0 }?.let { list.animateScrollToItem(it) } }
     LazyColumn(state = list, contentPadding = PaddingValues(start = 6.dp, end = 6.dp, bottom = LocalBarSpace.current)) {
         items(channels, key = { it.uid }) { channel ->
             ChannelCard(vm, channel, channel.key == current.key, rows, onClick = { vm.play(channel, groupId); played() }, onLong = { onEpg(channel) })
@@ -148,7 +153,7 @@ internal fun ChannelCard(vm: AppViewModel, channel: Channel, playing: Boolean, r
             .fillMaxWidth()
             .clip(PhoneShapes.List)
             .background(if (playing) accent.copy(alpha = PhoneColors.SELECTED_ALPHA) else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClick = onLong)
+            .menuClick(onMenu = onLong, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -201,6 +206,7 @@ internal fun EpgSheet(vm: AppViewModel, channel: Channel, onPick: (logo: Boolean
     val shownName = content?.byKey?.get(channel.key)?.name ?: channel.name
     // Abre no programa que está a dar; o passado fica acima (para o catch-up).
     LaunchedEffect(entries) { entries.indexOfFirst { it.endMs > now }.takeIf { it > 0 }?.let { list.scrollToItem(it) } }
+    CoversWindow()
     Box(Modifier.fillMaxSize().background(PhoneColors.Scrim).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
         Column(
             Modifier.align(Alignment.BottomCenter).tabletColumn(640.dp).fillMaxWidth().fillMaxHeight(0.75f)

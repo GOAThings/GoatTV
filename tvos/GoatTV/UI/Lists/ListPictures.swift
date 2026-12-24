@@ -2,15 +2,6 @@ import GoatCore
 import SwiftUI
 import UIKit
 
-/// Uma imagem já pintada das listas de canais novas, com o tamanho do que lá está (pontos), sem a margem à volta.
-struct ListPicture: @unchecked Sendable {
-    /// A margem, para as letras que saem um pouco da linha (pontos).
-    static let pad: CGFloat = 4
-
-    let image: CGImage
-    let size: CGSize
-}
-
 /// O que se diz de um canal.
 struct ListChannelText: Equatable, Sendable {
     var name: String

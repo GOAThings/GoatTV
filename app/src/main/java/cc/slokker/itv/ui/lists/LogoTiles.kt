@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.common.LocalChannelLogos
+import cc.slokker.itv.ui.island.ISLAND_TILE
+import cc.slokker.itv.ui.island.IslandTiles
 import cc.slokker.itv.ui.theme.ItvFont
 import cc.slokker.itv.ui.theme.LogoInk
 import cc.slokker.itv.ui.theme.LogoTile
@@ -235,4 +237,18 @@ internal fun rememberLogoTiles(unit: Float, width: Float, height: Float, corner:
     }
     DisposableEffect(tiles) { onDispose { tiles.want(emptyList()) } }
     return tiles
+}
+
+/** Os mosaicos para a ilha dos avisos, iguais aos das listas: o logótipo que vem a voar de lá é o que ela mostra. */
+@Composable
+internal fun rememberIslandTiles(): IslandTiles {
+    val unit = with(LocalDensity.current) { DESIGN.toPx() }
+    val tiles = rememberLogoTiles(unit, SideIsland.TILE_WIDTH, SideIsland.TILE_HEIGHT, SideIsland.TILE_RADIUS, ISLAND_TILE.width / DESIGN / SideIsland.TILE_WIDTH, logos = true)
+    return remember(tiles) {
+        object : IslandTiles {
+            override val painted get() = tiles.painted
+            override fun want(channel: Channel) = tiles.want(listOf(channel))
+            override fun get(channel: Channel) = tiles[channel]
+        }
+    }
 }

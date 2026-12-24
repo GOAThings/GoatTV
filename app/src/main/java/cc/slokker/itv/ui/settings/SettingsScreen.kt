@@ -240,6 +240,7 @@ private fun listTestItems(vm: AppViewModel): List<Item> {
 private fun updateItem(updateState: UpdateState, vm: AppViewModel, s: Strings, key: String, icon: ImageVector? = null): Item? = when (val u = updateState) {
     is UpdateState.Available -> Item.Action(key, s.updateTo(u.release.version), u.release.notes.lineSequence().firstOrNull { it.isNotBlank() }?.trimStart('-', '*', ' '), icon) { vm.installUpdate() }
     is UpdateState.Downloading -> Item.Action(key, s.updateTo(u.release.version), s.downloading((u.progress * 100).toInt()), icon) {}
+    is UpdateState.Ready -> Item.Action(key, s.updateTo(u.release.version), s.updateReadyLabel, icon) { vm.installUpdate() }
     is UpdateState.Installing -> Item.Action(key, s.updateTo(u.release.version), s.installing, icon) {}
     // Falhou: o motivo por extenso; carregar procura outra vez e volta a oferecer a atualização.
     is UpdateState.Failed -> Item.Action(key, s.updateFailedTitle, u.message, icon) { vm.checkForUpdate(manual = true) }

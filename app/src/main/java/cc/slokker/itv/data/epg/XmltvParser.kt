@@ -76,7 +76,7 @@ class XmltvParser(
                 val got = if (name == capturing) decode(text.toString()).trim() else null
                 when (name) {
                     Name.DISPLAY_NAME -> got?.let { names += it }
-                    Name.TITLE -> if (title == null) title = got
+                    Name.TITLE -> if (title == null) title = got?.let(EpgInfoRules::mend)
                     Name.DESC -> if (desc == null) desc = EpgInfoRules.summary(got)
                     Name.CATEGORY -> if (category == null) category = EpgInfoRules.shortText(got)
                     Name.EPISODE -> if (got != null) {

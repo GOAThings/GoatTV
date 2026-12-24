@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="volume">Гучність</string>
+    <string name="mute">Вимкнути звук</string>
+    <string name="keys">Гарячі клавіші</string>
+    <string name="key_space">Пробіл</string>
+    <string name="keys_list">Список каналів поверх відео</string>
+    <string name="pro_sources_intro">Найкраще перше; якщо воно не працює, вмикається наступне. Клацніть джерело, щоб відкрити його.</string>
+    <string name="closing_recording">Якщо закрити GoatTV, запис зупиниться.</string>
+    <string name="closing_minimize">Згорнути й записувати далі</string>
+    <string name="closing_stop">Зупинити й закрити</string>
+    <string name="key_jump">Назад і вперед на 30 секунд</string>
+    <string name="start_with_windows">Запускати разом із Windows</string>
+    <string name="start_with_windows_sub">У згорнутому вигляді, щоб працювали заплановані записи й нагадування</string>
+    <string name="large_window">Велике вікно</string>
+    <string name="menu_size">Розмір меню</string>
+    <string name="menu_size_sub">Ctrl + і Ctrl − змінюють його будь-де в застосунку</string>
+    <string name="welcome_local_tablet">Плейлисти на цьому комп\'ютері</string>
+    <string name="welcome_local_tablet_sub">Без облікового запису: додайте тут плейлисти Xtream або M3U. Усе залишається лише на цьому комп\'ютері.</string>
+    <string name="err_backend_offline_3">Перевірте, чи комп\'ютер підключено (Параметри Windows → Мережа й Інтернет).</string>
+    <string name="err_playlist_ssl_3">Перевірте дату й час комп\'ютера (Параметри Windows).</string>
+    <string name="backup_failovers_hint_phone">Клацніть правою кнопкою, щоб видалити · Тягніть ≡, щоб змінити порядок</string>
+    <string name="favorites_hint">Щоб додати ще, клацніть зірочку біля каналу або клацніть канал правою кнопкою.</string>
+    <string name="upscale_sub">Робить чіткішим відео, менше за екран</string>
+    <string name="audio_level_sub">Однакова гучність на всіх каналах, із м’яким коригуванням</string>
+    <string name="audio_voices_sub">На стереоколонках об’ємний звук зводиться з гучнішими діалогами</string>
+    <string name="idle_stop_sub">Звільняє з’єднання з провайдером (більшість дозволяє лише одне) й заощаджує енергію. Якщо стільки часу не користуватися мишею чи клавіатурою, застосунок запитає, чи ви ще дивитеся, і без відповіді зупинить канал</string>
+    <string name="err_channel_rate_limited_3">Зачекайте 1–2 хвилини й спробуйте ще раз.</string>
+    <string name="err_provider_server_3">Зачекайте кілька хвилин і спробуйте ще раз.</string>
+    <string name="err_stream_format_3">Спробуйте ще раз.</string>
+    <string name="err_cant_play_3">Спробуйте ще раз.</string>
+    <string name="err_audio_2">Комп\'ютер не зміг відтворити звук%1$s.</string>
+    <string name="no_favorites_yet">Вибраного ще немає.\nКлацніть зірочку біля каналу, щоб додати його.</string>
+    <string name="playlist_only_here">Збережено лише на цьому комп\'ютері</string>
+    <string name="no_account">Без облікового запису (лише цей комп\'ютер)</string>
+    <string name="connect_account_sub">Синхронізує плейлисти, вибране й налаштування між вашими пристроями. Налаштування цього комп\'ютера перейдуть в обліковий запис; плейлисти додаються на thegoat.systems.</string>
+    <string name="local_profile_moved">Налаштування й вибране цього комп\'ютера перенесено у ваш обліковий запис</string>
+    <string name="remove_playlist_sub">Видаляє його з цього комп\'ютера</string>
+    <string name="playlist_account_hint">Збережено в обліковому записі GOAT (на всіх пристроях)</string>
+    <string name="remove_playlist_account_sub">Видаляє його з облікового запису, на всіх пристроях</string>
+    <string name="playlist_forbidden">Цей комп\'ютер ще не може змінювати плейлисти: скористайтеся thegoat.systems</string>
+    <string name="send_report_sub">Надсилає журнал застосунку, щоб ми побачили, що пішло не так</string>
+    <string name="net_slow_sub">Каналу потрібно близько %1$s Мбіт/с, а комп\'ютер отримує із сервера лише %2$s Мбіт/с, тому він зупиняється для завантаження.</string>
+    <string name="net_hint_slow">Зупинок за 10 хвилин: %1$d. Комп\'ютер отримує із сервера %2$s Мбіт/с, а каналу потрібно %3$s.</string>
+    <string name="logout_this_tv">Вийти на цьому комп\'ютері</string>
+    <string name="look_system">Як у Windows</string>
+</resources>

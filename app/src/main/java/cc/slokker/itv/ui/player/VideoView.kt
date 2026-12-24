@@ -87,8 +87,17 @@ class VideoView(context: Context, overlay: Boolean = false, rounded: Boolean = f
     fun showCues(cues: List<Cue>) {
         lastCues = cues
         val (size, _, position) = look
-        subtitleView.setCues(cues.map { if (it.bitmap != null) placeBitmap(it, size, position) else it })
+        val shown = cues.ifEmpty { sample?.let { listOf(Cue.Builder().setText(it).build()) }.orEmpty() }
+        subtitleView.setCues(shown.map { if (it.bitmap != null) placeBitmap(it, size, position) else it })
     }
+
+    /** Uma legenda a fingir enquanto não há nenhuma verdadeira, para se ver o aspeto que se está a escolher; null: sem ela. */
+    var sample: String? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            showCues(lastCues)
+        }
 
     private fun placeBitmap(cue: Cue, size: String, position: String): Cue {
         // O DvbParser dá tudo em fração do ecrã do emissor, a partir do canto de cima à esquerda; sem isso, fica como vem.

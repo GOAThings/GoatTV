@@ -2,16 +2,6 @@ import GoatCore
 import SwiftUI
 import UIKit
 
-/// A forma preta que uma lista entrega à ilha dos avisos, em pontos: onde está, e o mosaico do canal dentro dela.
-struct IslandArrival {
-    let frame: CGRect
-    let radius: CGFloat
-    let tile: ListPicture?
-    /// O meio e a largura do mosaico, contados do lado de onde se lê.
-    let tileX: CGFloat
-    let tileWidth: CGFloat
-}
-
 /// Uma das listas de canais novas da TV (75 "ilha ao lado", 76 "a imagem dá lugar", 78 "na ilha"): junta os canais, as palavras e os mosaicos já pintados, e
 /// diz à ListStage o que mostrar em cada frame. Onde se está, as teclas e os movimentos são partilhados com o Android (ListDriver).
 ///

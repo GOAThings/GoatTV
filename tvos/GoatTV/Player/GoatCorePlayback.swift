@@ -2,7 +2,9 @@ import AVFoundation
 import AVKit
 import GoatCore
 import GoatFFmpeg
+#if canImport(UIKit)
 import UIKit
+#endif
 import os
 
 /// A vista do motor GoatCore, com o AVSampleBufferDisplayLayer do canal a dar (que descodifica pelo hardware e é o que o
@@ -165,6 +167,8 @@ final class GoatCoreView: UIView {
     func freshLayer() -> AVSampleBufferDisplayLayer {
         let next = AVSampleBufferDisplayLayer()
         next.videoGravity = gravity
+        // O ecrã não adormece com um canal a dar (no iOS e no tvOS já é assim; no macOS é preciso dizer).
+        next.preventsDisplaySleepDuringVideoPlayback = true
         next.frame = bounds
         layer.replaceSublayer(displayLayer, with: next)
         displayLayer = next
@@ -1943,7 +1947,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
     /// As últimas imagens que foram para a camada, pela ordem em que foram (ver [snapshot]). A camada não dá a imagem
     /// que mostra, por isso guarda-se aqui com que a refazer: das comprimidas, tudo desde a imagem-chave da que está no
     /// ecrã (uns MB); das já descodificadas (desentrelaçadas, ajustadas ou MPEG-2), a que está no ecrã e as que ainda
-    /// vão dar, que a camada guarda de qualquer maneira. Só no iPhone: o Apple TV não tem onde guardar imagens.
+    /// vão dar, que a camada guarda de qualquer maneira. Menos na Apple TV, que não tem onde guardar imagens.
     private var recentVideo: [CMSampleBuffer] = []
     private var recentDecoded = false
     private static let maxRecent = 1_500
@@ -1952,7 +1956,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
     private static let maxSeen = 5_000
 
     private func remember(_ b: CMSampleBuffer) {
-        #if os(iOS)
+        #if !os(tvOS)
         let decoded = CMSampleBufferGetImageBuffer(b) != nil
         if decoded != recentDecoded {
             recentDecoded = decoded

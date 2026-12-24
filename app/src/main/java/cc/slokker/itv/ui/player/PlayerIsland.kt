@@ -14,8 +14,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.slokker.itv.data.Channel
@@ -43,6 +46,15 @@ import cc.slokker.itv.ui.island.IslandSmall
 import cc.slokker.itv.ui.player.engine.ChannelPlayback
 import cc.slokker.itv.data.AppRelease
 import cc.slokker.itv.ui.UpdateState
+import cc.slokker.itv.ui.island.IslandSpring
+import cc.slokker.itv.ui.morph.ChannelTrouble
+import cc.slokker.itv.ui.morph.FAILED
+import cc.slokker.itv.ui.morph.FailedCard
+import cc.slokker.itv.ui.morph.ROUTE
+import cc.slokker.itv.ui.morph.RouteShow
+import cc.slokker.itv.ui.morph.failedPanel
+import cc.slokker.itv.ui.morph.routePanel
+import cc.slokker.itv.ui.player.engine.BackupOrigin
 import kotlinx.coroutines.delay
 
 /*
@@ -52,42 +64,54 @@ import kotlinx.coroutines.delay
 
 /** Uma coisa que dura enquanto [part] não for null; [kind] diz a importância dela. */
 @Composable
-private fun Lasting(island: IslandHost, key: String, part: IslandPart?, kind: IslandKind) {
-    val shown = remember(key) { booleanArrayOf(false) }
-    LaunchedEffect(key, part) {
+internal fun Lasting(island: IslandHost, key: String, part: IslandPart?, kind: IslandKind) {
+    val shown = remember(key) { arrayOfNulls<IslandKind>(1) }
+    LaunchedEffect(key, part, kind) {
         when {
             part == null -> island.finish(key)
-            shown[0] -> island.update(part)
+            shown[0] == kind -> island.update(part)
             else -> island.put(part, kind)
         }
-        shown[0] = part != null
+        shown[0] = kind.takeIf { part != null }
     }
     DisposableEffect(island, key) { onDispose { island.finish(key) } }
 }
 
-private const val CONNECTION = "connection"
+internal const val CONNECTION = "connection"
 
 /** O que se dizia da ligação, e de que canal. */
-private class Connecting(val channel: String, val dropped: Boolean, val backup: Boolean, val part: IslandPart)
+private class Connecting(val channel: String, val kind: IslandKind, val backup: Boolean, val part: IslandPart)
 
 /**
  * A abrir o canal, a tentar outra fonte dele, ou a voltar a ligar depois de cair. Quando abre, o anel fecha-se; quando volta, fica o visto
- * um instante. Com um erro ([ChannelPlayback.failure]) sai: o cartão grande explica. [hidden]: por trás de outro ecrã (o guia).
+ * um instante. Com um erro ([ChannelPlayback.failure]) a ilha desce para o meio da imagem e explica, e à procura de outra fonte mostra o caminho
+ * ([trouble]: o que se pode fazer; null: sai, e é outro cartão que o diz). [hidden]: por trás de outro ecrã (o guia).
  */
 @Composable
 internal fun ConnectionNotice(
-    island: IslandHost, channel: Channel, playback: ChannelPlayback, connecting: Boolean, hidden: Boolean,
+    island: IslandHost, channel: Channel, playback: ChannelPlayback, connecting: Boolean, hidden: Boolean, trouble: ChannelTrouble? = null,
     /** É a [ZapNotice] que diz que o canal está a abrir. */
     told: Boolean = false,
 ) {
     val s = LocalStrings.current
     val dropped = playback.wasPlaying
     val backup = playback.onBackup?.takeIf { !dropped }
-    val part = if (!connecting || hidden || told && !dropped && backup == null) null else when {
+    val failed = if (trouble == null || hidden) null else failedPart(island, channel, playback, trouble)
+    if (trouble != null) SideEffect {
+        trouble.failing = failed != null
+        island.tellsSource = true
+    }
+    // O caminho de fonte em fonte; e se o canal já tinha estado a dar.
+    val show = remember(channel.key) { RouteShow() }
+    val played = remember(channel.key) { booleanArrayOf(false) }
+    if (playback.ready) played[0] = true
+    val kind = if (failed != null) IslandKind.CARD else if (dropped) IslandKind.RECONNECTING else IslandKind.TUNING
+    val part = failed ?: if (!connecting || hidden || told && !dropped && backup == null) null else when {
         dropped -> IslandPart(
             CONNECTION, s.reconnecting.bare(), if (playback.reconnects > 0) s.reconnectAttempt(channel.name, playback.reconnects) else channel.name, channel,
             end = if (playback.nextTryAt > 0 && playback.retryDelayMs > 0) IslandEnd.Countdown(playback.nextTryAt, playback.retryDelayMs, IslandColors.Amber) else IslandEnd.Turning(IslandColors.Amber),
         )
+        backup != null && trouble != null && !backup.quiet -> routePart(show, channel, backup, played[0])
         backup != null -> IslandPart(
             CONNECTION, s.backupConnecting.bare(), s.backupConnectingTo(backup.label, backup.position, backup.total), channel, end = IslandEnd.Turning(IslandColors.Blue),
         )
@@ -98,20 +122,83 @@ internal fun ConnectionNotice(
     LaunchedEffect(channel.key, part) {
         val was = before[0]
         if (part != null) {
-            val same = was != null && was.channel == channel.key && was.dropped == dropped && was.backup == (backup != null)
-            if (same) island.update(part) else island.put(part, if (dropped) IslandKind.RECONNECTING else IslandKind.TUNING)
-            before[0] = Connecting(channel.key, dropped, backup != null, part)
+            val same = was != null && was.channel == channel.key && was.kind == kind && was.backup == (backup != null)
+            if (same) island.update(part) else island.put(part, kind)
+            before[0] = Connecting(channel.key, kind, backup != null, part)
             return@LaunchedEffect
         }
         before[0] = null
+        val origin = playback.onBackup?.takeIf { trouble != null && !it.quiet }
         when {
             was == null || !opened || was.channel != channel.key -> island.finish(CONNECTION)
-            was.dropped -> island.finish(CONNECTION, Island.BACK_MS, IslandPart(CONNECTION, s.backOn, channel.name, channel, end = IslandEnd.Mark(ItvIcons.Check, IslandColors.Green)))
+            // Abriu de outra fonte: vê-se qual no caminho, e depois numa linha, que leva à lista delas.
+            origin != null -> {
+                show.follow(origin, on = true, s)
+                if (island.big?.form == ROUTE) delay(ON_MS)
+                island.finish(
+                    CONNECTION, SOURCE_MS,
+                    IslandPart(
+                        CONNECTION, s.sourceOn(channel.name), show.stops.getOrNull(show.at)?.label, channel, end = IslandEnd.Mark(ItvIcons.Check, IslandColors.Green),
+                        spring = IslandSpring(0.48f, 0.82f), onClick = trouble?.onBackup,
+                    ),
+                )
+            }
+            was.kind != IslandKind.TUNING -> island.finish(CONNECTION, Island.BACK_MS, IslandPart(CONNECTION, s.backOn, channel.name, channel, end = IslandEnd.Mark(ItvIcons.Check, IslandColors.Green)))
             else -> island.finish(CONNECTION, Island.OPENED_MS, was.part.copy(end = (was.part.end as? IslandEnd.Turning)?.copy(closed = true)))
         }
     }
     DisposableEffect(island) { onDispose { island.finish(CONNECTION) } }
 }
+
+/**
+ * O canal não abre: primeiro a linha diz que não há resposta e, daí a um instante, desce para o meio da imagem (ver [failedPanel]). As
+ * tentativas que a app faz sozinha não o tiram de lá: só quando o canal abre, ou quando se carrega em "Tentar de novo".
+ */
+@Composable
+private fun failedPart(island: IslandHost, channel: Channel, playback: ChannelPlayback, trouble: ChannelTrouble): IslandPart? {
+    val s = LocalStrings.current
+    val card = remember(channel.key) { FailedCard() }
+    val failure = playback.failure
+    if (failure != null) card.failure = failure else if (playback.ready) card.failure = null
+    card.trying = failure == null
+    val stuck = card.failure ?: return null
+    var open by remember(card) { mutableStateOf(false) }
+    LaunchedEffect(card) {
+        delay(if (island.big?.key == CONNECTION) NO_ANSWER_MS else NO_ANSWER_MS + Island.OPEN_MS)
+        open = true
+    }
+    val panel = remember(card, channel, trouble, playback) {
+        failedPanel(card, channel, trouble) {
+            card.failure = null
+            playback.retry()
+        }
+    }
+    val whole = IslandPart(CONNECTION, s.notOpening(channel.name), stuck.explained?.title, channel, panel = panel, spring = IslandSpring(0.56f, 0.80f))
+    return if (open && !trouble.busy) whole else IslandPart(CONNECTION, channel.name, s.noAnswer, channel, end = IslandEnd.Mark(ItvIcons.Warning, FAILED), next = whole)
+}
+
+/** À procura de outra fonte: primeiro a linha diz o que aconteceu e, daí a um instante, alarga-se com o caminho (ver [routePanel]). */
+@Composable
+private fun routePart(show: RouteShow, channel: Channel, backup: BackupOrigin, played: Boolean): IslandPart {
+    val s = LocalStrings.current
+    SideEffect { show.follow(backup, on = false, s) }
+    var open by remember(show) { mutableStateOf(false) }
+    LaunchedEffect(show) {
+        delay(STOPPED_MS)
+        open = true
+    }
+    val panel = remember(show, channel) { routePanel(show, channel) }
+    val way = IslandPart(CONNECTION, s.backupConnecting.bare(), show.stops.getOrNull(show.at)?.label, channel, panel = panel, spring = IslandSpring(0.50f, 0.76f))
+    return if (open) way else IslandPart(CONNECTION, channel.name, if (played) s.pictureStopped else s.noAnswer, channel, end = IslandEnd.Mark(ItvIcons.Warning, FAILED), next = way)
+}
+
+/** Quanto se vê "sem resposta" antes de a ilha descer, e antes de mostrar o caminho. */
+private const val NO_ANSWER_MS = 400L
+private const val STOPPED_MS = 850L
+
+/** Quanto se vê no caminho a fonte que abriu, e depois a linha que diz qual é. */
+private const val ON_MS = 800L
+private const val SOURCE_MS = 4_000L
 
 /** O número que se está a escrever, com o canal que lhe corresponde e o que lá está a dar. */
 @Composable
@@ -131,14 +218,18 @@ internal fun NumberNotice(island: IslandHost, number: String, vm: AppViewModel) 
 
 private const val NUMBER = "number"
 
-/** Mudar de canal a gravar, ou atrás do direto: só com resposta. */
+/** Mudar de canal a gravar, ou atrás do direto: só com resposta. [onSwitch]: respondeu-se que sim. */
 @Composable
-internal fun SwitchNotice(island: IslandHost, vm: AppViewModel, current: Channel, recording: RecordingInfo?, behind: () -> Long) {
+internal fun SwitchNotice(island: IslandHost, vm: AppViewModel, current: Channel, recording: RecordingInfo?, onSwitch: () -> Unit = {}, behind: () -> Long) {
     val s = LocalStrings.current
     val prompt by vm.switchPrompt.collectAsStateWithLifecycle()
+    val switched by rememberUpdatedState(onSwitch)
     val part = prompt?.let { p ->
         remember(p, recording?.id, s) {
-            val answer = { stop: Boolean -> vm.answerSwitch(stop) }
+            val answer = { stop: Boolean ->
+                vm.answerSwitch(stop)
+                if (stop) switched()
+            }
             if (p.live) IslandPart(
                 "switch", s.behindSwitchTitle, "${current.name} · ${behindLabel(behind())}", current, end = IslandEnd.Mark(ItvIcons.Pause, IslandColors.Blue), hides = IslandSmall.BEHIND,
                 card = IslandCard(s.behindSwitchText, buttons = listOf(IslandButton(s.behindSwitchGo) { answer(true) }, IslandButton(s.behindSwitchStay) { answer(false) }), onBack = { answer(false) }, modal = true),
@@ -152,10 +243,11 @@ internal fun SwitchNotice(island: IslandHost, vm: AppViewModel, current: Channel
     Lasting(island, "switch", part, IslandKind.QUESTION)
 }
 
-/** Uma gravação marcada noutro canal quase a começar: sem resposta, muda-se sozinho. */
+/** Uma gravação marcada noutro canal quase a começar: sem resposta, muda-se sozinho. [onSwitch]: respondeu-se que sim. */
 @Composable
-internal fun PlannedRecordingNotice(island: IslandHost, vm: AppViewModel, recording: ScheduledRecording?, beforeMin: Int, afterMin: Int) {
+internal fun PlannedRecordingNotice(island: IslandHost, vm: AppViewModel, recording: ScheduledRecording?, beforeMin: Int, afterMin: Int, onSwitch: () -> Unit = {}) {
     val s = LocalStrings.current
+    val switched by rememberUpdatedState(onSwitch)
     val left by produceState(0, recording?.id) {
         val from = recording?.let { RecordingPlan.window(it, beforeMin, afterMin).fromMs } ?: return@produceState
         while (true) {
@@ -169,7 +261,10 @@ internal fun PlannedRecordingNotice(island: IslandHost, vm: AppViewModel, record
             val from = RecordingPlan.window(r, beforeMin, afterMin).fromMs
             IslandEnd.Countdown(SystemClock.elapsedRealtime() + from - System.currentTimeMillis(), RecordingPlan.PROMPT_LEAD_MS, IslandColors.Red)
         }
-        val answer = { yes: Boolean -> vm.answerRecordingPrompt(r.id, switch = yes) }
+        val answer = { yes: Boolean ->
+            vm.answerRecordingPrompt(r.id, switch = yes)
+            if (yes) switched()
+        }
         val buttons = remember(r.id, s) { listOf(IslandButton(s.recordingSwitchTo(r.channelName)) { answer(true) }, IslandButton(s.recordingSkip) { answer(false) }) }
         IslandPart(
             "planned", r.title, s.recordingSoon(r.channelName), vm.channelOf(r.playlistId, r.channelKey), ItvIcons.RecordRing, IslandColors.Red, end = end,
@@ -179,14 +274,18 @@ internal fun PlannedRecordingNotice(island: IslandHost, vm: AppViewModel, record
     Lasting(island, "planned", part, IslandKind.QUESTION)
 }
 
-/** O temporizador quase no fim ([at]: quando acaba): qualquer tecla desliga-o. */
+/** O temporizador quase no fim ([at]: quando acaba): na TV qualquer tecla desliga-o; sem comando, um botão ([onKeep]). */
 @Composable
-internal fun SleepNotice(island: IslandHost, seconds: State<Int?>, at: Long?) {
+internal fun SleepNotice(island: IslandHost, seconds: State<Int?>, at: Long?, onKeep: (() -> Unit)? = null) {
     val s = LocalStrings.current
     val left = seconds.value
     val part = left?.takeIf { at != null }?.let {
         val end = remember(at) { IslandEnd.Countdown(SystemClock.elapsedRealtime() + at!! - System.currentTimeMillis(), 60_000, IslandColors.Violet) }
-        IslandPart("sleepSoon", s.sleepSoon(it), "OK · ${s.keepWatching.asLabel(s)}", icon = ItvIcons.Sleep, iconColor = IslandColors.Violet, end = end, hides = IslandSmall.SLEEP)
+        val keep = s.keepWatching.asLabel(s)
+        val card = remember(at, keep, onKeep != null) { onKeep?.let { act -> IslandCard(buttons = listOf(IslandButton(keep, act))) } }
+        IslandPart(
+            "sleepSoon", s.sleepSoon(it), if (card == null) "OK · $keep" else null, icon = ItvIcons.Sleep, iconColor = IslandColors.Violet, end = end, card = card, hides = IslandSmall.SLEEP,
+        )
     }
     Lasting(island, "sleepSoon", part, IslandKind.QUESTION)
 }
@@ -244,8 +343,8 @@ internal fun NetHintNotice(island: IslandHost, monitor: NetMonitor, shown: Boole
 }
 
 /**
- * Há uma versão nova: até três novidades, e instala-se mantendo OK carregado ([hold], 0 a 1), sem tirar as teclas a ninguém; sai sozinho
- * ([hidesIn] segundos). A descarregar ou a instalar, diz isso.
+ * Há uma versão nova: até três novidades. Na TV instala-se mantendo OK carregado ([hold], 0 a 1), sem tirar as teclas a ninguém, e sai
+ * sozinho ([hidesIn] segundos). A descarregar ou a instalar, diz isso. (Sem comando, ver UpdateIsland.)
  */
 @Composable
 internal fun UpdateNotice(island: IslandHost, release: AppRelease?, state: UpdateState, hold: () -> Float, hidesIn: State<Int>) {
@@ -257,11 +356,11 @@ internal fun UpdateNotice(island: IslandHost, release: AppRelease?, state: Updat
             is UpdateState.Installing -> s.installing
             else -> null
         }
-        val button = remember(s) { listOf(IslandButton(s.updateHoldOk) {}) }
+        val buttons = remember(s) { listOf(IslandButton(s.updateHoldOk) {}) }
         IslandPart(
             "update", s.updateWhatsNew(r.version), if (busy == null) "${s.updateReadyLabel} · ${s.updateHidesIn(hidesIn.value)}" else s.updateReadyLabel,
             icon = ItvIcons.Update, iconColor = IslandColors.Blue, end = if (busy != null) IslandEnd.Turning(IslandColors.Blue) else null,
-            card = remember(r, busy, s) { IslandCard(busy, points, if (busy == null) button else emptyList(), hold = hold) },
+            card = remember(r, busy, s) { IslandCard(busy, points, if (busy == null) buttons else emptyList(), hold = hold) },
         )
     }
     Lasting(island, "update", part, IslandKind.UPDATE)
@@ -331,7 +430,7 @@ internal class IslandKeys(private val island: IslandHost) {
         val mine = pressed == part.key to code
         pressed = null
         if (!mine) return card.modal
-        if (back) card.onBack() else card.buttons.getOrNull(island.choice)?.onClick?.invoke()
+        if (back) card.onBack?.invoke() else card.buttons.getOrNull(island.choice)?.onClick?.invoke()
         return true
     }
 }

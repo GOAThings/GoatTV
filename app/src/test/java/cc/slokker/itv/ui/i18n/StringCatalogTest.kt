@@ -72,19 +72,53 @@ class StringCatalogTest {
     fun `every key the apple apps ask for exists`() {
         val swift = File(root, "tvos").walkTopDown().filter { it.isFile && it.extension == "swift" }.toList()
         assertTrue("Sem ficheiros Swift em tvos/", swift.isNotEmpty())
-        val asked = mutableSetOf<String>()
-        val askedPlurals = mutableSetOf<String>()
+        val wide = appleTexts("Wide/wide_strings.json").getValue("en").keys
+        val mac = appleTexts("Mac/mac_strings.json").getValue("en").keys
+        var asked = 0
+        val missing = sortedSetOf<String>()
         for (file in swift) {
             val text = file.readText()
-            SWIFT_R.findAll(text).forEach { asked += it.groupValues[1] }
-            SWIFT_PLURAL.findAll(text).forEach { askedPlurals += it.groupValues[1] }
-            // Chaves num `var key: String { switch self { case .x: "chave" … } }`, pedidas com r(option.key).
-            SWIFT_KEY_SWITCH.findAll(text).forEach { block -> SWIFT_CASE_KEY.findAll(block.value).forEach { asked += it.groupValues[1] } }
+            // Os ecrãs largos e o Mac têm textos só deles; o que a Apple TV usa tem de estar nos do Android.
+            val known = base.strings.keys + when (file.relativeTo(File(root, "tvos")).invariantSeparatorsPath.substringBefore('/')) {
+                "Mac" -> wide + mac
+                "Wide", "iPhone" -> wide
+                else -> emptySet()
+            }
+            // (E as chaves num `var key: String { switch self { case .x: "chave" … } }`, pedidas com r(option.key).)
+            val keys = SWIFT_R.findAll(text).map { it.groupValues[1] } +
+                SWIFT_KEY_SWITCH.findAll(text).flatMap { block -> SWIFT_CASE_KEY.findAll(block.value).map { it.groupValues[1] } }
+            keys.forEach { key ->
+                asked++
+                if (key !in known) missing += "$key (${file.name})"
+            }
+            SWIFT_PLURAL.findAll(text).map { it.groupValues[1] }.filter { it !in base.plurals }.forEach { missing += "plural $it (${file.name})" }
         }
-        assertTrue("Nenhum r(\"…\") encontrado no Swift: a expressão deixou de os apanhar?", asked.size > 50)
-        val missing = (asked - base.strings.keys).sorted() + (askedPlurals - base.plurals.keys).sorted().map { "plural $it" }
-        assertEquals("Chaves pedidas pelo Swift que não existem em values/strings_ui.xml", emptyList<String>(), missing)
+        assertTrue("Nenhum r(\"…\") encontrado no Swift: a expressão deixou de os apanhar?", asked > 50)
+        assertEquals("Chaves pedidas pelo Swift que não existem em values/strings_ui.xml", emptyList<String>(), missing.toList())
     }
+
+    /** Os textos só dos ecrãs largos e do Mac estão em todas as línguas, com os mesmos sítios para os valores. */
+    @Test
+    fun `the texts of the wide apple screens are in every language`() {
+        val languages = appleTable().keys
+        for (path in listOf("Wide/wide_strings.json", "Mac/mac_strings.json")) {
+            val all = appleTexts(path)
+            val english = all.getValue("en")
+            assertEquals(path, languages.sorted(), all.keys.sorted())
+            val problems = all.flatMap { (lang, texts) ->
+                (english.keys + texts.keys).filter { key ->
+                    val mine = texts[key]
+                    val theirs = english[key]
+                    mine.isNullOrBlank() || theirs == null || APPLE_PLACE.findAll(mine).map { it.value }.toSortedSet() != APPLE_PLACE.findAll(theirs).map { it.value }.toSortedSet()
+                }.map { "$path $lang/$it" }
+            }
+            assertEquals("Textos em falta, a mais, ou com outros valores", emptyList<String>(), problems)
+        }
+    }
+
+    private fun appleTexts(path: String): Map<String, Map<String, String>> =
+        JsonParser.parseString(File(root, "tvos/$path").readText()).asJsonObject.entrySet()
+            .associate { (lang, table) -> lang to table.asJsonObject.entrySet().associate { (k, v) -> k to v.asString } }
 
     /** A tabela da Apple é a que o script gera: sem isto, um texto novo ou corrigido no Android não chega lá. */
     @Test
@@ -171,6 +205,7 @@ class StringCatalogTest {
         val PLURALS = Regex("<plurals name=\"([a-z0-9_]+)\">(.*?)</plurals>", RegexOption.DOT_MATCHES_ALL)
         val ITEM = Regex("<item quantity=\"([a-z]+)\">(.*?)</item>", RegexOption.DOT_MATCHES_ALL)
         val PLACEHOLDER = Regex("%(\\d+\\$)?[-#+ 0,(]*\\d*(\\.\\d+)?[a-zA-Z%]")
+        val APPLE_PLACE = Regex("%(\\d+\\$)?@")
         val LOCALE = Regex("<locale android:name=\"([^\"]+)\"")
         val SCRIPT_LANG = Regex("\"(values[a-zA-Z-]*)\": \"([^\"]+)\"")
         val SWIFT_R = Regex("\\br\\(\"([a-z0-9_]+)\"")

@@ -1,12 +1,12 @@
 import Foundation
 import GoatCore
 
-/// De que é um aviso curto: daqui vem o símbolo dele na ilha da TV.
+/// De que é um aviso curto: daqui vem o símbolo dele na ilha.
 enum NoticeMark {
     case info, done, warning, star, unstar, record, bell, off, sleep, aspect, sound, picture, theme, quality, source
 }
 
-/// Um aviso curto da app (como o AppNotice do Android). [text] é a frase inteira, a que o iPhone mostra. Na TV a ilha mostra, quando há,
+/// Um aviso curto da app (como o AppNotice do Android). [text] é a frase inteira. A ilha mostra, quando há,
 /// [title] e [sub] em duas linhas, com o logótipo de [channel] ou o símbolo de [mark].
 struct AppNotice {
     let text: String

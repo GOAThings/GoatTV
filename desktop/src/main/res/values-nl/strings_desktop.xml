@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="volume">Volume</string>
+    <string name="mute">Dempen</string>
+    <string name="keys">Sneltoetsen</string>
+    <string name="key_space">Spatiebalk</string>
+    <string name="keys_list">Zenderlijst over het beeld</string>
+    <string name="pro_sources_intro">De beste eerst; valt die uit, dan speelt de volgende. Klik op een bron om die te openen.</string>
+    <string name="closing_recording">Als je GoatTV sluit, stopt de opname.</string>
+    <string name="closing_minimize">Minimaliseren en blijven opnemen</string>
+    <string name="closing_stop">Stoppen en sluiten</string>
+    <string name="key_jump">30 seconden terug en vooruit</string>
+    <string name="start_with_windows">Starten met Windows</string>
+    <string name="start_with_windows_sub">Geminimaliseerd, zodat geplande opnames en herinneringen werken</string>
+    <string name="large_window">Groot venster</string>
+    <string name="menu_size">Grootte van de menu\'s</string>
+    <string name="menu_size_sub">Ctrl + en Ctrl − veranderen dit overal in de app</string>
+    <string name="welcome_local_tablet">Afspeellijsten op deze computer</string>
+    <string name="welcome_local_tablet_sub">Zonder account: voeg hier Xtream- of M3U-afspeellijsten toe. Alles blijft alleen op deze computer.</string>
+    <string name="err_backend_offline_3">Controleer of de computer verbonden is (Windows-instellingen → Netwerk en internet).</string>
+    <string name="err_playlist_ssl_3">Controleer de datum en tijd van de computer (Windows-instellingen).</string>
+    <string name="backup_failovers_hint_phone">Klik met rechts om te verwijderen · ≡ slepen om te ordenen</string>
+    <string name="favorites_hint">Klik op de ster van een zender of klik er met rechts op om er meer toe te voegen.</string>
+    <string name="upscale_sub">Maakt video die kleiner is dan het scherm scherper</string>
+    <string name="audio_level_sub">Op elke zender even luid, subtiel aangepast</string>
+    <string name="audio_voices_sub">Met stereoluidsprekers wordt surroundgeluid gemengd met luidere dialogen</string>
+    <string name="idle_stop_sub">Geeft de verbinding van de aanbieder vrij (de meeste staan er maar één toe) en spaart stroom. Gebruik je zo lang geen muis of toetsenbord, dan vraagt de app of je nog kijkt. Antwoordt niemand, dan stopt de zender</string>
+    <string name="err_channel_rate_limited_3">Wacht 1 tot 2 minuten en probeer het opnieuw.</string>
+    <string name="err_provider_server_3">Wacht een paar minuten en probeer het opnieuw.</string>
+    <string name="err_stream_format_3">Probeer het opnieuw.</string>
+    <string name="err_cant_play_3">Probeer het opnieuw.</string>
+    <string name="err_audio_2">De computer kon het geluid niet afspelen%1$s.</string>
+    <string name="no_favorites_yet">Nog geen favorieten.\nKlik op de ster van een zender om hem toe te voegen.</string>
+    <string name="playlist_only_here">Alleen op deze computer opgeslagen</string>
+    <string name="no_account">Geen account (alleen deze computer)</string>
+    <string name="connect_account_sub">Synchroniseert afspeellijsten, favorieten en instellingen tussen je apparaten. De instellingen van deze computer gaan naar het account; afspeellijsten voeg je toe op thegoat.systems.</string>
+    <string name="local_profile_moved">De instellingen en favorieten van deze computer staan nu in je account</string>
+    <string name="remove_playlist_sub">Verwijdert hem van deze computer</string>
+    <string name="playlist_account_hint">Opgeslagen in je GOAT-account (elk apparaat)</string>
+    <string name="remove_playlist_account_sub">Verwijdert hem uit je account, op elk apparaat</string>
+    <string name="playlist_forbidden">Deze computer kan nog geen afspeellijsten wijzigen: gebruik thegoat.systems</string>
+    <string name="send_report_sub">Stuurt het logboek van de app, zodat we kunnen zien wat er misging</string>
+    <string name="net_slow_sub">De zender heeft ongeveer %1$s Mbit/s nodig en de computer krijgt maar %2$s Mbit/s van de server, dus hij stopt om te laden.</string>
+    <string name="net_hint_slow">Hij stopte %1$d keer in 10 minuten. De computer krijgt %2$s Mbit/s van de server en de zender heeft %3$s nodig.</string>
+    <string name="logout_this_tv">Uitloggen op deze computer</string>
+    <string name="look_system">Zoals Windows</string>
+</resources>

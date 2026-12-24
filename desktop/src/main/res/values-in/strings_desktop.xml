@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="volume">Volume</string>
+    <string name="mute">Bisukan</string>
+    <string name="keys">Pintasan keyboard</string>
+    <string name="key_space">Spasi</string>
+    <string name="keys_list">Daftar saluran di atas gambar</string>
+    <string name="pro_sources_intro">Yang terbaik dulu; jika gagal, lanjut ke berikutnya. Klik salah satu untuk membukanya.</string>
+    <string name="closing_recording">Menutup GoatTV akan menghentikan rekaman.</string>
+    <string name="closing_minimize">Minimalkan dan tetap merekam</string>
+    <string name="closing_stop">Hentikan dan tutup</string>
+    <string name="key_jump">Mundur dan maju 30 detik</string>
+    <string name="start_with_windows">Mulai bersama Windows</string>
+    <string name="start_with_windows_sub">Diminimalkan, agar rekaman terjadwal dan pengingat berfungsi</string>
+    <string name="large_window">Jendela besar</string>
+    <string name="menu_size">Ukuran menu</string>
+    <string name="menu_size_sub">Ctrl + dan Ctrl − mengubahnya di mana saja dalam aplikasi</string>
+    <string name="welcome_local_tablet">Playlist di komputer ini</string>
+    <string name="welcome_local_tablet_sub">Tanpa akun: tambahkan playlist Xtream atau M3U di sini. Semuanya hanya ada di komputer ini.</string>
+    <string name="err_backend_offline_3">Pastikan komputer terhubung (Pengaturan Windows → Jaringan &amp; internet).</string>
+    <string name="err_playlist_ssl_3">Periksa tanggal dan waktu komputer (Pengaturan Windows).</string>
+    <string name="backup_failovers_hint_phone">Klik kanan untuk menghapus · Seret ≡ untuk mengurutkan</string>
+    <string name="favorites_hint">Untuk menambah lagi, klik bintang pada saluran atau klik kanan salurannya.</string>
+    <string name="upscale_sub">Membuat video yang lebih kecil dari layar tampak lebih tajam</string>
+    <string name="audio_level_sub">Volume sama di semua saluran, disesuaikan perlahan</string>
+    <string name="audio_voices_sub">Dengan speaker stereo, suara surround dicampur dengan dialog yang lebih keras</string>
+    <string name="idle_stop_sub">Membebaskan koneksi penyedia (kebanyakan hanya mengizinkan satu) dan menghemat daya. Setelah selama ini tanpa mouse atau keyboard, Anda ditanya apakah masih menonton, dan jika tidak ada jawaban, saluran berhenti</string>
+    <string name="err_channel_rate_limited_3">Tunggu 1 sampai 2 menit lalu coba lagi.</string>
+    <string name="err_provider_server_3">Tunggu beberapa menit lalu coba lagi.</string>
+    <string name="err_stream_format_3">Coba lagi.</string>
+    <string name="err_cant_play_3">Coba lagi.</string>
+    <string name="err_audio_2">Komputer tidak dapat memutar audio%1$s.</string>
+    <string name="no_favorites_yet">Belum ada favorit.\nKlik bintang pada saluran untuk menambahkannya.</string>
+    <string name="playlist_only_here">Hanya disimpan di komputer ini</string>
+    <string name="no_account">Tanpa akun (hanya komputer ini)</string>
+    <string name="connect_account_sub">Menyinkronkan playlist, favorit, dan pengaturan di semua perangkatmu. Pengaturan komputer ini pindah ke akun; playlist ditambahkan di thegoat.systems.</string>
+    <string name="local_profile_moved">Pengaturan dan favorit komputer ini sudah dipindah ke akunmu</string>
+    <string name="remove_playlist_sub">Menghapusnya dari komputer ini</string>
+    <string name="playlist_account_hint">Disimpan di akun GOAT kamu (di semua perangkat)</string>
+    <string name="remove_playlist_account_sub">Menghapusnya dari akun, di semua perangkat</string>
+    <string name="playlist_forbidden">Komputer ini belum bisa mengubah playlist: gunakan thegoat.systems</string>
+    <string name="send_report_sub">Mengirim log aplikasi agar kami bisa melihat apa yang salah</string>
+    <string name="net_slow_sub">Saluran butuh sekitar %1$s Mbit/s, tetapi komputer hanya menerima %2$s Mbit/s dari server, jadi berhenti untuk memuat.</string>
+    <string name="net_hint_slow">Berhenti %1$d kali dalam 10 menit. Komputer menerima %2$s Mbit/s dari server dan saluran butuh %3$s.</string>
+    <string name="logout_this_tv">Keluar dari komputer ini</string>
+    <string name="look_system">Ikuti Windows</string>
+</resources>

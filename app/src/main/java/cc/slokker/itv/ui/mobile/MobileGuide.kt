@@ -3,7 +3,6 @@ package cc.slokker.itv.ui.mobile
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -44,6 +43,7 @@ import cc.slokker.itv.data.EpgInfoRules
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.ChannelLogo
 import cc.slokker.itv.ui.common.formatTime
+import cc.slokker.itv.ui.common.menuClick
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
@@ -80,7 +80,7 @@ internal fun GuideList(vm: AppViewModel, channels: List<Channel>, groupId: Strin
                 SlotChip(formatTime(time), slot == time) { slot = time }
             }
         }
-        Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color.White.copy(alpha = 0.08f)))
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(ItvColors.Ink.copy(alpha = 0.08f)))
         if (channels.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(s.noChannelsInGroup, color = ItvColors.TextFaint, fontSize = 15.sp) }
         } else {
@@ -96,8 +96,8 @@ internal fun GuideList(vm: AppViewModel, channels: List<Channel>, groupId: Strin
 @Composable
 private fun SlotChip(label: String, on: Boolean, onClick: () -> Unit) {
     Text(
-        label, color = if (on) Color.Black else ItvColors.TextFaint, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1,
-        modifier = Modifier.clip(PhoneShapes.List).background(if (on) Color.White else Color.Transparent).clickable(onClick = onClick)
+        label, color = if (on) ItvColors.OnSolid else ItvColors.TextFaint, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1,
+        modifier = Modifier.clip(PhoneShapes.List).background(if (on) ItvColors.Solid else Color.Transparent).clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
     )
 }
@@ -124,13 +124,13 @@ private fun GuideRow(vm: AppViewModel, channel: Channel, slot: Long?, now: Long,
             .fillMaxWidth()
             .clip(PhoneShapes.List)
             .background(if (playing) accent.start.copy(alpha = PhoneColors.SELECTED_ALPHA) else Color.Transparent)
-            .combinedClickable(onClick = {
+            .menuClick(onMenu = onLong) {
                 when {
                     slot == null -> onPlay()
                     catchup -> { vm.playCatchup(channel, entry!!); played() }
                     else -> onLong()
                 }
-            }, onLongClick = onLong)
+            }
             .padding(horizontal = 10.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -1,0 +1,25 @@
+name: Windows FFmpeg
+# Compila as DLL do FFmpeg da app do Windows (ver ffmpeg-windows/build.sh). O resultado descarrega-se daqui.
+on:
+  workflow_dispatch:
+  push:
+    # Só nos ramos: sem isto, cada tag de uma versão compilava tudo outra vez.
+    branches: ["**"]
+    paths: ["ffmpeg-windows/**", ".github/workflows/ffmpeg-windows.yml"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ferramentas
+        run: sudo apt-get update -q && sudo apt-get install -yq mingw-w64 libz-mingw-w64-dev nasm
+      - name: Compilar
+        run: bash ffmpeg-windows/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-windows
+          path: ffmpeg-windows/out
+          retention-days: 14

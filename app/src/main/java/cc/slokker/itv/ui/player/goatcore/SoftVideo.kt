@@ -27,17 +27,25 @@ interface SoftVideo {
     fun release()
 }
 
-/** Os descodificadores da app: o FFmpeg do nextlib no que ele faz, e o nosso ([GoatFfmpeg]) nos formatos antigos. */
+/** Os descodificadores da app: o nosso FFmpeg ([GoatFfmpeg]) em tudo o que ele sabe, e o do nextlib no resto. */
 @OptIn(UnstableApi::class)
 object SoftDecoders {
-    fun playsVideo(mime: String): Boolean = GoatCoreFfmpegVideo.supports(mime) || GoatFfmpeg.supports(mime)
+    /** Testes: `adb shell setprop debug.goattv.nextlib 1` volta ao do nextlib primeiro, para comparar. */
+    private val nextlibFirst: Boolean = cc.slokker.itv.ui.player.engine.PLAYER_LOGS && runCatching {
+        Runtime.getRuntime().exec(arrayOf("getprop", "debug.goattv.nextlib")).inputStream.bufferedReader().readText().trim() == "1"
+    }.getOrDefault(false)
 
-    fun playsAudio(mime: String): Boolean = GoatCoreFfmpegAudio.supports(mime) || GoatFfmpeg.supports(mime)
+    private fun oursVideo(mime: String) = GoatFfmpeg.supports(mime) && !(nextlibFirst && GoatCoreFfmpegVideo.supports(mime))
+    private fun oursAudio(mime: String) = GoatFfmpeg.supports(mime) && !(nextlibFirst && GoatCoreFfmpegAudio.supports(mime))
+
+    fun playsVideo(mime: String): Boolean = GoatFfmpeg.supports(mime) || GoatCoreFfmpegVideo.supports(mime)
+
+    fun playsAudio(mime: String): Boolean = GoatFfmpeg.supports(mime) || GoatCoreFfmpegAudio.supports(mime)
 
     /** [width] e [height]: o que o contentor diz (os formatos antigos não o trazem nas imagens). */
     fun video(mime: String, init: List<ByteArray>, width: Int, height: Int): SoftVideo =
-        if (GoatCoreFfmpegVideo.supports(mime)) GoatCoreFfmpegVideo(mime, init) else FfmpegVideo(FfmpegParams.of(mime, init, width, height, 0, 0))
+        if (!oursVideo(mime)) GoatCoreFfmpegVideo(mime, init) else FfmpegVideo(FfmpegParams.of(mime, init, width, height, 0, 0))
 
     fun audio(mime: String, sampleRate: Int, channels: Int, init: List<ByteArray>): SoundDecoder =
-        if (GoatCoreFfmpegAudio.supports(mime)) GoatCoreFfmpegAudio(mime, sampleRate, channels, init) else FfmpegAudio(FfmpegParams.of(mime, init, 0, 0, sampleRate, channels))
+        if (!oursAudio(mime)) GoatCoreFfmpegAudio(mime, sampleRate, channels, init) else FfmpegAudio(FfmpegParams.of(mime, init, 0, 0, sampleRate, channels))
 }

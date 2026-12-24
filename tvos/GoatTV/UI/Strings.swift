@@ -184,7 +184,12 @@ enum AndroidStrings {
         guard let url = Bundle.main.url(forResource: "android_strings", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let json = try? JSONDecoder().decode([String: [String: String]].self, from: data) else { return [:] }
-        return json
+        // Os ecrãs largos (iPad e Mac) têm textos a mais, e num Mac alguns são outros: contam por cima. (Cada app só traz os ficheiros dela.)
+        return ["wide_strings", "mac_strings"].reduce(json) { all, name in
+            guard let url = Bundle.main.url(forResource: name, withExtension: "json"), let data = try? Data(contentsOf: url),
+                  let texts = try? JSONDecoder().decode([String: [String: String]].self, from: data) else { return all }
+            return all.merging(texts) { $0.merging($1) { _, mine in mine } }
+        }
     }()
 
     /// Texto inglês (com %@ no lugar dos valores) → nome do recurso: os textos iguais aos do Android usam as
