@@ -286,9 +286,13 @@ struct IslandView: View {
                 chosen = nil
                 return
             }
+            // O que ainda não se vê não recebe o foco: pede-se até ele chegar.
             Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(120))
-                if host.hasKeys { chosen = 0 }
+                for _ in 0..<15 {
+                    try? await Task.sleep(for: .milliseconds(90))
+                    guard host.hasKeys, host.big?.id == id, chosen == nil else { return }
+                    chosen = 0
+                }
             }
         }
         .onExitCommand(perform: host.hasKeys ? { back() } : nil)

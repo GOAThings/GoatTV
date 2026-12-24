@@ -109,7 +109,7 @@ internal fun NumberNotice(island: IslandHost, number: String, vm: AppViewModel) 
     LaunchedEffect(number) {
         if (number.isEmpty()) {
             // Fica até o canal começar a abrir: a ilha passa de um para o outro sem fechar.
-            island.finish(NUMBER, stay = 400)
+            island.finish(NUMBER, stay = 900)
             return@LaunchedEffect
         }
         val channel = number.toIntOrNull()?.let(vm::channelByNumber)

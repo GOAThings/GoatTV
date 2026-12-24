@@ -60,10 +60,8 @@ struct RootView: View {
             if screen != .starting { OpeningChoice.remember(model.prefs.openingShown) }
         }
         // O Auto frame rate espera que ela acabe: a TV a mudar de modo fica preta uns segundos.
-        .onChange(of: introDone, initial: true) { _, done in
-            model.player.openingMoving = !done
-            model.island.hush(!done)
-        }
+        .onChange(of: introDone, initial: true) { _, done in model.player.openingMoving = !done }
+        .onChange(of: quiet, initial: true) { _, quiet in model.island.hush(quiet) }
         // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
         .favoritePicker()
         // The app closed on its own last time: offer to send the report.
@@ -71,6 +69,14 @@ struct RootView: View {
         // O tema dos painéis (Definições → Aspeto → Tema) chega a todas as caixas e listas.
         .environment(\.panelLook, model.prefs.panelLook)
         .environment(\.rail, model.prefs.usesRail ? Theme.railColor(model.prefs.outlineColor, accent: model.prefs.accent) : nil)
+    }
+
+    /// A abertura, ou o logo dela enquanto se carrega: os avisos esperam.
+    private var quiet: Bool {
+        switch model.screen {
+        case .starting, .loading: true
+        default: !introDone
+        }
     }
 
     /// O logo da abertura, no mesmo sítio, com o que se está a carregar por baixo.

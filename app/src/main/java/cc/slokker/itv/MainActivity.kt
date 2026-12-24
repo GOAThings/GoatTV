@@ -546,9 +546,9 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
         if (island == null) {
             Toast(toast ?: sourceNotice, { vm.clearToast(it); vm.clearSourceNotice(it) }, Modifier.align(Alignment.TopCenter))
         } else {
-            // Nunca por cima da abertura: os avisos esperam por ela.
-            val covered = if (opening != null) !openingGone else !introDone
-            LaunchedEffect(covered) { island.hush(covered) }
+            // Nunca por cima da abertura, nem do logo enquanto se carrega: os avisos esperam.
+            val quiet = screen.animatedLoading() || if (opening != null) !openingGone else !introDone
+            LaunchedEffect(quiet) { island.hush(quiet) }
             IslandLayer(island, logos = prefs.showLogos)
         }
     }

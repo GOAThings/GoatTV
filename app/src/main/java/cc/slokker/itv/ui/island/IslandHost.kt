@@ -172,6 +172,9 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
     /** Não há mais nada aberto (listas, a barra, o PIN): um cartão com botões fica com as teclas. */
     var free by mutableStateOf(false)
 
+    /** Mede os textos de uma coisa que vai chegar, fora da thread do ecrã, para a ilha não gastar esse tempo quando a compuser. */
+    var warm: ((IslandPart) -> Unit)? = null
+
     /** As teclas são do cartão que está à vista. */
     val hasKeys: Boolean get() = big?.card?.let { it.modal || free && it.hold == null && it.buttons.isNotEmpty() } == true
 
@@ -221,7 +224,7 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
     }
 
     private fun keep(part: IslandPart) {
-        parts.remove(part.key)
+        if (parts.remove(part.key) != part) warm?.invoke(part)
         parts[part.key] = part
         // As frases são chaves delas próprias: não se guardam para sempre.
         if (parts.size > MAX_PARTS) parts.remove(parts.keys.first { it != big?.key })
