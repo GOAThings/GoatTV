@@ -97,7 +97,7 @@ class TouchTests: XCTestCase {
     }
 
     /// O nome do grupo por onde se anda (por cima da fila dos canais, ou da grelha do guia): o do canal a dar, ou o de todos.
-    func tapGroupOfRow() { tap(find("Movies", seconds: 1) == nil ? "All" : "Movies") }
+    func tapGroup() { tap(find("Movies", seconds: 1) == nil ? "All" : "Movies") }
 
     /// Um sítio do ecrã, em partes dele.
     func at(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
