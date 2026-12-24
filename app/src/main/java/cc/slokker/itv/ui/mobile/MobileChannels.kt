@@ -46,7 +46,6 @@ import cc.slokker.itv.data.EpgInfoRules
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.ui.AppViewModel
-import cc.slokker.itv.ui.common.ChannelLogo
 import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.common.menuClick
 import cc.slokker.itv.ui.common.rememberEpg
@@ -59,6 +58,7 @@ import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.theme.tabular
 import androidx.tv.material3.LocalTextStyle
 import cc.slokker.itv.data.at
+import cc.slokker.itv.ui.common.BoxedLogo
 import cc.slokker.itv.ui.morph.PinPopup
 import cc.slokker.itv.ui.morph.holdRing
 import cc.slokker.itv.ui.morph.rememberChannelSpot
@@ -172,7 +172,7 @@ private fun CardFace(channel: Channel, playing: Boolean, rows: RowState, program
     val ink = RowInk.of(source == null)
     Row(Modifier.padding(horizontal = 10.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
         if (rows.showLogos) {
-            Box((if (source == null) Modifier else Modifier.holdRing(source, 10.dp)).size(56.dp, 38.dp), contentAlignment = Alignment.Center) { ChannelLogo(channel, 38.dp) }
+            BoxedLogo(channel, 56.dp, 38.dp, 38.dp, if (source == null) Modifier else Modifier.holdRing(source, 10.dp))
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {

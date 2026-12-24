@@ -63,7 +63,6 @@ import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.ui.AppViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import cc.slokker.itv.ui.common.ChannelLogo
 import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
@@ -75,6 +74,7 @@ import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.common.dayLabel
 import cc.slokker.itv.data.at
 import cc.slokker.itv.data.isOn
+import cc.slokker.itv.ui.common.BoxedLogo
 import cc.slokker.itv.ui.morph.rememberChannelSpot
 import cc.slokker.itv.ui.tablet.LocalChannelMenu
 import cc.slokker.itv.ui.tablet.RowInk
@@ -239,7 +239,7 @@ private fun ResultRow(channel: Channel, title: String, sub: String, progress: Fl
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showLogo) {
-            Box(Modifier.size(56.dp, 38.dp), contentAlignment = Alignment.Center) { ChannelLogo(channel, 38.dp) }
+            BoxedLogo(channel, 56.dp, 38.dp, 38.dp)
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -289,7 +289,7 @@ internal fun PhoneFavorites(vm: AppViewModel, current: Channel, onEpg: (Channel)
                 items(channels, key = { it.uid }) { ch ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (prefs.showLogos) {
-                            Box(Modifier.size(56.dp, 38.dp), contentAlignment = Alignment.Center) { ChannelLogo(ch, 38.dp) }
+                            BoxedLogo(ch, 56.dp, 38.dp, 38.dp)
                             Spacer(Modifier.width(14.dp))
                         }
                         Text(ch.name, color = ItvColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -357,7 +357,7 @@ private fun FavoriteCard(vm: AppViewModel, channel: Channel, playing: Boolean, s
             ),
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.size(72.dp, 48.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.3f)), contentAlignment = Alignment.Center) { ChannelLogo(channel, 38.dp, initials = !showLogo) }
+            BoxedLogo(channel, 72.dp, 48.dp, 38.dp, initials = !showLogo, color = Color.Black.copy(alpha = 0.3f))
             Icon(ItvIcons.Star, null, tint = PhoneColors.FavoriteGold, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(16.dp))
         }
         Box(Modifier.onPlaced { spot?.at = it }) { FavoriteText(channel, entry, now, playing, menu = false) }

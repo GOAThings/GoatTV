@@ -20,6 +20,9 @@ internal suspend fun logoSample(context: PlatformContext, logo: String, size: In
     return (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()?.let(::Bitmap)
 }
 
+/** Uma imagem que já se vê, com píxeis que se podem ler. */
+internal fun coil3.Image.readable(): Bitmap = Bitmap(toBitmap())
+
 /** A sombra de [source]: só a forma dele, desfocada [blur] píxeis; [offset] recebe onde ela começa em relação a ele. */
 internal fun logoShadow(source: Bitmap, blur: Float, offset: IntArray): Bitmap {
     val margin = ceil(blur * 2).toInt()

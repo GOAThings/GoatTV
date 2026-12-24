@@ -52,6 +52,7 @@ import cc.slokker.itv.data.at
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.LocalChannelLogos
 import cc.slokker.itv.ui.common.ProgrammePicture
+import cc.slokker.itv.ui.common.logoPlate
 import cc.slokker.itv.ui.common.menuClick
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
@@ -160,7 +161,7 @@ internal fun ChannelPicture(vm: AppViewModel, playlist: String, channel: Channel
         if (!picture) {
             PlateLogo(channel, rows, if (large) 0.5f else 0.52f, Modifier.fillMaxSize())
         } else if (rows.showLogos && channel.hasLogo()) {
-            Box(Modifier.padding(if (large) 11.dp else 9.dp).height(chip.height).clip(RoundedCornerShape(10.dp)).background(CHIP_COLOR).padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.padding(if (large) 11.dp else 9.dp).height(chip.height).clip(RoundedCornerShape(10.dp)).logoPlate(channel, CHIP_COLOR).padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
                 PadLogo(channel, chip.logo, chip.height - 12.dp, ink = ON_PLATE)
             }
         }
@@ -168,11 +169,12 @@ internal fun ChannelPicture(vm: AppViewModel, playlist: String, channel: Channel
     }
 }
 
-/** O logótipo ao meio de uma placa escura (também nas cores claras: muitos são brancos). */
+/** O logótipo ao meio de uma placa escura (também nas cores claras: muitos são brancos). Os escuros têm nela outra, clara. */
 @Composable
 internal fun PlateLogo(channel: Channel, rows: RowState, share: Float, modifier: Modifier) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        PadLogo(channel, maxWidth * share, maxHeight * 0.46f, initials = !rows.showLogos, ink = ON_PLATE)
+        val place = Modifier.clip(RoundedCornerShape(12.dp)).logoPlate(channel, Color.Transparent, rows.showLogos).padding(horizontal = 12.dp, vertical = 8.dp)
+        PadLogo(channel, maxWidth * share, maxHeight * 0.46f, place, initials = !rows.showLogos, ink = ON_PLATE)
     }
 }
 

@@ -59,7 +59,9 @@ import cc.slokker.itv.data.EpgEntry
 import cc.slokker.itv.data.at
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.LocalChannelLogos
+import cc.slokker.itv.ui.common.LogoTones
 import cc.slokker.itv.ui.common.formatTime
+import cc.slokker.itv.ui.common.logoPlate
 import cc.slokker.itv.ui.common.menuClick
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
@@ -156,7 +158,7 @@ private fun GuideChannel(channel: Channel, width: Dp, rows: RowState, playing: B
     ) {
         if (rows.showNumbers && width >= NUMBER_COLUMN) PadText("${channel.num}", if (channel.num > 9_999) 11.5f else 14f, Modifier.width(38.dp), color = ItvColors.TextFaint, digits = true)
         if (rows.showLogos) {
-            Box(Modifier.clip(LogoShape).background(TabletColors.LogoPlate).padding(4.dp)) { if (wide) GuideLogo(channel, 58.dp, 40.dp) else GuideLogo(channel, 46.dp, 32.dp) }
+            Box(Modifier.clip(LogoShape).logoPlate(channel, TabletColors.LogoPlate).padding(4.dp)) { if (wide) GuideLogo(channel, 58.dp, 40.dp) else GuideLogo(channel, 46.dp, 32.dp) }
             Spacer(Modifier.width(if (wide) 12.dp else 9.dp))
         }
         Text(
@@ -264,7 +266,7 @@ internal fun GuideLogo(channel: Channel, width: Dp, height: Dp) {
             val request = remember(url, width, height, density) {
                 with(density) { ImageRequest.Builder(context).data(url).size(width.roundToPx(), height.roundToPx()).build() }
             }
-            AsyncImage(request, null, contentScale = ContentScale.Fit, onError = { failed = true }, modifier = Modifier.size(width, height))
+            AsyncImage(request, null, contentScale = ContentScale.Fit, onSuccess = { LogoTones.seen(url!!, it.result.image) }, onError = { failed = true }, modifier = Modifier.size(width, height))
         }
     }
 }

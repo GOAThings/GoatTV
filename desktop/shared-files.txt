@@ -65,6 +65,7 @@ ui/AppViewModel.kt
 ui/activation/ActivationScreen.kt
 ui/common/BackKey.kt
 ui/common/Components.kt
+ui/common/LogoTones.kt
 ui/common/ErrorPanel.kt
 ui/common/Errors.kt
 ui/common/Focus.kt
