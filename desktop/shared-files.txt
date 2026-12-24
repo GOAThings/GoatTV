@@ -160,7 +160,6 @@ ui/tablet/TabletGuideGrid.kt
 ui/tablet/TabletGuideHover.kt
 ui/tablet/TabletGuidePen.kt
 ui/tablet/TabletGuideScroll.kt
-ui/tablet/TabletHome.kt
 ui/tablet/TabletIcons.kt
 ui/tablet/TabletKeys.kt
 ui/tablet/TabletMain.kt
@@ -174,7 +173,6 @@ ui/tablet/TabletSettingsPages.kt
 ui/tablet/TabletSide.kt
 ui/tablet/TabletStage.kt
 ui/tablet/TabletTheme.kt
-ui/tablet/TabletWatch.kt
 ui/tablet/TabletWelcome.kt
 ui/tablet/TabletWindow.kt
 ui/tablet/TileGrid.kt

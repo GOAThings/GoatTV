@@ -3,16 +3,17 @@ package cc.slokker.itv.ui.tablet
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -21,7 +22,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,7 +57,6 @@ import cc.slokker.itv.data.at
 import cc.slokker.itv.data.minutesLeft
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.formatTime
-import cc.slokker.itv.ui.common.menuClick
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
@@ -173,16 +172,12 @@ internal fun TabletGroup(vm: AppViewModel, data: PlaylistContent, id: String, cu
 /** Uma página de cartões, duas a quatro colunas conforme a largura. */
 @Composable
 private fun CardGrid(bottomSpace: Dp, content: LazyGridScope.() -> Unit) {
-    val state = rememberLazyGridState()
-    Box(Modifier.fillMaxSize()) {
     LazyVerticalGrid(
-        GridCells.Adaptive(250.dp), Modifier.fillMaxSize(), state,
+        GridCells.Adaptive(250.dp), Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = PAGE, end = PAGE, top = 18.dp, bottom = PAGE + bottomSpace),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
     )
-    LocalDesktop.current?.ScrollBar(this, state)
-    }
 }
 
 /** Uma linha a toda a largura no meio dos cartões. */
@@ -195,11 +190,10 @@ private fun ContinueCard(vm: AppViewModel, data: PlaylistContent, channel: Chann
     val accent = LocalAccent.current
     val now = rememberNow()
     val current = rememberEpg(channel, vm::cachedEpg, vm::epgFor).at(now)
-    // Com um título de duas linhas o cartão cresce um pouco (com a altura certa, eram os botões que encolhiam).
-    Box(modifier.fillMaxWidth().heightIn(min = 304.dp).clip(TabletShapes.Hero).background(TabletColors.Card).lastPicture(rememberLastPicture(data.playlist.id, channel), accent.start).clickable(onClick = onWatch)) {
-        Column(Modifier.widthIn(max = 460.dp).heightIn(min = 304.dp).padding(26.dp)) {
+    Box(modifier.fillMaxWidth().height(304.dp).clip(TabletShapes.Hero).background(TabletColors.Card).lastPicture(rememberLastPicture(data.playlist.id, channel), accent.start).clickable(onClick = onWatch)) {
+        Column(Modifier.widthIn(max = 460.dp).fillMaxHeight().padding(26.dp)) {
             PadLogo(channel, 92.dp, 60.dp, initials = !rows.showLogos)
-            Spacer(Modifier.weight(1f).heightIn(min = 10.dp))
+            Spacer(Modifier.weight(1f))
             PadText(if (current == null) s.homeContinue else "${s.homeContinue} · ${channel.name}", 14f, weight = FontWeight.SemiBold, color = ItvColors.TextDim)
             PadText(current?.title ?: channel.name, 34f, Modifier.padding(top = 4.dp), weight = FontWeight.ExtraBold, lines = 2)
             if (current != null) {
@@ -267,10 +261,10 @@ private fun ChannelTile(vm: AppViewModel, channel: Channel, playing: Boolean, ro
     Box {
         Row(
             Modifier.fillMaxWidth().height(94.dp).clip(TileShape).background(TabletColors.Card)
-                .menuClick(onMenu = {
+                .combinedClickable(onClick = onClick, onLongClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     open = true
-                }, onClick = onClick)
+                })
                 .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,

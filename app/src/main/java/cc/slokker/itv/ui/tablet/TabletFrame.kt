@@ -30,14 +30,11 @@ internal data class TabletFrame(val width: Float, val height: Float, val insets:
     private val tallest: Float get() = height * if (docked > 0f) 0.7f else 0.64f
 
     /**
-     * A largura da lista ao lado do vídeo (sem a margem do sistema à direita dela). Numa janela de computador muito larga, é
-     * ela que fica com o que o vídeo não enche, em vez de duas barras pretas.
+     * A largura da lista ao lado do vídeo (sem a margem do sistema à direita dela). Num computador é mais estreita, para a
+     * imagem; numa janela muito larga é ela que fica com o que o vídeo não enche, em vez de duas barras pretas.
      */
     val list: Float
-        get() {
-            val usual = (room * 0.32f).roundToInt().toFloat().coerceIn(330f, 400f)
-            return if (docked > 0f) (room - tallest * 16 / 9).coerceIn(usual, 520f) else usual
-        }
+        get() = if (docked > 0f) (room - tallest * 16 / 9).coerceIn(342f, 520f) else (room * 0.32f).roundToInt().toFloat().coerceIn(330f, 400f)
 
     /** O vídeo grande, com a lista ao lado ou por baixo. */
     val video: Rect

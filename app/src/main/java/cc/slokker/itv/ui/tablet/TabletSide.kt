@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.Icon
 import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.SpecialCategory
@@ -113,15 +114,22 @@ private fun SidePages(vm: AppViewModel, page: TabletPage, compact: Boolean, onOp
     }
     val desktop = LocalDesktop.current != null
     item(TabletPage.Home, s.homeScreen, TabletIcons.HomeOutline, TabletIcons.Home)
-    // Num computador o menu fica ao lado do canal, e a procura está na faixa de cima.
-    if (desktop) item(TabletPage.Watch, s.searchChannels, ItvIcons.Tv)
+    // Num computador, os canais são a página do grupo por onde se anda (e também o canal em grande), e a procura está na faixa
+    // de cima, menos com o canal em grande.
+    if (desktop) SideItem(s.searchChannels, ItvIcons.Tv, on = page is TabletPage.Group || page == TabletPage.Watch, compact, dot = null) { onOpen(TabletPage.Group(vm.browsedGroup())) }
     item(TabletPage.Guide, s.tvGuide, ItvIcons.Calendar)
     item(TabletPage.Favorites, s.favorites, ItvIcons.StarOutline, ItvIcons.Star)
     item(TabletPage.Recordings, s.recordings, ItvIcons.RecordSeries, dot = PhoneColors.LiveRed.takeIf { recordings.isNotEmpty() })
-    if (!desktop) item(TabletPage.Search, s.search, ItvIcons.Search)
+    if (!desktop || page == TabletPage.Watch) item(TabletPage.Search, s.search, ItvIcons.Search)
     if (SportsHub.ENABLED) item(TabletPage.Sports, s.sportsHub, ItvIcons.Sports)
     // Há versão nova: as Definições dizem o que traz e instalam-na.
     item(TabletPage.Settings, s.settings, ItvIcons.Settings, dot = ItvColors.Sky.takeIf { update is UpdateState.Available })
+}
+
+/** O grupo por onde se anda; se não se puder abrir (ou forem os vistos há pouco), o de todos os canais, ou o primeiro. */
+private fun AppViewModel.browsedGroup(): String {
+    val groups = groupsWithLocked().filter { it.id != SpecialCategory.RECENT && it.id != SpecialCategory.FAVORITES && !isGroupLocked(it.id) }
+    return (groups.firstOrNull { it.id == selectedCategory.value } ?: groups.firstOrNull { it.id == SpecialCategory.ALL } ?: groups.firstOrNull())?.id ?: SpecialCategory.ALL
 }
 
 private val ItemShape = RoundedCornerShape(12.dp)
@@ -163,6 +171,8 @@ private fun SideGroups(
     val recents = if (desktop) vm.recents.collectAsStateWithLifecycle().value else null
     val groups = remember(data, prefs, favorites, unlocked, s, desktop) { vm.groupsWithLocked().filter { (desktop || it.id != SpecialCategory.RECENT) && it.id != SpecialCategory.FAVORITES } }
     val list = rememberLazyListState()
+    // (No guia de um computador, os grupos do menu são os dele.)
+    val guide = if (desktop && page == TabletPage.Guide) viewModel(key = "guide:" + data.playlist.id) { TabletGuideMemory() } else null
     Box(modifier.fillMaxWidth()) {
     LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
         if (head != null) item("pages", contentType = "pages") { head() }
@@ -170,10 +180,10 @@ private fun SideGroups(
             val locked = remember(g.id, prefs, unlocked) { vm.isGroupLocked(g.id) }
             // Contam-se só os grupos à vista (há listas com centenas).
             val count = remember(g.id, data, prefs, favorites, unlocked, recents) { if (locked) 0 else vm.channelsOf(g.id).size }
-            val on = page == TabletPage.Group(g.id)
+            val on = if (guide == null) page == TabletPage.Group(g.id) else guide.shown == g.id
             Row(
                 Modifier.fillMaxWidth().height(38.dp).clip(GroupShape).background(if (on) TabletColors.Raised else Color.Transparent)
-                    .clickable { if (locked) onLockedGroup(g.id) else onOpen(TabletPage.Group(g.id)) }.padding(horizontal = 13.dp),
+                    .clickable { if (locked) onLockedGroup(g.id) else if (guide != null) guide.group = g.id else onOpen(TabletPage.Group(g.id)) }.padding(horizontal = 13.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

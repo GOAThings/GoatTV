@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
 import cc.slokker.itv.data.Category
 import cc.slokker.itv.data.Channel
+import cc.slokker.itv.data.EpgEntry
 import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.data.at
@@ -94,6 +95,28 @@ internal class ChannelMenu(
         Row {
             QuickButton(if (favorite) ItvIcons.Star else ItvIcons.StarOutline, s.favorite, if (favorite) PhoneColors.FavoriteGold else ItvColors.TextDim) { vm.toggleFavorite(channel) }
             if (canAdd(channel)) QuickButton(TabletIcons.Tiles, s.addChannel) { onAdd(channel, group()) }
+        }
+    }
+
+    /** O mesmo e mais, em botões soltos (só num computador, com o rato em cima do canal). [live]: o que está a dar nele. */
+    @Composable
+    fun Buttons(
+        vm: AppViewModel, channel: Channel, live: EpgEntry?, group: () -> String, rows: RowState, onClose: () -> Unit,
+        button: @Composable (icon: ImageVector, title: String, tint: Color, onClick: () -> Unit) -> Unit,
+    ) {
+        val s = LocalStrings.current
+        val favorite = rows.isFavorite(channel)
+        button(if (favorite) ItvIcons.Star else ItvIcons.StarOutline, if (favorite) s.removeFavorite else s.addFavorite, if (favorite) PhoneColors.FavoriteGold else ItvColors.Text) { vm.toggleFavorite(channel) }
+        if (live != null) RecordButton(vm, GuidePick(channel, live), button)
+        if (canAdd(channel)) {
+            button(TabletIcons.Tiles, s.addChannel, ItvColors.Text) {
+                onClose()
+                onAdd(channel, group())
+            }
+        }
+        button(ItvIcons.Calendar, s.tvGuide, ItvColors.Text) {
+            onClose()
+            onEpg(channel)
         }
     }
 
@@ -177,11 +200,13 @@ internal fun TabletChannels(
                 // Encontrado pela procura, anda-se no grupo dele.
                 val group = { ch: Channel -> if (found == null && id != null) id else vm.groupFor(ch) }
                 items(shown, key = { it.uid }) { ch ->
-                    ChannelLine(vm, ch, on = ch.key == playing, rows, menu, { group(ch) }) {
+                    val pick = {
                         // Escolhido, o teclado sai da frente.
                         focus.clearFocus()
                         onPick(ch, group(ch))
                     }
+                    val desktop = LocalDesktop.current
+                    if (desktop == null) ChannelLine(vm, ch, on = ch.key == playing, rows, menu, { group(ch) }, pick) else desktop.ChannelLine(vm, ch, on = ch.key == playing, rows, menu, { group(ch) }, pick)
                 }
             }
             LocalDesktop.current?.ScrollBar(this, list)
@@ -333,8 +358,7 @@ private fun ChannelLine(vm: AppViewModel, channel: Channel, on: Boolean, rows: R
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     PadText(channel.name, 16f, Modifier.weight(1f), weight = FontWeight.SemiBold)
-                    // (Num computador vê-se sempre quais são os favoritos; nos tablets está no menu.)
-                    if (LocalDesktop.current != null && !over && rows.isFavorite(channel)) Icon(ItvIcons.Star, null, tint = PhoneColors.FavoriteGold, modifier = Modifier.size(14.dp))
+
                     // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
                     if (rows.isLocked(channel)) Icon(ItvIcons.Lock, null, tint = ItvColors.TextFaint, modifier = Modifier.size(13.dp))
                     if (rows.showNumbers) PadText("${channel.num}", 12.5f, color = ItvColors.TextFaint.copy(alpha = 0.42f), digits = true)

@@ -168,6 +168,16 @@ internal fun GuideBarButtons(vm: AppViewModel, pick: GuidePick, now: LongState, 
     }
 }
 
+/** Gravar o programa, ou desmarcá-lo, num só botão. */
+@Composable
+internal fun RecordButton(vm: AppViewModel, pick: GuidePick, button: @Composable (icon: ImageVector, title: String, tint: Color, onClick: () -> Unit) -> Unit) {
+    val s = LocalStrings.current
+    val schedule by vm.recordingSchedule.collectAsStateWithLifecycle()
+    val recording by vm.activeRecordings.collectAsStateWithLifecycle()
+    val marked = remember(pick.channel.key, pick.entry, schedule, recording) { vm.recordMark(pick.channel, pick.entry) != AppViewModel.RecordMark.NONE }
+    button(ItvIcons.Record, if (marked) s.cancelRecording else s.record, if (marked) PhoneColors.LiveRed else ItvColors.Text) { if (marked) cancelRecording(vm, pick) else vm.cycleRecording(pick.channel, pick.entry) }
+}
+
 /** Desmarca este programa só (a série tem o seu próprio desmarcar), e pára a gravação dele se já começou. */
 private fun cancelRecording(vm: AppViewModel, pick: GuidePick) {
     val playlist = vm.content.value?.playlist?.id ?: return
@@ -247,7 +257,7 @@ private class GuideMenuPlace(private val gap: Int) : PopupPositionProvider {
 }
 
 /** Sem lembrete, a campainha é só o contorno; com ele, cheia (como no iPad). */
-private val BellOutline by lazy {
+internal val BellOutline by lazy {
     ItvIcons.icon(
         "BellOutline",
         "M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" +

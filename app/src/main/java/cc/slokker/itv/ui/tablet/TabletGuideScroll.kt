@@ -46,6 +46,9 @@ internal class TabletGuideMemory : ViewModel() {
     /** O grupo escolhido em cima; null = ainda nenhum (vê-se o do canal a dar). */
     var group by mutableStateOf<String?>(null)
 
+    /** O grupo que se está mesmo a ver (num computador, o menu ao lado mostra-o e muda-o). */
+    var shown by mutableStateOf<String?>(null)
+
     /** A linha de cima e quanto dela já saiu do ecrã, em píxeis. */
     var row = 0
         private set
@@ -118,6 +121,11 @@ internal class GuideScroll(
         if (dx != 0f) offset.floatValue = geometry.clamp(from + if (rtl) dx else -dx, view)
         val rowsMoved = dy != 0f && rows.dispatchRawDelta(-dy) != 0f
         return x != from || rowsMoved
+    }
+
+    /** Põe a hora que está em [to] encostada aos canais, já (a linha das 24 horas do computador a arrastar-se). */
+    fun place(to: Float) {
+        offset.floatValue = geometry.clamp(to, view)
     }
 
     /** Vai para a hora [time], sem mudar de canais. */

@@ -99,13 +99,13 @@ internal fun PadCaption(text: String, modifier: Modifier = Modifier) = Text(
  * logótipo (ou se falhar, ou com [initials]: os logótipos desligados, onde um buraco ficava mal), as iniciais do nome.
  */
 @Composable
-internal fun PadLogo(channel: Channel, width: Dp, height: Dp, modifier: Modifier = Modifier, initials: Boolean = false) {
+internal fun PadLogo(channel: Channel, width: Dp, height: Dp, modifier: Modifier = Modifier, initials: Boolean = false, ink: Color = ItvColors.TextFaint) {
     val url = if (initials) null else LocalChannelLogos.current[channel.key] ?: channel.logo
     var failed by remember(url) { mutableStateOf(url == null) }
     Box(modifier.size(width, height), contentAlignment = Alignment.Center) {
         if (failed) {
             val letters = remember(channel.name) { channel.name.split(' ').filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1) }.uppercase() }
-            PadText(letters, height.value * 0.36f, weight = FontWeight.Bold, color = ItvColors.TextFaint)
+            PadText(letters, height.value * 0.36f, weight = FontWeight.Bold, color = ink)
         } else {
             val context = LocalPlatformContext.current
             val px = with(LocalDensity.current) { IntSize(width.roundToPx(), height.roundToPx()) }

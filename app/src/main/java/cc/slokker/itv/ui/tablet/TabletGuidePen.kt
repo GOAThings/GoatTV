@@ -98,22 +98,45 @@ internal class GuidePen(
     private val noGuide: String,
     private val bell: Painter,
     private val again: Painter,
+    /** Num computador: a hora do agora escreve-se em cima, e vê-se quanto já passou do que está a dar. */
+    private val desktop: Boolean = false,
 ) {
     private val titleStyle = TextStyle(fontFamily = ItvFont, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     private val timeStyle = TextStyle(fontFamily = ItvFont, fontSize = 12.sp).tabular
     private val hourStyle = TextStyle(fontFamily = ItvFont, fontSize = 14.sp, fontWeight = FontWeight.SemiBold).tabular
+    private val tagStyle = TextStyle(fontFamily = ItvFont, fontSize = 13.5.sp, fontWeight = FontWeight.Bold).tabular
     private val holeText by lazy { measurer.measure(noGuide, TextStyle(fontFamily = ItvFont, fontSize = 14.sp), maxLines = 1) }
     private val hourTexts = HashMap<Long, TextLayoutResult>()
 
     /** As horas em cima, e o ponto do agora por baixo delas. */
     fun DrawScope.hours(scroll: GuideScroll, now: Long) {
         val g = scroll.geometry
+        val at = round(g.x(now)) - scroll.pixel
         for (time in g.hours(scroll.x, size.width)) {
             if (hourTexts.size > HOURS_KEPT) hourTexts.clear()
             val text = hourTexts.getOrPut(time) { measurer.measure(formatTime(time), hourStyle, maxLines = 1) }
-            write(text, round(g.x(time)) - scroll.pixel + HOUR_GAP.toPx(), (size.height - text.size.height) / 2, ItvColors.TextDim)
+            val x = round(g.x(time)) - scroll.pixel + HOUR_GAP.toPx()
+            // (Por baixo da hora do agora não se escreve outra.)
+            if (desktop && x < at + TAG_ROOM.toPx() && x + text.size.width > at - TAG_ROOM.toPx()) continue
+            write(text, x, (size.height - text.size.height) / 2, ItvColors.TextDim)
         }
+        if (desktop) return tag(at, now)
         drawCircle(TabletColors.Live, NOW_DOT.toPx() / 2, Offset(place(round(g.x(now)) - scroll.pixel, 0f), size.height - NOW_DOT_BOTTOM.toPx()))
+    }
+
+    /** A hora do agora, em [at], numa etiqueta vermelha. */
+    private fun DrawScope.tag(at: Float, now: Long) {
+        val text = measurer.measure(formatTime(now), tagStyle, maxLines = 1)
+        val width = text.size.width + 16.dp.toPx()
+        val height = 25.dp.toPx()
+        val left = at - width / 2
+        if (left > size.width || left + width < 0f) return
+        val top = (size.height - height) / 2 - 1.dp.toPx()
+        drawRoundRect(TabletColors.Now, Offset(place(left, width), top), Size(width, height), CornerRadius(8.dp.toPx()))
+        write(text, left + 8.dp.toPx(), top + (height - text.size.height) / 2, Color.White)
+        // Um traço até à linha que passa por trás dos programas.
+        val line = NOW_LINE.toPx()
+        drawRect(TabletColors.Now, Offset(place(at - line / 2, line), top + height), Size(line, size.height - top - height))
     }
 
     /** Mede já os textos que a linha vai mostrar: a lista faz as linhas seguintes nos tempos mortos, antes de aparecerem. */
@@ -130,7 +153,7 @@ internal class GuidePen(
         val g = scroll.geometry
         val line = NOW_LINE.toPx()
         // A linha do agora fica por trás dos programas: vê-se nos intervalos entre as linhas dos canais.
-        drawRect(TabletColors.Live, Offset(place(round(g.x(now)) - scroll.pixel - line / 2, line), 0f), Size(line, size.height))
+        drawRect(TabletColors.Now, Offset(place(round(g.x(now)) - scroll.pixel - line / 2, line), 0f), Size(line, size.height))
         var first = -1
         var last = -1
         g.spans(cells.entries, g.time(scroll.x), g.time(scroll.x + size.width)) { index, from, to ->
@@ -163,6 +186,10 @@ internal class GuidePen(
         val entry = cells.entries[index]
         val past = entry.endMs <= now
         block(if (on) TabletColors.PickedCell else if (past) TabletColors.PastCell else TabletColors.Cell, left, width)
+        if (desktop && !on && !past && entry.startMs < now) {
+            val passed = (now - entry.startMs).toFloat() / (entry.endMs - entry.startMs) * width
+            clipRect(left = place(left, passed), right = place(left, passed) + passed) { block(TabletColors.PassedPart, left, width) }
+        }
         if (!g.hasText(width)) return
         val text = textOf(cells, index, g, width)
         val x = left + g.textShift(left, width) + g.padding(width)
@@ -227,6 +254,8 @@ internal class GuidePen(
     private fun DrawScope.place(x: Float, width: Float): Float = if (rtl) size.width - x - width else x
 
     private companion object {
+        /** De cada lado do agora, o que a etiqueta dele tapa. */
+        val TAG_ROOM = 34.dp
         val CORNER = 9.dp
         val OUTLINE = 1.75.dp
         val CELL_MARGIN = 3.dp
@@ -253,7 +282,8 @@ internal fun rememberGuidePen(): GuidePen {
     val noGuide = LocalStrings.current.noGuide
     val bell = rememberVectorPainter(ItvIcons.Bell)
     val again = rememberVectorPainter(ItvIcons.Replay)
-    return remember(measurer, rtl, accent, noGuide, bell, again) { GuidePen(measurer, rtl, accent, noGuide, bell, again) }
+    val desktop = LocalDesktop.current != null
+    return remember(measurer, rtl, accent, noGuide, bell, again) { GuidePen(measurer, rtl, accent, noGuide, bell, again, desktop) }
 }
 
 /** Textos medidos que se guardam para todas as linhas: muitos programas começam à mesma hora. */

@@ -90,11 +90,8 @@ internal fun TabletWatch(vm: AppViewModel, data: PlaylistContent, current: Chann
                 Modifier.padding(start = frame.insets.start.dp, top = frame.video.bottom.dp).width(frame.video.width.dp).fillMaxHeight().verticalScroll(rememberScrollState())
                     .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp + frame.insets.bottom.dp),
             ) { now() }
-            Spacer(Modifier.padding(top = if (LocalDesktop.current == null) 0.dp else frame.insets.top.dp).width(1.dp).fillMaxHeight().background(TabletColors.Line))
-            // Num computador os botões da janela ficam por cima da lista, e não dentro dela.
-            val top = Modifier.padding(top = frame.insets.top.dp)
-            val panel = Modifier.weight(1f).fillMaxHeight()
-            channels((if (LocalDesktop.current == null) panel.background(TabletColors.Side).then(top) else panel.then(top).background(TabletColors.Side)).padding(end = frame.insets.end.dp))
+            Spacer(Modifier.width(1.dp).fillMaxHeight().background(TabletColors.Line))
+            channels(Modifier.weight(1f).fillMaxHeight().background(TabletColors.Side).padding(top = frame.insets.top.dp, end = frame.insets.end.dp))
         }
     } else {
         Column(Modifier.fillMaxSize().padding(top = frame.video.bottom.dp)) {
@@ -127,7 +124,6 @@ private fun MainNow(vm: AppViewModel, channel: Channel, playback: MobilePlayback
     val cu = catchup
     val shown = if (cu == null) live else list.firstOrNull { it.startMs == cu.startMs } ?: EpgEntry(cu.title, cu.startMs, cu.endMs)
     Heading(channel, shown, now, behind = cu != null, rows)
-    LocalDesktop.current?.Tags(playback, Modifier.padding(top = 12.dp))
     Description(shown, roomy)
     Buttons(vm, channel, playback, rows, actions)
     val later = if (cu == null) list.asSequence().filter { it.startMs >= (live?.endMs ?: now) }.take(3).toList() else emptyList()
@@ -154,7 +150,8 @@ private fun ExtraNow(vm: AppViewModel, view: PlaybackState.SecondView, known: Bo
     var more by remember { mutableStateOf(false) }
     PillRow {
         if (known) FavoritePill(vm, channel, rows)
-        TrackPills(actions)
+        PadPill(ItvIcons.Audio, s.audio) { actions.onOption(PlayerOption.AUDIO) }
+        PadPill(ItvIcons.Subtitles, s.subtitles) { actions.onOption(PlayerOption.SUBTITLES) }
         if (actions.extras < PlaybackState.MAX_EXTRAS) PadPill(ItvIcons.Add, s.addChannel) { actions.onPick(null) }
         LayoutPill(actions)
         PadPill(ItvIcons.Close, s.closeThisChannel) { actions.onClose(view.engine) }
@@ -235,32 +232,19 @@ private fun Buttons(vm: AppViewModel, channel: Channel, playback: MobilePlayback
         } else if (catchup == null && ts.available) {
             PadPill(ItvIcons.RecordSeries, s.record) { vm.recordNow(channel, ts.feed) }
         }
-        TrackPills(actions)
+        PadPill(ItvIcons.Audio, s.audio) { actions.onOption(PlayerOption.AUDIO) }
+        PadPill(ItvIcons.Subtitles, s.subtitles) { actions.onOption(PlayerOption.SUBTITLES) }
         if (actions.extras < PlaybackState.MAX_EXTRAS) PadPill(if (actions.extras == 0) TabletIcons.Tiles else ItvIcons.Add, s.addChannel) { actions.onPick(null) }
         if (actions.extras > 0) LayoutPill(actions)
-        LocalDesktop.current?.WatchPills(vm, channel, playback)
         SleepPill(vm, actions)
         MoreButton(vm, channel, playback, actions)
     }
 }
 
-/** O áudio e as legendas. (Num computador já estão nos botões do vídeo.) */
-@Composable
-private fun TrackPills(actions: WatchActions) {
-    if (LocalDesktop.current != null) return
-    val s = LocalStrings.current
-    PadPill(ItvIcons.Audio, s.audio) { actions.onOption(PlayerOption.AUDIO) }
-    PadPill(ItvIcons.Subtitles, s.subtitles) { actions.onOption(PlayerOption.SUBTITLES) }
-}
-
-/** Com o temporizador ligado, o botão diz quanto falta; desligado, está nos três pontos (num computador há lugar para ele). */
+/** Com o temporizador ligado, o botão diz quanto falta; desligado, está nos três pontos. */
 @Composable
 private fun SleepPill(vm: AppViewModel, actions: WatchActions) {
-    val at = vm.sleepAt.collectAsStateWithLifecycle().value
-    if (at == null) {
-        if (LocalDesktop.current != null) PadPill(ItvIcons.Sleep, LocalStrings.current.sleepTimer) { actions.onOption(PlayerOption.SLEEP) }
-        return
-    }
+    val at = vm.sleepAt.collectAsStateWithLifecycle().value ?: return
     PadPill(ItvIcons.Sleep, "${minutesLeft(at, rememberNow())} min", tint = LocalAccent.current.start) { actions.onOption(PlayerOption.SLEEP) }
 }
 
@@ -287,7 +271,6 @@ private fun MoreButton(vm: AppViewModel, channel: Channel, playback: MobilePlayb
                     })
                 }
                 actions.onPip?.let { PadMenuRow(s.pictureInPicture, ItvIcons.Pip, onClick = then(it)) }
-                LocalDesktop.current?.MoreRows(vm, channel, playback) { open = false }
                 // Com um PIN definido: este canal passa a pedi-lo ao abrir. Tirar o bloqueio pede o PIN.
                 if (prefs.pinHash != null) {
                     val locked = vm.isChannelLockedSetting(channel)

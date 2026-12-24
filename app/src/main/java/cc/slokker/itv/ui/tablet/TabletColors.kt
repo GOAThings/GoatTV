@@ -18,6 +18,10 @@ internal object TabletColors {
     val Pill = Color.White.copy(alpha = 0.09f)
     val Line = Color.White.copy(alpha = 0.07f)
     val Live = Color(0xFFF2777E)
+    /** O agora no guia. */
+    val Now = Live
+    /** Por trás dos logótipos do guia, se a página for clara (aqui nunca é). */
+    val LogoPlate = Color.Transparent
     /** Os menus em balão. */
     val Balloon = Color(0xFF1B1C21)
 
@@ -26,4 +30,6 @@ internal object TabletColors {
     val PastCell = Color(0xFF121316)
     val Hole = Color(0xFF101114)
     val PickedCell = Color(0xFFF2F2F3)
+    /** Quanto já passou do que está a dar (só num computador). */
+    val PassedPart = Color.White.copy(alpha = 0.10f)
 }

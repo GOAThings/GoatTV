@@ -142,6 +142,7 @@ internal fun TabletMain(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.closeExtras() }
     KeepPictures(vm, playback, data, current, nav.video, watching)
 
+    desktop?.onSearch = { if (watching) go { it.open(TabletPage.Search) } }
     val open: (TabletPage) -> Unit = { next ->
         menuOpen = false
         if (next != TabletPage.Search) searching = ""
@@ -193,10 +194,10 @@ internal fun TabletMain(
             TabletFrame(maxWidth.value, maxHeight.value, FrameInsets(if (rtl) right else left, bars.getTop(this).toDp().value + (desktop?.bar ?: 0f), if (rtl) left else right, bars.getBottom(this).toDp().value))
         }
         // O menu à vista: inteiro quando há espaço, só os ícones no guia (a grelha precisa da largura) e ao alto, nenhum com o
-        // canal em grande (abre-se por cima dele). Num computador fica sempre ao lado: há espaço, e com o rato está à mão.
+        // canal em grande (abre-se por cima dele). Num computador, com o canal em grande ficam os ícones: com o rato estão à mão.
         val side = when {
-            watching && desktop == null -> SideMenu.Hidden
-            whole.roomForMenu && (page != TabletPage.Guide && !watching || desktop != null && whole.width >= DESKTOP_MENU) -> SideMenu.Full
+            watching -> if (desktop == null) SideMenu.Hidden else SideMenu.Icons
+            whole.roomForMenu && (page != TabletPage.Guide || desktop != null && whole.width >= DESKTOP_MENU) -> SideMenu.Full
             else -> SideMenu.Icons
         }
         val sideWidth = when (side) {
@@ -204,7 +205,8 @@ internal fun TabletMain(
             SideMenu.Icons -> TabletFrame.RAIL + whole.insets.start
             SideMenu.Full -> TabletFrame.MENU + whole.insets.start
         }
-        val frame = if (watching) whole.copy(docked = sideWidth) else whole
+        // (Num computador a imagem começa mesmo no cimo da janela.)
+        val frame = if (watching) whole.copy(docked = sideWidth, insets = if (desktop == null) whole.insets else whole.insets.copy(top = 0f)) else whole
         val lift = if (guideBar && page == TabletPage.Guide) GUIDE_BAR_HEIGHT.value else 0f
         val mini = frame.mini(corner, sideWidth, lift)
         // O espaço que as páginas deixam no fim, para o mini-leitor não tapar as últimas linhas.
@@ -239,7 +241,8 @@ internal fun TabletMain(
                     }
                 }
             }
-            desktop?.Search(
+            // (Com o canal em grande a imagem chega ao cimo: aí a procura é um ícone do menu.)
+            if (!watching) desktop?.Search(
                 searching,
                 onText = {
                     if (page != TabletPage.Search) open(TabletPage.Search)
@@ -296,21 +299,6 @@ internal fun TabletMain(
             }
         }
         if (pip) return@BoxWithConstraints
-        // Num computador, em ecrã inteiro a lista dos canais abre-se por cima da imagem.
-        if (desktop != null) {
-            val side = if (rtl) -1 else 1
-            AnimatedVisibility(
-                desktop.channelsOpen && watching && nav.expanded, Modifier.align(Alignment.CenterEnd),
-                enter = slideInHorizontally(tween(260)) { it * side }, exit = slideOutHorizontally(tween(220)) { it * side },
-            ) {
-                key(data.playlist.id) {
-                    TabletChannels(
-                        vm, data, current, playing = heard?.channel?.key ?: current.key, 0.dp, menu, onLockedGroup,
-                        Modifier.width(420.dp).fillMaxHeight().background(TabletColors.Panel.copy(alpha = 0.95f)).pointerInput(Unit) { detectTapGestures { } },
-                    ) { channel, group -> if (heard != null) vm.openExtra(data, channel, group, extras.indexOf(heard)) else vm.play(channel, group) }
-                }
-            }
-        }
         key(data.playlist.id) {
             SlidingMenu(menuOpen, onClose = { menuOpen = false }) {
                 TabletSide(
@@ -365,7 +353,8 @@ private fun PageArea(
     CompositionLocalProvider(LocalBarSpace provides bottom + 16.dp) {
         when (val page = nav.page) {
             TabletPage.Watch -> {}
-            TabletPage.Home -> Box(top) { TabletHome(vm, data, current, nav.video, bottom, open, menu) }
+            // (Num computador a imagem do último canal vai até ao cimo da janela.)
+            TabletPage.Home -> Box(if (desktop == null) top else Modifier.fillMaxSize()) { TabletHome(vm, data, current, nav.video, bottom, open, menu) }
             is TabletPage.Group -> key(page.id) { Box(top) { TabletGroup(vm, data, page.id, current, nav.video, bottom, menu) } }
             TabletPage.Guide -> {
                 // Ao sair do guia, a barra dele já não tapa nada.

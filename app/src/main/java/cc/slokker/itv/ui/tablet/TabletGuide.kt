@@ -34,6 +34,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LongState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -95,7 +96,7 @@ internal fun TabletGuide(vm: AppViewModel, current: Channel, narrow: Boolean, bo
     val density = LocalDensity.current
     val limited = remember(density) { Density(density.density, density.fontScale.coerceAtMost(MAX_FONT_SCALE)) }
     CompositionLocalProvider(LocalDensity provides limited) {
-        GuidePage(vm, data, current, if (narrow) 154.dp else 218.dp, bottomSpace, onBar, onEpg)
+        GuidePage(vm, data, current, if (narrow) 154.dp else if (LocalDesktop.current == null) 218.dp else 262.dp, bottomSpace, onBar, onEpg)
     }
 }
 
@@ -123,6 +124,7 @@ private fun GuidePage(vm: AppViewModel, data: PlaylistContent, current: Channel,
     val scope = rememberCoroutineScope()
     var pinFor by remember { mutableStateOf<GuideTab?>(null) }
 
+    SideEffect { memory.shown = shown }
     // Outro grupo começa no primeiro canal, à mesma hora (também quando muda sem se tocar nele: bloqueou-se outra vez…).
     var before by remember(data.playlist.id) { mutableStateOf(shown) }
     if (before != shown) {
@@ -170,13 +172,15 @@ private fun GuidePage(vm: AppViewModel, data: PlaylistContent, current: Channel,
 
     Box(Modifier.fillMaxSize().recalculateWindowInsets().background(TabletColors.Page).statusBarsPadding()) {
         Column(Modifier.fillMaxSize()) {
-            GuideTop(tabs, shown, scroll, now, onRefresh = if (desktop == null) null else vm::refreshEpg, onTab = { if (it.locked) pinFor = it else memory.group = it.id }) { time -> scope.launch { scroll.goTo(time) } }
+            val tab = { tab: GuideTab -> if (tab.locked) pinFor = tab else memory.group = tab.id }
+            val go = { time: Long -> scope.launch { scroll.goTo(time) }; Unit }
+            if (desktop == null) GuideTop(tabs, shown, scroll, now, tab, go) else desktop.GuideHead(tabs, shown, scroll, now, vm::refreshEpg, tab, go)
             if (channels.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(s.noChannelsInGroup, color = ItvColors.TextFaint, fontSize = 15.sp) }
             } else {
                 val system = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 val bottom = system + bottomSpace + if (barOpen) GUIDE_BAR_HEIGHT else 0.dp
-                GuideGrid(vm, channels, current, scroll, now, picked, actions, column, bottom, Modifier.fillMaxSize(), hover)
+                GuideGrid(vm, channels, current, scroll, now, picked, actions, column, bottom, Modifier.fillMaxSize().padding(start = if (desktop == null) 0.dp else 13.dp), hover)
             }
         }
         // Ao fechar, a barra desce ainda com o programa que tinha.
@@ -244,7 +248,7 @@ internal fun shownTab(tabs: List<GuideTab>, wanted: String, playing: String): St
 
 /** Os grupos em separadores, o botão que volta ao agora (branco enquanto ele se vê) e o dia que se está a ver, que se muda ali. */
 @Composable
-private fun GuideTop(tabs: List<GuideTab>, shown: String, scroll: GuideScroll, now: LongState, onRefresh: (() -> Unit)?, onTab: (GuideTab) -> Unit, onGo: (Long) -> Unit) {
+private fun GuideTop(tabs: List<GuideTab>, shown: String, scroll: GuideScroll, now: LongState, onTab: (GuideTab) -> Unit, onGo: (Long) -> Unit) {
     val s = LocalStrings.current
     val list = rememberLazyListState()
     // O grupo em uso fica ao meio: já lá está ao abrir, e desliza ao mudar.
@@ -257,8 +261,7 @@ private fun GuideTop(tabs: List<GuideTab>, shown: String, scroll: GuideScroll, n
         Modifier.fillMaxWidth().padding(end = 18.dp, top = 12.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        val across = LocalDesktop.current?.across(list) ?: Modifier
-        LazyRow(Modifier.weight(1f).then(across), list, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        LazyRow(Modifier.weight(1f), list, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             items(tabs, key = { it.id }) { tab ->
                 val on = tab.id == shown
                 GuidePill(
@@ -270,8 +273,6 @@ private fun GuideTop(tabs: List<GuideTab>, shown: String, scroll: GuideScroll, n
         val here by remember(scroll) { derivedStateOf { scroll.view == 0f || scroll.geometry.nowVisible(scroll.x, scroll.view, now.longValue) } }
         GuidePill(s.guideNow, if (here) ItvColors.Solid else TabletColors.Pill, if (here) ItvColors.OnSolid else ItvColors.Text) { onGo(System.currentTimeMillis()) }
         GuideDays(scroll, now, onGo)
-        // Pedir o guia outra vez já (nos tablets está nas Definições).
-        if (onRefresh != null) QuickButton(ItvIcons.Replay, s.refreshEpg, onClick = onRefresh)
     }
 }
 

@@ -103,19 +103,22 @@ private fun androidx.compose.ui.layout.LayoutCoordinates.place(): IntRect {
     return IntRect(at.x.toInt(), at.y.toInt(), at.x.toInt() + size.width, at.y.toInt() + size.height)
 }
 
-/** Minimizar, maximizar e fechar, no canto de cima. */
+/** Minimizar, maximizar e fechar, no canto de cima. [onPicture]: por cima de uma imagem, brancos em todas as cores. */
 @Composable
-fun WindowButtons(maximized: Boolean, onMinimize: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun WindowButtons(maximized: Boolean, onMinimize: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier, onPicture: Boolean = false) {
     val chrome = LocalWindowChrome.current
+    val over = if (onPicture) Color.White else ItvColors.Ink
+    val lines = over.copy(alpha = if (onPicture) 0.95f else 0.86f)
+    val hover = over.copy(alpha = if (onPicture) 0.18f else 0.10f)
     Row(modifier) {
-        WindowButton(Modifier.windowControl(), onMinimize) { ink ->
+        WindowButton(Modifier.windowControl(), onMinimize, lines, hover) { ink ->
             val y = size.height / 2
             drawLine(ink, Offset(size.width / 2 - 5.dp.toPx(), y), Offset(size.width / 2 + 5.dp.toPx(), y), 1.dp.toPx())
         }
         // Este é do Windows (o menu de encaixe aparece com o rato em cima dele): só se desenha.
         Box(
             Modifier.size(BUTTON_WIDTH, BUTTON_HEIGHT).onGloballyPositioned { chrome?.maximize(it.place()) }
-                .background(if (chrome?.maximizeHovered == true) ItvColors.Ink.copy(alpha = 0.10f) else Color.Transparent),
+                .background(if (chrome?.maximizeHovered == true) hover else Color.Transparent),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.size(BUTTON_WIDTH, BUTTON_HEIGHT)) {
@@ -124,16 +127,16 @@ fun WindowButtons(maximized: Boolean, onMinimize: () -> Unit, onClose: () -> Uni
                 val line = Stroke(1.dp.toPx())
                 val round = CornerRadius(1.5f.dp.toPx())
                 if (!maximized) {
-                    drawRoundRect(INK, at, Size(side, side), round, line)
+                    drawRoundRect(lines, at, Size(side, side), round, line)
                 } else {
                     val back = 2.dp.toPx()
-                    drawRoundRect(INK, at + Offset(-back / 2, back / 2), Size(side, side), round, line)
-                    drawLine(INK, at + Offset(back, -back), at + Offset(side + back - 1, -back), 1.dp.toPx())
-                    drawLine(INK, at + Offset(side + back, -back + 1), at + Offset(side + back, side - back), 1.dp.toPx())
+                    drawRoundRect(lines, at + Offset(-back / 2, back / 2), Size(side, side), round, line)
+                    drawLine(lines, at + Offset(back, -back), at + Offset(side + back - 1, -back), 1.dp.toPx())
+                    drawLine(lines, at + Offset(side + back, -back + 1), at + Offset(side + back, side - back), 1.dp.toPx())
                 }
             }
         }
-        WindowButton(Modifier.windowControl(), onClose, CLOSE) { ink ->
+        WindowButton(Modifier.windowControl(), onClose, lines, CLOSE) { ink ->
             val h = 4.5f.dp.toPx()
             drawLine(ink, center + Offset(-h, -h), center + Offset(h, h), 1.2f.dp.toPx())
             drawLine(ink, center + Offset(h, -h), center + Offset(-h, h), 1.2f.dp.toPx())
@@ -142,18 +145,21 @@ fun WindowButtons(maximized: Boolean, onMinimize: () -> Unit, onClose: () -> Uni
 }
 
 @Composable
-private fun WindowButton(modifier: Modifier, onClick: () -> Unit, hover: Color = ItvColors.Ink.copy(alpha = 0.10f), icon: DrawScope.(Color) -> Unit) {
+private fun WindowButton(modifier: Modifier, onClick: () -> Unit, ink: Color, hover: Color, icon: DrawScope.(Color) -> Unit) {
     val touches = remember { MutableInteractionSource() }
     val over by touches.collectIsHoveredAsState()
     Canvas(modifier.size(BUTTON_WIDTH, BUTTON_HEIGHT).hoverable(touches).background(if (over) hover else Color.Transparent).clickable(touches, null, onClick = onClick)) {
-        icon(if (over && hover == CLOSE) Color.White else INK)
+        icon(if (over && hover == CLOSE) Color.White else ink)
     }
 }
 
 private val BUTTON_WIDTH = 52.dp
 private val BUTTON_HEIGHT = 48.dp
-private val INK: Color get() = ItvColors.Ink.copy(alpha = 0.86f)
+
 private val CLOSE = Color(0xFFC42B1C)
 
-/** A altura da faixa de cima (os botões, a procura) e por onde se arrasta a janela. */
+/** A altura dos botões da janela, e da faixa por onde se arrasta. */
 val CAPTION_HEIGHT = BUTTON_HEIGHT
+
+/** O que as páginas deixam livre no cimo, para a procura. */
+val TOP_BAR = 72.dp

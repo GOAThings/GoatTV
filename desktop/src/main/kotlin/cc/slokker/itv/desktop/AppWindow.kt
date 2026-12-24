@@ -63,6 +63,7 @@ import cc.slokker.itv.desktop.ui.HoverIndication
 import cc.slokker.itv.desktop.ui.KeyboardUse
 import cc.slokker.itv.desktop.ui.LocalWindowChrome
 import cc.slokker.itv.desktop.ui.Opened
+import cc.slokker.itv.desktop.ui.TOP_BAR
 import cc.slokker.itv.desktop.ui.WindowButtons
 import cc.slokker.itv.desktop.ui.WindowChrome
 import cc.slokker.itv.desktop.ui.WindowMode
@@ -178,7 +179,7 @@ fun AppWindow(app: ItvApp, options: TestOptions, minimized: Boolean, onExit: () 
             VideoSpot.background(look.background.toArgb() and 0xFFFFFF)
         }
         val desktop = remember {
-            DesktopParts(CAPTION_HEIGHT.value, window, startsQuiet = minimized).also {
+            DesktopParts(TOP_BAR.value, window, startsQuiet = minimized).also {
                 it.onMinimize = { state.isMinimized = true }
                 parts = it
             }
@@ -204,7 +205,7 @@ fun AppWindow(app: ItvApp, options: TestOptions, minimized: Boolean, onExit: () 
                 if (mode == WindowMode.Normal) {
                     WindowButtons(
                         maximized = state.placement == WindowPlacement.Maximized, onMinimize = { state.isMinimized = true }, onClose = close,
-                        modifier = Modifier.align(Alignment.TopEnd),
+                        modifier = Modifier.align(Alignment.TopEnd), onPicture = desktop.pictureOnTop,
                     )
                 }
             }

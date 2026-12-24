@@ -13,6 +13,7 @@ import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.Picking
 import cc.slokker.itv.ui.mobile.PlayerSeek
+import cc.slokker.itv.ui.mobile.RowState
 import cc.slokker.itv.ui.settings.PhonePage
 import cc.slokker.itv.ui.settings.PhoneSection
 import cc.slokker.itv.ui.settings.Setting
@@ -34,6 +35,9 @@ internal interface Desktop {
 
     /** Um cartão ao pé do sítio onde se carregou por último, no lugar das folhas que nos tablets sobem do fundo. */
     fun card(): Modifier
+
+    /** Pediu-se a procura pelo teclado: abre a página dela, se a de agora não a tiver na faixa de cima. */
+    var onSearch: () -> Unit
 
     /** A procura, na faixa de cima. Escrever nela ([onText]) abre a página dos resultados; o Esc sai dela ([onLeave]). */
     @Composable
@@ -58,6 +62,10 @@ internal interface Desktop {
     @Composable
     fun Keys(vm: AppViewModel, channel: Channel, playback: MobilePlayback, seek: PlayerSeek, state: StageState, actions: StageActions, full: Boolean)
 
+    /** O cimo do guia: o grupo, os dias e uma linha de 24 horas que se arrasta. */
+    @Composable
+    fun GuideHead(tabs: List<GuideTab>, shown: String, scroll: GuideScroll, now: LongState, onRefresh: () -> Unit, onTab: (GuideTab) -> Unit, onGo: (Long) -> Unit)
+
     /** O balão do programa por baixo do rato no guia ([spot]): o que é, e o que se pode fazer com ele. */
     @Composable
     fun GuideBalloon(vm: AppViewModel, hover: GuideHover, spot: GuideSpot, now: LongState, actions: GuideActions)
@@ -73,16 +81,10 @@ internal interface Desktop {
     @Composable
     fun ChannelRows(vm: AppViewModel, channel: Channel, onGuideOf: (logo: Boolean) -> Unit, onClose: () -> Unit)
 
-    /** Os botões a mais por baixo do vídeo, à vista: ver do princípio, os canais de reserva. */
+    /** Um canal na lista ao lado da imagem. */
     @Composable
-    fun WatchPills(vm: AppViewModel, channel: Channel, playback: MobilePlayback)
+    fun ChannelLine(vm: AppViewModel, channel: Channel, on: Boolean, rows: RowState, menu: ChannelMenu, group: () -> String, onClick: () -> Unit)
 
-    /** As etiquetas da imagem e do som do canal a dar (1080p, 50 fps, 5.1…). */
-    @Composable
-    fun Tags(playback: MobilePlayback, modifier: Modifier)
-
-    /** A lista dos canais por cima do canal em ecrã inteiro está aberta. */
-    var channelsOpen: Boolean
 
     /** As linhas a mais do menu dos três pontos do canal a dar. */
     @Composable

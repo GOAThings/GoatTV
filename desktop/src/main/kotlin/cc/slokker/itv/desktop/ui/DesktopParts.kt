@@ -84,6 +84,7 @@ import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.data.at
 import cc.slokker.itv.desktop.AutoStart
+import cc.slokker.itv.desktop.Looks
 import cc.slokker.itv.desktop.MenuSize
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.rememberEpg
@@ -95,6 +96,7 @@ import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.Picking
 import cc.slokker.itv.ui.mobile.PlayerSeek
+import cc.slokker.itv.ui.mobile.RowState
 import cc.slokker.itv.ui.mobile.ToggleRow
 import cc.slokker.itv.ui.player.qualityBadges
 import cc.slokker.itv.ui.player.rememberStreamState
@@ -104,10 +106,13 @@ import cc.slokker.itv.ui.settings.Setting
 import cc.slokker.itv.ui.settings.SettingsCatalog
 import cc.slokker.itv.ui.settings.saveSetting
 import cc.slokker.itv.ui.state.PlaybackState
+import cc.slokker.itv.ui.tablet.ChannelMenu
 import cc.slokker.itv.ui.tablet.Desktop
 import cc.slokker.itv.ui.tablet.GuideActions
 import cc.slokker.itv.ui.tablet.GuideHover
+import cc.slokker.itv.ui.tablet.GuideScroll
 import cc.slokker.itv.ui.tablet.GuideSpot
+import cc.slokker.itv.ui.tablet.GuideTab
 import cc.slokker.itv.ui.tablet.PadMenuLine
 import cc.slokker.itv.ui.tablet.PadMenuRow
 import cc.slokker.itv.ui.tablet.PadPill
@@ -148,12 +153,19 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
     }
     private val search = FocusRequester()
 
+    override var onSearch: () -> Unit = {}
+
+    /** A procura ainda está para aparecer (vem-se do canal em grande): recebe o teclado assim que lá estiver. */
+    private var searchNext = false
+
     /** O teclado passa para a procura (Ctrl+K); do ecrã inteiro ou da janela pequena, volta-se primeiro à normal. */
     fun askSearch(activity: MainActivity, mode: WindowMode) {
         if (mode == WindowMode.Small) activity.leavePip()
         if (mode == WindowMode.Full) BackHandlers.back()
         // (Nos ecrãs sem procura não há campo a quem o dar.)
-        runCatching { search.requestFocus() }
+        if (runCatching { search.requestFocus() }.isSuccess) return
+        searchNext = true
+        onSearch()
     }
 
     /** As teclas do canal em grande que não são as dos tablets; true se fizeram alguma coisa. */
@@ -165,7 +177,14 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
     /** O que está aberto por cima da janela (ver DesktopLayer). */
     var opened by mutableStateOf<Opened?>(null)
         private set
-    override var channelsOpen by mutableStateOf(false)
+    /** Os canais por baixo dos botões do canal em ecrã inteiro estão à vista. */
+    var channelsOpen by mutableStateOf(false)
+
+    /** As setas e o Enter na fila dos canais por baixo dos botões (ver ChannelStrip). */
+    var stripKeys: ((code: Int) -> Boolean)? = null
+
+    /** No cimo da janela está uma imagem (a do último canal, no início): os botões dela ficam brancos. */
+    var pictureOnTop by mutableStateOf(false)
 
     /** O número de canal que se está a escrever. */
     var number by mutableStateOf("")
@@ -199,10 +218,15 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
         val source = remember { MutableInteractionSource() }
         val focused by source.collectIsFocusedAsState()
         val focus = LocalFocusManager.current
+        LaunchedEffect(Unit) {
+            if (searchNext) runCatching { search.requestFocus() }
+            searchNext = false
+        }
         Box(modifier, contentAlignment = Alignment.CenterStart) {
             Row(
-                Modifier.padding(start = 18.dp, end = BESIDE_BUTTONS).widthIn(max = 460.dp).fillMaxWidth().height(36.dp).windowControl().clip(FIELD)
-                    .background(ItvColors.Ink.copy(alpha = if (focused) 0.10f else 0.065f))
+                // (Por cima da imagem do início, o fundo da app por baixo do cinzento: lê-se bem em qualquer imagem.)
+                Modifier.padding(start = PAGE_SIDE, end = BESIDE_BUTTONS).widthIn(max = 400.dp).fillMaxWidth().height(42.dp).windowControl().clip(FIELD)
+                    .background(Looks.now.background.copy(alpha = 0.55f)).background(ItvColors.Ink.copy(alpha = if (focused) 0.10f else 0.065f))
                     .then(if (focused) Modifier.border(1.dp, ItvColors.Ink.copy(alpha = 0.22f), FIELD) else Modifier)
                     .clickable(remember { MutableInteractionSource() }, null) { search.requestFocus() }
                     .onPreviewKeyEvent { e ->
@@ -218,10 +242,10 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
             ) {
                 Icon(ItvIcons.Search, null, tint = ItvColors.TextFaint, modifier = Modifier.size(18.dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (text.isEmpty()) PadText(s.searchHint, 14.5f, color = ItvColors.TextFaint)
+                    if (text.isEmpty()) PadText(s.searchHint, 15.5f, color = ItvColors.TextFaint)
                     BasicTextField(
                         text, onText, Modifier.fillMaxWidth().focusRequester(search), singleLine = true, interactionSource = source,
-                        textStyle = TextStyle(color = ItvColors.Text, fontSize = 14.5.sp, fontFamily = ItvFont), cursorBrush = SolidColor(ItvColors.Ink),
+                        textStyle = TextStyle(color = ItvColors.Text, fontSize = 15.5.sp, fontFamily = ItvFont), cursorBrush = SolidColor(ItvColors.Ink),
                     )
                 }
                 if (text.isNotEmpty()) {
@@ -240,7 +264,7 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
     override fun Controls(
         vm: AppViewModel, data: PlaylistContent?, channel: Channel, playback: MobilePlayback, seek: PlayerSeek, extras: List<PlaybackState.SecondView>, heard: Int?, big: Boolean,
         full: Boolean, state: StageState, actions: StageActions,
-    ) = StageBar(vm, channel, playback, seek, extras, heard, big, full, state, actions)
+    ) = StageBar(vm, data, channel, playback, seek, extras, heard, big, full, state, actions)
 
     @Composable
     override fun Pip(vm: AppViewModel, channel: Channel, playback: MobilePlayback, state: StageState) = SmallWindow(vm, channel, playback, state, window)
@@ -295,11 +319,12 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
         val now by rememberUpdatedState(playback)
         DisposableEffect(this, seek, state) {
             val mine: (Int) -> Boolean = { code ->
-                val used = when (code) {
-                    KeyEvent.VK_UP -> true.also { AppVolume.step(up = true) }
-                    KeyEvent.VK_DOWN -> true.also { AppVolume.step(up = false) }
-                    KeyEvent.VK_LEFT -> true.also { seek.step(forward = false) }
-                    KeyEvent.VK_RIGHT -> true.also { if (seek.past) seek.step(forward = true) }
+                val used = when {
+                    channelsOpen && stripKeys?.invoke(code) == true -> true
+                    code == KeyEvent.VK_UP -> true.also { AppVolume.step(up = true) }
+                    code == KeyEvent.VK_DOWN -> true.also { AppVolume.step(up = false) }
+                    code == KeyEvent.VK_LEFT -> true.also { seek.step(forward = false) }
+                    code == KeyEvent.VK_RIGHT -> true.also { if (seek.past) seek.step(forward = true) }
                     else -> false
                 }
                 if (used) state.show()
@@ -309,6 +334,10 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
             onDispose { if (keys === mine) keys = null }
         }
     }
+
+    @Composable
+    override fun GuideHead(tabs: List<GuideTab>, shown: String, scroll: GuideScroll, now: LongState, onRefresh: () -> Unit, onTab: (GuideTab) -> Unit, onGo: (Long) -> Unit) =
+        cc.slokker.itv.desktop.ui.GuideHead(tabs, shown, scroll, now, onRefresh, onTab, onGo)
 
     @Composable
     override fun GuideBalloon(vm: AppViewModel, hover: GuideHover, spot: GuideSpot, now: LongState, actions: GuideActions) =
@@ -359,17 +388,6 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
     }
 
     @Composable
-    override fun WatchPills(vm: AppViewModel, channel: Channel, playback: MobilePlayback) {
-        val s = LocalStrings.current
-        val catchup by vm.catchup.collectAsStateWithLifecycle()
-        val now = rememberNow()
-        val epg = rememberEpg(channel, vm::cachedEpg, vm::epgFor)
-        val live = remember(epg, channel, now) { vm.programmes(channel, epg).at(now) }
-        if (catchup == null && live != null && vm.canCatchup(channel, live)) PadPill(ItvIcons.Replay, s.startOver) { vm.playCatchup(channel, live) }
-        if (catchup == null) PadPill(ItvIcons.SwapPlaylist, if (vm.proMode) s.proSources else s.backupChannels) { open(Opened.Backup(channel)) }
-    }
-
-    @Composable
     override fun MoreRows(vm: AppViewModel, channel: Channel, playback: MobilePlayback, onClose: () -> Unit) {
         val s = LocalStrings.current
         val unlocked by vm.unlocked.collectAsStateWithLifecycle()
@@ -387,16 +405,8 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
     @Composable
     override fun FailedButton(channel: Channel, button: @Composable (title: String, onClick: () -> Unit) -> Unit) = button(LocalStrings.current.backupChannels) { open(Opened.Backup(channel)) }
 
-    @OptIn(ExperimentalLayoutApi::class)
     @Composable
-    override fun Tags(playback: MobilePlayback, modifier: Modifier) {
-        val stream = rememberStreamState(playback.core.player)
-        if (!playback.ready) return
-        val tags = qualityBadges(stream, playback.core.currentCandidate?.format)
-        FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            tags.forEach { PadText(it, 12f, Modifier.clip(TAG).background(TabletColors.Pill).padding(horizontal = 8.dp, vertical = 3.dp), weight = FontWeight.SemiBold, color = ItvColors.TextDim, digits = true) }
-        }
-    }
+    override fun ChannelLine(vm: AppViewModel, channel: Channel, on: Boolean, rows: RowState, menu: ChannelMenu, group: () -> String, onClick: () -> Unit) = SideChannel(vm, channel, on, rows, menu, group, onClick)
 
     @Composable
     override fun Layer(vm: AppViewModel, playback: MobilePlayback, watching: Boolean, onAddPlaylist: () -> Unit) = DesktopLayer(this, vm, playback, watching, onAddPlaylist)
@@ -466,7 +476,7 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
 
         /** O que a procura deixa livre à direita: os botões da janela, e por onde a arrastar. */
         val BESIDE_BUTTONS = 230.dp
-        val FIELD = RoundedCornerShape(9.dp)
+        val FIELD = RoundedCornerShape(12.dp)
         val CARD = RoundedCornerShape(16.dp)
         val TAG = RoundedCornerShape(6.dp)
         val SCROLL get() = ScrollbarStyle(
@@ -479,15 +489,24 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
     }
 }
 
-/** Um botão da linha por cima do vídeo; parado em cima dele, o rato mostra o que faz ([title]). */
+/** Parado em cima de [content], o rato mostra o que faz ([title]). */
+@Composable
+internal fun WithTip(title: String, content: @Composable () -> Unit) = TooltipArea(
+    tooltip = {
+        PadText(
+            title, 13.5f, Modifier.padding(4.dp).shadow(6.dp, TIP).clip(TIP).background(TabletColors.Balloon).border(1.dp, TabletColors.Line, TIP).padding(horizontal = 10.dp, vertical = 6.dp),
+            weight = FontWeight.Medium,
+        )
+    },
+    delayMillis = 500, tooltipPlacement = TooltipPlacement.ComponentRect(Alignment.TopCenter, Alignment.TopCenter), content = content,
+)
+
+private val TIP = RoundedCornerShape(8.dp)
+
+/** Um botão da linha por cima do vídeo. */
 @Composable
 internal fun BarButton(icon: ImageVector, title: String, tint: Color = Color.White, enabled: Boolean = true, onClick: () -> Unit) {
-    TooltipArea(
-        tooltip = {
-            PadText(title, 13f, Modifier.clip(RoundedCornerShape(7.dp)).background(TabletColors.Raised).padding(horizontal = 10.dp, vertical = 6.dp), weight = FontWeight.Medium)
-        },
-        delayMillis = 500, tooltipPlacement = TooltipPlacement.ComponentRect(Alignment.TopCenter, Alignment.TopCenter),
-    ) {
+    WithTip(title) {
         Box(
             Modifier.size(42.dp, 38.dp).clip(RoundedCornerShape(9.dp)).clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = title },
             contentAlignment = Alignment.Center,
