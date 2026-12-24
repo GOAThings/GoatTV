@@ -70,6 +70,7 @@ import cc.slokker.itv.data.minutesLeft
 import cc.slokker.itv.playback.HudButton
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.formatTime
+import cc.slokker.itv.ui.common.logoPlate
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
@@ -337,7 +338,7 @@ internal fun PhoneNow(vm: AppViewModel, channel: Channel, onGuide: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).clip(PhoneShapes.List).clickable(onClick = onGuide), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (rows.showLogos && channel.hasLogo()) {
-                    Box(Modifier.size(68.dp, 48.dp).clip(LocalCorners.current.smallPlate).background(TabletColors.Plate), contentAlignment = Alignment.Center) { PadLogo(channel, 52.dp, 30.dp, ink = ON_PLATE) }
+                    Box(Modifier.size(68.dp, 48.dp).clip(LocalCorners.current.smallPlate).logoPlate(channel, TabletColors.Plate), contentAlignment = Alignment.Center) { PadLogo(channel, 52.dp, 30.dp, ink = ON_PLATE) }
                 }
                 Column(Modifier.weight(1f)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

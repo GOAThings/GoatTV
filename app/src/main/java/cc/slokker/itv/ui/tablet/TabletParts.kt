@@ -50,6 +50,7 @@ import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.common.LocalChannelLogos
+import cc.slokker.itv.ui.common.LogoTones
 import cc.slokker.itv.ui.i18n.capitals
 import cc.slokker.itv.ui.mobile.LocalCorners
 import cc.slokker.itv.ui.theme.Accent
@@ -104,7 +105,7 @@ internal fun PadLogo(channel: Channel, width: Dp, height: Dp, modifier: Modifier
             val px = with(LocalDensity.current) { IntSize(width.roundToPx(), height.roundToPx()) }
             // Do tamanho a que se vê: o Coil descodifica fora da thread principal e guarda já assim.
             val request = remember(url, px) { ImageRequest.Builder(context).data(url).size(px.width, px.height).build() }
-            AsyncImage(request, contentDescription = null, contentScale = ContentScale.Fit, onError = { failed = true }, modifier = Modifier.fillMaxSize())
+            AsyncImage(request, contentDescription = null, contentScale = ContentScale.Fit, onSuccess = { LogoTones.seen(url!!, it.result.image) }, onError = { failed = true }, modifier = Modifier.fillMaxSize())
         }
     }
 }

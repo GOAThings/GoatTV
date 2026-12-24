@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -117,14 +118,30 @@ fun ChannelNumber(num: Int, width: Dp, color: Color) {
     )
 }
 
-/** Um logótipo [logo], ou as iniciais de [name] quando é null ou falha a carregar. */
+/** O logótipo num telemóvel, numa caixa de cor [color] com [width]×[height]: a dos escuros é clara, que na outra não se viam (ver [LogoTones]). */
 @Composable
-fun LogoImage(logo: String?, name: String, size: Dp, modifier: Modifier = Modifier) {
+internal fun BoxedLogo(channel: Channel, width: Dp, height: Dp, size: Dp, modifier: Modifier = Modifier, initials: Boolean = false, color: Color = Color.Transparent) {
+    val url = if (initials) null else LocalChannelLogos.current[channel.key] ?: channel.logo
+    val dark = url != null && darkLogo(channel)?.value == true
+    val back = if (dark || color != Color.Transparent) Modifier.clip(BOX_SHAPE).logoPlate(channel, color, logo = !initials) else Modifier
+    Box(modifier.size(width, height).then(back), contentAlignment = Alignment.Center) {
+        LogoImage(url, channel.name, if (dark) minOf(size, height * 0.76f) else size, plated = dark, onSeen = url?.let { { image -> LogoTones.seen(it, image) } })
+    }
+}
+
+private val BOX_SHAPE = RoundedCornerShape(9.dp)
+
+/**
+ * Um logótipo [logo], ou as iniciais de [name] quando é null ou falha a carregar. [plated]: já tem uma placa clara por trás; [onSeen]: a imagem dele,
+ * assim que se vê.
+ */
+@Composable
+fun LogoImage(logo: String?, name: String, size: Dp, modifier: Modifier = Modifier, plated: Boolean = false, onSeen: ((coil3.Image) -> Unit)? = null) {
     // As iniciais só aparecem sem logo ou se falhar: muitos logos têm fundo transparente.
     var showInitials by remember(logo) { mutableStateOf(logo == null) }
     // Numa linha com foco (fundo branco, texto escuro) os logos brancos desapareciam: esses (só esses, medidos uma vez)
     // ganham uma placa escura, desenhada por fora do tamanho para não mexer no alinhamento.
-    val onWhite = !showInitials && LocalContentColor.current.luminance() < 0.5f
+    val onWhite = !showInitials && !plated && LocalContentColor.current.luminance() < 0.5f
     val context = LocalPlatformContext.current
     var light by remember(logo) { mutableStateOf(logo?.let { LightLogos[it] }) }
     if (onWhite && logo != null && light == null) {
@@ -176,6 +193,7 @@ fun LogoImage(logo: String?, name: String, size: Dp, modifier: Modifier = Modifi
                 model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
+                onSuccess = onSeen?.let { { state -> it(state.result.image) } },
                 onError = { showInitials = true },
                 modifier = Modifier.size(size),
             )

@@ -412,7 +412,7 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
         rest()
     }
 
-    /** A lista de canais está aberta no sítio da ilha: os avisos esperam que ela feche. */
+    /** A lista de canais (ou um menu) está aberta no sítio da ilha: os avisos esperam que ela feche. */
     fun lend(on: Boolean) {
         if (lent == on) return
         lent = on
