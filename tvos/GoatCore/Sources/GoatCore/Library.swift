@@ -43,6 +43,12 @@ public struct Library: Sendable {
     /// Não se abre sem PIN: o grupo ou o próprio canal (o ↑/↓ e o arranque saltam-no).
     public func isBlocked(_ channel: Channel) -> Bool { isGroupLocked(channel.categoryId) || isChannelLocked(channel) }
 
+    /// Falta o PIN para abrir [channel] agora: o dele ou o do grupo, por onde quer que se tenha chegado a ele (uma lista que ficou aberta, uma ligação, outro
+    /// canal parecido). Com o PIN certo abre só ele ([isBlocked] continua a dizer que o grupo está bloqueado).
+    public func asksPin(_ channel: Channel) -> Bool {
+        RecordingLock.asksPin(prefs, unlocked: unlocked, playlist: playlistId, channel: channel.key, group: channel.categoryId)
+    }
+
     /// Os canais desbloqueados com o PIN vão no conjunto dos grupos, com outro prefixo (como no Android).
     public static func channelUnlockKey(_ playlistId: String, _ channelKey: String) -> String { "ch|\(playlistId):\(channelKey)" }
 
@@ -157,5 +163,29 @@ public struct Library: Sendable {
     public func logo(for channel: Channel) -> String? {
         if let chosen = prefs.channelLogos["\(playlistId):\(channel.key)"], !chosen.isEmpty { return chosen }
         return channel.logo
+    }
+}
+
+extension PlaylistContent {
+    /// A lista sem os canais bloqueados pelo controlo parental (eles ou o grupo deles), se há um PIN: no Modo TV Pro os canais já não estão nos grupos de cada
+    /// lista, e apareciam (e abriam) sem o pedir.
+    public func withoutLocked(_ prefs: Prefs) -> PlaylistContent {
+        guard prefs.pinHash != nil else { return self }
+        let id = playlist.id
+        func open(_ c: Channel) -> Bool { !prefs.isLocked(id, c.categoryId) && !prefs.isChannelLocked(id, c.key) }
+        let shown = channels.filter(open), spare = hidden.filter(open)
+        guard shown.count != channels.count || spare.count != hidden.count else { return self }
+        let keys = Set((shown + spare).map(\.key))
+        return PlaylistContent(playlist: playlist, categories: categories, channels: shown, account: account, guideUrl: guideUrl, fetchedAt: fetchedAt, hidden: spare,
+                               variants: variants.filter { keys.contains($0.key) }.mapValues { $0.filter(keys.contains) })
+    }
+}
+
+extension Prefs {
+    /// Os canais bloqueados depois de se bloquear ou desbloquear [channel], e com ele as [copies] do mesmo canal: com "Juntar versões" só se vê uma linha, e
+    /// separadas outra vez as outras abriam sem o PIN.
+    public func togglingLock(_ playlist: String, _ channel: String, copies: [String]) -> Set<String> {
+        let all = Set(([channel] + copies).map { "\(playlist):\($0)" })
+        return isChannelMarkedLocked(playlist, channel) ? lockedChannels.subtracting(all) : lockedChannels.union(all)
     }
 }

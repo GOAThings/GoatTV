@@ -138,6 +138,11 @@ struct GuideView: View {
 
     private var rowHeight: CGFloat { stage != nil ? 76 : classicRowHeight }
     private var groups: [ChannelGroup] { model.guideGroups }
+
+    private func settle() {
+        if !groups.contains(where: { $0.id == group }) { group = groups.first?.id ?? SpecialCategory.all }
+    }
+
     private var channels: [Channel] { model.channels(in: group) }
     // Até onde o guia guarda programas (Definições → Guia).
     private var minTime: Int64 { GuideView.floorHalfHour(opened - GuideWindow(model.prefs).beforeMs) }
@@ -186,9 +191,11 @@ struct GuideView: View {
         .ignoresSafeArea()
         .onAppear {
             if row < 0 { row = max(0, list.firstIndex { $0.key == playing.key } ?? 0) }
-            if !groups.contains(where: { $0.id == group }) { group = groups.first?.id ?? SpecialCategory.all }
+            settle()
             focused = true
         }
+        // Um grupo que voltou a pedir o PIN (ou que se escondeu) não fica aberto.
+        .onChange(of: groups.map(\.id)) { settle() }
         .onChange(of: row) { _, _ in requestShortEpg() }
         .task {
             requestShortEpg()

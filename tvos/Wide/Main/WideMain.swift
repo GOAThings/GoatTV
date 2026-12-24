@@ -119,7 +119,8 @@ struct PadMain: View {
         switch tab {
         case .tv:
             if !stopped, !home { return .watch }
-            return homeGroup.map(PadPage.group) ?? .home
+            // (Um grupo que voltou a ficar bloqueado não fica aberto.)
+            return homeGroup.flatMap { model.isGroupLocked($0) ? nil : PadPage.group($0) } ?? .home
         case .guide: return .guide
         case .favorites: return .favorites
         case .recordings: return .recordings

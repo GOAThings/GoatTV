@@ -5,8 +5,8 @@ import Foundation
 /// RecordingFilesTest), para as duas apps lerem os mesmos ficheiros.
 extension CoreTests {
     /// As fichas do Android (app/src/test/resources/formats), tal e qual.
-    static let recordingFixture = #"{"version":1,"id":"20261109-203000-a1b2c3","playlistId":"local0123456789abcdef","channelKey":"101","channelName":"RTP 1","logo":"https://logos.example.com/rtp1.png","title":"Telejornal","description":null,"programmeStartMs":1762719000000,"programmeEndMs":1762722600000,"startMs":1762718940000,"endMs":1762722720000,"fileStartMs":1762718940250,"fileEndMs":1762722720000,"mediaStartMs":125500,"mediaEndMs":3905250,"bytes":3780000000,"state":"done","reason":null,"gaps":1,"scheduledId":"s-1762719000000-101"}"#
-    static let scheduleFixture = #"{"version":1,"recordings":[{"id":"s-1762719000000-101","playlistId":"local0123456789abcdef","channelKey":"101","channelName":"RTP 1","logo":null,"title":"Telejornal","startMs":1762719000000,"endMs":1762722600000,"candidates":[{"url":"http://iptv.example.com/live/u/p/101.ts","format":"ts"},{"url":"http://iptv.example.com/live/u/p/101.m3u8","format":"m3u8"}],"userAgent":"VLC/3.0.20 LibVLC/3.0.20","referrer":null,"seriesId":"series-1"}],"series":[{"id":"series-1","playlistId":"local0123456789abcdef","channelKey":"101","channelName":"RTP 1","logo":null,"title":"Telejornal"}],"handled":{"local0123456789abcdef|101|1762632600000":1762632600000},"paddingBeforeMin":2,"paddingAfterMin":5}"#
+    static let recordingFixture = #"{"version":1,"id":"20261109-203000-a1b2c3","playlistId":"local0123456789abcdef","channelKey":"101","channelName":"RTP 1","logo":"https://logos.example.com/rtp1.png","title":"Telejornal","description":null,"programmeStartMs":1762719000000,"programmeEndMs":1762722600000,"startMs":1762718940000,"endMs":1762722720000,"fileStartMs":1762718940250,"fileEndMs":1762722720000,"mediaStartMs":125500,"mediaEndMs":3905250,"bytes":3780000000,"state":"done","reason":null,"gaps":1,"scheduledId":"s-1762719000000-101","groupId":"7"}"#
+    static let scheduleFixture = #"{"version":1,"recordings":[{"id":"s-1762719000000-101","playlistId":"local0123456789abcdef","channelKey":"101","channelName":"RTP 1","logo":null,"title":"Telejornal","startMs":1762719000000,"endMs":1762722600000,"candidates":[{"url":"http://iptv.example.com/live/u/p/101.ts","format":"ts"},{"url":"http://iptv.example.com/live/u/p/101.m3u8","format":"m3u8"}],"userAgent":"VLC/3.0.20 LibVLC/3.0.20","referrer":null,"seriesId":"series-1","groupId":"7"}],"series":[{"id":"series-1","playlistId":"local0123456789abcdef","channelKey":"101","channelName":"RTP 1","logo":null,"title":"Telejornal"}],"handled":{"local0123456789abcdef|101|1762632600000":1762632600000},"paddingBeforeMin":2,"paddingAfterMin":5}"#
 
     static func recordingFilesReadAndWriteTheAndroidFormat() throws {
         let info = try expectValue(RecordingFiles.parseInfo(Data(recordingFixture.utf8)))
@@ -14,6 +14,7 @@ extension CoreTests {
         try expect(info.state, RecordingState.done)
         try expect(info.description, nil)
         try expect(info.gaps, 1)
+        try expect(info.groupId, "7")
         try expect(info.bytes, 3_780_000_000)
         try expect(info.durationMs, 3_779_750)
         try expect(info.json, try JSON.parse(Data(recordingFixture.utf8)))
@@ -22,6 +23,7 @@ extension CoreTests {
         try expect(schedule.recordings.count, 1)
         try expect(schedule.recordings.first?.url, "http://iptv.example.com/live/u/p/101.ts")
         try expect(schedule.series.first?.title, "Telejornal")
+        try expect(schedule.recordings.first?.groupId, "7")
         try expect(schedule.handled["local0123456789abcdef|101|1762632600000"], 1_762_632_600_000)
         try expect(schedule.paddingBeforeMin, 2)
         try expect(schedule.paddingAfterMin, 5)
@@ -55,17 +57,73 @@ extension CoreTests {
 
     /// Uma gravação de um canal com PIN pede-o (a regra é a do Kotlin, RecordingLockTest); com o canal já desbloqueado, não.
     static func recordingsOfPinChannels() throws {
-        let info = try expectValue(RecordingFiles.parseInfo(Data(recordingFixture.utf8)))
+        let info = try expectValue(RecordingFiles.parseInfo(Data(recordingFixture.utf8))), list = "local0123456789abcdef"
         var prefs = Prefs()
-        prefs.lockedChannels = ["local0123456789abcdef:101"]
+        prefs.lockedChannels = ["\(list):101"]
         try expect(RecordingLock.asksPin(info, prefs, unlocked: [], group: nil), false, "sem PIN posto")
         prefs.pinHash = Prefs.hashPin("1234")
         try expect(RecordingLock.asksPin(info, prefs, unlocked: [], group: nil), true)
-        try expect(RecordingLock.asksPin(info, prefs, unlocked: [Library.channelUnlockKey("local0123456789abcdef", "101")], group: nil), false, "já desbloqueado")
+        try expect(RecordingLock.asksPin(info, prefs, unlocked: [Library.channelUnlockKey(list, "101")], group: nil), false, "já desbloqueado")
         prefs.lockedChannels = []
-        prefs.lockedGroups = ["local0123456789abcdef:7"]
-        try expect(RecordingLock.asksPin(info, prefs, unlocked: [], group: "7"), true, "o grupo")
-        try expect(RecordingLock.asksPin(info, prefs, unlocked: ["local0123456789abcdef:7"], group: "7"), false, "o grupo desbloqueado")
+        prefs.lockedGroups = ["\(list):7"]
+        try expect(RecordingLock.asksPin(info, prefs, unlocked: [], group: nil), true, "o grupo que ela guardou")
+        try expect(RecordingLock.asksPin(info, prefs, unlocked: ["\(list):7"], group: nil), false, "o grupo desbloqueado")
+        // Outro grupo da mesma lista não é com ela.
+        prefs.lockedGroups = ["\(list):8"]
+        try expect(RecordingLock.asksPin(info, prefs, unlocked: [], group: "8"), false, "é de outro grupo")
+        // As de versões antigas não sabem o grupo: com essa lista aberta diz-se qual é; senão pede-se o PIN, se ela tiver algum bloqueado.
+        var old = info
+        old.groupId = nil
+        try expect(RecordingLock.asksPin(old, prefs, unlocked: [], group: "7"), false)
+        try expect(RecordingLock.asksPin(old, prefs, unlocked: [], group: nil), true, "não se sabe o grupo")
+        try expect(RecordingLock.asksPin(old, prefs, unlocked: ["\(list):8"], group: nil), false)
+        prefs.lockedGroups = ["other:8"]
+        try expect(RecordingLock.asksPin(old, prefs, unlocked: [], group: nil), false, "noutra lista")
+    }
+
+    /// Um canal bloqueado não se abre sem o PIN, por onde quer que se chegue a ele (os mesmos casos do LockedChannelsTest).
+    static func lockedChannels() throws {
+        func ch(_ key: String, _ group: String) -> Channel { Channel(uid: abs(key.hashValue), key: key, num: 1, name: key, logo: nil, categoryId: group) }
+        let content = PlaylistContent(playlist: Playlist(id: "home", type: .m3u, name: "Home"), categories: [Category(id: "news", name: "News"), Category(id: "late", name: "Late")],
+                                      channels: [ch("one", "news"), ch("two", "news"), ch("night", "late")], hidden: [ch("one-sd", "news"), ch("night-sd", "late")],
+                                      variants: ["one": ["one-sd"], "night": ["night-sd"]])
+        var prefs = Prefs()
+        (prefs.lockedGroups, prefs.lockedChannels) = (["home:late"], ["home:two"])
+        func asks(_ key: String, unlocked: Set<String> = []) throws -> Bool {
+            Library(content: content, prefs: prefs, favorites: [], recents: [], unlocked: unlocked).asksPin(try expectValue(content.byKey[key]))
+        }
+        // Sem PIN posto, nenhum bloqueio conta.
+        try expect(try asks("night"), false)
+        try expect(content.withoutLocked(prefs) === content, true)
+        prefs.pinHash = Prefs.hashPin("1234")
+        try expect(try ["one", "two", "night", "night-sd"].map { try asks($0) }, [false, true, true, true])
+        // Com o PIN certo abre esse canal (senão pedia-o para sempre), e o resto do grupo continua fechado.
+        let told: Set<String> = [Library.channelUnlockKey("home", "night")]
+        try expect(try asks("night", unlocked: told), false)
+        try expect(try asks("night-sd", unlocked: told), true)
+        try expect(Library(content: content, prefs: prefs, favorites: [], recents: [], unlocked: told).isBlocked(try expectValue(content.byKey["night"])), true)
+        try expect(try asks("night-sd", unlocked: ["home:late"]), false)
+        // No Modo TV Pro os canais já não estão nos grupos da lista: os bloqueados não chegam a entrar.
+        let open = content.withoutLocked(prefs)
+        try expect(open.channels.map(\.key), ["one"])
+        try expect(open.hidden.map(\.key), ["one-sd"])
+        try expect(open.variants, ["one": ["one-sd"]])
+        (prefs.lockedGroups, prefs.lockedChannels) = ([], [])
+        try expect(content.withoutLocked(prefs) === content, true)
+    }
+
+    /// Com "Juntar versões" só se vê uma linha: as outras cópias trancam-se e destrancam-se com ela.
+    static func copiesAreLockedTogether() throws {
+        var prefs = Prefs()
+        prefs.lockedChannels = prefs.togglingLock("p1", "late-hd", copies: ["late-sd", "late-4k"])
+        try expect(prefs.lockedChannels, ["p1:late-hd", "p1:late-sd", "p1:late-4k"])
+        prefs.lockedChannels = prefs.togglingLock("p1", "news", copies: [])
+        prefs.lockedChannels = prefs.togglingLock("p1", "late-hd", copies: ["late-sd", "late-4k"])
+        try expect(prefs.lockedChannels, ["p1:news"])
+        // Uma das cópias já estava trancada à parte: trancar o canal apanha as que faltam.
+        prefs.lockedChannels = prefs.togglingLock("p1", "late-sd", copies: [])
+        prefs.lockedChannels = prefs.togglingLock("p1", "late-hd", copies: ["late-sd"])
+        try expect(prefs.lockedChannels, ["p1:news", "p1:late-hd", "p1:late-sd"])
     }
 
     private static func expectValue<T>(_ v: T?, line: Int = #line) throws -> T {

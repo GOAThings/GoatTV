@@ -621,12 +621,20 @@ final class AppModel {
     }
 
     #if DEBUG
-    /// As definições com que um teste de interface começa: -UITestSettings "panel_style=solid,ui_scale=120".
+    /// As definições com que um teste de interface começa: -UITestSettings "panel_style=solid,ui_scale=120,pin=1234,locked_groups=[demo:Movies|demo:News]".
     private static func testSettings() -> [String: JSON] {
         var settings: [String: JSON] = [:]
         for pair in (UserDefaults.standard.string(forKey: "UITestSettings") ?? "").split(separator: ",") {
             let parts = pair.split(separator: "=").map(String.init)
             guard parts.count == 2 else { continue }
+            if parts[0] == "pin" {
+                settings["parental_pin_sha256"] = .string(Prefs.hashPin(parts[1]))
+                continue
+            }
+            if parts[1].hasPrefix("[") {
+                settings[parts[0]] = .strings(parts[1].dropFirst().dropLast().split(separator: "|").map(String.init))
+                continue
+            }
             settings[parts[0]] = Bool(parts[1]).map { JSON.bool($0) } ?? Double(parts[1]).map { JSON.number($0) } ?? JSON.string(parts[1])
         }
         return settings
@@ -753,7 +761,7 @@ final class AppModel {
             for gone in playlistsBefore where !playlists.contains(where: { $0.id == gone.id }) {
                 cache.remove("content-\(gone.id)")
             }
-            if locksBefore.0 != prefs.pinHash || locksBefore.1 != prefs.lockedGroups || locksBefore.2 != prefs.lockedChannels { updateTopShelf() }
+            if locksBefore.0 != prefs.pinHash || locksBefore.1 != prefs.lockedGroups || locksBefore.2 != prefs.lockedChannels { locksChanged() }
             // A conta ficou sem listas para esta TV: fecha a que está aberta e mostra o aviso de conta sem listas.
             guard let playlist = startPlaylist() else {
                 player.stop()
@@ -1103,14 +1111,64 @@ final class AppModel {
 
     /// "Bloquear outra vez": os grupos desbloqueados com o PIN (e as Definições) voltam a pedi-lo.
     func lockAgain() {
-        unlocked = []
-        settingsUnlocked = false
+        lockAll()
         showToast(strings.r("side_locked_again"), .done)
     }
 
     // MARK: Controlo parental
 
     @ObservationIgnored private var settingsUnlocked = false
+
+    /// Tudo o que se desbloqueou volta a pedir o PIN.
+    private func lockAll() {
+        if !unlocked.isEmpty { unlocked = [] }
+        settingsUnlocked = false
+    }
+
+    /// Ninguém esteve cá: ao fim de [relockAfter] sem a app à vista (a TV em repouso de um dia para o outro), ou quando ela parou sozinha. "Até a app fechar"
+    /// podiam ser dias. O que estiver aberto por trás de um PIN fecha-se ([relocks]).
+    private func relock() {
+        guard prefs.pinHash != nil else { return }
+        lockAll()
+        relocks += 1
+    }
+
+    /// Quantas vezes isso aconteceu.
+    private(set) var relocks = 0
+
+    private static let relockAfter: Duration = {
+        #if DEBUG
+        // ("-RelockSeconds 3": um teste não espera dez minutos.)
+        if let seconds = UserDefaults.standard.string(forKey: "RelockSeconds").flatMap(Double.init) { return .seconds(seconds) }
+        #endif
+        return .seconds(600)
+    }()
+
+    /// Desde quando a app não está à vista, e se nessa altura havia um canal a dar. (Este relógio também anda com o aparelho a dormir.)
+    @ObservationIgnored private var hiddenAt: ContinuousClock.Instant?
+    @ObservationIgnored private var hiddenPlaying = false
+
+    /// Volta a dar [channel], que estava a dar antes de a app parar. Se entretanto ele pede o PIN, fica no lugar dele o primeiro que não o pede, com o teclado
+    /// por cima.
+    private func reopen(_ channel: Channel) {
+        guard let library, library.asksPin(channel) else { return play(channel, remember: false) }
+        let group = groupFor(channel)
+        openFree(library)
+        channelPin = ChannelPinRequest(channel: channel, group: group)
+    }
+
+    /// O primeiro canal que se pode abrir sem PIN. Com todos bloqueados não fica nenhum. false: não há.
+    @discardableResult
+    private func openFree(_ library: Library) -> Bool {
+        guard let open = channels(in: SpecialCategory.all).first(where: { !library.isBlocked($0) }) ?? content?.channels.first(where: { !library.isBlocked($0) }) else {
+            player.stop()
+            catchup = nil
+            current = nil
+            return false
+        }
+        play(open, from: SpecialCategory.all, remember: false)
+        return true
+    }
 
     /// As tentativas erradas contam em todos os sítios que pedem o PIN, e continuam depois de fechar a app.
     @ObservationIgnored private var pinAttempts = PinAttempts(
@@ -1192,7 +1250,7 @@ final class AppModel {
         savePinAttempts()
         applySettings()
         saveSettings()
-        updateTopShelf()
+        locksChanged()
     }
 
     func toggleGroupLock(_ groupId: String) {
@@ -1201,7 +1259,13 @@ final class AppModel {
         let key = "\(id):\(groupId)"
         if set.contains(key) { set.remove(key) } else { set.insert(key) }
         setPref("locked_groups", .strings(set.sorted()))
+        locksChanged()
+    }
+
+    /// O que pede o PIN mudou: a Top Shelf não mostra esses canais, nem eles entram na lista única do Modo TV Pro.
+    private func locksChanged() {
         updateTopShelf()
+        if let lineup = prefs.proLineup, proMode { Task { await loadPro(lineup, resume: false, quiet: true) } }
     }
 
     // MARK: Canais com PIN (como no Android: ficam na lista, e abrir pede o PIN)
@@ -1234,13 +1298,11 @@ final class AppModel {
         return prefs.isChannelLocked(id, channel.key)
     }
 
+    /// Com "Juntar versões", as outras cópias do canal (SD, HD…) vão com ele.
     func toggleChannelLock(_ channel: Channel) {
-        guard let id = content?.playlist.id else { return }
-        var set = prefs.lockedChannels
-        let key = "\(id):\(channel.key)"
-        if set.contains(key) { set.remove(key) } else { set.insert(key) }
-        setPref("locked_channels", .strings(set.sorted()))
-        updateTopShelf()
+        guard let content else { return }
+        setPref("locked_channels", .strings(prefs.togglingLock(content.playlist.id, channel.key, copies: content.variants[channel.key] ?? []).sorted()))
+        locksChanged()
     }
 
     /// Os canais desta lista que pedem o PIN, pela ordem da lista (Controlo parental → Canais bloqueados).
@@ -1268,10 +1330,10 @@ final class AppModel {
         return true
     }
 
-    /// [channel] (da lista aberta, e que não é o que está a dar) tem PIN: pergunta-o, e com o certo faz [then].
+    /// [channel] (da lista aberta, e que não é o que está a dar) pede o PIN: pergunta-o, e com o certo faz [then].
     /// true = há que esperar por ele.
     private func asksPin(_ channel: Channel, _ then: @escaping @MainActor () -> Void) -> Bool {
-        guard current?.key != channel.key, library?.isChannelLocked(channel) == true else { return false }
+        guard current?.key != channel.key, library?.asksPin(channel) == true else { return false }
         channelPin = ChannelPinRequest(channel: channel, group: nil, then: then)
         return true
     }
@@ -1669,9 +1731,9 @@ final class AppModel {
             if content == nil || !quiet { screen = .error(strings.errPlaylistEmpty(target.name)) }
             return
         }
-        // Cada lista com as opções dela (nomes limpos, versões juntas), como apareceria sozinha.
+        // Cada lista com as opções dela (nomes limpos, versões juntas), como apareceria sozinha, e sem os canais que pedem o PIN.
         var viewed: [PlaylistContent] = []
-        for c in ok { viewed.append(await prepare(c).content) }
+        for c in ok { viewed.append(await prepare(c).content.withoutLocked(prefs)) }
         let lists = viewed
         let result = await Task.detached(priority: .userInitiated) { ProLineup.build(lineupId, members: lists) }.value
         guard generation == sessionGeneration, prefs.proLineup == lineupId else { return }
@@ -1778,11 +1840,12 @@ final class AppModel {
         loadGuides()
         if hasAccount { loadEpgMappings(loaded) }
         guard let library else { return }
+        let before = channelPin
         // Um canal pedido à Siri antes de a lista estar pronta.
         if let name = pendingName {
             pendingName = nil
             playByName(name)
-            if current != nil { return }
+            if current != nil, channelPin == before { return }
         }
         // Um canal escolhido na Top Shelf.
         if let open = pendingOpen {
@@ -1792,7 +1855,7 @@ final class AppModel {
                     play(channel, from: channel.categoryId)
                     consumeReminderOpened(open.key)
                     openedFromOutside = true
-                    return
+                    if channelPin == before { return }
                 }
             } else if let playlist = playlists.first(where: { $0.id == open.playlist }) {
                 Task { @MainActor in self.switchPlaylist(playlist) }
@@ -1800,6 +1863,9 @@ final class AppModel {
                 pendingOpen = nil
             }
         }
+        // O que se pediu de fora pede o PIN, e o teclado precisa do leitor: abre-se por baixo o canal do costume, e ele fica por cima, à espera.
+        let asked = channelPin == before ? nil : channelPin
+        defer { if let asked, channelPin == nil { channelPin = asked } }
         if resume || current == nil || !samePlaylist {
             let lastKey = session.lastPlaylist == loaded.playlist.id
                 ? session.lastChannel
@@ -1828,11 +1894,12 @@ final class AppModel {
         guard let content else { return }
         // Escolher um canal (também o mesmo) é um comando: tira do ecrã de parado e recomeça a contagem.
         idleWatchAgain()
-        // Um canal com PIN: primeiro o PIN (o ecrã pergunta, ver channelPin).
-        if opening, !force, library?.isChannelLocked(channel) == true {
+        // Um canal com PIN, ou de um grupo bloqueado: primeiro o PIN (o ecrã pergunta, ver channelPin).
+        if opening, !force, library?.asksPin(channel) == true {
             channelPin = ChannelPinRequest(channel: channel, group: group)
             return
         }
+        if channelPin != nil { channelPin = nil }
         if opening, !force, guardRecording(channel, { [weak self] in
             self?.play(channel, from: group, remember: remember, opening: opening, force: true)
         }) { return }
@@ -2257,12 +2324,13 @@ final class AppModel {
     }
 
     /// Ninguém estava a ver: larga o canal (e os extra) e a ligação ao fornecedor; o centro de controlo e o ecrã
-    /// bloqueado ficam com o canal parado ("reproduzir" volta a abri-lo).
+    /// bloqueado ficam com o canal parado ("reproduzir" volta a abri-lo). O que se desbloqueou volta a pedir o PIN.
     private func stopForIdle() {
         flushWatched()
         closeSecond()
         player.stop()
         remoteStopped = true
+        relock()
         updateWatching()
     }
 
@@ -2285,7 +2353,7 @@ final class AppModel {
     /// "Ver outra vez" no ecrã de parado: volta a abrir o mesmo canal.
     func watchAgain() {
         idleWatchAgain()
-        if let current { play(current, remember: false) }
+        if let current { reopen(current) }
     }
 
     // MARK: Dados móveis
@@ -2398,7 +2466,9 @@ final class AppModel {
     }
 
     func channelsForSecond(_ c: PlaylistContent, _ groupId: String) -> [Channel] {
-        secondLibrary(c).channels(in: groupId)
+        // (Um grupo que voltou a pedir o PIN com a escolha aberta já não se mostra.)
+        let library = secondLibrary(c)
+        return library.isGroupLocked(groupId) ? [] : library.channels(in: groupId)
     }
 
     /// Abre um canal extra (ou, com [slot], muda o desse lugar).
@@ -2409,7 +2479,7 @@ final class AppModel {
             return showToast(strings.r("second_one_connection"), .warning)
         }
         // Um canal com PIN: primeiro o PIN, como no principal.
-        if secondLibrary(c).isChannelLocked(channel) {
+        if secondLibrary(c).asksPin(channel) {
             channelPin = ChannelPinRequest(channel: channel, group: groupId, playlistId: c.playlist.id) { [weak self] in
                 self?.openExtra(c, channel, groupId: groupId, slot: slot)
             }
@@ -2487,7 +2557,7 @@ final class AppModel {
     func closeSecond() { closeExtras() }
 
     func playPrevious() {
-        guard let previous, !(library?.isGroupLocked(previous.categoryId) ?? true) else { return }
+        guard let previous else { return }
         play(previous)
     }
 
@@ -3313,6 +3383,7 @@ final class AppModel {
         updateTopShelf()
         flushWatched()
         closeSecond()
+        (hiddenAt, hiddenPlaying) = (.now, player.state != .idle)
         // No Picture in Picture o canal continua a dar fora da app; para (e liberta a ligação) quando ele fechar.
         keptForPip = player.inPictureInPicture
         #if os(iOS)
@@ -3361,6 +3432,7 @@ final class AppModel {
         checkForUpdate()
         guard backgrounded else { return }
         backgrounded = false
+        let away = hiddenAt.map { ContinuousClock.now - $0 } ?? .zero
         // A imagem volta já (na imagem-chave do momento), também no canal que se abrir a seguir.
         let keptSound = keptForSound
         keptForSound = false
@@ -3375,13 +3447,16 @@ final class AppModel {
         }
         keptForPip = false
         keptForRadio = false
+        if away >= Self.relockAfter { relock() }
         guard screen == .player, let current else { return }
-        if let cu = catchup {
+        // (Sem nada a dar quando se saiu, um canal que pede o PIN fica por abrir.)
+        if !hiddenPlaying, library?.asksPin(current) == true { return }
+        if let cu = catchup, !asksPin(cu) {
             var resume = cu
             resume.positionMs = catchupPosition
             startCatchup(resume)
         } else {
-            play(current, remember: false)
+            reopen(current)
         }
     }
 
@@ -3833,7 +3908,7 @@ extension AppModel {
         let p = nowNext(for: channel).now
         let meta = RecordingManager.Meta(playlistId: content?.playlist.id, channelKey: channel.key, channelName: channel.name,
                                          logo: logoString(channel), title: p?.title ?? channel.name, programmeStartMs: p?.startMs,
-                                         programmeEndMs: p?.endMs)
+                                         programmeEndMs: p?.endMs, groupId: channel.categoryId)
         switch recordings.recordNow(feed: feed, meta: meta) {
         case nil: break
         case .noSpace?: showToast(s.r("recording_no_space"), .warning)
@@ -3894,7 +3969,8 @@ extension AppModel {
         return ScheduledRecording(id: "s-\(entry.startMs)-" + UUID().uuidString.prefix(6).lowercased(), playlistId: playlist.id,
                                   channelKey: channel.key, channelName: channel.name, logo: logoString(channel), title: entry.title,
                                   startMs: entry.startMs, endMs: entry.endMs, candidates: candidates,
-                                  userAgent: agent.isEmpty ? iptvUserAgent : agent, referrer: src.channel.referrer, seriesId: seriesId)
+                                  userAgent: agent.isEmpty ? iptvUserAgent : agent, referrer: src.channel.referrer, seriesId: seriesId,
+                                  groupId: channel.categoryId)
     }
 
     fileprivate func seriesInstance(_ rule: SeriesRule, _ entry: EpgEntry) -> ScheduledRecording? {
@@ -3950,6 +4026,12 @@ extension AppModel {
     /// O canal da gravação tem PIN (ele, ou o grupo dele): vê-la pede-o, menos com o que já se deu nesta sessão ([unlocked]).
     func recordingLocked(_ info: RecordingInfo, unlocked: Set<String> = []) -> Bool {
         RecordingLock.asksPin(info, prefs, unlocked: unlocked, group: channel(info.playlistId, info.channelKey)?.categoryId)
+    }
+
+    /// O que se estava a ver do que já deu ([cu]) pede agora o PIN: o do canal, ou o da gravação.
+    private func asksPin(_ cu: Catchup) -> Bool {
+        guard let file = cu.recording else { return library?.asksPin(cu.channel) == true }
+        return recordings.list.first { recordings.files.videoFile($0.id).absoluteString == file }.map { recordingLocked($0, unlocked: unlocked) } == true
     }
 
     /// Vê uma gravação do disco no leitor (com a barra e os saltos do catch-up; sem ligação ao fornecedor).

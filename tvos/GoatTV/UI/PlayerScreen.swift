@@ -622,6 +622,9 @@ struct PlayerScreen: View {
         }
         // Uma legenda a fingir, enquanto se escolhe o aspeto delas.
         .onChange(of: pops.room.sampling) { _, on in model.player.subtitleSample = on ? model.strings.r("subtitles") : nil }
+        // Um grupo que volta a pedir o PIN não fica aberto; e o que se abriu com ele fecha-se, quando se volta à app muito depois.
+        .onChange(of: model.openGroup(browseGroup)) { _, open in browseGroup = open }
+        .onChange(of: model.relocks) { if panel != .none, model.channelPin == nil { closePanel() } }
         // Um canal com PIN pedido (lista, guia, lembrete, Top Shelf): o teclado do PIN no painel; respondido, fecha.
         .onChange(of: model.channelPin) { _, request in
             if request != nil {

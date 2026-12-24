@@ -410,6 +410,42 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
     }
 
+    /// O controlo parental: um grupo bloqueado abre-se com o PIN, e volta a pedi-lo a quem volta à app muito depois (aqui, 30 segundos). Fica outro canal no
+    /// lugar do que estava a dar, com o teclado por cima. Voltar logo não pede nada.
+    func testLockedAgain() {
+        app.launchArguments = arguments("pin=1234,locked_groups=[demo:Movies]") + ["-RelockSeconds", "30"]
+        app.launch()
+        pause(18); shot("lock-start")
+        press(.left, wait: 2); press(.left, wait: 2)
+        guard focus("group:Movies", .up) else { return }
+        press(.select, wait: 2); shot("lock-asks-for-the-group")
+        XCTAssertTrue(asksPin, "o grupo abriu sem o PIN")
+        typePin(); pause(1.5); shot("lock-group")
+        press(.select, wait: 8); shot("lock-watching")
+        XCTAssertFalse(asksPin, "o grupo aberto voltou a pedir o PIN")
+        leave(for: 4); shot("lock-back-soon")
+        XCTAssertFalse(asksPin, "pede o PIN ao fim de uns segundos")
+        leave(for: 34); shot("lock-asks-again")
+        XCTAssertTrue(asksPin, "não pede o PIN a quem volta muito depois")
+        typePin(); pause(6); shot("lock-watching-again")
+        XCTAssertFalse(asksPin, "o PIN certo não abriu o canal")
+    }
+
+    /// A app está a pedir o PIN.
+    private var asksPin: Bool { app.buttons["5"].exists }
+
+    /// 1234, a partir do 5, que é onde o teclado começa.
+    private func typePin() {
+        for key in [.up, .left, .select, .right, .select, .right, .select, .down, .left, .left, .select] as [XCUIRemote.Button] { press(key, wait: 0.4) }
+    }
+
+    /// Sai da app por uns segundos, e volta.
+    private func leave(for seconds: Double) {
+        press(.home, wait: seconds)
+        app.activate()
+        pause(6)
+    }
+
     /// Os popups da barra: o "Mais" a crescer do botão dele, e as escolhas de uma linha na mesma forma; o áudio, com a barra a passar a ser as escolhas; e as
     /// legendas e a imagem, com o vídeo ao lado. Depois, a meio do movimento (dez vezes mais devagar).
     func testPopups() {

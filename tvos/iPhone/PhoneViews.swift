@@ -302,6 +302,8 @@ struct PhoneMain: View {
     @State private var homePinFor: ChannelGroup?
     @State private var homePin = ""
     @State private var channelPinText = ""
+    /// À espera do PIN de um canal: com ele certo, sai-se do ecrã inicial.
+    @State private var afterPin = false
     /// Uma opção do leitor (o áudio, as legendas, o temporizador…), na folha dela.
     @State private var playerOption: PlayerOption?
     /// A folha do "Mais" do leitor, e o que fazer quando ela acabar de sair (ver PhoneMore).
@@ -370,8 +372,9 @@ struct PhoneMain: View {
         model.player.stop()
     }
 
-    /// Abriu-se um canal: sai do ecrã inicial.
+    /// Abriu-se um canal: sai do ecrã inicial. Se ele pede o PIN, só depois de o dizer.
     private func played() {
+        guard model.channelPin == nil else { return afterPin = true }
         stopped = false
         home = false
         homeGroup = nil
@@ -455,7 +458,8 @@ struct PhoneMain: View {
                                 if let current = model.current { PhoneNow(channel: current) { epgFor = current } }
                                 ChannelsTab(epgFor: $epgFor, toPlaying: toPlaying)
                             }
-                        } else if let id = homeGroup {
+                        // (Um grupo que voltou a ficar bloqueado não fica aberto.)
+                        } else if let id = homeGroup, !model.isGroupLocked(id) {
                             VStack(spacing: 0) {
                                 ZStack {
                                     Text(model.groups.first { $0.id == id }?.name ?? "").font(.goat(.headline)).lineLimit(1).padding(.horizontal, 70)
@@ -560,10 +564,12 @@ struct PhoneMain: View {
             let request = model.channelPin
             SecureField("PIN", text: $channelPinText).keyboardType(.numberPad)
             Button("OK") {
-                if !model.unlockChannel(channelPinText, for: request) { model.showToast(model.pinRejected()) }
+                let opened = afterPin
+                afterPin = false
+                if !model.unlockChannel(channelPinText, for: request) { model.showToast(model.pinRejected()) } else if opened { played() }
                 channelPinText = ""
             }
-            Button(model.strings.r("cancel"), role: .cancel) { channelPinText = "" }
+            Button(model.strings.r("cancel"), role: .cancel) { (channelPinText, afterPin) = ("", false) }
         }
     }
 
@@ -1574,22 +1580,29 @@ struct MenuTab: View {
             Button(s.r("cancel"), role: .cancel) {}
         }
         .overlay {
-            if model.settingsNeedPin, !unlocked {
-                VStack(spacing: 12) {
-                    Text(s.r("enter_pin")).font(.goat(.headline))
-                    SecureField("PIN", text: $pinText).keyboardType(.numberPad)
-                        .multilineTextAlignment(.center)
-                        .padding(14).background(cardFill, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(14), style: .continuous))
-                        .frame(width: 180)
-                        .onChange(of: pinText) { _, new in
-                            guard new.count == 4 else { return }
-                            unlocked = model.unlockSettings(new)
-                            if !unlocked { model.showToast(model.pinRejected()) }
-                            pinText = ""
-                        }
+            ZStack {
+                if model.settingsNeedPin, !unlocked {
+                    VStack(spacing: 12) {
+                        Text(s.r("enter_pin")).font(.goat(.headline))
+                        SecureField("PIN", text: $pinText).keyboardType(.numberPad)
+                            .multilineTextAlignment(.center)
+                            .padding(14).background(cardFill, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(14), style: .continuous))
+                            .frame(width: 180)
+                            .onChange(of: pinText) { _, new in
+                                guard new.count == 4 else { return }
+                                unlocked = model.unlockSettings(new)
+                                if !unlocked { model.showToast(model.pinRejected()) }
+                                pinText = ""
+                            }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.background)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.background)
+            }
+            // Voltou-se à app muito depois: o que estava aberto por trás de um PIN fecha-se.
+            .onChange(of: model.relocks) {
+                (unlocked, choosingPin, confirmingPinOff, path) = (false, false, false, NavigationPath())
+                if page == .parental { page = .playback }
             }
         }
     }
@@ -1864,7 +1877,8 @@ struct MenuTab: View {
             if p.pinHash != nil {
                 section(s.t("Locked groups", "Grupos bloqueados")) {
                     ForEach(model.allGroups, id: \.id) { g in
-                        MenuRow(g.name, value: model.isGroupLocked(g.id) ? "🔒" : nil) { model.toggleGroupLock(g.id) }
+                        // (O cadeado é o da definição, também num grupo que já se abriu com o PIN.)
+                        MenuRow(g.name, value: model.isGroupLockable(g.id) ? "🔒" : nil) { model.toggleGroupLock(g.id) }
                     }
                 }
                 section(s.r("locked_channels")) {

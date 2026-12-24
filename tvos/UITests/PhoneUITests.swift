@@ -188,6 +188,25 @@ class TouchTests: XCTestCase {
         tap("Lumen Cinema", wait: 4)
     }
 
+    // MARK: O PIN
+
+    /// A app está a pedir o PIN.
+    var asksPin: Bool { app.secureTextFields.firstMatch.exists }
+
+    func type(pin: String) {
+        guard app.secureTextFields.firstMatch.waitForExistence(timeout: 5) else { return XCTFail("nothing asks for the PIN") }
+        app.secureTextFields.firstMatch.typeText(pin)
+        tap("OK")
+    }
+
+    /// Sai da app por uns segundos, e volta.
+    func leave(for seconds: TimeInterval) {
+        XCUIDevice.shared.press(.home)
+        pause(seconds)
+        app.activate()
+        pause(5)
+    }
+
     // MARK: Imagens
 
     /// (Direita, também com o aparelho deitado.)
@@ -521,6 +540,25 @@ final class PhoneTests: TouchTests {
         at(0.9, 0.4).doubleTap()
         shot("26-two-taps-on-the-right")
         tap("Exit full screen", wait: 3); shot("27-standing-again")
+    }
+
+    /// O controlo parental: um grupo bloqueado abre-se com o PIN, e volta a pedi-lo a quem volta à app muito depois (aqui, 25 segundos). Fica outro canal no
+    /// lugar do que estava a dar, com a pergunta por cima. Voltar logo não pede nada.
+    func testLockedAgain() {
+        open(["-UITestSettings", "pin=1234,locked_groups=[demo:Movies]", "-RelockSeconds", "25"], until: "Groups"); shot("p0-home")
+        touch(0.45, 0.28, wait: 8)
+        tap("🔒 Movies"); shot("p1-asks-for-the-group")
+        type(pin: "1234")
+        tap("Orbit Movies", wait: 8); shot("p2-watching")
+        XCTAssertFalse(asksPin, "the open group asks for the PIN again")
+        leave(for: 3); shot("p3-back-soon")
+        XCTAssertFalse(asksPin, "asks for the PIN after a few seconds")
+        leave(for: 28); shot("p4-asks-again")
+        XCTAssertTrue(asksPin, "does not ask for the PIN after a long time away")
+        XCTAssertNotNil(find("🔒 Movies", seconds: 1) ?? find("\"Orbit Movies\" is locked", seconds: 1), "the group is still open")
+        type(pin: "1234")
+        pause(8); shot("p5-watching-again")
+        XCTAssertFalse(asksPin, "the right PIN does not open the channel")
     }
 
     func testTwoChannels() {

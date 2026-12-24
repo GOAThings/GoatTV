@@ -121,6 +121,8 @@ enum CoreTests {
         ("channelListsFromTheSharedCore", channelListsFromTheSharedCore),
         ("logoTilesFromTheSharedCore", logoTilesFromTheSharedCore),
         ("recordingsOfPinChannels", recordingsOfPinChannels),
+        ("lockedChannels", lockedChannels),
+        ("copiesAreLockedTogether", copiesAreLockedTogether),
         ("programmePicturesFromTheSharedCore", programmePicturesFromTheSharedCore),
         ("m3uKeysMatchTheBackendFixture", m3uKeysMatchTheBackendFixture),
         ("openRetryTooManyRequestsWaitsForReal", openRetryTooManyRequestsWaitsForReal),

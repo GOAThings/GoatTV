@@ -42,7 +42,8 @@ struct NewChannelList: View {
         let favorites: [String]
         let numbers: Bool
         let programmes: Bool
-        let locked: Int
+        /// O que pede o PIN: os canais, os grupos, o que já se abriu, e se há PIN.
+        let locks: [Set<String>]
         let language: String
     }
 
@@ -66,7 +67,7 @@ struct NewChannelList: View {
     private var facts: Facts {
         let prefs = model.prefs, id = model.content?.playlist.id
         return Facts(playlist: id, group: group, count: channels.count, playing: model.current?.uid, guide: model.guideVersion, minute: now / 60_000,
-                     favorites: id.flatMap { model.favorites[$0] } ?? [], numbers: prefs.showNumbers, programmes: prefs.epgInList, locked: prefs.lockedChannels.count,
+                     favorites: id.flatMap { model.favorites[$0] } ?? [], numbers: prefs.showNumbers, programmes: prefs.epgInList, locks: prefs.pinHash == nil ? [] : [prefs.lockedChannels, prefs.lockedGroups, model.unlocked],
                      language: model.strings.watchingNow)
     }
 
