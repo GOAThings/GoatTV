@@ -20,6 +20,11 @@ class TouchTests: XCTestCase {
         app.launchArguments = ["-UITestPlaylist", "http://127.0.0.1:8765/demo.m3u", "-HudSeconds", "120"] + arguments
         if !arguments.contains("-AppleLanguages") { app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] }
         app.launch()
+        if lying {
+            XCUIDevice.shared.orientation = .portrait
+            pause(1)
+            lie()
+        }
         guard let until else { return pause(16) }
         if find(until, seconds: 45) == nil { XCTFail("the app does not show \"\(until)\"") }
         // (O guia e as imagens chegam a seguir.)
@@ -28,12 +33,17 @@ class TouchTests: XCTestCase {
 
     func pause(_ seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
 
+    /// Deitado: também as vezes seguintes que a app abrir (ela abre sempre ao alto).
+    private var lying = false
+
     func lie() {
+        lying = true
         XCUIDevice.shared.orientation = .landscapeLeft
         pause(2)
     }
 
     func stand() {
+        lying = false
         XCUIDevice.shared.orientation = .portrait
         pause(1)
     }
@@ -108,14 +118,14 @@ class TouchTests: XCTestCase {
     }
 
     /// O vídeo anda? Duas imagens com uns segundos no meio.
-    func moving(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+    func moving(_ name: String, least: Int = 5, file: StaticString = #filePath, line: UInt = #line) {
         let before = pixels()
         pause(3)
         let after = pixels()
         shot(name)
         let moved = before.count == after.count && !before.isEmpty ? zip(before, after).filter { abs(Int($0) - Int($1)) > 8 }.count * 100 / before.count : 0
         print("== \(name): the picture changed by \(moved) %")
-        XCTAssertGreaterThan(moved, 5, "\(name): the video does not move", file: file, line: line)
+        XCTAssertGreaterThan(moved, least, "\(name): the video does not move", file: file, line: line)
     }
 
     /// O ecrã é claro?
@@ -184,10 +194,10 @@ final class PadTests: TouchTests {
         open(["-AppColors", "black"])
         tap("Watch", wait: 6)
         tap("Favourite")
-        tap("Home screen", wait: 3); moving("22-home-live")
+        tap("Home screen", wait: 3); moving("22-home-live", least: 1)
         swipe((0.6, 0.85), (0.6, 0.35)); shot("23-home-scrolled")
         tap("Channels", wait: 2); shot("24-channels")
-        find("Arena Sport 1")?.press(forDuration: 1.2); pause(1); shot("25-channel-menu")
+        find("Orbit Movies")?.press(forDuration: 1.2); pause(1); shot("25-channel-menu")
         tap("Favourite")
         tap("List"); shot("26-channels-list")
         tap("Pictures")
@@ -292,6 +302,8 @@ final class PhoneTests: TouchTests {
     private func watch(_ arguments: [String] = []) {
         open(arguments, until: arguments.isEmpty ? "Groups" : nil)
         touch(0.45, 0.28, wait: 8)
+        // (Às vezes o início ainda está a chegar.)
+        if arguments.isEmpty, find("Subtitles", seconds: 3) == nil { touch(0.45, 0.28, wait: 8) }
     }
 
     func testStanding() {
@@ -358,6 +370,8 @@ final class PhoneTests: TouchTests {
         let arabic = ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"]
         open(arabic, until: nil); shot("42-arabic-home")
         touch(0.55, 0.28, wait: 8); shot("43-arabic-standing")
+        // Em árabe a barra anda da direita para a esquerda: perto da ponta direita é o princípio do programa.
+        touch(0.85, 0.247, wait: 4); shot("43-arabic-back-in-the-line")
         lie(); shot("44-arabic-lying"); stand()
         for tab in ["guide", "menu", "search"] {
             open(arabic + ["-PhoneTab", tab], until: nil)

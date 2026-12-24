@@ -305,6 +305,8 @@ struct PadMain: View {
                         // O que desliza sai por baixo da procura, e não por trás dela.
                         .clipShape(PageClip(top: page == .watch || page == .home ? -400 : Desktop.strip))
                 }
+                // (Com o vídeo a encher o ecrã, o que está por trás dele não se lê em voz alta nem se toca.)
+                .accessibilityHidden(page == .watch && expanded)
                 if page != .watch {
                     SearchStrip(text: Binding(get: { searching }, set: search), results: page == .search, asked: $asked, onOpen: { open(.search) },
                                 onLeave: { search(""); if page == .search { open(beforeSearch) } })

@@ -44,7 +44,7 @@ private struct WideLogo: View {
     private var picture: Pictures.Picture? {
         guard let url else { return nil }
         if let loaded, loaded.url == url { return loaded.picture }
-        return Pictures.shared.ready(url, size)
+        return Pictures.shared.ready(url, size) ?? Pictures.shared.near(url)
     }
 
     /// Não há, ou não veio.
@@ -72,7 +72,7 @@ private struct WideLogo: View {
         .frame(width: size.width, height: size.height)
         .background { if own { RoundedRectangle(cornerRadius: Corners.rest.plate(size.height), style: .continuous).fill(Theme.plate) } }
         .task(id: url) {
-            guard let url, picture == nil else { return }
+            guard let url, Pictures.shared.ready(url, size) == nil else { return }
             let picture = await Pictures.shared.load(url, size)
             if !Task.isCancelled { loaded = Loaded(url: url, picture: picture) }
         }

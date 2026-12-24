@@ -226,18 +226,32 @@ struct HudEnds: View {
 final class GuideScroll {
     fileprivate var position = ScrollPosition()
     @ObservationIgnored fileprivate var offset = CGPoint.zero
+    /// Até onde se pode deslizar; nil: ainda não se sabe.
+    @ObservationIgnored fileprivate var limit: CGPoint?
+
+    /// (Um sítio aonde não se chega o SwiftUI tentava-o sempre outra vez, e a app deixava de responder.)
+    private func reach(_ point: CGPoint) -> CGPoint {
+        guard let limit else { return point }
+        return CGPoint(x: min(max(0, point.x), limit.x), y: min(max(0, point.y), limit.y))
+    }
 
     /// Já, sem deslizar.
-    func move(to point: CGPoint) { position.scrollTo(point: point) }
+    func move(to point: CGPoint) {
+        let to = reach(point)
+        if to != offset { position.scrollTo(point: to) }
+    }
 
     /// Para o lado (outra hora) vai a deslizar; para outro grupo, já.
     func scrollTo(point: CGPoint) {
         guard abs(point.y - offset.y) < 1 else { return move(to: point) }
-        withAnimation(.smooth(duration: 0.4)) { position.scrollTo(point: point) }
+        glide(to: point, .smooth(duration: 0.4))
     }
 
     /// Larga-se com balanço.
-    fileprivate func glide(to point: CGPoint) { withAnimation(.easeOut(duration: 0.7)) { position.scrollTo(point: point) } }
+    fileprivate func glide(to point: CGPoint, _ how: Animation = .easeOut(duration: 0.7)) {
+        let to = reach(point)
+        if to != offset { withAnimation(how) { position.scrollTo(point: to) } }
+    }
 }
 
 extension View {
@@ -246,6 +260,9 @@ extension View {
     func guideScroll<T: Equatable>(_ scroll: GuideScroll, shown: @escaping (CGRect) -> T, onShown: @escaping (T) -> Void, onMove: @escaping (CGPoint) -> Void) -> some View {
         scrollPosition(Binding(get: { scroll.position }, set: { scroll.position = $0 }))
             .onScrollGeometryChange(for: T.self) { shown($0.visibleRect) } action: { _, new in onShown(new) }
+            .onScrollGeometryChange(for: CGPoint.self) { g in
+                CGPoint(x: max(0, g.contentSize.width + g.contentInsets.trailing - g.containerSize.width), y: max(0, g.contentSize.height + g.contentInsets.bottom - g.containerSize.height))
+            } action: { _, new in scroll.limit = new }
             .onScrollGeometryChange(for: CGPoint.self) { $0.contentOffset } action: { _, new in
                 scroll.offset = new
                 onMove(new)

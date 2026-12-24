@@ -18,17 +18,22 @@ final class Pictures: @unchecked Sendable {
     }
 
     private let held = NSCache<NSString, Picture>()
+    /// A última de cada endereço, seja de que tamanho for: serve enquanto não chega a do tamanho certo.
+    private let latest = NSCache<NSString, Picture>()
     private let lock = NSLock()
     private var loading: [NSString: Task<Picture?, Never>] = [:]
     /// As que não deram: não se pedem outra vez a cada linha que aparece.
     private var broken: [NSString: Date] = [:]
 
-    private init() { held.totalCostLimit = 160 << 20 }
+    private init() { (held.totalCostLimit, latest.countLimit) = (160 << 20, 400) }
 
     private func key(_ url: URL, _ size: CGSize) -> NSString { "\(Int(max(size.width, size.height)))|\(url.absoluteString)" as NSString }
 
     /// Já na memória (sem esperar).
     func ready(_ url: URL, _ size: CGSize) -> Picture? { held.object(forKey: key(url, size)) }
+
+    /// O mesmo, noutro tamanho qualquer.
+    func near(_ url: URL) -> Picture? { latest.object(forKey: url.absoluteString as NSString) }
 
     func load(_ url: URL, _ size: CGSize) async -> Picture? {
         let key = key(url, size)
@@ -36,9 +41,13 @@ final class Pictures: @unchecked Sendable {
         let task: Task<Picture?, Never>? = lock.withLock {
             if let known = loading[key] { return known }
             if let at = broken[key], Date().timeIntervalSince(at) < 300 { return nil }
-            let new = Task.detached(priority: .utility) { [self] in
+            // (As pequenas são os logótipos: vêm primeiro, também com um canal a gastar o processador.)
+            let new = Task.detached(priority: max(size.width, size.height) < 200 ? .userInitiated : .utility) { [self] in
                 let picture = await Self.read(url, Int(max(size.width, size.height) * 2)).map(Picture.init)
-                if let picture { held.setObject(picture, forKey: key, cost: picture.image.bytesPerRow * picture.image.height) }
+                if let picture {
+                    held.setObject(picture, forKey: key, cost: picture.image.bytesPerRow * picture.image.height)
+                    latest.setObject(picture, forKey: url.absoluteString as NSString)
+                }
                 lock.withLock {
                     loading[key] = nil
                     broken[key] = picture == nil ? Date() : nil

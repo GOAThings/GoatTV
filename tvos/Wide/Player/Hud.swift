@@ -152,13 +152,12 @@ struct HudProgress: View {
     private func bar(_ fraction: Double, _ clock: PlayerClock, _ duration: Int64, _ position: Int64) -> some View {
         GeometryReader { geo in
             let width = max(1, geo.size.width), x = width * fraction, busy = over || hud.scrub != nil, mirrored = direction == .rightToLeft
-            // (Os desvios e o dedo contam-se da esquerda em todas as línguas.)
-            let side: CGFloat = mirrored ? -1 : 1
+            // (O dedo conta-se da esquerda em todas as línguas; o resto, de onde começa a leitura.)
             let at = { (drag: DragGesture.Value) in Double(min(1, max(0, (mirrored ? width - drag.location.x : drag.location.x) / width))) }
             ZStack(alignment: .leading) {
                 Capsule().fill(OnPicture.text.opacity(0.26)).frame(height: busy ? 6 : 4)
                 Capsule().fill(Theme.accent(model.prefs.accent)).frame(width: max(0, x), height: busy ? 6 : 4)
-                Circle().fill(OnPicture.text).frame(width: 14, height: 14).shadow(color: .black.opacity(0.4), radius: 3).offset(x: side * min(width - 14, max(0, x - 7)))
+                Circle().fill(OnPicture.text).frame(width: 14, height: 14).shadow(color: .black.opacity(0.4), radius: 3).padding(.leading, min(width - 14, max(0, x - 7)))
             }
             .frame(maxHeight: .infinity)
             .overlay(alignment: .topLeading) {
@@ -167,7 +166,8 @@ struct HudProgress: View {
                         .padding(.horizontal, 10).padding(.vertical, 4)
                         .background(Color.black.opacity(0.6), in: Capsule())
                         .frame(width: 120)
-                        .offset(x: side * min(width - 120, max(0, x - 60)), y: -28)
+                        .padding(.leading, min(width - 120, max(0, x - 60)))
+                        .offset(y: -28)
                         .allowsHitTesting(false)
                 }
             }

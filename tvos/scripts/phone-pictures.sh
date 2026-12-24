@@ -44,7 +44,7 @@ try() { # <classe> <pasta das imagens>
     mkdir -p "$OUT/$2"
     TEST_RUNNER_SHOTS="$OUT/$2" xcodebuild -project GoatTVPhone.xcodeproj -scheme GoatTV -configuration Debug -destination "platform=iOS Simulator,id=$SIM" \
         -derivedDataPath build/sim -clonedSourcePackagesDirPath build/packages -only-testing:"GoatTVPhoneUITests/$1" test-without-building 2>&1 |
-        tee "build/$1.log" | grep -E "error:|== |Test Case .*(passed|failed)|TEST (EXECUTE )?(SUCCEEDED|FAILED)"
+        tee "build/$1.log" | grep -E "error: -|^== |Test Case .*(passed|failed)|TEST (EXECUTE )?(SUCCEEDED|FAILED)"
     grep -qE "TEST (EXECUTE )?SUCCEEDED" "build/$1.log" || bad "$1"
 }
 
