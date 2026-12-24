@@ -155,6 +155,7 @@ class Strings(context: Context) {
     val colours get() = s(R.string.colours)
     val fullScreen get() = s(R.string.full_screen)
     val leaveFullScreen get() = s(R.string.leave_full_screen)
+    val minimizePlayer get() = s(R.string.minimize_player)
     fun backTo(channel: String) = s(R.string.back_to, channel)
     val changeSecond get() = s(R.string.change_second)
     val addChannel get() = s(R.string.add_channel)

@@ -1141,6 +1141,7 @@
     <string name="favorite_list_removed">%1$s, %2$s listesinden çıkarıldı</string>
     <string name="full_screen">Tam ekran</string>
     <string name="leave_full_screen">Tam ekrandan çık</string>
+    <string name="minimize_player">Oynatıcıyı küçült</string>
     <string name="back_to">%1$s listesine dön</string>
     <string name="colours">Renkler</string>
     <string name="look_system">Sistemle aynı</string>

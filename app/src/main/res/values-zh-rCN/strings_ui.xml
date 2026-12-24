@@ -1138,6 +1138,7 @@
     <string name="favorite_list_removed">已将 %1$s 从 %2$s 移除</string>
     <string name="full_screen">全屏</string>
     <string name="leave_full_screen">退出全屏</string>
+    <string name="minimize_player">最小化播放器</string>
     <string name="back_to">返回 %1$s</string>
     <string name="colours">配色</string>
     <string name="look_system">跟随系统</string>

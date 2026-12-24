@@ -53,7 +53,7 @@ internal class TestRemote(private val window: Window, port: Int, private val ask
         when (what) {
             "move" -> mouse(MouseEvent.MOUSE_MOVED, n("x"), n("y"), 0)
             "click" -> click(n("x"), n("y"), n("button", 1), n("count", 1), n("hold").toLong())
-            "drag" -> drag(n("x"), n("y"), n("tx"), n("ty"))
+            "drag" -> drag(n("x"), n("y"), n("tx"), n("ty"), n("ms", 320), n("hold").toLong())
             "wheel" -> on(n("x"), n("y")) { c, x, y -> MouseWheelEvent(c, MouseEvent.MOUSE_WHEEL, now(), 0, x, y, 0, false, MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, n("by", 1)) }
             "key" -> key(n("code"), (if ("ctrl" in q) InputEvent.CTRL_DOWN_MASK else 0) or (if ("shift" in q) InputEvent.SHIFT_DOWN_MASK else 0))
             "type" -> q["text"].orEmpty().forEach { c -> keys { KeyEvent(it, KeyEvent.KEY_TYPED, now(), 0, KeyEvent.VK_UNDEFINED, c) } }
@@ -103,20 +103,22 @@ internal class TestRemote(private val window: Window, port: Int, private val ask
         }
     }
 
-    /** O caminho conta-se no ecrã, como o de um rato: a janela pode vir atrás dele. */
-    private fun drag(x: Int, y: Int, tx: Int, ty: Int) {
+    /** O caminho conta-se no ecrã, como o de um rato: a janela pode vir atrás dele. Demora [ms], e fica lá [hold] antes de largar. */
+    private fun drag(x: Int, y: Int, tx: Int, ty: Int, ms: Int, hold: Long) {
         val from = window.locationOnScreen
+        val steps = (ms / STEP_MS).coerceAtLeast(1)
         fun at(id: Int, i: Int) {
             val now = window.locationOnScreen
-            mouse(id, from.x - now.x + x + (tx - x) * i / STEPS, from.y - now.y + y + (ty - y) * i / STEPS, 1, 1)
+            mouse(id, from.x - now.x + x + (tx - x) * i / steps, from.y - now.y + y + (ty - y) * i / steps, 1, 1)
         }
         mouse(MouseEvent.MOUSE_MOVED, x, y, 0)
         at(MouseEvent.MOUSE_PRESSED, 0)
-        for (i in 1..STEPS) {
+        for (i in 1..steps) {
             at(MouseEvent.MOUSE_DRAGGED, i)
-            Thread.sleep(16)
+            Thread.sleep(STEP_MS.toLong())
         }
-        at(MouseEvent.MOUSE_RELEASED, STEPS)
+        Thread.sleep(hold)
+        at(MouseEvent.MOUSE_RELEASED, steps)
     }
 
     /** O teclado do Windows só chega a quem está à frente; aqui entrega-se diretamente à peça que o ouve. */
@@ -135,6 +137,6 @@ internal class TestRemote(private val window: Window, port: Int, private val ask
     }
 
     private companion object {
-        const val STEPS = 20
+        const val STEP_MS = 16
     }
 }

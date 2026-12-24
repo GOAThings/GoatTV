@@ -2,7 +2,6 @@ package cc.slokker.itv.ui.mobile
 
 import android.os.SystemClock
 import cc.slokker.itv.ui.common.menuClick
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxScope
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -16,7 +15,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -83,8 +81,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.toSize
@@ -97,11 +102,15 @@ import cc.slokker.itv.ui.tablet.Sample
 import cc.slokker.itv.ui.tablet.StageState
 import cc.slokker.itv.ui.tablet.rememberPictureShape
 
+/**
+ * A imagem do canal a dar no telemóvel, com os botões por cima: a mesma em grande, em ecrã inteiro e no mini-leitor ([mini], onde é só a imagem). Quem a põe no
+ * sítio é o [PhoneStage]; o dedo que a puxa, ou que muda de canal, é do [PhonePull].
+ */
 @Composable
 internal fun VideoArea(
-    vm: AppViewModel, channel: Channel, playback: MobilePlayback, fullscreen: Boolean, pip: Boolean, onPip: (() -> Unit)?,
-    /** Ao alto: o canal passa ao mini-leitor. */
-    onBack: () -> Unit,
+    vm: AppViewModel, channel: Channel, playback: MobilePlayback, state: StageState, pull: PhonePull, mini: Boolean, fullscreen: Boolean, pip: Boolean, onPip: (() -> Unit)?,
+    /** Ao alto: o canal passa ao mini-leitor, no ecrã inicial, ou, como puxando-o para baixo, na página de onde se veio (para um leitor de ecrã). */
+    onBack: () -> Unit, onMinimize: () -> Unit,
     onGuide: () -> Unit, onChannels: () -> Unit, onOption: (PlayerOption) -> Unit, onFullscreen: () -> Unit,
     /** As escolhas que afastam a imagem, e até onde ela se pode afastar (ao alto elas ficam por baixo, ver MobileApp). */
     room: RoomHome,
@@ -113,8 +122,6 @@ internal fun VideoArea(
     onSent: () -> Unit,
 ) {
     val s = LocalStrings.current
-    val state = remember { StageState() }
-    val activeRecordings by vm.activeRecordings.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val seek = rememberPlayerSeek(vm, channel, playback)
     LaunchedEffect(state.controls, state.touched, channel.key, seek.scrub, state.held) {
@@ -123,6 +130,8 @@ internal fun VideoArea(
             state.controls = false
         }
     }
+    // No mini-leitor não há botões; de volta em grande, aparecem.
+    LaunchedEffect(mini) { if (mini) state.controls = false else state.show() }
     // Ao alto a lista está por baixo do vídeo: a fila dos canais é só do ecrã inteiro.
     if (!fullscreen) SideEffect { state.stripOpen = false }
     // Um toque mostra ou esconde os botões; dois seguidos num dos lados saltam 30 s ([x]: onde, de 0 a 1).
@@ -159,10 +168,16 @@ internal fun VideoArea(
         setAudible(playback.player, second == null || !focusSecond)
         secondPlayer?.let { setAudible(it, focusSecond) }
     }
-    // Numa janela pequena (PiP do sistema) só cabe um: o segundo fecha (e liberta a ligação dele), como ao sair da app.
-    LaunchedEffect(pip) { if (pip) vm.closeExtras() }
+    // Numa janela pequena (PiP do sistema, ou o mini-leitor) só cabe um: o segundo fecha (e liberta a ligação dele), como ao sair da app.
+    LaunchedEffect(pip, mini) { if (pip || mini) vm.closeExtras() }
     // Mudou de forma: o que estava ao lado (ou por baixo) da imagem já não é ali.
-    LaunchedEffect(fullscreen, second != null, pip) { room.close() }
+    LaunchedEffect(fullscreen, second != null, pip, mini) { room.close() }
+    SideEffect {
+        pull.channel = { step ->
+            ZapTrace.key(what = "swipe")
+            if (latestFocusSecond) vm.zapExtra(0, step) else vm.zap(step)
+        }
+    }
     var size by remember { mutableStateOf(IntSize.Zero) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val shape = rememberPictureShape(playback.core.player)
@@ -179,24 +194,14 @@ internal fun VideoArea(
     Box(
         Modifier
             .fillMaxSize()
-            .then(if (second == null && !pip) Modifier.numbersHere() else Modifier)
+            .then(if (second == null && !pip && !mini) Modifier.numbersHere() else Modifier)
             .onSizeChanged { size = it }
             .background(Color.Black)
-            .pointerInput(Unit) { detectTapGestures { at -> tapped(at.x / this.size.width) } }
-            // Deslizar na vertical muda de canal.
-            .pointerInput(Unit) {
-                var drag = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { drag = 0f },
-                    onDragEnd = {
-                        if (kotlin.math.abs(drag) > ZAP_DRAG_PX) {
-                            ZapTrace.key(what = "swipe")
-                            val delta = if (drag < 0) 1 else -1
-                            if (latestFocusSecond) vm.zapExtra(0, delta) else vm.zap(delta)
-                        }
-                    },
-                ) { _, amount -> drag += amount }
-            },
+            .then(if (mini) Modifier.clearAndSetSemantics { } else Modifier.semantics {
+                contentDescription = channel.name
+                if (!fullscreen) customActions = listOf(CustomAccessibilityAction(s.minimizePlayer) { onMinimize(); true })
+            })
+            .pointerInput(Unit) { detectTapGestures { at -> tapped(at.x / this.size.width) } },
     ) {
         val accent = LocalAccent.current
         /** Um dos dois canais: tocar no que está em silêncio passa-lhe o som; no que se ouve, mostra os botões. */
@@ -224,8 +229,8 @@ internal fun VideoArea(
                 update = {
                     playback.view = it
                     // Como na TV: o ecrã não se apaga enquanto o canal dá (ou carrega). Uma rádio deixa-o apagar (o som
-                    // continua com o ecrã bloqueado).
-                    it.keepScreenOn = (playback.playing || playback.buffering) && !playback.radio
+                    // continua com o ecrã bloqueado), e o mini-leitor também.
+                    it.keepScreenOn = (playback.playing || playback.buffering) && !playback.radio && !mini
                 },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -236,12 +241,10 @@ internal fun VideoArea(
             }
             BehindFailure(vm, channel, failing)
         }
-        if (second == null) {
-            Box(Modifier.fillMaxSize().makesRoom(fit) { size.toSize() }, content = main)
-        } else {
-            val split: @Composable (Modifier) -> Unit = { m ->
-                Tile(m, audible = !focusSecond, onFocus = { focusSecond = false }, content = main)
-                Tile(m, audible = focusSecond, onFocus = { focusSecond = true }) {
+        Tiles(across = fullscreen, Modifier.fillMaxSize().makesRoom(fit) { size.toSize() }) {
+            Tile(Modifier, audible = !focusSecond, onFocus = { focusSecond = false }, content = main)
+            if (second != null) {
+                Tile(Modifier, audible = focusSecond, onFocus = { focusSecond = true }) {
                     AndroidView(
                         factory = { VideoView(it).also { v -> secondView = v } },
                         onRelease = { secondView = null },
@@ -253,27 +256,35 @@ internal fun VideoArea(
                     }
                 }
             }
-            val all = Modifier.fillMaxSize().makesRoom(fit) { size.toSize() }
-            if (fullscreen) {
-                Row(all, horizontalArrangement = Arrangement.spacedBy(2.dp)) { split(Modifier.weight(1f).fillMaxHeight()) }
-            } else {
-                Column(all, verticalArrangement = Arrangement.spacedBy(2.dp)) { split(Modifier.weight(1f).fillMaxWidth()) }
-            }
         }
         // (A abrir, a voltar a ligar ou sem abrir di-lo a ilha; na janela pequena do sistema, que não a tem, roda um anel.)
         if (pip && !playback.ready) Spinner(Modifier.align(Alignment.Center))
-        if (state.controls && !pip) {
-            // O vídeo escurece um pouco, para os botões se verem mesmo num vídeo claro.
-            Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.18f)))
-            PhoneHud(
-                vm, channel, playback, seek, state, fullscreen, second?.engine, room,
-                PhoneHudActions(
-                    onBack = if (fullscreen) onFullscreen else onBack, onFullscreen = onFullscreen, onPip = onPip, onGuide = onGuide, onChannels = onChannels, onOption = onOption,
-                    onSent = onSent, onCloseSecond = { vm.closeExtras() },
-                ),
-            )
+        if (state.controls && !pip && !mini) {
+            Box(Modifier.matchParentSize().graphicsLayer { alpha = pull.hud }) {
+                // O vídeo escurece um pouco, para os botões se verem mesmo num vídeo claro.
+                Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.18f)))
+                PhoneHud(
+                    vm, channel, playback, seek, state, fullscreen, second?.engine, room,
+                    PhoneHudActions(
+                        onBack = if (fullscreen) onFullscreen else onBack, onFullscreen = onFullscreen, onPip = onPip, onGuide = onGuide, onChannels = onChannels, onOption = onOption,
+                        onSent = onSent, onCloseSecond = { vm.closeExtras() },
+                    ),
+                )
+            }
         }
         if (fullscreen && !pip) RoomLayer(room)
+    }
+}
+
+/** Um canal ou dois, um por cima do outro ou lado a lado ([across]). O primeiro é sempre a mesma vista: abrir, fechar ou deitar o segundo não lhe mexe. */
+@Composable
+private fun Tiles(across: Boolean, modifier: Modifier, content: @Composable () -> Unit) = Layout(content, modifier) { tiles, constraints ->
+    val gap = 2.dp.roundToPx() * (tiles.size - 1)
+    val width = if (across) (constraints.maxWidth - gap) / tiles.size else constraints.maxWidth
+    val height = if (across) constraints.maxHeight else (constraints.maxHeight - gap) / tiles.size
+    val placed = tiles.map { it.measure(Constraints.fixed(width, height)) }
+    layout(constraints.maxWidth, constraints.maxHeight) {
+        placed.forEachIndexed { i, tile -> if (across) tile.placeRelative(i * (width + gap), 0) else tile.place(0, i * (height + gap)) }
     }
 }
 
@@ -378,7 +389,6 @@ private const val CONTROLS_MS = 4_000L
 /** O tempo entre dois toques seguidos, e que parte de cada lado do vídeo salta com eles. */
 private const val DOUBLE_TAP_MS = 300L
 private const val SIDE = 0.35f
-private const val ZAP_DRAG_PX = 120f
 
 /**
  * Os failovers de um canal, nas Definições (os do canal a dar são da ilha, ver SourcesPopup): a lista numerada (tocar e manter tira um,
