@@ -68,6 +68,9 @@ struct DesktopStrip: View {
 }
 
 extension View {
+    /// Uma página que ocupa a janela sozinha (juntar a primeira lista) fica numa coluna, com o título e os botões dela.
+    func desktopPage() -> some View { frame(maxWidth: 720).frame(maxWidth: .infinity) }
+
     /// O vídeo a encher a janela é o ecrã inteiro do Mac; sair dele (também pelo botão verde ou pelo Esc) volta à página.
     func desktopFullScreen(_ expanded: Binding<Bool>) -> some View { modifier(FullScreen(expanded: expanded)) }
 }

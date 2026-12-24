@@ -217,7 +217,9 @@ mouse() {
     click 800 260 3
     sees "Close this channel" two-channels
     shot 23-second-heard
-    tap "Close this channel" 3
+    # O X da imagem dele.
+    click 967 341 3
+    gone "Close this channel" one-channel
 
     note "recording"
     tap Record 6
@@ -279,6 +281,14 @@ mouse() {
     tap Playback
     tap "Remove black bars"
     shot 38-switch
+    # Uma página dentro de outra, e voltar.
+    click 421 472
+    shot 39-channels-page
+    tap Groups
+    shot 39-groups-page
+    sees "Visible groups" groups
+    click 640 76
+    gone "Visible groups" groups
     tap "Add playlist"
     shot 39-add-playlist
     press 53

@@ -1,17 +1,16 @@
 import SwiftUI
 
 /*
- * As páginas com título, as folhas e a procura dos ecrãs partilhados. No iPhone e no iPad são a barra de cima e as folhas
- * do sistema; a janela do Mac não tem barra, por isso cada página escreve o título dela, com o botão de voltar, e uma
- * folha leva um tamanho e um botão para fechar (no Mac não se puxa para baixo).
+ * As páginas dos ecrãs partilhados: o título, os botões e a procura. No iPhone e no iPad são a barra de cima do sistema. A
+ * janela do Mac não tem barra (os botões iam parar ao lado dos botões redondos dela), por isso é cada página que os escreve.
  */
 
 private struct StackRootKey: EnvironmentKey {
     static let defaultValue = false
 }
 
-private struct SheetKey: EnvironmentKey {
-    static let defaultValue = false
+private struct PageButtonsKey: EnvironmentKey {
+    static var defaultValue: [ToolbarItem] { [] }
 }
 
 extension EnvironmentValues {
@@ -21,26 +20,18 @@ extension EnvironmentValues {
         set { self[StackRootKey.self] = newValue }
     }
 
-    /// Dentro de uma folha com o botão de a fechar no canto.
-    fileprivate var inSheet: Bool {
-        get { self[SheetKey.self] }
-        set { self[SheetKey.self] = newValue }
+    /// Os botões da página (ver toolbar), para o título os desenhar ao lado dele.
+    fileprivate var pageButtons: [ToolbarItem] {
+        get { self[PageButtonsKey.self] }
+        set { self[PageButtonsKey.self] = newValue }
     }
-}
-
-enum SheetHeight { case medium, large }
-
-/// O tamanho de uma folha: no Mac ela fica do tamanho do que tem dentro, e uma lista não tem nenhum.
-@MainActor
-private enum SheetSize {
-    static let width: CGFloat = 560
-    /// Nunca mais alta do que a janela.
-    static var height: CGFloat { min(660, max(420, (NSApp.mainWindow?.frame.height ?? 820) - 90)) }
 }
 
 /// O do SwiftUI, a dizer às páginas qual é a primeira e com um tamanho para quando está numa folha (na janela, conta o
 /// espaço que lhe dão).
 struct NavigationStack<Root: View>: View {
+    @Environment(\.isPresented) private var presented
+    @Environment(\.pageRoom) private var room
     private let path: Binding<NavigationPath>?
     private let root: Root
 
@@ -62,55 +53,108 @@ struct NavigationStack<Root: View>: View {
                 SwiftUI.NavigationStack { first }
             }
         }
+        // (Os de quem a abriu não são desta.)
+        .environment(\.pageButtons, [])
+        // (Uma folha não tem o mini-leitor por cima.)
+        .environment(\.pageRoom, presented ? 0 : room)
         .scrollContentBackground(.hidden)
         .frame(idealWidth: SheetSize.width, idealHeight: SheetSize.height)
         .background(Theme.background)
-        .modifier(SheetLook())
+        .sheetLook()
     }
 
     // (O que se põe na primeira página não passa para as que se abrem por cima dela.)
     private var first: some View { root.environment(\.stackRoot, true) }
 }
 
-/// A lista do SwiftUI, a dizer aos botões das linhas dela que valem pela linha toda, como no iPhone (ver MacButtonStyle).
-struct List<Content: View>: View {
-    private let content: Content
+// MARK: Os botões de uma página
 
-    init(@ViewBuilder content: () -> Content) { self.content = content() }
+/// Um botão da página, e onde fica: à esquerda do título, ou à direita (o de confirmar em último).
+struct ToolbarItem {
+    enum Place: Int { case topBarLeading, automatic, topBarTrailing, cancellationAction, confirmationAction }
 
-    init<Data: RandomAccessCollection, ID: Hashable, Row: View>(_ data: Data, id: KeyPath<Data.Element, ID>,
-                                                               @ViewBuilder rowContent: @escaping (Data.Element) -> Row) where Content == ForEach<Data, ID, Row> {
-        content = ForEach(data, id: id, content: rowContent)
+    let place: Place
+    let view: AnyView
+
+    init<Content: View>(placement: Place = .automatic, @ViewBuilder content: () -> Content) {
+        place = placement
+        view = AnyView(content())
     }
+
+    /// Fecha a página (então não é preciso outro botão para isso).
+    var closes: Bool { place.rawValue >= Place.topBarTrailing.rawValue }
+}
+
+/// Os botões que uma página pede. (É uma View, que não mostra nada, só para o Swift a preferir à que o SwiftUI pede no mesmo
+/// sítio.)
+struct PageButtons: View {
+    var items: [ToolbarItem] = []
+    var body: some View { EmptyView() }
+}
+
+@resultBuilder
+enum PageButtonsBuilder {
+    static func buildExpression(_ item: ToolbarItem) -> [ToolbarItem] { [item] }
+    static func buildExpression<V: View>(_ view: V) -> [ToolbarItem] { [ToolbarItem { view }] }
+    static func buildBlock(_ parts: [ToolbarItem]...) -> [ToolbarItem] { parts.flatMap { $0 } }
+    static func buildOptional(_ part: [ToolbarItem]?) -> [ToolbarItem] { part ?? [] }
+    static func buildFinalResult(_ items: [ToolbarItem]) -> PageButtons { PageButtons(items: items) }
+}
+
+/// Um botão ao lado do título: uma cápsula, branca no que confirma. O Esc é o de cancelar e o Enter o de confirmar.
+private struct PageButton: View {
+    let item: ToolbarItem
 
     var body: some View {
-        SwiftUI.List { content }.environment(\.listRow, true)
+        let button = item.view.buttonStyle(PageButtonStyle(strong: item.place == .confirmationAction))
+        switch item.place {
+        case .cancellationAction: button.keyboardShortcut(.cancelAction)
+        case .confirmationAction: button.keyboardShortcut(.defaultAction)
+        default: button
+        }
     }
 }
+
+struct PageButtonStyle: ButtonStyle {
+    var strong = false
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.goat(size: 14, weight: .semibold)).lineLimit(1).fixedSize()
+            .foregroundStyle(strong ? Color.black : Theme.text)
+            .padding(.horizontal, 13).frame(minWidth: 32, minHeight: 30)
+            .background(strong ? Color.white : Color.white.opacity(0.1), in: Capsule())
+            .contentShape(Capsule())
+            .opacity(configuration.isPressed ? 0.6 : (enabled ? 1 : 0.4))
+    }
+}
+
+// MARK: O título e a procura
 
 extension View {
     /// O título de uma página: aqui é ela que o escreve, em cima.
     func navigationTitle(_ title: String) -> some View { modifier(PageTitle(title: title)) }
 
+    /// Os botões de uma página: ao lado do título.
+    func toolbar(@PageButtonsBuilder content: () -> PageButtons) -> some View { environment(\.pageButtons, content().items) }
+
     /// A procura de uma página, por baixo do título.
     func searchable(text: Binding<String>, prompt: String) -> some View { modifier(PageSearch(text: text, prompt: prompt)) }
     func searchable(text: Binding<String>, placement: SearchFieldPlacement, prompt: String) -> some View { modifier(PageSearch(text: text, prompt: prompt)) }
-
-    /// No iPhone são as alturas de uma folha. Aqui é o que a folha precisa: o tamanho e como se fecha.
-    /// (Com um tipo só daqui, o Swift não hesita entre este e o do SwiftUI.)
-    func presentationDetents(_ heights: [SheetHeight]) -> some View { modifier(SheetFrame()) }
 }
 
 private struct PageTitle: ViewModifier {
     let title: String
     @Environment(\.dismiss) private var dismiss
     @Environment(\.stackRoot) private var root
-    @Environment(\.inSheet) private var inSheet
+    @Environment(\.sheet) private var sheet
+    @Environment(\.pageButtons) private var buttons
 
     func body(content: Content) -> some View {
         content
             .safeAreaInset(edge: .top, spacing: 0) {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     if !root {
                         Button { dismiss() } label: {
                             Image(systemName: "chevron.left").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.textDim)
@@ -119,16 +163,23 @@ private struct PageTitle: ViewModifier {
                         .buttonStyle(.plain)
                         .padding(.leading, -8)
                     }
+                    row(buttons.filter { $0.place == .topBarLeading })
                     Text(title).font(.goat(size: 20, weight: .bold)).lineLimit(1)
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 8)
+                    row(buttons.filter { $0.place != .topBarLeading }.sorted { $0.place.rawValue < $1.place.rawValue })
+                    if sheet != nil, root, !buttons.contains(where: \.closes) { SheetClose { dismiss() } }
                 }
                 .foregroundStyle(Theme.text)
-                // (À direita, numa folha, está o botão de a fechar.)
-                .padding(.leading, 20).padding(.trailing, inSheet ? 56 : 20)
+                .padding(.horizontal, 20)
                 .frame(height: 54)
                 .background(Theme.background)
             }
             .navigationBarBackButtonHidden(true)
+            .onAppear { sheet?.titled = true }
+    }
+
+    private func row(_ items: [ToolbarItem]) -> some View {
+        ForEach(items.indices, id: \.self) { PageButton(item: items[$0]) }
     }
 }
 
@@ -150,52 +201,5 @@ private struct PageSearch: ViewModifier {
             .padding(.horizontal, 20).padding(.bottom, 10)
             .background(Theme.background)
         }
-    }
-}
-
-/// O aspeto da app numa folha: ela é outra janela, e os estilos da raiz não chegam lá.
-private struct SheetLook: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .macLook()
-            .background(SheetWindow())
-            .presentationBackground(Theme.background)
-    }
-}
-
-/// A cor da janela da folha: vê-se por trás da faixa dos botões.
-private struct SheetWindow: NSViewRepresentable {
-    final class Finder: NSView {
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            window?.backgroundColor = NSColor(Theme.background)
-        }
-    }
-
-    func makeNSView(context: Context) -> Finder { Finder() }
-    func updateNSView(_ nsView: Finder, context: Context) {}
-}
-
-/// Uma folha do iPad, presa à janela da app: com um tamanho certo, um botão para a fechar e o Esc.
-private struct SheetFrame: ViewModifier {
-    @Environment(\.dismiss) private var dismiss
-
-    func body(content: Content) -> some View {
-        content
-            .environment(\.inSheet, true)
-            .frame(width: SheetSize.width, height: SheetSize.height)
-            .background(Theme.background)
-            .overlay(alignment: .topTrailing) {
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.textDim)
-                        .frame(width: 30, height: 30)
-                        .background(Color.white.opacity(0.1), in: Circle())
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .padding(12)
-            }
-            .onExitCommand { dismiss() }
-            .modifier(SheetLook())
     }
 }

@@ -199,8 +199,7 @@ struct PadMain: View {
                     }
                     // O guia trata do espaço dele: o programa aberto fica mesmo em baixo.
                     content(frame, room)
-                        // (No macOS, um vazio por cima das linhas ficava-lhes com os cliques.)
-                        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: page == .guide ? 0 : room).allowsHitTesting(false) }
+                        .pageRoom(page == .guide ? 0 : room)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 if Desktop.on, !(page == .watch && expanded) {

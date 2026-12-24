@@ -19,6 +19,14 @@ struct DesktopStrip: View {
 }
 
 extension View {
+    /// O espaço que uma página deixa no fim, para o mini-leitor não tapar as últimas linhas.
+    func pageRoom(_ height: CGFloat) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: height) }
+    }
+
+    /// Uma página que ocupa a janela sozinha (juntar a primeira lista): num computador fica numa coluna, com os botões dela.
+    func desktopPage() -> some View { self }
+
     /// O vídeo a encher a janela leva-a para o ecrã inteiro (só num computador).
     func desktopFullScreen(_ expanded: Binding<Bool>) -> some View { self }
 }

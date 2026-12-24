@@ -35,11 +35,6 @@ extension ContentShapeKinds {
     static var contextMenuPreview: ContentShapeKinds { [] }
 }
 
-extension ToolbarItemPlacement {
-    static var topBarLeading: ToolbarItemPlacement { .navigation }
-    static var topBarTrailing: ToolbarItemPlacement { .confirmationAction }
-}
-
 extension SearchFieldPlacement {
     enum Drawer { case always }
     static func navigationBarDrawer(displayMode: Drawer) -> SearchFieldPlacement { .automatic }

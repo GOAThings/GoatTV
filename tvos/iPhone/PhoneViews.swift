@@ -45,7 +45,7 @@ struct PhoneRoot: View {
             case .welcome:
                 PhoneWelcome()
             case .newPlaylist:
-                PlaylistFormPage { model.leaveNewPlaylist() }
+                PlaylistFormPage { model.leaveNewPlaylist() }.desktopPage()
             case .activation:
                 PhoneActivation()
             case .player:
@@ -2178,8 +2178,8 @@ struct MenuTab: View {
                     VStack(spacing: 14) { rows(of: page) }.padding(.vertical, 8)
                         // As páginas abertas por cima não recebem o espaço da barra de separadores (safeAreaInset de
                         // fora do NavigationStack): sem esta margem, as últimas linhas ficavam por baixo dela. No iPad,
-                        // o do mini-leitor.
-                        .padding(.bottom, pad ? 210 : 72)
+                        // o do mini-leitor. (Num computador é o da página, ver pageRoom.)
+                        .padding(.bottom, pad ? (Desktop.on ? 24 : 210) : 72)
                 }
                 .background(Theme.background)
             }
