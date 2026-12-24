@@ -2,6 +2,7 @@ package cc.slokker.itv.data
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -50,5 +51,15 @@ class AppExitTest {
             Tombstone.summary(tombstone),
         )
         assertNull(Tombstone.summary("not a tombstone".encodeToByteArray()))
+    }
+
+    @Test
+    fun asksOnlyWhenItClosedInFrontOfSomeone() {
+        for (reason in listOf(AppExit.CRASH, AppExit.CRASH_NATIVE, AppExit.ANR, AppExit.LOW_MEMORY)) {
+            assertTrue(AppExit.asks(reason, visible = true))
+            assertFalse(AppExit.asks(reason, visible = false))
+        }
+        // Quem fechou a app (10), uma atualização (12) e um sinal sem explicação não se perguntam.
+        for (reason in listOf(AppExit.SIGNALED, 10, 12)) assertFalse(AppExit.asks(reason, visible = true))
     }
 }

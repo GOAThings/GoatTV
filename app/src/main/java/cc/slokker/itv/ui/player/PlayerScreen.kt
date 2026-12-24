@@ -107,6 +107,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.CrashNotice
 import cc.slokker.itv.ui.glass.GlassBackdrop
 import cc.slokker.itv.ui.glass.RealGlass
 import cc.slokker.itv.ui.glass.LocalGlassBackdrop
@@ -1704,6 +1705,7 @@ fun PlayerScreen(vm: AppViewModel) {
                 },
                 onClose = { netHint = false },
             )
+            CrashNotice(vm, tv = true)
             UpdateNotice(island, updateNotice.takeIf { showUpdate }, update, hold = { updateHold }, hidesIn = updateHides)
             val away = playback.ready || playback.failure != null
             SmallNotices(

@@ -19,16 +19,26 @@ object AppExits {
     private const val SEEN_FILE = "last_exit.txt"
     private const val MOST = 5
 
-    /** Ao arrancar: junta ao diário os fins maus desde a última vez. */
+    /** Ao arrancar: junta ao diário os fins maus desde a última vez e, se a app se fechou sozinha à vista, pergunta-se pelo relatório. */
     fun note(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         thread(name = "app-exits", isDaemon = true) {
             runCatching {
                 val seen = File(context.filesDir, SEEN_FILE)
-                val last = runCatching { seen.readText().trim().toLong() }.getOrDefault(0L)
-                val exits = exits(context)
-                exits.filter { it.timestamp > last }.asReversed().forEach { exit -> line(exit)?.let(Journal::add) }
-                exits.maxOfOrNull { it.timestamp }?.let { if (it > last) seen.writeText(it.toString()) }
+                // (Sem o ficheiro é a primeira vez: o que houve antes não se pergunta.)
+                val last = runCatching { seen.readText().trim().toLong() }.getOrNull()
+                val since = last ?: 0L
+                var newest = maxOf(since, BugReport.crashedAt(context))
+                // Antes do Android 11 só se sabe dos crashes do nosso Kotlin.
+                var asks = newest > since
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val fresh = exits(context).filter { it.timestamp > since }
+                    fresh.asReversed().forEach { exit -> line(exit)?.let(Journal::add) }
+                    asks = fresh.any { AppExit.asks(it.reason, visible(it)) }
+                    fresh.maxOfOrNull { it.timestamp }?.let { newest = maxOf(newest, it) }
+                }
+                if (last == null) newest = maxOf(newest, System.currentTimeMillis())
+                if (newest > since) seen.writeText(newest.toString())
+                if (asks && last != null) BugReport.asks.value = true
             }
         }
     }
@@ -51,8 +61,10 @@ object AppExits {
         context.getSystemService(ActivityManager::class.java)?.getHistoricalProcessExitReasons(null, 0, 16).orEmpty()
 
     @RequiresApi(Build.VERSION_CODES.R)
-    private fun line(exit: ApplicationExitInfo): String? =
-        AppExit.describe(exit.reason, exit.status, exit.importance <= RunningAppProcessInfo.IMPORTANCE_VISIBLE, exit.pss / 1024)
+    private fun visible(exit: ApplicationExitInfo): Boolean = exit.importance <= RunningAppProcessInfo.IMPORTANCE_VISIBLE
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun line(exit: ApplicationExitInfo): String? = AppExit.describe(exit.reason, exit.status, visible(exit), exit.pss / 1024)
 
     @RequiresApi(Build.VERSION_CODES.R)
     private fun where(exit: ApplicationExitInfo): String? = runCatching {

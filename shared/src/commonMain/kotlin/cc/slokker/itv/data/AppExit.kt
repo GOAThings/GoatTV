@@ -30,6 +30,9 @@ object AppExit {
         }
     }
 
+    /** Vale a pena perguntar pelo relatório: a app fechou-se sozinha à frente da pessoa. (Um sinal sem mais nada também pode ser de quem a fechou.) */
+    fun asks(reason: Int, visible: Boolean): Boolean = visible && (reason == CRASH || reason == CRASH_NATIVE || reason == ANR || reason == LOW_MEMORY)
+
     /** De um registo de "não responde" (o texto que o Android guarda), só a thread principal: diz o que a prendeu. */
     fun mainThread(trace: String, maxLines: Int = 40): String? {
         val from = trace.indexOf("\"main\" ").takeIf { it >= 0 } ?: return null

@@ -60,6 +60,7 @@ data/xtream/XtreamSource.kt
 recording/RecordingConnectionWait.kt
 recording/RecordingManager.kt
 ui/AppNotice.kt
+ui/CrashNotice.kt
 ui/AppViewModel.kt
 ui/activation/ActivationScreen.kt
 ui/common/BackKey.kt
