@@ -1,6 +1,5 @@
 package cc.slokker.itv.ui.glass
 
-import androidx.compose.ui.unit.IntOffset
 import cc.slokker.itv.ui.i18n.capitals
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -18,11 +17,8 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.runtime.CompositionLocalProvider
@@ -85,21 +81,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceBorder
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import cc.slokker.itv.ui.theme.ItvColors
-import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.theme.TvSafePadding
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -670,8 +661,6 @@ fun GlassIconButton(icon: ImageVector, contentDescription: String, onClick: () -
     }
 }
 
-/** Barra de botões: um fundo claro translúcido, sem contorno, com os botões lá dentro. */
-fun Modifier.capsuleBar(shape: Shape): Modifier = background(Color.White.copy(alpha = 0.14f), shape).padding(5.dp)
 
 /**
  * Botão com ícone e texto. Sem foco é só texto; com foco fica uma placa branca com texto escuro.

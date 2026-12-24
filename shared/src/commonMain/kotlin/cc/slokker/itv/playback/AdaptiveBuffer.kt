@@ -23,6 +23,9 @@ class AdaptiveBuffer(startLevel: Int = START_LEVEL) {
     var level: Int = startLevel.coerceIn(LIVE, LARGE)
         private set
 
+    /** Um dos buffers fixos (Definições → Buffer): fica sempre neste nível, e só diz quanto juntar depois de uma paragem. */
+    var fixed = false
+
     private var stableSince = Long.MIN_VALUE
     private var lastGrowAt = Long.MIN_VALUE
     private var peakLeadMs = 0L
@@ -45,6 +48,7 @@ class AdaptiveBuffer(startLevel: Int = START_LEVEL) {
      * se mudou de nível.
      */
     fun onPlaying(nowMs: Long, leadMs: Long, dips: Boolean): Boolean {
+        if (fixed) return false
         if (stableSince == Long.MIN_VALUE) stableSince = nowMs
         val lead = leadMs.coerceAtLeast(0)
         if (lead > peakLeadMs) peakLeadMs = lead
@@ -115,6 +119,7 @@ class AdaptiveBuffer(startLevel: Int = START_LEVEL) {
     }
 
     private fun grow(nowMs: Long): Boolean {
+        if (fixed) return false
         stableSince = nowMs
         lastGrowAt = nowMs
         draining = false

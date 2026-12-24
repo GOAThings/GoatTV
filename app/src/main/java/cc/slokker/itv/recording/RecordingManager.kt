@@ -98,7 +98,6 @@ class RecordingManager(context: Context) {
     private val _ringFor = MutableStateFlow<RecordingPlan.Busy?>(null)
     val ringFor: StateFlow<RecordingPlan.Busy?> = _ringFor.asStateFlow()
     private var ringForUrl: String? = null
-    private var ringForHls = false
 
     sealed interface Event {
         data class Finished(val info: RecordingInfo) : Event
@@ -506,16 +505,12 @@ class RecordingManager(context: Context) {
             else -> null
         }
         ringForUrl = activeOne?.feed?.url ?: soon?.url
-        ringForHls = activeOne?.feed?.hls ?: soon?.urlIsHls ?: false
         if (_ringFor.value != next) _ringFor.value = next
     }
 
     /** O URL que o player deve abrir pelo anel para o canal [playlistId]/[channelKey] (ver [ringFor]), ou null. */
     fun ringUrl(playlistId: String?, channelKey: String): String? =
         ringForUrl?.takeIf { _ringFor.value?.let { it.playlistId == playlistId && it.channelKey == channelKey } == true }
-
-    /** O anel de [ringFor] é de um HLS (só o GoatCore o lê). */
-    fun ringIsHls(): Boolean = ringForHls
 
     companion object {
         private const val TAG = "Recordings"

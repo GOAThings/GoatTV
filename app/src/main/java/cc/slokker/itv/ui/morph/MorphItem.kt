@@ -1,6 +1,8 @@
 package cc.slokker.itv.ui.morph
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import cc.slokker.itv.data.Channel
@@ -43,8 +45,20 @@ internal class MorphItem(
     val after: After = After.CLOSE,
     /** Vê-se, mas agora não se pode. */
     val enabled: Boolean = true,
-    val act: () -> Unit = {},
-)
+    act: () -> Unit = {},
+) {
+    /** (Só se chama ao carregar: não muda o que se vê.) */
+    var act: () -> Unit = act
+        private set
+
+    /** Vê-se o mesmo que [other]: fica esta, com o que a outra faz. */
+    fun becomes(other: MorphItem): Boolean {
+        val same = key == other.key && title == other.title && icon == other.icon && channel == other.channel && value == other.value && mark == other.mark &&
+            on == other.on && tint == other.tint && into == other.into && after == other.after && enabled == other.enabled
+        if (same) act = other.act
+        return same
+    }
+}
 
 /**
  * Uma página de um menu: o título e as linhas, da mais perto do botão para a mais longe. [note]: o que dizer quando não há nenhuma; [field]: em vez
@@ -54,6 +68,10 @@ internal class MorphItem(
 internal class MorphPage(val title: String, val icon: ImageVector?, val items: List<MorphItem>, val note: String? = null, val field: PopupField? = null) {
     /** A linha onde se começa: numa escolha, a que está escolhida. */
     val start: Int get() = if (items is Rows<*>) 0 else items.indexOfFirst { it.on && it.after != After.STAY }.coerceAtLeast(0)
+
+    /** Vê-se o mesmo que na [other]: fica esta, com o que as linhas da outra fazem. (As [Rows] são muitas para as comparar uma a uma.) */
+    fun becomes(other: MorphPage): Boolean = title == other.title && icon == other.icon && note == other.note && field === other.field &&
+        (items === other.items || items !is Rows<*> && other.items !is Rows<*> && items.size == other.items.size && items.indices.all { items[it].becomes(other.items[it]) })
 }
 
 /** As linhas de uma lista que pode ser muito grande, sem nenhuma escolhida: cada uma só se faz quando se vai ver. */
@@ -61,4 +79,14 @@ internal class Rows<T>(private val list: List<T>, private val row: (T) -> MorphI
     private val made = arrayOfNulls<MorphItem>(list.size)
     override val size: Int get() = list.size
     override fun get(index: Int): MorphItem = made[index] ?: row(list[index]).also { made[index] = it }
+}
+
+/** Uma página só é outra quando se vê alguma coisa diferente nela, e as linhas também: abrir um menu que já esperava não volta a escrever o que está nele. */
+@Composable
+internal fun MorphPage.kept(): MorphPage {
+    val last = remember { arrayOfNulls<MorphPage>(1) }
+    val old = last[0] ?: return also { last[0] = it }
+    if (old.becomes(this)) return old
+    val rows = if (items is Rows<*> || old.items is Rows<*>) items else items.map { row -> old.items.firstOrNull { it.key == row.key && it.becomes(row) } ?: row }
+    return MorphPage(title, icon, rows, note, field).also { last[0] = it }
 }

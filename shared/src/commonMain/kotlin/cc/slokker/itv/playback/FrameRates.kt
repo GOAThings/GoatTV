@@ -29,6 +29,47 @@ object FrameRates {
 }
 
 /**
+ * A cadência pelas horas das imagens, para os canais que não a dizem (há SPS sem ela): a diferença entre imagens seguidas, a mediana, e depois
+ * a média das que ficam perto dela (separa 29,97 de 30). As imagens podem vir por qualquer ordem: as B chegam depois das que se veem a seguir.
+ * Um canal entrelaçado dá 25 ou 29,97 (cada imagem com os dois campos). Não é seguro entre threads.
+ */
+class FpsEstimator {
+    private val times = LongArray(FRAMES)
+    private var count = 0
+
+    fun reset() {
+        count = 0
+    }
+
+    /** Mais uma imagem, às [ptsUs]. Devolve a cadência quando já há imagens que cheguem; antes disso, -1. */
+    fun add(ptsUs: Long): Double {
+        // Um salto (outro programa, uma descontinuidade): recomeça daqui.
+        if (count > 0 && abs(ptsUs - times[count - 1]) > JUMP_US) count = 0
+        times[count++] = ptsUs
+        if (count < FRAMES) return -1.0
+        count = 0
+        val sorted = times.sortedArray()
+        // (Nas pontas ainda podem faltar imagens; largadas pelo meio, só não contam.)
+        val gaps = (EDGE + 1 until FRAMES - EDGE).map { sorted[it] - sorted[it - 1] }.filter { it in SHORTEST_US..LONGEST_US }.sorted()
+        if (gaps.size < FRAMES / 2) return -1.0
+        val median = gaps[gaps.size / 2]
+        val near = gaps.filter { abs(it - median) * 10 <= median }
+        return FrameRates.snap(1_000_000.0 / near.average())
+    }
+
+    companion object {
+        /** Quantas imagens chegam para uma medida estável: 1,4 s a 25 por segundo. */
+        const val FRAMES = 36
+        private const val EDGE = 4
+
+        /** Entre 10 e 200 imagens por segundo. */
+        private const val SHORTEST_US = 5_000L
+        private const val LONGEST_US = 100_000L
+        private const val JUMP_US = 1_000_000L
+    }
+}
+
+/**
  * Quando o AFR muda o modo da TV (`afr_mode`): uma vez por canal, quando a cadência dele fica conhecida; "ao começar"
  * só no primeiro canal do player (o modo fica nos seguintes, sem o ecrã apagar 1–3 s a cada zap) até [reset] (ao
  * sair do player, quando a TV volta ao modo normal).

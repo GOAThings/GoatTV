@@ -46,6 +46,8 @@ android {
         debug {
             // O debug instala-se ao lado do release ("i-tv debug"), para testar sem mexer na app do dia a dia.
             applicationIdSuffix = ".debug"
+            // -PemulatorAbi=x86: também para um emulador que não corre código de ARM.
+            providers.gradleProperty("emulatorAbi").orNull?.let { ndk { abiFilters += it } }
         }
         release {
             signingConfig = signingConfigs.findByName("release")
@@ -84,8 +86,6 @@ android {
         jniLibs {
             // Bibliotecas nativas comprimidas no APK (mais pequeno a descarregar); o Android extrai-as ao instalar.
             useLegacyPackaging = true
-            // Várias bibliotecas trazem a mesma libc++.
-            pickFirsts += "**/libc++_shared.so"
         }
     }
 }
@@ -115,8 +115,6 @@ dependencies {
     implementation(libs.media3.ui)
     // A sessão de media: teclas de media, "OK Google, pausa", e a notificação da rádio no telemóvel.
     implementation(libs.media3.session)
-    // Áudio por software no ExoPlayer quando a box não o descodifica (MP2, AC-3, E-AC-3, DTS…).
-    implementation(libs.nextlib.media3ext)
 
     implementation(libs.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
