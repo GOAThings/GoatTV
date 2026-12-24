@@ -230,6 +230,7 @@ internal fun PadPopup(onClose: () -> Unit, width: Dp = 260.dp, height: Dp = 480.
         if (desktop != null) desktop.menus++
         onDispose { if (desktop != null) desktop.menus-- }
     }
+    CoversWindow()
     Popup(popupPositionProvider = place, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
         // A margem à volta é para a sombra (o balão é uma janela do tamanho do que tem dentro).
         Column(

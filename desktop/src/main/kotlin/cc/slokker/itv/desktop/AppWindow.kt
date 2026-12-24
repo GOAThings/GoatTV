@@ -184,7 +184,6 @@ fun AppWindow(app: ItvApp, options: TestOptions, minimized: Boolean, onExit: () 
         }
         val screen = LocalDensity.current
         val density = remember(screen, MenuSize.scale) { Density(screen.density * MenuSize.scale, screen.fontScale) }
-        chrome.caption = with(density) { CAPTION_HEIGHT.roundToPx() }
         FollowSystemLook()
         // (Por trás dos vídeos fica sempre preto: são as faixas de uma imagem com outra forma.)
         val look = Looks.now
@@ -195,6 +194,8 @@ fun AppWindow(app: ItvApp, options: TestOptions, minimized: Boolean, onExit: () 
                 parts = it
             }
         }
+        // Com alguma coisa por cima de tudo, a faixa de cima é dela: carregar lá fecha-a, em vez de arrastar a janela.
+        chrome.caption = if (desktop.covers > 0) 0 else with(density) { CAPTION_HEIGHT.roundToPx() }
         CompositionLocalProvider(LocalDensity provides density) {
         BoxWithConstraints(Modifier.fillMaxSize().noteTouches(desktop) { vm?.noteInput() == true }) {
             val configuration = remember(maxWidth, maxHeight) {

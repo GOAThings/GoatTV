@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Constraints
+import cc.slokker.itv.ui.tablet.CoversWindow
 import cc.slokker.itv.ui.tablet.LocalTablet
 import cc.slokker.itv.ui.tablet.SettingsPin
 
@@ -189,6 +190,7 @@ internal fun Modifier.withoutLastLine() = clipToBounds().layout { measurable, co
 @Composable
 internal fun PhoneSheet(title: String, onClose: () -> Unit, modifier: Modifier = Modifier, rows: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = onClose)
+    CoversWindow()
     Box(modifier.fillMaxSize().background(PhoneColors.Scrim).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
         Column(
             Modifier.align(Alignment.BottomCenter).tabletColumn().fillMaxWidth()

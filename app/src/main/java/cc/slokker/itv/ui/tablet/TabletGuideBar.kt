@@ -217,6 +217,7 @@ internal fun GuideMenu(options: () -> List<GuideOption>, button: @Composable (op
         button { open = true }
         if (!open) return@Box
         val gap = with(LocalDensity.current) { 6.dp.roundToPx() }
+        CoversWindow()
         Popup(remember(gap) { GuideMenuPlace(gap) }, onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
             val list = remember { options() }
             // Abre com a escolha atual à vista (os dias podem ser muitos).

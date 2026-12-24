@@ -234,7 +234,9 @@ fun MobileMain(vm: AppViewModel) {
             )
             return@CompositionLocalProvider
         }
-        Column(Modifier.fillMaxSize().background(ItvColors.Background)) {
+        // (Num computador, com a janela pequena de mais para o desenho dos tablets: a faixa de cima é dos botões dela.)
+        val strip = if (landscape) 0.dp else LocalDesktop.current?.caption ?: 0.dp
+        Column(Modifier.fillMaxSize().background(ItvColors.Background).padding(top = strip)) {
             if (!big && !landscape) {
                 Spacer(Modifier.statusBarsPadding())
             } else {

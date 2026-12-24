@@ -38,6 +38,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LongState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -121,6 +122,10 @@ import java.awt.image.BufferedImage
 internal class DesktopParts(override val bar: Float, private val window: Window, override val startsQuiet: Boolean = false) : Desktop {
     override var menuAt: IntOffset? = null
     override var menus = 0
+    override var covers by mutableIntStateOf(0)
+
+    @Composable
+    override fun control(): Modifier = Modifier.windowControl()
 
     /** Quem anda de botão em botão com o teclado. */
     var focus: FocusManager? = null

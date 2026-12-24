@@ -76,6 +76,7 @@ import cc.slokker.itv.ui.player.HudLogo
 import cc.slokker.itv.ui.player.PictureSaver
 import cc.slokker.itv.ui.player.PlaybackSpeed
 import cc.slokker.itv.ui.tablet.ChannelStrip
+import cc.slokker.itv.ui.tablet.CoversWindow
 import cc.slokker.itv.ui.tablet.EDGE
 import cc.slokker.itv.ui.tablet.FromBackup
 import cc.slokker.itv.ui.tablet.GLASS
@@ -301,6 +302,7 @@ internal fun PhoneMoreSheet(
         action()
     }
     BackHandler(onBack = onClose)
+    CoversWindow()
     Box(Modifier.fillMaxSize().background(PhoneColors.Scrim).clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
         Column(
             Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).fillMaxWidth().heightIn(max = 620.dp).clip(LocalCorners.current.sheet).background(PhoneColors.Sheet)

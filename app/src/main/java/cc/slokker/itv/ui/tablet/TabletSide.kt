@@ -73,7 +73,7 @@ internal fun TabletSide(
             .padding(start = insets.start.dp + 13.dp, end = 13.dp, top = above.dp + if (compact) 10.dp else 16.dp, bottom = insets.bottom.dp + 8.dp)
         if (compact) {
             Column(inside.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Box(Modifier.size(50.dp, 46.dp).clip(ItemShape).clickable(onClick = onExpand).semantics { contentDescription = s.groups }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(50.dp, 46.dp).onWindowTop().clip(ItemShape).clickable(onClick = onExpand).semantics { contentDescription = s.groups }, contentAlignment = Alignment.Center) {
                     Icon(TabletIcons.Side, null, tint = ItvColors.TextDim, modifier = Modifier.size(26.dp))
                 }
                 Spacer(Modifier.height(9.dp))

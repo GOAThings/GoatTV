@@ -56,6 +56,7 @@ import cc.slokker.itv.ui.player.AppIconImage
 import cc.slokker.itv.ui.player.CountdownRing
 import cc.slokker.itv.ui.player.releaseHighlights
 import cc.slokker.itv.ui.player.rememberMsLeft
+import cc.slokker.itv.ui.tablet.CoversWindow
 import cc.slokker.itv.ui.tablet.tabletColumn
 import cc.slokker.itv.ui.theme.GoatPalette
 import cc.slokker.itv.ui.theme.ItvColors
@@ -115,6 +116,7 @@ internal fun MobileUpdateSheet(vm: AppViewModel, modifier: Modifier = Modifier) 
         if (update is UpdateState.Failed) vm.dismissUpdateNotice()
     }
     BackHandler(enabled = visible) { vm.dismissUpdateNotice() }
+    if (visible) CoversWindow()
 
     Box(modifier) {
         AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut()) {

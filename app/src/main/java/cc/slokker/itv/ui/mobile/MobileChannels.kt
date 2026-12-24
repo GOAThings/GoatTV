@@ -59,6 +59,7 @@ import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.theme.tabular
 import androidx.tv.material3.LocalTextStyle
 import cc.slokker.itv.data.at
+import cc.slokker.itv.ui.tablet.CoversWindow
 
 /** Os canais por grupos, ou o guia deles ([guide]). [jump]: muda de cada vez que se pede para ir ao canal a dar. */
 @Composable
@@ -204,6 +205,7 @@ internal fun EpgSheet(vm: AppViewModel, channel: Channel, onPick: (logo: Boolean
     val shownName = content?.byKey?.get(channel.key)?.name ?: channel.name
     // Abre no programa que está a dar; o passado fica acima (para o catch-up).
     LaunchedEffect(entries) { entries.indexOfFirst { it.endMs > now }.takeIf { it > 0 }?.let { list.scrollToItem(it) } }
+    CoversWindow()
     Box(Modifier.fillMaxSize().background(PhoneColors.Scrim).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
         Column(
             Modifier.align(Alignment.BottomCenter).tabletColumn(640.dp).fillMaxWidth().fillMaxHeight(0.75f)

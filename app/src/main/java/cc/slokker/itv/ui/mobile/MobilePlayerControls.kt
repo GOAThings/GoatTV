@@ -107,6 +107,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import cc.slokker.itv.ui.tablet.CoversWindow
 import cc.slokker.itv.ui.tablet.StageState
 
 @Composable
@@ -302,6 +303,7 @@ internal fun VideoArea(
         }
         // A escolha do segundo canal (lista → grupo → canal), numa janela; Voltar recua um passo.
         if (picking) {
+            CoversWindow()
             Dialog(onDismissRequest = { if (!picker.back()) { onPicking(false); picker.reset() } }) {
                 PhoneSecondPicker(
                     vm = vm,
@@ -445,6 +447,7 @@ internal fun PlayerOptionsSheet(
         vm.playing.collectAsStateWithLifecycle().value?.let { desktop.Backup(vm, it, playback, onClose) }
         return
     }
+    CoversWindow()
     val back = if (desktop == null) Modifier.background(PhoneColors.Scrim) else Modifier
     Box(Modifier.fillMaxSize().then(back).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
         val card = if (desktop == null) {

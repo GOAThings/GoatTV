@@ -32,11 +32,13 @@ import cc.slokker.itv.ui.mobile.MenuRow
 import cc.slokker.itv.ui.mobile.Note
 import cc.slokker.itv.ui.mobile.Section
 import cc.slokker.itv.ui.player.engine.ChannelPlayback
+import cc.slokker.itv.ui.tablet.CoversWindow
 
 /** Um cartão ao pé do sítio onde se carregou; carregar fora dele, ou o Esc, fecha-o. */
 @Composable
 internal fun ClickCard(parts: DesktopParts, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = onClose)
+    CoversWindow()
     Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = onClose)) {
         Column(
             parts.card(LocalCorners.current).clickable(remember { MutableInteractionSource() }, null) { }.verticalScroll(rememberScrollState()).padding(vertical = 12.dp),

@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,12 +39,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.nativeKeyCode
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
@@ -59,6 +64,8 @@ import cc.slokker.itv.media.TeletextScreen
 import cc.slokker.itv.media.TeletextStore
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.tablet.CoversWindow
+import cc.slokker.itv.ui.tablet.LocalDesktop
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.min
@@ -415,14 +422,17 @@ internal fun PhoneTeletext(player: Player?, onClose: () -> Unit) {
     val s = LocalStrings.current
     val c = rememberTeletext(player)
     var field by remember { mutableStateOf("") }
+    val desktop = LocalDesktop.current != null
+    CoversWindow()
     Column(
-        Modifier.fillMaxSize().background(if (c.transparent) Color.Black.copy(alpha = 0.45f) else Color.Black)
+        Modifier.fillMaxSize().then(if (desktop) Modifier.pageKeys(c, onClose) else Modifier).background(if (c.transparent) Color.Black.copy(alpha = 0.45f) else Color.Black)
             .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}
             .statusBarsPadding().navigationBarsPadding(),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundButton(ItvIcons.Close, onClose)
-            Text(s.teletext, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp).weight(1f))
+            // (Num computador a ponta é dos botões da janela.)
+            Text(s.teletext, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp).then(if (desktop) Modifier.padding(end = 28.dp) else Modifier.weight(1f)))
             Text(s.teletextPage, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp))
             BasicTextField(
                 value = field,
@@ -444,7 +454,7 @@ internal fun PhoneTeletext(player: Player?, onClose: () -> Unit) {
                 }),
                 decorationBox = { inner ->
                     Box(Modifier.width(64.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.12f)).padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-                        if (field.isEmpty()) Text(c.page.toString(), color = Color.White.copy(alpha = 0.5f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        if (field.isEmpty()) Text(c.typed.padEnd(3, '-').takeIf { c.typed.isNotEmpty() } ?: c.page.toString(), color = Color.White.copy(alpha = 0.5f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         inner()
                     }
                 },
@@ -493,6 +503,35 @@ internal fun PhoneTeletext(player: Player?, onClose: () -> Unit) {
         }
     }
 }
+
+/** O teclado de um computador: os números escrevem a página, ↑ ↓ (e as teclas de página) mudam-na, ← → as subpáginas, e o Esc sai. */
+@Composable
+private fun Modifier.pageKeys(c: TeletextController, onClose: () -> Unit): Modifier {
+    val desktop = LocalDesktop.current
+    val focus = remember { FocusRequester() }
+    DisposableEffect(desktop) {
+        if (desktop != null) desktop.menus++
+        runCatching { focus.requestFocus() }
+        onDispose { if (desktop != null) desktop.menus-- }
+    }
+    return onPreviewKeyEvent { e ->
+        val digit = DIGITS.indexOf(e.key).takeIf { it >= 0 } ?: PAD_DIGITS.indexOf(e.key)
+        val act: () -> Unit = when {
+            digit >= 0 -> ({ c.digit(digit) })
+            e.key == Key.DirectionUp || e.key == Key.PageUp -> ({ c.step(1) })
+            e.key == Key.DirectionDown || e.key == Key.PageDown -> ({ c.step(-1) })
+            e.key == Key.DirectionLeft -> ({ c.sub(-1) })
+            e.key == Key.DirectionRight -> ({ c.sub(1) })
+            e.key == Key.Escape -> onClose
+            else -> return@onPreviewKeyEvent false
+        }
+        if (e.type == KeyEventType.KeyDown) act()
+        true
+    }.focusRequester(focus).focusable()
+}
+
+private val DIGITS = listOf(Key.Zero, Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine)
+private val PAD_DIGITS = listOf(Key.NumPad0, Key.NumPad1, Key.NumPad2, Key.NumPad3, Key.NumPad4, Key.NumPad5, Key.NumPad6, Key.NumPad7, Key.NumPad8, Key.NumPad9)
 
 @Composable
 private fun RoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {

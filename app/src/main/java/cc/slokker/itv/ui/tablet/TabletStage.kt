@@ -425,7 +425,7 @@ private fun StageTile(
             if (closable) {
                 val close = LocalStrings.current.closeThisChannel
                 Box(
-                    Modifier.align(Alignment.TopEnd).size(46.dp).clip(CircleShape).clickable(onClick = onClose).semantics { contentDescription = close },
+                    Modifier.align(Alignment.TopEnd).size(46.dp).onWindowTop().clip(CircleShape).clickable(onClick = onClose).semantics { contentDescription = close },
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(Modifier.size(30.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {

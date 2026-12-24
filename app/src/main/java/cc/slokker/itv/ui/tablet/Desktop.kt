@@ -4,6 +4,7 @@ import androidx.compose.foundation.Indication
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LongState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -46,6 +47,13 @@ internal interface Desktop {
 
     /** Quantos menus em balão estão abertos: enquanto houver um, as teclas são dele. */
     var menus: Int
+
+    /** Quantas coisas tapam a janela (menus, cartões, janelas ao meio): enquanto houver uma, não se arrasta a janela pela faixa de cima. */
+    var covers: Int
+
+    /** Isto carrega-se, mesmo estando na faixa de cima, por onde se arrasta a janela. */
+    @Composable
+    fun control(): Modifier
 
     /** Um cartão ao pé do sítio onde se carregou por último, com os cantos da zona dele, no lugar das folhas que nos tablets sobem do fundo. */
     fun card(corners: CornerSet): Modifier
@@ -145,3 +153,17 @@ internal interface CardHover {
 }
 
 internal val LocalDesktop = staticCompositionLocalOf<Desktop?> { null }
+
+/** Isto tapa a janela enquanto está à vista (ver [Desktop.covers]). */
+@Composable
+internal fun CoversWindow() {
+    val desktop = LocalDesktop.current ?: return
+    DisposableEffect(desktop) {
+        desktop.covers++
+        onDispose { desktop.covers-- }
+    }
+}
+
+/** Um botão que pode ficar na faixa de cima da janela (ver [Desktop.control]). */
+@Composable
+internal fun Modifier.onWindowTop(): Modifier = LocalDesktop.current?.let { then(it.control()) } ?: this

@@ -65,6 +65,7 @@ import cc.slokker.itv.ui.theme.LocalAccent
 @Composable
 internal fun SettingsWindow(onClose: () -> Unit, width: Dp = 560.dp, typing: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.86f
+    CoversWindow()
     Dialog(onClose, DialogProperties(dismissOnClickOutside = !typing, usePlatformDefaultWidth = false)) {
         CompositionLocalProvider(LocalBarSpace provides 12.dp) {
             Column(

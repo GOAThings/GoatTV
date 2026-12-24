@@ -63,6 +63,7 @@ import cc.slokker.itv.ui.player.NetVerdictCard
 import cc.slokker.itv.ui.player.mbps
 import cc.slokker.itv.ui.player.needsHint
 import cc.slokker.itv.ui.player.netLink
+import cc.slokker.itv.ui.tablet.CoversWindow
 import cc.slokker.itv.ui.tablet.PadButton
 import cc.slokker.itv.ui.tablet.PadText
 import cc.slokker.itv.ui.tablet.TabletColors
@@ -276,6 +277,7 @@ private fun BoxScope.ClosingCard(parts: DesktopParts, vm: AppViewModel, then: ()
     LaunchedEffect(recordings.isEmpty()) { if (recordings.isEmpty()) parts.closing = null }
     val title = recordings.firstOrNull()?.info?.title ?: return
     BackHandler { parts.closing = null }
+    CoversWindow()
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickable(remember { MutableInteractionSource() }, null) { parts.closing = null })
     NoticeCard(s.recordingSwitchTitle(title), desktopText(R.string.closing_recording), Modifier.align(Alignment.Center)) {
         PadButton(ItvIcons.Record, desktopText(R.string.closing_minimize), filled = true) {
@@ -295,6 +297,7 @@ private fun BoxScope.ClosingCard(parts: DesktopParts, vm: AppViewModel, then: ()
 private fun KeysCard(onClose: () -> Unit) {
     val s = LocalStrings.current
     BackHandler(onBack = onClose)
+    CoversWindow()
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickable(remember { MutableInteractionSource() }, null, onClick = onClose), contentAlignment = Alignment.Center) {
         Column(
             Modifier.padding(24.dp).widthIn(max = 940.dp).shadow(18.dp, KEYS).clip(KEYS).background(PhoneColors.Sheet).border(1.dp, TabletColors.Line, KEYS)

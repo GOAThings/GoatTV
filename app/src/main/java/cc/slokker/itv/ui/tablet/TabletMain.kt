@@ -375,6 +375,7 @@ private fun PageArea(
 private fun SlidingMenu(open: Boolean, onClose: () -> Unit, content: @Composable () -> Unit) {
     val side = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1 else -1
     BackHandler(open, onClose)
+    if (open) CoversWindow()
     AnimatedVisibility(open, enter = fadeIn(tween(220)), exit = fadeOut(tween(220))) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose))
     }
@@ -385,6 +386,7 @@ private fun SlidingMenu(open: Boolean, onClose: () -> Unit, content: @Composable
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CenterCard(onClose: () -> Unit, content: @Composable () -> Unit) {
+    CoversWindow()
     Box(
         Modifier.fillMaxSize().background(PhoneColors.Scrim).clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose)
             .windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility).imePadding().padding(24.dp),
@@ -405,6 +407,7 @@ private fun ChannelPicker(
     val s = LocalStrings.current
     val state = remember(pick) { SecondPickerState() }
     val slot = pick.engine?.let { e -> extras.indexOfFirst { it.engine == e }.takeIf { it >= 0 } }
+    CoversWindow()
     Dialog(onDismissRequest = { if (!state.back()) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         PhoneSecondPicker(
             vm, state, replacing = slot, onPick = { content, channel, group -> onPick(content, channel, group, slot) },

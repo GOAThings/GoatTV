@@ -71,7 +71,7 @@ internal fun MiniOverlay(
     // O canal abriu-se em grande a meio do gesto (um lembrete, o teclado): o que o dedo levou desfaz-se.
     DisposableEffect(state) { onDispose { if (state.drag != Offset.Zero) state.drop() } }
     Box(
-        Modifier.fillMaxSize().background(MiniShade)
+        Modifier.fillMaxSize().onWindowTop().background(MiniShade)
             .pointerInput(Unit) { detectTapGestures { act.onOpen() } }
             .pointerInput(Unit) {
                 val speed = VelocityTracker()
