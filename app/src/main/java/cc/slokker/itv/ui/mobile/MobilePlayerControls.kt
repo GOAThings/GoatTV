@@ -81,7 +81,6 @@ import cc.slokker.itv.data.EpgEntry
 import cc.slokker.itv.ui.player.HudLogo
 import cc.slokker.itv.ui.player.BackupPanelState
 import cc.slokker.itv.ui.player.rememberBackupPanel
-import cc.slokker.itv.data.ChannelMatch
 import cc.slokker.itv.ui.i18n.Strings
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.player.engine.rememberChannelAspect
@@ -449,19 +448,19 @@ internal fun HudPill(icon: ImageVector, label: String, onClick: () -> Unit) {
 }
 
 
-/** O botão do direto: em direto só avisa; em catch-up ou na pausa do direto, volta ([behind]: quanto vai atrás). */
+/** O botão do direto: em direto só avisa; em catch-up ou na pausa do direto, volta ([behind]: quanto vai atrás). [ink]: por cima do vídeo é branco. */
 @Composable
-internal fun LiveButton(live: Boolean, behind: String? = null, onClick: () -> Unit) {
+internal fun LiveButton(live: Boolean, behind: String? = null, ink: Color = Color.White, onClick: () -> Unit) {
     val s = LocalStrings.current
     Row(
-        Modifier.clip(CircleShape).background(if (live) Color.Transparent else Color.White.copy(alpha = 0.16f)).clickable(enabled = !live, onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
+        Modifier.clip(CircleShape).background(if (live) Color.Transparent else ink.copy(alpha = 0.16f)).clickable(enabled = !live, onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(if (live) PhoneColors.LiveRed else Color.White.copy(alpha = 0.6f)))
+        Box(Modifier.size(8.dp).clip(CircleShape).background(if (live) PhoneColors.LiveRed else ink.copy(alpha = 0.6f)))
         Spacer(Modifier.width(6.dp))
-        Text(if (live) s.playerLive else s.playerGoLive, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(if (live) s.playerLive else s.playerGoLive, color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         if (!live && behind != null) {
-            Text("  $behind", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = LocalTextStyle.current.tabular)
+            Text("  $behind", color = ink.copy(alpha = 0.7f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = LocalTextStyle.current.tabular)
         }
     }
 }
@@ -726,7 +725,7 @@ internal fun PlayerActions(vm: AppViewModel, channel: Channel, playback: MobileP
     ) {
         // Atrás do direto (catch-up ou a pausa do direto): o botão volta a ele.
         val ts = playback.timeshift
-        LiveButton(catchup == null && !ts.shifted, behind = behindLabel(ts.behindMs).takeIf { catchup == null }) { if (catchup != null) vm.exitCatchup() else ts.goLive(playback.player) }
+        LiveButton(catchup == null && !ts.shifted, behind = behindLabel(ts.behindMs).takeIf { catchup == null }, ink = ItvColors.Text) { if (catchup != null) vm.exitCatchup() else ts.goLive(playback.player) }
         if (catchup != null || ts.shifted) ActionPill(ItvIcons.Replay, "${s.playbackSpeed} ${PlaybackSpeed.label(playback.speed, s)}") { playback.speed = PlaybackSpeed.next(playback.speed) }
         ActionPill(ItvIcons.Calendar, s.tabGuide, onClick = onGuide)
         val favorite = rows.isFavorite(channel)

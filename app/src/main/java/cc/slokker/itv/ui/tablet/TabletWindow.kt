@@ -83,10 +83,7 @@ internal fun rememberTabletLayout(pip: Boolean): Boolean {
 
 private const val PIP_SETTLE_MS = 700L
 
-/**
- * No cimo da janela está uma imagem: o que o sistema escreve por cima dela (o relógio e as barras do Android, os botões da
- * janela no Windows) fica branco, seja qual for a cor da app.
- */
+/** No cimo da janela está uma imagem: num computador, os botões da janela ficam por cima dela, brancos seja qual for a cor da app. */
 internal object WindowTop {
     var picture by mutableStateOf(false)
 }

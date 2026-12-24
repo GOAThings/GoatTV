@@ -188,8 +188,11 @@ private fun DayLine(scroll: GuideScroll, now: LongState, modifier: Modifier) {
                 drawRoundRect(if (Looks.now.light) Color.White else ItvColors.Ink.copy(alpha = 0.17f), Offset(put(left, width), 0f), Size(width, size.height), round)
                 val line = 1.5.dp.toPx()
                 drawRoundRect(ItvColors.Ink.copy(alpha = if (Looks.now.light) 0.3f else 0.42f), Offset(put(left, width) + line / 2, line / 2), Size(width - line, size.height - line), round, style = Stroke(line))
-                val text = measurer.measure("${formatTime(fiveMinutes(geometry.time(scroll.x)))} – ${formatTime(fiveMinutes(geometry.time(scroll.x + scroll.view)))}", span, maxLines = 1)
-                if (text.size.width + 16.dp.toPx() < width) drawText(text, ItvColors.Text, Offset(put(left + (width - text.size.width) / 2, text.size.width.toFloat()), (size.height - text.size.height) / 2))
+                // Da primeira hora à última; não cabendo as duas, só a primeira.
+                val start = formatTime(fiveMinutes(geometry.time(scroll.x)))
+                val both = measurer.measure("$start – ${formatTime(fiveMinutes(geometry.time(scroll.x + scroll.view)))}", span, maxLines = 1)
+                val text = if (both.size.width + 16.dp.toPx() < width) both else measurer.measure(start, span, maxLines = 1)
+                if (text.size.width + 12.dp.toPx() < width) drawText(text, ItvColors.Text, Offset(put(left + (width - text.size.width) / 2, text.size.width.toFloat()), (size.height - text.size.height) / 2))
             }
             val nowX = x(now.longValue)
             if (nowX in 0f..size.width) drawRoundRect(TabletColors.Now, Offset(put(nowX.coerceIn(3.dp.toPx(), size.width - 6.dp.toPx()), 2.5.dp.toPx()), size.height - 9.dp.toPx()), Size(2.5.dp.toPx(), 6.dp.toPx()), CornerRadius(2.dp.toPx()))

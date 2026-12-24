@@ -70,7 +70,7 @@ internal class CardSizes(val columns: Int, val width: Dp) {
     val height: Dp get() = width * 9 / 16
 
     companion object {
-        private val SMALLEST = 212.dp
+        private val SMALLEST = 200.dp
 
         fun of(room: Dp): CardSizes {
             val inside = room - PAGE_SIDE * 2

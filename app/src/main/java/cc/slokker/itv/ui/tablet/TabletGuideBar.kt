@@ -108,7 +108,7 @@ private fun GuideBarText(
     val times = "${formatTime(entry.startMs)} – ${formatTime(entry.endMs)}" + if (entry.isOn(time)) " · ${s.minutesLeft(entry.minutesLeft(time))}" else ""
     val day = dayLabel(s, entry.startMs)
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (rememberRowState(vm).showLogos) GuideLogo(pick.channel, logoWidth, logoHeight)
+        if (rememberRowState(vm).showLogos) Box(Modifier.clip(TabletShapes.Pill).background(TabletColors.LogoPlate).padding(4.dp)) { GuideLogo(pick.channel, logoWidth, logoHeight) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (summaryLines > 1) 5.dp else 2.dp)) {
             Text(entry.title, color = ItvColors.Text, fontSize = titleSize, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(

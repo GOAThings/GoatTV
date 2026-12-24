@@ -112,12 +112,13 @@ object HudRules {
      * [tight]: o espaço à volta de cada botão, o normal e o mais curto.
      *
      * Não cabendo tudo: primeiro os espaços curtos, depois o áudio, as legendas e o "Mais" ficam sem nome, e a seguir os outros a
-     * começar pela direita (a pausa é a última). Um botão sem nome mostra-o enquanto está escolhido: conta-se sempre com o maior.
+     * começar pela direita (a pausa é a última). Na TV um botão sem nome mostra-o enquanto está escolhido ([grows]): conta-se
+     * sempre com o maior. Com o rato ou o dedo não cresce nenhum.
      */
-    fun fit(bar: List<HudButton>, names: List<Float>, icon: Float, width: Float, roomy: Float, tight: Float): HudFit {
+    fun fit(bar: List<HudButton>, names: List<Float>, icon: Float, width: Float, roomy: Float, tight: Float, grows: Boolean = true): HudFit {
         fun fits(named: List<Boolean>, space: Float): Boolean {
             val shown = bar.indices.sumOf { if (named[it]) names[it].toDouble() else 0.0 }
-            val picked = bar.indices.filter { !named[it] }.maxOfOrNull { names[it] } ?: 0f
+            val picked = if (grows) bar.indices.filter { !named[it] }.maxOfOrNull { names[it] } ?: 0f else 0f
             return bar.size * (icon + space) + shown + picked <= width
         }
         var named = List(bar.size) { true }

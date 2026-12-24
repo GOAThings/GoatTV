@@ -119,6 +119,14 @@ class HudRulesTest {
     }
 
     @Test
+    fun withAFingerNoNameGrowsAndMoreOfThemFit() {
+        fun fit(width: Float) = HudRules.fit(full, names, 10f, width, 20f, 10f, grows = false).named
+        assertEquals(without(AUDIO, SUBTITLES, MORE), fit(410f))
+        assertEquals(without(AUDIO, SUBTITLES, MORE, RECORD), fit(409f))
+        assertEquals(without(*full.toTypedArray()), fit(160f))
+    }
+
+    @Test
     fun thenTheOthersFromTheRightAndThePauseLast() {
         assertEquals(without(AUDIO, SUBTITLES, MORE, RECORD), fit(459f).named)
         assertEquals(without(AUDIO, SUBTITLES, MORE, RECORD, GUIDE), fit(409f).named)

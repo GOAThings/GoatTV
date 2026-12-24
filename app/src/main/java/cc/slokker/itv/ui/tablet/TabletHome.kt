@@ -113,7 +113,8 @@ internal fun TabletHome(vm: AppViewModel, data: PlaylistContent, current: Channe
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val sizes = remember(maxWidth) { CardSizes.of(maxWidth) }
-        val tall = (maxHeight * 0.537f).coerceIn(360.dp, 660.dp)
+        // A imagem do último canal: metade da página, mas ao alto não tanto (era quase quadrada).
+        val tall = minOf(maxHeight * 0.537f, maxWidth * 0.72f).coerceIn(360.dp, 660.dp)
         val list = rememberLazyListState()
         val atTop by remember { derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < 40 } }
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 28.dp + bottomSpace)) {
@@ -194,7 +195,11 @@ private fun LastChannel(vm: AppViewModel, data: PlaylistContent, channel: Channe
             .then(if (picture) Modifier else Modifier.drawBehind { drawRect(Brush.radialGradient(listOf(glow.copy(alpha = 0.16f), Color.Transparent), Offset(size.width * if (layoutDirection == LayoutDirection.Rtl) 0.2f else 0.8f, 0f), size.height * 1.02f)) }),
     ) {
         if (picture) {
-            Box(Modifier.fillMaxSize().fadedPicture()) {
+            // No cimo, o que o sistema escreve por cima dela: os botões do Windows são brancos em todas as cores, e o relógio do
+            // Android é da cor da página (fica em parte por cima do menu).
+            val look = Looks.now
+            val top = if (LocalDesktop.current == null && look.light) Brush.verticalGradient(0f to look.background.copy(alpha = 0.85f), 0.2f to Color.Transparent) else TOP
+            Box(Modifier.fillMaxSize().fadedPicture(top)) {
                 if (last != null) {
                     Image(last, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.High)
                 } else {
@@ -258,15 +263,14 @@ internal fun LargeButton(icon: ImageVector, title: String, filled: Boolean = fal
 }
 
 /** Some-se para baixo e para o lado do texto, sem uma borda em lado nenhum (a imagem desenha-se à parte, e a máscara corta-a). */
-private fun Modifier.fadedPicture(): Modifier = graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithCache {
+private fun Modifier.fadedPicture(top: Brush): Modifier = graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithCache {
     // Inteira só depois do texto: numa janela estreita ele chega mais longe.
     val whole = (maxOf(size.width * 0.58f, 640.dp.toPx()) / size.width).coerceAtMost(1f)
     val stops = listOf(0f to 0.04f, 0.345f * whole to 0.2f, 0.69f * whole to 0.62f, whole to 1f).map { (at, alpha) -> at to Color.Black.copy(alpha = alpha) }
     val side = Brush.horizontalGradient(*(if (layoutDirection == LayoutDirection.Rtl) stops.map { (at, color) -> 1f - at to color }.reversed() else stops).toTypedArray())
     onDrawWithContent {
         drawContent()
-        // Um pouco mais escura no cimo, para os botões da janela se verem em qualquer imagem.
-        drawRect(TOP)
+        drawRect(top)
         drawRect(DOWN, blendMode = BlendMode.DstIn)
         drawRect(side, blendMode = BlendMode.DstIn)
     }

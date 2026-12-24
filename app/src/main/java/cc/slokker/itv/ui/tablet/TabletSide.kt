@@ -148,7 +148,8 @@ private fun SideItem(title: String, icon: ImageVector, on: Boolean, compact: Boo
             Icon(icon, null, tint = ink, modifier = Modifier.size(if (compact) 26.dp else 24.dp))
             if (dot != null) Box(Modifier.align(Alignment.TopEnd).offset(3.dp, (-3).dp).size(8.dp).clip(CircleShape).background(dot))
         }
-        if (!compact) PadText(title, 16f, Modifier.weight(1f), weight = FontWeight.SemiBold, color = ink)
+        // (Um nome comprido, como o "Programmübersicht" alemão, fica um pouco mais pequeno para caber.)
+        if (!compact) PadText(title, if (title.length > 14) 14.6f else 16f, Modifier.weight(1f), weight = FontWeight.SemiBold, color = ink)
     }
 }
 

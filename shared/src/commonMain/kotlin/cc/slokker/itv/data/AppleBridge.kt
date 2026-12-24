@@ -124,8 +124,8 @@ object AppleBridge {
     fun hudFirst(bar: List<String>): String = HudRules.first(bar.map(HudButton::valueOf)).name
 
     /** [HudRules.fit], nas medidas de quem desenha. */
-    fun hudFit(bar: List<String>, names: List<Double>, icon: Double, width: Double, roomy: Double, tight: Double): HudFit =
-        HudRules.fit(bar.map(HudButton::valueOf), names.map { it.toFloat() }, icon.toFloat(), width.toFloat(), roomy.toFloat(), tight.toFloat())
+    fun hudFit(bar: List<String>, names: List<Double>, icon: Double, width: Double, roomy: Double, tight: Double, grows: Boolean): HudFit =
+        HudRules.fit(bar.map(HudButton::valueOf), names.map { it.toFloat() }, icon.toFloat(), width.toFloat(), roomy.toFloat(), tight.toFloat(), grows)
 
     // ---- Enviar para a TV (ver SendToTv) ----
 

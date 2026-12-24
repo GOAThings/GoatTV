@@ -1,7 +1,6 @@
 package cc.slokker.itv
 
 import android.app.PictureInPictureParams
-import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import android.util.Rational
@@ -97,7 +96,6 @@ import cc.slokker.itv.ui.mobile.MobileMenu
 import cc.slokker.itv.ui.mobile.MobileWelcome
 import cc.slokker.itv.ui.mobile.PlaylistFormPage
 import cc.slokker.itv.ui.tablet.Backdrop
-import cc.slokker.itv.ui.tablet.WindowTop
 import cc.slokker.itv.ui.welcome.WelcomeScreen
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.ItvTheme
@@ -152,7 +150,15 @@ class MainActivity : AppCompatActivity() {
         // Aberta a partir do ecrã inicial (um canal da linha da GoatTV ou do "A seguir").
         if (savedInstanceState == null) openLink(intent)
         setContent {
-            ItvTheme { ItvRoot() }
+            // Telemóveis e tablets têm interface de toque; as TVs (leanback) a do comando.
+            val phone = remember { BuildConfig.DEBUG && intent.getBooleanExtra("phone_ui", false) || !packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+            val tablet = phone && rememberIsTablet()
+            // Num ecrã grande escolhem-se as cores da app, e por omissão seguem o modo do sistema (ver Looks); num dobrável, também
+            // depois de o fechar. Nas TVs e nos telemóveis são fixas.
+            val light = !isSystemInDarkTheme()
+            remember(tablet) { if (tablet) Looks.load(getSharedPreferences("window", MODE_PRIVATE), light) }
+            SideEffect { if (Looks.on) Looks.system(light) }
+            ItvTheme(Looks.on) { ItvRoot(phone, tablet) }
         }
     }
 
@@ -278,11 +284,9 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
-/** Com a app clara, o relógio e as barras do Android ficam escuros; por cima de uma imagem, brancos (ver WindowTop). */
+/** Com a app clara ([light]), o relógio e as barras do Android ficam escuros; a abertura é sempre escura. */
 @Composable
-private fun TabletBars(activity: ComponentActivity?) {
-    val light = Looks.now.light
-    val picture = WindowTop.picture
+private fun SystemBars(activity: ComponentActivity?, light: Boolean) {
     val back = Looks.now.background
     LaunchedEffect(back) {
         val window = activity?.window ?: return@LaunchedEffect
@@ -293,17 +297,17 @@ private fun TabletBars(activity: ComponentActivity?) {
         @Suppress("DEPRECATION")
         window.navigationBarColor = AndroidColor.TRANSPARENT
     }
-    LaunchedEffect(light, picture) {
+    LaunchedEffect(light) {
         val window = activity?.window ?: return@LaunchedEffect
         WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = light && !picture
+            isAppearanceLightStatusBars = light
             isAppearanceLightNavigationBars = light
         }
     }
 }
 
 @Composable
-private fun ItvRoot(vm: AppViewModel = viewModel()) {
+private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewModel()) {
     val screen by vm.screen.collectAsStateWithLifecycle()
     val toast by vm.toast.collectAsStateWithLifecycle()
     val sourceNotice by vm.sourceNotice.collectAsStateWithLifecycle()
@@ -313,26 +317,11 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     val channelLogos by vm.channelLogos.collectAsStateWithLifecycle()
     val local by vm.local.collectAsStateWithLifecycle()
     val api = (LocalContext.current.applicationContext as ItvApp).container.backend
-    // Telemóveis e tablets têm interface de toque; as TVs (leanback) a do comando.
     val activity = LocalContext.current as? ComponentActivity
-    val phone = remember {
-        val forced = BuildConfig.DEBUG && activity?.intent?.getBooleanExtra("phone_ui", false) == true
-        forced || activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_LEANBACK) == false
-    }
-    val tablet = phone && rememberIsTablet()
-    // Num tablet escolhem-se as cores da app, e por omissão seguem o modo do sistema (ver Looks). Nas TVs e nos telemóveis são fixas.
-    val lightSystem = !isSystemInDarkTheme()
-    val app = LocalContext.current.applicationContext
-    remember(tablet) { if (tablet) Looks.load(app.getSharedPreferences("window", Context.MODE_PRIVATE), lightSystem) else Looks.on = false }
-    if (tablet) {
-        SideEffect {
-            Looks.system(lightSystem)
-            // (Enquanto as definições não chegam, ficam as da última vez.)
-            if (screen != Screen.Starting) Looks.use(prefs.appColors)
-        }
-        TabletBars(activity)
-    }
-    val accent = if (tablet) Looks.accent(prefs.accent) else Accent.byId(prefs.accent)
+    val looks = Looks.on
+    // (Enquanto as definições não chegam, ficam as da última vez.)
+    if (looks) SideEffect { if (screen != Screen.Starting) Looks.use(prefs.appColors) }
+    val accent = if (looks) Looks.accent(prefs.accent) else Accent.byId(prefs.accent)
 
     // Ao voltar à app, apanha listas/favoritos alterados no site ou noutra TV.
     LifecycleStartEffect(vm) {
@@ -372,6 +361,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     val shown = Prefs.Openings.shown(prefs.opening, prefs.afrMode)
     LaunchedEffect(shown, screen) { if (!phone && screen != Screen.Starting) OpeningChoice.remember(context, shown) }
     var introDone by rememberSaveable { mutableStateOf(vm.noVideo || style == Prefs.Openings.OFF) }
+    if (looks) SystemBars(activity, light = Looks.now.light && introDone)
     /** As que abrem para o canal (ver TvOpening); null na original, sem abertura ou com as animações desligadas. */
     val opening = remember { if (introDone || original || still) null else OpeningTimeline(style).apply { veiled = true } }
     /** A TV antiga com som: o do canal só entra com a imagem. */
@@ -466,7 +456,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
             .semanticsOnlyForScreenReaders()
             .background(ItvColors.Background),
     ) {
-        if (tablet) Backdrop(vm)
+        if (looks) Backdrop(vm)
         // Terminar sessão nos ecrãs de erro: com PIN, pede-o primeiro.
         var logoutPin by remember { mutableStateOf(false) }
         val logout = { if (vm.logoutNeedsPin()) logoutPin = true else vm.logoutThisTv() }

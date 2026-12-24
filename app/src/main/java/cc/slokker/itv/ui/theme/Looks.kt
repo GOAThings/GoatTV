@@ -52,8 +52,9 @@ internal data class Look(
  * ([on] a false), e os nomes são cores fixas.
  */
 internal object Looks {
-    /** As cores escolhem-se neste aparelho. Diz-se uma vez, antes do primeiro ecrã (e outra ao abrir ou fechar um dobrável). */
+    /** As cores escolhem-se neste aparelho. Diz-se antes do primeiro ecrã, ou ao abrir um dobrável (ver [load]). */
     var on = false
+        private set
 
     private const val KEY = "look"
 

@@ -54,7 +54,7 @@ internal fun HudBar(items: List<HudItem>, endWidth: Dp, modifier: Modifier = Mod
             items.map { with(density) { measurer.measure(it.title, NAME, softWrap = false).size.width.toDp().value } + BESIDE_ICON.value }
         }
         val room = (maxWidth - endWidth - INSET * 2 - LINE).value
-        val fit = remember(names, room) { HudRules.fit(items.map { it.button }, names, icon = ICON.value, width = room, roomy = ROOMY.value * 2 + GAP.value, tight = TIGHT.value * 2 + GAP.value) }
+        val fit = remember(names, room) { HudRules.fit(items.map { it.button }, names, icon = ICON.value, width = room, roomy = ROOMY.value * 2 + GAP.value, tight = TIGHT.value * 2 + GAP.value, grows = false) }
         val side = if (fit.tight) TIGHT else ROOMY
         Row(
             Modifier.fillMaxWidth().height(HEIGHT).clip(BAR).background(GLASS).border(1.dp, EDGE, BAR).padding(horizontal = INSET), verticalAlignment = Alignment.CenterVertically,

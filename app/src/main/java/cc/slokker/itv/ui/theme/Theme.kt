@@ -138,8 +138,9 @@ private val ItvTypography = Typography().run {
     )
 }
 
+/** [looks]: as cores escolhem-se neste aparelho (ver [Looks]); quando isso muda (abriu-se um dobrável), o tema refaz-se. */
 @Composable
-fun ItvTheme(content: @Composable () -> Unit) {
+fun ItvTheme(looks: Boolean = Looks.on, content: @Composable () -> Unit) {
     // Em árabe, o espaçamento entre letras parte as ligações da escrita: tira-se de toda a tipografia.
     val typography = if (LocalLayoutDirection.current == LayoutDirection.Rtl) ItvTypography.withoutTracking() else ItvTypography
     MaterialTheme(

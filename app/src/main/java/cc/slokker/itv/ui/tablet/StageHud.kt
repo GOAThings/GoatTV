@@ -170,6 +170,8 @@ private fun OneChannel(vm: AppViewModel, data: PlaylistContent?, channel: Channe
     val recordings by vm.activeRecordings.collectAsStateWithLifecycle()
     val recording = recordings.isNotEmpty() && vm.recordingOf(channel) != null
     val offLive = catchup != null || ts.shifted
+    // (A abrir ou à espera de dados não está em pausa.)
+    val running = playback.playing || playback.failure == null && (playback.buffering || !playback.ready)
     val buttons = HudRules.bar(
         HudState(
             canPause = true, offLive = offLive, canStartOver = entry != null && vm.canCatchup(channel, entry), canRecord = recording || catchup == null && ts.available,
@@ -177,7 +179,7 @@ private fun OneChannel(vm: AppViewModel, data: PlaylistContent?, channel: Channe
     ).filter { full || it != HudButton.CHANNELS }
     val items = buttons.map { button ->
         when (button) {
-            HudButton.PAUSE -> HudItem(button, if (playback.playing) ItvIcons.Pause else ItvIcons.Play, (if (playback.playing) s.pause else s.resume).replaceFirstChar { it.titlecase(s.locale) }) { playback.pauseOrResume(catchup); state.touch() }
+            HudButton.PAUSE -> HudItem(button, if (running) ItvIcons.Pause else ItvIcons.Play, (if (running) s.pause else s.resume).replaceFirstChar { it.titlecase(s.locale) }) { playback.pauseOrResume(catchup); state.touch() }
             HudButton.GO_LIVE -> HudItem(button, TabletIcons.ToLive, s.playerGoLive + if (catchup == null) "  ${behindLabel(ts.behindMs)}" else "") {
                 if (catchup != null) vm.exitCatchup() else ts.goLive(playback.player)
                 state.touch()
