@@ -1178,8 +1178,6 @@ private func shortLabel(_ label: String) -> String {
 
 private struct MenuRowLabel: View {
     let title: String
-    /// O que explica, por baixo do nome.
-    var sub: String?
     var value: String?
     var icon: String?
     var chevron = false
@@ -1193,11 +1191,7 @@ private struct MenuRowLabel: View {
                     .background(Theme.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(10), style: .continuous))
                     .padding(.trailing, 14)
             }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).foregroundStyle(Theme.text).lineLimit(1)
-                if let sub { Text(sub).font(.goat(.footnote)).foregroundStyle(Theme.textFaint).multilineTextAlignment(.leading) }
-            }
-            .layoutPriority(1)
+            Text(title).foregroundStyle(Theme.text).lineLimit(1).layoutPriority(1)
             Spacer(minLength: 8)
             if let value { Text(value).foregroundStyle(Theme.textFaint).lineLimit(1) }
             if checked { Image(systemName: "checkmark").font(.footnote.weight(.semibold)).foregroundStyle(Theme.sky) }
@@ -1213,15 +1207,13 @@ private struct MenuRowLabel: View {
 
 private struct MenuRow: View {
     let title: String
-    var sub: String?
     var value: String?
     var chevron = false
     var checked = false
     let action: () -> Void
 
-    init(_ title: String, sub: String? = nil, value: String? = nil, chevron: Bool = false, checked: Bool = false, action: @escaping () -> Void) {
+    init(_ title: String, value: String? = nil, chevron: Bool = false, checked: Bool = false, action: @escaping () -> Void) {
         self.title = title
-        self.sub = sub
         self.value = value
         self.chevron = chevron
         self.checked = checked
@@ -1230,7 +1222,7 @@ private struct MenuRow: View {
 
     var body: some View {
         Button(action: action) {
-            MenuRowLabel(title: title, sub: sub, value: value, chevron: chevron, checked: checked)
+            MenuRowLabel(title: title, value: value, chevron: chevron, checked: checked)
         }
     }
 }
@@ -1467,14 +1459,8 @@ struct MenuTab: View {
             NavigationStack {
                 List(pick.options.indices, id: \.self) { i in
                     Button {
-                        // O Modo TV Pro abre (ou fecha) a lista única: não é só gravar a definição. O tamanho dos menus não é da conta.
-                        if pick.id == "pro_lineup" {
-                            model.setProLineup(pick.options[i].0?.text)
-                        } else if pick.id == "menu_size" {
-                            MenuSize.shared.set(MenuSize.steps[i])
-                        } else {
-                            model.setPref(pick.id, pick.options[i].0)
-                        }
+                        // O Modo TV Pro abre (ou fecha) a lista única: não é só gravar a definição.
+                        if pick.id == "pro_lineup" { model.setProLineup(pick.options[i].0?.text) } else { model.setPref(pick.id, pick.options[i].0) }
                         picking = nil
                     } label: {
                         HStack {
@@ -1890,13 +1876,6 @@ struct MenuTab: View {
                 LookRows()
                 pick(s.r("language"), "language", languageCode, languageOptions)
                 pick(s.r("accent"), "accent", p.accent, accentOptions)
-                // (Só num computador, e só dele: ver MenuSize.)
-                if Desktop.on {
-                    MenuRow(s.r("menu_size"), sub: s.r("menu_size_sub"), value: "\(MenuSize.shared.percent) %", chevron: true) {
-                        picking = Picking(id: "menu_size", title: s.r("menu_size"), options: MenuSize.steps.map { (.number(Double($0)), "\($0) %") },
-                                          current: .number(Double(MenuSize.shared.percent)))
-                    }
-                }
             }
         case .parental:
             section(nil) {

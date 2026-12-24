@@ -66,11 +66,8 @@ final class MacWindow: @unchecked Sendable {
 
 extension GeometryProxy {
     /// O espaço dos três botões redondos da janela, no canto de cima à esquerda (ver EnvironmentValues.windowButtons). Em
-    /// ecrã inteiro não estão lá. (Não mudam com o tamanho dos menus: o espaço deles, nas medidas dos ecrãs, é que muda.)
-    var windowButtons: CGSize {
-        let scale = MenuSize.shared.scale
-        return MacWindow.shared.full ? .zero : CGSize(width: 78 / scale, height: 28 / scale)
-    }
+    /// ecrã inteiro não estão lá.
+    var windowButtons: CGSize { MacWindow.shared.full ? .zero : CGSize(width: 78, height: 28) }
 }
 
 /// Encontra a janela onde a app está e arranja-a.

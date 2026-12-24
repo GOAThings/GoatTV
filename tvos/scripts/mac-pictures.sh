@@ -652,37 +652,6 @@ counting() {
     if ls ~/Movies/GoatTV/*.ts >/dev/null 2>&1; then note "recordings in Movies/GoatTV: $(ls ~/Movies/GoatTV/*.ts | wc -l | tr -d " ")"; else bad "no recording in Movies/GoatTV"; fi
 }
 
-# O tamanho dos menus: ⌘+ aumenta tudo e os cliques continuam a acertar, a escolha está nas Definições, e ⌘0 volta ao normal.
-menusize() {
-    note "the size of the menus"
-    start "goattv://play?name=Orbit%20Movies" && sleep 14
-    # (As letras, de perto, têm de ser tão nítidas como a 100 %.)
-    shot 87-menus-100
-    for _ in 1 2; do "$TOOL" key 24 cmd; sleep 0.3; done; sleep 1.5
-    shot 87-menus-125
-    "$TOOL" key 24 cmd; sleep 1.5
-    moving 87-menus-150
-    hud; tap More 1.5
-    whole 87-menus-150-more
-    press 53
-    tap "TV guide" 3
-    shot 87-menus-150-guide
-    tap Movies 1.5
-    whole 87-menus-150-balloon
-    press 53
-    tap Settings 2; tap Appearance 2
-    "$TOOL" say GoatTV | grep -q "150 %" || bad "the menu size is not 150 %"
-    shot 87-menus-150-appearance
-    tap "Menu size*" 2
-    whole 87-menus-150-sheet
-    tap "75 %" 2
-    tap "Home screen" 3
-    shot 87-menus-75
-    "$TOOL" key 29 cmd; sleep 1.5
-    tap Settings 2; tap Appearance 2
-    "$TOOL" say GoatTV | grep -q "100 %" || bad "Command-0 does not bring the menu size back"
-}
-
 lists() {
     for list in plain bare; do
         note "the list \"$list\""
@@ -710,7 +679,7 @@ lists() {
 }
 
 if "$TOOL" allowed - | grep -q "mouse true windows true"; then
-    opening; searching; watching; pages; island; counting; menusize; looks; lists
+    opening; searching; watching; pages; island; counting; looks; lists
 else
     bad "no permission to use the mouse here"
 fi

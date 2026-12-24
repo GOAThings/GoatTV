@@ -25,12 +25,6 @@ struct MacCommands: Commands {
         CommandGroup(replacing: .appSettings) {
             Button(s.r("settings") + "…") { command.open?(.settings) }.keyboardShortcut(",", modifiers: .command).disabled(!command.ready)
         }
-        // (As teclas trata-as o MenuSize, para valerem também sem o Shift e no teclado numérico: aqui é para se saber que há.)
-        CommandGroup(after: .toolbar) {
-            Button(s.r("menu_size") + " +") { MenuSize.shared.step(1) }.keyboardShortcut("+", modifiers: .command)
-            Button(s.r("menu_size") + " −") { MenuSize.shared.step(-1) }.keyboardShortcut("-", modifiers: .command)
-            Button(s.r("menu_size") + " 100 %") { MenuSize.shared.set(100) }.keyboardShortcut("0", modifiers: .command)
-        }
         CommandMenu(s.r("search_channels")) {
             page(s.r("home_screen"), .home, "1")
             page(s.r("tv_guide"), .guide, "2")

@@ -42,17 +42,18 @@ struct GoatMacApp: App {
     }
 }
 
-/// Os ecrãs, com o aspeto do iPad, no tamanho dos menus que se escolheu, e a faixa de cima da janela a contar como margem.
+/// Os ecrãs, com o aspeto do iPad e a faixa de cima da janela a contar como margem.
 private struct MacRoot: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        MenuScaled(scale: MenuSize.shared.scale) {
-            // (A barra de título, que não se vê, é parte da faixa: as margens da janela não passam para dentro.)
-            PhoneRoot().safeAreaPadding(.top, Desktop.bar)
+        GeometryReader { geo in
+            PhoneRoot()
+                // A barra de título (que não se vê) já conta como margem: junta-se o que falta para a faixa.
+                .safeAreaPadding(.top, max(0, Desktop.bar - geo.safeAreaInsets.top))
         }
-        .ignoresSafeArea()
         .background(WindowSetup())
+        .macLook()
         // Em árabe tudo ao contrário, como no Windows (a língua é a da app, e não só a do sistema).
         .environment(\.layoutDirection, model.strings.lang == "ar" ? .rightToLeft : .leftToRight)
         .preferredColorScheme(Looks.shared.now.light ? .light : .dark)
@@ -72,7 +73,6 @@ final class MacDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Closed while open without a crash = killed by the system (see CrashCapture).
         CrashCapture.onScreen(true)
-        MenuSize.watchKeys()
         #if DEBUG
         MacDebug.logClicks()
         #endif
