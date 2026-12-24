@@ -106,7 +106,7 @@ internal fun RecordingsPage(vm: AppViewModel, onBack: () -> Unit, page: Boolean 
                     Section(s.recordingsRecorded) {
                         list.forEach { info ->
                             val key = "r:" + info.id
-                            RecordingRow(info, running = info.id in activeIds, confirming = confirm == key, onPlay = { onPlay(info) }) {
+                            RecordingRow(info, running = info.id in activeIds, locked = vm.recordingLocked(info), confirming = confirm == key, onPlay = { onPlay(info) }) {
                                 when {
                                     info.id in activeIds -> vm.stopRecording(info.id)
                                     confirm == key -> {
@@ -142,7 +142,7 @@ private fun ScheduledRow(vm: AppViewModel, r: ScheduledRecording, confirming: Bo
 }
 
 @Composable
-private fun RecordingRow(info: RecordingInfo, running: Boolean, confirming: Boolean, onPlay: () -> Unit, onAction: () -> Unit) {
+private fun RecordingRow(info: RecordingInfo, running: Boolean, locked: Boolean, confirming: Boolean, onPlay: () -> Unit, onAction: () -> Unit) {
     val s = LocalStrings.current
     RowLine(
         icon = if (running) ItvIcons.Record else ItvIcons.PlayCircle,
@@ -150,13 +150,14 @@ private fun RecordingRow(info: RecordingInfo, running: Boolean, confirming: Bool
         title = info.title,
         sub = if (confirming) s.pressAgainToConfirm else recordingLine(s, info) + if (!running) " · ${sizeLabel(info.bytes)}" else "",
         action = if (running) ItvIcons.Stop else ItvIcons.Delete,
+        locked = locked,
         onClick = { if (info.state != RecordingState.FAILED) onPlay() },
         onAction = onAction,
     )
 }
 
 @Composable
-private fun RowLine(icon: ImageVector, iconTint: Color, title: String, sub: String, action: ImageVector, onClick: () -> Unit, onAction: () -> Unit) {
+private fun RowLine(icon: ImageVector, iconTint: Color, title: String, sub: String, action: ImageVector, locked: Boolean = false, onClick: () -> Unit, onAction: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.07f)), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = iconTint, modifier = Modifier.size(19.dp))
@@ -166,6 +167,8 @@ private fun RowLine(icon: ImageVector, iconTint: Color, title: String, sub: Stri
             Text(title, color = ItvColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(sub, color = ItvColors.TextFaint, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
+        // De um canal com PIN: o cadeado, como na lista de canais.
+        if (locked) Icon(ItvIcons.Lock, null, tint = ItvColors.TextFaint, modifier = Modifier.padding(start = 8.dp).size(15.dp))
         ControlButton(action, onClick = onAction)
     }
 }

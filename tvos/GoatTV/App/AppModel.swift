@@ -3953,6 +3953,11 @@ extension AppModel {
         }
     }
 
+    /// O canal da gravação tem PIN (ele, ou o grupo dele): vê-la pede-o, menos com o que já se deu nesta sessão ([unlocked]).
+    func recordingLocked(_ info: RecordingInfo, unlocked: Set<String> = []) -> Bool {
+        RecordingLock.asksPin(info, prefs, unlocked: unlocked, group: channel(info.playlistId, info.channelKey)?.categoryId)
+    }
+
     /// Vê uma gravação do disco no leitor (com a barra e os saltos do catch-up; sem ligação ao fornecedor).
     func playRecording(_ info: RecordingInfo) {
         let file = recordings.files.videoFile(info.id)
@@ -3963,6 +3968,13 @@ extension AppModel {
         }
         let channel = known
             ?? Channel(uid: -1, key: "rec:\(info.id)", num: 0, name: info.channelName, logo: info.logo, categoryId: "")
+        // De um canal com PIN: primeiro o PIN, como para o abrir.
+        if recordingLocked(info, unlocked: unlocked) {
+            var asked = channel
+            asked.key = info.channelKey ?? ""
+            channelPin = ChannelPinRequest(channel: asked, group: nil, playlistId: info.playlistId) { [weak self] in self?.playRecording(info) }
+            return
+        }
         let end = info.recording ? nowMs() : info.fileEndMs
         // Continua onde se ficou da outra vez (ver RecordingResume).
         let from = RecordingResume.startAt(savedMs: Int64(recordingResume.integer(forKey: file.absoluteString)), durationMs: end - info.fileStartMs)

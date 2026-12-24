@@ -62,6 +62,8 @@ struct PhoneRecordings: View {
                                         Text(phoneRecordingLine(s, info)).font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
                                     }
                                     Spacer(minLength: 0)
+                                    // De um canal com PIN: o cadeado, como na lista de canais.
+                                    if model.recordingLocked(info) { Image(systemName: "lock.fill").font(.footnote).foregroundStyle(Theme.textFaint) }
                                     if running {
                                         Button(s.r("stop_recording")) { model.stopRecording(id: info.id) }
                                             .buttonStyle(.borderless).foregroundStyle(.red)

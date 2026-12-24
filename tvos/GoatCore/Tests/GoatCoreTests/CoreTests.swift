@@ -119,6 +119,7 @@ enum CoreTests {
         ("islandFromTheSharedCore", islandFromTheSharedCore),
         ("channelListsFromTheSharedCore", channelListsFromTheSharedCore),
         ("logoTilesFromTheSharedCore", logoTilesFromTheSharedCore),
+        ("recordingsOfPinChannels", recordingsOfPinChannels),
         ("programmePicturesFromTheSharedCore", programmePicturesFromTheSharedCore),
         ("m3uKeysMatchTheBackendFixture", m3uKeysMatchTheBackendFixture),
         ("openRetryTooManyRequestsWaitsForReal", openRetryTooManyRequestsWaitsForReal),
