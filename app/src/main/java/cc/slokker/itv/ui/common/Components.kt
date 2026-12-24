@@ -120,16 +120,15 @@ fun ChannelNumber(num: Int, width: Dp, color: Color) {
 
 /** O logótipo num telemóvel, numa caixa de cor [color] com [width]×[height]: a dos escuros é clara, que na outra não se viam (ver [LogoTones]). */
 @Composable
-internal fun BoxedLogo(channel: Channel, width: Dp, height: Dp, size: Dp, modifier: Modifier = Modifier, initials: Boolean = false, color: Color = Color.Transparent) {
+internal fun BoxedLogo(channel: Channel, width: Dp, height: Dp, size: Dp, modifier: Modifier = Modifier, initials: Boolean = false, color: Color = Color.Transparent, round: Dp = 10.dp) {
     val url = if (initials) null else LocalChannelLogos.current[channel.key] ?: channel.logo
     val dark = url != null && darkLogo(channel)?.value == true
-    val back = if (dark || color != Color.Transparent) Modifier.clip(BOX_SHAPE).logoPlate(channel, color, logo = !initials) else Modifier
+    val back = if (dark || color != Color.Transparent) Modifier.clip(RoundedCornerShape(round)).logoPlate(channel, color, logo = !initials) else Modifier
     Box(modifier.size(width, height).then(back), contentAlignment = Alignment.Center) {
         LogoImage(url, channel.name, if (dark) minOf(size, height * 0.76f) else size, plated = dark, onSeen = url?.let { { image -> LogoTones.seen(it, image) } })
     }
 }
 
-private val BOX_SHAPE = RoundedCornerShape(9.dp)
 
 /**
  * Um logótipo [logo], ou as iniciais de [name] quando é null ou falha a carregar. [plated]: já tem uma placa clara por trás; [onSeen]: a imagem dele,

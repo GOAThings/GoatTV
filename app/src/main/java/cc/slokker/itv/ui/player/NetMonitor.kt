@@ -166,8 +166,8 @@ class NetMonitor(context: Context) : TransferListener {
             needs != null && getting != null && getting < needs * SLOW_RATIO && (stops > 0 || trend < SHRINKING) -> NetVerdict.SLOW
             stops >= 2 -> NetVerdict.GAPS
             reply != null && reply > SLOW_REPLY_MS -> NetVerdict.SLOW_REPLY
-            // Nada medido e nada em reserva: ainda não se sabe.
-            getting == null && buffer < 2_000 -> NetVerdict.MEASURING
+            // Nada medido (ou nada chegou) e nada em reserva: ainda não se sabe.
+            (getting ?: 0) == 0 && buffer < 2_000 -> NetVerdict.MEASURING
             else -> NetVerdict.GOOD
         }
         // Gráfico: média de 3 s, só com o player a ler (num HLS com o buffer cheio a leitura pára e não é lentidão).
