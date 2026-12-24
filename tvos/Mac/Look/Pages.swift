@@ -30,7 +30,6 @@ extension EnvironmentValues {
 /// O do SwiftUI, a dizer às páginas qual é a primeira e com um tamanho para quando está numa folha (na janela, conta o
 /// espaço que lhe dão).
 struct NavigationStack<Root: View>: View {
-    @Environment(\.balloon) private var balloon
     private let path: Binding<NavigationPath>?
     private let root: Root
 
@@ -57,7 +56,7 @@ struct NavigationStack<Root: View>: View {
         .scrollContentBackground(.hidden)
         .frame(idealWidth: SheetSize.width, idealHeight: SheetSize.height)
         // (O de uma folha é o dela, ver sheetLook.)
-        .background(balloon != nil ? Theme.balloon : Theme.page)
+        .background(Theme.page)
         .sheetLook()
     }
 
@@ -148,11 +147,7 @@ private struct PageTitle: ViewModifier {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.stackRoot) private var root
     @Environment(\.sheet) private var sheet
-    @Environment(\.pageButtons) private var asked
-    @Environment(\.balloon) private var balloon
-
-    /// (Num balão não é preciso um botão para o fechar.)
-    private var buttons: [ToolbarItem] { balloon == nil ? asked : asked.filter { $0.place != .cancellationAction } }
+    @Environment(\.pageButtons) private var buttons
 
     func body(content: Content) -> some View {
         VStack(spacing: 0) {
@@ -169,7 +164,7 @@ private struct PageTitle: ViewModifier {
                 Text(title).font(.goat(size: 20, weight: .bold)).lineLimit(1)
                 Spacer(minLength: 8)
                 row(buttons.filter { $0.place != .topBarLeading }.sorted { $0.place.rawValue < $1.place.rawValue })
-                if sheet != nil, root, balloon == nil, !buttons.contains(where: \.closes) { SheetClose { dismiss() } }
+                if sheet != nil, root, !buttons.contains(where: \.closes) { SheetClose { dismiss() } }
             }
             .foregroundStyle(Theme.text)
             .padding(.horizontal, 20)
@@ -199,7 +194,7 @@ private struct PageSearch: ViewModifier {
                 }
             }
             .padding(.horizontal, 12).frame(height: 38)
-            .background(Theme.ink.opacity(0.08), in: RoundedRectangle(cornerRadius: Corner.row, style: .continuous))
+            .background(Theme.ink.opacity(0.08), in: RoundedRectangle(cornerRadius: Corners.rest.row, style: .continuous))
             .padding(.horizontal, 20).padding(.bottom, 10)
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }

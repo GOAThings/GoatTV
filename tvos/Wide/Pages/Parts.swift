@@ -20,6 +20,7 @@ struct WideButton: View {
 }
 
 struct WideButtonLabel: View {
+    @Environment(\.corners) private var corners
     let symbol: String
     let title: String
     var main = false
@@ -28,7 +29,7 @@ struct WideButtonLabel: View {
     @State private var over = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Corner.control(height), style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: corners.button(height), style: .continuous)
         HStack(spacing: 9) {
             Image(systemName: symbol).font(.system(size: height * 0.34, weight: .semibold)).foregroundStyle(tint ?? (main ? Theme.onSolid : Theme.text))
             Text(title).font(.goat(size: height * 0.35, weight: .semibold)).lineLimit(1)
@@ -58,6 +59,7 @@ struct IconButton: View {
 }
 
 struct IconButtonLabel: View {
+    @Environment(\.corners) private var corners
     let symbol: String
     var tint: Color?
     var size: CGFloat = 46
@@ -66,7 +68,7 @@ struct IconButtonLabel: View {
     var body: some View {
         Image(systemName: symbol).font(.system(size: size * 0.36, weight: .semibold)).foregroundStyle(tint ?? Theme.text)
             .frame(width: size, height: size)
-            .background(Theme.ink.opacity(over ? 0.16 : 0.08), in: RoundedRectangle(cornerRadius: Corner.control(size), style: .continuous))
+            .background(Theme.ink.opacity(over ? 0.16 : 0.08), in: RoundedRectangle(cornerRadius: corners.button(size), style: .continuous))
             .contentShape(Rectangle())
             .onHover { over = $0 }
     }
@@ -116,6 +118,7 @@ struct GroupTitle: View {
                     picking = false
                     onPick(g)
                 }
+                .balloonLook()
             }
         } else {
             name
@@ -189,7 +192,7 @@ struct PictureCard: View {
 
     var body: some View {
         let entry = model.onNow(channel).now
-        let shape = RoundedRectangle(cornerRadius: Corner.card, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Corners.rest.picture, style: .continuous)
         Button(action: onPlay) {
             VStack(alignment: .leading, spacing: 10) {
                 ChannelPicture(channel: channel, entry: entry, size: CGSize(width: width, height: (width * 9 / 16).rounded()))
@@ -203,7 +206,7 @@ struct PictureCard: View {
         }
         .buttonStyle(.plain)
         .onHover { over = $0 }
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Corners.rest.picture, style: .continuous))
         .contextMenu { ChannelMenu(channel: channel, group: group, epgFor: $epgFor) }
         .task(id: channel.key) { model.requestShortEpg(channel) }
         .accessibilityLabel([channel.name, entry?.title].compactMap { $0 }.joined(separator: ", "))

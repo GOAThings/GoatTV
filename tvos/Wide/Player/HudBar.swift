@@ -10,16 +10,15 @@ import SwiftUI
 struct HudSize {
     let bar: CGFloat
     let button: CGFloat
-    let radius: CGFloat
     let text: CGFloat
     let icon: CGFloat
     /// O espaço de cada lado de um botão: o normal e, sem lugar para todos os nomes, o mais curto.
     let roomy: CGFloat
     let tight: CGFloat
 
-    static let full = Desktop.on ? HudSize(bar: 58, button: 46, radius: Corner.hudBar, text: 15, icon: 16, roomy: 16, tight: 10) : finger
-    static let page = Desktop.on ? HudSize(bar: 50, button: 38, radius: Corner.hudBarSmall, text: 14, icon: 15, roomy: 14, tight: 9) : finger
-    private static let finger = HudSize(bar: 56, button: 44, radius: Corner.hudBar, text: 16, icon: 17, roomy: 16, tight: 10)
+    static let full = Desktop.on ? HudSize(bar: 58, button: 46, text: 15, icon: 16, roomy: 16, tight: 10) : finger
+    static let page = Desktop.on ? HudSize(bar: 50, button: 38, text: 14, icon: 15, roomy: 14, tight: 9) : finger
+    private static let finger = HudSize(bar: 56, button: 44, text: 16, icon: 17, roomy: 16, tight: 10)
     /// Entre dois botões, e entre o ícone e o nome.
     static let gap: CGFloat = 2, beside: CGFloat = 8
 
@@ -60,11 +59,13 @@ struct HudBarButton: View {
     var edge: CGFloat?
     var named = true
     var main = false
+    /// O cartão dele está aberto.
+    var open = false
     var tint: Color?
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { HudBarLabel(symbol: symbol, title: title, size: size, edge: edge, named: named, main: main, tint: tint) }
+        Button(action: action) { HudBarLabel(symbol: symbol, title: title, size: size, edge: edge, named: named, main: main, open: open, tint: tint) }
             .buttonStyle(.plain)
             .accessibilityLabel(title)
     }
@@ -77,6 +78,8 @@ struct HudBarLabel: View {
     var edge: CGFloat?
     var named = true
     var main = false
+    /// O cartão dele está aberto.
+    var open = false
     var tint: Color?
     @State private var over = false
 
@@ -89,14 +92,14 @@ struct HudBarLabel: View {
         .foregroundStyle(ink)
         .padding(.horizontal, edge ?? size.roomy)
         .frame(height: size.button)
-        .background(main ? AnyShapeStyle(OnPicture.text) : AnyShapeStyle(OnPicture.text.opacity(over ? 0.16 : 0)),
-                    in: RoundedRectangle(cornerRadius: Corner.inside(size.radius, (size.bar - size.button) / 2), style: .continuous))
+        .background(main ? AnyShapeStyle(OnPicture.text) : AnyShapeStyle(OnPicture.text.opacity(over || open ? 0.16 : 0)),
+                    in: RoundedRectangle(cornerRadius: Corners.inside(Corners.player.bar(size.bar), (size.bar - size.button) / 2), style: .continuous))
         .contentShape(Rectangle())
         .overlay(alignment: .top) {
-            if over, !named {
+            if over, !named, !open {
                 Text(title).font(.goat(size: 13, weight: .semibold)).foregroundStyle(OnPicture.text).fixedSize()
                     .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: Corner.tag, style: .continuous))
+                    .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: Corners.player.tag, style: .continuous))
                     .offset(y: -40)
                     .allowsHitTesting(false)
             }

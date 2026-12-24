@@ -168,11 +168,15 @@ final class PadTests: TouchTests {
         tapGroupOfRow(); shot("18-groups-of-the-row")
         touch(0.5, 0.2)
         tap("More"); shot("19-more")
+        // Uma linha com escolhas abre-as no mesmo cartão.
+        tap("Aspect ratio"); shot("19-more-aspect")
         touch(0.5, 0.2)
         tap("Exit full screen", wait: 2.5)
         tap("Favourite")
         tap("Search"); app.typeText("arena"); pause(2); shot("20-search-from-the-channel")
         tap("Arena Sport 1", wait: 8); shot("21-found")
+        tap("Search"); app.typeText("static"); pause(2)
+        tap("Static 99", wait: 8); shot("21-does-not-open")
     }
 
     func testPages() {
@@ -201,6 +205,13 @@ final class PadTests: TouchTests {
         tap("Recordings"); shot("34-recordings")
         tap("Settings"); shot("35-settings")
         tap("Channel or programme"); app.typeText("arena"); pause(2); shot("36-search")
+    }
+
+    /// Os cantos ao contrário (o leitor com os de sempre, o resto redondo): cada zona muda toda.
+    func testCornersTheOtherWay() {
+        lie()
+        open(["-AppColors", "black", "-Corners", "ours,round"]); shot("90-other-corners-home")
+        tap("Watch", wait: 6); tap("More"); shot("91-other-corners-more")
     }
 
     func testSeveralChannels() {
@@ -306,6 +317,9 @@ final class PhoneTests: TouchTests {
         tap("Cancel")
         tap("Favourite")
         tap("Back", wait: 2.5); shot("12-small-player")
+        touch(0.4, 0.865, wait: 2)
+        swipe((0.9, 0.515), (0.2, 0.515))
+        tap("News"); tap("Static 99", wait: 8); shot("13-does-not-open")
     }
 
     func testLying() {

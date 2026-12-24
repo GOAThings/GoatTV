@@ -13,7 +13,9 @@ struct WatchPage: View {
     @State private var tall: CGFloat = 180
 
     var body: some View {
-        let gap = Color.clear.frame(height: frame.video.height), now = ChannelNow(width: frame.video.width, tiles: tiles, actions: actions)
+        let gap = Color.clear.frame(height: frame.video.height)
+        // (Os botões e a placa por baixo da imagem têm os cantos do leitor.)
+        let now = ChannelNow(width: frame.video.width, tiles: tiles, actions: actions).environment(\.corners, .player)
         Group {
             if frame.beside {
                 HStack(spacing: 0) {
@@ -57,6 +59,7 @@ struct WatchPage: View {
 /// lado; e o que vem a seguir, com um sino para lembrar.
 private struct ChannelNow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.corners) private var corners
     let width: CGFloat
     let tiles: Tiles
     let actions: PlayerActions
@@ -104,7 +107,7 @@ private struct ChannelNow: View {
             if model.prefs.showLogos {
                 ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 74, height: 44), plate: true)
                     .frame(width: 98, height: 66)
-                    .background(Theme.plate, in: RoundedRectangle(cornerRadius: Corner.plate(66), style: .continuous))
+                    .background(Theme.plate, in: RoundedRectangle(cornerRadius: corners.plate(66), style: .continuous))
             }
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline, spacing: 11) {
@@ -309,6 +312,7 @@ private struct ChannelsBeside: View {
                         picking = false
                         if model.isGroupLocked(g.id) { pinFor = g } else { group = g.id }
                     }
+                    .balloonLook()
                 }
                 Spacer(minLength: 0)
                 icon("magnifyingglass", s.r("search")) { searching = true }
@@ -347,7 +351,7 @@ private struct ListedChannel: View {
                 if model.prefs.showLogos {
                     ChannelLogo(url: model.logo(for: channel), name: channel.name, size: small ? CGSize(width: 46, height: 30) : CGSize(width: 62, height: 38), plate: true)
                         .frame(width: small ? 58 : 80, height: small ? 44 : 56)
-                        .background(Theme.plate, in: RoundedRectangle(cornerRadius: Corner.plate(small ? 44 : 56), style: .continuous))
+                        .background(Theme.plate, in: RoundedRectangle(cornerRadius: Corners.rest.plate(small ? 44 : 56), style: .continuous))
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
@@ -366,12 +370,12 @@ private struct ListedChannel: View {
                 .lineLimit(1)
             }
             .padding(.horizontal, 8).frame(height: 76)
-            .background(Theme.ink.opacity(on ? 0.12 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: Corner.tallRow, style: .continuous))
+            .background(Theme.ink.opacity(on ? 0.12 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: Corners.rest.tallRow, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { over = $0 }
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Corners.rest.tallRow, style: .continuous))
         .contextMenu { ChannelMenu(channel: channel, group: group, epgFor: $epgFor) }
         .task(id: channel.key) { model.requestShortEpg(channel) }
         .accessibilityLabel([channel.name, entry?.title].compactMap { $0 }.joined(separator: ", "))
@@ -382,6 +386,7 @@ private struct ListedChannel: View {
 /// Os grupos, num balão: o nome e quantos canais têm. Com muitos, procura-se pelo nome.
 struct GroupPicker: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.corners) private var corners
     let selected: String
     var tallest: CGFloat = 460
     /// Os que se mostram; nil: todos os da lista (também os que têm PIN: quem abre o balão pede-o).
@@ -403,13 +408,12 @@ struct GroupPicker: View {
             }
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(spacing: 1) { ForEach(shown, id: \.id) { row($0) } }.padding(7)
+                    LazyVStack(spacing: 1) { ForEach(shown, id: \.id) { row($0) } }.padding(corners.menuInset)
                 }
                 .onAppear { proxy.scrollTo(selected, anchor: .center) }
             }
         }
-        .frame(width: 270, height: min(tallest, CGFloat(groups.count) * (Desktop.touch(37) + 1) + 15 + (groups.count > 12 ? 43 : 0)))
-        .balloonLook()
+        .frame(width: 270, height: min(tallest, CGFloat(groups.count) * (Desktop.touch(37) + 1) + 2 * corners.menuInset + (groups.count > 12 ? 43 : 0)))
     }
 
     private func row(_ g: ChannelGroup) -> some View {
@@ -425,7 +429,7 @@ struct GroupPicker: View {
                 }
             }
             .padding(.horizontal, 11).frame(height: Desktop.touch(37))
-            .modifier(MenuRowFill(on: on, radius: Corner.row))
+            .modifier(MenuRowFill(on: on, radius: corners.menuRow))
         }
         .buttonStyle(.plain)
         .id(g.id)

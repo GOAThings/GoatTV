@@ -230,6 +230,9 @@ watching() {
     press 53
     hud; tap More
     whole 22-more
+    # Uma linha com escolhas abre-as no mesmo cartão.
+    tap "Aspect ratio" 1
+    whole 22-more-aspect
     press 53
     # As setas para cima e para baixo mudam o volume; o M cala.
     point 1200 700 5
@@ -278,6 +281,11 @@ watching() {
     whole 32-playlists
     press 53
     point 600 700 2
+
+    note "a channel that does not open"
+    watch Static%2099 9
+    shot 32-error
+    watch Fable%20Kids 12
 
     note "two channels"
     tap "Add channel" 4
@@ -478,6 +486,16 @@ looks() {
         sleep 2
         shot "70-$look-search"
     done
+    # Os cantos ao contrário (o leitor com os de sempre, o resto redondo): cada zona muda toda.
+    note "the corners the other way round"
+    start -AppColors black -Corners ours,round && sleep 9
+    shot 75-other-corners-home
+    tap Channels 3
+    shot 75-other-corners-channels
+    watch
+    hud; tap More
+    whole 75-other-corners-more
+    press 53
     for look in navy graphite channel warm; do
         note "home in $look"
         start "goattv://play?name=Orbit%20Movies" -AppColors $look && sleep 20

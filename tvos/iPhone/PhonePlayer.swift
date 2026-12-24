@@ -51,11 +51,14 @@ struct VideoPane: View {
         .foregroundStyle(OnPicture.text)
         // (Por cima do vídeo é sempre escuro, também com as cores claras do iPad.)
         .environment(\.onPicture, true)
+        .environment(\.corners, .player)
         .environment(\.colorScheme, .dark)
     }
 
     var body: some View {
         layers
+        // (Só os grupos da fila dos canais: o resto abre-se em folhas.)
+        .hudCards(hud, tiles, actions.player)
         .coordinateSpace(.named(Self.space))
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = max(1, $0) }
         .contentShape(Rectangle())
@@ -141,7 +144,7 @@ struct VideoPane: View {
     /// com eles e os gestos nem sempre os recebem.)
     private func tile(_ player: PlayerEngine, engine: Int?, name: String) -> some View {
         let heard = tiles.focus == engine
-        let shape = RoundedRectangle(cornerRadius: framed ? Corner.card : 0, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: framed ? Corners.player.tile : 0, style: .continuous)
         // (No iPhone, o que se passa com o canal principal já está escrito ao meio.)
         let status = tiles.several && (pad || engine != nil) ? tiles.status(player) : nil
         return ZStack {
@@ -244,7 +247,7 @@ private struct PlaybackErrorCard: View {
         }
         .padding(14)
         .frame(maxWidth: 420)
-        .background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: Corners.player.card, style: .continuous))
         .padding(.horizontal, 16)
     }
 }

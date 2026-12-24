@@ -41,6 +41,7 @@ struct Stage: View {
         .animation(.easeOut(duration: 0.18), value: hud.shown)
         .foregroundStyle(OnPicture.text)
         .environment(\.onPicture, true)
+        .environment(\.corners, .player)
         .contentShape(Rectangle())
         .onTapGesture { clicked(tiles.focus) }
         .onContinuousHover { phase in
@@ -89,7 +90,7 @@ struct Stage: View {
 
     private func tile(_ player: PlayerEngine, engine: Int?, name: String) -> some View {
         let heard = tiles.focus == engine, framed = tiles.several && place != .mini
-        let shape = RoundedRectangle(cornerRadius: framed ? Corner.card : 0, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: framed ? Corners.player.tile : 0, style: .continuous)
         return ZStack {
             VideoSurface(view: player.view).allowsHitTesting(false)
             if tiles.several, let status = tiles.status(player) {
@@ -227,7 +228,7 @@ private struct StagePill: View {
         .padding(.leading, 9).padding(.trailing, 20).padding(.vertical, 8)
         .frame(maxWidth: 420)
         .fixedSize(horizontal: true, vertical: false)
-        .pictureGlass(Corner.pill)
+        .pictureGlass(Corners.capsule)
     }
 }
 
@@ -253,7 +254,7 @@ private struct StageError: View {
         .multilineTextAlignment(.center)
         .padding(20)
         .frame(maxWidth: 460)
-        .background(Color.black.opacity(0.74), in: RoundedRectangle(cornerRadius: Corner.panel, style: .continuous))
+        .background(Color.black.opacity(0.74), in: RoundedRectangle(cornerRadius: Corners.player.card, style: .continuous))
         .padding(16)
     }
 }

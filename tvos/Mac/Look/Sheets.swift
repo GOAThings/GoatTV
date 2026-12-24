@@ -23,18 +23,6 @@ extension EnvironmentValues {
     }
 }
 
-private struct BalloonKey: EnvironmentKey {
-    static let defaultValue: CGSize? = nil
-}
-
-extension EnvironmentValues {
-    /// Num balão preso a um botão (ver inBalloon): o tamanho dele.
-    var balloon: CGSize? {
-        get { self[BalloonKey.self] }
-        set { self[BalloonKey.self] = newValue }
-    }
-}
-
 /// O tamanho de uma folha.
 @MainActor
 enum SheetSize {
@@ -50,11 +38,6 @@ extension View {
     /// (Com um tipo só daqui, o Swift não hesita entre este e o do SwiftUI.)
     func presentationDetents(_ heights: [SheetHeight]) -> some View { modifier(SheetFrame()) }
 
-    /// O que seria uma folha, num balão preso a um botão. Fecha-se com um clique fora dele.
-    func inBalloon(width: CGFloat, height: CGFloat) -> some View {
-        environment(\.balloon, CGSize(width: width, height: height)).frame(width: width, height: height).balloonLook()
-    }
-
     /// O fundo de um balão, também na seta dele.
     func balloonLook() -> some View { background(Theme.balloon.scaleEffect(1.6)).sheetLook() }
 
@@ -66,17 +49,16 @@ extension View {
 
 private struct SheetFrame: ViewModifier {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.balloon) private var balloon
     @State private var sheet = MacSheet()
 
     func body(content: Content) -> some View {
         content
             .environment(\.sheet, sheet)
             .environment(\.pageRoom, 0)
-            .frame(width: balloon?.width ?? SheetSize.width, height: balloon?.height ?? SheetSize.height)
-            .background(balloon == nil ? Theme.sheet : Theme.balloon)
+            .frame(width: SheetSize.width, height: SheetSize.height)
+            .background(Theme.sheet)
             .overlay(alignment: .topTrailing) {
-                if !sheet.titled, balloon == nil { SheetClose { dismiss() }.padding(12) }
+                if !sheet.titled { SheetClose { dismiss() }.padding(12) }
             }
             .onExitCommand { dismiss() }
             .sheetLook()

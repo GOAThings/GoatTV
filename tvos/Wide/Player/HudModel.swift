@@ -17,12 +17,12 @@ final class HudModel {
     private(set) var shown = true
     /// A fila dos canais, por baixo dos botões.
     var channels = false
-    /// A escolher o grupo dela.
-    var picking = false
+    /// O grupo escolhido nela; nil: o do canal a dar.
+    var group: String?
     /// As setas e o Enter, com ela aberta: quem a desenha diz se usou a tecla.
     @ObservationIgnored var strip: ((PlayerKey) -> Bool)?
-    /// O balão aberto: o áudio ou as legendas.
-    var open: PlayerOption?
+    /// O cartão que um dos botões abriu (ver HudCards).
+    var open: HudPage?
     /// Onde se está a arrastar a barra do programa (0 a 1).
     var scrub: Double?
     let jumps = PlayerJumps()
@@ -44,7 +44,7 @@ final class HudModel {
                 // (Com a fila dos canais aberta ficam mais tempo: anda-se nela com os olhos.)
                 try? await Task.sleep(for: .seconds(max(Self.stay, self?.channels == true ? 8 : 0)))
                 guard let self, !Task.isCancelled else { return }
-                if self.over || OpenMenus.shared.open || self.open != nil || self.picking || self.scrub != nil { continue }
+                if self.over || OpenMenus.shared.open || self.open != nil || self.scrub != nil { continue }
                 self.close()
                 return
             }
@@ -56,9 +56,12 @@ final class HudModel {
         hide = nil
         // (O rato pode estar em cima dos botões que saem: ninguém avisa que saiu.)
         over = false
-        (shown, channels) = (false, false)
+        (shown, channels, open) = (false, false, nil)
         Pointer.hide()
     }
+
+    /// O botão de um dos cartões abre-o, ou fecha-o.
+    func toggle(_ page: HudPage) { open = open == page ? nil : page }
 
     /// Um clique na imagem.
     func toggle() { if shown { close() } else { touch() } }

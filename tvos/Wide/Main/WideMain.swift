@@ -214,6 +214,10 @@ struct PadMain: View {
             open(.guide)
             return true
         }
+        if key == .leave, hud.open != nil {
+            hud.open = nil
+            return true
+        }
         if key == .leave, page == .guide, guide.open != nil {
             guide.close()
             return true
@@ -311,6 +315,7 @@ struct PadMain: View {
                 if staged { stage(frame, buttons) }
                 if !(page == .watch && expanded) { wholeMenu }
             }
+            .hudCards(hud, tiles, actions)
             .environment(\.windowButtons, buttons)
         }
         // O teclado do iPad (na procura) não encolhe o ecrã todo: o mini-leitor saltava.
@@ -442,7 +447,7 @@ struct PadMain: View {
         let place: Stage.Place = page == .watch ? (expanded ? .full : .page) : .mini
         let mini = place == .mini
         let rect = turned(mini ? miniRect(f) : (place == .full ? f.full : f.video), f)
-        let shape = RoundedRectangle(cornerRadius: mini ? Corner.mini : 0, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: mini ? Corners.player.mini : 0, style: .continuous)
         return Stage(place: place, hud: hud, tiles: tiles, actions: actions)
             .environment(\.windowTop, buttons != .zero && place == .full ? f.insets.top : 0)
             .allowsHitTesting(!mini)

@@ -302,32 +302,24 @@ private struct HudButtons: View {
             .frame(height: size.bar)
         }
         .frame(height: size.bar)
-        .pictureGlass(size.radius)
+        .pictureGlass(Corners.player.bar(size.bar))
         .opacity(hud.channels ? 0.72 : 1)
     }
 
+    /// O áudio, as legendas e o "Mais" abrem um cartão por cima do botão.
     @ViewBuilder private func button(_ key: HudButton, _ controls: HudControls, _ size: HudSize, _ edge: CGFloat, _ named: Bool) -> some View {
-        let symbol = controls.symbol(key), title = controls.title(key)
-        switch key {
-        case .audio, .subtitles:
-            // Abrem num balão por cima do botão.
-            let option: PlayerOption = key == .audio ? .audio : .subtitles
-            HudBarButton(symbol: symbol, title: title, size: size, edge: edge, named: named) { hud.open = hud.open == option ? nil : option }
-                .popover(isPresented: Binding(get: { hud.open == option }, set: { if !$0, hud.open == option { hud.open = nil } }), arrowEdge: .top) {
-                    PlayerOptionsSheet(player: tiles.player, option: option).inBalloon(width: 340, height: 400)
-                }
-        case .more:
-            Menu { PlayerMenu(tiles: tiles, actions: actions) } label: { HudBarLabel(symbol: symbol, title: title, size: size, edge: edge, named: named) }
-                .buttonStyle(.plain)
-                .marksOpening()
-                .fixedSize()
-                .accessibilityLabel(title)
-        default:
-            HudBarButton(symbol: symbol, title: title, size: size, edge: edge, named: named, main: key == .pause, tint: controls.tint(key)) {
-                controls.act(key)
-                hud.touch()
-            }
+        let page: HudPage? = switch key {
+        case .audio: .audio
+        case .subtitles: .subtitles
+        case .more: .more
+        default: nil
         }
+        let button = HudBarButton(symbol: controls.symbol(key), title: controls.title(key), size: size, edge: edge, named: named, main: key == .pause,
+                                  open: page != nil && hud.open == page, tint: controls.tint(key)) {
+            if let page { hud.toggle(page) } else { controls.act(key) }
+            hud.touch()
+        }
+        if let page { button.opens(page) } else { button }
     }
 }
 

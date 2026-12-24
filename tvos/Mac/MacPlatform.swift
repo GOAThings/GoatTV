@@ -32,12 +32,8 @@ final class OpenMenus {
 }
 
 extension View {
-    /// (Quem tem um menu aberto diz-o o sistema, ver OpenMenus.)
-    func marksOpening() -> some View { self }
-
-    /// (O fundo de uma página, também num balão, é o do NavigationStack daqui: ver Look/Pages.swift.)
+    /// (O fundo de uma página é o do NavigationStack daqui: ver Look/Pages.swift.)
     func pageGround(_ on: Bool = true) -> some View { self }
-    func balloonGround() -> some View { self }
 }
 
 /// Tudo o que está escrito no campo onde se está fica escolhido.
@@ -101,7 +97,7 @@ private struct VolumeNotice: View {
             Text(verbatim: "\(Int((volume.shown * 100).rounded())) %").font(.goat(size: 16, weight: .bold)).monospacedDigit()
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
-        .pictureGlass(Corner.card)
+        .pictureGlass(Corners.player.button(38))
         .opacity(visible && !hidden ? 1 : 0)
         .allowsHitTesting(false)
         .accessibilityHidden(true)

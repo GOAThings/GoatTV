@@ -5,6 +5,7 @@ import SwiftUI
 /// logótipo numa placa escura. Nunca se abre um canal só para lhe tirar uma imagem (os fornecedores só deixam uma ligação).
 struct ChannelPicture: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.corners) private var corners
     let channel: Channel
     let entry: EpgEntry?
     /// O tamanho em que aparece: a imagem lê-se já assim.
@@ -50,7 +51,7 @@ struct ChannelPicture: View {
             if let chip, now?.image != nil, model.prefs.showLogos, let url = model.logo(for: channel) {
                 ChannelLogo(url: url, name: channel.name, size: CGSize(width: chip.width - 12, height: chip.height - 10), plate: true)
                     .frame(width: chip.width, height: chip.height)
-                    .background(Look.black.background.color.opacity(0.72), in: RoundedRectangle(cornerRadius: Corner.plate(chip.height), style: .continuous))
+                    .background(Look.black.background.color.opacity(0.72), in: RoundedRectangle(cornerRadius: corners.plate(chip.height), style: .continuous))
                     .padding(8)
             }
         }

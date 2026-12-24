@@ -29,7 +29,7 @@ struct PhoneHud: View {
     let actions: PhoneActions
     @AppStorage("pad_multi_big") private var big = false
 
-    private static let size = HudSize(bar: 50, button: 42, radius: Corner.hudBarSmall, text: 15, icon: 17, roomy: 13, tight: 13)
+    private static let size = HudSize(bar: 50, button: 42, text: 15, icon: 17, roomy: 13, tight: 13)
     /// Os botões ao alto; os outros estão na folha do "Mais".
     private static let upright: [HudButton] = [.pause, .startOver, .goLive, .channels, .audio, .subtitles]
 
@@ -98,7 +98,7 @@ struct PhoneHud: View {
             }
             .padding(.bottom, full ? 6 : 4)
             bar
-            if full, hud.channels { HudChannels(hud: hud, width: 138, tallest: 250).padding(.top, 10).transition(.move(edge: .bottom).combined(with: .opacity)) }
+            if full, hud.channels { HudChannels(hud: hud, width: 138).padding(.top, 10).transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
         .padding(.horizontal, full ? 20 : 10).padding(.bottom, full ? 10 : 8)
         .animation(.smooth(duration: 0.25), value: hud.channels)
@@ -120,7 +120,7 @@ struct PhoneHud: View {
         }
         .padding(.horizontal, 4)
         .frame(height: Self.size.bar)
-        .pictureGlass(Self.size.radius)
+        .pictureGlass(Corners.player.bar(Self.size.bar))
         .opacity(hud.channels ? 0.72 : 1)
     }
 
@@ -160,7 +160,7 @@ struct PhoneNow: View {
                         if model.prefs.showLogos {
                             ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 52, height: 30), plate: true)
                                 .frame(width: 68, height: 48)
-                                .background(Theme.plate, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .background(Theme.plate, in: RoundedRectangle(cornerRadius: Corners.player.plate(48), style: .continuous))
                         }
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {

@@ -100,7 +100,7 @@ struct MiniPlayer: View {
                 .allowsHitTesting(false)
                 .frame(width: 84, height: 47)
                 .background(Color.black)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Corners.player.miniPicture, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
                 Text(model.current?.name ?? "").font(.goat(size: 15, weight: .bold)).lineLimit(1)
                 if let current {
@@ -125,7 +125,7 @@ struct MiniPlayer: View {
         .overlay(alignment: .bottom) {
             if let current { ProgressBarLine(value: Double(current.progress(now: now)), tint: AnyShapeStyle(Theme.accent(model.prefs.accent))) }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Corners.player.miniBar, style: .continuous))
         .shadow(color: .black.opacity(0.5), radius: 14, y: 6)
         .contentShape(Rectangle())
         .onTapGesture(perform: onOpen)

@@ -85,7 +85,7 @@ struct SideMenu: View {
             .foregroundStyle(on ? Theme.selected : Theme.textDim)
             .padding(.horizontal, compact ? 0 : 10)
             .frame(width: compact ? 46 : nil, height: compact ? 46 : Desktop.touch(40))
-            .modifier(MenuRowFill(on: on, radius: compact ? Corner.control(46) : Corner.row))
+            .modifier(MenuRowFill(on: on, radius: compact ? Corners.rest.button(46) : Corners.rest.row))
         }
         .buttonStyle(.plain)
         .help(compact ? title : "")
@@ -137,7 +137,7 @@ struct SideMenu: View {
                             }
                         }
                         .padding(.horizontal, 12).frame(height: Desktop.touch(34))
-                        .modifier(MenuRowFill(on: on, radius: Corner.row))
+                        .modifier(MenuRowFill(on: on, radius: Corners.rest.row))
                     }
                     .buttonStyle(.plain)
                 }
@@ -162,7 +162,7 @@ struct SideMenu: View {
                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.textFaint)
             }
             .padding(.horizontal, 9).frame(height: 50)
-            .background(Theme.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+            .background(Theme.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: Corners.rest.box, style: .continuous))
             .contentShape(Rectangle())
         }
     }
@@ -172,7 +172,7 @@ struct SideMenu: View {
         Text((model.content?.playlist.name.first.map(String.init) ?? "–").uppercased())
             .font(.goat(size: 15, weight: .bold)).foregroundStyle(Theme.onAccent)
             .frame(width: 32, height: 32)
-            .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: Corner.control(32), style: .continuous))
+            .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: Corners.rest.button(32), style: .continuous))
             .contentShape(Rectangle())
     }
 }
