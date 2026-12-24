@@ -39,6 +39,51 @@ extension CoreTests {
         try expect(OpenRetry.busyCodes, [403, 406, 458, 503, 509])
     }
 
+    /// As regras do HUD também vêm de lá (HudRulesTest): aqui confere-se que cada botão chega ao Swift.
+    static func hudRulesFromTheSharedCore() throws {
+        var state = HudState()
+        state.canPause = true
+        state.canStartOver = true
+        state.canRecord = true
+        let bar = HudRules.bar(state)
+        try expect(bar, [.pause, .startOver, .channels, .guide, .record, .audio, .subtitles, .more])
+        try expect(HudRules.first(bar), .pause)
+        try expect(HudRules.first([.startOver, .channels, .guide]), .channels)
+        state.offLive = true
+        try expect(HudRules.bar(state)[1], .goLive)
+        state.settings = true
+        state.backup = true
+        try expect(HudRules.more(state), [.favorite, .search, .recordings, .secondChannel, .pictureFit, .backup, .guideChannel, .sleep, .settings])
+        state.extras = 3
+        state.canAddChannel = false
+        state.canSavePicture = true
+        try expect(HudRules.more(state), [.favorite, .search, .recordings, .swap, .layout, .changeChannel, .closeChannel, .pictureFit, .backup,
+                                          .guideChannel, .sleep, .savePicture, .settings])
+        state.canAddChannel = true
+        try expect(HudRules.more(state)[5], .addChannel)
+        let names = [Double](repeating: 50, count: 8)
+        let all = HudRules.fit(bar, names: names, icon: 10, width: 640, roomy: 20, tight: 10)
+        try expect(all.tight, false)
+        try expect(all.named, [Bool](repeating: true, count: 8))
+        try expect(HudRules.fit(bar, names: names, icon: 10, width: 500, roomy: 20, tight: 10).named, [true, true, true, true, true, false, false, false])
+        try expect(HudRules.firstCard(current: 2, count: 10), 3)
+        try expect(HudRules.firstCard(current: 9, count: 10), 9)
+        try expect(HudRules.streamLine(height: 1080, fps: 50, sound: "5.1", hdr: nil), "1080p · 50 fps · 5.1")
+    }
+
+    static func programmePicturesFromTheSharedCore() throws {
+        func entry(_ minutes: Int64, _ episode: String?) -> EpgEntry {
+            EpgEntry(title: "x", startMs: 0, endMs: minutes * 60_000, info: EpgInfo(episode: episode))
+        }
+        try expect(ProgrammeImage.isFilm(entry(95, nil)), true)
+        try expect(ProgrammeImage.isFilm(entry(95, "S1 E3")), false)
+        try expect(ProgrammeImage.isFilm(entry(30, nil)), false)
+        func hundredths(_ width: Int, _ height: Int, _ film: Bool) -> Int { Int((ProgrammeImage.ratio(width: width, height: height, film: film) * 100).rounded()) }
+        try expect(hundredths(840, 1040, false), 178)
+        try expect(hundredths(840, 1040, true), 67)
+        try expect(hundredths(1280, 960, false), 133)
+    }
+
     static func openRetryBusyTriesFourTimesInThreeSeconds() throws {
         for code in [403, 406, 458, 503, 509] {
             try expect(ladder(code), [250, 500, 1_000, 1_500], "\(code)")
