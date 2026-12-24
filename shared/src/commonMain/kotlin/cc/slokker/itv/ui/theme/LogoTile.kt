@@ -51,6 +51,39 @@ data class LogoTile(
         const val BOX_WIDTH = 0.96f
         const val BOX_HEIGHT = 0.92f
 
+        /**
+         * O que se escreve no mosaico de um canal sem logótipo: o nome dele se é curto ("SIC", "RTP 1" fica "RTP1"), ou as iniciais ("Extra
+         * Sports" fica "ES"). Sem o país nem a qualidade que as listas lhe juntam ("PT: Eurosport HD" fica "EU").
+         */
+        fun initials(name: String): String {
+            val words = ArrayList<String>()
+            var word = StringBuilder()
+            fun end() {
+                if (word.isNotEmpty()) words += word.toString()
+                word = StringBuilder()
+            }
+            for (c in name.substringAfter(": ", name)) {
+                val kept = c.isLetterOrDigit()
+                if (!kept || word.isNotEmpty() && word.last().isDigit() != c.isDigit()) end()
+                if (kept) word.append(c)
+            }
+            end()
+            val said = words.filterNot { it.uppercase() in QUALITY }.ifEmpty { words }
+            // "4K" e "H265" partem-se em duas: sobra só a parte que não é da qualidade.
+            val first = said.firstOrNull() ?: return name.trim().take(2).uppercase()
+            val number = said.getOrNull(1)?.takeIf { it[0].isDigit() && it.length <= 2 }
+            // Curto só é o nome se for uma sigla ("BBC One"), e não uma palavra ("The Movies").
+            val short = first.length <= SHORT && !first[0].isDigit() && (said.size == 1 || number != null || first.none { it.isLowerCase() })
+            return when {
+                short -> first + number.orEmpty()
+                said.size == 1 -> first.take(2)
+                else -> said.joinToString("") { if (it[0].isDigit()) it.take(2) else it.take(1) }.take(SHORT)
+            }.uppercase()
+        }
+
+        private const val SHORT = 3
+        private val QUALITY = setOf("HD", "FHD", "UHD", "SD", "HEVC", "FPS", "RAW", "VIP", "HDR")
+
         /** Mede uma cópia pequena do logótipo ([pixels] em ARGB, por linhas). null: não se vê nada nele, é como não haver. */
         fun of(pixels: IntArray, width: Int, height: Int): LogoTile? {
             if (width <= 0 || height <= 0 || pixels.size < width * height) return null
