@@ -479,7 +479,10 @@ pages() {
         for page in "Home screen" Channels "TV guide" Settings; do
             tap "$page" 3
             shot "60-${size/ /x}-${page// /-}"
+            # (O rato ficou em cima dos ícones, e o menu inteiro não tapa a página que se escolheu.)
+            [ "$size" = "800 520" ] && gone Groups "small-window"
         done
+        sees Playback "settings-${size/ /x}"
         watch
         hud
         shot "60-${size/ /x}-Watching"

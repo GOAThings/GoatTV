@@ -95,6 +95,8 @@ struct PadMain: View {
     /// O rato está no menu inteiro.
     @State private var menuOver = false
     @State private var menuTask: Task<Void, Never>?
+    /// Quando se escolheu uma página no menu: o rato fica em cima dele.
+    @State private var chosen = Date.distantPast
     @State private var opened: Opened?
     /// De onde se veio para o canal: a janela pequena volta para lá.
     @State private var back = PadPage.home
@@ -129,7 +131,7 @@ struct PadMain: View {
         // A última imagem do canal, para o início.
         if page == .watch, next != .watch { LastPictures.shared.keep(model) }
         if next != .search { searching = "" } else if page != .search { beforeSearch = page }
-        menuOpen = false
+        closeMenu()
         expanded = false
         switch next {
         case .watch:
@@ -383,7 +385,7 @@ struct PadMain: View {
 
     /// Um grupo do menu: no guia muda-se o grupo dele; nas outras páginas abrem-se os canais.
     private func openGroup(_ g: ChannelGroup) {
-        menuOpen = false
+        closeMenu()
         if model.isGroupLocked(g.id) {
             if page == .guide { pinFor = g } else { onLockedGroup(g) }
         } else if page == .guide {
@@ -404,15 +406,23 @@ struct PadMain: View {
 
     private func side(compact: Bool) -> some View {
         SideMenu(compact: compact, page: page, group: litGroup, onOpen: open, onChannels: openChannels, onGroup: openGroup, onSearch: askSearch,
-                onSports: { menuOpen = false; onSports() },
-                onAddList: { menuOpen = false; opened = .playlist },
+                onSports: { closeMenu(); onSports() },
+                onAddList: { closeMenu(); opened = .playlist },
                 onHover: { if compact, Desktop.on { overIcons($0) } }, onWhole: { menuOpen = true })
+    }
+
+    /// Escolhida a página, o menu sai de cima dela, e só volta a abrir-se depois de o rato sair dos ícones.
+    private func closeMenu() {
+        menuTask?.cancel()
+        menuOpen = false
+        chosen = .now
     }
 
     /// O rato parado nos ícones abre o menu inteiro (e não só ao passar por eles).
     private func overIcons(_ on: Bool) {
         menuTask?.cancel()
-        guard on else { return }
+        // (O menu inteiro a sair de baixo do rato parado também conta como entrar nos ícones.)
+        guard on, Date.now.timeIntervalSince(chosen) > 0.6 else { return }
         menuTask = Task {
             try? await Task.sleep(for: .milliseconds(160))
             if !Task.isCancelled { menuOpen = true }
