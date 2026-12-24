@@ -67,6 +67,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -1329,7 +1331,7 @@ fun PlayerScreen(vm: AppViewModel) {
 
             // Não com o vidro a sério: a borda dobra o vídeo sem este escurecido, e o meio ficava mais escuro do que ela.
             AnimatedVisibility(panel != Panel.None && !(realGlass && prefs.panelStyle == Prefs.PanelStyles.GLASS), enter = fadeIn(), exit = fadeOut()) {
-                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.6f), 0.6f to Color.Transparent)))
+                Box(Modifier.fillMaxSize().sideShade(ListShade))
             }
 
             // O fundo do guia com a imagem em cima: abre e fecha à volta do vídeo.
@@ -1684,7 +1686,7 @@ fun PlayerScreen(vm: AppViewModel) {
                 slide = 0f,
             ) {
                 // Só a parte com sombra (2/3 do ecrã): o resto era transparente e custava à GPU a cada frame.
-                Box(Modifier.fillMaxHeight().fillMaxWidth(PANEL_SHADOW_WIDTH).background(PanelShadow))
+                Box(Modifier.fillMaxHeight().fillMaxWidth(PANEL_SHADOW_WIDTH).sideShade(PanelShadow))
             }
             // Com o guia de um canal ao lado da lista, a sombra continua até ao fim dele.
             BuiltFirstVisibility(
@@ -1692,7 +1694,7 @@ fun PlayerScreen(vm: AppViewModel) {
                 modifier = Modifier.fillMaxSize(),
                 slide = 0f,
             ) {
-                Box(Modifier.fillMaxSize().background(GuideShadow))
+                Box(Modifier.fillMaxSize().sideShade(GuideShadow))
             }
             BuiltFirstVisibility(
                 visible = panel != Panel.None,
@@ -1772,7 +1774,7 @@ fun PlayerScreen(vm: AppViewModel) {
                 exit = fadeOut(),
             ) {
                 // Só a parte com sombra (2/3 do ecrã): o resto era transparente e custava à GPU a cada frame.
-                Box(Modifier.fillMaxHeight().fillMaxWidth(PANEL_SHADOW_WIDTH).background(PanelShadow))
+                Box(Modifier.fillMaxHeight().fillMaxWidth(PANEL_SHADOW_WIDTH).sideShade(PanelShadow))
             }
             AnimatedVisibility(
                 visible = showSettings,
@@ -1817,6 +1819,14 @@ fun PlayerScreen(vm: AppViewModel) {
 }
 
 
+
+/** O escurecido do lado das listas; em árabe elas estão à direita, e ele também. */
+private fun Modifier.sideShade(brush: Brush) = drawBehind {
+    if (layoutDirection == LayoutDirection.Rtl) scale(-1f, 1f) { drawRect(brush) } else drawRect(brush)
+}
+
+/** Por trás das listas de vidro. */
+private val ListShade = Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.6f), 0.6f to Color.Transparent)
 
 /** A sombra do estilo Sombra: quase preta à esquerda, onde estão as listas, e some antes do meio do ecrã. */
 private val PanelShadow = Brush.horizontalGradient(
