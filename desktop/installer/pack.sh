@@ -22,7 +22,8 @@ OPTIONS=(-Dgoat.native='$APPDIR/native' -XX:ErrorFile='$ROOTDIR/../../GoatTV/fil
     -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -Xms32m -Xmx512m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:G1PeriodicGCInterval=20000 -XX:ParallelGCThreads=2
     -XX:ConcGCThreads=1 -XX:G1ConcRefinementThreads=2 -XX:MarkStackSize=512k -XX:+UseCompactObjectHeaders)
 JAVA=(); for o in "${OPTIONS[@]}"; do JAVA+=(--java-options "$o"); done
-"$JB/jpackage.exe" --type msi --name GoatTV --app-version "$V" --vendor GOAT --description GoatTV --copyright "GPL-3.0" --about-url https://github.com/GOAThings/GoatTV \
+# (O que o WiX tiver a dizer só se vê com --verbose.)
+"$JB/jpackage.exe" --verbose --type msi --name GoatTV --app-version "$V" --vendor GOAT --description GoatTV --copyright "GPL-3.0" --about-url https://github.com/GOAThings/GoatTV \
     --input "$(cygpath -m "$W/in")" --main-jar desktop.jar --main-class cc.slokker.itv.desktop.MainKt --runtime-image "$(cygpath -m "$W/java")" --icon desktop/installer/goat.ico \
-    --dest "$(cygpath -m "$OUT")" "${JAVA[@]}" --win-per-user-install --install-dir 'Programs\GoatTV' --win-menu --win-shortcut --win-upgrade-uuid 06cd682c-546e-41c2-b39c-0b8d253c5b45
+    --dest "$(cygpath -m "$OUT")" "${JAVA[@]}" --win-per-user-install --install-dir 'Programs\GoatTV' --win-menu --win-shortcut --win-upgrade-uuid 06cd682c-546e-41c2-b39c-0b8d253c5b45 > "$W/jpackage.log" 2>&1 || { grep -E "error|warning (LGHT|CNDL)|Exception" "$W/jpackage.log" | cut -c1-400 | head -30; exit 1; }
 mv "$OUT/GoatTV-$V.msi" "$OUT/goattv-$V.msi"; ls -l "$OUT"/*.msi
