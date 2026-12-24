@@ -3509,7 +3509,7 @@ final class AppModel {
     private(set) var updateVersion: String?
     @ObservationIgnored private var updateCheckedAt: Date?
 
-    /// Versão nova encontrada sozinha, por avisar, com as novidades das notas da versão: na Apple TV um cartão no
+    /// Versão nova encontrada sozinha, por avisar, com as novidades das notas da versão: um cartão na
     /// ilha (ver UpdateReadyNotice, e UpdateNotice no iPhone e no Mac).
     struct UpdateNotice: Equatable {
         let version: String
