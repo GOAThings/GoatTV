@@ -196,6 +196,20 @@ class AdaptiveBufferTest {
         assertEquals("", AdaptiveBuffer.providerKey("/sdcard/rec.ts"))
     }
 
+    /** Um buffer escolhido nas Definições: junta sempre o mesmo depois de uma paragem, corra bem ou mal. */
+    @Test fun aFixedBufferNeverMoves() {
+        for (level in AdaptiveBuffer.LIVE..AdaptiveBuffer.LARGE) {
+            val b = AdaptiveBuffer(level).apply { fixed = true }
+            assertFalse(b.onStall(1_000))
+            assertFalse(b.onPlaying(2_000, leadMs = 8_000, dips = true))
+            assertFalse(b.onPlaying(40_000, leadMs = 0, dips = true))
+            assertFalse(b.onPlaying(40_000 + 2 * AdaptiveBuffer.STABLE_MS, leadMs = 20_000, dips = true))
+            assertEquals(level, b.level)
+            assertEquals(AdaptiveBuffer.targetMs(level), b.targetMs())
+            assertEquals(1f, b.rate(20_000, canDrain = true))
+        }
+    }
+
     @Test fun memoryRemembersPerProvider() {
         val m = AdaptiveBufferMemory()
         assertEquals(AdaptiveBuffer.START_LEVEL, m.startLevel("a"))
