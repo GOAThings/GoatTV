@@ -28,6 +28,8 @@ struct ConnectionNotice: View {
     let connecting: Bool
     let failed: Bool
     let hidden: Bool
+    /// É a ZapNotice que diz que o canal está a abrir.
+    var told = false
     /// O que se dizia da ligação.
     @State private var before: Said?
 
@@ -46,6 +48,7 @@ struct ConnectionNotice: View {
         let s = model.strings, player = model.player
         var part = IslandPart(key: Self.key, title: channel.name, sub: s.r("tuning").withoutDots, channel: channel, end: .turning(.white))
         let backup = player.wasPlaying ? nil : model.failoverConnecting
+        if told, !player.wasPlaying, backup == nil { return nil }
         if player.wasPlaying {
             part.title = s.r("reconnecting").withoutDots
             part.sub = player.reconnects > 0 ? s.r("reconnect_attempt", channel.name, "\(player.reconnects)") : channel.name
@@ -85,6 +88,61 @@ struct ConnectionNotice: View {
             if case .turning(let color, _) = last.end { last.end = .turning(color, closed: true) }
             island.finish(Self.key, stay: IslandRule.openedMs, last: last)
         }
+    }
+}
+
+/// Para que canal se mudou, com uma das listas de canais novas: o número, o nome e o programa, no lugar do cartão de baixo. O anel só aparece se ele demorar a
+/// abrir. [token]: cada vez que se diz; [stay]: quanto fica depois de abrir.
+struct ZapNotice: View {
+    @Environment(AppModel.self) private var model
+    let connecting: Bool
+    let shown: Bool
+    let token: Int
+    let stay: Double
+    @State private var ring: IslandEnd?
+    /// O mesmo que [opening], para quem já está à espera dele.
+    @State private var busy = false
+
+    private static let key = "zap"
+
+    /// A abrir pela primeira vez (uma fonte de reserva, ou o canal a voltar, já têm as palavras delas).
+    private var opening: Bool { connecting && !model.player.wasPlaying && model.failoverConnecting == nil }
+
+    private var part: IslandPart? {
+        guard let channel = model.current else { return nil }
+        let programme = Guide.nowNext(model.programmes(for: channel), now: nowMs()).now?.title
+        var part = IslandPart(key: Self.key, title: channel.name, sub: programme ?? (opening ? model.strings.r("tuning").withoutDots : nil), channel: channel, end: ring)
+        if model.prefs.showNumbers, channel.num > 0 { part.lead = "\(channel.num)" }
+        return part
+    }
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .onChange(of: opening, initial: true) { _, now in busy = now }
+            .task(id: "\(model.current?.key ?? "")|\(token)|\(opening)") {
+                if opening {
+                    ring = nil
+                    try? await Task.sleep(for: .milliseconds(900))
+                    if !Task.isCancelled { ring = .turning(.white) }
+                } else if ring != nil {
+                    ring = .turning(.white, closed: true)
+                    try? await Task.sleep(for: .milliseconds(500))
+                    if !Task.isCancelled { ring = nil }
+                }
+            }
+            .task(id: "\(model.current?.key ?? "")|\(token)|\(shown)") {
+                let island = model.island
+                guard shown, let part else { return island.finish(Self.key) }
+                island.atOnce()
+                island.restart(.tuning, part)
+                // (Logo a seguir a mudar, o player ainda não sabe que vai abrir outro.)
+                try? await Task.sleep(for: .milliseconds(120))
+                while !Task.isCancelled, busy { try? await Task.sleep(for: .milliseconds(100)) }
+                if !Task.isCancelled { island.finish(Self.key, stay: model.failoverConnecting == nil ? Int64(stay * 1000) : 0) }
+            }
+            .onChange(of: part) { _, now in if shown, let now { model.island.change(now) } }
+            .onDisappear { model.island.finish(Self.key) }
     }
 }
 

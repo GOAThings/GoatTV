@@ -117,6 +117,8 @@ enum CoreTests {
         ("playbackRulesFromTheSharedCore", playbackRulesFromTheSharedCore),
         ("hudRulesFromTheSharedCore", hudRulesFromTheSharedCore),
         ("islandFromTheSharedCore", islandFromTheSharedCore),
+        ("channelListsFromTheSharedCore", channelListsFromTheSharedCore),
+        ("logoTilesFromTheSharedCore", logoTilesFromTheSharedCore),
         ("programmePicturesFromTheSharedCore", programmePicturesFromTheSharedCore),
         ("m3uKeysMatchTheBackendFixture", m3uKeysMatchTheBackendFixture),
         ("openRetryTooManyRequestsWaitsForReal", openRetryTooManyRequestsWaitsForReal),
