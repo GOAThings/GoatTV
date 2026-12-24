@@ -408,8 +408,9 @@ internal class GoatCoreMediaPlayer(
         general: (() -> MediaSource)? = null,
     ) {
         stopCore()
-        // O mesmo canal noutro ponto do anel (recuou-se, ou a ligação caiu e voltou): ficam o som e as legendas escolhidos.
-        val same = url.startsWith("timeshift:") && url.substringBefore('?') == this.uri?.toString()?.substringBefore('?')
+        // O mesmo stream outra vez (a ligação caiu e voltou), ou noutro ponto do anel: ficam o som e as legendas escolhidos.
+        val before = this.uri?.toString()
+        val same = url == before || (url.startsWith("timeshift:") && url.substringBefore('?') == before?.substringBefore('?'))
         this.source = source
         this.general = general
         this.generalOnly = generalOnly
@@ -424,6 +425,8 @@ internal class GoatCoreMediaPlayer(
         if (!same) {
             chosenAudio = -1
             chosenText = -1
+            // (Sem isto, mexer nas legendas deste canal punha também o som que se escolheu no anterior.)
+            params = params.buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO).clearOverridesOfType(C.TRACK_TYPE_TEXT).build()
         }
         cues = androidx.media3.common.text.CueGroup.EMPTY_TIME_ZERO
         tsTracks = emptyList()

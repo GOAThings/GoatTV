@@ -897,6 +897,25 @@ class ChannelPlaybackTest {
     }
 
     @Test
+    fun depoisDeUmaReconexaoAsFaixasPoemSeOutraVez() {
+        host.prefs = Prefs(audioLanguage = "en", subtitleLanguage = "pt", reconnectSeconds = 5)
+        val p = playback()
+        p.tuneNow(live(ts))
+        p.onState(engine, Player.STATE_READY)
+        p.onTracksChanged(engine)
+        p.onManualTrack(C.TRACK_TYPE_AUDIO, listOf(TrackInfo("en", null), TrackInfo("pt", null)), 1)
+        p.onTracksChanged(engine)
+        assertEquals(1, engine.wishes.size)
+        // A ligação caiu e o canal abriu outra vez: o player voltou às faixas do stream.
+        p.onState(engine, Player.STATE_ENDED)
+        time.advance(5_000)
+        assertEquals(2, engine.opened.size)
+        p.onTracksChanged(engine)
+        assertEquals(TrackWish("en", "pt", surround = false, audioMemo = "pt;;;0;0"), engine.wishes.last())
+        assertEquals(2, engine.wishes.size)
+    }
+
+    @Test
     fun aEscolhaAMaoFicaNaMemoriaDoCanalEVoltaComEle() {
         host.prefs = Prefs(audioLanguage = "en", subtitleLanguage = "pt")
         val p = playback()
