@@ -130,7 +130,11 @@ internal fun GuideBarButtons(vm: AppViewModel, pick: GuidePick, now: LongState, 
     val (channel, entry) = pick
     val time = now.longValue
     when {
-        entry.isOn(time) -> GuideButton(ItvIcons.Play, s.watch, height, filled = true, onClick = onWatch)
+        entry.isOn(time) -> {
+            GuideButton(ItvIcons.Play, s.watch, height, filled = true, onClick = onWatch)
+            // Num computador, no balão, também do princípio.
+            if (LocalDesktop.current != null && vm.canCatchup(channel, entry)) GuideButton(ItvIcons.Replay, s.startOver, height, onClick = onAgain)
+        }
         entry.startMs > time -> {
             val reminded = rememberRowState(vm).reminded(channel, entry)
             GuideButton(if (reminded) ItvIcons.Bell else BellOutline, if (reminded) s.removeReminder else s.setReminder, height, filled = true) { vm.toggleReminder(channel, entry) }

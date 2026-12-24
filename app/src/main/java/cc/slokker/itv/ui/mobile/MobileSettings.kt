@@ -629,13 +629,16 @@ private fun CatalogSections(
                 if (!custom(setting)) {
                     when (setting) {
                         // (Num computador cabem as explicações, como na TV.)
-                        is Setting.Choice -> PickRow(setting.title(s), setting.phoneOptions(s), setting.read(values), open, subtitle = desktop?.let { setting.subtitle?.invoke(s) }) { vm.saveSetting(setting, it) }
-                        is Setting.Toggle -> ToggleRow(setting.title(s), setting.read(values.prefs), desktop?.let { setting.subtitle?.invoke(s) }) { vm.setPref(setting.key, it) }
+                        is Setting.Choice -> PickRow(setting.title(s), setting.phoneOptions(s), setting.read(values), open, subtitle = setting.subtitle?.takeIf { desktop?.explains(setting) == true }?.invoke(s)) {
+                            vm.saveSetting(setting, it)
+                        }
+                        is Setting.Toggle -> ToggleRow(setting.title(s), setting.read(values.prefs), setting.subtitle?.takeIf { desktop?.explains(setting) == true }?.invoke(s)) { vm.setPref(setting.key, it) }
                         is Setting.Custom -> Unit
                     }
                 }
             }
             after(section)
+            desktop?.SectionRows(page, section, vm, open)
         }
     }
 }

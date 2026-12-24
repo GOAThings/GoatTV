@@ -46,6 +46,23 @@ internal object GoatNative {
         onMaximizeHover?.invoke(on)
     }
 
+    // ---- Os botões de média ----
+
+    /** Os botões de média do teclado e a entrada no painel de som do Windows, para a janela [window]; 0 se este Windows não os tem. */
+    @JvmStatic external fun mediaOpen(window: Long): Long
+
+    /** O que se mostra lá; [state]: fechado (0), parado (1), a dar (2) ou em pausa (3). */
+    @JvmStatic external fun mediaShow(media: Long, state: Int, title: String, subtitle: String)
+    @JvmStatic external fun mediaClose(media: Long)
+
+    /** Carregou-se num: continuar (0), pausa (1), parar (2), seguinte (3) ou anterior (4). */
+    @Volatile var onMediaButton: ((Int) -> Unit)? = null
+
+    /** Chamado pela parte nativa, numa thread do Windows. */
+    @JvmStatic private fun mediaButton(which: Int) {
+        onMediaButton?.invoke(which)
+    }
+
     // ---- O sistema ----
 
     /** Cifra uns bytes para só este utilizador do Windows os poder ler ([unprotect]); null se não deu. */

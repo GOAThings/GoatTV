@@ -538,9 +538,9 @@ internal fun shownOptions(vm: AppViewModel, playback: MobilePlayback): List<Play
     }
 }
 
-/** A gravar: um ponto vermelho com "REC". */
+/** A gravar: um ponto vermelho com "REC", e o que é ([detail]) onde há espaço. */
 @Composable
-internal fun RecBadge(modifier: Modifier = Modifier) {
+internal fun RecBadge(modifier: Modifier = Modifier, detail: String? = null) {
     Row(
         modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -548,6 +548,7 @@ internal fun RecBadge(modifier: Modifier = Modifier) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(PhoneColors.LiveRed))
         Spacer(Modifier.width(6.dp))
         Text(LocalStrings.current.recBadge, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        if (detail != null) Text(detail, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp).widthIn(max = 320.dp))
     }
 }
 

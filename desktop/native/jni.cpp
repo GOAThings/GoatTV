@@ -3,6 +3,7 @@
 
 #include "chrome.h"
 #include "demux.h"
+#include "media.h"
 #include "player.h"
 #include "stage.h"
 
@@ -323,6 +324,37 @@ JNIEXPORT void FN(chromeMode)(JNIEnv* env, jclass, jlong h, jint mode, jintArray
     const jint after[4] = {r.left, r.top, r.right - r.left, r.bottom - r.top};
     env->SetIntArrayRegion(small, 0, 4, after);
 }
+
+// ---- Os botões de média ----
+
+static std::wstring wide(JNIEnv* env, jstring text) {
+    const jchar* s = env->GetStringChars(text, nullptr);
+    std::wstring out(reinterpret_cast<const wchar_t*>(s), static_cast<size_t>(env->GetStringLength(text)));
+    env->ReleaseStringChars(text, s);
+    return out;
+}
+
+JNIEXPORT jlong FN(mediaOpen)(JNIEnv* env, jclass c, jlong window) {
+    JavaVM* vm = nullptr;
+    env->GetJavaVM(&vm);
+    static jclass natives = static_cast<jclass>(env->NewGlobalRef(c));
+    static jmethodID button = env->GetStaticMethodID(natives, "mediaButton", "(I)V");
+    // Vem de uma thread do Windows, que o Java não conhece.
+    auto keys = MediaKeys::create(reinterpret_cast<HWND>(static_cast<intptr_t>(window)), [vm](int which) {
+        JNIEnv* e = nullptr;
+        const bool known = vm->GetEnv(reinterpret_cast<void**>(&e), JNI_VERSION_1_8) == JNI_OK;
+        if (!known && vm->AttachCurrentThreadAsDaemon(reinterpret_cast<void**>(&e), nullptr) != JNI_OK) return;
+        e->CallStaticVoidMethod(natives, button, static_cast<jint>(which));
+        if (!known) vm->DetachCurrentThread();
+    });
+    return static_cast<jlong>(reinterpret_cast<intptr_t>(keys.release()));
+}
+
+JNIEXPORT void FN(mediaShow)(JNIEnv* env, jclass, jlong h, jint state, jstring title, jstring subtitle) {
+    reinterpret_cast<MediaKeys*>(static_cast<intptr_t>(h))->show(static_cast<MediaKeys::State>(state), wide(env, title), wide(env, subtitle));
+}
+
+JNIEXPORT void FN(mediaClose)(JNIEnv*, jclass, jlong h) { delete reinterpret_cast<MediaKeys*>(static_cast<intptr_t>(h)); }
 
 /** Cifra (ou decifra) uns bytes com a chave que o Windows tem para este utilizador do PC; null se não deu. */
 static jbyteArray guard(JNIEnv* env, jbyteArray data, bool encrypt) {

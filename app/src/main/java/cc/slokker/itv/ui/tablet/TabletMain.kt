@@ -290,7 +290,8 @@ internal fun TabletMain(
                         TabletKey.PREVIOUS -> zap(-1)
                         TabletKey.NEXT -> zap(1)
                     }
-                    state.show()
+                    // ("Informação ao mudar" desligada: no computador, muda-se de canal sem os botões aparecerem.)
+                    if (desktop == null || prefs.infoSeconds > 0 || key != TabletKey.PREVIOUS && key != TabletKey.NEXT) state.show()
                 }
             }
         }

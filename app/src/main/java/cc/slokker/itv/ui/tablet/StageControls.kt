@@ -55,6 +55,7 @@ import cc.slokker.itv.data.after
 import cc.slokker.itv.data.minutesLeft
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.formatTime
+import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.HudPill
@@ -107,7 +108,9 @@ internal fun StageOverlay(
         // A gravar: por baixo dos botões do canto (num computador não os há).
         if (recordings.isNotEmpty()) {
             val top = if (desktop != null) 14.dp else if (full) 70.dp else 62.dp
-            RecBadge(Modifier.align(Alignment.TopStart).then(if (full) Modifier.windowInsetsPadding(WindowInsets.displayCutout) else Modifier).padding(start = if (full) 24.dp else 14.dp, top = top))
+            // (Num computador diz-se o que é e até quando, como na TV.)
+            val detail = if (desktop == null) null else recordings.first().info.let { "${it.title} · ${LocalStrings.current.minutesLeft(minutesLeft(it.endMs, rememberNow()))}" }
+            RecBadge(Modifier.align(Alignment.TopStart).then(if (full) Modifier.windowInsetsPadding(WindowInsets.displayCutout) else Modifier).padding(start = if (full) 24.dp else 14.dp, top = top), detail)
         }
         if (!multi) StageWarnings(channel, playback, full)
     }

@@ -19,12 +19,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.slokker.itv.ItvApp
+import cc.slokker.itv.R
 import cc.slokker.itv.desktop.ui.CAPTION_HEIGHT
+import cc.slokker.itv.desktop.ui.NoticeCard
+import cc.slokker.itv.desktop.ui.desktopText
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.Screen
 import cc.slokker.itv.ui.activation.ActivationScreen
 import cc.slokker.itv.ui.common.LocalChannelLogos
 import cc.slokker.itv.ui.common.Toast
+import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.loading.GoatLoading
 import cc.slokker.itv.ui.loading.LoadingScreen
@@ -36,6 +40,7 @@ import cc.slokker.itv.ui.mobile.MobileUpdateSheet
 import cc.slokker.itv.ui.mobile.PinDialog
 import cc.slokker.itv.ui.mobile.PlaylistFormPage
 import cc.slokker.itv.ui.tablet.LocalTablet
+import cc.slokker.itv.ui.tablet.PadButton
 import cc.slokker.itv.ui.tablet.TabletWelcome
 import cc.slokker.itv.ui.tablet.tabletColumn
 import cc.slokker.itv.ui.theme.Accent
@@ -129,6 +134,15 @@ internal fun AppScreens(vm: AppViewModel, stage: Boolean) {
                 },
                 Modifier.align(Alignment.TopCenter).padding(top = CAPTION_HEIGHT),
             )
+            if (Crashes.ask && screen != Screen.Starting && screen !is Screen.Loading) {
+                NoticeCard(desktopText(R.string.closed_unexpectedly), desktopText(R.string.closed_unexpectedly_sub), Modifier.align(Alignment.BottomEnd)) {
+                    PadButton(ItvIcons.Report, strings.sendReport, filled = true) {
+                        Crashes.done()
+                        vm.sendReport("App closed unexpectedly (sent from the prompt at launch)")
+                    }
+                    PadButton(ItvIcons.Close, desktopText(R.string.not_now)) { Crashes.done() }
+                }
+            }
             if (!stage) Toast("This PC cannot show video (no Direct3D 11)", onDismiss = {}, Modifier.align(Alignment.BottomCenter))
         }
     }

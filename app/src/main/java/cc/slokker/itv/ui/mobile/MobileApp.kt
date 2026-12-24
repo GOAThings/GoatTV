@@ -54,6 +54,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import cc.slokker.itv.MainActivity
 import cc.slokker.itv.data.Channel
+import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.data.Reminder
 import cc.slokker.itv.ui.player.behindLabel
 import cc.slokker.itv.ui.player.engine.ChannelPlayback
@@ -92,7 +93,9 @@ fun MobileMain(vm: AppViewModel) {
     val current = channel ?: return
     val data = content ?: return
     // Ao abrir, o ecrã inicial (recentes e grupos) sem nada a dar, ou já o último canal (ver PhoneNav).
-    var nav by rememberSaveable(stateSaver = PhoneNavSaver) { mutableStateOf(PhoneNav.start(prefs.phoneStartup)) }
+    // (Aberta sozinha pelo Windows, minimizada, a app não abre canal nenhum.)
+    val quiet = LocalDesktop.current?.startsQuiet == true
+    var nav by rememberSaveable(stateSaver = PhoneNavSaver) { mutableStateOf(PhoneNav.start(if (quiet) Prefs.PhoneStartup.HOME else prefs.phoneStartup)) }
     // Tablets: com espaço na janela, o menu fica ao lado das páginas.
     val tablet = LocalTablet.current
     val activity = LocalContext.current as? Activity

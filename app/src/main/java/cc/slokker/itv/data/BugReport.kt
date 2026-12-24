@@ -24,8 +24,11 @@ object BugReport {
         }
     }
 
-    /** O aparelho, para o campo `device`. */
-    val device: String get() = "Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL}".take(120)
+    /** O aparelho, para o campo `device`. (No computador, o Build diz a versão do Windows.) */
+    val device: String get() = if (Build.MANUFACTURER == "Windows") "Windows ${Build.VERSION.RELEASE}" else "Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL}".take(120)
+
+    /** De onde vem o registo onde não há logcat (o computador guarda as suas últimas linhas). */
+    var ownLog: (() -> String)? = null
 
     /** O registo a enviar: [header], o último crash e o logcat (as linhas mais recentes), sem os [secrets]. */
     fun collect(context: Context, header: String, secrets: Collection<String>): String {
@@ -41,7 +44,7 @@ object BugReport {
     }
 
     /** As linhas desta app (sem a permissão READ_LOGS, o Android já só dá as da própria app). */
-    private fun logcat(): String = runCatching {
+    private fun logcat(): String = ownLog?.invoke() ?: runCatching {
         val command = mutableListOf("logcat", "-d", "-v", "time", "-t", "4000")
         if (Build.VERSION.SDK_INT >= 24) command += "--pid=${Process.myPid()}"
         val process = ProcessBuilder(command).redirectErrorStream(true).start()

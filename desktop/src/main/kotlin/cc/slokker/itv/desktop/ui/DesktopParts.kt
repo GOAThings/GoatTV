@@ -81,7 +81,9 @@ import cc.slokker.itv.MainActivity
 import cc.slokker.itv.R
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.PlaylistContent
+import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.data.at
+import cc.slokker.itv.desktop.AutoStart
 import cc.slokker.itv.desktop.MenuSize
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.rememberEpg
@@ -93,10 +95,14 @@ import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.Picking
 import cc.slokker.itv.ui.mobile.PlayerSeek
+import cc.slokker.itv.ui.mobile.ToggleRow
 import cc.slokker.itv.ui.player.qualityBadges
 import cc.slokker.itv.ui.player.rememberStreamState
+import cc.slokker.itv.ui.settings.PhonePage
+import cc.slokker.itv.ui.settings.PhoneSection
 import cc.slokker.itv.ui.settings.Setting
 import cc.slokker.itv.ui.settings.SettingsCatalog
+import cc.slokker.itv.ui.settings.saveSetting
 import cc.slokker.itv.ui.state.PlaybackState
 import cc.slokker.itv.ui.tablet.Desktop
 import cc.slokker.itv.ui.tablet.GuideActions
@@ -118,7 +124,7 @@ import java.awt.event.KeyEvent
 import java.awt.image.BufferedImage
 
 /** O que a janela do Windows junta aos ecrãs dos tablets (ver [Desktop]). [bar]: a altura da faixa de cima, em dp dos menus. */
-internal class DesktopParts(override val bar: Float, private val window: Window) : Desktop {
+internal class DesktopParts(override val bar: Float, private val window: Window, override val startsQuiet: Boolean = false) : Desktop {
     override var menuAt: IntOffset? = null
 
     /** Onde se carregou por último, com qualquer botão (píxeis da janela). */
@@ -397,11 +403,38 @@ internal class DesktopParts(override val bar: Float, private val window: Window)
 
     override fun shows(setting: Setting): Boolean = setting !in ELSEWHERE
 
+    override fun explains(setting: Setting): Boolean = setting.key !in PICTURE_KEYS
+
+    @Composable
+    override fun SectionRows(page: PhonePage, section: PhoneSection, vm: AppViewModel, pick: (Picking) -> Unit) {
+        val s = LocalStrings.current
+        val prefs by vm.prefs.collectAsStateWithLifecycle()
+        when {
+            page == PhonePage.PLAYBACK && section == PhoneSection.CONNECTION -> {
+                ToggleRow(s.netWarnings, prefs.netWarnings, s.netWarningsSub) { vm.setPref(Prefs.Key.NET_WARNINGS, it) }
+                ToggleRow(s.netGraph, prefs.netGraph, s.netGraphSub) { vm.setPref(Prefs.Key.NET_GRAPH, it) }
+            }
+            page == PhonePage.CHANNELS && section == PhoneSection.MAIN -> {
+                val setting = SettingsCatalog.INFO_SECONDS
+                val options = setting.options(s)
+                MenuRow(setting.title(s), options.firstOrNull { it.first == prefs.infoSeconds }?.second, chevron = true) { pick(Picking(setting.title(s), options, prefs.infoSeconds) { vm.saveSetting(setting, it) }) }
+            }
+        }
+    }
+
     @Composable
     override fun AppearanceRows(pick: (Picking) -> Unit) {
         val title = desktopText(R.string.menu_size)
         MenuRow(title, "${MenuSize.percent} %", chevron = true, subtitle = desktopText(R.string.menu_size_sub)) {
             pick(Picking(title, MenuSize.STEPS.map { it to "$it %" }, MenuSize.percent) { MenuSize.set(it as Int) })
+        }
+        MenuRow(desktopText(R.string.keys), "F1", chevron = true) { open(Opened.Keys) }
+        if (AutoStart.available) {
+            var on by remember { mutableStateOf(AutoStart.on) }
+            ToggleRow(desktopText(R.string.start_with_windows), on, desktopText(R.string.start_with_windows_sub)) {
+                AutoStart.set(it)
+                on = AutoStart.on
+            }
         }
     }
 
@@ -421,6 +454,9 @@ internal class DesktopParts(override val bar: Float, private val window: Window)
          * dados móveis, e o som descodifica-se sempre na app e acerta-se sozinho com a saída (Bluetooth…).
          */
         val ELSEWHERE = setOf(SettingsCatalog.PIP, SettingsCatalog.BACKGROUND_AUDIO, SettingsCatalog.MOBILE_DATA_QUALITY, SettingsCatalog.AUDIO_DECODER, SettingsCatalog.AUDIO_DELAY_AUTO)
+
+        /** Os ajustes da imagem: aqui valem para todos os vídeos (no Android não chegam aos de 10 bits). */
+        val PICTURE_KEYS = setOf(Prefs.Key.PICTURE_BRIGHTNESS, Prefs.Key.PICTURE_CONTRAST, Prefs.Key.PICTURE_SATURATION, Prefs.Key.PICTURE_SHARPNESS)
 
         /** Quanto anda uma fila com um passo da roda do rato. */
         val WHEEL_STEP = 60.dp

@@ -52,6 +52,7 @@ import cc.slokker.itv.ItvApp
 import cc.slokker.itv.MainActivity
 import cc.slokker.itv.data.PlaylistForm
 import cc.slokker.itv.data.PlaylistType
+import cc.slokker.itv.desktop.player.MediaPanel
 import cc.slokker.itv.desktop.player.VideoSpot
 import cc.slokker.itv.desktop.ui.AppVolume
 import cc.slokker.itv.desktop.ui.CAPTION_HEIGHT
@@ -77,10 +78,11 @@ import kotlinx.coroutines.runBlocking
 
 /** A janela da app: sem a barra de título do Windows, com o palco dos vídeos por baixo dos menus. */
 @Composable
-fun AppWindow(app: ItvApp, options: TestOptions, onExit: () -> Unit) {
+fun AppWindow(app: ItvApp, options: TestOptions, minimized: Boolean, onExit: () -> Unit) {
     val memory = remember { WindowMemory(app) }
     val asked = options.size?.let { (w, h) -> DpSize(w.dp, h.dp) }
     val state = rememberWindowState(
+        isMinimized = minimized,
         placement = if (asked == null && memory.maximized) WindowPlacement.Maximized else WindowPlacement.Floating,
         position = options.at?.let { (x, y) -> WindowPosition(x.dp, y.dp) } ?: if (asked == null) memory.position else WindowPosition(Alignment.Center), size = asked ?: memory.size,
     )
@@ -123,10 +125,12 @@ fun AppWindow(app: ItvApp, options: TestOptions, onExit: () -> Unit) {
         DisposableEffect(Unit) {
             window.iconImages = appIcons()
             AppVolume.load(app)
+            MediaPanel.open(window.windowHandle)
             life.start()
             val remote = options.remote?.let { port -> TestRemote(window, port) { asked(it, app, vm) } }
             onDispose {
                 remote?.close()
+                MediaPanel.close()
                 VideoSpot.close()
                 chrome.close()
             }
@@ -164,7 +168,7 @@ fun AppWindow(app: ItvApp, options: TestOptions, onExit: () -> Unit) {
         val density = remember(screen, MenuSize.scale) { Density(screen.density * MenuSize.scale, screen.fontScale) }
         chrome.caption = with(density) { CAPTION_HEIGHT.roundToPx() }
         val desktop = remember {
-            DesktopParts(CAPTION_HEIGHT.value, window).also {
+            DesktopParts(CAPTION_HEIGHT.value, window, startsQuiet = minimized).also {
                 it.onMinimize = { state.isMinimized = true }
                 parts = it
             }

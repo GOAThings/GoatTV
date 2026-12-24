@@ -149,7 +149,7 @@ private fun ConnectionPart(vm: AppViewModel, playback: MobilePlayback) {
         MenuRow(s.netAhead, "${net.bufferMs / 1_000} s") {}
         MenuRow(s.netReply, net.replyMs?.let { "$it ms" } ?: "—") {}
         MenuRow(s.netStops, "${net.stops}") {}
-        MenuRow(s.netNetwork, s.netLink(net.link)) {}
+        if (net.link.cable || net.link.wifi) MenuRow(s.netNetwork, s.netLink(net.link)) {}
     }
     Section(s.netTry) { StopActions(vm, prefs, playback, s) { title, icon, act -> MenuRow(title, null, icon = icon, onClick = act) } }
     Section(null) {
@@ -298,7 +298,7 @@ private fun KeysCard(onClose: () -> Unit) {
                     Column(Modifier.weight(1f)) {
                         rows.forEach { (what, keys) ->
                             Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                PadText(what, 15f, Modifier.weight(1f), weight = FontWeight.Medium)
+                                PadText(what.replaceFirstChar { it.titlecase(s.locale) }, 15f, Modifier.weight(1f), weight = FontWeight.Medium)
                                 keys.forEach { PadText(it, 13f, Modifier.clip(KEY).background(Color.White.copy(alpha = 0.10f)).padding(horizontal = 9.dp, vertical = 4.dp), weight = FontWeight.SemiBold) }
                             }
                         }
@@ -307,7 +307,7 @@ private fun KeysCard(onClose: () -> Unit) {
                 half(
                     listOf(
                         "${s.pause} / ${s.resume}" to listOf(desktopText(R.string.key_space)),
-                        "−30 / +30" to listOf("←", "→"),
+                        desktopText(R.string.key_jump) to listOf("←", "→"),
                         desktopText(R.string.volume) to listOf("↑", "↓"),
                         desktopText(R.string.mute) to listOf("M"),
                         s.changeChannel to listOf("PgUp", "PgDn"),

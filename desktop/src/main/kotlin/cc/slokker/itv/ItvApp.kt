@@ -2,9 +2,11 @@ package cc.slokker.itv
 
 import android.app.Application
 import android.content.res.Configuration
+import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
 import cc.slokker.itv.data.BugReport
 import cc.slokker.itv.data.Journal
+import cc.slokker.itv.desktop.Crashes
 import cc.slokker.itv.desktop.SmoothDecoder
 import cc.slokker.itv.ui.i18n.I18n
 import cc.slokker.itv.ui.i18n.Strings
@@ -22,7 +24,9 @@ class ItvApp(folder: File, configuration: Configuration) : Application(folder, c
 
     override fun onCreate() {
         AppCompatDelegate.load(this)
+        Crashes.find(this)
         BugReport.installCrashHandler(this)
+        BugReport.ownLog = Log::recent
         Journal.init(this)
         I18n.s = Strings.of(this)
         container = AppContainer(this).also { it.opensEarly = true }

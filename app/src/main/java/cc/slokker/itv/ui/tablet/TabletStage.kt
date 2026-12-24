@@ -229,7 +229,7 @@ internal fun TabletStage(
     LaunchedEffect(boxes, corner, state.drops) { state.motion.run() }
 
     val seek = rememberPlayerSeek(vm, channel, playback)
-    HideControls(state, seek, channel.key)
+    HideControls(vm, state, seek, channel.key)
     // Ao mudar de sítio, os botões mostram-se um bocadinho.
     LaunchedEffect(place) { state.show() }
     val buttons by rememberUpdatedState(place == StagePlace.Page || place == StagePlace.Full)
@@ -309,11 +309,15 @@ internal fun TabletStage(
 
 /** Esconde os botões ao fim de uns segundos sem mexer (à parte, para um toque não redesenhar o vídeo todo). */
 @Composable
-private fun HideControls(state: StageState, seek: PlayerSeek, channel: String) {
-    val wait = if (LocalDesktop.current == null) CONTROLS_MS else MOUSE_CONTROLS_MS
+private fun HideControls(vm: AppViewModel, state: StageState, seek: PlayerSeek, channel: String) {
+    val desktop = LocalDesktop.current != null
+    // Num computador, ao mudar de canal ficam o tempo da definição "Informação ao mudar", como na TV.
+    val changed = remember { arrayOf(channel to 0L) }
+    if (changed[0].first != channel) changed[0] = channel to SystemClock.uptimeMillis()
     LaunchedEffect(state.controls, state.touched, channel, seek.scrub, state.held) {
         if (!state.controls || seek.scrub != null || state.held) return@LaunchedEffect
-        delay(wait)
+        val fresh = desktop && SystemClock.uptimeMillis() - changed[0].second < CONTROLS_MS
+        delay(if (!desktop) CONTROLS_MS else if (fresh) maxOf(MOUSE_CONTROLS_MS, vm.prefs.value.infoSeconds * 1_000L) else MOUSE_CONTROLS_MS)
         state.controls = false
     }
 }

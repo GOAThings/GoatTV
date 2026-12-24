@@ -12,6 +12,16 @@ public final class Log {
 
     private static final boolean QUIET = Boolean.getBoolean("goat.quiet");
 
+    /** As últimas linhas, para o relatório que a pessoa envia (aqui não há logcat). */
+    private static final int KEPT = 4_000;
+    private static final java.util.ArrayDeque<String> LINES = new java.util.ArrayDeque<>();
+
+    public static String recent() {
+        synchronized (LINES) {
+            return String.join("\n", LINES);
+        }
+    }
+
     public static int v(String tag, String text) {
         return write('V', tag, text, null);
     }
@@ -64,11 +74,14 @@ public final class Log {
     }
 
     private static int write(char level, String tag, String text, Throwable error) {
-        if (QUIET && level != 'W' && level != 'E') return 0;
         java.time.LocalTime now = java.time.LocalTime.now();
         String line = String.format("%02d:%02d:%02d.%03d %c/%s: %s", now.getHour(), now.getMinute(), now.getSecond(), now.getNano() / 1_000_000, level, tag, text);
         if (error != null) line += "\n" + getStackTraceString(error).stripTrailing();
-        System.out.println(line);
+        synchronized (LINES) {
+            LINES.addLast(line);
+            if (LINES.size() > KEPT) LINES.removeFirst();
+        }
+        if (!QUIET || level == 'W' || level == 'E') System.out.println(line);
         return line.length();
     }
 }

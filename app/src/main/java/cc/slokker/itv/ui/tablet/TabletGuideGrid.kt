@@ -162,6 +162,7 @@ private fun GuideChannel(channel: Channel, width: Dp, rows: RowState, playing: B
             channel.name, color = if (playing) LocalAccent.current.start else ItvColors.Text, fontSize = if (wide) 15.sp else 13.sp,
             lineHeight = if (wide) 18.sp else 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )
+        if (rows.showNumbers && LocalDesktop.current != null) PadText("${channel.num}", 12f, Modifier.padding(start = 6.dp), color = ItvColors.TextFaint.copy(alpha = 0.6f), digits = true)
         // Canal com PIN: o cadeado diz que vai pedi-lo antes de abrir.
         if (rows.isLocked(channel)) Icon(ItvIcons.Lock, null, tint = ItvColors.TextFaint, modifier = Modifier.size(13.dp))
     }

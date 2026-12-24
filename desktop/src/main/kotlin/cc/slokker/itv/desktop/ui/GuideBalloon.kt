@@ -8,13 +8,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LongState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -48,6 +54,7 @@ import cc.slokker.itv.ui.tablet.PadRaised
 import cc.slokker.itv.ui.tablet.PadText
 import cc.slokker.itv.ui.tablet.TabletColors
 import cc.slokker.itv.ui.theme.ItvColors
+import coil3.compose.AsyncImage
 import kotlin.math.roundToInt
 
 /** O programa por baixo do rato no guia: o que é, e ver, lembrar ou gravar (ver GuideHover). */
@@ -68,6 +75,16 @@ internal fun GuideBalloon(vm: AppViewModel, hover: GuideHover, spot: GuideSpot, 
                 .onPointerEvent(PointerEventType.Press, PointerEventPass.Initial) { hover.pin() }
                 .padding(18.dp),
         ) {
+            // A imagem do programa, se o guia a traz.
+            entry.info?.image?.let { url ->
+                var there by remember(url) { mutableStateOf(true) }
+                if (there) {
+                    AsyncImage(
+                        url, contentDescription = null, contentScale = ContentScale.Crop, onError = { there = false },
+                        modifier = Modifier.padding(bottom = 12.dp).fillMaxWidth().height(176.dp).clip(RoundedCornerShape(10.dp)).background(TabletColors.Card),
+                    )
+                }
+            }
             PadText(entry.title, 19f, weight = FontWeight.ExtraBold, lines = 2)
             val day = dayLabel(s, entry.startMs)
             val times = "${formatTime(entry.startMs)} – ${formatTime(entry.endMs)}"

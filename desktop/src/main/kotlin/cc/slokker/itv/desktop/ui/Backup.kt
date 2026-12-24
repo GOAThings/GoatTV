@@ -20,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import cc.slokker.itv.R
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.ChannelMatch
 import cc.slokker.itv.data.kind
@@ -94,7 +93,7 @@ private fun ProSourcesPart(vm: AppViewModel, channel: Channel, onPick: ((List<St
     val content by vm.content.collectAsStateWithLifecycle()
     val sources = remember(content, channel.key) { vm.proSources(channel) }
     Section("${s.proSources} · ${channel.name}") {
-        Note(desktopText(R.string.pro_sources_intro_pc))
+        Note(s.proSourcesIntro)
         sources.forEach { source ->
             MenuRow(
                 listOfNotNull(quality(source.quality), source.playlistName).joinToString(" · "), if (source.down) s.proSourceDown else null,

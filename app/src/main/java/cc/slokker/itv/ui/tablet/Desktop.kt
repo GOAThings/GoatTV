@@ -13,6 +13,8 @@ import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.Picking
 import cc.slokker.itv.ui.mobile.PlayerSeek
+import cc.slokker.itv.ui.settings.PhonePage
+import cc.slokker.itv.ui.settings.PhoneSection
 import cc.slokker.itv.ui.settings.Setting
 import cc.slokker.itv.ui.state.PlaybackState
 
@@ -21,6 +23,9 @@ import cc.slokker.itv.ui.state.PlaybackState
  * ecrãs são os mesmos; onde o desenho muda, perguntam por isto. Só o Windows o dá (ver desktop/); no Android é sempre null.
  */
 internal interface Desktop {
+    /** Abriu-se sozinha com o Windows: fica no início, sem dar nada. */
+    val startsQuiet: Boolean
+
     /** A altura da faixa de cima (a procura, os botões da janela), em dp. */
     val bar: Float
 
@@ -93,6 +98,13 @@ internal interface Desktop {
 
     /** Se [setting] quer dizer alguma coisa num computador. */
     fun shows(setting: Setting): Boolean
+
+    /** Se a explicação de [setting] também é verdade num computador. */
+    fun explains(setting: Setting): Boolean
+
+    /** As linhas a mais no fim de [section] da página [page] das Definições: o que nos tablets não existe e na TV está noutra página. */
+    @Composable
+    fun SectionRows(page: PhonePage, section: PhoneSection, vm: AppViewModel, pick: (Picking) -> Unit)
 
     /** As linhas a mais das Definições → Aspeto. */
     @Composable

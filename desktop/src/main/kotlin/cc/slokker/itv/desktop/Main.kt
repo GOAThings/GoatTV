@@ -45,5 +45,5 @@ fun main(args: Array<String>) {
     app.onCreate()
     if (options.readOnly) app.container.readOnly = true
     if (options.noVideo) app.container.noVideo = true
-    application { AppWindow(app, options, ::exitApplication) }
+    application { AppWindow(app, options, minimized = AutoStart.ARGUMENT in args, ::exitApplication) }
 }
