@@ -615,7 +615,7 @@ internal class GoatCoreMediaPlayer(
         }
         val live = atLive()
         val outputting = c.starvedMs <= STARVED_MS
-        val stalled = wasOutputting && !outputting
+        val stalled = if (outputting) live && speed == 1f && a.crawling(now, c.positionMs, lead) else wasOutputting
         wasOutputting = outputting
         if (stalled) {
             if (live && a.onStall(now)) adaptiveMemory.remember(adaptiveKey, a.level)
