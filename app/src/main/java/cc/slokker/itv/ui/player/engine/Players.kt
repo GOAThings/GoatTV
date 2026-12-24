@@ -2,6 +2,7 @@
 
 package cc.slokker.itv.ui.player.engine
 
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import cc.slokker.itv.ui.player.goatcore.AudioOutputs
 import cc.slokker.itv.ui.player.goatcore.LiveSocketDataSource
 import cc.slokker.itv.ui.player.goatcore.AnyFormatExtractors
@@ -17,11 +18,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
-import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.TrackSelectionOverride
-import androidx.media3.common.Tracks
-import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -41,7 +38,6 @@ import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
 import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
-
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import androidx.media3.exoplayer.source.MediaSource
@@ -61,13 +57,12 @@ import cc.slokker.itv.data.StreamCandidate
 import cc.slokker.itv.data.StreamDrm
 import cc.slokker.itv.data.StreamFormat
 import cc.slokker.itv.media.PictureLook
-import cc.slokker.itv.media.AudioRole
-import cc.slokker.itv.playback.TrackMemory
 import cc.slokker.itv.ui.player.GoatCoreMediaPlayer
 import cc.slokker.itv.ui.player.HdrType
 import cc.slokker.itv.ui.player.Timeshift
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegAudioRenderer
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegVideoRenderer
+
 
 // O motor dos players (TV, telemóvel e segundo canal): criar o GoatCore ou o ExoPlayer e abrir uma stream.
 
@@ -127,6 +122,9 @@ private val isEmulator = Build.HARDWARE in setOf("ranchu", "goldfish")
 
 /** Registos do player (buffer de 2 em 2 s e EventLogger): no debug e no staging, para medir na TV. */
 internal val PLAYER_LOGS = BuildConfig.DEBUG || BuildConfig.BUILD_TYPE == "staging" || BuildConfig.LIST_PARTS
+
+/** Os primeiros ajustes da imagem abrem o canal outra vez: aqui o vídeo só passa pela GPU se for preciso. (No Windows passa sempre.) */
+internal const val PICTURE_REOPENS = true
 
 /**
  * Põe os descodificadores de software primeiro para vídeo e/ou áudio, conforme as definições
@@ -236,77 +234,6 @@ private class HdrVideoRenderer(builder: Builder, private val context: Context, p
 }
 
 /**
- * Escolhe as faixas de [tracks] conforme [wish] (a língua preferida e, na TV, o surround; ver [TrackPick]).
- * Devolve os tipos (C.TRACK_TYPE_AUDIO/TEXT) que já se puderam decidir: um tipo sem faixas ainda fica por decidir.
- */
-internal fun Player.chooseTracks(tracks: Tracks, wish: TrackWish): Set<Int> {
-    val decided = HashSet<Int>()
-    val textOff = C.TRACK_TYPE_TEXT in trackSelectionParameters.disabledTrackTypes
-    for (type in listOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_TEXT)) {
-        if (if (type == C.TRACK_TYPE_AUDIO) !wish.audio else !wish.text) continue
-        val groups = tracks.groups.filter { it.type == type }
-        if (groups.isEmpty()) continue
-        decided += type
-        val all = groups.flatMap { g -> (0 until g.length).map { g to it } }
-        val infos = all.map { (g, i) -> g.getTrackFormat(i).trackInfo(g.isTrackSupported(i), g.isTrackSelected(i) && !(type == C.TRACK_TYPE_TEXT && textOff)) }
-        // O que se escolheu à mão neste canal noutra vez ganha às línguas; se a faixa hoje não existe, valem elas.
-        val memo = if (type == C.TRACK_TYPE_AUDIO) wish.audioMemo else wish.textMemo
-        if (type == C.TRACK_TYPE_TEXT && memo == TrackMemory.OFF) {
-            if (!textOff) trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(type, true).build()
-            continue
-        }
-        val remembered = TrackMemory.find(infos, memo)
-        val index = when {
-            remembered != null -> remembered.takeIf { !infos[it].selected }
-            type == C.TRACK_TYPE_AUDIO -> TrackPick.audio(infos, wish.audioLanguage, wish.surround)
-            else -> TrackPick.text(infos, wish.textLanguage)?.takeIf { !infos[it].selected }
-        } ?: continue
-        val (group, i) = all[index]
-        trackSelectionParameters = trackSelectionParameters.buildUpon()
-            .apply { if (type == C.TRACK_TYPE_TEXT) setTrackTypeDisabled(type, false) }
-            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
-            .build()
-    }
-    return decided
-}
-
-/**
- * A faixa como a escolha automática e a memória do canal a veem ([TrackPick], [TrackMemory]): além da língua e dos
- * canais, o formato e o que distingue duas faixas iguais (a página do teletexto, a audiodescrição, as legendas para
- * surdos).
- */
-internal fun Format.trackInfo(supported: Boolean, selected: Boolean): TrackInfo {
-    val codec = when (sampleMimeType) {
-        MimeTypes.AUDIO_AAC, "audio/mp4a-latm" -> "aac"
-        MimeTypes.AUDIO_AC3 -> "ac3"
-        MimeTypes.AUDIO_E_AC3, MimeTypes.AUDIO_E_AC3_JOC -> "eac3"
-        MimeTypes.AUDIO_MPEG_L2 -> "mp2"
-        MimeTypes.AUDIO_MPEG -> "mp3"
-        MimeTypes.APPLICATION_DVBSUBS -> "dvb"
-        GoatCoreMediaPlayer.TELETEXT_MIME -> "teletext"
-        MimeTypes.APPLICATION_CEA608, MimeTypes.APPLICATION_CEA708 -> "cc"
-        MimeTypes.TEXT_VTT -> "webvtt"
-        else -> null
-    }
-    // A página do teletexto vem na chave da faixa (ver GoatCorePlayer.teletextKey).
-    val page = if (codec == "teletext") id?.removePrefix("goatcore:")?.toIntOrNull()?.let { (it and 0xFFF).toString(16) } else null
-    // Os mesmos nomes que o AudioRole.detail dá (a audiodescrição, para quem ouve mal, só efeitos, o original).
-    val role = when {
-        roleFlags and C.ROLE_FLAG_DESCRIBES_VIDEO != 0 -> AudioRole.detail(AudioRole.DESCRIPTION)
-        roleFlags and (C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND or C.ROLE_FLAG_ENHANCED_DIALOG_INTELLIGIBILITY) != 0 -> AudioRole.detail(AudioRole.HEARING_IMPAIRED)
-        roleFlags and C.ROLE_FLAG_SUPPLEMENTARY != 0 -> AudioRole.detail(AudioRole.CLEAN_EFFECTS)
-        roleFlags and C.ROLE_FLAG_MAIN != 0 -> AudioRole.detail(AudioRole.ORIGINAL)
-        else -> null
-    }
-    return TrackInfo(
-        language, label, channelCount, supported, selected,
-        forced = selectionFlags and C.SELECTION_FLAG_FORCED != 0,
-        codec = codec,
-        detail = listOfNotNull(page, role).joinToString(" ").ifEmpty { null },
-    )
-}
-
-/**
  * Carrega a stream no player, seja o GoatCore ou o ExoPlayer (o equivalente ao `setMediaSource`).
  * [transfer]: quem conta os bytes que chegam (a página Ligação); só no ExoPlayer.
  * [timeshift]: abrir pelo anel do "pausar o direto" (só no ExoPlayer); [reconnectMs] é de quanto em quanto
@@ -387,34 +314,12 @@ internal fun Player.loadStream(
     }
 }
 
-/** Erros de descodificação: o canal abre, mas este player não sabe descodificar o que lá vem. */
-private val DECODER_ERRORS = setOf(
-    PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
-    PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
-    PlaybackException.ERROR_CODE_DECODING_FAILED,
-    PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
-    PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
-)
-
-/** Erro de descodificação (o mesmo conjunto na TV, no telemóvel e no segundo canal). */
-internal fun isDecoderError(code: Int): Boolean = code in DECODER_ERRORS
-
-/** A proporção da imagem (com os píxeis não quadrados), ou null enquanto não se sabe o tamanho. */
-internal fun VideoSize.aspectOrNull(): Float? = if (width > 0 && height > 0) width * pixelWidthHeightRatio / height else null
-
 /** Como a imagem enche o ecrã ([AspectRatioFrameLayout]), conforme a definição Proporção ([Prefs.aspect]). */
 internal fun resizeModeFor(aspect: String): Int = when (aspect) {
     Prefs.Aspect.ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
     Prefs.Aspect.FILL -> AspectRatioFrameLayout.RESIZE_MODE_FILL
     else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
 }
-
-/** Tamanho da última imagem guardada ao mudar de canal (fica no ecrã até o canal novo mostrar a sua). */
-internal const val FREEZE_WIDTH = 1280
-internal const val FREEZE_HEIGHT = 720
-
-/** O formato do vídeo a tocar (o ExoPlayer e o GoatCore dão-no). */
-internal fun Player.videoFormat(): Format? = (this as? ExoPlayer)?.videoFormat ?: (this as? GoatCoreMediaPlayer)?.videoFormat
 
 /** A ligação HTTP ao servidor do canal (com os cabeçalhos que a lista pede para ele: o cookie, o Origin…). */
 private fun httpFactory(channel: Channel?, userAgent: String, transfer: TransferListener?): DefaultHttpDataSource.Factory =
@@ -500,3 +405,7 @@ private fun mediaSourceFor(candidate: StreamCandidate, nearLive: Boolean, http: 
         ProgressiveMediaSource.Factory(http, tsExtractors()).setLoadErrorHandlingPolicy(OpenRetry.Policy()).createMediaSource(item)
     }
 }
+
+/** O anel da pausa do direto como uma fonte do Media3. */
+internal fun ringMedia(url: String, source: DataSource.Factory, extractors: ExtractorsFactory, errors: LoadErrorHandlingPolicy): MediaSource =
+    ProgressiveMediaSource.Factory(source, extractors).setLoadErrorHandlingPolicy(errors).createMediaSource(MediaItem.fromUri(url))

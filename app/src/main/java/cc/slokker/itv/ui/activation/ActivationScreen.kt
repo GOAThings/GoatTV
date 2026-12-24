@@ -73,6 +73,7 @@ import retrofit2.HttpException
 import java.io.IOException
 import cc.slokker.itv.ui.theme.tabular
 import androidx.tv.material3.LocalTextStyle
+import cc.slokker.itv.ui.theme.LocalAccent
 
 @Stable
 private class ActivationState {
@@ -134,7 +135,7 @@ fun ActivationScreen(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
+                    .background(ItvColors.Ink.copy(alpha = 0.08f))
                     .clickable(enabled = state.code != null) {
                         state.code?.let { clipboard.setText(AnnotatedString(it)) }
                         copied = true
@@ -144,7 +145,7 @@ fun ActivationScreen(
             ) {
                 Text(
                     state.code ?: "· · ·", maxLines = 1,
-                    style = TextStyle(brush = ItvColors.Accent, fontSize = 42.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
+                    style = TextStyle(brush = LocalAccent.current.brush, fontSize = 42.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(if (copied) "✓ ${s.copied}" else s.copyCode, color = ItvColors.TextFaint, fontSize = 13.sp)
@@ -165,14 +166,14 @@ fun ActivationScreen(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(ItvColors.Accent)
+                        .background(LocalAccent.current.brush)
                         .clickable {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(state.approveUrl))) }
                         }
                         .padding(vertical = 15.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(s.signInToApprove, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(s.signInToApprove, color = ItvColors.OnAccent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(4.dp))
                 // A página de aprovar também cria a conta (com signup=1 abre já nesse separador).

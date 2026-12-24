@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="volume">Volume</string>
+    <string name="mute">Disattiva audio</string>
+    <string name="keys">Scorciatoie da tastiera</string>
+    <string name="key_space">Spazio</string>
+    <string name="keys_list">Elenco canali sopra l\'immagine</string>
+    <string name="pro_sources_intro">La migliore prima; se non va, si passa alla successiva. Fai clic su una per aprirla.</string>
+    <string name="closing_recording">Se chiudi GoatTV, la registrazione si interrompe.</string>
+    <string name="closing_minimize">Riduci a icona e continua a registrare</string>
+    <string name="closing_stop">Interrompi e chiudi</string>
+    <string name="key_jump">Indietro e avanti di 30 secondi</string>
+    <string name="start_with_windows">Avvia con Windows</string>
+    <string name="start_with_windows_sub">Ridotta a icona, così funzionano le registrazioni programmate e i promemoria</string>
+    <string name="closed_unexpectedly">Chiusura imprevista di GoatTV</string>
+    <string name="closed_unexpectedly_sub">Una segnalazione aiuta a capire perché. Non contiene password né indirizzi di playlist.</string>
+    <string name="not_now">Non ora</string>
+    <string name="large_window">Finestra grande</string>
+    <string name="menu_size">Dimensione dei menu</string>
+    <string name="menu_size_sub">Ctrl + e Ctrl − la cambiano ovunque nell\'app</string>
+    <string name="welcome_local_tablet">Playlist su questo computer</string>
+    <string name="welcome_local_tablet_sub">Senza account: aggiungi qui playlist Xtream o M3U. Tutto resta solo su questo computer.</string>
+    <string name="err_backend_offline_3">Verifica che il computer sia connesso (Impostazioni di Windows → Rete e Internet).</string>
+    <string name="err_playlist_ssl_3">Controlla la data e l\'ora del computer (Impostazioni di Windows).</string>
+    <string name="backup_failovers_hint_phone">Clic destro per rimuovere · Trascina ≡ per riordinare</string>
+    <string name="favorites_hint">Per aggiungerne altri, fai clic sulla stella di un canale o clic destro su di esso.</string>
+    <string name="upscale_sub">Rende più nitido il video più piccolo dello schermo</string>
+    <string name="audio_level_sub">Lo stesso volume su tutti i canali, regolato gradualmente</string>
+    <string name="audio_voices_sub">Con altoparlanti stereo, l\'audio surround viene mixato con i dialoghi più alti</string>
+    <string name="idle_stop_sub">Libera la connessione al fornitore (la maggior parte ne consente una sola) e risparmia energia. Dopo questo tempo senza mouse né tastiera, ti chiede se stai ancora guardando e, senza risposta, il canale si ferma</string>
+    <string name="err_channel_rate_limited_3">Attendi 1 o 2 minuti e riprova.</string>
+    <string name="err_provider_server_3">Attendi qualche minuto e riprova.</string>
+    <string name="err_stream_format_3">Riprova.</string>
+    <string name="err_cant_play_3">Riprova.</string>
+    <string name="err_audio_2">Il computer non è riuscito a riprodurre l\'audio%1$s.</string>
+    <string name="no_favorites_yet">Ancora nessun preferito.\nFai clic sulla stella di un canale per aggiungerlo.</string>
+    <string name="playlist_only_here">Salvata solo su questo computer</string>
+    <string name="no_account">Nessun account (solo questo computer)</string>
+    <string name="connect_account_sub">Sincronizza playlist, preferiti e impostazioni tra i tuoi dispositivi. Le impostazioni di questo computer passano all\'account; le playlist si aggiungono su thegoat.systems.</string>
+    <string name="local_profile_moved">Le impostazioni e i preferiti di questo computer sono passati al tuo account</string>
+    <string name="remove_playlist_sub">La elimina da questo computer</string>
+    <string name="playlist_account_hint">Salvata nel tuo account GOAT (su tutti i dispositivi)</string>
+    <string name="remove_playlist_account_sub">La elimina dall\'account, su tutti i dispositivi</string>
+    <string name="playlist_forbidden">Questo computer non può ancora modificare le playlist: usa thegoat.systems</string>
+    <string name="send_report_sub">Invia il registro dell\'app per capire cosa non ha funzionato</string>
+    <string name="net_slow_sub">Il canale ha bisogno di circa %1$s Mbit/s e il computer riceve solo %2$s Mbit/s dal server, quindi si ferma a caricare.</string>
+    <string name="net_hint_slow">Si è fermato %1$d volte in 10 minuti. Il computer riceve %2$s Mbit/s dal server e il canale ne richiede %3$s.</string>
+    <string name="logout_this_tv">Esci da questo computer</string>
+    <string name="look_system">Come Windows</string>
+</resources>

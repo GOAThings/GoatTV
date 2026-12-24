@@ -3,12 +3,12 @@ package cc.slokker.itv.ui
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.playback.Island
 
-/** De que é um aviso curto: daqui vem o símbolo dele na ilha da TV. */
+/** De que é um aviso curto: daqui vem o símbolo dele na ilha. */
 enum class NoticeMark { INFO, DONE, WARNING, STAR, UNSTAR, RECORD, BELL, OFF, SLEEP, ASPECT, SOUND, PICTURE, THEME, QUALITY, SOURCE }
 
 /**
- * Um aviso curto da app. [text] é a frase inteira, a que o telemóvel mostra. Na TV a ilha mostra, quando há, [title] e [sub] em duas linhas,
- * com o logótipo de [channel] ou o símbolo de [mark].
+ * Um aviso curto da app. [text] é a frase inteira; quando há, a ilha mostra [title] e [sub] em duas linhas, com o logótipo de [channel] ou o
+ * símbolo de [mark].
  */
 class AppNotice(
     val text: String,

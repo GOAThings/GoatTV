@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="volume">Volume</string>
+    <string name="mute">Silenciar</string>
+    <string name="keys">Atalhos de teclado</string>
+    <string name="key_space">Espaço</string>
+    <string name="keys_list">Lista de canais sobre a imagem</string>
+    <string name="pro_sources_intro">A melhor primeiro; se falhar, passa para a próxima. Clique em uma para abrir.</string>
+    <string name="closing_recording">Fechar o GoatTV interrompe a gravação.</string>
+    <string name="closing_minimize">Minimizar e continuar gravando</string>
+    <string name="closing_stop">Parar e fechar</string>
+    <string name="key_jump">Voltar e avançar 30 segundos</string>
+    <string name="start_with_windows">Iniciar com o Windows</string>
+    <string name="start_with_windows_sub">Minimizado, para que as gravações agendadas e os lembretes funcionem</string>
+    <string name="closed_unexpectedly">O GoatTV fechou inesperadamente</string>
+    <string name="closed_unexpectedly_sub">Um relatório ajuda a descobrir o motivo. Ele não contém senhas nem endereços de listas.</string>
+    <string name="not_now">Agora não</string>
+    <string name="large_window">Janela grande</string>
+    <string name="menu_size">Tamanho dos menus</string>
+    <string name="menu_size_sub">Ctrl + e Ctrl − mudam em qualquer lugar do app</string>
+    <string name="welcome_local_tablet">Listas neste computador</string>
+    <string name="welcome_local_tablet_sub">Sem conta: adicione listas Xtream ou M3U aqui. Tudo fica só neste computador.</string>
+    <string name="err_backend_offline_3">Verifique se o computador está conectado (Configurações do Windows → Rede e Internet).</string>
+    <string name="err_playlist_ssl_3">Confira a data e a hora do computador (Configurações do Windows).</string>
+    <string name="backup_failovers_hint_phone">Botão direito para remover · Arraste ≡ para ordenar</string>
+    <string name="favorites_hint">Para adicionar mais, clique na estrela de um canal ou com o botão direito nele.</string>
+    <string name="upscale_sub">Deixa mais nítido o vídeo menor que a tela</string>
+    <string name="audio_level_sub">O mesmo volume em todos os canais, ajustado aos poucos</string>
+    <string name="audio_voices_sub">Em estéreo, o som surround é misturado com os diálogos mais altos</string>
+    <string name="idle_stop_sub">Libera a conexão com o provedor (a maioria só permite uma) e economiza energia. Depois desse tempo sem mouse nem teclado, pergunta se você ainda está assistindo e, sem resposta, o canal para</string>
+    <string name="err_channel_rate_limited_3">Aguarde 1 a 2 minutos e tente de novo.</string>
+    <string name="err_provider_server_3">Aguarde alguns minutos e tente de novo.</string>
+    <string name="err_stream_format_3">Tente de novo.</string>
+    <string name="err_cant_play_3">Tente de novo.</string>
+    <string name="err_audio_2">O computador não conseguiu reproduzir o áudio%1$s.</string>
+    <string name="no_favorites_yet">Nenhum favorito ainda.\nClique na estrela de um canal para adicioná-lo.</string>
+    <string name="playlist_only_here">Fica salva só neste computador</string>
+    <string name="no_account">Sem conta (só neste computador)</string>
+    <string name="connect_account_sub">Sincroniza listas, favoritos e configurações entre seus dispositivos. As configurações deste computador vão para a conta; as listas são adicionadas em thegoat.systems.</string>
+    <string name="local_profile_moved">As configurações e os favoritos deste computador foram para a sua conta</string>
+    <string name="remove_playlist_sub">Exclui a lista deste computador</string>
+    <string name="playlist_account_hint">Fica na sua conta GOAT (em todos os dispositivos)</string>
+    <string name="remove_playlist_account_sub">Exclui a lista da conta, em todos os dispositivos</string>
+    <string name="playlist_forbidden">Este computador ainda não pode alterar listas: use thegoat.systems</string>
+    <string name="send_report_sub">Envia o registro do app para vermos o que deu errado</string>
+    <string name="net_slow_sub">O canal precisa de cerca de %1$s Mbit/s e o computador só está recebendo %2$s Mbit/s do servidor, então o canal para para carregar.</string>
+    <string name="net_hint_slow">Parou %1$d vezes em 10 minutos. O computador está recebendo %2$s Mbit/s do servidor e o canal precisa de %3$s.</string>
+    <string name="logout_this_tv">Sair neste computador</string>
+    <string name="look_system">Igual ao Windows</string>
+</resources>

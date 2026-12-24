@@ -408,6 +408,9 @@ internal class GoatCoreMediaPlayer(
         general: (() -> MediaSource)? = null,
     ) {
         stopCore()
+        // O mesmo stream outra vez (a ligação caiu e voltou), ou noutro ponto do anel: ficam o som e as legendas escolhidos.
+        val before = this.uri?.toString()
+        val same = url == before || (url.startsWith("timeshift:") && url.substringBefore('?') == before?.substringBefore('?'))
         this.source = source
         this.general = general
         this.generalOnly = generalOnly
@@ -419,8 +422,12 @@ internal class GoatCoreMediaPlayer(
         firstFrameMs = -1L
         offsetMs = 0L
         mediaItem = MediaItem.fromUri(url)
-        chosenAudio = -1
-        chosenText = -1
+        if (!same) {
+            chosenAudio = -1
+            chosenText = -1
+            // (Sem isto, mexer nas legendas deste canal punha também o som que se escolheu no anterior.)
+            params = params.buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO).clearOverridesOfType(C.TRACK_TYPE_TEXT).build()
+        }
         cues = androidx.media3.common.text.CueGroup.EMPTY_TIME_ZERO
         tsTracks = emptyList()
         // O que o SPS disse é do canal anterior: as faixas deste chegam antes do SPS dele, e saíam com a cadência
@@ -535,6 +542,8 @@ internal class GoatCoreMediaPlayer(
         player.setVolume(effectiveVolume())
         player.setSpeed(speed)
         player.setPaused(!playWhenReady)
+        if (chosenAudio >= 0) player.selectAudio(chosenAudio)
+        if (chosenText >= 0) player.selectText(chosenText)
         // HLS: os segmentos TS um atrás do outro (ver HlsInputStream); o resto é o stream direto.
         val from = startMs
         val general = general?.let { make ->
@@ -606,7 +615,7 @@ internal class GoatCoreMediaPlayer(
         }
         val live = atLive()
         val outputting = c.starvedMs <= STARVED_MS
-        val stalled = wasOutputting && !outputting
+        val stalled = if (outputting) live && speed == 1f && a.crawling(now, c.positionMs, lead) else wasOutputting
         wasOutputting = outputting
         if (stalled) {
             if (live && a.onStall(now)) adaptiveMemory.remember(adaptiveKey, a.level)

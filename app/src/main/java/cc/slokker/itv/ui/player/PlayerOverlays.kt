@@ -1,6 +1,5 @@
 package cc.slokker.itv.ui.player
 
-import cc.slokker.itv.ui.theme.ItvShapes
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.runtime.withFrameMillis
@@ -11,27 +10,22 @@ import androidx.compose.foundation.Canvas
 import android.os.SystemClock
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalContext
-import coil3.request.allowHardware
-import coil3.request.SuccessResult
-import coil3.request.ImageRequest
-import coil3.SingletonImageLoader
+import cc.slokker.itv.ui.common.logoSample
+import cc.slokker.itv.ui.common.logoShadow
 import cc.slokker.itv.ui.common.LocalChannelLogos
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.layout.ContentScale
-import coil3.toBitmap
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlin.math.sqrt
 import java.util.concurrent.ConcurrentHashMap
 import android.graphics.Color as AndroidColor
 import android.graphics.Bitmap
-import android.graphics.BlurMaskFilter
-import android.graphics.Paint
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -45,11 +39,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.foundation.border
 import cc.slokker.itv.ui.i18n.LocalStrings
-import cc.slokker.itv.ui.common.ErrorInfo
-import cc.slokker.itv.ui.common.ErrorPanel
-import cc.slokker.itv.ui.common.KeyHint
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -69,8 +59,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -80,8 +68,6 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.AppViewModel
-import cc.slokker.itv.ui.common.ChannelLogo
-import cc.slokker.itv.ui.common.NowNext
 import cc.slokker.itv.ui.common.ProgressBar
 import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.common.rememberEpg
@@ -127,13 +113,12 @@ internal fun HudLogo(channel: Channel, modifier: Modifier, margin: DpSize = DpSi
     val url = LocalChannelLogos.current[channel.key] ?: channel.logo
     var failed by remember(url) { mutableStateOf(url == null) }
     var look by remember(url) { mutableStateOf(url?.let { LogoLooks[it] }) }
-    val context = LocalContext.current
+    val context = LocalPlatformContext.current
     // Mede-se e faz-se a sombra numa cópia pequena e à parte (sem bitmaps de hardware), uma vez por logótipo.
     LaunchedEffect(url) {
         if (url == null || LogoLooks.containsKey(url)) return@LaunchedEffect
-        val request = ImageRequest.Builder(context).data(url).size(LOGO_SAMPLE).allowHardware(false).build()
-        val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image ?: return@LaunchedEffect
-        val made = withContext(Dispatchers.Default) { runCatching { logoLook(image.toBitmap()) }.getOrNull() } ?: return@LaunchedEffect
+        val image = logoSample(context, url, LOGO_SAMPLE) ?: return@LaunchedEffect
+        val made = withContext(Dispatchers.Default) { runCatching { logoLook(image) }.getOrNull() } ?: return@LaunchedEffect
         LogoLooks[url] = made
         look = made
     }
@@ -158,7 +143,7 @@ internal fun HudLogo(channel: Channel, modifier: Modifier, margin: DpSize = DpSi
             if (onMissing == null) Text(
                 channel.name.take(2).uppercase(),
                 style = MaterialTheme.typography.headlineSmall.copy(shadow = TextShadow),
-                color = ItvColors.TextDim,
+                color = ItvColors.OnPictureDim,
             )
         } else {
             AsyncImage(
@@ -183,8 +168,7 @@ private val LogoLooks = ConcurrentHashMap<String, LogoLook>()
 
 private fun logoLook(source: Bitmap): LogoLook {
     val offset = IntArray(2)
-    val blur = Paint().apply { maskFilter = BlurMaskFilter(LOGO_BLUR, BlurMaskFilter.Blur.NORMAL) }
-    val shadow = source.extractAlpha(blur, offset)
+    val shadow = logoShadow(source, LOGO_BLUR, offset)
     return LogoLook(shadow.asImageBitmap(), offset[0], offset[1], source.width, source.height, isDarkLogo(source))
 }
 
@@ -280,105 +264,4 @@ private fun ZapCorner(center: Offset, radius: Float) = Brush.radialGradient(
 /** Sombra do texto do HUD e do zapping (sem cartão por trás). */
 // Curta e escura: contorna as letras (lê-se por cima de qualquer imagem) sem parecer uma mancha.
 internal val TextShadow = Shadow(Color.Black.copy(alpha = 0.9f), Offset(0f, 1f), 4f)
-
-/**
- * No canto: a sintonizar um canal, a voltar a ligar depois de ele cair ([reconnecting]), ou a abrir um failover dele
- * ([failover]: "RTP 1 HD (BackupTV) · 1 de 2"). A ligar, o anel roda; à espera da próxima tentativa ([nextTryAt],
- * elapsedRealtime), enche-se durante [waitMs] com os segundos no meio.
- */
-@Composable
-internal fun TuningPill(
-    channel: String,
-    reconnecting: Boolean,
-    attempt: Int,
-    nextTryAt: Long,
-    waitMs: Long,
-    modifier: Modifier = Modifier,
-    failover: String? = null,
-) {
-    val s = LocalStrings.current
-    val leftMs = rememberMsLeft(nextTryAt)
-    Row(
-        modifier
-            .padding(horizontal = 48.dp, vertical = 27.dp)
-            .glass(CircleShape)
-            .padding(start = 7.dp, end = 16.dp, top = 7.dp, bottom = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CountdownRing(leftMs, waitMs, Modifier.size(32.dp))
-        Spacer(Modifier.width(10.dp))
-        Column {
-            Text(if (reconnecting) s.reconnecting else if (failover != null) s.backupConnecting else s.tuning, style = MaterialTheme.typography.labelLarge)
-            Text(
-                if (attempt > 0) s.reconnectAttempt(channel, attempt) else failover ?: channel,
-                style = MaterialTheme.typography.bodySmall.tabular,
-                color = ItvColors.TextDim,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 220.dp),
-            )
-        }
-    }
-}
-
-/** Quanto falta até [at] (elapsedRealtime), a cada frame; 0 quando já passou ou [at] é 0. */
-@Composable
-internal fun rememberMsLeft(at: Long): Long {
-    val left by produceState(0L, at) {
-        while (at > 0) {
-            value = (at - SystemClock.elapsedRealtime()).coerceAtLeast(0)
-            if (value == 0L) break
-            withFrameMillis { }
-        }
-        value = 0L
-    }
-    return left
-}
-
-/** À espera ([leftMs] de [waitMs]): o anel enche-se com os segundos no meio. A tentar (0): o anel roda. */
-@Composable
-internal fun CountdownRing(leftMs: Long, waitMs: Long, modifier: Modifier = Modifier, color: Color = Color.White) {
-    Box(modifier, contentAlignment = Alignment.Center) {
-        if (leftMs > 0 && waitMs > 0) {
-            ProgressRing(1f - leftMs.toFloat() / waitMs, Modifier.fillMaxSize(), color = color)
-            Text(
-                ((leftMs + 999) / 1_000).toString(),
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular,
-                color = Color.White,
-            )
-        } else {
-            SpinnerRing(Modifier.fillMaxSize(), color)
-        }
-    }
-}
-
-/** Anel que se enche até [fraction] (0..1), a começar em cima. */
-@Composable
-internal fun ProgressRing(fraction: Float, modifier: Modifier = Modifier, stroke: Dp = 2.5.dp, color: Color = Color.White) {
-    Canvas(modifier) {
-        val w = stroke.toPx()
-        val inset = w / 2
-        val arcSize = Size(size.width - w, size.height - w)
-        drawArc(Color.White.copy(alpha = 0.18f), 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(w))
-        drawArc(color, -90f, 360f * fraction.coerceIn(0f, 1f), false, Offset(inset, inset), arcSize, style = Stroke(w, cap = StrokeCap.Round))
-    }
-}
-
-/** Anel a rodar: a ligar, sem se saber quanto falta. */
-@Composable
-private fun SpinnerRing(modifier: Modifier = Modifier, color: Color = Color.White) {
-    val turn by rememberInfiniteTransition(label = "spinner").animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing)),
-        label = "turn",
-    )
-    Canvas(modifier) {
-        val w = 2.5.dp.toPx()
-        val inset = w / 2
-        val arcSize = Size(size.width - w, size.height - w)
-        drawArc(Color.White.copy(alpha = 0.18f), 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(w))
-        drawArc(color, turn - 90f, 100f, false, Offset(inset, inset), arcSize, style = Stroke(w, cap = StrokeCap.Round))
-    }
-}
 

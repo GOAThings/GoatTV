@@ -2075,7 +2075,10 @@ struct SettingsPanel: View {
                     .string(p.openingShown))
         case "list_style":
             return (s.r("section_channel_list"),
-                    [Prefs.ListStyle.classic, Prefs.ListStyle.island, Prefs.ListStyle.beside, Prefs.ListStyle.top].map { o(.string($0), s.r("list_style_" + $0)) },
+                    [
+                        o(.string(Prefs.ListStyle.classic), s.r("list_style_classic")), o(.string(Prefs.ListStyle.island), s.r("list_style_island")),
+                        o(.string(Prefs.ListStyle.beside), s.r("list_style_beside")), o(.string(Prefs.ListStyle.top), s.r("list_style_top")),
+                    ],
                     .string(p.listStyle))
         case "guide_style":
             return (s.r("guide_style"),

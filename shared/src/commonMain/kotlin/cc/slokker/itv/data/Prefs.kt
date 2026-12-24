@@ -210,6 +210,8 @@ data class Prefs(
     val guideStyle: String = GuideStyles.CLASSIC,
     /** A cor do guia com a imagem em cima; ver [GuideColors]. */
     val guideColor: String = GuideColors.BLACK,
+    /** As cores da app nos computadores e nos tablets (as TVs têm temas, e os telemóveis não ligam); ver [AppColors]. */
+    val appColors: String = AppColors.SYSTEM,
     /** O tema dos painéis da TV (Definições → Aspeto → Tema): Vidro (o original), Sombra ou Sólido; ver [PanelStyles]. */
     val panelStyle: String = PanelStyles.GLASS,
     /** No tema Sombra, a linha com foco fica branca com o texto escuro (em vez do fundo claro translúcido). */
@@ -378,6 +380,7 @@ data class Prefs(
         const val LIST_STYLE = "list_style"
         const val GUIDE_STYLE = "guide_style"
         const val GUIDE_COLOR = "guide_color"
+        const val APP_COLORS = "app_colors"
         const val PANEL_STYLE = "panel_style"
         const val WHITE_SELECTOR = "white_selector"
         const val OPENING = "opening"
@@ -552,6 +555,20 @@ data class Prefs(
         const val BLACK = "black"
         const val GREY = "grey"
         val IDS = listOf(BLACK, GREY)
+    }
+
+    /** As cores da app nos computadores, pela ordem das Definições. */
+    object AppColors {
+        /** As do sistema: preto no modo escuro, claro no modo claro. */
+        const val SYSTEM = "system"
+        const val BLACK = "black"
+        const val NAVY = "navy"
+        const val GRAPHITE = "graphite"
+        /** As da imagem do canal. */
+        const val CHANNEL = "channel"
+        const val LIGHT = "light"
+        const val WARM = "warm"
+        val IDS = listOf(SYSTEM, BLACK, NAVY, GRAPHITE, CHANNEL, LIGHT, WARM)
     }
 
     /**
@@ -833,6 +850,7 @@ data class Prefs(
                 listStyle = str(Key.LIST_STYLE, d.listStyle, ListStyles.IDS),
                 guideStyle = str(Key.GUIDE_STYLE, d.guideStyle, GuideStyles.IDS),
                 guideColor = str(Key.GUIDE_COLOR, d.guideColor, GuideColors.IDS),
+                appColors = str(Key.APP_COLORS, d.appColors, AppColors.IDS),
                 panelStyle = str(Key.PANEL_STYLE, d.panelStyle, PanelStyles.IDS),
                 whiteSelector = bool(Key.WHITE_SELECTOR, d.whiteSelector),
                 extraEpg = stringMap(s, Key.EXTRA_EPG).filterValues { it.startsWith("http://") || it.startsWith("https://") },

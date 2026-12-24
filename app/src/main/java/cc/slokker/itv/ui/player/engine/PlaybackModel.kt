@@ -180,22 +180,28 @@ internal class BackupOrigin(
     val main: PlaybackRequest,
     val mainError: PlaybackException?,
     val mainFormat: String?,
-    val mainName: String,
-    val backupName: String,
-    /** Este failover é outro canal da própria lista (ver [BackupStream.sameList]). */
-    val sameList: Boolean = false,
+    /** O que se está a dar. */
+    val stream: BackupStream,
     /** Os failovers a tentar a seguir, se este também não abrir. */
     val rest: List<BackupStream> = emptyList(),
-    /** Os que já falharam antes deste ([BackupStream.label]), para o cartão de erro. */
-    val failed: List<String> = emptyList(),
-    /** Este, como aparece no cartão de erro. */
-    val label: String = backupName,
+    /** Os que já falharam antes deste. */
+    val tried: List<BackupStream> = emptyList(),
     /** Passou-se à outra versão sem a principal ter falhado (o historial dela era mau): sem aviso. */
     val quiet: Boolean = false,
 ) {
+    val mainName: String get() = stream.mainName
+    val backupName: String get() = stream.backupName
+
+    /** Este failover é outro canal da própria lista (ver [BackupStream.sameList]). */
+    val sameList: Boolean get() = stream.sameList
+
+    /** Este, e os que já falharam, como aparecem no cartão de erro ([BackupStream.label]). */
+    val label: String get() = stream.label
+    val failed: List<String> get() = tried.map { it.label }
+
     /** Este é o [position].º dos [total] failovers (a cápsula "A tentar um failover"). */
-    val position: Int get() = failed.size + 1
-    val total: Int get() = failed.size + 1 + rest.size
+    val position: Int get() = tried.size + 1
+    val total: Int get() = tried.size + 1 + rest.size
 }
 
 /**
@@ -222,6 +228,8 @@ internal data class PlaybackFailure(
     val retry: Int,
     val maxRetries: Int,
     val retrySeconds: Int,
+    /** Quando é que a tentativa seguinte começa (no relógio do [ChannelPlayback]); 0 enquanto se analisa, ou se não há outra. */
+    val retryAt: Long = 0L,
     /** Os failovers também não abriram este canal (os nomes, para o cartão os dizer). */
     val backupFailed: String? = null,
 )

@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
@@ -24,9 +25,10 @@ import kotlin.math.roundToInt
 /**
  * A imagem que o guia traz de um programa, num cartão deitado: uma cena enche-o; um cartaz fica inteiro ao meio, por cima de uma
  * cópia dele desfocada. [film]: ver EpgInfoRules.isFilm. [onError]: não se conseguiu ir buscar (quem chama põe outra coisa).
+ * [align]: onde fica o cartaz, ou que parte da cena se vê.
  */
 @Composable
-fun ProgrammePicture(url: String, film: Boolean, modifier: Modifier = Modifier, onError: () -> Unit = {}) {
+fun ProgrammePicture(url: String, film: Boolean, modifier: Modifier = Modifier, align: Alignment = Alignment.Center, onError: () -> Unit = {}) {
     // A forma só se sabe quando chega: até lá não se mostra nada.
     var ratio by remember(url, film) { mutableStateOf<Float?>(null) }
     Box(modifier.clipToBounds()) {
@@ -40,7 +42,7 @@ fun ProgrammePicture(url: String, film: Boolean, modifier: Modifier = Modifier, 
             )
         }
         AsyncImage(
-            url, contentDescription = null, contentScale = remember(film) { TrueShape(film) },
+            url, contentDescription = null, contentScale = remember(film) { TrueShape(film) }, alignment = align,
             onSuccess = { ratio = EpgInfoRules.pictureRatio(it.result.image.width, it.result.image.height, film) },
             onError = { onError() },
             modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (ratio == null) 0f else 1f },

@@ -13,9 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,7 +22,6 @@ import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Typography
 import androidx.tv.material3.darkColorScheme
-import cc.slokker.itv.R
 
 /** A palete comum às apps GOAT (tema escuro), usada pelo redesenho dos painéis. */
 object GoatPalette {
@@ -33,24 +30,6 @@ object GoatPalette {
     val Warning = Color(0xFFE5B454)
 }
 
-object ItvColors {
-    val Sky = Color(0xFF38BDF8)
-    val Indigo = Color(0xFF818CF8)
-    val Background = Color(0xFF05070D)
-
-    // Cores de texto ao estilo Apple (label / secondaryLabel / tertiaryLabel).
-    val Text = Color(0xFFF5F5F7)
-    val TextDim = Color(0xD9EBEBF5)
-    val TextFaint = Color(0x99EBEBF5)
-
-    /** Elemento com foco: vidro claro, texto branco e contorno no gradiente da marca. */
-    val Focus = Color(0x33FFFFFF)
-    val OnFocus = Text
-
-    val Error = Color(0xFFFF6961)
-
-    val Accent = Brush.linearGradient(listOf(Sky, Indigo))
-}
 
 /** Cor de destaque (contorno de foco, interruptores, progresso). Escolhe-se em Aspeto → Cor de destaque. */
 @Immutable
@@ -126,14 +105,7 @@ val LocalPanelStyle = staticCompositionLocalOf { cc.slokker.itv.data.Prefs.Panel
 /** Margens de segurança de TV (overscan). */
 val TvSafePadding = PaddingValues(horizontal = 48.dp, vertical = 27.dp)
 
-/** Inter 4 (OFL): the free font closest to SF Pro, the font of every Goat app. */
-private fun weight(w: Int) = Font(
-    R.font.inter,
-    weight = FontWeight(w),
-    variationSettings = FontVariation.Settings(FontVariation.weight(w)),
-)
-
-val ItvFont = FontFamily(weight(400), weight(500), weight(600), weight(700), weight(800))
+val ItvFont = FontFamily(interFont(400), interFont(500), interFont(600), interFont(700), interFont(800))
 
 /** Algarismos todos da mesma largura ("tnum"): para horas, contagens e números de canal, que mudam ou ficam em
  * coluna. No Inter o "1" é mais estreito e o texto à volta mexia-se a cada atualização. */
@@ -166,8 +138,9 @@ private val ItvTypography = Typography().run {
     )
 }
 
+/** [looks]: as cores escolhem-se neste aparelho (ver [Looks]); quando isso muda (abriu-se um dobrável), o tema refaz-se. */
 @Composable
-fun ItvTheme(content: @Composable () -> Unit) {
+fun ItvTheme(looks: Boolean = Looks.on, content: @Composable () -> Unit) {
     // Em árabe, o espaçamento entre letras parte as ligações da escrita: tira-se de toda a tipografia.
     val typography = if (LocalLayoutDirection.current == LayoutDirection.Rtl) ItvTypography.withoutTracking() else ItvTypography
     MaterialTheme(

@@ -7,6 +7,19 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class EpgInfoRulesTest {
+    @Test
+    fun `a descricao nao repete o episodio nem a data`() {
+        fun text(summary: String, episode: String? = null) = EpgInfoRules.text(EpgInfo(summary, null, episode, null))
+        assertEquals("Filipa Leal e Pedro Lamares", text("S3 E20 Filipa Leal e Pedro Lamares", "S3 E20"))
+        assertEquals("Uma noite", text("S3 E20 - Uma noite", "S3 E20"))
+        assertEquals("Quando o dia acaba", text("qui 24-dez, 02:10 Quando o dia acaba"))
+        assertEquals("Quando", text("S3 E7 qui 24-dez, 02:10 Quando", "S3 E7"))
+        assertEquals("S3 E20 outro", text("S3 E20 outro"))
+        assertEquals("Era uma vez 24-dez", text("Era uma vez 24-dez"))
+        assertEquals(null, text("S3 E20", "S3 E20"))
+        assertEquals(null, EpgInfoRules.text(null))
+    }
+
     private fun same(expected: Float, got: Float) = assertTrue(abs(expected - got) < 0.001f, "$expected != $got")
 
     @Test

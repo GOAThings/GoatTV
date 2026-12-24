@@ -59,6 +59,7 @@ import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.tablet.tabletColumn
 import cc.slokker.itv.ui.theme.ItvColors
+import cc.slokker.itv.ui.theme.ItvFont
 import cc.slokker.itv.ui.theme.LocalAccent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -66,49 +67,64 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Constraints
+import cc.slokker.itv.ui.tablet.CoversWindow
+import cc.slokker.itv.ui.tablet.LocalTablet
+import cc.slokker.itv.ui.tablet.SettingsPin
 
 
 /** O canal está a abrir. */
 @Composable
-internal fun Spinner(modifier: Modifier = Modifier) {
+internal fun Spinner(modifier: Modifier = Modifier, color: Color = Color.White) {
     val turn by rememberInfiniteTransition(label = "spinner").animateFloat(
         0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "turn",
     )
     Canvas(modifier.size(28.dp)) {
         val stroke = 2.dp.toPx()
-        drawArc(Color.White, turn, 270f, false, topLeft = Offset(stroke / 2, stroke / 2), size = Size(size.width - stroke, size.height - stroke), style = Stroke(stroke, cap = StrokeCap.Round))
+        drawArc(color, turn, 270f, false, topLeft = Offset(stroke / 2, stroke / 2), size = Size(size.width - stroke, size.height - stroke), style = Stroke(stroke, cap = StrokeCap.Round))
     }
 }
 
 @Composable
-internal fun ControlButton(icon: ImageVector, modifier: Modifier = Modifier.size(44.dp), onClick: () -> Unit) {
+internal fun ControlButton(icon: ImageVector, modifier: Modifier = Modifier.size(44.dp), tint: Color = ItvColors.Ink, onClick: () -> Unit) {
     Box(
         modifier.clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp)) }
+    ) { Icon(icon, null, tint = tint, modifier = Modifier.size(26.dp)) }
 }
 
 @Composable
 internal fun Note(text: String) = Text(text, color = ItvColors.TextFaint, fontSize = 15.sp, modifier = Modifier.padding(16.dp))
 
+/** Um campo de texto; [onDone]: o Enter do teclado. */
 @Composable
-internal fun Field(hint: String, value: String, modifier: Modifier = Modifier, secret: Boolean = false, keyboard: KeyboardType = KeyboardType.Text, onChange: (String) -> Unit) {
-    Box(modifier.fillMaxWidth().clip(PhoneShapes.Field).background(PhoneColors.Card).padding(14.dp)) {
-        if (value.isEmpty()) Text(hint, color = ItvColors.TextFaint, fontSize = 16.sp)
-        BasicTextField(
-            value, onChange,
-            singleLine = true,
-            textStyle = TextStyle(color = ItvColors.Text, fontSize = 16.sp),
-            cursorBrush = SolidColor(Color.White),
-            visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false),
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+internal fun Field(
+    hint: String, value: String, modifier: Modifier = Modifier, secret: Boolean = false, keyboard: KeyboardType = KeyboardType.Text, onDone: (() -> Unit)? = null,
+    onChange: (String) -> Unit,
+) {
+    BasicTextField(
+        value, onChange, modifier.fillMaxWidth().clip(PhoneShapes.Field).background(PhoneColors.Card),
+        singleLine = true,
+        textStyle = TextStyle(color = ItvColors.Text, fontSize = 16.sp, fontFamily = ItvFont),
+        cursorBrush = SolidColor(ItvColors.Ink),
+        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false, imeAction = if (onDone == null) ImeAction.Default else ImeAction.Done),
+        keyboardActions = if (onDone == null) KeyboardActions.Default else KeyboardActions { onDone() },
+        decorationBox = { text ->
+            // (A margem é do campo: tocar nela também o abre.)
+            Box(Modifier.fillMaxWidth().padding(14.dp)) {
+                if (value.isEmpty()) Text(hint, color = ItvColors.TextFaint, fontSize = 16.sp)
+                text()
+            }
+        },
+    )
 }
 
 /** O teclado abre logo com a janela, assim que ela estiver mesmo à frente (antes disso o sistema não o mostra). */
@@ -123,6 +139,8 @@ internal fun Modifier.focusOnOpen(): Modifier {
 /** Quatro dígitos com o teclado do telefone. [check] devolve true quando o PIN serve; [rejected] diz porque não serviu. */
 @Composable
 internal fun PinDialog(title: String, onClose: (() -> Unit)?, rejected: () -> String = { "" }, check: (String) -> Boolean) {
+    // Num tablet (e num computador), a janela das Definições.
+    if (onClose != null && LocalTablet.current) return SettingsPin(title, onClose, rejected, check)
     val s = LocalStrings.current
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf<String?>(null) }
@@ -132,7 +150,10 @@ internal fun PinDialog(title: String, onClose: (() -> Unit)?, rejected: () -> St
         contentAlignment = Alignment.Center,
     ) {
         Column(Modifier.tabletColumn(420.dp).padding(24.dp).clip(PhoneShapes.Card).background(PhoneColors.Sheet).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, color = ItvColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = ItvColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (onClose != null) ControlButton(ItvIcons.Close, onClick = onClose)
+            }
             // (A dica da TV fala das teclas do comando.)
             Field("PIN", pin, Modifier.focusOnOpen(), secret = true, keyboard = KeyboardType.NumberPassword) { v ->
                 pin = v.filter(Char::isDigit).take(4)
@@ -143,7 +164,6 @@ internal fun PinDialog(title: String, onClose: (() -> Unit)?, rejected: () -> St
                 }
             }
             wrong?.let { Text(it, color = ItvColors.Error, fontSize = 14.sp) }
-            if (onClose != null) ControlButton(ItvIcons.Close, onClick = onClose)
         }
     }
 }
@@ -170,10 +190,11 @@ internal fun Modifier.withoutLastLine() = clipToBounds().layout { measurable, co
 @Composable
 internal fun PhoneSheet(title: String, onClose: () -> Unit, modifier: Modifier = Modifier, rows: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = onClose)
+    CoversWindow()
     Box(modifier.fillMaxSize().background(PhoneColors.Scrim).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
         Column(
             Modifier.align(Alignment.BottomCenter).tabletColumn().fillMaxWidth()
-                .clip(PhoneShapes.Sheet).background(PhoneColors.Sheet)
+                .clip(LocalCorners.current.sheet).background(PhoneColors.Sheet)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
@@ -214,28 +235,37 @@ internal fun MenuRow(title: String, value: String?, icon: ImageVector? = null, c
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
-                Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.07f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(ItvColors.Ink.copy(alpha = 0.07f)), contentAlignment = Alignment.Center) {
                     Icon(icon, null, tint = ItvColors.TextDim, modifier = Modifier.size(19.dp))
                 }
                 Spacer(Modifier.width(14.dp))
             }
-            if (subtitle == null) {
-                Text(title, color = ItvColors.Text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            } else {
-                // Uma linha mais pequena por baixo (ex.: quantos canais a lista de reserva tem).
-                Column(Modifier.weight(1f)) {
+            TitleAndValue(Modifier.weight(1f)) {
+                Column {
                     Text(title, color = ItvColors.Text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(subtitle, color = ItvColors.TextFaint, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    // Uma linha mais pequena por baixo (ex.: quantos canais a lista de reserva tem).
+                    if (subtitle != null) Text(subtitle, color = ItvColors.TextFaint, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-            }
-            if (value != null) {
-                Spacer(Modifier.width(8.dp))
-                Text(value, color = ItvColors.TextFaint, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 140.dp))
+                if (value != null) Text(value, color = ItvColors.TextFaint, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (checked) Icon(ItvIcons.Check, null, tint = accent, modifier = Modifier.size(22.dp))
             if (chevron) Icon(ItvIcons.Chevron, null, tint = ItvColors.TextFaint.copy(alpha = 0.42f), modifier = Modifier.size(22.dp))
         }
         Box(Modifier.padding(start = if (icon != null) 64.dp else 16.dp).fillMaxWidth().height(0.5.dp).background(PhoneColors.RowLine))
+    }
+}
+
+/** O título à esquerda e o valor à direita. O título manda: o valor tem 140 dp, ou tudo o que ele deixar livre. */
+@Composable
+private fun TitleAndValue(modifier: Modifier, content: @Composable () -> Unit) = Layout(content, modifier) { parts, constraints ->
+    val gap = 8.dp.roundToPx()
+    val room = constraints.maxWidth
+    val value = parts.getOrNull(1)?.let { it.measure(Constraints(maxWidth = maxOf(room - gap - parts[0].maxIntrinsicWidth(Constraints.Infinity), 140.dp.roundToPx()).coerceAtMost(room))) }
+    val title = parts[0].measure(Constraints(maxWidth = (room - if (value == null) 0 else value.width + gap).coerceAtLeast(0)))
+    val height = maxOf(title.height, value?.height ?: 0)
+    layout(room, height) {
+        title.placeRelative(0, (height - title.height) / 2)
+        value?.placeRelative(room - value.width, (height - value.height) / 2)
     }
 }
 
@@ -250,9 +280,9 @@ internal fun ToggleRow(title: String, on: Boolean, subtitle: String? = null, onC
             }
             Spacer(Modifier.width(10.dp))
             Box(
-                Modifier.size(44.dp, 26.dp).clip(CircleShape).then(if (on) Modifier.background(accent.brush) else Modifier.background(Color.White.copy(alpha = 0.18f))).padding(3.dp),
+                Modifier.size(44.dp, 26.dp).clip(CircleShape).then(if (on) Modifier.background(accent.brush) else Modifier.background(ItvColors.Ink.copy(alpha = 0.18f))).padding(3.dp),
                 contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
-            ) { Box(Modifier.size(20.dp).clip(CircleShape).background(Color.White)) }
+            ) { Box(Modifier.size(20.dp).clip(CircleShape).background(if (on) ItvColors.OnAccent else Color.White)) }
         }
         Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(0.5.dp).background(PhoneColors.RowLine))
     }
