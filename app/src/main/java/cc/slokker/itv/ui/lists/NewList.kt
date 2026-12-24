@@ -1,12 +1,6 @@
 package cc.slokker.itv.ui.lists
 
-import kotlinx.coroutines.flow.first
-import androidx.compose.ui.focus.focusProperties
 import android.util.LruCache
-import androidx.compose.runtime.key
-import cc.slokker.itv.data.FavoriteLists
-import cc.slokker.itv.data.SpecialCategory
-import cc.slokker.itv.ui.i18n.Strings
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -20,6 +14,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -27,6 +22,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -45,9 +41,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.ChannelMatch
+import cc.slokker.itv.data.FavoriteLists
 import cc.slokker.itv.data.Playlist
 import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.Prefs
+import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.data.SportsHub
 import cc.slokker.itv.data.at
 import cc.slokker.itv.data.kind
@@ -57,6 +55,7 @@ import cc.slokker.itv.ui.common.focusWithRetry
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.i18n.Strings
 import cc.slokker.itv.ui.island.IslandHost
 import cc.slokker.itv.ui.loading.OpeningChoice
 import cc.slokker.itv.ui.player.ChannelEpgPanel
@@ -71,7 +70,9 @@ import cc.slokker.itv.ui.theme.LocalAccent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 
 /** O que desenha cada uma das listas novas ([Prefs.ListStyles]); null para a clássica. */
 internal fun listFace(style: String): ListFace? = when (style) {
@@ -287,16 +288,20 @@ private fun Opened(
             // As contas do guia são da thread do ecrã; medir as letras e pintá-las não.
             val near = next.mapNotNull { channels.getOrNull(ListWheel.item(at + it, channels.size)) }.distinctBy { it.uid }
                 .map { it to if (words.find(it) == null) words.info(it) else null }
-            withContext(Dispatchers.Default) {
+            Letters.work {
                 // (Escondida, pintam-se só as que se vão ver primeiro: mudam a cada minuto.)
-                near.forEachIndexed { i, (ch, info) -> (if (info == null) words.find(ch) else words.make(ch, info))?.let { if (!hidden || i < FIRST) it.bake(paint) } }
+                near.forEachIndexed { i, (ch, info) ->
+                    (if (info == null) words.find(ch) else words.make(ch, info))?.let { if (!hidden || i < FIRST) it.bake(paint) }
+                    // (Já se está noutro canal: começa-se pelas de lá.)
+                    yield()
+                }
             }
         }
     }
     LaunchedEffect(rowWords, paint, hidden) {
-        snapshotFlow { state.row }.collectLatest { at -> withContext(Dispatchers.Default) { rowWords.near(at, if (hidden) null else paint) } }
+        snapshotFlow { state.row }.collectLatest { at -> Letters.work { rowWords.near(at, if (hidden) null else paint) } }
     }
-    LaunchedEffect(foot, type) { withContext(Dispatchers.Default) { foot.flatten().forEach { it.name(type) } } }
+    LaunchedEffect(foot, type) { Letters.work { foot.flatten().forEach { it.name(type) } } }
     LaunchedEffect(channels, prefs.epgInList) {
         if (!prefs.epgInList) return@LaunchedEffect
         snapshotFlow { state.at }.collectLatest { at ->
@@ -381,8 +386,11 @@ internal class RowCache(private val rows: List<WordRow>, private val measure: (W
     operator fun get(i: Int): ListText = made[i] ?: measure(rows[i]).also { made[i] = it }
 
     /** Prepara as que estão à volta de [at], das mais perto para as mais longe (sem [paint] só as mede), e larga as que ficaram longe. */
-    fun near(at: Int, paint: WordPaint?) {
-        for (d in 0..NEAR) for (i in setOf(at - d, at + d)) if (i in rows.indices) get(i).let { if (paint != null) it.bake(paint) }
+    suspend fun near(at: Int, paint: WordPaint?) {
+        for (d in 0..NEAR) {
+            for (i in setOf(at - d, at + d)) if (i in rows.indices) get(i).let { if (paint != null) it.bake(paint) }
+            yield()
+        }
         for (i in rows.indices) if (i !in at - 2 * NEAR..at + 2 * NEAR) made[i] = null
     }
 

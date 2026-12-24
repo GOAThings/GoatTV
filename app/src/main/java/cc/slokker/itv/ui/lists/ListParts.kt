@@ -1,9 +1,9 @@
 package cc.slokker.itv.ui.lists
 
-import android.hardware.display.DisplayManager
-import android.view.Display
 import android.content.Context
+import android.hardware.display.DisplayManager
 import android.provider.Settings
+import android.view.Display
 import android.view.KeyEvent
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue

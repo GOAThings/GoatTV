@@ -18,7 +18,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -47,16 +46,16 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToInt
 
 /** O tamanho de um mosaico no ecrã (px, no maior que chega a ter) e os cantos dele. */
 internal data class TileSize(val width: Int, val height: Int, val corner: Float)
@@ -120,7 +119,8 @@ internal class LogoTiles(
         val canvas = Canvas(out)
         val all = RectF(0f, 0f, size.width.toFloat(), size.height.toFloat())
         canvas.drawColor((tile?.color ?: LogoTile.GRAPHITE) or OPAQUE)
-        if (tile != null && logo != null) canvas.drawLogo(logo, tile) else texts.draw(out, if (logos) LogoTile.initials(channel.name) else channel.name, whole = !logos)
+        if (tile != null && logo != null) canvas.drawLogo(logo, tile)
+        else Letters.paint { texts.draw(out, if (logos) LogoTile.initials(channel.name) else channel.name, whole = !logos) }
         // Os cantos: o que sobra apaga-se, com a borda lisa.
         canvas.saveLayer(all, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
         canvas.drawRoundRect(all, size.corner, size.corner, Paint(Paint.ANTI_ALIAS_FLAG))
