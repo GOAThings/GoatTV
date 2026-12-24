@@ -9,14 +9,16 @@ object RecordingLock {
     fun channelUnlockKey(playlistId: String, channelKey: String): String = "ch|$playlistId:$channelKey"
 
     /**
-     * [playlistId] e [channelKey] são os da gravação, e [groupId] o grupo do canal, se se souber (a lista dele está aberta). [hasPin]: há um PIN posto; sem ele
-     * nenhum bloqueio conta. [unlocked]: o que já se desbloqueou nesta sessão.
+     * [playlistId] e [channelKey] são os da gravação, e [groupId] o grupo do canal; null se não se sabe (é de outra lista): aí pede-se o PIN desde que essa lista
+     * tenha algum grupo bloqueado. [hasPin]: há um PIN posto; sem ele nenhum bloqueio conta. [unlocked]: o que já se desbloqueou nesta sessão.
      */
     fun asksPin(
         hasPin: Boolean, lockedChannels: Set<String>, lockedGroups: Set<String>, unlocked: Set<String>, playlistId: String?, channelKey: String?, groupId: String?,
     ): Boolean {
         if (!hasPin || playlistId == null || channelKey == null || channelUnlockKey(playlistId, channelKey) in unlocked) return false
+        if ("$playlistId:$channelKey" in lockedChannels) return true
+        if (groupId == null) return lockedGroups.any { it.startsWith("$playlistId:") && it !in unlocked }
         val group = "$playlistId:$groupId"
-        return "$playlistId:$channelKey" in lockedChannels || groupId != null && group in lockedGroups && group !in unlocked
+        return group in lockedGroups && group !in unlocked
     }
 }

@@ -57,6 +57,7 @@ import cc.slokker.itv.data.at
 import cc.slokker.itv.data.minutesLeft
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.formatTime
+import cc.slokker.itv.ui.common.logoPlate
 import cc.slokker.itv.ui.common.menuClick
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
@@ -137,7 +138,7 @@ private fun OrderList(vm: AppViewModel, channels: List<Channel>, rows: RowState,
             itemsIndexed(channels, key = { _, it -> it.uid }) { i, ch ->
                 Row(Modifier.fillMaxWidth().height(ROW), horizontalArrangement = Arrangement.spacedBy(COLUMN), verticalAlignment = Alignment.CenterVertically) {
                     PadText("${i + 1}", 15f, Modifier.width(26.dp), color = ItvColors.TextFaint, digits = true)
-                    Box(Modifier.size(LOGO, 48.dp).clip(LOGO_SHAPE).background(TabletColors.Plate), contentAlignment = Alignment.Center) { PadLogo(ch, 50.dp, 30.dp, initials = !rows.showLogos, ink = ON_PLATE) }
+                    Box(Modifier.size(LOGO, 48.dp).clip(LOGO_SHAPE).logoPlate(ch, TabletColors.Plate, rows.showLogos), contentAlignment = Alignment.Center) { PadLogo(ch, 50.dp, 30.dp, initials = !rows.showLogos, ink = ON_PLATE) }
                     PadText(ch.name, 17f, Modifier.weight(1f), weight = FontWeight.SemiBold)
                     MoveButton(up = true, enabled = i > 0) { vm.moveFavorite(ch, -1) }
                     MoveButton(up = false, enabled = i < channels.lastIndex) { vm.moveFavorite(ch, 1) }
@@ -276,7 +277,7 @@ private fun TableRow(vm: AppViewModel, channel: Channel, playing: Boolean, colum
 @Composable
 private fun NumberAndLogo(channel: Channel, rows: RowState, source: MutableInteractionSource?, modifier: Modifier = Modifier) = Row(modifier.width(NUMBER + LOGO), verticalAlignment = Alignment.CenterVertically) {
     PadText(if (rows.showNumbers) "${channel.num}" else "", if (channel.num > 9_999) 13f else 15f, Modifier.width(NUMBER), color = RowInk.of(source == null).faint, digits = true)
-    Box((if (source == null) Modifier else Modifier.holdRing(source, 11.dp)).size(LOGO, 48.dp).clip(LOGO_SHAPE).background(TabletColors.Plate), contentAlignment = Alignment.Center) {
+    Box((if (source == null) Modifier else Modifier.holdRing(source, 11.dp)).size(LOGO, 48.dp).clip(LOGO_SHAPE).logoPlate(channel, TabletColors.Plate, rows.showLogos), contentAlignment = Alignment.Center) {
         PadLogo(channel, 50.dp, 30.dp, initials = !rows.showLogos, ink = ON_PLATE)
     }
 }

@@ -64,7 +64,9 @@ import cc.slokker.itv.data.minutesLeft
 import cc.slokker.itv.ui.theme.Looks
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.ProgrammePicture
+import cc.slokker.itv.ui.common.darkLogo
 import cc.slokker.itv.ui.common.formatTime
+import cc.slokker.itv.ui.common.logoPlate
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
@@ -211,10 +213,10 @@ private fun LastChannel(vm: AppViewModel, data: PlaylistContent, channel: Channe
         }
         Column(Modifier.align(Alignment.BottomStart).padding(start = PAGE_SIDE + 2.dp, end = PAGE_SIDE, bottom = 40.dp).widthIn(max = 720.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                // (Nas cores claras com a placa escura por trás: muitos logótipos são brancos.)
+                // (Nas cores claras com a placa escura por trás: muitos logótipos são brancos. Os escuros têm sempre uma, clara.)
                 if (rows.showLogos && channel.hasLogo()) {
-                    if (Looks.now.light) {
-                        Box(Modifier.size(124.dp, 74.dp).clip(RoundedCornerShape(18.dp)).background(TabletColors.Plate), contentAlignment = Alignment.Center) { PadLogo(channel, 92.dp, 48.dp, ink = ON_PLATE) }
+                    if (Looks.now.light || darkLogo(channel)?.value == true) {
+                        Box(Modifier.size(124.dp, 74.dp).clip(RoundedCornerShape(18.dp)).logoPlate(channel, TabletColors.Plate), contentAlignment = Alignment.Center) { PadLogo(channel, 92.dp, 48.dp, ink = ON_PLATE) }
                     } else {
                         PadLogo(channel, 118.dp, 58.dp)
                     }

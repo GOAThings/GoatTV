@@ -176,7 +176,7 @@ private fun logoLook(source: Bitmap): LogoLook {
  * Escuro e sem fundo próprio: o brilho médio (percebido) só das partes não transparentes, numa cópia pequena.
  * Com fundo próprio (quase tudo opaco) vê-se sempre.
  */
-private fun isDarkLogo(source: Bitmap): Boolean {
+internal fun isDarkLogo(source: Bitmap): Boolean {
     val small = Bitmap.createScaledBitmap(source, 32, 32, true)
     val pixels = IntArray(32 * 32)
     small.getPixels(pixels, 0, 32, 0, 0, 32, 32)
