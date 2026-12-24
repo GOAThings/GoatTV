@@ -40,6 +40,7 @@ internal fun Player.chooseTracks(tracks: Tracks, wish: TrackWish): Set<Int> {
             continue
         }
         val remembered = TrackMemory.find(infos, memo)
+        if (type == C.TRACK_TYPE_AUDIO && remembered == null && !TrackPick.settled(infos, wish.surround)) decided -= type
         val index = when {
             remembered != null -> remembered.takeIf { !infos[it].selected }
             type == C.TRACK_TYPE_AUDIO -> TrackPick.audio(infos, wish.audioLanguage, wish.surround)
