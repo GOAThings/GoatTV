@@ -119,6 +119,11 @@ extension View {
         if Looks.phone || !on { background(on ? Theme.page : .clear) } else { containerBackground(.clear, for: .navigation) }
     }
 
+    /// Os cantos de uma folha aberta a partir do leitor. (Desde o iOS 26 as do sistema já são redondas, e as de baixo seguem o ecrã.)
+    @ViewBuilder func playerSheet() -> some View {
+        if #available(iOS 26, *) { self } else { presentationCornerRadius(Corners.player.sheet) }
+    }
+
     /// O fundo de um balão, também na seta dele.
     func balloonLook() -> some View {
         foregroundStyle(Theme.text).presentationBackground(Theme.balloon).presentationCompactAdaptation(.popover)

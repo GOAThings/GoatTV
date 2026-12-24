@@ -34,6 +34,9 @@ final class OpenMenus {
 extension View {
     /// (O fundo de uma página é o do NavigationStack daqui: ver Look/Pages.swift.)
     func pageGround(_ on: Bool = true) -> some View { self }
+
+    /// (As folhas do Mac são janelas: os cantos são os do sistema.)
+    func playerSheet() -> some View { self }
 }
 
 /// Tudo o que está escrito no campo onde se está fica escolhido.

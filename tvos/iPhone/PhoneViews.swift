@@ -11,9 +11,9 @@ private func phoneMaskEmail(_ email: String) -> String {
 }
 
 private var cardFill: Color { Theme.ink.opacity(0.08) }
-private let cardShape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+private let cardShape = RoundedRectangle(cornerRadius: Corners.rest.own(18), style: .continuous)
 
-private let listShape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+private let listShape = RoundedRectangle(cornerRadius: Corners.rest.own(12), style: .continuous)
 private var selectedFill: Color { Theme.sky.opacity(0.13) }
 
 private let timeFormatter: DateFormatter = {
@@ -137,7 +137,7 @@ private struct PhoneWelcome: View {
                 if let badge {
                     Text(badge.capitals).font(.caption2.weight(.semibold)).foregroundStyle(Theme.onAccent)
                         .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: 6))
+                        .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: Corners.rest.own(6), style: .continuous))
                         .padding(.bottom, 6)
                 }
                 Text(title).font(.goat(.headline)).foregroundStyle(Theme.text)
@@ -681,7 +681,7 @@ struct PhoneMain: View {
                 }
                 .foregroundStyle(Theme.text)
                 .padding(14)
-                .background(RoundedRectangle(cornerRadius: 16).fill(Theme.notice))
+                .background(Theme.notice, in: RoundedRectangle(cornerRadius: Corners.player.card, style: .continuous))
                 .frame(maxWidth: Self.isPad ? 520 : .infinity)
                 .padding(12)
                 .transition(.move(edge: .top).combined(with: .opacity))
@@ -716,7 +716,7 @@ struct PlaybackErrorSheet: View {
                 Button(s.r("retry")) { onClose(); model.retryPlayback() }
                     .font(.goat(.headline)).foregroundStyle(Theme.onAccent)
                     .frame(maxWidth: .infinity).padding(.vertical, 12)
-                    .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: Corners.player.button(46), style: .continuous))
                     .buttonStyle(.plain)
                     .padding(.top, 12)
             }
@@ -726,6 +726,7 @@ struct PlaybackErrorSheet: View {
         .foregroundStyle(Theme.text)
         .background(Theme.background)
         .presentationDetents([.medium, .large])
+        .playerSheet()
     }
 }
 
@@ -883,6 +884,7 @@ struct PlayerOptionsSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(s.r("cancel")) { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
+        .playerSheet()
     }
 
     /// Uma linha do aspeto das legendas: mostra a opção escolhida e passa à seguinte.
@@ -1240,7 +1242,7 @@ private struct MenuRowLabel: View {
             if let icon {
                 Image(systemName: icon).font(.system(size: 16)).foregroundStyle(Theme.textDim)
                     .frame(width: 34, height: 34)
-                    .background(Theme.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .background(Theme.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: Corners.rest.own(10), style: .continuous))
                     .padding(.trailing, 14)
             }
             Text(title).foregroundStyle(Theme.text).lineLimit(1).layoutPriority(1)
@@ -1658,7 +1660,7 @@ struct MenuTab: View {
                     Text(s.r("enter_pin")).font(.goat(.headline))
                     SecureField("PIN", text: $pinText).keyboardType(.numberPad)
                         .multilineTextAlignment(.center)
-                        .padding(14).background(cardFill, in: RoundedRectangle(cornerRadius: 14))
+                        .padding(14).background(cardFill, in: RoundedRectangle(cornerRadius: Corners.rest.own(14), style: .continuous))
                         .frame(width: 180)
                         .onChange(of: pinText) { _, new in
                             guard new.count == 4 else { return }
@@ -1700,7 +1702,7 @@ struct MenuTab: View {
             HStack(spacing: 14) {
                 Image(systemName: "list.bullet").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.onAccent)
                     .frame(width: 48, height: 48)
-                    .background(Theme.accent(p.accent), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(Theme.accent(p.accent), in: RoundedRectangle(cornerRadius: Corners.rest.own(14), style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(content.playlist.name).font(.goat(.headline)).foregroundStyle(Theme.text).lineLimit(1)
                     Text("\(playlistTypeName(content.playlist.type)) · \(channelCount(s, content.channels.count))").font(.goat(.footnote)).foregroundStyle(Theme.textDim).lineLimit(1)
@@ -1708,10 +1710,10 @@ struct MenuTab: View {
                 Spacer(minLength: 0)
             }
             .padding(16)
-            .background(Theme.listCard, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(Theme.listCard, in: RoundedRectangle(cornerRadius: Corners.rest.own(18), style: .continuous))
             .overlay {
                 if pad, page == .playlist(content.playlist.id) {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.ink.opacity(0.3), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: Corners.rest.own(18), style: .continuous).strokeBorder(Theme.ink.opacity(0.3), lineWidth: 1)
                 }
             }
             .contentShape(Rectangle())
@@ -2046,7 +2048,7 @@ struct MenuTab: View {
             // Num cartão, como nas Definições da TV. A linha por baixo da última fila fica de fora.
             VStack(spacing: 0) { rows() }.padding(.bottom, -0.5)
                 .background(Theme.ink.opacity(0.05))
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Corners.rest.own(16), style: .continuous))
                 .padding(.horizontal, 12)
         }
     }
@@ -2281,6 +2283,7 @@ private struct PhoneBackupChannelSheet: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { if canTry { ToolbarItem(placement: .cancellationAction) { Button(s.r("close")) { dismiss() } } } }
         .presentationDetents([.medium, .large])
+        .playerSheet()
         .navigationDestination(isPresented: $adding) {
             if let choices {
                 PhoneBackupAdd(channel: channel, choices: choices) { list in

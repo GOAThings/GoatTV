@@ -100,7 +100,7 @@ struct PhoneUpdateSheet: View {
             HStack(spacing: 14) {
                 AppIconMark()
                     .frame(width: 54, height: 54)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Corners.rest.own(14), style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(s.r("update_ready_label").uppercased(with: s.locale))
                         .font(.goat(size: 12, weight: .bold))
@@ -145,7 +145,7 @@ struct PhoneUpdateSheet: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 13)
-                    .background(Theme.solid, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(Theme.solid, in: RoundedRectangle(cornerRadius: Corners.rest.own(14), style: .continuous))
             }
             .buttonStyle(.plain)
             .disabled(downloading)

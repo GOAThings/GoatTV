@@ -26,14 +26,20 @@ struct Corners {
     let cell: CGFloat
     /// As etiquetas e as teclas.
     let tag: CGFloat
+    /// Uma folha do leitor no iPhone; nil: os do sistema.
+    let sheet: CGFloat?
     /// Em partes da altura: a barra do leitor, os outros botões e campos, e a placa por trás de um logótipo.
     private let barPart: CGFloat
     private let buttonPart: CGFloat
     private let platePart: CGFloat
+    /// Quanto crescem os cantos das páginas que são de antes desta tabela (ver own).
+    private let grown: CGFloat
 
     func bar(_ height: CGFloat) -> CGFloat { height * barPart }
     func button(_ height: CGFloat) -> CGFloat { height * buttonPart }
     func plate(_ height: CGFloat) -> CGFloat { height * platePart }
+    /// As páginas do iPhone, e as definições: [today] é o número de sempre.
+    func own(_ today: CGFloat) -> CGFloat { today * grown }
     /// Uma cápsula, em qualquer altura (o SwiftUI não passa de metade dela).
     static let capsule: CGFloat = 1000
     /// O que está dentro de outro, a [gap] da borda dele.
@@ -41,10 +47,10 @@ struct Corners {
 
     /// Como a ilha dos avisos.
     static let round = Corners(menu: 22, menuRow: 16, menuInset: 6, card: 28, picture: 14, strip: 18, tile: 20, mini: 20, miniBar: 22, miniPicture: 14, box: 18, row: 16, tallRow: 18,
-                               cell: 10, tag: 8, barPart: 0.5, buttonPart: 0.5, platePart: 1 / 3)
+                               cell: 10, tag: 8, sheet: 28, barPart: 0.5, buttonPart: 0.5, platePart: 1 / 3, grown: 1.6)
     /// Os de sempre.
     static let ours = Corners(menu: 14, menuRow: 9, menuInset: 6, card: 17, picture: 12, strip: 12, tile: 12, mini: 14, miniBar: 16, miniPicture: 10, box: 12, row: 11, tallRow: 14,
-                              cell: 9, tag: 7, barPart: 0.3, buttonPart: 0.28, platePart: 0.21)
+                              cell: 9, tag: 7, sheet: nil, barPart: 0.3, buttonPart: 0.28, platePart: 0.21, grown: 1)
 
     /// O leitor: o que está por cima da imagem e o que se abre a partir daí, os botões por baixo dela, os canais lado a lado e o mini-leitor.
     static let player = of("player", CornerChoice.playerRound)

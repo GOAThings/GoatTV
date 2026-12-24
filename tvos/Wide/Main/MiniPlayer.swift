@@ -40,10 +40,7 @@ struct MiniControls: View {
                     .padding(.bottom, 10)
                     Spacer(minLength: 0)
                     if extra == nil {
-                        let halted = model.player.paused || model.remoteStopped
-                        button(halted ? "play.fill" : "pause.fill", 15, s.r(halted ? "resume" : "pause_live")) {
-                            if model.remoteStopped { model.remotePlay() } else { model.player.togglePause() }
-                        }
+                        button(model.halted ? "play.fill" : "pause.fill", 15, s.r(model.halted ? "resume" : "pause_live")) { model.pauseOrResume() }
                     }
                 }
                 .padding(.leading, 12)

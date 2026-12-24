@@ -98,7 +98,6 @@ enum OnPicture {
     /// Os cinzentos do iPhone (e do leitor dele, também numa janela estreita do iPad).
     static let phoneDim = Theme.hex(0xEBEBF5).opacity(0.85)
     static let phoneFaint = Theme.hex(0xEBEBF5).opacity(0.6)
-    static let phoneShade = Theme.hex(0x05070D)
     static let phoneText = Theme.hex(0xF5F5F7)
     static let warning = Theme.hex(0xE5B454)
 }

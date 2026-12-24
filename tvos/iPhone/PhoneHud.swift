@@ -253,6 +253,7 @@ struct PhoneMore: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(s.r("close")) { close {} } } }
         }
         .presentationDetents([.medium, .large])
+        .playerSheet()
     }
 
     /// Mais canais ao mesmo tempo: dois no iPhone, até quatro no iPad.

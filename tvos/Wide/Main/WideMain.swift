@@ -15,22 +15,12 @@ private struct WindowButtonsKey: EnvironmentKey {
     static let defaultValue = CGSize.zero
 }
 
-private struct WindowTopKey: EnvironmentKey {
-    static let defaultValue: CGFloat = 0
-}
-
 extension EnvironmentValues {
     /// O espaço dos três botões redondos da janela (no iPad, desde o iPadOS 26), no canto de cima à esquerda. Zero em ecrã inteiro e no
     /// iPhone.
     var windowButtons: CGSize {
         get { self[WindowButtonsKey.self] }
         set { self[WindowButtonsKey.self] = newValue }
-    }
-
-    /// Numa janela do iPad com o vídeo a enchê-la: o que a barra das horas (do sistema) tapa em cima.
-    var windowTop: CGFloat {
-        get { self[WindowTopKey.self] }
-        set { self[WindowTopKey.self] = newValue }
     }
 }
 
@@ -227,7 +217,7 @@ struct PadMain: View {
         if watching, hud.channels, hud.strip?(key) == true { return true }
         switch key {
         case .pause:
-            if model.remoteStopped { model.remotePlay() } else { model.player.togglePause() }
+            model.pauseOrResume()
         case .back, .forward:
             guard watching else { return false }
             hud.jumps.jump(model, forward: key == .forward)
@@ -314,7 +304,7 @@ struct PadMain: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .ignoresSafeArea(edges: Desktop.on ? .top : [])
                 }
-                if staged { stage(frame, buttons) }
+                if staged { stage(frame) }
                 if !(page == .watch && expanded) { wholeMenu }
             }
             .hudCards(hud, tiles, actions)
@@ -445,13 +435,12 @@ struct PadMain: View {
 
     // MARK: O vídeo
 
-    private func stage(_ f: PadFrame, _ buttons: CGSize) -> some View {
+    private func stage(_ f: PadFrame) -> some View {
         let place: Stage.Place = page == .watch ? (expanded ? .full : .page) : .mini
         let mini = place == .mini
         let rect = turned(mini ? miniRect(f) : (place == .full ? f.full : f.video), f)
         let shape = RoundedRectangle(cornerRadius: mini ? Corners.player.mini : 0, style: .continuous)
         return Stage(place: place, hud: hud, tiles: tiles, actions: actions)
-            .environment(\.windowTop, buttons != .zero && place == .full ? f.insets.top : 0)
             .allowsHitTesting(!mini)
             .overlay { if mini { MiniControls(focus: focus, onOpen: { open(.watch) }, onClose: stop) } }
             .frame(width: rect.width, height: rect.height)

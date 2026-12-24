@@ -336,6 +336,18 @@ watching() {
     moved=$("$TOOL" diff "$SHOTS/39-small-window-a.png" "$SHOTS/39-small-window-b.png" 2400 1450 600 300)
     note "the small window: the video changed by $moved %"
     [ "${moved:-0}" -ge 5 ] || bad "the small window has no moving video"
+    # Pela borda muda de tamanho, sempre com a forma do vídeo.
+    read -r at before <<< "$("$TOOL" list GoatTV | awk '$3 == 3 { print $4, $5; exit }')"
+    corner=$("$TOOL" list GoatTV | awk '$3 == 0 { print $4; exit }')
+    if [ -n "$at" ] && [ -n "$corner" ]; then
+        x=$((${at%,*} - ${corner%,*} + 1)) y=$((${at#*,} - ${corner#*,} + 120))
+        "$TOOL" drag GoatTV $x $y $((x - 120)) $y
+        sleep 1.5
+        after=$("$TOOL" list GoatTV | awk '$3 == 3 { print $5; exit }')
+        note "the small window: $before, pulled at its edge $after"
+        [ "$before" != "$after" ] || bad "the small window does not change its size"
+        whole 39-small-window-larger
+    fi
     # Dois cliques nela voltam à app, com o canal em grande.
     "$TOOL" double GoatTV 1280 713
     sleep 3

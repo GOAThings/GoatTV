@@ -102,7 +102,7 @@ struct VideoPane: View {
     /// Com um teclado ligado ao iPad.
     private func pressed(_ key: PlayerKey) -> Bool {
         switch key {
-        case .pause: if model.remoteStopped { model.remotePlay() } else { model.player.togglePause() }
+        case .pause: model.pauseOrResume()
         case .previousChannel: tiles.zap(-1)
         case .nextChannel: tiles.zap(1)
         case .fullScreen: actions.player.fullScreen()

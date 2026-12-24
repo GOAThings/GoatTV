@@ -202,7 +202,7 @@ struct HudControls {
         let ts = model.player.timeshift, clock = PlayerClock(model)
         var state = HudState()
         // Com o canal ainda a abrir, a pausa já lá está: não aparece de repente no meio dos outros.
-        state.canPause = model.catchup != nil || ts.available || halted || (model.player.timeshiftEnabled && model.player.state != .playing)
+        state.canPause = model.catchup != nil || ts.available || model.halted || (model.player.timeshiftEnabled && model.player.state != .playing)
         state.offLive = !clock.live
         state.canStartOver = clock.canStartOver
         state.canRecord = model.catchup == nil && (recording || ts.feed != nil)
@@ -215,14 +215,12 @@ struct HudControls {
         return [.layout] + more + change + [.audio, .subtitles]
     }
 
-    /// Em pausa. (Um canal ainda a abrir não está: o botão diz "Pausar".)
-    private var halted: Bool { model.remoteStopped || (model.player.paused && model.player.state == .playing) }
     private var recording: Bool { model.current.flatMap { model.recordingOf($0) } != nil }
 
     func title(_ key: HudButton) -> String {
         let s = model.strings
         switch key {
-        case .pause: return halted ? s.r("resume").capitalizedFirst : s.r("pause_live")
+        case .pause: return model.halted ? s.r("resume").capitalizedFirst : s.r("pause_live")
         case .startOver: return s.r("start_over")
         // (Com quanto se está atrás.)
         case .goLive: return s.r("player_go_live") + (model.catchup == nil ? "  " + behindLabel(model.player.timeshift.behindMs) : "")
@@ -240,7 +238,7 @@ struct HudControls {
 
     func symbol(_ key: HudButton) -> String {
         switch key {
-        case .pause: halted ? "play.fill" : "pause.fill"
+        case .pause: model.halted ? "play.fill" : "pause.fill"
         case .startOver: "arrow.counterclockwise"
         case .goLive: "forward.end.fill"
         case .channels: "list.bullet"
@@ -260,7 +258,7 @@ struct HudControls {
 
     func act(_ key: HudButton) {
         switch key {
-        case .pause: if model.remoteStopped { model.remotePlay() } else { model.player.togglePause() }
+        case .pause: model.pauseOrResume()
         case .startOver: PlayerClock(model).startOver()
         case .goLive: PlayerClock(model).goLive()
         case .channels: hud.channels.toggle()

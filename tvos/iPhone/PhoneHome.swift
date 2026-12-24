@@ -192,7 +192,7 @@ private struct ContinueCard: View {
                 // Sem guia o título já é o nome do canal: o logótipo fica maior e por cima fica só "Continuar" (ou nada).
                 ChannelLogo(url: model.logo(for: channel), name: channel.name, size: current == nil ? CGSize(width: 78, height: 52) : CGSize(width: 68, height: 44), plate: true)
                     .frame(width: current == nil ? 96 : 84, height: current == nil ? 64 : 56)
-                    .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: Corners.rest.own(10), style: .continuous))
                 Spacer(minLength: 0)
                 if let overline {
                     Text(overline.capitals)
@@ -232,8 +232,8 @@ private struct ContinueCard: View {
                     RadialGradient(colors: [Theme.sky.opacity(0.28), .clear], center: UnitPoint(x: 0.78, y: 0.2), startRadius: 0, endRadius: 220)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Corners.rest.own(20), style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Corners.rest.own(20), style: .continuous))
         }
         .buttonStyle(.plain)
         .foregroundStyle(OnPicture.phoneText)
@@ -280,8 +280,8 @@ private struct OnNowCard: View {
             }
             .padding(12)
             .frame(width: 164, alignment: .leading)
-            .background(tileFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(tileFill, in: RoundedRectangle(cornerRadius: Corners.rest.own(16), style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Corners.rest.own(16), style: .continuous))
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.text)
@@ -305,7 +305,7 @@ private struct GroupTile: View {
                         // Com os logos desligados, só as iniciais (um buraco ficava mal no cartão).
                         ChannelLogo(url: model.prefs.showLogos ? model.logo(for: channel) : nil, name: channel.name, size: CGSize(width: 28, height: 18))
                             .frame(width: 34, height: 24)
-                            .background(tileFill, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .background(tileFill, in: RoundedRectangle(cornerRadius: Corners.rest.own(6), style: .continuous))
                     }
                 }
                 .frame(height: 24)
@@ -315,8 +315,8 @@ private struct GroupTile: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(tileFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(tileFill, in: RoundedRectangle(cornerRadius: Corners.rest.own(16), style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Corners.rest.own(16), style: .continuous))
         }
         .buttonStyle(.plain)
     }

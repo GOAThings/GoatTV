@@ -191,6 +191,7 @@ struct PhoneSendToTvSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(s.r("cancel")) { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
+        .playerSheet()
         .onAppear { browser.start() }
         .onDisappear { browser.stop() }
         .task {

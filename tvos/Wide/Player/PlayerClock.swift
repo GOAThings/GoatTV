@@ -96,6 +96,16 @@ struct PlayerClock {
     }
 }
 
+extension AppModel {
+    /// Parado: em pausa, ou porque o canal não abriu. (Um ainda a abrir não está.)
+    var halted: Bool { remoteStopped || player.state == .failed || (player.paused && player.state == .playing) }
+
+    /// O botão da pausa: pára e continua. Parado pelo ecrã bloqueado, volta ao direto; um canal que não abriu, tenta outra vez.
+    func pauseOrResume() {
+        if remoteStopped { remotePlay() } else if player.state == .failed { retryPlayback() } else { player.togglePause() }
+    }
+}
+
 /// Os saltos de 30 segundos: vários seguidos somam-se, e só depois se pede a posição nova (cada pedido reabre o stream).
 @MainActor @Observable
 final class PlayerJumps {
