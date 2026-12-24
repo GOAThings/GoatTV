@@ -398,6 +398,10 @@
     <string name="guide_style">TV rehberi görünümü</string>
     <string name="guide_style_classic">Klasik</string>
     <string name="guide_style_stage">Görüntü üstte</string>
+    <string name="list_style_classic">Klasik</string>
+    <string name="list_style_island">Yanda ada</string>
+    <string name="list_style_beside">Görüntünün yanında</string>
+    <string name="list_style_top">Adanın içinde</string>
     <string name="guide_color">Rehber rengi</string>
     <string name="guide_color_black">Siyah</string>
     <string name="guide_color_grey">Gri</string>

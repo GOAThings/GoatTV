@@ -399,6 +399,10 @@
     <string name="guide_style">TV guide look</string>
     <string name="guide_style_classic">Classic</string>
     <string name="guide_style_stage">Picture on top</string>
+    <string name="list_style_classic">Classic</string>
+    <string name="list_style_island">Island at the side</string>
+    <string name="list_style_beside">Beside the picture</string>
+    <string name="list_style_top">In the island</string>
     <string name="guide_color">Guide colour</string>
     <string name="guide_color_black">Black</string>
     <string name="guide_color_grey">Grey</string>

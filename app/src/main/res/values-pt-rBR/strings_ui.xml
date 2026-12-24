@@ -398,6 +398,10 @@
     <string name="guide_style">Aparência do guia de TV</string>
     <string name="guide_style_classic">Clássico</string>
     <string name="guide_style_stage">Imagem no topo</string>
+    <string name="list_style_classic">Clássica</string>
+    <string name="list_style_island">Ilha na lateral</string>
+    <string name="list_style_beside">Ao lado da imagem</string>
+    <string name="list_style_top">Na ilha</string>
     <string name="guide_color">Cor do guia</string>
     <string name="guide_color_black">Preto</string>
     <string name="guide_color_grey">Cinza</string>

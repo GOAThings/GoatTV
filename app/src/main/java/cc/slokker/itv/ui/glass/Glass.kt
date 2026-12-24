@@ -86,6 +86,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceBorder
@@ -449,11 +450,16 @@ fun ContentDrawScope.drawSlidingFocus(top: Float, height: Float, shape: Shape, b
 }
 
 /**
- * Light rail: no box, a soft band of [color] fading to the right and a short glowing bar at the left edge, in a row of
- * [width] x [height] whose shape is [outline]. Two flat shapes and a gradient behind the text: the cheapest selector to
- * move every frame (60 fps on the SHIELD).
+ * Light rail: no box, a soft band of [color] fading away from a short glowing bar at the edge where the row begins (the left one,
+ * in Arabic the right one), in a row of [width] x [height] whose shape is [outline]. Two flat shapes and a gradient behind the
+ * text: the cheapest selector to move every frame (60 fps on the SHIELD).
  */
 fun DrawScope.drawRail(outline: Outline, color: Color, width: Float, height: Float, alpha: Float = 1f) {
+    if (layoutDirection == LayoutDirection.Rtl) scale(-1f, 1f, Offset(width / 2, 0f)) { rail(outline, color, width, height, alpha) }
+    else rail(outline, color, width, height, alpha)
+}
+
+private fun DrawScope.rail(outline: Outline, color: Color, width: Float, height: Float, alpha: Float) {
     val band = Brush.horizontalGradient(
         0f to color.copy(alpha = 0.42f),
         0.45f to color.copy(alpha = 0.14f),
@@ -576,10 +582,11 @@ fun GlassRow(
                             val r = shape.radius(size, this)
                             val into = (h - size.height) / 2 + r
                             val x = if (into > 0) floor(r - sqrt(r * r - into * into)) else 0f
+                            val w = 3.dp.toPx()
                             drawRoundRect(
                                 Color.White.copy(alpha = 0.55f * t),
-                                Offset(x, (size.height - h) / 2),
-                                Size(3.dp.toPx(), h),
+                                Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - x - w else x, (size.height - h) / 2),
+                                Size(w, h),
                                 CornerRadius(1.5f.dp.toPx()),
                             )
                         }

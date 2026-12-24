@@ -204,6 +204,8 @@ data class Prefs(
     val outlineColor: String = OutlineColors.DEFAULT,
     /** The focus selector in the Glass and Solid lists: the light rail (default) or the old outline; see [SelectorStyles]. */
     val selectorStyle: String = SelectorStyles.RAIL,
+    /** A lista dos canais da TV; ver [ListStyles]. Com vários canais ao mesmo tempo abre sempre a clássica. */
+    val listStyle: String = ListStyles.CLASSIC,
     /** O guia da TV: a grelha por cima do vídeo ([GuideStyles.CLASSIC], o de sempre) ou com a imagem numa janela em cima. */
     val guideStyle: String = GuideStyles.CLASSIC,
     /** A cor do guia com a imagem em cima; ver [GuideColors]. */
@@ -375,6 +377,7 @@ data class Prefs(
         const val BACKUP_MODE = "backup_mode"
         const val OUTLINE_COLOR = "outline_color"
         const val SELECTOR_STYLE = "selector_style"
+        const val LIST_STYLE = "list_style"
         const val GUIDE_STYLE = "guide_style"
         const val GUIDE_COLOR = "guide_color"
         const val APP_COLORS = "app_colors"
@@ -528,6 +531,18 @@ data class Prefs(
          * outras abriam para ele, e não se viam. A original não espera pelo canal, e a TV só muda quando o logo dela pára.
          */
         fun shown(opening: String, afrMode: String): String = if (afrMode == AfrMode.OFF || opening in WITH_AFR) opening else ORIGINAL
+    }
+
+    object ListStyles {
+        /** O painel de sempre, no tema escolhido. */
+        const val CLASSIC = "classic"
+        /** Uma ilha preta ao lado, com os logótipos: do canal escolhido sai uma gota com o que está a dar. */
+        const val ISLAND = "island"
+        /** A imagem afasta-se e os canais ficam no preto, ao lado dela. */
+        const val BESIDE = "beside"
+        /** Uma linha na ilha dos avisos, que cresce enquanto se corre pelos canais. */
+        const val TOP = "top"
+        val IDS = listOf(CLASSIC, ISLAND, BESIDE, TOP)
     }
 
     object GuideStyles {
@@ -832,6 +847,7 @@ data class Prefs(
                 channelLogos = stringMap(s, Key.CHANNEL_LOGOS),
                 outlineColor = str(Key.OUTLINE_COLOR, d.outlineColor, OutlineColors.IDS),
                 selectorStyle = str(Key.SELECTOR_STYLE, d.selectorStyle, SelectorStyles.IDS),
+                listStyle = str(Key.LIST_STYLE, d.listStyle, ListStyles.IDS),
                 guideStyle = str(Key.GUIDE_STYLE, d.guideStyle, GuideStyles.IDS),
                 guideColor = str(Key.GUIDE_COLOR, d.guideColor, GuideColors.IDS),
                 appColors = str(Key.APP_COLORS, d.appColors, AppColors.IDS),

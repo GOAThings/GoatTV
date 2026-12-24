@@ -398,6 +398,10 @@
     <string name="guide_style">Aspectul ghidului TV</string>
     <string name="guide_style_classic">Clasic</string>
     <string name="guide_style_stage">Imaginea sus</string>
+    <string name="list_style_classic">Clasică</string>
+    <string name="list_style_island">Insulă în lateral</string>
+    <string name="list_style_beside">Lângă imagine</string>
+    <string name="list_style_top">În insulă</string>
     <string name="guide_color">Culoarea ghidului</string>
     <string name="guide_color_black">Negru</string>
     <string name="guide_color_grey">Gri</string>

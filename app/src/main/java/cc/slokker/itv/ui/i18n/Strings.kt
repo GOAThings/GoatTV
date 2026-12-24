@@ -856,6 +856,14 @@ class Strings(context: Context) {
         },
     )
     val guideStyle get() = s(R.string.guide_style)
+    fun listStyleName(id: String) = s(
+        when (id) {
+            "island" -> R.string.list_style_island
+            "beside" -> R.string.list_style_beside
+            "top" -> R.string.list_style_top
+            else -> R.string.list_style_classic
+        },
+    )
     fun guideStyleName(id: String) = s(if (id == "stage") R.string.guide_style_stage else R.string.guide_style_classic)
     val guideColor get() = s(R.string.guide_color)
     fun guideColorName(id: String) = s(if (id == "grey") R.string.guide_color_grey else R.string.guide_color_black)

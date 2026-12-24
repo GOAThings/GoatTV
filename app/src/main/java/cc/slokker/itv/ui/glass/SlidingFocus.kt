@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import cc.slokker.itv.ui.theme.LocalOutlineBrush
 import cc.slokker.itv.ui.theme.LocalShapes
@@ -169,14 +170,16 @@ fun Modifier.fadeEdgesHorizontal(state: LazyListState) =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
         val w = 48.dp.toPx()
-        if (state.canScrollBackward) {
+        // Em árabe a fila começa à direita.
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        if (if (rtl) state.canScrollForward else state.canScrollBackward) {
             drawRect(
                 Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = w),
                 size = Size(w, size.height),
                 blendMode = BlendMode.DstIn,
             )
         }
-        if (state.canScrollForward) {
+        if (if (rtl) state.canScrollBackward else state.canScrollForward) {
             drawRect(
                 Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - w, endX = size.width),
                 topLeft = Offset(size.width - w, 0f),
