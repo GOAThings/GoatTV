@@ -392,7 +392,6 @@ struct IslandView: View {
 
     /// Para onde uma forma voa: o meio da ilha.
     private var middle: Double { Double(model.island.middle ?? screen.width / 2) }
-    }
 
     /// Só a faixa de cima do ecrã, até onde a ilha chega.
     private func drawing(_ width: CGFloat, now: Double) -> some View {
