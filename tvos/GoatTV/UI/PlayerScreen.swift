@@ -325,10 +325,13 @@ struct PlayerScreen: View {
 
             if zapCard, !hud, panel == .none, let channel = model.current {
                 ZStack(alignment: .bottomLeading) {
-                    // O canto escurecido, a desvanecer até ao meio do ecrã (sem orla).
-                    EllipticalGradient(stops: [.init(color: .black.opacity(0.75), location: 0), .init(color: .black.opacity(0.5), location: 0.35),
-                                               .init(color: .black.opacity(0.15), location: 0.7), .init(color: .clear, location: 1)],
-                                       center: .bottomLeading, startRadiusFraction: 0, endRadiusFraction: 1.5)
+                    // O canto escurecido, a desvanecer até ao meio do ecrã (sem orla): o bastante para o texto branco se ler por cima de um
+                    // rodapé branco (as notícias), até ao fim de um título comprido.
+                    EllipticalGradient(stops: [.init(color: .black.opacity(0.88), location: 0), .init(color: .black.opacity(0.80), location: 0.35),
+                                               .init(color: .black.opacity(0.60), location: 0.6), .init(color: .black.opacity(0.26), location: 0.8),
+                                               .init(color: .clear, location: 1)],
+                                       center: .bottomLeading, startRadiusFraction: 0, endRadiusFraction: 1.2)
+                        .scaleEffect(x: 1, y: 0.55, anchor: .bottom)
                     ZapCard(channel: channel, now: now)
                 }
                 .ignoresSafeArea()

@@ -136,7 +136,7 @@ struct CatchupBar: View {
         .padding(.horizontal, 44)
         .padding(.vertical, 32)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glass()
+        .glass(notice: true)
         .playerCorners()
     }
 
@@ -199,7 +199,7 @@ struct TimeshiftBar: View {
         .padding(.horizontal, 44)
         .padding(.vertical, 32)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glass()
+        .glass(notice: true)
         .playerCorners()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("timeshiftBar")

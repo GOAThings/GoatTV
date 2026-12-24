@@ -227,15 +227,15 @@ internal fun ZapCard(channel: Channel, vm: AppViewModel) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val current = epg.at(now)
 
-    // O ecrã todo, com o canto de baixo à esquerda escurecido: uma elipse que desvanece até meio do ecrã (antes era
-    // desenhada só à volta do cartão e acabava de repente).
+    // O ecrã todo, com o canto de baixo à esquerda escurecido: uma elipse que desvanece até meio do ecrã. Escura o bastante para o
+    // texto branco se ler por cima de um rodapé branco (as notícias), até ao fim de um título comprido.
     Box(
         Modifier
             .fillMaxSize()
             .drawBehind {
                 val corner = Offset(0f, size.height)
-                val ry = size.height * 0.8f
-                scale(scaleX = size.width * 0.7f / ry, scaleY = 1f, pivot = corner) {
+                val ry = size.height * 0.66f
+                scale(scaleX = size.width * 1.2f / ry, scaleY = 1f, pivot = corner) {
                     drawCircle(ZapCorner(corner, ry), radius = ry, center = corner)
                 }
             },
@@ -268,9 +268,10 @@ internal fun ZapCard(channel: Channel, vm: AppViewModel) {
 
 @Suppress("FunctionName")
 private fun ZapCorner(center: Offset, radius: Float) = Brush.radialGradient(
-    0f to Color.Black.copy(alpha = 0.75f),
-    0.35f to Color.Black.copy(alpha = 0.5f),
-    0.7f to Color.Black.copy(alpha = 0.15f),
+    0f to Color.Black.copy(alpha = 0.88f),
+    0.35f to Color.Black.copy(alpha = 0.80f),
+    0.6f to Color.Black.copy(alpha = 0.60f),
+    0.8f to Color.Black.copy(alpha = 0.26f),
     1f to Color.Transparent,
     center = center,
     radius = radius,
