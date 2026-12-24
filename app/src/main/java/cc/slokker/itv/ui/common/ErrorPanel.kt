@@ -1,6 +1,7 @@
 package cc.slokker.itv.ui.common
 
 import cc.slokker.itv.ui.theme.ItvShapes
+import cc.slokker.itv.ui.theme.LocalShapes
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -52,7 +53,7 @@ data class ErrorInfo(
 
 private val ErrorRed = Color(0xFFF2777E)
 private val StepBlue = Color(0xFF9FB4FF)
-private val CardShape = ItvShapes.Panel
+private val CardShape get() = ItvShapes.Side.Panel
 
 /**
  * Cartão de erro do arranque ("Compact card", como o do player): o símbolo, o que foi e porquê, os passos numerados e,
@@ -131,8 +132,8 @@ fun KeyHint(key: String, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
-                .border(1.dp, Color.White.copy(alpha = 0.22f), ItvShapes.Small)
-                .background(Color.White.copy(alpha = 0.06f), ItvShapes.Small)
+                .border(1.dp, Color.White.copy(alpha = 0.22f), LocalShapes.current.Small)
+                .background(Color.White.copy(alpha = 0.06f), LocalShapes.current.Small)
                 .padding(horizontal = 10.dp, vertical = 3.dp),
         ) {
             Text(key, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))

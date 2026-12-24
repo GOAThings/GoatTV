@@ -181,7 +181,7 @@ private fun CardButton(label: String, chosen: () -> Boolean, hold: (() -> Float)
     Box(
         Modifier
             .heightIn(min = 33.dp)
-            .clip(ItvShapes.IslandButton)
+            .clip(ItvShapes.Player.IslandButton)
             .drawBehind {
                 drawRect(lerp(ButtonFill, Color.White, lit.value))
                 val held = hold?.invoke() ?: 0f
@@ -231,7 +231,7 @@ internal fun IslandSmallContent(small: IslandSmall) {
 /** O logótipo do canal, na placa escura; sem ele, as iniciais. */
 @Composable
 private fun Logo(channel: Channel, width: Dp) {
-    Box(Modifier.size(width, 38.dp).background(Plate, ItvShapes.IslandLogo), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(width, 38.dp).background(Plate, ItvShapes.Player.IslandLogo), contentAlignment = Alignment.Center) {
         HudLogo(channel, Modifier.size(width - 6.dp, 32.dp), margin = DpSize(8.dp, 5.dp))
     }
 }
@@ -239,7 +239,7 @@ private fun Logo(channel: Channel, width: Dp) {
 /** Um símbolo na sua cor, por cima de um fundo leve dela. */
 @Composable
 private fun Mark(icon: ImageVector, color: Color, modifier: Modifier = Modifier) {
-    Box(modifier.size(32.dp).background(color.copy(alpha = 0.14f), ItvShapes.IslandMark), contentAlignment = Alignment.Center) {
+    Box(modifier.size(32.dp).background(color.copy(alpha = 0.14f), ItvShapes.Player.IslandMark), contentAlignment = Alignment.Center) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = color)
     }
 }

@@ -90,6 +90,7 @@ enum PictureStore {
 /// logótipos desligados, as iniciais). A placa está lá desde o princípio, por isso nada salta quando a imagem chega.
 struct ProgrammeTile<Over: View>: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.corners) private var corners
     let channel: Channel
     let programme: EpgEntry?
     let size: CGSize
@@ -118,7 +119,7 @@ struct ProgrammeTile<Over: View>: View {
             over(picture)
         }
         .frame(width: size.width, height: size.height)
-        .clipShape(RoundedRectangle(cornerRadius: Corners.picture, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: corners.picture(size.width), style: .continuous))
         .task(id: picture ? nil : logo) {
             guard !picture, let logo else { return }
             dark = await LogoTone.isDark(logo)

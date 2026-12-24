@@ -132,7 +132,7 @@ private struct IslandMotion {
         if scale.value(now) < 0.05 || fade.value(now) < 0.05 {
             w.snap(Self.dot)
             h.snap(min(Self.dot, Double(next.height)))
-            r.snap(Corners.islandDot)
+            r.snap(Corners.player.islandDot)
             scale.snap(0)
             side.snap(0)
             seen.snap(0)
@@ -183,7 +183,7 @@ private struct IslandMotion {
     private mutating func close(_ now: Double) {
         w.go(Self.dot, 0.36, 1, now: now)
         h.go(min(Self.dot, h.value(now)), 0.36, 1, now: now)
-        r.go(Corners.islandDot, 0.36, 1, now: now)
+        r.go(Corners.player.islandDot, 0.36, 1, now: now)
         side.go(0, 0.36, 1, now: now)
         seen.ease(0, 0.15, now: now)
         scale.ease(0, 0.15, after: 0.15, now: now)
@@ -377,10 +377,10 @@ struct IslandView: View {
         let beside = !model.island.pills.isEmpty
         if let slot = slots.last(where: { !$0.leaving }) {
             guard slot.size != .zero else { return wake() }
-            goal = .init(width: slot.size.width, height: slot.size.height, radius: slot.part.card == nil ? Corners.island : Corners.islandCard, big: true, pills: beside)
+            goal = .init(width: slot.size.width, height: slot.size.height, radius: slot.part.card == nil ? Corners.player.island : Corners.player.islandCard, big: true, pills: beside)
         } else if beside, let first = pills.first {
             guard let width = widths[first.key] else { return }
-            goal = .init(width: width, height: IslandMotion.small, radius: Corners.islandSmall, big: false, pills: true)
+            goal = .init(width: width, height: IslandMotion.small, radius: Corners.player.islandSmall, big: false, pills: true)
         }
         motion.go(goal, now: Self.clock, still: still)
         wake()
@@ -421,7 +421,7 @@ private struct IslandForm: View {
             var small: [(path: Path, alpha: Double)] = []
             for (i, rect) in place.small.enumerated() {
                 let alpha: Double = i == 0 ? (place.out > 0.01 ? 1 : 0) : place.seen
-                if alpha > 0 { small.append((path: Path(roundedRect: rect, cornerRadius: Corners.islandSmall, style: .continuous), alpha: alpha)) }
+                if alpha > 0 { small.append((path: Path(roundedRect: rect, cornerRadius: Corners.player.islandSmall, style: .continuous), alpha: alpha)) }
             }
             context.drawLayer { layer in
                 layer.addFilter(.shadow(color: .black.opacity(0.5), radius: 22, y: 10))
@@ -522,7 +522,7 @@ private struct IslandBig: View {
         if let channel {
             ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: width * 0.62, height: 42))
                 .frame(width: width, height: 76)
-                .background(RoundedRectangle(cornerRadius: Corners.islandLogo, style: .continuous).fill(Theme.hex(0x1D1F26)))
+                .background(RoundedRectangle(cornerRadius: Corners.player.islandLogo, style: .continuous).fill(Theme.hex(0x1D1F26)))
         } else if let icon = part.icon {
             IslandMark(icon: icon, color: part.iconColor)
         }
@@ -605,7 +605,7 @@ private struct IslandMark: View {
             .font(.system(size: 30, weight: .semibold))
             .foregroundStyle(color)
             .frame(width: 64, height: 64)
-            .background(RoundedRectangle(cornerRadius: Corners.islandMark, style: .continuous).fill(color.opacity(0.14)))
+            .background(RoundedRectangle(cornerRadius: Corners.player.islandMark, style: .continuous).fill(color.opacity(0.14)))
             .accessibilityHidden(true)
     }
 }
@@ -674,7 +674,7 @@ private struct IslandButtonStyle: ButtonStyle {
                 .lineLimit(1)
                 .padding(.horizontal, 32)
                 .frame(minHeight: 66)
-                .background(RoundedRectangle(cornerRadius: Corners.islandButton, style: .continuous).fill(focused ? Color.white : Color.white.opacity(0.13)))
+                .background(RoundedRectangle(cornerRadius: Corners.player.islandButton, style: .continuous).fill(focused ? Color.white : Color.white.opacity(0.13)))
                 .opacity(configuration.isPressed ? 0.8 : 1)
                 .animation(.easeOut(duration: 0.12), value: focused)
         }

@@ -110,7 +110,7 @@ struct CatchupBar: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 5)
-                    .background(RoundedRectangle(cornerRadius: Corners.small).fill(Theme.accent(model.prefs.accent)))
+                    .background(RoundedRectangle(cornerRadius: Corners.player.small).fill(Theme.accent(model.prefs.accent)))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(catchup.title).font(.goat(size: 36, weight: .semibold)).lineLimit(1)
                     Text("\(catchup.channel.name) · \(hhmm(Date(timeIntervalSince1970: Double(catchup.startMs) / 1000))) – \(hhmm(Date(timeIntervalSince1970: Double(catchup.endMs) / 1000)))")
@@ -137,6 +137,7 @@ struct CatchupBar: View {
         .padding(.vertical, 32)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glass()
+        .playerCorners()
     }
 
     static func duration(_ ms: Int64) -> String {
@@ -171,7 +172,7 @@ struct TimeshiftBar: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 5)
-                    .background(RoundedRectangle(cornerRadius: Corners.small).fill(Theme.accent(model.prefs.accent)))
+                    .background(RoundedRectangle(cornerRadius: Corners.player.small).fill(Theme.accent(model.prefs.accent)))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(channel).font(.goat(size: 36, weight: .semibold)).lineLimit(1)
                     Text(s.r("timeshift_saved", "\(max(1, (windowMs + 59_999) / 60_000))"))
@@ -199,6 +200,7 @@ struct TimeshiftBar: View {
         .padding(.vertical, 32)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glass()
+        .playerCorners()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("timeshiftBar")
     }
@@ -237,6 +239,7 @@ struct SleepPicker: View {
         .padding(.horizontal, 16)
         .frame(width: 720)
         .glass()
+        .playerCorners()
         .focusSection()
         .onChange(of: focus) { _, _ in panelActivity(false) }
         .onExitCommand(perform: onClose)

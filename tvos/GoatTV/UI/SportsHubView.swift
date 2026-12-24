@@ -77,7 +77,7 @@ struct SportsHubView: View {
         }
         .padding(.horizontal, 24)
         .frame(height: 88)
-        .background(SportsUI.panel, in: RoundedRectangle(cornerRadius: Corners.panel))
+        .background(SportsUI.panel, in: RoundedRectangle(cornerRadius: Corners.side.panel))
         .focusSection()
     }
 
@@ -96,7 +96,7 @@ struct SportsHubView: View {
                 Text(live ? s.r("sports_live").capitals : SportsUI.when(game.startMs, now: now, s).capitals)
                     .font(.goat(size: 20, weight: .heavy))
                     .padding(.horizontal, 14).padding(.vertical, 6)
-                    .background(live ? SportsUI.liveRed : Color.white.opacity(0.18), in: RoundedRectangle(cornerRadius: Corners.small))
+                    .background(live ? SportsUI.liveRed : Color.white.opacity(0.18), in: RoundedRectangle(cornerRadius: Corners.side.small))
                 let meta = [SportsUI.sportName(game.sport, s), game.league.isEmpty ? nil : game.league,
                             live ? s.r("sports_started", hhmm(Date(timeIntervalSince1970: TimeInterval(game.startMs) / 1000))) : nil]
                 Text(meta.compactMap { $0 }.joined(separator: " · ")).font(.goat(size: 22)).foregroundStyle(SportsUI.soft).lineLimit(1)
@@ -132,7 +132,7 @@ struct SportsHubView: View {
         }
         .padding(.horizontal, 44).padding(.vertical, 34)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(SportsUI.gradient(game.sport), in: RoundedRectangle(cornerRadius: Corners.panel))
+        .background(SportsUI.gradient(game.sport), in: RoundedRectangle(cornerRadius: Corners.side.panel))
         .focusSection()
     }
 
@@ -171,7 +171,7 @@ struct SportsHubView: View {
         }
         .padding(20)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(SportsUI.panel, in: RoundedRectangle(cornerRadius: Corners.panel))
+        .background(SportsUI.panel, in: RoundedRectangle(cornerRadius: Corners.side.panel))
         .focusSection()
     }
 
@@ -224,7 +224,7 @@ struct SportsHubView: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(SportsUI.panel, in: RoundedRectangle(cornerRadius: Corners.panel))
+        .background(SportsUI.panel, in: RoundedRectangle(cornerRadius: Corners.side.panel))
         .focusSection()
     }
 
@@ -243,7 +243,7 @@ struct SportsHubView: View {
     private func message(_ text: String) -> some View {
         Text(text).font(.goat(size: 30)).foregroundStyle(SportsUI.soft).multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(SportsUI.panel, in: RoundedRectangle(cornerRadius: Corners.panel))
+            .background(SportsUI.panel, in: RoundedRectangle(cornerRadius: Corners.side.panel))
             // Algo com foco, para o Voltar fechar o hub.
             .focusable()
     }
@@ -270,7 +270,7 @@ private struct HubCardStyle: ButtonStyle {
                 .foregroundStyle(focused ? Color.black : Theme.text)
                 .padding(padding)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(focused ? Color.white : SportsUI.raised, in: RoundedRectangle(cornerRadius: Corners.card))
+                .background(focused ? Color.white : SportsUI.raised, in: RoundedRectangle(cornerRadius: Corners.side.card))
                 .scaleEffect(focused ? 1.04 : 1)
                 .animation(.easeOut(duration: 0.12), value: focused)
         }

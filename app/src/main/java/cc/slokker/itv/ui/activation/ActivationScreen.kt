@@ -198,7 +198,7 @@ fun ActivationScreen(
         Row(
             Modifier
                 .align(Alignment.Center)
-                .glass(ItvShapes.Panel)
+                .glass(ItvShapes.Side.Panel)
                 .padding(32.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(50.dp),
@@ -236,7 +236,7 @@ fun ActivationScreen(
                 Box(
                     Modifier
                         .size(240.dp)
-                        .clip(ItvShapes.Panel)
+                        .clip(ItvShapes.Side.Panel)
                         .background(Color.White),
                     contentAlignment = Alignment.Center,
                 ) {

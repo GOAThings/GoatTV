@@ -3,6 +3,7 @@ package cc.slokker.itv.ui.player
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import cc.slokker.itv.ui.theme.ItvShapes
+import cc.slokker.itv.ui.theme.radius
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -49,8 +50,8 @@ import kotlinx.coroutines.delay
 
 private val ErrorRed = Color(0xFFF2777E)
 private val StepBlue = Color(0xFF9FB4FF)
-private val CardShape = ItvShapes.Panel
-private val ChipShape = ItvShapes.Small
+private val CardShape get() = ItvShapes.Player.Panel
+private val ChipShape get() = ItvShapes.Player.Small
 
 /**
  * Erro de reprodução ao centro ("Compact card"): o vídeo escurece um pouco e, ao centro, o "!" vermelho, o que foi e
@@ -184,8 +185,9 @@ private fun RetryBar(retry: Int, seconds: Int, modifier: Modifier) {
     LaunchedEffect(retry) { fill.animateTo(1f, tween(seconds * 1_000, easing = LinearEasing)) }
     Canvas(modifier.fillMaxWidth().height(8.dp)) {
         val h = 2.5.dp.toPx()
-        // A mesma luz das linhas do topo; o cartão corta a metade de baixo do brilho.
-        lightLine(0f, size.width * fill.value, size.height - h, h, fadeStart = false)
+        // Só na parte direita do fundo, sem entrar na curva dos cantos; o cartão corta a metade de baixo do brilho.
+        val edge = CardShape.radius(size, this) * 0.8f
+        lightLine(edge, edge + (size.width - 2 * edge) * fill.value, size.height - h, h, fadeStart = false)
     }
 }
 

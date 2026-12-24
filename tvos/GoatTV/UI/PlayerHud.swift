@@ -298,7 +298,7 @@ private struct HudBar: View {
             }
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: Corners.bar, style: .continuous).fill(Color.white.opacity(0.14)))
+        .background(RoundedRectangle(cornerRadius: Corners.player.bar, style: .continuous).fill(Color.white.opacity(0.14)))
         .focusSection()
         .onMoveCommand { if $0 == .down { onDown() } }
     }
@@ -377,6 +377,7 @@ private struct HudChannels: View {
             .scrollClipDisabled()
             .frame(height: HudCard.size.height)
         }
+        .playerCorners()
         .focusSection()
         .onMoveCommand { if $0 == .up { onUp() } }
     }
@@ -422,13 +423,13 @@ private struct HudCard: View, Equatable {
                 if picture, let logo {
                     ChannelLogo(url: logo, name: channel.name, size: CGSize(width: 56, height: 30))
                         .frame(width: 76, height: 42)
-                        .background(RoundedRectangle(cornerRadius: Corners.small, style: .continuous).fill(Theme.hex(0x0B0C10).opacity(0.8)))
+                        .background(RoundedRectangle(cornerRadius: Corners.player.small, style: .continuous).fill(Theme.hex(0x0B0C10).opacity(0.8)))
                         .padding(8)
                 }
             }
             // O contorno do escolhido, por fora da imagem.
             .overlay {
-                RoundedRectangle(cornerRadius: Corners.picture + Self.ring, style: .continuous)
+                RoundedRectangle(cornerRadius: Corners.player.picture(Self.picture.width) + Self.ring, style: .continuous)
                     .strokeBorder(Color.white, lineWidth: chosen ? Self.ring : 0)
                     .padding(-Self.ring)
             }
@@ -488,7 +489,7 @@ struct HudMore: View {
     private static let barEdge: CGFloat = 10
     private static let point = CGSize(width: 32, height: 16)
     private static let side: CGFloat = 96
-    private static let edge: CGFloat = 12
+    private static var edge: CGFloat { Corners.player.inset }
 
     /// O balão está à direita, ou à esquerda nas línguas da direita para a esquerda (com o botão).
     private var atLeft: Bool { button.midX < screen.width / 2 }
@@ -525,6 +526,7 @@ struct HudMore: View {
             let back: MoveCommandDirection = atLeft ? .right : .left
             if direction == back { onClose() }
         }
+        .playerCorners()
     }
 
     private func list(_ s: Strings) -> some View {

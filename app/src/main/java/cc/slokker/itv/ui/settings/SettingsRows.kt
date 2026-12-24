@@ -302,7 +302,7 @@ private fun IconTile(icon: ImageVector, brand: Boolean = false) {
     Box(
         Modifier
             .size(36.dp)
-            .clip(ItvShapes.Card)
+            .clip(ItvShapes.Side.Card)
             .then(
                 when {
                     brand -> Modifier.background(LocalAccent.current.brush)
@@ -319,7 +319,7 @@ private fun IconTile(icon: ImageVector, brand: Boolean = false) {
 
 /** O pedaço de bloco por trás de uma linha: fundo leve, cantos redondos em [first]/[last] e um traço por cima, a partir de [inset]. */
 private fun Modifier.cardSegment(first: Boolean, last: Boolean, inset: Dp) = drawBehind {
-    val r = CornerRadius(ItvShapes.Row.radius(size, this))
+    val r = CornerRadius(ItvShapes.Side.Row.radius(size, this))
     val top = if (first) r else CornerRadius.Zero
     val bottom = if (last) r else CornerRadius.Zero
     drawPath(Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), top, top, bottom, bottom)) }, CardFill)
@@ -558,7 +558,7 @@ internal fun TextEditPage(route: Route.TextEdit, enabled: Boolean, onDone: (Stri
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(focus)
-                .clip(ItvShapes.Control)
+                .clip(ItvShapes.Side.Control)
                 .background(Color.White.copy(alpha = 0.12f))
                 .padding(horizontal = 14.dp, vertical = 14.dp),
         )

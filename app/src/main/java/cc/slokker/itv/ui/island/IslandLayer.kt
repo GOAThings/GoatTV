@@ -206,10 +206,10 @@ private class IslandMotion(density: Density, private val scope: CoroutineScope, 
     private val lineHeight = with(density) { ISLAND_LINE.toPx() }
     private val dot = px(33f)
     private val gap = px(9f)
-    val lineRadius = ItvShapes.Island.radius(Size(lineHeight * 4, lineHeight), density)
-    val cardRadius = ItvShapes.IslandCard.radius(Size(lineHeight * 7, lineHeight * 3), density)
-    val smallRadius = ItvShapes.IslandSmall.radius(Size(smallHeight * 3, smallHeight), density)
-    private val dotRadius = ItvShapes.IslandDot.radius(Size(dot, dot), density)
+    val lineRadius = ItvShapes.Player.Island.radius(Size(lineHeight * 4, lineHeight), density)
+    val cardRadius = ItvShapes.Player.IslandCard.radius(Size(lineHeight * 7, lineHeight * 3), density)
+    val smallRadius = ItvShapes.Player.IslandSmall.radius(Size(smallHeight * 3, smallHeight), density)
+    private val dotRadius = ItvShapes.Player.IslandDot.radius(Size(dot, dot), density)
 
     private val w = Animatable(0f)
     private val h = Animatable(0f)

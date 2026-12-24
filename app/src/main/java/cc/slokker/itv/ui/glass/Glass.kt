@@ -5,8 +5,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import android.os.SystemClock
 import androidx.compose.runtime.produceState
-import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.theme.LocalOutlineBrush
+import cc.slokker.itv.ui.theme.LocalShapes
+import cc.slokker.itv.ui.theme.radius
 import cc.slokker.itv.ui.theme.LocalPanelStyle
 import cc.slokker.itv.data.Prefs
 import android.graphics.Bitmap
@@ -102,7 +103,9 @@ import androidx.tv.material3.Text
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.theme.TvSafePadding
+import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
  * O que está por trás do vidro: uma cópia do vídeo, para o vidro a sério o dobrar na borda, e onde o vídeo está no ecrã.
@@ -184,7 +187,7 @@ private val SolidRow = Color(0x14FFFFFF)
  * No estilo Sombra (sem [tint]) é um cartão escuro sólido com um contorno muito leve.
  */
 fun Modifier.glass(
-    shape: Shape = ItvShapes.Panel,
+    shape: Shape,
     tint: Color? = null,
     fallbackTint: Color = Color(0xCC111522),
     notice: Boolean = false,
@@ -387,7 +390,7 @@ fun Modifier.drawnScale(target: Float, durationMs: Int = 150): Modifier {
 /** Botão em cápsula de vidro; com foco fica claro, como no tvOS. */
 @Composable
 fun GlassButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = ItvShapes.Control
+    val shape = LocalShapes.current.Control
     var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
@@ -424,11 +427,12 @@ fun Modifier.rowPlate(slidingFocus: Boolean, focused: () -> Boolean): Modifier {
     LaunchedEffect(slidingFocus) {
         if (!slidingFocus) snapshotFlow(focused).collectLatest { fade.animateTo(if (it) 1f else 0f, tween(FOCUS_FADE_MS)) }
     }
-    return clip(ItvShapes.Row).drawBehind {
+    val shape = LocalShapes.current.Row
+    return clip(shape).drawBehind {
         if (solid) drawRect(SolidRow)
         val a = fade.value.takeIf { it > 0f } ?: return@drawBehind
         if (rail == null) drawRect(Color.White, alpha = a)
-        else drawRail(ItvShapes.Row.createOutline(size, layoutDirection, this), rail, size.width, size.height, a)
+        else drawRail(shape.createOutline(size, layoutDirection, this), rail, size.width, size.height, a)
     }
 }
 
@@ -453,13 +457,13 @@ private val OUTLINE_WIDTH = 2.dp
 
 /**
  * O destaque de uma lista com [GlassRow] `slidingFocus`, desenhado uma vez pela lista em [top], com a altura [height]
- * da linha com foco. Como só ele se mexe, desliza de linha em linha em vez de acender e apagar em cada uma.
+ * da linha com foco e a forma dela ([shape]). Como só ele se mexe, desliza de linha em linha em vez de acender e apagar em cada uma.
  * With a [rail] colour it is the light rail; without, the old outline and veil (the veil under the rows, the outline
  * over them, so the selected row's background doesn't cover it).
  */
-fun ContentDrawScope.drawSlidingFocus(top: Float, height: Float, brush: Brush, rail: Color?, alpha: Float = 1f) {
+fun ContentDrawScope.drawSlidingFocus(top: Float, height: Float, shape: Shape, brush: Brush, rail: Color?, alpha: Float = 1f) {
     if (height <= 0f || alpha <= 0f) { drawContent(); return }
-    val outline = ItvShapes.Row.createOutline(Size(size.width, height), layoutDirection, this)
+    val outline = shape.createOutline(Size(size.width, height), layoutDirection, this)
     if (rail != null) {
         translate(top = top) { drawRail(outline, rail, size.width, height, alpha) }
         drawContent()
@@ -566,7 +570,7 @@ fun GlassRow(
     val card = if (LocalPanelStyle.current == Prefs.PanelStyles.SOLID) SolidRow else Color.Transparent
     val rest = if (selected && mark == RowMark.Plate && !outlineFocus && !(slidingFocus && focused)) Color.White.copy(alpha = 0.16f) else card
     val content = if (dark) Color.Black else ItvColors.Text
-    val shape = ItvShapes.Row
+    val shape = LocalShapes.current.Row
     val outlineBrush = LocalOutlineBrush.current
     Surface(
         onClick = onClick,
@@ -594,9 +598,13 @@ fun GlassRow(
                         val t = 1f - fade.value
                         if (t > 0f) {
                             val h = 20.dp.toPx()
+                            // Numa linha redonda, só onde a curva já não o corta.
+                            val r = shape.radius(size, this)
+                            val into = (h - size.height) / 2 + r
+                            val x = if (into > 0) floor(r - sqrt(r * r - into * into)) else 0f
                             drawRoundRect(
                                 Color.White.copy(alpha = 0.55f * t),
-                                Offset(0f, (size.height - h) / 2),
+                                Offset(x, (size.height - h) / 2),
                                 Size(3.dp.toPx(), h),
                                 CornerRadius(1.5f.dp.toPx()),
                             )
@@ -683,15 +691,11 @@ fun GlassIconButton(icon: ImageVector, contentDescription: String, onClick: () -
     }
 }
 
-/**
- * Barra de botões: um fundo claro translúcido, sem contorno, com os [GlassChipButton] lá dentro. Com os cantos dos
- * painéis (em cápsula era mais redonda do que tudo o resto à volta).
- */
-fun Modifier.capsuleBar(): Modifier = background(Color.White.copy(alpha = 0.14f), ItvShapes.Bar).padding(5.dp)
+/** Barra de botões: um fundo claro translúcido, sem contorno, com os botões lá dentro. */
+fun Modifier.capsuleBar(shape: Shape): Modifier = background(Color.White.copy(alpha = 0.14f), shape).padding(5.dp)
 
 /**
- * Botão em cápsula com ícone e texto, para uma [capsuleBar] (ex.: o HUD do player).
- * Sem foco é só texto; com foco fica uma cápsula branca com texto escuro.
+ * Botão com ícone e texto. Sem foco é só texto; com foco fica uma placa branca com texto escuro.
  */
 @Composable
 fun GlassChipButton(icon: ImageVector, text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -699,8 +703,7 @@ fun GlassChipButton(icon: ImageVector, text: String, onClick: () -> Unit, modifi
     Surface(
         onClick = onClick,
         modifier = modifier.drawnScale(if (focused) 1.05f else 1f).onFocusChanged { focused = it.isFocused },
-        // Os cantos dos controlos: dentro da barra (cantos de painel, 5 dp de margem) ficam paralelos aos dela.
-        shape = ClickableSurfaceDefaults.shape(ItvShapes.Control),
+        shape = ClickableSurfaceDefaults.shape(LocalShapes.current.Control),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
             contentColor = Color.White.copy(alpha = 0.85f),

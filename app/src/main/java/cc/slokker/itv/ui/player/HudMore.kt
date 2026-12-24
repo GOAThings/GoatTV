@@ -62,6 +62,7 @@ import cc.slokker.itv.ui.glass.glassPoint
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.i18n.Strings
 import cc.slokker.itv.ui.theme.ItvShapes
+import cc.slokker.itv.ui.theme.PlayerShapes
 import kotlin.math.roundToInt
 
 /** O que muda o nome, o ícone ou o valor dos botões do HUD. */
@@ -194,7 +195,7 @@ internal fun HudMore(open: Boolean, nav: HudNav, rows: List<HudButton>, look: Hu
 
 /** As linhas do balão. ↑ ↓ andam nelas (e não saem dele); se não couberem todas, a lista anda. */
 @Composable
-private fun Rows(nav: HudNav, rows: List<HudButton>, look: HudLook, open: Boolean, onAction: (HudButton) -> Unit, onClose: () -> Unit) {
+private fun Rows(nav: HudNav, rows: List<HudButton>, look: HudLook, open: Boolean, onAction: (HudButton) -> Unit, onClose: () -> Unit) = PlayerShapes {
     val s = LocalStrings.current
     val focus = remember { HudButton.entries.associateWith { FocusRequester() } }
     val at = remember { arrayOf<HudButton?>(null) }
@@ -222,8 +223,8 @@ private fun Rows(nav: HudNav, rows: List<HudButton>, look: HudLook, open: Boolea
             .widthIn(MIN_WIDTH, MAX_WIDTH)
             .width(IntrinsicSize.Max)
             // Está por cima da barra, e não só do vídeo: menos transparente, como os avisos.
-            .glass(ItvShapes.Panel, notice = true)
-            .padding(EDGE)
+            .glass(ItvShapes.Player.Panel, notice = true)
+            .padding(ItvShapes.Player.Inset)
             // (O OK é da linha com o foco.)
             .onKeyEvent { e ->
                 val code = e.key.nativeKeyCode
@@ -281,8 +282,7 @@ private const val GROW_FROM = 0.92f
 private val MIN_WIDTH = 248.dp
 private val MAX_WIDTH = 330.dp
 
-/** A margem à volta das linhas, o espaço entre o balão e a barra, o bico, e a margem de cima do ecrã. */
-private val EDGE = 6.dp
+/** O espaço entre o balão e a barra, o bico, e a margem de cima do ecrã. */
 private val GAP = 10.dp
 private val POINT_HEIGHT = 8.dp
 private val POINT_WIDTH = 16.dp

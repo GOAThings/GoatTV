@@ -508,7 +508,7 @@ private fun HudBar(
                     press(code)
                     true
                 }
-                .capsuleBar(),
+                .capsuleBar(ItvShapes.Player.Bar),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -569,7 +569,7 @@ private fun HudChip(
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .semantics { if (!named) contentDescription = text }
             .drawWithCache {
-                val plate = ItvShapes.Control.createOutline(size, layoutDirection, this)
+                val plate = ItvShapes.Player.Control.createOutline(size, layoutDirection, this)
                 val side = CHIP_ICON.toPx()
                 onDrawBehind {
                     val on = lit()

@@ -84,7 +84,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 .align(Alignment.Center)
                 .width(460.dp)
                 .fillMaxHeight()
-                .glass(ItvShapes.Panel)
+                .glass(ItvShapes.Side.Panel)
                 .padding(horizontal = 8.dp, vertical = 12.dp),
         ) {
             SettingsContent(vm, player = null, playing = null, onClose = vm::closeSettings, startAtNewPlaylist = vm.settingsStartAtNewPlaylist)

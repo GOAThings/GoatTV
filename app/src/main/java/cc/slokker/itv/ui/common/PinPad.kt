@@ -115,7 +115,7 @@ fun PinPad(title: String, message: String?, onDone: (String) -> Unit, modifier: 
                 Box(
                     Modifier
                         .size(width = 52.dp, height = 64.dp)
-                        .clip(ItvShapes.Control)
+                        .clip(ItvShapes.Side.Control)
                         .background(if (active) Color.White else Color.White.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center,
                 ) {

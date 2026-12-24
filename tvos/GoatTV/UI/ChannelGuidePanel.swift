@@ -57,7 +57,7 @@ struct ChannelGuidePanel<Focus: Hashable>: View {
             .frame(width: width)
             .frame(maxHeight: .infinity, alignment: .top)
             // A última linha à vista acaba na borda do painel.
-            .clipShape(RoundedRectangle(cornerRadius: Corners.panel, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Corners.side.panel, style: .continuous))
         )
         .focusSection()
         .onMoveCommand { if $0 == .left { onBack() } }
@@ -123,7 +123,7 @@ struct ChannelGuidePanel<Focus: Hashable>: View {
     /// Nos temas com caixa, o vidro ou o preto da lista de canais; no Sombra nada (fica por cima da sombra, ver PlayerScreen).
     @ViewBuilder
     private func boxed(_ content: some View) -> some View {
-        if look == Prefs.PanelLook.glass || look == Prefs.PanelLook.solid { content.glass(radius: Corners.panel) } else { content }
+        if look == Prefs.PanelLook.glass || look == Prefs.PanelLook.solid { content.glass(radius: Corners.side.panel) } else { content }
     }
 
     private func row(_ e: EpgEntry, scale: CGFloat) -> some View {
@@ -253,7 +253,7 @@ private struct GuideProgramme: View {
             .lineLimit(1)
             .padding(.horizontal, 14)
             .padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: Corners.small, style: .continuous).fill(Theme.live))
+            .background(RoundedRectangle(cornerRadius: Corners.side.small, style: .continuous).fill(Theme.live))
             .padding(14)
     }
 

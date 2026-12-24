@@ -1,6 +1,7 @@
 package cc.slokker.itv.ui.common
 
 import cc.slokker.itv.ui.theme.radius
+import cc.slokker.itv.ui.theme.LocalShapes
 import cc.slokker.itv.ui.theme.ItvShapes
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.Layout
@@ -132,6 +133,7 @@ fun LogoImage(logo: String?, name: String, size: Dp, modifier: Modifier = Modifi
         }
     }
     val onLight = onWhite && light == true
+    val shapes = LocalShapes.current
     // Só o logo; o fundo arredondado fica para as iniciais (quando não há logo).
     Box(
         modifier = modifier
@@ -144,14 +146,14 @@ fun LogoImage(logo: String?, name: String, size: Dp, modifier: Modifier = Modifi
                             color = LOGO_PLATE,
                             topLeft = Offset(-pad, -pad),
                             size = Size(this.size.width + pad * 2, this.size.height + pad * 2),
-                            cornerRadius = CornerRadius(ItvShapes.Picture.radius(this.size, this)),
+                            cornerRadius = CornerRadius(shapes.Picture.radius(this.size, this)),
                         )
                     }
                 } else {
                     Modifier
                 },
             )
-            .then(if (showInitials) Modifier.clip(ItvShapes.initials(size)).background(Color.White.copy(alpha = 0.10f)) else Modifier),
+            .then(if (showInitials) Modifier.clip(shapes.initials(size)).background(Color.White.copy(alpha = 0.10f)) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         if (showInitials) {
@@ -319,7 +321,7 @@ fun Toast(message: String?, onDismiss: (String) -> Unit, modifier: Modifier = Mo
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier
                 .widthIn(max = 720.dp)
-                .glass(ItvShapes.Card, notice = true)
+                .glass(ItvShapes.Side.Card, notice = true)
                 .padding(horizontal = 28.dp, vertical = 14.dp),
         )
     }

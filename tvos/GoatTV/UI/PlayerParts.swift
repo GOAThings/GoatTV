@@ -60,7 +60,7 @@ struct ChannelRow: View {
                     .foregroundStyle(onPlate ? Color.black.opacity(0.7) : Theme.textDim)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 2)
-                    .overlay(RoundedRectangle(cornerRadius: Corners.small).strokeBorder(onPlate ? Color.black.opacity(0.4) : Color.white.opacity(0.35), lineWidth: 1.5))
+                    .overlay(RoundedRectangle(cornerRadius: Corners.side.small).strokeBorder(onPlate ? Color.black.opacity(0.4) : Color.white.opacity(0.35), lineWidth: 1.5))
             }
         }
         .frame(height: Self.height(prefs))

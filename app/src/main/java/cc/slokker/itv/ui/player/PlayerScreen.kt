@@ -1299,8 +1299,8 @@ fun PlayerScreen(vm: AppViewModel) {
                     for (position in 1 until tileCount) {
                         // Mudar entre dividido e imagem na imagem troca a vista (SurfaceView ⇄ TextureView com cantos).
                         key(position, split) {
-                            Box(tileModifiers[position].background(Color.Black, if (split) RectangleShape else ItvShapes.Pip)) {
-                                val pipCorner = if (split) 0f else ItvShapes.Pip.radius(Size.Zero, LocalDensity.current)
+                            Box(tileModifiers[position].background(Color.Black, if (split) RectangleShape else ItvShapes.Player.Pip)) {
+                                val pipCorner = if (split) 0f else ItvShapes.Player.Pip.radius(Size.Zero, LocalDensity.current)
                                 AndroidView(
                                     factory = { ctx -> VideoView(ctx, overlay = true, rounded = !split).also { smallViews[position - 1] = it } },
                                     update = { it.cornerRadius = pipCorner },
@@ -1322,6 +1322,7 @@ fun PlayerScreen(vm: AppViewModel) {
                         },
                         modifiers = tileModifiers,
                         split = split,
+                        names = !hudShown,
                     )
                 }
             }

@@ -98,6 +98,7 @@ import cc.slokker.itv.ui.mobile.MobileWelcome
 import cc.slokker.itv.ui.mobile.PlaylistFormPage
 import cc.slokker.itv.ui.welcome.WelcomeScreen
 import cc.slokker.itv.ui.theme.ItvColors
+import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.theme.ItvTheme
 
 class MainActivity : AppCompatActivity() {
@@ -105,6 +106,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Testes: os cantos do leitor, ou do leitor e do resto (ex.: --es corners round,ours), sem compilar outra vez.
+        if (BuildConfig.DEBUG) intent.getStringExtra("corners")?.let(ItvShapes::forTests)
         if (BuildConfig.DEBUG && intent.getBooleanExtra("test_mode", false)) {
             (application as ItvApp).container.testMode = true
         }

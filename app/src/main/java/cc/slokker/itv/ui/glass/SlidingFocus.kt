@@ -27,8 +27,8 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.theme.LocalOutlineBrush
+import cc.slokker.itv.ui.theme.LocalShapes
 import cc.slokker.itv.ui.theme.LocalRail
 import cc.slokker.itv.ui.theme.LocalPanelStyle
 import cc.slokker.itv.data.Prefs
@@ -78,6 +78,7 @@ fun Modifier.slidingFocus(state: LazyListState, plate: Boolean = false, fill: Co
     val height = remember { Animatable(0f) }
     var focused by remember { mutableStateOf(false) }
     val brush = LocalOutlineBrush.current
+    val shape = LocalShapes.current.Row
     // With the light rail, the groups list drops its white plate too: one selector everywhere.
     val rail = LocalRail.current
     // Estilo Sombra suave: as listas que não escolhem (ex.: Definições) também levam o fundo claro em vez do contorno.
@@ -114,7 +115,7 @@ fun Modifier.slidingFocus(state: LazyListState, plate: Boolean = false, fill: Co
             .drawWithContent {
                 drawContent()
                 if (!focused || height.value <= 0f) return@drawWithContent
-                val outline = ItvShapes.Row.createOutline(Size(size.width, height.value), layoutDirection, this)
+                val outline = shape.createOutline(Size(size.width, height.value), layoutDirection, this)
                 translate(top = top.value) { drawOutline(outline, Color.White, blendMode = BlendMode.Difference) }
             }
     }
@@ -123,7 +124,7 @@ fun Modifier.slidingFocus(state: LazyListState, plate: Boolean = false, fill: Co
             .clipToBounds()
             .drawWithContent {
                 if (focused && height.value > 0f) {
-                    val outline = ItvShapes.Row.createOutline(Size(size.width, height.value), layoutDirection, this)
+                    val outline = shape.createOutline(Size(size.width, height.value), layoutDirection, this)
                     translate(top = top.value) { drawOutline(outline, fill) }
                 }
                 drawContent()
@@ -131,7 +132,7 @@ fun Modifier.slidingFocus(state: LazyListState, plate: Boolean = false, fill: Co
     }
     return onFocusChanged { focused = it.hasFocus }
         .clipToBounds()
-        .drawWithContent { if (focused) drawSlidingFocus(top.value, height.value, brush, rail) else drawContent() }
+        .drawWithContent { if (focused) drawSlidingFocus(top.value, height.value, shape, brush, rail) else drawContent() }
 }
 
 /** O destaque que desliza: rápido o bastante para acompanhar o comando carregado, sem ressaltar. */

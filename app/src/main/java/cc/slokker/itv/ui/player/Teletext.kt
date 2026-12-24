@@ -1,6 +1,8 @@
 package cc.slokker.itv.ui.player
 
 import cc.slokker.itv.ui.theme.ItvShapes
+import cc.slokker.itv.ui.theme.LocalShapes
+import cc.slokker.itv.ui.theme.PlayerShapes
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.view.KeyEvent as AndroidKeyEvent
@@ -306,7 +308,7 @@ internal fun TeletextCanvas(c: TeletextController, modifier: Modifier = Modifier
                 fontSize = (width / 36f).coerceIn(11f, 28f).sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.clip(ItvShapes.Control).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier.clip(LocalShapes.current.Control).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 8.dp),
             )
         }
     }
@@ -379,7 +381,7 @@ private val KEY_COLOURS = listOf(Color(0xFFE53935), Color(0xFF43A047), Color(0xF
  * página ao centro, e ao lado a subpágina, as ligações das cores e, com OK, o teclado no ecrã.
  */
 @Composable
-internal fun TvTeletext(c: TeletextController) {
+internal fun TvTeletext(c: TeletextController) = PlayerShapes {
     val s = LocalStrings.current
     val screen = c.screen
     // A ajuda das teclas aparece só nos primeiros segundos (depois fica só a página e as cores).
@@ -404,7 +406,7 @@ internal fun TvTeletext(c: TeletextController) {
                     for (k in 0 until 4) {
                         val link = screen.link(k)
                         Box(
-                            Modifier.clip(ItvShapes.Small).background(KEY_COLOURS[k].copy(alpha = if (link > 0) 0.9f else 0.25f))
+                            Modifier.clip(ItvShapes.Player.Small).background(KEY_COLOURS[k].copy(alpha = if (link > 0) 0.9f else 0.25f))
                                 .padding(horizontal = 5.dp, vertical = 3.dp),
                         ) {
                             Text(if (link > 0) link.toString() else "   ", color = if (k == 2) Color.Black else Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -424,7 +426,7 @@ private fun Chip(label: String) {
         color = Color.White,
         fontSize = 11.sp,
         textAlign = TextAlign.End,
-        modifier = Modifier.clip(ItvShapes.Control).background(Color.Black.copy(alpha = 0.65f)).padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier = Modifier.clip(ItvShapes.Player.Control).background(Color.Black.copy(alpha = 0.65f)).padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }
 
@@ -432,7 +434,7 @@ private fun Chip(label: String) {
 @Composable
 private fun TvPad(c: TeletextController) {
     Column(
-        Modifier.clip(ItvShapes.Card).background(Color.Black.copy(alpha = 0.8f)).padding(6.dp),
+        Modifier.clip(ItvShapes.Player.Card).background(Color.Black.copy(alpha = 0.8f)).padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         for (row in 0 until TeletextController.PAD.size / TeletextController.PAD_COLUMNS) {
@@ -463,7 +465,7 @@ private fun PadKey(key: Int, c: TeletextController, focused: Boolean, size: Int,
         else -> ""
     }
     // (No telemóvel, onde se carrega nas teclas, os cantos são os dele.)
-    val shape = if (onClick == null) ItvShapes.Small else RoundedCornerShape(6.dp)
+    val shape = if (onClick == null) ItvShapes.Player.Small else RoundedCornerShape(6.dp)
     Box(
         Modifier.size(size.dp).clip(shape).background(colour)
             .then(if (focused) Modifier.border(2.dp, Color.White, shape) else Modifier)
