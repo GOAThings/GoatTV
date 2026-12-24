@@ -39,6 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cc.slokker.itv.desktop.player.GoatNative
 import cc.slokker.itv.desktop.player.VideoSpot
+import cc.slokker.itv.ui.island.IslandPart
+import cc.slokker.itv.ui.island.LocalIsland
 import cc.slokker.itv.ui.mobile.LocalCorners
 import cc.slokker.itv.ui.tablet.BarButton
 import cc.slokker.itv.ui.tablet.PadText
@@ -125,23 +127,16 @@ internal fun VolumeBar(title: String, onTouch: () -> Unit) {
     }
 }
 
-/** O volume a mudar com a roda do rato ou o teclado, quando os botões do vídeo estão escondidos ([shown]). */
+/** O volume a mudar com o teclado, quando os botões do vídeo estão escondidos ([shown]): di-lo a ilha. */
 @Composable
-internal fun VolumeChange(modifier: Modifier, shown: Boolean) {
-    var visible by remember { mutableStateOf(false) }
+internal fun VolumeChange(title: String, shown: Boolean) {
+    val island = LocalIsland.current ?: return
     val changes = AppVolume.changes
     val first = remember { changes }
     LaunchedEffect(changes) {
-        if (changes == first) return@LaunchedEffect
-        visible = true
-        delay(1_100)
-        visible = false
-    }
-    AnimatedVisibility(visible && shown, modifier, enter = fadeIn(tween(80)), exit = fadeOut(tween(200))) {
-        PadText(
-            "${if (AppVolume.muted) 0 else (AppVolume.level * 100).roundToInt()} %", 17f,
-            Modifier.clip(LocalCorners.current.pill).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 16.dp, vertical = 8.dp), weight = FontWeight.Bold, color = Color.White, digits = true,
-        )
+        if (changes == first || !shown) return@LaunchedEffect
+        val percent = if (AppVolume.muted) 0 else (AppVolume.level * 100).roundToInt()
+        island.say(IslandPart("volume", title, "$percent %", icon = if (percent == 0) VolumeIcons.Muted else if (percent < 50) VolumeIcons.Low else VolumeIcons.High))
     }
 }
 

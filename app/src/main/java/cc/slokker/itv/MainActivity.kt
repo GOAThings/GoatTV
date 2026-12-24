@@ -53,8 +53,6 @@ import cc.slokker.itv.ui.common.LocalChannelLogos
 import cc.slokker.itv.ui.common.semanticsOnlyForScreenReaders
 import cc.slokker.itv.ui.theme.outlineBrush
 import cc.slokker.itv.ui.theme.LocalOutlineBrush
-import cc.slokker.itv.ui.common.Toast
-import cc.slokker.itv.ui.mobile.MobileUpdateSheet
 import cc.slokker.itv.ui.common.onBackKey
 import cc.slokker.itv.ui.loading.LoadingScreen
 import androidx.compose.animation.AnimatedVisibility
@@ -96,12 +94,13 @@ import android.graphics.drawable.ColorDrawable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
-import cc.slokker.itv.ui.mobile.Corners
 import cc.slokker.itv.ui.mobile.MobileLoadError
 import cc.slokker.itv.ui.mobile.MobileMain
 import cc.slokker.itv.ui.mobile.MobileMenu
+import cc.slokker.itv.ui.mobile.MobileUpdateNotice
 import cc.slokker.itv.ui.mobile.MobileWelcome
 import cc.slokker.itv.ui.mobile.PlaylistFormPage
+import cc.slokker.itv.ui.mobile.TouchIsland
 import cc.slokker.itv.ui.tablet.Backdrop
 import cc.slokker.itv.ui.welcome.WelcomeScreen
 import cc.slokker.itv.ui.theme.ItvColors
@@ -319,8 +318,7 @@ private fun SystemBars(activity: ComponentActivity?, light: Boolean) {
 @Composable
 private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewModel()) {
     val screen by vm.screen.collectAsStateWithLifecycle()
-    val toast by vm.toast.collectAsStateWithLifecycle()
-    val sourceNotice by vm.sourceNotice.collectAsStateWithLifecycle()
+
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val strings by vm.strings.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
@@ -334,10 +332,10 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
     val colours = prefs.appColors.takeIf { looks && screen != Screen.Starting }
     SideEffect { colours?.let(Looks::use) }
     val accent = if (looks) Looks.accent(prefs.accent) else Accent.byId(prefs.accent)
-    // Na TV todos os avisos são da ilha, em cima ao meio; o telemóvel e o tablet têm os deles.
+    // Todos os avisos são da ilha, em cima ao meio.
     val islandScope = rememberCoroutineScope()
-    val island = remember { if (phone) null else IslandHost(islandScope) }
-    if (island != null) LaunchedEffect(island) { vm.notices.collect { island.say(it.part()) } }
+    val island = remember { IslandHost(islandScope) }
+    LaunchedEffect(island) { vm.notices.collect { island.say(it.part()) } }
 
     // Ao voltar à app, apanha listas/favoritos alterados no site ou noutra TV.
     LifecycleStartEffect(vm) {
@@ -577,18 +575,14 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
                 onStill = { introStill = true },
             )
         }
-        // Versão nova: na TV é um cartão no player (mantém-se OK para instalar); no telemóvel uma folha em baixo.
-        if (phone) MobileUpdateSheet(vm, Modifier.fillMaxSize())
+        // (Na TV, a versão nova é com o player: mantém-se OK carregado para a instalar.)
+        if (phone) MobileUpdateNotice(vm)
         // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
         if (phone) cc.slokker.itv.ui.mobile.MobileFavoritePicker(vm) else cc.slokker.itv.ui.player.FavoritePickerDialog(vm)
-        if (island == null) {
-            Toast(toast ?: sourceNotice, { vm.clearToast(it); vm.clearSourceNotice(it) }, Modifier.align(Alignment.TopCenter), Corners.player.pill)
-        } else {
-            // Nunca por cima da abertura: os avisos esperam por ela.
-            val covered = if (opening != null) !openingGone else !introDone
-            LaunchedEffect(covered) { island.hush(covered) }
-            IslandLayer(island, logos = prefs.showLogos)
-        }
+        // Nunca por cima da abertura (os avisos esperam por ela), nem na janela pequena do sistema.
+        val covered = (if (opening != null) !openingGone else !introDone) || (activity as? MainActivity)?.inPip == true
+        LaunchedEffect(covered) { island.hush(covered) }
+        if (phone) TouchIsland(island, logos = prefs.showLogos) else IslandLayer(island, logos = prefs.showLogos)
     }
     }
 }

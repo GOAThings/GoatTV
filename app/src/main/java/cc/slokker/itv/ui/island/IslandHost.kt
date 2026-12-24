@@ -12,7 +12,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.playback.Island
 import cc.slokker.itv.playback.IslandKind
@@ -51,6 +53,17 @@ internal sealed interface IslandEnd {
 @Immutable
 internal class IslandButton(val label: String, val onClick: () -> Unit)
 
+/** Como a ilha se põe em cada aparelho. */
+@Immutable
+internal data class IslandFit(
+    /** A distância ao cimo do ecrã, e a que fica sempre dos lados. */
+    val top: Dp = 24.dp, val side: Dp = 24.dp,
+    /** A maior largura de uma linha. */
+    val line: Dp = 560.dp,
+    /** Os botões carregam-se com o dedo ou o rato (sem comando); num cartão que só se responde, o resto do ecrã espera por trás de uma sombra. */
+    val touch: Boolean = false,
+)
+
 /** Com isto a ilha cresce e fica um cartão. */
 @Immutable
 internal class IslandCard(
@@ -59,8 +72,8 @@ internal class IslandCard(
     /** Uma lista curta (as novidades de uma versão). */
     val points: List<String> = emptyList(),
     val buttons: List<IslandButton> = emptyList(),
-    /** Voltar. */
-    val onBack: () -> Unit = {},
+    /** Voltar (ou, sem comando, um toque fora do cartão); null: não o fecha. */
+    val onBack: (() -> Unit)? = null,
     /** Só se responde a isto: as outras teclas esperam. */
     val modal: Boolean = false,
     /** Manter OK carregado: quanto do botão já se encheu (0 a 1; lê-se só ao desenhar). */
@@ -166,6 +179,9 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
     /** As pequenas que se veem agora. */
     val pills: List<IslandSmall> get() = if (smallShown) small.filter { it.key != big?.hides } else emptyList()
 
+    /** O meio da imagem do canal, em píxeis da janela, quando é por cima dela que a ilha fica; null: o meio da janela. */
+    var middle by mutableStateOf<Float?>(null)
+
     /** O botão escolhido no cartão. */
     var choice by mutableIntStateOf(0)
 
@@ -256,5 +272,5 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
     }
 }
 
-/** A ilha da TV (null no telemóvel e no tablet, que têm os avisos deles). */
+/** A ilha da app. */
 internal val LocalIsland = staticCompositionLocalOf<IslandHost?> { null }

@@ -40,48 +40,25 @@ import cc.slokker.itv.ui.theme.LocalAccent
 import androidx.tv.material3.Icon
 
 /**
- * "Ainda estás a ver?" e o ecrã de parado (definição idle_stop, ver playback/IdleWatch), na TV e no telemóvel.
- * O aviso fecha-se com qualquer tecla ou toque (o MainActivity trata disso); o botão só mostra o que se pode fazer.
- * [onWatchAgain]: reabre o canal parado (o AppViewModel já saiu do estado de parado). Sem [asks], a pergunta é de outro (na TV, da ilha).
+ * Ninguém respondeu ao "Ainda estás a ver?" da ilha (definição idle_stop, ver playback/IdleWatch) e o canal parou: o botão volta a ele
+ * ([onWatchAgain]; o AppViewModel já saiu do estado de parado).
  */
 @Composable
-internal fun IdleOverlays(vm: AppViewModel, asks: Boolean = true, onWatchAgain: () -> Unit) {
+internal fun IdleStopped(vm: AppViewModel, onWatchAgain: () -> Unit) {
     val phase by vm.idlePhase.collectAsStateWithLifecycle()
-    val left by vm.idleSecondsLeft.collectAsStateWithLifecycle()
+    if (phase != IdleWatch.STOPPED) return
     val s = LocalStrings.current
-    when (phase) {
-        IdleWatch.PROMPT -> if (asks) IdleCard(
-            title = s.idlePromptTitle, text = s.idlePromptSub(left), button = s.idleKeep, scrim = Color(0x99000000),
-            onButton = { vm.noteInput() },
-        )
-        IdleWatch.STOPPED -> IdleCard(
-            title = s.idleStoppedTitle, text = null, button = s.idleWatchAgain, scrim = Color(0xF2000000),
-            onButton = {
-                vm.idleWatchAgain()
-                onWatchAgain()
-            },
-        )
-        else -> Unit
-    }
-}
-
-@Composable
-private fun IdleCard(title: String, text: String?, button: String, scrim: Color, onButton: () -> Unit) {
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     val accent = LocalAccent.current
     // Tira o foco do que está por baixo: na TV, o OK carrega logo no botão.
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    // Come os toques por cima do que está por baixo (o aviso e o ecrã de parado tapam tudo).
-    Box(Modifier.fillMaxSize().background(scrim).clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
+    // Come os toques por cima do que está por baixo.
+    Box(Modifier.fillMaxSize().background(Color(0xF2000000)).clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 520.dp).padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Icon(ItvIcons.Sleep, contentDescription = null, tint = ItvColors.TextDim, modifier = Modifier.size(40.dp))
+            Icon(ItvIcons.Sleep, contentDescription = null, tint = ItvColors.OnPictureDim, modifier = Modifier.size(40.dp))
             Spacer(Modifier.height(18.dp))
-            Text(title, style = MaterialTheme.typography.headlineSmall, color = ItvColors.Text, textAlign = TextAlign.Center)
-            if (text != null) {
-                Spacer(Modifier.height(8.dp))
-                Text(text, style = MaterialTheme.typography.titleMedium, color = ItvColors.TextDim, textAlign = TextAlign.Center)
-            }
+            Text(s.idleStoppedTitle, style = MaterialTheme.typography.headlineSmall, color = ItvColors.OnPicture, textAlign = TextAlign.Center)
             Spacer(Modifier.height(28.dp))
             Box(
                 Modifier
@@ -90,11 +67,14 @@ private fun IdleCard(title: String, text: String?, button: String, scrim: Color,
                     .border(2.dp, if (focused) accent.start else Color.Transparent, ItvShapes.Capsule)
                     .onFocusChanged { focused = it.isFocused }
                     .focusRequester(focus)
-                    .clickable(onClick = onButton)
+                    .clickable {
+                        vm.idleWatchAgain()
+                        onWatchAgain()
+                    }
                     .padding(horizontal = 36.dp, vertical = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(button, style = MaterialTheme.typography.titleMedium, color = ItvColors.Text)
+                Text(s.idleWatchAgain, style = MaterialTheme.typography.titleMedium, color = ItvColors.OnPicture)
             }
         }
     }

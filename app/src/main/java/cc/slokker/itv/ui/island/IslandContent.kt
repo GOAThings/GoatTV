@@ -10,6 +10,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,6 +64,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.player.HudLogo
+import cc.slokker.itv.ui.tablet.onWindowTop
 import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.theme.tabular
 import kotlinx.coroutines.delay
@@ -72,8 +74,6 @@ internal val ISLAND_LINE = 56.dp
 internal val ISLAND_SMALL = 30.dp
 internal val ISLAND_CARD = 420.dp
 
-/** A maior largura de uma linha. */
-internal val ISLAND_MAX = 560.dp
 
 private val Dim = Color.White.copy(alpha = 0.62f)
 private val Track = Color.White.copy(alpha = 0.16f)
@@ -83,17 +83,17 @@ private val Dark = Color(0xFF0B0C10)
 
 /** O que a ilha diz em grande: uma linha ou, com botões ou mais texto, um cartão. [pop]: quanto do sinal já saltou (lê-se só ao desenhar). */
 @Composable
-internal fun IslandBig(part: IslandPart, logos: Boolean, choice: () -> Int, pop: () -> Float) {
-    if (part.card == null) Line(part, logos, pop) else Card(part, part.card, logos, choice, pop)
+internal fun IslandBig(part: IslandPart, logos: Boolean, fit: IslandFit, choice: () -> Int, pop: () -> Float) {
+    if (part.card == null) Line(part, logos, fit, pop) else Card(part, part.card, logos, fit, choice, pop)
 }
 
 /** Uma linha: o canal, o símbolo ou os algarismos, o texto (duas linhas), e o anel ou o sinal. */
 @Composable
-private fun Line(part: IslandPart, logos: Boolean, pop: () -> Float) {
+private fun Line(part: IslandPart, logos: Boolean, fit: IslandFit, pop: () -> Float) {
     val logo = part.channel?.takeIf { logos }
     Row(
         Modifier
-            .widthIn(max = ISLAND_MAX)
+            .widthIn(max = fit.line)
             .heightIn(min = ISLAND_LINE)
             .padding(start = if (logo != null && part.digits == null) 9.dp else 12.dp, end = if (part.end != null) 14.dp else 26.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -110,7 +110,7 @@ private fun Line(part: IslandPart, logos: Boolean, pop: () -> Float) {
         ) {
             val title = type(14, FontWeight.SemiBold)
             if (part.sub == null) {
-                Sentence(part.title, title)
+                Sentence(part.title, title, most = fit.line - SENTENCE_SIDES)
             } else {
                 Text(part.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = title.tabular)
                 Text(part.sub, color = Dim, maxLines = 1, overflow = TextOverflow.Ellipsis, style = type(12, FontWeight.Normal).tabular)
@@ -122,15 +122,15 @@ private fun Line(part: IslandPart, logos: Boolean, pop: () -> Float) {
 
 /** Uma frase: numa linha ou, se for comprida, em duas do mesmo tamanho (a ilha fica só com a largura delas). */
 @Composable
-private fun Sentence(text: String, style: TextStyle) {
+private fun Sentence(text: String, style: TextStyle, most: Dp) {
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val density = LocalDensity.current
     val width = remember(text, style, density) {
         val one = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width
-        val most = with(density) { SENTENCE_MAX.roundToPx() }
-        if (one <= most) return@remember null
+        val widest = with(density) { most.roundToPx() }
+        if (one <= widest) return@remember null
         var low = one / 2
-        var high = most
+        var high = widest
         repeat(6) {
             val middle = (low + high) / 2
             if (measurer.measure(text, style, constraints = Constraints(maxWidth = middle)).lineCount <= 2) high = middle else low = middle
@@ -143,7 +143,7 @@ private fun Sentence(text: String, style: TextStyle) {
 /** O cartão: em cima o canal ou o símbolo com o título, por baixo o texto e os botões. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Card(part: IslandPart, card: IslandCard, logos: Boolean, choice: () -> Int, pop: () -> Float) {
+private fun Card(part: IslandPart, card: IslandCard, logos: Boolean, fit: IslandFit, choice: () -> Int, pop: () -> Float) {
     Column(Modifier.width(ISLAND_CARD).padding(start = 18.dp, end = 18.dp, top = 17.dp, bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
             val logo = part.channel?.takeIf { logos }
@@ -167,21 +167,21 @@ private fun Card(part: IslandPart, card: IslandCard, logos: Boolean, choice: () 
             Modifier.padding(top = 14.dp).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            card.buttons.forEachIndexed { i, button -> CardButton(button.label, { choice() == i }, card.hold) }
+            card.buttons.forEachIndexed { i, button -> CardButton(button.label, { choice() == i }, card.hold, button.onClick.takeIf { fit.touch }) }
         }
     }
 }
 
-/** Um botão: em cápsula, branco o escolhido. A manter OK carregado, enche-se. */
+/** Um botão: em cápsula, branco o escolhido (sem comando, o primeiro). A manter OK carregado, enche-se. [onTouch]: carrega-se com o dedo ou o rato. */
 @Composable
-private fun CardButton(label: String, chosen: () -> Boolean, hold: (() -> Float)?) {
+private fun CardButton(label: String, chosen: () -> Boolean, hold: (() -> Float)?, onTouch: (() -> Unit)?) {
     val on by remember(chosen) { derivedStateOf(chosen) }
     val lit = animateFloatAsState(if (on) 1f else 0f, tween(120), label = "button")
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
-        Modifier
-            .heightIn(min = 33.dp)
+        (if (onTouch == null) Modifier.heightIn(min = 33.dp) else Modifier.onWindowTop().heightIn(min = 40.dp))
             .clip(ItvShapes.IslandButton)
+            .then(if (onTouch == null) Modifier else Modifier.clickable(onClick = onTouch))
             .drawBehind {
                 drawRect(lerp(ButtonFill, Color.White, lit.value))
                 val held = hold?.invoke() ?: 0f
@@ -296,5 +296,5 @@ private fun type(size: Int, weight: FontWeight): TextStyle = MaterialTheme.typog
 
 private val RING = 30.dp
 
-/** O que sobra da maior largura para uma frase, com o símbolo e as folgas. */
-private val SENTENCE_MAX = ISLAND_MAX - 12.dp - 32.dp - 13.dp - 26.dp
+/** O que uma linha gasta à volta de uma frase: o símbolo e as folgas. */
+private val SENTENCE_SIDES = 12.dp + 32.dp + 13.dp + 26.dp

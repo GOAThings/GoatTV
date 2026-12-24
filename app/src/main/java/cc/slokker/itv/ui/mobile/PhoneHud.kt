@@ -31,9 +31,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -72,6 +72,7 @@ import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.island.LocalIsland
 import cc.slokker.itv.ui.player.HudLogo
 import cc.slokker.itv.ui.player.PictureSaver
 import cc.slokker.itv.ui.player.PlaybackSpeed
@@ -133,6 +134,10 @@ internal fun PhoneHud(
     }
     val entry = if (catchup == null) seek.liveEntry(now) else null
     val cutouts = if (full) Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)) else Modifier
+    // A ilha a dizer alguma coisa fica por cima dos botões do meio: enquanto isso, eles saem. (E as pequenas dela voltam com os botões.)
+    val island = LocalIsland.current
+    val clear = full || island?.big == null
+    LaunchedEffect(Unit) { island?.stir() }
     // Voltar fecha primeiro a fila dos canais.
     BackHandler(full && state.stripOpen) { state.stripOpen = false }
     Box(Modifier.fillMaxSize()) {
@@ -143,12 +148,16 @@ internal fun PhoneHud(
             TopButton(ItvIcons.Back, if (full) s.leaveFullScreen else s.backKeyName, mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl, onClick = actions.onBack)
             Spacer(Modifier.weight(1f))
             if (full) PadText(formatTime(now), 14f, Modifier.padding(horizontal = 10.dp), weight = FontWeight.SemiBold, color = Color.White, digits = true)
-            if (second) {
-                TopButton(ItvIcons.SwapPlaylist, s.changeThisChannel, onClick = actions.onSecond)
-                TopButton(ItvIcons.Close, s.closeThisChannel, onClick = actions.onCloseSecond)
+            AnimatedVisibility(clear, enter = fadeIn(tween(200)), exit = fadeOut(tween(120))) {
+                Row {
+                    if (second) {
+                        TopButton(ItvIcons.SwapPlaylist, s.changeThisChannel, onClick = actions.onSecond)
+                        TopButton(ItvIcons.Close, s.closeThisChannel, onClick = actions.onCloseSecond)
+                    }
+                    if (PlayerOption.SEND_TV in shownOptions(vm, playback)) TopButton(CastIcon, s.sendToTv) { actions.onOption(PlayerOption.SEND_TV) }
+                    actions.onPip?.let { TopButton(ItvIcons.Pip, s.pictureInPicture, onClick = it) }
+                }
             }
-            if (PlayerOption.SEND_TV in shownOptions(vm, playback)) TopButton(CastIcon, s.sendToTv) { actions.onOption(PlayerOption.SEND_TV) }
-            actions.onPip?.let { TopButton(ItvIcons.Pip, s.pictureInPicture, onClick = it) }
             if (!full) TopButton(ItvIcons.More, s.more, onClick = actions.onMore)
         }
         Column(

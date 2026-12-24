@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +69,7 @@ import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.island.LocalIsland
 import cc.slokker.itv.ui.mobile.EpgPickPage
 import cc.slokker.itv.ui.mobile.EpgSheet
 import cc.slokker.itv.ui.mobile.LocalBarSpace
@@ -278,6 +280,11 @@ internal fun TabletMain(
                 },
             )
             val aspect = rememberChannelAspect(vm, data.playlist.id, current.key, prefs.aspect)
+            // Com o canal em grande, a ilha dos avisos fica por cima da imagem dele, e não do meio da janela.
+            val island = LocalIsland.current
+            val picture = if (watching && !nav.expanded) frame.placed(frame.video, rtl).center.x * density.density else null
+            SideEffect { island?.middle = picture }
+            DisposableEffect(island) { onDispose { island?.middle = null } }
             PlayerCorners { TabletStage(vm, current, playback, extras, players, focus, big, place, frame.placed(rect, rtl), frame, rtl, aspect, state, actions) }
             if (watching && !pip) {
                 TabletKeys(full = nav.expanded) { key ->

@@ -214,7 +214,7 @@ fun AppWindow(app: ItvApp, options: TestOptions, minimized: Boolean, onExit: () 
                 vm = model
                 val focus = LocalFocusManager.current
                 SideEffect { desktop.focus = focus }
-                ItvTheme { CompositionLocalProvider(LocalDesktop provides desktop, LocalIndication provides HoverIndication) { AppScreens(model, stage) } }
+                ItvTheme { CompositionLocalProvider(LocalDesktop provides desktop, LocalIndication provides HoverIndication) { AppScreens(model, stage, small = mode == WindowMode.Small) } }
                 TestStart(model, options, close)
                 if (mode == WindowMode.Normal) {
                     // Em árabe ficam à esquerda, como nas janelas do Windows nessa língua: à direita está o menu.

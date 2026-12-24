@@ -90,7 +90,7 @@ ui/mobile/MobileFavoritePicker.kt
 ui/mobile/MobileGuide.kt
 ui/mobile/MobileHome.kt
 ui/mobile/MobileLists.kt
-ui/mobile/MobileNotices.kt
+ui/mobile/MobileIsland.kt
 ui/mobile/MobileOnboarding.kt
 ui/mobile/MobilePlayback.kt
 ui/mobile/MobilePlayerControls.kt
@@ -113,7 +113,7 @@ ui/player/ChannelProbe.kt
 ui/player/DualView.kt
 ui/player/GoatCoreMediaPlayer.kt
 ui/player/Hdr.kt
-ui/player/IdleOverlays.kt
+ui/player/IdleStopped.kt
 ui/player/NetMonitor.kt
 ui/player/NetOverlays.kt
 ui/player/PlayerEffects.kt

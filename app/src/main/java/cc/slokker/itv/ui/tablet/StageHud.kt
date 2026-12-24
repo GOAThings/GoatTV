@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -129,7 +128,7 @@ internal fun StageHud(
                 if (extras.isEmpty()) OneChannel(vm, data, channel, playback, seek, full, state, actions) else ManyChannels(extras, heard, big, full, state, actions)
             }
         }
-        LocalDesktop.current?.VolumeNotice(Modifier.align(Alignment.TopCenter).padding(top = if (full) 34.dp else 16.dp), shown = !state.controls)
+        LocalDesktop.current?.VolumeNotice(shown = !state.controls)
     }
 }
 

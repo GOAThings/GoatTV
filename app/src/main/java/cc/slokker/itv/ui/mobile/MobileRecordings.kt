@@ -170,32 +170,3 @@ private fun RowLine(icon: ImageVector, iconTint: Color, title: String, sub: Stri
     }
 }
 
-/**
- * Um aviso no alto do ecrã com duas escolhas (como o do lembrete): mudar de canal com uma gravação a decorrer, ou
- * uma marcada noutro canal quase a começar.
- */
-@Composable
-internal fun PhonePromptCard(overline: String, title: String, text: String, primary: String, secondary: String, onPrimary: () -> Unit, onSecondary: () -> Unit) {
-    val accent = LocalAccent.current
-    Box(Modifier.fillMaxSize().statusBarsPadding().padding(12.dp)) {
-        Column(Modifier.tabletColumn(520.dp).fillMaxWidth().clip(PhoneShapes.Card).background(PhoneColors.Reminder).padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(10.dp).clip(CircleShape).background(PhoneColors.LiveRed))
-                Spacer(Modifier.width(8.dp))
-                Text(overline, color = ItvColors.TextDim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Text(title, color = ItvColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
-            Text(text, color = ItvColors.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
-            Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    primary, color = ItvColors.OnSolid, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2,
-                    modifier = Modifier.fillMaxWidth().clip(CircleShape).background(ItvColors.Solid).clickable(onClick = onPrimary).padding(horizontal = 16.dp, vertical = 10.dp),
-                )
-                Text(
-                    secondary, color = accent.start, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2,
-                    modifier = Modifier.fillMaxWidth().clip(CircleShape).background(PhoneColors.Card).clickable(onClick = onSecondary).padding(horizontal = 16.dp, vertical = 10.dp),
-                )
-            }
-        }
-    }
-}

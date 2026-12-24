@@ -12,7 +12,6 @@ internal object PhoneColors {
     private val light: Boolean get() = Looks.now.light
 
     private val SHEET = Color(0xFF14161E)
-    private val UPDATE_SHEET = Color(0xFF151821)
     private val REMINDER = Color(0xFF20232E)
     private val MINI_PLAYER = Color(0xFF1A1E2A)
     private val TAB_BAR = Color(0xFF0C0E13)
@@ -25,7 +24,6 @@ internal object PhoneColors {
     /** Folhas que sobem de baixo (guia do canal, áudio/legendas/temporizador) e a janela do PIN. */
     val Sheet: Color get() = if (Looks.on) Looks.now.sheet else SHEET
     /** A folha da versão nova. */
-    val UpdateSheet: Color get() = if (Looks.on) Looks.now.sheet else UPDATE_SHEET
     /** O aviso de um lembrete, no topo. */
     val Reminder: Color get() = if (Looks.on) Looks.now.balloon else REMINDER
     /** O mini-leitor por cima dos separadores. */

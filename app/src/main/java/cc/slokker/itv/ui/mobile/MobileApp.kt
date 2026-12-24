@@ -36,12 +36,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,23 +54,20 @@ import cc.slokker.itv.MainActivity
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.data.Reminder
-import cc.slokker.itv.ui.player.behindLabel
 import cc.slokker.itv.ui.player.engine.ChannelPlayback
 import cc.slokker.itv.ui.player.reminderCountdown
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.ui.glass.ItvIcons
-import cc.slokker.itv.ui.player.IdleOverlays
+import cc.slokker.itv.ui.player.IdleStopped
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.tablet.LocalDesktop
 import cc.slokker.itv.ui.tablet.LocalTablet
 import cc.slokker.itv.ui.tablet.TabletMain
 import cc.slokker.itv.ui.tablet.TabletWindowEffects
 import cc.slokker.itv.ui.tablet.rememberTabletLayout
-import cc.slokker.itv.ui.tablet.tabletColumn
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
-import cc.slokker.itv.ui.common.formatTime
 import kotlinx.coroutines.delay
 
 /** Chamado depois de abrir um canal a partir de uma lista: no ecrã inicial, passa a mostrar o vídeo. */
@@ -162,13 +157,12 @@ fun MobileMain(vm: AppViewModel) {
         if (hapticKey != current.key) view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         hapticKey = current.key
     }
-    // Temporizador: aviso no último minuto; ao acabar, para e fecha a app.
+    // Temporizador: no último minuto conta-se ([sleepLeft], em segundos); ao acabar, para e fecha a app.
     val sleepAt by vm.sleepAt.collectAsStateWithLifecycle()
-    val onDesktop = LocalDesktop.current != null
-    val strings = LocalStrings.current
+    val sleepLeft = remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(sleepAt) {
+        sleepLeft.value = null
         val at = sleepAt ?: return@LaunchedEffect
-        var warned = false
         while (true) {
             val left = at - System.currentTimeMillis()
             if (left <= 0) {
@@ -177,11 +171,7 @@ fun MobileMain(vm: AppViewModel) {
                 activity?.finish()
                 break
             }
-            if (left <= 60_000 && !warned) {
-                warned = true
-                // (Num computador é um cartão, com "continuar a ver": ver DesktopLayer.)
-                if (!onDesktop) vm.showToast(strings.sleepSoon(((left + 999) / 1000).toInt()))
-            }
+            if (left <= 60_000) sleepLeft.value = ((left + 999) / 1000).toInt()
             delay(if (left <= 61_000) 1_000 else minOf(left - 60_000, 30_000))
         }
     }
@@ -381,9 +371,6 @@ fun MobileMain(vm: AppViewModel) {
         reminder = null
         played()
     }
-    // Gravações: mudar de canal com uma a decorrer (pergunta-se), e uma marcada noutro canal quase a começar.
-    val switchPrompt by vm.switchPrompt.collectAsStateWithLifecycle()
-    val recordingPrompt by vm.recordingPrompt.collectAsStateWithLifecycle()
     val recordingSchedule by vm.recordingSchedule.collectAsStateWithLifecycle()
     val activeRecordings by vm.activeRecordings.collectAsStateWithLifecycle()
     // Android 13+: a notificação da gravação (com "Parar") e a dos lembretes só aparecem com autorização; pede-se uma vez.
@@ -392,42 +379,18 @@ fun MobileMain(vm: AppViewModel) {
     LaunchedEffect(wantsNotifications) {
         if (wantsNotifications && activity != null) askNotificationsOnce(activity)
     }
-    if (!pip) switchPrompt?.takeIf { it.live }?.let {
-        PhonePromptCard(
-            overline = behindLabel(playback.timeshift.behindMs), title = strings.behindSwitchTitle, text = strings.behindSwitchText,
-            primary = strings.behindSwitchGo, secondary = strings.behindSwitchStay,
-            onPrimary = { vm.answerSwitch(stop = true); played() }, onSecondary = { vm.answerSwitch(stop = false) },
-        )
-    }
-    if (!pip) switchPrompt?.takeIf { !it.live }?.let { p ->
-        PhonePromptCard(
-            overline = strings.recBadge, title = strings.recordingSwitchTitle(p.title), text = strings.recordingSwitchText,
-            primary = strings.recordingStopAndSwitch, secondary = strings.recordingKeep,
-            onPrimary = { vm.answerSwitch(stop = true); played() }, onSecondary = { vm.answerSwitch(stop = false) },
-        )
-    }
-    if (!pip && switchPrompt == null) recordingPrompt?.let { r ->
-        PhonePromptCard(
-            overline = strings.recordingSoon(r.channelName), title = r.title, text = formatTime(r.startMs),
-            primary = strings.recordingSwitchTo(r.channelName), secondary = strings.recordingSkip,
-            onPrimary = { vm.answerRecordingPrompt(r.id, switch = true); played() }, onSecondary = { vm.answerRecordingPrompt(r.id, switch = false) },
-        )
-    }
-    if (!pip) IdleOverlays(vm) { playback.core.onStart() }
+    if (!pip) IdleStopped(vm) { playback.core.onStart() }
     // Já tratado de fora (aberto pela notificação): o cartão sai.
     if (reminder != null && reminder !in reminders) reminder = null
-    if (!pip) reminder?.let { r ->
-        Box(Modifier.fillMaxSize().statusBarsPadding().padding(12.dp)) {
-            Row(Modifier.tabletColumn(520.dp).fillMaxWidth().clip(PhoneShapes.Card).background(PhoneColors.Reminder).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(r.title, color = ItvColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(reminderSwitchIn?.let { "${r.channelName} · ${strings.recordingSwitchingIn(it)}" } ?: r.channelName, color = ItvColors.TextDim, fontSize = 13.sp)
-                }
-                ControlButton(ItvIcons.Play) { vm.consumeReminder(r, watch = true); reminder = null; played() }
-                ControlButton(ItvIcons.Close) { vm.consumeReminder(r, watch = false); reminder = null }
-            }
-        }
-    }
+    MobileNotices(
+        vm, current, playback, watching = if (nav.wide) nav.page == TabletPage.Watch else big || landscape, several = extras.isNotEmpty(), sleepLeft, reminder, reminderSwitchIn,
+        onReminder = { r, watch ->
+            vm.consumeReminder(r, watch)
+            reminder = null
+            if (watch) played()
+        },
+        onSwitched = played,
+    )
 }
 
 /** Pede a autorização das notificações (Android 13+) uma só vez: sem ela a gravação continua, só não se vê a notificação. */

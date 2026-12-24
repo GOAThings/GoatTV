@@ -272,7 +272,7 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
     override fun Volume(onTouch: () -> Unit) = VolumeBar(desktopText(R.string.volume), onTouch)
 
     @Composable
-    override fun VolumeNotice(modifier: Modifier, shown: Boolean) = VolumeChange(modifier, shown)
+    override fun VolumeNotice(shown: Boolean) = VolumeChange(desktopText(R.string.volume), shown)
 
     @Composable
     override fun Pip(vm: AppViewModel, channel: Channel, playback: MobilePlayback, state: StageState) = SmallWindow(vm, channel, playback, state, window)

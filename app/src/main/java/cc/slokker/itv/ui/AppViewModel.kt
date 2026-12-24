@@ -362,17 +362,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Muda quando chega guia novo: a grelha e as listas voltam a ler. */
     val epgVersion: StateFlow<Int> get() = guide.version
 
-    private val _toast = MutableStateFlow<String?>(null)
-    val toast: StateFlow<String?> = _toast.asStateFlow()
     private val _notices = kotlinx.coroutines.channels.Channel<AppNotice>(kotlinx.coroutines.channels.Channel.BUFFERED)
 
-    /** Os avisos curtos, um a um (a ilha da TV; os que chegarem antes de ela existir esperam). O telemóvel lê o [toast]. */
+    /** Os avisos curtos, um a um, para a ilha (os que chegarem antes de ela existir esperam). */
     val notices: Flow<AppNotice> = _notices.receiveAsFlow()
-
-    /** "A lista X não responde. A dar da Y.": na TV num canto do player (SourceNotice), no telemóvel como os outros avisos. */
-    private val _sourceNotice = MutableStateFlow<String?>(null)
-    val sourceNotice: StateFlow<String?> = _sourceNotice.asStateFlow()
-    private var sourceNoticeJob: Job? = null
 
     private var retryAction: () -> Unit = { startLoading(resume = true) }
     private var loadJob: Job? = null
@@ -3171,32 +3164,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Avisos e gravação na conta --------------------------------------------------------
 
-    /** Um aviso curto: na TV vai para a ilha, no telemóvel é a frase dele. */
+    /** Um aviso curto, na ilha. */
     fun notify(notice: AppNotice) {
-        _toast.value = notice.text
         _notices.trySend(notice)
     }
 
     /** Uma frase. */
     fun showToast(message: String, mark: NoticeMark = NoticeMark.INFO) = notify(AppNotice(message, mark))
 
-    fun clearToast(message: String) {
-        if (_toast.value == message) _toast.value = null
-    }
-
-    fun showSourceNotice(message: String) {
-        _notices.trySend(AppNotice(message, NoticeMark.SOURCE, playback.playing.value, key = "source"))
-        _sourceNotice.value = message
-        sourceNoticeJob?.cancel()
-        sourceNoticeJob = viewModelScope.launch {
-            delay(SOURCE_NOTICE_MS)
-            _sourceNotice.value = null
-        }
-    }
-
-    fun clearSourceNotice(message: String) {
-        if (_sourceNotice.value == message) _sourceNotice.value = null
-    }
+    /** "A lista X não responde. A dar da Y." */
+    fun showSourceNotice(message: String) = notify(AppNotice(message, NoticeMark.SOURCE, playback.playing.value, key = "source"))
 
     /** Modo de teste ou sem vídeo: os players não abrem streams (ver AppContainer.streamsDisabled). */
     val streamsDisabled: Boolean get() = c.streamsDisabled
@@ -3206,8 +3183,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val TAG = "GoatTV"
         /** Sem nada por que esperar (sem sessão, a arrancar): volta a ver de tanto em tanto. */
         const val LIVE_IDLE_MS = 5_000L
-        /** O aviso de que um failover está a dar fica este tempo à vista. */
-        const val SOURCE_NOTICE_MS = 5_000L
+
         /** O registo da lista de reserva (vai no relatório: só nomes de canais e de listas). */
         const val TAG_BACKUP = "GoatTV.Backup"
         const val BACKUP_LOAD_MS = 20_000L

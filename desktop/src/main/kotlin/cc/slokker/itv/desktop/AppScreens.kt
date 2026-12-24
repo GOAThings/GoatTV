@@ -5,10 +5,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,25 +22,32 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.slokker.itv.ItvApp
 import cc.slokker.itv.R
 import cc.slokker.itv.desktop.ui.CAPTION_HEIGHT
-import cc.slokker.itv.desktop.ui.NoticeCard
 import cc.slokker.itv.desktop.ui.desktopText
+import cc.slokker.itv.playback.IslandKind
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.NoticeMark
 import cc.slokker.itv.ui.Screen
 import cc.slokker.itv.ui.activation.ActivationScreen
 import cc.slokker.itv.ui.common.LocalChannelLogos
-import cc.slokker.itv.ui.common.Toast
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.island.IslandButton
+import cc.slokker.itv.ui.island.IslandCard
+import cc.slokker.itv.ui.island.IslandHost
+import cc.slokker.itv.ui.island.IslandPart
+import cc.slokker.itv.ui.island.LocalIsland
+import cc.slokker.itv.ui.island.part
 import cc.slokker.itv.ui.loading.GoatLoading
 import cc.slokker.itv.ui.loading.LoadingScreen
-import cc.slokker.itv.ui.mobile.Corners
 import cc.slokker.itv.ui.mobile.MobileFavoritePicker
 import cc.slokker.itv.ui.mobile.MobileLoadError
 import cc.slokker.itv.ui.mobile.MobileMain
 import cc.slokker.itv.ui.mobile.MobileMenu
-import cc.slokker.itv.ui.mobile.MobileUpdateSheet
+import cc.slokker.itv.ui.mobile.MobileUpdateNotice
 import cc.slokker.itv.ui.mobile.PinDialog
 import cc.slokker.itv.ui.mobile.PlaylistFormPage
+import cc.slokker.itv.ui.mobile.TouchIsland
+import cc.slokker.itv.ui.player.Lasting
 import cc.slokker.itv.ui.tablet.Backdrop
 import cc.slokker.itv.ui.tablet.LocalTablet
 import cc.slokker.itv.ui.tablet.PadButton
@@ -52,12 +61,11 @@ import cc.slokker.itv.ui.theme.Looks
 import cc.slokker.itv.ui.theme.outlineBrush
 import cc.slokker.itv.ui.theme.railFor
 
-/** Os ecrãs da app, os mesmos dos tablets (no Android, ver ItvRoot em MainActivity). [stage]: este computador mostra vídeo. */
+/** Os ecrãs da app, os mesmos dos tablets (no Android, ver ItvRoot em MainActivity). [stage]: este computador mostra vídeo. [small]: na janela pequena. */
 @Composable
-internal fun AppScreens(vm: AppViewModel, stage: Boolean) {
+internal fun AppScreens(vm: AppViewModel, stage: Boolean, small: Boolean) {
     val screen by vm.screen.collectAsStateWithLifecycle()
-    val toast by vm.toast.collectAsStateWithLifecycle()
-    val sourceNotice by vm.sourceNotice.collectAsStateWithLifecycle()
+
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val strings by vm.strings.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
@@ -69,6 +77,11 @@ internal fun AppScreens(vm: AppViewModel, stage: Boolean) {
     // só no SideEffect: é isso que o faz voltar a correr quando elas chegam.)
     val colours = prefs.appColors.takeIf { screen != Screen.Starting }
     SideEffect { colours?.let(Looks::use) }
+    // Todos os avisos são da ilha, em cima ao meio.
+    val islandScope = rememberCoroutineScope()
+    val island = remember { IslandHost(islandScope) }
+    LaunchedEffect(island) { vm.notices.collect { island.say(it.part()) } }
+    LaunchedEffect(stage) { if (!stage) vm.showToast("This PC cannot show video (no Direct3D 11)", NoticeMark.WARNING) }
     // As mudanças da conta (feitas no site ou noutra TV) chegam enquanto a app está aberta.
     LifecycleStartEffect(vm) {
         vm.onAppStart()
@@ -84,6 +97,7 @@ internal fun AppScreens(vm: AppViewModel, stage: Boolean) {
         LocalPanelStyle provides prefs.panelLook,
         LocalChannelLogos provides channelLogos,
         LocalTablet provides true,
+        LocalIsland provides island,
         LocalLayoutDirection provides if (strings.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
     ) {
         Box(Modifier.fillMaxSize()) {
@@ -130,27 +144,35 @@ internal fun AppScreens(vm: AppViewModel, stage: Boolean) {
                     }
                 }
             }
-            MobileUpdateSheet(vm, Modifier.fillMaxSize())
+            MobileUpdateNotice(vm)
             MobileFavoritePicker(vm)
-            Toast(
-                toast ?: sourceNotice, onDismiss = {
-                    vm.clearToast(it)
-                    vm.clearSourceNotice(it)
-                },
-                Modifier.align(Alignment.TopCenter).padding(top = CAPTION_HEIGHT), Corners.player.pill,
-            )
-            if (Crashes.ask && screen != Screen.Starting && screen !is Screen.Loading) {
-                NoticeCard(desktopText(R.string.closed_unexpectedly), desktopText(R.string.closed_unexpectedly_sub), Modifier.align(Alignment.BottomEnd)) {
-                    PadButton(ItvIcons.Report, strings.sendReport, filled = true) {
-                        Crashes.done()
-                        vm.sendReport("App closed unexpectedly (sent from the prompt at launch)")
-                    }
-                    PadButton(ItvIcons.Close, desktopText(R.string.not_now)) { Crashes.done() }
-                }
-            }
-            if (!stage) Toast("This PC cannot show video (no Direct3D 11)", onDismiss = {}, Modifier.align(Alignment.BottomCenter))
+            CrashNotice(vm, asks = Crashes.ask && screen != Screen.Starting && screen !is Screen.Loading)
+            // (Na janela pequena não cabe nada.)
+            LaunchedEffect(small) { island.hush(small) }
+            TouchIsland(island, logos = prefs.showLogos)
         }
     }
+}
+
+/** A app fechou-se sozinha da última vez: mandar o relatório? */
+@Composable
+private fun CrashNotice(vm: AppViewModel, asks: Boolean) {
+    val s = LocalStrings.current
+    val title = desktopText(R.string.closed_unexpectedly)
+    val text = desktopText(R.string.closed_unexpectedly_sub)
+    val later = desktopText(R.string.not_now)
+    val part = remember(asks, s, title, text, later) {
+        if (!asks) return@remember null
+        val buttons = listOf(
+            IslandButton(s.sendReport) {
+                Crashes.done()
+                vm.sendReport("App closed unexpectedly (sent from the prompt at launch)")
+            },
+            IslandButton(later) { Crashes.done() },
+        )
+        IslandPart("crash", title, icon = ItvIcons.Report, card = IslandCard(text, buttons = buttons, onBack = { Crashes.done() }))
+    }
+    Lasting(LocalIsland.current ?: return, "crash", part, IslandKind.CARD)
 }
 
 /** O "A iniciar" e o "A carregar" sem erro mostram o mesmo logo a mexer-se. */

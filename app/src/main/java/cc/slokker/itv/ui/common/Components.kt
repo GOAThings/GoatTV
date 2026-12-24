@@ -301,23 +301,3 @@ fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
     }
 }
 
-/** Aviso curto no topo do ecrã, em vidro, que desaparece sozinho. */
-@Composable
-fun Toast(message: String?, onDismiss: (String) -> Unit, modifier: Modifier = Modifier, shape: Shape = ItvShapes.Card) {
-    if (message == null) return
-    LaunchedEffect(message) {
-        delay(3_500)
-        onDismiss(message)
-    }
-    Box(modifier.fillMaxWidth().padding(top = 27.dp), contentAlignment = Alignment.TopCenter) {
-        Text(
-            text = message,
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier
-                .widthIn(max = 720.dp)
-                .glass(shape, notice = true)
-                .padding(horizontal = 28.dp, vertical = 14.dp),
-        )
-    }
-}

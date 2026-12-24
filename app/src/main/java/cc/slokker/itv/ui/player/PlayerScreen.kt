@@ -1631,7 +1631,7 @@ fun PlayerScreen(vm: AppViewModel) {
             }
 
             // O ecrã de parado (definição idle_stop); a pergunta antes dele é da ilha.
-            IdleOverlays(vm, asks = false) {
+            IdleStopped(vm) {
                 playback.onStart()
                 extraPlaybacks.forEach { it?.onStart() }
             }

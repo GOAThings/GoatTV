@@ -10,6 +10,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.slokker.itv.data.Channel
@@ -46,7 +47,7 @@ import kotlinx.coroutines.delay
 
 /** Uma coisa que dura enquanto [part] não for null; [kind] diz a importância dela. */
 @Composable
-private fun Lasting(island: IslandHost, key: String, part: IslandPart?, kind: IslandKind) {
+internal fun Lasting(island: IslandHost, key: String, part: IslandPart?, kind: IslandKind) {
     val shown = remember(key) { booleanArrayOf(false) }
     LaunchedEffect(key, part) {
         when {
@@ -109,7 +110,7 @@ internal fun NumberNotice(island: IslandHost, number: String, vm: AppViewModel) 
     LaunchedEffect(number) {
         if (number.isEmpty()) {
             // Fica até o canal começar a abrir: a ilha passa de um para o outro sem fechar.
-            island.finish(NUMBER, stay = 400)
+            island.finish(NUMBER, stay = 900)
             return@LaunchedEffect
         }
         val channel = number.toIntOrNull()?.let(vm::channelByNumber)
@@ -121,14 +122,18 @@ internal fun NumberNotice(island: IslandHost, number: String, vm: AppViewModel) 
 
 private const val NUMBER = "number"
 
-/** Mudar de canal a gravar, ou atrás do direto: só com resposta. */
+/** Mudar de canal a gravar, ou atrás do direto: só com resposta. [onSwitch]: respondeu-se que sim. */
 @Composable
-internal fun SwitchNotice(island: IslandHost, vm: AppViewModel, current: Channel, recording: RecordingInfo?, behind: () -> Long) {
+internal fun SwitchNotice(island: IslandHost, vm: AppViewModel, current: Channel, recording: RecordingInfo?, onSwitch: () -> Unit = {}, behind: () -> Long) {
     val s = LocalStrings.current
     val prompt by vm.switchPrompt.collectAsStateWithLifecycle()
+    val switched by rememberUpdatedState(onSwitch)
     val part = prompt?.let { p ->
         remember(p, recording?.id, s) {
-            val answer = { stop: Boolean -> vm.answerSwitch(stop) }
+            val answer = { stop: Boolean ->
+                vm.answerSwitch(stop)
+                if (stop) switched()
+            }
             if (p.live) IslandPart(
                 "switch", s.behindSwitchTitle, "${current.name} · ${behindLabel(behind())}", current, end = IslandEnd.Mark(ItvIcons.Pause, IslandColors.Blue), hides = IslandSmall.BEHIND,
                 card = IslandCard(s.behindSwitchText, buttons = listOf(IslandButton(s.behindSwitchGo) { answer(true) }, IslandButton(s.behindSwitchStay) { answer(false) }), onBack = { answer(false) }, modal = true),
@@ -142,10 +147,11 @@ internal fun SwitchNotice(island: IslandHost, vm: AppViewModel, current: Channel
     Lasting(island, "switch", part, IslandKind.QUESTION)
 }
 
-/** Uma gravação marcada noutro canal quase a começar: sem resposta, muda-se sozinho. */
+/** Uma gravação marcada noutro canal quase a começar: sem resposta, muda-se sozinho. [onSwitch]: respondeu-se que sim. */
 @Composable
-internal fun PlannedRecordingNotice(island: IslandHost, vm: AppViewModel, recording: ScheduledRecording?, beforeMin: Int, afterMin: Int) {
+internal fun PlannedRecordingNotice(island: IslandHost, vm: AppViewModel, recording: ScheduledRecording?, beforeMin: Int, afterMin: Int, onSwitch: () -> Unit = {}) {
     val s = LocalStrings.current
+    val switched by rememberUpdatedState(onSwitch)
     val left by produceState(0, recording?.id) {
         val from = recording?.let { RecordingPlan.window(it, beforeMin, afterMin).fromMs } ?: return@produceState
         while (true) {
@@ -159,7 +165,10 @@ internal fun PlannedRecordingNotice(island: IslandHost, vm: AppViewModel, record
             val from = RecordingPlan.window(r, beforeMin, afterMin).fromMs
             IslandEnd.Countdown(SystemClock.elapsedRealtime() + from - System.currentTimeMillis(), RecordingPlan.PROMPT_LEAD_MS, IslandColors.Red)
         }
-        val answer = { yes: Boolean -> vm.answerRecordingPrompt(r.id, switch = yes) }
+        val answer = { yes: Boolean ->
+            vm.answerRecordingPrompt(r.id, switch = yes)
+            if (yes) switched()
+        }
         val buttons = remember(r.id, s) { listOf(IslandButton(s.recordingSwitchTo(r.channelName)) { answer(true) }, IslandButton(s.recordingSkip) { answer(false) }) }
         IslandPart(
             "planned", r.title, s.recordingSoon(r.channelName), vm.channelOf(r.playlistId, r.channelKey), ItvIcons.RecordRing, IslandColors.Red, end = end,
@@ -169,14 +178,18 @@ internal fun PlannedRecordingNotice(island: IslandHost, vm: AppViewModel, record
     Lasting(island, "planned", part, IslandKind.QUESTION)
 }
 
-/** O temporizador quase no fim ([at]: quando acaba): qualquer tecla desliga-o. */
+/** O temporizador quase no fim ([at]: quando acaba): na TV qualquer tecla desliga-o; sem comando, um botão ([onKeep]). */
 @Composable
-internal fun SleepNotice(island: IslandHost, seconds: State<Int?>, at: Long?) {
+internal fun SleepNotice(island: IslandHost, seconds: State<Int?>, at: Long?, onKeep: (() -> Unit)? = null) {
     val s = LocalStrings.current
     val left = seconds.value
     val part = left?.takeIf { at != null }?.let {
         val end = remember(at) { IslandEnd.Countdown(SystemClock.elapsedRealtime() + at!! - System.currentTimeMillis(), 60_000, IslandColors.Violet) }
-        IslandPart("sleepSoon", s.sleepSoon(it), "OK · ${s.keepWatching.asLabel(s)}", icon = ItvIcons.Sleep, iconColor = IslandColors.Violet, end = end, hides = IslandSmall.SLEEP)
+        val keep = s.keepWatching.asLabel(s)
+        val card = remember(at, keep, onKeep != null) { onKeep?.let { act -> IslandCard(buttons = listOf(IslandButton(keep, act))) } }
+        IslandPart(
+            "sleepSoon", s.sleepSoon(it), if (card == null) "OK · $keep" else null, icon = ItvIcons.Sleep, iconColor = IslandColors.Violet, end = end, card = card, hides = IslandSmall.SLEEP,
+        )
     }
     Lasting(island, "sleepSoon", part, IslandKind.QUESTION)
 }
@@ -234,11 +247,13 @@ internal fun NetHintNotice(island: IslandHost, monitor: NetMonitor, shown: Boole
 }
 
 /**
- * Há uma versão nova: até três novidades, e instala-se mantendo OK carregado ([hold], 0 a 1), sem tirar as teclas a ninguém; sai sozinho
- * ([hidesIn] segundos). A descarregar ou a instalar, diz isso.
+ * Há uma versão nova: até três novidades. Na TV instala-se mantendo OK carregado ([hold], 0 a 1), sem tirar as teclas a ninguém, e sai
+ * sozinho ([hidesIn] segundos); sem comando, há dois botões ([onUpdate], [onLater]). A descarregar ou a instalar, diz isso.
  */
 @Composable
-internal fun UpdateNotice(island: IslandHost, release: AppRelease?, state: UpdateState, hold: () -> Float, hidesIn: State<Int>) {
+internal fun UpdateNotice(
+    island: IslandHost, release: AppRelease?, state: UpdateState, hold: (() -> Float)? = null, hidesIn: State<Int>? = null, onUpdate: () -> Unit = {}, onLater: () -> Unit = {},
+) {
     val s = LocalStrings.current
     val part = release?.let { r ->
         val points = remember(r) { releaseHighlights(r.notes) }
@@ -247,11 +262,11 @@ internal fun UpdateNotice(island: IslandHost, release: AppRelease?, state: Updat
             is UpdateState.Installing -> s.installing
             else -> null
         }
-        val button = remember(s) { listOf(IslandButton(s.updateHoldOk) {}) }
+        val buttons = remember(s) { if (hold != null) listOf(IslandButton(s.updateHoldOk) {}) else listOf(IslandButton(s.updateNow, onUpdate), IslandButton(s.updateLater, onLater)) }
         IslandPart(
-            "update", s.updateWhatsNew(r.version), if (busy == null) "${s.updateReadyLabel} · ${s.updateHidesIn(hidesIn.value)}" else s.updateReadyLabel,
+            "update", s.updateWhatsNew(r.version), if (busy == null && hidesIn != null) "${s.updateReadyLabel} · ${s.updateHidesIn(hidesIn.value)}" else s.updateReadyLabel,
             icon = ItvIcons.Update, iconColor = IslandColors.Blue, end = if (busy != null) IslandEnd.Turning(IslandColors.Blue) else null,
-            card = remember(r, busy, s) { IslandCard(busy, points, if (busy == null) button else emptyList(), hold = hold) },
+            card = remember(r, busy, s) { IslandCard(busy, points, if (busy == null) buttons else emptyList(), onBack = onLater.takeIf { hold == null }, hold = hold) },
         )
     }
     Lasting(island, "update", part, IslandKind.UPDATE)
@@ -314,7 +329,7 @@ internal class IslandKeys(private val island: IslandHost) {
         val mine = pressed == part.key to code
         pressed = null
         if (!mine) return card.modal
-        if (back) card.onBack() else card.buttons.getOrNull(island.choice)?.onClick?.invoke()
+        if (back) card.onBack?.invoke() else card.buttons.getOrNull(island.choice)?.onClick?.invoke()
         return true
     }
 }

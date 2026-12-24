@@ -75,7 +75,6 @@ import cc.slokker.itv.ui.player.engine.rememberChannelAspect
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.ItvIcons
-import cc.slokker.itv.ui.player.TuningPill
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.player.rememberTeletextAvailable
 import cc.slokker.itv.ui.player.VideoView
@@ -261,45 +260,8 @@ internal fun VideoArea(
                 Text(failure.titleCard(s).title, color = ItvColors.Text, fontSize = 14.sp, textAlign = TextAlign.Center)
                 failure.status(s)?.let { Text(it, color = ItvColors.TextDim, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp)) }
             }
-            playback.freeze != null -> Spinner(Modifier.align(Alignment.Center))
-            // A abrir: que está a carregar, e o quê (a voltar a ligar diz-o a pílula, mais abaixo).
-            !playback.ready && playback.reconnects == 0 -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                Spinner()
-                Text(s.loadingPlaylist(channel.name), color = ItvColors.TextDim, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
-            }
-        }
-        // A gravar: um ponto vermelho com "REC" no canto (também por cima dos botões).
-        if (activeRecordings.isNotEmpty() && !pip) RecBadge(Modifier.align(Alignment.TopStart).padding(start = if (state.controls) 52.dp else 10.dp, top = 10.dp))
-        // A abrir um failover (o canal não abriu): o mesmo, a dizer qual.
-        val failover = playback.core.onBackup?.takeIf { !playback.ready && !playback.core.wasPlaying && playback.reconnects == 0 }
-        if (failover != null && !pip) {
-            if (fullscreen) {
-                TuningPill(
-                    channel.name, reconnecting = false, attempt = 0, nextTryAt = 0L, waitMs = 0L, modifier = Modifier.align(Alignment.TopCenter),
-                    failover = s.backupConnectingTo(failover.label, failover.position, failover.total),
-                )
-            } else {
-                // Com um só failover, "1 de 1" não diz nada.
-                ReconnectIsland(
-                    failover.label, 0L, 0L, Modifier.align(Alignment.TopCenter).padding(top = 8.dp), label = s.backupConnecting,
-                    badge = if (failover.total > 1) s.backupPosition(failover.position, failover.total) else null,
-                )
-            }
-        }
-        // Caiu e está a voltar a ligar: ao alto a pílula no topo; em ecrã inteiro a cápsula da TV.
-        if (playback.reconnects > 0 && !pip) {
-            if (fullscreen) {
-                TuningPill(
-                    channel = channel.name,
-                    reconnecting = true,
-                    attempt = playback.reconnects,
-                    nextTryAt = playback.nextTryAt,
-                    waitMs = playback.retryDelayMs,
-                    modifier = Modifier.align(Alignment.TopCenter),
-                )
-            } else {
-                ReconnectIsland(channel.name, playback.nextTryAt, playback.retryDelayMs, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
-            }
+            // (A abrir ou a voltar a ligar di-lo a ilha; na janela pequena do sistema, que não a tem, roda um anel.)
+            pip && !playback.ready -> Spinner(Modifier.align(Alignment.Center))
         }
         // A escolha do segundo canal (lista → grupo → canal), numa janela; Voltar recua um passo.
         if (picking) {
@@ -393,20 +355,6 @@ internal fun shownOptions(vm: AppViewModel, playback: MobilePlayback): List<Play
     return PlayerOption.entries.filter {
         (it != PlayerOption.BACKUP || backup) && (it != PlayerOption.QUALITY || quality) && (it != PlayerOption.BACKGROUND || !playback.radio && !desktop) &&
             (it != PlayerOption.TELETEXT || teletext) && (it != PlayerOption.SEND_TV || !desktop)
-    }
-}
-
-/** A gravar: um ponto vermelho com "REC", e o que é ([detail]) onde há espaço. */
-@Composable
-internal fun RecBadge(modifier: Modifier = Modifier, detail: String? = null) {
-    Row(
-        modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 10.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(PhoneColors.LiveRed))
-        Spacer(Modifier.width(6.dp))
-        Text(LocalStrings.current.recBadge, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        if (detail != null) Text(detail, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp).widthIn(max = 320.dp))
     }
 }
 

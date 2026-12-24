@@ -40,14 +40,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.graphics.vector.ImageVector
 import cc.slokker.itv.R
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.data.StreamFormat
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.NoticeMark
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.i18n.Strings
+import cc.slokker.itv.ui.island.IslandButton
+import cc.slokker.itv.ui.island.LocalIsland
 import cc.slokker.itv.ui.mobile.Corners
 import cc.slokker.itv.ui.mobile.Field
 import cc.slokker.itv.ui.mobile.LocalCorners
@@ -58,8 +62,10 @@ import cc.slokker.itv.ui.mobile.PlayerCorners
 import cc.slokker.itv.ui.mobile.Section
 import cc.slokker.itv.ui.mobile.ToggleRow
 import cc.slokker.itv.ui.mobile.focusOnOpen
+import cc.slokker.itv.ui.player.NetHintNotice
 import cc.slokker.itv.ui.player.NetVerdict
 import cc.slokker.itv.ui.player.NetVerdictCard
+import cc.slokker.itv.ui.player.NumberNotice
 import cc.slokker.itv.ui.player.mbps
 import cc.slokker.itv.ui.player.needsHint
 import cc.slokker.itv.ui.player.netLink
@@ -81,7 +87,7 @@ internal sealed interface Opened {
     data object Keys : Opened
 }
 
-/** Por cima de tudo: os cartões do canal, o número a escrever-se, os avisos e a pergunta ao fechar. */
+/** Por cima de tudo: os cartões do canal e a pergunta ao fechar. (O número a escrever-se e os avisos são da ilha.) */
 @Composable
 internal fun DesktopLayer(parts: DesktopParts, vm: AppViewModel, playback: MobilePlayback, watching: Boolean, onAddPlaylist: () -> Unit) {
     val current = vm.playing.collectAsStateWithLifecycle().value ?: return
@@ -106,18 +112,15 @@ internal fun DesktopLayer(parts: DesktopParts, vm: AppViewModel, playback: Mobil
         Opened.Keys -> KeysCard(parts::close)
         null -> Unit
     }
-    Box(Modifier.fillMaxSize()) {
-        NumberEntry(parts, vm)
-        if (watching) StopsWarning(parts, vm, current, playback)
-        SleepCard(vm)
-        parts.closing?.let { ClosingCard(parts, vm, it) }
-    }
+    NumberEntry(parts, vm)
+    StopsWarning(parts, vm, current, playback, watching)
+    Box(Modifier.fillMaxSize()) { parts.closing?.let { ClosingCard(parts, vm, it) } }
 }
 
-/** Um aviso no meio ou no fundo da janela, com botões. */
+/** Uma pergunta no meio da janela, com botões. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun NoticeCard(title: String, text: String?, modifier: Modifier = Modifier, buttons: @Composable () -> Unit) = PlayerCorners {
+private fun NoticeCard(title: String, text: String?, modifier: Modifier = Modifier, buttons: @Composable () -> Unit) = PlayerCorners {
     val shape = LocalCorners.current.notice
     Column(
         modifier.padding(24.dp).widthIn(max = 560.dp).shadow(18.dp, shape).clip(shape).background(PhoneColors.Sheet).border(1.dp, TabletColors.Line, shape)
@@ -159,113 +162,78 @@ private fun ConnectionPart(vm: AppViewModel, playback: MobilePlayback) {
         MenuRow(s.netStops, "${net.stops}") {}
         if (net.link.cable || net.link.wifi) MenuRow(s.netNetwork, s.netLink(net.link)) {}
     }
-    Section(s.netTry) { StopActions(vm, prefs, playback, s) { title, icon, act -> MenuRow(title, null, icon = icon, onClick = act) } }
+    Section(s.netTry) { stopActions(vm, prefs, playback, s).forEach { (title, icon, act) -> MenuRow(title, null, icon = icon, onClick = act) } }
     Section(null) {
         ToggleRow(s.netGraph, prefs.netGraph, s.netGraphSub) { vm.setPref(Prefs.Key.NET_GRAPH, it) }
         ToggleRow(s.netWarnings, prefs.netWarnings, s.netWarningsSub) { vm.setPref(Prefs.Key.NET_WARNINGS, it) }
     }
 }
 
-/** O que se pode experimentar num canal que pára: um buffer maior e o outro formato (quando é mesmo outro endereço). */
-@Composable
-private fun StopActions(vm: AppViewModel, prefs: Prefs, playback: MobilePlayback, s: Strings, button: @Composable (String, androidx.compose.ui.graphics.vector.ImageVector, () -> Unit) -> Unit) {
+/** O que se pode experimentar num canal que pára, com o nome e o símbolo: um buffer maior e o outro formato (quando é mesmo outro endereço). */
+private fun stopActions(vm: AppViewModel, prefs: Prefs, playback: MobilePlayback, s: Strings): List<Triple<String, ImageVector, () -> Unit>> = buildList {
     val bigger = when (prefs.buffer) {
         Prefs.Buffer.LIVE -> Prefs.Buffer.SMALL
         Prefs.Buffer.SMALL -> Prefs.Buffer.NORMAL
         Prefs.Buffer.NORMAL -> Prefs.Buffer.LARGE
         else -> null
     }
-    if (bigger != null) button(s.netBiggerBuffer, ItvIcons.Buffer) { vm.setPref(Prefs.Key.BUFFER, bigger) }
+    if (bigger != null) add(Triple(s.netBiggerBuffer, ItvIcons.Buffer) { vm.setPref(Prefs.Key.BUFFER, bigger) })
     val core = playback.core
     val now = core.currentCandidate
     val other = core.candidates.indices.firstOrNull { i -> core.candidates[i].let { i != core.attempt && it.format != now?.format && it.url != now?.url } }
     if (other != null && vm.catchup.value == null) {
         val format = core.candidates[other].format
-        button(s.netTryFormat(if (format == StreamFormat.HLS) "HLS" else "TS"), ItvIcons.SwapPlaylist) {
-            vm.setStreamFormat(format)
-            core.switchTo(other)
-        }
+        add(
+            Triple(s.netTryFormat(if (format == StreamFormat.HLS) "HLS" else "TS"), ItvIcons.SwapPlaylist) {
+                vm.setStreamFormat(format)
+                core.switchTo(other)
+            },
+        )
     }
 }
 
 /** "Este canal está sempre a parar": uma vez por canal, quando se percebe porquê. */
 @Composable
-private fun BoxScope.StopsWarning(parts: DesktopParts, vm: AppViewModel, channel: Channel, playback: MobilePlayback) {
+private fun StopsWarning(parts: DesktopParts, vm: AppViewModel, channel: Channel, playback: MobilePlayback, watching: Boolean) {
+    val island = LocalIsland.current ?: return
     val s = LocalStrings.current
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(channel.key, prefs.netWarnings) {
+    LaunchedEffect(channel.key, prefs.netWarnings, watching) {
         shown = false
-        if (!prefs.netWarnings) return@LaunchedEffect
+        if (!prefs.netWarnings || !watching) return@LaunchedEffect
         // (O primeiro estado ainda pode ser o do canal anterior.)
         vm.net.state.drop(1).first { it.needsHint() }
         shown = true
         delay(STOPS_MS)
         shown = false
     }
-    AnimatedVisibility(shown, Modifier.align(Alignment.BottomCenter), enter = fadeIn(tween(200)) + slideInVertically { it / 3 }, exit = fadeOut(tween(200)) + slideOutVertically { it / 3 }) {
-        val net by vm.net.state.collectAsStateWithLifecycle()
-        val getting = net.gettingKbps
-        val needs = net.needsKbps
-        NoticeCard(s.netHintTitle, if (net.verdict == NetVerdict.SLOW && getting != null && needs != null) s.netHintSlow(net.stops, mbps(getting), mbps(needs)) else s.netHintGaps(net.stops)) {
-            StopActions(vm, prefs, playback, s) { title, icon, act ->
-                PadButton(icon, title) {
-                    shown = false
-                    act()
-                }
-            }
-            PadButton(ItvIcons.Info, s.netDetails) {
+    NetHintNotice(
+        island, vm.net, shown,
+        actions = {
+            fun then(act: () -> Unit): () -> Unit = {
                 shown = false
-                parts.open(Opened.Connection)
+                act()
             }
-            PadButton(ItvIcons.Close, s.netDontShow) {
-                shown = false
-                vm.setPref(Prefs.Key.NET_WARNINGS, false)
-            }
-        }
-    }
+            stopActions(vm, prefs, playback, s).map { (title, _, act) -> IslandButton(title, then(act)) } +
+                IslandButton(s.netDetails, then { parts.open(Opened.Connection) }) + IslandButton(s.netDontShow, then { vm.setPref(Prefs.Key.NET_WARNINGS, false) })
+        },
+        onClose = { shown = false },
+    )
 }
 
-/** O número que se está a escrever, com o canal que lhe corresponde; ao fim de um instante, abre-o. */
+/** O número que se está a escrever; ao fim de um instante, abre o canal dele. */
 @Composable
-private fun BoxScope.NumberEntry(parts: DesktopParts, vm: AppViewModel) {
+private fun NumberEntry(parts: DesktopParts, vm: AppViewModel) {
     val s = LocalStrings.current
     val number = parts.number
     LaunchedEffect(number) {
         if (number.isEmpty()) return@LaunchedEffect
         if (number.length < 4 && vm.numberCanGrow(number)) delay(NUMBER_MS)
         parts.number = ""
-        number.toIntOrNull()?.let { if (!vm.playNumber(it)) vm.showToast(s.noChannelNumber(it)) }
+        number.toIntOrNull()?.let { if (!vm.playNumber(it)) vm.showToast(s.noChannelNumber(it), NoticeMark.WARNING) }
     }
-    if (number.isEmpty()) return
-    val shape = Corners.player.notice
-    Column(
-        Modifier.align(Alignment.TopEnd).padding(top = CAPTION_HEIGHT + 12.dp, end = 24.dp).widthIn(min = 170.dp, max = 320.dp).shadow(14.dp, shape).clip(shape).background(PhoneColors.Sheet)
-            .border(1.dp, TabletColors.Line, shape).padding(horizontal = 24.dp, vertical = 14.dp),
-        horizontalAlignment = Alignment.End,
-    ) {
-        PadText(number, 40f, weight = FontWeight.Bold, digits = true)
-        PadText(number.toIntOrNull()?.let(vm::channelByNumber)?.name ?: "—", 15f, color = ItvColors.TextDim)
-    }
-}
-
-/** O último minuto do temporizador: quanto falta, e continuar a ver. */
-@Composable
-private fun BoxScope.SleepCard(vm: AppViewModel) {
-    val s = LocalStrings.current
-    val at = vm.sleepAt.collectAsStateWithLifecycle().value ?: return
-    var left by remember(at) { mutableIntStateOf(Int.MAX_VALUE) }
-    LaunchedEffect(at) {
-        while (true) {
-            val ms = at - System.currentTimeMillis()
-            left = ((ms + 999) / 1_000).toInt()
-            delay(if (ms > 61_000) ms - 60_500 else 500)
-        }
-    }
-    if (left > 60 || left < 0) return
-    NoticeCard(s.sleepSoon(left), null, Modifier.align(Alignment.Center)) {
-        PadButton(ItvIcons.Play, s.keepWatching.replaceFirstChar { it.titlecase(s.locale) }, filled = true) { vm.setSleepTimer(null) }
-    }
+    LocalIsland.current?.let { NumberNotice(it, number, vm) }
 }
 
 /** Fechar a app com uma gravação a decorrer: ela parava. [then]: fecha mesmo. */

@@ -78,9 +78,9 @@ internal interface Desktop {
     @Composable
     fun Volume(onTouch: () -> Unit)
 
-    /** O volume a mudar com os botões escondidos (a roda do rato, o teclado). */
+    /** O volume a mudar com os botões escondidos ([shown]: di-lo a ilha). */
     @Composable
-    fun VolumeNotice(modifier: Modifier, shown: Boolean)
+    fun VolumeNotice(shown: Boolean)
 
     /** O que está por cima do vídeo na janela pequena, com o rato em cima dela. */
     @Composable
