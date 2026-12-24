@@ -720,6 +720,9 @@
     <string name="too_many_requests">Слишком много запросов: подождите минуту и повторите.</string>
     <string name="send_report">Отправить отчёт</string>
     <string name="send_report_sub">Отправляет журнал этого телевизора, чтобы мы увидели, что пошло не так</string>
+    <string name="closed_unexpectedly">Приложение GoatTV неожиданно закрылось</string>
+    <string name="closed_unexpectedly_sub">Отчёт поможет узнать причину. В нём нет паролей и адресов плейлистов.</string>
+    <string name="not_now">Не сейчас</string>
     <string name="playback_history">История воспроизведения</string>
     <string name="playback_history_sub">Что делал плеер на этом устройстве за последние 3 дня</string>
     <string name="playback_history_empty">На этом устройстве ещё ничего не воспроизводилось.</string>

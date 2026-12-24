@@ -13,9 +13,6 @@
     <string name="key_jump">30초 뒤로/앞으로</string>
     <string name="start_with_windows">Windows와 함께 시작</string>
     <string name="start_with_windows_sub">최소화된 상태로 시작해서 예약한 녹화와 알림이 작동해요</string>
-    <string name="closed_unexpectedly">GoatTV가 예기치 않게 종료됐어요</string>
-    <string name="closed_unexpectedly_sub">보고서는 원인을 찾는 데 도움이 돼요. 비밀번호나 재생목록 주소는 들어 있지 않아요.</string>
-    <string name="not_now">나중에</string>
     <string name="large_window">큰 창</string>
     <string name="menu_size">메뉴 크기</string>
     <string name="menu_size_sub">앱 어디서나 Ctrl + 와 Ctrl − 로 바꿀 수 있어요</string>

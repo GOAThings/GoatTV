@@ -13,9 +13,6 @@
     <string name="key_jump">Mundur dan maju 30 detik</string>
     <string name="start_with_windows">Mulai bersama Windows</string>
     <string name="start_with_windows_sub">Diminimalkan, agar rekaman terjadwal dan pengingat berfungsi</string>
-    <string name="closed_unexpectedly">GoatTV tertutup tiba-tiba</string>
-    <string name="closed_unexpectedly_sub">Laporan membantu mencari tahu penyebabnya. Tidak ada sandi atau alamat playlist di dalamnya.</string>
-    <string name="not_now">Nanti saja</string>
     <string name="large_window">Jendela besar</string>
     <string name="menu_size">Ukuran menu</string>
     <string name="menu_size_sub">Ctrl + dan Ctrl − mengubahnya di mana saja dalam aplikasi</string>

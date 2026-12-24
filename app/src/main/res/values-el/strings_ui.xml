@@ -713,6 +713,9 @@
     <string name="too_many_requests">Πάρα πολλά αιτήματα: περιμένετε ένα λεπτό και δοκιμάστε ξανά.</string>
     <string name="send_report">Αποστολή αναφοράς</string>
     <string name="send_report_sub">Στέλνει το αρχείο καταγραφής αυτής της τηλεόρασης για να δούμε τι πήγε στραβά</string>
+    <string name="closed_unexpectedly">Το GoatTV έκλεισε απροσδόκητα</string>
+    <string name="closed_unexpectedly_sub">Μια αναφορά βοηθά να βρεθεί η αιτία. Δεν περιέχει κωδικούς ούτε διευθύνσεις λιστών.</string>
+    <string name="not_now">Όχι τώρα</string>
     <string name="playback_history">Ιστορικό αναπαραγωγής</string>
     <string name="playback_history_sub">Τι έκανε το πρόγραμμα αναπαραγωγής σε αυτήν τη συσκευή τις τελευταίες 3 ημέρες</string>
     <string name="playback_history_empty">Δεν έχει παίξει τίποτα ακόμα σε αυτήν τη συσκευή.</string>

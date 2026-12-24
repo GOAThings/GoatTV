@@ -13,9 +13,6 @@
     <string name="key_jump">Back and forward 30 seconds</string>
     <string name="start_with_windows">Start with Windows</string>
     <string name="start_with_windows_sub">Minimized, so scheduled recordings and reminders work</string>
-    <string name="closed_unexpectedly">GoatTV closed unexpectedly</string>
-    <string name="closed_unexpectedly_sub">A report helps to find out why. It has no passwords or playlist addresses.</string>
-    <string name="not_now">Not now</string>
     <string name="large_window">Large window</string>
     <string name="menu_size">Menu size</string>
     <string name="menu_size_sub">Ctrl + and Ctrl − change it anywhere in the app</string>

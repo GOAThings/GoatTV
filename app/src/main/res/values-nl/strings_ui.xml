@@ -713,6 +713,9 @@
     <string name="too_many_requests">Te veel verzoeken: wacht een minuut en probeer het opnieuw.</string>
     <string name="send_report">Een rapport sturen</string>
     <string name="send_report_sub">Stuurt het logboek van deze tv, zodat we kunnen zien wat er misging</string>
+    <string name="closed_unexpectedly">GoatTV is onverwacht gesloten</string>
+    <string name="closed_unexpectedly_sub">Een rapport helpt om de oorzaak te vinden. Er staan geen wachtwoorden of adressen van afspeellijsten in.</string>
+    <string name="not_now">Niet nu</string>
     <string name="playback_history">Afspeelgeschiedenis</string>
     <string name="playback_history_sub">Wat de speler de laatste 3 dagen op dit apparaat deed</string>
     <string name="playback_history_empty">Er is op dit apparaat nog niets afgespeeld.</string>

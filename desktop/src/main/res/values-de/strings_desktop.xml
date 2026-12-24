@@ -13,9 +13,6 @@
     <string name="key_jump">30 Sekunden zurück und vor</string>
     <string name="start_with_windows">Mit Windows starten</string>
     <string name="start_with_windows_sub">Minimiert, damit geplante Aufnahmen und Erinnerungen funktionieren</string>
-    <string name="closed_unexpectedly">GoatTV wurde unerwartet beendet</string>
-    <string name="closed_unexpectedly_sub">Ein Bericht hilft, den Grund zu finden. Er enthält keine Passwörter und keine Playlist-Adressen.</string>
-    <string name="not_now">Nicht jetzt</string>
     <string name="large_window">Großes Fenster</string>
     <string name="menu_size">Größe der Menüs</string>
     <string name="menu_size_sub">Strg + und Strg − ändern sie überall in der App</string>
