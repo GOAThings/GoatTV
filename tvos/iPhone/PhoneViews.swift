@@ -1633,7 +1633,7 @@ struct MenuTab: View {
                     Image(systemName: "arrow.down.circle.fill").font(.title2).foregroundStyle(Theme.sky)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.t("Version %@ is available", "Há uma versão nova: %@", version)).foregroundStyle(Theme.text)
-                        Text(downloadingUpdate ? s.t("Downloading…", "A descarregar…") : s.t("Tap to download", "Toca para descarregar")).font(.goat(.footnote)).foregroundStyle(Theme.textFaint)
+                        Text(downloadingUpdate ? s.t("Downloading…", "A descarregar…") : (Desktop.on ? s.r("update_now") : s.t("Tap to download", "Toca para descarregar"))).font(.goat(.footnote)).foregroundStyle(Theme.textFaint)
                     }
                     Spacer(minLength: 0)
                     if downloadingUpdate { ProgressView() }
@@ -2451,7 +2451,7 @@ private struct PhoneProSourcesSheet: View {
 }
 
 /// Várias listas de favoritos (Definições → Canais, desligado por defeito): ligar e, ligado, as listas da lista aberta —
-/// tocar muda o nome, deslizar apaga — e juntar uma. Como a página das listas de favoritos do Android.
+/// tocar muda o nome, deslizar (ou o menu de cada uma) apaga — e juntar uma. Como a página das listas de favoritos do Android.
 private struct PhoneFavoriteListsSheet: View {
     @Environment(AppModel.self) private var model
     let onClose: () -> Void
@@ -2479,6 +2479,9 @@ private struct PhoneFavoriteListsSheet: View {
                                 renaming = l
                             } label: {
                                 LabeledContent(l.name, value: "\(l.keys.count)")
+                            }
+                            .contextMenu {
+                                Button(role: .destructive) { model.removeFavoriteList(l.id) } label: { Label(s.r("favorite_list_delete"), systemImage: "trash") }
                             }
                         }
                         .onDelete { rows in
