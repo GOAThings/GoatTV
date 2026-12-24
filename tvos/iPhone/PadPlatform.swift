@@ -105,7 +105,10 @@ extension View {
     }
 
     /// O que seria uma folha, num balão preso a um botão.
-    func inBalloon(width: CGFloat, height: CGFloat) -> some View { frame(width: width, height: height).balloonLook() }
+    func inBalloon(width: CGFloat, height: CGFloat) -> some View { environment(\.balloon, true).frame(width: width, height: height).balloonLook() }
+
+    /// Uma página que pode estar num balão: então, o fundo dela é o dele.
+    func balloonGround() -> some View { modifier(BalloonGround()) }
 
     /// No botão de um menu por cima do vídeo: os botões ficam à vista enquanto ele estiver aberto (ver OpenMenus).
     func marksOpening() -> some View { simultaneousGesture(TapGesture().onEnded { OpenMenus.shared.opened() }) }
@@ -113,6 +116,26 @@ extension View {
     /// O fundo de um balão, também na seta dele.
     func balloonLook() -> some View {
         foregroundStyle(Theme.text).presentationBackground(Theme.balloon).presentationCompactAdaptation(.popover)
+    }
+}
+
+private struct BalloonKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Dentro de um balão (ver inBalloon).
+    fileprivate var balloon: Bool {
+        get { self[BalloonKey.self] }
+        set { self[BalloonKey.self] = newValue }
+    }
+}
+
+private struct BalloonGround: ViewModifier {
+    @Environment(\.balloon) private var balloon
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if balloon { content.scrollContentBackground(.hidden).containerBackground(Theme.balloon, for: .navigation) } else { content }
     }
 }
 

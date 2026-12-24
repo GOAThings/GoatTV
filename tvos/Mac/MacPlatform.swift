@@ -35,8 +35,9 @@ extension View {
     /// (Quem tem um menu aberto diz-o o sistema, ver OpenMenus.)
     func marksOpening() -> some View { self }
 
-    /// (O fundo de uma página é o do NavigationStack daqui, ver Look/Pages.swift.)
+    /// (O fundo de uma página, também num balão, é o do NavigationStack daqui: ver Look/Pages.swift.)
     func pageGround(_ on: Bool = true) -> some View { self }
+    func balloonGround() -> some View { self }
 }
 
 /// Tudo o que está escrito no campo onde se está fica escolhido.
