@@ -9,6 +9,11 @@ on:
       only:
         description: "compile: only the test build, for the errors; release: only the final build (no pictures)"
         default: ""
+      runner:
+        description: "Mac (Intel: when no other is free; it only compiles)"
+        type: choice
+        options: [macos-26, macos-26-intel]
+        default: macos-26
   push:
     branches: [macos]
     paths: ["tvos/**", "shared/**", ".github/workflows/macos.yml"]
@@ -19,7 +24,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 60
     defaults:
       run:
@@ -53,7 +58,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -project GoatTVMac.xcodeproj -scheme GoatTVMac -configuration Debug \
-            -destination 'platform=macOS,arch=arm64' -derivedDataPath build/dd \
+            -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath build/dd \
             -IDEBuildingContinueBuildingAfterErrors=YES \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee build/debug.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | sort -u || true
