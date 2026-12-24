@@ -144,7 +144,7 @@ private fun BoxScope.SingleButtons(vm: AppViewModel, channel: Channel, playback:
     }
     Column(
         Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, ItvColors.Background.copy(alpha = 0.6f), ItvColors.Background.copy(alpha = 0.92f))))
+            .background(Brush.verticalGradient(listOf(Color.Transparent, NIGHT.copy(alpha = 0.6f), NIGHT.copy(alpha = 0.92f))))
             .then(if (full) Modifier.windowInsetsPadding(WindowInsets.displayCutout) else Modifier)
             .padding(start = if (full) 24.dp else 12.dp, end = if (full) 24.dp else 12.dp, top = if (full) 50.dp else 26.dp, bottom = if (full) 22.dp else 8.dp),
     ) {
@@ -183,16 +183,16 @@ private fun StageHud(
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
         if (prefs.showLogos) HudLogo(channel, Modifier.size(116.dp, 68.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            PadText((if (prefs.showNumbers) "${channel.num}  " else "") + channel.name + if (favorite) "  ★" else "", 15f, weight = FontWeight.SemiBold, color = ItvColors.TextDim)
+            PadText((if (prefs.showNumbers) "${channel.num}  " else "") + channel.name + if (favorite) "  ★" else "", 15f, weight = FontWeight.SemiBold, color = ItvColors.OnPictureDim)
             PadText(programme?.title ?: channel.name, 30f, weight = FontWeight.ExtraBold, color = Color.White)
             if (programme != null) {
                 val left = if (catchup == null) " · " + s.minutesLeft(programme.minutesLeft(now)) else ""
-                PadText("${formatTime(programme.startMs)} — ${formatTime(programme.endMs)}$left", 15f, color = ItvColors.TextDim)
+                PadText("${formatTime(programme.startMs)} — ${formatTime(programme.endMs)}$left", 15f, color = ItvColors.OnPictureDim)
             }
         }
         if (next != null) {
             Column(Modifier.widthIn(max = 340.dp), horizontalAlignment = Alignment.End) {
-                PadText(s.next(formatTime(next.startMs)), 12f, color = ItvColors.TextDim)
+                PadText(s.next(formatTime(next.startMs)), 12f, color = ItvColors.OnPictureDim)
                 PadText(next.title, 15f, weight = FontWeight.SemiBold, color = Color.White)
             }
         }
@@ -296,7 +296,7 @@ private fun BoxScope.StageNotice(channel: Channel, playback: MobilePlayback) {
         playback.freeze != null -> Spinner(Modifier.align(Alignment.Center))
         !playback.ready && playback.reconnects == 0 -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Spinner()
-            PadText(LocalStrings.current.loadingPlaylist(channel.name), 14f, color = ItvColors.TextDim)
+            PadText(LocalStrings.current.loadingPlaylist(channel.name), 14f, color = ItvColors.OnPictureDim)
         }
     }
 }
@@ -342,10 +342,10 @@ private fun BoxScope.StageError(channel: Channel, playback: MobilePlayback) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        PadText(info.title, 15f, weight = FontWeight.SemiBold, lines = 2)
-        info.cause?.let { PadText(it, 13f, color = ItvColors.TextDim, lines = 4) }
-        failure.status(s)?.let { PadText(it, 12.5f, color = ItvColors.TextFaint, digits = true) }
-        if (explaining) info.fixes.forEach { PadText("• $it", 13.5f, Modifier.fillMaxWidth(), lines = 4) }
+        PadText(info.title, 15f, weight = FontWeight.SemiBold, color = ItvColors.OnPicture, lines = 2)
+        info.cause?.let { PadText(it, 13f, color = ItvColors.OnPictureDim, lines = 4) }
+        failure.status(s)?.let { PadText(it, 12.5f, color = ItvColors.OnPictureFaint, digits = true) }
+        if (explaining) info.fixes.forEach { PadText("• $it", 13.5f, Modifier.fillMaxWidth(), color = ItvColors.OnPicture, lines = 4) }
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             CardButton(s.retry, LocalAccent.current.brush) { playback.core.retry() }
             if (info.fixes.isNotEmpty() && !explaining) CardButton(s.howToFix, SolidColor(PhoneColors.HudButton)) { explaining = true }
@@ -360,3 +360,6 @@ private fun CardButton(title: String, fill: Brush, onClick: () -> Unit) {
         PadText(title, 13.5f, weight = FontWeight.SemiBold, color = Color.White)
     }
 }
+
+/** Para onde o vídeo escurece em baixo, por trás dos botões. */
+private val NIGHT = Color(0xFF05070D)

@@ -127,7 +127,7 @@ fun LogoImage(logo: String?, name: String, size: Dp, modifier: Modifier = Modifi
             light = measured
         }
     }
-    val onLight = onWhite && light == true
+    val onLight = onWhite && (light == true || ItvColors.LogosOnPlate)
     // Só o logo; o fundo arredondado fica para as iniciais (quando não há logo).
     Box(
         modifier = modifier

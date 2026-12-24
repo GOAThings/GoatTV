@@ -15,6 +15,11 @@ object ItvColors {
     val TextDim = Color(0xD9EBEBF5)
     val TextFaint = Color(0x99EBEBF5)
 
+    // Os mesmos por cima do vídeo ou de uma imagem.
+    val OnPicture = Text
+    val OnPictureDim = TextDim
+    val OnPictureFaint = TextFaint
+
     /** Os traços, os trilhos e os realces por cima do fundo, quase sempre translúcidos. */
     val Ink = Color.White
 
@@ -24,6 +29,12 @@ object ItvColors {
 
     /** O que está escrito por cima da cor de destaque. */
     val OnAccent = Color.White
+
+    /** Os avisos e os cartões de vidro são mesmo de vidro; uma cor aqui fá-los lisos. */
+    val Panel: Color? = null
+
+    /** A página é clara: por trás de todos os logótipos vai uma placa escura (aqui, só dos claros numa linha branca). */
+    val LogosOnPlate = false
 
     /** O logótipo da app como é. */
     val LogoFilter: ColorFilter? = null

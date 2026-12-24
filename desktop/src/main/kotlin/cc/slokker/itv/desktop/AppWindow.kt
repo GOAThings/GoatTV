@@ -19,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -179,11 +178,9 @@ fun AppWindow(app: ItvApp, options: TestOptions, minimized: Boolean, onExit: () 
         val density = remember(screen, MenuSize.scale) { Density(screen.density * MenuSize.scale, screen.fontScale) }
         chrome.caption = with(density) { CAPTION_HEIGHT.roundToPx() }
         FollowSystemLook()
+        // (Por trás dos vídeos fica sempre preto: são as faixas de uma imagem com outra forma.)
         val look = Looks.now
-        LaunchedEffect(look) {
-            chrome.look(look)
-            VideoSpot.background(look.background.toArgb() and 0xFFFFFF)
-        }
+        LaunchedEffect(look) { chrome.look(look) }
         val desktop = remember {
             DesktopParts(TOP_BAR.value, window, startsQuiet = minimized).also {
                 it.onMinimize = { state.isMinimized = true }

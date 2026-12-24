@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.PlaylistContent
+import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.EpgPickPage
@@ -361,7 +362,8 @@ private fun PageArea(
                 DisposableEffect(Unit) { onDispose { onGuideBar(false) } }
                 Box(framed) { TabletGuide(vm, current, narrow = !frame.beside, bottomSpace = room.dp, onBar = onGuideBar, onEpg = onEpg) }
             }
-            TabletPage.Favorites -> Box(top.padding(start = 10.dp, end = 10.dp, top = 14.dp)) { PhoneFavorites(vm, current, onEpg) }
+            // (Num computador são cartões como os dos outros grupos.)
+            TabletPage.Favorites -> if (desktop != null) Box(top) { TabletGroup(vm, data, SpecialCategory.FAVORITES, current, nav.video, bottom, menu) } else Box(top.padding(start = 10.dp, end = 10.dp, top = 14.dp)) { PhoneFavorites(vm, current, onEpg) }
             TabletPage.Recordings -> Box(top.padding(start = 10.dp, end = 10.dp, top = 14.dp)) {
                 RecordingsPage(vm, onBack = { open(TabletPage.Home) }, page = true) { info ->
                     vm.playRecording(info)

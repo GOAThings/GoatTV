@@ -401,7 +401,7 @@ private fun StageTile(
         if (status != null) {
             PadText(
                 status, 13f, Modifier.align(Alignment.Center).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 12.dp, vertical = 6.dp),
-                color = ItvColors.TextDim,
+                color = ItvColors.OnPictureDim,
             )
         }
         if (framed && state.controls) {

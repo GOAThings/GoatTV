@@ -14,10 +14,17 @@ object ItvColors {
     val Text: Color get() = Looks.now.text
     val TextDim: Color get() = Looks.now.dim
     val TextFaint: Color get() = Looks.now.faint
+
+    // Por cima do vídeo ou de uma imagem é tudo branco, em todas as cores.
+    val OnPicture = Color(0xFFF5F5F7)
+    val OnPictureDim = Color(0xD9EBEBF5)
+    val OnPictureFaint = Color(0x99EBEBF5)
     val Ink: Color get() = Looks.now.text
     val Solid: Color get() = Looks.now.solid
     val OnSolid: Color get() = Looks.now.onSolid
     val OnAccent: Color get() = Looks.now.onAccent
+    val Panel: Color? get() = Looks.now.balloon
+    val LogosOnPlate: Boolean get() = Looks.now.light
     val LogoFilter: ColorFilter? get() = if (Looks.now.light) DARK_LOGO else null
     val Focus: Color get() = Ink.copy(alpha = 0.2f)
     val OnFocus: Color get() = Text

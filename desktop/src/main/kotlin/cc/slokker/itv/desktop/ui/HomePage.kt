@@ -198,7 +198,7 @@ private fun LastChannel(vm: AppViewModel, data: PlaylistContent, channel: Channe
     val glow = LocalAccent.current.start
     Box(
         Modifier.fillMaxWidth().height(if (picture) height else minOf(height, 360.dp)).clickable(remember { MutableInteractionSource() }, null, onClick = onWatch)
-            .then(if (picture) Modifier else Modifier.drawBehind { drawRect(Brush.radialGradient(listOf(glow.copy(alpha = 0.16f), Color.Transparent), Offset(size.width * if (layoutDirection == LayoutDirection.Rtl) 0.2f else 0.8f, 0f), size.width * 0.5f)) }),
+            .then(if (picture) Modifier else Modifier.drawBehind { drawRect(Brush.radialGradient(listOf(glow.copy(alpha = 0.16f), Color.Transparent), Offset(size.width * if (layoutDirection == LayoutDirection.Rtl) 0.2f else 0.8f, 0f), size.height * 1.02f)) }),
     ) {
         if (picture) {
             Box(Modifier.fillMaxSize().fadedPicture()) {

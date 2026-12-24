@@ -101,7 +101,7 @@ internal fun MiniOverlay(
         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f).padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 PadText(extra?.name ?: channel.name, 14f, weight = FontWeight.Bold, color = Color.White)
-                if (extra == null) playback.programme?.let { PadText(it, 12f, color = ItvColors.TextDim) }
+                if (extra == null) playback.programme?.let { PadText(it, 12f, color = ItvColors.OnPictureDim) }
             }
             if (extra == null) MiniButton(if (playback.playing) ItvIcons.Pause else ItvIcons.Play, if (playback.playing) s.pause else s.resume, 19) { playback.pauseOrResume(catchup) }
         }

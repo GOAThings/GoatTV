@@ -79,7 +79,7 @@ internal fun SmallWindow(vm: AppViewModel, channel: Channel, playback: MobilePla
                 }
                 Column(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, end = 52.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     PadText(channel.name, 16f, weight = FontWeight.Bold, color = Color.White)
-                    playback.programme?.let { PadText(it, 13.5f, color = ItvColors.TextDim) }
+                    playback.programme?.let { PadText(it, 13.5f, color = ItvColors.OnPictureDim) }
                 }
                 SmallButton(if (AppVolume.muted || AppVolume.level == 0f) VolumeIcons.Muted else VolumeIcons.High, desktopText(R.string.volume), Modifier.align(Alignment.BottomEnd)) {
                     AppVolume.mute()

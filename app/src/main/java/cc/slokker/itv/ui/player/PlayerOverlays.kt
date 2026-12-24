@@ -308,7 +308,7 @@ internal fun HudLogo(channel: Channel, modifier: Modifier) {
             Text(
                 channel.name.take(2).uppercase(),
                 style = MaterialTheme.typography.headlineSmall.copy(shadow = TextShadow),
-                color = ItvColors.TextDim,
+                color = ItvColors.OnPictureDim,
             )
         } else {
             AsyncImage(

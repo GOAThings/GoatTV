@@ -19,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.focus.onFocusChanged
@@ -49,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -157,6 +159,7 @@ fun Modifier.glass(
     notice: Boolean = false,
 ): Modifier = composed {
     val backdrop = LocalGlassBackdrop.current
+    ItvColors.Panel?.takeIf { tint == null }?.let { color -> return@composed shadow(12.dp, shape).background(color, shape).border(1.dp, ItvColors.Ink.copy(alpha = 0.08f), shape) }
     if (tint == null && LocalPanelStyle.current == Prefs.PanelStyles.SOLID) {
         return@composed drawWithCache {
             val outline = shape.createOutline(size, layoutDirection, this)
@@ -348,12 +351,12 @@ fun GlassButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
             // Pelo foco medido aqui: o Surface perde-o quando o botão já nasce com ele (o único do ecrã), e ficava cinzento.
-            containerColor = if (focused) Color.White else Color.White.copy(alpha = 0.14f),
-            contentColor = if (focused) Color.Black else ItvColors.Text,
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color.Black,
-            pressedContainerColor = Color.White.copy(alpha = 0.8f),
-            pressedContentColor = Color.Black,
+            containerColor = if (focused) ItvColors.Solid else ItvColors.Ink.copy(alpha = 0.14f),
+            contentColor = if (focused) ItvColors.OnSolid else ItvColors.Text,
+            focusedContainerColor = ItvColors.Solid,
+            focusedContentColor = ItvColors.OnSolid,
+            pressedContainerColor = ItvColors.Solid.copy(alpha = 0.8f),
+            pressedContentColor = ItvColors.OnSolid,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {

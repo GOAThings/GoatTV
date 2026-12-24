@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -48,6 +50,7 @@ import cc.slokker.itv.R
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.EpgEntry
 import cc.slokker.itv.data.PlaylistContent
+import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.data.after
 import cc.slokker.itv.data.at
 import cc.slokker.itv.data.minutesLeft
@@ -73,7 +76,10 @@ import cc.slokker.itv.ui.tablet.TabletIcons
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 
-/** Os canais de um grupo: com a imagem do que cada um está a dar, ou numa lista com o que dá agora, a seguir e mais tarde. */
+/**
+ * Os canais de um grupo: com a imagem do que cada um está a dar, ou numa lista com o que dá agora, a seguir e mais tarde. Os
+ * favoritos são um grupo como os outros, que se pode pôr por ordem.
+ */
 @Composable
 internal fun ChannelsPage(vm: AppViewModel, data: PlaylistContent, id: String, current: Channel, playing: Boolean, bottomSpace: Dp, menu: ChannelMenu) {
     val s = LocalStrings.current
@@ -83,7 +89,10 @@ internal fun ChannelsPage(vm: AppViewModel, data: PlaylistContent, id: String, c
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     // Um grupo que voltou a ficar bloqueado não mostra nada.
     val channels = remember(data, id, favorites, recents, prefs, unlocked) { if (vm.isGroupLocked(id)) emptyList() else vm.channelsOf(id) }
-    val name = remember(data, id, prefs, s) { vm.groupsWithLocked().firstOrNull { it.id == id }?.name?.ifBlank { null } ?: data.categoryName(id) }
+    val favourites = id == SpecialCategory.FAVORITES
+    val name = remember(data, id, prefs, s) { if (favourites) s.favorites else vm.groupsWithLocked().firstOrNull { it.id == id }?.name?.ifBlank { null } ?: data.categoryName(id) }
+    var ordering by remember(data, id) { mutableStateOf(false) }
+    if (channels.size < 2) ordering = false
     val rows = rememberRowState(vm)
     val played = LocalOnPlayed.current
     val view = rememberChannelsView()
@@ -97,10 +106,17 @@ internal fun ChannelsPage(vm: AppViewModel, data: PlaylistContent, id: String, c
                 PadText(name, 30f, Modifier.weight(1f, fill = false), weight = FontWeight.Bold)
                 PadText(s.groupChannels(channels.size), 16.5f, Modifier.padding(top = 7.dp), color = ItvColors.TextFaint)
             }
-            ViewSwitch(view)
+            if (favourites && channels.size > 1) {
+                PadText(
+                    if (ordering) s.done else s.favoritesReorder, 16.5f, Modifier.clip(SWITCH_HALF).clickable { ordering = !ordering }.padding(horizontal = 12.dp, vertical = 8.dp),
+                    weight = FontWeight.SemiBold, color = LocalAccent.current.start,
+                )
+            }
+            if (!ordering) ViewSwitch(view)
         }
         when {
-            channels.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { PadText(s.noChannelsInGroup, 16f, color = ItvColors.TextFaint) }
+            channels.isEmpty() -> Box(Modifier.fillMaxSize().padding(40.dp), contentAlignment = Alignment.Center) { PadText(if (favourites) s.favoritesHint else s.noChannelsInGroup, 16.5f, color = ItvColors.TextFaint, lines = 3) }
+            ordering -> OrderList(vm, channels, rows, bottomSpace)
             view.list -> ChannelTable(vm, channels, id, current.key.takeIf { playing }, rows, menu, bottomSpace, ::play)
             else -> BoxWithConstraints(Modifier.fillMaxSize()) {
                 val sizes = remember(maxWidth) { CardSizes.of(maxWidth) }
@@ -113,6 +129,34 @@ internal fun ChannelsPage(vm: AppViewModel, data: PlaylistContent, id: String, c
                 HoverCard(vm, data.playlist.id, hover, rows, menu) { list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }
             }
         }
+    }
+}
+
+/** Pôr os favoritos por ordem, um passo de cada vez. */
+@Composable
+private fun OrderList(vm: AppViewModel, channels: List<Channel>, rows: RowState, bottomSpace: Dp) {
+    val list = rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = PAGE_SIDE, end = PAGE_SIDE, bottom = 20.dp + bottomSpace)) {
+            itemsIndexed(channels, key = { _, it -> it.uid }) { i, ch ->
+                Row(Modifier.fillMaxWidth().height(ROW), horizontalArrangement = Arrangement.spacedBy(COLUMN), verticalAlignment = Alignment.CenterVertically) {
+                    PadText("${i + 1}", 15f, Modifier.width(26.dp), color = ItvColors.TextFaint, digits = true)
+                    Box(Modifier.size(LOGO, 48.dp).clip(LOGO_SHAPE).background(Looks.now.plate), contentAlignment = Alignment.Center) { PadLogo(ch, 50.dp, 30.dp, initials = !rows.showLogos, ink = ON_PLATE) }
+                    PadText(ch.name, 17f, Modifier.weight(1f), weight = FontWeight.SemiBold)
+                    MoveButton(up = true, enabled = i > 0) { vm.moveFavorite(ch, -1) }
+                    MoveButton(up = false, enabled = i < channels.lastIndex) { vm.moveFavorite(ch, 1) }
+                }
+                Spacer(Modifier.fillMaxWidth().height(1.dp).background(TabletColors.Line))
+            }
+        }
+        LocalDesktop.current?.ScrollBar(this, list)
+    }
+}
+
+@Composable
+private fun MoveButton(up: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Box(Modifier.size(42.dp).clip(SWITCH_HALF).background(TabletColors.Pill).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(ItvIcons.Chevron, null, tint = if (enabled) ItvColors.Text else ItvColors.TextFaint.copy(alpha = 0.3f), modifier = Modifier.size(22.dp).rotate(if (up) -90f else 90f))
     }
 }
 
