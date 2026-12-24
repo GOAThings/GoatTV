@@ -34,7 +34,7 @@ final class SmallWindow {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
-        // (Os cantos são os do leitor, ver Corners: a moldura do sistema fica transparente.)
+        // (Os cantos são os do leitor, ver TouchCorners: a moldura do sistema fica transparente.)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.contentAspectRatio = CGSize(width: 16, height: 9)
@@ -74,7 +74,7 @@ private struct SmallWindowView: View {
 
     var body: some View {
         let s = model.strings, player = model.player
-        let shape = RoundedRectangle(cornerRadius: Corners.player.mini, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: TouchCorners.player.mini, style: .continuous)
         ZStack {
             Color.black
             // (Por trás da imagem, que não recebe o rato: arrastar leva a janela, dois cliques voltam à app.)

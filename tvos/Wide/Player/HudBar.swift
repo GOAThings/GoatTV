@@ -93,13 +93,13 @@ struct HudBarLabel: View {
         .padding(.horizontal, edge ?? size.roomy)
         .frame(height: size.button)
         .background(main ? AnyShapeStyle(OnPicture.text) : AnyShapeStyle(OnPicture.text.opacity(over || open ? 0.16 : 0)),
-                    in: RoundedRectangle(cornerRadius: Corners.inside(Corners.player.bar(size.bar), (size.bar - size.button) / 2), style: .continuous))
+                    in: RoundedRectangle(cornerRadius: TouchCorners.inside(TouchCorners.player.bar(size.bar), (size.bar - size.button) / 2), style: .continuous))
         .contentShape(Rectangle())
         .overlay(alignment: .top) {
             if over, !named, !open {
                 Text(title).font(.goat(size: 13, weight: .semibold)).foregroundStyle(OnPicture.text).fixedSize()
                     .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: Corners.player.tag, style: .continuous))
+                    .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: TouchCorners.player.tag, style: .continuous))
                     .offset(y: -40)
                     .allowsHitTesting(false)
             }

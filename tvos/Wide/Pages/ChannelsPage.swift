@@ -75,7 +75,7 @@ private struct FavoriteOrder: View {
                         Text(verbatim: "\(at + 1)").font(.goat(size: 14)).monospacedDigit().foregroundStyle(Theme.textFaint).frame(width: 30, alignment: .trailing)
                         ChannelLogo(url: model.prefs.showLogos ? model.logo(for: channel) : nil, name: channel.name, size: CGSize(width: 46, height: 28), plate: true)
                             .frame(width: 62, height: 42)
-                            .background(Theme.plate, in: RoundedRectangle(cornerRadius: Corners.rest.plate(42), style: .continuous))
+                            .background(Theme.plate, in: RoundedRectangle(cornerRadius: TouchCorners.rest.plate(42), style: .continuous))
                         Text(channel.name).font(.goat(size: 15.5, weight: .semibold)).lineLimit(1)
                         Spacer(minLength: 12)
                         step(channel, -1, "chevron.up", at > 0)
@@ -108,14 +108,14 @@ private struct PicturesOrList: View {
             half("list.bullet", model.strings.r("favorite_list_base"), on: asList) { asList = true }
         }
         .padding(3)
-        .background(Theme.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: Corners.rest.box, style: .continuous))
+        .background(Theme.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: TouchCorners.rest.box, style: .continuous))
     }
 
     private func half(_ symbol: String, _ title: String, on: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(on ? Theme.text : Theme.textFaint)
                 .frame(width: Desktop.touch(44), height: Desktop.on ? 30 : 38)
-                .background(Theme.ink.opacity(on ? 0.14 : 0), in: RoundedRectangle(cornerRadius: Corners.inside(Corners.rest.box, 3), style: .continuous))
+                .background(Theme.ink.opacity(on ? 0.14 : 0), in: RoundedRectangle(cornerRadius: TouchCorners.inside(TouchCorners.rest.box, 3), style: .continuous))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -233,7 +233,7 @@ private struct BigCard: View {
     let onDone: () -> Void
 
     var body: some View {
-        let s = model.strings, pair = model.onNow(channel), shape = RoundedRectangle(cornerRadius: Corners.rest.card, style: .continuous)
+        let s = model.strings, pair = model.onNow(channel), shape = RoundedRectangle(cornerRadius: TouchCorners.rest.card, style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
             Button(action: onPlay) {
                 ChannelPicture(channel: channel, entry: pair.now, size: Self.size, chip: CGSize(width: 62, height: 42))
@@ -386,7 +386,7 @@ private struct ChannelLine: View {
                     if model.prefs.showLogos {
                         ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 46, height: 28), plate: true)
                             .frame(width: 62, height: 42)
-                            .background(Theme.plate, in: RoundedRectangle(cornerRadius: Corners.rest.plate(42), style: .continuous))
+                            .background(Theme.plate, in: RoundedRectangle(cornerRadius: TouchCorners.rest.plate(42), style: .continuous))
                     }
                     Text(channel.name).font(.goat(size: 15.5, weight: .semibold)).foregroundStyle(playing ? Theme.sky : Theme.text)
                     if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(Theme.textFaint) }
@@ -409,14 +409,14 @@ private struct ChannelLine: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, ChannelTable.Columns.edge)
             .frame(height: 56)
-            .background(Theme.ink.opacity(playing ? 0.1 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: Corners.rest.row, style: .continuous))
+            .background(Theme.ink.opacity(playing ? 0.1 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: TouchCorners.rest.row, style: .continuous))
             .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: over ? 0 : 1) }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .overlay(alignment: .trailing) { if over { buttons(entry).padding(.trailing, 10) } }
         .onHover { over = $0 }
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Corners.rest.row, style: .continuous))
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: TouchCorners.rest.row, style: .continuous))
         .contextMenu { ChannelMenu(channel: channel, group: group, epgFor: $epgFor) }
         .task(id: channel.key) { model.requestShortEpg(channel) }
         .accessibilityLabel([channel.name, entry?.title].compactMap { $0 }.joined(separator: ", "))
@@ -453,7 +453,7 @@ private struct ChannelLine: View {
         .background {
             LinearGradient(stops: [.init(color: Theme.balloon.opacity(0), location: 0), .init(color: Theme.balloon, location: 0.16)],
                            startPoint: direction == .rightToLeft ? .trailing : .leading, endPoint: direction == .rightToLeft ? .leading : .trailing)
-                .clipShape(RoundedRectangle(cornerRadius: Corners.rest.row, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: TouchCorners.rest.row, style: .continuous))
                 .padding(.vertical, -6)
         }
     }

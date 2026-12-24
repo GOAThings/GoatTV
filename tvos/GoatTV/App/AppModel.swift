@@ -65,7 +65,6 @@ final class AppModel {
 
     /// Muda quando chega guia novo (as vistas pedem os programas de novo).
     private(set) var guideVersion = 0
-    private(set) var toast: String?
     /// Muda a cada mudança de canal (a barra de informação aparece).
     private(set) var zapCount = 0
 
@@ -134,10 +133,8 @@ final class AppModel {
     var failoversFailed: [String] = []
     /// A ligação do canal a dar (a página Ligação, o gráfico e o aviso das paragens); medida pelo PlayerScreen.
     @ObservationIgnored let net = NetMonitor()
-    #if os(tvOS)
-    /// Os avisos da TV, todos no mesmo sítio (ver IslandView).
+    /// Os avisos da app, todos no mesmo sítio (ver IslandView).
     @ObservationIgnored let island = IslandHost()
-    #endif
     @ObservationIgnored private var secondContents: [String: PlaylistContent] = [:]
     /// A última vista de cada lista do segundo canal (ou da reserva), para não a refazer a cada pedido.
     @ObservationIgnored private var secondViews: [String: (options: ContentView.Options, content: PlaylistContent)] = [:]
@@ -244,7 +241,6 @@ final class AppModel {
     /// A lista que se escolheu ainda se está a ler do disco: no ecrã continua a anterior.
     private(set) var switching = false
     @ObservationIgnored private var watchTask: Task<Void, Never>?
-    @ObservationIgnored private var toastTask: Task<Void, Never>?
     @ObservationIgnored private var saveChain: Task<Void, Never>?
     @ObservationIgnored private var playingSince = Date()
     /// Sobe ao terminar sessão: o que ainda vinha a caminho vê que já não é desta sessão e não grava nada.
@@ -3275,20 +3271,8 @@ final class AppModel {
         showToast(strings.r("failovers_cleared"), .done)
     }
 
-    /// Um aviso curto: na TV vai para a ilha, no iPhone é a frase dele, durante 3 s.
-    func notify(_ notice: AppNotice) {
-        #if os(tvOS)
-        island.say(notice.part)
-        #else
-        toast = notice.text
-        toastTask?.cancel()
-        toastTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled else { return }
-            self?.toast = nil
-        }
-        #endif
-    }
+    /// Um aviso curto, na ilha.
+    func notify(_ notice: AppNotice) { island.say(notice.part) }
 
     /// Uma frase.
     func showToast(_ message: String, _ mark: NoticeMark = .info) { notify(AppNotice(message, mark)) }
@@ -3526,7 +3510,7 @@ final class AppModel {
     @ObservationIgnored private var updateCheckedAt: Date?
 
     /// Versão nova encontrada sozinha, por avisar, com as novidades das notas da versão: na Apple TV um cartão no
-    /// player (ver UpdateReadyNotice), no iPhone uma folha em baixo (ver PhoneUpdateSheet).
+    /// ilha (ver UpdateReadyNotice, e UpdateNotice no iPhone e no Mac).
     struct UpdateNotice: Equatable {
         let version: String
         let highlights: [String]

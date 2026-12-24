@@ -20,7 +20,7 @@ struct WideButton: View {
 }
 
 struct WideButtonLabel: View {
-    @Environment(\.corners) private var corners
+    @Environment(\.touchCorners) private var corners
     let symbol: String
     let title: String
     var main = false
@@ -59,7 +59,7 @@ struct IconButton: View {
 }
 
 struct IconButtonLabel: View {
-    @Environment(\.corners) private var corners
+    @Environment(\.touchCorners) private var corners
     let symbol: String
     var tint: Color?
     var size: CGFloat = 46
@@ -192,7 +192,7 @@ struct PictureCard: View {
 
     var body: some View {
         let entry = model.onNow(channel).now
-        let shape = RoundedRectangle(cornerRadius: Corners.rest.picture, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: TouchCorners.rest.picture, style: .continuous)
         Button(action: onPlay) {
             VStack(alignment: .leading, spacing: 10) {
                 ChannelPicture(channel: channel, entry: entry, size: CGSize(width: width, height: (width * 9 / 16).rounded()))
@@ -206,7 +206,7 @@ struct PictureCard: View {
         }
         .buttonStyle(.plain)
         .onHover { over = $0 }
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Corners.rest.picture, style: .continuous))
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: TouchCorners.rest.picture, style: .continuous))
         .contextMenu { ChannelMenu(channel: channel, group: group, epgFor: $epgFor) }
         .task(id: channel.key) { model.requestShortEpg(channel) }
         .accessibilityLabel([channel.name, entry?.title].compactMap { $0 }.joined(separator: ", "))

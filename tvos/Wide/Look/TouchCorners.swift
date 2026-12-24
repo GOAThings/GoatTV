@@ -4,7 +4,7 @@ import SwiftUI
 /// Os cantos redondos de uma zona da app, no Mac, no iPad e no iPhone. Há dois conjuntos com os mesmos nomes; qual deles cada zona usa diz-se
 /// num só sítio para todas as apps (CornerChoice, no código partilhado). Quem desenha pede os da zona onde está (o ambiente [corners]). Os
 /// números são os do Windows e do Android (CornerSet.kt).
-struct Corners {
+struct TouchCorners {
     /// Um menu junto do botão que o abre, as linhas dele, e a que distância da borda elas ficam.
     let menu: CGFloat
     let menuRow: CGFloat
@@ -46,10 +46,10 @@ struct Corners {
     static func inside(_ outer: CGFloat, _ gap: CGFloat) -> CGFloat { max(6, outer - gap) }
 
     /// Como a ilha dos avisos.
-    static let round = Corners(menu: 22, menuRow: 16, menuInset: 6, card: 28, picture: 14, strip: 18, tile: 20, mini: 20, miniBar: 22, miniPicture: 14, box: 18, row: 16, tallRow: 18,
+    static let round = TouchCorners(menu: 22, menuRow: 16, menuInset: 6, card: 28, picture: 14, strip: 18, tile: 20, mini: 20, miniBar: 22, miniPicture: 14, box: 18, row: 16, tallRow: 18,
                                cell: 10, tag: 8, sheet: 28, barPart: 0.5, buttonPart: 0.5, platePart: 1 / 3, grown: 1.6)
     /// Os de sempre.
-    static let ours = Corners(menu: 14, menuRow: 9, menuInset: 7, card: 17, picture: 12, strip: 12, tile: 12, mini: 14, miniBar: 16, miniPicture: 10, box: 12, row: 11, tallRow: 14,
+    static let ours = TouchCorners(menu: 14, menuRow: 9, menuInset: 7, card: 17, picture: 12, strip: 12, tile: 12, mini: 14, miniBar: 16, miniPicture: 10, box: 12, row: 11, tallRow: 14,
                               cell: 9, tag: 7, sheet: nil, barPart: 0.3, buttonPart: 0.28, platePart: 0.21, grown: 1)
 
     /// O leitor: o que está por cima da imagem e o que se abre a partir daí, os botões por baixo dela, os canais lado a lado e o mini-leitor.
@@ -57,9 +57,9 @@ struct Corners {
     /// O resto: o menu, as páginas, as definições.
     static let rest = of("rest", CornerChoice.restRound)
 
-    private static func of(_ area: String, _ round: Bool) -> Corners {
+    private static func of(_ area: String, _ round: Bool) -> TouchCorners {
         #if DEBUG
-        // ("-Corners round,ours": o leitor e o resto, para comparar imagens.)
+        // ("-TouchCorners round,ours": o leitor e o resto, para comparar imagens.)
         if let parts = UserDefaults.standard.string(forKey: "Corners")?.split(separator: ","), let choice = area == "player" ? parts.first : parts.last {
             return choice == "round" ? .round : .ours
         }
@@ -68,14 +68,14 @@ struct Corners {
     }
 }
 
-private struct CornersKey: EnvironmentKey {
-    static var defaultValue: Corners { .rest }
+private struct TouchCornersKey: EnvironmentKey {
+    static var defaultValue: TouchCorners { .rest }
 }
 
 extension EnvironmentValues {
     /// Os cantos da zona onde se está; fora do leitor, os do resto.
-    var corners: Corners {
-        get { self[CornersKey.self] }
-        set { self[CornersKey.self] = newValue }
+    var touchCorners: TouchCorners {
+        get { self[TouchCornersKey.self] }
+        set { self[TouchCornersKey.self] = newValue }
     }
 }

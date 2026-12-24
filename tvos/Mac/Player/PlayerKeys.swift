@@ -49,7 +49,9 @@ struct PlayerKeys: NSViewRepresentable {
             }
             // (Uma letra carregada muito tempo não a faz outra vez.)
             guard !event.isARepeat else { return nil }
-            switch event.charactersIgnoringModifiers?.lowercased() {
+            let typed = event.charactersIgnoringModifiers?.lowercased() ?? ""
+            if typed.count == 1, let digit = Int(typed) { return .digit(digit) }
+            switch typed {
             case "m": return .mute
             case "f": return .fullScreen
             case "w": return .smallWindow

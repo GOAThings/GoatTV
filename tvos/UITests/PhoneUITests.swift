@@ -112,6 +112,16 @@ class TouchTests: XCTestCase {
         pause(1.5)
     }
 
+    /// Com um canal a dar, uma imagem de cada coisa que a ilha diz: mudam de 6 em 6 segundos, a partir dos 12.
+    func island(_ name: String, _ arguments: [String]) {
+        open(["-UITestIsland", "1"] + arguments, until: nil)
+        touch(0.45, 0.28, wait: 1)
+        for i in 1...15 {
+            pause(4.6)
+            shot("\(name)-\(i < 10 ? "0" : "")\(i)")
+        }
+    }
+
     // MARK: Imagens
 
     /// (Direita, também com o aparelho deitado.)
@@ -332,6 +342,17 @@ final class PadTests: TouchTests {
         open(["-AppColors", "black", "-PhoneTab", "menu"] + arabic, until: nil); shot("75-arabic-settings")
     }
 
+    /// A ilha dos avisos: um favorito, e cada coisa que ela diz (ver IslandDemo), deitado e em árabe ao alto.
+    func testIsland() {
+        lie()
+        open(["-AppColors", "light"])
+        watch()
+        tap("Favourite", wait: 0.6); shot("i0-favourite")
+        island("i1", ["-AppColors", "black"])
+        stand()
+        island("i2-arabic", ["-AppColors", "light", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"])
+    }
+
     /// Ao lado de outra app (o desenho do iPhone), com as cores do iPad.
     func testNarrow() {
         for look in ["black", "light"] {
@@ -382,6 +403,17 @@ final class PhoneTests: TouchTests {
         tap("News"); tap("Static 99", wait: 8); shot("13-does-not-open")
         // (O último canal é por onde os outros testes começam.)
         tap("Daily World", wait: 5)
+    }
+
+    /// A ilha dos avisos: um favorito, e cada coisa que ela diz (ver IslandDemo), ao alto, deitado e em árabe.
+    func testIsland() {
+        watch()
+        tap("Favourite", wait: 0.6); shot("i0-favourite")
+        island("i1", [])
+        lie()
+        island("i2-lying", ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"])
+        stand()
+        island("i3-arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"])
     }
 
     func testLying() {

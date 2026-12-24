@@ -15,7 +15,7 @@ struct WatchPage: View {
     var body: some View {
         let gap = Color.clear.frame(height: frame.video.height)
         // (Os botões e a placa por baixo da imagem têm os cantos do leitor.)
-        let now = ChannelNow(width: frame.video.width, tiles: tiles, actions: actions).environment(\.corners, .player)
+        let now = ChannelNow(width: frame.video.width, tiles: tiles, actions: actions).environment(\.touchCorners, .player)
         Group {
             if frame.beside {
                 HStack(spacing: 0) {
@@ -59,7 +59,7 @@ struct WatchPage: View {
 /// lado; e o que vem a seguir, com um sino para lembrar.
 private struct ChannelNow: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.corners) private var corners
+    @Environment(\.touchCorners) private var corners
     let width: CGFloat
     let tiles: Tiles
     let actions: PlayerActions
@@ -352,7 +352,7 @@ private struct ListedChannel: View {
                 if model.prefs.showLogos {
                     ChannelLogo(url: model.logo(for: channel), name: channel.name, size: small ? CGSize(width: 46, height: 30) : CGSize(width: 62, height: 38), plate: true)
                         .frame(width: small ? 58 : 80, height: small ? 44 : 56)
-                        .background(Theme.plate, in: RoundedRectangle(cornerRadius: Corners.rest.plate(small ? 44 : 56), style: .continuous))
+                        .background(Theme.plate, in: RoundedRectangle(cornerRadius: TouchCorners.rest.plate(small ? 44 : 56), style: .continuous))
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
@@ -371,12 +371,12 @@ private struct ListedChannel: View {
                 .lineLimit(1)
             }
             .padding(.horizontal, 8).frame(height: 76)
-            .background(Theme.ink.opacity(on ? 0.12 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: Corners.rest.tallRow, style: .continuous))
+            .background(Theme.ink.opacity(on ? 0.12 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: TouchCorners.rest.tallRow, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { over = $0 }
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Corners.rest.tallRow, style: .continuous))
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: TouchCorners.rest.tallRow, style: .continuous))
         .contextMenu { ChannelMenu(channel: channel, group: group, epgFor: $epgFor) }
         .task(id: channel.key) { model.requestShortEpg(channel) }
         .accessibilityLabel([channel.name, entry?.title].compactMap { $0 }.joined(separator: ", "))
@@ -387,7 +387,7 @@ private struct ListedChannel: View {
 /// Os grupos, num balão: o nome e quantos canais têm. Com muitos, procura-se pelo nome.
 struct GroupPicker: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.corners) private var corners
+    @Environment(\.touchCorners) private var corners
     let selected: String
     var tallest: CGFloat = 460
     /// Os que se mostram; nil: todos os da lista (também os que têm PIN: quem abre o balão pede-o).

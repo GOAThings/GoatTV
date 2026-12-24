@@ -42,17 +42,28 @@ extension View {
 /// Tudo o que está escrito no campo onde se está fica escolhido.
 @MainActor func selectAllText() { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil) }
 
+/// A ilha dos avisos, por cima de tudo o que há na janela.
+struct IslandLayer: View {
+    var body: some View { TouchIsland().ignoresSafeArea() }
+}
+
 // MARK: Por cima do vídeo
 
-/// A roda do rato muda o volume, que se mostra um instante quando os botões estão escondidos.
+/// A roda do rato muda o volume.
 struct StageExtras: View {
+    @Environment(AppModel.self) private var model
     let hud: HudModel
     let full: Bool
 
     var body: some View {
         // (Com um cartão aberto, a roda é dele.)
         if hud.open == nil { WheelVolume().allowsHitTesting(false) }
-        VolumeNotice(hidden: hud.shown).padding(.top, full ? 40 : 18).frame(maxHeight: .infinity, alignment: .top)
+        // Com os botões escondidos, o volume a mudar diz-se na ilha.
+        Color.clear.allowsHitTesting(false).onChange(of: MacVolume.shared.changes) {
+            let volume = MacVolume.shared
+            guard !hud.shown else { return }
+            model.island.say(IslandPart(key: "volume", title: model.strings.r("volume"), sub: "\(Int((volume.shown * 100).rounded())) %", icon: volume.symbol))
+        }
     }
 }
 
@@ -85,31 +96,6 @@ struct HudEnds: View {
         HudBarButton(symbol: symbol, title: title, size: size, edge: edge, named: false) {
             action()
             hud.touch()
-        }
-    }
-}
-
-/// O volume a mudar com a roda do rato ou o teclado, quando os botões estão escondidos.
-private struct VolumeNotice: View {
-    let hidden: Bool
-    @State private var visible = false
-
-    var body: some View {
-        let volume = MacVolume.shared
-        HStack(spacing: 9) {
-            Image(systemName: volume.symbol).font(.system(size: 15, weight: .semibold))
-            Text(verbatim: "\(Int((volume.shown * 100).rounded())) %").font(.goat(size: 16, weight: .bold)).monospacedDigit()
-        }
-        .padding(.horizontal, 16).padding(.vertical, 8)
-        .pictureGlass(Corners.player.button(38))
-        .opacity(visible && !hidden ? 1 : 0)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .task(id: volume.changes) {
-            guard volume.changes > 0 else { return }
-            visible = true
-            try? await Task.sleep(for: .seconds(1.1))
-            if !Task.isCancelled { withAnimation(.easeOut(duration: 0.2)) { visible = false } }
         }
     }
 }

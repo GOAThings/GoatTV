@@ -9,7 +9,6 @@ import UIKit
 /// de canal. (Nos ecrãs largos é outro: ver Stage.)
 struct VideoPane: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.windowButtons) private var windowButtons
     let full: Bool
     let tiles: Tiles
     let actions: PhoneActions
@@ -39,19 +38,15 @@ struct VideoPane: View {
                     .ignoresSafeArea(edges: edges)
                     .allowsHitTesting(false)
             }
-            // Com vários canais, cada imagem diz o que se passa com ela.
-            if !tiles.several { StageWaiting() }
             if hud.shown { PhoneHud(full: full, hud: hud, tiles: tiles, actions: actions).transition(.opacity) }
-            PhoneRecBadge()
-                .padding(.leading, max(hud.shown ? 44 : 0, windowButtons.width))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            if !tiles.several { warnings }
+            // (Com vários canais, cada imagem diz o que se passa com ela.)
+            if !tiles.several { failure }
         }
         .animation(.easeOut(duration: 0.18), value: hud.shown)
         .foregroundStyle(OnPicture.text)
         // (Por cima do vídeo é sempre escuro, também com as cores claras do iPad.)
         .environment(\.onPicture, true)
-        .environment(\.corners, .player)
+        .environment(\.touchCorners, .player)
         .environment(\.colorScheme, .dark)
     }
 
@@ -68,6 +63,7 @@ struct VideoPane: View {
             tiles.zap(drag.translation.height < 0 ? 1 : -1)
         })
         .background { if pad { PlayerKeys(on: true) { pressed($0) } } }
+        .onChange(of: hud.shown) { _, shown in if shown { model.island.stir() } }
         // Ao rodar, a fila dos canais fecha-se (ao alto a lista está por baixo do vídeo) e os botões mostram-se um bocadinho.
         .onChange(of: full) {
             hud.channels = false
@@ -144,7 +140,7 @@ struct VideoPane: View {
     /// com eles e os gestos nem sempre os recebem.)
     private func tile(_ player: PlayerEngine, engine: Int?, name: String) -> some View {
         let heard = tiles.focus == engine
-        let shape = RoundedRectangle(cornerRadius: framed ? Corners.player.tile : 0, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: framed ? TouchCorners.player.tile : 0, style: .continuous)
         let status = tiles.several ? tiles.status(player) : nil
         return ZStack {
             VideoSurface(view: player.view).allowsHitTesting(false)
@@ -179,40 +175,14 @@ struct VideoPane: View {
         }
     }
 
-    // MARK: Os avisos
+    // MARK: O erro
 
-    @ViewBuilder private var warnings: some View {
-        let s = model.strings
-        // Não abriu: o erro explicado logo à primeira falha (como na TV), com a tentativa seguinte por baixo.
+    /// Não abriu: o erro explicado logo à primeira falha, com a tentativa seguinte por baixo. (O resto diz-se na ilha dos avisos.)
+    @ViewBuilder private var failure: some View {
         if let error = model.playbackError, model.player.state == .failed, !hud.channels {
             PlaybackErrorCard(info: error, status: model.playbackStatus) { explaining = true }
                 // (Entre os botões de cima e a barra, que ao alto não está cá: ver PhoneHud. Com a fila dos canais aberta não cabe.)
                 .padding(.top, hud.shown ? 40 : 0).padding(.bottom, hud.shown && full ? 124 : 0)
-        }
-        // A abrir um failover (o canal não abriu), a dizer qual; ou caiu e está a voltar a ligar. Ao alto a pílula, deitado a cápsula da TV.
-        if let current = model.current {
-            Group {
-                if let failover = model.failoverConnecting {
-                    if full {
-                        TuningPill(channel: current.name, reconnecting: false, attempt: 0, nextTryAt: nil, waitSeconds: 0, scale: 0.55, failover: failover)
-                    } else {
-                        ReconnectIsland(channel: model.failoverConnectingParts?.name ?? failover, nextTryAt: nil, waitSeconds: 0, label: s.r("backup_connecting"),
-                                        badge: model.failoverConnectingParts?.position)
-                    }
-                }
-                if model.player.reconnects > 0 {
-                    if full {
-                        TuningPill(channel: current.name, reconnecting: true, attempt: model.player.reconnects, nextTryAt: model.player.nextTryAt,
-                                   waitSeconds: model.player.retryDelay, scale: 0.55)
-                    } else {
-                        ReconnectIsland(channel: current.name, nextTryAt: model.player.nextTryAt, waitSeconds: model.player.retryDelay)
-                    }
-                }
-            }
-            // (Ao alto, por baixo dos botões de cima.)
-            .padding(.top, full ? 12 : (hud.shown ? 48 : 8))
-            .frame(maxHeight: .infinity, alignment: .top)
-            .allowsHitTesting(false)
         }
     }
 }
@@ -249,7 +219,7 @@ private struct PlaybackErrorCard: View {
         }
         .padding(14)
         .frame(maxWidth: 420)
-        .background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: Corners.player.card, style: .continuous))
+        .background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: TouchCorners.player.card, style: .continuous))
         .padding(.horizontal, 16)
     }
 }

@@ -194,7 +194,7 @@ private struct PageSearch: ViewModifier {
                 }
             }
             .padding(.horizontal, 12).frame(height: 38)
-            .background(Theme.ink.opacity(0.08), in: RoundedRectangle(cornerRadius: Corners.rest.row, style: .continuous))
+            .background(Theme.ink.opacity(0.08), in: RoundedRectangle(cornerRadius: TouchCorners.rest.row, style: .continuous))
             .padding(.horizontal, 20).padding(.bottom, 10)
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }

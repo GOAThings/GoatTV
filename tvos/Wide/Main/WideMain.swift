@@ -110,6 +110,7 @@ struct PadMain: View {
     @State private var searching = ""
     @State private var beforeSearch = PadPage.home
     @State private var asked = false
+    @State private var number = NumberEntry()
 
     private var page: PadPage {
         switch tab {
@@ -204,6 +205,19 @@ struct PadMain: View {
             open(.guide)
             return true
         }
+        if key == .leave, let card = model.island.big?.part.card {
+            card.onBack()
+            return true
+        }
+        if number.typing, key == .choose || key == .leave {
+            if key == .choose { number.enter(model, open: openByNumber) } else { number.clear(model) }
+            return true
+        }
+        if case .digit(let digit) = key {
+            guard watching || page == .home else { return false }
+            number.type(digit, model, open: openByNumber)
+            return true
+        }
         if key == .leave, hud.open != nil {
             hud.open = nil
             return true
@@ -242,10 +256,15 @@ struct PadMain: View {
             guard watching, hud.channels || expanded else { return false }
             if hud.channels { hud.channels = false } else { expanded = false }
         case .choose: return false
-        case .guide: break
+        case .guide, .digit: break
         }
         if watching { hud.touch() }
         return true
+    }
+
+    private func openByNumber(_ channel: Channel) {
+        model.play(channel, from: model.groupFor(channel))
+        played()
     }
 
     // MARK: A janela
@@ -308,6 +327,8 @@ struct PadMain: View {
                 if !(page == .watch && expanded) { wholeMenu }
             }
             .hudCards(hud, tiles, actions)
+            // A ilha dos avisos fica por cima da imagem, e não do meio da janela, quando ela não a enche.
+            .onChange(of: page == .watch && !expanded && staged ? turned(frame.video, frame).midX : nil, initial: true) { _, x in model.island.set(middle: x) }
             .environment(\.windowButtons, buttons)
         }
         // O teclado do iPad (na procura) não encolhe o ecrã todo: o mini-leitor saltava.
@@ -439,7 +460,7 @@ struct PadMain: View {
         let place: Stage.Place = page == .watch ? (expanded ? .full : .page) : .mini
         let mini = place == .mini
         let rect = turned(mini ? miniRect(f) : (place == .full ? f.full : f.video), f)
-        let shape = RoundedRectangle(cornerRadius: mini ? Corners.player.mini : 0, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: mini ? TouchCorners.player.mini : 0, style: .continuous)
         return Stage(place: place, hud: hud, tiles: tiles, actions: actions)
             .allowsHitTesting(!mini)
             .overlay { if mini { MiniControls(focus: focus, onOpen: { open(.watch) }, onClose: stop) } }

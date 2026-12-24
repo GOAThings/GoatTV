@@ -121,7 +121,7 @@ extension View {
 
     /// Os cantos de uma folha aberta a partir do leitor. (Desde o iOS 26 as do sistema já são redondas, e as de baixo seguem o ecrã.)
     @ViewBuilder func playerSheet() -> some View {
-        if #available(iOS 26, *) { self } else { presentationCornerRadius(Corners.player.sheet) }
+        if #available(iOS 26, *) { self } else { presentationCornerRadius(TouchCorners.player.sheet) }
     }
 
     /// O fundo de um balão, também na seta dele.

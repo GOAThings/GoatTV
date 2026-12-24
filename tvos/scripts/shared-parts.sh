@@ -1,7 +1,7 @@
 #!/bin/sh
-# As cores, os logótipos e o aviso de parado do iPad e do Mac são outros (Wide/Look, Wide/Player/Idle.swift). O resto destes três
-# ficheiros da Apple TV serve a todos tal e qual: copia-se para Wide/Look/Shared sem o que eles têm à parte. O logótipo e o aviso
-# ficam com outro nome, porque no iPhone continuam a ser estes. Corre sozinho ao gerar os projetos (preGenCommand em iphone.yml e
+# As cores e os logótipos do iPad e do Mac, e o ecrã de parado, são outros (Wide/Look, Wide/Player/Idle.swift). O resto destes três
+# ficheiros da Apple TV serve a todos tal e qual: copia-se para Wide/Look/Shared sem o que eles têm à parte. O logótipo
+# fica com outro nome, porque no iPhone continua a ser este. Corre sozinho ao gerar os projetos (preGenCommand em iphone.yml e
 # macos.yml), a partir de tvos/.
 set -e
 cd "$(dirname "$0")/.."
@@ -33,6 +33,6 @@ renamed() {
 
 without GoatTV/UI/Theme.swift Theme | renamed ChannelLogo PhoneLogo > Wide/Look/Shared/ThemeParts.swift
 without GoatTV/UI/RootView.swift BrandMark > Wide/Look/Shared/RootParts.swift
-tr -d '\r' < GoatTV/UI/PlayerParts.swift | renamed IdleOverlay PhoneIdle > Wide/Look/Shared/PlayerParts.swift
+without GoatTV/UI/PlayerParts.swift IdleOverlay > Wide/Look/Shared/PlayerParts.swift
 # (O logótipo da abertura está sempre em cima de preto, também com as cores claras do iPad e do Mac.)
 tr -d '\r' < GoatTV/UI/GoatLogo.swift | sed 's/Theme\.textDim/OnPicture.phoneDim/' > Wide/Look/Shared/GoatLogo.swift

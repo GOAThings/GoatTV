@@ -95,7 +95,7 @@ private struct HudChannelCard: View {
     @State private var over = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Corners.player.strip, style: .continuous), entry = model.onNow(channel).now
+        let shape = RoundedRectangle(cornerRadius: TouchCorners.player.strip, style: .continuous), entry = model.onNow(channel).now
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
                 ChannelPicture(channel: channel, entry: entry, size: CGSize(width: width, height: width * 9 / 16), chip: CGSize(width: 44, height: 29))

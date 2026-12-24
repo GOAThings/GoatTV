@@ -303,7 +303,7 @@ private struct HudButtons: View {
             .frame(height: size.bar)
         }
         .frame(height: size.bar)
-        .pictureGlass(Corners.player.bar(size.bar))
+        .pictureGlass(TouchCorners.player.bar(size.bar))
         .opacity(hud.channels ? 0.72 : 1)
     }
 

@@ -40,7 +40,11 @@ targets:
       - path: GoatTV/UI/Translations.swift
       - path: GoatTV/UI/ErrorPanel.swift
       - path: GoatTV/UI/SportsParts.swift
-      # A cápsula da TV (a voltar a ligar, deitado em ecrã inteiro) e o ícone da app (ver iPhone/PhoneNotices.swift).
+      # A ilha dos avisos é a da Apple TV, com outro tamanho (ver Wide/Island).
+      - path: GoatTV/UI/Island.swift
+      - path: GoatTV/UI/IslandView.swift
+      - path: GoatTV/UI/PlayerIsland.swift
+      # Os anéis da ilha.
       - path: GoatTV/UI/PlayerNotices.swift
     dependencies:
       # Com o núcleo partilhado com o Android lá dentro (GoatCore/Package.swift).

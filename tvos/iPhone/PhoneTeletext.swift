@@ -31,7 +31,7 @@ struct PhoneTeletextSheet: View {
                     .foregroundStyle(.white)
                     .frame(width: 64)
                     .padding(.vertical, 6)
-                    .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: Corners.player.button(34), style: .continuous))
+                    .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: TouchCorners.player.button(34), style: .continuous))
                     .onChange(of: field) { _, value in
                         let digits = String(value.filter(\.isNumber).prefix(3))
                         if digits != value { field = digits }
@@ -76,7 +76,7 @@ struct PhoneTeletextSheet: View {
                             .foregroundStyle(k == 2 ? Color.black : Color.white)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
-                            .background(teletextKeyColours[k].opacity(link > 0 ? 1 : 0.3), in: RoundedRectangle(cornerRadius: Corners.player.button(38), style: .continuous))
+                            .background(teletextKeyColours[k].opacity(link > 0 ? 1 : 0.3), in: RoundedRectangle(cornerRadius: TouchCorners.player.button(38), style: .continuous))
                     }
                     .disabled(link <= 0)
                 }
@@ -109,7 +109,7 @@ struct PhoneTeletextSheet: View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
                 .frame(width: 40, height: 40)
-                .background(Color.white.opacity(on ? 0.35 : 0.12), in: RoundedRectangle(cornerRadius: Corners.player.button(38), style: .continuous))
+                .background(Color.white.opacity(on ? 0.35 : 0.12), in: RoundedRectangle(cornerRadius: TouchCorners.player.button(38), style: .continuous))
         }
         .accessibilityLabel(label)
     }

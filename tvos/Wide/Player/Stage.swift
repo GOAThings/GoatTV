@@ -28,20 +28,16 @@ struct Stage: View {
                           playing: model.player.state == .playing && !model.player.paused, accent: model.prefs.accent, compact: !full)
             }
             if place != .mini {
-                if !tiles.several { StageWaiting() }
                 if hud.shown { StageHud(full: full, hud: hud, tiles: tiles, actions: actions).transition(.opacity) }
                 if place == .page, !hud.shown, !tiles.several { StageLine().transition(.opacity) }
-                if !tiles.several {
-                    StageRecording()
-                    warnings
-                }
+                if !tiles.several { failure }
                 StageExtras(hud: hud, full: full)
             }
         }
         .animation(.easeOut(duration: 0.18), value: hud.shown)
         .foregroundStyle(OnPicture.text)
         .environment(\.onPicture, true)
-        .environment(\.corners, .player)
+        .environment(\.touchCorners, .player)
         .contentShape(Rectangle())
         .onTapGesture { clicked(tiles.focus) }
         .onContinuousHover { phase in
@@ -53,6 +49,7 @@ struct Stage: View {
             tiles.zap(drag.translation.height < 0 ? 1 : -1)
         }, including: Desktop.on || place == .mini ? .subviews : .all)
         // Ao mudar de sítio, ou de canal, os botões mostram-se um bocadinho.
+        .onChange(of: hud.shown) { _, shown in if shown { model.island.stir() } }
         .onChange(of: place) {
             (hud.open, hud.channels) = (nil, false)
             hud.touch()
@@ -93,7 +90,7 @@ struct Stage: View {
 
     private func tile(_ player: PlayerEngine, engine: Int?, name: String) -> some View {
         let heard = tiles.focus == engine, framed = tiles.several && place != .mini
-        let shape = RoundedRectangle(cornerRadius: framed ? Corners.player.tile : 0, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: framed ? TouchCorners.player.tile : 0, style: .continuous)
         return ZStack {
             VideoSurface(view: player.view).allowsHitTesting(false)
             if tiles.several, let status = tiles.status(player) {
@@ -130,43 +127,14 @@ struct Stage: View {
         .onTapGesture { clicked(engine) }
     }
 
-    // MARK: Os avisos
+    // MARK: O erro
 
-    @ViewBuilder private var warnings: some View {
-        let player = model.player, s = model.strings
-        // Não abriu: o erro explicado logo à primeira falha, com a tentativa seguinte por baixo.
-        if let error = model.playbackError, player.state == .failed {
+    /// Não abriu: o erro explicado logo à primeira falha, com a tentativa seguinte por baixo. (O resto diz-se na ilha dos avisos.)
+    @ViewBuilder private var failure: some View {
+        if let error = model.playbackError, model.player.state == .failed {
             StageError(info: error, status: model.playbackStatus) { explaining = true }
                 // (Por cima dos botões.)
                 .padding(.bottom, hud.shown ? (full ? (hud.channels ? 340 : 190) : 62) : 0)
-        }
-        Group {
-            if let failover = model.failoverConnecting {
-                StagePill(title: s.r("backup_connecting"), detail: failover, nextTryAt: nil, wait: 0)
-            } else if player.reconnects > 0, let current = model.current {
-                StagePill(title: s.r("reconnecting"), detail: s.r("reconnect_attempt", current.name, "\(player.reconnects)"), nextTryAt: player.nextTryAt, wait: player.retryDelay)
-            }
-        }
-        .padding(.top, full ? 40 : 18)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .allowsHitTesting(false)
-    }
-}
-
-/// A abrir: que está a carregar, e o quê; ou à espera da imagem.
-struct StageWaiting: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let player = model.player
-        if player.state == .playing, !player.hasPicture, !model.isRadio {
-            ProgressView().tint(OnPicture.text)
-        } else if player.state != .playing, player.state != .failed, player.reconnects == 0, model.failoverConnecting == nil, let current = model.current {
-            VStack(spacing: 14) {
-                ProgressView().tint(OnPicture.text)
-                Text(model.strings.loading(current.name)).font(.goat(size: 15)).foregroundStyle(OnPicture.dim).lineLimit(1).padding(.horizontal, 16)
-            }
-            .allowsHitTesting(false)
         }
     }
 }
@@ -190,50 +158,6 @@ private struct StageLine: View {
         }
         .frame(maxHeight: .infinity, alignment: .bottom)
         .allowsHitTesting(false)
-    }
-}
-
-/// A gravar: o ponto vermelho e o que se grava, no canto da imagem.
-private struct StageRecording: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        if let recording = model.recordings.active.first {
-            HStack(spacing: 7) {
-                Circle().fill(Color.red).frame(width: 8, height: 8)
-                Text(model.strings.r("rec_badge")).font(.goat(size: 12.5, weight: .bold))
-                Text(recording.title).font(.goat(size: 12.5)).foregroundStyle(OnPicture.dim).lineLimit(1)
-            }
-            .padding(.horizontal, 11).padding(.vertical, 6)
-            .background(Color.black.opacity(0.55), in: Capsule())
-            .frame(maxWidth: 280, alignment: .leading)
-            .padding(16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .allowsHitTesting(false)
-        }
-    }
-}
-
-/// Em cima, ao meio: caiu e está a voltar a ligar (o anel conta o tempo até à próxima tentativa), ou a abrir um canal de reserva.
-private struct StagePill: View {
-    let title: String
-    let detail: String
-    let nextTryAt: Date?
-    let wait: TimeInterval
-
-    var body: some View {
-        HStack(spacing: 12) {
-            CountdownRing(nextTryAt: nextTryAt, waitSeconds: wait, lineWidth: 2.5, fontSize: 13).frame(width: 34, height: 34)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.goat(size: 14.5, weight: .semibold))
-                Text(detail).font(.goat(size: 12.5)).monospacedDigit().foregroundStyle(OnPicture.dim)
-            }
-            .lineLimit(1)
-        }
-        .padding(.leading, 9).padding(.trailing, 20).padding(.vertical, 8)
-        .frame(maxWidth: 420)
-        .fixedSize(horizontal: true, vertical: false)
-        .pictureGlass(Corners.capsule)
     }
 }
 
@@ -269,6 +193,6 @@ private struct StageError: View {
         .multilineTextAlignment(.center)
         .padding(whole ? 20 : 14)
         .frame(maxWidth: 460)
-        .background(Color.black.opacity(0.74), in: RoundedRectangle(cornerRadius: Corners.player.card, style: .continuous))
+        .background(Color.black.opacity(0.74), in: RoundedRectangle(cornerRadius: TouchCorners.player.card, style: .continuous))
     }
 }

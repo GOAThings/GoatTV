@@ -100,7 +100,7 @@ struct MiniPlayer: View {
                 .allowsHitTesting(false)
                 .frame(width: 84, height: 47)
                 .background(Color.black)
-                .clipShape(RoundedRectangle(cornerRadius: Corners.player.miniPicture, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: TouchCorners.player.miniPicture, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
                 Text(model.current?.name ?? "").font(.goat(size: 15, weight: .bold)).lineLimit(1)
                 if let current {
@@ -125,7 +125,7 @@ struct MiniPlayer: View {
         .overlay(alignment: .bottom) {
             if let current { ProgressBarLine(value: Double(current.progress(now: now)), tint: AnyShapeStyle(Theme.accent(model.prefs.accent))) }
         }
-        .clipShape(RoundedRectangle(cornerRadius: Corners.player.miniBar, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: TouchCorners.player.miniBar, style: .continuous))
         .shadow(color: .black.opacity(0.5), radius: 14, y: 6)
         .contentShape(Rectangle())
         .onTapGesture(perform: onOpen)
@@ -188,7 +188,7 @@ struct PhoneGuideList: View {
         Button(action: action) {
             Text(title).font(.subheadline.weight(on ? .bold : .regular)).foregroundStyle(on ? Theme.onSolid : Theme.textFaint)
                 .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(on ? Theme.solid : .clear, in: RoundedRectangle(cornerRadius: Corners.rest.own(12), style: .continuous))
+                .background(on ? Theme.solid : .clear, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(12), style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -260,8 +260,8 @@ private struct PhoneGuideRow: View {
             if catchup { Image(systemName: "gobackward").foregroundStyle(Theme.textFaint) }
         }
         .padding(.horizontal, 10).padding(.vertical, 11)
-        .background(playing ? Theme.sky.opacity(0.13) : .clear, in: RoundedRectangle(cornerRadius: Corners.rest.own(12), style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: Corners.rest.own(12), style: .continuous))
+        .background(playing ? Theme.sky.opacity(0.13) : .clear, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(12), style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: TouchCorners.rest.own(12), style: .continuous))
         .onTapGesture {
             if slot == nil {
                 model.play(channel, from: group)
@@ -307,7 +307,7 @@ struct PhoneSearch: View {
             if typed == nil {
                 TextField(s.r("search_hint"), text: $query)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .padding(14).background(pillFill, in: RoundedRectangle(cornerRadius: Corners.rest.own(14), style: .continuous))
+                    .padding(14).background(pillFill, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(14), style: .continuous))
                     .padding(.horizontal, 12)
             }
             if written {
@@ -345,7 +345,7 @@ struct PhoneSearch: View {
                         FlowChips(items: groups.map(\.id)) { id in
                             Text(names[id] ?? "").font(.subheadline.weight(.semibold))
                                 .padding(.horizontal, 14).padding(.vertical, 9)
-                                .background(pillFill, in: RoundedRectangle(cornerRadius: Corners.rest.own(12), style: .continuous))
+                                .background(pillFill, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(12), style: .continuous))
                                 .onTapGesture { onGroup(id) }
                         }
                         .padding(.horizontal, 12)
@@ -564,7 +564,7 @@ struct PhoneFavorites: View {
                         Spacer(minLength: 0)
                     }
                     .padding(14)
-                    .overlay(RoundedRectangle(cornerRadius: Corners.rest.own(14), style: .continuous).strokeBorder(Theme.ink.opacity(0.12)))
+                    .overlay(RoundedRectangle(cornerRadius: TouchCorners.rest.own(14), style: .continuous).strokeBorder(Theme.ink.opacity(0.12)))
                     .padding(.horizontal, 18).padding(.top, 18)
                 }
             }
@@ -586,7 +586,7 @@ struct PhoneFavorites: View {
                     // Com os logos desligados, só as iniciais (um buraco ficava mal no cartão).
                     ChannelLogo(url: model.prefs.showLogos ? model.logo(for: channel) : nil, name: channel.name, size: CGSize(width: 58, height: 38), plate: true)
                         .frame(width: 72, height: 48)
-                        .background(Theme.logoTile, in: RoundedRectangle(cornerRadius: Corners.rest.own(10), style: .continuous))
+                        .background(Theme.logoTile, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(10), style: .continuous))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     Image(systemName: "star.fill").font(.caption).foregroundStyle(Theme.hex(0xF5C04A)).padding(10)
                 }
@@ -598,8 +598,8 @@ struct PhoneFavorites: View {
                 }
                 .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 12)
             }
-            .background(cardFill, in: RoundedRectangle(cornerRadius: Corners.rest.own(16), style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: Corners.rest.own(16), style: .continuous))
+            .background(cardFill, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(16), style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: TouchCorners.rest.own(16), style: .continuous))
         }
         .buttonStyle(.plain)
         .simultaneousGesture(LongPressGesture().onEnded { _ in epgFor = channel })

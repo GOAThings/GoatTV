@@ -55,6 +55,8 @@ struct PhoneHud: View {
 
     private var top: some View {
         let s = model.strings
+        // Ao alto, enquanto a ilha diz alguma coisa em grande, ficam só os das pontas: ela está no lugar dos outros.
+        let busy = !full && model.island.big != nil
         return HStack(spacing: 0) {
             button("chevron.backward", s.r(full ? "leave_full_screen" : "back_key_name")) {
                 // A fila dos canais fecha-se primeiro.
@@ -62,20 +64,24 @@ struct PhoneHud: View {
             }
             Spacer(minLength: 0)
             if full { Text(Date(), style: .time).font(.goat(size: 14, weight: .semibold)).monospacedDigit().padding(.horizontal, 10) }
-            // Com um segundo canal: mudá-lo e fechá-lo. (No iPad, com mais, é o que se ouve.)
-            if tiles.several {
-                let slot = min(tiles.slot ?? 0, model.extras.count - 1)
-                button("rectangle.2.swap", s.r("change_this_channel")) { actions.player.pick(slot) }
-                button("xmark", s.r("close_this_channel")) { model.closeExtra(slot) }
+            Group {
+                // Com um segundo canal: mudá-lo e fechá-lo. (No iPad, com mais, é o que se ouve.)
+                if tiles.several {
+                    let slot = min(tiles.slot ?? 0, model.extras.count - 1)
+                    button("rectangle.2.swap", s.r("change_this_channel")) { actions.player.pick(slot) }
+                    button("xmark", s.r("close_this_channel")) { model.closeExtra(slot) }
+                }
+                // O som vai para outro aparelho (colunas, uma Apple TV); ver AirPlayButton.
+                AirPlayButton().frame(width: 44, height: 44)
+                // O canal continua num canto, fora da app.
+                if model.player.pictureInPicture != nil { button("pip.enter", s.r("picture_in_picture"), actions.player.smallWindow) }
             }
-            // O som vai para outro aparelho (colunas, uma Apple TV); ver AirPlayButton.
-            AirPlayButton().frame(width: 44, height: 44)
-            // O canal continua num canto, fora da app.
-            if model.player.pictureInPicture != nil { button("pip.enter", s.r("picture_in_picture"), actions.player.smallWindow) }
+            .opacity(busy ? 0 : 1).disabled(busy)
             if !full { button("ellipsis", s.r("more"), actions.more) }
         }
         .padding(.leading, max(full ? 12 : 2, windowButtons.width)).padding(.trailing, full ? 12 : 4)
         .padding(.top, full ? 8 : 0)
+        .animation(.easeOut(duration: 0.18), value: busy)
     }
 
     private func button(_ symbol: String, _ title: String, _ action: @escaping () -> Void) -> some View {
@@ -124,7 +130,7 @@ struct PhoneHud: View {
         }
         .padding(.horizontal, 4)
         .frame(height: Self.size.bar)
-        .pictureGlass(Corners.player.bar(Self.size.bar))
+        .pictureGlass(TouchCorners.player.bar(Self.size.bar))
         .opacity(hud.channels ? 0.72 : 1)
     }
 
@@ -164,7 +170,7 @@ struct PhoneNow: View {
                         if model.prefs.showLogos {
                             ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 52, height: 30), plate: true)
                                 .frame(width: 68, height: 48)
-                                .background(Theme.plate, in: RoundedRectangle(cornerRadius: Corners.player.plate(48), style: .continuous))
+                                .background(Theme.plate, in: RoundedRectangle(cornerRadius: TouchCorners.player.plate(48), style: .continuous))
                         }
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {

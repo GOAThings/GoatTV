@@ -7,7 +7,7 @@ import SwiftUI
  */
 
 /// Uma coisa que dura na ilha enquanto [part] não for nil; [kind] diz a importância dela.
-private struct Lasting: View {
+struct Lasting: View {
     @Environment(AppModel.self) private var model
     let key: String
     let kind: IslandKind
@@ -150,7 +150,7 @@ struct PlannedRecordingNotice: View {
     }
 }
 
-/// O temporizador quase no fim ([seconds]): qualquer tecla desliga-o.
+/// O temporizador quase no fim ([seconds]): qualquer tecla desliga-o, ou o botão.
 struct SleepNotice: View {
     @Environment(AppModel.self) private var model
     let seconds: Int?
@@ -160,9 +160,15 @@ struct SleepNotice: View {
     private var part: IslandPart? {
         guard let seconds, let at = model.sleepAt else { return nil }
         let s = model.strings
+        let keep = s.t("Keep watching", "Continuar a ver"), app = model
+        #if os(tvOS)
+        let sub: String? = "OK · " + keep, card: IslandCard? = nil
+        #else
+        let sub: String? = nil, card: IslandCard? = IslandCard(buttons: [IslandButton(label: keep) { app.setSleepTimer(nil) }])
+        #endif
         return IslandPart(key: "sleepSoon", title: s.t("Turning off in %@ s", "Vai desligar daqui a %@ s", "\(seconds)"),
-                          sub: "OK · " + s.t("Keep watching", "Continuar a ver"), icon: "moon.fill", iconColor: IslandColors.violet,
-                          end: .countdown(until: at, seconds: 60, IslandColors.violet), hides: IslandSmall.sleep)
+                          sub: sub, icon: "moon.fill", iconColor: IslandColors.violet,
+                          end: .countdown(until: at, seconds: 60, IslandColors.violet), card: card, hides: IslandSmall.sleep)
     }
 }
 

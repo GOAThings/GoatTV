@@ -5,7 +5,7 @@ import SwiftUI
 /// logótipo numa placa escura. Nunca se abre um canal só para lhe tirar uma imagem (os fornecedores só deixam uma ligação).
 struct ChannelPicture: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.corners) private var corners
+    @Environment(\.touchCorners) private var corners
     let channel: Channel
     let entry: EpgEntry?
     /// O tamanho em que aparece: a imagem lê-se já assim.

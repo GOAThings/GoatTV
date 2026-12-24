@@ -3,7 +3,7 @@ import SwiftUI
 
 /*
  * O que os botões da barra abrem, num cartão por cima deles: o "Mais", o áudio, as legendas e os grupos da fila dos canais. São nossos, e não
- * os do sistema, para terem a mesma forma em todos os computadores e tablets (ver Corners).
+ * os do sistema, para terem a mesma forma em todos os computadores e tablets (ver TouchCorners).
  */
 
 enum HudPage: Hashable { case more, audio, subtitles, groups }
@@ -71,18 +71,18 @@ private struct HudCard: View {
         .accessibilityAction(.escape) { hud.open = nil }
         // (As contas são a partir da esquerda, em todas as línguas.)
         .environment(\.layoutDirection, .leftToRight)
-        .environment(\.corners, .player)
+        .environment(\.touchCorners, .player)
     }
 
     /// A altura que a lista quer, mais ou menos.
     private var wanted: CGFloat {
         guard page != .groups else { return 0 }
         let groups = list
-        return CGFloat(groups.joined().count) * Desktop.touch(35) + CGFloat(groups.count - 1) * 13 + 2 * Corners.player.menuInset + (page == .more ? 0 : 45)
+        return CGFloat(groups.joined().count) * Desktop.touch(35) + CGFloat(groups.count - 1) * 13 + 2 * TouchCorners.player.menuInset + (page == .more ? 0 : 45)
     }
 
     private func card(tall: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Corners.player.menu, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: TouchCorners.player.menu, style: .continuous)
         return content(tall)
             .foregroundStyle(Theme.text)
             .background(Theme.balloon)
@@ -167,7 +167,7 @@ private struct HudRows: View {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in HudRow(item: item) { onPick(item) } }
             }
         }
-        .padding(Corners.player.menuInset)
+        .padding(TouchCorners.player.menuInset)
         .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -189,7 +189,7 @@ private struct HudRow: View {
             }
             .lineLimit(1)
             .padding(.horizontal, 12).frame(height: Desktop.touch(35))
-            .background(Theme.ink.opacity(over ? 0.1 : 0), in: RoundedRectangle(cornerRadius: Corners.player.menuRow, style: .continuous))
+            .background(Theme.ink.opacity(over ? 0.1 : 0), in: RoundedRectangle(cornerRadius: TouchCorners.player.menuRow, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

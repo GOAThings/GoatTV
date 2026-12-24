@@ -41,6 +41,7 @@ targets:
           - PhoneUpdate.swift
           - PhonePicture.swift
           - AirPlayButton.swift
+          - IslandWindow.swift
       - path: Shared
       - path: GoatTV/Resources
       - path: GoatTV/Assets.xcassets
@@ -51,6 +52,10 @@ targets:
       - path: GoatTV/UI/Translations.swift
       - path: GoatTV/UI/ErrorPanel.swift
       - path: GoatTV/UI/SportsParts.swift
+      # A ilha dos avisos é a da Apple TV, com outro tamanho (ver Wide/Island).
+      - path: GoatTV/UI/Island.swift
+      - path: GoatTV/UI/IslandView.swift
+      - path: GoatTV/UI/PlayerIsland.swift
       - path: GoatTV/UI/PlayerNotices.swift
     dependencies:
       # Com o núcleo partilhado com o Android lá dentro (GoatCore/Package.swift).

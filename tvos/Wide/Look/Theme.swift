@@ -43,9 +43,6 @@ enum Theme {
     static var error: Color { look.light ? hex(0xD8342B) : hex(0xFF6961) }
     static var warning: Color { look.light ? hex(0xB7791F) : hex(0xE5B454) }
     static let star = hex(0xF5C04A)
-    /// Um cartão que aparece por cima de tudo (um lembrete), e a folha da versão nova.
-    static var notice: Color { phone ? Color(white: 0.16) : balloon }
-    static var updateSheet: Color { phone ? hex(0x151821) : sheet }
     /// O cartão da lista em uso, nas Definições.
     static var listCard: AnyShapeStyle {
         phone ? AnyShapeStyle(LinearGradient(colors: [hex(0x1D2236), hex(0x12151D)], startPoint: .topLeading, endPoint: .bottomTrailing)) : AnyShapeStyle(card)
@@ -99,7 +96,6 @@ enum OnPicture {
     static let phoneDim = Theme.hex(0xEBEBF5).opacity(0.85)
     static let phoneFaint = Theme.hex(0xEBEBF5).opacity(0.6)
     static let phoneText = Theme.hex(0xF5F5F7)
-    static let warning = Theme.hex(0xE5B454)
 }
 
 private struct OnPictureKey: EnvironmentKey {

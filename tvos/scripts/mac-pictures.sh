@@ -569,6 +569,29 @@ looks() {
     press 53
 }
 
+# A ilha dos avisos: cada coisa que ela diz (ver IslandDemo: mudam de 6 em 6 segundos, a partir dos 12), um favorito, o volume e um número.
+island() {
+    note "the island"
+    start "goattv://play?name=Orbit%20Movies" -UITestIsland 1 && sleep 15
+    for i in 01 02 03 04 05 06 07 08 09 10 11 12 13 14; do shot 80-island-$i; sleep 5; done
+    start "goattv://play?name=Orbit%20Movies" -AppColors light && sleep 14
+    tap Favourite 0.7
+    shot 81-island-favourite
+    sleep 4
+    point 1200 700 5
+    "$TOOL" key 125; "$TOOL" key 125; sleep 0.7
+    shot 82-island-volume
+    sleep 4
+    # O 1 e o 0: o canal 10, que abre logo a seguir (não há mais nenhum que comece assim).
+    "$TOOL" key 18; sleep 0.7
+    shot 83-island-number
+    "$TOOL" key 29; sleep 7
+    sees "Daily World" typed-number
+    shot 83-island-number-opened
+    start "goattv://play?name=Orbit%20Movies" -UITestIsland 1 -AppleLanguages "(ar)" -AppColors light && sleep 15
+    for i in 01 02 03 04 05 06 07 08; do shot 84-island-arabic-$i; sleep 5; done
+}
+
 lists() {
     for list in plain bare; do
         note "the list \"$list\""
@@ -596,7 +619,7 @@ lists() {
 }
 
 if "$TOOL" allowed - | grep -q "mouse true windows true"; then
-    opening; searching; watching; pages; looks; lists
+    opening; searching; watching; pages; island; looks; lists
 else
     bad "no permission to use the mouse here"
 fi

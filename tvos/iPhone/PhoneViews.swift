@@ -11,9 +11,9 @@ private func phoneMaskEmail(_ email: String) -> String {
 }
 
 private var cardFill: Color { Theme.ink.opacity(0.08) }
-private let cardShape = RoundedRectangle(cornerRadius: Corners.rest.own(18), style: .continuous)
+private let cardShape = RoundedRectangle(cornerRadius: TouchCorners.rest.own(18), style: .continuous)
 
-private let listShape = RoundedRectangle(cornerRadius: Corners.rest.own(12), style: .continuous)
+private let listShape = RoundedRectangle(cornerRadius: TouchCorners.rest.own(12), style: .continuous)
 private var selectedFill: Color { Theme.sky.opacity(0.13) }
 
 private let timeFormatter: DateFormatter = {
@@ -32,6 +32,12 @@ struct PhoneRoot: View {
     @State private var introDone = false
     /// A IPA descarregada pela folha de versão nova, para a folha de partilha.
     @State private var sharedIPA: DownloadedIPA?
+
+    /// Durante a abertura, e por trás do logótipo a carregar, os avisos esperam.
+    private var quiet: Bool {
+        if case .loading = model.screen { return true }
+        return !introDone
+    }
 
     var body: some View {
         ZStack {
@@ -65,21 +71,10 @@ struct PhoneRoot: View {
                 // Ao sair, o SwiftUI punha-a por baixo do resto, e ela cortava em vez de se desvanecer.
                 .zIndex(1)
             }
-            // Versão nova: uma folha em baixo (na TV é um cartão no player).
-            if introDone {
-                PhoneUpdateSheet { sharedIPA = $0 }
-            }
-            if let toast = model.toast {
-                VStack {
-                    Text(toast).font(.goat(.subheadline)).foregroundStyle(OnPicture.text).padding(.horizontal, 18).padding(.vertical, 10)
-                        // (Escuro em todas as cores: por cima de uma imagem clara o vidro ficava claro, e não se lia.)
-                        .background(Color.black.opacity(0.82), in: Capsule())
-                    Spacer()
-                }
-                .padding(.top, 8)
-                .allowsHitTesting(false)
-                .zIndex(2)
-            }
+            // Os avisos da app, todos no mesmo sítio; durante a abertura esperam.
+            IslandLayer().zIndex(2)
+            CrashNotice()
+            UpdateNotice { Task { sharedIPA = await PhoneUpdate.downloadIPA() } }
         }
         // Terminou a sessão: as últimas imagens dos canais vão com ela (ver LastPictures).
         .onChange(of: model.screen) { _, screen in
@@ -88,8 +83,7 @@ struct PhoneRoot: View {
         .sheet(item: $sharedIPA) { ShareSheet(url: $0.url) }
         // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
         .favoritePicker()
-        // The app closed on its own last time: offer to send the report.
-        .crashPrompt()
+        .onChange(of: quiet, initial: true) { _, quiet in model.island.hush(quiet) }
         // Em árabe está tudo ao contrário (a língua é a da app, e não só a do sistema), menos as letras GOAT TV.
         .environment(\.layoutDirection, model.strings.lang == "ar" ? .rightToLeft : .leftToRight)
     }
@@ -138,7 +132,7 @@ private struct PhoneWelcome: View {
                 if let badge {
                     Text(badge.capitals).font(.caption2.weight(.semibold)).foregroundStyle(Theme.onAccent)
                         .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: Corners.rest.own(6), style: .continuous))
+                        .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(6), style: .continuous))
                         .padding(.bottom, 6)
                 }
                 Text(title).font(.goat(.headline)).foregroundStyle(Theme.text)
@@ -323,9 +317,8 @@ struct PhoneMain: View {
     @State private var windowed = false
     /// O canal extra que se ouve (o leitor dele, ver AppModel.extraPlayers); nil = o principal.
     @State private var focus: Int?
-    /// Um programa com lembrete vai começar (o cartão em cima, como no Android); com a definição, os segundos até mudar.
+    /// Um programa com lembrete que vai começar.
     @State private var reminder: AppModel.Reminder?
-    @State private var reminderLeft: Int?
 
     /// O desenho do iPad (PadMain): só com espaço. Numa janela estreita (Split View) fica o do iPhone.
     private var wide: Bool { Self.isPad && horizontal == .regular && vertical != .compact }
@@ -528,26 +521,8 @@ struct PhoneMain: View {
         }
         .sheet(isPresented: $showRecordings) { PhoneRecordings().environment(\.played, played) }
         .sheet(isPresented: $showSports) { PhoneSports().environment(\.played, played) }
-        // Mudar de canal com uma gravação a decorrer: o fornecedor só deixa uma ligação.
-        // Em pausa ou atrás do direto, o mesmo cartão com outras palavras: o que está guardado apaga-se.
-        .alert(model.switchPrompt.map { $0.live ? model.strings.r("behind_switch_title") : model.strings.r("recording_switch_title", $0.title) } ?? "",
-               isPresented: Binding(get: { model.switchPrompt != nil }, set: { if !$0, model.switchPrompt != nil { model.answerSwitch(stop: false) } })) {
-            let live = model.switchPrompt?.live == true
-            Button(model.strings.r(live ? "behind_switch_go" : "recording_stop_and_switch"), role: .destructive) { model.answerSwitch(stop: true) }
-            Button(model.strings.r(live ? "behind_switch_stay" : "recording_keep"), role: .cancel) { model.answerSwitch(stop: false) }
-        } message: {
-            Text(model.strings.r(model.switchPrompt?.live == true ? "behind_switch_text" : "recording_switch_text"))
-        }
-        // Uma marcada noutro canal quase a começar: mudar para gravar, ou não gravar (sem resposta, muda à hora).
-        .alert(model.recordings.prompt.map { model.strings.r("recording_soon", $0.channelName) } ?? "",
-               isPresented: Binding(get: { model.recordings.prompt != nil && model.switchPrompt == nil }, set: { _ in })) {
-            if let r = model.recordings.prompt {
-                Button(model.strings.r("recording_switch_to", r.channelName)) { model.answerRecordingPrompt(r.id, switchChannel: true) }
-                Button(model.strings.r("recording_skip"), role: .cancel) { model.answerRecordingPrompt(r.id, switchChannel: false) }
-            }
-        } message: {
-            Text(model.recordings.prompt?.title ?? "")
-        }
+        // O que se diz na ilha enquanto dura. (Os avisos curtos vêm do modelo.)
+        .background { TouchNotices(watching: tab == .tv && !home && !stopped && !SmallWindow.shared.open, reminder: reminder) { watch in reminder.map { answerReminder($0, watch: watch) } } }
         .environment(\.played, played)
         .environment(\.sentToTv, sentToTv)
         .alert(model.strings.r("enter_pin"), isPresented: Binding(get: { homePinFor != nil }, set: { if !$0 { homePinFor = nil } })) {
@@ -626,20 +601,15 @@ struct PhoneMain: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .background, model.sleepAt != nil, !model.isRadio, !model.backgroundAudioOn { model.setSleepTimer(nil, announce: false) }
         }
-        // Temporizador: aviso no último minuto; ao acabar, para e sai da app.
+        // Temporizador: ao acabar, para e sai da app. (O último minuto conta-se na ilha.)
         .task(id: model.sleepAt) {
-            var warned = false
             while let at = model.sleepAt, !Task.isCancelled {
                 let left = at.timeIntervalSinceNow
                 if left <= 0 {
                     model.sleepNow()
                     return
                 }
-                if left <= 60, !warned {
-                    warned = true
-                    model.showToast(model.strings.r("sleep_soon", "\(Int(left.rounded(.up)))"))
-                }
-                try? await Task.sleep(for: .seconds(left <= 61 ? 1 : min(left - 60, 30)))
+                try? await Task.sleep(for: .seconds(min(left, 30)))
             }
         }
         .sensoryFeedback(.selection, trigger: model.current?.key)
@@ -657,38 +627,6 @@ struct PhoneMain: View {
                 try? await Task.sleep(for: .seconds(15))
             }
         }
-        // Com "os lembretes mudam de canal": muda sozinho ao fim de uns segundos (o X fica neste canal).
-        .task(id: reminder?.id) {
-            reminderLeft = nil
-            guard let r = reminder, model.prefs.reminderSwitch else { return }
-            for s in stride(from: AppModel.reminderSwitchSeconds, through: 1, by: -1) {
-                reminderLeft = s
-                try? await Task.sleep(for: .seconds(1))
-                if Task.isCancelled { return }
-            }
-            answerReminder(r, watch: true)
-        }
-        .overlay(alignment: .top) {
-            if let r = reminder {
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(r.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                        Text(reminderLeft.map { "\(r.channelName) · \(model.strings.r("recording_switching_in", "\($0)"))" } ?? r.channelName)
-                            .font(.goat(.footnote)).foregroundStyle(Theme.textDim).monospacedDigit()
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Button { answerReminder(r, watch: true) } label: { Image(systemName: "play.fill").frame(width: 40, height: 40) }
-                    Button { answerReminder(r, watch: false) } label: { Image(systemName: "xmark").frame(width: 40, height: 40) }
-                }
-                .foregroundStyle(Theme.text)
-                .padding(14)
-                .background(Theme.notice, in: RoundedRectangle(cornerRadius: Corners.player.card, style: .continuous))
-                .frame(maxWidth: Self.isPad ? 520 : .infinity)
-                .padding(12)
-                .transition(.move(edge: .top).combined(with: .opacity))
-            }
-        }
-        .animation(.easeOut(duration: 0.2), value: reminder?.id)
     }
 }
 
@@ -717,7 +655,7 @@ struct PlaybackErrorSheet: View {
                 Button(s.r("retry")) { onClose(); model.retryPlayback() }
                     .font(.goat(.headline)).foregroundStyle(Theme.onAccent)
                     .frame(maxWidth: .infinity).padding(.vertical, 12)
-                    .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: Corners.player.button(46), style: .continuous))
+                    .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: TouchCorners.player.button(46), style: .continuous))
                     .buttonStyle(.plain)
                     .padding(.top, 12)
             }
@@ -1243,7 +1181,7 @@ private struct MenuRowLabel: View {
             if let icon {
                 Image(systemName: icon).font(.system(size: 16)).foregroundStyle(Theme.textDim)
                     .frame(width: 34, height: 34)
-                    .background(Theme.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: Corners.rest.own(10), style: .continuous))
+                    .background(Theme.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(10), style: .continuous))
                     .padding(.trailing, 14)
             }
             Text(title).foregroundStyle(Theme.text).lineLimit(1).layoutPriority(1)
@@ -1661,7 +1599,7 @@ struct MenuTab: View {
                     Text(s.r("enter_pin")).font(.goat(.headline))
                     SecureField("PIN", text: $pinText).keyboardType(.numberPad)
                         .multilineTextAlignment(.center)
-                        .padding(14).background(cardFill, in: RoundedRectangle(cornerRadius: Corners.rest.own(14), style: .continuous))
+                        .padding(14).background(cardFill, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(14), style: .continuous))
                         .frame(width: 180)
                         .onChange(of: pinText) { _, new in
                             guard new.count == 4 else { return }
@@ -1703,7 +1641,7 @@ struct MenuTab: View {
             HStack(spacing: 14) {
                 Image(systemName: "list.bullet").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.onAccent)
                     .frame(width: 48, height: 48)
-                    .background(Theme.accent(p.accent), in: RoundedRectangle(cornerRadius: Corners.rest.own(14), style: .continuous))
+                    .background(Theme.accent(p.accent), in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(14), style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(content.playlist.name).font(.goat(.headline)).foregroundStyle(Theme.text).lineLimit(1)
                     Text("\(playlistTypeName(content.playlist.type)) · \(channelCount(s, content.channels.count))").font(.goat(.footnote)).foregroundStyle(Theme.textDim).lineLimit(1)
@@ -1711,10 +1649,10 @@ struct MenuTab: View {
                 Spacer(minLength: 0)
             }
             .padding(16)
-            .background(Theme.listCard, in: RoundedRectangle(cornerRadius: Corners.rest.own(18), style: .continuous))
+            .background(Theme.listCard, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(18), style: .continuous))
             .overlay {
                 if pad, page == .playlist(content.playlist.id) {
-                    RoundedRectangle(cornerRadius: Corners.rest.own(18), style: .continuous).strokeBorder(Theme.ink.opacity(0.3), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: TouchCorners.rest.own(18), style: .continuous).strokeBorder(Theme.ink.opacity(0.3), lineWidth: 1)
                 }
             }
             .contentShape(Rectangle())
@@ -2049,7 +1987,7 @@ struct MenuTab: View {
             // Num cartão, como nas Definições da TV. A linha por baixo da última fila fica de fora.
             VStack(spacing: 0) { rows() }.padding(.bottom, -0.5)
                 .background(Theme.ink.opacity(0.05))
-                .clipShape(RoundedRectangle(cornerRadius: Corners.rest.own(16), style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: TouchCorners.rest.own(16), style: .continuous))
                 .padding(.horizontal, 12)
         }
     }
