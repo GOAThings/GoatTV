@@ -598,10 +598,10 @@ island() {
     "$TOOL" key 125; "$TOOL" key 125; sleep 0.7
     shot 82-island-volume
     sleep 4
-    # O 1 e o 0: o canal 10, que abre logo a seguir (não há mais nenhum que comece assim).
+    # O 1 e o 2: o canal 12, que abre logo a seguir (não há mais nenhum que comece assim).
     "$TOOL" key 18; sleep 0.7
     shot 83-island-number
-    "$TOOL" key 29; sleep 7
+    "$TOOL" key 19; sleep 7
     sees "Daily World" typed-number
     shot 83-island-number-opened
     # Um cartão a sério: em pausa há uns segundos, mudar de canal pergunta primeiro. O Esc é ficar; o botão muda.
@@ -634,7 +634,7 @@ counting() {
     began=$(date +%s); "$TOOL" key 49; sleep 7
     near "$(counted behind)" $(($(date +%s) - began)) 2 "behind live"
     shot 86-paused
-    tap "Go live" 3
+    tap "Go live*" 3
     tap Record 5
     near "$(counted recording)" $(($(date +%s) - opened)) 8 "in the recording"
     shot 86-recording

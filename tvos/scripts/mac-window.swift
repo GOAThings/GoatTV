@@ -133,8 +133,10 @@ func seen(_ app: String) -> [Seen] {
 /// O sítio do texto [wanted] (o elemento mais pequeno que o diz, dos que estão à vista; os botões primeiro).
 func place(_ app: String, _ wanted: String) -> Seen {
     let window = mainWindow(app).frame
+    // ("Go live*": o que começa assim.)
+    let start = wanted.hasSuffix("*") ? String(wanted.dropLast()) : wanted + ","
     let hits = seen(app).filter { e in
-        e.texts.contains { $0 == wanted || $0.hasPrefix(wanted + ",") } && e.frame.width > 1
+        e.texts.contains { $0 == wanted || $0.hasPrefix(start) } && e.frame.width > 1
             && (e.modal || window.contains(CGPoint(x: e.frame.midX, y: e.frame.midY)))
     }
     guard let best = hits.min(by: { a, b in
