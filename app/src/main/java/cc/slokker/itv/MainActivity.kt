@@ -1,5 +1,6 @@
 package cc.slokker.itv
 
+import cc.slokker.itv.ui.morph.PinPopup
 import cc.slokker.itv.ui.player.IslandKeys
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -44,7 +45,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -59,7 +59,6 @@ import cc.slokker.itv.ui.common.LocalChannelLogos
 import cc.slokker.itv.ui.common.semanticsOnlyForScreenReaders
 import cc.slokker.itv.ui.theme.outlineBrush
 import cc.slokker.itv.ui.theme.LocalOutlineBrush
-import cc.slokker.itv.ui.common.onBackKey
 import cc.slokker.itv.ui.loading.LoadingScreen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -568,18 +567,8 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
                 cc.slokker.itv.ui.mobile.PinDialog(strings.enterPin, onClose = { logoutPin = false }, rejected = vm::pinRejected) { pin ->
                     vm.checkPin(pin).also { if (it) { logoutPin = false; vm.logoutThisTv() } }
                 }
-            } else {
-                var error by remember { mutableStateOf<String?>(null) }
-                Box(Modifier.fillMaxSize().onBackKey { logoutPin = false; true }, contentAlignment = Alignment.Center) {
-                    cc.slokker.itv.ui.player.PinDialog(strings.enterPin, error, onDone = { pin ->
-                        if (vm.checkPin(pin)) {
-                            logoutPin = false
-                            vm.logoutThisTv()
-                        } else {
-                            error = vm.pinRejected(strings.wrongPinRetry)
-                        }
-                    })
-                }
+            } else PinPopup(strings.logoutThisTv, null, onClose = { logoutPin = false }, rejected = { vm.pinRejected(strings.wrongPinRetry) }) { pin ->
+                vm.checkPin(pin).also { if (it) { logoutPin = false; vm.logoutThisTv() } }
             }
         }
         // Abertura: uma vez por arranque, por cima de tudo (o que está por baixo vai carregando). Acaba com o logo

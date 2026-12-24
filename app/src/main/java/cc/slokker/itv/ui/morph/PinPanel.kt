@@ -1,5 +1,7 @@
 package cc.slokker.itv.ui.morph
 
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -74,7 +76,11 @@ import kotlinx.coroutines.delay
 
 /** O PIN que se está a escrever: na ilha, por baixo do nome do que está bloqueado. Para o comando: as teclas de [PopupKeys]. */
 @Stable
-internal class PinAsk(private val island: IslandHost, val name: String, val channel: Channel?, private val check: (String) -> Boolean, private val rejected: () -> String) : PopupKeys {
+internal class PinAsk(
+    private val island: IslandHost, val name: String, val channel: Channel?, private val check: (String) -> Boolean, private val rejected: () -> String,
+    /** Um PIN novo: o que se pede, e o que se diz no fim (null: é para abrir o que está bloqueado). */
+    val asks: String? = null, val done: String? = null,
+) : PopupKeys {
     val clock = FrameClock()
     val keys = PinKeys()
 
@@ -150,20 +156,20 @@ internal class PinAsk(private val island: IslandHost, val name: String, val chan
 
 /**
  * Pede o PIN de um canal ou de um grupo ([name], com o logótipo de [channel]) enquanto estiver no ecrã: a linha da ilha cresce e tem as teclas
- * de um telemóvel. [check] diz se serve (e faz o que houver a fazer); [rejected], porque não.
+ * de um telemóvel. [check] diz se serve (e faz o que houver a fazer); [rejected], porque não. [asks] e [done]: ver [PinAsk].
  */
 @Composable
-internal fun PinPopup(name: String, channel: Channel?, onClose: () -> Unit, rejected: () -> String, check: (String) -> Boolean) {
+internal fun PinPopup(name: String, channel: Channel?, onClose: () -> Unit, rejected: () -> String, asks: String? = null, done: String? = null, check: (String) -> Boolean) {
     val island = LocalIsland.current ?: return
     val s = LocalStrings.current
     val close by rememberUpdatedState(onClose)
     val why by rememberUpdatedState(rejected)
     val fits by rememberUpdatedState(check)
-    val ask = remember(name, channel?.key) { PinAsk(island, name, channel, { fits(it) }, { why() }) }
+    val ask = remember(name, channel?.key) { PinAsk(island, name, channel, { fits(it) }, { why() }, asks, done) }
     ask.rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     DisposableEffect(ask) {
         val panel = IslandPanel("pin", round = 37.5.dp, keys = ask, onBack = { close() }, shade = 0.5f) { PinBody(ask, it) }
-        island.put(IslandPart(PIN, name, s.enterPin, channel, panel = panel, spring = IslandSpring(0.54f, 0.78f)), IslandKind.QUESTION)
+        island.put(IslandPart(PIN, name, asks ?: s.enterPin, channel, panel = panel, spring = IslandSpring(0.54f, 0.78f)), IslandKind.QUESTION)
         // (Certo: a ilha ainda o diz, ver PinBody.)
         onDispose { if (!ask.right) island.finish(PIN) }
     }
@@ -178,7 +184,9 @@ internal fun PinBody(ask: PinAsk, ink: IslandInk) {
     val island = LocalIsland.current
     val keys = ask.keys
     keys.still = OpeningChoice.reduceMotion(LocalContext.current)
-    val pointed = LocalDesktop.current != null
+    // (Com um comando ou um teclado, a bola branca já está no 5.)
+    val pointed = LocalDesktop.current != null || LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    val done = ask.done ?: s.pinUnlocked
     LaunchedEffect(ask) { ask.clock.run { !keys.rests(it) } }
     LaunchedEffect(ask) {
         delay(LINE_MS)
@@ -201,13 +209,13 @@ internal fun PinBody(ask: PinAsk, ink: IslandInk) {
         delay((PinKeys.GREEN * 1_000).toLong())
         island?.finish(
             PIN, Island.BACK_MS,
-            IslandPart(PIN, ask.name, s.pinUnlocked, ask.channel, ItvIcons.Check, IslandColors.Green, end = IslandEnd.Mark(ItvIcons.Check, IslandColors.Green).takeIf { ask.channel != null }, spring = IslandSpring(0.50f, 0.84f)),
+            IslandPart(PIN, ask.name, done, ask.channel, ItvIcons.Check, IslandColors.Green, end = IslandEnd.Mark(ItvIcons.Check, IslandColors.Green).takeIf { ask.channel != null }, spring = IslandSpring(0.50f, 0.84f)),
         )
     }
     val color = if (ask.right) GREEN_TEXT else if (ask.wrong != null) RED_TEXT else null
     val lock = if (ask.right) IslandColors.Green else if (ask.wrong != null) FAILED else Color.White
     val line = IslandPart(
-        PIN, ask.name, if (ask.right) s.pinUnlocked else ask.wrong ?: if (ask.open) s.enterPin else s.pinLocked, ask.channel, ItvIcons.Lock, lock,
+        PIN, ask.name, if (ask.right) done else ask.wrong ?: ask.asks ?: if (ask.open) s.enterPin else s.pinLocked, ask.channel, ItvIcons.Lock, lock,
         end = IslandEnd.Mark(ItvIcons.Lock, lock).takeIf { ask.channel != null },
     )
     BoxWithConstraints(contentAlignment = Alignment.TopCenter) {

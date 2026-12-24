@@ -14,12 +14,10 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.graphics.drawOutline
 import cc.slokker.itv.ui.theme.GoatPalette
 import cc.slokker.itv.ui.glass.rememberPanelListState
 import cc.slokker.itv.ui.glass.slidingFocus
 import cc.slokker.itv.ui.glass.RowMark
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.ui.zIndex
@@ -39,7 +37,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.border
@@ -51,7 +48,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -100,11 +96,9 @@ import cc.slokker.itv.ui.common.ChannelLogo
 import cc.slokker.itv.ui.common.ChannelNumber
 import cc.slokker.itv.ui.common.LocalChannelLogos
 import cc.slokker.itv.ui.common.rememberNow
-import cc.slokker.itv.ui.common.PinPad
 import cc.slokker.itv.ui.glass.GlassIconButton
 import cc.slokker.itv.ui.glass.GlassRow
 import cc.slokker.itv.ui.glass.ItvIcons
-import cc.slokker.itv.ui.glass.SectionLabel
 import cc.slokker.itv.ui.glass.glass
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.settings.SettingsContent
@@ -1093,28 +1087,6 @@ internal fun SettingsSheet(
         SettingsContent(vm, player, playing, onClose, startAtEpgFor = playing.takeIf { startAtEpg }, startAtConnection = startAtConnection, startAtNewPlaylist = startAtNewPlaylist, onManualTrack = onManualTrack)
     }
     }
-    }
-}
-
-private val PinBase = Color(0xF20D1017)
-
-/**
- * Pede o PIN para abrir um grupo ou canal bloqueado. O ecrã escurece por trás: o que lá está (o erro do canal, a lista)
- * não se mistura com o PIN através do vidro.
- */
-@Composable
-internal fun PinDialog(title: String, error: String?, onDone: (String) -> Unit, modifier: Modifier = Modifier) {
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
-        Box(
-            modifier
-                .width(420.dp)
-                // Uma base opaca por baixo do vidro: nos temas Sombra e Sólido o painel deixava ver o que está por trás.
-                .background(PinBase, ItvShapes.Side.Panel)
-                .glass(ItvShapes.Side.Panel)
-                .padding(24.dp),
-        ) {
-            PinPad(title = title, message = error, onDone = onDone, modifier = Modifier.fillMaxWidth())
-        }
     }
 }
 

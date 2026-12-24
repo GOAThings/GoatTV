@@ -2,6 +2,7 @@
 
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.morph.PinPopup
 import cc.slokker.itv.ui.morph.ChannelTrouble
 import cc.slokker.itv.ui.morph.LocalMorph
 import cc.slokker.itv.ui.morph.MakeRoom
@@ -236,10 +237,10 @@ fun PlayerScreen(vm: AppViewModel) {
     /** O guia foi aberto pelo Voltar (definição "Voltar no vídeo: abre o guia"), não pelo botão ou tecla do guia. */
     var guideFromBack by remember { mutableStateOf(false) }
     var pinFor by remember { mutableStateOf<String?>(null) }
-    var pinError by remember { mutableStateOf<String?>(null) }
+
     /** Um canal com PIN à espera do PIN (ver AppViewModel.channelPin). */
     val channelPin by vm.channelPin.collectAsStateWithLifecycle()
-    LaunchedEffect(channelPin) { pinError = null }
+
     val rootFocus = remember { FocusRequester() }
     /** Onde se está na barra completa (OK). */
     val hud = remember { HudNav() }
@@ -675,7 +676,6 @@ fun PlayerScreen(vm: AppViewModel) {
         val known = groupId in SpecialCategory.RESERVED || data.categories.any { it.id == groupId }
         val id = if (known) groupId else SpecialCategory.ALL
         if (vm.isGroupLocked(id)) {
-            pinError = null
             pinFor = id
             panel = Panel.None
         } else {
@@ -1760,7 +1760,6 @@ fun PlayerScreen(vm: AppViewModel) {
                     openGroups = { panel = Panel.Groups },
                     pickGroup = { id ->
                         if (vm.isGroupLocked(id)) {
-                            pinError = null
                             pinFor = id
                             panel = Panel.None
                         } else {
@@ -1860,29 +1859,19 @@ fun PlayerScreen(vm: AppViewModel) {
                 })
             }
 
+            // O PIN de um canal ou de um grupo pede-o a ilha, que cresce e tem as teclas de um telemóvel (ver IslandKeys).
             channelPin?.let { request ->
-                PinDialog(
-                    title = LocalStrings.current.groupLocked(request.channel.name),
-                    error = pinError,
-                    onDone = { pin -> if (!vm.unlockChannel(pin)) pinError = vm.pinRejected(I18n.s.wrongPinRetry) },
-                    modifier = Modifier.align(Alignment.Center),
-                )
+                PinPopup(request.channel.name, request.channel, onClose = vm::cancelChannelPin, rejected = { vm.pinRejected(I18n.s.wrongPinRetry) }) { pin -> vm.unlockChannel(pin) }
             }
             pinFor?.let { group ->
-                PinDialog(
-                    title = LocalStrings.current.groupLocked(data.categoryName(group)),
-                    error = pinError,
-                    onDone = { pin ->
-                        if (vm.unlockGroup(group, pin)) {
-                            pinFor = null
-                            panelGroup = group
-                            panel = Panel.Channels
-                        } else {
-                            pinError = vm.pinRejected(I18n.s.wrongPinRetry)
-                        }
-                    },
-                    modifier = Modifier.align(Alignment.Center),
-                )
+                PinPopup(data.categoryName(group), null, onClose = { pinFor = null }, rejected = { vm.pinRejected(I18n.s.wrongPinRetry) }) { pin ->
+                    vm.unlockGroup(group, pin).also {
+                        if (!it) return@also
+                        pinFor = null
+                        panelGroup = group
+                        panel = Panel.Channels
+                    }
+                }
             }
         }
     }
