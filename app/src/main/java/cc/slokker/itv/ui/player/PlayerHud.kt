@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -52,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -130,6 +132,9 @@ internal class HudNav {
     /** O "Mais" está aberto: o balão que sai do botão dele, e quanto dele já saiu (de 0 a 1; lê-se só ao desenhar). */
     var more by mutableStateOf(false)
     val moreGrown = Animatable(0f)
+
+    /** Quanto o balão ocupa, a partir da ponta da barra onde está o "Mais" (px). */
+    var moreWidth = 0
 
     /** A barra e o botão "Mais", para o balão se pôr no sítio (as coordenadas valem enquanto o HUD está no ecrã). */
     var barAt: LayoutCoordinates? = null
@@ -314,7 +319,19 @@ private fun HudHead(vm: AppViewModel, nav: HudNav, channel: Channel, title: Stri
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val content by vm.content.collectAsStateWithLifecycle()
     val favorite = channel.key in favorites[content?.playlist?.id].orEmpty()
-    Row(verticalAlignment = Alignment.Bottom) {
+    // O balão do "Mais" abre por cima destas linhas, e o vidro deixava-as ver por trás das dele: acabam onde ele começa.
+    val besideMore = Modifier.drawWithContent {
+        val covered = nav.moreWidth * nav.moreGrown.value
+        if (covered <= 0f) {
+            drawContent()
+            return@drawWithContent
+        }
+        // Para os outros lados não se corta nada (as sombras saem um pouco para fora).
+        val left = if (layoutDirection == LayoutDirection.Rtl) covered else -size.width
+        val right = if (layoutDirection == LayoutDirection.Rtl) size.width * 2 else size.width - covered
+        clipRect(left, -size.height, right, size.height * 2) { this@drawWithContent.drawContent() }
+    }
+    Row(besideMore, verticalAlignment = Alignment.Bottom) {
         if (prefs.showLogos) {
             // A margem do logótipo (é onde fica a sombra) sai para fora: ele começa onde começam a barra e os botões.
             Box(Modifier.size(width = 112.dp, height = 62.dp), contentAlignment = Alignment.Center) {
@@ -353,7 +370,7 @@ private fun HudHead(vm: AppViewModel, nav: HudNav, channel: Channel, title: Stri
             }
         }
         Spacer(Modifier.width(24.dp))
-        // O balão do "Mais" abre por cima destas linhas, e o vidro deixava-as ver por trás das dele.
+        // (Estas podem ser mais largas do que o balão: apagam-se todas.)
         Column(Modifier.widthIn(max = 260.dp).graphicsLayer { alpha = 1f - nav.moreGrown.value }, horizontalAlignment = Alignment.End) {
             val quiet = MaterialTheme.typography.bodySmall.copy(shadow = TextShadow).tabular
             if (stream.isNotEmpty()) Text(stream, color = ItvColors.TextFaint, style = quiet, maxLines = 1)

@@ -260,6 +260,7 @@ private fun Modifier.aboveBar(nav: HudNav): Modifier = layout { measurable, cons
     // O bico está dentro do espaço entre os dois.
     val bottom = (bar.top - (GAP - POINT_HEIGHT).toPx()).roundToInt()
     val balloon = measurable.measure(Constraints(maxWidth = constraints.maxWidth, maxHeight = (bottom - TOP.roundToPx()).coerceAtLeast(0)))
+    nav.moreWidth = balloon.width
     layout(constraints.maxWidth, constraints.maxHeight) {
         val x = if (layoutDirection == LayoutDirection.Rtl) bar.left.roundToInt() else bar.right.roundToInt() - balloon.width
         balloon.place(x, bottom - balloon.height)

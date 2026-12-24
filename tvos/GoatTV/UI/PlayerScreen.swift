@@ -1158,10 +1158,13 @@ struct PlayerScreen: View {
     }
 
     private func hudView(_ channel: Channel) -> some View {
-        let buttons = HudRules.bar(hudState(channel))
+        let state = hudState(channel)
+        let buttons = HudRules.bar(state)
+        let look = hudLook(channel)
         return PlayerHud(channel: channel, now: now, catchupPosition: model.catchup == nil ? nil : catchupPosition,
-                         behindMs: tsShifted ? timeshift.behindMs : 0, buttons: buttons, look: hudLook(channel),
-                         lately: hudRow ? model.watchedLately(before: hudBefore) : [], more: hudMore, focus: $focus,
+                         behindMs: tsShifted ? timeshift.behindMs : 0, buttons: buttons, look: look,
+                         lately: hudRow ? model.watchedLately(before: hudBefore) : [], more: hudMore,
+                         moreWidth: hudMore ? HudMore.width(HudRules.more(state), look, model.strings) : 0, focus: $focus,
                          action: { runHud($0, channel) }, onDown: openRow, onPick: pickCard, onUp: closeRow)
             .onPlayPauseCommand(perform: playPause)
             .onExitCommand(perform: closeHud)

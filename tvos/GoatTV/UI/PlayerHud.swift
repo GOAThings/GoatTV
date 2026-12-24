@@ -109,6 +109,8 @@ struct PlayerHud: View {
     let lately: [Channel]
     /// O balão do "Mais" está aberto: o botão dele fica branco, e as teclas são do balão.
     let more: Bool
+    /// Quanto ele ocupa a partir da margem direita.
+    let moreWidth: CGFloat
     let focus: FocusState<Focus?>.Binding
     let action: (HudButton) -> Void
     /// ↓ nos botões.
@@ -156,6 +158,8 @@ struct PlayerHud: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 head(model.catchup?.channel ?? channel, on, s)
+                    // O balão do "Mais" abre por cima destas linhas, e o vidro deixava-as ver por trás das dele: acabam onde ele começa.
+                    .clipShape(BesideMore(covered: more ? moreWidth : 0))
                 bar(on.progress)
                     .padding(.top, 26)
                     .padding(.bottom, 18)
@@ -202,8 +206,7 @@ struct PlayerHud: View {
             }
             .hudShadow()
             Spacer(minLength: 0)
-            // Só o que precisa: o resto é do título do programa.
-            // O balão do "Mais" abre por cima destas linhas, e o vidro deixava-as ver por trás das dele.
+            // Só o que precisa: o resto é do título do programa. (Podem ser mais largas do que o balão do "Mais": apagam-se todas.)
             UpTo(width: 520) { aside(shown.next, s) }.opacity(more ? 0 : 1)
         }
     }
@@ -444,6 +447,21 @@ private struct HudCard: View, Equatable {
                     .padding(-Self.ring)
             }
             HStack(alignment: .firstTextBaseline, spacing: 12) {
+/// O que fica ao lado do balão do "Mais", que ocupa [covered] à direita. Para os outros lados não corta nada (as sombras saem um pouco).
+private struct BesideMore: Shape {
+    var covered: CGFloat
+
+    var animatableData: CGFloat {
+        get { covered }
+        set { covered = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let out: CGFloat = 200
+        return Path(CGRect(x: rect.minX - out, y: rect.minY - out, width: rect.width + out + (covered > 0 ? -covered : out), height: rect.height + 2 * out))
+    }
+}
+
                 if model.prefs.showNumbers {
                     Text(verbatim: "\(channel.num)").font(.goat(size: 24, weight: .medium).monospacedDigit()).foregroundStyle(Color.white.opacity(0.6))
                 }
@@ -498,7 +516,7 @@ struct HudMore: View {
                 list(s)
                 ScrollView(showsIndicators: false) { list(s) }
             }
-            .frame(width: width(s))
+            .frame(width: Self.width(rows, look, s) - 2 * Self.edge)
             .padding(Self.edge)
             // Está por cima da barra, e não só do vídeo: menos transparente, como os avisos.
             .glass(notice: true)
@@ -542,13 +560,13 @@ struct HudMore: View {
     }
 
     /// Da largura do que lá está escrito (há línguas com nomes bem maiores), entre a do desenho e um pouco mais.
-    private func width(_ s: Strings) -> CGFloat {
+    static func width(_ rows: [HudButton], _ look: HudLook, _ s: Strings) -> CGFloat {
         let widest = rows.map { row in
             GoatFont.width(look.label(row, s), size: 29 * Fonts.scale, weight: .semibold)
                 + (look.value(row, s).map { 24 + GoatFont.width($0, size: 25 * Fonts.scale, weight: .regular) } ?? 0)
         }.max() ?? 0
         // As margens da linha, o ícone e os espaços.
-        return min(max(widest.rounded(.up) + 2 * 24 + 44 + 24 + 12, 472), 640)
+        return min(max(widest.rounded(.up) + 2 * 24 + 44 + 24 + 12, 472), 640) + 2 * edge
     }
 
     private func focusFirst() {
