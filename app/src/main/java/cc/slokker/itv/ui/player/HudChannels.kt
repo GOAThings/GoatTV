@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.player
 
+import androidx.compose.ui.focus.focusProperties
 import cc.slokker.itv.ui.theme.radius
 import cc.slokker.itv.ui.theme.PlayerShapes
 import android.view.KeyEvent as AndroidKeyEvent
@@ -138,6 +139,7 @@ internal fun HudChannels(
             LazyRow(
                 Modifier
                     .fillMaxWidth()
+                    .fillsUp(CARD_WIDTH + CARD_GAP, across = true)
                     // (O OK é do cartão com o foco.)
                     .onKeyEvent { e ->
                         val code = e.key.nativeKeyCode
@@ -154,7 +156,8 @@ internal fun HudChannels(
                     ChannelCard(
                         vm, channel, images,
                         guide = guide, minute = minute, number = prefs.showNumbers, logo = prefs.showLogos,
-                        modifier = if (i == target) Modifier.focusRequester(focus) else Modifier,
+                        // Enquanto a fila só está preparada, ninguém lá vai parar.
+                        modifier = Modifier.focusProperties { canFocus = nav.row }.then(if (i == target) Modifier.focusRequester(focus) else Modifier),
                         onFocus = { at[0] = i },
                         onClick = { onPick(channel) },
                     )

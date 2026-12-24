@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.glass
 
+import androidx.compose.ui.unit.IntOffset
 import cc.slokker.itv.ui.i18n.capitals
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -135,33 +136,73 @@ const val DEFAULT_GLASS_OPACITY = 0.6f
 const val NOTICE_MIN_OPACITY = 0.75f
 
 /**
- * A sombra por fora dos painéis grandes: uma só sombra desfocada, feita uma vez numa imagem quando o painel muda de
- * tamanho (anéis por camadas viam-se aos degraus na TV).
+ * A sombra por fora dos painéis grandes: uma só sombra desfocada, feita uma vez numa imagem (anéis por camadas viam-se aos degraus na TV).
  */
 private val SHADOW_BLUR = 14.dp
 private const val SHADOW_ALPHA = 0.45f
 private val SHADOW_MIN = 120.dp
 
 /**
- * A sombra do painel, já desfocada, numa imagem com [pad] de margem à volta. O sítio do próprio painel fica vazio: o
- * vidro é translúcido, e uma sombra por baixo dele escurecia o painel todo.
+ * A sombra de um painel, já desfocada: [image] tem só os quatro cantos (até [edge] de cada lado) e um bocado do meio, que se estica para um painel
+ * de qualquer tamanho. Com o tamanho todo, cada painel que abria pintava-a outra vez, e na SHIELD eram uns quantos ecrãs perdidos. O sítio do
+ * próprio painel fica vazio: o vidro é translúcido, e uma sombra por baixo dele escurecia o painel todo.
  */
-private fun panelShadow(panel: Path, size: Size, pad: Float, blur: Float, drop: Float): androidx.compose.ui.graphics.ImageBitmap {
-    val bitmap = Bitmap.createBitmap((size.width + 2 * pad).toInt(), (size.height + 2 * pad).toInt(), Bitmap.Config.ARGB_8888)
-    val canvas = android.graphics.Canvas(bitmap)
-    val outline = panel.asAndroidPath()
-    canvas.save()
-    canvas.translate(pad, pad + drop)
-    canvas.drawPath(outline, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.argb((SHADOW_ALPHA * 255).toInt(), 0, 0, 0)
-        maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL)
-    })
-    canvas.restore()
-    canvas.translate(pad, pad)
-    canvas.drawPath(outline, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
-    })
-    return bitmap.asImageBitmap()
+private class PanelShadow(val image: ImageBitmap, private val pad: Int, private val edge: Int) {
+    fun DrawScope.paint() {
+        val w = size.width.roundToInt() + 2 * pad
+        val h = size.height.roundToInt() + 2 * pad
+        val xs = intArrayOf(0, edge, w - edge, w)
+        val ys = intArrayOf(0, edge, h - edge, h)
+        val from = intArrayOf(0, edge, edge + MIDDLE, 2 * edge + MIDDLE)
+        for (i in 0..2) for (j in 0..2) {
+            if (i == 1 && j == 1) continue
+            drawImage(
+                image, IntOffset(from[i], from[j]), IntSize(from[i + 1] - from[i], from[j + 1] - from[j]),
+                IntOffset(xs[i] - pad, ys[j] - pad), IntSize(xs[i + 1] - xs[i], ys[j + 1] - ys[j]),
+            )
+        }
+    }
+
+    companion object {
+        private const val MIDDLE = 2
+        private val made = object : LinkedHashMap<List<Float>, PanelShadow>(8, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<List<Float>, PanelShadow>) = size > 8
+        }
+
+        /** Para um painel com [outline] e [size]; null se é pequeno de mais para ter sombra, ou de uma forma sem cantos conhecidos. */
+        fun of(outline: Outline, size: Size, blur: Float, drop: Float, least: Float): PanelShadow? {
+            if (minOf(size.width, size.height) < least) return null
+            val rect = (outline as? Outline.Rounded)?.roundRect
+            val radii = if (rect == null) if (outline is Outline.Rectangle) FloatArray(4) else return null else floatArrayOf(
+                rect.topLeftCornerRadius.x, rect.topRightCornerRadius.x, rect.bottomRightCornerRadius.x, rect.bottomLeftCornerRadius.x,
+            )
+            val pad = kotlin.math.ceil(blur * 2).toInt()
+            val inner = kotlin.math.ceil(radii.max()).toInt() + pad
+            // Os cantos de um lado não podem chegar aos do outro.
+            if (minOf(size.width, size.height) < 2 * inner + MIDDLE) return null
+            return made.getOrPut(radii.toList() + blur + drop) { make(radii, 2 * inner + MIDDLE, pad, blur, drop, edge = pad + inner) }
+        }
+
+        private fun make(radii: FloatArray, side: Int, pad: Int, blur: Float, drop: Float, edge: Int): PanelShadow {
+            val bitmap = Bitmap.createBitmap(side + 2 * pad, side + 2 * pad, Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(bitmap)
+            val outline = android.graphics.Path().apply {
+                addRoundRect(0f, 0f, side.toFloat(), side.toFloat(), FloatArray(8) { radii[it / 2] }, android.graphics.Path.Direction.CW)
+            }
+            canvas.save()
+            canvas.translate(pad.toFloat(), pad + drop)
+            canvas.drawPath(outline, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.argb((SHADOW_ALPHA * 255).toInt(), 0, 0, 0)
+                maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL)
+            })
+            canvas.restore()
+            canvas.translate(pad.toFloat(), pad.toFloat())
+            canvas.drawPath(outline, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+            })
+            return PanelShadow(bitmap.asImageBitmap(), pad, edge)
+        }
+    }
 }
 
 val LocalGlassBackdrop = staticCompositionLocalOf<GlassBackdrop?> { null }
@@ -229,9 +270,7 @@ fun Modifier.glass(
             // Um fio fino e discreto: com mais traço e mais branco o contorno parecia uma moldura na TV.
             val stroke = Stroke(width = 1.dp.toPx())
             // Sombra só nos painéis grandes (nos botões redondos ficava pesada).
-            val shadowPad = SHADOW_BLUR.toPx() * 2
-            val shadow = if (minOf(size.width, size.height) < SHADOW_MIN.toPx()) null else
-                panelShadow(path, size, shadowPad, SHADOW_BLUR.toPx(), drop = 3.dp.toPx())
+            val shadow = PanelShadow.of(outline, size, SHADOW_BLUR.toPx(), drop = 3.dp.toPx(), least = SHADOW_MIN.toPx())
             // O contorno apanha a cor da cena; só se refaz quando ela muda a sério.
             var rimColor = Color.Unspecified
             var rim: Brush = Brush.verticalGradient(listOf(Color.White, Color.White))
@@ -244,7 +283,7 @@ fun Modifier.glass(
             // A lente só existe onde há vidro a sério (Android 13+) e numa forma com cantos conhecidos.
             val lens = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && outline !is Outline.Generic) GlassLens(LENS_BEZEL.toPx(), LENS_FROST.toPx()) else null
             onDrawBehind {
-                if (shadow != null) drawImage(shadow, Offset(-shadowPad, -shadowPad))
+                shadow?.run { paint() }
                 val image = backdrop?.image?.takeIf { backdrop.blur }
                 val video = backdrop?.videoBounds ?: Rect.Zero
                 val scene = if (image != null && !video.isEmpty) backdrop.average else Color.White

@@ -1,5 +1,8 @@
 package cc.slokker.itv.ui.player
 
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.focus.focusProperties
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -144,18 +147,38 @@ internal data class HudLook(
  * sítio (ver [aboveBar]); o HUD continua à vista por trás. Voltar, ou a seta de volta para a barra, fecha-o ([onClose]).
  */
 @Composable
-internal fun HudMore(open: Boolean, nav: HudNav, rows: List<HudButton>, look: HudLook, onAction: (HudButton) -> Unit, onClose: () -> Unit) {
-    // Compõe-se primeiro sem se ver, e só depois cresce do canto do botão (compor as linhas a meio fazia-o saltar).
+internal fun HudMore(
+    open: Boolean,
+    /** A barra está à vista: o balão prepara-se, sem se ver, para abrir logo que se queira. */
+    near: Boolean,
+    nav: HudNav, rows: List<HudButton>, look: HudLook, onAction: (HudButton) -> Unit, onClose: () -> Unit,
+) {
+    // Compõe-se sem se ver, duas linhas por frame, e só depois cresce do canto do botão (compor as linhas a meio fazia-o saltar).
     var shown by remember { mutableStateOf(open) }
+    var built by remember { mutableIntStateOf(0) }
     val grow = nav.moreGrown
-    LaunchedEffect(open) {
-        if (open) {
-            shown = true
-            repeat(2) { withFrameNanos { } }
-            grow.animateTo(1f, tween(GROW_MS, easing = FastOutSlowInEasing))
-        } else if (shown) {
-            grow.animateTo(0f, tween(SHRINK_MS, easing = FastOutLinearInEasing))
+    LaunchedEffect(open, near) {
+        when {
+            open -> {
+                shown = true
+                do withFrameNanos { } while (built < rows.size)
+                grow.animateTo(1f, tween(GROW_MS, easing = FastOutSlowInEasing))
+            }
+            grow.value > 0f -> grow.animateTo(0f, tween(SHRINK_MS, easing = FastOutLinearInEasing))
+            near -> {
+                delay(AHEAD_MS)
+                shown = true
+            }
+        }
+        if (!open && !near) {
             shown = false
+            built = 0
+        }
+    }
+    LaunchedEffect(shown, rows.size) {
+        while (shown && built < rows.size) {
+            built += 2
+            withFrameNanos { }
         }
     }
     if (!shown) return
@@ -189,13 +212,15 @@ internal fun HudMore(open: Boolean, nav: HudNav, rows: List<HudButton>, look: Hu
             }
             .padding(bottom = POINT_HEIGHT),
     ) {
-        Rows(nav, rows, look, open, onAction, onClose)
+        Rows(nav, rows, built, look, open, onAction, onClose)
     }
 }
 
 /** As linhas do balão. ↑ ↓ andam nelas (e não saem dele); se não couberem todas, a lista anda. */
 @Composable
-private fun Rows(nav: HudNav, rows: List<HudButton>, look: HudLook, open: Boolean, onAction: (HudButton) -> Unit, onClose: () -> Unit) = PlayerShapes {
+private fun Rows(
+    nav: HudNav, rows: List<HudButton>, built: Int, look: HudLook, open: Boolean, onAction: (HudButton) -> Unit, onClose: () -> Unit,
+) = PlayerShapes {
     val s = LocalStrings.current
     val focus = remember { HudButton.entries.associateWith { FocusRequester() } }
     val at = remember { arrayOf<HudButton?>(null) }
@@ -212,8 +237,13 @@ private fun Rows(nav: HudNav, rows: List<HudButton>, look: HudLook, open: Boolea
         Unit
     }
     // Ao abrir, a primeira linha; e outra vez se a linha com o foco desaparecer (fechar o último canal extra).
+    val scroll = rememberScrollState()
     LaunchedEffect(open, rows, nav.waits) {
-        if (!open) return@LaunchedEffect
+        if (!open) {
+            at[0] = null
+            scroll.scrollTo(0)
+            return@LaunchedEffect
+        }
         focusWithRetry(focus.getValue(at[0]?.takeIf { it in rows } ?: rows.first()))
         nav.play({ nav.more }, press)
     }
@@ -232,13 +262,17 @@ private fun Rows(nav: HudNav, rows: List<HudButton>, look: HudLook, open: Boolea
                 press(code)
                 true
             }
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
-        for (row in rows) key(row) {
+        for (row in rows.take(built)) key(row) {
             GlassRow(
                 onClick = { onAction(row) },
-                modifier = Modifier.focusRequester(focus.getValue(row)).onFocusChanged { if (it.isFocused) at[0] = row },
+                modifier = Modifier
+                    // Enquanto só está preparado, ninguém lá vai parar.
+                    .focusProperties { canFocus = nav.more }
+                    .focusRequester(focus.getValue(row))
+                    .onFocusChanged { if (it.isFocused) at[0] = row },
                 leading = {
                     Icon(look.icon(row), contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(14.dp))
@@ -257,6 +291,8 @@ private fun Rows(nav: HudNav, rows: List<HudButton>, look: HudLook, open: Boolea
 
 /** O balão encostado à ponta da barra onde está o "Mais", com o fundo dele [GAP] por cima dela, e sem passar da margem de cima. */
 private fun Modifier.aboveBar(nav: HudNav): Modifier = layout { measurable, constraints ->
+    // Lido aqui para se pôr outra vez no sítio ao abrir: a barra pode ter mudado desde que se preparou.
+    nav.more
     val bar = nav.barAt?.takeIf { it.isAttached }?.boundsInRoot() ?: Rect.Zero
     // O bico está dentro do espaço entre os dois.
     val bottom = (bar.top - (GAP - POINT_HEIGHT).toPx()).roundToInt()

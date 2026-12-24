@@ -1524,7 +1524,7 @@ fun PlayerScreen(vm: AppViewModel) {
                     },
                 )
             }
-            HudMore(hud.more && hudShown, hud, remember(hudState) { HudRules.more(hudState) }, hudLook, onAction = ::runHud, onClose = { hud.more = false })
+            HudMore(hud.more && hudShown, near = hudShown, hud, remember(hudState) { HudRules.more(hudState) }, hudLook, onAction = ::runHud, onClose = { hud.more = false })
 
             catchup?.let { cu ->
                 if (!showGuide && !showSports) {
