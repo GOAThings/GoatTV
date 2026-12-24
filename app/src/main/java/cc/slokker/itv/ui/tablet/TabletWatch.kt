@@ -65,9 +65,9 @@ import cc.slokker.itv.ui.mobile.RowState
 import cc.slokker.itv.ui.mobile.label
 import cc.slokker.itv.ui.mobile.rememberRowState
 import cc.slokker.itv.ui.mobile.shownOptions
-import cc.slokker.itv.ui.morph.GrowMenu
 import cc.slokker.itv.ui.morph.LocalMorph
 import cc.slokker.itv.ui.morph.MorphAnchor
+import cc.slokker.itv.ui.morph.rememberGrowMenu
 import cc.slokker.itv.ui.morph.sleepPage
 import cc.slokker.itv.ui.player.PlaybackSpeed
 import cc.slokker.itv.ui.player.behindLabel
@@ -279,10 +279,9 @@ private fun SleepLeft(vm: AppViewModel) {
     val at = vm.sleepAt.collectAsStateWithLifecycle().value ?: return
     val morph = LocalMorph.current
     val anchor = remember { MorphAnchor() }
-    val left by rememberUpdatedState(LocalStrings.current.minutes(minutesLeft(at, rememberNow())))
-    PadPill(ItvIcons.Sleep, left, Modifier.onPlaced { anchor.at = it }.focusRequester(anchor.focus), LocalAccent.current.start) {
-        morph?.open(GrowMenu(anchor, face = { PadPillFace(ItvIcons.Sleep, left, Color.White, Color.White) }) { sleepPage(vm) })
-    }
+    val left = LocalStrings.current.minutes(minutesLeft(at, rememberNow()))
+    val menu = rememberGrowMenu(anchor, face = { PadPillFace(ItvIcons.Sleep, left, Color.White, Color.White) }) { sleepPage(vm) }
+    PadPill(ItvIcons.Sleep, left, Modifier.onPlaced { anchor.at = it }.focusRequester(anchor.focus), LocalAccent.current.start) { morph?.open(menu) }
 }
 
 /** Os três pontos: o guia do canal, o resto das opções, a imagem, a janela pequena e o PIN. */
@@ -291,11 +290,11 @@ private fun MoreButton(vm: AppViewModel, channel: Channel, playback: MobilePlayb
     val morph = LocalMorph.current
     val anchor = remember { MorphAnchor() }
     val shown by rememberUpdatedState(channel)
-    val off by rememberUpdatedState(offLive)
-    SquareButton(ItvIcons.More, LocalStrings.current.more, size = ICON, modifier = Modifier.onPlaced { anchor.at = it }.focusRequester(anchor.focus)) {
-        val rows = MoreActions(actions.onOption, onGuide = { actions.onEpg(shown) }, onPip = actions.onPip, lock = true)
-        morph?.open(GrowMenu(anchor, face = { SquareFace(ItvIcons.More, ICON, Color.White) }) { at -> morePage(vm, shown, playback, off, rows, at) })
-    }
+    val act by rememberUpdatedState(actions)
+    val pip = actions.onPip != null
+    val rows = remember(pip) { MoreActions({ act.onOption(it) }, onGuide = { act.onEpg(shown) }, onPip = if (pip) ({ act.onPip?.invoke() }) else null, lock = true) }
+    val menu = rememberGrowMenu(anchor, face = { SquareFace(ItvIcons.More, ICON, Color.White) }) { at -> morePage(vm, channel, playback, offLive, rows, at) }
+    SquareButton(ItvIcons.More, LocalStrings.current.more, size = ICON, modifier = Modifier.onPlaced { anchor.at = it }.focusRequester(anchor.focus)) { morph?.open(menu) }
 }
 
 /** Um canal na lista ao lado da imagem: a placa do logótipo, o número e o nome, o que está a dar e quanto já passou. */

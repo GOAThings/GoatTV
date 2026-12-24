@@ -38,7 +38,7 @@ import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.PlayerSeek
 import cc.slokker.itv.ui.morph.RoomLayer
-import cc.slokker.itv.ui.morph.RoomMenu
+import cc.slokker.itv.ui.morph.RoomHome
 import cc.slokker.itv.ui.player.engine.ChannelPlayback
 import cc.slokker.itv.ui.player.engine.status
 import cc.slokker.itv.ui.player.engine.titleCard
@@ -53,7 +53,7 @@ import cc.slokker.itv.ui.theme.LocalAccent
 @Composable
 internal fun StageOverlay(
     vm: AppViewModel, channel: Channel, playback: MobilePlayback, seek: PlayerSeek, extras: List<PlaybackState.SecondView>,
-    heard: Int?, sound: ChannelPlayback, room: RoomMenu, big: Boolean, full: Boolean, state: StageState, actions: StageActions,
+    heard: Int?, sound: ChannelPlayback, room: RoomHome, big: Boolean, full: Boolean, state: StageState, actions: StageActions,
 ) {
     val island = LocalIsland.current
     LaunchedEffect(state.controls) { if (state.controls) island?.stir() }

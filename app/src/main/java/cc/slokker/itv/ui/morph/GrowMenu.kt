@@ -27,9 +27,11 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -83,6 +85,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import cc.slokker.itv.ui.glass.ItvIcons
+import cc.slokker.itv.ui.lists.Moving.Companion.mix
 import cc.slokker.itv.ui.loading.OpeningChoice
 import cc.slokker.itv.ui.tablet.CoversWindow
 import cc.slokker.itv.ui.tablet.LocalDesktop
@@ -114,31 +117,17 @@ internal class MorphAnchor(val round: Dp? = null) {
     val focus = FocusRequester()
 }
 
-/** O que está aberto por cima da app a sair de um botão ou de uma linha: um de cada vez. */
+/** O que está aberto por cima da app a sair de um botão ou de uma linha, e os menus que esperam pelo clique neles. */
 @Stable
-internal class MorphHost {
-    var menu by mutableStateOf<GrowMenu?>(null)
-        private set
-
-    fun open(menu: GrowMenu) {
-        this.menu = menu
-    }
-
+internal class MorphHost : Popups<GrowMenu>() {
     /** O que estiver aberto recolhe-se. */
     fun close() {
-        menu?.close()
+        current?.close()
     }
-
-    fun gone(menu: GrowMenu) {
-        if (this.menu === menu) this.menu = null
-    }
-
-    /** Há um aberto: a barra de onde saiu não se esconde. */
-    val busy: Boolean get() = menu?.open == true
 
     /** Quanto a pílula branca já está no menu, e não na barra (de 0 a 1; lê-se só ao desenhar). */
     fun taken(): Float {
-        val menu = menu ?: return 0f
+        val menu = current ?: return 0f
         // (Primeiro a hora: a forma ainda pode não existir, e é por ela que se volta a perguntar.)
         val now = menu.clock.now
         return menu.shape?.taken(now) ?: 0f
@@ -148,30 +137,30 @@ internal class MorphHost {
 /** Onde se abrem os menus que saem dos botões (ver [MorphLayer]). */
 internal val LocalMorph = staticCompositionLocalOf<MorphHost?> { null }
 
+/** O menu do botão [anchor], que espera pelo clique enquanto o botão estiver no ecrã. */
+@Composable
+internal fun rememberGrowMenu(anchor: MorphAnchor, sizes: GrowSizes = GrowSizes(), face: @Composable () -> Unit, page: @Composable (String?) -> MorphPage): GrowMenu {
+    val word by rememberUpdatedState(face)
+    val rows by rememberUpdatedState(page)
+    val menu = remember(anchor, sizes) { GrowMenu(anchor, sizes, { word() }) { rows(it) } }
+    Waits(LocalMorph.current, menu)
+    return menu
+}
+
 /**
- * Um menu que cresce de um botão, aberto ou a recolher-se (ver [GrowShape] para tudo o que se mexe). [face]: o que está escrito no botão, tal e
- * qual, que fica no pé da forma; [page]: as linhas de cada página (a primeira é a null). Para o comando: [move], [pick], [back].
+ * Um menu que cresce de um botão (ver [GrowShape] para tudo o que se mexe). [face]: o que está escrito no botão, tal e qual, que fica no pé da
+ * forma; [page]: as linhas de cada página (a primeira é a null). Para o comando: [move], [pick], [back].
  */
 @Stable
 internal class GrowMenu(
-    val anchor: MorphAnchor, val sizes: GrowSizes = GrowSizes(), val face: @Composable () -> Unit, private val onClosed: () -> Unit = {},
-    val page: @Composable (String?) -> MorphPage,
-) {
-    val clock = FrameClock()
-
+    val anchor: MorphAnchor, val sizes: GrowSizes = GrowSizes(), val face: @Composable () -> Unit, val page: @Composable (String?) -> MorphPage,
+) : Popup() {
     /** Os sítios e os movimentos. */
     var shape: GrowShape? = null
-
-    /** Aberto, fica com os toques e as teclas; a recolher-se, já não. */
-    var open by mutableStateOf(true)
-        private set
 
     /** As páginas por onde se entrou, e a linha de cada uma na de antes. */
     private val steps = mutableStateListOf<Pair<String, Int>>()
     val at: String? get() = steps.lastOrNull()?.first
-
-    /** Quem recebe as teclas enquanto está aberto. */
-    val keys = FocusRequester()
 
     /** O que está à vista, o que ainda está a sair, e onde estavam as linhas dele. */
     var shown: MorphPage? = null
@@ -258,8 +247,12 @@ internal class GrowMenu(
         if (!open) return
         open = false
         closesAt = NEVER
-        shape?.close(clock.start())
+        home = place(measured?.here) ?: button
+        shape?.close(clock.start(), home.left, home.width)
     }
+
+    /** Onde está o botão, a contar de [here]. */
+    private fun place(here: LayoutCoordinates?): Rect? = anchor.at?.takeIf { it.isAttached }?.let { if (here?.isAttached == true) here.localBoundingBoxOf(it, clipBounds = false) else null }
 
     /** Em cada frame. */
     fun tick(now: Double) {
@@ -270,17 +263,65 @@ internal class GrowMenu(
     }
 
     /** Já está dentro do botão. */
-    fun gone() {
-        onClosed()
-        then?.invoke()
+    override fun gone() {
+        super.gone()
+        steps.clear()
+        leaving = null
+        val next = then
+        then = null
+        next?.invoke()
     }
+
+    /** O que se mediu: onde isto se desenha, o tamanho do que está escrito, onde pode ficar, e o do botão. */
+    private class Measured(val here: LayoutCoordinates, val ink: IntSize, val area: Rect, val look: GrowShape.Look, val density: Density, val button: IntSize)
+
+    private var measured: Measured? = null
+
+    /** O botão mudou de tamanho enquanto isto esperava: é preciso voltar a medir. */
+    var stale by mutableIntStateOf(0)
+        private set
 
     /** A forma que já se abriu (com o texto de outro tamanho, a que há é outra). */
     private var opened: GrowShape? = null
 
+    override fun begin(again: Boolean) {
+        val shape = shape
+        if (again && steps.isEmpty() && shape != null && opened === shape) {
+            then = null
+            pressed = false
+            return shape.again(clock.start())
+        }
+        steps.clear()
+        leaving = null
+        turning = null
+        then = null
+        closesAt = NEVER
+        pressed = false
+        opened = null
+        val known = measured
+        if (known != null && known.here.isAttached && known.button == buttonSize()) lay(known) else stale++
+    }
+
+    override fun rehearses(now: Double) {
+        val known = measured ?: return
+        opened = null
+        lay(known)
+    }
+
+    override fun rests() {
+        shape?.shut()
+        opened = null
+    }
+
     /** Onde está o botão, a contar do ecrã onde isto se desenha, e o canto do que está escrito na forma. */
     var button = Rect.Zero
         private set
+
+    /** O sítio dele ao fechar: os outros botões podem tê-lo empurrado. */
+    private var home = Rect.Zero
+
+    /** Onde está o que está escrito nele. */
+    fun wordLeft(now: Double): Float = if (home == button) button.left else mix(home.left, button.left, shape?.openness(now)?.coerceIn(0f, 1f) ?: 0f)
     var inkLeft = 0
         private set
     var inkTop = 0
@@ -289,12 +330,27 @@ internal class GrowMenu(
     /** O tamanho do botão, para se medir o que lá está escrito. */
     fun buttonSize(): IntSize = anchor.at?.takeIf { it.isAttached }?.size ?: IntSize(button.width.roundToInt(), button.height.roundToInt())
 
-    /** Medidas as linhas ([ink]: o tamanho de tudo o que está escrito), a forma abre-se, muda de página ou acerta-se. [area]: onde pode ficar. */
+    /** Medidas as linhas ([ink]: o tamanho de tudo o que está escrito). [area]: onde a forma pode ficar. */
     fun settle(here: LayoutCoordinates, ink: IntSize, area: Rect, look: GrowShape.Look, density: Density) {
+        val now = Measured(here, ink, area, look, density, buttonSize())
+        measured = now
+        if (alive) lay(now)
+    }
+
+    /** A forma abre-se, muda de página ou acerta-se. */
+    private fun lay(known: Measured) {
         val shape = shape ?: return
+        val here = known.here
+        val ink = known.ink
+        val area = known.area
+        val look = known.look
+        val density = known.density
         val fresh = opened !== shape
         opened = shape
-        if (fresh) button = anchor.at?.takeIf { it.isAttached }?.let { here.localBoundingBoxOf(it, clipBounds = false) } ?: Rect(area.center, Size(1f, 1f))
+        if (fresh) {
+            button = place(here) ?: Rect(area.center, Size(1f, 1f))
+            home = button
+        }
         val span = anchor.span?.takeIf { it.isAttached }?.let { here.localBoundingBoxOf(it, clipBounds = false) } ?: area
         val from = maxOf(span.left, area.left).coerceAtMost(button.left)
         val to = minOf(span.right, area.right).coerceAtLeast(button.right)
@@ -307,7 +363,7 @@ internal class GrowMenu(
             val whole = look.pad * 2 + rows * look.pitch + button.height + look.foot
             val up = whole <= above || above >= below
             val round = minOf(anchor.round?.let { with(density) { it.toPx() } } ?: Float.MAX_VALUE, button.height / 2)
-            shape.open(Spot(button.left, button.top, button.width, button.height), round, left, width, up, if (up) above else below, rows, 0, clock.start())
+            shape.open(Spot(button.left, button.top, button.width, button.height), round, left, width, up, if (up) above else below, rows, 0, if (alive) clock.start() else clock.time)
         } else {
             val now = clock.start()
             turning?.let { into -> shape.turn(rows, if (into) items.indexOfFirst { it.on }.coerceAtLeast(0) else backRow, into, now) }
@@ -350,17 +406,9 @@ internal class GrowMenu(
     }
 }
 
-/** Por cima da app: o menu que estiver aberto. */
+/** Por cima da app: o menu que estiver aberto, e os que esperam. */
 @Composable
-internal fun MorphLayer(host: MorphHost) {
-    val menu = host.menu ?: return
-    key(menu) {
-        Grown(menu) {
-            host.gone(menu)
-            menu.gone()
-        }
-    }
-}
+internal fun MorphLayer(host: MorphHost) = host.all.forEach { menu -> key(menu) { Grown(menu) { host.gone(menu) } } }
 
 @Composable
 private fun Grown(menu: GrowMenu, onGone: () -> Unit) {
@@ -385,10 +433,11 @@ private fun Grown(menu: GrowMenu, onGone: () -> Unit) {
         menu.clock.run { now ->
             menu.tick(now)
             val gone = grow.closed(now) && !menu.open
-            if (gone) onGone()
+            if (gone && menu.alive) onGone()
             !gone && (!grow.rests(now) || menu.waits)
         }
     }
+    Prepares(menu, "grow", { menu.shown?.items?.size ?: 0 })
     if (menu.open) Held(menu)
     val pillRound = with(density) { sizes.pillRound?.toPx() ?: look.pill }
     val edge = with(density) { sizes.edge.toPx() }
@@ -398,12 +447,13 @@ private fun Grown(menu: GrowMenu, onGone: () -> Unit) {
     val here = remember { arrayOfNulls<LayoutCoordinates>(1) }
     Layout(
         { Ink(menu, grow, page, pill, pillRound, rtl) },
-        // (Numa camada sua, para o que está por baixo não se desenhar outra vez enquanto isto se mexe.)
-        Modifier.fillMaxSize().onPlaced { here[0] = it }.then(if (menu.open) Modifier.holds(menu, rtl) else Modifier).graphicsLayer().drawBehind {
+
+        Modifier.fillMaxSize().onPlaced { here[0] = it }.then(if (menu.open) Modifier.holds(menu, rtl) else Modifier).waits(menu).drawBehind {
             val now = menu.clock.now
             morphShape(grow.left(now), grow.top(now), grow.width(now), grow.height(now), grow.round(now), grow.black(now), grow.edge(now), grow.seen(now))
         },
     ) { measurables, constraints ->
+        menu.stale
         val size = IntSize(constraints.maxWidth, constraints.maxHeight)
         val area = Rect(
             bars.getLeft(this, direction) + edge, bars.getTop(this) + edge, size.width - bars.getRight(this, direction) - edge, size.height - bars.getBottom(this) - edge,
@@ -414,10 +464,12 @@ private fun Grown(menu: GrowMenu, onGone: () -> Unit) {
             if (window[0] != IntSize.Zero && window[0] != size) menu.close()
             window[0] = size
             here[0]?.let { menu.settle(it, IntSize(ink.width, ink.height), area, look, density) }
-            ink.placeWithLayer(menu.inkLeft, menu.inkTop) {
+            ink.placeWithLayer(0, 0) {
                 val now = menu.clock.now
                 val x = menu.inkLeft
                 val y = menu.inkTop
+                translationX = x.toFloat()
+                translationY = y.toFloat()
                 compositingStrategy = CompositingStrategy.Offscreen
                 alpha = grow.seen(now)
                 clip = true
@@ -442,7 +494,7 @@ private fun Ink(menu: GrowMenu, grow: GrowShape, page: MorphPage, pill: Dp, pill
         contents = listOf(
             {
                 page.items.forEachIndexed { i, item ->
-                    key(menu.at, item.key) {
+                    if (menu.writes(i)) key(menu.at, item.key) {
                         GrowRow(item, sizes, check = { grow.checkScale(clock.now) }, Modifier.clickable(null, null, role = Role.Button) { menu.pick(i) }.focusProperties { canFocus = false })
                     }
                 }
@@ -509,13 +561,18 @@ private fun Ink(menu: GrowMenu, grow: GrowShape, page: MorphPage, pill: Dp, pill
                 }
             }
             foot.forEach {
-                it.placeWithLayer((menu.button.left - menu.inkLeft).roundToInt(), (menu.button.top - menu.inkTop).roundToInt()) { alpha = grow.wordSeen(clock.now) }
+                it.placeWithLayer(0, 0) {
+                    val now = clock.now
+                    alpha = grow.wordSeen(now)
+                    translationX = (menu.wordLeft(now) - menu.inkLeft).roundToInt().toFloat()
+                    translationY = (menu.button.top - menu.inkTop).roundToInt().toFloat()
+                }
             }
             name.forEach {
-                it.placeWithLayer(0, (menu.button.center.y - menu.inkTop - line / 2f).roundToInt()) {
+                it.placeWithLayer(0, 0) {
                     val now = clock.now
                     alpha = grow.titleSeen(now)
-                    translationY = grow.titleShift(now)
+                    translationY = (menu.button.center.y - menu.inkTop - line / 2f).roundToInt() + grow.titleShift(now)
                 }
             }
         }

@@ -69,6 +69,7 @@ import cc.slokker.itv.playback.Island
 import cc.slokker.itv.ui.loading.OpeningChoice
 import cc.slokker.itv.ui.morph.FrameTime
 import cc.slokker.itv.ui.tablet.CoversWindow
+import cc.slokker.itv.ui.tablet.LocalDesktop
 import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.theme.radius
 import kotlinx.coroutines.CoroutineScope
@@ -120,12 +121,14 @@ internal fun IslandLayer(host: IslandHost, logos: Boolean, modifier: Modifier = 
         host.land = { motion.land(it, goal() ?: motion.guess) }
         onDispose { host.land = null }
     }
-    // Um aviso que chega: os textos medem-se logo noutra thread, enquanto o ecrã espera pelo frame em que o compõe.
+    // Um aviso que chega: os textos medem-se logo noutra thread, enquanto o ecrã espera pelo frame em que o compõe. (No Windows não: lá só
+    // uma thread de cada vez pode mexer nas letras, e a app ia abaixo.)
+    val elsewhere = LocalDesktop.current == null
     val fonts = LocalFontFamilyResolver.current
     val direction = LocalLayoutDirection.current
     val base = MaterialTheme.typography.titleSmall
     DisposableEffect(host, fonts, density, direction, base) {
-        host.warm = { part ->
+        if (elsewhere) host.warm = { part ->
             scope.launch(Dispatchers.Default) {
                 val measurer = TextMeasurer(fonts, density, direction, cacheSize = 0)
                 islandTexts(part, base).forEach { (text, style) -> measurer.measure(text, style) }

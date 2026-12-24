@@ -18,6 +18,8 @@ import cc.slokker.itv.data.Prefs.AppColors
 import cc.slokker.itv.ui.theme.ChannelLook
 import cc.slokker.itv.ui.theme.Looks
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.morph.backstage
+import cc.slokker.itv.ui.morph.cover
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -28,9 +30,9 @@ internal fun Backdrop(vm: AppViewModel) {
     val look = Looks.now
     val channel = Looks.chosen == AppColors.CHANNEL
     if (channel) FollowChannel(vm)
-    Canvas(Modifier.fillMaxSize()) {
+    Canvas(Modifier.fillMaxSize().backstage()) {
         val wash = look.wash
-        if (wash == null) drawRect(look.background) else {
+        if (wash == null) cover(look.background) else {
             drawRect(Brush.linearGradient(0f to wash[0], 0.45f to wash[1], 1f to wash[2], start = Offset.Zero, end = Offset(size.width * 0.55f, size.height)))
         }
     }

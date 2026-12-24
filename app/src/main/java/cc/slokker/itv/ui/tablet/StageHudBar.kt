@@ -44,8 +44,8 @@ import androidx.tv.material3.Icon
 import cc.slokker.itv.playback.HudButton
 import cc.slokker.itv.playback.HudRules
 import cc.slokker.itv.ui.mobile.LocalCorners
-import cc.slokker.itv.ui.morph.BarMenu
-import cc.slokker.itv.ui.morph.BarMenuRow
+import cc.slokker.itv.ui.morph.BarHome
+import cc.slokker.itv.ui.morph.BarMenus
 import cc.slokker.itv.ui.morph.BarSizes
 import cc.slokker.itv.ui.morph.LocalMorph
 import cc.slokker.itv.ui.morph.MorphAnchor
@@ -58,11 +58,11 @@ internal class HudItem(val button: HudButton, val icon: ImageVector, val title: 
 /**
  * A barra de vidro com os botões do canal, a mesma em todas as apps (ver HudRules): cabem sempre todos, e os que perdem o nome
  * dizem-no com o rato parado em cima. A pausa é a branca. À direita, depois de um traço, o volume (num computador), a janela
- * pequena e o ecrã inteiro ([end], com a largura [endWidth]). A própria barra passa a ser as escolhas do áudio ([menu]), e é dos botões
- * dela que saem os outros menus.
+ * pequena e o ecrã inteiro ([end], com a largura [endWidth]). A própria barra passa a ser as escolhas do áudio, e é dos botões dela que saem
+ * os outros menus ([home]).
  */
 @Composable
-internal fun HudBar(items: List<HudItem>, menu: BarMenu, endWidth: Dp, modifier: Modifier = Modifier, end: @Composable RowScope.() -> Unit) {
+internal fun HudBar(items: List<HudItem>, home: BarHome, endWidth: Dp, modifier: Modifier = Modifier, end: @Composable RowScope.() -> Unit) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -75,18 +75,17 @@ internal fun HudBar(items: List<HudItem>, menu: BarMenu, endWidth: Dp, modifier:
         val fit = remember(names, room) { HudRules.fit(items.map { it.button }, names, icon = ICON.value, width = room, roomy = ROOMY.value * 2 + GAP.value, tight = TIGHT.value * 2 + GAP.value, grows = false) }
         val side = if (fit.tight) TIGHT else ROOMY
         val shape = LocalCorners.current.bar
-        val from = items.indexOfFirst { it.button == menu.from }
-        SideEffect { items.forEachIndexed { i, item -> menu.faces[item.button] = BarMenu.Face(fit.named[i], side) } }
-        Box(Modifier.fillMaxWidth().height(HEIGHT).clip(shape).background(GLASS).border(1.dp, EDGE, shape).onPlaced { menu.bar = it }) {
+        SideEffect { items.forEachIndexed { i, item -> BarHome.Face(i, fit.named[i], side).let { if (home.faces[item.button] != it) home.faces[item.button] = it } } }
+        Box(Modifier.fillMaxWidth().height(HEIGHT).clip(shape).background(GLASS).border(1.dp, EDGE, shape).onPlaced { home.bar = it }) {
             Row(Modifier.fillMaxSize().padding(horizontal = INSET), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GAP)) {
-                items.forEachIndexed { i, item -> HudItemButton(item, named = fit.named[i], side, Modifier.graphicsLayer { menu.run { away(i - from, rtl, shove) } }, menu.anchor(item.button)) }
+                items.forEachIndexed { i, item -> HudItemButton(item, named = fit.named[i], side, Modifier.graphicsLayer { home.run { away(i, rtl, shove) } }, home.anchor(item.button)) }
                 Spacer(Modifier.weight(1f))
-                Row(Modifier.graphicsLayer { menu.run { away(items.size - from + 1, rtl, shove) } }, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.graphicsLayer { home.run { away(items.size + 1, rtl, shove) } }, verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.padding(horizontal = 9.dp).width(1.dp).height(24.dp).background(EDGE))
                     end()
                 }
             }
-            BarMenuRow(menu, BarSizes(), Modifier.matchParentSize())
+            BarMenus(home, BarSizes(), Modifier.matchParentSize())
         }
     }
 }
@@ -142,7 +141,7 @@ private val DARK = Color(0xFF0B0C10)
 
 private val NAME = TextStyle(fontSize = 16.sp, fontFamily = ItvFont, fontWeight = FontWeight.SemiBold)
 private val HEIGHT = 56.dp
-private val BUTTON = 44.dp
+internal val BUTTON = 44.dp
 private val INSET = 6.dp
 private val ICON = 21.dp
 private val BESIDE_ICON = 9.dp

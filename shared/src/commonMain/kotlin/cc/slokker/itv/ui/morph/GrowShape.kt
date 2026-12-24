@@ -129,6 +129,24 @@ class GrowShape(private val look: Look) {
         }
     }
 
+    /** Ia a fechar-se e afinal volta a abrir: daqui onde está. */
+    fun again(now: Double) {
+        if (!closing) return
+        leftAt = FAR
+        rowsAt = now
+        climbsAt = FAR
+        if (still) return open.ease(1f, STILL, now)
+        open.go(1f, OPEN, OPEN_DAMPING, now)
+        climb.go(1f, CLIMB, CLIMB_DAMPING, now)
+    }
+
+    /** Fechada de todo, sem se mexer. */
+    fun shut() {
+        open.snap(0f)
+        climb.snap(0f)
+        climbsAt = FAR
+    }
+
     /** A largura mudou, com o que as linhas dizem; [rows]: quantas são agora. */
     fun fit(left: Float, width: Float, rows: Int, now: Double) {
         if (closing) return
@@ -141,9 +159,10 @@ class GrowShape(private val look: Look) {
         if (chosen >= rows) choose((rows - 1).coerceAtLeast(0), now)
     }
 
-    /** Volta para dentro do botão. */
-    fun close(now: Double) {
+    /** Volta para dentro do botão, que entretanto pode ter andado para o lado: está em [left], com [width]. */
+    fun close(now: Double, left: Float = from.left, width: Float = from.width) {
         if (closing) return
+        from = Spot(left, from.top, width, from.height)
         leftAt = now
         climbsAt = FAR
         if (still) {

@@ -229,6 +229,68 @@ class MorphTest {
     }
 
     @Test
+    fun `depois do ensaio esta tudo como se nunca se tivesse aberto`() {
+        val m = grown()
+        m.shut()
+        assertTrue(m.closed(10.2) && m.closing)
+        assertEquals(0f, m.seen(10.2))
+        assertEquals(0f, m.taken(10.2))
+        val b = turned()
+        b.shut()
+        assertTrue(b.closed(10.2))
+        assertEquals(1f, b.otherSeen(10.2))
+        assertEquals(0f, b.pillSeen(10.2))
+        val r = MakeRoom()
+        r.open(2, 10.0)
+        r.shut()
+        assertTrue(r.closing)
+        assertEquals(1f, r.hud(10.2))
+        assertEquals(0f, r.part(10.2))
+        // E abre-se outra vez como da primeira.
+        m.open(button, 23f, 916f, 300f, true, 640f, 8, 0, now = 20.0)
+        near(mix(110f, 300f, spring(0.1, 0.44f, 0.76f)), m.width(20.1))
+    }
+
+    @Test
+    fun `reaberto a meio de fechar continua de onde esta`() {
+        val m = grown()
+        m.close(12.0)
+        val was = m.height(12.12)
+        m.again(12.12)
+        assertFalse(m.closing)
+        near(was, m.height(12.12))
+        assertTrue(m.height(12.2) > was)
+        near(m.height(8), m.height(14.0))
+        assertEquals(1f, m.rowSeen(0, 13.0))
+        val b = turned()
+        b.close(12.0)
+        val pill = b.pillX(12.1)
+        val seen = b.otherSeen(12.1)
+        b.again(12.1)
+        near(pill, b.pillX(12.1))
+        assertEquals(seen, b.otherSeen(12.1), 0.01f)
+        assertEquals(1f, b.openness(14.0), 0.01f)
+        val r = MakeRoom()
+        r.open(0, 10.0)
+        r.close(12.0)
+        val part = r.part(12.2)
+        val hud = r.hud(12.5)
+        r.open(0, 12.5)
+        assertTrue(abs(hud - r.hud(12.5)) < 0.12f && part < 1f)
+        assertEquals(0f, r.hud(12.8))
+    }
+
+    @Test
+    fun `ao fechar vai para onde o botao esta agora`() {
+        val m = grown()
+        m.close(12.0, left = 1140f, width = 120f)
+        near(916f, m.left(12.0))
+        near(1140f, m.left(14.0))
+        near(120f, m.width(14.0))
+        near(634f, m.top(14.0))
+    }
+
+    @Test
     fun `a pilula nunca sai da forma`() {
         val m = grown()
         var t = 10.0

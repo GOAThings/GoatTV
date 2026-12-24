@@ -61,11 +61,15 @@ import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.player.IdleStopped
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.morph.BarMenus
+import cc.slokker.itv.ui.morph.BarSizes
 import cc.slokker.itv.ui.morph.LocalMorph
 import cc.slokker.itv.ui.morph.MorphHost
 import cc.slokker.itv.ui.morph.MorphLayer
+import cc.slokker.itv.ui.morph.Rehearsal
 import cc.slokker.itv.ui.tablet.LocalDesktop
 import cc.slokker.itv.ui.tablet.LocalTablet
+import cc.slokker.itv.ui.tablet.SampleHud
 import cc.slokker.itv.ui.tablet.TabletMain
 import cc.slokker.itv.ui.tablet.TabletWindowEffects
 import cc.slokker.itv.ui.tablet.rememberTabletLayout
@@ -340,7 +344,10 @@ fun MobileMain(vm: AppViewModel) {
             )
         }
     }
-    if (!pip) MorphLayer(morph)
+    if (!pip) {
+        Rehearsal { bar, seen -> if (tablet) SampleHud(bar, seen) else BarMenus(bar, BarSizes(), Modifier.fillMaxWidth().height(48.dp)) }
+        MorphLayer(morph)
+    }
     options?.let {
         if (pip) return@let
         // O teletexto em ecrã inteiro, por cima de tudo (o resto das opções numa folha).

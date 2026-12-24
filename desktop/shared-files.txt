@@ -114,6 +114,8 @@ ui/morph/GrowMenu.kt
 ui/morph/MorphItem.kt
 ui/morph/MorphParts.kt
 ui/morph/PlayerPages.kt
+ui/morph/Popup.kt
+ui/morph/Rehearsal.kt
 ui/morph/RoomMenu.kt
 ui/player/BackupChannel.kt
 ui/player/ChannelFeed.kt

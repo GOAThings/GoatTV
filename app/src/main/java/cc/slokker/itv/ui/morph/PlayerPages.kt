@@ -12,6 +12,7 @@ import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.playback.SourceHistory
 import cc.slokker.itv.data.minutesLeft
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.player.SideActions
@@ -168,7 +169,8 @@ internal fun picturePage(vm: AppViewModel): RoomPage {
 @Composable
 internal fun sleepLeft(vm: AppViewModel): String {
     val s = LocalStrings.current
-    return vm.sleepAt.collectAsStateWithLifecycle().value?.let { s.minutes(minutesLeft(it, System.currentTimeMillis())) } ?: s.off
+    val at = vm.sleepAt.collectAsStateWithLifecycle().value ?: return s.off
+    return s.minutes(minutesLeft(at, rememberNow()))
 }
 
 private fun qualityName(quality: Int): String? = when (quality) {

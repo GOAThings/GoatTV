@@ -21,8 +21,14 @@ internal class FrameTime(var time: Double = 0.0) {
 
     /** Mais um frame. */
     fun next(nanos: Long): Double {
-        time += if (last == 0L) FIRST else ((nanos - last) / 1e9).coerceIn(0.0, LONGEST) / MotionTime.scale
+        time += if (last == 0L) FIRST / MotionTime.scale else ((nanos - last) / 1e9).coerceIn(0.0, LONGEST) / MotionTime.scale
         last = nanos
+        return time
+    }
+
+    /** O primeiro passo, sem esperar pelo frame. */
+    fun step(): Double {
+        time += FIRST / MotionTime.scale
         return time
     }
 
@@ -48,20 +54,33 @@ internal class FrameClock {
     /** A mesma hora, para quem não quer voltar a ser chamado quando ela mudar. */
     val time: Double get() = frames.time
     private val calls = Channel<Unit>(Channel.CONFLATED)
+    private var rests = true
 
-    /** Vai começar um movimento: a hora de agora. */
+    /** Vai começar um movimento: a hora de agora. (Parado, dá já o primeiro passo: vê-se no desenho seguinte, sem esperar por mais um.) */
     fun start(): Double {
+        val from = frames.time
+        if (rests) {
+            rests = false
+            now = frames.step()
+        }
         calls.trySend(Unit)
-        return frames.time
+        return from
+    }
+
+    /** Mostra como fica [after] segundos depois de agora, sem o tempo passar. */
+    fun peek(after: Double) {
+        if (rests) now = frames.time + after
     }
 
     /** Corre enquanto [moves] disser que sim, e volta a correr no próximo [start]. */
     suspend fun run(moves: (Double) -> Boolean) {
         for (call in calls) {
+            rests = false
             frames.rest()
             do {
                 withFrameNanos { now = frames.next(it) }
             } while (moves(frames.time))
+            rests = true
         }
     }
 }
