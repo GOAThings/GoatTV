@@ -1,5 +1,7 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.theme.radius
+import androidx.compose.ui.geometry.Size
 import cc.slokker.itv.ui.theme.ItvShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,7 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -57,6 +58,7 @@ import cc.slokker.itv.data.Playlist
 import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.NoticeMark
 import cc.slokker.itv.ui.state.PlaybackState
 import cc.slokker.itv.ui.common.ChannelLogo
 import cc.slokker.itv.ui.common.explainPlaylistError
@@ -114,11 +116,6 @@ internal fun tileRects(count: Int, layout: DualLayout): List<TileRect> {
 private const val SPLIT_MARGIN = 0.015f
 private const val SPLIT_GAP = 0.008f
 
-/** O arredondado dos canais no dividido. */
-internal val SplitCorner = 15.dp
-
-/** O arredondado das imagens pequenas na imagem na imagem. */
-internal val PipCorner = 12.dp
 
 /** A imagem pequena: um quarto da largura (e da altura: fica 16:9 num ecrã 16:9), afastada das margens. */
 private const val PIP_FRACTION = 0.25f
@@ -208,7 +205,7 @@ internal class SecondPickerState {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                vm.showToast(explainPlaylistError(I18n.s, p.name, e).title)
+                vm.showToast(explainPlaylistError(I18n.s, p.name, e).title, NoticeMark.WARNING)
             } finally {
                 loading = false
             }
@@ -354,7 +351,7 @@ internal fun TileDecorations(tiles: List<TileInfo>, modifiers: List<Modifier>, s
     val accent = LocalAccent.current
     tiles.forEachIndexed { position, tile ->
         val small = !split && position > 0
-        val shape = RoundedCornerShape(if (split) SplitCorner else PipCorner)
+        val shape = if (split) ItvShapes.Split else ItvShapes.Pip
         val border = when {
             tile.audible && (split || small) -> Modifier.border(3.dp, accent.brush, shape)
             small -> Modifier.border(1.dp, Color.White.copy(alpha = 0.35f), shape)
@@ -394,12 +391,12 @@ internal fun TileDecorations(tiles: List<TileInfo>, modifiers: List<Modifier>, s
 @Composable
 internal fun SplitCornerMask(rects: List<TileRect>) {
     Canvas(Modifier.fillMaxSize()) {
-        val r = SplitCorner.toPx()
         val path = Path().apply {
             fillType = PathFillType.EvenOdd
             addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
             rects.forEach { t ->
-                addRoundRect(RoundRect(t.x * size.width, t.y * size.height, (t.x + t.w) * size.width, (t.y + t.h) * size.height, CornerRadius(r)))
+                val r = CornerRadius(ItvShapes.Split.radius(Size(t.w * size.width, t.h * size.height), this@Canvas))
+                addRoundRect(RoundRect(t.x * size.width, t.y * size.height, (t.x + t.w) * size.width, (t.y + t.h) * size.height, r))
             }
         }
         drawPath(path, Color.Black)

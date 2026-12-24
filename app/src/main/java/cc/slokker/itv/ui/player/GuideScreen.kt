@@ -1,5 +1,7 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.NoticeMark
+import cc.slokker.itv.ui.theme.radius
 import cc.slokker.itv.ui.glass.fadeEdgesHorizontal
 import cc.slokker.itv.ui.theme.ItvShapes
 import androidx.compose.ui.input.key.nativeKeyCode
@@ -15,7 +17,6 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,7 +37,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -73,7 +73,6 @@ import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.ChannelLogo
 import cc.slokker.itv.ui.common.ChannelNumber
 import cc.slokker.itv.ui.common.KeyHint
-import cc.slokker.itv.ui.common.ProgressBar
 import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
@@ -88,9 +87,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -255,7 +252,7 @@ internal fun TvGuide(
             e == null || e.isOn(t) -> onPlay(ch, group)
             e.startMs > t -> vm.toggleReminder(ch, e)
             vm.canCatchup(ch, e) -> onCatchup(ch, e)
-            else -> vm.showToast(s.noCatchup)
+            else -> vm.showToast(s.noCatchup, NoticeMark.WARNING)
         }
     }
 
@@ -540,17 +537,12 @@ private fun Modifier.guidePlate(target: () -> Rect?): Modifier {
     }
     return drawBehind {
         if (!shown) return@drawBehind
-        drawRoundRect(
-            Color.White,
-            Offset(left.value, top.value),
-            Size(right.value - left.value, bottom.value - top.value),
-            CornerRadius(CELL_RADIUS.toPx()),
-        )
+        val plate = Size(right.value - left.value, bottom.value - top.value)
+        drawRoundRect(Color.White, Offset(left.value, top.value), plate, CornerRadius(ItvShapes.Cell.radius(plate, this)))
     }
 }
 
 private val PlateSpring = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-private val CELL_RADIUS = 7.dp
 
 /** Os grupos em separadores; com foco (↑ na primeira linha) o atual fica branco e ← → mudam. */
 @Composable
@@ -571,7 +563,7 @@ private fun GroupTabs(groups: List<Pair<String, String>>, selected: String, focu
                     else -> ItvColors.TextDim
                 },
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
+                    .clip(ItvShapes.Capsule)
                     .background(
                         when {
                             on && focused -> Color.White
@@ -591,7 +583,7 @@ private fun RefreshPill(label: String, focused: Boolean) {
     val color = if (focused) Color.Black else ItvColors.TextDim
     Row(
         Modifier
-            .clip(RoundedCornerShape(50))
+            .clip(ItvShapes.Capsule)
             .background(if (focused) Color.White else Color.White.copy(alpha = 0.10f))
             .padding(horizontal = if (focused) 14.dp else 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -731,7 +723,7 @@ private fun ProgrammeDetails(entry: EpgEntry, info: EpgInfo, modifier: Modifier)
             var there by remember(url) { mutableStateOf(true) }
             if (there) {
                 ProgrammePicture(
-                    url, EpgInfoRules.isFilm(entry), Modifier.size(width = 128.dp, height = 72.dp).clip(RoundedCornerShape(8.dp)),
+                    url, EpgInfoRules.isFilm(entry), Modifier.size(width = 128.dp, height = 72.dp).clip(ItvShapes.Picture),
                     onError = { there = false },
                 )
                 Spacer(Modifier.width(12.dp))
@@ -781,7 +773,7 @@ private fun TimeRuler(windowStart: Long, timelineWidth: Dp, now: Long, s: String
                             val p = measurable.measure(constraints)
                             layout(p.width, p.height) { p.place(x.roundToPx() - p.width / 2, 0) }
                         }
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(ItvShapes.Small)
                         .background(GoatPalette.Live)
                         .padding(horizontal = 7.dp, vertical = 2.dp),
                 )
@@ -817,7 +809,7 @@ private fun GuideRow(
                 .width(CHANNEL_COLUMN)
                 .fillMaxHeight()
                 .padding(end = 8.dp)
-                .clip(RoundedCornerShape(CELL_RADIUS))
+                .clip(ItvShapes.Cell)
                 .background(if (rowSelected) Color.White.copy(alpha = stage?.selected ?: 0.08f) else Color.Transparent)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -843,7 +835,7 @@ private fun GuideRow(
             // O canal a dar: o ponto de "em direto".
             if (isPlaying) {
                 Spacer(Modifier.width(8.dp))
-                Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(GoatPalette.Live))
+                Box(Modifier.size(7.dp).clip(ItvShapes.Capsule).background(GoatPalette.Live))
             }
         }
         GuideTimeline(vm, channel, entries, selectedSlot, windowStart, now, reminders, stage, Modifier.width(timelineWidth).fillMaxHeight())
@@ -930,7 +922,6 @@ private fun GuideTimeline(
         val pxPerMs = size.width / WINDOW_MS
         val gap = CELL_GAP.toPx()
         val pad = 8.dp.toPx()
-        val radius = CornerRadius(CELL_RADIUS.toPx())
         val iconSize = 14.dp.toPx()
         for (c in cells) {
             val left = (c.start - windowStart) * pxPerMs
@@ -946,15 +937,16 @@ private fun GuideTimeline(
                 },
                 Offset(left, 0f),
                 Size(width, size.height),
-                radius,
+                CornerRadius(ItvShapes.Cell.radius(Size(width, size.height), this)),
             )
             // O que está a dar: quanto já passou, numa barra fina em baixo.
             if (stage == null && c.live && !c.selected && c.entryStart != null) {
                 val barY = size.height - 6.dp.toPx()
                 val barW = width - pad * 2
                 val p = ((now - c.entryStart).toFloat() / (c.entryEnd - c.entryStart)).coerceIn(0f, 1f)
-                drawRoundRect(Color.White.copy(alpha = 0.18f), Offset(left + pad, barY), Size(barW, 2.dp.toPx()), CornerRadius(1.dp.toPx()))
-                drawRoundRect(accent, Offset(left + pad, barY), Size(barW * p, 2.dp.toPx()), CornerRadius(1.dp.toPx()))
+                val barH = 2.dp.toPx()
+                drawRoundRect(Color.White.copy(alpha = 0.18f), Offset(left + pad, barY), Size(barW, barH), CornerRadius(barH / 2))
+                drawRoundRect(accent, Offset(left + pad, barY), Size(barW * p, barH), CornerRadius(barH / 2))
             }
             val ink = when {
                 c.selected -> Color.Black
@@ -1075,7 +1067,7 @@ internal fun Modifier.stageBackdrop(c: StageColors, progress: () -> Float): Modi
         val left = size.width * STAGE_VIDEO.x * p
         val top = size.height * STAGE_VIDEO.y * p
         hole.rewind()
-        hole.addRoundRect(RoundRect(Rect(left, top, left + size.width * s, top + size.height * s), CornerRadius(PipCorner.toPx() * p)))
+        hole.addRoundRect(RoundRect(Rect(left, top, left + size.width * s, top + size.height * s), CornerRadius(ItvShapes.Pip.radius(size * s, this) * p)))
         val edge = size.height * STAGE_TOP
         clipPath(hole, ClipOp.Difference) {
             drawRect(c.top, Offset.Zero, Size(size.width, edge))

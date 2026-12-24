@@ -42,6 +42,9 @@ internal object GoatNative {
     /** A moldura da janela escura ou clara, com o traço à volta em [line] (0xRRGGBB). */
     @JvmStatic external fun chromeLook(chrome: Long, dark: Boolean, line: Int)
 
+    /** Os efeitos de animação estão desligados no Windows. */
+    @JvmStatic external fun animationsOff(): Boolean
+
     @Volatile var onMaximizeHover: ((Boolean) -> Unit)? = null
 
     /** Chamado pela parte nativa. */

@@ -2,6 +2,39 @@ import GoatCore
 import SwiftUI
 import UIKit
 
+/// Os cantos da app da TV: uma só tabela, com os nomes do Android (ItvShapes) e em pontos (um dp são dois). Mudar aqui muda a app
+/// toda; não há outros números de cantos no código da TV, e o que for novo leva um destes nomes.
+enum Corners {
+    /// Painéis laterais, o guia de um canal, o balão do "Mais", Definições, cartões com texto (erro, atualização, rede).
+    static let panel: CGFloat = 28
+    /// Cartões pequenos, balões de texto e os quadrados dos ícones.
+    static let card: CGFloat = 20
+    /// Linhas das listas (canais, grupos, programas, Definições).
+    static let row: CGFloat = 18
+    /// Botões, campos de texto e etiquetas com texto.
+    static let control: CGFloat = 16
+    /// A barra de botões do leitor, à volta deles.
+    static let bar: CGFloat = 24
+    /// Imagens dos programas e as placas dos logótipos.
+    static let picture: CGFloat = 16
+    /// Etiquetas pequenas e teclas.
+    static let small: CGFloat = 8
+    /// Os programas na grelha do guia.
+    static let cell: CGFloat = 14
+    /// Os canais lado a lado, e os pequenos por cima do grande (também o vídeo por cima do guia).
+    static let split: CGFloat = 30
+    static let pip: CGFloat = 24
+    /// A ilha dos avisos: com uma linha (112 pt de altura), em cartão, as pequenas (60 pt) e o ponto de onde sai (66 pt); e, dentro dela,
+    /// os botões, a placa do logótipo e a dos símbolos. (Com os cantos dos painéis de hoje: 24, 24, 16, 16, 16, 14 e 14.)
+    static let island: CGFloat = 56
+    static let islandCard: CGFloat = 54
+    static let islandSmall: CGFloat = 30
+    static let islandDot: CGFloat = 33
+    static let islandButton: CGFloat = 33
+    static let islandLogo: CGFloat = 38
+    static let islandMark: CGFloat = 32
+}
+
 /// As cores do GoatTV (as mesmas do Android).
 enum Theme {
     static let sky = Color(red: 0x38 / 255, green: 0xBD / 255, blue: 0xF8 / 255)
@@ -11,6 +44,8 @@ enum Theme {
     static let textDim = Color(red: 0xEB / 255, green: 0xEB / 255, blue: 0xF5 / 255).opacity(0.85)
     static let textFaint = Color(red: 0xEB / 255, green: 0xEB / 255, blue: 0xF5 / 255).opacity(0.6)
     static let error = Color(red: 1, green: 0x69 / 255, blue: 0x61 / 255)
+    /// O vermelho do que está a dar e das gravações (GoatPalette.Live no Android).
+    static let live = Color(red: 0xF2 / 255, green: 0x77 / 255, blue: 0x7E / 255)
     /// Âmbar dos avisos (GoatPalette.Warning no Android): a pílula "A reconectar…" do telemóvel.
     static let warning = Color(red: 0xE5 / 255, green: 0xB4 / 255, blue: 0x54 / 255)
 
@@ -32,6 +67,20 @@ enum Theme {
             .init(color: .black.opacity(0.36), location: 0.4),
             .init(color: .black.opacity(0.12), location: 0.54),
             .init(color: .clear, location: 0.66),
+        ],
+        startPoint: .leading, endPoint: .trailing
+    )
+
+    /// O que falta à [panelShadow] para o guia de um canal se ler ao lado da lista: escuro até ao fim dele, e some na margem direita.
+    static let guideShadow = LinearGradient(
+        stops: [
+            .init(color: .black.opacity(0.3), location: 0),
+            .init(color: .black.opacity(0.53), location: 0.24),
+            .init(color: .black.opacity(0.72), location: 0.4),
+            .init(color: .black.opacity(0.78), location: 0.54),
+            .init(color: .black.opacity(0.78), location: 0.7),
+            .init(color: .black.opacity(0.6), location: 0.84),
+            .init(color: .clear, location: 1),
         ],
         startPoint: .leading, endPoint: .trailing
     )
@@ -111,7 +160,7 @@ enum Theme {
 struct Glass: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(\.panelLook) private var look
-    var radius: CGFloat = 28
+    var radius = Corners.panel
     /// Um aviso (erro, atualização, lembrete…): o vidro nunca fica abaixo de 75% de opacidade.
     var notice = false
 
@@ -186,7 +235,7 @@ struct PanelBackground: ViewModifier {
 }
 
 extension View {
-    func glass(radius: CGFloat = 28, notice: Bool = false) -> some View { modifier(Glass(radius: radius, notice: notice)) }
+    func glass(radius: CGFloat = Corners.panel, notice: Bool = false) -> some View { modifier(Glass(radius: radius, notice: notice)) }
     func panelBackground() -> some View { modifier(PanelBackground()) }
 }
 
@@ -220,7 +269,7 @@ struct RowButtonStyle: ButtonStyle {
                     .padding(.vertical, RowButtonStyle.edge)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // Modo TV Pro: cada linha num cartão cinzento.
-                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(look == Prefs.PanelLook.solid ? Theme.solidRow : .clear))
+                    .background(RoundedRectangle(cornerRadius: Corners.row, style: .continuous).fill(look == Prefs.PanelLook.solid ? Theme.solidRow : .clear))
                     .rowTick(marked, focused: focused)
                     .contentShape(Rectangle())
                     .rowFocusAnchor(focused)
@@ -241,7 +290,7 @@ struct RowButtonStyle: ButtonStyle {
                     if focused {
                         RailHighlight(color: rail)
                     } else {
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        RoundedRectangle(cornerRadius: Corners.row, style: .continuous)
                             .fill(configuration.isPressed ? Color.white.opacity(0.2) : (look == Prefs.PanelLook.solid ? Theme.solidRow : .clear))
                     }
                 }
@@ -255,12 +304,12 @@ struct RowButtonStyle: ButtonStyle {
                 .padding(.vertical, RowButtonStyle.edge)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    RoundedRectangle(cornerRadius: Corners.row, style: .continuous)
                         .fill(focused ? (soft ? Theme.shadowFocus : Color.white.opacity(0.12))
                               : (configuration.isPressed ? Color.white.opacity(0.2) : (look == Prefs.PanelLook.solid ? Theme.solidRow : .clear)))
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    RoundedRectangle(cornerRadius: Corners.row, style: .continuous)
                         .strokeBorder(outline, lineWidth: focused && !soft ? 3 : 0)
                 )
                 .scaleEffect(focused && look == Prefs.PanelLook.glass ? 1.02 : 1)
@@ -406,7 +455,7 @@ struct FillRowStyle: ButtonStyle {
                     .padding(.vertical, FillRowStyle.edge)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        RoundedRectangle(cornerRadius: Corners.row, style: .continuous)
                             .fill(selected && !focused && !soft ? Color.white.opacity(0.16) : (look == Prefs.PanelLook.solid ? Theme.solidRow : .clear))
                     )
                     .rowTick(marked && !soft, focused: focused)
@@ -428,9 +477,9 @@ struct FillRowStyle: ButtonStyle {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background {
                     if focused {
-                        RailHighlight(color: rail, radius: 16)
+                        RailHighlight(color: rail)
                     } else {
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        RoundedRectangle(cornerRadius: Corners.row, style: .continuous)
                             .fill(selected ? Color.white.opacity(0.16) : (look == Prefs.PanelLook.solid ? Theme.solidRow : .clear))
                     }
                 }
@@ -444,7 +493,7 @@ struct FillRowStyle: ButtonStyle {
                 .padding(.vertical, FillRowStyle.edge)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    RoundedRectangle(cornerRadius: Corners.row, style: .continuous)
                         .fill(focused ? (soft ? Theme.shadowFocus : Color.white)
                               : (selected && !soft ? Color.white.opacity(0.16) : (look == Prefs.PanelLook.solid ? Theme.solidRow : .clear)))
                 )
@@ -608,7 +657,7 @@ struct PinPad: View {
             var body: some View {
                 configuration.label
                     .foregroundStyle(focused ? Color.black : Theme.text)
-                    .background(RoundedRectangle(cornerRadius: 18).fill(focused ? Color.white : Color.white.opacity(0.1)))
+                    .background(RoundedRectangle(cornerRadius: Corners.control).fill(focused ? Color.white : Color.white.opacity(0.1)))
                     .scaleEffect(focused ? 1.06 : 1)
                     .animation(.easeOut(duration: 0.1), value: focused)
             }
@@ -628,7 +677,7 @@ struct RowFocusKey: PreferenceKey {
 /// curta a brilhar na borda esquerda. Duas formas e um gradiente por trás do texto: o seletor mais leve de mover.
 struct RailHighlight: View {
     let color: Color
-    var radius: CGFloat = 18
+    var radius = Corners.row
 
     var body: some View {
         GeometryReader { geo in
@@ -642,11 +691,11 @@ struct RailHighlight: View {
                         .init(color: color.opacity(0), location: 0.85),
                     ], startPoint: .leading, endPoint: .trailing))
                 // O brilho à volta da barra.
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                Capsule(style: .continuous)
                     .fill(color.opacity(0.35))
                     .frame(width: 18, height: bar + 12)
                     .offset(y: (h - bar) / 2 - 6)
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                Capsule(style: .continuous)
                     .fill(color.mix(with: .white, by: 0.25))
                     .frame(width: 12, height: bar)
                     .offset(y: (h - bar) / 2)
@@ -755,7 +804,7 @@ extension View {
     func rowTick(_ marked: Bool, focused: Bool) -> some View {
         overlay(alignment: .leading) {
             if marked {
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                Capsule(style: .continuous)
                     .fill(Color.white.opacity(0.55))
                     .frame(width: 6, height: 40)
                     .opacity(focused ? 0 : 1)
@@ -770,7 +819,7 @@ extension View {
     }
 
     /// Desenha o destaque da lista (ver [SlidingHighlight]); as linhas usam o estilo com `sliding: true`.
-    func slidingHighlight(plate: Bool = false, outline: AnyShapeStyle = AnyShapeStyle(Color.white), radius: CGFloat = 18) -> some View {
+    func slidingHighlight(plate: Bool = false, outline: AnyShapeStyle = AnyShapeStyle(Color.white), radius: CGFloat = Corners.row) -> some View {
         modifier(SlidingHighlight(plate: plate, outline: outline, radius: radius))
     }
 }

@@ -4,6 +4,9 @@ import cc.slokker.itv.data.CacheStore
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.EpgEntry
 import cc.slokker.itv.data.Reminder
+import cc.slokker.itv.ui.AppNotice
+import cc.slokker.itv.ui.NoticeMark
+import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.i18n.I18n
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +21,7 @@ class Reminders(
     private val scope: CoroutineScope,
     private val cache: CacheStore,
     private val playlistId: () -> String?,
-    private val toast: (String) -> Unit,
+    private val notify: (AppNotice) -> Unit,
     /** O logótipo de um canal, para a notificação do lembrete no telemóvel. */
     private val logoOf: (Channel) -> String? = { null },
     /** A lista mudou (marcada, desmarcada, mostrada ou lida): o alarme dos lembretes com a app fechada acompanha. */
@@ -51,10 +54,10 @@ class Reminders(
         val playlistId = playlistId() ?: return
         val existing = _reminders.value.firstOrNull { it.playlistId == playlistId && it.channelKey == channel.key && it.startMs == entry.startMs }
         _reminders.value = if (existing != null) {
-            toast(I18n.s.reminderRemoved)
+            notify(AppNotice(I18n.s.reminderRemoved, NoticeMark.OFF, channel, title = I18n.s.reminderRemoved, sub = entry.title, key = "reminder"))
             _reminders.value - existing
         } else {
-            toast(I18n.s.reminderSet(entry.title))
+            notify(AppNotice.of(I18n.s.reminderSet(entry.title), entry.title, NoticeMark.BELL, channel, more = formatTime(entry.startMs), key = "reminder"))
             (_reminders.value + Reminder(playlistId, channel.key, channel.name, entry.title, entry.startMs, logoOf(channel))).sortedBy { it.startMs }
         }
         save()

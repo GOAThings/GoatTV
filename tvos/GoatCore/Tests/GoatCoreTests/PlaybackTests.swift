@@ -39,6 +39,26 @@ extension CoreTests {
         try expect(OpenRetry.busyCodes, [403, 406, 458, 503, 509])
     }
 
+    /// A ilha dos avisos é a regra do Kotlin (IslandTest): aqui confere-se que cada tipo e cada hora chegam ao Swift.
+    static func islandFromTheSharedCore() throws {
+        let island = IslandRule()
+        for (i, kind) in IslandKind.allCases.reversed().enumerated() where kind != .notice {
+            island.put(kind.rawValue, kind, now: 0)
+            try expect(island.look(now: 1_000 + Int64(i)).big, kind.rawValue)
+        }
+        for kind in IslandKind.allCases { island.finish(kind.rawValue, now: 2_000) }
+        try expect(island.look(now: 9_000).big, nil)
+        island.say("favorite", chars: 10, now: 20_000)
+        try expect(island.look(now: 20_000), IslandLook(big: "favorite", small: true, next: 21_200))
+        try expect(island.look(now: 23_100), IslandLook(big: nil, small: true, next: 33_100))
+        try expect(island.look(now: 33_100), IslandLook(big: nil, small: false, next: nil))
+        try expect(IslandRule.title("Recording saved: News", name: "News"), "Recording saved")
+        try expect(IslandRule.title("News added", name: "News"), nil)
+        try expect(IslandRule.neck(from: .zero, radius: 28, to: CGPoint(x: 45, y: 0), radius: 15, stick: 1).count, 8)
+        try expect(IslandRule.neck(from: .zero, radius: 28, to: CGPoint(x: 90, y: 0), radius: 15, stick: 1).isEmpty, true)
+        try expect(IslandRule.backMs, 1_400)
+    }
+
     /// As regras do HUD também vêm de lá (HudRulesTest): aqui confere-se que cada botão chega ao Swift.
     static func hudRulesFromTheSharedCore() throws {
         var state = HudState()

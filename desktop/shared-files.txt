@@ -59,6 +59,7 @@ data/stalker/StalkerSource.kt
 data/xtream/XtreamSource.kt
 recording/RecordingConnectionWait.kt
 recording/RecordingManager.kt
+ui/AppNotice.kt
 ui/AppViewModel.kt
 ui/activation/ActivationScreen.kt
 ui/common/BackKey.kt
@@ -77,6 +78,9 @@ ui/i18n/Capitals.kt
 ui/i18n/Strings.kt
 ui/loading/GoatLogoAnimation.kt
 ui/loading/LoadingScreen.kt
+ui/island/IslandContent.kt
+ui/island/IslandHost.kt
+ui/island/IslandLayer.kt
 ui/mobile/CornerSet.kt
 ui/mobile/MobileApp.kt
 ui/mobile/MobileChannels.kt
@@ -124,7 +128,8 @@ ui/player/StreamStats.kt
 ui/player/Teletext.kt
 ui/player/Timeshift.kt
 ui/player/Tracks.kt
-ui/player/UpdateCard.kt
+ui/player/PlayerIsland.kt
+ui/player/UpdateNotes.kt
 ui/player/engine/AppPlaybackHost.kt
 ui/player/engine/ChannelPlayback.kt
 ui/player/engine/OpenRetry.kt

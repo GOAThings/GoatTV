@@ -1,46 +1,13 @@
 import SwiftUI
 import GoatCore
 
-/*
- * O que se vê enquanto o canal não dá, como no Android (CentreStage.kt): a sintonizar e a voltar a ligar, uma linha no
- * topo ("Edge line"); a tentar os failovers, a cadeia das fontes ao centro ("Centre stage"); o aviso de que um failover
- * está a dar é a mesma linha no topo, a esvaziar-se. No ecrã dividido continua a cápsula no canto (TuningPill).
- */
+// O que aparece ao centro do ecrã, por cima do vídeo: o erro do canal explicado e o menu das faixas. (A sintonizar, a voltar a ligar e os
+// failovers são da ilha dos avisos.)
 
 private enum Stage {
     static let blue = Color(red: 0x7A / 255, green: 0x93 / 255, blue: 0xF8 / 255)
     static let cyan = Color(red: 0x46 / 255, green: 0xB3 / 255, blue: 0xF8 / 255)
     static let soft = Color(red: 0x9F / 255, green: 0xB4 / 255, blue: 0xFF / 255)
-    static let dark = Color(red: 0x04 / 255, green: 0x06 / 255, blue: 0x0C / 255)
-    static let node = Color(red: 0x14 / 255, green: 0x19 / 255, blue: 0x25 / 255)
-    static let failed = Color(red: 1, green: 0x7B / 255, blue: 0x7B / 255)
-    static let gradient = LinearGradient(colors: [cyan, blue], startPoint: .leading, endPoint: .trailing)
-
-    /// A sombra por trás das linhas do topo: desce em curva até nada. É ela que dá leitura ao texto.
-    static let topShade = LinearGradient(stops: [
-        .init(color: .black.opacity(0.7), location: 0),
-        .init(color: .black.opacity(0.42), location: 0.4),
-        .init(color: .black.opacity(0.1), location: 0.75),
-        .init(color: .clear, location: 1),
-    ], startPoint: .top, endPoint: .bottom)
-
-    static let shadeHeight: CGFloat = 220
-    static let lineHeight: CGFloat = 6
-}
-
-/// Aparece passado [delay] (numa troca rápida o canal costuma dar antes e o ecrã não escurece), num fade curto.
-private struct StageAppear: ViewModifier {
-    let delay: Duration
-    @State private var shown = false
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(shown ? 1 : 0)
-            .task {
-                if delay > .zero { try? await Task.sleep(for: delay) }
-                withAnimation(.easeOut(duration: 0.22)) { shown = true }
-            }
-    }
 }
 
 /// A linha de luz de [from] a [to] (0–1 da largura): as pontas esbatem-se (a do início só se [fadeStart]) e o brilho à
@@ -49,7 +16,7 @@ private struct LightLine: View {
     let from: CGFloat
     let to: CGFloat
     let fadeStart: Bool
-    var height: CGFloat = Stage.lineHeight
+    let height: CGFloat
 
     var body: some View {
         GeometryReader { geo in
@@ -81,308 +48,6 @@ private struct LightLine: View {
             }
         }
         .frame(height: height)
-    }
-}
-
-/// O fundo das linhas do topo: a sombra e o trilho claro onde a luz corre.
-private struct EdgeTrack<Line: View>: View {
-    @ViewBuilder let line: Line
-
-    var body: some View {
-        ZStack(alignment: .top) {
-            Stage.topShade.frame(height: Stage.shadeHeight)
-            Rectangle().fill(Color.white.opacity(0.12)).frame(height: Stage.lineHeight)
-            line
-        }
-        .frame(maxWidth: .infinity, alignment: .top)
-    }
-}
-
-/**
- * A sintonizar ou a voltar a ligar ("Edge line"): uma linha fina azul no topo do ecrã e uma linha de texto por baixo,
- * sem painel. A ligar, um pedaço de luz corre pela linha; à espera da próxima tentativa, a linha enche-se até ela.
- */
-struct ConnectingLine: View {
-    @Environment(AppModel.self) private var model
-    let channel: String
-    let reconnecting: Bool
-    let attempt: Int
-    let nextTryAt: Date?
-    let waitSeconds: TimeInterval
-
-    var body: some View {
-        let s = model.strings
-        TimelineView(.animation) { timeline in
-            let now = timeline.date
-            let left = nextTryAt.map { $0.timeIntervalSince(now) } ?? 0
-            let waiting = left > 0 && waitSeconds > 0
-            VStack(alignment: .leading, spacing: 0) {
-                EdgeTrack {
-                    if waiting {
-                        LightLine(from: 0, to: min(max(1 - left / waitSeconds, 0), 1), fadeStart: false)
-                    } else {
-                        // Um pedaço de 22% da largura que entra pela esquerda e sai pela direita (1,3 s, a abrandar).
-                        let t = now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.3) / 1.3
-                        let run = Self.easeInOut(t)
-                        let x = -0.22 + 1.22 * run
-                        LightLine(from: max(x, 0), to: min(x + 0.22, 1), fadeStart: true)
-                    }
-                }
-                .overlay(alignment: .topLeading) {
-                    HStack(alignment: .lastTextBaseline, spacing: 20) {
-                        Text(Self.trimmed(reconnecting ? s.r("reconnecting") : s.r("tuning")))
-                            .font(.goat(size: 34, weight: .semibold))
-                        if waiting {
-                            Text(s.r("seconds_short", "\(Int(left.rounded(.up)))"))
-                                .font(.goat(size: 34, weight: .bold).monospacedDigit())
-                                .foregroundStyle(Stage.soft)
-                        }
-                        Text(attempt > 0 ? s.r("reconnect_attempt", channel, "\(attempt)") : channel)
-                            .font(.goat(size: 28).monospacedDigit())
-                            .foregroundStyle(Theme.textDim)
-                            .lineLimit(1)
-                            .frame(maxWidth: 840, alignment: .leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(.leading, 96)
-                    .padding(.top, 44)
-                }
-                Spacer(minLength: 0)
-            }
-        }
-        // A sintonizar, só aparece se demorar (numa troca rápida não pisca); a voltar a ligar, logo.
-        .modifier(StageAppear(delay: reconnecting ? .zero : .milliseconds(350)))
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-    }
-
-    static func trimmed(_ text: String) -> String {
-        var t = text
-        while let last = t.last, last == "…" || last == "." { t.removeLast() }
-        return t
-    }
-
-    /// A curva do Android (FastOutSlowIn), aproximada.
-    static func easeInOut(_ t: Double) -> Double { t < 0.5 ? 2 * t * t : 1 - pow(-2 * t + 2, 2) / 2 }
-}
-
-/// "A lista X não responde. A dar da Y.": a linha no topo, como a de sintonizar, cheia e azul, com o aviso por baixo.
-/// Esvazia-se da direita para a esquerda enquanto o aviso dura (5 s).
-struct SourceNotice: View {
-    let message: String
-    @State private var start = Date()
-
-    var body: some View {
-        TimelineView(.animation) { timeline in
-            let left = max(0, 1 - timeline.date.timeIntervalSince(start) / 5)
-            VStack(spacing: 0) {
-                EdgeTrack { LightLine(from: 0, to: left, fadeStart: false) }
-                    .overlay(alignment: .topLeading) {
-                        HStack(spacing: 20) {
-                            SwapArrows().frame(width: 36, height: 36)
-                            Text(message).font(.goat(size: 34, weight: .semibold)).lineLimit(1)
-                        }
-                        .padding(.leading, 96)
-                        .padding(.trailing, 96)
-                        .padding(.top, 44)
-                    }
-                Spacer(minLength: 0)
-            }
-        }
-        .onChange(of: message) { _, _ in start = Date() }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-    }
-}
-
-/// Duas setas opostas (trocar de fonte).
-private struct SwapArrows: View {
-    var body: some View {
-        Canvas { ctx, size in
-            let u = size.width / 24
-            var p = Path()
-            func line(_ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat) {
-                p.move(to: CGPoint(x: x1 * u, y: y1 * u))
-                p.addLine(to: CGPoint(x: x2 * u, y: y2 * u))
-            }
-            line(3, 8, 16, 8); line(3, 8, 7, 4); line(3, 8, 7, 12)
-            line(21, 16, 8, 16); line(21, 16, 17, 12); line(21, 16, 17, 20)
-            ctx.stroke(p, with: .color(Stage.soft), style: StrokeStyle(lineWidth: 3.6, lineCap: .round, lineJoin: .round))
-        }
-    }
-}
-
-/**
- * A tentar os failovers: a cadeia das fontes num carrossel. A que se está a tentar fica ao centro; quando falha, o anel
- * dela vira um ✕, a ligação à seguinte enche-se de azul e o carrossel desliza para ela.
- */
-struct FailoverStage: View {
-    @Environment(AppModel.self) private var model
-    let channel: String
-    let labels: [String]
-    let active: Int
-    let position: Int
-    let total: Int
-
-    var body: some View {
-        let s = model.strings
-        ZStack {
-            Stage.dark.opacity(0.88)
-            VStack(spacing: 0) {
-                Text(channel).font(.goat(size: 48, weight: .bold)).lineLimit(1)
-                Text("\(s.r("backup_connecting"))  ·  \(s.r("backup_position", "\(position)", "\(total)"))")
-                    .font(.goat(size: 30).monospacedDigit())
-                    .foregroundStyle(Theme.textDim)
-                    .padding(.top, 8)
-                FailoverCarousel(labels: labels, active: active)
-                    .padding(.top, 12)
-            }
-        }
-        .modifier(StageAppear(delay: .zero))
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-    }
-}
-
-private enum NodeState { case failed, trying, next }
-
-private extension HorizontalAlignment {
-    /// O centro do failover que se está a tentar, alinhado com o centro do ecrã.
-    struct ActiveNode: AlignmentID {
-        static func defaultValue(in d: ViewDimensions) -> CGFloat { d[HorizontalAlignment.center] }
-    }
-    static let activeNode = HorizontalAlignment(ActiveNode.self)
-}
-
-/// As fontes em fila, a [active] ao centro; o deslize até à seguinte é uma mola, e as pontas esbatem-se.
-private struct FailoverCarousel: View {
-    let labels: [String]
-    let active: Int
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(labels.enumerated()), id: \.offset) { i, label in
-                let state: NodeState = i < active ? .failed : (i == active ? .trying : .next)
-                if i > 0 { ChainLink(to: state) }
-                ChainNode(label: label, state: state)
-                    .alignmentGuide(.activeNode) { d in i == active ? d[HorizontalAlignment.center] : (i < active ? -10_000 : 10_000) }
-            }
-        }
-        .fixedSize()
-        .frame(maxWidth: .infinity, alignment: Alignment(horizontal: .activeNode, vertical: .center))
-        .padding(.vertical, 48)
-        .animation(.spring(response: 0.7, dampingFraction: 0.8), value: active)
-        // As pontas esbatem-se: a parte de cada lado (30% da metade do ecrã) onde as fontes se apagam.
-        .mask(LinearGradient(stops: [
-            .init(color: .clear, location: 0),
-            .init(color: .black, location: 0.15),
-            .init(color: .black, location: 0.85),
-            .init(color: .clear, location: 1),
-        ], startPoint: .leading, endPoint: .trailing))
-        .clipped()
-    }
-}
-
-private struct ChainNode: View {
-    let label: String
-    let state: NodeState
-
-    var body: some View {
-        let trying = state == .trying
-        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
-        HStack(spacing: 18) {
-            Group {
-                switch state {
-                case .failed: CrossMark()
-                case .trying: SpinningRing()
-                case .next: Circle().stroke(Color.white.opacity(0.16), lineWidth: 4)
-                }
-            }
-            .frame(width: 34, height: 34)
-            .transition(.scale(scale: 0.3).combined(with: .opacity))
-            Text(label)
-                .font(.goat(size: 30, weight: .semibold))
-                .lineLimit(1)
-                .frame(maxWidth: 460, alignment: .leading)
-                .fixedSize(horizontal: true, vertical: false)
-        }
-        .padding(.leading, 24)
-        .padding(.trailing, 32)
-        .padding(.vertical, 20)
-        .background(shape.fill(Stage.node))
-        .overlay(shape.strokeBorder(state == .trying ? Stage.blue : (state == .failed ? Stage.failed.opacity(0.45) : Color.white.opacity(0.12)), lineWidth: 3))
-        .background {
-            // O brilho azul à volta do que se está a tentar, a respirar.
-            if trying {
-                TimelineView(.animation) { tl in
-                    let t = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.8) / 1.8
-                    let breath = 0.55 + 0.45 * (0.5 - 0.5 * cos(t * 2 * .pi))
-                    shape.fill(Stage.blue.opacity(0.5 * breath)).blur(radius: 18)
-                }
-            }
-        }
-        .opacity(state == .trying ? 1 : (state == .failed ? 0.62 : 0.45))
-        .animation(.easeInOut(duration: 0.42), value: state)
-    }
-}
-
-/// O anel a rodar no azul Goat (o failover que se está a tentar).
-private struct SpinningRing: View {
-    var body: some View {
-        TimelineView(.animation) { tl in
-            let turn = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) * 360
-            ZStack {
-                Circle().stroke(Color.white.opacity(0.16), lineWidth: 4)
-                Circle()
-                    .trim(from: 0, to: 100.0 / 360)
-                    .stroke(Stage.gradient, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                    .rotationEffect(.degrees(turn - 90))
-            }
-            .padding(2)
-        }
-    }
-}
-
-private struct CrossMark: View {
-    var body: some View {
-        Canvas { ctx, size in
-            let p = 4.4
-            var path = Path()
-            path.move(to: CGPoint(x: p, y: p)); path.addLine(to: CGPoint(x: size.width - p, y: size.height - p))
-            path.move(to: CGPoint(x: size.width - p, y: p)); path.addLine(to: CGPoint(x: p, y: size.height - p))
-            ctx.stroke(path, with: .color(Stage.failed), style: StrokeStyle(lineWidth: 4.4, lineCap: .round))
-        }
-    }
-}
-
-/**
- * A ligação até um nó no estado [to]: a caminho de uma que falhou fica vermelha e apagada; a caminho da que se está a
- * tentar enche-se de azul e uma faísca corre por ela; até às seguintes, cinzenta.
- */
-private struct ChainLink: View {
-    let to: NodeState
-
-    var body: some View {
-        let filled = to != .next
-        ZStack(alignment: .leading) {
-            Rectangle().fill(Color.white.opacity(0.18)).frame(height: 4)
-            Rectangle()
-                .fill(to == .failed ? Stage.failed.opacity(0.5) : Stage.blue)
-                .frame(width: filled ? 128 : 0, height: 4)
-                .animation(.easeInOut(duration: 0.52), value: filled)
-            if to == .trying {
-                TimelineView(.animation) { tl in
-                    let t = ConnectingLine.easeInOut(tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.1) / 1.1)
-                    let fade = min(max(min(t, 1 - t) * 6, 0), 1)
-                    Circle()
-                        .fill(RadialGradient(colors: [.white.opacity(0.95 * fade), Stage.blue.opacity(0.5 * fade), .clear],
-                                             center: .center, startRadius: 0, endRadius: 12))
-                        .frame(width: 24, height: 24)
-                        .offset(x: 128 * t - 12)
-                }
-            }
-        }
-        .frame(width: 128, height: 24)
     }
 }
 
@@ -459,8 +124,8 @@ struct PlayerErrorCard: View {
             }
             .frame(minWidth: 960, maxWidth: 1160, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
-            .glass(radius: 36, notice: true)
-            .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
+            .glass(notice: true)
+            .clipShape(RoundedRectangle(cornerRadius: Corners.panel, style: .continuous))
         }
     }
 }
@@ -502,8 +167,8 @@ private struct ErrorKey: View {
                 .font(.goat(size: 22, weight: .semibold))
                 .padding(.horizontal, 14)
                 .padding(.vertical, 2)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.06)))
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.white.opacity(0.22), lineWidth: 2))
+                .background(RoundedRectangle(cornerRadius: Corners.small).fill(Color.white.opacity(0.06)))
+                .overlay(RoundedRectangle(cornerRadius: Corners.small).strokeBorder(Color.white.opacity(0.22), lineWidth: 2))
             Text(label).font(.goat(size: 24)).foregroundStyle(Theme.textDim).lineLimit(1)
         }
     }
@@ -607,7 +272,7 @@ struct TrackPicker<Focus: Hashable>: View {
         .padding(.horizontal, 24)
         .padding(.vertical, 32)
         .frame(width: 840)
-        .glass(radius: 36)
+        .glass()
         .focusSection()
         .onAppear {
             let start = options.first { $0.selected }?.id ?? options.first?.id ?? "close"

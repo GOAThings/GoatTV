@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.theme.ItvShapes
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -306,7 +307,7 @@ internal fun TeletextCanvas(c: TeletextController, modifier: Modifier = Modifier
                 fontSize = (width / 36f).coerceIn(11f, 28f).sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier.clip(ItvShapes.Control).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 8.dp),
             )
         }
     }
@@ -345,7 +346,7 @@ internal fun TvTeletext(c: TeletextController) {
                     for (k in 0 until 4) {
                         val link = screen.link(k)
                         Box(
-                            Modifier.clip(RoundedCornerShape(6.dp)).background(KEY_COLOURS[k].copy(alpha = if (link > 0) 0.9f else 0.25f))
+                            Modifier.clip(ItvShapes.Small).background(KEY_COLOURS[k].copy(alpha = if (link > 0) 0.9f else 0.25f))
                                 .padding(horizontal = 5.dp, vertical = 3.dp),
                         ) {
                             Text(if (link > 0) link.toString() else "   ", color = if (k == 2) Color.Black else Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -365,7 +366,7 @@ private fun Chip(label: String) {
         color = Color.White,
         fontSize = 11.sp,
         textAlign = TextAlign.End,
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.65f)).padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier = Modifier.clip(ItvShapes.Control).background(Color.Black.copy(alpha = 0.65f)).padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }
 
@@ -373,7 +374,7 @@ private fun Chip(label: String) {
 @Composable
 private fun TvPad(c: TeletextController) {
     Column(
-        Modifier.clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.8f)).padding(6.dp),
+        Modifier.clip(ItvShapes.Card).background(Color.Black.copy(alpha = 0.8f)).padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         for (row in 0 until TeletextController.PAD.size / TeletextController.PAD_COLUMNS) {
@@ -403,9 +404,11 @@ private fun PadKey(key: Int, c: TeletextController, focused: Boolean, size: Int,
         TeletextController.PAD_REVEAL -> "?"
         else -> ""
     }
+    // (No telemóvel, onde se carrega nas teclas, os cantos são os dele.)
+    val shape = if (onClick == null) ItvShapes.Small else RoundedCornerShape(6.dp)
     Box(
-        Modifier.size(size.dp).clip(RoundedCornerShape(6.dp)).background(colour)
-            .then(if (focused) Modifier.border(2.dp, Color.White, RoundedCornerShape(6.dp)) else Modifier)
+        Modifier.size(size.dp).clip(shape).background(colour)
+            .then(if (focused) Modifier.border(2.dp, Color.White, shape) else Modifier)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {

@@ -139,16 +139,18 @@ private val HighlightSpring = spring<Float>(dampingRatio = Spring.DampingRatioNo
 
 /**
  * A lista desvanece nas pontas quando há mais para ver (em cima só com [top]): uma linha a meio de sair não fica
- * cortada a direito por baixo do título.
+ * cortada a direito por baixo do título. Com [cutOnly], em cima só o que ficou mesmo cortado: uma linha inteira encostada ao
+ * cimo fica como está.
  */
-fun Modifier.fadeEdges(state: LazyListState, top: Boolean = true) =
+fun Modifier.fadeEdges(state: LazyListState, top: Boolean = true, cutOnly: Boolean = false) =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
         val h = 40.dp.toPx()
-        if (top && state.canScrollBackward) {
+        val up = if (cutOnly) minOf(h, state.firstVisibleItemScrollOffset.toFloat()) else h
+        if (top && up > 0f && state.canScrollBackward) {
             drawRect(
-                Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = h),
-                size = Size(size.width, h),
+                Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = up),
+                size = Size(size.width, up),
                 blendMode = BlendMode.DstIn,
             )
         }

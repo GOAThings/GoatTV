@@ -46,8 +46,7 @@ struct PlayerScreen: View {
         case side(Int)
         /// Um programa no guia do canal ao lado da lista (pelo início).
         case programme(Int64)
-        /// Um botão do aviso das paragens (NetHintCard).
-        case net(String)
+
         /// Uma linha do menu das faixas (TrackPicker).
         case track(String)
     }
@@ -108,7 +107,7 @@ struct PlayerScreen: View {
     // Lembretes e temporizador
     @State private var reminder: AppModel.Reminder?
     @State private var sleepWarning: Int?
-    // Versão nova (ver UpdateCard)
+    // Versão nova (ver UpdateReadyNotice)
     @State private var updateHidesIn = updateCardSeconds
     // Canais extra (até 3, 4 no ecrã com o principal)
     @State private var split = false
@@ -167,10 +166,10 @@ struct PlayerScreen: View {
     private func videoView(_ view: UIView, box: VideoBox, name: String?, audible: Bool, status: String? = nil, inStage: Bool = false) -> some View {
         let small = box.size != nil
         // Mais arredondado no dividido (canais maiores), como no Android.
-        let corner: CGFloat = split ? 30 : 18
+        let corner = split ? Corners.split : Corners.pip
         return VideoSurface(view: view)
             .frame(width: box.size?.width, height: box.size?.height)
-            .clipShape(RoundedRectangle(cornerRadius: small ? corner : (inStage ? StageLayout.corner / StageLayout.scale : 0), style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: small ? corner : (inStage ? Corners.pip / StageLayout.scale : 0), style: .continuous))
             .overlay {
                 if small, !tvGuide {
                     RoundedRectangle(cornerRadius: corner, style: .continuous)
@@ -234,12 +233,6 @@ struct PlayerScreen: View {
 
             playerStatus
 
-            // "A dar da reserva": a linha no topo, como a de sintonizar (esvazia-se enquanto o aviso dura), como no Android.
-            if let notice = model.sourceNotice, panel == .none, !hud, !tvGuide {
-                SourceNotice(message: notice)
-                    .transition(.opacity)
-            }
-
             // Ligação → Gráfico no vídeo: a velocidade e o buffer num canto.
             if model.prefs.netGraph, !tvGuide, panel == .none, let channel = model.current {
                 NetGraphCard(st: model.net.state, channel: channel.name)
@@ -258,13 +251,6 @@ struct PlayerScreen: View {
                     .transition(.opacity)
             }
 
-            if netHint, panel == .none, !tvGuide {
-                NetHintCard(st: model.net.state, actions: netHintActions, focus: $focus, focusValue: { Focus.net($0) })
-                    .padding(.bottom, 64)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
-                    .onExitCommand { closeNetHint() }
-            }
 
             // O fundo do guia com a imagem em cima: fecha-se à volta do vídeo enquanto ele encolhe (e abre ao sair).
             if let c = StageColors.of(model.prefs) {
@@ -306,10 +292,6 @@ struct PlayerScreen: View {
 
             if let cu = model.catchup, !tvGuide {
                 VStack {
-                    HStack {
-                        Spacer()
-                        CatchupPill(paused: model.player.paused, label: catchupBadge(cu))
-                    }
                     Spacer()
                     if seekBarShown, !hud {
                         CatchupBar(catchup: cu, positionMs: catchupPosition, pendingSeekMs: pendingSeek, paused: model.player.paused,
@@ -324,16 +306,8 @@ struct PlayerScreen: View {
             }
 
             if tsActive, !tvGuide {
-                let shifted = tsShifted
                 let bar = seekBarShown && !hud
                 VStack {
-                    HStack {
-                        Spacer()
-                        // Atrás do direto, a cápsula no canto diz quanto (como a do catch-up).
-                        if shifted, model.player.state == .playing {
-                            CatchupPill(paused: model.player.paused, label: behindLabel(tsPending ?? timeshift.behindMs))
-                        }
-                    }
                     Spacer()
                     if bar {
                         TimeshiftBar(channel: model.current?.name ?? "", behindMs: timeshift.behindMs, windowMs: timeshift.windowMs,
@@ -361,10 +335,16 @@ struct PlayerScreen: View {
                 .transition(.opacity)
             }
 
-            if hud, !hudMore, panel == .none, let channel = model.current {
+            if hud, panel == .none, let channel = model.current {
                 VStack {
                     Spacer()
                     hudView(channel)
+                }
+                .overlayPreferenceValue(HudMoreButton.self) { button in
+                    // O balão do "Mais", a sair do botão dele.
+                    GeometryReader { geo in
+                        if hudMore, let button { hudMoreView(channel, geo[button], geo.size) }
+                    }
                 }
                 .ignoresSafeArea()
                 // À frente dos canais também enquanto sai (ao abrir o guia, a imagem do dividido tapava-a).
@@ -372,12 +352,6 @@ struct PlayerScreen: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
 
-            if hud, hudMore, panel == .none, let channel = model.current {
-                hudMoreView(channel)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .zIndex(0.8)
-                    .transition(.opacity)
-            }
 
             // Tema Sombra: sem painel, as listas e as Definições ficam à esquerda por cima de uma sombra.
             if shadowTheme, panel == .channels || panel == .groups || isPin || isSettings {
@@ -385,6 +359,13 @@ struct PlayerScreen: View {
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
                     .transition(.opacity)
+                // Com o guia de um canal ao lado da lista, a sombra continua até ao fim dele.
+                if panel == .channels, showGuide {
+                    Theme.guideShadow
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
             }
 
             // O PIN pedido no guia: o guia escurece, senão as letras dele liam-se através do painel.
@@ -471,24 +452,6 @@ struct PlayerScreen: View {
                 .transition(.move(edge: .leading).combined(with: .opacity))
             }
 
-            // A gravar: a cápsula da gravação no canto da de voltar a ligar (à esquerda com o segundo canal à direita),
-            // por baixo da do catch-up ou de quanto se está atrás do direto. Com um painel aberto sai (tapava o
-            // cabeçalho dele), e com um cartão da gravação também: é ele que se abre nesse canto.
-            if let rec = model.recordings.active.first, panel == .none, !tvGuide, !recordingCard {
-                VStack {
-                    HStack {
-                        if model.extras.isEmpty { Spacer() }
-                        RecPill(info: rec)
-                        if !model.extras.isEmpty { Spacer() }
-                    }
-                    Spacer()
-                }
-                .padding(.top, 48 + recPillTop)
-                .padding(.horizontal, 64)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-                .transition(.opacity)
-            }
 
             if panel == .second {
                 HStack {
@@ -521,72 +484,9 @@ struct PlayerScreen: View {
                 .transition(.move(edge: .trailing).combined(with: .opacity))
             }
 
-            // Os cartões da gravação: a cápsula do canto abre-se para baixo com a pergunta (no mesmo sítio).
-            if recordingCard, panel == .none, !tvGuide {
-                VStack {
-                    HStack(alignment: .top) {
-                        if model.extras.isEmpty { Spacer() }
-                        if let prompt = model.switchPrompt, prompt.live {
-                            BehindLiveSwitchCard(prompt: prompt)
-                        } else if let prompt = model.switchPrompt {
-                            RecordingSwitchCard(prompt: prompt, info: model.recordings.active.first)
-                        } else if let soon = model.recordings.prompt {
-                            RecordingPromptCard(recording: soon)
-                        }
-                        if !model.extras.isEmpty { Spacer() }
-                    }
-                    Spacer()
-                }
-                .padding(.top, 48 + recPillTop)
-                .padding(.horizontal, 64)
-                .ignoresSafeArea()
-                .transition(.opacity)
-            }
+            notices
 
-            if let reminder, panel == .none, !tvGuide, !recordingCard {
-                VStack {
-                    Spacer()
-                    HStack {
-                        ReminderCard(reminder: reminder, onWatch: {
-                            model.consumeReminder(reminder, watch: true)
-                            self.reminder = nil
-                            focusLater(.surface)
-                        }, onDismiss: {
-                            model.consumeReminder(reminder, watch: false)
-                            self.reminder = nil
-                            focusLater(.surface)
-                        })
-                        Spacer()
-                    }
-                }
-                .padding(64)
-                .ignoresSafeArea()
-                .transition(.move(edge: .leading).combined(with: .opacity))
-            }
-
-            // Versão nova: um cartão no canto, só com o vídeo livre (como no Android); sem foco, não mexe nas teclas.
-            if showUpdate, let notice = model.updateNotice {
-                VStack {
-                    Spacer()
-                    HStack {
-                        Spacer()
-                        UpdateCard(notice: notice, hidesIn: updateHidesIn)
-                    }
-                }
-                .padding(.trailing, 64)
-                .padding(.bottom, 56)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-                .transition(.offset(x: 170).combined(with: .opacity))
-            }
-
-            if let sleepWarning {
-                SleepWarning(seconds: sleepWarning)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .allowsHitTesting(false)
-            }
-
-            // "Ainda estás a ver?" e o ecrã de parado (definição idle_stop).
+            // O ecrã de parado (definição idle_stop); a pergunta antes dele é da ilha.
             IdleOverlay()
 
             if panel == .teletext {
@@ -608,8 +508,9 @@ struct PlayerScreen: View {
             }
         }
         .animation(.easeOut(duration: 0.18), value: panel)
+        .animation(.easeOut(duration: 0.18), value: showGuide)
         .animation(.easeOut(duration: 0.18), value: hud)
-        .animation(.easeOut(duration: 0.18), value: hudMore)
+        .animation(.easeOut(duration: 0.16), value: hudMore)
         .animation(.easeOut(duration: 0.24), value: hudRow)
         .animation(.easeOut(duration: 0.18), value: zapCard)
         .animation(.easeOut(duration: 0.25), value: tvGuide)
@@ -617,6 +518,37 @@ struct PlayerScreen: View {
         .animation(.easeOut(duration: 0.25), value: split)
         .animation(.easeOut(duration: 0.25), value: bigTile)
         .animation(.easeOut(duration: 0.25), value: tileCount)
+    }
+
+    /// O que o leitor tem para dizer na ilha dos avisos (ver PlayerIsland): a ligação, as perguntas, os cartões e as pequenas.
+    private var notices: some View {
+        let player = model.player, away = tvGuide || sportsHub
+        return Group {
+            ConnectionNotice(connecting: (player.state == .opening || player.reconnects > 0) && !tsShifted, failed: errorShown, hidden: away)
+            SwitchNotice()
+            PlannedRecordingNotice()
+            SleepNotice(seconds: sleepWarning)
+            StillWatchingNotice()
+            ReminderNotice(reminder: reminder, onAnswer: answerReminder)
+            NetHintNotice(shown: netHint, actions: netHintActions, onClose: { netHint = false })
+            UpdateReadyNotice(shown: showUpdate, hidesIn: updateHidesIn)
+            SmallNotices(archive: model.catchup.map(catchupBadge), behind: tsShifted && player.state == .playing ? { tsPending ?? timeshift.behindMs } : nil,
+                         paused: player.paused, hidden: away)
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "UITestIsland") { IslandDemo() }
+            #endif
+        }
+    }
+
+    private func answerReminder(_ watch: Bool) {
+        guard let reminder else { return }
+        self.reminder = nil
+        model.consumeReminder(reminder, watch: watch)
+    }
+
+    /// Não há nada aberto por cima do vídeo: um cartão da ilha pode ficar com o foco.
+    private var nothingOpen: Bool {
+        panel == .none && !hud && !tvGuide && !sportsHub && trackPicker == nil && model.idlePhase != .stopped
     }
 
     // O corpo vem em partes (layers → changes → prompts → timers → body): numa só cadeia, o compilador do tvOS
@@ -675,12 +607,11 @@ struct PlayerScreen: View {
 
     private var prompts: some View {
         changes
-        .animation(.easeOut(duration: 0.18), value: reminder)
-        .animation(.easeOut(duration: 0.18), value: model.switchPrompt?.id)
-        .animation(.easeOut(duration: 0.18), value: model.recordings.prompt?.id)
-        .animation(.easeOut(duration: 0.18), value: model.recordings.active.first?.id)
-        .animation(.easeOut(duration: 0.4), value: model.sourceNotice)
-        .animation(.easeOut(duration: 0.25), value: netHint)
+        .onChange(of: nothingOpen, initial: true) { _, free in model.island.set(free: free) }
+        // O cartão da ilha que tinha o foco saiu: volta ao vídeo.
+        .onChange(of: model.island.hasKeys) { _, keys in if !keys, nothingOpen { focusLater(.surface) } }
+        // Outro canal, uma lista ou uma das barras: as pequenas da ilha voltam a ver-se um bocado.
+        .onChange(of: "\(model.current?.key ?? "")|\(hud)|\(panel)|\(model.player.paused)|\(catchupBarToken)") { _, _ in model.island.stir() }
         // A ligação do canal a dar, de segundo a segundo (a página Ligação, o gráfico e o aviso das paragens).
         .task(id: model.current?.key) {
             model.net.reset()
@@ -699,22 +630,18 @@ struct PlayerScreen: View {
             }
             guard !Task.isCancelled else { return }
             netHint = true
-            try? await Task.sleep(for: .milliseconds(120))
-            if let first = netHintActions.first { focus = .net(first.id) }
             try? await Task.sleep(for: .seconds(30))
-            if !Task.isCancelled, netHint { closeNetHint() }
+            if !Task.isCancelled { netHint = false }
         }
         // Guia, Definições ou painéis por cima: o aviso sai (não fica escondido à espera).
         .onChange(of: panel) { _, now in if now != .none { netHint = false; trackPicker = nil } }
         // Um cartão de gravação que aparece fecha o que estiver aberto por cima do vídeo (fica ele com o foco).
         .onChange(of: model.switchPrompt?.id) { _, id in
-            guard id != nil else { return focusLater(.surface) }
+            guard id != nil else { return }
             hud = false
             tvGuide = false
             if panel != .none { panel = .none }
         }
-        .onChange(of: model.recordings.prompt?.id) { _, id in if id == nil { focusLater(.surface) } }
-        .animation(.easeOut(duration: 0.25), value: showUpdate)
         .defaultFocus($focus, .surface)
         .onAppear {
             focus = .surface
@@ -803,7 +730,7 @@ struct PlayerScreen: View {
                     return
                 }
                 sleepWarning = left <= 60 ? Int(left.rounded(.up)) : nil
-                try? await Task.sleep(for: .seconds(left <= 61 ? 1 : min(left - 60, 30)))
+                try? await Task.sleep(for: left <= 61 ? toNextSecond(Int64(left * 1000)) : .seconds(min(left - 60, 30)))
             }
         }
         // O cartão de versão nova desaparece sozinho; se algo o tapar, volta a contar quando reaparecer.
@@ -833,7 +760,7 @@ struct PlayerScreen: View {
         }
         .buttonStyle(InvisibleButtonStyle())
         .focused($focus, equals: .surface)
-        .disabled(panel != .none || hud || tvGuide || sportsHub || reminder != nil || recordingCard || model.idlePhase == .stopped || trackPicker != nil || netHint)
+        .disabled(!nothingOpen || model.island.hasKeys)
         .onMoveCommand(perform: move)
         .onPlayPauseCommand(perform: playPause)
         .onExitCommand(perform: backAction)
@@ -1037,10 +964,9 @@ struct PlayerScreen: View {
         }
     }
 
-    /// "A sintonizar…" / "A voltar a ligar…" no canto, ou o erro explicado ao centro.
+    /// O erro explicado ao centro. (A sintonizar e a voltar a ligar é da ilha.)
     @ViewBuilder
     private var playerStatus: some View {
-        let s = model.strings
         // O erro sai da frente enquanto há outra coisa por cima (um painel, as Definições, a barra completa): os painéis
         // deixam ver o que está por trás e os textos misturavam-se. Volta quando isso fecha.
         // Entre tentativas (a abrir outra vez sozinho) o cartão fica, em vez de sumir e voltar a cada tentativa.
@@ -1050,39 +976,6 @@ struct PlayerScreen: View {
                             maxRetries: PlayerEngine.maxStartRetries, retrySeconds: model.prefs.reconnectSeconds)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .allowsHitTesting(false)
-        } else if model.player.state == .opening || (model.player.reconnects > 0 && !tsShifted), !tvGuide {
-            // Também enquanto espera pela próxima tentativa, com a última imagem ainda no ecrã. Com o segundo canal
-            // no canto direito, a cápsula passa para a esquerda. Na pausa do direto quem volta a ligar é o gravador,
-            // com o vídeo a dar do disco: a cápsula não tapa a da pausa.
-            let player = model.player
-            if model.extras.isEmpty {
-                // Como no Android: a sintonizar e a voltar a ligar, a linha no topo; os failovers ao centro.
-                let name = model.current?.name ?? ""
-                Group {
-                    if !player.wasPlaying, let chain = model.failoverChain {
-                        FailoverStage(channel: name, labels: chain.labels, active: chain.active, position: chain.position, total: chain.total)
-                    } else if panel == .none {
-                        // Com um painel aberto (lista, Definições) a linha não fica por cima do cabeçalho dele.
-                        ConnectingLine(channel: name, reconnecting: player.wasPlaying, attempt: player.reconnects,
-                                       nextTryAt: player.nextTryAt, waitSeconds: player.retryDelay)
-                    }
-                }
-                .id("\(model.current?.key ?? "")|\(player.wasPlaying)|\(model.failoverChain != nil)")
-            } else {
-            VStack {
-                HStack {
-                    TuningPill(channel: model.current?.name ?? "", reconnecting: player.wasPlaying, attempt: player.reconnects,
-                               nextTryAt: player.nextTryAt, waitSeconds: player.retryDelay, failover: model.failoverConnecting)
-                    if !model.extras.isEmpty { Spacer() }
-                }
-                Spacer()
-            }
-            // A gravar, fica por baixo da cápsula da gravação (no mesmo canto).
-            .padding(.top, 48 + (!model.recordings.active.isEmpty && panel == .none ? recPillTop + capsuleHeight + 16 : 0))
-            .padding(.horizontal, 64)
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-            }
         }
     }
 
@@ -1092,16 +985,6 @@ struct PlayerScreen: View {
             model.catchup == nil && !(timeshift.available && (model.player.paused || !timeshift.atLive))
     }
 
-    /// Há um cartão de gravação no ecrã (mudar de canal a gravar, ou uma marcada noutro canal).
-    private var recordingCard: Bool { model.switchPrompt != nil || model.recordings.prompt != nil }
-
-    /// No canto de cima à direita está a cápsula do catch-up ou de quanto se está atrás do direto.
-    private var cornerPill: Bool {
-        !tvGuide && (model.catchup != nil || (tsShifted && model.player.state == .playing))
-    }
-
-    /// A cápsula da gravação: por baixo da do catch-up/atrás do direto, quando essa está lá (a altura dela e o espaço).
-    private var recPillTop: CGFloat { cornerPill ? 72 : 0 }
 
     /// "CATCH-UP", ou "GRAVADO" numa gravação do disco.
     private func catchupBadge(_ cu: Catchup) -> String {
@@ -1158,10 +1041,13 @@ struct PlayerScreen: View {
     }
 
     private func hudView(_ channel: Channel) -> some View {
-        let buttons = HudRules.bar(hudState(channel))
+        let state = hudState(channel)
+        let buttons = HudRules.bar(state)
+        let look = hudLook(channel)
         return PlayerHud(channel: channel, now: now, catchupPosition: model.catchup == nil ? nil : catchupPosition,
-                         behindMs: tsShifted ? timeshift.behindMs : 0, buttons: buttons, look: hudLook(channel),
-                         lately: hudRow ? model.watchedLately(before: hudBefore) : [], focus: $focus,
+                         behindMs: tsShifted ? timeshift.behindMs : 0, buttons: buttons, look: look,
+                         lately: hudRow ? model.watchedLately(before: hudBefore) : [], more: hudMore,
+                         moreWidth: hudMore ? HudMore.width(HudRules.more(state), look, model.strings) : 0, focus: $focus,
                          action: { runHud($0, channel) }, onDown: openRow, onPick: pickCard, onUp: closeRow)
             .onPlayPauseCommand(perform: playPause)
             .onExitCommand(perform: closeHud)
@@ -1174,12 +1060,15 @@ struct PlayerScreen: View {
             }
     }
 
-    private func hudMoreView(_ channel: Channel) -> some View {
-        HudMorePanel(rows: HudRules.more(hudState(channel)), look: hudLook(channel), focus: $focus, action: { runHud($0, channel) }, onClose: {
+    private func hudMoreView(_ channel: Channel, _ button: CGRect, _ screen: CGSize) -> some View {
+        HudMore(rows: HudRules.more(hudState(channel)), look: hudLook(channel), button: button, screen: screen, focus: $focus,
+                action: { runHud($0, channel) }, onClose: {
             hudMore = false
             touch()
             focusLater(.hud(.more))
         })
+        // Cresce do bico, que está no fundo do balão, e volta para ele.
+        .transition(.scale(scale: 0.92, anchor: UnitPoint(x: button.midX / max(1, screen.width), y: 1)).combined(with: .opacity))
     }
 
     /// ↓ nos botões: a fila dos últimos canais vistos (Definições → Mudança de canal), no primeiro, que é o de antes. Sem outro
@@ -1301,9 +1190,10 @@ struct PlayerScreen: View {
     }
 
     /// Os botões do aviso das paragens (como o netHintActions do Android); cada um fecha o aviso.
-    private var netHintActions: [NetHintAction] {
+    private var netHintActions: [IslandButton] {
+        guard netHint else { return [] }
         let s = model.strings
-        var list: [NetHintAction] = []
+        var list: [IslandButton] = []
         // Buffer maior.
         let bigger: String? = {
             switch model.prefs.buffer {
@@ -1314,25 +1204,25 @@ struct PlayerScreen: View {
             }
         }()
         if let bigger {
-            list.append(NetHintAction(id: "buffer", icon: "square.stack.3d.down.right", text: s.r("net_bigger_buffer")) {
-                closeNetHint()
+            list.append(IslandButton(label: s.r("net_bigger_buffer")) {
+                netHint = false
                 model.setPref("buffer", .string(bigger))
             })
         }
         // O outro formato (TS ⇄ HLS), quando é mesmo outro endereço; o canal volta a abrir por ele.
         if let other = model.player.otherFormat, model.catchup == nil {
-            list.append(NetHintAction(id: "format", icon: "arrow.left.arrow.right", text: s.r("net_try_format", other == StreamFormat.hls ? "HLS" : "TS")) {
-                closeNetHint()
+            list.append(IslandButton(label: s.r("net_try_format", other == StreamFormat.hls ? "HLS" : "TS")) {
+                netHint = false
                 model.setPref("stream_format", .string(other))
                 if let channel = model.current { model.play(channel, force: true) }
             })
         }
-        list.append(NetHintAction(id: "details", icon: "info.circle", text: s.r("net_details")) {
-            closeNetHint()
+        list.append(IslandButton(label: s.r("net_details")) {
+            netHint = false
             openSettings(.connection)
         })
-        list.append(NetHintAction(id: "dont", icon: "xmark", text: s.r("net_dont_show")) {
-            closeNetHint()
+        list.append(IslandButton(label: s.r("net_dont_show")) {
+            netHint = false
             model.setPref("net_warnings", .bool(false))
         })
         return list
@@ -1368,10 +1258,6 @@ struct PlayerScreen: View {
         }
     }
 
-    private func closeNetHint() {
-        netHint = false
-        if case .net? = focus { focusLater(.surface) }
-    }
 
     /// ← ou Voltar no guia do canal: volta à lista, no canal de onde se veio.
     private func closeChannelGuide() {
@@ -1661,8 +1547,8 @@ struct PlayerScreen: View {
                                 .fixedSize()
                                 .padding(.horizontal, 20)
                                 .padding(.vertical, 10)
-                                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(red: 0.05, green: 0.06, blue: 0.08).opacity(0.96)))
-                                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+                                .background(RoundedRectangle(cornerRadius: Corners.card, style: .continuous).fill(Color(red: 0.05, green: 0.06, blue: 0.08).opacity(0.96)))
+                                .overlay(RoundedRectangle(cornerRadius: Corners.card, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
                                 .offset(x: 104)
                                 .allowsHitTesting(false)
                         }
@@ -1700,7 +1586,8 @@ struct PlayerScreen: View {
         func cycle(_ key: String, _ order: [String], _ current: String) {
             let next = SideActions.next(order, after: current)
             model.setPref(key, .string(next))
-            model.showToast(SideActions.label(action, model) + ": " + SideActions.valueName(action, next, s))
+            let mark: NoticeMark = action == SideActions.audioLevel ? .sound : action == SideActions.nextTheme ? .theme : .picture
+            model.notify(.value(s.r(key), SideActions.valueName(action, next, s), mark))
         }
         switch action {
         case SideActions.refreshGuide: model.refreshEpg()
@@ -1711,7 +1598,7 @@ struct PlayerScreen: View {
         case SideActions.aspect:
             let next = SideActions.next(SideActions.aspects, after: model.channelAspect)
             model.setChannelAspect(next)
-            model.showToast(s.r("aspect") + ": " + SideActions.valueName(action, next, s))
+            model.notify(.value(s.r("aspect"), SideActions.valueName(action, next, s), .aspect))
         case SideActions.audioLevel: cycle("audio_level", SideActions.audioLevels, model.prefs.audioLevel)
         case SideActions.deinterlace: cycle("deinterlace", SideActions.deinterlaces, model.prefs.deinterlace)
         case SideActions.nextTheme: cycle("panel_style", SideActions.themes, model.prefs.panelStyle)
@@ -1719,14 +1606,14 @@ struct PlayerScreen: View {
         // Automático → cada qualidade do stream a dar → Automático; com uma só, diz que não há por onde escolher.
         case SideActions.hlsQuality:
             guard let q = model.player.hlsQuality, q.options.count > 1 else {
-                model.showToast(s.r("side_one_quality"))
+                model.showToast(s.r("side_one_quality"), .quality)
                 return
             }
             let order = [-1] + q.options.map(\.index)
             let next = order[((order.firstIndex(of: q.selected) ?? 0) + 1) % order.count]
             model.player.selectHlsQuality(next)
             let name = next < 0 ? s.r("auto") : (q.options.first { $0.index == next }?.label ?? "")
-            model.showToast(s.r("hls_quality") + ": " + name)
+            model.notify(.value(s.r("hls_quality"), name, .quality))
         case "audio": openTracks(.audio)
         case "subtitles": openTracks(.subtitles)
         case "previous":
@@ -1851,7 +1738,7 @@ struct PlayerScreen: View {
         .padding(10)
         .frame(width: 520)
         // O vidro do tema escolhido, como os outros painéis (antes era uma caixa escura fixa).
-        .glass(radius: 24, notice: true)
+        .glass(radius: Corners.card, notice: true)
         .focusSection()
     }
 
@@ -1911,7 +1798,7 @@ struct PlayerScreen: View {
                     .disabled(playlistMenu)
                     .id(group.id)
                 }
-                .slidingHighlight(plate: true, radius: 16)
+                .slidingHighlight(plate: true)
                 .padding(.vertical, 8)
                 .padding(.horizontal, 6)
                 // Com o menu das listas aberto por cima, os grupos escondem-se.
@@ -2154,7 +2041,7 @@ struct ChipButtonStyle: ButtonStyle {
                 .padding(.horizontal, 26)
                 .padding(.vertical, 14)
                 // Cantos como os dos painéis (em cápsula eram mais redondos do que o resto, como no Android).
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(focused ? Color.white : Color.white.opacity(0.1)))
+                .background(RoundedRectangle(cornerRadius: Corners.control, style: .continuous).fill(focused ? Color.white : Color.white.opacity(0.1)))
                 .scaleEffect(focused ? 1.05 : 1)
                 .animation(.easeOut(duration: 0.12), value: focused)
         }
@@ -2166,28 +2053,32 @@ struct ChipButtonStyle: ButtonStyle {
 struct HudChipStyle: ButtonStyle {
     var leading: CGFloat = 28
     var trailing: CGFloat = 34
+    /// Fica branco mesmo sem o foco (o "Mais" do HUD, com o balão dele aberto).
+    var held = false
 
     func makeBody(configuration: Configuration) -> some View {
-        Chip(configuration: configuration, leading: leading, trailing: trailing)
+        Chip(configuration: configuration, leading: leading, trailing: trailing, held: held)
     }
 
     private struct Chip: View {
         let configuration: Configuration
         let leading: CGFloat
         let trailing: CGFloat
+        let held: Bool
         @Environment(\.isFocused) private var focused
 
         var body: some View {
+            let lit = focused || held
             configuration.label
                 .font(.goat(size: 25, weight: .semibold))
-                .foregroundStyle(focused ? Color.black : Color.white.opacity(0.85))
+                .foregroundStyle(lit ? Color.black : Color.white.opacity(0.85))
                 .padding(.leading, leading)
                 .padding(.trailing, trailing)
                 .padding(.vertical, 16)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(focused ? Color.white : (configuration.isPressed ? Color.white.opacity(0.8) : .clear)))
-                .scaleEffect(focused ? 1.05 : 1)
-                .animation(.easeOut(duration: 0.12), value: focused)
+                .background(RoundedRectangle(cornerRadius: Corners.control, style: .continuous)
+                    .fill(lit ? Color.white : (configuration.isPressed ? Color.white.opacity(0.8) : .clear)))
+                .scaleEffect(lit ? 1.05 : 1)
+                .animation(.easeOut(duration: 0.12), value: lit)
         }
     }
 }

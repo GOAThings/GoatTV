@@ -696,6 +696,8 @@ class Strings(context: Context) {
     // ---- Conta / gravação ----
     fun favoriteAdded(name: String) = s(R.string.favorite_added, name)
     fun favoriteRemoved(name: String) = s(R.string.favorite_removed, name)
+    val favoriteAddedTitle get() = s(R.string.favorite_added_title)
+    val favoriteRemovedTitle get() = s(R.string.favorite_removed_title)
     val favoriteLists get() = s(R.string.favorite_lists)
     val favoriteListsSub get() = s(R.string.favorite_lists_sub)
     val favoriteListNew get() = s(R.string.favorite_list_new)
@@ -716,6 +718,7 @@ class Strings(context: Context) {
     val tuning get() = s(R.string.tuning)
     val reconnecting get() = s(R.string.reconnecting)
     fun reconnectAttempt(channel: String, n: Int) = s(R.string.reconnect_attempt, channel, n)
+    val backOn get() = s(R.string.back_on)
     val cantOpenChannel get() = s(R.string.cant_open_channel)
     fun groupLocked(name: String) = s(R.string.group_locked, name)
     val wrongPinRetry get() = s(R.string.wrong_pin_retry)

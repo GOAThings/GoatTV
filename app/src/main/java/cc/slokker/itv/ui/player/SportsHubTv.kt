@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.i18n.capitals
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -192,7 +192,7 @@ private fun Featured(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val badge = if (live) s.sportsLive.capitals() else whenText(game.startMs, now, s).capitals()
             Text(
-                badge, Modifier.clip(RoundedCornerShape(5.dp)).background(if (live) LiveRed else Color.White.copy(alpha = 0.18f)).padding(horizontal = 8.dp, vertical = 3.dp),
+                badge, Modifier.clip(ItvShapes.Small).background(if (live) LiveRed else Color.White.copy(alpha = 0.18f)).padding(horizontal = 8.dp, vertical = 3.dp),
                 fontSize = 11.sp, fontWeight = FontWeight.ExtraBold,
             )
             val meta = listOfNotNull(s.sportName(game.sport), game.league.takeIf { it.isNotEmpty() }, if (live) s.sportsStarted(formatTime(game.startMs)) else null)
@@ -249,7 +249,7 @@ private fun WherePanel(game: SportsGame, vm: AppViewModel, s: Strings, focus: Fo
                 HubSurface(
                     onClick = { onPick(c) },
                     modifier = Modifier.fillMaxWidth().let { if (c == game.channels.first()) it.focusRequester(focus) else it },
-                    shape = RoundedCornerShape(10.dp),
+                    shape = ItvShapes.Row,
                 ) {
                     Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ChannelLogo(ch, 24.dp)
@@ -339,7 +339,7 @@ private fun Pill(text: String, primary: Boolean, modifier: Modifier = Modifier, 
 
 /** Um cartão do Sports Hub: escuro em repouso, branco com texto escuro com foco (como as linhas da app). */
 @Composable
-private fun HubSurface(onClick: () -> Unit, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(12.dp), content: @Composable () -> Unit) {
+private fun HubSurface(onClick: () -> Unit, modifier: Modifier = Modifier, shape: Shape = ItvShapes.Card, content: @Composable () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = modifier,
@@ -368,7 +368,7 @@ internal fun sportGradient(sport: String): List<Color> = when (sport) {
 
 private const val MAX_CARDS = 40
 private const val MAX_CHANNELS = 40
-private val PanelShape = RoundedCornerShape(16.dp)
+private val PanelShape = ItvShapes.Panel
 private val HubBackground = Color(0xFF07090E)
 private val HubPanel = Color(0xFF121722)
 private val Raised = Color(0xFF1A202C)

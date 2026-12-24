@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Dacă se repetă, închide și redeschide aplicația.</string>
     <string name="favorite_added">★ Adăugat la favorite: %1$s</string>
     <string name="favorite_removed">Eliminat din favorite: %1$s</string>
+    <string name="favorite_added_title">Adăugat la favorite</string>
+    <string name="favorite_removed_title">Eliminat din favorite</string>
     <string name="save_failed">Nu s-a putut salva în cont (%1$s).</string>
     <string name="save_offline">Offline: nu s-a putut salva în cont.</string>
     <string name="epg_refreshed">Ghidul TV a fost actualizat</string>
@@ -815,6 +817,7 @@
     <string name="net_mbit">%1$s Mbit/s</string>
     <string name="net_last_minute">Mbit/s · ultimul minut</string>
     <string name="reconnect_attempt">%1$s · încercarea %2$d</string>
+    <string name="back_on">Din nou conectat</string>
     <string name="update_ready_label">Actualizare pregătită</string>
     <string name="update_whats_new">Noutăți în %1$s</string>
     <string name="update_hold_ok">Ține apăsat OK pentru instalare</string>

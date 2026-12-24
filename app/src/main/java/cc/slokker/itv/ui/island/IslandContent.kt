@@ -1,0 +1,300 @@
+package cc.slokker.itv.ui.island
+
+import android.os.SystemClock
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Icon
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import cc.slokker.itv.data.Channel
+import cc.slokker.itv.ui.player.HudLogo
+import cc.slokker.itv.ui.theme.ItvShapes
+import cc.slokker.itv.ui.theme.tabular
+import kotlinx.coroutines.delay
+
+/** A altura da ilha com uma linha, a das pequenas, e a largura do cartão. */
+internal val ISLAND_LINE = 56.dp
+internal val ISLAND_SMALL = 30.dp
+internal val ISLAND_CARD = 420.dp
+
+/** A maior largura de uma linha. */
+internal val ISLAND_MAX = 560.dp
+
+private val Dim = Color.White.copy(alpha = 0.62f)
+private val Track = Color.White.copy(alpha = 0.16f)
+private val Plate = Color(0xFF1D1F26)
+private val ButtonFill = Color.White.copy(alpha = 0.13f)
+private val Dark = Color(0xFF0B0C10)
+
+/** O que a ilha diz em grande: uma linha ou, com botões ou mais texto, um cartão. [pop]: quanto do sinal já saltou (lê-se só ao desenhar). */
+@Composable
+internal fun IslandBig(part: IslandPart, logos: Boolean, choice: () -> Int, pop: () -> Float) {
+    if (part.card == null) Line(part, logos, pop) else Card(part, part.card, logos, choice, pop)
+}
+
+/** Uma linha: o canal, o símbolo ou os algarismos, o texto (duas linhas), e o anel ou o sinal. */
+@Composable
+private fun Line(part: IslandPart, logos: Boolean, pop: () -> Float) {
+    val logo = part.channel?.takeIf { logos }
+    Row(
+        Modifier
+            .widthIn(max = ISLAND_MAX)
+            .heightIn(min = ISLAND_LINE)
+            .padding(start = if (logo != null && part.digits == null) 9.dp else 12.dp, end = if (part.end != null) 14.dp else 26.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(13.dp),
+    ) {
+        part.digits?.let {
+            Text(it, Modifier.padding(start = 10.dp, end = 3.dp), color = Color.White, maxLines = 1, style = type(25, FontWeight.Bold).tabular)
+        }
+        if (logo != null) Logo(logo, 56.dp) else part.icon?.let { Mark(it, part.iconColor) }
+        Column(
+            // Sem nada à esquerda o texto não encosta à curva.
+            Modifier.weight(1f, fill = false).padding(start = if (logo == null && part.icon == null && part.digits == null) 12.dp else 0.dp, end = if (part.end != null) 8.dp else 0.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            val title = type(14, FontWeight.SemiBold)
+            if (part.sub == null) {
+                Sentence(part.title, title)
+            } else {
+                Text(part.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = title.tabular)
+                Text(part.sub, color = Dim, maxLines = 1, overflow = TextOverflow.Ellipsis, style = type(12, FontWeight.Normal).tabular)
+            }
+        }
+        part.end?.let { End(it, pop) }
+    }
+}
+
+/** Uma frase: numa linha ou, se for comprida, em duas do mesmo tamanho (a ilha fica só com a largura delas). */
+@Composable
+private fun Sentence(text: String, style: TextStyle) {
+    val measurer = rememberTextMeasurer(cacheSize = 0)
+    val density = LocalDensity.current
+    val width = remember(text, style, density) {
+        val one = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width
+        val most = with(density) { SENTENCE_MAX.roundToPx() }
+        if (one <= most) return@remember null
+        var low = one / 2
+        var high = most
+        repeat(6) {
+            val middle = (low + high) / 2
+            if (measurer.measure(text, style, constraints = Constraints(maxWidth = middle)).lineCount <= 2) high = middle else low = middle
+        }
+        with(density) { high.toDp() }
+    }
+    Text(text, if (width == null) Modifier else Modifier.width(width).padding(vertical = 8.dp), color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis, style = style)
+}
+
+/** O cartão: em cima o canal ou o símbolo com o título, por baixo o texto e os botões. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Card(part: IslandPart, card: IslandCard, logos: Boolean, choice: () -> Int, pop: () -> Float) {
+    Column(Modifier.width(ISLAND_CARD).padding(start = 18.dp, end = 18.dp, top = 17.dp, bottom = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+            val logo = part.channel?.takeIf { logos }
+            if (logo != null) Logo(logo, 64.dp) else part.icon?.let { Mark(it, part.iconColor) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                part.sub?.let { Text(it, color = Dim, maxLines = 1, overflow = TextOverflow.Ellipsis, style = type(12, FontWeight.Normal).tabular) }
+                Text(part.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, style = type(if (part.sub != null) 16 else 15, FontWeight.Bold).tabular)
+                card.text?.let { Text(it, Modifier.padding(top = 1.dp), color = Dim, style = type(12, FontWeight.Normal).tabular) }
+            }
+            part.end?.let { End(it, pop) }
+        }
+        if (card.points.isNotEmpty()) Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            card.points.forEach { point ->
+                Row {
+                    Spacer(Modifier.padding(top = 6.dp, end = 10.dp).size(4.dp).background(Dim, ItvShapes.Capsule))
+                    Text(point, color = Color.White.copy(alpha = 0.85f), maxLines = 2, overflow = TextOverflow.Ellipsis, style = type(12, FontWeight.Normal))
+                }
+            }
+        }
+        if (card.buttons.isNotEmpty()) FlowRow(
+            Modifier.padding(top = 14.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            card.buttons.forEachIndexed { i, button -> CardButton(button.label, { choice() == i }, card.hold) }
+        }
+    }
+}
+
+/** Um botão: em cápsula, branco o escolhido. A manter OK carregado, enche-se. */
+@Composable
+private fun CardButton(label: String, chosen: () -> Boolean, hold: (() -> Float)?) {
+    val on by remember(chosen) { derivedStateOf(chosen) }
+    val lit = animateFloatAsState(if (on) 1f else 0f, tween(120), label = "button")
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Box(
+        Modifier
+            .heightIn(min = 33.dp)
+            .clip(ItvShapes.IslandButton)
+            .drawBehind {
+                drawRect(lerp(ButtonFill, Color.White, lit.value))
+                val held = hold?.invoke() ?: 0f
+                if (held > 0f) {
+                    val w = size.width * held
+                    drawRect(Color.White.copy(alpha = 0.45f), Offset(if (rtl) size.width - w else 0f, 0f), Size(w, size.height))
+                }
+            }
+            .padding(horizontal = 16.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(label, style = type(13, FontWeight.SemiBold), color = { lerp(Color.White, Dark, lit.value) })
+    }
+}
+
+/** Uma pequena: um ponto (a gravar, a pulsar) ou um símbolo, e o texto dela, que se volta a ler de segundo a segundo. */
+@Composable
+internal fun IslandSmallContent(small: IslandSmall) {
+    val second = produceState(0) {
+        while (true) {
+            delay(1_000 - System.currentTimeMillis() % 1_000)
+            value++
+        }
+    }
+    // A cada segundo, e logo que mude o que ela lê (quanto se está atrás do direto).
+    val text by remember(small) {
+        derivedStateOf {
+            second.value
+            small.text()
+        }
+    }
+    Row(
+        Modifier.height(ISLAND_SMALL).padding(start = 10.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        if (small.icon == null) {
+            val pulse = rememberInfiniteTransition(label = "dot").animateFloat(0.45f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse")
+            Spacer(Modifier.size(9.dp).graphicsLayer { alpha = pulse.value }.background(small.color, ItvShapes.Capsule))
+        } else {
+            Icon(small.icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = small.color)
+        }
+        Text(text, color = Color.White, maxLines = 1, style = type(12, FontWeight.SemiBold).tabular)
+    }
+}
+
+/** O logótipo do canal, na placa escura; sem ele, as iniciais. */
+@Composable
+private fun Logo(channel: Channel, width: Dp) {
+    Box(Modifier.size(width, 38.dp).background(Plate, ItvShapes.IslandLogo), contentAlignment = Alignment.Center) {
+        HudLogo(channel, Modifier.size(width - 6.dp, 32.dp), margin = DpSize(8.dp, 5.dp))
+    }
+}
+
+/** Um símbolo na sua cor, por cima de um fundo leve dela. */
+@Composable
+private fun Mark(icon: ImageVector, color: Color, modifier: Modifier = Modifier) {
+    Box(modifier.size(32.dp).background(color.copy(alpha = 0.14f), ItvShapes.IslandMark), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = color)
+    }
+}
+
+@Composable
+private fun End(end: IslandEnd, pop: () -> Float) = when (end) {
+    is IslandEnd.Turning -> TurningRing(end.color, end.closed)
+    is IslandEnd.Countdown -> CountdownRing(end)
+    // O sinal salta para o lugar, a rodar um pouco.
+    is IslandEnd.Mark -> Mark(
+        end.icon, end.color,
+        Modifier.graphicsLayer {
+            val p = pop()
+            scaleX = p.coerceAtLeast(0f)
+            scaleY = scaleX
+            rotationZ = (1f - p) * -50f
+        },
+    )
+}
+
+/** Um pedaço de anel às voltas (só a camada roda: não se volta a desenhar); quando abre, fecha-se. */
+@Composable
+private fun TurningRing(color: Color, closed: Boolean) {
+    val turn = rememberInfiniteTransition(label = "ring").animateFloat(0f, 360f, infiniteRepeatable(tween(1_090, easing = LinearEasing)), label = "turn")
+    val sweep = animateFloatAsState(if (closed) 360f else 104f, tween(280), label = "sweep")
+    Canvas(Modifier.size(RING).graphicsLayer { rotationZ = turn.value }) { ring(color, sweep.value) }
+}
+
+/** O anel que se enche até à próxima tentativa, com os segundos no meio; chegada a hora, roda. */
+@Composable
+private fun CountdownRing(end: IslandEnd.Countdown) {
+    val left = remember(end.at) { mutableLongStateOf((end.at - SystemClock.elapsedRealtime()).coerceAtLeast(0)) }
+    LaunchedEffect(end.at) {
+        while (left.longValue > 0) withFrameMillis { left.longValue = (end.at - SystemClock.elapsedRealtime()).coerceAtLeast(0) }
+    }
+    val seconds by remember(end.at) { derivedStateOf { (left.longValue + 999) / 1_000 } }
+    if (seconds == 0L) return TurningRing(end.color, closed = false)
+    Box(Modifier.size(RING), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) { ring(end.color, 360f * (1f - left.longValue.toFloat() / end.total.coerceAtLeast(1)).coerceIn(0f, 1f)) }
+        Text(seconds.toString(), color = Color.White, maxLines = 1, style = type(if (seconds < 100) 12 else 9, FontWeight.Bold).tabular)
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.ring(color: Color, sweep: Float) {
+    val w = 2.5.dp.toPx()
+    val at = Offset(w / 2, w / 2)
+    val arc = Size(size.width - w, size.height - w)
+    drawArc(Track, 0f, 360f, false, at, arc, style = Stroke(w))
+    if (sweep > 0f) drawArc(color, -90f, sweep, false, at, arc, style = Stroke(w, cap = StrokeCap.Round))
+}
+
+@Composable
+private fun type(size: Int, weight: FontWeight): TextStyle = MaterialTheme.typography.titleSmall.copy(fontSize = size.sp, lineHeight = (size * 1.25f).sp, fontWeight = weight, shadow = null)
+
+private val RING = 30.dp
+
+/** O que sobra da maior largura para uma frase, com o símbolo e as folgas. */
+private val SENTENCE_MAX = ISLAND_MAX - 12.dp - 32.dp - 13.dp - 26.dp

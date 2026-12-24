@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Si cela se reproduit, fermez et rouvrez l\'app.</string>
     <string name="favorite_added">★ %1$s ajoutée aux favoris</string>
     <string name="favorite_removed">%1$s retirée des favoris</string>
+    <string name="favorite_added_title">Ajoutée aux favoris</string>
+    <string name="favorite_removed_title">Retirée des favoris</string>
     <string name="save_failed">Impossible d\'enregistrer dans votre compte (%1$s).</string>
     <string name="save_offline">Hors ligne : impossible d\'enregistrer dans votre compte.</string>
     <string name="epg_refreshed">Guide des programmes actualisé</string>
@@ -816,6 +818,7 @@
     <string name="net_last_minute">Mbit/s · dernière minute</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · tentative %2$d</string>
+    <string name="back_on">De retour</string>
     <string name="update_ready_label">Mise à jour prête</string>
     <string name="update_whats_new">Nouveautés de la %1$s</string>
     <string name="update_hold_ok">Maintenez OK pour installer</string>

@@ -44,7 +44,7 @@ struct ActivationView: View {
             .frame(width: 880, alignment: .leading)
 
             VStack(spacing: 0) {
-                RoundedRectangle(cornerRadius: 40, style: .continuous)
+                RoundedRectangle(cornerRadius: Corners.panel, style: .continuous)
                     .fill(Color.white)
                     .frame(width: 480, height: 480)
                     .overlay {
@@ -64,7 +64,7 @@ struct ActivationView: View {
             .frame(width: 480)
         }
         .padding(64)
-        .glass(radius: 40)
+        .glass()
         .task {
             try? await Task.sleep(for: .milliseconds(80))
             focused = true

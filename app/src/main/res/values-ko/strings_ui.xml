@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">계속 발생하면 앱을 닫았다가 다시 여세요.</string>
     <string name="favorite_added">★ %1$s을(를) 즐겨찾기에 추가했어요</string>
     <string name="favorite_removed">%1$s을(를) 즐겨찾기에서 삭제했어요</string>
+    <string name="favorite_added_title">즐겨찾기에 추가했어요</string>
+    <string name="favorite_removed_title">즐겨찾기에서 삭제했어요</string>
     <string name="save_failed">계정에 저장할 수 없어요(%1$s).</string>
     <string name="save_offline">오프라인: 계정에 저장할 수 없어요.</string>
     <string name="epg_refreshed">편성표를 새로고침했어요</string>
@@ -811,6 +813,7 @@
     <string name="net_last_minute">Mbit/s · 최근 1분</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · %2$d번째 시도</string>
+    <string name="back_on">다시 연결됐어요</string>
     <string name="update_ready_label">업데이트 준비 완료</string>
     <string name="update_whats_new">%1$s의 새로운 기능</string>
     <string name="update_hold_ok">설치하려면 OK를 길게 누르세요</string>

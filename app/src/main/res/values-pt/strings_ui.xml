@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Se continuar, fecha e volta a abrir a app.</string>
     <string name="favorite_added">★ %1$s adicionado aos favoritos</string>
     <string name="favorite_removed">%1$s removido dos favoritos</string>
+    <string name="favorite_added_title">Adicionado aos favoritos</string>
+    <string name="favorite_removed_title">Removido dos favoritos</string>
     <string name="save_failed">Não foi possível gravar na conta (%1$s).</string>
     <string name="save_offline">Sem ligação: não foi possível gravar na conta.</string>
     <string name="epg_refreshed">Guia de programação atualizado</string>
@@ -816,6 +818,7 @@
     <string name="net_last_minute">Mbit/s · último minuto</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · tentativa %2$d</string>
+    <string name="back_on">De volta</string>
     <string name="update_ready_label">Atualização pronta</string>
     <string name="update_whats_new">Novidades da %1$s</string>
     <string name="update_hold_ok">Mantém OK para instalar</string>

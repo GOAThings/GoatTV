@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Jika terus terjadi, tutup lalu buka lagi aplikasinya.</string>
     <string name="favorite_added">★ %1$s ditambahkan ke favorit</string>
     <string name="favorite_removed">%1$s dihapus dari favorit</string>
+    <string name="favorite_added_title">Ditambahkan ke favorit</string>
+    <string name="favorite_removed_title">Dihapus dari favorit</string>
     <string name="save_failed">Gagal menyimpan ke akun Anda (%1$s).</string>
     <string name="save_offline">Offline: gagal menyimpan ke akun Anda.</string>
     <string name="epg_refreshed">Panduan acara diperbarui</string>
@@ -812,6 +814,7 @@
     <string name="net_last_minute">Mbit/s · menit terakhir</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · percobaan %2$d</string>
+    <string name="back_on">Tersambung lagi</string>
     <string name="update_ready_label">Pembaruan siap</string>
     <string name="update_whats_new">Yang baru di %1$s</string>
     <string name="update_hold_ok">Tahan OK untuk memasang</string>

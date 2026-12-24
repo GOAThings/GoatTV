@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.theme.radius
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -8,7 +9,6 @@ import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -34,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -67,13 +65,13 @@ import cc.slokker.itv.data.at
 import cc.slokker.itv.playback.HudRules
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.LocalChannelLogos
-import cc.slokker.itv.ui.common.ProgrammePicture
+
 import cc.slokker.itv.ui.common.focusWithRetry
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.panelListState
 import cc.slokker.itv.ui.i18n.LocalStrings
-import cc.slokker.itv.ui.theme.ControlRadius
 import cc.slokker.itv.ui.theme.ItvColors
+import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.theme.tabular
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -88,6 +86,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun HudChannels(
     vm: AppViewModel,
+    nav: HudNav,
     channels: List<Channel>,
     playing: Channel,
     /** O foco é da fila. */
@@ -107,14 +106,28 @@ internal fun HudChannels(
     val at = remember(channels) { intArrayOf(start) }
     var target by remember(channels) { mutableIntStateOf(start) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(active, channels) {
+    val focusManager = LocalFocusManager.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val press = { code: Int ->
+        when (code) {
+            AndroidKeyEvent.KEYCODE_DPAD_LEFT, AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
+                val right = code == AndroidKeyEvent.KEYCODE_DPAD_RIGHT
+                // Nas pontas fica: o foco não foge para os botões por cima.
+                if (at[0] + (if (right != rtl) 1 else -1) in channels.indices) focusManager.moveFocus(if (right) FocusDirection.Right else FocusDirection.Left)
+            }
+            AndroidKeyEvent.KEYCODE_DPAD_UP -> onUp()
+            AndroidKeyEvent.KEYCODE_DPAD_DOWN -> Unit
+            else -> channels.getOrNull(at[0])?.let(onPick)
+        }
+        Unit
+    }
+    LaunchedEffect(active, channels, nav.waits) {
         if (!active || channels.isEmpty()) return@LaunchedEffect
         target = at[0]
         if (state.layoutInfo.visibleItemsInfo.none { it.index == target }) state.scrollToItem(target)
         focusWithRetry(focus)
+        nav.play({ nav.row }, press)
     }
-    val focusManager = LocalFocusManager.current
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Column(modifier) {
         Text(
             LocalStrings.current.watchedLately, Modifier.padding(start = 48.dp, top = 14.dp), color = ItvColors.TextDim,
@@ -124,22 +137,12 @@ internal fun HudChannels(
             LazyRow(
                 Modifier
                     .fillMaxWidth()
+                    // (O OK é do cartão com o foco.)
                     .onKeyEvent { e ->
-                        if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
-                        when (val code = e.key.nativeKeyCode) {
-                            AndroidKeyEvent.KEYCODE_DPAD_LEFT, AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
-                                val right = code == AndroidKeyEvent.KEYCODE_DPAD_RIGHT
-                                // Nas pontas fica: o foco não foge para os botões por cima.
-                                if (at[0] + (if (right != rtl) 1 else -1) in channels.indices) focusManager.moveFocus(if (right) FocusDirection.Right else FocusDirection.Left)
-                                true
-                            }
-                            AndroidKeyEvent.KEYCODE_DPAD_UP -> {
-                                onUp()
-                                true
-                            }
-                            AndroidKeyEvent.KEYCODE_DPAD_DOWN -> true
-                            else -> false
-                        }
+                        val code = e.key.nativeKeyCode
+                        if (e.type != KeyEventType.KeyDown || !isArrow(code)) return@onKeyEvent false
+                        press(code)
+                        true
                     },
                 state = state,
                 contentPadding = PaddingValues(start = 48.dp, top = 9.dp, end = 48.dp),
@@ -193,12 +196,9 @@ private fun ChannelCard(
                     val w = RING.toPx()
                     drawRoundRect(
                         Color.White, Offset(-w / 2, -w / 2), Size(size.width + w, size.height + w),
-                        CornerRadius(ControlRadius.toPx() + w / 2), style = Stroke(w),
+                        CornerRadius(ItvShapes.Picture.radius(size, this) + w / 2), style = Stroke(w),
                     )
-                }
-                .clip(RoundedCornerShape(ControlRadius))
-                .background(Tile),
-            contentAlignment = Alignment.Center,
+                },
         ) {
             key(channel.uid) { ChannelImage(vm, channel, images, guide, minute, logo) }
         }
@@ -216,9 +216,9 @@ private fun ChannelCard(
     }
 }
 
-/** O que se vê num cartão: a imagem do programa a dar com o logótipo no canto, só o logótipo, ou (sem logótipos) as iniciais. */
+/** O que se vê num cartão: a imagem do programa a dar com o logótipo no canto, ou só o logótipo. */
 @Composable
-private fun BoxScope.ChannelImage(vm: AppViewModel, channel: Channel, images: HashMap<String, ProgrammeImage>, guide: Int, minute: Long, logo: Boolean) {
+private fun ChannelImage(vm: AppViewModel, channel: Channel, images: HashMap<String, ProgrammeImage>, guide: Int, minute: Long, logo: Boolean) {
     // Fora da thread do ecrã: ler os programas de um canal é abrir o guia dele. O que já se leu serve logo quando o canal muda de lugar.
     val now by produceState(images[channel.key], guide, minute) {
         value = withContext(Dispatchers.Default) {
@@ -226,17 +226,8 @@ private fun BoxScope.ChannelImage(vm: AppViewModel, channel: Channel, images: Ha
             ProgrammeImage(live?.info?.image, film = live != null && EpgInfoRules.isFilm(live))
         }.also { images[channel.key] = it }
     }
-    val image = now
-    var missing by remember(image?.url) { mutableStateOf(false) }
-    when {
-        // Ainda não se leu o guia (uns milissegundos): o cartão vazio, para o logótipo não piscar.
-        image == null -> Unit
-        image.url != null && !missing -> {
-            ProgrammePicture(image.url, image.film, Modifier.fillMaxSize(), onError = { missing = true })
-            if (logo) CornerLogo(channel, Modifier.align(Alignment.TopStart))
-        }
-        logo -> HudLogo(channel, Modifier.size(width = 88.dp, height = 48.dp))
-        else -> Text(channel.name.take(2).uppercase(), style = MaterialTheme.typography.titleLarge, color = ItvColors.TextFaint)
+    ProgrammeTile(channel, now?.url, now?.film == true, logo, Modifier.fillMaxSize(), waiting = now == null) { picture ->
+        if (picture && logo) CornerLogo(channel, Modifier.align(Alignment.TopStart))
     }
 }
 
@@ -249,7 +240,7 @@ private fun CornerLogo(channel: Channel, modifier: Modifier) {
     val url = LocalChannelLogos.current[channel.key] ?: channel.logo
     var missing by remember(url) { mutableStateOf(url == null) }
     if (missing) return
-    Box(modifier.padding(4.dp).size(width = 38.dp, height = 21.dp).background(Plate, RoundedCornerShape(5.dp))) {
+    Box(modifier.padding(4.dp).size(width = 38.dp, height = 21.dp).background(Plate, ItvShapes.Small)) {
         HudLogo(channel, Modifier.fillMaxSize(), margin = DpSize(5.dp, 3.dp), onMissing = { missing = true })
     }
 }
@@ -261,5 +252,4 @@ internal val HUD_ROW = 126.dp
 private val CARD_WIDTH = 113.dp
 private val CARD_GAP = 12.dp
 private val RING = 3.dp
-private val Tile = Color(0xFF1B1D23)
 private val Plate = Color(0xCC0B0C10)

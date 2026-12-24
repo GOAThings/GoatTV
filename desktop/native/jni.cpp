@@ -317,6 +317,12 @@ JNIEXPORT void FN(chromeLayout)(JNIEnv* env, jclass, jlong h, jint caption, jint
 
 JNIEXPORT void FN(chromeLook)(JNIEnv*, jclass, jlong h, jboolean dark, jint line) { if (h) reinterpret_cast<Chrome*>(h)->look(dark, static_cast<uint32_t>(line)); }
 
+/** Os efeitos de animação estão desligados no Windows (Definições → Acessibilidade → Efeitos visuais). */
+JNIEXPORT jboolean FN(animationsOff)(JNIEnv*, jclass) {
+    BOOL on = TRUE;
+    return SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &on, 0) && !on;
+}
+
 /** [small]: x, y, largura e altura da janela pequena; lê-se ao entrar nela e escreve-se ao sair. */
 JNIEXPORT void FN(chromeMode)(JNIEnv* env, jclass, jlong h, jint mode, jintArray small) {
     jint at[4];

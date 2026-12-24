@@ -165,7 +165,7 @@ struct TeletextCanvas: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
-                        .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+                        .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: Corners.small))
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)

@@ -39,7 +39,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
 import androidx.compose.ui.text.font.FontWeight
 import cc.slokker.itv.data.ChannelMatch
@@ -149,7 +148,6 @@ internal fun SidePanel(
     PanelScale(prefs.textScale) {
     // Estilo Sombra: as listas ficam sem painel por cima da sombra do ecrã (ver PlayerScreen), com o texto sombreado.
     val shadow = Prefs.PanelStyles.isShadow(LocalPanelStyle.current)
-    ShadowText(shadow) {
     val shape = ItvShapes.Panel
     val panel = if (shadow) Modifier else Modifier.glass(shape)
     // Os grupos abrem num painel próprio, ao lado dos canais, que ficam atrás esbatidos. Os dois ficam montados:
@@ -165,7 +163,8 @@ internal fun SidePanel(
     // Com os grupos abertos, a lista de canais (escondida) acompanha o grupo com foco (→ abre-o já pronto).
     var preview by remember(group) { mutableStateOf(group) }
     val shownGroup = if (mode == Panel.Groups) preview else group
-    Row(Modifier.padding(start = 32.dp, top = 27.dp, bottom = 27.dp)) {
+    Row(Modifier.padding(start = LISTS_START, top = 27.dp, bottom = 27.dp)) {
+    ShadowText(shadow) {
     Box(
         Modifier
             .fillMaxHeight()
@@ -201,7 +200,8 @@ internal fun SidePanel(
             ChannelList(shownGroup, playing, vm, onPlay, onOpenGroups, onClose, onOpenEpg, active = mode == Panel.Channels && epgChannel == null)
         }
     }
-    // → na lista de canais: o EPG do canal com foco, ao lado.
+    }
+    // → na lista de canais: o guia do canal com foco, ao lado. Sem a sombra nas letras: por trás dele a do ecrã é mais escura.
     AnimatedVisibility(
         visible = mode == Panel.Channels && epgChannel != null,
         enter = fadeIn(tween(PANEL_ANIM_MS)) + slideInHorizontally(tween(PANEL_ANIM_MS)) { -it / 6 },
@@ -211,7 +211,6 @@ internal fun SidePanel(
         var shown by remember { mutableStateOf(epgChannel) }
         if (epgChannel != null) shown = epgChannel
         shown?.let { ch -> ChannelEpgPanel(ch, vm, onEpgPlay, onEpgCatchup, onCloseEpg) }
-    }
     }
     }
     }
@@ -259,6 +258,8 @@ private fun PanelLayer(visible: () -> Float, shift: () -> Float, active: Boolean
     }
 }
 
+/** A margem das listas à esquerda. */
+internal val LISTS_START = 32.dp
 private const val PANEL_ANIM_MS = 260
 private val LIST_LOGO_SIZE = 34.dp
 
@@ -1003,8 +1004,8 @@ private fun SideButton(action: String, label: String, enabled: Boolean, onClick:
                         val p = measurable.measure(Constraints())
                         layout(0, 0) { p.place(52.dp.roundToPx(), -p.height / 2) }
                     }
-                    .background(Color(0xF20D0F13), RoundedCornerShape(12.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
+                    .background(Color(0xF20D0F13), ItvShapes.Card)
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), ItvShapes.Card)
                     .padding(horizontal = 14.dp, vertical = 8.dp),
             )
         }
@@ -1042,7 +1043,7 @@ private fun LiveDot() {
             .padding(start = 8.dp)
             .width(8.dp)
             .height(8.dp)
-            .glass(RoundedCornerShape(50), tint = GoatPalette.Live, fallbackTint = GoatPalette.Live),
+            .glass(ItvShapes.Capsule, tint = GoatPalette.Live, fallbackTint = GoatPalette.Live),
     )
 }
 
@@ -1119,7 +1120,7 @@ private fun QualityBadge(quality: Int) {
         color = color.copy(alpha = 0.8f),
         modifier = Modifier
             .padding(start = 8.dp)
-            .border(1.dp, color.copy(alpha = 0.4f), RoundedCornerShape(5.dp))
+            .border(1.dp, color.copy(alpha = 0.4f), ItvShapes.Small)
             .padding(horizontal = 5.dp, vertical = 2.dp),
     )
 }

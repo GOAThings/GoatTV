@@ -39,10 +39,13 @@ internal fun SleepTimerEffect(vm: AppViewModel, sleepAt: Long?, player: Player, 
                 break
             }
             onWarning(if (left <= SLEEP_WARNING_MS) ((left + 999) / 1000).toInt() else null)
-            delay(if (left <= SLEEP_WARNING_MS + 1_000) 1_000 else minOf(left - SLEEP_WARNING_MS, 30_000))
+            delay(if (left <= SLEEP_WARNING_MS + 1_000) toNextSecond(left) else minOf(left - SLEEP_WARNING_MS, 30_000))
         }
     }
 }
+
+/** Faltam [left] ms: daqui a quanto o número de segundos muda. (Um texto que esperasse sempre 1 s ia ficando para trás do anel ao lado.) */
+internal fun toNextSecond(left: Long): Long = if (left <= 0) 1_000 else (left - 1) % 1_000 + 1
 
 /**
  * O lembrete a mostrar: vê de 15 em 15 s se algum programa vai começar; sem resposta, o aviso some-se sozinho

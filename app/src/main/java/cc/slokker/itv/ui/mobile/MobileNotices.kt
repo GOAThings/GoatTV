@@ -155,7 +155,7 @@ private fun UpdateSheetContent(release: AppRelease, state: UpdateState, onUpdate
         Box(Modifier.align(Alignment.CenterHorizontally).size(width = 38.dp, height = 5.dp).clip(CircleShape).background(ItvColors.Ink.copy(alpha = 0.25f)))
         Spacer(Modifier.height(18.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AppIconImage(size = 54.dp, corner = 14.dp)
+            AppIconImage(size = 54.dp, RoundedCornerShape(14.dp))
             Spacer(Modifier.width(14.dp))
             Column {
                 Text(s.updateReadyLabel.capitals(), color = ItvColors.TextDim, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)

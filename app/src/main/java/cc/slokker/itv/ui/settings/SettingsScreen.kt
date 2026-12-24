@@ -67,6 +67,7 @@ import cc.slokker.itv.data.PlaylistType
 import cc.slokker.itv.data.kind
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.NoticeMark
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.glass.RealGlass
 import cc.slokker.itv.ui.i18n.I18n
@@ -815,7 +816,7 @@ private fun parentalItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
                         } else {
                             confirmPinOff = false
                             vm.setPin(null)
-                            vm.showToast(s.parentalOffToast)
+                            vm.showToast(s.parentalOffToast, NoticeMark.DONE)
                             nav.pop()
                         }
                     },
@@ -1096,7 +1097,7 @@ private fun playlistItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
                         confirmDelete = false
                         scope.launch {
                             val error = vm.deletePlaylist(p)
-                            vm.showToast(error ?: s.playlistRemoved)
+                            vm.showToast(error ?: s.playlistRemoved, if (error != null) NoticeMark.WARNING else NoticeMark.DONE)
                             if (error == null) nav.popNested()
                         }
                     }
@@ -1165,9 +1166,9 @@ private fun playlistItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
                         route.saving.value = false
                     }
                     if (error != null) {
-                        vm.showToast(error)
+                        vm.showToast(error, NoticeMark.WARNING)
                     } else {
-                        vm.showToast(s.playlistSaved)
+                        vm.showToast(s.playlistSaved, NoticeMark.DONE)
                         nav.popNested()
                     }
                 }

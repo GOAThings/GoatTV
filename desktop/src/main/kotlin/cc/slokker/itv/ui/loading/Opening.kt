@@ -1,5 +1,14 @@
 package cc.slokker.itv.ui.loading
 
+import android.content.Context
+import cc.slokker.itv.desktop.player.GoatNative
+
+/** As aberturas são da TV; daqui só se quer saber se as animações do sistema estão desligadas. */
+@Suppress("UNUSED_PARAMETER")
+object OpeningChoice {
+    fun reduceMotion(context: Context): Boolean = GoatNative.animationsOff()
+}
+
 /** As aberturas são da TV; daqui o leitor só quer saber que nenhuma está a segurar o som. */
 object OpeningGate {
     const val gain = 1f

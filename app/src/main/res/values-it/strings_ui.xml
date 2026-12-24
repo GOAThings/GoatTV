@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Se continua, chiudi e riapri l\'app.</string>
     <string name="favorite_added">★ %1$s aggiunto ai preferiti</string>
     <string name="favorite_removed">%1$s rimosso dai preferiti</string>
+    <string name="favorite_added_title">Aggiunto ai preferiti</string>
+    <string name="favorite_removed_title">Rimosso dai preferiti</string>
     <string name="save_failed">Impossibile salvare nel tuo account (%1$s).</string>
     <string name="save_offline">Offline: impossibile salvare nel tuo account.</string>
     <string name="epg_refreshed">Guida TV aggiornata</string>
@@ -816,6 +818,7 @@
     <string name="net_last_minute">Mbit/s · ultimo minuto</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · tentativo %2$d</string>
+    <string name="back_on">Di nuovo in onda</string>
     <string name="update_ready_label">Aggiornamento pronto</string>
     <string name="update_whats_new">Novità della %1$s</string>
     <string name="update_hold_ok">Tieni premuto OK per installare</string>

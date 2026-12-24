@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">繰り返し発生する場合は、アプリを閉じてから開き直してください。</string>
     <string name="favorite_added">★ %1$s をお気に入りに追加しました</string>
     <string name="favorite_removed">%1$s をお気に入りから削除しました</string>
+    <string name="favorite_added_title">お気に入りに追加しました</string>
+    <string name="favorite_removed_title">お気に入りから削除しました</string>
     <string name="save_failed">アカウントに保存できませんでした（%1$s）。</string>
     <string name="save_offline">オフライン：アカウントに保存できませんでした。</string>
     <string name="epg_refreshed">番組ガイドを更新しました</string>
@@ -811,6 +813,7 @@
     <string name="net_last_minute">Mbit/s · 直近 1 分</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · %2$d 回目</string>
+    <string name="back_on">再接続しました</string>
     <string name="update_ready_label">アップデートの準備ができました</string>
     <string name="update_whats_new">%1$s の新機能</string>
     <string name="update_hold_ok">OK を長押しでインストール</string>

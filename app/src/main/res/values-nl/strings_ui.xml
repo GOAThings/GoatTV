@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Blijft het gebeuren, sluit de app dan en open hem opnieuw.</string>
     <string name="favorite_added">★ %1$s toegevoegd aan favorieten</string>
     <string name="favorite_removed">%1$s verwijderd uit favorieten</string>
+    <string name="favorite_added_title">Toegevoegd aan favorieten</string>
+    <string name="favorite_removed_title">Verwijderd uit favorieten</string>
     <string name="save_failed">Kan niet opslaan in je account (%1$s).</string>
     <string name="save_offline">Offline: kan niet opslaan in je account.</string>
     <string name="epg_refreshed">Tv-gids vernieuwd</string>
@@ -812,6 +814,7 @@
     <string name="net_mbit">%1$s Mbit/s</string>
     <string name="net_last_minute">Mbit/s · laatste minuut</string>
     <string name="reconnect_attempt">%1$s · poging %2$d</string>
+    <string name="back_on">Weer terug</string>
     <string name="update_ready_label">Update klaar</string>
     <string name="update_whats_new">Nieuw in %1$s</string>
     <string name="update_hold_ok">Houd OK ingedrukt om te installeren</string>

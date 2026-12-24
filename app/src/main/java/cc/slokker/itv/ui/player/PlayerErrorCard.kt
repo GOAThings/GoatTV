@@ -1,5 +1,8 @@
 package cc.slokker.itv.ui.player
 
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import cc.slokker.itv.ui.theme.ItvShapes
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -20,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,8 +49,8 @@ import kotlinx.coroutines.delay
 
 private val ErrorRed = Color(0xFFF2777E)
 private val StepBlue = Color(0xFF9FB4FF)
-private val CardShape = RoundedCornerShape(18.dp)
-private val ChipShape = RoundedCornerShape(4.dp)
+private val CardShape = ItvShapes.Panel
+private val ChipShape = ItvShapes.Small
 
 /**
  * Erro de reprodução ao centro ("Compact card"): o vídeo escurece um pouco e, ao centro, o "!" vermelho, o que foi e
@@ -185,4 +187,45 @@ private fun RetryBar(retry: Int, seconds: Int, modifier: Modifier) {
         // A mesma luz das linhas do topo; o cartão corta a metade de baixo do brilho.
         lightLine(0f, size.width * fill.value, size.height - h, h, fadeStart = false)
     }
+}
+
+private val LineBlue = Color(0xFF7A93F8)
+private val LineCyan = Color(0xFF46B3F8)
+
+/**
+ * Uma linha de luz de [from] a [to] à altura [y], com [h] de espessura: as pontas esbatem-se (a do início só se
+ * [fadeStart]; a do fim sempre) e o brilho à volta é uma oval que se apaga em todas as direções — nada de cantos.
+ */
+private fun DrawScope.lightLine(from: Float, to: Float, y: Float, h: Float, fadeStart: Boolean) {
+    val len = to - from
+    if (len <= 0.5f) return
+    val soft = (48.dp.toPx() / len).coerceAtMost(0.5f)
+    val start = if (fadeStart) LineCyan.copy(alpha = 0f) else LineCyan
+    val line = Brush.horizontalGradient(
+        0f to start,
+        soft to LineCyan,
+        (1f - soft) to LineBlue,
+        1f to LineBlue.copy(alpha = 0f),
+        startX = from,
+        endX = to,
+    )
+    // Sem ponta esbatida no início a oval estica-se para trás, para a luz não fugir do lado de onde a linha parte.
+    val cx = if (fadeStart) from + len / 2f else from
+    val rx = if (fadeStart) len / 2f else len
+    val ry = 18.dp.toPx()
+    val cy = y + h / 2f
+    scale(scaleX = rx / ry, scaleY = 1f, pivot = Offset(cx, cy)) {
+        drawCircle(
+            Brush.radialGradient(
+                0f to LineBlue.copy(alpha = 0.28f),
+                0.4f to LineBlue.copy(alpha = 0.11f),
+                1f to Color.Transparent,
+                center = Offset(cx, cy),
+                radius = ry,
+            ),
+            radius = ry,
+            center = Offset(cx, cy),
+        )
+    }
+    drawRect(line, Offset(from, y), Size(len, h))
 }

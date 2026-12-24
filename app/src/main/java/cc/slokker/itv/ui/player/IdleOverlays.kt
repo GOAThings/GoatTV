@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.theme.ItvShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,15 +42,15 @@ import androidx.tv.material3.Icon
 /**
  * "Ainda estás a ver?" e o ecrã de parado (definição idle_stop, ver playback/IdleWatch), na TV e no telemóvel.
  * O aviso fecha-se com qualquer tecla ou toque (o MainActivity trata disso); o botão só mostra o que se pode fazer.
- * [onWatchAgain]: reabre o canal parado (o AppViewModel já saiu do estado de parado).
+ * [onWatchAgain]: reabre o canal parado (o AppViewModel já saiu do estado de parado). Sem [asks], a pergunta é de outro (na TV, da ilha).
  */
 @Composable
-internal fun IdleOverlays(vm: AppViewModel, onWatchAgain: () -> Unit) {
+internal fun IdleOverlays(vm: AppViewModel, asks: Boolean = true, onWatchAgain: () -> Unit) {
     val phase by vm.idlePhase.collectAsStateWithLifecycle()
     val left by vm.idleSecondsLeft.collectAsStateWithLifecycle()
     val s = LocalStrings.current
     when (phase) {
-        IdleWatch.PROMPT -> IdleCard(
+        IdleWatch.PROMPT -> if (asks) IdleCard(
             title = s.idlePromptTitle, text = s.idlePromptSub(left), button = s.idleKeep, scrim = Color(0x99000000),
             onButton = { vm.noteInput() },
         )
@@ -85,9 +85,9 @@ private fun IdleCard(title: String, text: String?, button: String, scrim: Color,
             Spacer(Modifier.height(28.dp))
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(50))
+                    .clip(ItvShapes.Capsule)
                     .background(if (focused) accent.start.copy(alpha = 0.35f) else Color(0x33FFFFFF))
-                    .border(2.dp, if (focused) accent.start else Color.Transparent, RoundedCornerShape(50))
+                    .border(2.dp, if (focused) accent.start else Color.Transparent, ItvShapes.Capsule)
                     .onFocusChanged { focused = it.isFocused }
                     .focusRequester(focus)
                     .clickable(onClick = onButton)

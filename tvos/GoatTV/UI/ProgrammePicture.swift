@@ -85,3 +85,43 @@ enum PictureStore {
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) }
     }
 }
+
+/// A imagem de um programa numa placa de [size]: a que o guia traz ou, sem ela, o logótipo do canal na placa escura (com os
+/// logótipos desligados, as iniciais). A placa está lá desde o princípio, por isso nada salta quando a imagem chega.
+struct ProgrammeTile<Over: View>: View {
+    @Environment(AppModel.self) private var model
+    let channel: Channel
+    let programme: EpgEntry?
+    let size: CGSize
+    /// Quanto fica livre em cima do logótipo (a etiqueta do canto).
+    var head: CGFloat = 0
+    /// O que fica por cima, a partir do canto, sabendo se há imagem.
+    @ViewBuilder let over: (Bool) -> Over
+    /// A imagem que não se conseguiu ir buscar.
+    @State private var missing: URL?
+    /// Um logótipo escuro na placa escura não se via: leva o brilho claro.
+    @State private var dark = false
+
+    var body: some View {
+        let image = programme?.info?.image.flatMap(URL.init(string:))
+        let logo = model.prefs.showLogos ? model.logo(for: channel) : nil
+        let picture = image != nil && image != missing
+        ZStack(alignment: .topLeading) {
+            Theme.hex(0x1B1D23)
+            if let programme, let image, picture {
+                ProgrammePicture(url: image, film: ProgrammeImage.isFilm(programme), size: size) { missing = image }
+            } else {
+                ChannelLogo(url: logo, name: channel.name, size: CGSize(width: size.width * 0.6, height: (size.height - head) * 0.5), shadow: dark)
+                    .frame(width: size.width, height: size.height - head)
+                    .padding(.top, head)
+            }
+            over(picture)
+        }
+        .frame(width: size.width, height: size.height)
+        .clipShape(RoundedRectangle(cornerRadius: Corners.picture, style: .continuous))
+        .task(id: picture ? nil : logo) {
+            guard !picture, let logo else { return }
+            dark = await LogoTone.isDark(logo)
+        }
+    }
+}

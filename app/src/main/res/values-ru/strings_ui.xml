@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Если это повторяется, закройте и снова откройте приложение.</string>
     <string name="favorite_added">★ %1$s добавлен в избранное</string>
     <string name="favorite_removed">%1$s удалён из избранного</string>
+    <string name="favorite_added_title">Добавлено в избранное</string>
+    <string name="favorite_removed_title">Удалено из избранного</string>
     <string name="save_failed">Не удалось сохранить в аккаунт (%1$s).</string>
     <string name="save_offline">Нет сети: не удалось сохранить в аккаунт.</string>
     <string name="epg_refreshed">Телепрограмма обновлена</string>
@@ -820,6 +822,7 @@
     <string name="net_last_minute">Мбит/с · последняя минута</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · попытка %2$d</string>
+    <string name="back_on">Снова в эфире</string>
     <string name="update_ready_label">Обновление готово</string>
     <string name="update_whats_new">Что нового в %1$s</string>
     <string name="update_hold_ok">Удерживайте OK для установки</string>

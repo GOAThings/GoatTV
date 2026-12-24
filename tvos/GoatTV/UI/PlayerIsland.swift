@@ -1,0 +1,377 @@
+import GoatCore
+import SwiftUI
+
+/*
+ * O que o leitor da TV diz na ilha dos avisos, como no Android (PlayerIsland.kt). Cada coisa é uma vista sem tamanho: o que muda de segundo a
+ * segundo (uma contagem, o que falta) não refaz o ecrã do leitor.
+ */
+
+/// Uma coisa que dura na ilha enquanto [part] não for nil; [kind] diz a importância dela.
+private struct Lasting: View {
+    @Environment(AppModel.self) private var model
+    let key: String
+    let kind: IslandKind
+    let part: IslandPart?
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .onChange(of: part, initial: true) { _, part in model.island.set(key, kind, part) }
+            .onDisappear { model.island.finish(key) }
+    }
+}
+
+/// A abrir o canal, a tentar outra fonte dele, ou a voltar a ligar depois de cair. Quando abre, o anel fecha-se; quando volta, fica o visto um
+/// instante. Com um erro sai: o cartão grande explica. [hidden]: por trás de outro ecrã (o guia).
+struct ConnectionNotice: View {
+    @Environment(AppModel.self) private var model
+    let connecting: Bool
+    let failed: Bool
+    let hidden: Bool
+    /// O que se dizia da ligação.
+    @State private var before: Said?
+
+    private static let key = "connection"
+
+    /// O que se diz da ligação, e de que canal.
+    private struct Said: Equatable {
+        let channel: Channel
+        let dropped: Bool
+        let backup: Bool
+        let part: IslandPart
+    }
+
+    private var said: Said? {
+        guard connecting, !failed, !hidden, let channel = model.current else { return nil }
+        let s = model.strings, player = model.player
+        var part = IslandPart(key: Self.key, title: channel.name, sub: s.r("tuning").withoutDots, channel: channel, end: .turning(.white))
+        let backup = player.wasPlaying ? nil : model.failoverConnecting
+        if player.wasPlaying {
+            part.title = s.r("reconnecting").withoutDots
+            part.sub = player.reconnects > 0 ? s.r("reconnect_attempt", channel.name, "\(player.reconnects)") : channel.name
+            part.end = .turning(IslandColors.amber)
+            if let at = player.nextTryAt, player.retryDelay > 0 { part.end = .countdown(until: at, seconds: player.retryDelay, IslandColors.amber) }
+        } else if let backup {
+            part.title = s.r("backup_connecting").withoutDots
+            part.sub = backup
+            part.end = .turning(IslandColors.blue)
+        }
+        return Said(channel: channel, dropped: player.wasPlaying, backup: backup != nil, part: part)
+    }
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .onChange(of: said, initial: true) { _, now in follow(now) }
+            .onDisappear { model.island.finish(Self.key) }
+    }
+
+    private func follow(_ now: Said?) {
+        let island = model.island, was = before
+        before = now
+        if let now {
+            let kind: IslandKind = now.dropped ? .reconnecting : .tuning
+            let same = was?.channel.key == now.channel.key && was?.dropped == now.dropped && was?.backup == now.backup
+            if same { island.set(Self.key, kind, now.part) } else { island.restart(kind, now.part) }
+            return
+        }
+        guard let was, !failed, !hidden, was.channel.key == model.current?.key else { return island.finish(Self.key) }
+        if was.dropped {
+            island.finish(Self.key, stay: IslandRule.backMs,
+                          last: IslandPart(key: Self.key, title: model.strings.r("back_on"), sub: was.channel.name, channel: was.channel,
+                                           end: .mark("checkmark", IslandColors.green)))
+        } else {
+            var last = was.part
+            if case .turning(let color, _) = last.end { last.end = .turning(color, closed: true) }
+            island.finish(Self.key, stay: IslandRule.openedMs, last: last)
+        }
+    }
+}
+
+/// Mudar de canal a gravar, ou atrás do direto: só com resposta.
+struct SwitchNotice: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View { Lasting(key: "switch", kind: .question, part: part) }
+
+    private var part: IslandPart? {
+        guard let prompt = model.switchPrompt, let current = model.current else { return nil }
+        let s = model.strings, app = model
+        func buttons(_ go: String, _ stay: String) -> [IslandButton] {
+            [IslandButton(label: go) { app.answerSwitch(stop: true) }, IslandButton(label: stay) { app.answerSwitch(stop: false) }]
+        }
+        if prompt.live {
+            return IslandPart(key: "switch", title: s.r("behind_switch_title"), sub: "\(current.name) · \(behindLabel(model.player.timeshift.behindMs))", channel: current,
+                              end: .mark("pause.fill", IslandColors.blue),
+                              card: IslandCard(text: s.r("behind_switch_text"), buttons: buttons(s.r("behind_switch_go"), s.r("behind_switch_stay")), modal: true,
+                                               onBack: { app.answerSwitch(stop: false) }),
+                              hides: IslandSmall.behind, of: prompt.id.uuidString)
+        }
+        let info = model.recordings.active.first
+        return IslandPart(key: "switch", title: info?.title ?? prompt.title, sub: s.r("recording_pill"),
+                          channel: info.flatMap { model.channel($0.playlistId, $0.channelKey) } ?? current, end: .mark("record.circle", IslandColors.red),
+                          card: IslandCard(text: s.r("recording_switch_text"), buttons: buttons(s.r("recording_stop_and_switch"), s.r("recording_keep")), modal: true,
+                                           onBack: { app.answerSwitch(stop: false) }),
+                          hides: IslandSmall.recording, of: prompt.id.uuidString)
+    }
+}
+
+/// Uma gravação marcada noutro canal quase a começar: sem resposta, muda-se sozinho. O anel e o texto contam até lá.
+struct PlannedRecordingNotice: View {
+    @Environment(AppModel.self) private var model
+    @State private var left = 0
+
+    private var from: Int64? {
+        let schedule = model.recordings.schedule
+        return model.recordings.prompt.map { RecordingPlan.window($0, schedule.paddingBeforeMin, schedule.paddingAfterMin).fromMs }
+    }
+
+    var body: some View {
+        Lasting(key: "planned", kind: .question, part: part)
+            .task(id: model.recordings.prompt?.id) {
+                while let from, !Task.isCancelled {
+                    let ms = from - nowMs()
+                    left = max(0, Int((ms + 999) / 1000))
+                    try? await Task.sleep(for: toNextSecond(ms))
+                }
+            }
+    }
+
+    private var part: IslandPart? {
+        guard let recording = model.recordings.prompt, let from else { return nil }
+        let s = model.strings, app = model, id = recording.id
+        let text = s.r("recording_switching_in", "\(max(left, 0))")
+        let buttons = [IslandButton(label: s.r("recording_switch_to", recording.channelName)) { app.answerRecordingPrompt(id, switchChannel: true) },
+                       IslandButton(label: s.r("recording_skip")) { app.answerRecordingPrompt(id, switchChannel: false) }]
+        return IslandPart(key: "planned", title: recording.title, sub: s.r("recording_soon", recording.channelName),
+                          channel: model.channel(recording.playlistId, recording.channelKey), icon: "record.circle", iconColor: IslandColors.red,
+                          end: .countdown(until: Date(timeIntervalSince1970: Double(from) / 1000), seconds: Double(RecordingPlan.promptLeadMs) / 1000, IslandColors.red),
+                          card: IslandCard(text: text, buttons: buttons, onBack: { app.answerRecordingPrompt(id, switchChannel: false) }), of: id)
+    }
+}
+
+/// O temporizador quase no fim ([seconds]): qualquer tecla desliga-o.
+struct SleepNotice: View {
+    @Environment(AppModel.self) private var model
+    let seconds: Int?
+
+    var body: some View { Lasting(key: "sleepSoon", kind: .question, part: part) }
+
+    private var part: IslandPart? {
+        guard let seconds, let at = model.sleepAt else { return nil }
+        let s = model.strings
+        return IslandPart(key: "sleepSoon", title: s.t("Turning off in %@ s", "Vai desligar daqui a %@ s", "\(seconds)"),
+                          sub: "OK · " + s.t("Keep watching", "Continuar a ver"), icon: "moon.fill", iconColor: IslandColors.violet,
+                          end: .countdown(until: at, seconds: 60, IslandColors.violet), hides: IslandSmall.sleep)
+    }
+}
+
+/// "Ainda estás a ver?": qualquer tecla responde (ver AppModel.noteInput).
+struct StillWatchingNotice: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View { Lasting(key: "idle", kind: .question, part: part) }
+
+    private var part: IslandPart? {
+        guard model.idlePhase == .prompt else { return nil }
+        let s = model.strings, app = model
+        let keep = IslandButton(label: s.r("idle_keep")) { app.noteInput() }
+        return IslandPart(key: "idle", title: s.r("idle_prompt_title"), icon: "tv", iconColor: IslandColors.blue,
+                          card: IslandCard(text: s.r("idle_prompt_sub", "\(model.idleSecondsLeft)"), buttons: [keep], modal: true, onBack: { app.noteInput() }))
+    }
+}
+
+/// Um programa com lembrete vai começar; com "os lembretes mudam de canal", conta até mudar sozinho. Sem resposta, sai ao fim de 45 s (como no Android).
+struct ReminderNotice: View {
+    @Environment(AppModel.self) private var model
+    let reminder: AppModel.Reminder?
+    /// true: ver o programa.
+    let onAnswer: (Bool) -> Void
+    @State private var left: Int?
+
+    var body: some View {
+        Lasting(key: "due", kind: .reminder, part: part)
+            .task(id: reminder?.id) {
+                left = nil
+                guard reminder != nil else { return }
+                if model.prefs.reminderSwitch {
+                    for s in stride(from: AppModel.reminderSwitchSeconds, through: 1, by: -1) {
+                        left = s
+                        try? await Task.sleep(for: .seconds(1))
+                        if Task.isCancelled { return }
+                    }
+                    left = nil
+                    onAnswer(true)
+                } else {
+                    try? await Task.sleep(for: .seconds(45))
+                    if !Task.isCancelled { onAnswer(false) }
+                }
+            }
+    }
+
+    private var part: IslandPart? {
+        guard let reminder else { return nil }
+        let s = model.strings, answer = onAnswer
+        let channel = model.channel(reminder.playlistId, reminder.channelKey)
+        let buttons = [IslandButton(label: s.t("Watch", "Ver")) { answer(true) }, IslandButton(label: s.t("Dismiss", "Ignorar")) { answer(false) }]
+        return IslandPart(key: "due", title: reminder.title,
+                          sub: "\(s.t("Starting now", "Vai começar")) · \(reminder.channelName) · \(AppModel.time(reminder.startMs))", channel: channel, icon: "bell.fill",
+                          end: channel == nil ? nil : .mark("bell.fill", IslandColors.blue),
+                          card: IslandCard(text: left.map { s.r("recording_switching_in", "\($0)") }, buttons: buttons, onBack: { answer(false) }), of: reminder.id)
+    }
+}
+
+/// "Este canal está sempre a parar": a causa, com os números, e o que experimentar.
+struct NetHintNotice: View {
+    @Environment(AppModel.self) private var model
+    let shown: Bool
+    let actions: [IslandButton]
+    let onClose: () -> Void
+
+    var body: some View { Lasting(key: "netHint", kind: .card, part: part) }
+
+    private var part: IslandPart? {
+        guard shown else { return nil }
+        let s = model.strings, st = model.net.state
+        var text = s.r("net_hint_gaps", "\(st.stops)")
+        if st.verdict == .slow, let getting = st.gettingKbps, let needs = st.needsKbps { text = s.r("net_hint_slow", "\(st.stops)", mbps(getting), mbps(needs)) }
+        return IslandPart(key: "netHint", title: s.r("net_hint_title"), icon: "exclamationmark.triangle.fill", iconColor: IslandColors.amber,
+                          card: IslandCard(text: text, buttons: actions, onBack: onClose))
+    }
+}
+
+/// Há uma versão nova: até três novidades e onde se instala (nas Definições); sai sozinho ([hidesIn] segundos), sem tirar as teclas a ninguém.
+struct UpdateReadyNotice: View {
+    @Environment(AppModel.self) private var model
+    let shown: Bool
+    let hidesIn: Int
+
+    var body: some View { Lasting(key: "update", kind: .update, part: part) }
+
+    private var part: IslandPart? {
+        guard shown, let notice = model.updateNotice else { return nil }
+        let s = model.strings
+        return IslandPart(key: "update", title: s.r("update_whats_new", notice.version), sub: "\(s.r("update_ready_label")) · \(s.r("update_hides_in", "\(hidesIn)"))",
+                          icon: "arrow.down", iconColor: IslandColors.blue, card: IslandCard(text: s.r("update_install_settings"), points: Array(notice.highlights.prefix(3))))
+    }
+}
+
+/// As pequenas: a gravar (há quanto tempo), o temporizador (quanto falta), e onde se está quando não se está em direto ([archive]: a ver um
+/// programa que já deu ou uma gravação; [behind]: quanto se está atrás do direto). [hidden]: no guia de ecrã inteiro ficavam em cima dos grupos.
+struct SmallNotices: View {
+    @Environment(AppModel.self) private var model
+    let archive: String?
+    let behind: (() -> Int64)?
+    let paused: Bool
+    let hidden: Bool
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .onChange(of: small, initial: true) { _, small in model.island.set(small: small) }
+            .onDisappear { model.island.set(small: []) }
+    }
+
+    private var small: [IslandSmall] {
+        guard !hidden else { return [] }
+        var list: [IslandSmall] = []
+        let app = model, icon = paused ? "pause.fill" : "clock.arrow.circlepath"
+        if let archive {
+            list.append(IslandSmall(key: IslandSmall.behind, icon: icon, color: .white, of: archive) { archive })
+        } else if let behind {
+            list.append(IslandSmall(key: IslandSmall.behind, icon: icon, color: .white) { behindLabel(behind()) })
+        }
+        if let info = model.recordings.active.first {
+            let start = info.fileStartMs
+            list.append(IslandSmall(key: IslandSmall.recording, color: Theme.hex(0xFF453A), of: info.id) { clock(nowMs() - start) })
+        }
+        if let at = model.sleepAt {
+            list.append(IslandSmall(key: IslandSmall.sleep, icon: "moon.fill", color: IslandColors.violet, of: "\(at.timeIntervalSince1970)") {
+                app.strings.r("minutes", "\(max(0, Int((at.timeIntervalSinceNow / 60).rounded(.up))))")
+            })
+        }
+        return list
+    }
+}
+
+/// Há quanto tempo grava: "0:42", "1:02:05".
+private func clock(_ ms: Int64) -> String {
+    let total = max(0, ms / 1000), h = total / 3600, m = total % 3600 / 60, sec = total % 60
+    return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
+}
+
+/// Faltam [ms]: daqui a quanto o número de segundos muda. (Um texto que esperasse sempre 1 s ia ficando para trás do anel ao lado.)
+func toNextSecond(_ ms: Int64) -> Duration { .milliseconds(ms <= 0 ? 1_000 : (ms - 1) % 1_000 + 1) }
+
+private extension String {
+    /// "A sintonizar" sem as reticências: a ilha tem o anel.
+    var withoutDots: String {
+        var text = self
+        while let last = text.last, last == "…" || last == "." { text.removeLast() }
+        return text
+    }
+}
+
+#if DEBUG
+/// Testes (-UITestIsland 1, ver testIsland): mostra, uma de cada vez e durante 6 s, as coisas que a ilha diz e que num teste não acontecem.
+struct IslandDemo: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Color.clear.frame(width: 0, height: 0).task(id: model.current?.key) {
+            guard let channel = model.current else { return }
+            // O canal primeiro, para a ilha não ter mais nada que dizer.
+            try? await Task.sleep(for: .seconds(12))
+            let island = model.island, s = model.strings, start = nowMs()
+            let parts = Self.parts(channel, s)
+            for (i, part) in parts.enumerated() {
+                // As pequenas ao lado de algumas: uma, e as duas.
+                if i == 3 { island.set(small: Self.small(start, 1)) }
+                if i == 7 { island.set(small: Self.small(start, 2)) }
+                island.restart(.question, part)
+                try? await Task.sleep(for: .seconds(6))
+                island.finish(part.key)
+            }
+            island.set(small: [])
+        }
+    }
+
+    private static func small(_ start: Int64, _ count: Int) -> [IslandSmall] {
+        let all = [IslandSmall(key: IslandSmall.recording, color: Theme.hex(0xFF453A)) { clock(nowMs() - start) },
+                   IslandSmall(key: IslandSmall.sleep, icon: "moon.fill", color: IslandColors.violet) { "28 min" }]
+        return Array(all.prefix(count))
+    }
+
+    private static func parts(_ channel: Channel, _ s: Strings) -> [IslandPart] {
+        func button(_ key: String, _ args: String...) -> IslandButton { IslandButton(label: s.r(key, list: args)) {} }
+        let soon = Date().addingTimeInterval(9), title = "Three Friends"
+        let record = IslandEnd.mark("record.circle", IslandColors.red)
+        var list: [IslandPart] = []
+        func add(_ title: String, _ sub: String?, _ end: IslandEnd?, logo: Bool = true, icon: String? = nil, color: Color = IslandColors.blue, card: IslandCard? = nil) {
+            list.append(IslandPart(key: "d\(list.count)", title: title, sub: sub, channel: logo ? channel : nil, icon: icon, iconColor: color, end: end, card: card))
+        }
+        add(s.r("reconnecting").withoutDots, s.r("reconnect_attempt", channel.name, "2"), .countdown(until: soon, seconds: 9, IslandColors.amber))
+        add(s.r("back_on"), channel.name, .mark("checkmark", IslandColors.green))
+        add(s.r("backup_connecting").withoutDots, s.r("backup_connecting_to", "Lumen HD (Backup TV)", "1", "2"), .turning(IslandColors.blue))
+        add(s.r("recording_scheduled").components(separatedBy: ":")[0], "\(title) · 21:00", record)
+        let stop = [button("recording_stop_and_switch"), button("recording_keep")]
+        add(title, s.r("recording_pill"), record, card: IslandCard(text: s.r("recording_switch_text"), buttons: stop, modal: true))
+        let go = [button("recording_switch_to", channel.name), button("recording_skip")]
+        add(title, s.r("recording_soon", channel.name), .countdown(until: soon.addingTimeInterval(60), seconds: 90, IslandColors.red),
+            card: IslandCard(text: s.r("recording_switching_in", "28"), buttons: go))
+        let watch = [IslandButton(label: s.t("Watch", "Ver")) {}, IslandButton(label: s.t("Dismiss", "Ignorar")) {}]
+        add(title, "\(s.t("Starting now", "Vai começar")) · \(channel.name) · 21:00", .mark("bell.fill", IslandColors.blue), card: IslandCard(buttons: watch))
+        let help = [button("net_bigger_buffer"), button("net_try_format", "HLS"), button("net_details"), button("net_dont_show")]
+        add(s.r("net_hint_title"), nil, nil, logo: false, icon: "exclamationmark.triangle.fill", color: IslandColors.amber,
+            card: IslandCard(text: s.r("net_hint_slow", "4", "2.4", "7.9"), buttons: help))
+        let points = ["Every notice in one place", "The guide of a channel with pictures", "Rounder corners in the player"]
+        add(s.r("update_whats_new", "9.9.9"), "\(s.r("update_ready_label")) · \(s.r("update_hides_in", "12"))", nil, logo: false, icon: "arrow.down",
+            card: IslandCard(text: s.r("update_install_settings"), points: points))
+        add(s.r("idle_prompt_title"), nil, nil, logo: false, icon: "tv", card: IslandCard(text: s.r("idle_prompt_sub", "42"), buttons: [button("idle_keep")]))
+        add(s.t("Turning off in %@ s", "Vai desligar daqui a %@ s", "42"), "OK · " + s.t("Keep watching", "Continuar a ver"),
+            .countdown(until: soon.addingTimeInterval(120), seconds: 180, IslandColors.violet), logo: false, icon: "moon.fill", color: IslandColors.violet)
+        add(s.r("recording_overlap", "Two Friends on a Bridge"), nil, nil, logo: false, icon: "exclamationmark.triangle.fill", color: IslandColors.amber)
+        return list
+    }
+}
+#endif

@@ -2,6 +2,7 @@ package cc.slokker.itv.ui.glass
 
 import cc.slokker.itv.ui.i18n.capitals
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import android.os.SystemClock
 import androidx.compose.runtime.produceState
 import cc.slokker.itv.ui.theme.ItvShapes
@@ -9,8 +10,10 @@ import cc.slokker.itv.ui.theme.LocalOutlineBrush
 import cc.slokker.itv.ui.theme.LocalPanelStyle
 import cc.slokker.itv.data.Prefs
 import android.os.Build
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -36,14 +39,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -239,6 +243,20 @@ fun Modifier.glass(
         .graphicsLayer()
 }
 
+/** A cor do fundo de um painel de [glass] (com `notice`) em baixo, para o bico de um balão continuar o dele. Lê-se ao desenhar. */
+@Composable
+fun glassPoint(): () -> Color {
+    val style = LocalPanelStyle.current
+    val backdrop = LocalGlassBackdrop.current
+    return {
+        when {
+            style == Prefs.PanelStyles.SOLID -> SolidFrameBottom
+            style != Prefs.PanelStyles.GLASS -> ShadowCard
+            else -> GlassTint.copy(alpha = maxOf(backdrop?.opacity ?: DEFAULT_GLASS_OPACITY, NOTICE_MIN_OPACITY))
+        }
+    }
+}
+
 /** A largura da borda do painel onde o vidro dobra a imagem. */
 private val LENS_BEZEL = 20.dp
 
@@ -361,6 +379,30 @@ fun GlassButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         Text(text, Modifier.padding(horizontal = 28.dp, vertical = 12.dp), style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+/** Com o foco, o texto de uma linha da lista de canais fica escuro: sem a barra de luz nem o destaque a deslizar, ela é uma placa branca. */
+@Composable
+fun darkFocus(slidingFocus: Boolean): Boolean = !slidingFocus && LocalRail.current == null
+
+/**
+ * O fundo e o seletor da [GlassRow], para as linhas com outro conteúdo (o guia de um canal): o cartão do Modo TV Pro e, sem o
+ * destaque da lista a deslizar ([slidingFocus]), a barra de luz ou a placa branca. Só a desenhar: mudar de linha não compõe nenhuma.
+ */
+@Composable
+fun Modifier.rowPlate(slidingFocus: Boolean, focused: () -> Boolean): Modifier {
+    val solid = LocalPanelStyle.current == Prefs.PanelStyles.SOLID
+    val rail = LocalRail.current
+    val fade = remember { Animatable(0f) }
+    LaunchedEffect(slidingFocus) {
+        if (!slidingFocus) snapshotFlow(focused).collectLatest { fade.animateTo(if (it) 1f else 0f, tween(FOCUS_FADE_MS)) }
+    }
+    return clip(ItvShapes.Row).drawBehind {
+        if (solid) drawRect(SolidRow)
+        val a = fade.value.takeIf { it > 0f } ?: return@drawBehind
+        if (rail == null) drawRect(Color.White, alpha = a)
+        else drawRail(ItvShapes.Row.createOutline(size, layoutDirection, this), rail, size.width, size.height, a)
     }
 }
 
@@ -619,40 +661,14 @@ fun GlassIconButton(icon: ImageVector, contentDescription: String, onClick: () -
  * Barra de botões: um fundo claro translúcido, sem contorno, com os [GlassChipButton] lá dentro. Com os cantos dos
  * painéis (em cápsula era mais redonda do que tudo o resto à volta).
  */
-fun Modifier.capsuleBar(): Modifier = background(Color.White.copy(alpha = 0.14f), ItvShapes.Panel).padding(ChipMargins.BAR)
-
-/** A folga dos dois lados de um [GlassChipButton] e as outras medidas dele, para saber quantos cabem numa [capsuleBar]. */
-class ChipMargins private constructor(val start: Dp, val end: Dp) {
-    val width: Dp get() = start + end
-
-    companion object {
-        val Normal = ChipMargins(14.dp, 18.dp)
-
-        /** No HUD, onde são oito: com lugar para todos os nomes, e o mais apertado. */
-        val Hud = ChipMargins(12.dp, 14.dp)
-        val HudTight = ChipMargins(8.dp, 9.dp)
-        val ICON = 18.dp
-        val ICON_GAP = 8.dp
-
-        /** A margem da barra à volta dos botões. */
-        val BAR = 5.dp
-    }
-}
+fun Modifier.capsuleBar(): Modifier = background(Color.White.copy(alpha = 0.14f), ItvShapes.Bar).padding(5.dp)
 
 /**
  * Botão em cápsula com ícone e texto, para uma [capsuleBar] (ex.: o HUD do player).
  * Sem foco é só texto; com foco fica uma cápsula branca com texto escuro.
- * Sem [named] fica só o ícone, e o texto aparece enquanto tem o foco (no HUD, quando os nomes não cabem todos).
  */
 @Composable
-fun GlassChipButton(
-    icon: ImageVector,
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    named: Boolean = true,
-    margins: ChipMargins = ChipMargins.Normal,
-) {
+fun GlassChipButton(icon: ImageVector, text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
@@ -669,17 +685,10 @@ fun GlassChipButton(
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
-        val shown = named || focused
-        val side = margins.width / 2
-        Row(
-            Modifier.padding(start = if (shown) margins.start else side, end = if (shown) margins.end else side, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(icon, contentDescription = text.takeIf { !shown }, modifier = Modifier.size(ChipMargins.ICON))
-            if (shown) {
-                Spacer(Modifier.width(ChipMargins.ICON_GAP))
-                Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
-            }
+        Row(Modifier.padding(start = 14.dp, end = 18.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(text, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
