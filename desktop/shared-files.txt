@@ -67,6 +67,7 @@ ui/common/ErrorPanel.kt
 ui/common/Errors.kt
 ui/common/Focus.kt
 ui/common/PinPad.kt
+ui/common/ProgrammePicture.kt
 ui/common/TimeText.kt
 ui/glass/Glass.kt
 ui/glass/Icons.kt

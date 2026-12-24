@@ -28,7 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
-import androidx.compose.ui.layout.ContentScale
+
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -43,6 +43,7 @@ import cc.slokker.itv.data.EpgInfoRules
 import cc.slokker.itv.data.isOn
 import cc.slokker.itv.data.minutesLeft
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.common.ProgrammePicture
 import cc.slokker.itv.ui.common.dayLabel
 import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.i18n.LocalStrings
@@ -54,7 +55,7 @@ import cc.slokker.itv.ui.tablet.PadRaised
 import cc.slokker.itv.ui.tablet.PadText
 import cc.slokker.itv.ui.tablet.TabletColors
 import cc.slokker.itv.ui.theme.ItvColors
-import coil3.compose.AsyncImage
+
 import kotlin.math.roundToInt
 
 /** O programa por baixo do rato no guia: o que é, e ver, lembrar ou gravar (ver GuideHover). */
@@ -79,9 +80,9 @@ internal fun GuideBalloon(vm: AppViewModel, hover: GuideHover, spot: GuideSpot, 
             entry.info?.image?.let { url ->
                 var there by remember(url) { mutableStateOf(true) }
                 if (there) {
-                    AsyncImage(
-                        url, contentDescription = null, contentScale = ContentScale.Crop, onError = { there = false },
-                        modifier = Modifier.padding(bottom = 12.dp).fillMaxWidth().height(176.dp).clip(RoundedCornerShape(10.dp)).background(TabletColors.Card),
+                    ProgrammePicture(
+                        url, EpgInfoRules.isFilm(entry), Modifier.padding(bottom = 12.dp).fillMaxWidth().height(182.dp).clip(RoundedCornerShape(10.dp)).background(TabletColors.Card),
+                        onError = { there = false },
                     )
                 }
             }
