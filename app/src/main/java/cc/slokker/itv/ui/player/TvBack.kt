@@ -7,11 +7,11 @@ package cc.slokker.itv.ui.player
  */
 internal enum class TvBack {
     CLEAR_NUMBER, CLOSE_PIN, CLOSE_PLAYLIST_MENU,
-    /** O "Mais" da barra completa: volta a ela. */
-    CLOSE_MORE, CLOSE_SLEEP,
+    /** Um menu da barra completa: um passo para trás nele. */
+    POPUP_BACK,
     /** Recua no seletor do segundo canal (da lista de canais para os grupos) ou fecha-o. */
     SECOND_PICKER,
-    CLOSE_TRACKS, CLOSE_SEARCH,
+    CLOSE_SEARCH,
     /** O painel "Canal de reserva". */
     CLOSE_BACKUP, CLOSE_RECORDINGS, CLOSE_SPORTS, CLOSE_GUIDE, CLOSE_EPG_PANEL, CLOSE_PANEL, HIDE_INFO, EXIT_CATCHUP, GO_LIVE, CLOSE_SECOND,
     /** Com "Voltar abre o guia": abre-o (o Voltar seguinte, ao fechá-lo, conta como o primeiro para sair). */
@@ -26,10 +26,8 @@ internal class TvBackState(
     val numberEntry: Boolean = false,
     val pin: Boolean = false,
     val playlistMenu: Boolean = false,
-    val more: Boolean = false,
-    val sleep: Boolean = false,
+    val popup: Boolean = false,
     val secondPicker: Boolean = false,
-    val tracks: Boolean = false,
     val search: Boolean = false,
     val backup: Boolean = false,
     val recordings: Boolean = false,
@@ -58,10 +56,8 @@ internal fun tvBack(state: TvBackState, sinceLastBackMs: Long): TvBack = with(st
         numberEntry -> TvBack.CLEAR_NUMBER
         pin -> TvBack.CLOSE_PIN
         playlistMenu -> TvBack.CLOSE_PLAYLIST_MENU
-        more -> TvBack.CLOSE_MORE
-        sleep -> TvBack.CLOSE_SLEEP
+        popup -> TvBack.POPUP_BACK
         secondPicker -> TvBack.SECOND_PICKER
-        tracks -> TvBack.CLOSE_TRACKS
         search -> TvBack.CLOSE_SEARCH
         backup -> TvBack.CLOSE_BACKUP
         recordings -> TvBack.CLOSE_RECORDINGS

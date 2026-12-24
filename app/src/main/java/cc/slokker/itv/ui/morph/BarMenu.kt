@@ -302,7 +302,7 @@ internal fun BarMenus(home: BarHome, sizes: BarSizes, modifier: Modifier = Modif
 
 @Composable
 private fun BarMenuRow(home: BarHome, menu: BarMenu, sizes: BarSizes, modifier: Modifier) {
-    val page = menu.page()
+    val page = menu.page().kept()
     val face = home.faces[menu.from]
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl

@@ -475,7 +475,7 @@ private fun Grown(menu: GrowMenu, onGone: () -> Unit) {
             menu.shape = it
         }
     }
-    val page = menu.page(menu.at)
+    val page = menu.page(menu.at).kept()
     SideEffect { menu.shown = page }
     LaunchedEffect(menu, grow) {
         menu.clock.run { now ->
@@ -487,6 +487,7 @@ private fun Grown(menu: GrowMenu, onGone: () -> Unit) {
     }
     Prepares(menu, "grow") { minOf(menu.shown?.items?.size ?: 0, MANY) }
     if (menu.open) Held(menu)
+    val shade = rememberMorphShade(sizes.round)
     val pillRound = with(density) { sizes.pillRound?.toPx() ?: look.pill }
     val edge = with(density) { sizes.edge.toPx() }
     val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout)
@@ -498,7 +499,7 @@ private fun Grown(menu: GrowMenu, onGone: () -> Unit) {
 
         Modifier.fillMaxSize().onPlaced { here[0] = it }.then(if (menu.open) Modifier.holds(menu, rtl) else Modifier).waits(menu).drawBehind {
             val now = menu.clock.now
-            morphShape(grow.left(now), grow.top(now), grow.width(now), grow.height(now), grow.round(now), grow.black(now), grow.edge(now), grow.seen(now))
+            morphShape(grow.left(now), grow.top(now), grow.width(now), grow.height(now), grow.round(now), grow.black(now), grow.edge(now), grow.seen(now), shade)
         },
     ) { measurables, constraints ->
         menu.stale

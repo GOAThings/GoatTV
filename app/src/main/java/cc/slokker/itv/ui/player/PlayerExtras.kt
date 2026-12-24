@@ -56,10 +56,6 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Catchup
-import cc.slokker.itv.data.Prefs
-import cc.slokker.itv.ui.settings.SettingValues
-import cc.slokker.itv.ui.settings.SettingsCatalog
-import cc.slokker.itv.ui.settings.saveSetting
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.ChannelLogo
 import cc.slokker.itv.ui.common.KeyHint
@@ -84,7 +80,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.Key
 import cc.slokker.itv.ui.common.formatDuration
-import cc.slokker.itv.data.minutesLeft
 
 /** Pesquisa de canais e programas, encostada à esquerda (como os painéis). */
 @Composable
@@ -369,98 +364,3 @@ internal object PlaybackSpeed {
 
 /** "−1:05": quanto a pausa do direto vai atrás. (A marca invisível antes do sinal deixa-o à esquerda também em árabe.) */
 internal fun behindLabel(ms: Long) = "\u200E−" + formatDuration(ms)
-
-/** Escolha do temporizador para desligar. */
-@Composable
-internal fun SleepPicker(current: Long?, onPick: (Int?) -> Unit, modifier: Modifier = Modifier) = PlayerShapes {
-    val s = LocalStrings.current
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusWithRetry(focus) }
-    val now = rememberNow()
-    Column(
-        modifier
-            .width(360.dp)
-            .glass(ItvShapes.Player.Panel)
-            .padding(horizontal = 12.dp, vertical = 16.dp),
-    ) {
-        Text(s.sleepTimer, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp))
-        current?.let {
-            Text(s.sleepRemaining(minutesLeft(it, now)), color = ItvColors.TextDim, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp, bottom = 8.dp))
-        }
-        val options = listOf<Int?>(null, 15, 30, 45, 60, 90, 120)
-        options.forEachIndexed { i, minutes ->
-            GlassRow(
-                onClick = { onPick(minutes) },
-                modifier = if (i == 0) Modifier.focusRequester(focus) else Modifier,
-                title = minutes?.let { s.minutes(it) } ?: s.off,
-            )
-        }
-    }
-}
-
-/** Escolha da faixa de áudio ou das legendas (no HUD). */
-@Composable
-internal fun TrackPicker(
-    title: String,
-    options: List<TrackOption>,
-    onPicked: () -> Unit,
-    modifier: Modifier = Modifier,
-    /** Linhas por baixo das faixas (nas legendas, o atalho do aspeto: [SubtitleLookRows]). */
-    footer: (@Composable () -> Unit)? = null,
-) = PlayerShapes {
-    val s = LocalStrings.current
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusWithRetry(focus) }
-    val focusIndex = options.indexOfFirst { it.selected }.coerceAtLeast(0)
-    Column(
-        modifier
-            .width(420.dp)
-            .glass(ItvShapes.Player.Panel)
-            .padding(horizontal = 12.dp, vertical = 16.dp),
-    ) {
-        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 12.dp, bottom = 8.dp))
-        if (options.isEmpty()) {
-            Text(s.noTracks, color = ItvColors.TextDim, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
-            // Sem faixas, o foco fica num botão para fechar.
-            GlassRow(onClick = onPicked, modifier = Modifier.focusRequester(focus), title = s.close)
-        }
-        options.forEachIndexed { i, o ->
-            GlassRow(
-                onClick = {
-                    o.select()
-                    onPicked()
-                },
-                modifier = if (i == focusIndex) Modifier.focusRequester(focus) else Modifier,
-                title = o.label,
-                subtitle = o.details?.takeIf { it.isNotEmpty() },
-                selected = o.selected,
-                trailing = if (o.selected) {
-                    { Text("✓", style = MaterialTheme.typography.titleMedium) }
-                } else {
-                    null
-                },
-            )
-        }
-        footer?.invoke()
-    }
-}
-
-/**
- * O atalho do aspeto das legendas, por baixo das faixas: o tamanho, o estilo e o sítio, cada linha passa à opção
- * seguinte sem fechar (as mesmas definições de Definições → Legendas).
- */
-@Composable
-internal fun SubtitleLookRows(vm: AppViewModel, prefs: Prefs) {
-    val s = LocalStrings.current
-    val values = SettingValues(prefs, null)
-    Spacer(Modifier.height(8.dp))
-    for (setting in listOf(SettingsCatalog.SUBTITLE_SIZE, SettingsCatalog.SUBTITLE_STYLE, SettingsCatalog.SUBTITLE_POSITION)) {
-        val options = setting.options(s)
-        val current = options.indexOfFirst { it.first == setting.read(values) }.coerceAtLeast(0)
-        GlassRow(
-            onClick = { vm.saveSetting(setting, options[(current + 1) % options.size].first) },
-            title = setting.title(s),
-            subtitle = options[current].second,
-        )
-    }
-}
