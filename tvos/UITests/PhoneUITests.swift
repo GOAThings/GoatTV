@@ -302,7 +302,9 @@ final class PadTests: TouchTests {
         tap("Search"); app.typeText("arena"); pause(2); shot("20-search-from-the-channel")
         tap("Arena Sport 1", wait: 8); shot("21-found")
         tap("Search"); app.typeText("static"); pause(2)
-        tap("Static 99", wait: 8); shot("21-does-not-open")
+        tap("Static 99", wait: 8)
+        // (Entre duas tentativas diz outra vez que está a sintonizar.)
+        sees("Try again"); shot("21-does-not-open")
         // (O último canal é por onde os outros testes começam.)
         tap("Daily World", wait: 5)
     }
@@ -478,7 +480,9 @@ final class PhoneTests: TouchTests {
         tap("Back", wait: 2.5); shot("12-small-player")
         touch(0.4, 0.865, wait: 2)
         swipe((0.9, 0.515), (0.2, 0.515))
-        tap("News"); tap("Static 99", wait: 8); shot("13-does-not-open")
+        tap("News"); tap("Static 99", wait: 8)
+        // (Entre duas tentativas diz outra vez que está a sintonizar.)
+        sees("Try again"); shot("13-does-not-open")
         // (O último canal é por onde os outros testes começam.)
         tap("Daily World", wait: 5)
     }
