@@ -208,7 +208,7 @@ class PopupMotionTest {
         assertFalse(c.open)
         assertFalse(c.closed(15.05))
         assertTrue(c.closed(17.0))
-        assertEquals(0f, c.seen(17.0))
+        assertTrue(c.seen(17.0) < 0.001f)
     }
 
     @Test

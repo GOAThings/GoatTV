@@ -59,7 +59,6 @@ import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.island.IslandHost
 import cc.slokker.itv.ui.loading.OpeningChoice
-import cc.slokker.itv.ui.morph.MotionTime
 import cc.slokker.itv.ui.player.ChannelEpgPanel
 import cc.slokker.itv.ui.player.GroupEntry
 import cc.slokker.itv.ui.player.LocalPlaylistMenuBack

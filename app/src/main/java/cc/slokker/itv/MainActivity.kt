@@ -96,6 +96,8 @@ import android.graphics.drawable.ColorDrawable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
+import cc.slokker.itv.ui.lists.MotionTime
+import cc.slokker.itv.ui.lists.follow
 import cc.slokker.itv.ui.lists.rememberIslandTiles
 import cc.slokker.itv.ui.mobile.MobileLoadError
 import cc.slokker.itv.ui.mobile.MobileMain
@@ -211,6 +213,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // (A velocidade das animações muda-se nas definições do Android, e ao voltar de lá já conta.)
+        MotionTime.follow(this)
         PhoneChannels.resumed = true
         cc.slokker.itv.data.ReminderAlarm.appVisible = true
     }
