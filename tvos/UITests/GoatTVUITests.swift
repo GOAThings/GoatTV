@@ -308,6 +308,31 @@ final class GoatTVUITests: XCTestCase {
         }
     }
 
+    /// As listas novas em filme (film=true no workflow): o que se mexe só se vê assim. No fim de cada uma, OK com a ilha livre: a forma voa para ela.
+    func testListsFilm() {
+        for style in ["island", "beside", "top"] {
+            app.terminate()
+            app.launchArguments = arguments("list_style=\(style)")
+            app.launch()
+            pause(24)
+            calm(); press(.left, wait: 2)
+            press(.down, wait: 1.2); press(.down, wait: 1.2)
+            press(.right, wait: 2.5); press(.left, wait: 1.5)
+            press(.left, wait: 1.5); press(.right, wait: 1.5)
+            press(.down, wait: 1.2)
+            calm(); press(.select, wait: 0.01)
+            for i in 0..<4 { shot("film-\(style)-\(i)") }
+            pause(3)
+            XCTAssertFalse(app.buttons["newlist"].exists, "a lista \(style) não fechou")
+        }
+    }
+
+    /// Espera que a ilha não tenha nada a dizer da ligação (os canais de demonstração são públicos e às vezes param).
+    private func calm() {
+        let busy = app.descendants(matching: .any)["island:connection"]
+        for _ in 0..<40 where busy.exists { pause(1) }
+    }
+
     func testIsland() {
         app.launch()
         pause(22)

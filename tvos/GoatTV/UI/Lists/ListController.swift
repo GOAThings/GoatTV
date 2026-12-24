@@ -340,6 +340,9 @@ final class ListController {
     /// Mostra a lista como ela está agora.
     private func paint(still: Bool) {
         let scene = driver.scene(now: now)
+        // Tudo junto para o ecrã: a imagem do canal ia sozinha no fim desta volta da app e, com ela ocupada, chegava uns frames depois dos cantos dela.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         stage.show(scene, thinLine: style == "top", still: still)
         if style == "beside" {
             onPicture(scene.picture.map { box in
@@ -347,6 +350,7 @@ final class ListController {
                 return CGRect(x: stage.rtl ? stage.bounds.width - x - width : x, y: CGFloat(box.y) * unit, width: width, height: CGFloat(box.height) * unit)
             })
         }
+        CATransaction.commit()
         if guideBox != scene.guide { guideBox = scene.guide }
         if guideAlpha != scene.guideAlpha { guideAlpha = scene.guideAlpha }
     }

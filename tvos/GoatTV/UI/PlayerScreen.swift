@@ -74,8 +74,9 @@ struct PlayerScreen: View {
     /// Uma das listas de canais novas (Definições → Aspeto → Lista de canais); nil com a clássica. Prepara-se assim que o primeiro canal dá.
     @State private var newList: ListController?
     @State private var newListReady = false
-    /// Com uma delas, o canal para onde se muda diz-se na ilha: de quem ela fala.
+    /// Com uma delas, o canal para onde se muda diz-se na ilha: de quem ela fala, e a mudança em que isso se decidiu.
     @State private var zapSaid: String?
+    @State private var zapSeen = 0
     @State private var browseGroup = SpecialCategory.all
     /// A linha com foco da lista de canais e da de grupos, para quando o foco sai de lá (ver LongList).
     @State private var lastRows = LastRows()
@@ -542,7 +543,7 @@ struct PlayerScreen: View {
         let connecting = (player.state == .opening || player.reconnects > 0) && !tsShifted
         return Group {
             ConnectionNotice(connecting: connecting, failed: errorShown, hidden: away, told: zapInIsland)
-            ZapNotice(connecting: connecting, shown: zapInIsland && !away, token: zapToken, stay: Double(model.prefs.infoSeconds))
+            ZapNotice(connecting: connecting, shown: zapInIsland && !away, token: model.zapCount, stay: Double(model.prefs.infoSeconds))
             SwitchNotice()
             PlannedRecordingNotice()
             SleepNotice(seconds: sleepWarning)
@@ -673,8 +674,9 @@ struct PlayerScreen: View {
         .onChange(of: model.current == nil) { _, empty in
             if empty { showGroups() }
         }
-        .onChange(of: model.zapCount) { _, _ in
+        .onChange(of: model.zapCount) { _, count in
             tsPending = nil
+            zapSeen = count
             guard panel == .none, !hud, model.prefs.infoSeconds > 0 else { return zapSaid = nil }
             zapToken += 1
             // Com uma das listas novas, di-lo a ilha.
@@ -1202,7 +1204,12 @@ struct PlayerScreen: View {
     private var listOpen: Bool { panel == .channels || panel == .groups }
     /// A imagem do canal está encolhida ao lado da lista.
     private var besideOpen: Bool { newList?.style == Prefs.ListStyle.beside && (listOpen || newList?.shown == true) }
-    private var zapInIsland: Bool { newList != nil && zapSaid != nil && zapSaid == model.current?.key }
+    private var zapInIsland: Bool {
+        guard newList != nil else { return false }
+        // Acabou de mudar, e o ecrã ainda não deu por isso (ver o onChange de zapCount): já conta, senão a ilha começava por dizer outra coisa.
+        if zapSeen != model.zapCount { return !hud && model.prefs.infoSeconds > 0 }
+        return zapSaid != nil && zapSaid == model.current?.key
+    }
 
     private func makeList(_ style: String) {
         newList?.stop()
