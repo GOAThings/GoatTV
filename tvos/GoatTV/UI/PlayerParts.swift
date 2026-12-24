@@ -142,11 +142,15 @@ final class VideoContainer: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard let video, video.superview === self, bounds.width > 0, bounds.height > 0 else { return }
+        #if os(macOS)
+        video.frame = bounds
+        #else
         // (Pode estar encolhido para dar lugar à lista de canais: o tamanho dele é o mesmo.)
         let place = video.transform
         video.transform = .identity
         video.frame = bounds
         video.transform = place
+        #endif
     }
 }
 

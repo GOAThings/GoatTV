@@ -520,7 +520,7 @@ extension AppModel {
         func hits(_ c: PlaylistContent?, but key: String? = nil) -> [Channel] {
             guard let c else { return [] }
             return Array(c.channels.lazy.filter { ch in
-                ch.name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).contains(q) && ch.key != key && !asksPin(ch, in: c)
+                ch.name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).contains(q) && ch.key != key && !self.asksPin(ch, in: c)
             }.prefix(40))
         }
         let backup = hits(choices.content).map { BackupHit(channel: $0, fromMain: false) }
