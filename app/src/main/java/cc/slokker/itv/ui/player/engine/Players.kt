@@ -126,7 +126,7 @@ internal fun buildPlayer(context: Context, prefs: Prefs, picture: PictureLook = 
 private val isEmulator = Build.HARDWARE in setOf("ranchu", "goldfish")
 
 /** Registos do player (buffer de 2 em 2 s e EventLogger): no debug e no staging, para medir na TV. */
-internal val PLAYER_LOGS = BuildConfig.DEBUG || BuildConfig.BUILD_TYPE == "staging"
+internal val PLAYER_LOGS = BuildConfig.DEBUG || BuildConfig.BUILD_TYPE == "staging" || BuildConfig.LIST_PARTS
 
 /**
  * Põe os descodificadores de software primeiro para vídeo e/ou áudio, conforme as definições

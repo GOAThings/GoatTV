@@ -110,7 +110,7 @@ object XtreamParse {
             val raw = text(o["title"]).orEmpty()
             // A descrição vem em base64 como o título (alguns servidores mandam-na em claro).
             val desc = text(o["description"])?.let { InputRules.base64Text(it) ?: it }
-            EpgEntry((InputRules.base64Text(raw) ?: raw).trim(), start, stop, EpgInfoRules.of(EpgInfoRules.summary(desc), null, null, null))
+            EpgEntry(EpgInfoRules.mend((InputRules.base64Text(raw) ?: raw).trim()), start, stop, EpgInfoRules.of(EpgInfoRules.summary(desc), null, null, null))
         }.oneSchedule()
     }
 

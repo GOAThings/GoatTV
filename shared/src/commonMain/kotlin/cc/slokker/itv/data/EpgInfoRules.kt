@@ -23,6 +23,22 @@ object EpgInfoRules {
     /** Guardar os detalhes deste programa (lido em [nowMs]). */
     fun wanted(startMs: Long, endMs: Long, nowMs: Long): Boolean = endMs > nowMs - BEFORE_MS && startMs < nowMs + AFTER_MS
 
+    /**
+     * Um texto a que o fornecedor comeu a barra de um \\u00e7: "O Preu00e7o Certo" é "O Preço Certo". Só as letras acentuadas e o º e o ª, e
+     * só encostadas a uma letra ou a um número (um texto normal nunca traz isto).
+     */
+    fun mend(text: String): String {
+        if (!text.contains("u00")) return text
+        return LOST_ESCAPE.replace(text) { found ->
+            val from = found.range.first
+            val to = found.range.last + 1
+            val beside = from > 0 && text[from - 1].isLetterOrDigit() || to < text.length && text[to].isLetterOrDigit()
+            if (beside) found.groupValues[1].toInt(16).toChar().toString() else found.value
+        }
+    }
+
+    private val LOST_ESCAPE = Regex("u00([c-fC-F][0-9a-fA-F]|[abAB][aA])")
+
     /** A descrição limpa (espaços seguidos num só) e cortada em [MAX_DESCRIPTION], ou null se vazia. */
     fun summary(raw: String?): String? {
         val text = raw?.let { collapse(it) }?.takeIf { it.isNotEmpty() } ?: return null
@@ -92,7 +108,7 @@ object EpgInfoRules {
     private fun collapse(s: String): String {
         val sb = StringBuilder(s.length)
         var space = false
-        for (c in s.trim()) {
+        for (c in mend(s.trim())) {
             if (c.isWhitespace()) {
                 if (!space) sb.append(' ')
                 space = true

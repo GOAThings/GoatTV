@@ -14,6 +14,9 @@ import java.util.Date
 object BugReport {
     private const val CRASH_FILE = "last_crash.txt"
 
+    /** Como a app acabou das últimas vezes, dito pelo sistema (ver AppExits, só no Android). */
+    @Volatile var exits: (() -> String)? = null
+
     /** Guarda o crash num ficheiro (vai no próximo relatório) e deixa o Android tratar dele como sempre. */
     fun installCrashHandler(context: Context) {
         val file = File(context.filesDir, CRASH_FILE)
@@ -33,6 +36,7 @@ object BugReport {
         val head = buildString {
             append(header).append('\n')
             if (crash != null) append("\n--- Last crash ---\n").append(crash.trimEnd()).append('\n')
+            exits?.invoke()?.takeIf { it.isNotEmpty() }?.let { append("\n--- How the app ended lately ---\n").append(it).append('\n') }
             // O que o player fez nos últimos dias (o registo abaixo só tem os últimos minutos).
             Journal.report().takeIf { it.isNotEmpty() }?.let { append("\n--- Playback history ---\n").append(it).append('\n') }
             append("\n--- Log ---\n")
