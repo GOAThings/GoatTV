@@ -14,6 +14,7 @@
 //   mac-window type <texto>                  escrever
 //   mac-window media play|next|previous      as teclas de media do teclado
 //   mac-window diff <a.png> <b.png> [x y largura altura]    quantos por cento mudaram de uma imagem para a outra
+//   mac-window scenes <pasta>                oito imagens de programas, para o guia de demonstração
 import AppKit
 import CoreGraphics
 import ImageIO
@@ -173,6 +174,47 @@ func changed(_ first: String, _ second: String, in area: CGRect?) -> Int {
     return seen == 0 ? 0 : moved * 100 / seen
 }
 
+
+// MARK: Imagens de programas a fingir
+
+/// Oito paisagens desenhadas, para o guia de demonstração. A 3 vem apertada em 840×1040 (como alguns guias as mandam) e a 6 é um cartaz ao alto.
+func scenes(_ folder: String) {
+    let skies: [(UInt32, UInt32, UInt32)] = [(0x1B2A5E, 0xE8896B, 0x2B1B3D), (0x0F3B57, 0x8FD3E8, 0x123524), (0x3B1D4F, 0xF2A65A, 0x25122E), (0x2F7FC1, 0xDDF1FF, 0x2F6B3A),
+                                             (0x7A1F2B, 0xF7C873, 0x3A0F18), (0x14506B, 0xF5E6C8, 0x0D2F3F), (0x101A3A, 0x4E7BD9, 0x0A0F22), (0x5B3A1E, 0xF3D9A4, 0x2A1A0C)]
+    func color(_ v: UInt32, _ alpha: CGFloat = 1) -> CGColor {
+        CGColor(srgbRed: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: alpha)
+    }
+    for (n, sky) in skies.enumerated() {
+        let size = n == 3 ? CGSize(width: 840, height: 1040) : (n == 6 ? CGSize(width: 800, height: 1200) : CGSize(width: 1280, height: 720))
+        guard let c = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { fail("no picture") }
+        // (A 3 desenha-se como uma cena e sai apertada: os círculos ficam ovais, até a app lhe dar a forma dela.)
+        let w: CGFloat = n == 6 ? 800 : 1280, h: CGFloat = n == 6 ? 1200 : 720
+        c.scaleBy(x: size.width / w, y: size.height / h)
+        let gradient = CGGradient(colorsSpace: nil, colors: [color(sky.1), color(sky.0)] as CFArray, locations: [0, 1])!
+        c.drawLinearGradient(gradient, start: CGPoint(x: 0, y: h * 0.2), end: CGPoint(x: 0, y: h), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        c.setFillColor(color(0xFFF4D6, 0.9))
+        let sun = h * 0.13, x = w * (0.25 + CGFloat(n) * 0.075)
+        c.fillEllipse(in: CGRect(x: x - sun, y: h * 0.58 - sun, width: sun * 2, height: sun * 2))
+        for layer in 0..<4 {
+            let base = h * (0.46 - CGFloat(layer) * 0.12)
+            c.setFillColor(color(sky.2, 0.45 + CGFloat(layer) * 0.18))
+            c.move(to: .zero)
+            for i in 0...40 {
+                let t = CGFloat(i) / 40, at = Double(t)
+                let long = sin(at * (5 + Double(layer) * 2.3) + Double(n) * 1.7 + Double(layer)), short = sin(at * 13 + Double(n + layer))
+                c.addLine(to: CGPoint(x: t * w, y: base + CGFloat(long + 0.5 * short) * h * 0.06))
+            }
+            c.addLine(to: CGPoint(x: w, y: 0))
+            c.fillPath()
+        }
+        let url = URL(fileURLWithPath: folder).appendingPathComponent("\(n).jpg")
+        guard let image = c.makeImage(), let to = CGImageDestinationCreateWithURL(url as CFURL, "public.jpeg" as CFString, 1, nil) else { fail("cannot write \(url.path)") }
+        CGImageDestinationAddImage(to, image, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+        CGImageDestinationFinalize(to)
+    }
+}
+
 // MARK: O que se pediu
 
 guard args.count > 2 else { fail("usage: mac-window <what> <app> …") }
@@ -284,6 +326,8 @@ case "media":
         e?.cgEvent?.post(tap: .cghidEventTap)
         usleep(30_000)
     }
+case "scenes":
+    scenes(app)
 case "type":
     for c in app { press(0, [], text: String(c)) }
 case "diff":
