@@ -108,7 +108,7 @@ class LogoTileTest {
     @Test
     fun `sem logotipo le-se o nome curto ou as iniciais`() {
         val names = mapOf(
-            "SIC" to "SIC", "RTP 1" to "RTP1", "RTP1" to "RTP1", "BBC One" to "BBC", "Fox Life" to "FL", "Fox" to "FOX", "Eurosport" to "EU", "Extra Sports" to "ES", "No Guide Two" to "NGT",
+            "SIC" to "SIC", "RTP 1" to "RTP1", "RTP1" to "RTP1", "BBC One" to "BBC O", "SIC NOTICIAS HD" to "SIC N", "CNN Portugal" to "CNN P", "V+ TVI" to "VT", "The Movies" to "TM", "Fox Life" to "FL", "Fox" to "FOX", "Eurosport" to "EU", "Extra Sports" to "ES", "No Guide Two" to "NGT",
             "PT: Eurosport HD" to "EU", "Canal 11" to "C11", "24 Kitchen" to "24K", "Sport TV 1 FHD" to "ST1", "##### NEWS #####" to "NE",
             "Россия 1" to "Р1", "قناة الجزيرة" to "قا", "HD" to "HD", "###" to "##", "" to "",
         )

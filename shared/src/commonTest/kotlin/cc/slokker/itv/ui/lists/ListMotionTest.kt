@@ -44,6 +44,42 @@ class ListMotionTest {
         assertEquals(0, ListWheel.nearest(3, 9, 0))
     }
 
+    // ---- O canto entre a cápsula e a gota ----
+
+    /** A que distância um ponto (por fora) está de uma forma de cantos redondos, centrada em (0, [cy]=0) de cima a baixo. */
+    private fun away(x: Float, y: Float, left: Float, right: Float, half: Float, round: Float): Float {
+        val dx = maxOf(left + round - x, x - (right - round), 0f)
+        val dy = maxOf(abs(y) - (half - round), 0f)
+        return kotlin.math.sqrt(dx * dx + dy * dy) - round
+    }
+
+    @Test
+    fun `o canto toca na capsula e na gota em todos os momentos`() {
+        val join = SoftJoin()
+        // A gota a sair, a cápsula a dobrar-se, e as duas coisas ao mesmo tempo.
+        for (half in listOf(308f, 200f, 122f, 90f, 70f, 64f, 63f)) for (out in listOf(1f, 5f, 20f, 60f, 90f, 130f, 300f)) for (soft in listOf(8f, 26f, 44f)) {
+            assertTrue(join.fit(118f, half, 59f, 118 + out, 63f, 63f, soft))
+            val drop = away(join.x, join.y, -500f, 118 + out, 63f, 63f)
+            val capsule = away(join.x, join.y, 0f, 118f, half, 59f)
+            assertTrue(abs(drop - soft) < 0.1f && abs(capsule - soft) < 0.1f, "$half $out $soft: a $capsule da capsula e $drop da gota")
+            assertTrue(join.sweep in -90.01f..0f && join.capsuleTo in -90f..0f && join.dropFrom in -90f..0f)
+            // Os arcos encontram-se: onde acaba um começa o outro, na mesma direção.
+            near(join.capsuleTo + 180, join.from, 0.01f)
+            near(join.dropFrom + 180, join.from + join.sweep, 0.01f)
+        }
+        // Aberta, é o canto dos desenhos: do lado a direito para o cimo a direito.
+        join.fit(118f, 308f, 59f, 418f, 63f, 63f, 26f)
+        near(118f + 26, join.x)
+        near(-63f - 26, join.y)
+        near(180f, join.from)
+        near(-90f, join.sweep)
+        // Dobrada até à altura da gota, já não há canto: é uma forma só, sem degraus.
+        join.fit(118f, 63f, 59f, 418f, 63f, 63f, 26f)
+        near(0f, join.sweep, 4f)
+        // Um guia mais alto do que a cápsula não tem onde fazer canto.
+        assertFalse(join.fit(118f, 200f, 59f, 418f, 260f, 37f, 26f))
+    }
+
     // ---- As molas ----
 
     @Test
@@ -110,9 +146,46 @@ class ListMotionTest {
 
     @Test
     fun `num ecra baixo a capsula cabe`() {
-        val s = opened().apply { screen = 600f }
+        val s = SideIsland().apply {
+            screen = 600f
+            open(4, 200f, 0.0)
+        }
         near(600f - 2 * SideIsland.EDGE, s.height(2.0), 1f)
         assertEquals(300f, s.centre)
+    }
+
+    @Test
+    fun `com poucos canais a capsula so tem a altura deles`() {
+        fun height(count: Int) = SideIsland().apply {
+            this.count = count
+            open(0, 200f, 0.0)
+        }.height(2.0)
+        near(126f, height(1), 0.5f)
+        near(2 * (96f + 28 + 40), height(2), 0.5f)
+        assertTrue(height(3) in 400f..560f)
+        near(616f, height(5), 1f)
+        near(616f, height(60_000), 1f)
+        // Com os grupos é sempre inteira, e ao voltar vai para a altura do novo.
+        val s = SideIsland().apply {
+            count = 2
+            open(0, 200f, 0.0)
+            groups(true, 0, 200f, 2.0)
+        }
+        near(616f, s.height(4.0), 1f)
+        // Ao lado do guia também: os dois com a mesma altura.
+        val beside = SideIsland().apply {
+            count = 1
+            open(0, 200f, 0.0)
+            guide(true, 2.0)
+        }
+        near(616f, beside.height(4.0), 1f)
+        near(beside.height(4.0), beside.guideHeight(4.0), 1f)
+        s.count = 40
+        s.groups(false, 0, 200f, 4.0)
+        near(616f, s.height(6.0), 1f)
+        s.count = 1
+        s.jump(0, 6.0)
+        near(126f, s.height(8.0), 0.5f)
     }
 
     @Test
@@ -169,20 +242,78 @@ class ListMotionTest {
     @Test
     fun `com os grupos fica larga e a gota recolhe-se`() {
         val s = opened()
-        s.hold(true, 200f, 2.0)
-        s.widen(true, 2.0)
+        s.groups(true, 4, 200f, 2.0)
+        s.group(2, 5, 2.0, jump = true)
         near(336f, s.width(3.5), 0.5f)
         near(36f, s.left(3.5), 0.2f)
         near(0f, s.dropLength(3.5), 0.2f)
         near(0f, s.wordsAlpha(2.2))
-        near(1f, s.rowAlpha(0f, 3.5))
-        near(0.6f, s.rowAlpha(2f, 3.5))
         near(59f, s.radius(3.5), 0.2f)
-        s.widen(false, 4.0)
-        s.hold(false, 200f, 4.0)
+        // Cinco grupos cabem: ficam ao centro, o escolhido em cheio.
+        near(1f, s.rowAlpha(2, 5, 3.5))
+        near(0.6f, s.rowAlpha(0, 5, 3.5))
+        near((s.rowsTop + s.rowsBottom) / 2, s.rowY(2, 5, 3.5), 0.1f)
+        s.groups(false, 7, 200f, 4.0)
         near(118f, s.width(5.5), 0.5f)
         near(266f, s.dropLength(5.5), 0.5f)
         near(1f, s.wordsAlpha(5.5))
+        near(7f, s.position(4.0))
+    }
+
+    @Test
+    fun `muitos grupos rolam e os das pontas nao deixam espaco vazio`() {
+        val s = opened()
+        s.groups(true, 4, 200f, 2.0)
+        s.group(0, 40, 2.0, jump = true)
+        near(s.rowsTop + s.rowHeight / 2, s.rowY(0, 40, 4.0), 0.1f)
+        s.group(39, 40, 4.0, jump = false)
+        near(s.rowsBottom - s.rowHeight / 2, s.rowY(39, 40, 6.0), 0.5f)
+        near(1f, s.chosen(39, 6.0))
+        s.group(20, 40, 6.0, jump = false)
+        near((s.rowsTop + s.rowsBottom) / 2, s.rowY(20, 40, 8.0), 0.5f)
+        // O que passa da ponta não se vê, e os botões ficam por baixo da lista, dentro da cápsula.
+        assertEquals(0f, s.rowAlpha(0, 40, 8.0))
+        assertTrue(s.buttonY(0) - SideIsland.BUTTON / 2 > s.rowsBottom)
+        assertTrue(s.buttonY(0) + SideIsland.BUTTON / 2 < s.centre + 308)
+        near(168f, s.buttonX(1, 3))
+    }
+
+    @Test
+    fun `a gota cresce ate ser o guia e volta`() {
+        val s = opened()
+        assertFalse(s.guideSeen(2.0))
+        s.guide(true, 2.0)
+        // Começa onde a gota estava, agarrada à cápsula.
+        near(36f + 118 - 1, s.guideLeft(2.0), 0.3f)
+        near(36f + 118 + 266, s.guideRight(2.0), 0.5f)
+        near(126f, s.guideHeight(2.0), 0.3f)
+        assertEquals(0f, s.guideWords(2.1))
+        near(36f + 118 + 16, s.guideLeft(4.0), 0.3f)
+        near(36f + 118 + 16 + 560, s.guideRight(4.0), 0.5f)
+        near(616f, s.guideHeight(4.0), 1f)
+        near(1f, s.guideWords(4.0))
+        near(0f, s.wordsAlpha(4.0))
+        s.guide(false, 4.0)
+        assertFalse(s.guideSeen(5.5))
+        near(1f, s.wordsAlpha(5.5))
+    }
+
+    @Test
+    fun `com as animacoes desligadas so aparece e desaparece`() {
+        val s = SideIsland().apply {
+            still = true
+            open(4, 200f, 0.0)
+        }
+        assertEquals(616f, s.height(0.0))
+        assertEquals(0f, s.alpha(0.0))
+        assertEquals(1f, s.alpha(0.2))
+        near(1f, s.wordsAlpha(0.2))
+        s.step(5, 300f, 1.0, run = false)
+        assertEquals(5f, s.position(1.0))
+        assertEquals(366f, s.dropLength(1.0), 0.5f)
+        s.close(2.0)
+        assertTrue(s.seen(2.1) && s.alpha(2.1) < 1f)
+        assertFalse(s.seen(2.3))
     }
 
     // ---- O voo para a ilha dos avisos ----
