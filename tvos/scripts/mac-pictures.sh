@@ -149,6 +149,14 @@ if [ "${2:-}" = release ]; then
         kill $LOG 2>/dev/null
         [ $times -ge 2 ] && continue
         # Em que está ela ocupada?
+        running || {
+            note "$kind: the app is not running"
+            "$APP/Contents/MacOS/GoatTV" 2>&1 | head -40 &
+            sleep 12
+            sleep 8; ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5
+            REPORT=$(ls -t ~/Library/Logs/DiagnosticReports/GoatTV* 2>/dev/null | head -1)
+            [ -n "$REPORT" ] && cp "$REPORT" "$SHOTS/90-release-$kind.ips" && python3 scripts/crash-lines.py "$REPORT"
+        }
         sample GoatTV 3 -file "$SHOTS/90-release-$kind.txt" >/dev/null 2>&1
         tail -60 "$SHOTS/90-release-$kind.log" | cut -c1-220
         if [ $kind = x86_64 ] && [ "$(uname -m)" = arm64 ]; then note "90-release-$kind: not moving in Rosetta"; else bad "90-release-$kind: the video is not moving"; fi
