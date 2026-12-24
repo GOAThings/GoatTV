@@ -23,7 +23,8 @@ class TouchTests: XCTestCase {
         app.launch()
         if lying { turn(true) }
         guard let until else { return pause(16) }
-        if find(until, seconds: 45) == nil { XCTFail("the app does not show \"\(until)\"") }
+        // (O primeiro pedido à rede num simulador acabado de ligar pode demorar quase um minuto.)
+        if find(until, seconds: 100) == nil { XCTFail("the app does not show \"\(until)\"") }
         // (O guia e as imagens chegam a seguir.)
         pause(4)
     }
@@ -274,6 +275,7 @@ final class PadTests: TouchTests {
         watch(8)
         tap("Favourite")
         shot("11-watching")
+        tapGroup(); shot("11-groups"); touch(0.3, 0.85)
         tap("Audio"); shot("12-audio")
         touch(0.3, 0.85)
         tap("Subtitles"); shot("13-subtitles")
@@ -317,6 +319,7 @@ final class PadTests: TouchTests {
         tap("List"); shot("26-channels-list")
         tap("Pictures")
         tap("TV guide", wait: 3); shot("27-guide")
+        tapGroup(); shot("27-guide-groups"); tap("Movies")
         touch(0.62, 0.372); shot("28-guide-balloon")
         touch(0.5, 0.75)
         swipe((0.9, 0.6), (0.4, 0.6)); shot("29-guide-later")

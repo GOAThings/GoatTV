@@ -113,7 +113,7 @@ struct GroupTitle: View {
                 .contentShape(Rectangle().inset(by: Desktop.on ? 0 : -6))
             }
             .buttonStyle(.plain)
-            .popover(isPresented: $picking, arrowEdge: .bottom) {
+            .popover(isPresented: $picking, arrowEdge: Desktop.below) {
                 GroupPicker(selected: id) { g in
                     picking = false
                     onPick(g)

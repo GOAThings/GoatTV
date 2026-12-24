@@ -309,7 +309,7 @@ private struct ChannelsBeside: View {
                     .frame(height: Desktop.touch(36)).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .popover(isPresented: $picking, arrowEdge: .bottom) {
+                .popover(isPresented: $picking, arrowEdge: Desktop.below) {
                     GroupPicker(selected: id) { g in
                         picking = false
                         if model.isGroupLocked(g.id) { pinFor = g } else { group = g.id }
@@ -413,7 +413,7 @@ struct GroupPicker: View {
                 ScrollView {
                     LazyVStack(spacing: 1) { ForEach(shown, id: \.id) { row($0) } }.padding(corners.menuInset)
                 }
-                // (Só quando não cabem todos: no iPad, a lista a abrir-se ficava rolada, e os primeiros não se viam.)
+                // (Só quando não cabem todos.)
                 .onAppear { if whole > tallest { proxy.scrollTo(selected, anchor: .center) } }
             }
         }

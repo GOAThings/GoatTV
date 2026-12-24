@@ -25,6 +25,8 @@ enum Desktop {
     static func list(_ window: CGFloat) -> CGFloat { window < 1100 ? 300 : 342 }
     /// O tamanho de um botão: para um dedo, nunca menos de 44 pontos.
     static func touch(_ size: CGFloat) -> CGFloat { max(size, 44) }
+    /// Um balão que se abre por baixo do botão dele: o iPad diz de que lado do balão fica a ponta, e o Mac de que lado do botão ele sai.
+    static let below: Edge = .top
 }
 
 // MARK: O modo do sistema
