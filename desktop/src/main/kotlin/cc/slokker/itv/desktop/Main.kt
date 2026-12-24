@@ -6,7 +6,7 @@ import cc.slokker.itv.BuildConfig
 import cc.slokker.itv.ItvApp
 import cc.slokker.itv.ui.mobile.Corners
 
-/** O que se pede à app ao abri-la, para a testar (só nas versões de testes; ver README.md). */
+/** O que se pede à app ao abri-la, para a testar (só nas versões de testes, e no ensaio que o instalador faz; ver README.md e installer/practice.sh). */
 class TestOptions(args: Array<String>) {
     /** Nenhum som sai. */
     val silent = "--silent" in args
@@ -53,7 +53,7 @@ class TestOptions(args: Array<String>) {
 fun main(args: Array<String>) {
     // Os menus desenham-se transparentes por cima do palco dos vídeos (ver VideoSpot).
     System.setProperty("compose.interop.blending", "true")
-    val options = TestOptions(if (BuildConfig.DEBUG) args else emptyArray())
+    val options = TestOptions(if (BuildConfig.DEBUG || System.getProperty("goat.practice") != null) args else emptyArray())
     val app = ItvApp(AppFolder.dir, Configuration())
     app.onCreate()
     options.corners?.let(Corners::forTests)

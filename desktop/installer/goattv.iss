@@ -26,6 +26,7 @@ DisableFinishedPage=yes
 ShowLanguageDialog=no
 WizardStyle=modern
 SetupIconFile=goat.ico
+WizardSmallImageFile=images\small-55.bmp,images\small-83.bmp,images\small-110.bmp,images\small-138.bmp
 UninstallDisplayIcon={app}\GoatTV.exe
 UninstallDisplayName=GoatTV
 CloseApplications=force
@@ -71,6 +72,12 @@ function InitializeSetup: Boolean;
 begin
   Fresh := not FileExists(ExpandConstant('{localappdata}\Programs\GoatTV\GoatTV.exe'));
   Result := True;
+end;
+
+{ Por onde vai, sem o nome de cada ficheiro. }
+procedure InitializeWizard;
+begin
+  WizardForm.FilenameLabel.Visible := False;
 end;
 
 { Quem apagou o atalho do ambiente de trabalho não o quer de volta em cada versão. }

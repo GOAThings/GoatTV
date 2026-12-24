@@ -1,7 +1,7 @@
 #!/bin/bash
 # pack.sh OUT — o instalador do GoatTV para Windows (GoatTV-Setup-X.exe, ver goattv.iss), com o Java da app lá dentro, a partir do que o Gradle
 # deixou em desktop/build/app (`gradlew :desktop:runFile -Pgoat.release=true`, com a parte nativa já compilada). JDK: a pasta de um JDK 25.
-# ISCC: o compilador do Inno Setup 6. PRACTICE: um programa que recebe a pasta da app já pronta e a faz correr uma vez (ver practice.ps1).
+# ISCC: o compilador do Inno Setup 6. PRACTICE=no: sem o ensaio que a faz abrir mais depressa (practice.sh).
 set -euo pipefail
 OUT="${1:?pack.sh OUT}"; cd "$(dirname "$0")/../.."; : "${JDK:?a pasta de um JDK 25}"; JB="$(cygpath -u "$JDK")/bin"
 ISCC="${ISCC:-/c/Program Files (x86)/Inno Setup 6/ISCC.exe}"; [ -x "$ISCC" ] || { echo "sem o Inno Setup em $ISCC"; exit 1; }
@@ -19,11 +19,13 @@ V=$(grep -oE 'versionName *= *"[^"]+"' app/build.gradle.kts | head -1 | grep -oE
 # Sem limites, o Java só arruma a memória a partir de um quarto da do computador e nunca a devolve; uma lista de 60 000 canais precisa de uns 100 MB.
 OPTIONS=(-Dgoat.native='$APPDIR/native' -XX:ErrorFile='$ROOTDIR/../../GoatTV/files/native_crash.txt' --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow
     -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -Xms32m -Xmx512m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:G1PeriodicGCInterval=20000 -XX:ParallelGCThreads=2
-    -XX:ConcGCThreads=1 -XX:G1ConcRefinementThreads=2 -XX:MarkStackSize=512k -XX:+UseCompactObjectHeaders)
+    -XX:ConcGCThreads=1 -XX:G1ConcRefinementThreads=2 -XX:MarkStackSize=512k -XX:+UseCompactObjectHeaders
+    # O que o ensaio guardou usa-se no sítio para que foi feito, em vez de ser refeito em cada arranque (menos 55 MB). Só serve com estas mesmas opções.
+    -XX:+UnlockDiagnosticVMOptions -XX:ArchiveRelocationMode=0 -XX:AOTCache='$APPDIR/goattv.aot')
 JAVA=(); for o in "${OPTIONS[@]}"; do JAVA+=(--java-options "$o"); done
 "$JB/jpackage.exe" --type app-image --name GoatTV --app-version "$V" --vendor GOAT --description GoatTV --copyright "GPL-3.0" --input "$(cygpath -m "$W/in")" --main-jar desktop.jar \
     --main-class cc.slokker.itv.desktop.MainKt --runtime-image "$(cygpath -m "$W/java")" --icon desktop/installer/goat.ico --dest "$(cygpath -m "$W/out")" "${JAVA[@]}"
-if [ -n "${PRACTICE:-}" ]; then "$PRACTICE" "$W/out/GoatTV"; fi
+if [ "${PRACTICE:-yes}" = yes ]; then bash desktop/installer/practice.sh "$W/out/GoatTV"; fi
 # As línguas do Inno Setup que a app também fala (a do Windows é que conta).
 L="$(dirname "$ISCC")/Languages"; echo 'Name: "en"; MessagesFile: "compiler:Default.isl"' > "$W/languages.iss"
 for l in ar:Arabic de:German es:Spanish fr:French it:Italian ja:Japanese ko:Korean nl:Dutch pl:Polish pt:Portuguese br:BrazilianPortuguese ru:Russian sv:Swedish tr:Turkish uk:Ukrainian; do
