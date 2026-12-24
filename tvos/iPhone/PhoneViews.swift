@@ -640,24 +640,18 @@ struct PhoneMain: View {
 }
 
 struct VideoPane: View {
-    /// Onde está o vídeo: ao alto por cima da lista (`phone`), no ecrã todo (`full`), no iPad com a lista ao lado (`page`)
-    /// ou no canto do iPad (`mini`, sem botões nenhuns aqui: ver PadMini).
-    enum Place { case phone, full, page, mini }
+    /// Onde está o vídeo: ao alto por cima da lista (`phone`), ou no ecrã todo (`full`). (Nos ecrãs largos é outro: ver Stage.)
+    enum Place { case phone, full }
 
     @Environment(AppModel.self) private var model
     @Environment(\.sentToTv) private var sentToTv
     @Environment(\.windowButtons) private var windowButtons
-    @Environment(\.windowTop) private var windowTop
     let place: Place
     /// O canal extra que se ouve (o leitor dele); nil = o principal. A lista do iPad muda o canal que se ouve.
     @Binding var focus: Int?
     let onGuide: () -> Void
-    /// iPad: entra no ecrã inteiro e sai dele. No iPhone é nil: roda-se.
+    /// Numa janela estreita do iPad: entra no ecrã inteiro e sai dele. No iPhone é nil: roda-se.
     var onExpand: (() -> Void)?
-    /// iPad: abre o menu por cima do vídeo.
-    var onMenu: (() -> Void)?
-    /// iPad: encolhe para o mini-leitor e volta à página de onde se veio.
-    var onMinimize: (() -> Void)?
     @State private var option: PlayerOption?
     @State private var seekDelta: Int64 = 0
     @State private var seekBase: Int64 = 0
@@ -685,7 +679,7 @@ struct VideoPane: View {
     /// Com vários canais, tocar num que está em silêncio passa-lhe o som.
     private func videoTile(_ view: UIView, engine: Int?, name: String, status: String?) -> some View {
         let audible = focus == engine
-        let framed = pad && multi && place != .mini
+        let framed = pad && multi
         let shape = RoundedRectangle(cornerRadius: framed ? 12 : 0, style: .continuous)
         return ZStack {
             VideoSurface(view: view).allowsHitTesting(false)
@@ -694,7 +688,7 @@ struct VideoPane: View {
                     .padding(.horizontal, pad ? 12 : 0).padding(.vertical, pad ? 6 : 0)
                     .background(pad ? Color.black.opacity(0.6) : .clear, in: Capsule())
             }
-            if multi, audible, place != .mini {
+            if multi, audible {
                 shape.strokeBorder(Theme.accent(model.prefs.accent), lineWidth: pad ? 3 : 2).allowsHitTesting(false)
             }
         }
@@ -775,7 +769,7 @@ struct VideoPane: View {
 
     /// Com dois canais no iPhone: lado a lado deitado, um por cima do outro ao alto. No iPad, até quatro (TileGrid).
     private var tileLayout: AnyLayout {
-        if pad { return AnyLayout(TileGrid(big: multiBig ? (focusSlot.map { $0 + 1 } ?? 0) : nil, gap: place == .mini ? 2 : 6)) }
+        if pad { return AnyLayout(TileGrid(big: multiBig ? (focusSlot.map { $0 + 1 } ?? 0) : nil)) }
         return fullscreen ? AnyLayout(HStackLayout(spacing: 2)) : AnyLayout(VStackLayout(spacing: 2))
     }
 
@@ -794,7 +788,7 @@ struct VideoPane: View {
     @ViewBuilder private var arranged: some View {
         if pad {
             tiles
-                .padding(multi && place != .mini ? (fullscreen ? 12 : 8) : 0)
+                .padding(multi ? (fullscreen ? 12 : 8) : 0)
                 .animation(.smooth(duration: 0.35), value: multiBig)
                 .animation(.smooth(duration: 0.35), value: focus)
                 .animation(.smooth(duration: 0.35), value: model.extras.map(\.engine))
@@ -870,12 +864,10 @@ struct VideoPane: View {
                     .ignoresSafeArea(edges: edges)
                     .allowsHitTesting(false)
             }
-            if place != .mini {
-                // Com vários canais no iPad, cada imagem diz o que se passa com ela.
-                if !(pad && multi) { notices }
-                if controls { if pad && multi { multiOverlay } else { overlay } }
-                if !(pad && multi) { warnings }
-            }
+            // Com vários canais no iPad, cada imagem diz o que se passa com ela.
+            if !(pad && multi) { notices }
+            if controls { if pad && multi { multiOverlay } else { overlay } }
+            if !(pad && multi) { warnings }
         }
     }
 
@@ -889,7 +881,7 @@ struct VideoPane: View {
             guard abs(v.translation.height) > abs(v.translation.width) else { return }
             zap(v.translation.height < 0 ? 1 : -1)
         })
-        .background { if pad, place != .mini { keys } }
+        .background { if pad { keys } }
         .task(id: touched) {
             try? await Task.sleep(for: .seconds(4))
             if !Task.isCancelled, scrub == nil { controls = false }
@@ -946,23 +938,13 @@ struct VideoPane: View {
 
     /// As margens dos botões de cima: numa janela do iPad, ficam ao lado dos botões dela, que estão nesse canto.
     private func leading(_ margin: CGFloat) -> CGFloat { max(margin, windowButtons.width + 6) }
-    private func top(_ margin: CGFloat) -> CGFloat { windowTop + (windowButtons == .zero ? margin : 2) }
-
-    /// Os botões do iPad no canto de cima, à esquerda: sair do ecrã inteiro, ou o menu e o mini-leitor.
-    @ViewBuilder private var padCorner: some View {
-        if fullscreen {
-            hudButton("arrow.down.right.and.arrow.up.left", action: rotate)
-        } else {
-            if let onMenu { hudButton("sidebar.left") { onMenu(); touched += 1 }.accessibilityLabel("Menu") }
-            if let onMinimize { hudButton("chevron.down") { onMinimize() }.accessibilityLabel(model.strings.r("picture_in_picture")) }
-        }
-    }
+    private func top(_ margin: CGFloat) -> CGFloat { windowButtons == .zero ? margin : 2 }
 
     /// iPad com vários canais: por cima, só os botões do conjunto (cada imagem tem o nome e o X dela).
     private var multiOverlay: some View {
         VStack {
             HStack(spacing: 10) {
-                padCorner
+                if fullscreen { hudButton("arrow.down.right.and.arrow.up.left", action: rotate) }
                 Spacer()
                 AirPlayButton()
                     .frame(width: 40, height: 40)
@@ -997,9 +979,7 @@ struct VideoPane: View {
             if pad { transport }
             VStack(spacing: 0) {
                 HStack(spacing: 10) {
-                    if pad {
-                        padCorner
-                    } else if fullscreen {
+                    if fullscreen {
                         hudButton("arrow.down.right.and.arrow.up.left", action: rotate)
                     }
                     Spacer()
@@ -1022,7 +1002,7 @@ struct VideoPane: View {
                 if !pad { transport }
                 Spacer()
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
-                    if place == .page { pageBar } else { hud }
+                    hud
                 }
                     .padding(.horizontal, fullscreen ? 24 : 12)
                     .padding(.top, fullscreen ? 50 : 26)
@@ -1069,17 +1049,6 @@ struct VideoPane: View {
                     .offset(y: -32)
             }
         }
-    }
-
-    /// iPad com a lista ao lado: o programa já está escrito por baixo do vídeo, aqui fica só o direto, a barra e o ecrã
-    /// inteiro.
-    private var pageBar: some View {
-        HStack(spacing: 12) {
-            liveButton
-            progressRow.frame(maxWidth: .infinity)
-            hudButton("arrow.up.left.and.arrow.down.right", action: rotate)
-        }
-        .padding(.bottom, 6)
     }
 
     /// O programa a dar (ou o do catch-up), o seguinte e a barra; em ecrã inteiro também os botões.
