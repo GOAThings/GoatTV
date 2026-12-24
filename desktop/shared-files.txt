@@ -10,6 +10,7 @@ data/ChannelIndexAndroid.kt
 data/ChannelMatchEntry.kt
 data/ChannelMemoryStore.kt
 data/ContentView.kt
+data/EarlyList.kt
 data/EpgRepository.kt
 data/Files.kt
 data/Journal.kt

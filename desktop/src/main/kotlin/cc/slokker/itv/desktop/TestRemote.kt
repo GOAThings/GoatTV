@@ -1,21 +1,34 @@
 package cc.slokker.itv.desktop
 
 import com.sun.net.httpserver.HttpServer
+import cc.slokker.itv.desktop.player.GoatNative
+import cc.slokker.itv.desktop.player.VideoSpot
 import java.awt.Component
+import java.awt.Container
 import java.awt.EventQueue
 import java.awt.Window
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
 import java.awt.event.MouseWheelEvent
+import java.io.File
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import javax.swing.SwingUtilities
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.Canvas
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.ImageInfo
+import org.jetbrains.skiko.SkiaLayer
 
 /**
  * Só nos testes (--remote PORTA, em 127.0.0.1): carrega e escreve na janela sem mexer no rato nem no teclado de quem está a usar
  * o computador. /click?x=&y=[&button=3][&count=2], /move?x=&y=, /drag?x=&y=&tx=&ty=, /wheel?x=&y=&by=, /key?code=[&ctrl=1], /type?text=
- * O resto pergunta-se à app ([ask]): /connections diz quantas ligações da lista aberta estão em uso.
+ * /shot?file= guarda o que está na janela (mesmo tapada, ou com um jogo no ecrã todo). O resto pergunta-se à app ([ask]):
+ * /connections diz quantas ligações da lista aberta estão em uso.
  */
 internal class TestRemote(private val window: Window, port: Int, private val ask: (String) -> String?) {
     private val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0)
@@ -44,8 +57,27 @@ internal class TestRemote(private val window: Window, port: Int, private val ask
             "wheel" -> on(n("x"), n("y")) { c, x, y -> MouseWheelEvent(c, MouseEvent.MOUSE_WHEEL, now(), 0, x, y, 0, false, MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, n("by", 1)) }
             "key" -> key(n("code"), (if ("ctrl" in q) InputEvent.CTRL_DOWN_MASK else 0) or (if ("shift" in q) InputEvent.SHIFT_DOWN_MASK else 0))
             "type" -> q["text"].orEmpty().forEach { c -> keys { KeyEvent(it, KeyEvent.KEY_TYPED, now(), 0, KeyEvent.VK_UNDEFINED, c) } }
+            "shot" -> shot(File(q.getValue("file")))
         }
     }
+
+    /** Os menus (transparentes no sítio dos vídeos) por cima do que está no palco. */
+    private fun shot(file: File) {
+        var menus: Bitmap? = null
+        EventQueue.invokeAndWait { menus = layers(window).firstOrNull()?.screenshot() }
+        val top = menus ?: return
+        val out = Bitmap().apply { allocN32Pixels(top.width, top.height, true) }
+        val canvas = Canvas(out)
+        canvas.clear(0xFF000000.toInt())
+        val size = IntArray(2)
+        GoatNative.stagePicture(VideoSpot.stage, size)?.let {
+            canvas.drawImage(Image.makeRaster(ImageInfo(size[0], size[1], ColorType.BGRA_8888, ColorAlphaType.OPAQUE), it, size[0] * 4), 0f, 0f)
+        }
+        canvas.drawImage(Image.makeFromBitmap(top), 0f, 0f)
+        Image.makeFromBitmap(out).encodeToData(EncodedImageFormat.PNG)?.let { file.writeBytes(it.bytes) }
+    }
+
+    private fun layers(at: Container): List<SkiaLayer> = at.components.flatMap { c -> if (c is SkiaLayer) listOf(c) else if (c is Container) layers(c) else emptyList() }
 
     private fun now() = System.currentTimeMillis()
 

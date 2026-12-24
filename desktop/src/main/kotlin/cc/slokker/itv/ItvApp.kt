@@ -25,7 +25,7 @@ class ItvApp(folder: File, configuration: Configuration) : Application(folder, c
         BugReport.installCrashHandler(this)
         Journal.init(this)
         I18n.s = Strings.of(this)
-        container = AppContainer(this)
+        container = AppContainer(this).also { it.opensEarly = true }
         // Os logos vêm dos servidores IPTV: o mesmo cliente (e User-Agent) das listas.
         SingletonImageLoader.setSafe { context ->
             ImageLoader.Builder(context)

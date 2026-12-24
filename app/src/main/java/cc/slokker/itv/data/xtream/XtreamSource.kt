@@ -4,6 +4,9 @@ import cc.slokker.itv.ui.i18n.I18n
 import cc.slokker.itv.data.Calm
 import cc.slokker.itv.data.BadJson
 import cc.slokker.itv.data.CatchupRules
+import cc.slokker.itv.data.Category
+import cc.slokker.itv.data.Channel
+import cc.slokker.itv.data.EarlyList
 import cc.slokker.itv.data.EpgEntry
 import cc.slokker.itv.data.LimitedReader
 import cc.slokker.itv.data.Playlist
@@ -11,6 +14,7 @@ import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.SafeInput
 import cc.slokker.itv.data.SourceException
 import cc.slokker.itv.data.XtreamAccount
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import okhttp3.HttpUrl
@@ -24,23 +28,39 @@ import java.io.Reader
  */
 class XtreamSource(private val http: OkHttpClient) {
 
-    suspend fun load(playlist: Playlist): PlaylistContent = coroutineScope {
+    /** [early]: abre a lista com os primeiros canais, se os outros demorarem. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    suspend fun load(playlist: Playlist, early: EarlyList? = null): PlaylistContent = coroutineScope {
         val login = async { runCatching { text(apiUrl(playlist)) }.getOrNull()?.let(XtreamParse::login) }
         val categories = async { rows(apiUrl(playlist, "get_live_categories")) { XtreamParse.categories(it) } }
-        val streams = async { rows(apiUrl(playlist, "get_live_streams")) { XtreamParse.streams(it) { id -> I18n.s.channelName(id) } } }
-
+        val streams = async {
+            rows(apiUrl(playlist, "get_live_streams")) {
+                XtreamParse.streams(it, { id -> I18n.s.channelName(id) }) { all ->
+                    early?.arrived(all) {
+                        if (!login.isCompleted || !categories.isCompleted) return@arrived null
+                        runCatching { content(playlist, login.getCompleted(), categories.getCompleted(), ArrayList(all)) }.getOrNull()
+                    }
+                }
+            }
+        }
         val info = login.await()
+        checkAccount(info)
+        content(playlist, info, categories.await(), streams.await())
+    }
+
+    private fun checkAccount(info: XtreamLoginInfo?) {
         if (info?.auth == "0") throw SourceException(SourceException.Kind.BAD_LOGIN, I18n.s.xtreamBadLogin)
         val status = info?.status
         if (status != null && !status.equals("Active", ignoreCase = true)) {
             throw SourceException(SourceException.Kind.INACTIVE, I18n.s.xtreamInactive(status), status = status)
         }
+    }
 
-        val cats = categories.await()
-        val channels = streams.await()
-        PlaylistContent.build(
+    private fun content(playlist: Playlist, info: XtreamLoginInfo?, categories: List<Category>, channels: List<Channel>): PlaylistContent {
+        checkAccount(info)
+        return PlaylistContent.build(
             playlist = playlist,
-            categories = cats,
+            categories = categories,
             channels = channels,
             account = info?.let {
                 XtreamAccount(it.maxConnections, it.status, it.allowedFormats, it.timezone, it.expiresAtMs, it.trial.takeIf { t -> t })

@@ -80,7 +80,7 @@ fun AppWindow(app: ItvApp, options: TestOptions, onExit: () -> Unit) {
     val asked = options.size?.let { (w, h) -> DpSize(w.dp, h.dp) }
     val state = rememberWindowState(
         placement = if (asked == null && memory.maximized) WindowPlacement.Maximized else WindowPlacement.Floating,
-        position = if (asked == null) memory.position else WindowPosition(Alignment.Center), size = asked ?: memory.size,
+        position = options.at?.let { (x, y) -> WindowPosition(x.dp, y.dp) } ?: if (asked == null) memory.position else WindowPosition(Alignment.Center), size = asked ?: memory.size,
     )
     var mode by remember { mutableStateOf(WindowMode.Normal) }
     var vm by remember { mutableStateOf<AppViewModel?>(null) }

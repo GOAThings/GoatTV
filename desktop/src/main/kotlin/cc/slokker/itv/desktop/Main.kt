@@ -22,6 +22,12 @@ class TestOptions(args: Array<String>) {
     /** O tamanho da janela, "1280x800". */
     val size = args.after("--size")?.split('x')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 2 }
 
+    /** O sítio da janela, "-3000,0" (fora do ecrã, para não tapar o que se está a fazer). */
+    val at = args.after("--at")?.split(',')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 2 }
+
+    /** Não abre canal nenhum (a ligação da lista pode estar a ser usada). */
+    val noVideo = "--no-video" in args
+
     /** Fecha sozinha ao fim destes segundos. */
     val seconds = args.after("--seconds")?.toLongOrNull()
 
@@ -38,5 +44,6 @@ fun main(args: Array<String>) {
     val app = ItvApp(AppFolder.dir, Configuration())
     app.onCreate()
     if (options.readOnly) app.container.readOnly = true
+    if (options.noVideo) app.container.noVideo = true
     application { AppWindow(app, options, ::exitApplication) }
 }

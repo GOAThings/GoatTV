@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import cc.slokker.itv.data.CacheStore
+import cc.slokker.itv.data.EarlyList
 import cc.slokker.itv.data.Calm
 import cc.slokker.itv.data.SentIndexes
 import cc.slokker.itv.data.EpgRepository
@@ -167,6 +168,9 @@ class AppContainer(context: Context) {
      */
     val streamsDisabled: Boolean get() = testMode || noVideo
 
+    /** Uma lista que demora a chegar abre-se com os primeiros canais (ver EarlyList). Para já, só no computador. */
+    var opensEarly = false
+
     /** User-Agent para os servidores IPTV (o das definições, ou o predefinido). Escrito na thread principal, lido nas do OkHttp. */
     @Volatile
     var userAgent: String = IPTV_USER_AGENT
@@ -200,12 +204,15 @@ class AppContainer(context: Context) {
     val recordingResume = cc.slokker.itv.data.recording.RecordingResume(context)
 
     /** O registo diz quanto demorou ou porque falhou, sem endereços nem nomes: sem isto um relatório não explica nada. */
-    suspend fun loadPlaylist(playlist: Playlist): PlaylistContent {
+    suspend fun loadPlaylist(playlist: Playlist): PlaylistContent = loadPlaylist(playlist, null)
+
+    /** [early]: abre a lista com os primeiros canais, se os outros demorarem (ver EarlyList). */
+    suspend fun loadPlaylist(playlist: Playlist, early: EarlyList?): PlaylistContent {
         val started = SystemClock.elapsedRealtime()
         fun ms() = SystemClock.elapsedRealtime() - started
         Log.i(TAG, "Lista: a pedir (${playlist.type.name.lowercase()})")
         return try {
-            fetchPlaylist(playlist).also { Log.i(TAG, "Lista: ${it.channels.size} canais em ${ms()} ms") }
+            fetchPlaylist(playlist, early).also { Log.i(TAG, "Lista: ${it.channels.size} canais em ${ms()} ms") }
         } catch (e: CancellationException) {
             Log.i(TAG, "Lista: cancelada ao fim de ${ms()} ms")
             throw e
@@ -218,12 +225,12 @@ class AppContainer(context: Context) {
     /** O tipo do erro de origem (a mensagem pode trazer o endereço do servidor). */
     private fun Throwable.rootName(): String = generateSequence(this) { it.cause }.take(5).last().javaClass.name
 
-    private suspend fun fetchPlaylist(playlist: Playlist): PlaylistContent = try {
+    private suspend fun fetchPlaylist(playlist: Playlist, early: EarlyList?): PlaylistContent = try {
         // Fora da thread principal também o que vem depois da rede: montar uma lista de dezenas de milhares de canais.
         Calm.io {
             when (playlist.type) {
-                PlaylistType.XTREAM -> xtream.load(playlist)
-                PlaylistType.M3U -> m3u.load(playlist)
+                PlaylistType.XTREAM -> xtream.load(playlist, early)
+                PlaylistType.M3U -> m3u.load(playlist, early)
                 PlaylistType.STALKER -> stalker.load(playlist)
             }
         }

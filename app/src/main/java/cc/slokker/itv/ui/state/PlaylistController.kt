@@ -2,6 +2,7 @@ package cc.slokker.itv.ui.state
 
 import android.util.Log
 import cc.slokker.itv.data.CacheStore
+import cc.slokker.itv.data.EarlyList
 import cc.slokker.itv.data.ChannelIndex
 import cc.slokker.itv.data.gzipBody
 import cc.slokker.itv.data.of
@@ -61,6 +62,8 @@ class PlaylistController(
     private val sourceHistory: SourceHistoryStore? = null,
     /** O que esta TV já mandou do índice de canais de cada lista (null nos testes: manda-se sempre que mude). */
     private val sentIndexes: SentIndexes? = null,
+    /** O mesmo que [load], a abrir a lista antes de chegar toda (null: não se abre). */
+    private val loadEarly: (suspend (Playlist, EarlyList) -> PlaylistContent)? = null,
     /** Chegaram canais novos da lista aberta ([guideChanged]: o guia dela também mudou). */
     private val onRefreshed: (fresh: PlaylistContent, guideChanged: Boolean) -> Unit,
 ) {
@@ -118,23 +121,32 @@ class PlaylistController(
     suspend fun cachedAlone(playlist: Playlist): PlaylistContent? = cache.loadPlaylist(playlist)
 
     /** Descarrega [playlist] e guarda-a (conta como verificada desde que a app abriu). Os erros saem como exceção. */
-    suspend fun download(playlist: Playlist): PlaylistContent {
+    suspend fun download(playlist: Playlist, early: EarlyList? = null): PlaylistContent {
         if (ProLineup.isPro(playlist.id)) {
             return requireNotNull(buildPro(playlist, ProLoad.ANY)).also { tracker.markChecked(RefreshTracker.Slot.PLAYLIST, playlist.id) }
         }
-        val loaded = load(playlist)
+        val loaded = if (early != null && loadEarly != null) loadEarly.invoke(playlist, early) else load(playlist)
         cache.savePlaylist(loaded)
         tracker.markChecked(RefreshTracker.Slot.PLAYLIST, playlist.id)
         return loaded
     }
 
-    /** [loaded] passa a ser a lista aberta, como [viewed] (e o índice dela vai para a conta, se mudou). */
-    fun show(loaded: PlaylistContent, viewed: PlaylistContent = loaded) {
+    /** Chegou o resto da lista que se abriu a meio (ver EarlyList): troca-se como numa renovação, sem parar o que está a dar. */
+    suspend fun completed(fresh: PlaylistContent) {
+        val options = ContentView.options(prefs.value, fresh.playlist.id)
+        val viewed = applied(fresh, options)
+        if (_content.value?.playlist != fresh.playlist) return
+        show(fresh, viewed)
+        onRefreshed(viewed, true)
+    }
+
+    /** [loaded] passa a ser a lista aberta, como [viewed] (e o índice dela vai para a conta, se mudou). Sem [whole], ainda falta parte dela. */
+    fun show(loaded: PlaylistContent, viewed: PlaylistContent = loaded, whole: Boolean = true) {
         raw = loaded
         shownOptions = ContentView.options(prefs.value, loaded.playlist.id)
         _content.value = viewed
         // Os canais que já estavam guardados mandaram-se quando chegaram: só falta se a conta não tiver nenhum índice.
-        if (profile.indexHash(loaded.playlist.id) == null) uploadIndex(loaded)
+        if (whole && profile.indexHash(loaded.playlist.id) == null) uploadIndex(loaded)
     }
 
     /**

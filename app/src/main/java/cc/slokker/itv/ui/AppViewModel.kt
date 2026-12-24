@@ -64,6 +64,7 @@ import cc.slokker.itv.ui.player.engine.PlaybackRequest
 import kotlinx.coroutines.withTimeoutOrNull
 import cc.slokker.itv.data.ChannelCatalog
 import cc.slokker.itv.data.GroupNames
+import cc.slokker.itv.data.EarlyList
 import cc.slokker.itv.data.EpgEntry
 import cc.slokker.itv.data.Playlist
 import cc.slokker.itv.data.PlaylistType
@@ -100,6 +101,9 @@ import cc.slokker.itv.data.api.toPlaylist
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlin.random.Random
@@ -227,7 +231,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Os canais da lista aberta, a renovação por trás e as listas do segundo canal (ver PlaylistController). */
     private val lists = PlaylistController(
-        viewModelScope, c::loadPlaylist, c.cache, c.backend, profile, ::repository, refreshes, profile.prefs, ::showToast,
+        viewModelScope, { c.loadPlaylist(it) }, c.cache, c.backend, profile, ::repository, refreshes, profile.prefs, ::showToast,
+        loadEarly = { playlist, early -> c.loadPlaylist(playlist, early) },
         onRefreshed = { fresh, guideChanged ->
             if (guideChanged) guide.open(fresh)
             playback.onContentRefreshed(fresh)
@@ -679,16 +684,44 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         retryAction = { loadJob = viewModelScope.launch { loadPlaylist(playlist, resume) } }
         lists.cached(playlist)?.let { return openCached(playlist, it, resume) }
         _screen.value = Screen.Loading(I18n.s.loadingPlaylist(playlist.name))
+        var open = false
         val loaded = try {
-            lists.download(playlist)
+            if (c.opensEarly) downloadEarly(playlist, resume) { open = true } else lists.download(playlist)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            _screen.value = Screen.Loading("", explainPlaylistError(I18n.s, playlist.name, e))
+            // O que já se abriu fica: só falta o resto da lista.
+            if (open) showToast(I18n.s.playlistLoadFailed(playlist.name, e.message ?: e.javaClass.simpleName))
+            else _screen.value = Screen.Loading("", explainPlaylistError(I18n.s, playlist.name, e))
             return
         }
-        showContent(loaded, resume)
+        if (open) lists.completed(loaded) else showContent(loaded, resume)
     }
+
+    /** Descarrega [playlist] e, se ela demorar, abre-a já com os primeiros canais ([opened]); até lá diz quantos chegaram. */
+    private suspend fun downloadEarly(playlist: Playlist, resume: Boolean, opened: () -> Unit): PlaylistContent = coroutineScope {
+        val first = CompletableDeferred<PlaylistContent?>()
+        val early = EarlyList(
+            wanted = if (resume) lastChannelOf(playlist) else null,
+            progress = { n -> if (!first.isCompleted) _screen.value = Screen.Loading("${I18n.s.loadingPlaylist(playlist.name)}\n${I18n.s.groupChannels(n)}") },
+        ) { first.complete(it) }
+        val all = async {
+            try {
+                lists.download(playlist, early)
+            } finally {
+                first.complete(null)
+            }
+        }
+        first.await()?.let {
+            opened()
+            showContent(it, resume, whole = false)
+        }
+        all.await()
+    }
+
+    /** O canal onde se ficou em [playlist], se foi a última que se viu. */
+    private suspend fun lastChannelOf(playlist: Playlist): String? =
+        if (c.session.lastPlaylist() == playlist.id) c.session.lastChannel() else profile.lastChannelKey.takeIf { profile.lastPlaylistId == playlist.id }
 
     /** Abre já [playlist] com os canais guardados, e renova-os por trás depois de o canal arrancar. */
     private suspend fun openCached(playlist: Playlist, cached: PlaylistContent, resume: Boolean) {
@@ -751,7 +784,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         showToast(I18n.s.subscriptionEnds(content.playlist.name, I18n.s.date(ends)))
     }
 
-    private suspend fun showContent(raw: PlaylistContent, resume: Boolean) {
+    private suspend fun showContent(raw: PlaylistContent, resume: Boolean, whole: Boolean = true) {
         // A lista como se mostra (nomes limpos, variantes juntas): é esta que se abre daqui para a frente.
         val loaded = lists.view(raw)
         val playlist = loaded.playlist
@@ -763,8 +796,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (playback.extras.value.size < before) showToast(I18n.s.secondClosedSameAccount)
         }
         guide.clearShort()
-        guide.open(loaded)
-        lists.show(raw, loaded)
+        // (O guia escolhe-se pelos canais: espera pela lista toda.)
+        if (whole) guide.open(loaded)
+        lists.show(raw, loaded, whole)
         playback.clearForNewContent()
         warnSubscription(loaded)
         if (loaded.channels.isEmpty()) {
@@ -797,12 +831,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         if (resume) {
-            val lastKey = if (c.session.lastPlaylist() == playlist.id) {
-                c.session.lastChannel()
-            } else {
-                profile.lastChannelKey.takeIf { profile.lastPlaylistId == playlist.id }
-            }
-            val channel = lastKey?.let { loaded.byKey[it] }?.takeIf { !catalog().isBlocked(it) }
+            val channel = lastChannelOf(playlist)?.let { loaded.byKey[it] }?.takeIf { !catalog().isBlocked(it) }
             if (channel != null) {
                 playback.openPanelOnStart(prefs.value.startup == Prefs.Startup.LIST)
                 play(channel, channel.categoryId)
