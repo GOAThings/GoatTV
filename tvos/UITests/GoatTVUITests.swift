@@ -204,9 +204,10 @@ final class GoatTVUITests: XCTestCase {
             app.terminate()
             app.launchArguments = ["-UITestPlaylist", "http://127.0.0.1:8765/demo.m3u", "-AppleLanguages", "(\(language))", "-AppleLocale", language]
             app.launch()
-            pause(22)
+            pause(22); press(.down, wait: 9)
             press(.select, wait: 2); shot("hud-" + language)
             press(.down, wait: 2); shot("hud-row-" + language)
+            XCTAssertNotNil(focusedCard(), "↓ não abriu a fila em \(language)")
         }
     }
 
