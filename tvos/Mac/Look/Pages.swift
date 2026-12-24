@@ -31,6 +31,7 @@ extension EnvironmentValues {
 /// espaço que lhe dão).
 struct NavigationStack<Root: View>: View {
     @Environment(\.isPresented) private var presented
+    @Environment(\.balloon) private var balloon
     @Environment(\.pageRoom) private var room
     private let path: Binding<NavigationPath>?
     private let root: Root
@@ -59,7 +60,7 @@ struct NavigationStack<Root: View>: View {
         .environment(\.pageRoom, presented ? 0 : room)
         .scrollContentBackground(.hidden)
         .frame(idealWidth: SheetSize.width, idealHeight: SheetSize.height)
-        .background(Theme.background)
+        .background(balloon != nil ? Theme.balloon : (presented ? Theme.sheet : Theme.page))
         .sheetLook()
     }
 
@@ -101,7 +102,7 @@ enum PageButtonsBuilder {
     static func buildFinalResult(_ items: [ToolbarItem]) -> PageButtons { PageButtons(items: items) }
 }
 
-/// Um botão ao lado do título: uma cápsula, branca no que confirma. O Esc é o de cancelar e o Enter o de confirmar.
+/// Um botão ao lado do título: uma cápsula, cheia no que confirma. O Esc é o de cancelar e o Enter o de confirmar.
 private struct PageButton: View {
     let item: ToolbarItem
 
@@ -122,9 +123,9 @@ struct PageButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.goat(size: 14, weight: .semibold)).lineLimit(1).fixedSize()
-            .foregroundStyle(strong ? Color.black : Theme.text)
+            .foregroundStyle(strong ? Theme.onSolid : Theme.text)
             .padding(.horizontal, 13).frame(minWidth: 32, minHeight: 30)
-            .background(strong ? Color.white : Color.white.opacity(0.1), in: Capsule())
+            .background(strong ? Theme.solid : Theme.ink.opacity(0.1), in: Capsule())
             .contentShape(Capsule())
             .opacity(configuration.isPressed ? 0.6 : (enabled ? 1 : 0.4))
     }
@@ -144,38 +145,42 @@ extension View {
     func searchable(text: Binding<String>, placement: SearchFieldPlacement, prompt: String) -> some View { modifier(PageSearch(text: text, prompt: prompt)) }
 }
 
+/// O título por cima da página (e não por cima do que ela desliza: assim não precisa de fundo).
 private struct PageTitle: ViewModifier {
     let title: String
     @Environment(\.dismiss) private var dismiss
     @Environment(\.stackRoot) private var root
     @Environment(\.sheet) private var sheet
-    @Environment(\.pageButtons) private var buttons
+    @Environment(\.pageButtons) private var asked
+    @Environment(\.balloon) private var balloon
+
+    /// (Num balão não é preciso um botão para o fechar.)
+    private var buttons: [ToolbarItem] { balloon == nil ? asked : asked.filter { $0.place != .cancellationAction } }
 
     func body(content: Content) -> some View {
-        content
-            .safeAreaInset(edge: .top, spacing: 0) {
-                HStack(spacing: 8) {
-                    if !root {
-                        Button { dismiss() } label: {
-                            Image(systemName: "chevron.left").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.textDim)
-                                .frame(width: 32, height: 34).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .padding(.leading, -8)
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                if !root {
+                    Button { dismiss() } label: {
+                        Image(systemName: "chevron.left").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.textDim)
+                            .frame(width: 32, height: 34).contentShape(Rectangle())
                     }
-                    row(buttons.filter { $0.place == .topBarLeading })
-                    Text(title).font(.goat(size: 20, weight: .bold)).lineLimit(1)
-                    Spacer(minLength: 8)
-                    row(buttons.filter { $0.place != .topBarLeading }.sorted { $0.place.rawValue < $1.place.rawValue })
-                    if sheet != nil, root, !buttons.contains(where: \.closes) { SheetClose { dismiss() } }
+                    .buttonStyle(.plain)
+                    .padding(.leading, -8)
                 }
-                .foregroundStyle(Theme.text)
-                .padding(.horizontal, 20)
-                .frame(height: 54)
-                .background(Theme.background)
+                row(buttons.filter { $0.place == .topBarLeading })
+                Text(title).font(.goat(size: 20, weight: .bold)).lineLimit(1)
+                Spacer(minLength: 8)
+                row(buttons.filter { $0.place != .topBarLeading }.sorted { $0.place.rawValue < $1.place.rawValue })
+                if sheet != nil, root, balloon == nil, !buttons.contains(where: \.closes) { SheetClose { dismiss() } }
             }
-            .navigationBarBackButtonHidden(true)
-            .onAppear { sheet?.titled = true }
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, 20)
+            .frame(height: 54)
+            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .navigationBarBackButtonHidden(true)
+        .onAppear { sheet?.titled = true }
     }
 
     private func row(_ items: [ToolbarItem]) -> some View {
@@ -188,7 +193,7 @@ private struct PageSearch: ViewModifier {
     let prompt: String
 
     func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .top, spacing: 0) {
+        VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.textFaint)
                 TextField(prompt, text: $text).textFieldStyle(.plain).font(.goat(size: 15))
@@ -197,9 +202,9 @@ private struct PageSearch: ViewModifier {
                 }
             }
             .padding(.horizontal, 12).frame(height: 38)
-            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(Theme.ink.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .padding(.horizontal, 20).padding(.bottom, 10)
-            .background(Theme.background)
+            content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }

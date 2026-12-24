@@ -6,6 +6,8 @@ options:
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
+  # As partes dos ficheiros partilhados que o Mac usa sem as cores deles (ver o próprio).
+  preGenCommand: sh scripts/mac-theme.sh
 packages:
   GoatCore:
     path: GoatCore
@@ -32,11 +34,13 @@ targets:
         excludes:
           - Info.plist
           - Phone.xcassets
-          # Estes têm outro igual em Mac/, feito com o que o Mac tem.
+          # Estes têm outro em Mac/, com os mesmos nomes.
           - GoatPhoneApp.swift
           - PadDesktop.swift
-          - PadGuideScroll.swift
-          - PadWindow.swift
+          - PadGuide.swift
+          - PadHome.swift
+          - PadMain.swift
+          - PadWatch.swift
           - PhoneUpdate.swift
           - PhonePicture.swift
           - AirPlayButton.swift
@@ -48,13 +52,10 @@ targets:
       - path: GoatTV/Player
       - path: GoatTV/UI/Strings.swift
       - path: GoatTV/UI/Translations.swift
-      - path: GoatTV/UI/Theme.swift
       - path: GoatTV/UI/GoatLogo.swift
       - path: GoatTV/UI/ErrorPanel.swift
-      - path: GoatTV/UI/PlayerParts.swift
       - path: GoatTV/UI/SportsParts.swift
       - path: GoatTV/UI/PlayerNotices.swift
-      - path: GoatTV/UI/RootView.swift
     dependencies:
       # Com o núcleo partilhado com o Android lá dentro (GoatCore/Package.swift).
       - package: GoatCore

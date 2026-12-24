@@ -55,15 +55,17 @@ struct Look: Equatable {
     var card: Tone { light ? Tone(0xFFFFFF) : background.under(text, 0.05) }
 }
 
-/// As cores da app no Mac. Por omissão seguem o modo do sistema (preto no escuro, claro no claro) e mudam com ele; nas Definições →
-/// Aspeto escolhe-se uma das seis. É só deste Mac, nunca vai para a conta. Os ecrãs leem-nas pelos nomes de sempre (Theme,
-/// PadTheme), que aqui vêm de [now]: mudar de cores redesenha-os.
+/// As cores da app no Mac: uma definição da conta (Prefs.desktopColors), a mesma do Windows. Por omissão seguem o modo do sistema
+/// (preto no escuro, claro no claro) e mudam com ele. Os ecrãs leem-nas pelos nomes de sempre (Theme, PadTheme), que aqui vêm de
+/// [now]: mudar de cores redesenha-os.
 @Observable
 final class Looks: @unchecked Sendable {
     enum Choice: String, CaseIterable { case system, black, navy, graphite, channel, light, warm }
 
     static let shared = Looks()
-    private static let key = "look"
+    private static let key = "desktop_colors"
+    /// Nas versões de teste, "-DesktopColors navy" manda nas definições.
+    @ObservationIgnored private var forced = false
 
     private(set) var choice: Choice
     private var systemLight = Looks.readSystem()
@@ -71,8 +73,12 @@ final class Looks: @unchecked Sendable {
     private var channel: Look?
     private(set) var picture: CGImage?
 
+    /// (As da última vez, para a primeira imagem da janela: as definições da conta só chegam a seguir.)
     private init() {
         choice = UserDefaults.standard.string(forKey: Self.key).flatMap(Choice.init) ?? .system
+        #if DEBUG
+        if let wanted = UserDefaults.standard.string(forKey: "DesktopColors").flatMap(Choice.init) { (choice, forced) = (wanted, true) }
+        #endif
     }
 
     var now: Look { look(choice) }
@@ -89,7 +95,9 @@ final class Looks: @unchecked Sendable {
         }
     }
 
-    func choose(_ next: Choice) {
+    /// As que estão nas definições.
+    func use(_ id: String) {
+        guard let next = Choice(rawValue: id), next != choice, !forced else { return }
         choice = next
         UserDefaults.standard.set(next.rawValue, forKey: Self.key)
     }

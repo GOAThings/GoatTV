@@ -1,6 +1,7 @@
 {
   "en": {
     "all_channels": "All channels",
+    "back_to": "Back to %1$@",
     "backup_failovers_hint_phone": "Right-click to remove · Drag ≡ to reorder",
     "colours": "Colours",
     "column_next": "Next",
@@ -31,6 +32,7 @@
   },
   "ar": {
     "all_channels": "كل القنوات",
+    "back_to": "العودة إلى %1$@",
     "backup_failovers_hint_phone": "انقر بزر الفأرة الأيمن للإزالة · اسحب ≡ لإعادة الترتيب",
     "colours": "الألوان",
     "column_next": "التالي",
@@ -61,6 +63,7 @@
   },
   "de": {
     "all_channels": "Alle Sender",
+    "back_to": "Zurück zu %1$@",
     "backup_failovers_hint_phone": "Rechtsklick zum Entfernen · ≡ ziehen zum Sortieren",
     "colours": "Farben",
     "column_next": "Danach",
@@ -91,6 +94,7 @@
   },
   "el": {
     "all_channels": "Όλα τα κανάλια",
+    "back_to": "Επιστροφή στη λίστα %1$@",
     "backup_failovers_hint_phone": "Δεξί κλικ για αφαίρεση · Σύρετε το ≡ για αλλαγή σειράς",
     "colours": "Χρώματα",
     "column_next": "Μετά",
@@ -121,6 +125,7 @@
   },
   "es": {
     "all_channels": "Todos los canales",
+    "back_to": "Volver a %1$@",
     "backup_failovers_hint_phone": "Clic derecho para quitar · Arrastra ≡ para ordenar",
     "colours": "Colores",
     "column_next": "Después",
@@ -151,6 +156,7 @@
   },
   "fr": {
     "all_channels": "Toutes les chaînes",
+    "back_to": "Revenir à %1$@",
     "backup_failovers_hint_phone": "Clic droit pour retirer · Glissez ≡ pour réordonner",
     "colours": "Couleurs",
     "column_next": "Ensuite",
@@ -181,6 +187,7 @@
   },
   "hi": {
     "all_channels": "सभी चैनल",
+    "back_to": "%1$@ पर लौटें",
     "backup_failovers_hint_phone": "हटाने के लिए राइट-क्लिक करें · क्रम बदलने के लिए ≡ खींचें",
     "colours": "रंग",
     "column_next": "आगे",
@@ -211,6 +218,7 @@
   },
   "id": {
     "all_channels": "Semua saluran",
+    "back_to": "Kembali ke %1$@",
     "backup_failovers_hint_phone": "Klik kanan untuk menghapus · Seret ≡ untuk mengurutkan",
     "colours": "Warna",
     "column_next": "Berikutnya",
@@ -241,6 +249,7 @@
   },
   "it": {
     "all_channels": "Tutti i canali",
+    "back_to": "Torna a %1$@",
     "backup_failovers_hint_phone": "Clic destro per rimuovere · Trascina ≡ per riordinare",
     "colours": "Colori",
     "column_next": "Dopo",
@@ -271,6 +280,7 @@
   },
   "ja": {
     "all_channels": "すべてのチャンネル",
+    "back_to": "%1$@ に戻る",
     "backup_failovers_hint_phone": "右クリックで削除 · ≡ をドラッグで並べ替え",
     "colours": "配色",
     "column_next": "次",
@@ -301,6 +311,7 @@
   },
   "ko": {
     "all_channels": "모든 채널",
+    "back_to": "%1$@(으)로 돌아가기",
     "backup_failovers_hint_phone": "마우스 오른쪽 버튼으로 삭제 · ≡ 끌어서 순서 변경",
     "colours": "색상",
     "column_next": "다음",
@@ -331,6 +342,7 @@
   },
   "nl": {
     "all_channels": "Alle zenders",
+    "back_to": "Terug naar %1$@",
     "backup_failovers_hint_phone": "Klik met rechts om te verwijderen · ≡ slepen om te ordenen",
     "colours": "Kleuren",
     "column_next": "Straks",
@@ -361,6 +373,7 @@
   },
   "pl": {
     "all_channels": "Wszystkie kanały",
+    "back_to": "Wróć do playlisty %1$@",
     "backup_failovers_hint_phone": "Kliknij prawym przyciskiem, aby usunąć · Przeciągnij ≡, aby zmienić kolejność",
     "colours": "Kolory",
     "column_next": "Następnie",
@@ -391,6 +404,7 @@
   },
   "pt-BR": {
     "all_channels": "Todos os canais",
+    "back_to": "Voltar para a %1$@",
     "backup_failovers_hint_phone": "Botão direito para remover · Arraste ≡ para ordenar",
     "colours": "Cores",
     "column_next": "A seguir",
@@ -421,6 +435,7 @@
   },
   "pt-PT": {
     "all_channels": "Todos os canais",
+    "back_to": "Voltar à %1$@",
     "backup_failovers_hint_phone": "Botão direito para tirar · Arrasta ≡ para ordenar",
     "colours": "Cores",
     "column_next": "A seguir",
@@ -451,6 +466,7 @@
   },
   "ro": {
     "all_channels": "Toate canalele",
+    "back_to": "Înapoi la %1$@",
     "backup_failovers_hint_phone": "Clic dreapta pentru a elimina · Trage ≡ pentru a reordona",
     "colours": "Culori",
     "column_next": "Urmează",
@@ -481,6 +497,7 @@
   },
   "ru": {
     "all_channels": "Все каналы",
+    "back_to": "Вернуться к плейлисту %1$@",
     "backup_failovers_hint_phone": "Щёлкните правой кнопкой, чтобы удалить · Перетащите ≡, чтобы упорядочить",
     "colours": "Цвета",
     "column_next": "Далее",
@@ -511,6 +528,7 @@
   },
   "sv": {
     "all_channels": "Alla kanaler",
+    "back_to": "Tillbaka till %1$@",
     "backup_failovers_hint_phone": "Högerklicka för att ta bort · Dra ≡ för att ordna",
     "colours": "Färger",
     "column_next": "Härnäst",
@@ -541,6 +559,7 @@
   },
   "tr": {
     "all_channels": "Tüm kanallar",
+    "back_to": "%1$@ listesine dön",
     "backup_failovers_hint_phone": "Kaldırmak için sağ tıkla · Sıralamak için ≡ sürükle",
     "colours": "Renkler",
     "column_next": "Sırada",
@@ -571,6 +590,7 @@
   },
   "uk": {
     "all_channels": "Усі канали",
+    "back_to": "Назад до плейлиста %1$@",
     "backup_failovers_hint_phone": "Клацніть правою кнопкою, щоб видалити · Тягніть ≡, щоб змінити порядок",
     "colours": "Кольори",
     "column_next": "Далі",
@@ -601,6 +621,7 @@
   },
   "zh-CN": {
     "all_channels": "所有频道",
+    "back_to": "返回 %1$@",
     "backup_failovers_hint_phone": "右键单击移除 · 拖动 ≡ 排序",
     "colours": "配色",
     "column_next": "接下来",

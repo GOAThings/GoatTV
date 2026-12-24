@@ -23,6 +23,18 @@ extension EnvironmentValues {
     }
 }
 
+private struct BalloonKey: EnvironmentKey {
+    static let defaultValue: CGSize? = nil
+}
+
+extension EnvironmentValues {
+    /// Num balão preso a um botão (ver inBalloon): o tamanho dele.
+    var balloon: CGSize? {
+        get { self[BalloonKey.self] }
+        set { self[BalloonKey.self] = newValue }
+    }
+}
+
 /// O tamanho de uma folha.
 @MainActor
 enum SheetSize {
@@ -38,22 +50,33 @@ extension View {
     /// (Com um tipo só daqui, o Swift não hesita entre este e o do SwiftUI.)
     func presentationDetents(_ heights: [SheetHeight]) -> some View { modifier(SheetFrame()) }
 
+    /// O que seria uma folha, num balão preso a um botão. Fecha-se com um clique fora dele.
+    func inBalloon(width: CGFloat, height: CGFloat) -> some View {
+        environment(\.balloon, CGSize(width: width, height: height)).frame(width: width, height: height).balloonLook()
+    }
+
+    /// O fundo de um balão, também na seta dele.
+    func balloonLook() -> some View { background(Theme.balloon.scaleEffect(1.6)).sheetLook() }
+
     /// O aspeto da app numa folha: ela é outra janela, e os estilos da raiz não chegam lá.
-    func sheetLook() -> some View { macLook().presentationBackground(Theme.background) }
+    func sheetLook() -> some View {
+        macLook().foregroundStyle(Theme.text).presentationBackground(Theme.sheet).preferredColorScheme(Looks.shared.now.light ? .light : .dark)
+    }
 }
 
 private struct SheetFrame: ViewModifier {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.balloon) private var balloon
     @State private var sheet = MacSheet()
 
     func body(content: Content) -> some View {
         content
             .environment(\.sheet, sheet)
             .environment(\.pageRoom, 0)
-            .frame(width: SheetSize.width, height: SheetSize.height)
-            .background(Theme.background)
+            .frame(width: balloon?.width ?? SheetSize.width, height: balloon?.height ?? SheetSize.height)
+            .background(balloon == nil ? Theme.sheet : Theme.balloon)
             .overlay(alignment: .topTrailing) {
-                if !sheet.titled { SheetClose { dismiss() }.padding(12) }
+                if !sheet.titled, balloon == nil { SheetClose { dismiss() }.padding(12) }
             }
             .onExitCommand { dismiss() }
             .sheetLook()
@@ -68,7 +91,7 @@ struct SheetClose: View {
         Button(action: action) {
             Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.textDim)
                 .frame(width: 30, height: 30)
-                .background(Color.white.opacity(0.1), in: Circle())
+                .background(Theme.ink.opacity(0.1), in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

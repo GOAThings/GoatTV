@@ -33,7 +33,7 @@ private struct LookChoice: View {
     var body: some View {
         let on = Looks.shared.choice == choice
         let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
-        Button { Looks.shared.choose(choice) } label: {
+        Button { model.setPref("desktop_colors", .string(choice.rawValue)) } label: {
             VStack(alignment: .leading, spacing: 8) {
                 window
                     .aspectRatio(132 / 82, contentMode: .fit)
@@ -52,9 +52,9 @@ private struct LookChoice: View {
         let looks = Looks.shared
         if choice == .system {
             // Metade de cada: escura à esquerda, clara à direita.
-            SmallWindow(look: .black).overlay(SmallWindow(look: .light).mask(Slanted()))
+            LookWindow(look: .black).overlay(LookWindow(look: .light).mask(Slanted()))
         } else {
-            SmallWindow(look: looks.look(choice), picture: choice == .channel ? looks.picture : nil)
+            LookWindow(look: looks.look(choice), picture: choice == .channel ? looks.picture : nil)
         }
     }
 }
@@ -71,7 +71,7 @@ private struct Slanted: Shape {
 }
 
 /// Uma janela pequena com estas cores: o menu, uma imagem e umas linhas.
-private struct SmallWindow: View {
+private struct LookWindow: View {
     let look: Look
     var picture: CGImage?
 

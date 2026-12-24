@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// A janela da app: sem barra de título (os ecrãs vão até ao cimo e os três botões redondos ficam por cima do menu),
-/// escura, e uma só. (Só se mexe nela na thread principal; as medidas dos ecrãs é que se fazem noutras.)
+/// e uma só. (Só se mexe nela na thread principal; as medidas dos ecrãs é que se fazem noutras.)
 @Observable
 final class MacWindow: @unchecked Sendable {
     static let shared = MacWindow()
@@ -13,6 +13,7 @@ final class MacWindow: @unchecked Sendable {
     /// Em ecrã inteiro (os botões da janela saem do caminho).
     private(set) var full = false
     @ObservationIgnored private weak var window: NSWindow?
+    @ObservationIgnored private var color = Look.black.background
     /// Foi a app a pedir o ecrã inteiro (o vídeo), e não o botão verde: ao sair do vídeo, sai-se também dele.
     @ObservationIgnored private var asked = false
 
@@ -24,8 +25,7 @@ final class MacWindow: @unchecked Sendable {
         window.styleMask.insert(.fullSizeContentView)
         window.isMovableByWindowBackground = false
         window.tabbingMode = .disallowed
-        window.appearance = NSAppearance(named: .darkAqua)
-        window.backgroundColor = NSColor(Theme.background)
+        window.backgroundColor = NSColor(color.color)
         window.collectionBehavior.insert(.fullScreenPrimary)
         full = window.styleMask.contains(.fullScreen)
         for (name, on) in [(NSWindow.willEnterFullScreenNotification, true), (NSWindow.willExitFullScreenNotification, false)] {
@@ -34,6 +34,12 @@ final class MacWindow: @unchecked Sendable {
                 if !on { self?.asked = false }
             }
         }
+    }
+
+    /// A cor da janela, por trás dos ecrãs.
+    @MainActor func paint(_ tone: Tone) {
+        color = tone
+        window?.backgroundColor = NSColor(tone.color)
     }
 
     @MainActor func setFull(_ on: Bool) {
@@ -71,17 +77,20 @@ struct WindowSetup: NSViewRepresentable {
     func updateNSView(_ nsView: Finder, context: Context) {}
 }
 
-/// Um sítio por onde se arrasta a janela.
+/// Um sítio por onde se arrasta a janela. [onDouble]: dois cliques; nil: o que o sistema faz (ampliar, por exemplo).
 struct WindowDrag: NSViewRepresentable {
+    var onDouble: (() -> Void)?
+
     final class Handle: NSView {
+        var onDouble: (() -> Void)?
         override var mouseDownCanMoveWindow: Bool { false }
 
         override func mouseDown(with event: NSEvent) {
             guard let window else { return }
-            if event.clickCount == 2 { MacWindow.doubleClick(window) } else { window.performDrag(with: event) }
+            if event.clickCount < 2 { window.performDrag(with: event) } else if let onDouble { onDouble() } else { MacWindow.doubleClick(window) }
         }
     }
 
     func makeNSView(context: Context) -> Handle { Handle() }
-    func updateNSView(_ nsView: Handle, context: Context) {}
+    func updateNSView(_ nsView: Handle, context: Context) { nsView.onDouble = onDouble }
 }

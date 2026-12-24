@@ -13,6 +13,7 @@ struct GoatMacApp: App {
         CrashCapture.install(version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?")
         URLCache.shared = URLCache(memoryCapacity: 64 << 20, diskCapacity: 256 << 20, directory: nil)
         MacLook.thinScrollBars()
+        Looks.shared.followSystem()
     }
 
     var body: some Scene {
@@ -48,10 +49,11 @@ private struct MacRoot: View {
                 // A barra de título (que não se vê) já conta como margem: junta-se o que falta para a faixa.
                 .safeAreaPadding(.top, max(0, Desktop.bar - geo.safeAreaInsets.top))
         }
-        .background(Theme.background)
         .background(WindowSetup())
         .macLook()
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(Looks.shared.now.light ? .light : .dark)
+        // (Por trás de tudo, enquanto a janela muda de tamanho.)
+        .onChange(of: Looks.shared.now.background, initial: true) { _, tone in MacWindow.shared.paint(tone) }
     }
 }
 

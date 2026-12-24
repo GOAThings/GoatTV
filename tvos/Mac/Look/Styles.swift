@@ -97,11 +97,33 @@ struct MacPair: LabeledContentStyle {
     }
 }
 
-/// O anel a rodar da app (o do macOS são riscos cinzentos, que mal se vêem por cima de um vídeo).
+/// O anel a rodar da app (o do macOS são riscos cinzentos, que mal se vêem por cima de um vídeo): da cor da escrita, ou branco por
+/// cima de uma imagem.
 struct MacSpinner: ProgressViewStyle {
+    @Environment(\.onPicture) private var onPicture
+
     func makeBody(configuration: Configuration) -> some View {
+        let color = onPicture ? OnPicture.text : Theme.ink
         TimelineView(.animation) { timeline in
-            SpinnerRing(date: timeline.date, lineWidth: 2.5).frame(width: 22, height: 22)
+            let turn = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9 * 360
+            ZStack {
+                Circle().stroke(color.opacity(0.18), lineWidth: 2.5)
+                Circle().trim(from: 0, to: 0.28).stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(turn - 90))
+            }
+            .padding(1.25)
+            .frame(width: 22, height: 22)
         }
+    }
+}
+
+private struct OnPictureKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Por cima de um vídeo ou de uma imagem: tudo a branco, em todas as cores.
+    var onPicture: Bool {
+        get { self[OnPictureKey.self] }
+        set { self[OnPictureKey.self] = newValue }
     }
 }

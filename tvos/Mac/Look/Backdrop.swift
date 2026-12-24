@@ -15,8 +15,10 @@ struct RootBackdrop: View {
                     .transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.9), value: looks.picture.map(ObjectIdentifier.init))
+        .animation(.easeInOut(duration: 0.9), value: looks.picture.map { ObjectIdentifier($0) })
         .ignoresSafeArea()
+        // A escolha está nas definições da conta; antes de elas chegarem, valem as da última vez.
+        .onChange(of: model.content == nil ? nil : model.prefs.desktopColors, initial: true) { _, id in if let id { looks.use(id) } }
         // As cores do canal a dar (ou do último): a imagem que se guarda dele muda-as, e mudar de canal também. Um canal ainda sem
         // imagem fica com as do anterior: um instante de preto entre dois parecia um erro.
         .task(id: looks.choice == .channel ? "\(model.content?.playlist.id ?? "")|\(model.current?.key ?? "")|\(LastPictures.shared.version)" : nil) {

@@ -1,0 +1,716 @@
+import AppKit
+import GoatCore
+import SwiftUI
+
+/*
+ * O guia: os canais à esquerda, as horas por cima e, por cima delas, uma linha das próximas 24 horas com a parte que se vê mais
+ * clara (arrasta-se, e a grelha vai atrás). O rato parado num programa, ou um clique, abre um balão com o que é e o que se pode
+ * fazer.
+ *
+ * A grelha tem o tamanho todo (os dias do guia por todos os canais do grupo), mas só se montam as linhas e as horas à vista: há
+ * listas com dezenas de milhares de canais. Os nomes e as horas não estão dentro dela: andam com ela.
+ */
+
+/// Onde fica cada hora na grelha.
+struct GuideScale: Equatable {
+    static let row: CGFloat = 58
+    static let cell: CGFloat = 52
+    static let head: CGFloat = 34
+    static let slot: Int64 = 1_800_000
+    /// A largura de um minuto.
+    static let minute: CGFloat = 5.7
+    let start: Int64
+
+    func x(_ time: Int64) -> CGFloat { CGFloat(time - start) / 60_000 * Self.minute }
+    func time(_ x: CGFloat) -> Int64 { start + Int64(x / Self.minute * 60_000) }
+}
+
+/// O que está aberto no guia, e onde ele vai.
+@MainActor @Observable
+final class GuideState {
+    struct Open: Equatable {
+        let channel: Channel
+        let entry: EpgEntry
+        /// Na grelha.
+        let frame: CGRect
+        /// Com um clique: fica até outro.
+        var pinned: Bool
+    }
+
+    /// O grupo escolhido; nil: o do canal a dar.
+    var group: String?
+    fileprivate(set) var open: Open?
+    fileprivate(set) var offset = CGPoint.zero
+    fileprivate(set) var size = CGSize.zero
+    @ObservationIgnored fileprivate let scroll = GuideScroll()
+    @ObservationIgnored private var task: Task<Void, Never>?
+
+    fileprivate func over(_ next: Open) {
+        guard open?.pinned != true else { return }
+        after(.milliseconds(450)) { $0.open = next }
+    }
+
+    /// O rato saiu do programa (ou do balão): dá-se tempo de ir de um para o outro.
+    fileprivate func left() {
+        guard open?.pinned != true else { return }
+        after(.milliseconds(260)) { $0.open = nil }
+    }
+
+    fileprivate func stay() { task?.cancel() }
+
+    fileprivate func pin(_ next: Open) {
+        task?.cancel()
+        open = next
+    }
+
+    func close() {
+        task?.cancel()
+        open = nil
+    }
+
+    private func after(_ wait: Duration, _ action: @escaping @MainActor (GuideState) -> Void) {
+        task?.cancel()
+        task = Task { [weak self] in
+            try? await Task.sleep(for: wait)
+            if let self, !Task.isCancelled { action(self) }
+        }
+    }
+
+    fileprivate func moved(_ to: CGPoint) {
+        guard to != offset else { return }
+        offset = to
+        if open != nil { close() }
+    }
+
+    fileprivate func sized(_ to: CGSize) { if to != size { size = to } }
+}
+
+struct MacGuide: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.played) private var played
+    let state: GuideState
+    let width: CGFloat
+    /// O espaço em baixo para o mini-leitor não tapar os últimos canais.
+    let room: CGFloat
+    @Binding var epgFor: Channel?
+    let onGroup: (ChannelGroup) -> Void
+    @State private var picking = false
+    /// O guia não anda com o relógio enquanto se está nele: só a parte que já passou.
+    @State private var opened = nowMs()
+    @State private var window = Window(rows: 0..<20, slots: 0..<20)
+
+    /// As linhas e as meias horas montadas: algumas a mais do que se vê, para não aparecerem vazias ao deslizar.
+    private struct Window: Equatable {
+        var rows = 0..<1
+        var slots = 0..<1
+    }
+
+    private struct Line: Identifiable {
+        let index: Int
+        let channel: Channel
+        var id: Int { channel.uid }
+    }
+
+    private var scale: GuideScale {
+        let from = opened - Int64(model.prefs.epgPastHours) * 3_600_000
+        return GuideScale(start: from - from % GuideScale.slot)
+    }
+
+    private var end: Int64 { opened + Int64(model.prefs.epgFutureHours) * 3_600_000 }
+    private var column: CGFloat { width < 760 ? 150 : 206 }
+
+    /// O grupo aberto: o escolhido, ou o do canal a dar (que pode não estar à vista).
+    static func shown(_ model: AppModel, _ group: String?) -> String {
+        let groups = model.groups, wanted = group ?? model.groupId
+        if groups.contains(where: { $0.id == wanted }) { return wanted }
+        return groups.first { $0.id == model.current?.categoryId }?.id ?? groups.first { !model.isGroupLocked($0.id) }?.id ?? wanted
+    }
+
+    var body: some View {
+        let id = Self.shown(model, state.group), channels = model.channels(in: id)
+        TimelineView(.everyMinute) { _ in
+            let now = nowMs()
+            VStack(alignment: .leading, spacing: 0) {
+                top(id, now)
+                GuideDay(state: state, scale: scale, now: now) { go($0, animated: $1) }.padding(.top, 12)
+                if channels.isEmpty {
+                    Text(model.strings.r("no_channels_in_group")).font(.goat(size: 16)).foregroundStyle(Theme.textDim)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    GuideHours(state: state, scale: scale, now: now).padding(.leading, column + 6)
+                    HStack(spacing: 6) {
+                        GuideNames(state: state, channels: channels, width: column, epgFor: $epgFor) { watch($0, id) }
+                        grid(channels, id, now)
+                    }
+                }
+            }
+            .padding(.horizontal, 24)
+        }
+        .onAppear { state.scroll.scrollTo(point: CGPoint(x: left(nowMs()), y: 0)) }
+        .onDisappear { state.close() }
+        .onChange(of: id) {
+            state.close()
+            state.scroll.move(to: CGPoint(x: state.offset.x, y: 0))
+        }
+    }
+
+    private func watch(_ channel: Channel, _ group: String) {
+        model.play(channel, from: group)
+        played()
+    }
+
+    // MARK: O grupo e os dias
+
+    private func top(_ id: String, _ now: Int64) -> some View {
+        HStack(spacing: 10) {
+            Button { picking = true } label: {
+                HStack(spacing: 9) {
+                    Text(model.groups.first { $0.id == id }?.name ?? "").font(.goat(size: 28, weight: .bold)).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.textFaint)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: $picking, arrowEdge: .bottom) {
+                GroupPicker(selected: id) { g in
+                    picking = false
+                    onGroup(g)
+                }
+            }
+            Spacer(minLength: 12)
+            GuideTabs(state: state, scale: scale, now: now, end: end, narrow: width < 760) { go($0, animated: true) }
+        }
+        .frame(height: 44)
+    }
+
+    /// Onde fica a grelha para se ver a hora [time]: a meia hora em que está encosta-se à esquerda.
+    private func left(_ time: Int64) -> CGFloat { max(0, scale.x(time - time % GuideScale.slot)) }
+
+    private func go(_ time: Int64, animated: Bool) {
+        state.close()
+        if animated {
+            state.scroll.scrollTo(point: CGPoint(x: left(time), y: state.offset.y))
+        } else {
+            state.scroll.move(to: CGPoint(x: max(0, scale.x(time)), y: state.offset.y))
+        }
+    }
+
+    // MARK: A grelha
+
+    private func grid(_ channels: [Channel], _ group: String, _ now: Int64) -> some View {
+        let scale = self.scale
+        let upper = min(channels.count, window.rows.upperBound), lower = min(window.rows.lowerBound, upper)
+        let from = scale.start + Int64(window.slots.lowerBound) * GuideScale.slot
+        let to = min(end, scale.start + Int64(window.slots.upperBound) * GuideScale.slot)
+        return SwiftUI.ScrollView([.horizontal, .vertical], showsIndicators: false) {
+            ZStack(alignment: .topLeading) {
+                // Um clique ao lado dos programas fecha o balão.
+                Color.clear.frame(width: scale.x(end), height: CGFloat(channels.count) * GuideScale.row + room + 20)
+                    .contentShape(Rectangle())
+                    .onTapGesture { state.close() }
+                ForEach((lower..<upper).map { Line(index: $0, channel: channels[$0]) }) { line in
+                    GuideLine(channel: line.channel, scale: scale, from: from, to: to, now: now, version: model.guideVersion,
+                              open: state.open?.channel.uid == line.channel.uid ? state.open?.entry.startMs : nil,
+                              onOver: { entry, on in if on { state.over(opening(line, entry, pinned: false)) } else { state.left() } },
+                              onPick: { pick(line, $0, group) }, onWatch: { watch(line.channel, group) })
+                        .equatable()
+                        .offset(y: CGFloat(line.index) * GuideScale.row)
+                }
+            }
+        }
+        .defaultScrollAnchor(.topLeading)
+        .guideScroll(.constant(state.scroll)) { r in
+            guard r.minX.isFinite, r.minY.isFinite, r.maxX.isFinite, r.maxY.isFinite else { return Window() }
+            let half = 30 * GuideScale.minute
+            // As horas montam-se de duas em duas: ao deslizar para o lado as linhas refazem-se menos vezes.
+            let left = max(0, (Int((r.minX / half).rounded(.down)) / 4) * 4 - 4), right = ((Int((r.maxX / half).rounded(.up)) / 4) + 2) * 4
+            let top = max(0, Int((r.minY / GuideScale.row).rounded(.down)) - 2)
+            return Window(rows: top..<max(top + 1, Int((r.maxY / GuideScale.row).rounded(.up)) + 2), slots: left..<max(left + 1, right))
+        } onShown: { new in
+            window = new
+        } onMove: { state.moved($0) }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { state.sized($0) }
+        .overlay(alignment: .topLeading) {
+            GuideBalloon(state: state, now: now, onWatch: { watch($0, group) }, onAgain: { again($0, $1) })
+        }
+    }
+
+    private func opening(_ line: Line, _ entry: EpgEntry, pinned: Bool) -> GuideState.Open {
+        let x = scale.x(entry.startMs)
+        let frame = CGRect(x: x, y: CGFloat(line.index) * GuideScale.row, width: scale.x(entry.endMs) - x, height: GuideScale.cell)
+        return GuideState.Open(channel: line.channel, entry: entry, frame: frame, pinned: pinned)
+    }
+
+    /// Um clique abre o balão; outro no programa que está a dar abre o canal.
+    private func pick(_ line: Line, _ entry: EpgEntry, _ group: String) {
+        let next = opening(line, entry, pinned: true)
+        if state.open == next {
+            if entry.isOn(at: nowMs()) { watch(line.channel, group) } else { state.close() }
+        } else {
+            state.pin(next)
+        }
+    }
+
+    /// Do princípio: um programa que o fornecedor ainda guarda.
+    private func again(_ channel: Channel, _ entry: EpgEntry) {
+        model.playCatchup(channel, entry)
+        played()
+    }
+}
+
+// MARK: Os dias
+
+/// Agora, hoje à noite, amanhã e o dia a seguir; os outros dias do guia, num menu.
+private struct GuideTabs: View {
+    @Environment(AppModel.self) private var model
+    let state: GuideState
+    let scale: GuideScale
+    let now: Int64
+    let end: Int64
+    let narrow: Bool
+    let onGo: (Int64) -> Void
+
+    private struct Tab: Hashable {
+        let name: String
+        let time: Int64
+    }
+
+    /// A hora [hour] do dia que vem [days] depois de hoje.
+    private func at(_ hour: Int, _ days: Int) -> Int64 {
+        let cal = Calendar.current, day = cal.date(byAdding: .day, value: days, to: cal.startOfDay(for: Date())) ?? Date()
+        return Int64((cal.date(byAdding: .hour, value: hour, to: day) ?? day).timeIntervalSince1970 * 1000)
+    }
+
+    private func name(_ time: Int64) -> String {
+        let s = model.strings, date = Date(timeIntervalSince1970: Double(time) / 1000), cal = Calendar.current
+        if cal.isDateInToday(date) { return s.r("today") }
+        if cal.isDateInTomorrow(date) { return s.r("tomorrow") }
+        if cal.isDateInYesterday(date) { return s.r("yesterday") }
+        return date.formatted(.dateTime.weekday(.wide).locale(s.locale)).capitalizedFirst
+    }
+
+    private var tabs: [Tab] {
+        let s = model.strings
+        var list = [Tab(name: s.r("guide_now"), time: now)]
+        if at(20, 0) > now + GuideScale.slot { list.append(Tab(name: s.r("tonight"), time: at(20, 0))) }
+        for day in [1, 2] where at(8, day) < end { list.append(Tab(name: name(at(8, day)), time: at(8, day))) }
+        return list
+    }
+
+    var body: some View {
+        let tabs = self.tabs, on = chosen(tabs)
+        let days = (-7...7).map { at(8, $0) }.filter { $0 >= scale.start - 8 * 3_600_000 && $0 < end }
+        HStack(spacing: 2) {
+            ForEach(narrow ? Array(tabs.prefix(2)) : tabs, id: \.self) { tab in
+                Button { onGo(tab.time) } label: { label(tab.name, on: tab == on) }.buttonStyle(.plain)
+            }
+            // Os que faltam: os passados (com catch-up) e os que vêm mais à frente.
+            Menu {
+                ForEach(days, id: \.self) { day in Button(name(day)) { onGo(day) } }
+            } label: {
+                Image(systemName: "calendar.badge.clock").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.textDim)
+                    .frame(width: 42, height: 34).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .fixedSize()
+            .accessibilityLabel(model.strings.r("tv_guide"))
+        }
+    }
+
+    /// O que está à vista: a última hora destas que já passou à esquerda.
+    private func chosen(_ tabs: [Tab]) -> Tab? {
+        let left = scale.time(state.offset.x) + 2 * GuideScale.slot
+        guard left >= now - GuideScale.slot else { return nil }
+        guard let last = tabs.last(where: { $0.time <= left }) else { return tabs.first }
+        let cal = Calendar.current
+        let same = cal.isDate(Date(timeIntervalSince1970: Double(last.time) / 1000), inSameDayAs: Date(timeIntervalSince1970: Double(left) / 1000))
+        return same || left - last.time < 12 * 3_600_000 ? last : nil
+    }
+
+    private func label(_ title: String, on: Bool) -> some View {
+        Text(title).font(.goat(size: 15, weight: .semibold)).foregroundStyle(on ? Theme.onSolid : Theme.textDim).lineLimit(1).fixedSize()
+            .padding(.horizontal, 15).frame(height: 34)
+            .background { if on { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.solid) } }
+            .contentShape(Rectangle())
+    }
+}
+
+/// Um dia inteiro numa linha: a parte clara é o que se vê na grelha. Arrasta-se; um clique noutro sítio leva-a para lá.
+private struct GuideDay: View {
+    let state: GuideState
+    let scale: GuideScale
+    let now: Int64
+    let onGo: (Int64, Bool) -> Void
+    /// Onde se pegou na parte clara (a distância à ponta dela).
+    @State private var grabbed: CGFloat?
+
+    private static let day: Int64 = 86_400_000
+
+    /// O princípio da linha: agora; com a grelha noutro dia, o princípio desse dia.
+    private func base(_ left: Int64) -> Int64 {
+        let from = now - now % GuideScale.slot
+        if left >= from - GuideScale.slot, left < from + Self.day - 2 * GuideScale.slot { return from }
+        let day = Calendar.current.startOfDay(for: Date(timeIntervalSince1970: Double(left + 2 * GuideScale.slot) / 1000))
+        return Int64(day.timeIntervalSince1970 * 1000)
+    }
+
+    /// De três em três horas.
+    private func hours(_ base: Int64) -> [Int64] {
+        let cal = Calendar.current, first = cal.startOfDay(for: Date(timeIntervalSince1970: Double(base) / 1000))
+        let all = stride(from: 0, through: 48, by: 3).compactMap { cal.date(byAdding: .hour, value: $0, to: first) }
+        return all.map { Int64($0.timeIntervalSince1970 * 1000) }.filter { $0 > base && $0 < base + Self.day }
+    }
+
+    private func clock(_ time: Int64) -> String { hhmm(Date(timeIntervalSince1970: Double(time) / 1000)) }
+
+    var body: some View {
+        let left = scale.time(state.offset.x), seen = Int64(state.size.width / GuideScale.minute * 60_000), base = self.base(left)
+        GeometryReader { geo in
+            let width = geo.size.width, perMs = max(0.000_001, width / CGFloat(Self.day))
+            let knob = min(width, max(116, CGFloat(seen) * perMs)), x = min(width - knob, max(0, CGFloat(left - base) * perMs))
+            let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+            ZStack(alignment: .leading) {
+                shape.fill(Theme.ink.opacity(0.06))
+                ForEach(hours(base), id: \.self) { time in
+                    let at = CGFloat(time - base) * perMs
+                    if at + 26 < x || at - 26 > x + knob, at > 24, at < width - 26 {
+                        Text(clock(time)).font(.goat(size: 13.5, weight: .medium)).foregroundStyle(Theme.textDim).fixedSize().frame(width: 0).offset(x: at)
+                    }
+                }
+                Text("\(clock(left)) – \(clock(left + seen))").font(.goat(size: 13.5, weight: .bold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(width: knob, height: 34)
+                    .background(Theme.ink.opacity(grabbed == nil ? 0.17 : 0.24), in: shape)
+                    .overlay { shape.strokeBorder(Theme.ink.opacity(0.4), lineWidth: 1.5) }
+                    .offset(x: x)
+            }
+            .monospacedDigit()
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { drag in
+                    // (Um clique fora da parte clara só conta ao largar.)
+                    let from = drag.startLocation.x
+                    if grabbed == nil, from >= x, from <= x + knob { grabbed = from - x }
+                    guard let grabbed, abs(drag.translation.width) > 1 else { return }
+                    onGo(base + Int64(min(width - knob, max(0, drag.location.x - grabbed)) / perMs), false)
+                }
+                .onEnded { drag in
+                    if grabbed == nil { onGo(base + Int64(min(width - knob, max(0, drag.location.x - knob / 2)) / perMs), true) }
+                    grabbed = nil
+                })
+        }
+        .frame(height: 34)
+        .environment(\.layoutDirection, .leftToRight)
+        .accessibilityHidden(true)
+    }
+}
+
+/// As horas por cima da grelha, e a de agora numa etiqueta vermelha.
+private struct GuideHours: View {
+    let state: GuideState
+    let scale: GuideScale
+    let now: Int64
+
+    var body: some View {
+        let half = 30 * GuideScale.minute, offset = state.offset.x, first = Int(offset / half), count = Int(state.size.width / half) + 2
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            ForEach(first..<(first + count), id: \.self) { i in
+                let time = scale.start + Int64(i) * GuideScale.slot
+                // (A etiqueta de agora tapava esta.)
+                if abs(scale.x(time) + 30 - scale.x(now)) > 58 { hour(time).foregroundStyle(Theme.textDim).offset(x: scale.x(time) - offset + 13) }
+            }
+            hour(now).foregroundStyle(.white).padding(.horizontal, 8).background(PadTheme.tag, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .fixedSize().frame(width: 0)
+                .offset(x: scale.x(now) - offset)
+        }
+        .frame(height: GuideScale.head)
+        .clipped()
+    }
+
+    private func hour(_ time: Int64) -> some View {
+        Text(hhmm(Date(timeIntervalSince1970: Double(time) / 1000))).font(.goat(size: 13.5, weight: .semibold)).monospacedDigit().fixedSize()
+            .frame(height: 24).padding(.vertical, 5)
+    }
+}
+
+/// Os canais, à esquerda. Um clique abre o canal.
+private struct GuideNames: View {
+    @Environment(AppModel.self) private var model
+    let state: GuideState
+    let channels: [Channel]
+    let width: CGFloat
+    @Binding var epgFor: Channel?
+    let onWatch: (Channel) -> Void
+
+    var body: some View {
+        let offset = state.offset.y, first = max(0, Int(offset / GuideScale.row) - 1)
+        let last = min(channels.count, first + Int(state.size.height / GuideScale.row) + 4)
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            ForEach(min(first, last)..<last, id: \.self) { i in
+                GuideName(channel: channels[i], width: width, on: channels[i].key == model.current?.key, epgFor: $epgFor) { onWatch(channels[i]) }
+                    .offset(y: CGFloat(i) * GuideScale.row - offset)
+            }
+        }
+        .frame(width: width)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .clipped()
+        .background(WheelTo(scroll: state.scroll))
+    }
+}
+
+private struct GuideName: View {
+    @Environment(AppModel.self) private var model
+    let channel: Channel
+    let width: CGFloat
+    let on: Bool
+    @Binding var epgFor: Channel?
+    let action: () -> Void
+    @State private var over = false
+
+    var body: some View {
+        let wide = width > 180
+        Button(action: action) {
+            HStack(spacing: wide ? 11 : 8) {
+                if model.prefs.showNumbers, wide {
+                    Text(verbatim: "\(channel.num)").font(.goat(size: 13)).monospacedDigit().foregroundStyle(Theme.textFaint).lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(width: 26, alignment: .trailing)
+                }
+                if model.prefs.showLogos { ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 42, height: 30)) }
+                Text(channel.name).font(.goat(size: wide ? 15 : 13.5, weight: .semibold)).multilineTextAlignment(.leading).lineLimit(2)
+                Spacer(minLength: 0)
+                if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(Theme.textFaint) }
+            }
+            .padding(.leading, wide ? 4 : 8).padding(.trailing, 8)
+            .frame(width: width, height: GuideScale.cell)
+            .background(Theme.ink.opacity(on ? 0.12 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { over = $0 }
+        .contextMenu { ChannelMenu(channel: channel, group: model.groupFor(channel), epgFor: $epgFor) }
+        .accessibilityLabel(channel.name)
+    }
+}
+
+/// Os programas de um canal. Só se refaz quando muda alguma coisa deles: ao deslizar, a grelha refaz-se muitas vezes.
+private struct GuideLine: View, Equatable {
+    @Environment(AppModel.self) private var model
+    let channel: Channel
+    let scale: GuideScale
+    let from: Int64
+    let to: Int64
+    let now: Int64
+    /// O guia chegou, ou mudou.
+    let version: Int
+    /// O programa do balão, se for deste canal (quando começa).
+    let open: Int64?
+    let onOver: (EpgEntry, Bool) -> Void
+    let onPick: (EpgEntry) -> Void
+    let onWatch: () -> Void
+
+    nonisolated static func == (a: GuideLine, b: GuideLine) -> Bool {
+        a.channel == b.channel && a.scale == b.scale && a.from == b.from && a.to == b.to && a.now == b.now && a.version == b.version && a.open == b.open
+    }
+
+    var body: some View {
+        let entries = model.programmes(for: channel).filter { $0.endMs > from && $0.startMs < to }
+        ZStack(alignment: .topLeading) {
+            Color.clear.frame(width: 1, height: GuideScale.row)
+            ForEach(entries, id: \.startMs) { e in cell(e).offset(x: scale.x(e.startMs)) }
+            if entries.isEmpty {
+                let width = scale.x(to) - scale.x(from)
+                sticky(Text(model.strings.r("no_guide")).font(.goat(size: 14)).foregroundStyle(Theme.textFaint), width: width)
+                    .frame(width: width, height: GuideScale.cell, alignment: .leading)
+                    .background(Theme.ink.opacity(0.03), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: onWatch)
+                    .offset(x: scale.x(from))
+            }
+        }
+        .task(id: channel.key) { model.requestShortEpg(channel) }
+    }
+
+    private func cell(_ e: EpgEntry) -> some View {
+        let width = max(4, scale.x(e.endMs) - scale.x(e.startMs) - 6), on = open == e.startMs, past = e.endMs <= now
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        return ZStack(alignment: .leading) {
+            shape.fill(on ? Theme.solid : Theme.ink.opacity(past ? 0.03 : 0.07))
+            // O que já passou do programa que está a dar.
+            if !on, !past, e.startMs < now { Rectangle().fill(Theme.ink.opacity(0.1)).frame(width: scale.x(now) - scale.x(e.startMs)) }
+            if width > 34 { sticky(text(e, on: on, past: past), width: width) }
+        }
+        .frame(width: width, height: GuideScale.cell, alignment: .leading)
+        .clipShape(shape)
+        .contentShape(Rectangle())
+        .onHover { onOver(e, $0) }
+        .onTapGesture { onPick(e) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(channel.name), \(e.title), \(hhmm(e.start))")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private func text(_ e: EpgEntry, on: Bool, past: Bool) -> some View {
+        let ink = on ? Theme.onSolid : (past ? Theme.textFaint : Theme.text), dim = on ? Theme.onSolid.opacity(0.62) : Theme.textFaint
+        let marked = e.endMs > now && model.recordMark(channel, e) != .unmarked
+        return VStack(alignment: .leading, spacing: 1) {
+            Text(e.title).font(.goat(size: 14.5, weight: .semibold)).foregroundStyle(ink)
+            HStack(spacing: 5) {
+                Text(hhmm(e.start)).font(.goat(size: 12.5)).monospacedDigit().foregroundStyle(dim)
+                if marked { Circle().fill(Color.red).frame(width: 7, height: 7) }
+                if e.startMs > now, model.hasReminder(channel, e) { Image(systemName: "bell.fill").font(.system(size: 9)).foregroundStyle(on ? Theme.onSolid : Theme.sky) }
+                if past, model.canCatchup(channel, e) { Image(systemName: "gobackward").font(.system(size: 9, weight: .semibold)).foregroundStyle(dim) }
+            }
+        }
+        .lineLimit(1)
+    }
+
+    /// O texto de um programa comprido acompanha o que se vê dele: quando o princípio já saiu do ecrã, encosta-se à esquerda.
+    private func sticky(_ text: some View, width: CGFloat) -> some View {
+        text.padding(.horizontal, width > 60 ? 13 : 7)
+            .visualEffect { content, proxy in content.offset(x: min(max(0, -proxy.frame(in: .scrollView).minX), max(0, width - 120))) }
+    }
+}
+
+// MARK: O balão
+
+/// O programa em que o rato parou, ou em que se carregou: o que é, e ver, voltar ao princípio, lembrar ou gravar.
+private struct GuideBalloon: View {
+    @Environment(AppModel.self) private var model
+    let state: GuideState
+    let now: Int64
+    let onWatch: (Channel) -> Void
+    let onAgain: (Channel, EpgEntry) -> Void
+    @State private var height: CGFloat = 230
+
+    private static let width: CGFloat = 362
+
+    var body: some View {
+        if let open = state.open {
+            let place = open.frame.offsetBy(dx: -state.offset.x, dy: -state.offset.y)
+            // Por baixo do programa; sem espaço, por cima dele.
+            let below = place.maxY + 10 + height <= state.size.height, y = below ? place.maxY + 10 : max(-60, place.minY - height - 10)
+            let x = min(max(0, state.size.width - Self.width), max(place.minX, 0) + 24)
+            card(open)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                .onHover { if $0 { state.stay() } else { state.left() } }
+                .offset(x: x, y: y)
+                .id("\(open.channel.key)|\(open.entry.startMs)")
+        }
+    }
+
+    private func times(_ e: EpgEntry, _ s: Strings) -> String {
+        var text = "\(hhmm(e.start)) – \(hhmm(e.end))"
+        if !Calendar.current.isDateInToday(e.start) { text = phoneDayLabel(s, e.startMs) + " " + text }
+        if e.isOn(at: now) { text += " · " + ProgrammeText.minutes(e, s) }
+        if let info = e.info?.line { text += " · " + info }
+        return text
+    }
+
+    private func card(_ open: GuideState.Open) -> some View {
+        let s = model.strings, e = open.entry, channel = open.channel, shape = RoundedRectangle(cornerRadius: 17, style: .continuous)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 13) {
+                if model.prefs.showLogos {
+                    ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 44, height: 28), plate: true)
+                        .frame(width: 56, height: 40)
+                        .background(Theme.plate, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(channel.name).font(.goat(size: 15.5, weight: .bold))
+                    Text(times(e, s)).font(.goat(size: 13.5)).monospacedDigit().foregroundStyle(Theme.textDim)
+                }
+                .lineLimit(1)
+            }
+            Text(e.title).font(.goat(size: 17, weight: .bold)).lineLimit(2).padding(.top, 13)
+            if let text = e.info?.summary { Text(text).font(.goat(size: 14)).foregroundStyle(Theme.textDim).lineSpacing(2).lineLimit(4).padding(.top, 6) }
+            buttons(channel, e, s).padding(.top, 15)
+        }
+        .padding(18)
+        .frame(width: Self.width, alignment: .leading)
+        .background(Theme.balloon)
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(Theme.ink.opacity(0.1), lineWidth: 1).allowsHitTesting(false) }
+        .shadow(color: .black.opacity(Looks.shared.now.light ? 0.22 : 0.55), radius: 26, y: 12)
+        .contentShape(Rectangle())
+        .onTapGesture {}
+    }
+
+    private func buttons(_ channel: Channel, _ e: EpgEntry, _ s: Strings) -> some View {
+        let on = e.isOn(at: now), coming = e.startMs > now, again = !coming && model.canCatchup(channel, e)
+        return HStack(spacing: 8) {
+            if on { MacButton(symbol: "play.fill", title: s.r("watch"), main: true, height: 40) { onWatch(channel) } }
+            if again { MacButton(symbol: "gobackward", title: s.r(on ? "start_over" : "watch_again"), main: !on, height: 40) { onAgain(channel, e) } }
+            if coming {
+                let reminded = model.hasReminder(channel, e)
+                MacButton(symbol: reminded ? "bell.slash.fill" : "bell", title: s.r(reminded ? "remove_reminder" : "set_reminder"), main: true, height: 40) { model.toggleReminder(channel, e) }
+            }
+            if e.endMs > now { record(channel, e, s, small: on && again) }
+        }
+    }
+
+    /// Por marcar, grava este programa; já marcado, abre as escolhas (a série toda, ou desmarcar).
+    @ViewBuilder private func record(_ channel: Channel, _ e: EpgEntry, _ s: Strings, small: Bool) -> some View {
+        let mark = model.recordMark(channel, e)
+        if mark == .unmarked {
+            if small {
+                IconButton(symbol: "record.circle", title: s.r("record"), size: 40) { model.recordProgramme(channel, e) }
+            } else {
+                MacButton(symbol: "record.circle", title: s.r("record"), height: 40) { model.recordProgramme(channel, e) }
+            }
+        } else {
+            Menu {
+                if mark == .one {
+                    Button(s.r("record_series")) { model.recordSeries(channel, e) }
+                    Button(s.r("cancel_recording"), role: .destructive) { model.cancelRecordMark(channel, e) }
+                } else {
+                    Button(s.r("cancel_series"), role: .destructive) { model.cancelRecordMark(channel, e) }
+                }
+            } label: {
+                if small {
+                    IconButtonLabel(symbol: "record.circle.fill", tint: .red, size: 40)
+                } else {
+                    MacButtonLabel(symbol: "record.circle.fill", title: s.r(mark == .series ? "record_series" : "record"), tint: .red, height: 40)
+                }
+            }
+            .buttonStyle(.plain)
+            .fixedSize()
+        }
+    }
+}
+
+/// A roda do rato em cima dos nomes anda com a grelha.
+private struct WheelTo: NSViewRepresentable {
+    let scroll: GuideScroll
+
+    func makeNSView(context: Context) -> Catcher { Catcher(scroll) }
+    func updateNSView(_ nsView: Catcher, context: Context) {}
+
+    final class Catcher: NSView {
+        private let scroll: GuideScroll
+        private var monitor: Any?
+
+        init(_ scroll: GuideScroll) {
+            self.scroll = scroll
+            super.init(frame: .zero)
+        }
+
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+            guard window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+                MainActor.assumeIsolated { self?.turned(event) ?? false } ? nil : event
+            }
+        }
+
+        private func turned(_ event: NSEvent) -> Bool {
+            guard let window, event.window === window, bounds.contains(convert(event.locationInWindow, from: nil)) else { return false }
+            scroll.wheel(event)
+            return true
+        }
+    }
+}

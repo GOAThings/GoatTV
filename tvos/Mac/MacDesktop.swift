@@ -1,36 +1,43 @@
 import GoatCore
 import SwiftUI
 
-/// O que uma janela de computador tem a mais do que um iPad (no iPad é o iPhone/PadDesktop.swift, sempre "não"). Os ecrãs
-/// são os mesmos; onde o desenho muda, perguntam por isto, como os dos tablets no Windows (ui/tablet/Desktop.kt).
+/// O que uma janela de computador tem a mais do que um iPad (no iPad é o iPhone/PadDesktop.swift, sempre "não"). Onde os ecrãs
+/// partilhados mudam, perguntam por isto.
 enum Desktop {
     static let on = true
-    /// A altura da faixa de cima da janela: a procura, e por onde se arrasta.
-    static let bar: CGFloat = 48
+    /// A altura do princípio de cada página, com a procura; por ali também se arrasta a janela.
+    static let bar: CGFloat = 60
 }
 
-/// A faixa de cima, ao lado do menu: a procura (escrever nela abre a página dos resultados, o Esc sai dela). O resto dela
-/// arrasta a janela.
+/// O princípio de uma página: a procura (escrever nela abre a página dos resultados, o Esc sai dela). O resto da faixa arrasta a
+/// janela.
 struct DesktopStrip: View {
     @Environment(AppModel.self) private var model
     @Binding var text: String
     /// A página dos resultados está aberta: ao sair dela (abriu-se um canal), o teclado volta a ser do vídeo.
     let results: Bool
+    /// Pedido do leitor (ou de outra página): o teclado vem para aqui.
+    @Binding var asked: Bool
     let onLeave: () -> Void
     @FocusState private var typing: Bool
 
     var body: some View {
         HStack(spacing: 0) {
             field
-            Spacer(minLength: 60)
+            Spacer(minLength: 40)
         }
-        .padding(.horizontal, 18)
+        .padding(.leading, 24).padding(.trailing, 18)
         .frame(height: Desktop.bar)
         .background(WindowDrag())
         .background {
             Button("", action: focus).keyboardShortcut("k", modifiers: .command).opacity(0).accessibilityHidden(true)
         }
         .onChange(of: results) { _, open in if !open { typing = false } }
+        .onChange(of: asked, initial: true) { _, on in
+            guard on else { return }
+            asked = false
+            focus()
+        }
     }
 
     /// ⌘K: a procura, com o que lá está escrito escolhido (o que se escrever fica no lugar dele).
@@ -41,9 +48,9 @@ struct DesktopStrip: View {
 
     private var field: some View {
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.textFaint)
+            Image(systemName: "magnifyingglass").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.textFaint)
             TextField(model.strings.r("search_hint"), text: $text)
-                .textFieldStyle(.plain).font(.goat(size: 14.5))
+                .textFieldStyle(.plain).font(.goat(size: 14))
                 .focused($typing)
                 .onExitCommand {
                     typing = false
@@ -51,17 +58,22 @@ struct DesktopStrip: View {
                 }
             if !text.isEmpty {
                 Button { text = "" } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.textFaint) }
+                    .help(model.strings.r("close"))
                     .accessibilityLabel(model.strings.r("close"))
             } else if !typing {
-                Text(verbatim: "⌘ K").font(.goat(size: 12, weight: .semibold)).foregroundStyle(Theme.textFaint)
+                Text(verbatim: "⌘ K").font(.goat(size: 11.5, weight: .semibold)).foregroundStyle(Theme.textFaint)
                     .padding(.horizontal, 7).padding(.vertical, 2)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .background(Theme.ink.opacity(0.08), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
             }
         }
         .padding(.horizontal, 12)
-        .frame(maxWidth: 460).frame(height: 34)
-        .background(Color.white.opacity(typing ? 0.1 : 0.065), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-        .overlay { if typing { RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(0.22), lineWidth: 1) } }
+        .frame(maxWidth: 340).frame(height: 36)
+        .background {
+            // (No início está por cima da imagem do canal.)
+            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.background.opacity(0.55))
+            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.ink.opacity(typing ? 0.1 : 0.06))
+        }
+        .overlay { if typing { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.ink.opacity(0.22), lineWidth: 1) } }
         .contentShape(Rectangle())
         .onTapGesture { typing = true }
     }

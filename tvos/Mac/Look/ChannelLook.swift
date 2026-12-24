@@ -111,14 +111,15 @@ private struct Hsl {
     var tone: Tone {
         let c = (1 - abs(2 * lightness - 1)) * saturation, h = hue / 60
         let x = c * (1 - abs(h.truncatingRemainder(dividingBy: 2) - 1)), m = lightness - c / 2
-        let (r, g, b) = switch Int(h) % 6 {
-        case 0: (c, x, 0.0)
-        case 1: (x, c, 0.0)
-        case 2: (0.0, c, x)
-        case 3: (0.0, x, c)
-        case 4: (x, 0.0, c)
-        default: (c, 0.0, x)
+        let rgb: (Double, Double, Double)
+        switch Int(h) % 6 {
+        case 0: rgb = (c, x, 0)
+        case 1: rgb = (x, c, 0)
+        case 2: rgb = (0, c, x)
+        case 3: rgb = (0, x, c)
+        case 4: rgb = (x, 0, c)
+        default: rgb = (c, 0, x)
         }
-        return Tone(r + m, g + m, b + m)
+        return Tone(rgb.0 + m, rgb.1 + m, rgb.2 + m)
     }
 }

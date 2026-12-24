@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Onde a grelha do guia está, e para onde se manda (ver iPhone/PadGuideScroll.swift): com o NSScrollView que está por
-/// baixo do ScrollView, porque o ScrollPosition do SwiftUI só há desde o macOS 15.
+/// Onde a grelha do guia está, e para onde se manda: com o NSScrollView que está por baixo do ScrollView, porque o ScrollPosition do
+/// SwiftUI só há desde o macOS 15.
 struct GuideScroll {
     fileprivate final class Link {
         weak var scroll: NSScrollView?
@@ -11,6 +11,12 @@ struct GuideScroll {
     }
 
     fileprivate let link = Link()
+
+    /// Já, sem deslizar (a arrastar a linha do dia, ou a rodar o rato em cima dos canais).
+    @MainActor func move(to point: CGPoint) { Self.go(link, point) }
+
+    /// A roda do rato num sítio que não desliza mas que anda com a grelha.
+    @MainActor func wheel(_ event: NSEvent) { link.scroll?.scrollWheel(with: event) }
 
     /// Para o lado (outra hora) vai a deslizar; para outro grupo, já.
     @MainActor func scrollTo(point: CGPoint) {

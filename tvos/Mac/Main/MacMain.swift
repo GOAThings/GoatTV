@@ -51,19 +51,19 @@ struct PadFrame {
     private var tallest: CGFloat { screen.height * 0.7 }
 
     /// A lista ao lado do vídeo. Numa janela muito larga, é ela que fica com o que o vídeo não enche, em vez de duas barras pretas.
-    private var list: CGFloat { min(520, max(min(400, max(270, (room * 0.32).rounded())), room - tallest * 16 / 9)) }
+    private var list: CGFloat { min(520, max(screen.width >= 1180 ? 292 : 250, room - tallest * 16 / 9)) }
 
     var video: CGRect {
         let width = beside ? room - list : room
-        return CGRect(x: docked, y: Desktop.bar, width: width, height: min(width * 9 / 16, tallest).rounded())
+        return CGRect(x: docked, y: 0, width: width, height: min(width * 9 / 16, tallest).rounded())
     }
 
     var full: CGRect { CGRect(origin: .zero, size: screen) }
 
-    /// O mini-leitor, num dos cantos. [lift]: o que está em baixo e não se deve tapar.
-    func mini(left: Bool, top: Bool, lift: CGFloat) -> CGRect {
+    /// O mini-leitor, num dos cantos.
+    func mini(left: Bool, top: Bool) -> CGRect {
         let width: CGFloat = screen.width >= 1000 ? 304 : 272, height = width * 9 / 16
-        return CGRect(x: left ? docked + 18 : screen.width - width - 18, y: top ? Desktop.bar + 8 : screen.height - 22 - height - lift, width: width, height: height)
+        return CGRect(x: left ? docked + 18 : screen.width - width - 18, y: top ? Desktop.bar + 8 : screen.height - 22 - height, width: width, height: height)
     }
 }
 
@@ -81,22 +81,40 @@ struct PadMain: View {
     let onLockedGroup: (ChannelGroup) -> Void
     let onSports: () -> Void
 
+    /// O que se abre numa folha a partir daqui.
+    private enum Opened: Identifiable {
+        case playlist, channel(slot: Int?), guide(Channel)
+
+        var id: String {
+            switch self {
+            case .playlist: "playlist"
+            case .channel(let slot): "channel \(slot ?? -1)"
+            case .guide(let channel): "guide \(channel.key)"
+            }
+        }
+    }
+
+    @State private var hud = HudState()
     /// O menu inteiro por cima da página, quando ao lado dela só há os ícones.
     @State private var menuOpen = false
-    @State private var addingList = false
-    @State private var addingChannel = false
-    /// De onde se veio para o canal: o botão de encolher volta para lá.
+    /// O rato está no menu inteiro.
+    @State private var menuOver = false
+    @State private var menuTask: Task<Void, Never>?
+    @State private var opened: Opened?
+    /// De onde se veio para o canal: a janela pequena volta para lá.
     @State private var back = PadPage.home
     /// O último grupo aberto: é o que o "Canais" do menu mostra.
     @State private var lastGroup: String?
-    /// O programa aberto em baixo no guia: o mini-leitor sobe, para não o tapar.
-    @State private var guideBar = false
+    @State private var guide = GuideState()
+    /// Um grupo com PIN pedido no guia.
+    @State private var pinFor: ChannelGroup?
     @State private var miniDrag = CGSize.zero
     @State private var miniLeft = UserDefaults.standard.bool(forKey: "pad_mini_left")
     @State private var miniTop = UserDefaults.standard.bool(forKey: "pad_mini_top")
-    /// O que se escreveu na procura, e a página onde se estava.
+    /// O que se escreveu na procura, e a página onde se estava. [asked]: pôr o teclado nela.
     @State private var searching = ""
     @State private var beforeSearch = PadPage.home
+    @State private var asked = false
 
     private var page: PadPage {
         switch tab {
@@ -143,6 +161,91 @@ struct PadMain: View {
         self.open(.group(open.contains { $0.id == wanted } ? wanted : open.first?.id ?? SpecialCategory.all))
     }
 
+    // MARK: O canal a dar
+
+    private var tiles: Tiles { Tiles(model: model, focus: $focus) }
+
+    private var actions: PlayerActions {
+        PlayerActions(guide: { open(.guide) },
+                      search: askSearch,
+                      recordings: { open(.recordings) },
+                      option: onOption,
+                      pick: { opened = .channel(slot: $0) },
+                      guideChannel: { opened = .guide($0) },
+                      smallWindow: smallWindow,
+                      fullScreen: { expanded.toggle() })
+    }
+
+    /// A procura não está ao lado do canal em grande: abre-se a página dela.
+    private func askSearch() {
+        if page == .watch { open(.search) }
+        asked = true
+    }
+
+    /// O canal passa para a janela pequena, e a app fica na página de onde ele se abriu.
+    private func smallWindow() {
+        if page == .watch { open(back == .watch ? .home : back) }
+        SmallWindow.shared.show(model, onBack: {
+            NSApp.activate(ignoringOtherApps: true)
+            open(.watch)
+        }, onClose: stop)
+    }
+
+    /// Fecha tudo o que está a dar (o X do mini-leitor).
+    private func stop() {
+        LastPictures.shared.keep(model)
+        SmallWindow.shared.close()
+        stopped = true
+        focus = nil
+        model.closeExtras()
+        model.player.stop()
+    }
+
+    /// As teclas: as setas, a lista e o ecrã inteiro só com o canal em grande; as outras em qualquer página, com um canal a dar.
+    private func pressed(_ key: PlayerKey) -> Bool {
+        let watching = page == .watch
+        if key == .guide { open(.guide); return true }
+        if key == .leave, page == .guide, guide.open != nil {
+            guide.close()
+            return true
+        }
+        guard !stopped else { return false }
+        switch key {
+        case .pause:
+            if model.remoteStopped { model.remotePlay() } else { model.player.togglePause() }
+        case .back, .forward:
+            guard watching else { return false }
+            hud.jumps.jump(model, forward: key == .forward)
+        case .louder, .quieter:
+            guard watching else { return false }
+            MacVolume.shared.step(up: key == .louder)
+            return true
+        case .mute:
+            MacVolume.shared.mute()
+            return true
+        case .previousChannel: tiles.zap(-1)
+        case .nextChannel: tiles.zap(1)
+        case .lastChannel: model.playPrevious()
+        case .record:
+            guard model.catchup == nil, let channel = model.current else { return false }
+            if model.recordingOf(channel) != nil { model.stopRecording(channel) } else { model.recordNow(channel) }
+        case .fullScreen:
+            if watching { expanded.toggle() } else { open(.watch); expanded = true }
+        case .smallWindow: smallWindow()
+        case .channels:
+            guard watching else { return false }
+            hud.channels.toggle()
+        case .leave:
+            guard watching, hud.channels || expanded else { return false }
+            if hud.channels { hud.channels = false } else { expanded = false }
+        case .guide: break
+        }
+        if watching { hud.touch() }
+        return true
+    }
+
+    // MARK: A janela
+
     /// O menu fica inteiro ao lado das páginas quando há espaço, e só com os ícones ao lado do canal.
     private func compact(_ screen: CGSize) -> Bool { page == .watch || !PadFrame(screen: screen).roomForMenu }
 
@@ -153,47 +256,61 @@ struct PadMain: View {
     }
 
     private func miniRect(_ f: PadFrame) -> CGRect {
-        f.mini(left: miniLeft, top: miniTop, lift: guideBar && page == .guide ? PadGuide.barHeight : 0)
+        f.mini(left: miniLeft, top: miniTop)
     }
+
+    /// No início, um canal só dá na imagem grande de lá.
+    private var liveAtHome: Bool { page == .home && !stopped && !tiles.several && !model.isRadio && !SmallWindow.shared.open }
+
+    /// O vídeo por cima das páginas: com o canal em grande, ou no mini-leitor. (Na janela pequena não está aqui.)
+    private var staged: Bool { !stopped && !liveAtHome && !SmallWindow.shared.open }
 
     var body: some View {
         GeometryReader { geo in
-            let buttons = geo.windowButtons, frame = measures(geo)
+            let buttons = geo.windowButtons, frame = measures(geo), mini = staged && page != .watch
             // O espaço que as páginas deixam no fim, para o mini-leitor não tapar as últimas linhas.
-            let room = !stopped && page != .watch && !miniTop ? miniRect(frame).height + 24 : 0
+            let room = mini && !miniTop ? miniRect(frame).height + 24 : 0
             ZStack(alignment: .topLeading) {
                 HStack(spacing: 0) {
                     side(compact: compact(frame.screen)).frame(width: frame.docked)
-                    // O guia trata do espaço dele: o programa aberto fica mesmo em baixo.
+                    // O guia trata do espaço dele.
                     content(frame, room)
                         .pageRoom(page == .guide ? 0 : room)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        // O que desliza sai por baixo da procura, e não por trás dela.
+                        .clipShape(PageClip(whole: page == .watch || page == .home))
                 }
-                if !(page == .watch && expanded) {
-                    DesktopStrip(text: Binding(get: { searching }, set: search), results: page == .search,
+                if page != .watch {
+                    DesktopStrip(text: Binding(get: { searching }, set: search), results: page == .search, asked: $asked,
                                  onLeave: { search(""); if page == .search { open(beforeSearch) } })
                         .padding(.leading, frame.docked)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .ignoresSafeArea(edges: .top)
                 }
-                if !stopped { stage(frame, buttons) }
-                if !(page == .watch && expanded) { overMenu }
+                if staged { stage(frame) }
+                if !(page == .watch && expanded) { wholeMenu }
             }
             .environment(\.windowButtons, buttons)
         }
         .foregroundStyle(Theme.text)
-        .sheet(isPresented: $addingList) { PlaylistFormPage { addingList = false } }
-        .sheet(isPresented: $addingChannel) {
-            PhoneSecondPicker(slot: nil) { content, channel, group in
-                model.openExtra(content, channel, groupId: group)
-                addingChannel = false
-            } onClose: { addingChannel = false }
+        .appVolume(model)
+        .background(PlayerKeys(handle: pressed))
+        .background {
+            // (Nas outras páginas é a própria procura que a tem.)
+            if page == .watch { Button("", action: askSearch).keyboardShortcut("k", modifiers: .command).opacity(0).accessibilityHidden(true) }
         }
+        .sheet(item: $opened) { view(of: $0) }
         .desktopFullScreen($expanded)
+        .askPin(for: $pinFor) { guide.group = $0.id }
         // Outra lista (o menu troca-a em qualquer página): o grupo aberto era da anterior.
-        .onChange(of: model.content?.playlist.id) { _, _ in (homeGroup, lastGroup) = (nil, nil) }
+        .onChange(of: model.content?.playlist.id) { _, _ in (homeGroup, lastGroup, guide.group) = (nil, nil, nil) }
         .onChange(of: page) { old, new in
-            if new == .watch { back = old } else { expanded = false }
+            if new == .watch {
+                back = old
+                SmallWindow.shared.close()
+            } else {
+                expanded = false
+            }
             if new != .search { searching = "" }
         }
         // A última imagem do canal: uns segundos depois de abrir, e de vez em quando.
@@ -207,23 +324,76 @@ struct PadMain: View {
         }
     }
 
+    @ViewBuilder private func view(of what: Opened) -> some View {
+        switch what {
+        case .playlist: PlaylistFormPage { opened = nil }
+        case .channel(let slot):
+            PhoneSecondPicker(slot: slot) { content, channel, group in
+                model.openExtra(content, channel, groupId: group, slot: slot)
+                opened = nil
+            } onClose: { opened = nil }
+        case .guide(let channel): NavigationStack { PhoneEpgPick(channel: channel, logo: false) { opened = nil } }.presentationDetents([.large])
+        }
+    }
+
+    /// Um grupo do menu: no guia muda-se o grupo dele; nas outras páginas abrem-se os canais.
+    private func openGroup(_ g: ChannelGroup) {
+        menuOpen = false
+        if model.isGroupLocked(g.id) {
+            if page == .guide { pinFor = g } else { onLockedGroup(g) }
+        } else if page == .guide {
+            guide.group = g.id
+        } else {
+            open(.group(g.id))
+        }
+    }
+
+    /// O grupo aceso no menu.
+    private var litGroup: String? {
+        switch page {
+        case .group(let id): id
+        case .guide: MacGuide.shown(model, guide.group)
+        default: nil
+        }
+    }
+
     private func side(compact: Bool) -> some View {
-        MacSide(compact: compact, page: page, onOpen: open, onChannels: openChannels,
-                onLockedGroup: { menuOpen = false; onLockedGroup($0) },
+        MacSide(compact: compact, page: page, group: litGroup, onOpen: open, onChannels: openChannels, onGroup: openGroup,
                 onSports: { menuOpen = false; onSports() },
-                onAddList: { menuOpen = false; addingList = true },
-                onHover: { if compact, $0 { menuOpen = true } })
+                onAddList: { menuOpen = false; opened = .playlist },
+                onHover: { if compact { overIcons($0) } })
+    }
+
+    /// O rato parado nos ícones abre o menu inteiro (e não só ao passar por eles).
+    private func overIcons(_ on: Bool) {
+        menuTask?.cancel()
+        guard on else { return }
+        menuTask = Task {
+            try? await Task.sleep(for: .milliseconds(160))
+            if !Task.isCancelled { menuOpen = true }
+        }
+    }
+
+    /// Ao sair dele, fecha-se; com o menu das listas aberto, só depois de ele fechar.
+    private func overMenu(_ on: Bool) {
+        menuOver = on
+        menuTask?.cancel()
+        guard !on else { return }
+        menuTask = Task {
+            repeat { try? await Task.sleep(for: .milliseconds(140)) } while MacMenus.shared.open && !Task.isCancelled
+            if !Task.isCancelled, !menuOver { menuOpen = false }
+        }
     }
 
     /// O menu inteiro por cima da página: abre com o rato nos ícones e fecha quando ele sai.
-    private var overMenu: some View {
+    private var wholeMenu: some View {
         ZStack(alignment: .leading) {
             if menuOpen {
                 side(compact: false)
                     .frame(width: PadFrame.menu)
                     .background(Theme.sheet.ignoresSafeArea())
                     .shadow(color: .black.opacity(0.45), radius: 24, x: 6)
-                    .onHover { if !$0 { menuOpen = false } }
+                    .onHover(perform: overMenu)
                     .transition(.move(edge: .leading).combined(with: .opacity))
             }
         }
@@ -237,29 +407,15 @@ struct PadMain: View {
         searching = text
     }
 
-    /// Fecha tudo o que está a dar (o X do mini-leitor).
-    private func stop() {
-        LastPictures.shared.keep(model)
-        stopped = true
-        focus = nil
-        model.closeExtras()
-        model.player.stop()
-    }
-
     // MARK: O vídeo
 
-    private func stage(_ f: PadFrame, _ buttons: CGSize) -> some View {
-        let place: VideoPane.Place = page == .watch ? (expanded ? .full : .page) : .mini
+    private func stage(_ f: PadFrame) -> some View {
+        let place: MacStage.Place = page == .watch ? (expanded ? .full : .page) : .mini
         let mini = place == .mini
         let rect = mini ? miniRect(f) : (place == .full ? f.full : f.video)
         let shape = RoundedRectangle(cornerRadius: mini ? 14 : 0, style: .continuous)
-        return VideoPane(place: place, focus: $focus, onGuide: { epgFor = model.current }, onExpand: { expanded.toggle() }, onMinimize: { open(back) })
-            // Os botões da janela estão por cima do menu: só tapam o vídeo quando ele a enche.
-            .environment(\.windowButtons, place == .full ? buttons : .zero)
+        return MacStage(place: place, hud: hud, tiles: tiles, actions: actions)
             .allowsHitTesting(!mini)
-            .overlay(alignment: .topLeading) {
-                if place == .page { PhoneRecBadge().padding(.top, 52).padding(.leading, 4) }
-            }
             .overlay { if mini { MacMini(focus: focus, onOpen: { open(.watch) }, onClose: stop) } }
             .frame(width: rect.width, height: rect.height)
             .clipShape(shape)
@@ -271,7 +427,6 @@ struct PadMain: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .ignoresSafeArea()
             .animation(.smooth(duration: 0.38), value: place)
-            .animation(.smooth(duration: 0.3), value: guideBar)
     }
 
     /// Arrastar o mini-leitor leva-o para o canto mais perto de onde se largou.
@@ -293,23 +448,31 @@ struct PadMain: View {
     // MARK: As páginas
 
     @ViewBuilder private func content(_ f: PadFrame, _ room: CGFloat) -> some View {
+        let width = f.screen.width - f.docked
         switch page {
         case .watch:
-            PadWatch(frame: f, focus: $focus, epgFor: $epgFor, onOption: onOption, onAdd: { addingChannel = true })
+            MacWatch(frame: f, tiles: tiles, actions: actions, epgFor: $epgFor)
         case .home:
-            PadHome(epgFor: $epgFor, playing: !stopped, onOpen: open)
+            MacHome(live: liveAtHome, width: width, epgFor: $epgFor, onOpen: open, onStop: stop)
         case .group(let id):
-            PadGroup(id: id, epgFor: $epgFor)
+            MacChannels(id: id, width: width, epgFor: $epgFor)
         case .guide:
-            PadGuide(epgFor: $epgFor, barOpen: $guideBar, narrow: f.screen.width < 1000, room: room)
+            MacGuide(state: guide, width: width, room: room, epgFor: $epgFor, onGroup: openGroup)
         case .favorites:
-            PhoneFavorites(epgFor: $epgFor).padding(.horizontal, 6).padding(.top, 6)
+            PhoneFavorites(epgFor: $epgFor).padding(.horizontal, 6)
         case .recordings:
             PhoneRecordings(page: true)
         case .search:
-            PhoneSearch(epgFor: $epgFor, typed: $searching) { open(.group($0)) }.padding(.horizontal, 6).padding(.top, 6)
+            PhoneSearch(epgFor: $epgFor, typed: $searching) { open(.group($0)) }.padding(.horizontal, 6)
         case .settings:
             MenuTab(pad: true)
         }
     }
+}
+
+/// Uma página acaba onde começa a procura; [whole]: vai até ao cimo da janela.
+private struct PageClip: Shape {
+    let whole: Bool
+
+    func path(in rect: CGRect) -> Path { Path(whole ? rect.insetBy(dx: 0, dy: -400) : CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + 400)) }
 }

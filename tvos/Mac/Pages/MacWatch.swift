@@ -1,0 +1,400 @@
+import GoatCore
+import SwiftUI
+
+/// O canal em grande: por baixo da imagem, o canal, o que está a dar e o que vem a seguir; ao lado, os canais do grupo. A imagem é
+/// do PadMain, que a põe no espaço vazio daqui.
+struct MacWatch: View {
+    let frame: PadFrame
+    let tiles: Tiles
+    let actions: PlayerActions
+    @Binding var epgFor: Channel?
+
+    var body: some View {
+        let gap = Color.clear.frame(height: frame.video.height), now = MacNow(width: frame.video.width, tiles: tiles, actions: actions)
+        Group {
+            if frame.beside {
+                HStack(spacing: 0) {
+                    VStack(spacing: 0) {
+                        gap
+                        ScrollView { now.padding(.horizontal, 24).padding(.top, 24).padding(.bottom, 24) }
+                    }
+                    .frame(width: frame.video.width)
+                    list
+                }
+            } else {
+                VStack(spacing: 0) {
+                    gap
+                    now.padding(.horizontal, 24).padding(.vertical, 18)
+                    list
+                }
+            }
+        }
+        .ignoresSafeArea(edges: .top)
+    }
+
+    private var list: some View {
+        MacChannelList(tiles: tiles, epgFor: $epgFor)
+            .padding(.top, frame.beside ? 10 : 0)
+            .background(alignment: .top) { if frame.beside { WindowDrag().frame(height: 40) } }
+            .background { if let side = Looks.shared.now.side { side.color } }
+            .overlay(alignment: frame.beside ? .leading : .top) {
+                if Looks.shared.now.side == nil { Theme.line.frame(width: frame.beside ? 1 : nil, height: frame.beside ? nil : 1) }
+            }
+    }
+}
+
+/// O que está a dar no canal que se ouve (o principal, ou um dos extra).
+private struct MacNow: View {
+    @Environment(AppModel.self) private var model
+    let width: CGFloat
+    let tiles: Tiles
+    let actions: PlayerActions
+
+    var body: some View {
+        if let slot = tiles.slot, model.extras.indices.contains(slot) {
+            // De um canal de outra lista não se conhece o guia.
+            let view = model.extras[slot]
+            now(view.channel, known: view.content.playlist.id == model.content?.playlist.id, extra: true)
+        } else if let channel = model.current {
+            now(channel, known: true, extra: false).task(id: channel.key) { model.requestShortEpg(channel) }
+        }
+    }
+
+    private func now(_ channel: Channel, known: Bool, extra: Bool) -> some View {
+        TimelineView(.periodic(from: .now, by: 30)) { _ in
+            let time = nowMs(), list = known ? model.programmes(for: channel) : []
+            let live = known ? (list.first(where: { $0.isOn(at: time) }) ?? model.nowNext(for: channel).now) : nil
+            let again: EpgEntry? = extra ? nil : model.catchup.map { c in
+                list.first(where: { $0.startMs == c.startMs }) ?? EpgEntry(title: c.title, startMs: c.startMs, endMs: c.endMs)
+            }
+            let shown = again ?? live
+            let later = again == nil ? Array(list.filter { $0.startMs >= (live?.endMs ?? time) }.prefix(3)) : []
+            let narrow = width < 700
+            VStack(alignment: .leading, spacing: 0) {
+                if narrow {
+                    heading(channel, shown, live: again == nil)
+                    buttons(channel, live, extra: extra, known: known).padding(.top, 14)
+                } else {
+                    HStack(spacing: 20) {
+                        heading(channel, shown, live: again == nil)
+                        Spacer(minLength: 0)
+                        buttons(channel, live, extra: extra, known: known)
+                    }
+                }
+                details(channel, shown, later, narrow).padding(.top, 24)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func heading(_ channel: Channel, _ entry: EpgEntry?, live: Bool) -> some View {
+        let s = model.strings
+        return HStack(spacing: 18) {
+            if model.prefs.showLogos {
+                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 74, height: 44), plate: true)
+                    .frame(width: 98, height: 66)
+                    .background(Theme.plate, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                Text(channel.name).font(.goat(size: 33, weight: .bold)).minimumScaleFactor(0.6)
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    if let entry {
+                        Text(entry.title).font(.goat(size: 16.5, weight: .semibold))
+                        Text(ProgrammeText.times(entry, s, left: live) + (entry.info?.line.map { " · " + $0 } ?? "")).font(.goat(size: 15.5)).monospacedDigit().foregroundStyle(Theme.textDim)
+                            .layoutPriority(-1)
+                    } else {
+                        Text(s.r("no_guide")).font(.goat(size: 16)).foregroundStyle(Theme.textDim)
+                    }
+                }
+            }
+            .lineLimit(1)
+        }
+    }
+
+    /// Os mais usados à vista; os outros no botão dos três pontos.
+    private func buttons(_ channel: Channel, _ live: EpgEntry?, extra: Bool, known: Bool) -> some View {
+        let s = model.strings, ts = model.player.timeshift, favorite = known && model.isFavorite(channel)
+        return HStack(spacing: 9) {
+            // Atrás do direto, ou num catch-up: voltar a ele.
+            if !extra, model.catchup != nil || ts.shifted {
+                MacButton(symbol: "forward.end.fill", title: s.r("player_go_live") + (model.catchup == nil ? "  " + behindLabel(ts.behindMs) : ""), main: true, height: 46) { PlayerClock(model).goLive() }
+            }
+            if known { IconButton(symbol: favorite ? "star.fill" : "star", title: s.r("favorite"), tint: favorite ? Theme.star : nil) { model.toggleFavorite(channel) } }
+            if !extra, model.catchup == nil {
+                if model.recordingOf(channel) != nil {
+                    IconButton(symbol: "stop.circle.fill", title: s.r("stop_recording"), tint: .red) { model.stopRecording(channel) }
+                } else if ts.feed != nil {
+                    IconButton(symbol: "record.circle", title: s.r("record")) { model.recordNow(channel) }
+                }
+            }
+            if model.extras.count < AppModel.maxExtras { IconButton(symbol: "rectangle.split.2x2", title: s.r("add_channel")) { actions.pick(nil) } }
+            if !extra, PlayerOption.shown(model).contains(.backup) {
+                IconButton(symbol: "arrow.left.arrow.right", title: PlayerOption.backup.title(model)) { actions.option(.backup) }
+            }
+            if extra { IconButton(symbol: "xmark", title: s.r("close_this_channel")) { tiles.close(tiles.focus) } }
+            Menu { PlayerMenu(tiles: tiles, actions: actions) } label: { IconButtonLabel(symbol: "ellipsis") }
+                .buttonStyle(.plain)
+                .fixedSize()
+                .accessibilityLabel(s.r("more"))
+        }
+    }
+
+    /// Agora, com a descrição, e os três programas seguintes com o sino para lembrar.
+    @ViewBuilder private func details(_ channel: Channel, _ shown: EpgEntry?, _ later: [EpgEntry], _ narrow: Bool) -> some View {
+        let s = model.strings
+        let summary = shown?.info?.summary
+        let columns = narrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 26))
+        columns {
+            if summary != nil || later.isEmpty, shown != nil {
+                column(s.r("guide_now")) {
+                    Text(summary ?? s.r("no_guide_info")).font(.goat(size: 14.5)).foregroundStyle(Theme.textDim).lineSpacing(3).lineLimit(narrow ? 3 : 5)
+                }
+                .layoutPriority(1)
+                .frame(minWidth: narrow ? nil : 240)
+            }
+            ForEach(later, id: \.startMs) { e in
+                let reminded = model.hasReminder(channel, e)
+                Button { model.toggleReminder(channel, e) } label: {
+                    column(hhmm(e.start)) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(e.title).font(.goat(size: 15.5, weight: .semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                            Image(systemName: reminded ? "bell.fill" : "bell").font(.system(size: 14)).foregroundStyle(reminded ? Theme.sky : Theme.textFaint)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .help(s.r(reminded ? "remove_reminder" : "set_reminder"))
+                .accessibilityLabel("\(hhmm(e.start)) \(e.title), \(s.r("set_reminder"))")
+            }
+        }
+    }
+
+    private func column(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Theme.line.frame(height: 1).padding(.bottom, 7)
+            Text(title).font(.goat(size: 14, weight: .medium)).monospacedDigit().foregroundStyle(Theme.textFaint)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .contentShape(Rectangle())
+    }
+}
+
+// MARK: A lista ao lado
+
+/// Os canais de um grupo ao lado da imagem. Um clique muda o canal que se ouve (com vários no ecrã, o que tem a moldura).
+private struct MacChannelList: View {
+    @Environment(AppModel.self) private var model
+    let tiles: Tiles
+    @Binding var epgFor: Channel?
+    @State private var group: String?
+    @State private var picking = false
+    @State private var searching = false
+    @State private var query = ""
+    @State private var found: [Channel]?
+    @State private var pinFor: ChannelGroup?
+    @FocusState private var typing: Bool
+
+    /// O grupo pode não estar à vista (ex.: "Todos" escondido): fica o do canal a dar, ou o primeiro.
+    private var shown: String {
+        let groups = model.groups, wanted = group ?? model.groupId
+        if groups.contains(where: { $0.id == wanted }) { return wanted }
+        return groups.first { $0.id == model.current?.categoryId }?.id ?? groups.first { !model.isGroupLocked($0.id) }?.id ?? wanted
+    }
+
+    private var heard: String? { tiles.slot.map { model.extras[$0].channel.key } ?? model.current?.key }
+
+    private func pick(_ channel: Channel) {
+        let from = found == nil ? shown : model.groupFor(channel)
+        if let slot = tiles.slot, let content = model.content {
+            model.openExtra(content, channel, groupId: from, slot: slot)
+        } else {
+            model.play(channel, from: from)
+        }
+        typing = false
+    }
+
+    var body: some View {
+        let s = model.strings, id = shown, channels = found ?? model.channels(in: id)
+        VStack(spacing: 0) {
+            header(id)
+            if channels.isEmpty {
+                Text(s.r(found == nil ? "no_channels_in_group" : "search_no_results")).font(.goat(size: 15)).foregroundStyle(Theme.textFaint)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 4) {
+                            ForEach(channels) { channel in
+                                ListedChannel(channel: channel, group: id, on: channel.key == heard, epgFor: $epgFor) { pick(channel) }
+                            }
+                        }
+                        .padding(.horizontal, 12).padding(.bottom, 16)
+                    }
+                    // O canal a dar fica à vista ao abrir, ao mudar de grupo e ao mudar de canal por outro lado.
+                    .onAppear { show(heard, in: channels, proxy) }
+                    .onChange(of: id) { show(heard, in: model.channels(in: id), proxy) }
+                    .onChange(of: heard) { _, key in withAnimation { show(key, in: channels, proxy, anchor: nil) } }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task(id: query) {
+            let text = query.trimmingCharacters(in: .whitespaces)
+            guard text.count >= 2 else { return found = nil }
+            // Fora da thread principal: numa lista grande são dezenas de milhares de canais.
+            let all = model.channels(in: SpecialCategory.all)
+            let hits = await Task.detached(priority: .userInitiated) {
+                Array(all.lazy.filter { $0.name.localizedCaseInsensitiveContains(text) }.prefix(200))
+            }.value
+            if !Task.isCancelled { found = hits }
+        }
+        .askPin(for: $pinFor) { group = $0.id }
+    }
+
+    private func show(_ key: String?, in channels: [Channel], _ proxy: ScrollViewProxy, anchor: UnitPoint? = .center) {
+        guard let channel = channels.first(where: { $0.key == key }) else { return }
+        proxy.scrollTo(channel.id, anchor: anchor)
+    }
+
+    private func header(_ id: String) -> some View {
+        let s = model.strings
+        return HStack(spacing: 10) {
+            if searching {
+                Image(systemName: "magnifyingglass").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.textFaint)
+                TextField(s.r("search_channels"), text: $query).font(.goat(size: 15.5)).focused($typing)
+                    .onAppear { typing = true }
+                    .onExitCommand(perform: stopSearching)
+                icon("xmark", s.r("close"), stopSearching)
+            } else {
+                Button { picking = true } label: {
+                    HStack(spacing: 7) {
+                        Text(model.groups.first { $0.id == id }?.name ?? "").font(.goat(size: 18, weight: .bold)).lineLimit(1)
+                        Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.textFaint)
+                    }
+                    .frame(height: 36).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .popover(isPresented: $picking, arrowEdge: .bottom) {
+                    GroupPicker(selected: id) { g in
+                        picking = false
+                        if model.isGroupLocked(g.id) { pinFor = g } else { group = g.id }
+                    }
+                }
+                Spacer(minLength: 0)
+                icon("magnifyingglass", s.r("search")) { searching = true }
+            }
+        }
+        .padding(.leading, 22).padding(.trailing, 14).padding(.top, 8).padding(.bottom, 8)
+    }
+
+    private func stopSearching() { (searching, query, found) = (false, "", nil) }
+
+    private func icon(_ symbol: String, _ title: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.textDim).frame(width: 36, height: 36).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(title)
+        .accessibilityLabel(title)
+    }
+}
+
+/// Um canal da lista ao lado: o logótipo numa placa, o número e o nome, o programa e quanto passou dele.
+private struct ListedChannel: View {
+    @Environment(AppModel.self) private var model
+    let channel: Channel
+    let group: String
+    let on: Bool
+    @Binding var epgFor: Channel?
+    let action: () -> Void
+    @State private var over = false
+
+    var body: some View {
+        let entry = model.prefs.epgInList ? model.nowNext(for: channel).now : nil
+        Button(action: action) {
+            HStack(spacing: 14) {
+                if model.prefs.showLogos {
+                    ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 62, height: 38), plate: true)
+                        .frame(width: 80, height: 56)
+                        .background(Theme.plate, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                        if model.prefs.showNumbers { Text(verbatim: "\(channel.num)").font(.goat(size: 15)).monospacedDigit().foregroundStyle(Theme.textFaint) }
+                        Text(channel.name).font(.goat(size: 15.5, weight: .semibold))
+                        Spacer(minLength: 0)
+                        // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
+                        if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(Theme.textFaint) }
+                    }
+                    if let entry {
+                        Text(entry.title).font(.goat(size: 13.5)).foregroundStyle(Theme.textDim)
+                        ProgressBarLine(value: entry.progress(now: nowMs()), tint: on ? AnyShapeStyle(Theme.accent(model.prefs.accent)) : AnyShapeStyle(Theme.ink.opacity(0.7)), height: 3)
+                            .padding(.top, 5)
+                    }
+                }
+                .lineLimit(1)
+            }
+            .padding(.horizontal, 8).frame(height: 76)
+            .background(Theme.ink.opacity(on ? 0.12 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { over = $0 }
+        .contextMenu { ChannelMenu(channel: channel, group: group, epgFor: $epgFor) }
+        .task(id: channel.key) { model.requestShortEpg(channel) }
+        .accessibilityLabel([channel.name, entry?.title].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// Os grupos, num balão: o nome e quantos canais têm. Com muitos, procura-se pelo nome.
+struct GroupPicker: View {
+    @Environment(AppModel.self) private var model
+    let selected: String
+    let onPick: (ChannelGroup) -> Void
+    @State private var query = ""
+
+    var body: some View {
+        let text = query.trimmingCharacters(in: .whitespaces), groups = model.groups
+        let shown = text.isEmpty ? groups : groups.filter { $0.name.localizedCaseInsensitiveContains(text) }
+        VStack(spacing: 0) {
+            if groups.count > 12 {
+                HStack(spacing: 9) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.textFaint)
+                    TextField(model.strings.r("search"), text: $query).font(.goat(size: 14.5))
+                }
+                .padding(.horizontal, 14).frame(height: 42)
+                Theme.line.frame(height: 1)
+            }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 1) { ForEach(shown, id: \.id) { row($0) } }.padding(7)
+                }
+                .onAppear { proxy.scrollTo(selected, anchor: .center) }
+            }
+        }
+        .frame(width: 270, height: min(460, CGFloat(groups.count) * 38 + 15 + (groups.count > 12 ? 43 : 0)))
+        .balloonLook()
+    }
+
+    private func row(_ g: ChannelGroup) -> some View {
+        let on = g.id == selected
+        return Button { onPick(g) } label: {
+            HStack(spacing: 8) {
+                Text(g.name).font(.goat(size: 14.5, weight: on ? .semibold : .medium)).foregroundStyle(on ? Theme.selected : Theme.text).lineLimit(1)
+                Spacer(minLength: 0)
+                if model.isGroupLocked(g.id) {
+                    Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(Theme.textFaint)
+                } else {
+                    Text(verbatim: "\(model.channels(in: g.id).count)").font(.goat(size: 13)).monospacedDigit().foregroundStyle(Theme.textFaint)
+                }
+            }
+            .padding(.horizontal, 11).frame(height: 37)
+            .modifier(MenuRowFill(on: on, radius: 9))
+        }
+        .buttonStyle(.plain)
+        .id(g.id)
+    }
+}

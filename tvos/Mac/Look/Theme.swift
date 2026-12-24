@@ -37,6 +37,7 @@ enum Theme {
 
     static var error: Color { look.light ? hex(0xD8342B) : hex(0xFF6961) }
     static var warning: Color { look.light ? hex(0xB7791F) : hex(0xE5B454) }
+    static let star = hex(0xF5C04A)
     static var notice: Color { balloon }
     static var updateSheet: Color { sheet }
     static var listCard: Color { card }
@@ -79,6 +80,8 @@ enum PadTheme {
     static var pill: Color { Theme.ink.opacity(0.09) }
     static var line: Color { Theme.line }
     static let live = Theme.hex(0xF2777E)
+    /// A hora de agora, no guia.
+    static let tag = Theme.hex(0xFF5A5F)
 }
 
 /// O que está escrito ou desenhado por cima de uma imagem fica branco em todas as cores.
@@ -86,5 +89,4 @@ enum OnPicture {
     static let text = Color.white
     static let dim = Color.white.opacity(0.78)
     static let faint = Color.white.opacity(0.58)
-    static let accent = LinearGradient(colors: [Theme.hex(0x46B3F8), Theme.hex(0x7A93F8)], startPoint: .leading, endPoint: .trailing)
 }

@@ -8,9 +8,11 @@ struct MacSide: View {
     @Environment(\.windowButtons) private var windowButtons
     let compact: Bool
     let page: PadPage
+    /// O grupo aceso.
+    let group: String?
     let onOpen: (PadPage) -> Void
     let onChannels: () -> Void
-    let onLockedGroup: (ChannelGroup) -> Void
+    let onGroup: (ChannelGroup) -> Void
     let onSports: () -> Void
     let onAddList: () -> Void
     /// O rato em cima das páginas (só dos ícones): abre o menu inteiro.
@@ -76,7 +78,7 @@ struct MacSide: View {
             .foregroundStyle(on ? Theme.selected : Theme.textDim)
             .padding(.horizontal, compact ? 0 : 10)
             .frame(width: compact ? 46 : nil, height: compact ? 46 : 40)
-            .modifier(SideRow(on: on, radius: compact ? 13 : 11))
+            .modifier(MenuRowFill(on: on, radius: compact ? 13 : 11))
         }
         .buttonStyle(.plain)
         .help(compact ? title : "")
@@ -116,8 +118,8 @@ struct MacSide: View {
         return ScrollView(showsIndicators: false) {
             LazyVStack(spacing: 0) {
                 ForEach(shown, id: \.id) { g in
-                    let locked = model.isGroupLocked(g.id), on = page == .group(g.id)
-                    Button { if locked { onLockedGroup(g) } else { onOpen(.group(g.id)) } } label: {
+                    let locked = model.isGroupLocked(g.id), on = group == g.id
+                    Button { onGroup(g) } label: {
                         HStack(spacing: 8) {
                             Text(g.name).font(.goat(size: 14, weight: on ? .semibold : .medium)).lineLimit(1).foregroundStyle(on ? Theme.selected : Theme.textDim)
                             Spacer(minLength: 0)
@@ -128,7 +130,7 @@ struct MacSide: View {
                             }
                         }
                         .padding(.horizontal, 12).frame(height: 34)
-                        .modifier(SideRow(on: on, radius: 10))
+                        .modifier(MenuRowFill(on: on, radius: 10))
                     }
                     .buttonStyle(.plain)
                 }
@@ -169,7 +171,7 @@ struct MacSide: View {
 }
 
 /// O fundo de uma linha do menu: a escolhida, ou a que tem o rato em cima.
-private struct SideRow: ViewModifier {
+struct MenuRowFill: ViewModifier {
     let on: Bool
     let radius: CGFloat
     @State private var over = false
