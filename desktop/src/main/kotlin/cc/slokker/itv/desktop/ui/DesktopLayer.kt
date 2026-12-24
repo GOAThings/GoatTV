@@ -54,6 +54,7 @@ import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.Section
 import cc.slokker.itv.ui.mobile.ToggleRow
+import cc.slokker.itv.ui.mobile.focusOnOpen
 import cc.slokker.itv.ui.player.NetVerdict
 import cc.slokker.itv.ui.player.NetVerdictCard
 import cc.slokker.itv.ui.player.mbps
@@ -126,12 +127,13 @@ internal fun NoticeCard(title: String, text: String?, modifier: Modifier = Modif
 private fun RenamePart(vm: AppViewModel, channel: Channel, onClose: () -> Unit) {
     val s = LocalStrings.current
     var name by remember(channel.key) { mutableStateOf(vm.channelNameChoice(channel).orEmpty()) }
+    fun save() {
+        vm.setChannelName(channel, name)
+        onClose()
+    }
     Section("${s.channelRename} · ${channel.name}") {
-        Field(s.channelNameSub, name, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) { name = it }
-        MenuRow(s.save, null, icon = ItvIcons.Check) {
-            vm.setChannelName(channel, name)
-            onClose()
-        }
+        Field(s.channelNameSub, name, Modifier.focusOnOpen().padding(horizontal = 12.dp, vertical = 8.dp), onDone = ::save) { name = it }
+        MenuRow(s.save, null, icon = ItvIcons.Check, onClick = ::save)
     }
 }
 

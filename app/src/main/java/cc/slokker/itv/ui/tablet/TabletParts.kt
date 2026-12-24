@@ -3,6 +3,7 @@ package cc.slokker.itv.ui.tablet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +32,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -36,8 +42,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -210,14 +224,39 @@ internal fun PadPopup(onClose: () -> Unit, width: Dp = 260.dp, height: Dp = 480.
     // Aberto com o botão direito do rato, o menu fica onde ele está.
     val desktop = LocalDesktop.current
     val place = remember(margin) { PopupPlace(margin, desktop?.menuAt) }
+    DisposableEffect(desktop) {
+        if (desktop != null) desktop.menus++
+        onDispose { if (desktop != null) desktop.menus-- }
+    }
     Popup(popupPositionProvider = place, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
         // A margem à volta é para a sombra (o balão é uma janela do tamanho do que tem dentro).
         Column(
             Modifier.padding(14.dp).width(width).heightIn(max = height).shadow(14.dp, PopupShape).clip(PopupShape).background(PadRaised)
-                .border(1.dp, TabletColors.Line, PopupShape),
+                .border(1.dp, TabletColors.Line, PopupShape).then(if (desktop == null) Modifier else Modifier.arrowsMove()),
             content = content,
         )
     }
+}
+
+/** As setas do teclado andam pelas linhas de um menu. */
+@Composable
+private fun Modifier.arrowsMove(): Modifier {
+    val focus = LocalFocusManager.current
+    val input = LocalInputModeManager.current
+    val menu = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { menu.requestFocus() } }
+    return onPreviewKeyEvent { e ->
+        val to = when (e.key) {
+            Key.DirectionDown -> FocusDirection.Next
+            Key.DirectionUp -> FocusDirection.Previous
+            else -> return@onPreviewKeyEvent false
+        }
+        if (e.type == KeyEventType.KeyDown) {
+            input.requestInputMode(InputMode.Keyboard)
+            focus.moveFocus(to)
+        }
+        true
+    }.focusRequester(menu).focusable()
 }
 
 private val PopupShape = RoundedCornerShape(14.dp)

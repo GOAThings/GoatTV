@@ -319,8 +319,10 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
     val api = (LocalContext.current.applicationContext as ItvApp).container.backend
     val activity = LocalContext.current as? ComponentActivity
     val looks = Looks.on
-    // (Enquanto as definições não chegam, ficam as da última vez.)
-    if (looks) SideEffect { if (screen != Screen.Starting) Looks.use(prefs.appColors) }
+    // As cores escolhidas; enquanto as definições não chegam, ficam as da última vez. (O ecrã lê-se aqui, e não só no SideEffect:
+    // é isso que o faz voltar a correr quando elas chegam.)
+    val colours = prefs.appColors.takeIf { looks && screen != Screen.Starting }
+    SideEffect { colours?.let(Looks::use) }
     val accent = if (looks) Looks.accent(prefs.accent) else Accent.byId(prefs.accent)
 
     // Ao voltar à app, apanha listas/favoritos alterados no site ou noutra TV.

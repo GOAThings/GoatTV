@@ -31,6 +31,9 @@ class TestOptions(args: Array<String>) {
     /** As cores da app, sem mexer nas definições (Prefs.AppColors). */
     val colors = args.after("--colors")
 
+    /** O temporizador para adormecer, já ligado com estes minutos. */
+    val sleep = args.after("--sleep")?.toIntOrNull()
+
     /** Fecha sozinha ao fim destes segundos. */
     val seconds = args.after("--seconds")?.toLongOrNull()
 

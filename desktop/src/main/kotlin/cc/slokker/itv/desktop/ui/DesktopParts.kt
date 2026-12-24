@@ -118,6 +118,7 @@ import java.awt.image.BufferedImage
 /** O que a janela do Windows junta aos ecrãs dos tablets (ver [Desktop]). [bar]: a altura da faixa de cima, em dp dos menus. */
 internal class DesktopParts(override val bar: Float, private val window: Window, override val startsQuiet: Boolean = false) : Desktop {
     override var menuAt: IntOffset? = null
+    override var menus = 0
 
     /** Onde se carregou por último, com qualquer botão (píxeis da janela). */
     var clickedAt = IntOffset.Zero
@@ -129,8 +130,10 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
             val edge = 12.dp.roundToPx()
             val gap = 30.dp.roundToPx()
             layout(constraints.maxWidth, constraints.maxHeight) {
+                // Para o lado da janela com mais espaço; não cabendo lá, para o outro.
                 val above = at.y - gap - card.height
-                val y = if (above >= edge) above else at.y + gap
+                val below = at.y + gap
+                val y = if (above >= edge && (at.y > constraints.maxHeight / 2 || below + card.height > constraints.maxHeight - edge)) above else below
                 card.place(
                     (at.x - card.width / 2).coerceIn(edge, (constraints.maxWidth - card.width - edge).coerceAtLeast(edge)),
                     y.coerceIn(edge, (constraints.maxHeight - card.height - edge).coerceAtLeast(edge)),

@@ -108,15 +108,16 @@ internal fun SettingsText(
     title: String, note: String, initial: String, save: String, onClose: () -> Unit, hint: String = "", keyboard: KeyboardType = KeyboardType.Text, onSave: (String) -> Unit,
 ) = SettingsDialog(title, onClose, typing = true) {
     var text by remember { mutableStateOf(initial) }
+    fun done() {
+        onSave(text)
+        onClose()
+    }
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(note, color = ItvColors.TextDim, fontSize = 14.sp, lineHeight = 19.sp)
-        Field(hint, text, Modifier.focusOnOpen(), keyboard = keyboard) { text = it }
+        Field(hint, text, Modifier.focusOnOpen(), keyboard = keyboard, onDone = ::done) { text = it }
         Text(
             save, color = ItvColors.OnAccent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.clip(PhoneShapes.Card).background(LocalAccent.current.brush).clickable {
-                onSave(text)
-                onClose()
-            }.padding(horizontal = 28.dp, vertical = 13.dp),
+            modifier = Modifier.clip(PhoneShapes.Card).background(LocalAccent.current.brush).clickable(onClick = ::done).padding(horizontal = 28.dp, vertical = 13.dp),
         )
     }
 }

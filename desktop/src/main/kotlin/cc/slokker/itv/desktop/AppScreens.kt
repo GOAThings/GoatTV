@@ -64,8 +64,10 @@ internal fun AppScreens(vm: AppViewModel, stage: Boolean) {
     val local by vm.local.collectAsStateWithLifecycle()
     val api = remember { vm.getApplication<ItvApp>().container.backend }
 
-    // (Enquanto as definições não chegam, ficam as da última vez: ver Looks.load.)
-    SideEffect { if (screen != Screen.Starting) Looks.use(prefs.appColors) }
+    // As cores escolhidas; enquanto as definições não chegam, ficam as da última vez (ver Looks.load). (O ecrã lê-se aqui, e não
+    // só no SideEffect: é isso que o faz voltar a correr quando elas chegam.)
+    val colours = prefs.appColors.takeIf { screen != Screen.Starting }
+    SideEffect { colours?.let(Looks::use) }
     // As mudanças da conta (feitas no site ou noutra TV) chegam enquanto a app está aberta.
     LifecycleStartEffect(vm) {
         vm.onAppStart()

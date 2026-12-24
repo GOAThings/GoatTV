@@ -67,10 +67,12 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.input.ImeAction
 
 
 /** O canal está a abrir. */
@@ -96,20 +98,28 @@ internal fun ControlButton(icon: ImageVector, modifier: Modifier = Modifier.size
 @Composable
 internal fun Note(text: String) = Text(text, color = ItvColors.TextFaint, fontSize = 15.sp, modifier = Modifier.padding(16.dp))
 
+/** Um campo de texto; [onDone]: o Enter do teclado. */
 @Composable
-internal fun Field(hint: String, value: String, modifier: Modifier = Modifier, secret: Boolean = false, keyboard: KeyboardType = KeyboardType.Text, onChange: (String) -> Unit) {
-    Box(modifier.fillMaxWidth().clip(PhoneShapes.Field).background(PhoneColors.Card).padding(14.dp)) {
-        if (value.isEmpty()) Text(hint, color = ItvColors.TextFaint, fontSize = 16.sp)
-        BasicTextField(
-            value, onChange,
-            singleLine = true,
-            textStyle = TextStyle(color = ItvColors.Text, fontSize = 16.sp, fontFamily = ItvFont),
-            cursorBrush = SolidColor(ItvColors.Ink),
-            visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false),
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+internal fun Field(
+    hint: String, value: String, modifier: Modifier = Modifier, secret: Boolean = false, keyboard: KeyboardType = KeyboardType.Text, onDone: (() -> Unit)? = null,
+    onChange: (String) -> Unit,
+) {
+    BasicTextField(
+        value, onChange, modifier.fillMaxWidth().clip(PhoneShapes.Field).background(PhoneColors.Card),
+        singleLine = true,
+        textStyle = TextStyle(color = ItvColors.Text, fontSize = 16.sp, fontFamily = ItvFont),
+        cursorBrush = SolidColor(ItvColors.Ink),
+        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false, imeAction = if (onDone == null) ImeAction.Default else ImeAction.Done),
+        keyboardActions = if (onDone == null) KeyboardActions.Default else KeyboardActions { onDone() },
+        decorationBox = { text ->
+            // (A margem é do campo: tocar nela também o abre.)
+            Box(Modifier.fillMaxWidth().padding(14.dp)) {
+                if (value.isEmpty()) Text(hint, color = ItvColors.TextFaint, fontSize = 16.sp)
+                text()
+            }
+        },
+    )
 }
 
 /** O teclado abre logo com a janela, assim que ela estiver mesmo à frente (antes disso o sistema não o mostra). */

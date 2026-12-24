@@ -60,7 +60,7 @@ internal val GUIDE_BAR_HEIGHT = 128.dp
 
 /**
  * O guia em grelha: os canais à esquerda, as horas em cima, e desliza para todos os lados (PadGuide no iPad).
- * [current]: o canal a dar. [narrow]: o tablet ao alto. [bottomSpace]: o que o mini-leitor tapa em baixo.
+ * [current]: o canal a dar. [narrow]: uma janela estreita (um tablet ao alto). [bottomSpace]: o que o mini-leitor tapa em baixo.
  * [onBar]: a barra do programa tocado abriu ou fechou. [onEpg]: o guia de um canal só (manter o dedo no canal).
  *
  * Trata das barras do sistema, de cima e de baixo, conforme o sítio da janela onde a põem.

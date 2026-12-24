@@ -275,6 +275,11 @@ private fun onKey(event: KeyEvent, vm: AppViewModel, activity: MainActivity?, pa
         }
     }
     if (activity.currentFocus.onCheckIsTextEditor()) return false
+    // Um menu aberto fica com as teclas: as setas andam nele, e o Esc fecha só o menu.
+    if (parts.menus > 0) {
+        if (down && code in MOVES) KeyboardUse.on = true
+        return false
+    }
     val plain = !ctrl && !event.isShiftPressed && !event.isAltPressed
     if (down && code == Keys.VK_TAB) KeyboardUse.on = true
     if (down && plain && mode == WindowMode.Small && code in LEAVE_SMALL) return true.also { activity.leavePip() }
@@ -296,6 +301,7 @@ private fun onKey(event: KeyEvent, vm: AppViewModel, activity: MainActivity?, pa
     return down && plain && !(KeyboardUse.on && mode == WindowMode.Normal) && parts.keys?.invoke(code) == true
 }
 
+private val MOVES = setOf(Keys.VK_TAB, Keys.VK_UP, Keys.VK_DOWN, Keys.VK_LEFT, Keys.VK_RIGHT)
 private val LEAVE_SMALL = setOf(Keys.VK_ESCAPE, Keys.VK_F, Keys.VK_F11, Keys.VK_ENTER)
 
 private var lastKey = 0
@@ -321,6 +327,7 @@ private fun TestStart(vm: AppViewModel, options: TestOptions, onClose: () -> Uni
     LaunchedEffect(Unit) {
         // (Várias, separadas por vírgulas: abre-se a primeira.)
         options.demo?.split(',')?.withIndex()?.reversed()?.forEach { (i, url) -> vm.savePlaylist(null, PlaylistForm(type = PlaylistType.M3U, name = if (i == 0) "Demo" else "Demo ${i + 1}", url = url)) }
+        options.sleep?.let(vm::setSleepTimer)
         options.seconds?.let {
             delay(it * 1_000)
             onClose()

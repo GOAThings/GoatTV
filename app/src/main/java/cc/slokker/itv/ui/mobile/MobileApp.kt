@@ -239,8 +239,16 @@ fun MobileMain(vm: AppViewModel) {
                 Spacer(Modifier.statusBarsPadding())
             } else {
                 Box(
-                    // Com o segundo canal, ao alto, os dois 16:9 um por cima do outro (como no iPhone).
-                    if (landscape) Modifier.fillMaxSize() else Modifier.fillMaxWidth().statusBarsPadding().aspectRatio(if (extras.isEmpty()) 16f / 9f else 8f / 9f),
+                    // Com o segundo canal, ao alto, os dois 16:9 um por cima do outro (como no iPhone). Numa janela larga e baixa (num
+                    // computador, com os menus muito grandes) a imagem deixa sempre lugar à lista.
+                    if (landscape) {
+                        Modifier.fillMaxSize()
+                    } else {
+                        val window = LocalConfiguration.current
+                        val shape = if (extras.isEmpty()) 16f / 9f else 8f / 9f
+                        val tallest = window.screenHeightDp * TALLEST_PICTURE
+                        Modifier.fillMaxWidth().statusBarsPadding().then(if (window.screenWidthDp / shape > tallest) Modifier.height(tallest.dp) else Modifier.aspectRatio(shape))
+                    },
                 ) {
                     VideoArea(
                         vm, current, playback, landscape, pip, onPip = pipAction, onBack = { nav = nav.after(PhoneBack.HOME) }, onGuide = guideOfCurrent, onChannels = { jump++ },
@@ -469,6 +477,9 @@ private fun androidx.compose.foundation.layout.RowScope.BarItem(label: String, i
         Text(label, color = tint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
+
+/** Quanto da altura da janela a imagem pode ter, com a lista por baixo. */
+private const val TALLEST_PICTURE = 0.62f
 
 private val BAR_SPACE = 92.dp
 private val MINI_SPACE = 70.dp

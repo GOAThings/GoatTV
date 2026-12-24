@@ -109,17 +109,13 @@ internal fun TabletWatch(vm: AppViewModel, data: PlaylistContent, current: Chann
         }
     } else {
         Column(Modifier.fillMaxSize().padding(top = frame.video.bottom.dp)) {
-            // Numa janela baixa o programa desliza: a lista fica sempre com umas linhas.
-            val room = (frame.height - frame.video.bottom - LIST_ROOM).coerceAtLeast(110f)
-            Column(Modifier.fillMaxWidth().heightIn(max = room.dp).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp + frame.insets.end.dp, top = 16.dp, bottom = 18.dp)) { under() }
+            Column(Modifier.fillMaxWidth().heightIn(max = frame.programme.dp).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp + frame.insets.end.dp, top = 16.dp, bottom = 18.dp)) { under() }
             Spacer(Modifier.fillMaxWidth().height(1.dp).background(TabletColors.Line))
             channels(Modifier.weight(1f).fillMaxWidth().background(TabletColors.Side).padding(end = frame.insets.end.dp))
         }
     }
 }
 
-/** Numa janela mais alta do que larga, o que a lista dos canais tem de altura, pelo menos, em dp. */
-private const val LIST_ROOM = 230f
 
 /** O canal principal: o que está a dar (ou o programa em catch-up), os botões e os três programas seguintes. */
 @Composable

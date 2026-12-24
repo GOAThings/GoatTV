@@ -34,7 +34,22 @@ class TabletFrameTest {
         assertEquals(Rect(rail, 24f, 960f - 300f, 24f + 329f), eight.video)
         assertEquals(Rect(rail, 24f, 800f, 24f + 407f), upright.video)
         // Uma janela larga e baixa: a altura fica em 70 % da janela.
-        assertEquals(350f, TabletFrame(853f, 500f, docked = rail).video.height, 0f)
+        assertEquals(350f, TabletFrame(1300f, 500f, docked = rail).video.height, 0f)
+    }
+
+    @Test
+    fun `a window too low for the list below the video has it beside`() {
+        // Um telemóvel dobrável aberto, deitado e ao alto; e uma janela pequena num computador, com os menus no máximo.
+        val fold = TabletFrame(841f, 701f, FrameInsets(top = 24f, bottom = 24f), rail)
+        assertTrue(fold.beside)
+        assertEquals(Rect(rail, 24f, 541f, 24f + 262f), fold.video)
+        assertFalse(TabletFrame(701f, 841f, FrameInsets(top = 24f, bottom = 24f), rail).beside)
+        assertTrue(TabletFrame(790f, 478f, docked = rail).beside)
+        // Estreita de mais para os dois, fica por baixo; e a lista fica sempre com umas linhas.
+        val small = TabletFrame(700f, 640f, docked = rail)
+        assertFalse(small.beside)
+        assertEquals(110f, small.programme, 0f)
+        assertEquals(1280f - upright.video.bottom - 230f, upright.programme, 0f)
     }
 
     @Test
@@ -108,6 +123,7 @@ class TabletFrameTest {
         assertTrue(TabletFrame.fits(1280, 752))
         assertTrue(TabletFrame.fits(600, 960))
         assertTrue(TabletFrame.fits(960, 528))
+        assertTrue(TabletFrame.fits(790, 476))
         // Metade de um tablet de 8" e um telemóvel deitado.
         assertFalse(TabletFrame.fits(480, 552))
         assertFalse(TabletFrame.fits(900, 400))

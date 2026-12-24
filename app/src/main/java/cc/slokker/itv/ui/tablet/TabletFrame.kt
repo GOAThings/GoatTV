@@ -20,8 +20,17 @@ internal data class TabletFrame(val width: Float, val height: Float, val insets:
     /** O que sobra para o canal e a lista. */
     private val room: Float get() = width - docked
 
-    /** Deitado: a lista dos canais fica ao lado do vídeo. Ao alto, por baixo. */
-    val beside: Boolean get() = width > height && width >= 900f
+    /**
+     * A lista dos canais fica ao lado do vídeo: a janela está deitada e tem largura para os dois, ou é tão baixa que por baixo do
+     * vídeo a lista já não cabia (um telemóvel dobrável aberto, uma janela pequena num computador). Senão, por baixo.
+     */
+    val beside: Boolean get() = width > height && (width >= 900f || (width >= 760f && height - insets.top - onTop < PROGRAMME + LIST))
+
+    /** A altura que o vídeo teria com a lista por baixo. */
+    private val onTop: Float get() = minOf((room - insets.start - insets.end) * 9 / 16, tallest)
+
+    /** Com a lista por baixo, o que o canal e o programa podem ter de altura: não cabendo, deslizam, e a lista fica com umas linhas. */
+    val programme: Float get() = (height - video.bottom - LIST).coerceAtLeast(PROGRAMME)
 
     /** Há espaço para o menu inteiro; senão ficam só os ícones. */
     val roomForMenu: Boolean get() = beside && width >= 1000f
@@ -63,7 +72,11 @@ internal data class TabletFrame(val width: Float, val height: Float, val insets:
         const val MENU = 236f
         const val RAIL = 76f
 
+        /** Com a lista por baixo do vídeo: a altura do canal e do programa, e a da lista, pelo menos. */
+        private const val PROGRAMME = 110f
+        private const val LIST = 230f
+
         /** A janela tem espaço para este desenho; senão (metade do ecrã, com outra app ao lado) fica o do telemóvel. */
-        fun fits(width: Int, height: Int): Boolean = width >= 600 && height >= 480
+        fun fits(width: Int, height: Int): Boolean = width >= 600 && height >= 460
     }
 }

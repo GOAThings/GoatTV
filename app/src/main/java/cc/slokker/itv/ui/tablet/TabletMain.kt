@@ -353,7 +353,7 @@ private fun PageArea(
             TabletPage.Guide -> {
                 // Ao sair do guia, a barra dele já não tapa nada.
                 DisposableEffect(Unit) { onDispose { onGuideBar(false) } }
-                Box(framed) { TabletGuide(vm, current, narrow = !frame.beside, bottomSpace = room.dp, onBar = onGuideBar, onEpg = onEpg) }
+                Box(framed) { TabletGuide(vm, current, narrow = frame.width < 900f, bottomSpace = room.dp, onBar = onGuideBar, onEpg = onEpg) }
             }
             TabletPage.Favorites -> Box(top) { TabletGroup(vm, data, SpecialCategory.FAVORITES, current, nav.video, bottom, menu) }
             TabletPage.Recordings -> Box(top.padding(start = 10.dp, end = 10.dp, top = 14.dp)) {
