@@ -80,10 +80,11 @@ final class MacDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
-    /// Fechar a app é o "ir para segundo plano" dos telemóveis: guarda-se o canal, larga-se a ligação e as gravações acabam
-    /// de escrever os ficheiros (uns segundos).
+    /// Fechar a app é o "ir para segundo plano" dos telemóveis: guarda-se o canal, larga-se a ligação e as gravações acabam de escrever os
+    /// ficheiros (uns segundos). A gravar, pergunta-se primeiro.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let model else { return .terminateNow }
+        if !model.recordings.active.isEmpty, !stopsRecording(model.strings) { return .terminateCancel }
         model.didEnterBackground()
         guard !model.recordings.active.isEmpty else { return .terminateNow }
         Task { @MainActor in
@@ -91,6 +92,20 @@ final class MacDelegate: NSObject, NSApplicationDelegate {
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
+    }
+
+    /// Parar a gravação e fechar, ou continuar a gravar com a janela no Dock?
+    @MainActor private func stopsRecording(_ s: Strings) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = s.r("closing_recording")
+        for key in ["closing_minimize", "closing_stop", "cancel"] { alert.addButton(withTitle: s.r(key)) }
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            MacWindow.shared.minimize()
+            return false
+        case .alertSecondButtonReturn: return true
+        default: return false
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) { CrashCapture.onScreen(false) }

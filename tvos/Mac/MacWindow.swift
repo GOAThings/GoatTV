@@ -27,6 +27,10 @@ final class MacWindow: @unchecked Sendable {
         window.tabbingMode = .disallowed
         window.backgroundColor = NSColor(color.color)
         window.collectionBehavior.insert(.fullScreenPrimary)
+        // O botão vermelho fecha a app (é a janela única) enquanto ela ainda lá está, para se poder perguntar (ver MacDelegate).
+        let close = window.standardWindowButton(.closeButton)
+        close?.target = NSApp
+        close?.action = #selector(NSApplication.terminate(_:))
         full = window.styleMask.contains(.fullScreen)
         for (name, on) in [(NSWindow.willEnterFullScreenNotification, true), (NSWindow.willExitFullScreenNotification, false)] {
             NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
@@ -47,6 +51,8 @@ final class MacWindow: @unchecked Sendable {
         if on { asked = true } else if !asked { return }
         window.toggleFullScreen(nil)
     }
+
+    @MainActor func minimize() { window?.miniaturize(nil) }
 
     /// Dois cliques na faixa de cima: o que a pessoa escolheu nas Definições do Sistema (ampliar, minimizar ou nada).
     @MainActor static func doubleClick(_ window: NSWindow) {

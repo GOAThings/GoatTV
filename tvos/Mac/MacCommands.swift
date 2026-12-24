@@ -21,6 +21,7 @@ struct MacCommands: Commands {
         let s = model.strings, command = MacCommand.shared
         // Uma janela só.
         CommandGroup(replacing: .newItem) {}
+        CommandGroup(replacing: .saveItem) { Button(s.r("close")) { NSApp.terminate(nil) }.keyboardShortcut("w", modifiers: .command) }
         CommandGroup(replacing: .appSettings) {
             Button(s.r("settings") + "…") { command.open?(.settings) }.keyboardShortcut(",", modifiers: .command).disabled(!command.ready)
         }

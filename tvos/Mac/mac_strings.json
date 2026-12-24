@@ -1,5 +1,8 @@
 {
   "en": {
+    "closing_minimize": "Minimize and keep recording",
+    "closing_recording": "Closing GoatTV stops the recording.",
+    "closing_stop": "Stop and close",
     "back_to": "Back to %1$@",
     "backup_failovers_hint_phone": "Right-click to remove · Drag ≡ to reorder",
     "err_backend_offline_3": "Check that the computer is connected (System Settings → Network).",
@@ -9,6 +12,9 @@
     "volume": "Volume"
   },
   "ar": {
+    "closing_minimize": "تصغير ومتابعة التسجيل",
+    "closing_recording": "إغلاق GoatTV يوقف التسجيل.",
+    "closing_stop": "إيقاف وإغلاق",
     "back_to": "العودة إلى %1$@",
     "backup_failovers_hint_phone": "انقر بزر الفأرة الأيمن للإزالة · اسحب ≡ لإعادة الترتيب",
     "err_backend_offline_3": "تحقق من أن الكمبيوتر متصل (إعدادات النظام ← الشبكة).",
@@ -18,6 +24,9 @@
     "volume": "مستوى الصوت"
   },
   "de": {
+    "closing_minimize": "Minimieren und weiter aufnehmen",
+    "closing_recording": "Wenn du GoatTV schließt, endet die Aufnahme.",
+    "closing_stop": "Stoppen und schließen",
     "back_to": "Zurück zu %1$@",
     "backup_failovers_hint_phone": "Rechtsklick zum Entfernen · ≡ ziehen zum Sortieren",
     "err_backend_offline_3": "Prüfe, ob der Computer verbunden ist (Systemeinstellungen → Netzwerk).",
@@ -27,6 +36,9 @@
     "volume": "Lautstärke"
   },
   "el": {
+    "closing_minimize": "Ελαχιστοποίηση και συνέχεια εγγραφής",
+    "closing_recording": "Αν κλείσετε το GoatTV, η εγγραφή σταματά.",
+    "closing_stop": "Διακοπή και κλείσιμο",
     "back_to": "Επιστροφή στη λίστα %1$@",
     "backup_failovers_hint_phone": "Δεξί κλικ για αφαίρεση · Σύρετε το ≡ για αλλαγή σειράς",
     "err_backend_offline_3": "Ελέγξτε ότι ο υπολογιστής είναι συνδεδεμένος (Ρυθμίσεις συστήματος → Δίκτυο).",
@@ -36,6 +48,9 @@
     "volume": "Ένταση ήχου"
   },
   "es": {
+    "closing_minimize": "Minimizar y seguir grabando",
+    "closing_recording": "Si cierras GoatTV, la grabación se detiene.",
+    "closing_stop": "Detener y cerrar",
     "back_to": "Volver a %1$@",
     "backup_failovers_hint_phone": "Clic derecho para quitar · Arrastra ≡ para ordenar",
     "err_backend_offline_3": "Comprueba que el ordenador está conectado (Ajustes del Sistema → Red).",
@@ -45,6 +60,9 @@
     "volume": "Volumen"
   },
   "fr": {
+    "closing_minimize": "Réduire et continuer l'enregistrement",
+    "closing_recording": "Fermer GoatTV arrête l'enregistrement.",
+    "closing_stop": "Arrêter et fermer",
     "back_to": "Revenir à %1$@",
     "backup_failovers_hint_phone": "Clic droit pour retirer · Glissez ≡ pour réordonner",
     "err_backend_offline_3": "Vérifiez que l’ordinateur est connecté (Réglages Système → Réseau).",
@@ -54,6 +72,9 @@
     "volume": "Volume"
   },
   "hi": {
+    "closing_minimize": "मिनिमाइज़ करें और रिकॉर्डिंग जारी रखें",
+    "closing_recording": "GoatTV बंद करने से रिकॉर्डिंग रुक जाएगी।",
+    "closing_stop": "रोकें और बंद करें",
     "back_to": "%1$@ पर लौटें",
     "backup_failovers_hint_phone": "हटाने के लिए राइट-क्लिक करें · क्रम बदलने के लिए ≡ खींचें",
     "err_backend_offline_3": "देखें कि कंप्यूटर कनेक्ट है (सिस्टम सेटिंग्स → नेटवर्क)।",
@@ -63,6 +84,9 @@
     "volume": "वॉल्यूम"
   },
   "id": {
+    "closing_minimize": "Minimalkan dan tetap merekam",
+    "closing_recording": "Menutup GoatTV akan menghentikan rekaman.",
+    "closing_stop": "Hentikan dan tutup",
     "back_to": "Kembali ke %1$@",
     "backup_failovers_hint_phone": "Klik kanan untuk menghapus · Seret ≡ untuk mengurutkan",
     "err_backend_offline_3": "Pastikan komputer terhubung (Pengaturan Sistem → Jaringan).",
@@ -72,6 +96,9 @@
     "volume": "Volume"
   },
   "it": {
+    "closing_minimize": "Riduci a icona e continua a registrare",
+    "closing_recording": "Se chiudi GoatTV, la registrazione si interrompe.",
+    "closing_stop": "Interrompi e chiudi",
     "back_to": "Torna a %1$@",
     "backup_failovers_hint_phone": "Clic destro per rimuovere · Trascina ≡ per riordinare",
     "err_backend_offline_3": "Verifica che il computer sia connesso (Impostazioni di Sistema → Rete).",
@@ -81,6 +108,9 @@
     "volume": "Volume"
   },
   "ja": {
+    "closing_minimize": "最小化して録画を続ける",
+    "closing_recording": "GoatTV を閉じると録画は止まります。",
+    "closing_stop": "停止して閉じる",
     "back_to": "%1$@ に戻る",
     "backup_failovers_hint_phone": "右クリックで削除 · ≡ をドラッグで並べ替え",
     "err_backend_offline_3": "コンピュータがネットワークに接続されているか確認してください（システム設定 → ネットワーク）。",
@@ -90,6 +120,9 @@
     "volume": "音量"
   },
   "ko": {
+    "closing_minimize": "최소화하고 계속 녹화",
+    "closing_recording": "GoatTV를 닫으면 녹화가 멈춰요.",
+    "closing_stop": "중지하고 닫기",
     "back_to": "%1$@(으)로 돌아가기",
     "backup_failovers_hint_phone": "마우스 오른쪽 버튼으로 삭제 · ≡ 끌어서 순서 변경",
     "err_backend_offline_3": "컴퓨터가 연결되어 있는지 확인하세요(시스템 설정 → 네트워크).",
@@ -99,6 +132,9 @@
     "volume": "볼륨"
   },
   "nl": {
+    "closing_minimize": "Minimaliseren en blijven opnemen",
+    "closing_recording": "Als je GoatTV sluit, stopt de opname.",
+    "closing_stop": "Stoppen en sluiten",
     "back_to": "Terug naar %1$@",
     "backup_failovers_hint_phone": "Klik met rechts om te verwijderen · ≡ slepen om te ordenen",
     "err_backend_offline_3": "Controleer of de computer verbonden is (Systeeminstellingen → Netwerk).",
@@ -108,6 +144,9 @@
     "volume": "Volume"
   },
   "pl": {
+    "closing_minimize": "Zminimalizuj i nagrywaj dalej",
+    "closing_recording": "Zamknięcie GoatTV zatrzyma nagrywanie.",
+    "closing_stop": "Zatrzymaj i zamknij",
     "back_to": "Wróć do playlisty %1$@",
     "backup_failovers_hint_phone": "Kliknij prawym przyciskiem, aby usunąć · Przeciągnij ≡, aby zmienić kolejność",
     "err_backend_offline_3": "Sprawdź, czy komputer jest połączony (Ustawienia systemowe → Sieć).",
@@ -117,6 +156,9 @@
     "volume": "Głośność"
   },
   "pt-BR": {
+    "closing_minimize": "Minimizar e continuar gravando",
+    "closing_recording": "Fechar o GoatTV interrompe a gravação.",
+    "closing_stop": "Parar e fechar",
     "back_to": "Voltar para a %1$@",
     "backup_failovers_hint_phone": "Botão direito para remover · Arraste ≡ para ordenar",
     "err_backend_offline_3": "Verifique se o computador está conectado (Ajustes do Sistema → Rede).",
@@ -126,6 +168,9 @@
     "volume": "Volume"
   },
   "pt-PT": {
+    "closing_minimize": "Minimizar e continuar a gravar",
+    "closing_recording": "Ao fechar a GoatTV, a gravação pára.",
+    "closing_stop": "Parar e fechar",
     "back_to": "Voltar à %1$@",
     "backup_failovers_hint_phone": "Botão direito para tirar · Arrasta ≡ para ordenar",
     "err_backend_offline_3": "Confirma que o computador está ligado à rede (Definições do Sistema → Rede).",
@@ -135,6 +180,9 @@
     "volume": "Volume"
   },
   "ro": {
+    "closing_minimize": "Minimizează și continuă înregistrarea",
+    "closing_recording": "Dacă închizi GoatTV, înregistrarea se oprește.",
+    "closing_stop": "Oprește și închide",
     "back_to": "Înapoi la %1$@",
     "backup_failovers_hint_phone": "Clic dreapta pentru a elimina · Trage ≡ pentru a reordona",
     "err_backend_offline_3": "Verifică dacă computerul este conectat (Configurări sistem → Rețea).",
@@ -144,6 +192,9 @@
     "volume": "Volum"
   },
   "ru": {
+    "closing_minimize": "Свернуть и продолжить запись",
+    "closing_recording": "Если закрыть GoatTV, запись остановится.",
+    "closing_stop": "Остановить и закрыть",
     "back_to": "Вернуться к плейлисту %1$@",
     "backup_failovers_hint_phone": "Щёлкните правой кнопкой, чтобы удалить · Перетащите ≡, чтобы упорядочить",
     "err_backend_offline_3": "Проверьте, что компьютер подключён к сети (Системные настройки → Сеть).",
@@ -153,6 +204,9 @@
     "volume": "Громкость"
   },
   "sv": {
+    "closing_minimize": "Minimera och fortsätt spela in",
+    "closing_recording": "Om du stänger GoatTV stoppas inspelningen.",
+    "closing_stop": "Stoppa och stäng",
     "back_to": "Tillbaka till %1$@",
     "backup_failovers_hint_phone": "Högerklicka för att ta bort · Dra ≡ för att ordna",
     "err_backend_offline_3": "Kontrollera att datorn är ansluten (Systeminställningar → Nätverk).",
@@ -162,6 +216,9 @@
     "volume": "Volym"
   },
   "tr": {
+    "closing_minimize": "Küçült ve kayda devam et",
+    "closing_recording": "GoatTV'yi kapatırsanız kayıt durur.",
+    "closing_stop": "Durdur ve kapat",
     "back_to": "%1$@ listesine dön",
     "backup_failovers_hint_phone": "Kaldırmak için sağ tıkla · Sıralamak için ≡ sürükle",
     "err_backend_offline_3": "Bilgisayarın bağlı olduğunu kontrol edin (Sistem Ayarları → Ağ).",
@@ -171,6 +228,9 @@
     "volume": "Ses düzeyi"
   },
   "uk": {
+    "closing_minimize": "Згорнути й записувати далі",
+    "closing_recording": "Якщо закрити GoatTV, запис зупиниться.",
+    "closing_stop": "Зупинити й закрити",
     "back_to": "Назад до плейлиста %1$@",
     "backup_failovers_hint_phone": "Клацніть правою кнопкою, щоб видалити · Тягніть ≡, щоб змінити порядок",
     "err_backend_offline_3": "Перевірте, чи компʼютер підключено (Системні параметри → Мережа).",
@@ -180,6 +240,9 @@
     "volume": "Гучність"
   },
   "zh-CN": {
+    "closing_minimize": "最小化并继续录制",
+    "closing_recording": "关闭 GoatTV 会停止录制。",
+    "closing_stop": "停止并关闭",
     "back_to": "返回 %1$@",
     "backup_failovers_hint_phone": "右键单击移除 · 拖动 ≡ 排序",
     "err_backend_offline_3": "请检查电脑是否已联网（系统设置 → 网络）。",

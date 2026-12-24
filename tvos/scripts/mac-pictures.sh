@@ -289,6 +289,14 @@ watching() {
     tap Record 6
     sees "Stop recording" record
     shot 36-recording
+    # Fechar a app a gravar: pergunta primeiro, e a gravação pode continuar com a janela no Dock.
+    click 16 16 2
+    whole 36-closing
+    sees "Stop and close" closing
+    tap "Minimize and keep recording" 3
+    running || bad "the app closed while recording"
+    open -a "$APP"; sleep 3
+    sees "Stop recording" closing-kept
     tap "Stop recording" 3
     tap Recordings 3
     shot 37-recordings
