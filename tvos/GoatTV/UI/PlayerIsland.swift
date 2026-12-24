@@ -390,9 +390,9 @@ struct IslandDemo: View {
         add(s.r("idle_prompt_title"), nil, nil, logo: false, icon: "tv", card: IslandCard(text: s.r("idle_prompt_sub", "42"), buttons: [button("idle_keep")], modal: true))
         add(s.t("Turning off in %@ s", "Vai desligar daqui a %@ s", "42"), nil, .countdown(until: soon.addingTimeInterval(120), seconds: 180, IslandColors.violet),
             logo: false, icon: "moon.fill", color: IslandColors.violet, card: IslandCard(buttons: [IslandButton(label: s.t("Keep watching", "Continuar a ver")) {}]))
-        add(s.t("GoatTV closed unexpectedly", "O GoatTV fechou inesperadamente"), nil, nil, logo: false, icon: "exclamationmark.bubble.fill",
-            card: IslandCard(text: s.t("Send a report so it can be fixed?", "Enviar um relatório para se poder corrigir?"),
-                             buttons: [IslandButton(label: s.t("Send report", "Enviar relatório")) {}, IslandButton(label: s.t("Not now", "Agora não")) {}]))
+        add(s.r("closed_unexpectedly"), nil, nil, logo: false, icon: "exclamationmark.bubble.fill",
+            card: IslandCard(text: s.r("closed_unexpectedly_sub"),
+                             buttons: [button("send_report"), button("not_now")]))
         #endif
         add(s.r("recording_overlap", "Two Friends on a Bridge"), nil, nil, logo: false, icon: "exclamationmark.triangle.fill", color: IslandColors.amber)
         return list

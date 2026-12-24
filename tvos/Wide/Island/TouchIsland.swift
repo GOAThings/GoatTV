@@ -146,7 +146,7 @@ struct CrashNotice: View {
             .onChange(of: model.report) { _, state in
                 guard asked else { return }
                 switch state {
-                case .sent(let id): model.showToast(model.strings.t("Report %@ sent", "Relatório %@ enviado", id), .done)
+                case .sent(let id): model.showToast(model.strings.r("report_sent", id), .done)
                 case .failed(let why): model.showToast(why, .warning)
                 default: return
                 }
@@ -157,13 +157,13 @@ struct CrashNotice: View {
     private var part: IslandPart? {
         guard model.crashPrompt else { return nil }
         let s = model.strings, app = model
-        let buttons = [IslandButton(label: s.t("Send report", "Enviar relatório")) {
+        let buttons = [IslandButton(label: s.r("send_report")) {
             asked = true
             app.crashPrompt = false
             app.sendReport("App closed unexpectedly (sent from the prompt at launch)")
-        }, IslandButton(label: s.t("Not now", "Agora não")) { app.crashPrompt = false }]
-        return IslandPart(key: "crash", title: s.t("GoatTV closed unexpectedly", "O GoatTV fechou inesperadamente"), icon: "exclamationmark.bubble.fill", iconColor: IslandColors.blue,
-                          card: IslandCard(text: s.t("Send a report so it can be fixed?", "Enviar um relatório para se poder corrigir?"), buttons: buttons,
+        }, IslandButton(label: s.r("not_now")) { app.crashPrompt = false }]
+        return IslandPart(key: "crash", title: s.r("closed_unexpectedly"), icon: "exclamationmark.bubble.fill", iconColor: IslandColors.blue,
+                          card: IslandCard(text: s.r("closed_unexpectedly_sub"), buttons: buttons,
                                            onBack: { app.crashPrompt = false }))
     }
 }
