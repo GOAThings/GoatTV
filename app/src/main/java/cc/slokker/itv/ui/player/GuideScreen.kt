@@ -615,7 +615,7 @@ private fun GuideHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot
             Spacer(Modifier.width(16.dp))
         }
         Column(Modifier.weight(1f)) {
-            ChannelLine(channel, isFavorite = false, showNumber = showNumbers, style = MaterialTheme.typography.labelMedium)
+            ChannelLine(channel, showNumber = showNumbers, style = MaterialTheme.typography.labelMedium)
             Text(
                 e?.title ?: s.noGuideInfo,
                 style = MaterialTheme.typography.headlineSmall.copy(shadow = TextShadow),
@@ -689,7 +689,7 @@ private fun StageHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot
                 HudLogo(channel, Modifier.size(width = 52.dp, height = 32.dp))
                 Spacer(Modifier.width(12.dp))
             }
-            ChannelLine(channel, isFavorite = false, showNumber = showNumbers)
+            ChannelLine(channel, showNumber = showNumbers)
         }
         Spacer(Modifier.height(8.dp))
         Text(

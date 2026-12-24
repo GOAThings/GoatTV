@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.key
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.animation.core.animateDpAsState
+import cc.slokker.itv.playback.HudButton
+import cc.slokker.itv.playback.HudRules
+import cc.slokker.itv.playback.HudState
 import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.ui.state.PlaybackState
 import androidx.compose.foundation.layout.aspectRatio
@@ -214,7 +217,9 @@ fun PlayerScreen(vm: AppViewModel) {
     val channelPin by vm.channelPin.collectAsStateWithLifecycle()
     LaunchedEffect(channelPin) { pinError = null }
     val rootFocus = remember { FocusRequester() }
-    val hudFocus = remember { FocusRequester() }
+    /** Onde se está na barra completa (OK), e o painel "Mais" dela. */
+    val hud = remember { HudNav() }
+    var showMore by remember { mutableStateOf(false) }
     /** OK carregado no player, à espera de ser largado (a ação faz-se ao largar). */
     val okPressed = remember { booleanArrayOf(false) }
 
@@ -276,7 +281,7 @@ fun PlayerScreen(vm: AppViewModel) {
     // O teletexto (Canal atual → Teletexto): por cima do vídeo, com as teclas todas para ele.
     val teletextOpen by vm.teletextOpen.collectAsStateWithLifecycle()
     val teletext = rememberTeletext(player, teletextOpen)
-    val overlayOpen = teletextOpen || showGuide || showSports || showSearch || showBackup || showRecordings || showSleep || trackPicker != null || showSecondPicker || netHint
+    val overlayOpen = teletextOpen || showGuide || showSports || showSearch || showBackup || showRecordings || showSleep || showMore || trackPicker != null || showSecondPicker || netHint
 
     /** Um painel, as Definições ou uma janela tapam o vídeo (a informação e a barra completa ficam escondidas). */
     fun covered() = panel != Panel.None || showSettings || overlayOpen
@@ -301,6 +306,7 @@ fun PlayerScreen(vm: AppViewModel) {
     SideEffect { if (panel != Panel.None) lastPanel = panel }
 
     fun showInfo(full: Boolean = false) {
+        if (full) hud.reset()
         infoFull = full
         infoVisible = true
         infoToken++
@@ -355,6 +361,9 @@ fun PlayerScreen(vm: AppViewModel) {
         infoVisible = false
         seek.togglePause(ring)
     }
+
+    /** A barra do catch-up ou da pausa do direto está à vista: o OK é dela (pausa e continua). Sem ela, abre a barra completa. */
+    fun seekBarShown() = seek.paused || seek.pending != null || seek.barVisible && (archive != null || tsShifted())
 
     /** Recua ou avança um passo; o salto só se faz quando se pára de carregar. */
     fun tsSeek(forward: Boolean) {
@@ -489,11 +498,15 @@ fun PlayerScreen(vm: AppViewModel) {
         val cu = catchup
         catchupPosition = cu?.positionMs ?: 0L
         seek.reset()
+        // Escolhido na fila dos canais da barra completa: ela fica, já com o canal novo.
+        val fromHud = hud.picked == current.key && infoVisible && infoFull
+        hud.picked = null
         when {
             cu != null -> {
                 infoVisible = false
                 seek.showBar()
             }
+            fromHud -> Unit
             prefs.infoSeconds > 0 -> showInfo()
             else -> infoVisible = false
         }
@@ -774,11 +787,11 @@ fun PlayerScreen(vm: AppViewModel) {
 
     // Aviso de paragens: uma vez por canal, quando parou várias vezes e se percebe porquê. drop(1): o estado
     // atual ainda pode ser o do canal anterior (a medição recomeça do zero ao mudar).
-    // Com as Definições, o guia ou outro painel abertos, espera que fechem: o aviso leva o foco, e aparecer por cima
-    // deles tirava-o de lá (o destaque desaparecia até carregar em Voltar).
+    // Com as Definições, o guia, a barra completa ou outro painel abertos, espera que fechem: o aviso leva o foco, e
+    // aparecer por cima deles tirava-o de lá (o destaque desaparecia até carregar em Voltar).
     val hintBlocked by rememberUpdatedState(
         showGuide || showSettings || panel != Panel.None || teletextOpen || showSports || showSearch || showBackup ||
-            showRecordings || showSleep || trackPicker != null || showSecondPicker,
+            showRecordings || showSleep || showMore || trackPicker != null || showSecondPicker || infoVisible && infoFull,
     )
     LaunchedEffect(current.key, prefs.netWarnings) {
         netHint = false
@@ -828,7 +841,7 @@ fun PlayerScreen(vm: AppViewModel) {
         derivedStateOf {
             !showGuide && !showSports && (
                 panel != Panel.None || showSettings || infoVisible || playback.failure != null || !playback.ready ||
-                showSearch || showBackup || showRecordings || showSleep || trackPicker != null || showSecondPicker || catchup != null || reminder != null || recordingPrompt != null || switchPrompt != null || sleepWarning != null || numberEntry.isNotEmpty() ||
+                showSearch || showBackup || showRecordings || showSleep || showMore || trackPicker != null || showSecondPicker || catchup != null || reminder != null || recordingPrompt != null || switchPrompt != null || sleepWarning != null || numberEntry.isNotEmpty() ||
                 tsShifted()
                 )
         }
@@ -852,10 +865,9 @@ fun PlayerScreen(vm: AppViewModel) {
         }
     }
 
-    // Com a barra completa à vista, o foco vai para os botões dela.
-    val hudOpen = infoVisible && infoFull && !covered() && catchup == null
-    // Fechar o último canal extra tira da barra o botão que tinha o foco: pede-o outra vez.
-    LaunchedEffect(hudOpen, extras.isEmpty()) { if (hudOpen) focusWithRetry(hudFocus) }
+    // A barra completa à vista, e com o foco (que é dos botões dela, ver HudBar): não enquanto se pede um PIN por cima.
+    val hudShown = infoVisible && infoFull && !covered()
+    val hudOpen = hudShown && pinFor == null && channelPin == null
 
     // Teclas numéricas: o número fica à espera de mais algarismos e muda de canal ao fim de um bocado (logo, se
     // nenhum canal tem um número mais comprido que comece assim).
@@ -920,6 +932,7 @@ fun PlayerScreen(vm: AppViewModel) {
             netHint = netHint,
             pin = pinFor != null || channelPin != null,
             playlistMenu = playlistMenu,
+            more = showMore,
             sleep = showSleep,
             secondPicker = showSecondPicker,
             tracks = trackPicker != null,
@@ -950,6 +963,7 @@ fun PlayerScreen(vm: AppViewModel) {
             }
             // Com as opções de uma lista abertas, primeiro volta-se às listas.
             TvBack.CLOSE_PLAYLIST_MENU -> if (playlistMenuBack.stepBack?.invoke() != true) playlistMenu = false
+            TvBack.CLOSE_MORE -> showMore = false
             TvBack.CLOSE_SLEEP -> showSleep = false
             TvBack.SECOND_PICKER -> if (!secondPicker.back()) showSecondPicker = false
             TvBack.CLOSE_TRACKS -> trackPicker = null
@@ -1141,12 +1155,13 @@ fun PlayerScreen(vm: AppViewModel) {
                             }
                         }
                     }
-                    // Catch-up: ← → recuam/avançam 1 minuto, OK pausa.
+                    // Catch-up: ← → recuam/avançam 1 minuto; OK pausa com a barra dele à vista (sem ela abre a completa, mais abaixo).
                     if (archive != null) {
                         when (code) {
                             AndroidKeyEvent.KEYCODE_DPAD_LEFT, AndroidKeyEvent.KEYCODE_MEDIA_REWIND,
                             AndroidKeyEvent.KEYCODE_DPAD_RIGHT, AndroidKeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
                                 val back = code == AndroidKeyEvent.KEYCODE_DPAD_LEFT || code == AndroidKeyEvent.KEYCODE_MEDIA_REWIND
+                                infoVisible = false
                                 seek.step(archive, forward = !back)
                                 return@onKeyEvent true
                             }
@@ -1157,7 +1172,8 @@ fun PlayerScreen(vm: AppViewModel) {
                                 return@onKeyEvent true
                             }
                             AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_NUMPAD_ENTER,
-                            AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, AndroidKeyEvent.KEYCODE_MEDIA_PLAY, AndroidKeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                            AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, AndroidKeyEvent.KEYCODE_MEDIA_PLAY, AndroidKeyEvent.KEYCODE_MEDIA_PAUSE -> if (!isOkKey(code) || seekBarShown() || playback.failure != null) {
+                                infoVisible = false
                                 if (playback.failure != null) {
                                     playback.retry()
                                     seek.showBar()
@@ -1197,7 +1213,7 @@ fun PlayerScreen(vm: AppViewModel) {
                                     speed = if (code == AndroidKeyEvent.KEYCODE_DPAD_UP) PlaybackSpeed.faster(speed) else PlaybackSpeed.slower(speed)
                                     seek.showBar(); return@onKeyEvent true
                                 }
-                                AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                                AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_NUMPAD_ENTER -> if (seekBarShown()) {
                                     tsToggle(); return@onKeyEvent true
                                 }
                             }
@@ -1408,9 +1424,8 @@ fun PlayerScreen(vm: AppViewModel) {
                 }
             }
 
-            val infoAllowed = infoVisible && !covered() && catchup == null
             AnimatedVisibility(
-                visible = infoAllowed && !infoFull,
+                visible = infoVisible && !infoFull && !covered() && catchup == null,
                 modifier = Modifier.align(Alignment.BottomStart),
                 enter = fadeIn(),
                 exit = fadeOut(),
@@ -1429,87 +1444,136 @@ fun PlayerScreen(vm: AppViewModel) {
             ) {
                 SourceNotice(lastSource)
             }
-            AnimatedVisibility(
-                visible = infoAllowed && infoFull,
-                modifier = Modifier.align(Alignment.BottomCenter),
-                enter = fadeIn() + slideInVertically { it / 3 },
-                exit = fadeOut() + slideOutVertically { it / 3 },
-            ) {
-                val favorites by vm.favorites.collectAsStateWithLifecycle()
-                val isFavorite = current.key in favorites[data.playlist.id].orEmpty()
-                val container = playback.currentCandidate?.format
-                // Com pausa do direto, o HUD abre na barra de progresso: OK pausa, ↓ vai aos botões.
-                val pausable = tsActive()
-                NowPlayingBar(
-                    current, data, vm, badges = qualityBadges(stream.value, container),
-                    onBarClick = if (pausable) ::tsToggle else null,
-                    barFocus = if (pausable) hudFocus else null,
-                ) { live ->
-                    HudButtons(
-                        vm, current, live, aspect, isFavorite, sleepAt,
-                        pauseLive = pausable, recording = activeRecordings.any { it.playlistId == data.playlist.id && it.channelKey == current.key },
-                        second = extras.isNotEmpty(), canAddChannel = extras.size < PlaybackState.MAX_EXTRAS,
-                        backup = catchup == null && (data.pro != null || vm.backupOf(data.playlist.id) != null),
-                        pro = data.pro != null,
-                        dualLayout = dualLayout, savePicture = !radio, firstFocus = if (pausable) null else hudFocus,
-                        onAspect = { vm.channelMemory.setAspect(data.playlist.id, current.key, it, prefs.aspect) },
-                    ) { action ->
-                        when (action) {
-                            // A imagem principal, sem os painéis nem as legendas da app.
-                            HudAction.SAVE_PICTURE -> scope.launch { vm.showToast(if (PictureSaver.save(context, videoView, player, current.name)) cc.slokker.itv.ui.i18n.I18n.s.pictureSaved else cc.slokker.itv.ui.i18n.I18n.s.pictureSaveFailed) }
-                            HudAction.AUDIO -> trackPicker = C.TRACK_TYPE_AUDIO
-                            HudAction.SUBTITLES -> trackPicker = C.TRACK_TYPE_TEXT
-                            HudAction.RECORD -> {
-                                if (vm.recordingOf(current) != null) vm.stopRecording(current) else vm.recordNow(current, timeshift.feed)
+            // A barra completa (OK) e, por cima, o "Mais" dela.
+            val live = if (catchup == null) sessionEpg.at(sessionNow) else null
+            val favorites by vm.favorites.collectAsStateWithLifecycle()
+            val recordingThis = activeRecordings.any { it.playlistId == data.playlist.id && it.channelKey == current.key }
+            val hudState = HudState(
+                canPause = catchup != null || tsActive(),
+                offLive = catchup != null || tsShifted(),
+                canStartOver = live != null && vm.canCatchup(current, live),
+                canRecord = recordingThis || tsActive(),
+                extras = extras.size,
+                canAddChannel = extras.size < PlaybackState.MAX_EXTRAS,
+                backup = catchup == null && (data.pro != null || vm.backupOf(data.playlist.id) != null),
+                canSavePicture = !radio,
+            ).let { remember(it) { it } }
+            val hudLook = HudLook(
+                paused = seek.paused, recording = recordingThis, favorite = current.key in favorites[data.playlist.id].orEmpty(),
+                aspect = aspect, layout = dualLayout, pro = data.pro != null, sleepAt = sleepAt,
+            )
+
+            /** O que faz cada botão da barra completa e cada linha do "Mais". Os que abrem outra coisa fecham-na. */
+            fun runHud(button: HudButton) {
+                when (button) {
+                    HudButton.PAUSE -> archive?.let {
+                        infoVisible = false
+                        seek.togglePause(it)
+                    } ?: tsToggle()
+                    HudButton.GO_LIVE -> {
+                        infoVisible = false
+                        seek.goLive(archive ?: ring)
+                    }
+                    HudButton.START_OVER -> live?.let { vm.playCatchup(current, it) }
+                    // A fila dos canais do grupo aberto (se o canal já não está nele, do grupo dele), por baixo da barra.
+                    HudButton.CHANNELS -> {
+                        hud.group = selectedGroup.takeIf { id -> vm.channelsOf(id).any { it.uid == current.uid } } ?: current.categoryId
+                        hud.channels = vm.channelsOf(hud.group).ifEmpty { listOf(current) }
+                    }
+                    HudButton.GUIDE -> {
+                        infoVisible = false
+                        guideFromBack = false
+                        showGuide = true
+                    }
+                    HudButton.RECORD -> if (vm.recordingOf(current) != null) vm.stopRecording(current) else vm.recordNow(current, timeshift.feed)
+                    HudButton.AUDIO -> trackPicker = C.TRACK_TYPE_AUDIO
+                    HudButton.SUBTITLES -> trackPicker = C.TRACK_TYPE_TEXT
+                    HudButton.MORE -> showMore = true
+                    HudButton.FAVORITE -> vm.toggleFavorite(current)
+                    HudButton.PICTURE_FIT -> vm.channelMemory.setAspect(data.playlist.id, current.key, SideActions.next(SideActions.ASPECTS, aspect), prefs.aspect)
+                    // O canal com foco passa para a imagem grande (se já lá está, troca com o seguinte).
+                    HudButton.SWAP -> bigTile = if (focusTile != order.first()) focusTile else order[1]
+                    HudButton.LAYOUT -> dualLayout = if (dualLayout == DualLayout.PIP) DualLayout.SPLIT else DualLayout.PIP
+                    HudButton.CLOSE_CHANNEL -> closeFocusedExtra()
+                    HudButton.SLEEP -> {
+                        showMore = false
+                        showSleep = true
+                    }
+                    // A imagem principal, sem os painéis nem as legendas da app.
+                    HudButton.SAVE_PICTURE -> {
+                        showMore = false
+                        scope.launch { vm.showToast(if (PictureSaver.save(context, videoView, player, current.name)) I18n.s.pictureSaved else I18n.s.pictureSaveFailed) }
+                    }
+                    HudButton.GUIDE_CHANNEL -> if (!vm.epgPickerAvailable) {
+                        // Só com conta: explica como ligar.
+                        vm.showToast(I18n.s.epgNeedsAccount)
+                    } else {
+                        showMore = false
+                        infoVisible = false
+                        settingsAtEpg = true
+                        showSettings = true
+                    }
+                    HudButton.SEARCH, HudButton.RECORDINGS, HudButton.BACKUP, HudButton.SECOND_CHANNEL, HudButton.ADD_CHANNEL, HudButton.CHANGE_CHANNEL -> {
+                        showMore = false
+                        infoVisible = false
+                        when (button) {
+                            HudButton.SEARCH -> showSearch = true
+                            HudButton.RECORDINGS -> showRecordings = true
+                            HudButton.BACKUP -> {
+                                backupNav.adding = false
+                                showBackup = true
                             }
-                            HudAction.RECORDINGS -> {
-                                infoVisible = false
-                                showRecordings = true
-                            }
-                            // O primeiro canal extra, ou mudar o canal com foco (com o foco no principal, o último aberto).
-                            HudAction.SECOND_CHANNEL, HudAction.ADD_CHANNEL -> {
-                                infoVisible = false
+                            // O primeiro canal extra, mais um, ou mudar o canal com foco (com o foco no principal, o último aberto).
+                            else -> {
                                 pickerSlot = when {
-                                    action == HudAction.ADD_CHANNEL || extras.isEmpty() -> null
+                                    button != HudButton.CHANGE_CHANNEL || extras.isEmpty() -> null
                                     focusTile > 0 -> focusTile - 1
                                     else -> extras.lastIndex
                                 }
                                 secondPicker.reset()
                                 showSecondPicker = true
                             }
-                            HudAction.CLOSE_CHANNEL -> closeFocusedExtra()
-                            // O canal com foco passa para a imagem grande (se já lá está, troca com o seguinte).
-                            HudAction.SWAP -> bigTile = if (focusTile != order.first()) focusTile else order[1]
-                            HudAction.LAYOUT -> dualLayout = if (dualLayout == DualLayout.PIP) DualLayout.SPLIT else DualLayout.PIP
-                            HudAction.SEARCH -> {
-                                infoVisible = false
-                                showSearch = true
-                            }
-                            HudAction.GUIDE -> {
-                                infoVisible = false
-                                guideFromBack = false
-                                showGuide = true
-                            }
-                            HudAction.EPG_CHANNEL -> {
-                                infoVisible = false
-                                settingsAtEpg = true
-                                showSettings = true
-                            }
-                            HudAction.BACKUP -> {
-                                infoVisible = false
-                                backupNav.adding = false
-                                showBackup = true
-                            }
-                            HudAction.SLEEP -> showSleep = true
                         }
                     }
+                    // Na TV do Android as Definições abrem-se nos grupos (ou com a tecla delas).
+                    HudButton.SETTINGS -> Unit
                 }
+            }
+            AnimatedVisibility(
+                visible = hudShown,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = fadeIn() + slideInVertically { it / 3 },
+                exit = fadeOut() + slideOutVertically { it / 3 },
+            ) {
+                PlayerHud(
+                    vm, hud,
+                    active = hudOpen,
+                    channel = current, catchup = catchup, epg = sessionEpg, now = sessionNow,
+                    position = { catchupPosition },
+                    behind = { if (tsActive()) timeshift.behindMs else 0L },
+                    stream = streamLine(stream.value),
+                    state = hudState, look = hudLook,
+                    onAction = ::runHud,
+                    onPick = { channel ->
+                        // OK no canal que já está a dar: é esse que se quer ver, e o HUD sai da frente.
+                        if (channel.key == current.key) infoVisible = false else hud.picked = channel.key
+                        vm.play(channel, hud.group)
+                    },
+                )
+            }
+            AnimatedVisibility(
+                visible = showMore,
+                modifier = Modifier.align(Alignment.Center),
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                HudMorePanel(remember(hudState) { HudRules.more(hudState) }, hudLook, onAction = ::runHud, modifier = Modifier.padding(vertical = 27.dp))
             }
 
             catchup?.let { cu ->
                 if (!showGuide && !showSports) {
                     AnimatedVisibility(
-                        visible = seek.barVisible || seek.paused || seek.pending != null,
+                        visible = seekBarShown() && !hudShown,
                         modifier = Modifier.align(Alignment.BottomCenter),
                         enter = fadeIn() + slideInVertically { it / 3 },
                         exit = fadeOut() + slideOutVertically { it / 3 },
@@ -1526,7 +1590,7 @@ fun PlayerScreen(vm: AppViewModel) {
             if (tsActive() && !showGuide && !showSports) {
                 val shifted = tsShifted()
                 AnimatedVisibility(
-                    visible = (shifted && seek.barVisible) || seek.paused || seek.pending != null,
+                    visible = seekBarShown() && !hudShown,
                     modifier = Modifier.align(Alignment.BottomCenter),
                     enter = fadeIn() + slideInVertically { it / 3 },
                     exit = fadeOut() + slideOutVertically { it / 3 },
@@ -1535,7 +1599,7 @@ fun PlayerScreen(vm: AppViewModel) {
                 }
                 // Atrás do direto, a cápsula no canto diz quanto (como a do catch-up).
                 if (shifted && playback.ready && playback.failure == null) {
-                    CatchupPill(seek.paused, Modifier.align(Alignment.TopEnd), label = behindLabel(seek.pending ?: timeshift.behindMs))
+                    BehindPill(seek, timeshift, Modifier.align(Alignment.TopEnd))
                 }
             }
 
@@ -1838,6 +1902,11 @@ fun PlayerScreen(vm: AppViewModel) {
     }
 }
 
+
+/** Quanto se está atrás do direto, no canto. Num sítio seu: muda de meio em meio segundo, e assim só a cápsula se refaz. */
+@Composable
+private fun BehindPill(seek: TvSeek, timeshift: Timeshift, modifier: Modifier) =
+    CatchupPill(seek.paused, modifier, label = behindLabel(seek.pending ?: timeshift.behindMs))
 
 /** A sombra do estilo Sombra: quase preta à esquerda, onde estão as listas, e some antes do meio do ecrã. */
 private val PanelShadow = Brush.horizontalGradient(
