@@ -684,6 +684,8 @@ fi
 quit
 
 grep -n "closed unexpectedly" "$SHOTS/app.log"
+# Um canal que parou com a ligação a dar é avaria do leitor: os daqui dão sempre.
+grep "GoatFreeze" "$SHOTS/app.log" && bad "a channel froze"
 cp ~/Library/Logs/DiagnosticReports/GoatTV* "$SHOTS/" 2>/dev/null
 ls -la "$SHOTS"
 exit $FAILED

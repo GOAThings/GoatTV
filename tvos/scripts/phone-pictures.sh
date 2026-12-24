@@ -67,6 +67,8 @@ device() { # <expressão do nome>
     xcrun simctl ui "$SIM" appearance dark
     open -a Simulator --args -CurrentDeviceUDID "$SIM"
     sleep 8
+    # O que o leitor diz de si, o tempo todo.
+    xcrun simctl spawn "$SIM" log stream --level info --style compact --predicate 'subsystem == "cc.slokker.goattv"' > "$OUT/app-${SIM%%-*}.log" 2>/dev/null &
 }
 
 # Testes neste aparelho: uma classe inteira, ou só alguns ("PadTests/testPages").
@@ -118,5 +120,7 @@ if part compare && [ -n "$BEFORE" ] && device '^ *iPhone 1[67]'; then
     done
 fi
 [ -f build/helper.log ] && cat build/helper.log
+# Um canal que parou com a ligação a dar é avaria do leitor: os daqui dão sempre.
+grep -h "GoatFreeze" "$OUT"/app-*.log && bad "a channel froze"
 ls -R "$OUT" | head -160
 exit $FAILED

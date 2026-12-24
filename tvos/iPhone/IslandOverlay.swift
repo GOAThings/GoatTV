@@ -30,6 +30,8 @@ final class IslandOverlay: UIWindow {
     override var canBecomeKey: Bool { false }
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { model.island.catches(point) ? super.hitTest(point, with: event) : nil }
+    /// (O VoiceOver pergunta assim: o que está por baixo dela é da app.)
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { model.island.catches(point) }
 }
 
 private struct IslandRoot: View {

@@ -69,9 +69,10 @@ class TouchTests: XCTestCase {
 
     // MARK: Tocar
 
-    /// O que diz [text] e se pode tocar: um botão, se houver.
+    /// O que diz [text] e se pode tocar: um botão, se houver. ("Go live*": o que começa assim.)
     func find(_ text: String, seconds: TimeInterval = 10) -> XCUIElement? {
-        let says = NSPredicate(format: "label == %@ OR label BEGINSWITH %@ OR placeholderValue == %@", text, text + ",", text)
+        let start = text.hasSuffix("*") ? String(text.dropLast()) : text + ","
+        let says = NSPredicate(format: "label == %@ OR label BEGINSWITH %@ OR placeholderValue == %@", text, start, text)
         let until = Date().addingTimeInterval(seconds)
         repeat {
             for all in [app.buttons.matching(says), app.descendants(matching: .any).matching(says)] {
@@ -119,7 +120,8 @@ class TouchTests: XCTestCase {
     }
 
     /// Com um canal a dar, uma imagem de cada coisa que a ilha diz ([every]: quantos segundos fica cada uma, que as imagens daqui demoram).
-    func island(_ name: String, _ arguments: [String], every: Int = 10) {
+    /// [behind]: o que se tem de poder tocar enquanto ela diz uma linha.
+    func island(_ name: String, _ arguments: [String], every: Int = 10, behind: String? = nil) {
         open(["-UITestIsland", "1", "-UITestIslandEvery", "\(every)"] + arguments, until: nil)
         touch(0.45, 0.28, wait: 1)
         for i in 0..<13 {
@@ -129,6 +131,7 @@ class TouchTests: XCTestCase {
             }
             pause(0.8)
             shot("\(name)-\(i < 10 ? "0" : "")\(i)")
+            if i == 1, let behind, find(behind, seconds: 1) == nil { XCTFail("the island is in the way of \(behind)") }
         }
     }
 
@@ -299,7 +302,8 @@ final class PadTests: TouchTests {
         tap("Home screen", wait: 3); moving("22-home-live", least: 1)
         swipe((0.6, 0.85), (0.6, 0.35)); shot("23-home-scrolled")
         tap("Channels", wait: 2); shot("24-channels")
-        find("Orbit Movies")?.press(forDuration: 1.2); pause(1); shot("25-channel-menu")
+        // (Um canal em que nenhum outro teste mexe.)
+        find("Nova Films")?.press(forDuration: 1.2); pause(1); shot("25-channel-menu")
         tap("Favourite")
         tap("List"); shot("26-channels-list")
         tap("Pictures")
@@ -407,7 +411,7 @@ final class PadTests: TouchTests {
         open(["-AppColors", "light"])
         watch()
         tap("Favourite", wait: 0.6); shot("i0-favourite")
-        island("i1", ["-AppColors", "black"], every: 14)
+        island("i1", ["-AppColors", "black"], every: 14, behind: "Settings")
         stand()
         island("i2-arabic", ["-AppColors", "light", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"], every: 14)
     }
@@ -437,7 +441,7 @@ final class PhoneTests: TouchTests {
     func testStanding() {
         open(until: "Groups"); shot("01-home")
         touch(0.45, 0.28, wait: 8); shot("02-standing")
-        moving("03-standing-moves")
+        moving("03-standing-moves", least: 1)
         // Um toque na imagem esconde os botões; outro mostra-os. Dois seguidos num dos lados saltam 30 segundos.
         touch(0.5, 0.19)
         gone("Subtitles")
@@ -446,6 +450,7 @@ final class PhoneTests: TouchTests {
         at(0.12, 0.19).doubleTap()
         shot("04-two-taps-on-the-left")
         pause(3); shot("05-after-the-jump")
+        tap("Go live*", wait: 2.5)
         tap("Entertainment"); shot("06-another-group")
         tap("Channels"); shot("07-list-at-the-channel")
         tap("More"); shot("08-more")
@@ -474,7 +479,7 @@ final class PhoneTests: TouchTests {
     func testIsland() {
         watch()
         tap("Favourite", wait: 0.6); shot("i0-favourite")
-        island("i1", [])
+        island("i1", [], behind: "Settings")
         lie()
         island("i2-lying", ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"])
         stand()
