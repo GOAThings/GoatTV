@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import cc.slokker.itv.ui.island.LocalIsland
 import kotlin.math.floor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -177,6 +178,16 @@ internal fun <P : Popup> Waits(home: Popups<P>?, popup: P, after: Long = SETTLED
         home.keep(popup)
     }
     DisposableEffect(home, popup) { onDispose { home.drop(popup) } }
+}
+
+/** Enquanto houver um popup aberto ([on]) os avisos da ilha esperam: ficavam por cima do que se está a escolher. */
+@Composable
+internal fun IslandWaits(on: Boolean) {
+    val island = LocalIsland.current ?: return
+    if (on) DisposableEffect(island) {
+        island.borrow(true)
+        onDispose { island.borrow(false) }
+    }
 }
 
 /**

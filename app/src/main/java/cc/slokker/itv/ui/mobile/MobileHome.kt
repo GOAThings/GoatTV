@@ -303,7 +303,7 @@ private fun GroupTile(vm: AppViewModel, group: GroupTileInfo, showLogos: Boolean
     Column(modifier.clip(PhoneShapes.Tile).background(PhoneColors.Tile).clickable(onClick = onClick).padding(14.dp)) {
         Row(Modifier.height(24.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             channels.take(3).forEach { ch ->
-                BoxedLogo(ch, 34.dp, 24.dp, 20.dp, initials = !showLogos, color = PhoneColors.Tile)
+                BoxedLogo(ch, 34.dp, 24.dp, 20.dp, initials = !showLogos, color = PhoneColors.Tile, round = 6.dp)
             }
         }
         Text(
