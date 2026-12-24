@@ -1,5 +1,7 @@
 package cc.slokker.itv.ui.lists
 
+import android.hardware.display.DisplayManager
+import android.view.Display
 import android.content.Context
 import android.provider.Settings
 import android.view.KeyEvent
@@ -8,14 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.dp
 import cc.slokker.itv.data.Channel
@@ -52,14 +47,58 @@ internal object MotionTime {
     var scale = 1f
         private set
 
+    /** Quanto tempo passa de um frame para o seguinte (ns): o do ecrã (que tanto pode estar a 60 como a 24 imagens por segundo), e o que tem passado. */
+    private var screen = 1e9 / 60
+    private var usual = screen
+    private var time = 0.0
+    private var last = System.nanoTime()
+
+    /** Quantas coisas se estão a mexer. */
+    private var moving = 0
+
     fun follow(context: Context) {
         val chosen = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         // Desligadas (0): só há o aparecer e desaparecer, à velocidade de sempre.
         scale = if (chosen > 0f) chosen else 1f
+        val rate = context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate ?: 60f
+        screen = 1e9 / rate.coerceAtLeast(20f)
     }
 
-    fun at(nanos: Long): Double = nanos / 1e9 / scale
-    fun now(): Double = at(System.nanoTime())
+    /** Vai começar um movimento: a hora de agora. Com tudo parado é a de verdade (por ela se sabe se duas teclas foram seguidas). */
+    fun now(): Double {
+        if (moving == 0) {
+            pass(System.nanoTime(), Double.MAX_VALUE)
+            usual = screen
+        }
+        return time
+    }
+
+    /**
+     * A hora do frame [nanos]. Um frame demorado no meio de outros (o que se compõe com uma tecla) não faz saltar o que se mexe: continua quase de onde
+     * estava. Parar um instante pouco se vê; um salto vê-se sempre. Se forem todos demorados, anda à velocidade certa.
+     */
+    fun frame(nanos: Long): Double {
+        val step = nanos - last
+        pass(nanos, 2 * usual)
+        if (step > 0) usual += (step - usual) / 4
+        return time
+    }
+
+    private fun pass(nanos: Long, most: Double) {
+        if (nanos <= last) return
+        time += minOf((nanos - last).toDouble(), most) / 1e9 / scale
+        last = nanos
+    }
+
+    /** Enquanto [block] corre, há alguma coisa a mexer-se. */
+    suspend fun whileMoving(block: suspend () -> Unit) {
+        moving++
+        try {
+            block()
+        } finally {
+            moving--
+        }
+    }
 }
 
 /** A hora do desenho: só corre enquanto alguma coisa se mexe. Quem a lê a desenhar volta a desenhar em cada frame. */
@@ -77,9 +116,9 @@ internal class FrameClock {
 
     /** Corre enquanto [moves] disser que sim, e volta a correr no próximo [start]. */
     suspend fun run(moves: (Double) -> Boolean) {
-        for (call in calls) {
+        for (call in calls) MotionTime.whileMoving {
             do {
-                withFrameNanos { now = MotionTime.at(it) }
+                withFrameNanos { now = MotionTime.frame(it) }
             } while (moves(now))
         }
     }
@@ -121,52 +160,9 @@ internal class HeldKey {
 /** Desenha com a esquerda e a direita trocadas (em árabe). */
 internal inline fun DrawScope.mirrored(on: Boolean, block: DrawScope.() -> Unit) = if (on) scale(-1f, 1f) { block() } else block()
 
-/**
- * A cápsula com a gota a sair do lado direito dela: um contorno só, de cantos redondos por fora e por dentro ([join], já calculado para estas
- * medidas, em pontos do desenho). [left], [half] e [round]: onde a cápsula começa, metade da altura e os cantos dela; [end], [dropHalf] e
- * [dropRound]: até onde vai a gota, e o mesmo dela. [middle]: o meio das duas, em píxeis, como o que se desenha ([u]: um ponto em píxeis).
- */
-internal fun Path.capsuleWithDrop(
-    left: Float, side: Float, half: Float, round: Float, end: Float, dropHalf: Float, dropRound: Float, join: SoftJoin, middle: Float, u: Float,
-) {
-    rewind()
-    fun arc(x: Float, y: Float, r: Float, from: Float, sweep: Float) =
-        arcTo(Rect((x - r) * u, middle + (y - r) * u, (x + r) * u, middle + (y + r) * u), from, sweep, false)
-    moveTo(left * u, middle)
-    arc(left + round, round - half, round, 180f, 90f)
-    arc(side - round, round - half, round, -90f, 90 + join.capsuleTo)
-    arc(join.x, join.y, join.r, join.from, join.sweep)
-    arc(end - dropRound, dropRound - dropHalf, dropRound, join.dropFrom, -join.dropFrom)
-    // O lado de baixo, em espelho e ao contrário.
-    arc(end - dropRound, dropHalf - dropRound, dropRound, 0f, -join.dropFrom)
-    arc(join.x, -join.y, join.r, -(join.from + join.sweep), join.sweep)
-    arc(side - round, half - round, round, -join.capsuleTo, 90 + join.capsuleTo)
-    arc(left + round, half - round, round, 90f, 90f)
-    close()
-}
-
-/** A sombra suave de uma forma preta redonda: anéis finos cada vez mais transparentes, sem desfocar nada (ver a da ilha). */
-internal fun DrawScope.softShadow(left: Float, top: Float, width: Float, height: Float, r: Float, unit: Float, strength: Float = 1f) {
-    if (width < 1 || height < 1) return
-    val down = 12 * unit
-    val ring = SHADOW_REACH * unit / SHADOW_RINGS
-    drawRoundRect(Color.Black, Offset(left, top + down), Size(width, height), CornerRadius(r), alpha = SHADOW * strength)
-    val stroke = Stroke(ring)
-    for (i in 0 until SHADOW_RINGS) {
-        val rest = 1f - (i + 0.5f) / SHADOW_RINGS
-        val grow = ring * (i + 0.5f)
-        drawRoundRect(
-            Color.Black, Offset(left - grow, top - grow + down), Size(width + 2 * grow, height + 2 * grow), CornerRadius(r + grow),
-            alpha = SHADOW * strength * rest * rest, style = stroke,
-        )
-    }
-}
-
-private const val SHADOW = 0.34f
-private const val SHADOW_REACH = 30f
-private const val SHADOW_RINGS = 10
 
 /** As listas de canais que esta app já tem ([Prefs.ListStyles]). */
 internal object ListStyles {
     val BUILT = listOf(Prefs.ListStyles.CLASSIC, Prefs.ListStyles.ISLAND, Prefs.ListStyles.BESIDE, Prefs.ListStyles.TOP)
 }
+

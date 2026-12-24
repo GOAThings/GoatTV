@@ -1,5 +1,12 @@
 package cc.slokker.itv.ui.lists
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.graphics.drawscope.clipRect
+import kotlin.math.round
+import kotlin.math.roundToInt
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
@@ -18,26 +25,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.Dp
 import cc.slokker.itv.data.Channel
@@ -63,7 +63,6 @@ internal class TopFace : ListFace() {
     override val flies get() = true
     override val overIsland get() = true
     private val rtl get() = state.rtl
-    private val outline = Path()
 
     override fun words(type: ListType, info: ChannelInfo) = TopWords(type, info)
     override fun row(type: ListType, row: WordRow) = TopRow(type, row)
@@ -77,6 +76,11 @@ internal class TopFace : ListFace() {
 
     override fun says(words: ListText?) {
         motion.groupsCount = state.rows.size
+    }
+
+    override fun prepare(pieces: ListPieces) {
+        pieces.makeShadow(46)
+        pieces.makeShade(Shade, tall = true)
     }
 
     override fun flight(now: Double, look: ListLook, tile: ImageBitmap?, channel: Channel, wide: Float, rtl: Boolean): IslandHost.Arrival? {
@@ -102,31 +106,24 @@ internal class TopFace : ListFace() {
                     alpha = motion.shade(clock.now) * motion.alpha(clock.now)
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                 }
-                .drawWithCache {
-                    val shade = Brush.verticalGradient(0f to Night.copy(alpha = 0.42f), 0.71f to Night.copy(alpha = 0.12f), 1f to Color.Transparent)
-                    onDrawBehind { drawRect(shade) }
-                },
+                .drawBehind { look?.pieces?.shade(Shade)?.let { if (ListSwitches.shade) drawImage(it, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt())) } },
         )
         // O guia, por baixo da ilha: só enquanto há um.
         if (state.guide != null) Spacer(
             Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxHeight()
-                .width(DESIGN * (motion.guideWidth + 2 * ROOM))
+                .fillMaxSize()
                 .graphicsLayer {
                     alpha = motion.alpha(clock.now)
-                    clip = true
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
                 }
                 .drawBehind { guideShape() },
         )
         Spacer(
             Modifier
-                .align(Alignment.TopCenter)
-                .width(DESIGN * (TopList.WIDTH * 1.035f + 2 * ROOM))
-                .height(DESIGN * (TopList.TOP + 5 * motion.line + 18 + 2 * ROOM))
+                .fillMaxSize()
                 .graphicsLayer {
                     alpha = motion.alpha(clock.now)
-                    clip = true
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
                 }
                 .drawBehind { draw() },
         )
@@ -136,7 +133,7 @@ internal class TopFace : ListFace() {
     /** O canal caiu enquanto a lista está aberta: uma gota pequena ao lado dela, com o anel a rodar. */
     @Composable
     private fun BoxScope.Reconnecting() {
-        val on = state.island?.reconnecting == true
+        val on = state.shown && state.island?.reconnecting == true
         val seen = remember { Animatable(0f) }
         LaunchedEffect(on) { seen.animateTo(if (on) 1f else 0f, spring(dampingRatio = 0.72f, stiffness = 260f)) }
         if (!on && seen.value == 0f) return
@@ -165,9 +162,11 @@ internal class TopFace : ListFace() {
             .offset(y = DESIGN * top)
             .width(width)
             .height(DESIGN * (motion.screen - TopList.GUIDE_EDGE - top))
+
             .graphicsLayer {
                 val now = clock.now
                 alpha = motion.guideWords(now) * motion.alpha(now)
+                compositingStrategy = CompositingStrategy.ModulateAlpha
                 clip = true
                 shape = Window(0f, (motion.guideTop(now) - top) * unit, size.width, (motion.guideBottom(now) - top) * unit, motion.guideRadius(now) * unit)
             }
@@ -183,32 +182,30 @@ internal class TopFace : ListFace() {
         val h = motion.guideBottom(t) * u - top
         if (h < 1) return
         val r = motion.guideRadius(t) * u
-        val left = ROOM * u
-        val w = size.width - 2 * left
-        softShadow(left, top, w, h, r, u)
-        drawRoundRect(Hair, Offset(left, top), Size(w, h), CornerRadius(r), Stroke(2 * u))
-        drawRoundRect(Color.Black, Offset(left, top), Size(w, h), CornerRadius(r))
+        val w = motion.guideWidth * u
+        val left = (size.width - w) / 2
+        if (ListSwitches.shadow) look?.pieces?.shadow(r)?.run { paint(left, top, w, h) }
+        blackShape(left, top, w, h, r, Hair, u)
     }
+
 
     private fun DrawScope.draw() {
         val t = clock.now
         val look = look ?: return
         look.tiles.painted
-        if (!motion.seen(t)) return
+        if (!motion.seen(t)) return warm(look)
         val u = look.unit
         val w = motion.width(t) * u
         val h = motion.height(t) * u
         val left = (size.width - w) / 2
         val top = motion.top(t) * u
         val r = motion.radius(t) * u
-        softShadow(left, top, w, h, r, u)
-        drawRoundRect(Hair, Offset(left, top), Size(w, h), CornerRadius(r), Stroke(2 * u))
-        drawRoundRect(Color.Black, Offset(left, top), Size(w, h), CornerRadius(r))
+        if (ListSwitches.shadow) look.pieces.shadow(r)?.run { paint(left, top, w, h) }
+        blackShape(left, top, w, h, r, Hair, u)
         val words = motion.words(t)
         val at = motion.position(t)
-        outline.rewind()
-        outline.addRoundRect(RoundRect(Rect(left, top, left + w, top + h), CornerRadius(r)))
-        clipPath(outline) {
+        // Cortadas a direito, um pouco por dentro: o que está para lá disso é preto, e um recorte redondo custava em cada uma delas.
+        clipRect(left + CUT * u, top + CUT * u, left + w - CUT * u, top + h - CUT * u) {
             val mark = motion.markAlpha(t)
             if (mark > 0.01f) {
                 val high = (motion.line - TopList.MARK_LESS) * u
@@ -239,9 +236,10 @@ internal class TopFace : ListFace() {
         val h = TopList.TILE_HEIGHT * u
         val x = side(TopList.ROW_LEFT * u, w)
         val image = look.tiles[ch]
-        if (image == null) drawRoundRect(Empty, Offset(x, y - h / 2), Size(w, h), CornerRadius(TopList.TILE_RADIUS * u), alpha = alpha)
+        if (!ListSwitches.tiles) Unit
+        else if (image == null) drawRoundRect(Empty, Offset(x, y - h / 2), Size(w, h), CornerRadius(TopList.TILE_RADIUS * u), alpha = alpha)
         else translate(x, y - h / 2) { scale(w / image.width, h / image.height, Offset.Zero) { drawImage(image, alpha = alpha) } }
-        (state.words?.get(ch) as? TopWords)?.run { paint(y, alpha, look) { at, wide -> side(at, wide) } }
+        if (ListSwitches.words) (state.words?.get(ch) as? TopWords)?.run { paint(y, alpha, look.accent, look.icons) { at, wide -> side(at, wide) } }
     }
 
     private fun DrawScope.group(i: Int, y: Float, look: ListLook, alpha: Float) {
@@ -252,21 +250,19 @@ internal class TopFace : ListFace() {
         val h = TopList.TILE_HEIGHT * u
         val x = side(TopList.ROW_LEFT * u, w)
         drawRoundRect(Empty, Offset(x, y - h / 2), Size(w, h), CornerRadius(TopList.TILE_RADIUS * u), alpha = alpha)
-        fun icon(painter: Painter, middle: Float, big: Float, a: Float) =
-            translate(middle - big * u / 2, y - big * u / 2) { with(painter) { draw(Size(big * u, big * u), alpha * a, ColorFilter.tint(Color.White)) } }
-        words.row.icon?.let { icon(it, x + w / 2, 26f, 0.92f) }
-        words.run { paint(y, alpha, look.icons) { at, wide -> side(at, wide) } }
+        words.row.icon?.let { translate(x + w / 2 - 13 * u, y - 13 * u) { with(it) { draw(Size(26 * u, 26 * u), alpha * 0.92f, ColorFilter.tint(Color.White)) } } }
+        if (ListSwitches.words) words.run { paint(y, alpha, look.icons) { at, wide -> side(at, wide) } }
         var end = TopList.WIDTH - TopList.ROW_RIGHT - 4
-        fun sign(painter: Painter, big: Float) {
+        fun icon(image: ImageBitmap, big: Float) {
             end -= big
-            icon(painter, side(end * u, big * u) + big * u / 2, big, 0.8f)
+            sign(image, side(end * u, big * u), y - big * u / 2, big * u, alpha * 0.8f)
             end -= 14
         }
-        if (words.row.check) sign(look.check, 24f)
+        if (words.row.check) icon(look.check, 24f)
         when (words.row.lock) {
             WordRow.Lock.NONE -> Unit
-            WordRow.Lock.CLOSED -> sign(look.icons.lock, 20f)
-            WordRow.Lock.OPEN -> sign(look.open, 20f)
+            WordRow.Lock.CLOSED -> icon(look.icons.lock, 20f)
+            WordRow.Lock.OPEN -> icon(look.open, 20f)
         }
     }
 
@@ -274,17 +270,19 @@ internal class TopFace : ListFace() {
         /** Até onde o cimo do ecrã escurece. */
         const val SHADE = 0.62f
 
-        /** O que a sombra precisa à volta da ilha. */
-        const val ROOM = 44f
+        /** A gota de um canal que caiu. */
         const val SMALL = 44f
+
+        /** Onde as linhas se cortam: já por dentro dos cantos redondos, onde os mosaicos nunca chegam. */
+        const val CUT = 9f
         val Hair = Color.White.copy(alpha = 0.10f)
         val Empty = Color(0xFF20242E)
-        val Night = Color(0xFF040508)
+        val Shade = listOf(0f to 0.42f, 0.71f to 0.12f, 1f to 0f)
     }
 }
 
 /** Uma linha da ilha: o nome do canal, o que está a dar, e no fim quanto falta, com um anel do que já passou. */
-internal class TopWords(type: ListType, private val info: ChannelInfo) : ListText {
+internal class TopWords(type: ListType, private val info: ChannelInfo) : ListText() {
     private val u = type.unit
     private val left = info.minutes?.let { type.line(it, type.style(16f, 500, 20f).tabular) }
 
@@ -296,15 +294,29 @@ internal class TopWords(type: ListType, private val info: ChannelInfo) : ListTex
     override val width = TopList.WIDTH
     override val height = title.height + (programme?.let { it.size.height / u } ?: 0f)
 
+    @Volatile private var picture: ImageBitmap? = null
+
+    /** (Do princípio das palavras até ao fim da linha.) */
+    override fun bake(with: WordPaint) {
+        val rtl = with.type.direction == LayoutDirection.Rtl
+        if (picture == null) picture = picture(with, WORDS, height) {
+            letters(height * u / 2, 1f, with.accent, with.icons) { at, wide -> if (rtl) TopList.WIDTH * u - at - wide else at - START * u }
+        }
+    }
+
     /** [y]: o meio da linha; [side]: onde fica o que começa a tantos píxeis do princípio dela, e tem tantos de largura. */
-    fun DrawScope.paint(y: Float, alpha: Float, look: ListLook, side: (Float, Float) -> Float) {
+    fun DrawScope.paint(y: Float, alpha: Float, accent: Accent, icons: WordIcons, side: (Float, Float) -> Float) {
+        picture?.let { paste(it, round(side(START * u, WORDS * u)), y - round(height * u / 2), u, alpha) } ?: letters(y, alpha, accent, icons, side)
+    }
+
+    private fun DrawScope.letters(y: Float, alpha: Float, accent: Accent, icons: WordIcons, side: (Float, Float) -> Float) {
         val top = y - height * u / 2
-        title.run { paint(side(START * u, width * u), top, width * u, alpha, look.icons) }
+        title.run { paint(side(START * u, width * u), top, width * u, alpha, icons) }
         programme?.let { drawText(it, Said, Offset(side(START * u, it.size.width.toFloat()), top + title.height * u), alpha) }
         left?.let {
             val ring = RING * u
             val x = side((TopList.WIDTH - TopList.ROW_RIGHT - RING) * u, ring)
-            ring(Offset(x, y - ring / 2), ring, info.done, look.accent, alpha)
+            ring(Offset(x, y - ring / 2), ring, info.done, accent, alpha)
             drawText(it, Said, Offset(side((TopList.WIDTH - TopList.ROW_RIGHT - RING - 12) * u - it.size.width, it.size.width.toFloat()), y - it.size.height / 2f), alpha)
         }
     }
@@ -320,13 +332,16 @@ internal class TopWords(type: ListType, private val info: ChannelInfo) : ListTex
     companion object {
         /** Onde começam as palavras, a contar do princípio da linha. */
         const val START = TopList.ROW_LEFT + TopList.TILE_WIDTH + TopList.ROW_GAP
+
+        /** Daí até ao fim da linha. */
+        const val WORDS = TopList.WIDTH - START
         private const val RING = 29f
         val Said = Color.White.copy(alpha = 0.66f)
     }
 }
 
 /** O mesmo para um grupo, uma lista de canais, uma opção ou um botão: o nome, e quantos canais tem. */
-internal class TopRow(type: ListType, val row: WordRow) : ListText {
+internal class TopRow(type: ListType, val row: WordRow) : ListText() {
     private val u = type.unit
     private val room = TopList.WIDTH - TopWords.START - TopList.ROW_RIGHT - (if (row.lock != WordRow.Lock.NONE) 40 else 0) - (if (row.check) 44 else 0)
     private val title = TitleLine(type, plain(row.name), 21f, 670, 26f, -0.5f, room)
@@ -334,7 +349,19 @@ internal class TopRow(type: ListType, val row: WordRow) : ListText {
     override val width = TopList.WIDTH
     override val height = title.height + (more?.let { it.size.height / u } ?: 0f)
 
+    @Volatile private var picture: ImageBitmap? = null
+    override fun bake(with: WordPaint) {
+        val rtl = with.type.direction == LayoutDirection.Rtl
+        if (picture == null) picture = picture(with, TopWords.WORDS, height) {
+            letters(height * u / 2, 1f, with.icons) { at, wide -> if (rtl) TopList.WIDTH * u - at - wide else at - TopWords.START * u }
+        }
+    }
+
     fun DrawScope.paint(y: Float, alpha: Float, icons: WordIcons, side: (Float, Float) -> Float) {
+        picture?.let { paste(it, round(side(TopWords.START * u, TopWords.WORDS * u)), y - round(height * u / 2), u, alpha) } ?: letters(y, alpha, icons, side)
+    }
+
+    private fun DrawScope.letters(y: Float, alpha: Float, icons: WordIcons, side: (Float, Float) -> Float) {
         val top = y - height * u / 2
         title.run { paint(side(TopWords.START * u, width * u), top, width * u, alpha, icons) }
         more?.let { drawText(it, TopWords.Said, Offset(side(TopWords.START * u, it.size.width.toFloat()), top + title.height * u), alpha) }

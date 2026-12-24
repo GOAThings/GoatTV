@@ -317,7 +317,7 @@ private class IslandMotion(density: Density, private val scope: CoroutineScope, 
             small.snapTo(if (goal.pills) 1f else 0f)
             // A pequena que já lá estava afasta-se para a grande caber.
             if (goal.pills) start(120) { side.animateTo(1f, phoneSpring(0.50f, 0.90f, 0.001f)) }
-            while (!from.flight.landed(tick)) withFrameNanos { tick = MotionTime.at(it) }
+            MotionTime.whileMoving { while (!from.flight.landed(tick)) withFrameNanos { tick = MotionTime.frame(it) } }
             // Daqui em diante as palavras são as da ilha, já à vista de todo.
             host.slots.lastOrNull()?.takeIf { !it.leaving }?.let {
                 it.alpha.snapTo(1f)

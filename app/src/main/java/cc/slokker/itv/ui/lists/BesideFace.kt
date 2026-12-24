@@ -1,5 +1,9 @@
 package cc.slokker.itv.ui.lists
 
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.round
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -16,27 +20,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.Dp
 import cc.slokker.itv.ui.lists.ListState.Companion.NO_FOOT
 import cc.slokker.itv.ui.theme.Accent
 import cc.slokker.itv.ui.theme.tabular
-import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
@@ -51,7 +48,6 @@ internal class BesideFace : ListFace() {
     override val tile = TileShape(Beside.TILE_WIDTH, Beside.TILE_HEIGHT, Beside.TILE_RADIUS, Beside.LARGE)
     override val ahead = 8
     private val rtl get() = state.rtl
-    private val hole = Path()
 
     /** Onde está a imagem. Só muda quando ela se mexe: com a lista a andar, nem o vídeo nem o preto à volta se desenham outra vez. */
     private data class Frame(val x: Float, val y: Float, val w: Float, val h: Float, val round: Float)
@@ -63,6 +59,8 @@ internal class BesideFace : ListFace() {
 
     override fun words(type: ListType, info: ChannelInfo) = BesideWords(type, info)
     override fun row(type: ListType, row: WordRow) = BesideRow(type, row)
+
+    override fun prepare(pieces: ListPieces) = pieces.makeCorner()
 
     override fun fit(wide: Float, high: Float, type: ListType, guide: Float) {
         motion.screen = high
@@ -82,19 +80,30 @@ internal class BesideFace : ListFace() {
 
     @Composable
     override fun BoxScope.Layers() {
-        // O preto à volta da imagem (que está por trás da janela): o buraco acompanha-a, já com os cantos redondos.
+        // À volta da imagem já é preto (o fundo do leitor, onde o vídeo não está): só se desenham os quatro cantos, por cima dela.
         Spacer(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = motion.alpha(clock.now) }
+                .graphicsLayer {
+                    alpha = motion.alpha(clock.now)
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                }
                 .drawBehind {
                     val p = frame
-                    val kx = size.width / motion.wide
-                    val ky = size.height / motion.screen
-                    val x = (if (rtl) motion.wide - p.x - p.w else p.x) * kx
-                    hole.rewind()
-                    hole.addRoundRect(RoundRect(Rect(x, p.y * ky, x + p.w * kx, (p.y + p.h) * ky), CornerRadius(p.round * kx)))
-                    clipPath(hole, ClipOp.Difference) { drawRect(Color.Black) }
+                    val pieces = look?.pieces ?: return@drawBehind
+                    val k = size.width / motion.wide
+                    val side = p.round * k
+                    if (side < 1) return@drawBehind
+                    val left = (if (rtl) motion.wide - p.x - p.w else p.x) * k
+                    val top = p.y * size.height / motion.screen
+                    val right = left + p.w * k
+                    val bottom = top + p.h * size.height / motion.screen
+                    pieces.run {
+                        outsideCorner(left + side, top + side, side, -1f, -1f)
+                        outsideCorner(right - side, top + side, side, 1f, -1f)
+                        outsideCorner(left + side, bottom - side, side, -1f, 1f)
+                        outsideCorner(right - side, bottom - side, side, 1f, 1f)
+                    }
                 },
         )
         Spacer(
@@ -104,7 +113,7 @@ internal class BesideFace : ListFace() {
                 .width(DESIGN * (Beside.LEFT - 4))
                 .graphicsLayer {
                     alpha = motion.alpha(clock.now)
-                    clip = true
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
                 }
                 .drawBehind { draw() },
         )
@@ -119,6 +128,7 @@ internal class BesideFace : ListFace() {
         .graphicsLayer {
             val now = clock.now
             alpha = motion.guideAlpha(now) * motion.alpha(now)
+            compositingStrategy = CompositingStrategy.ModulateAlpha
             translationX = (motion.guideX(now) - Beside.GUIDE_LEFT) * unit * (if (rtl) -1 else 1)
         }
 
@@ -128,7 +138,7 @@ internal class BesideFace : ListFace() {
         val t = clock.now
         val look = look ?: return
         look.tiles.painted
-        if (!motion.seen(t)) return
+        if (!motion.seen(t)) return warm(look)
         val u = look.unit
         val words = motion.words(t)
         val at = motion.position(t)
@@ -157,27 +167,23 @@ internal class BesideFace : ListFace() {
         val cy = motion.rowY(d) * u
         val shown = alpha * motion.tileAlpha(d)
         val image = look.tiles[ch]
-        if (image == null) {
+        if (!ListSwitches.tiles) Unit
+        else if (image == null) {
             drawRoundRect(Empty, Offset(cx - w / 2, cy - h / 2), Size(w, h), CornerRadius(Beside.TILE_RADIUS * u * scale), alpha = shown)
         } else {
             translate(cx - w / 2, cy - h / 2) { scale(w / image.width, h / image.height, Offset.Zero) { drawImage(image, alpha = shown) } }
         }
+        if (!ListSwitches.words) return
         val words = state.words?.get(ch) as? BesideWords ?: return
-        name(words.title, words.fits, Beside.NAME_LEFT + dx * 1.25f, d, look, alpha)
+        name(words.name, Beside.NAME_LEFT + dx * 1.25f, d, look, alpha)
         val more = motion.moreAlpha(d) * alpha
-        if (more >= 0.01f) words.run { more(side((Beside.NAME_LEFT + 1 + dx * 1.4f) * u, blockWidth * u), motion.moreY(d) * u, more, look.accent) }
+        if (more >= 0.01f) words.run { more(round(side((Beside.NAME_LEFT + 1 + dx * 1.4f) * u, blockWidth * u)), motion.moreY(d) * u, more, look.accent) }
     }
 
-    /** O nome: [x], onde começa; [fits], o tamanho com que cabe quando é o escolhido. */
-    private fun DrawScope.name(title: TitleLine, fits: Float, x: Float, d: Float, look: ListLook, alpha: Float) {
-        val u = look.unit
-        val s = motion.nameScale(d, fits)
-        val wide = title.width * u
-        val from = side(x * u)
-        withTransform({
-            translate(from, motion.nameY(d) * u)
-            scale(s, s, Offset.Zero)
-        }) { title.run { paint(if (rtl) -wide else 0f, -height * u / 2, wide, alpha * motion.nameAlpha(d), look.icons) } }
+    /** O nome, a começar em [x]. */
+    private fun DrawScope.name(name: ScaledName, x: Float, d: Float, look: ListLook, alpha: Float) {
+        val s = motion.nameScale(d, name.fits)
+        name.run { paint(side(x * look.unit), motion.nameY(d) * look.unit, s, rtl, alpha * motion.nameAlpha(d), look.icons) }
     }
 
     private fun DrawScope.group(i: Int, d: Float, t: Double, look: ListLook, alpha: Float) {
@@ -185,13 +191,14 @@ internal class BesideFace : ListFace() {
         val u = look.unit
         val words = look.rows[i] as BesideRow
         val dx = motion.rowX(d, t)
-        name(words.title, words.fits, Beside.TILE_LEFT + dx * 1.25f, d, look, alpha)
+        if (!ListSwitches.words) return
+        name(words.name, Beside.TILE_LEFT + dx * 1.25f, d, look, alpha)
         // Os sinais a seguir ao nome: o cadeado, e a lista que está a uso.
-        val s = motion.nameScale(d, words.fits)
-        var at = Beside.TILE_LEFT + dx * 1.25f + (words.title.width + 14) * s
-        fun icon(painter: Painter, big: Float) {
+        val s = motion.nameScale(d, words.name.fits)
+        var at = Beside.TILE_LEFT + dx * 1.25f + (words.name.title.width + 14) * s
+        fun icon(image: ImageBitmap, big: Float) {
             val w = big * s * u
-            translate(side(at * u, w), motion.nameY(d) * u - w / 2) { with(painter) { draw(Size(w, w), alpha * 0.74f, ColorFilter.tint(Color.White)) } }
+            sign(image, side(at * u, w), motion.nameY(d) * u - w / 2, w, alpha * 0.74f)
             at += (big + 10) * s
         }
         when (words.row.lock) {
@@ -243,22 +250,70 @@ internal class BesideFace : ListFace() {
     }
 }
 
-/** As palavras de um canal nesta lista: o nome (que cresce quando é o escolhido) e, por baixo, o que está a dar e a barra com o que falta. */
-internal class BesideWords(type: ListType, private val info: ChannelInfo) : ListText {
+/**
+ * Um nome que cresce quando é o escolhido: pintado nos dois tamanhos em que fica parado, para as letras estarem certas em cada um. Pelo caminho estica-se
+ * o grande (letras pintadas de novo a cada tamanho são o que há de mais caro).
+ */
+internal class ScaledName(type: ListType, info: ChannelInfo, room: Float) {
     private val u = type.unit
-    private val k = type.scale
-    val title = TitleLine(type, info, 31f, 660, 40f, -0.9f, most = Beside.NAME_WIDTH / Beside.SMALL)
+    val title = TitleLine(type, info, 31f, 660, 40f, -0.9f, most = room / Beside.SMALL)
 
     /** O tamanho com que cabe quando é o escolhido. */
-    val fits = min(1f, Beside.NAME_WIDTH / title.width)
+    val fits = min(1f, room / title.width).coerceAtLeast(Beside.SMALL)
+    @Volatile private var big: ImageBitmap? = null
+    @Volatile private var small: ImageBitmap? = null
+
+    /** Pinta-o já, com a ajuda de quem sabe fazer imagens ([picture]: a escala, e o que desenhar). */
+    fun bake(with: WordPaint, picture: (Float, DrawScope.() -> Unit) -> ImageBitmap) {
+        if (big != null) return
+        val letters: DrawScope.() -> Unit = { title.run { paint(0f, 0f, width * u, 1f, with.icons) } }
+        small = picture(Beside.SMALL, letters)
+        big = picture(fits, letters)
+    }
+
+    /** [x]: onde começa (à direita, em árabe); [y]: o meio dele; [s]: o tamanho. */
+    fun DrawScope.paint(x: Float, y: Float, s: Float, rtl: Boolean, alpha: Float, icons: WordIcons) {
+        if (alpha < 0.01f) return
+        val w = title.width * u * s
+        val left = if (rtl) x - w else x
+        val top = y - title.height * u * s / 2
+        val still = s <= Beside.SMALL + 0.002f
+        val image = if (still) small else big
+        if (image == null) withTransform({
+            translate(left, top)
+            scale(s, s, Offset.Zero)
+        }) { title.run { paint(0f, 0f, width * u, alpha, icons) } }
+        // (Parado, num píxel certo.)
+        else if (still) paste(image, round(left), round(top), u, alpha)
+        else if (s >= fits - 0.002f) paste(image, round(left), round(top), u, alpha)
+        else paste(image, left, top, u, alpha, s / fits)
+    }
+}
+
+/** As palavras de um canal nesta lista: o nome e, por baixo, o que está a dar e a barra com o que falta. */
+internal class BesideWords(type: ListType, private val info: ChannelInfo) : ListText() {
+    private val u = type.unit
+    private val k = type.scale
+    val name = ScaledName(type, info, Beside.NAME_WIDTH)
     private val programme = info.programme?.let { type.line(it, type.style(18f, 470, 23f, -0.15f), Beside.NAME_WIDTH) }
     private val left = info.left?.let { type.line(it, type.style(15.5f, 500, 19f).tabular) }
     val blockWidth = Beside.NAME_WIDTH
-    override val width = title.width
-    override val height = title.height
+    private val blockHeight = (programme?.let { it.size.height / u + 9 * k } ?: 0f) + (left?.let { it.size.height / u } ?: 0f)
+    override val width = name.title.width
+    override val height = name.title.height
+
+    @Volatile private var more: ImageBitmap? = null
+    override fun bake(with: WordPaint) {
+        name.bake(with) { scale, paint -> picture(with, name.title.width, name.title.height, scale, paint) }
+        if (more == null && blockHeight > 0) more = picture(with, blockWidth, blockHeight) { letters(0f, 0f, 1f, with.accent) }
+    }
 
     fun DrawScope.more(x: Float, y: Float, alpha: Float, accent: Accent) {
-        val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
+        more?.let { paste(it, x, y, u, alpha) } ?: letters(x, y, alpha, accent)
+    }
+
+    private fun DrawScope.letters(x: Float, y: Float, alpha: Float, accent: Accent) {
+        val rtl = layoutDirection == LayoutDirection.Rtl
         val all = blockWidth * u
         fun put(at: Float, w: Float) = if (rtl) x + all - at - w else x + at
         var top = y
@@ -276,13 +331,13 @@ internal class BesideWords(type: ListType, private val info: ChannelInfo) : List
 }
 
 /** Um grupo, uma lista de canais ou uma opção: o nome, e por baixo quantos canais tem. */
-internal class BesideRow(type: ListType, val row: WordRow) : ListText {
+internal class BesideRow(type: ListType, val row: WordRow) : ListText() {
     private val room = Beside.NAME_WIDTH + Beside.NAME_LEFT - Beside.TILE_LEFT - (if (row.lock != WordRow.Lock.NONE) 40 else 0) - (if (row.check) 44 else 0)
-    val title = TitleLine(type, plain(row.name), 31f, 660, 40f, -0.9f, most = room / Beside.SMALL)
-    val fits = min(1f, room / title.width)
+    val name = ScaledName(type, plain(row.name), room)
     val more = row.more()?.let { type.line(it, type.style(18f, 470, 23f, -0.15f).tabular, room) }
-    override val width = title.width
-    override val height = title.height
+    override val width = name.title.width
+    override val height = name.title.height
+    override fun bake(with: WordPaint) = name.bake(with) { scale, paint -> picture(with, name.title.width, name.title.height, scale, paint) }
 }
 
 /** Só um nome, sem nada do que um canal tem. */

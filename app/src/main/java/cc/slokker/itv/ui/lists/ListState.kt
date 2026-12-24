@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.lists
 
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import android.view.KeyEvent
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
@@ -10,7 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import cc.slokker.itv.data.Channel
@@ -20,7 +20,7 @@ import cc.slokker.itv.ui.theme.Accent
 
 /** Com que se desenha uma das listas novas; [unit]: um ponto do desenho em píxeis. */
 internal class ListLook(
-    val unit: Float, val type: ListType, val tiles: LogoTiles, val rows: RowCache, val icons: WordIcons, val check: Painter, val open: Painter,
+    val unit: Float, val type: ListType, val pieces: ListPieces, val tiles: LogoTiles, val rows: RowCache, val icons: WordIcons, val check: ImageBitmap, val open: ImageBitmap,
     val accent: Accent,
     /** Por cima das listas de canais ou das opções de uma, e ao fundo delas. */
     val title: TextLayoutResult?, val hint: TextLayoutResult?,
@@ -61,6 +61,9 @@ internal abstract class ListFace {
         motion.screen = high
     }
 
+    /** Pinta as peças que esta lista usa; fora da thread do ecrã. */
+    abstract fun prepare(pieces: ListPieces)
+
     /** As palavras do canal escolhido são estas. */
     open fun says(words: ListText?) {}
 
@@ -72,6 +75,18 @@ internal abstract class ListFace {
 
     /** À hora certa, essa forma; null antes disso. [tile]: o mosaico do canal; [wide]: a largura do ecrã, em píxeis. */
     open fun flight(now: Double, look: ListLook, tile: ImageBitmap?, channel: Channel, wide: Float, rtl: Boolean): IslandHost.Arrival? = null
+
+    /**
+     * Uma vez, com a lista ainda por abrir: um pouco de tudo o que ela pinta, num canto e quase transparente. A primeira vez que a GPU desenha uma coisa
+     * tem de preparar o programa para isso, e na primeira abertura custava frames.
+     */
+    protected fun DrawScope.warm(look: ListLook) {
+        if (warmed || !look.pieces.ready) return
+        warmed = true
+        look.pieces.run { sample(look.icons.star) }
+    }
+
+    private var warmed = false
 
     /** Tudo o que a lista desenha. */
     @Composable
@@ -141,8 +156,15 @@ internal class ListState(private val face: ListFace) {
     private val ok = HeldKey()
     private val menu = HeldKey()
 
-    /** Fechada, e sem nada para mandar. */
-    val finished: Boolean get() = mode == Panel.None && leaving == null
+    /** Aberta, ou ainda a fechar-se. */
+    var shown by mutableStateOf(false)
+        private set
+
+    /** Nada se mexe: se estava a fechar, já fechou. */
+    fun rests() {
+        guideGone()
+        if (mode == Panel.None && leaving == null) shown = false
+    }
 
     /** O canal da posição [i] da roda; null onde não há nenhum. */
     fun channel(i: Int): Channel? = channels.getOrNull(ListWheel.item(i, channels.size))
@@ -160,9 +182,11 @@ internal class ListState(private val face: ListFace) {
         val otherChannels = this.channels !== channels
         val otherWords = this.words !== words
         val otherRows = this.rows !== rows
-        if (opens || otherChannels) {
+        // Já composta mas ainda por abrir: fica no canal que está a dar.
+        val waits = mode == Panel.None && !shown
+        if (opens || waits || otherChannels) {
             // O canal onde se estava (se for desta lista), senão o que está a dar, senão o primeiro.
-            val keep = if (opens) null else chosen?.uid
+            val keep = if (opens || waits) null else chosen?.uid
             val index = channels.indexOfFirst { it.uid == keep }.takeIf { keep != null && it >= 0 } ?: channels.indexOfFirst { it.uid == playing.uid }
             this.channels = channels
             at = index.coerceAtLeast(0)
@@ -174,7 +198,7 @@ internal class ListState(private val face: ListFace) {
         this.rows = rows
         this.foot = foot
         // (O que vai voar diz até ao fim o que dizia: o canal dele já é o que está a dar.)
-        if (opens || leaving == null && (otherChannels || otherWords)) said = chosen?.let(words::get)
+        if (opens || !waits && leaving == null && (otherChannels || otherWords)) said = chosen?.let(words::get)
         motion.count = channels.size
         val wide = said?.width ?: 0f
         face.says(said)
@@ -187,6 +211,7 @@ internal class ListState(private val face: ListFace) {
         val inWords = level != Level.CHANNELS
         if (inWords) motion.footRows = if (level == Level.GROUPS) foot.size else 0
         if (opens) {
+            shown = true
             if (leaving != null) island?.release()
             leaving = null
             before = null
@@ -222,7 +247,7 @@ internal class ListState(private val face: ListFace) {
     }
 
     /** O guia do canal acabou de fechar: já não é preciso compô-lo. */
-    fun guideGone() {
+    private fun guideGone() {
         if (!guideOpen && guide != null) guide = null
     }
 

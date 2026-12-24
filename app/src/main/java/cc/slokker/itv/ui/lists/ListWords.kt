@@ -1,5 +1,12 @@
 package cc.slokker.itv.ui.lists
 
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import kotlin.math.ceil
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.CornerRadius
@@ -89,20 +96,51 @@ internal fun rememberListType(unit: Float, scale: Float): ListType {
     return remember(fonts, density, direction, unit, scale) { ListType(fonts, density, direction, unit, scale) }
 }
 
-/** Os símbolos das palavras. */
-internal class WordIcons(val star: Painter, val lock: Painter)
+/** Os símbolos das palavras, já pintados de branco (também se usam fora da thread do ecrã). */
+internal class WordIcons(val star: ImageBitmap, val lock: ImageBitmap)
 
-/** Palavras já medidas; [width] e [height] nas medidas do desenho. */
-internal interface ListText {
-    val width: Float
-    val height: Float
+/** Com que se pintam as palavras. */
+internal class WordPaint(val type: ListType, val icons: WordIcons, val accent: Accent)
+
+/**
+ * Palavras já medidas ([width] e [height] nas medidas do desenho) e, a seguir, já pintadas ([bake], fora da thread do ecrã): em cada frame só se
+ * cola a imagem delas. Enquanto não há imagem pintam-se letra a letra.
+ */
+internal abstract class ListText {
+    abstract val width: Float
+    abstract val height: Float
+    abstract fun bake(with: WordPaint)
+
+    /** Uma imagem com [w] por [h] (medidas do desenho), e a margem [PAD] à volta para as letras que saem um pouco da linha. */
+    protected fun picture(with: WordPaint, w: Float, h: Float, scale: Float = 1f, paint: DrawScope.() -> Unit): ImageBitmap {
+        val u = with.type.unit
+        val wide = (w * scale + 2 * PAD) * u
+        val high = (h * scale + 2 * PAD) * u
+        return ListPieces.picture(ceil(wide).toInt(), ceil(high).toInt()) { canvas ->
+            CanvasDrawScope().draw(with.type.density, with.type.direction, Canvas(canvas), Size(wide, high)) {
+                translate(PAD * u, PAD * u) { scale(scale, scale, Offset.Zero, paint) }
+            }
+        }
+    }
+
+    companion object {
+        const val PAD = 3f
+    }
+}
+
+/** Cola uma imagem de palavras ([ListText.bake]) com elas a começar em [x], [y] (píxeis). */
+internal fun DrawScope.paste(picture: ImageBitmap, x: Float, y: Float, unit: Float, alpha: Float, scale: Float = 1f) {
+    val left = x - ListText.PAD * unit * scale
+    val top = y - ListText.PAD * unit * scale
+    if (scale == 1f) drawImage(picture, Offset(left, top), alpha = alpha)
+    else translate(left, top) { scale(scale, scale, Offset.Zero) { drawImage(picture, alpha = alpha) } }
 }
 
 /**
  * A linha do nome de um canal, em letra de [px]: o número (mais apagado), o nome, e os sinais dele: a estrela, o cadeado, a qualidade e o ponto de
  * "a ver". No máximo com [most]; o que não cabe é o fim do nome.
  */
-internal class TitleLine(type: ListType, private val info: ChannelInfo, px: Float, weight: Int, line: Float, tracking: Float, most: Float) : ListText {
+internal class TitleLine(type: ListType, private val info: ChannelInfo, px: Float, weight: Int, line: Float, tracking: Float, most: Float) {
     private val u = type.unit
 
     /** Os sinais são os desenhados para uma letra de 26. */
@@ -114,8 +152,8 @@ internal class TitleLine(type: ListType, private val info: ChannelInfo, px: Floa
     private val signs = (if (info.favorite) 30 * k else 0f) + (if (info.locked) 28 * k else 0f) + (quality?.let { it.size.width / u + 26 * k } ?: 0f) + (if (info.live) 20 * k else 0f)
     private val before = number?.let { it.size.width / u + 11 * k } ?: 0f
     private val name = type.line(info.name, type.style(px, weight, line, tracking), (most - before - signs).coerceAtLeast(4.6f * px))
-    override val width = before + name.size.width / u + signs
-    override val height = name.size.height / u
+    val width = before + name.size.width / u + signs
+    val height = name.size.height / u
 
     /** Pinta-a com o canto em [x], [y] (píxeis), a começar do lado de onde se lê; [all]: a largura do bloco em que está. */
     fun DrawScope.paint(x: Float, y: Float, all: Float, alpha: Float, icons: WordIcons) {
@@ -130,9 +168,11 @@ internal class TitleLine(type: ListType, private val info: ChannelInfo, px: Floa
         drawText(name, Color.White, Offset(put(at, name.size.width.toFloat()), y), alpha)
         at += name.size.width
         val middle = y + name.size.height / 2f
-        fun icon(painter: Painter, side: Float, gap: Float, color: Color) {
+        fun icon(image: ImageBitmap, side: Float, gap: Float, color: Color) {
             val s = side * k * u
-            translate(put(at + gap * k * u, s), middle - s / 2) { with(painter) { draw(Size(s, s), alpha, ColorFilter.tint(color)) } }
+            translate(put(at + gap * k * u, s), middle - s / 2) {
+                scale(s / image.width, s / image.height, Offset.Zero) { drawImage(image, alpha = alpha, colorFilter = ColorFilter.tint(color)) }
+            }
         }
         if (info.favorite) {
             icon(icons.star, 21f, 9f, Gold)
@@ -176,7 +216,7 @@ internal fun DrawScope.programmeBar(from: Offset, w: Float, h: Float, done: Floa
  * As palavras de um canal na gota da ilha ao lado: em cima o nome dele; por baixo o que está a dar; e a barra com o que falta. Medem-se fora da
  * thread do ecrã, para os canais à volta do escolhido, e depois só se pintam.
  */
-internal class ChannelWords(type: ListType, private val info: ChannelInfo, most: Float) : ListText {
+internal class ChannelWords(type: ListType, private val info: ChannelInfo, most: Float) : ListText() {
     private val u = type.unit
     private val k = type.scale
     private val title = TitleLine(type, info, 26f, 700, 31f, -0.7f, most)
@@ -188,9 +228,18 @@ internal class ChannelWords(type: ListType, private val info: ChannelInfo, most:
     private val line3 = left?.let { it.size.height / u + 9 * k } ?: 0f
     override val height = line1 + line2 + line3
 
+    @Volatile private var picture: ImageBitmap? = null
+    override fun bake(with: WordPaint) {
+        if (picture == null) picture = picture(with, width, height) { letters(0f, 0f, 1f, with.accent, with.icons) }
+    }
+
     /** Pinta-as com o canto em [x], [y] (píxeis), a começar do lado de onde se lê. */
     fun DrawScope.paint(x: Float, y: Float, alpha: Float, accent: Accent, icons: WordIcons) {
         if (alpha < 0.01f) return
+        picture?.let { paste(it, x, y, u, alpha) } ?: letters(x, y, alpha, accent, icons)
+    }
+
+    private fun DrawScope.letters(x: Float, y: Float, alpha: Float, accent: Accent, icons: WordIcons) {
         val rtl = layoutDirection == LayoutDirection.Rtl
         val all = width * u
         fun put(at: Float, w: Float) = if (rtl) x + all - at - w else x + at
@@ -234,10 +283,48 @@ internal class WordRow(
 }
 
 /** Uma [WordRow] já medida, para caber em [room] (medidas do desenho). */
-internal class RowWords(type: ListType, val row: WordRow, room: Float) : ListText {
-    val end = row.end()?.let { type.line(it, type.style(15.5f, 500, 20f).tabular) }
-    private val taken = (end?.let { it.size.width / type.unit + 14 } ?: 0f) + (if (row.lock != WordRow.Lock.NONE) 26 else 0) + (if (row.check) 28 else 0)
-    val name = type.line(row.name, type.style(22f, 600, 28f, -0.45f), min(room, room - taken))
+internal class RowWords(type: ListType, val row: WordRow, room: Float) : ListText() {
+    private val u = type.unit
+    private val end = row.end()?.let { type.line(it, type.style(15.5f, 500, 20f).tabular) }
+
+    /** O que o fim da linha ocupa (os sinais ficam antes disso). */
+    val taken = end?.let { it.size.width / u + 12 } ?: 0f
+    private val name = type.line(row.name, type.style(22f, 600, 28f, -0.45f), room - taken - 2 - (if (row.lock != WordRow.Lock.NONE) 26 else 0) - (if (row.check) 28 else 0))
     override val width = room
-    override val height = name.size.height / type.unit
+    override val height = name.size.height / u
+
+    @Volatile private var picture: ImageBitmap? = null
+    override fun bake(with: WordPaint) {
+        if (picture == null) picture = picture(with, width, height) { letters(0f, 0f, 1f) }
+    }
+
+    fun DrawScope.paint(x: Float, y: Float, alpha: Float) {
+        picture?.let { paste(it, x, y, u, alpha) } ?: letters(x, y, alpha)
+    }
+
+    private fun DrawScope.letters(x: Float, y: Float, alpha: Float) {
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        val all = width * u
+        drawText(name, Color.White, Offset(if (rtl) x + all - name.size.width else x, y), alpha)
+        end?.let { drawText(it, Color.White, Offset(if (rtl) x else x + all - it.size.width, y + (name.size.height - it.size.height) / 2f), alpha * 0.7f) }
+    }
+}
+
+/** Um símbolo branco com [side] píxeis de lado, com o canto em [x], [y]. */
+internal fun DrawScope.sign(image: ImageBitmap, x: Float, y: Float, side: Float, alpha: Float) =
+    translate(x, y) { scale(side / image.width, side / image.height, Offset.Zero) { drawImage(image, alpha = alpha) } }
+
+/** Um símbolo pintado de branco uma vez, com [side] píxeis de lado. */
+@Composable
+internal fun rememberSign(icon: ImageVector, side: Float): ImageBitmap {
+    val painter = rememberVectorPainter(icon)
+    val density = LocalDensity.current
+    return remember(icon, side) {
+        val s = ceil(side).toInt()
+        ListPieces.picture(s, s, gpu = false) { canvas ->
+            CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(canvas), Size(s.toFloat(), s.toFloat())) {
+                with(painter) { draw(size, colorFilter = ColorFilter.tint(Color.White)) }
+            }
+        }
+    }
 }

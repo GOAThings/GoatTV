@@ -1,5 +1,6 @@
 package cc.slokker.itv
 
+import cc.slokker.itv.ui.lists.ListSwitches
 import cc.slokker.itv.ui.island.IslandHost
 import cc.slokker.itv.ui.island.IslandLayer
 import cc.slokker.itv.ui.island.LocalIsland
@@ -108,6 +109,8 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         // Testes: os cantos do leitor, ou do leitor e do resto (ex.: --es corners round,ours), sem compilar outra vez.
         if (BuildConfig.DEBUG) intent.getStringExtra("corners")?.let(ItvShapes::forTests)
+        // Também nas versões de teste otimizadas, para medir na TV: as partes das listas novas a tirar (ex.: --es list_parts noshadow,nofade).
+        if (BuildConfig.LIST_PARTS) intent.getStringExtra("list_parts")?.let(ListSwitches::forTests)
         if (BuildConfig.DEBUG && intent.getBooleanExtra("test_mode", false)) {
             (application as ItvApp).container.testMode = true
         }

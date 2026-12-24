@@ -1818,7 +1818,7 @@ fun PlayerScreen(vm: AppViewModel) {
                         onCloseEpg = lists.closeGuide,
                     )
                 }
-                listFace?.let { NewList(it, panel, panelGroup, current, vm, island, playlistMenu, epgPanelChannel, lists) }
+                listFace?.let { NewList(it, panel, panelGroup, selectedGroup, current, { playback.ready }, vm, island, playlistMenu, epgPanelChannel, lists) }
             }
 
             // As Definições abrem à esquerda, como as listas, em todos os temas; no Sombra por cima da mesma sombra.
