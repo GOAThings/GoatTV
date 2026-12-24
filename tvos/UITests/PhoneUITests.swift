@@ -309,7 +309,7 @@ final class PadTests: TouchTests {
         swipe((0.9, 0.6), (0.4, 0.6)); shot("29-guide-later")
         // Pelos nomes, com três canais (não há para onde ir) e com todos.
         tapGroup(); tap("Movies")
-        swipe((0.17, 0.75), (0.17, 0.4)); ask("look"); shot("30-guide-by-the-names-of-three")
+        swipe((0.17, 0.75), (0.17, 0.4)); shot("30-guide-by-the-names-of-three")
         tapGroup(); tap("All")
         sees("Orbit Movies")
         swipe((0.17, 0.75), (0.17, 0.4)); shot("30-guide-by-the-names")

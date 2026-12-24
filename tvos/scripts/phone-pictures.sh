@@ -31,7 +31,7 @@ SERVER=$!
 scripts/live-channels.sh serve > build/live-channels.log 2>&1 &
 LIVE=$!
 # O que os testes não podem fazer pedem-no com um papel na pasta das imagens: rodar o aparelho, que é o Simulator que o faz (⌘← e ⌘→, como uma
-# pessoa), e ver em que está a app ocupada.
+# pessoa).
 turn() { # <no menu do Simulator> <a tecla dele>
     open -a Simulator; sleep 1
     osascript -e "tell application \"System Events\" to tell process \"Simulator\" to click menu item \"$1\" of menu \"Device\" of menu bar 1" >> build/helper.log 2>&1 ||
@@ -46,7 +46,6 @@ helper() {
             case "$paper" in
                 *-left) turn "Rotate Left" 123;;
                 *-right) turn "Rotate Right" 124;;
-                *-look) sample "$(pgrep -x GoatTV | head -1)" 3 -file "$(dirname "$paper")/busy.txt" >/dev/null 2>&1;;
             esac
             rm -f "$paper"
         done
