@@ -21,72 +21,143 @@ struct Lasting: View {
     }
 }
 
-/// A abrir o canal, a tentar outra fonte dele, ou a voltar a ligar depois de cair. Quando abre, o anel fecha-se; quando volta, fica o visto um
-/// instante. Com um erro sai: o cartão grande explica. [hidden]: por trás de outro ecrã (o guia).
+/// A abrir o canal, a tentar outra fonte dele, a voltar a ligar depois de cair, ou sem abrir. Quando abre, o anel fecha-se; quando volta, fica o visto um
+/// instante. À procura de outra fonte, a linha alarga-se com o caminho; sem resposta, desce para o meio da imagem com o que se pode fazer ([trouble]).
+/// [hidden]: por trás de outro ecrã (o guia).
 struct ConnectionNotice: View {
     @Environment(AppModel.self) private var model
     let connecting: Bool
-    let failed: Bool
     let hidden: Bool
+    let trouble: ChannelTrouble
     /// É a ZapNotice que diz que o canal está a abrir.
     var told = false
     /// O que se dizia da ligação.
     @State private var before: Said?
+    @State private var card = FailedCard()
+    @State private var route = RouteShow()
+    /// O caminho já se vê: primeiro diz-se o que aconteceu.
+    @State private var way = false
+    /// Este canal já esteve a dar.
+    @State private var played = false
+    /// A dizer de que fonte ele dá, ainda com o caminho à vista.
+    @State private var ending: Task<Void, Never>?
 
     private static let key = "connection"
 
     /// O que se diz da ligação, e de que canal.
     private struct Said: Equatable {
+        /// [quiet]: outra fonte, sem esta ter falhado (tem um mau historial).
+        enum Kind { case tuning, source, quiet, dropped, stuck }
         let channel: Channel
-        let dropped: Bool
-        let backup: Bool
+        let kind: Kind
         let part: IslandPart
+
+        var island: IslandKind { kind == .dropped ? .reconnecting : kind == .stuck ? .card : .tuning }
     }
 
     private var said: Said? {
-        guard connecting, !failed, !hidden, let channel = model.current else { return nil }
+        guard !hidden, let channel = model.current else { return nil }
         let s = model.strings, player = model.player
-        var part = IslandPart(key: Self.key, title: channel.name, sub: s.r("tuning").withoutDots, channel: channel, end: .turning(.white))
-        let backup = player.wasPlaying ? nil : model.failoverConnecting
-        if told, !player.wasPlaying, backup == nil { return nil }
+        if model.stuck { return Said(channel: channel, kind: .stuck, part: failed(channel)) }
+        guard connecting, player.state != .failed else { return nil }
         if player.wasPlaying {
-            part.title = s.r("reconnecting").withoutDots
+            var part = IslandPart(key: Self.key, title: s.r("reconnecting").withoutDots, channel: channel, end: .turning(IslandColors.amber))
             part.sub = player.reconnects > 0 ? s.r("reconnect_attempt", channel.name, "\(player.reconnects)") : channel.name
-            part.end = .turning(IslandColors.amber)
             if let at = player.nextTryAt, player.retryDelay > 0 { part.end = .countdown(until: at, seconds: player.retryDelay, IslandColors.amber) }
-        } else if let backup {
-            part.title = s.r("backup_connecting").withoutDots
-            part.sub = backup
-            part.end = .turning(IslandColors.blue)
+            return Said(channel: channel, kind: .dropped, part: part)
         }
-        return Said(channel: channel, dropped: player.wasPlaying, backup: backup != nil, part: part)
+        if let source = model.failoverConnecting {
+            // (Uma fonte de mau historial que se saltou não é uma falha: sem o caminho.)
+            guard model.failoverQuiet else { return Said(channel: channel, kind: .source, part: searching(channel)) }
+            let part = IslandPart(key: Self.key, title: s.r("backup_connecting").withoutDots, sub: source, channel: channel, end: .turning(IslandColors.blue))
+            return Said(channel: channel, kind: .quiet, part: part)
+        }
+        if told { return nil }
+        return Said(channel: channel, kind: .tuning, part: IslandPart(key: Self.key, title: channel.name, sub: s.r("tuning").withoutDots, channel: channel, end: .turning(.white)))
+    }
+
+    /// O que aconteceu, numa linha.
+    private func stopped(_ channel: Channel, _ why: String) -> IslandPart {
+        IslandPart(key: Self.key, title: channel.name, sub: model.strings.r(why), channel: channel, end: .mark("exclamationmark.triangle.fill", IslandColors.failed))
+    }
+
+    /// Não abre: a linha e, daí a um instante, o cartão no meio da imagem.
+    private func failed(_ channel: Channel) -> IslandPart {
+        var part = stopped(channel, "no_answer")
+        guard card.open, !trouble.busy else { return part }
+        part.panel = IslandPanel(form: "failed", middle: true, keys: card, content: AnyView(FailedPanel(card: card, channel: channel, trouble: trouble)))
+        part.spring = IslandSpring(response: 0.56, damping: 0.80)
+        return part
+    }
+
+    /// À procura de outra fonte: a linha e, daí a um instante, o caminho.
+    private func searching(_ channel: Channel) -> IslandPart {
+        var part = stopped(channel, played ? "picture_stopped" : "no_answer")
+        guard way else { return part }
+        part.panel = IslandPanel(form: "route", content: AnyView(RoutePanel(show: route, channel: channel)))
+        part.spring = IslandSpring(response: 0.50, damping: 0.76)
+        return part
     }
 
     var body: some View {
+        let channel = model.current?.key, searching = model.failoverConnecting != nil
         Color.clear
             .frame(width: 0, height: 0)
+            .onChange(of: channel) { (card, route, way, played) = (FailedCard(), RouteShow(), false, false) }
+            .onChange(of: model.player.state == .playing, initial: true) { _, on in if on { played = true } }
+            .onChange(of: model.failoverConnecting, initial: true) { _, now in if now != nil { route.follow(model, on: false) } }
             .onChange(of: said, initial: true) { _, now in follow(now) }
-            .onDisappear { model.island.finish(Self.key) }
+            // (Outra falha volta a começar pela linha.)
+            .task(id: model.stuck ? channel : nil) {
+                card.open = false
+                guard model.stuck else { return }
+                try? await Task.sleep(for: .milliseconds(model.island.big?.part.key == Self.key ? 400 : 900))
+                if !Task.isCancelled { card.open = true }
+            }
+            .task(id: searching ? channel : nil) {
+                guard searching else { return }
+                try? await Task.sleep(for: .milliseconds(850))
+                if !Task.isCancelled { way = true }
+            }
+            .onAppear { model.island.tellsSource = true }
+            .onDisappear {
+                ending?.cancel()
+                model.island.finish(Self.key)
+            }
     }
 
     private func follow(_ now: Said?) {
         let island = model.island, was = before
         before = now
+        ending?.cancel()
         if let now {
-            let kind: IslandKind = now.dropped ? .reconnecting : .tuning
-            let same = was?.channel.key == now.channel.key && was?.dropped == now.dropped && was?.backup == now.backup
-            if same { island.set(Self.key, kind, now.part) } else { island.restart(kind, now.part) }
+            if was?.channel.key == now.channel.key, was?.kind == now.kind { island.set(Self.key, now.island, now.part) } else { island.restart(now.island, now.part) }
             return
         }
-        guard let was, !failed, !hidden, was.channel.key == model.current?.key else { return island.finish(Self.key) }
-        if was.dropped {
-            island.finish(Self.key, stay: IslandRule.backMs,
-                          last: IslandPart(key: Self.key, title: model.strings.r("back_on"), sub: was.channel.name, channel: was.channel,
-                                           end: .mark("checkmark", IslandColors.green)))
-        } else {
+        guard let was, !hidden, model.player.state != .failed, was.channel.key == model.current?.key else { return island.finish(Self.key) }
+        let s = model.strings
+        switch was.kind {
+        case .source where model.player.onBackup: arrived(was.channel)
+        case .dropped, .stuck:
+            island.finish(Self.key, stay: IslandRule.backMs, last: IslandPart(key: Self.key, title: s.r("back_on"), sub: was.channel.name, channel: was.channel, end: .mark("checkmark", IslandColors.green)))
+        default:
             var last = was.part
             if case .turning(let color, _) = last.end { last.end = .turning(color, closed: true) }
             island.finish(Self.key, stay: IslandRule.openedMs, last: last)
+        }
+    }
+
+    /// Abriu de outra fonte: vê-se qual no caminho, e depois numa linha, que leva à lista delas.
+    private func arrived(_ channel: Channel) {
+        route.follow(model, on: true)
+        let island = model.island, title = model.strings.r("source_on", channel.name), sub = route.label, trouble = self.trouble
+        let shown = island.big?.part.panel?.form == "route"
+        ending = Task { @MainActor in
+            if shown { try? await Task.sleep(for: .milliseconds(800)) }
+            guard !Task.isCancelled else { return }
+            var last = IslandPart(key: Self.key, title: title, sub: sub, channel: channel, end: .mark("checkmark", IslandColors.green), spring: IslandSpring(response: 0.48, damping: 0.82))
+            if trouble.backup { last.tap = IslandTap { trouble.onBackup() } }
+            island.finish(Self.key, stay: 4_000, last: last)
         }
     }
 }
@@ -367,7 +438,7 @@ private func clock(_ ms: Int64) -> String {
 /// Faltam [ms]: daqui a quanto o número de segundos muda. (Um texto que esperasse sempre 1 s ia ficando para trás do anel ao lado.)
 func toNextSecond(_ ms: Int64) -> Duration { .milliseconds(ms <= 0 ? 1_000 : (ms - 1) % 1_000 + 1) }
 
-private extension String {
+extension String {
     /// "A sintonizar" sem as reticências: a ilha tem o anel.
     var withoutDots: String {
         var text = self

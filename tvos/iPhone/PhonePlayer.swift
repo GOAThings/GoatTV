@@ -9,11 +9,11 @@ import UIKit
 /// de canal. (Nos ecrãs largos é outro: ver Stage.)
 struct VideoPane: View {
     @Environment(AppModel.self) private var model
+    @Environment(ChannelTrouble.self) private var trouble
     let full: Bool
     let tiles: Tiles
     let actions: PhoneActions
     @State private var hud = HudModel()
-    @State private var explaining = false
     @State private var lastTap = Date.distantPast
     @State private var width: CGFloat = 1
     /// iPad, com vários canais: o que se ouve fica na imagem grande e os outros por baixo (senão, todos iguais).
@@ -38,9 +38,9 @@ struct VideoPane: View {
                     .ignoresSafeArea(edges: edges)
                     .allowsHitTesting(false)
             }
+            // Um canal que não abre: a imagem do programa, desfocada e escura, no lugar da dele. (Com vários, cada imagem diz o que se passa com ela.)
+            if !tiles.several { BehindFailure { await ChannelPicture.find($0, $1, model) }.ignoresSafeArea(edges: edges) }
             if hud.shown { PhoneHud(full: full, hud: hud, tiles: tiles, actions: actions).transition(.opacity) }
-            // (Com vários canais, cada imagem diz o que se passa com ela.)
-            if !tiles.several { failure }
         }
         .animation(.easeOut(duration: 0.18), value: hud.shown)
         .foregroundStyle(OnPicture.text)
@@ -62,7 +62,7 @@ struct VideoPane: View {
             guard !hud.busy, abs(drag.translation.height) > abs(drag.translation.width) else { return }
             tiles.zap(drag.translation.height < 0 ? 1 : -1)
         })
-        .background { if pad { PlayerKeys(on: true, pop: hud.busy) { pressed($0) } } }
+        .background { if pad { PlayerKeys(on: true, pop: hud.busy || model.island.hasKeys) { pressed($0) } } }
         .onChange(of: hud.shown) { _, shown in if shown { model.island.stir() } }
         // Ao rodar, a fila dos canais fecha-se (ao alto a lista está por baixo do vídeo) e os botões mostram-se um bocadinho.
         .onChange(of: full) {
@@ -76,8 +76,16 @@ struct VideoPane: View {
         .onChange(of: tiles.focus) { tiles.applyAudio() }
         .onChange(of: model.extras.map(\.channel.key)) { tiles.applyAudio() }
         .onAppear { hud.touch() }
-        .sheet(isPresented: $explaining) {
-            if let error = model.playbackError { PlaybackErrorSheet(info: error) { explaining = false } }
+        // A ilha fica por cima da imagem, e é lá que diz o que se pode fazer quando o canal não abre.
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.island.set(middle: $0.midX, deep: $0.midY) }
+        .onChange(of: hud.busy || hud.channels, initial: true) { _, busy in
+            trouble.set(busy: busy)
+            model.island.set(free: !busy)
+        }
+        .onDisappear {
+            trouble.set(busy: false)
+            model.island.set(middle: nil)
+            model.island.set(free: false)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in PhoneOrientation.deviceMoved() }
     }
@@ -97,6 +105,7 @@ struct VideoPane: View {
 
     /// Com um teclado ligado ao iPad.
     private func pressed(_ key: PlayerKey) -> Bool {
+        if model.island.press(key) { return true }
         if hud.busy {
             if let pop = PopKey(key) { hud.press(pop, rtl: model.strings.lang == "ar") }
             return true
@@ -112,10 +121,6 @@ struct VideoPane: View {
             guard model.catchup == nil, let channel = model.current else { return false }
             if model.recordingOf(channel) != nil { model.stopRecording(channel) } else { model.recordNow(channel) }
         case .leave:
-            if let card = model.island.big?.part.card {
-                card.onBack()
-                return true
-            }
             guard full else { return false }
             if hud.channels { hud.channels = false } else { actions.back() }
         default: return false
@@ -181,53 +186,5 @@ struct VideoPane: View {
                 tapped(at)
             }
         }
-    }
-
-    // MARK: O erro
-
-    /// Não abriu: o erro explicado logo à primeira falha, com a tentativa seguinte por baixo. (O resto diz-se na ilha dos avisos.)
-    @ViewBuilder private var failure: some View {
-        if let error = model.playbackError, model.player.state == .failed, !hud.channels {
-            PlaybackErrorCard(info: error, status: model.playbackStatus) { explaining = true }
-                // (Entre os botões de cima e a barra, que ao alto não está cá: ver PhoneHud. Com a fila dos canais aberta não cabe.)
-                .padding(.top, hud.shown ? 40 : 0).padding(.bottom, hud.shown && full ? 124 : 0)
-        }
-    }
-}
-
-/// O canal não abriu: o que se passou e a causa por cima do vídeo, com "Tentar de novo" e "Como resolver".
-private struct PlaybackErrorCard: View {
-    @Environment(AppModel.self) private var model
-    let info: ErrorInfo
-    let status: String?
-    let onExplain: () -> Void
-
-    var body: some View {
-        let s = model.strings
-        VStack(spacing: 6) {
-            Text(info.title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2)
-            if let cause = info.cause {
-                Text(cause).font(.goat(.caption1)).foregroundStyle(OnPicture.phoneDim).multilineTextAlignment(.center).lineLimit(3)
-            }
-            if let status { Text(status).font(.goat(.caption1)).foregroundStyle(OnPicture.phoneFaint) }
-            HStack(spacing: 10) {
-                Button(s.r("retry")) { model.retryPlayback() }
-                    .font(.footnote.weight(.semibold)).foregroundStyle(.white)
-                    .padding(.horizontal, 14).padding(.vertical, 7)
-                    .background(Theme.accent(model.prefs.accent), in: Capsule())
-                if !info.fixes.isEmpty {
-                    Button(s.r("how_to_fix"), action: onExplain)
-                        .font(.footnote.weight(.semibold)).foregroundStyle(.white)
-                        .padding(.horizontal, 14).padding(.vertical, 7)
-                        .background(Color.white.opacity(0.14), in: Capsule())
-                }
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 4)
-        }
-        .padding(14)
-        .frame(maxWidth: 420)
-        .background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: TouchCorners.player.card, style: .continuous))
-        .padding(.horizontal, 16)
     }
 }

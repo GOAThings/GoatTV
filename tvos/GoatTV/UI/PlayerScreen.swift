@@ -46,7 +46,6 @@ struct PlayerScreen: View {
         case side(Int)
         /// Um programa no guia do canal ao lado da lista (pelo início).
         case programme(Int64)
-
     }
 
     @Environment(\.accessibilityReduceMotion) private var still
@@ -60,6 +59,8 @@ struct PlayerScreen: View {
     /// A fila dos últimos canais vistos, por baixo da barra completa (↓ nos botões), e o canal que se deixou nela com o último OK.
     @State private var hudRow = false
     @State private var hudBefore: String?
+    /// O que se pode fazer quando o canal não abre.
+    @State private var trouble = ChannelTrouble()
     /// Os popups dos botões da barra completa: o "Mais", o áudio e a qualidade, as legendas e a imagem.
     @State private var pops = PlayerPops()
     /// O botão da barra com o foco, ou o último que o teve: ao fechar o que ele abriu, volta-se a ele.
@@ -246,7 +247,14 @@ struct PlayerScreen: View {
 
             surface
 
-            playerStatus
+            // Um canal que não abre: a imagem do programa, desfocada e escura, no lugar da dele. (O que se pode fazer di-lo a ilha.)
+            if !tvGuide, !besideOpen, tileCount == 1 {
+                BehindFailure { _, programme in
+                    guard let url = programme?.info?.image.flatMap(URL.init(string:)) else { return nil }
+                    return await PictureStore.load(url, for: CGSize(width: 320, height: 180))?.cgImage
+                }
+                .ignoresSafeArea()
+            }
 
             // Ligação → Gráfico no vídeo: a velocidade e o buffer num canto.
             if model.prefs.netGraph, !tvGuide, panel == .none, let channel = model.current {
@@ -538,7 +546,12 @@ struct PlayerScreen: View {
         let player = model.player, away = tvGuide || sportsHub
         let connecting = (player.state == .opening || player.reconnects > 0) && !tsShifted
         return Group {
-            ConnectionNotice(connecting: connecting, failed: errorShown, hidden: away, told: zapInIsland)
+            ConnectionNotice(connecting: connecting, hidden: away, trouble: trouble, told: zapInIsland)
+                .onChange(of: troubles, initial: true) { _, now in
+                    trouble.set(backup: now[0], others: true, busy: now[1])
+                    (trouble.onBackup, trouble.onOthers) = ({ openPanel(.backup) }, { openChannels() })
+                }
+            CrashNotice()
             ZapNotice(connecting: connecting, shown: zapInIsland && !away, token: model.zapCount, stay: Double(model.prefs.infoSeconds))
             SwitchNotice()
             PlannedRecordingNotice()
@@ -555,6 +568,9 @@ struct PlayerScreen: View {
             #endif
         }
     }
+
+    /// Num canal que não abre: se ele tem outras fontes, e se há outra coisa aberta (então a ilha diz só que não há resposta).
+    private var troubles: [Bool] { [model.current.map { hudState($0).backup } ?? false, hud || panel != .none || tileCount > 1] }
 
     private func answerReminder(_ watch: Bool) {
         guard let reminder else { return }
@@ -662,7 +678,7 @@ struct PlayerScreen: View {
             if !Task.isCancelled { netHint = false }
         }
         // Guia, Definições ou painéis por cima: o aviso sai (não fica escondido à espera).
-        .onChange(of: panel) { _, now in if now != .none { netHint = false; trackPicker = nil } }
+        .onChange(of: panel) { _, now in if now != .none { netHint = false } }
         // Um cartão de gravação que aparece fecha o que estiver aberto por cima do vídeo (fica ele com o foco).
         .onChange(of: model.switchPrompt?.id) { _, id in
             guard id != nil else { return }
@@ -819,12 +835,13 @@ struct PlayerScreen: View {
     /// OK no vídeo: com a barra do catch-up ou da pausa do direto à vista, pausa e continua; senão abre a barra com os botões.
     private func select() {
         if model.island.hasKeys { return model.island.press() }
-        if trackPicker != nil { return closeTracks() }
+        if model.island.tapped() { return }
         if sleepWarning != nil {
             model.setSleepTimer(nil)
             return
         }
-        if errorShown, model.playbackError != nil {
+        // (A ilha ainda não desceu com os botões.)
+        if model.stuck {
             model.retryPlayback()
             return
         }
@@ -833,7 +850,7 @@ struct PlayerScreen: View {
 
     /// Play/Pausa: no catch-up e na pausa do direto pausa; senão abre a barra com os botões.
     private func playPause() {
-        if model.island.hasKeys, model.island.big?.part.card?.modal == true { return }
+        if model.island.hasKeys, model.island.modal { return }
         if model.catchup != nil || tsActive { togglePause() } else if !hud { openHud() }
     }
 
@@ -876,15 +893,10 @@ struct PlayerScreen: View {
 
     /// O Voltar com tudo fechado (como no Android): sai do catch-up ou volta ao direto; abre o guia; ou, à segunda,
     /// sai da app. nil deixa o Voltar para o sistema, que sai para o ecrã inicial.
-    /// O cartão de erro do canal à vista: falhou, ou está a tentar outra vez sozinho depois de falhar.
-    private var errorShown: Bool {
-        model.player.state == .failed || (model.player.state == .opening && model.playbackRetry > 0 && model.playbackError != nil)
-    }
-
     private var backAction: (() -> Void)? {
-        if model.island.hasKeys { return { model.island.back() } }
-        // O menu das faixas por cima: o Voltar fecha-o primeiro (mesmo que o foco lhe tenha fugido).
-        if trackPicker != nil { return { closeTracks() } }
+        if model.island.hasBack { return { model.island.back() } }
+        // Um popup da barra ainda aberto: o Voltar fecha-o primeiro (mesmo que o foco lhe tenha fugido).
+        if pops.open { return { pops.close() } }
         if model.catchup != nil { return { model.exitCatchup() } }
         if tsShifted { return { tsGoLive() } }
         if !model.extras.isEmpty { return { closeFocusedExtra() } }
@@ -951,7 +963,6 @@ struct PlayerScreen: View {
 
     private func move(_ direction: MoveCommandDirection) {
         if model.island.hasKeys, model.island.move(direction == .left ? -1 : direction == .right ? 1 : 0, direction == .up ? -1 : direction == .down ? 1 : 0) { return }
-        if trackPicker != nil { return closeTracks() }
         if sleepWarning != nil {
             model.setSleepTimer(nil)
             return
@@ -1004,21 +1015,6 @@ struct PlayerScreen: View {
             if model.prefs.upDown == Prefs.UpDown.list { openChannels() } else { model.zap(1) }
         @unknown default:
             break
-        }
-    }
-
-    /// O erro explicado ao centro. (A sintonizar e a voltar a ligar é da ilha.)
-    @ViewBuilder
-    private var playerStatus: some View {
-        // O erro sai da frente enquanto há outra coisa por cima (um painel, as Definições, a barra completa): os painéis
-        // deixam ver o que está por trás e os textos misturavam-se. Volta quando isso fecha.
-        // Entre tentativas (a abrir outra vez sozinho) o cartão fica, em vez de sumir e voltar a cada tentativa.
-        if let error = model.playbackError, errorShown, !tvGuide, panel == .none, !hud {
-            // O cartão compacto do Android: o "!" vermelho, os passos e, em baixo, a próxima tentativa a contar.
-            PlayerErrorCard(info: error, status: model.playbackStatus, retry: model.playbackRetry,
-                            maxRetries: PlayerEngine.maxStartRetries, retrySeconds: model.prefs.reconnectSeconds)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .allowsHitTesting(false)
         }
     }
 

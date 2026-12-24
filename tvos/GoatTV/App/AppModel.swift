@@ -131,6 +131,9 @@ final class AppModel {
     /// O failover que está a abrir é por a fonte da principal ter um historial mau (e não por ter falhado): sem aviso.
     @ObservationIgnored var failoverQuiet = false
     var failoversFailed: [String] = []
+    /// Esses, e se foi a pessoa que os escolheu (então a fonte do canal não falhou): o caminho que a ilha mostra (ver RouteShow).
+    var failoversTried: [FailoverStream] = []
+    @ObservationIgnored var failoverByHand = false
     /// A ligação do canal a dar (a página Ligação, o gráfico e o aviso das paragens); medida pelo PlayerScreen.
     @ObservationIgnored let net = NetMonitor()
     /// Os avisos da app, todos no mesmo sítio (ver IslandView).
@@ -3285,7 +3288,11 @@ final class AppModel {
     }
 
     /// Um aviso curto, na ilha.
-    func notify(_ notice: AppNotice) { island.say(notice.part) }
+    func notify(_ notice: AppNotice) {
+        // (A ilha está a mostrar de que fonte ele dá: não é preciso dizê-lo outra vez.)
+        if notice.mark == .source, notice.key == "source", island.tellsSource, island.big?.part.key == "connection" { return }
+        island.say(notice.part)
+    }
 
     /// Uma frase.
     func showToast(_ message: String, _ mark: NoticeMark = .info) { notify(AppNotice(message, mark)) }

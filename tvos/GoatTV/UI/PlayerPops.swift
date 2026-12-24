@@ -40,6 +40,14 @@ final class PlayerPops {
         asked = page
     }
 
+    /// O que estiver aberto volta para dentro do botão dele.
+    func close() {
+        asked = nil
+        more.close()
+        bar.close()
+        room.close()
+    }
+
     /// Sem animação: a barra de onde saíam já não está.
     func shut() {
         asked = nil

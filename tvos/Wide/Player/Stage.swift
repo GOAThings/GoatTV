@@ -15,7 +15,6 @@ struct Stage: View {
     let actions: PlayerActions
     /// Com vários canais: o que se ouve na imagem grande e os outros por baixo (senão, todos iguais).
     @AppStorage("pad_multi_big") private var big = false
-    @State private var explaining = false
 
     private var full: Bool { place == .full }
 
@@ -30,10 +29,11 @@ struct Stage: View {
                 RadioView(channel: channel, logo: model.logo(for: channel), programme: model.currentProgramme, label: model.strings.r("radio_label"),
                           playing: model.player.state == .playing && !model.player.paused, accent: model.prefs.accent, compact: !full)
             }
+            // Um canal que não abre: a imagem do programa, desfocada e escura, no lugar da dele. (O que se pode fazer di-lo a ilha.)
+            if !tiles.several { BehindFailure { await ChannelPicture.find($0, $1, model) } }
             if place != .mini {
                 if hud.shown { StageHud(full: full, hud: hud, tiles: tiles, actions: actions).modifier(RoomAside(room: hud.room)).transition(.opacity) }
                 if place == .page, !hud.shown, !tiles.several { StageLine().transition(.opacity) }
-                if !tiles.several { failure }
                 StageExtras(hud: hud, full: full)
                 RoomMenuLayer(menu: hud.room, rtl: direction == .rightToLeft)
             }
@@ -69,9 +69,6 @@ struct Stage: View {
         .onChange(of: tiles.focus) { tiles.applyAudio() }
         .onChange(of: model.extras.map(\.channel.key)) { tiles.applyAudio() }
         .onAppear { hud.touch() }
-        .sheet(isPresented: $explaining) {
-            if let error = model.playbackError { PlaybackErrorSheet(info: error) { explaining = false } }
-        }
     }
 
     /// Um toque num canal em silêncio passa-lhe o som; no que se ouve, mostra ou esconde os botões. Com o rato, o segundo de dois cliques
@@ -139,17 +136,6 @@ struct Stage: View {
         .contentShape(Rectangle())
         .onTapGesture { clicked(engine) }
     }
-
-    // MARK: O erro
-
-    /// Não abriu: o erro explicado logo à primeira falha, com a tentativa seguinte por baixo. (O resto diz-se na ilha dos avisos.)
-    @ViewBuilder private var failure: some View {
-        if let error = model.playbackError, model.player.state == .failed {
-            StageError(info: error, status: model.playbackStatus) { explaining = true }
-                // (Por cima dos botões.)
-                .padding(.bottom, hud.shown ? (full ? (hud.channels ? 340 : 190) : 62) : 0)
-        }
-    }
 }
 
 /// Na borda de baixo da imagem, com os botões escondidos: quanto passou do programa.
@@ -171,41 +157,5 @@ private struct StageLine: View {
         }
         .frame(maxHeight: .infinity, alignment: .bottom)
         .allowsHitTesting(false)
-    }
-}
-
-/// O canal não abriu: o que se passou e a causa, com "Tentar de novo" e "Como resolver". Numa imagem pequena, só o que se passou.
-private struct StageError: View {
-    @Environment(AppModel.self) private var model
-    let info: ErrorInfo
-    let status: String?
-    let onExplain: () -> Void
-
-    var body: some View {
-        ViewThatFits(in: .vertical) {
-            card(whole: true)
-            card(whole: false)
-        }
-        .padding(12)
-    }
-
-    private func card(whole: Bool) -> some View {
-        let s = model.strings
-        return VStack(spacing: 7) {
-            Text(info.title).font(.goat(size: 18, weight: .bold)).lineLimit(whole ? 2 : 1)
-            if whole {
-                if let cause = info.cause { Text(cause).font(.goat(size: 14)).foregroundStyle(OnPicture.dim).lineLimit(4) }
-                if let status { Text(status).font(.goat(size: 13)).monospacedDigit().foregroundStyle(OnPicture.faint) }
-            }
-            HStack(spacing: 8) {
-                HudBarButton(symbol: "arrow.clockwise", title: s.r("retry"), size: .page, main: true) { model.retryPlayback() }
-                if !info.fixes.isEmpty { HudBarButton(symbol: "questionmark.circle", title: s.r("how_to_fix"), size: .page, action: onExplain) }
-            }
-            .padding(.top, whole ? 8 : 2)
-        }
-        .multilineTextAlignment(.center)
-        .padding(whole ? 20 : 14)
-        .frame(maxWidth: 460)
-        .background(Color.black.opacity(0.74), in: RoundedRectangle(cornerRadius: TouchCorners.player.card, style: .continuous))
     }
 }

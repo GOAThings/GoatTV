@@ -244,3 +244,118 @@ public final class MakeRoom {
     public func closed(_ now: Double) -> Bool { room.closed(now: now) }
     public func rests(_ now: Double) -> Bool { room.rests(now: now) }
 }
+
+/// A pílula branca a passar de um botão para outro, onde quer que eles estejam.
+public final class SlidingPill {
+    private let pill = GoatShared.SlidingPill()
+
+    public init() {}
+
+    public var still: Bool {
+        get { pill.still }
+        set { pill.still = newValue }
+    }
+
+    /// Vai para [box]; a primeira vez aparece já lá. [jump]: os botões é que mudaram de sítio.
+    public func go(_ box: CGRect, jump: Bool = false, now: Double) {
+        pill.go(spot: GoatShared.Spot(left: Float(box.minX), top: Float(box.minY), width: Float(box.width), height: Float(box.height)), now: now, jump: jump)
+    }
+
+    /// Com o dedo só se vê enquanto se carrega.
+    public func show(_ on: Bool, after: Double = 0, now: Double) { pill.show(on: on, now: now, after: after) }
+    public func press(_ now: Double) { pill.press(now: now) }
+    public func seen(_ now: Double) -> Double { Double(pill.seen(now: now)) }
+    public func box(_ now: Double) -> CGRect {
+        let spot = pill.spot(now: now, deep: 0.05)
+        return CGRect(x: CGFloat(spot.left), y: CGFloat(spot.top), width: CGFloat(spot.width), height: CGFloat(spot.height))
+    }
+
+    public func rests(_ now: Double) -> Bool { pill.rests(now: now) }
+}
+
+/// O PIN como num telemóvel: o que já se escreveu, a tecla em que se está e os movimentos. Os lugares são doze, em três colunas.
+public final class PinKeys {
+    public static let length = Int(GoatShared.PinKeys.companion.LENGTH)
+    public static let keys = Int(GoatShared.PinKeys.companion.KEYS)
+    /// O lugar vazio, e o do apagar.
+    public static let gap = Int(GoatShared.PinKeys.companion.GAP)
+    public static let erase = Int(GoatShared.PinKeys.companion.ERASE)
+    /// Quanto se vê o verde antes de a ilha se fechar.
+    public static let green = GoatShared.PinKeys.companion.GREEN
+
+    /// O algarismo do lugar [key]; nil se não tem.
+    public static func digit(_ key: Int) -> Int? { GoatShared.PinKeys.companion.digit(key: Int32(clamping: key)).map { Int($0.int32Value) } }
+    /// A abanar a cabeça, [t] segundos depois de um PIN errado: quanto está para o lado (de −1 a 1).
+    public static func shake(_ t: Double) -> CGFloat { CGFloat(GoatShared.PinKeys.companion.shake(t: t)) }
+    public static let shakes = GoatShared.PinKeys.companion.SHAKE
+
+    private let pin = GoatShared.PinKeys()
+
+    public init() {}
+
+    public var still: Bool {
+        get { pin.still }
+        set { pin.still = newValue }
+    }
+
+    public var digits: String { pin.digits }
+    public var chosen: Int { Int(pin.chosen) }
+    public var done: Bool { pin.right }
+
+    /// [pointed]: há com que apontar (um comando, um teclado, um rato): a bola branca está logo no 5.
+    public func open(pointed: Bool, now: Double) { pin.open(pointed: pointed, now: now) }
+    /// Uma seta. false: para esse lado não há tecla nenhuma.
+    public func move(_ dx: Int, _ dy: Int, now: Double) -> Bool { pin.move(dx: Int32(clamping: dx), dy: Int32(clamping: dy), now: now) }
+    public func point(_ key: Int, now: Double) { pin.point(key: Int32(clamping: key), now: now) }
+    /// Carregou-se na tecla em que se está: o algarismo dela; nil no apagar.
+    public func press(_ now: Double) -> Int? { pin.press(now: now).map { Int($0.int32Value) } }
+    public func hide(_ now: Double, after: Double = 0) { pin.hide(now: now, after: after) }
+    /// Mais um algarismo. true: são quatro, e pode-se ver se está certo.
+    public func type(_ digit: Int, now: Double) -> Bool { pin.type(digit: Int32(clamping: digit), now: now) }
+    public func erase(_ now: Double) { pin.erase(now: now) }
+    public func wrong(_ now: Double) { pin.wrong(now: now) }
+    public func right(_ now: Double) { pin.right(now: now) }
+    /// Vermelho, por um instante, depois de um PIN errado: entretanto não se escreve.
+    public func red(_ now: Double) -> Bool { pin.red(now: now) }
+
+    public func seen(_ now: Double) -> Double { Double(pin.seen(now: now)) }
+    public func keyScale(_ key: Int, _ now: Double) -> CGFloat { CGFloat(pin.keyScale(key: Int32(clamping: key), now: now)) }
+    public func keySeen(_ key: Int, _ now: Double) -> Double { Double(pin.keySeen(key: Int32(clamping: key), now: now)) }
+    /// A bola branca: a coluna e a fila, quanto se vê e quanto está afundada.
+    public func circle(_ now: Double) -> (column: CGFloat, row: CGFloat, seen: Double, sunk: CGFloat) {
+        (CGFloat(pin.circleColumn(now: now)), CGFloat(pin.circleRow(now: now)), Double(pin.circleSeen(now: now)), CGFloat(pin.sunk(now: now)))
+    }
+
+    /// A bola [k] do PIN: cheia ou por encher, e o tamanho.
+    public func full(_ k: Int, _ now: Double) -> Bool { pin.full(k: Int32(clamping: k), now: now) }
+    public func dotScale(_ k: Int, _ now: Double) -> CGFloat { CGFloat(pin.dotScale(k: Int32(clamping: k), now: now)) }
+    public func rests(_ now: Double) -> Bool { pin.rests(now: now) }
+}
+
+/// O caminho de fonte em fonte, enquanto se procura uma que dê: quando uma falha, corre uma luz dela para a seguinte.
+public final class SourceRoute {
+    public enum Mark: String, Sendable {
+        case waiting = "WAITING", trying = "TRYING", failed = "FAILED", on = "ON"
+
+        fileprivate var shared: GoatShared.SourceMark {
+            switch self {
+            case .waiting: return .waiting
+            case .trying: return .trying
+            case .failed: return .failed
+            case .on: return .on
+            }
+        }
+    }
+
+    private let route = GoatShared.SourceRoute()
+
+    public init() {}
+
+    public func mark(_ marks: [Mark], now: Double) { route.mark(marks: marks.map(\.shared), now: now) }
+    /// Uma fonte só se vê a tentar quando a luz chega a ela.
+    public func shown(_ k: Int, _ now: Double) -> Mark { Mark(rawValue: route.shown(k: Int32(clamping: k), now: now).name) ?? .waiting }
+    public func pop(_ k: Int, _ now: Double) -> CGFloat { max(0.01, CGFloat(route.pop(k: Int32(clamping: k), now: now))) }
+    /// Quanto a luz já andou da fonte [k] para a seguinte.
+    public func light(_ k: Int, _ now: Double) -> CGFloat { CGFloat(route.light(k: Int32(clamping: k), now: now)) }
+    public func rests(_ now: Double) -> Bool { route.rests(now: now) }
+}

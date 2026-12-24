@@ -319,6 +319,8 @@ struct PhoneMain: View {
     @State private var windowed = false
     /// O canal extra que se ouve (o leitor dele, ver AppModel.extraPlayers); nil = o principal.
     @State private var focus: Int?
+    /// O que se pode fazer quando o canal não abre (di-lo a ilha, por cima da imagem dele).
+    @State private var trouble = ChannelTrouble()
     /// Um programa com lembrete que vai começar.
     @State private var reminder: AppModel.Reminder?
 
@@ -525,7 +527,21 @@ struct PhoneMain: View {
         .sheet(isPresented: $showRecordings) { PhoneRecordings().environment(\.played, played) }
         .sheet(isPresented: $showSports) { PhoneSports().environment(\.played, played) }
         // O que se diz na ilha enquanto dura. (Os avisos curtos vêm do modelo.)
-        .background { TouchNotices(watching: tab == .tv && !home && !stopped && !SmallWindow.shared.open, reminder: reminder) { watch in reminder.map { answerReminder($0, watch: watch) } } }
+        .background {
+            TouchNotices(watching: tab == .tv && !home && !stopped && !SmallWindow.shared.open, trouble: trouble, reminder: reminder) { watch in reminder.map { answerReminder($0, watch: watch) } }
+                .onChange(of: [PlayerOption.shown(model).contains(.backup), wide, filled], initial: true) { _, now in
+                    trouble.onBackup = { playerOption = .backup }
+                    trouble.set(backup: now[0])
+                    // (Nas janelas largas, ver PadMain.) Ao alto, os canais estão por baixo da imagem.
+                    guard !now[1] else { return }
+                    trouble.onOthers = {
+                        fill()
+                        toPlaying += 1
+                    }
+                    trouble.set(others: now[2])
+                }
+        }
+        .environment(trouble)
         .environment(\.played, played)
         .environment(\.sentToTv, sentToTv)
         .alert(model.strings.r("enter_pin"), isPresented: Binding(get: { homePinFor != nil }, set: { if !$0 { homePinFor = nil } })) {
@@ -634,45 +650,6 @@ struct PhoneMain: View {
                 try? await Task.sleep(for: .seconds(15))
             }
         }
-    }
-}
-
-/// "Como resolver": o erro por inteiro, com os passos e o código técnico (o que a TV mostra no ecrã do erro).
-struct PlaybackErrorSheet: View {
-    @Environment(AppModel.self) private var model
-    let info: ErrorInfo
-    let onClose: () -> Void
-
-    var body: some View {
-        let s = model.strings
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(info.title).font(.title3.bold())
-                if let cause = info.cause { Text(cause).foregroundStyle(Theme.textDim) }
-                Text(s.r("how_to_fix").capitals).font(.caption.weight(.bold)).foregroundStyle(Theme.textFaint).padding(.top, 8)
-                ForEach(Array(info.fixes.enumerated()), id: \.offset) { i, fix in
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text("\(i + 1)").font(.footnote.weight(.semibold))
-                            .frame(width: 24, height: 24)
-                            .background(Theme.ink.opacity(0.10), in: Circle())
-                        Text(fix).font(.goat(.subheadline))
-                    }
-                }
-                if let detail = info.detail { Text(detail).font(.goat(.caption1)).foregroundStyle(Theme.textFaint).padding(.top, 8) }
-                Button(s.r("retry")) { onClose(); model.retryPlayback() }
-                    .font(.goat(.headline)).foregroundStyle(Theme.onAccent)
-                    .frame(maxWidth: .infinity).padding(.vertical, 12)
-                    .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: TouchCorners.player.button(46), style: .continuous))
-                    .buttonStyle(.plain)
-                    .padding(.top, 12)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
-        }
-        .foregroundStyle(Theme.text)
-        .background(Theme.background)
-        .presentationDetents([.medium, .large])
-        .playerSheet()
     }
 }
 

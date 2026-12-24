@@ -11,6 +11,8 @@ enum IslandColors {
     static let green = Theme.hex(0x34D17A)
     static let violet = Theme.hex(0xB9A6FF)
     static let grey = Theme.hex(0xA9ABB4)
+    /// O que falhou.
+    static let failed = Theme.hex(0xFF6B5E)
 }
 
 /// O que está à direita: um anel ou um sinal.
@@ -47,6 +49,55 @@ struct IslandCard: Equatable {
     }
 }
 
+/// As teclas do comando ou do teclado, num painel da ilha.
+@MainActor
+protocol IslandKeys: AnyObject {
+    /// Uma seta. false: para esse lado não há nada, e a tecla é de quem está por trás.
+    func move(_ dx: Int, _ dy: Int) -> Bool
+    func ok()
+    /// Um algarismo, e apagar o último. false: não se escreve aqui.
+    func digit(_ n: Int) -> Bool
+    func erase() -> Bool
+}
+
+extension IslandKeys {
+    func digit(_ n: Int) -> Bool { false }
+    func erase() -> Bool { false }
+}
+
+/// O que não é uma linha nem um cartão com botões (o canal que não abre, o PIN, o caminho das fontes): a ilha toma a forma do que lá está desenhado
+/// ([content], que muda sozinho com o que mostra), e as teclas são dele.
+struct IslandPanel: Equatable {
+    /// O que é: de um para outro a ilha muda de forma.
+    let form: String
+    /// No meio da imagem, e não em cima.
+    var middle = false
+    /// Os cantos, nos números da TV.
+    var round: CGFloat = 63
+    /// É preciso responder-lhe: o resto do ecrã espera, com esta sombra por cima, e tocar fora é Voltar.
+    var shade: Double?
+    var keys: (any IslandKeys)?
+    /// Voltar; nil: não é dele.
+    var onBack: (() -> Void)?
+    let content: AnyView
+
+    static func == (a: IslandPanel, b: IslandPanel) -> Bool { a.form == b.form && a.middle == b.middle && a.shade == b.shade && a.keys === b.keys }
+}
+
+/// O que faz carregar numa linha.
+struct IslandTap: Equatable {
+    let run: () -> Void
+
+    init(_ run: @escaping () -> Void) { self.run = run }
+    static func == (a: IslandTap, b: IslandTap) -> Bool { true }
+}
+
+/// Uma mola: quanto demora a responder (segundos) e quanto ressalta (1 = nada).
+struct IslandSpring: Equatable {
+    let response: Double
+    let damping: Double
+}
+
 /// O que uma coisa diz na ilha: à esquerda o canal ou um símbolo, ao meio uma ou duas linhas, à direita o anel ou o sinal.
 struct IslandPart: Equatable {
     /// O mesmo aviso tem sempre a mesma chave: outra vez, muda no sítio.
@@ -66,6 +117,12 @@ struct IslandPart: Equatable {
     var of = ""
     /// O número do canal, mais apagado, antes do título.
     var lead: String?
+    /// Carregar na linha (OK, na TV) leva a algum lado.
+    var tap: IslandTap?
+    /// Em vez de uma linha ou de um cartão, um desenho próprio.
+    var panel: IslandPanel?
+    /// Como se mexe até aqui; nil: como sempre.
+    var spring: IslandSpring?
 }
 
 /// Uma pequena: um ponto ou um símbolo, e um texto curto que se volta a ler de segundo a segundo. [of]: do que é (outra gravação).
@@ -134,6 +191,8 @@ final class IslandHost {
     private(set) var free = false
     /// O meio da imagem por cima da qual ela fica, quando não enche a janela; nil: o meio do ecrã.
     private(set) var middle: CGFloat?
+    /// A altura a que fica o meio dessa imagem, para o que desce até lá; nil: o meio do ecrã.
+    private(set) var deep: CGFloat?
     /// Onde a grande está, ou vai ficar quando parar.
     @ObservationIgnored private var frame = CGRect.zero
     /// O botão escolhido no cartão.
@@ -149,11 +208,14 @@ final class IslandHost {
     @ObservationIgnored private var ids = 0
 
     /// As pequenas que se veem agora.
-    var pills: [IslandSmall] { smallShown ? small.filter { $0.key != big?.part.hides } : [] }
+    var pills: [IslandSmall] { smallShown && big?.part.panel?.middle != true ? small.filter { $0.key != big?.part.hides } : [] }
+
+    private var panel: IslandPanel? { big?.part.panel }
 
     /// As teclas são do cartão que está à vista. (O foco fica no leitor, que as passa para aqui: esta camada está por cima dele, e o foco
     /// não chegava aos botões.)
     var hasKeys: Bool {
+        if let panel { return panel.keys != nil && (panel.shade != nil || free) }
         guard let card = big?.part.card, !card.buttons.isEmpty else { return false }
         return card.modal || free
     }
@@ -165,7 +227,9 @@ final class IslandHost {
 
     /// Uma seta: ← → escolhem, e ↑ ↓ também, quando os botões não cabem numa linha. true: a tecla é do cartão.
     func move(_ dx: Int, _ dy: Int) -> Bool {
-        guard hasKeys, let card = big?.part.card else { return false }
+        guard hasKeys else { return false }
+        if let panel { return panel.keys?.move(dx, dy) == true || panel.shade != nil }
+        guard let card = big?.part.card else { return false }
         if let to = IslandRule.button(spots, from: choice, dx: dx, dy: dy) {
             choice = to
             if card.buttons.indices.contains(to) { AccessibilityNotification.Announcement(card.buttons[to].label).post() }
@@ -176,14 +240,34 @@ final class IslandHost {
 
     /// OK no botão escolhido.
     func press() {
-        guard hasKeys, let buttons = big?.part.card?.buttons, buttons.indices.contains(choice) else { return }
+        guard hasKeys else { return }
+        if let panel { return panel.keys?.ok() ?? () }
+        guard let buttons = big?.part.card?.buttons, buttons.indices.contains(choice) else { return }
         buttons[choice].run()
     }
 
     /// Voltar.
     func back() {
-        if hasKeys { big?.part.card?.onBack() }
+        guard hasKeys else { return }
+        if let panel { panel.onBack?() } else { big?.part.card?.onBack() }
     }
+
+    /// É preciso responder ao que está à vista.
+    var modal: Bool { big?.part.card?.modal == true || panel?.shade != nil }
+
+    /// OK na TV, com uma linha que leva a algum lado à vista. false: não há nenhuma.
+    func tapped() -> Bool {
+        guard free, let tap = big?.part.tap else { return false }
+        tap.run()
+        return true
+    }
+
+    /// Voltar é do que está à vista. (Uma falha deixa sair do canal com ela à vista.)
+    var hasBack: Bool { hasKeys && (panel == nil || panel?.onBack != nil) }
+
+    /// Um algarismo de um teclado, ou apagar o último. false: aqui não se escreve.
+    func digit(_ n: Int) -> Bool { hasKeys && panel?.keys?.digit(n) == true }
+    func erase() -> Bool { hasKeys && panel?.keys?.erase() == true }
 
     private var now: Int64 { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
 
@@ -232,14 +316,24 @@ final class IslandHost {
         if small != now { small = now }
     }
 
-    func set(middle now: CGFloat?) {
+    func set(middle now: CGFloat?, deep below: CGFloat? = nil) {
         if middle != now { middle = now }
+        if deep != below { deep = below }
     }
 
     func set(frame now: CGRect) { frame = now }
 
+    /// O caminho de fonte em fonte diz-se aqui (ver ConnectionNotice).
+    @ObservationIgnored var tellsSource = false
+
+    /// Abana a cabeça: o que se escreveu não serve.
+    private(set) var shakes = 0
+    func shake() { shakes += 1 }
+
     /// Sem comando: um toque em [point] é para a ilha (no cartão, ou em qualquer sítio quando ela espera uma resposta).
     func catches(_ point: CGPoint) -> Bool {
+        if let panel { return panel.shade != nil || panel.keys != nil && frame.contains(point) }
+        if big?.part.tap != nil { return frame.contains(point) }
         guard let card = big?.part.card else { return false }
         return card.modal || frame.contains(point)
     }
@@ -341,7 +435,7 @@ final class IslandHost {
         let at = now
         let look = rule.look(now: at)
         if let key = look.big, let part = parts[key] {
-            if big?.part.key == key {
+            if big?.part.key == key, big?.part.panel?.form == part.panel?.form {
                 if big?.part != part { big?.part = part }
             } else {
                 ids += 1

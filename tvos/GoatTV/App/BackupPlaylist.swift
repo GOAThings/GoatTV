@@ -235,11 +235,13 @@ extension AppModel {
         streamCandidates(playlist: content.playlist, channel: channel, preferred: prefs.streamFormat, allowedFormats: content.account?.allowedFormats ?? [])
     }
 
-    /// Abre o primeiro de [streams]; os outros ficam na fila para se, também ele, não abrir (ver [failoverFailed]).
-    private func openFailovers(_ streams: [FailoverStream]) {
+    /// Abre o primeiro de [streams]; os outros ficam na fila para se, também ele, não abrir (ver [failoverFailed]). [byHand]: escolhidos no painel, sem a
+    /// fonte do canal ter falhado.
+    private func openFailovers(_ streams: [FailoverStream], byHand: Bool = false) {
         guard let first = streams.first else { return }
         failoverQueue = Array(streams.dropFirst())
         failoversFailed = []
+        (failoversTried, failoverByHand) = ([], byHand)
         openBackupStream(first)
     }
 
@@ -258,7 +260,10 @@ extension AppModel {
     /// O failover a abrir também não abriu: passa ao seguinte (o leitor espera). Sem mais nenhum, o cartão diz os que
     /// falharam e as tentativas voltam à lista principal.
     func failoverFailed() -> Bool {
-        if let now = failoverNow { failoversFailed.append(now.label) }
+        if let now = failoverNow {
+            failoversFailed.append(now.label)
+            failoversTried.append(now)
+        }
         failoverNow = nil
         guard !failoverQueue.isEmpty, let key = current?.key else { return false }
         let next = failoverQueue.removeFirst()
@@ -457,7 +462,7 @@ extension AppModel {
             guard let self else { return }
             let streams = await self.backupStreams(content, channel, chosen: failovers)
             guard self.current?.key == channel.key else { return }
-            self.openFailovers(streams)
+            self.openFailovers(streams, byHand: true)
         }
     }
 

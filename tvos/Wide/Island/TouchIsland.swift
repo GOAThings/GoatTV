@@ -24,10 +24,11 @@ struct TouchIsland: View {
 }
 
 /// O que se diz na ilha enquanto dura: um canal a abrir ou a voltar, as perguntas das gravações, os lembretes, o temporizador e "ainda estás a
-/// ver?". [watching]: o canal está em grande; noutra página a ligação dele não interessa.
+/// ver?". [watching]: o canal está em grande; noutra página a ligação dele não interessa. [trouble]: o que se pode fazer quando ele não abre.
 struct TouchNotices: View {
     @Environment(AppModel.self) private var model
     let watching: Bool
+    let trouble: ChannelTrouble
     let reminder: AppModel.Reminder?
     let onReminder: (Bool) -> Void
     @State private var sleepLeft: Int?
@@ -36,7 +37,7 @@ struct TouchNotices: View {
     var body: some View {
         let player = model.player, away = !watching || !model.extras.isEmpty, playing = player.state == .playing
         ZStack {
-            ConnectionNotice(connecting: (player.state == .opening || player.reconnects > 0) && !player.timeshift.shifted, failed: player.state == .failed, hidden: away)
+            ConnectionNotice(connecting: (player.state == .opening || player.reconnects > 0) && !player.timeshift.shifted, hidden: away, trouble: trouble)
             SwitchNotice()
             PlannedRecordingNotice()
             SleepNotice(seconds: sleepLeft)
@@ -136,34 +137,28 @@ struct UpdateNotice: View {
     }
 }
 
-/// A app fechou-se sozinha da última vez: mandar o relatório?
-struct CrashNotice: View {
-    @Environment(AppModel.self) private var model
-    @State private var asked = false
-
-    var body: some View {
-        Lasting(key: "crash", kind: .card, part: part)
-            .onChange(of: model.report) { _, state in
-                guard asked else { return }
-                switch state {
-                case .sent(let id): model.showToast(model.strings.r("report_sent", id), .done)
-                case .failed(let why): model.showToast(why, .warning)
-                default: return
-                }
-                asked = false
-            }
-    }
-
-    private var part: IslandPart? {
-        guard model.crashPrompt else { return nil }
-        let s = model.strings, app = model
-        let buttons = [IslandButton(label: s.r("send_report")) {
-            asked = true
-            app.crashPrompt = false
-            app.sendReport("App closed unexpectedly (sent from the prompt at launch)")
-        }, IslandButton(label: s.r("not_now")) { app.crashPrompt = false }]
-        return IslandPart(key: "crash", title: s.r("closed_unexpectedly"), icon: "exclamationmark.bubble.fill", iconColor: IslandColors.blue,
-                          card: IslandCard(text: s.r("closed_unexpectedly_sub"), buttons: buttons,
-                                           onBack: { app.crashPrompt = false }))
+extension IslandHost {
+    /// Uma tecla do teclado, se for do que a ilha tem à vista.
+    func press(_ key: PlayerKey) -> Bool {
+        if key == .leave, let card = big?.part.card {
+            card.onBack()
+            return true
+        }
+        guard hasKeys, big?.part.panel != nil else { return false }
+        if case .digit(let n) = key { return digit(n) || modal }
+        // (É a de apagar.)
+        if key == .lastChannel { return erase() || modal }
+        switch PopKey(key) {
+        case .left: return move(-1, 0)
+        case .right: return move(1, 0)
+        case .up: return move(0, -1)
+        case .down: return move(0, 1)
+        case .enter: press()
+        case .back:
+            guard hasBack else { return modal }
+            back()
+        case nil: return modal
+        }
+        return true
     }
 }

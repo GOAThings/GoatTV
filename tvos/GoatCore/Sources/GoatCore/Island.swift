@@ -72,9 +72,11 @@ public final class IslandRule {
     /// O botão de um cartão a que uma seta leva: ← → ([dx]) pela ordem deles, ↑ ↓ ([dy]) à linha de cima ou de baixo; nil se não há nenhum
     /// para esse lado. [spots]: o meio e o cimo de cada um.
     public static func button(_ spots: [CGPoint], from: Int, dx: Int, dy: Int) -> Int? {
+        // Em árabe vão da direita para a esquerda: ← é que leva ao seguinte.
+        let turned = zip(spots, spots.dropFirst()).contains { abs($0.y - $1.y) < 1 && $0.x > $1.x }
         let to = AppleBridge.shared.islandButton(xs: spots.map { KotlinInt(int: Int32($0.x.rounded())) },
                                                  ys: spots.map { KotlinInt(int: Int32($0.y.rounded())) },
-                                                 from: Int32(from), dx: Int32(dx), dy: Int32(dy))
+                                                 from: Int32(from), dx: Int32(turned ? -dx : dx), dy: Int32(dy))
         return to < 0 ? nil : Int(to)
     }
 

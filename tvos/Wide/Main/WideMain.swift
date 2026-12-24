@@ -62,6 +62,7 @@ struct PadFrame {
 
 struct PadMain: View {
     @Environment(AppModel.self) private var model
+    @Environment(ChannelTrouble.self) private var trouble
     @Environment(\.played) private var played
     @Environment(\.layoutDirection) private var direction
     @Environment(\.scenePhase) private var scenePhase
@@ -207,10 +208,7 @@ struct PadMain: View {
             open(.guide)
             return true
         }
-        if key == .leave, let card = model.island.big?.part.card {
-            card.onBack()
-            return true
-        }
+        if model.island.press(key) { return true }
         // Com um popup aberto as teclas são dele. (As outras não fazem nada: o que está por trás dele não muda.)
         if hud.busy {
             if let pop = PopKey(key) { hud.press(pop, rtl: direction == .rightToLeft) }
@@ -332,14 +330,24 @@ struct PadMain: View {
             }
             .hudPops(hud, tiles, actions)
             // A ilha dos avisos fica por cima da imagem, e não do meio da janela, quando ela não a enche.
-            .onChange(of: page == .watch && !expanded && staged ? turned(frame.video, frame).midX : nil, initial: true) { _, x in model.island.set(middle: x) }
+            .onChange(of: page == .watch && !expanded && staged ? turned(frame.video, frame) : nil, initial: true) { _, box in model.island.set(middle: box?.midX, deep: box?.midY) }
+            // O teclado é dela quando não há mais nada aberto.
+            .onChange(of: page == .watch && staged && !hud.busy && !hud.channels, initial: true) { _, free in model.island.set(free: free) }
+            // Um canal que não abre: em ecrã inteiro os outros estão na fila por baixo dos botões; senão, já se veem ao lado.
+            .onChange(of: [expanded, expanded && hud.channels && hud.shown], initial: true) { _, now in
+                trouble.onOthers = {
+                    hud.channels = true
+                    hud.touch()
+                }
+                trouble.set(others: now[0], busy: now[1])
+            }
             .environment(\.windowButtons, buttons)
         }
         // O teclado do iPad (na procura) não encolhe o ecrã todo: o mini-leitor saltava.
         .ignoresSafeArea(.keyboard)
         .foregroundStyle(Theme.text)
         .appVolume(model)
-        .background(PlayerKeys(on: page == .watch, pop: hud.busy) { pressed($0) })
+        .background(PlayerKeys(on: page == .watch, pop: hud.busy || model.island.hasKeys) { pressed($0) })
         .menuBar(press: { pressed($0, typed: false) }, open: open, search: askSearch)
         .background {
             // (Nas outras páginas é a própria procura que a tem.)

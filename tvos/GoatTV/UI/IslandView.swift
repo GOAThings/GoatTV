@@ -68,6 +68,8 @@ private struct IslandPlace: Equatable {
     /// Quanto a primeira pequena já saiu da grande, e o que ainda as liga.
     var out = 0.0
     var stick = 0.0
+    /// O cimo dela: mais abaixo, quando desce para o meio da imagem.
+    var top: CGFloat = 0
     /// Quanto se vê de tudo (com "reduzir movimento", em vez de se mexer).
     var alpha = 0.0
 
@@ -119,6 +121,8 @@ private struct IslandMotion {
         var radius: CGFloat = 0
         var big = false
         var pills = false
+        /// Quanto desce do sítio dela.
+        var down: CGFloat = 0
 
         /// Nada para mostrar.
         static let empty = Goal()
@@ -131,13 +135,15 @@ private struct IslandMotion {
     private var dot: Double { Double(fit(66)) }
     private var gap: Double { Double(fit(18)) }
 
-    private var w = Moving(0), h = Moving(0), r = Moving(0)
+    private var w = Moving(0), h = Moving(0), r = Moving(0), d = Moving(0)
     /// O ponto a aparecer e a desaparecer.
     private var scale = Moving(0)
     /// Quanto a primeira pequena já saiu da grande: 0 está lá dentro, 1 ao lado.
     private var side = Moving(0)
     /// O que as liga enquanto estão perto: aperta e larga.
     private var hold = Moving(0), release = Moving(1)
+    /// Quando abanou a cabeça (um PIN que não serve).
+    private var shook = -Double.infinity
     /// Quanto se vê das pequenas, e de tudo.
     private var seen = Moving(0), fade = Moving(1)
     /// Onde fica o meio dela; nil: ainda não se disse (o do ecrã).
@@ -147,7 +153,10 @@ private struct IslandMotion {
     private(set) var reach: CGFloat = 0
 
     /// A que horas tudo pára.
-    var end: Double { ([w, h, r, scale, side, hold, release, seen, fade] + [centre].compactMap { $0 }).map(\.end).max() ?? 0 }
+    var end: Double { max(([w, h, r, d, scale, side, hold, release, seen, fade] + [centre].compactMap { $0 }).map(\.end).max() ?? 0, shook + PinKeys.shakes) }
+
+    /// Está no meio da imagem, ou a caminho: pode ocupar o ecrã todo.
+    func deep(_ now: Double) -> Bool { goal.down > 0 || d.value(now) > 0.5 }
 
     /// O meio dela passa para [x]: à vista, a deslizar com a imagem por cima de que está.
     mutating func centre(on x: Double, now: Double, still: Bool) {
@@ -155,6 +164,8 @@ private struct IslandMotion {
         if still || goal == .empty { moving.snap(x) } else { moving.ease(x, 0.38, now: now) }
         centre = moving
     }
+
+    mutating func shake(_ now: Double) { shook = now }
 
     /// Tudo parou.
     mutating func rest() { reach = goal.height }
@@ -166,6 +177,7 @@ private struct IslandMotion {
         w.snap(Double(next.width))
         h.snap(Double(next.height))
         r.snap(Double(next.radius))
+        d.snap(Double(next.down))
         scale.snap(1)
         fade.snap(1)
         side.snap(next.pills ? 1 : 0)
@@ -173,7 +185,7 @@ private struct IslandMotion {
         hold.snap(0)
     }
 
-    mutating func go(_ next: Goal, now: Double, still: Bool) {
+    mutating func go(_ next: Goal, _ spring: IslandSpring? = nil, now: Double, still: Bool) {
         let from = goal
         guard next != from else { return }
         goal = next
@@ -183,14 +195,14 @@ private struct IslandMotion {
         } else if next == Goal.empty {
             close(now)
         } else if from == Goal.empty {
-            open(next, now)
+            open(next, spring, now)
         } else {
-            change(from, next, now)
+            change(from, next, spring, now)
         }
     }
 
     /// Um ponto cresce, e abre-se.
-    private mutating func open(_ next: Goal, _ now: Double) {
+    private mutating func open(_ next: Goal, _ spring: IslandSpring?, _ now: Double) {
         if scale.value(now) < 0.05 || fade.value(now) < 0.05 {
             w.snap(dot)
             h.snap(min(dot, Double(next.height)))
@@ -199,25 +211,29 @@ private struct IslandMotion {
             side.snap(0)
             seen.snap(0)
             hold.snap(0)
+            d.snap(0)
             fade.snap(1)
         }
         scale.go(1, 0.26, 0.8, now: now)
-        w.go(next.width, 0.5, 0.7, after: 0.05, now: now)
-        r.go(next.radius, 0.5, 0.7, after: 0.05, now: now)
-        h.go(next.height, 0.42, 0.8, after: 0.03, now: now)
+        let response = spring?.response ?? 0.5, damping = spring?.damping ?? 0.7
+        w.go(next.width, response, damping, after: 0.05, now: now)
+        r.go(next.radius, response, damping, after: 0.05, now: now)
+        h.go(next.height, spring?.response ?? 0.42, spring?.damping ?? 0.8, after: 0.03, now: now)
+        d.go(next.down, response, max(damping, 0.8), after: 0.03, now: now)
         // A pequena sai quando a grande já abriu, e só diz alguma coisa cá fora.
         if next.pills { seen.ease(1, 0.24, after: next.big ? 0.44 : 0.12, now: now) }
         if next.big, next.pills { out(now, after: 0.28) }
     }
 
     /// De uma coisa à outra, sem fechar.
-    private mutating func change(_ from: Goal, _ next: Goal, _ now: Double) {
+    private mutating func change(_ from: Goal, _ next: Goal, _ spring: IslandSpring?, _ now: Double) {
         let grows = next.width > from.width || next.height > from.height
-        let response = grows ? 0.52 : 0.44, damping = next.width > from.width ? 0.72 : 0.86
+        let response = spring?.response ?? (grows ? 0.52 : 0.44), damping = spring?.damping ?? (next.width > from.width ? 0.72 : 0.86)
         scale.go(1, 0.26, 0.8, now: now)
         w.go(next.width, response, damping, now: now)
         h.go(next.height, response, damping, now: now)
         r.go(next.radius, response, damping, now: now)
+        d.go(next.down, response, max(damping, 0.8), now: now)
         let beside = next.big && next.pills
         if beside, side.to < 1 { out(now) }
         if !beside, side.to > 0 {
@@ -257,6 +273,7 @@ private struct IslandMotion {
         w.snap(next.width)
         h.snap(next.height)
         r.snap(next.radius)
+        d.snap(next.down)
         scale.snap(1)
         side.snap(next.big && next.pills ? 1 : 0)
         seen.snap(next.pills ? 1 : 0)
@@ -272,12 +289,13 @@ private struct IslandMotion {
         guard size > 0.01 else { return place }
         let mainW = max(2, w.value(now)), mainH = max(2, h.value(now)), out = side.value(now)
         let shown = min(1, max(0, seen.value(now)))
-        let top = Double(fit.top), line = Double(self.line), small = Double(self.small), edge = Double(fit.side)
+        let top = Double(fit.top) + d.value(now), line = Double(self.line), small = Double(self.small), edge = Double(fit.side)
         var total = mainW
         for (i, pill) in pills.enumerated() { total += (gap + pill) * (i == 0 ? out : shown) }
         // Por cima da imagem, sem nunca sair do ecrã.
         let half = total / 2, middle = min(max(centre?.value(now) ?? width / 2, half + edge), max(half + edge, width - half - edge))
-        let left = middle - half
+        let left = middle - half + Double(PinKeys.shake(now - shook) * fit(44))
+        place.top = CGFloat(top)
         // O ponto a aparecer (e a desaparecer) cresce do meio dele.
         place.main = CGRect(x: left + mainW * (1 - size) / 2, y: top + mainH * (1 - size) / 2, width: mainW * size, height: mainH * size)
         place.radius = CGFloat(min(r.value(now), mainH / 2) * size)
@@ -339,12 +357,15 @@ struct IslandView: View {
     private static var clock: Double { Date.now.timeIntervalSinceReferenceDate }
 
     var body: some View {
-        let host = model.island, card = host.big?.part.card
+        let host = model.island, card = host.big?.part.card, panel = host.big?.part.panel, tap = host.big?.part.tap
         GeometryReader { geo in
             TimelineView(.animation(paused: settled)) { timeline in
                 drawing(geo.size.width, now: settled ? Double.infinity : timeline.date.timeIntervalSinceReferenceDate)
             }
-            .onAppear { screen = geo.size }
+            .onChange(of: geo.size, initial: true) { _, size in
+                screen = size
+                aim()
+            }
             .onChange(of: host.middle ?? geo.size.width / 2, initial: true) { _, x in
                 motion.centre(on: Double(x), now: Self.clock, still: still)
                 wake()
@@ -352,16 +373,25 @@ struct IslandView: View {
         }
         // (As contas são a partir da esquerda, em todas as línguas.)
         .environment(\.layoutDirection, .leftToRight)
-        .background { if fit.touch, let card, card.modal { Behind(card: card) } }
+        .background { if fit.touch, let card, card.modal { Behind(shade: 0.4, onBack: card.onBack) } }
+        .background {
+            ZStack { if let panel, let shade = panel.shade { Behind(shade: shade, onBack: { panel.onBack?() }) } }
+                .animation(.easeOut(duration: 0.3), value: panel?.shade)
+        }
         .ignoresSafeArea()
         // (Na TV as teclas passam pelo leitor, ver IslandHost.hasKeys.)
-        .allowsHitTesting(fit.touch && card != nil)
+        .allowsHitTesting(fit.touch && (card != nil || panel?.keys != nil || tap != nil))
         .onChange(of: host.big, initial: true) { _, big in follow(big) }
         .onChange(of: host.pills, initial: true) { _, now in
             if !now.isEmpty { pills = now }
             aim()
         }
         .onChange(of: fit) { aim() }
+        .onChange(of: host.deep) { aim() }
+        .onChange(of: host.shakes) {
+            if !still { motion.shake(Self.clock) }
+            wake()
+        }
         // Com um canal a vir de uma lista, a ilha espera por ele em vez de se abrir.
         .onChange(of: host.expecting) { _, expecting in if !expecting, host.arrival == nil { aim() } }
         .onChange(of: host.arrivals) { _, _ in land() }
@@ -427,7 +457,7 @@ struct IslandView: View {
             }
         }
         // (A voar, pelo ecrã todo.)
-        .frame(width: width, height: flight == nil ? fit.top + max(motion.reach, motion.line) + fit(72) : screen.height, alignment: .topLeading)
+        .frame(width: width, height: flight == nil && !motion.deep(now) ? fit.top + max(motion.reach, motion.line) + fit(72) : screen.height, alignment: .topLeading)
         .opacity(place.alpha)
         // (Só o cartão recebe os toques, ver IslandHost.catches: desde que aparece, no sítio onde vai ficar.)
         .onChange(of: motion.place(.infinity, width: Double(width), pills: sizes, mirrored: mirrored).main) { _, now in model.island.set(frame: now) }
@@ -459,7 +489,7 @@ struct IslandView: View {
             .scaleEffect(CGFloat(grown), anchor: UnitPoint(x: 0.5, y: 0.4))
             .blur(radius: still || flight != nil ? 0 : fit(CGFloat((1 - alpha) * 18)))
             .opacity(alpha)
-            .offset(x: place.main.midX - slot.size.width / 2, y: flight == nil ? fit.top : place.main.midY - slot.size.height / 2)
+            .offset(x: place.main.midX - slot.size.width / 2, y: flight == nil ? place.top : place.main.midY - slot.size.height / 2)
     }
 
     /// A grande mudou: a mesma muda no sítio; outra entra enquanto esta sai.
@@ -505,7 +535,7 @@ struct IslandView: View {
             flight.go(centreX: middle, top: Double(fit.top), width: Double(goal.width), height: Double(goal.height), now: Self.clock)
             motion.settle(goal)
         } else if flight == nil {
-            motion.go(goal, now: Self.clock, still: still)
+            motion.go(goal, slots.last { !$0.leaving }?.part.spring, now: Self.clock, still: still)
         }
         wake()
     }
@@ -517,12 +547,20 @@ struct IslandView: View {
             guard slot.size != .zero else { return nil }
             // Num telemóvel ao alto não há lugar para elas ao lado de um cartão: voltam quando ele sair.
             let whole = pills.reduce(slot.size.width) { $0 + fit(18) + (widths[$1.key] ?? 0) }
-            let radius = fit(slot.part.card == nil ? Corners.player.island : Corners.player.islandCard)
-            return IslandMotion.Goal(width: slot.size.width, height: slot.size.height, radius: radius, big: true, pills: beside && whole <= fit.screen - 2 * fit.side)
+            let panel = slot.part.panel
+            let radius = fit(panel?.round ?? (slot.part.card == nil ? Corners.player.island : Corners.player.islandCard))
+            return IslandMotion.Goal(width: slot.size.width, height: slot.size.height, radius: radius, big: true, pills: beside && whole <= fit.screen - 2 * fit.side,
+                                     down: panel?.middle == true ? down(slot.size.height) : 0)
         }
         guard beside, let first = pills.first else { return IslandMotion.Goal.empty }
         guard let width = widths[first.key] else { return nil }
         return IslandMotion.Goal(width: width, height: motion.small, radius: fit(Corners.player.islandSmall), big: false, pills: true)
+    }
+
+    /// Quanto desce uma coisa com a altura [high], para ficar ao meio da imagem sem sair do ecrã.
+    private func down(_ high: CGFloat) -> CGFloat {
+        let middle = model.island.deep ?? screen.height / 2
+        return max(0, min(middle - high / 2 - fit.top, screen.height - high - 2 * fit.top))
     }
 
     /// Desenha-se a cada frame até tudo parar; depois arruma-se o que já saiu.
@@ -543,12 +581,13 @@ struct IslandView: View {
     }
 }
 
-/// Sem comando, um cartão que precisa de resposta escurece o resto; tocar aí é a resposta de ficar como está.
+/// O que precisa de resposta escurece o resto; tocar aí é a resposta de ficar como está.
 private struct Behind: View {
-    let card: IslandCard
+    let shade: Double
+    let onBack: () -> Void
 
     var body: some View {
-        Color.black.opacity(0.4).contentShape(Rectangle()).onTapGesture(perform: card.onBack).transition(.opacity).accessibilityHidden(true)
+        Color.black.opacity(shade).contentShape(Rectangle()).onTapGesture(perform: onBack).transition(.opacity).accessibilityHidden(true)
     }
 }
 
@@ -606,29 +645,19 @@ private struct IslandForm: View {
     }
 }
 
-/// O que a ilha diz em grande: uma linha ou, com botões ou mais texto, um cartão. [pop]: quanto do sinal já saltou.
-private struct IslandBig: View {
+/// Uma linha da ilha: o canal ou o símbolo, o texto (duas linhas), e o anel ou o sinal. [pop]: quanto do sinal já saltou.
+struct IslandLine: View {
     @Environment(AppModel.self) private var model
     @Environment(\.islandFit) private var fit
     let part: IslandPart
-    let pop: Double
-    /// O botão escolhido, se as teclas são do cartão (na TV).
-    let chosen: Int?
+    var pop = 1.0
     /// A forma ainda vem a voar de uma lista: o logótipo vai com ela, e aqui não se vê.
     var flying = false
-    /// Onde ficou cada botão: o meio e o cimo dele.
-    let place: @MainActor (Int, CGPoint) -> Void
+    /// A cor da segunda linha (um PIN certo ou errado), e quantas ela pode ocupar.
+    var tint: Color?
+    var lines = 1
 
-    private static let dim = Color.white.opacity(0.62)
-
-    var body: some View {
-        Group {
-            if let card = part.card { cardView(card) } else { line }
-        }
-        .foregroundStyle(.white)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("island:\(part.key)")
-    }
+    static let dim = Color.white.opacity(0.62)
 
     private var channel: Channel? { model.prefs.showLogos ? part.channel : nil }
 
@@ -641,16 +670,15 @@ private struct IslandBig: View {
         return max(160, fit.line / fit.size - before - mark - (part.end == nil ? 0 : 16 + 26 + 64) - after)
     }
 
-    /// Uma linha: o canal ou o símbolo, o texto (duas linhas), e o anel ou o sinal.
-    private var line: some View {
+    var body: some View {
         HStack(spacing: fit(26)) {
             if let digits = part.digits { Text(digits).font(.goat(size: fit(50), weight: .bold).monospacedDigit()).lineLimit(1).padding(.leading, fit(20)).padding(.trailing, fit(6)) }
-            left(112)
+            IslandLead(part: part, width: 112, flying: flying)
             text
                 // Sem nada à esquerda o texto não encosta à curva.
                 .padding(.leading, channel == nil && part.icon == nil && part.digits == nil ? fit(24) : 0)
                 .padding(.trailing, part.end == nil ? 0 : fit(16))
-            if let end = part.end { endView(end) }
+            if let end = part.end { IslandEndView(end: end, pop: pop) }
         }
         .padding(.leading, fit(before))
         .padding(.trailing, fit(after))
@@ -666,9 +694,9 @@ private struct IslandBig: View {
                         if let lead = part.lead { Text(lead).font(.goat(size: fit(28), weight: .medium).monospacedDigit()).opacity(0.5) }
                         Text(part.title).font(.goat(size: fit(28), weight: .semibold).monospacedDigit())
                     }
-                    Text(sub).font(.goat(size: fit(24)).monospacedDigit()).foregroundStyle(Self.dim)
+                    .lineLimit(1)
+                    Text(sub).font(.goat(size: fit(24)).monospacedDigit()).foregroundStyle(tint ?? Self.dim).lineLimit(lines)
                 }
-                .lineLimit(1)
             }
         } else if let width = GoatFont.twoLines(part.title, size: fit(28), weight: .semibold, most: fit(min(950, room))) {
             // Uma frase comprida: duas linhas do mesmo tamanho.
@@ -682,9 +710,18 @@ private struct IslandBig: View {
             Text(part.title).font(.goat(size: fit(28), weight: .semibold)).lineLimit(1)
         }
     }
+}
 
-    @ViewBuilder
-    private func left(_ width: CGFloat) -> some View {
+/// O que está à esquerda: o canal ou um símbolo.
+private struct IslandLead: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.islandFit) private var fit
+    let part: IslandPart
+    let width: CGFloat
+    var flying = false
+
+    var body: some View {
+        let channel = model.prefs.showLogos ? part.channel : nil
         if let channel, let tile = model.island.tileOf?(channel) {
             // Com uma das listas de canais novas, o mosaico dela.
             let scale = fit(width) / tile.size.width, pad = 2 * ListPicture.pad
@@ -701,9 +738,15 @@ private struct IslandBig: View {
             IslandMark(icon: icon, color: part.iconColor)
         }
     }
+}
 
-    @ViewBuilder
-    private func endView(_ end: IslandEnd) -> some View {
+/// O que está à direita: um anel ou um sinal.
+private struct IslandEndView: View {
+    @Environment(\.islandFit) private var fit
+    let end: IslandEnd
+    var pop = 1.0
+
+    var body: some View {
         switch end {
         case .turning(let color, let closed):
             IslandRing(color: color, closed: closed).frame(width: fit(60), height: fit(60))
@@ -714,14 +757,43 @@ private struct IslandBig: View {
             IslandMark(icon: icon, color: color).scaleEffect(CGFloat(max(0.001, pop))).rotationEffect(.degrees((1 - pop) * -50))
         }
     }
+}
+
+/// O que a ilha diz em grande: uma linha ou, com botões ou mais texto, um cartão. [pop]: quanto do sinal já saltou.
+private struct IslandBig: View {
+    @Environment(\.islandFit) private var fit
+    let part: IslandPart
+    let pop: Double
+    /// O botão escolhido, se as teclas são do cartão (na TV).
+    let chosen: Int?
+    /// A forma ainda vem a voar de uma lista: o logótipo vai com ela, e aqui não se vê.
+    var flying = false
+    /// Onde ficou cada botão: o meio e o cimo dele.
+    let place: @MainActor (Int, CGPoint) -> Void
+
+    var body: some View {
+        Group {
+            if let panel = part.panel {
+                // (Um toque nele não passa para o que está por trás.)
+                panel.content.contentShape(Rectangle()).modifier(IslandTouch(run: panel.keys == nil ? nil : {}))
+            } else if let card = part.card {
+                cardView(card)
+            } else {
+                IslandLine(part: part, pop: pop, flying: flying).contentShape(Rectangle()).modifier(IslandTouch(run: part.tap?.run))
+            }
+        }
+        .foregroundStyle(.white)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("island:\(part.key)")
+    }
 
     /// O cartão: em cima o canal ou o símbolo com o título, por baixo o texto e os botões.
     private func cardView(_ card: IslandCard) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: fit(26)) {
-                left(128)
+                IslandLead(part: part, width: 128)
                 VStack(alignment: .leading, spacing: fit(4)) {
-                    if let sub = part.sub { Text(sub).font(.goat(size: fit(24)).monospacedDigit()).foregroundStyle(Self.dim).lineLimit(1) }
+                    if let sub = part.sub { Text(sub).font(.goat(size: fit(24)).monospacedDigit()).foregroundStyle(IslandLine.dim).lineLimit(1) }
                     Text(part.title)
                         .font(.goat(size: fit(part.sub == nil ? 30 : 32), weight: .bold))
                         .lineLimit(2)
@@ -729,19 +801,19 @@ private struct IslandBig: View {
                     if let text = card.text {
                         Text(text)
                             .font(.goat(size: fit(24)).monospacedDigit())
-                            .foregroundStyle(Self.dim)
+                            .foregroundStyle(IslandLine.dim)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.top, fit(2))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if let end = part.end { endView(end) }
+                if let end = part.end { IslandEndView(end: end, pop: pop) }
             }
             if !card.points.isEmpty {
                 VStack(alignment: .leading, spacing: fit(10)) {
                     ForEach(Array(card.points.enumerated()), id: \.offset) { _, point in
                         HStack(alignment: .top, spacing: fit(20)) {
-                            Circle().fill(Self.dim).frame(width: fit(8), height: fit(8)).padding(.top, fit(12))
+                            Circle().fill(IslandLine.dim).frame(width: fit(8), height: fit(8)).padding(.top, fit(12))
                             Text(point).font(.goat(size: fit(24))).opacity(0.85).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -778,6 +850,19 @@ private struct IslandBig: View {
         .contentShape(Rectangle())
         #if !os(tvOS)
         .onTapGesture {}
+        #endif
+    }
+}
+
+/// Com o dedo ou o rato: um toque aqui. (Na TV as teclas passam pelo leitor.)
+private struct IslandTouch: ViewModifier {
+    let run: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        #if os(tvOS)
+        content
+        #else
+        if let run { content.onTapGesture(perform: run) } else { content }
         #endif
     }
 }
