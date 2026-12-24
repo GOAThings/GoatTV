@@ -25,6 +25,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,8 +49,11 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -62,10 +67,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import cc.slokker.itv.playback.Island
 import cc.slokker.itv.ui.loading.OpeningChoice
+import cc.slokker.itv.ui.morph.FrameTime
 import cc.slokker.itv.ui.tablet.CoversWindow
 import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.theme.radius
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
@@ -80,11 +87,11 @@ import kotlin.math.min
  * O que diz compõe-se e mede-se uma vez, já no tamanho final; enquanto se mexe só se desenha a forma e se movem camadas.
  */
 @Composable
-internal fun IslandLayer(host: IslandHost, logos: Boolean, modifier: Modifier = Modifier, fit: IslandFit = IslandFit()) {
+internal fun IslandLayer(host: IslandHost, logos: Boolean, modifier: Modifier = Modifier, fit: IslandFit = IslandFit(), tiles: IslandTiles? = null) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val still = OpeningChoice.reduceMotion(LocalContext.current)
-    val motion = remember(density, still, fit) { IslandMotion(density, scope, still, fit) }
+    val motion = remember(density, still, fit, host) { IslandMotion(density, scope, still, fit, host) }
     /** A largura de cada pequena, já medida. */
     val widths = remember { mutableStateMapOf<String, Int>() }
     // Enquanto se apagam, as pequenas que se desenham são as últimas.
@@ -93,19 +100,25 @@ internal fun IslandLayer(host: IslandHost, logos: Boolean, modifier: Modifier = 
     SideEffect { if (pills.isNotEmpty()) last = pills else if (!motion.alive) last = emptyList() }
     val drawn = pills.ifEmpty { if (motion.alive) last else emptyList() }
 
-    LaunchedEffect(host, motion) {
-        snapshotFlow {
-            val slot = host.slots.lastOrNull()?.takeIf { !it.leaving }
-            val beside = host.pills
-            when {
-                // Por medir (acabou de chegar): espera-se pelo tamanho.
-                slot != null -> slot.size.takeIf { it != IntSize.Zero }?.let {
-                    Goal(it.width.toFloat(), it.height.toFloat(), if (slot.part.card != null) motion.cardRadius else motion.lineRadius, big = true, pills = beside.isNotEmpty())
-                }
-                beside.isNotEmpty() -> widths[beside.first().key]?.let { Goal(it.toFloat(), motion.smallHeight, motion.smallRadius, big = false, pills = true) }
-                else -> Goal.None
+    fun goal(): Goal? {
+        val slot = host.slots.lastOrNull()?.takeIf { !it.leaving }
+        val beside = host.pills
+        return when {
+            // Por medir (acabou de chegar): espera-se pelo tamanho.
+            slot != null -> slot.size.takeIf { it != IntSize.Zero }?.let {
+                Goal(it.width.toFloat(), it.height.toFloat(), if (slot.part.card != null) motion.cardRadius else motion.lineRadius, big = true, pills = beside.isNotEmpty())
             }
-        }.filterNotNull().collect(motion::go)
+            beside.isNotEmpty() -> widths[beside.first().key]?.let { Goal(it.toFloat(), motion.smallHeight, motion.smallRadius, big = false, pills = true) }
+            else -> Goal.None
+        }
+    }
+    LaunchedEffect(host, motion) {
+        // Com um canal a vir de uma lista, a ilha espera por ele em vez de se abrir.
+        snapshotFlow { if (host.arriving) null else goal() }.filterNotNull().collect(motion::go)
+    }
+    DisposableEffect(host, motion) {
+        host.land = { motion.land(it, goal() ?: motion.guess) }
+        onDispose { host.land = null }
     }
     // Um aviso que chega: os textos medem-se logo noutra thread, enquanto o ecrã espera pelo frame em que o compõe.
     val fonts = LocalFontFamilyResolver.current
@@ -135,7 +148,9 @@ internal fun IslandLayer(host: IslandHost, logos: Boolean, modifier: Modifier = 
         )
         Layout(
             {
-                host.slots.forEach { slot -> key(slot.id) { SlotContent(slot, host, logos, fit) } }
+                CompositionLocalProvider(LocalIslandTiles provides tiles) {
+                    host.slots.forEach { slot -> key(slot.id) { SlotContent(slot, host, logos, fit) } }
+                }
                 drawn.forEach { small -> key(small.key) { IslandSmallContent(small) } }
             },
             Modifier.fillMaxSize().drawBehind { motion.run { drawIsland(host.middle, drawn, widths) } },
@@ -150,11 +165,13 @@ internal fun IslandLayer(host: IslandHost, logos: Boolean, modifier: Modifier = 
                 slots.forEachIndexed { i, slot ->
                     parts.getOrNull(i)?.placeWithLayer(0, 0) {
                         val at = motion.place(constraints.maxWidth.toFloat(), host.middle, drawn, widths, rtl)
-                        val grown = slot.grown.value
-                        val size = 0.84f + 0.16f * grown
-                        alpha = slot.alpha.value
+                        // A voar, as palavras só se veem a meio do caminho, e vão com a forma.
+                        val said = motion.words
+                        val size = if (said < 0) 0.84f + 0.16f * slot.grown.value else 1.10f - 0.10f * said
+                        val top = if (said < 0) motion.top else at.main.center.y - slot.size.height / 2
+                        alpha = if (said < 0) slot.alpha.value else if (slot.leaving) 0f else said
                         translationX = at.main.center.x - slot.size.width / 2
-                        translationY = motion.top
+                        translationY = top
                         scaleX = size
                         scaleY = size
                         transformOrigin = TransformOrigin(0.5f, 0.4f)
@@ -163,7 +180,7 @@ internal fun IslandLayer(host: IslandHost, logos: Boolean, modifier: Modifier = 
                         val cx = slot.size.width / 2f
                         val cy = slot.size.height * 0.4f
                         val half = at.main.width / 2 / size
-                        shape = Window(cx - half, cy + (at.main.top - motion.top - cy) / size, cx + half, cy + (at.main.bottom - motion.top - cy) / size, at.r / size)
+                        shape = Window(cx - half, cy + (at.main.top - top - cy) / size, cx + half, cy + (at.main.bottom - top - cy) / size, at.r / size)
                     }
                 }
                 drawn.forEachIndexed { i, _ ->
@@ -201,10 +218,11 @@ private fun SlotContent(slot: IslandHost.Slot, host: IslandHost, logos: Boolean,
         }
     }
     // (Um toque no cartão não passa para o que está por trás dele.)
-    Box(if (fit.touch && slot.part.card != null) Modifier.pointerInput(Unit) { detectTapGestures { } } else Modifier) {
+    val touch = if (fit.touch && slot.part.card != null) Modifier.pointerInput(Unit) { detectTapGestures { } } else Modifier
+    Box(Modifier.onPlaced { slot.box = it }.then(touch)) {
         IslandBig(
             slot.part, logos, fit, step, choice = { if (fit.touch) 0 else if (host.hasKeys) host.choice else -1 },
-            onPlaced = { button, x, y -> if (!slot.leaving) host.place(button, x, y) }, pop = { slot.pop.value },
+            onPlaced = { button, x, y -> if (!slot.leaving) host.place(button, x, y) }, onLogo = { slot.logo = it }, pop = { slot.pop.value },
         )
     }
     // Entrar e sair são o mesmo trabalho: o que só esteve um instante não fica a meio de entrar.
@@ -250,7 +268,7 @@ private fun phoneSpring(response: Float, damping: Float, threshold: Float) =
 
 /** Os poucos números que se mexem: a forma principal, o ponto, quanto a pequena já saiu dela e o pescoço. */
 @Stable
-private class IslandMotion(private val density: Density, private val scope: CoroutineScope, private val still: Boolean, fit: IslandFit) {
+private class IslandMotion(private val density: Density, private val scope: CoroutineScope, private val still: Boolean, fit: IslandFit, private val host: IslandHost) {
     private fun px(dp: Float) = dp * density.density
     val top = px(fit.top.value)
     private val edgeGap = px(fit.side.value)
@@ -285,6 +303,53 @@ private class IslandMotion(private val density: Density, private val scope: Coro
 
     private var was = Goal.None
     private val late = ArrayList<Job>()
+
+    /** Se ainda não se sabe o tamanho do que a ilha vai dizer: uma linha curta. */
+    val guess = Goal(px(230f), lineHeight, lineRadius, big = true, pills = false)
+
+    /** A hora do voo ([IslandHost.arrival]), em segundos, e a largura do ecrã para onde ele vai. */
+    private var tick by mutableDoubleStateOf(0.0)
+    private var screen = 0f
+
+    /** Quanto se veem as palavras durante o voo; menos do que 0 sem voo nenhum. */
+    val words: Float get() = host.arrival?.flight?.words(tick) ?: -1f
+
+    /** Uma lista deixou aqui a forma dela: voa para o sítio da ilha, e passa a ser ela. */
+    fun land(from: IslandHost.Arrival, goal: Goal) {
+        late.forEach { it.cancel() }
+        late.clear()
+        was = goal
+        // (Continua a hora de quem o mandou: a forma não dá um salto ao passar de um para o outro.)
+        val frames = FrameTime(from.at)
+        tick = from.at
+        from.flight.go(screen / 2, top, goal.w, goal.h, tick)
+        alive = true
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            settle(goal)
+            scale.snapTo(1f)
+            side.snapTo(0f)
+            stick.snapTo(0f)
+            small.snapTo(if (goal.pills) 1f else 0f)
+            // A pequena que já lá estava afasta-se para a grande caber.
+            if (goal.pills) start(120) { side.animateTo(1f, phoneSpring(0.50f, 0.90f, 0.001f)) }
+            while (!from.flight.landed(tick)) withFrameNanos { tick = frames.next(it) }
+            // Daqui em diante as palavras são as da ilha, já à vista de todo.
+            host.slots.lastOrNull()?.takeIf { !it.leaving }?.let {
+                it.alpha.snapTo(1f)
+                it.grown.snapTo(1f)
+            }
+            host.arrival = null
+            // O que se queria entretanto (a ilha acabou a meio do voo).
+            val next = was
+            if (next == Goal.None) close()
+        }
+    }
+
+    private suspend fun settle(goal: Goal) {
+        w.snapTo(goal.w)
+        h.snapTo(goal.h)
+        r.snapTo(goal.r)
+    }
     private val neck = Path()
     private val edge = Stroke(px(1f))
     private val ring = Stroke(px(1.4f))
@@ -293,6 +358,15 @@ private class IslandMotion(private val density: Density, private val scope: Coro
         val from = was
         was = goal
         if (goal == from) return
+        val flying = host.arrival
+        if (flying != null) {
+            // Muda de destino a meio do caminho; se acabou, pousa primeiro.
+            if (goal != Goal.None) {
+                flying.flight.go(screen / 2, top, goal.w, goal.h, tick)
+                scope.launch(start = CoroutineStart.UNDISPATCHED) { settle(goal) }
+            }
+            return
+        }
         late.forEach { it.cancel() }
         late.clear()
         if (still) return snap(goal)
@@ -408,6 +482,7 @@ private class IslandMotion(private val density: Density, private val scope: Coro
 
     /** [middle]: onde fica o meio dela; null, o meio de [width]. */
     fun place(width: Float, middle: Float?, pills: List<IslandSmall>, widths: Map<String, Int>, rtl: Boolean): Place {
+        screen = width
         val mainW = w.value.coerceAtLeast(2f)
         val mainH = h.value.coerceAtLeast(2f)
         val out = side.value
@@ -433,6 +508,12 @@ private class IslandMotion(private val density: Density, private val scope: Coro
             if (rtl) at[i] = 2 * centre - at[i] - size
         }
         val y = top + ((min(mainH, lineHeight) - smallHeight) / 2).coerceAtLeast(0f)
+        host.arrival?.let { flying ->
+            val fw = flying.flight.width(tick)
+            val fh = flying.flight.height(tick)
+            val rect = Rect(Offset(flying.flight.centreX(tick) - fw / 2, flying.flight.centreY(tick) - fh / 2), Size(fw, fh))
+            return Place(rect, min(flying.flight.travel(flying.radius, r.value, tick), fh / 2), at, y)
+        }
         // O ponto a aparecer (e a desaparecer) cresce do meio dele.
         val grown = scale.value
         val start = (if (rtl) 2 * centre - left - mainW else left) + mainW * (1 - grown) / 2
@@ -445,11 +526,12 @@ private class IslandMotion(private val density: Density, private val scope: Coro
         val at = place(size.width, middle, pills, widths, layoutDirection == LayoutDirection.Rtl)
         val main = at.main
         val round = at.r
+        val flying = host.arrival
         val out = side.value
         val seen = small.value.coerceIn(0f, 1f)
         val smalls = pills.indices.mapNotNull { i ->
             // A primeira é o resto da grande de onde saiu; as outras aparecem ao lado dela.
-            val alpha = if (i == 0) (if (out > 0.01f) 1f else 0f) else seen
+            val alpha = if (i == 0) (if (out > 0.01f || flying != null) 1f else 0f) else seen
             if (alpha <= 0f) return@mapNotNull null
             val w = (widths[pills[i].key] ?: 0).toFloat()
             Rect(at.smallX[i], at.smallY, at.smallX[i] + w, at.smallY + smallHeight) to alpha
@@ -463,6 +545,24 @@ private class IslandMotion(private val density: Density, private val scope: Coro
         val line = Color.White.copy(alpha = 0.1f * (1f - glued.coerceIn(0f, 1f)))
         outline(main, round, line)
         smalls.forEach { (rect, alpha) -> outline(rect, smallRadius, line.copy(alpha = line.alpha * alpha)) }
+        if (flying != null) logo(flying, main)
+    }
+
+    /** O logótipo que vem com a forma, do sítio que tinha na lista até ao que tem no que a ilha diz. */
+    private fun DrawScope.logo(flying: IslandHost.Arrival, main: Rect) {
+        val image = flying.tile ?: return
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        val slot = host.slots.lastOrNull()?.takeIf { !it.leaving }
+        val end = slot?.logoCentre() ?: Offset(px(37f), lineHeight / 2)
+        // Contado do lado de onde se lê; de cima a baixo, da forma na partida ao cartão ou à linha na chegada.
+        val endX = if (rtl && slot != null) slot.size.width - end.x else end.x
+        val x = flying.flight.travel(flying.tileX, endX, tick)
+        val y = flying.flight.travel(main.height / 2, end.y, tick)
+        val width = flying.flight.travel(flying.tileWidth, with(density) { ISLAND_TILE.width.toPx() }, tick)
+        val scale = width / image.width
+        translate((if (rtl) main.right - x else main.left + x) - width / 2, main.top + y - image.height * scale / 2) {
+            scale(scale, scale, Offset.Zero) { drawImage(image) }
+        }
     }
 
     private fun DrawScope.fill(rect: Rect, r: Float, alpha: Float) = drawRoundRect(Color.Black, rect.topLeft, rect.size, CornerRadius(r), alpha = alpha)
@@ -514,7 +614,7 @@ private class IslandMotion(private val density: Density, private val scope: Coro
 }
 
 /** Um retângulo redondo dentro de uma camada: o que dela se vê. */
-private class Window(private val left: Float, private val top: Float, private val right: Float, private val bottom: Float, private val r: Float) : Shape {
+internal class Window(private val left: Float, private val top: Float, private val right: Float, private val bottom: Float, private val r: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
         Outline.Rounded(RoundRect(left, top, right, bottom, CornerRadius(r)))
 }

@@ -94,6 +94,7 @@ import android.graphics.drawable.ColorDrawable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
+import cc.slokker.itv.ui.lists.rememberIslandTiles
 import cc.slokker.itv.ui.mobile.MobileLoadError
 import cc.slokker.itv.ui.mobile.MobileMain
 import cc.slokker.itv.ui.mobile.MobileMenu
@@ -584,7 +585,9 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
         // Nunca por cima da abertura, nem do logo enquanto se carrega (os avisos esperam), nem na janela pequena do sistema.
         val covered = screen.animatedLoading() || (if (opening != null) !openingGone else !introDone) || (activity as? MainActivity)?.inPip == true
         LaunchedEffect(covered) { island.hush(covered) }
-        if (phone) TouchIsland(island, logos = prefs.showLogos) else IslandLayer(island, logos = prefs.showLogos)
+        // (Com uma das listas novas, os canais têm na ilha o mosaico delas.)
+        if (phone) TouchIsland(island, logos = prefs.showLogos)
+        else IslandLayer(island, logos = prefs.showLogos, tiles = if (prefs.listStyle == Prefs.ListStyles.CLASSIC) null else rememberIslandTiles())
     }
     }
 }

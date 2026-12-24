@@ -10,8 +10,11 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -21,6 +24,8 @@ import cc.slokker.itv.playback.IslandKind
 import cc.slokker.itv.ui.AppNotice
 import cc.slokker.itv.ui.NoticeMark
 import cc.slokker.itv.ui.glass.ItvIcons
+import cc.slokker.itv.ui.lists.IslandFlight
+import cc.slokker.itv.ui.morph.MotionTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -158,6 +163,16 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
         val alpha = Animatable(0f)
         val grown = Animatable(0f)
         val pop = Animatable(0f)
+
+        /** Onde ficou o que diz, e o logótipo lá dentro. */
+        var box: LayoutCoordinates? = null
+        var logo: LayoutCoordinates? = null
+
+        /** O meio do logótipo, a contar do canto do que diz; null se não há. */
+        fun logoCentre(): Offset? {
+            val all = box?.takeIf { it.isAttached } ?: return null
+            return logo?.takeIf { it.isAttached }?.let { all.localBoundingBoxOf(it).center }
+        }
     }
 
     private val rule = Island()
@@ -212,6 +227,58 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
 
     /** As teclas são do cartão que está à vista. */
     val hasKeys: Boolean get() = big?.card?.let { it.modal || free && it.hold == null && it.buttons.isNotEmpty() } == true
+
+    /**
+     * O que uma lista de canais manda para aqui: a forma preta com o logótipo, no sítio onde ela a deixou. [tileX]: onde está o meio dele, a
+     * contar do lado de onde a forma começa; [tileWidth]: a largura que tem. [at]: a hora a que partiu, no relógio de quem o mandou.
+     */
+    class Arrival(val flight: IslandFlight, val radius: Float, val tile: ImageBitmap?, val channel: Channel, val tileX: Float, val tileWidth: Float, val at: Double)
+
+    /** Uma lista está a dobrar-se para vir para aqui: a ilha não se abre sozinha entretanto. */
+    var arriving by mutableStateOf(false)
+        private set
+
+    /** O que vem a voar, até pousar. */
+    var arrival by mutableStateOf<Arrival?>(null)
+
+    /** O logótipo que chegou por último: é o mesmo que a ilha mostra depois de ele pousar. */
+    var landed: Arrival? = null
+        private set
+
+    /** Quem desenha a ilha diz para onde o voo vai. */
+    var land: ((Arrival) -> Unit)? = null
+
+    /** Uma lista vai mandar para aqui o canal que se escolheu; false se a ilha está ocupada (ou não se vê), e ela que se feche sozinha. */
+    fun expect(): Boolean {
+        if (big != null || arrival != null || land == null) return false
+        arriving = true
+        rule.arrive(clock() + (ARRIVE_MS * MotionTime.scale).toLong())
+        // Se ela não chegar a mandá-lo, a ilha não fica à espera para sempre.
+        waiting?.cancel()
+        waiting = scope.launch {
+            delay((EXPECT_MS * MotionTime.scale).toLong())
+            arriving = false
+        }
+        return true
+    }
+
+    /** Afinal a lista já não manda nada. */
+    fun release() {
+        waiting?.cancel()
+        arriving = false
+    }
+
+    private var waiting: Job? = null
+
+    /** A forma levanta voo. false: afinal não há nada para dizer (o canal pede o PIN). */
+    fun receive(from: Arrival): Boolean {
+        release()
+        if (big == null) return false
+        landed = from
+        arrival = from
+        land?.invoke(from)
+        return true
+    }
 
     /** Um aviso curto. */
     fun say(part: IslandPart) {
@@ -293,6 +360,12 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
 
     private companion object {
         const val MAX_PARTS = 40
+
+        /** Do OK na lista até "a abrir" poder sair: o voo, e um instante para se ler. */
+        const val ARRIVE_MS = 2_000L
+
+        /** Uma lista demora menos do que isto a dobrar-se. */
+        const val EXPECT_MS = 1_000L
     }
 }
 

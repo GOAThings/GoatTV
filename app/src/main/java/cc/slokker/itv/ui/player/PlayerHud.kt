@@ -1,5 +1,8 @@
 package cc.slokker.itv.ui.player
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.semantics.disabled
+import kotlinx.coroutines.delay
 import cc.slokker.itv.ui.common.focusWithRetry
 import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.glass.capsuleBar
@@ -282,6 +285,7 @@ internal fun PlayerHud(
                 Spacer(Modifier.height(12.dp))
                 HudBar(
                     nav, bar, look,
+                    ready = { HudRules.ready(it, state) },
                     active = active && !open && !nav.more,
                     modifier = Modifier.graphicsLayer {
                         // Com a fila aberta, a barra apaga-se um pouco. Cada desenho com a sua transparência: sem um ecrã à parte.
@@ -448,14 +452,18 @@ private fun HudLine(nav: HudNav, progress: () -> Float?, onClick: (() -> Unit)?,
  */
 @Composable
 private fun HudBar(
-    nav: HudNav, bar: List<HudButton>, look: HudLook, active: Boolean, modifier: Modifier, onAction: (HudButton) -> Unit, onDown: () -> Unit,
+    nav: HudNav, bar: List<HudButton>, look: HudLook,
+    /** Um botão que só guarda o lugar está apagado, e carregar nele não faz nada. */
+    ready: (HudButton) -> Boolean,
+    active: Boolean, modifier: Modifier, onAction: (HudButton) -> Unit, onDown: () -> Unit,
 ) {
     val s = LocalStrings.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val act = { button: HudButton ->
         nav.moved = true
-        onAction(button)
+        if (ready(button)) onAction(button)
     }
+    val hasLine = HudButton.PAUSE in bar && ready(HudButton.PAUSE)
     val press = { code: Int ->
         nav.moved = true
         when (code) {
@@ -464,7 +472,7 @@ private fun HudBar(
                 val step = if ((code == AndroidKeyEvent.KEYCODE_DPAD_RIGHT) != rtl) 1 else -1
                 bar.getOrNull(at + step)?.let { runCatching { nav.of(it).requestFocus() } }
             }
-            AndroidKeyEvent.KEYCODE_DPAD_UP -> if (HudButton.PAUSE in bar) runCatching { nav.line.requestFocus() }
+            AndroidKeyEvent.KEYCODE_DPAD_UP -> if (hasLine) runCatching { nav.line.requestFocus() }
             AndroidKeyEvent.KEYCODE_DPAD_DOWN -> onDown()
             else -> act(nav.button ?: HudRules.first(bar))
         }
@@ -473,7 +481,7 @@ private fun HudBar(
     // Ao abrir, a pausa; de volta do que um botão abriu, esse botão. E se o botão com o foco sair da barra, outra vez o primeiro.
     LaunchedEffect(active, bar, nav.waits) {
         if (!active) return@LaunchedEffect
-        if (!(nav.onLine && HudButton.PAUSE in bar)) focusWithRetry(nav.of(nav.button?.takeIf { nav.moved && it in bar } ?: HudRules.first(bar)))
+        if (!(nav.onLine && hasLine)) focusWithRetry(nav.of(nav.button?.takeIf { nav.moved && it in bar } ?: HudRules.first(bar)))
         nav.play({ !nav.row && !nav.more }, press)
     }
     val labels = bar.map { look.label(it, s) }
@@ -516,6 +524,7 @@ private fun HudBar(
                 key(button) {
                     HudChip(
                         look.icon(button), labels[i], fit.named[i], if (fit.tight) Tight else Roomy,
+                        ready = ready(button),
                         held = { button == HudButton.MORE && nav.more },
                         onClick = { act(button) },
                         modifier = Modifier
@@ -540,6 +549,8 @@ private fun HudChip(
     text: String,
     named: Boolean,
     margins: ChipMargins,
+    /** Já se pode carregar nele; senão, está apagado. */
+    ready: Boolean,
     /** Fica branco mesmo sem o foco (o "Mais", com o balão dele aberto). */
     held: () -> Boolean,
     onClick: () -> Unit,
@@ -553,11 +564,13 @@ private fun HudChip(
     val grow = remember { Animatable(1f) }
     LaunchedEffect(Unit) { snapshotFlow(lit).collectLatest { grow.animateTo(if (it) CHIP_GROWN else 1f, tween(CHIP_GROW_MS)) } }
     val painter = rememberVectorPainter(icon)
+    // Lido só ao desenhar: ficar pronto acende o botão devagar, sem mexer em mais nada.
+    val strength = animateFloatAsState(if (ready) 1f else NOT_READY, tween(READY_MS), label = "ready")
     Layout(
         content = {
             BasicText(
                 text, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false,
-                color = { if (lit()) Color.Black else ChipInk },
+                color = { (if (lit()) Color.Black else ChipInk).let { it.copy(alpha = it.alpha * strength.value) } },
             )
         },
         modifier = modifier
@@ -567,7 +580,10 @@ private fun HudChip(
                 scaleY = grow.value
             }
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-            .semantics { if (!named) contentDescription = text }
+            .semantics {
+                if (!named) contentDescription = text
+                if (!ready) disabled()
+            }
             .drawWithCache {
                 val plate = ItvShapes.Player.Control.createOutline(size, layoutDirection, this)
                 val side = CHIP_ICON.toPx()
@@ -577,7 +593,7 @@ private fun HudChip(
                     val start = (if (named || on) margins.start else margins.width / 2).toPx()
                     val x = if (layoutDirection == LayoutDirection.Rtl) size.width - start - side else start
                     translate(x, (size.height - side) / 2) {
-                        with(painter) { draw(Size(side, side), colorFilter = ColorFilter.tint(if (on) Color.Black else ChipInk)) }
+                        with(painter) { draw(Size(side, side), alpha = strength.value, colorFilter = ColorFilter.tint(if (on) Color.Black else ChipInk)) }
                     }
                 }
             },
@@ -612,6 +628,10 @@ private val BAR_EDGE = 5.dp
 private val ChipInk = Color.White.copy(alpha = 0.85f)
 private const val CHIP_GROWN = 1.05f
 private const val CHIP_GROW_MS = 150
+
+/** Um botão que ainda só guarda o lugar, e em quanto tempo acende. */
+private const val NOT_READY = 0.38f
+private const val READY_MS = 200
 
 private const val ROW_ENTER_MS = 240
 private const val ROW_EXIT_MS = 170

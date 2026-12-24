@@ -240,7 +240,7 @@ internal fun SearchPanel(vm: AppViewModel, width: Dp, onPick: (AppViewModel.Sear
     }
 }
 
-/** Barra do catch-up: programa, posição e as teclas (← → recuar/avançar, OK pausa, Voltar direto). */
+/** Barra do catch-up: programa, posição e as teclas (← → recuar/avançar, OK pausa, Voltar direto). Nunca muito transparente, como os avisos: lê-se numa imagem branca. */
 @Composable
 internal fun CatchupBar(catchup: Catchup, positionMs: Long, pendingSeekMs: Long?, paused: Boolean, speed: Float = 1f, modifier: Modifier = Modifier) = PlayerShapes {
     val s = LocalStrings.current
@@ -249,7 +249,7 @@ internal fun CatchupBar(catchup: Catchup, positionMs: Long, pendingSeekMs: Long?
         modifier
             .padding(start = 48.dp, end = 48.dp, bottom = 27.dp)
             .fillMaxWidth()
-            .glass(ItvShapes.Player.Panel)
+            .glass(ItvShapes.Player.Panel, notice = true)
             .padding(horizontal = 28.dp, vertical = 20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -305,7 +305,7 @@ internal fun TimeshiftBar(channel: String, behindMs: Long, windowMs: Long, pendi
         modifier
             .padding(start = 48.dp, end = 48.dp, bottom = 27.dp)
             .fillMaxWidth()
-            .glass(ItvShapes.Player.Panel)
+            .glass(ItvShapes.Player.Panel, notice = true)
             .padding(horizontal = 28.dp, vertical = 20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

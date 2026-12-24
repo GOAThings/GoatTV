@@ -107,6 +107,7 @@ ui/mobile/PhoneRows.kt
 ui/mobile/PhoneTheme.kt
 ui/mobile/PlayerSeek.kt
 ui/mobile/SendToTvSheet.kt
+ui/lists/ListStyles.kt
 ui/morph/BarMenu.kt
 ui/morph/FrameClock.kt
 ui/morph/GrowMenu.kt

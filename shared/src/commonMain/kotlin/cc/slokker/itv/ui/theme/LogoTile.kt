@@ -52,8 +52,9 @@ data class LogoTile(
         const val BOX_HEIGHT = 0.92f
 
         /**
-         * O que se escreve no mosaico de um canal sem logótipo: o nome dele se é curto ("SIC", "RTP 1" fica "RTP1"), ou as iniciais ("Extra
-         * Sports" fica "ES"). Sem o país nem a qualidade que as listas lhe juntam ("PT: Eurosport HD" fica "EU").
+         * O que se escreve no mosaico de um canal sem logótipo: o nome dele se é curto ("SIC", "RTP 1" fica "RTP1"), com a letra que o
+         * distingue dos irmãos ("SIC Notícias" fica "SIC N"), ou as iniciais ("Extra Sports" fica "ES"). Sem o país nem a qualidade que as
+         * listas lhe juntam ("PT: Eurosport HD" fica "EU").
          */
         fun initials(name: String): String {
             val words = ArrayList<String>()
@@ -72,10 +73,11 @@ data class LogoTile(
             // "4K" e "H265" partem-se em duas: sobra só a parte que não é da qualidade.
             val first = said.firstOrNull() ?: return name.trim().take(2).uppercase()
             val number = said.getOrNull(1)?.takeIf { it[0].isDigit() && it.length <= 2 }
-            // Curto só é o nome se for uma sigla ("BBC One"), e não uma palavra ("The Movies").
-            val short = first.length <= SHORT && !first[0].isDigit() && (said.size == 1 || number != null || first.none { it.isLowerCase() })
+            // Curto só é o nome se for uma sigla ("BBC One"), e não uma palavra ("The Movies") nem uma letra ("V+ TVI").
+            val sign = first.length > 1 && first.none { it.isLowerCase() }
+            val short = first.length <= SHORT && !first[0].isDigit() && (said.size == 1 || number != null || sign)
             return when {
-                short -> first + number.orEmpty()
+                short -> first + (number ?: said.getOrNull(1)?.let { " " + it.take(1) }.orEmpty())
                 said.size == 1 -> first.take(2)
                 else -> said.joinToString("") { if (it[0].isDigit()) it.take(2) else it.take(1) }.take(SHORT)
             }.uppercase()

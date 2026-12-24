@@ -74,6 +74,13 @@ extension CoreTests {
         try expect(bar, [.pause, .startOver, .channels, .guide, .record, .audio, .subtitles, .more])
         try expect(HudRules.first(bar), .pause)
         try expect(HudRules.first([.startOver, .channels, .guide]), .channels)
+        var opening = state
+        opening.canPause = false
+        opening.canRecord = false
+        opening.opening = true
+        try expect(HudRules.bar(opening), bar)
+        try expect(bar.filter { !HudRules.ready($0, opening) }, [.pause, .record])
+        try expect(bar.allSatisfy { HudRules.ready($0, state) }, true)
         state.offLive = true
         try expect(HudRules.bar(state)[1], .goLive)
         state.settings = true

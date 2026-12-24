@@ -52,12 +52,15 @@ public struct HudState: Equatable, Sendable {
     public var canSavePicture = false
     /// As Definições também vão no "Mais" (o comando da Apple TV não tem outra maneira de lá ir).
     public var settings = false
+    /// O canal está a abrir ou a voltar a ligar: a pausa e a gravação, que são um instante depois dele, já guardam o lugar ([HudRules.ready]).
+    public var opening = false
 
     public init() {}
 
     fileprivate var shared: GoatShared.HudState {
         GoatShared.HudState(canPause: canPause, offLive: offLive, canStartOver: canStartOver, canRecord: canRecord, extras: Int32(extras),
-                            canAddChannel: canAddChannel, backup: backup, canSavePicture: canSavePicture, settings: settings)
+                            canAddChannel: canAddChannel, backup: backup, canSavePicture: canSavePicture, settings: settings,
+                            opening: opening)
     }
 }
 
@@ -78,6 +81,11 @@ public enum HudRules {
     /// O resto, no "Mais".
     public static func more(_ state: HudState) -> [HudButton] {
         AppleBridge.shared.hudMore(state: state.shared).compactMap(HudButton.init(rawValue:))
+    }
+
+    /// Já se pode carregar no botão. Enquanto o canal abre, a pausa e a gravação ficam apagadas no sítio delas, e os outros não saltam.
+    public static func ready(_ button: HudButton, _ state: HudState) -> Bool {
+        AppleBridge.shared.hudReady(button: button.rawValue, state: state.shared)
     }
 
     /// O botão escolhido ao abrir na TV: a pausa (OK, OK pausa) ou, sem ela, os canais.

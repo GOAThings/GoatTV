@@ -476,6 +476,42 @@ private fun ChannelList(
     }
 }
 
+/** Um grupo na lista dos grupos. [open]: tem PIN, mas já se pôs. */
+internal class GroupEntry(val id: String, val name: String, val locked: Boolean, val open: Boolean, count: () -> Int) {
+    /** Quantos canais tem (só se contam os dos grupos que se veem). */
+    val count: Int by lazy(LazyThreadSafetyMode.NONE, count)
+}
+
+/** Os grupos pela ordem escolhida e sem os escondidos (Definições → Aspeto → Grupos), com os Favoritos, as listas deles, os recentes e todos. */
+@Composable
+internal fun rememberGroups(vm: AppViewModel, data: PlaylistContent): List<GroupEntry> {
+    val favorites by vm.favorites.collectAsStateWithLifecycle()
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
+    val unlocked by vm.unlocked.collectAsStateWithLifecycle()
+    val recents by vm.recents.collectAsStateWithLifecycle()
+    val s = LocalStrings.current
+    val recentCount = remember(data, recents, prefs.hiddenGroups, prefs.hiddenChannels, prefs.lockedGroups, unlocked) { vm.channelsOf(SpecialCategory.RECENT).size }
+    val groups = remember(data, s, prefs.groupOrder, prefs.hiddenGroups, prefs.showFavoritesGroup, prefs.showAllGroup, prefs.showRecentGroup, recentCount > 0, prefs.favoriteListsOn, prefs.favoriteLists) {
+        listOfNotNull(
+            Category(SpecialCategory.FAVORITES, s.favoritesStar).takeIf { prefs.showFavoritesGroup },
+        ) + vm.favoriteLists().map { Category(FavoriteLists.groupId(it.id), it.name) } + listOfNotNull(
+            Category(SpecialCategory.RECENT, s.recents).takeIf { prefs.showRecentGroup && recentCount > 0 },
+            Category(SpecialCategory.ALL, s.all).takeIf { prefs.showAllGroup },
+        ) + vm.orderedGroups(includeHidden = false).map { if (it.id == PlaylistContent.OTHERS) it.copy(name = s.others) else it }
+    }
+    // Os Favoritos, as listas deles e "Todos" contam-se sem os escondidos nem os bloqueados.
+    val special = remember(data, prefs.favoriteListsOn, prefs.favoriteLists) {
+        setOf(SpecialCategory.FAVORITES, SpecialCategory.RECENT, SpecialCategory.ALL) + vm.favoriteLists().map { FavoriteLists.groupId(it.id) }
+    }
+    return remember(groups, special, favorites, recents, prefs.hiddenGroups, prefs.hiddenChannels, prefs.lockedGroups, unlocked) {
+        groups.map { g ->
+            GroupEntry(g.id, g.name, prefs.isLocked(data.playlist.id, g.id), "${data.playlist.id}:${g.id}" in unlocked) {
+                if (g.id in special) vm.channelsOf(g.id).size else data.byCategory[g.id]?.count { !prefs.isChannelHidden(data.playlist.id, it.key) } ?: 0
+            }
+        }
+    }
+}
+
 @Composable
 private fun GroupList(
     selected: String,
@@ -492,30 +528,11 @@ private fun GroupList(
     onSideButton: (String) -> Unit,
 ) {
     val content by vm.content.collectAsStateWithLifecycle()
-    val favorites by vm.favorites.collectAsStateWithLifecycle()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
-    val unlocked by vm.unlocked.collectAsStateWithLifecycle()
-    val recents by vm.recents.collectAsStateWithLifecycle()
     val data = content ?: return
     val s = LocalStrings.current
-    val recentCount = remember(data, recents, prefs.hiddenGroups, prefs.hiddenChannels, prefs.lockedGroups, unlocked) { vm.channelsOf(SpecialCategory.RECENT).size }
-    // Grupos pela ordem escolhida e sem os escondidos (Definições → Aspeto → Grupos).
-    val groups = remember(data, s, prefs.groupOrder, prefs.hiddenGroups, prefs.showFavoritesGroup, prefs.showAllGroup, prefs.showRecentGroup, recentCount > 0, prefs.favoriteListsOn, prefs.favoriteLists) {
-        listOfNotNull(
-            Category(SpecialCategory.FAVORITES, s.favoritesStar).takeIf { prefs.showFavoritesGroup },
-        ) + vm.favoriteLists().map { Category(FavoriteLists.groupId(it.id), it.name) } + listOfNotNull(
-            Category(SpecialCategory.RECENT, s.recents).takeIf { prefs.showRecentGroup && recentCount > 0 },
-            Category(SpecialCategory.ALL, s.all).takeIf { prefs.showAllGroup },
-        ) + vm.orderedGroups(includeHidden = false).map { if (it.id == PlaylistContent.OTHERS) it.copy(name = s.others) else it }
-    }
-    val favoriteCount = remember(data, favorites, prefs.hiddenGroups, prefs.hiddenChannels, prefs.lockedGroups) { vm.channelsOf(SpecialCategory.FAVORITES).size }
-    // Cada lista de favoritos conta como os Favoritos (sem os escondidos nem os bloqueados).
-    val listCounts = remember(data, prefs.favoriteListsOn, prefs.favoriteLists, prefs.hiddenGroups, prefs.hiddenChannels, prefs.lockedGroups, unlocked) {
-        vm.favoriteLists().associate { FavoriteLists.groupId(it.id) to vm.channelsOf(FavoriteLists.groupId(it.id)).size }
-    }
-    // "Todos" sem os grupos escondidos ou bloqueados.
-    val allCount = remember(data, prefs.hiddenGroups, prefs.hiddenChannels, prefs.lockedGroups, unlocked) { vm.channelsOf(SpecialCategory.ALL).size }
+    val groups = rememberGroups(vm, data)
     val initialFocus = remember { FocusRequester() }
     var focusedGroup by remember { mutableStateOf<String?>(null) }
     // Só depois de o foco parar um instante: a correr pelos grupos não se reconstrói a lista de canais a cada tecla.
@@ -695,14 +712,6 @@ private fun GroupList(
             contentPadding = PaddingValues(vertical = 4.dp),
         ) {
             itemsIndexed(groups, key = { _, g -> "g:" + g.id }) { index, g ->
-                val count = when (g.id) {
-                    SpecialCategory.FAVORITES -> favoriteCount
-                    SpecialCategory.RECENT -> recentCount
-                    SpecialCategory.ALL -> allCount
-                    in listCounts -> listCounts.getValue(g.id)
-                    else -> data.byCategory[g.id]?.count { !prefs.isChannelHidden(data.playlist.id, it.key) } ?: 0
-                }
-                val locked = prefs.isLocked(data.playlist.id, g.id)
                 GlassRow(
                     onClick = { onSelectGroup(g.id) },
                     selected = g.id == selected && !soft,
@@ -711,13 +720,8 @@ private fun GroupList(
                     slidingFocus = true,
                     title = g.name,
                     trailing = {
-                        if (locked) {
-                            Text(
-                                if ("${data.playlist.id}:${g.id}" in unlocked) "🔓 " else "🔒 ",
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
-                        Text(count.toString(), style = MaterialTheme.typography.labelMedium, color = LocalContentColor.current.copy(alpha = 0.75f))
+                        if (g.locked) Text(if (g.open) "🔓 " else "🔒 ", style = MaterialTheme.typography.labelMedium)
+                        Text(g.count.toString(), style = MaterialTheme.typography.labelMedium, color = LocalContentColor.current.copy(alpha = 0.75f))
                     },
                     modifier = Modifier
                         .then(if (index == selectedIndex) Modifier.focusRequester(initialFocus) else Modifier)
@@ -958,7 +962,7 @@ private fun PlaylistMenu(
 }
 
 /** O nome de um botão lateral; os que mudam de valor dizem também o atual ("Nivelar o volume: Noite"). */
-private fun sideButtonLabel(
+internal fun sideButtonLabel(
     action: String,
     s: Strings,
     playlists: List<Playlist>,
