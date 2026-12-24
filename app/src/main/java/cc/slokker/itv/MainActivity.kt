@@ -127,7 +127,7 @@ class MainActivity : AppCompatActivity() {
                     vm.setPref(k, v.toBooleanStrictOrNull() ?: v)
                 }
             }
-            // O aviso de versão nova (ex.: --es demo_update 0.16.0), para ver o cartão sem publicar nada.
+            // O aviso de versão nova (ex.: --es demo_update 0.16.0), para ver o cartão sem publicar nada; com --es demo_update_url descarrega.
             intent.getStringExtra("demo_update")?.let { version ->
                 lifecycleScope.launch {
                     kotlinx.coroutines.delay(8_000)
@@ -135,7 +135,7 @@ class MainActivity : AppCompatActivity() {
                         cc.slokker.itv.data.AppRelease(
                             version,
                             "- New Shadow panel style, with a white selector option\n- Settings open on the left\n- Playlists switch from the groups column",
-                            apkUrl = "",
+                            apkUrl = intent.getStringExtra("demo_update_url").orEmpty(),
                             size = 0,
                         ),
                     )

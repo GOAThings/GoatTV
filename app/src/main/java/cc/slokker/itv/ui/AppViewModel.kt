@@ -393,7 +393,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Com a app aberta horas a fio, as listas e o guia também se renovam pelo intervalo escolhido.
         // Uma instalação que o Android recusou: fica o motivo nas Definições (e dá para tentar outra vez).
         viewModelScope.launch {
-            c.updater.installFailures.collect { _update.value = UpdateState.Failed(it) }
+            c.updater.installFailures.collect(::updateFailed)
         }
         // Atualizações da app: pouco depois de abrir e depois de 12 em 12 horas.
         viewModelScope.launch {
@@ -2991,9 +2991,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _update.value = UpdateState.Failed(e.message ?: e.javaClass.simpleName)
+                updateFailed(e.message ?: e.javaClass.simpleName)
             }
         }
+    }
+
+    /** Diz-se logo, e por extenso fica nas Definições. */
+    private fun updateFailed(reason: String) {
+        _update.value = UpdateState.Failed(reason)
+        notify(AppNotice.of(I18n.s.updateFailed(reason), reason, NoticeMark.WARNING, key = "update-failed"))
     }
 
     // ---- PIN das Definições ------------------------------------------------------------------
