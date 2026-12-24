@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Gera guide.xml para a lista de demonstração (demo.m3u), com programas à volta da hora atual.
 
-Uso: make-guide.py <pasta da demo> [imagens]. Os títulos são de filmes abertos da Blender Foundation.
-Com imagens (0.jpg a 7.jpg nessa pasta da demo), cada programa traz a dele.
+Uso: make-guide.py <pasta da demo>. Os títulos são de filmes abertos da Blender Foundation.
 """
 import datetime
 import re
@@ -21,7 +20,6 @@ SHOWS = [
 ]
 
 folder = sys.argv[1]
-pictures = sys.argv[2] if len(sys.argv) > 2 else None
 m3u = open(f"{folder}/demo.m3u", encoding="utf-8").read()
 channels = re.findall(r'tvg-id="([^"]+)" tvg-name="([^"]+)" tvg-logo="([^"]+)"', m3u)
 
@@ -35,10 +33,9 @@ for i, (cid, _, _) in enumerate(channels):
     k = i
     while t < now + datetime.timedelta(hours=18):
         title, desc = SHOWS[k % len(SHOWS)]
-        icon = f'<icon src="http://127.0.0.1:8765/{pictures}/{k % len(SHOWS)}.jpg"/>' if pictures else ""
         length = datetime.timedelta(minutes=(30, 60, 90)[(k + i) % 3])
         out.append(f'  <programme start="{fmt(t)}" stop="{fmt(t + length)}" channel={quoteattr(cid)}>'
-                   f'<title>{escape(title)}</title><desc>{escape(desc)}</desc>{icon}</programme>')
+                   f'<title>{escape(title)}</title><desc>{escape(desc)}</desc></programme>')
         t += length
         k += 1
 out.append("</tv>")

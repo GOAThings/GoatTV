@@ -19,7 +19,7 @@ bad() { echo "!! $*"; FAILED=1; }
 
 cp -R UITests/Demo/. build/demo/
 "$TOOL" scenes build/demo/scenes
-python3 UITests/Demo/make-guide.py build/demo scenes
+python3 UITests/Demo/make-guide.py build/demo && python3 scripts/demo-pictures.py build/demo scenes
 (cd build/demo && exec python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1) &
 trap 'kill $! 2>/dev/null' EXIT
 

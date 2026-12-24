@@ -32,8 +32,8 @@ kill -0 "${DISPLAY_PID:-999999}" 2>/dev/null || "$TOOL" screen 1920 1080
 cp -R UITests/Demo/. build/demo/
 cp UITests/Demo/demo.m3u build/plain/
 "$TOOL" scenes build/demo/scenes
-python3 UITests/Demo/make-guide.py build/demo scenes
-python3 UITests/Demo/make-guide.py build/plain
+python3 UITests/Demo/make-guide.py build/demo && python3 scripts/demo-pictures.py build/demo scenes
+python3 UITests/Demo/make-guide.py build/plain && python3 scripts/demo-pictures.py build/plain
 cp build/plain/guide.xml build/demo/plain.xml
 sed 's#/guide.xml#/plain.xml#' UITests/Demo/demo.m3u > build/demo/plain.m3u
 sed 's# x-tvg-url="[^"]*"##' UITests/Demo/demo.m3u > build/demo/bare.m3u
