@@ -105,6 +105,7 @@ struct PlayerHud: View {
     let behindMs: Int64
     let buttons: [HudButton]
     let look: HudLook
+    let ready: (HudButton) -> Bool
     /// Os canais da fila; vazia fechada.
     let lately: [Channel]
     /// O balão do "Mais" está aberto: o botão dele fica branco, e as teclas são do balão.
@@ -163,7 +164,7 @@ struct PlayerHud: View {
                 bar(on.progress)
                     .padding(.top, 26)
                     .padding(.bottom, 18)
-                HudBar(buttons: buttons, look: look, more: more, focus: focus, action: action, onDown: onDown)
+                HudBar(buttons: buttons, look: look, more: more, ready: ready, focus: focus, action: action, onDown: onDown)
                     // Com a fila aberta, a barra apaga-se um pouco e o foco não pára nela.
                     .opacity(lately.isEmpty ? 1 : 0.62)
                     .disabled(!lately.isEmpty || more)
@@ -274,6 +275,8 @@ private struct HudBar: View {
     let buttons: [HudButton]
     let look: HudLook
     let more: Bool
+    /// Um botão que só guarda o lugar está apagado, e carregar nele não faz nada. (Desligado, o foco fugia dele.)
+    let ready: (HudButton) -> Bool
     let focus: FocusState<PlayerScreen.Focus?>.Binding
     let action: (HudButton) -> Void
     let onDown: () -> Void
@@ -288,10 +291,11 @@ private struct HudBar: View {
         HStack(spacing: 0) {
             ForEach(Array(buttons.enumerated()), id: \.element) { i, button in
                 if i > 0 { Spacer(minLength: 0) }
-                Button { action(button) } label: {
+                Button { if ready(button) { action(button) } } label: {
                     HudChip(icon: look.icon(button), name: labels[i], named: i < fit.named.count ? fit.named[i] : true)
                 }
-                .buttonStyle(HudChipStyle(leading: fit.tight ? 16 : 24, trailing: fit.tight ? 18 : 28, held: more && button == .more))
+                .buttonStyle(HudChipStyle(leading: fit.tight ? 16 : 24, trailing: fit.tight ? 18 : 28, held: more && button == .more,
+                                           ready: ready(button)))
                 .anchorPreference(key: HudMoreButton.self, value: .bounds) { button == .more ? $0 : nil }
                 .focused(focus, equals: .hud(button))
                 .accessibilityIdentifier("hud:\(button.rawValue.lowercased())")

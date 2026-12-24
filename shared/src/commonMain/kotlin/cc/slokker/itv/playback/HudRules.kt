@@ -57,6 +57,8 @@ data class HudState(
     val canSavePicture: Boolean = false,
     /** As Definições também vão no "Mais" (a Apple TV, cujo comando não tem outra maneira de lá ir). */
     val settings: Boolean = false,
+    /** O canal está a abrir ou a voltar a ligar: a pausa e a gravação, que são um instante depois dele, já guardam o lugar ([HudRules.ready]). */
+    val opening: Boolean = false,
 )
 
 /** Como a barra cabe: com os espaços mais curtos ([tight]) e quais dos botões mostram o nome. */
@@ -69,14 +71,21 @@ class HudFit(val tight: Boolean, val named: List<Boolean>)
 object HudRules {
     /** Os botões da barra (nunca mais de oito). */
     fun bar(s: HudState): List<HudButton> = buildList {
-        if (s.canPause) add(HudButton.PAUSE)
+        if (s.canPause || s.opening) add(HudButton.PAUSE)
         if (s.offLive) add(HudButton.GO_LIVE) else if (s.canStartOver) add(HudButton.START_OVER)
         add(HudButton.CHANNELS)
         add(HudButton.GUIDE)
-        if (s.canRecord) add(HudButton.RECORD)
+        if (s.canRecord || s.opening) add(HudButton.RECORD)
         add(HudButton.AUDIO)
         add(HudButton.SUBTITLES)
         add(HudButton.MORE)
+    }
+
+    /** Já se pode carregar no botão. Enquanto o canal abre, a pausa e a gravação ficam apagadas no sítio delas, e os outros não saltam. */
+    fun ready(button: HudButton, s: HudState): Boolean = when (button) {
+        HudButton.PAUSE -> s.canPause
+        HudButton.RECORD -> s.canRecord
+        else -> true
     }
 
     /** O resto, no "Mais". */

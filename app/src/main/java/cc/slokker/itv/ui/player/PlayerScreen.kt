@@ -1405,6 +1405,15 @@ fun PlayerScreen(vm: AppViewModel) {
             val live = if (catchup == null) sessionEpg.at(sessionNow) else null
             val favorites by vm.favorites.collectAsStateWithLifecycle()
             val recordingThis = activeRecordings.any { it.playlistId == data.playlist.id && it.channelKey == current.key }
+            // A pausa do direto vem um instante depois do canal. Só se desiste dela num canal que já dá há um bocado sem a ter.
+            var noPause by remember(current.uid) { mutableStateOf(false) }
+            LaunchedEffect(current.uid, playback.ready, timeshift.available) {
+                if (timeshift.available) noPause = false
+                else if (playback.ready) {
+                    delay(NO_PAUSE_MS)
+                    noPause = true
+                }
+            }
             val hudState = HudState(
                 canPause = catchup != null || tsActive(),
                 offLive = catchup != null || tsShifted(),
@@ -1414,6 +1423,7 @@ fun PlayerScreen(vm: AppViewModel) {
                 canAddChannel = extras.size < PlaybackState.MAX_EXTRAS,
                 backup = catchup == null && (data.pro != null || vm.backupOf(data.playlist.id) != null),
                 canSavePicture = !radio,
+                opening = prefs.timeshift && catchup == null && extras.isEmpty() && !noPause && playback.failure == null,
             ).let { remember(it) { it } }
             val hudLook = HudLook(
                 paused = seek.paused, recording = recordingThis, favorite = current.key in favorites[data.playlist.id].orEmpty(),
@@ -1878,6 +1888,9 @@ private val GuideShadow = Brush.horizontalGradient(
     1f to Color.Transparent,
 )
 private const val HUD_TIMEOUT_MS = 8_000L
+
+/** Um canal que já dá há isto e ainda não se pode pausar não vai poder: os botões da pausa e da gravação saem da barra. */
+private const val NO_PAUSE_MS = 2_500L
 /** O aviso de paragens sai sozinho ao fim deste tempo. */
 private const val NET_HINT_MS = 30_000L
 

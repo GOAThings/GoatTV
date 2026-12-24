@@ -64,6 +64,8 @@ struct PlayerScreen: View {
     @State private var hudMore = false
     /// O botão da barra com o foco, ou o último que o teve: ao fechar o que ele abriu, volta-se a ele.
     @State private var hudButton: HudButton?
+    /// O canal que já dá há um bocado e não se pode pausar: os botões da pausa e da gravação saem da barra ([PauseWatch]).
+    @State private var noPause: String?
     @State private var zapCard = false
     @State private var zapToken = 0
     @State private var browseGroup = SpecialCategory.all
@@ -534,6 +536,7 @@ struct PlayerScreen: View {
             SleepNotice(seconds: sleepWarning)
             StillWatchingNotice()
             ReminderNotice(reminder: reminder, onAnswer: answerReminder)
+            PauseWatch(channel: model.current?.key, playing: player.state == .playing, available: timeshift.available) { noPause = $0 }
             NetHintNotice(shown: netHint, actions: netHintActions, onClose: { netHint = false })
             UpdateReadyNotice(shown: showUpdate, hidesIn: updateHidesIn)
             SmallNotices(archive: model.catchup.map(catchupBadge), behind: tsShifted && player.state == .playing ? { tsPending ?? timeshift.behindMs } : nil,
@@ -1017,6 +1020,8 @@ struct PlayerScreen: View {
         }
         // Gravar é do anel da pausa do direto, por isso só com ela; a gravar, o botão pára.
         state.canRecord = model.recordingOf(channel) != nil || tsActive
+        // Enquanto o canal abre, os dois já lá estão, apagados: a barra não salta quando ele chega.
+        state.opening = model.prefs.timeshift && model.catchup == nil && model.extras.isEmpty && noPause != channel.key && model.player.state != .failed
         state.extras = model.extras.count
         state.canAddChannel = model.extras.count < AppModel.maxExtras
         // O canal de reserva (só no direto, numa lista com reserva); no Modo TV Pro, as fontes do canal.
@@ -1056,7 +1061,7 @@ struct PlayerScreen: View {
         let buttons = HudRules.bar(state)
         let look = hudLook(channel)
         return PlayerHud(channel: channel, now: now, catchupPosition: model.catchup == nil ? nil : catchupPosition,
-                         behindMs: tsShifted ? timeshift.behindMs : 0, buttons: buttons, look: look,
+                         behindMs: tsShifted ? timeshift.behindMs : 0, buttons: buttons, look: look, ready: { HudRules.ready($0, state) },
                          lately: hudRow ? model.watchedLately(before: hudBefore) : [], more: hudMore,
                          moreWidth: hudMore ? HudMore.width(HudRules.more(state), look, model.strings) : 0, focus: $focus,
                          action: { runHud($0, channel) }, onDown: openRow, onPick: pickCard, onUp: closeRow)
@@ -2035,6 +2040,25 @@ extension View {
     }
 }
 
+/// Quanto tempo leva a pausa do direto a chegar: num canal que já dá há mais do que isto sem ela, não vai haver ([giveUp] diz qual).
+private struct PauseWatch: View {
+    let channel: String?
+    let playing: Bool
+    let available: Bool
+    let giveUp: (String?) -> Void
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .task(id: "\(channel ?? "")|\(playing)|\(available)") {
+                if available { return giveUp(nil) }
+                guard playing, let channel else { return }
+                try? await Task.sleep(for: .seconds(2.5))
+                if !Task.isCancelled { giveUp(channel) }
+            }
+    }
+}
+
 /// Botão da barra do HUD (como o GlassChipButton do Android): sem foco só ícone e texto, sem fundo (a barra clara por
 /// trás é que os junta); com foco, branco com o texto escuro. Cantos de controlo, paralelos aos da barra.
 struct HudChipStyle: ButtonStyle {
@@ -2042,9 +2066,11 @@ struct HudChipStyle: ButtonStyle {
     var trailing: CGFloat = 34
     /// Fica branco mesmo sem o foco (o "Mais" do HUD, com o balão dele aberto).
     var held = false
+    /// Já se pode carregar nele; senão, só guarda o lugar e está apagado.
+    var ready = true
 
     func makeBody(configuration: Configuration) -> some View {
-        Chip(configuration: configuration, leading: leading, trailing: trailing, held: held)
+        Chip(configuration: configuration, leading: leading, trailing: trailing, held: held, ready: ready)
     }
 
     private struct Chip: View {
@@ -2052,13 +2078,15 @@ struct HudChipStyle: ButtonStyle {
         let leading: CGFloat
         let trailing: CGFloat
         let held: Bool
+        let ready: Bool
         @Environment(\.isFocused) private var focused
 
         var body: some View {
             let lit = focused || held
             configuration.label
                 .font(.goat(size: 25, weight: .semibold))
-                .foregroundStyle(lit ? Color.black : Color.white.opacity(0.85))
+                .foregroundStyle((lit ? Color.black : Color.white.opacity(0.85)).opacity(ready ? 1 : 0.38))
+                .animation(.easeOut(duration: 0.2), value: ready)
                 .padding(.leading, leading)
                 .padding(.trailing, trailing)
                 .padding(.vertical, 16)
