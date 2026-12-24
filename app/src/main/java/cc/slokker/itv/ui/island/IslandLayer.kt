@@ -183,7 +183,12 @@ private fun SlotContent(slot: IslandHost.Slot, host: IslandHost, logos: Boolean)
             step++
         }
     }
-    Box { IslandBig(slot.part, logos, step, choice = { if (host.hasKeys) host.choice else -1 }, pop = { slot.pop.value }) }
+    Box {
+        IslandBig(
+            slot.part, logos, step, choice = { if (host.hasKeys) host.choice else -1 },
+            onPlaced = { button, x, y -> if (!slot.leaving) host.place(button, x, y) }, pop = { slot.pop.value },
+        )
+    }
     // Entrar e sair são o mesmo trabalho: o que só esteve um instante não fica a meio de entrar.
     LaunchedEffect(slot, slot.leaving) {
         if (slot.leaving) {

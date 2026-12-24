@@ -169,6 +169,25 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
     /** O botão escolhido no cartão. */
     var choice by mutableIntStateOf(0)
 
+    /** Onde estão os botões do cartão: o meio e o cimo de cada um (para ↑ ↓, quando não cabem numa linha). */
+    private val spotsX = mutableListOf<Int>()
+    private val spotsY = mutableListOf<Int>()
+
+    fun place(button: Int, x: Int, y: Int) {
+        while (spotsX.size <= button) {
+            spotsX += 0
+            spotsY += 0
+        }
+        spotsX[button] = x
+        spotsY[button] = y
+    }
+
+    /** O botão para onde uma seta leva; -1 se não há nenhum para esse lado. */
+    fun next(dx: Int, dy: Int): Int = Island.button(spotsX, spotsY, choice, dx, dy)
+
+    /** Os botões não couberam numa linha: ↑ ↓ também são do cartão. */
+    val stacked: Boolean get() = spotsY.any { it != spotsY[0] }
+
     /** Não há mais nada aberto (listas, a barra, o PIN): um cartão com botões fica com as teclas. */
     var free by mutableStateOf(false)
 
@@ -241,6 +260,8 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
             else -> {
                 current?.leaving = true
                 choice = 0
+                spotsX.clear()
+                spotsY.clear()
                 slots += Slot(ids++, part)
             }
         }

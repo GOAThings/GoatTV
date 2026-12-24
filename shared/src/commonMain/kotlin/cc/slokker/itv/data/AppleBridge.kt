@@ -132,6 +132,9 @@ object AppleBridge {
     // ---- A ilha dos avisos (ver Island) ----
     fun islandPut(island: Island, key: String, kind: String, now: Long) = island.put(key, IslandKind.valueOf(kind), now)
 
+    /** O botão de um cartão a que uma seta leva ([Island.button]); -1 se não há. */
+    fun islandButton(xs: List<Int>, ys: List<Int>, from: Int, dx: Int, dy: Int): Int = Island.button(xs, ys, from, dx, dy)
+
     /** O pescoço entre duas gotas ([Island.neck]): dezasseis números, ou nenhum se já não se tocam. */
     fun islandNeck(x1: Double, y1: Double, r1: Double, x2: Double, y2: Double, r2: Double, stick: Double): List<Double> =
         Island.neck(x1.toFloat(), y1.toFloat(), r1.toFloat(), x2.toFloat(), y2.toFloat(), r2.toFloat(), stick.toFloat())?.map { it.toDouble() }.orEmpty()

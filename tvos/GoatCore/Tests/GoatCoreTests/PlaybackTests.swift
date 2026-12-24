@@ -57,6 +57,11 @@ extension CoreTests {
         try expect(IslandRule.neck(from: .zero, radius: 28, to: CGPoint(x: 45, y: 0), radius: 15, stick: 1).count, 8)
         try expect(IslandRule.neck(from: .zero, radius: 28, to: CGPoint(x: 90, y: 0), radius: 15, stick: 1).isEmpty, true)
         try expect(IslandRule.backMs, 1_400)
+        // Dois botões lado a lado e um por baixo.
+        let spots = [CGPoint(x: 60, y: 0), CGPoint(x: 190, y: 0), CGPoint(x: 70, y: 41)]
+        try expect(IslandRule.button(spots, from: 0, dx: 1, dy: 0), 1)
+        try expect(IslandRule.button(spots, from: 1, dx: 0, dy: 1), 2)
+        try expect(IslandRule.button(spots, from: 0, dx: -1, dy: 0), nil)
     }
 
     /// As regras do HUD também vêm de lá (HudRulesTest): aqui confere-se que cada botão chega ao Swift.

@@ -227,6 +227,17 @@ class Island {
         }
 
         /**
+         * O botão de um cartão a que uma seta leva, a partir de [from]: ← → ([dx]) pela ordem deles, ↑ ↓ ([dy]) ao mais perto da linha de
+         * cima ou de baixo. -1: para esse lado não há nenhum. [xs]: o meio de cada um; [ys]: o cimo.
+         */
+        fun button(xs: List<Int>, ys: List<Int>, from: Int, dx: Int, dy: Int): Int {
+            if (from !in xs.indices || xs.size != ys.size) return -1
+            if (dx != 0) return (from + dx).takeIf { it in xs.indices } ?: -1
+            val row = (if (dy > 0) ys.filter { it > ys[from] }.minOrNull() else ys.filter { it < ys[from] }.maxOrNull()) ?: return -1
+            return xs.indices.filter { ys[it] == row }.minBy { abs(xs[it] - xs[from]) }
+        }
+
+        /**
          * O pescoço entre duas gotas que se separam (a pequena a sair da grande): um círculo em [x1] com raio [r1] e outro em [x2] com
          * raio [r2], à mesma altura [y1] e [y2]. [stick] de 0 (nada) a 1. Devolve os pontos do desenho: a partida, a curva até à outra gota
          * (dois pontos de controlo e a chegada), a linha para o outro lado dela, e a curva de volta (outra vez três); null se já não se tocam.

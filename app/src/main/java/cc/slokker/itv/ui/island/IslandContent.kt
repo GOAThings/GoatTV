@@ -46,6 +46,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
@@ -66,6 +68,7 @@ import cc.slokker.itv.ui.player.HudLogo
 import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.theme.tabular
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 /** A altura da ilha com uma linha, a das pequenas, e a largura do cartão. */
 internal val ISLAND_LINE = 56.dp
@@ -84,10 +87,11 @@ private val Dark = Color(0xFF0B0C10)
 /**
  * O que a ilha diz em grande: uma linha ou, com botões ou mais texto, um cartão. [step]: o que já está composto (0 só os textos, que dão o
  * tamanho; 1 também o canal ou o símbolo; 2 tudo), para não ir tudo no mesmo frame. [pop]: quanto do sinal já saltou (lê-se só ao desenhar).
+ * [onPlaced]: onde ficou cada botão (qual, o meio e o cimo dele).
  */
 @Composable
-internal fun IslandBig(part: IslandPart, logos: Boolean, step: Int, choice: () -> Int, pop: () -> Float) {
-    if (part.card == null) Line(part, logos, step, pop) else Card(part, part.card, logos, step, choice, pop)
+internal fun IslandBig(part: IslandPart, logos: Boolean, step: Int, choice: () -> Int, onPlaced: (Int, Int, Int) -> Unit, pop: () -> Float) {
+    if (part.card == null) Line(part, logos, step, pop) else Card(part, part.card, logos, step, choice, onPlaced, pop)
 }
 
 /** Os textos de [part] e as letras deles, para os medir antes (ver [IslandHost.warm]). [base]: a letra de onde saem as da ilha. */
@@ -157,7 +161,7 @@ private fun Sentence(text: String, style: TextStyle) {
 /** O cartão: em cima o canal ou o símbolo com o título, por baixo o texto e os botões. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Card(part: IslandPart, card: IslandCard, logos: Boolean, step: Int, choice: () -> Int, pop: () -> Float) {
+private fun Card(part: IslandPart, card: IslandCard, logos: Boolean, step: Int, choice: () -> Int, onPlaced: (Int, Int, Int) -> Unit, pop: () -> Float) {
     Column(Modifier.width(ISLAND_CARD).padding(start = 18.dp, end = 18.dp, top = 17.dp, bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
             val logo = part.channel?.takeIf { logos }
@@ -181,19 +185,22 @@ private fun Card(part: IslandPart, card: IslandCard, logos: Boolean, step: Int, 
             Modifier.padding(top = 14.dp).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            card.buttons.forEachIndexed { i, button -> CardButton(button.label, { choice() == i }, card.hold) }
+            card.buttons.forEachIndexed { i, button ->
+                val place = Modifier.onPlaced { onPlaced(i, it.positionInParent().x.roundToInt() + it.size.width / 2, it.positionInParent().y.roundToInt()) }
+                CardButton(button.label, { choice() == i }, card.hold, place)
+            }
         }
     }
 }
 
 /** Um botão: em cápsula, branco o escolhido. A manter OK carregado, enche-se. */
 @Composable
-private fun CardButton(label: String, chosen: () -> Boolean, hold: (() -> Float)?) {
+private fun CardButton(label: String, chosen: () -> Boolean, hold: (() -> Float)?, modifier: Modifier) {
     val on by remember(chosen) { derivedStateOf(chosen) }
     val lit = animateFloatAsState(if (on) 1f else 0f, tween(120), label = "button")
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
-        Modifier
+        modifier
             .heightIn(min = 33.dp)
             .clip(ItvShapes.Player.IslandButton)
             .drawBehind {

@@ -608,9 +608,12 @@ struct PlayerScreen: View {
 
     private var prompts: some View {
         changes
-        .onChange(of: nothingOpen, initial: true) { _, free in model.island.set(free: free) }
-        // O cartão da ilha que tinha o foco saiu: volta ao vídeo.
-        .onChange(of: model.island.hasKeys) { _, keys in if !keys, nothingOpen { focusLater(.surface) } }
+        .onChange(of: nothingOpen, initial: true) { _, free in
+            model.island.set(free: free)
+            if free, model.island.hasKeys { focusLater(.surface) }
+        }
+        // Um cartão da ilha com botões: as teclas chegam-lhe pelo vídeo, que tem de estar com o foco.
+        .onChange(of: model.island.hasKeys) { _, keys in if keys, nothingOpen { focusLater(.surface) } }
         // Outro canal, uma lista ou uma das barras: as pequenas da ilha voltam a ver-se um bocado.
         .onChange(of: "\(model.current?.key ?? "")|\(hud)|\(panel)|\(model.player.paused)|\(catchupBarToken)") { _, _ in model.island.stir() }
         // A ligação do canal a dar, de segundo a segundo (a página Ligação, o gráfico e o aviso das paragens).
@@ -761,7 +764,7 @@ struct PlayerScreen: View {
         }
         .buttonStyle(InvisibleButtonStyle())
         .focused($focus, equals: .surface)
-        .disabled(!nothingOpen || model.island.hasKeys)
+        .disabled(!nothingOpen)
         .onMoveCommand(perform: move)
         .onPlayPauseCommand(perform: playPause)
         .onExitCommand(perform: backAction)
@@ -780,6 +783,7 @@ struct PlayerScreen: View {
 
     /// OK no vídeo: com a barra do catch-up ou da pausa do direto à vista, pausa e continua; senão abre a barra com os botões.
     private func select() {
+        if model.island.hasKeys { return model.island.press() }
         if trackPicker != nil { return closeTracks() }
         if sleepWarning != nil {
             model.setSleepTimer(nil)
@@ -794,6 +798,7 @@ struct PlayerScreen: View {
 
     /// Play/Pausa: no catch-up e na pausa do direto pausa; senão abre a barra com os botões.
     private func playPause() {
+        if model.island.hasKeys, model.island.big?.part.card?.modal == true { return }
         if model.catchup != nil || tsActive { togglePause() } else if !hud { openHud() }
     }
 
@@ -842,6 +847,7 @@ struct PlayerScreen: View {
     }
 
     private var backAction: (() -> Void)? {
+        if model.island.hasKeys { return { model.island.back() } }
         // O menu das faixas por cima: o Voltar fecha-o primeiro (mesmo que o foco lhe tenha fugido).
         if trackPicker != nil { return { closeTracks() } }
         if model.catchup != nil { return { model.exitCatchup() } }
@@ -909,6 +915,7 @@ struct PlayerScreen: View {
     }
 
     private func move(_ direction: MoveCommandDirection) {
+        if model.island.hasKeys, model.island.move(direction == .left ? -1 : direction == .right ? 1 : 0, direction == .up ? -1 : direction == .down ? 1 : 0) { return }
         if trackPicker != nil { return closeTracks() }
         if sleepWarning != nil {
             model.setSleepTimer(nil)

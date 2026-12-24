@@ -219,6 +219,25 @@ class IslandTest {
     }
 
     @Test
+    fun `as setas andam pelos botoes de um cartao`() {
+        // Três numa linha e um por baixo do primeiro.
+        val xs = listOf(60, 190, 300, 70)
+        val ys = listOf(0, 0, 0, 41)
+        fun go(from: Int, dx: Int = 0, dy: Int = 0) = Island.button(xs, ys, from, dx, dy)
+        assertEquals(1, go(0, dx = 1))
+        assertEquals(3, go(2, dx = 1))
+        assertEquals(-1, go(3, dx = 1))
+        assertEquals(-1, go(0, dx = -1))
+        assertEquals(3, go(2, dy = 1))
+        assertEquals(0, go(3, dy = -1))
+        assertEquals(-1, go(0, dy = -1))
+        assertEquals(-1, go(3, dy = 1))
+        // Dois lado a lado: para cima e para baixo não há nada; sem se saber onde estão, também não.
+        assertEquals(-1, Island.button(listOf(60, 190), listOf(0, 0), 0, 0, 1))
+        assertEquals(-1, Island.button(emptyList(), emptyList(), 0, 1, 0))
+    }
+
+    @Test
     fun `o pescoco existe perto e parte-se ao longe`() {
         val near = assertNotNull(Island.neck(0f, 0f, 28f, 45f, 0f, 15f, 1f))
         assertEquals(16, near.size)

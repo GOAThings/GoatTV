@@ -260,7 +260,7 @@ final class GoatTVUITests: XCTestCase {
     }
 
     /// A ilha dos avisos: a sintonizar, um favorito, o temporizador, e o que num teste não acontece (ver IslandDemo), com uma e com duas
-    /// pequenas ao lado. Os botões de um cartão ficam com o foco. Também em alemão e em árabe (ver as capturas).
+    /// pequenas ao lado. As teclas são do cartão que tem botões. Também em alemão e em árabe (ver as capturas).
     func testIsland() {
         app.launch()
         pause(22)
@@ -285,11 +285,15 @@ final class GoatTVUITests: XCTestCase {
                     break
                 }
                 pause(1.6); shot("island-\(language)-\(i)")
-                // A pergunta com dois botões: o primeiro com o foco, → passa ao outro.
+                // A pergunta com dois botões, um por baixo do outro: o primeiro escolhido, ↓ e → passam ao outro, ↑ volta.
                 if i == 4 {
-                    XCTAssertTrue(app.buttons["island:button:0"].hasFocus, "o cartão não ficou com o foco")
+                    XCTAssertTrue(app.buttons["island:button:0"].isSelected, "o cartão não ficou com as teclas")
                     press(.right, wait: 0.5)
-                    XCTAssertTrue(app.buttons["island:button:1"].hasFocus, "→ não passou ao outro botão")
+                    XCTAssertTrue(app.buttons["island:button:1"].isSelected, "→ não passou ao outro botão")
+                    press(.up, wait: 0.5)
+                    XCTAssertTrue(app.buttons["island:button:0"].isSelected, "↑ não voltou ao primeiro botão")
+                    press(.down, wait: 0.5); shot("island-\(language)-\(i)-other")
+                    XCTAssertTrue(app.buttons["island:button:1"].isSelected, "↓ não passou ao botão de baixo")
                 }
             }
         }
@@ -421,7 +425,7 @@ final class GoatTVUITests: XCTestCase {
 
         // ↓ outro canal a gravar: a ilha pergunta; Voltar fica a gravar neste canal.
         press(.down, wait: 3); shot("rec-switch-card")
-        XCTAssertTrue(app.buttons["island:button:0"].hasFocus, "sem a pergunta da gravação ao mudar de canal")
+        XCTAssertTrue(app.buttons["island:button:0"].isSelected, "sem a pergunta da gravação ao mudar de canal")
         XCTAssertFalse(recPill.exists, "a pequena da gravação ficou com a pergunta")
         press(.menu, wait: 3); shot("rec-kept")
         XCTAssertTrue(recPill.waitForExistence(timeout: 5), "a gravação parou depois de Voltar")
