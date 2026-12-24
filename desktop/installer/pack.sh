@@ -13,7 +13,7 @@ done
 cp desktop/build/app/native/*.dll "$W/in/native/"
 echo "$(ls "$W/in"/*.jar | wc -l) jar, $(ls "$W/in/native" | wc -l) dll"
 # Do Java só o que a app usa, por comprimir: abre mais depressa, e o instalador comprime melhor.
-"$JB/jlink.exe" --add-modules java.se,jdk.unsupported,jdk.unsupported.desktop,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.crypto.mscapi,jdk.charsets,jdk.localedata,jdk.zipfs,jdk.accessibility,jdk.management \
+"$JB/jlink.exe" --add-modules java.se,jdk.unsupported,jdk.unsupported.desktop,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.crypto.mscapi,jdk.charsets,jdk.localedata,jdk.zipfs,jdk.accessibility,jdk.management,jdk.httpserver \
     --strip-debug --no-header-files --no-man-pages --strip-native-commands --compress zip-0 --output "$(cygpath -m "$W/java")"
 V=$(grep -oE 'versionName *= *"[^"]+"' app/build.gradle.kts | head -1 | grep -oE '[0-9]+(\.[0-9]+)+')
 # Sem limites, o Java só arruma a memória a partir de um quarto da do computador e nunca a devolve; uma lista de 60 000 canais precisa de uns 100 MB.

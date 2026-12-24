@@ -17,13 +17,15 @@ NOW=$(date +%s); { echo '<?xml version="1.0" encoding="UTF-8"?><tv>'; for i in $
 grep -v "AOTCache" "$D/GoatTV.cfg" > "$CFG"
 { echo "java-options=-Dgoat.practice=true"; echo "java-options=-Dgoat.data=$(cygpath -m "$D")/data"; echo "java-options=-XX:AOTCacheOutput=$(cygpath -m "$CACHE")"; } >> "$CFG"
 ( cd "$APP" && ./GoatTV.exe --silent --quiet --remote $PORT --demo "http://127.0.0.1:$WEB/demo.m3u" --size 1000x700 --at 0,0 > "$D/log.txt" 2>&1 & )
-g() { curl -s -m 8 "http://127.0.0.1:$PORT/$1" > /dev/null; }
-c() { g "click?x=$1&y=$2&button=1&count=1&hold=0" || true; sleep "${3:-2}"; }
+g() { curl -s -m 8 "http://127.0.0.1:$PORT/$1" > /dev/null || true; }
+c() { g "click?x=$1&y=$2&button=1&count=1&hold=0"; sleep "${3:-2}"; }
 look() { [ -n "${LOOK:-}" ] && { mkdir -p "$LOOK"; curl -s -m 20 -G --data-urlencode "file=$(cygpath -m "$(cd "$LOOK" && pwd)")/practice-$1.png" "http://127.0.0.1:$PORT/shot" > /dev/null || true; }; return 0; }
-for _ in $(seq 1 200); do g "move?x=5&y=5" && break; sleep 0.5; done; sleep 12; look 1
+up=; for _ in $(seq 1 120); do curl -s -m 3 "http://127.0.0.1:$PORT/move?x=5&y=5" > /dev/null && { up=1; break; }; sleep 0.5; done
+[ -n "$up" ] || { echo "a app não abriu"; tail -30 "$D/log.txt"; exit 1; }
+sleep 12; look 1
 # Um canal, os botões do leitor, os menus deles, outro canal, e as páginas todas do menu do lado.
-c 281 256 9; look 2; g "move?x=500&y=400"; sleep 0.4; g "move?x=510&y=405"; sleep 0.6; look 3; for k in 34 34 77 27; do g "key?code=$k" || true; sleep 2.5; done; look 4; g "key?code=27" || true; sleep 2
-for y in 121 162 203 244 285 80; do c 112 $y 3; look "page-$y"; for _ in 1 2 3; do g "wheel?x=600&y=450&by=3" || true; sleep 0.4; done; done
+c 281 256 9; look 2; g "move?x=500&y=400"; sleep 0.4; g "move?x=510&y=405"; sleep 0.6; look 3; for k in 34 34 77 27; do g "key?code=$k"; sleep 2.5; done; look 4; g "key?code=27"; sleep 2
+for y in 121 162 203 244 285 80; do c 112 $y 3; look "page-$y"; for _ in 1 2 3; do g "wheel?x=600&y=450&by=3"; sleep 0.4; done; done
 powershell.exe -NoProfile -Command "Get-Process GoatTV | Where-Object MainWindowHandle -ne 0 | ForEach-Object { [void]\$_.CloseMainWindow() }"
 # Ao fechar, o Java ainda trabalha no ficheiro um bocado, noutro processo.
 for _ in $(seq 1 90); do [ -f "$CACHE" ] && ! ls "$APP"/app/*.aot.config > /dev/null 2>&1 && break; sleep 2; done; sleep 3; rm -f "$APP"/app/*.aot.config
