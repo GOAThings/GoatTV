@@ -85,6 +85,7 @@ final class PhoneOrientation: NSObject, UIApplicationDelegate {
     }
 
     private static func apply() {
-        scene?.windows.first?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        // (Todas: a ilha dos avisos tem a janela dela, por cima da app.)
+        scene?.windows.forEach { $0.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations() }
     }
 }

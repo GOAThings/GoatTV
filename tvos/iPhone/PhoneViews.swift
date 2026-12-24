@@ -35,8 +35,10 @@ struct PhoneRoot: View {
 
     /// Durante a abertura, e por trás do logótipo a carregar, os avisos esperam.
     private var quiet: Bool {
-        if case .loading = model.screen { return true }
-        return !introDone
+        switch model.screen {
+        case .starting, .loading: return true
+        default: return !introDone
+        }
     }
 
     var body: some View {

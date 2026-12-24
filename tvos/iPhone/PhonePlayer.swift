@@ -108,6 +108,10 @@ struct VideoPane: View {
             guard model.catchup == nil, let channel = model.current else { return false }
             if model.recordingOf(channel) != nil { model.stopRecording(channel) } else { model.recordNow(channel) }
         case .leave:
+            if let card = model.island.big?.part.card {
+                card.onBack()
+                return true
+            }
             guard full else { return false }
             if hud.channels { hud.channels = false } else { actions.back() }
         default: return false
