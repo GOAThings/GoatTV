@@ -8,7 +8,7 @@ import SwiftUI
 
 @MainActor @Observable
 final class PlayerPops {
-    enum Page { case more, audio, quality, sources, subtitles, picture, lists }
+    enum Page { case more, audio, quality, sources, subtitles, picture, lists, add, change }
 
     /// Como um botão está na barra: o lugar dele, com o nome ou sem ele, e o que tem antes do ícone.
     struct Face {
@@ -21,6 +21,8 @@ final class PlayerPops {
     let more = GrowMenu(), bar = BarMenu(), room = RoomMenu()
     /// Os números do canal, no canto da imagem (não saem da barra: ver ChannelNumbers).
     let numbers = ChannelNumbers()
+    /// As páginas em que se escolhe um canal, no "Mais" que está aberto.
+    @ObservationIgnored var pages: ChannelPages?
     /// O que se pediu para abrir: quem sabe onde está o botão abre-o.
     var asked: Page?
     /// O botão de onde saiu o que está aberto: ao fechar, o foco volta a ele.
@@ -38,6 +40,8 @@ final class PlayerPops {
         case .audio: from = .audio
         case .subtitles: from = .subtitles
         case .lists: from = .favorite
+        case .add: from = .addChannel
+        case .change: from = .changeChannel
         default: from = .more
         }
         asked = page
@@ -82,6 +86,9 @@ struct PlayerPopsLayer: View {
     let act: (HudButton) -> Void
     /// O foco volta ao botão de onde saiu o que se fechou.
     let refocus: () -> Void
+    /// O lugar do canal extra que se pode mudar, e o que fazer depois de se escolher um.
+    let extra: () -> Int?
+    let picked: (Int?) -> Void
 
     var body: some View {
         let _ = keep()
@@ -103,6 +110,9 @@ struct PlayerPopsLayer: View {
         switch page {
         case .more:
             guard let button = places[.more] else { break }
+            let pages = channels()
+            pops.pages = pages
+            pops.more.gone = { pages.reset() }
             pops.more.page = { self.page($0) }
             pops.more.show(from: button, in: area, sizes: Self.sizes, rtl: direction == .rightToLeft, still: still)
         case .subtitles, .picture:
@@ -116,10 +126,25 @@ struct PlayerPopsLayer: View {
             menus.open(.button, from: button, round: button.height / 2, page: { _ in ChannelRows.lists(channel, model) }, gone: refocus) {
                 HudFaceView(icon: look.icon(.favorite), name: look.label(.favorite, model.strings), face: pops.face(.favorite), color: $0)
             }
+        // Com vários canais, os botões de juntar e de mudar um estão na barra: as listas, os grupos e os canais crescem deles.
+        case .add, .change:
+            let key: HudButton = page == .add ? .addChannel : .changeChannel, first = page == .add ? ChannelPages.root : ChannelPages.change
+            guard let button = places[key] else { break }
+            let pages = channels(), title = look.label(key, model.strings), icon = look.icon(key)
+            menus.open(.button, from: button, round: button.height / 2, page: { pages.page($0 ?? first, title: title, icon: icon) ?? PopPage(title: title, items: []) }, gone: {
+                pages.reset()
+                refocus()
+            }) { HudFaceView(icon: icon, name: title, face: pops.face(key), color: $0) }
         // (Esses são da própria barra: ver HudBarMenu.)
         case .audio, .quality, .sources: return
         }
         pops.asked = nil
+    }
+
+    private func channels() -> ChannelPages {
+        let pages = ChannelPages(model, extra: extra)
+        pages.picked = picked
+        return pages
     }
 
     /// Com o texto em grande, as linhas crescem com ele.
@@ -131,7 +156,8 @@ struct PlayerPopsLayer: View {
 
     /// As linhas do "Mais": a primeira é a mais perto do botão. Umas têm as escolhas delas, que se abrem na mesma forma.
     private func page(_ at: String?) -> PopPage {
-        let s = model.strings
+        let s = model.strings, changes = at == ChannelPages.change
+        if let page = pops.pages?.page(at, title: s.r(changes ? "change_this_channel" : "second_channel"), icon: changes ? "rectangle.2.swap" : "rectangle.inset.topright.filled") { return page }
         func title(_ row: HudButton) -> PopPage { PopPage(title: look.label(row, s), icon: look.icon(row), items: []) }
         if at == HudButton.pictureFit.rawValue {
             var page = title(.pictureFit)
@@ -141,13 +167,20 @@ struct PlayerPopsLayer: View {
             }
             return page
         }
+        if at == ChannelRows.lists { return ChannelRows.lists(channel, model) }
         if at == HudButton.sleep.rawValue {
             var page = title(.sleep)
             page.items = PopPages.sleep(model).items
             return page
         }
         var items = rows.map { row in
-            let into: String? = row == .pictureFit || row == .sleep ? row.rawValue : nil
+            let into: String? = switch row {
+            case .pictureFit, .sleep: row.rawValue
+            case .secondChannel, .addChannel: ChannelPages.root
+            case .changeChannel: ChannelPages.change
+            case .favorite where model.prefs.favoriteListsOn: ChannelRows.lists
+            default: nil
+            }
             // Modo TV Pro: as fontes do canal são a barra a passar a ser elas.
             if row == .backup, look.pro { return PopItem(id: row.rawValue.lowercased(), title: look.label(row, s), icon: look.icon(row), after: .then) { pops.ask(.sources) } }
             return PopItem(id: row.rawValue.lowercased(), title: look.label(row, s), icon: look.icon(row), value: look.value(row, s), into: into) { act(row) }

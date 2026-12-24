@@ -27,8 +27,17 @@ struct PopItem: Identifiable {
     var on = false
     /// A página que se abre no lugar desta.
     var into: String?
+    /// O canal de que é a linha: o logótipo dele fica no lugar do ícone.
+    var logo: Channel?
     var after = PopAfter.close
     var act: () -> Void = {}
+}
+
+/// Um campo onde se escreve, no lugar do título de uma página: o que lá está, o que diz vazio, e quem quer saber.
+struct PopField {
+    let text: String
+    let prompt: String
+    let write: (String) -> Void
 }
 
 /// Uma página de um popup: o título e as linhas, da mais perto do botão para a mais longe. [note]: o que dizer quando não há nenhuma.
@@ -39,6 +48,7 @@ struct PopPage {
     var note: String?
     /// A linha onde se começa.
     var start = 0
+    var field: PopField?
 
     /// A que tem o visto, ou a primeira.
     var current: Int { items.firstIndex { $0.on } ?? 0 }
@@ -152,7 +162,11 @@ struct PopRow: View {
 
     var body: some View {
         HStack(spacing: sizes.beside) {
-            if let icon = item.icon { Image(systemName: icon).font(.system(size: sizes.symbol, weight: .semibold)).frame(width: sizes.icon) }
+            if let channel = item.logo {
+                ChannelLogo(url: channel.logo.flatMap(URL.init(string:)), name: channel.name, size: CGSize(width: sizes.pill * 0.86, height: sizes.pill * 0.6))
+            } else if let icon = item.icon {
+                Image(systemName: icon).font(.system(size: sizes.symbol, weight: .semibold)).frame(width: sizes.icon)
+            }
             Text(item.title).font(.goat(size: sizes.text, weight: .semibold)).frame(maxWidth: .infinity, alignment: .leading)
             if let value = item.value { Text(value).font(.goat(size: sizes.value, weight: .medium)).monospacedDigit().opacity(0.66).fixedSize() }
             if item.on { Image(systemName: "checkmark").font(.system(size: sizes.symbol * 0.9, weight: .bold)).frame(width: sizes.icon).scaleEffect(check) }

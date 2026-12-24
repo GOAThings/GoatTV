@@ -76,7 +76,9 @@ struct PhoneHud: View {
                 // Com um segundo canal: mudá-lo e fechá-lo. (No iPad, com mais, é o que se ouve.)
                 if tiles.several {
                     let slot = min(tiles.slot ?? 0, model.extras.count - 1)
-                    button("rectangle.2.swap", s.r("change_this_channel")) { actions.player.pick(slot) }
+                    ChannelPicker(slot: slot, title: s.r("change_this_channel"), symbol: "rectangle.2.swap") {
+                        Image(systemName: "rectangle.2.swap").font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
                     button("xmark", s.r("close_this_channel")) { model.closeExtra(slot) }
                 }
                 // O som vai para outro aparelho (colunas, uma Apple TV); ver AirPlayButton.
@@ -168,7 +170,10 @@ struct PhoneHud: View {
     // MARK: O que cresce dos botões
 
     private func openMore() {
-        rows.open(.icon, from: moreSpot.box(), round: moreSpot.round, page: { more($0) }) { Image(systemName: "ellipsis").modifier(HudIcon(color: $0)) }
+        let hud = hud
+        let items = PlayerItems(model: model, tiles: tiles, actions: actions.player, big: $big, phone: true, onQuality: full ? { hud.asked = .quality } : nil, onPicture: { hud.asked = .picture })
+        let pages = items.pages
+        rows.open(.icon, from: moreSpot.box(), round: moreSpot.round, page: { more($0, items, pages) }, gone: { pages.reset() }) { Image(systemName: "ellipsis").modifier(HudIcon(color: $0)) }
     }
 
     private func openAudio() {
@@ -177,10 +182,9 @@ struct PhoneHud: View {
     }
 
     /// O que não cabe na barra: o guia do canal e gravar, que ao alto não estão nela, e o resto como nas outras apps.
-    private func more(_ at: String?) -> PopPage {
-        let hud = hud, s = model.strings
-        let items = PlayerItems(model: model, tiles: tiles, actions: actions.player, big: $big, phone: true, onQuality: full ? { hud.asked = .quality } : nil, onPicture: { hud.asked = .picture })
-        var page = items.page(at)
+    private func more(_ at: String?, _ items: PlayerItems, _ pages: ChannelPages) -> PopPage {
+        let s = model.strings
+        var page = items.page(at, pages)
         guard at == nil, let channel = model.current else { return page }
         var first = [PopItem(id: "guide", title: s.r("tv_guide"), icon: "calendar", after: .then) { actions.player.guideChannel(channel) }]
         if !full, model.catchup == nil {

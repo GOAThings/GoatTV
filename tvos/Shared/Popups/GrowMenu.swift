@@ -204,6 +204,15 @@ final class GrowMenu {
         shape.fit(left: left, width: width, rows: count, bare: page.items.isEmpty, now: clock.start())
     }
 
+    /// O teclado do ecrã tapa de [top] para baixo (nil: não está cá): a forma fica com o que sobra. Devolve quanto tem de subir, se o pé dela estava lá.
+    func keyboard(_ top: CGFloat?) -> CGFloat {
+        guard alive else { return 0 }
+        let free = top.map { $0 - 8 } ?? .infinity, foot = button.maxY + sizes.foot, lift = shape.up ? max(0, foot - free) : 0
+        shape.limit(shape.up ? foot - lift - area.minY : min(area.maxY, free) - button.minY + sizes.foot)
+        refit(page(at))
+        return lift
+    }
+
     /// Mede a página, e diz onde a forma fica.
     private func lay(_ page: PopPage) -> CGFloat {
         let from = min(max(span.lowerBound, area.minX), button.minX), to = max(min(span.upperBound, area.maxX), button.maxX)
@@ -245,11 +254,12 @@ extension PopSizes {
 
     /// A largura que as linhas pedem.
     func width(of page: PopPage) -> CGFloat {
-        guard page.items.count <= GrowMenu.many else { return wide }
+        // (A procurar, a largura não muda a cada letra.)
+        guard page.items.count <= GrowMenu.many, page.field == nil else { return wide }
         var widest: CGFloat = 0
         for item in page.items {
             var one = GoatFont.width(item.title, size: text, weight: .semibold)
-            if item.icon != nil { one += icon + beside }
+            if item.logo != nil { one += pill * 0.86 + beside } else if item.icon != nil { one += icon + beside }
             if let shown = item.value { one += beside + GoatFont.width(shown, size: value, weight: .medium) }
             widest = max(widest, one)
         }
@@ -289,6 +299,12 @@ struct GrowMenuLayer<Face: View>: View {
                 #endif
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            #if os(iOS)
+            .modifier(AboveKeyboard(menu: menu))
+            #elseif os(tvOS)
+            // (Na TV escreve-se no teclado do sistema.)
+            .onChange(of: menu.at) { _, at in if menu.forward, let field = menu.page(at).field { TvKeyboard.shared.ask(field.text, done: field.write) } }
+            #endif
             .onChange(of: page.facts) { menu.refit(menu.page(menu.at)) }
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(menu.open ? .isModal : [])
@@ -405,11 +421,66 @@ private struct GrowInk<Face: View>: View {
         #if os(tvOS)
         words.accessibilityHidden(true)
         #else
-        if live, back {
+        if live, back, let field = page.field {
+            GrowField(field: field, sizes: sizes) { menu.back() }
+        } else if live, back {
             Button { menu.back() } label: { words }.buttonStyle(PopTouch {}).accessibilityLabel(page.title).accessibilityAddTraits(.isHeader)
         } else {
-            words.accessibilityHidden(true)
+            words.opacity(page.field == nil || !back ? 1 : 0).accessibilityHidden(true)
         }
         #endif
     }
 }
+
+#if !os(tvOS)
+/// O campo da procura, no lugar do título da página: escreve-se logo nele.
+private struct GrowField: View {
+    let field: PopField
+    let sizes: PopSizes
+    let back: () -> Void
+    @State private var text = ""
+    @FocusState private var writing: Bool
+
+    var body: some View {
+        HStack(spacing: sizes.beside * 0.6) {
+            Button(action: back) { Image(systemName: "chevron.backward").font(.system(size: sizes.symbol, weight: .bold)).foregroundStyle(Color.white.opacity(0.62)).frame(width: sizes.pill * 0.7, height: sizes.pill).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+            TextField("", text: $text, prompt: Text(field.prompt).foregroundStyle(Color.white.opacity(0.45)))
+                .textFieldStyle(.plain).font(.goat(size: sizes.text, weight: .medium)).foregroundStyle(.white).focused($writing).autocorrectionDisabled()
+                #if os(iOS)
+                .textInputAutocapitalization(.never).submitLabel(.search)
+                #endif
+        }
+        .padding(.leading, sizes.side).padding(.trailing, sizes.side + sizes.inside)
+        .frame(maxHeight: .infinity)
+        .background(Color.white.opacity(0.10), in: Capsule())
+        .padding(.horizontal, sizes.side)
+        .onAppear {
+            text = field.text
+            writing = true
+        }
+        .onChange(of: text) { _, now in field.write(now) }
+    }
+}
+#endif
+
+#if os(iOS)
+/// Com o teclado do ecrã por cima do pé da forma, ela sobe com ele.
+private struct AboveKeyboard: ViewModifier {
+    let menu: GrowMenu
+    /// O cimo da camada, a contar do ecrã, e quanto ela subiu.
+    @State private var top: CGFloat = 0
+    @State private var lift: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: -lift)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top = $0 }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+                guard let keys = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+                let here = keys.minY < UIScreen.main.bounds.height - 1 && keys.height > 80
+                withAnimation(.easeOut(duration: 0.25)) { lift = menu.keyboard(here ? keys.minY - top : nil) }
+            }
+    }
+}
+#endif

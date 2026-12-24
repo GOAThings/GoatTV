@@ -18,7 +18,6 @@ struct PlayerScreen: View {
         case search
         case recordings
         case sleep
-        case second
         /// O canal de reserva do canal a ver (ver BackupChannelPanel).
         case backup
         /// Os números do canal, no canto da imagem (ver ChannelNumbers).
@@ -126,8 +125,6 @@ struct PlayerScreen: View {
     @State private var bigTile = 0
     /// O canal com foco: é o que se ouve e o que ↑/↓ mudam (0 = o principal).
     @State private var focusTile = 0
-    /// O lugar extra cujo canal a escolha vai mudar, ou nil para acrescentar um.
-    @State private var pickerSlot: Int?
     @FocusState private var focus: Focus?
 
     /// Onde fica um vídeo: tamanho (nil = ecrã inteiro), canto e margens.
@@ -266,7 +263,6 @@ struct PlayerScreen: View {
                 NumbersLayer(numbers: pops.numbers, player: model.player, stays: model.prefs.netGraph).ignoresSafeArea().zIndex(0.86)
             }
 
-
             // O fundo do guia com a imagem em cima: fecha-se à volta do vídeo enquanto ele encolhe (e abre ao sair).
             if let c = StageColors.of(model.prefs) {
                 StageBackdrop(colors: c, open: stageOpen).zIndex(0.9)
@@ -368,7 +364,6 @@ struct PlayerScreen: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
 
-
             // As legendas e a imagem, no preto que o vídeo deixou.
             RoomMenuLayer(menu: pops.room, rtl: direction == .rightToLeft)
                 .ignoresSafeArea()
@@ -439,24 +434,6 @@ struct PlayerScreen: View {
                         showCatchupBar()
                     })
                     .onExitCommand(perform: closePanel)
-                    Spacer(minLength: 0)
-                }
-                .padding(.leading, 40)
-                .padding(.vertical, 40)
-                .ignoresSafeArea()
-                .transition(.move(edge: .leading).combined(with: .opacity))
-            }
-
-
-            if panel == .second {
-                HStack {
-                    SecondChannelPicker(replacing: pickerSlot, onPick: { c, ch, g in
-                        let slot = pickerSlot
-                        model.openExtra(c, ch, groupId: g, slot: slot)
-                        // O canal novo fica com o foco (e o som); mudar um deixa o foco nele.
-                        focusTile = (slot ?? (model.extras.count - 1)) + 1
-                        closePanel()
-                    }, onClose: closePanel)
                     Spacer(minLength: 0)
                 }
                 .padding(.leading, 40)
@@ -1020,7 +997,6 @@ struct PlayerScreen: View {
             model.catchup == nil && !(timeshift.available && (model.player.paused || !timeshift.atLive))
     }
 
-
     /// "CATCH-UP", ou "GRAVADO" numa gravação do disco.
     private func catchupBadge(_ cu: Catchup) -> String {
         cu.recording != nil ? model.strings.r("recordings_recorded").uppercased(with: model.strings.locale) : "CATCH-UP"
@@ -1099,7 +1075,12 @@ struct PlayerScreen: View {
     /// Os popups que saem dos botões, por cima do ecrã todo.
     private func popsLayer(_ channel: Channel, _ places: [HudButton?: CGRect], _ screen: CGSize) -> some View {
         PlayerPopsLayer(pops: pops, channel: channel, rows: HudRules.more(hudState(channel)), look: hudLook(channel), places: places, screen: screen,
-                        act: { runHud($0, channel) }, refocus: { if hud { focusLater(.hud(pops.from)) } })
+                        act: { runHud($0, channel) }, refocus: { if hud { focusLater(.hud(pops.from)) } },
+                        extra: { model.extras.isEmpty ? nil : focusTile > 0 ? focusTile - 1 : model.extras.count - 1 }) { slot in
+            // O canal novo fica com o foco (e o som); mudar um deixa o foco nele.
+            focusTile = (slot ?? (model.extras.count - 1)) + 1
+            closeHud()
+        }
             .onChange(of: pops.open) { _, open in
                 touch()
                 // Ao fechar, o foco volta ao botão de onde saiu. (Se entretanto não se abriu outro.)
@@ -1173,8 +1154,9 @@ struct PlayerScreen: View {
         case .layout: split.toggle()
         case .closeChannel: closeFocusedExtra()
         // O primeiro canal extra, mais um, ou mudar o canal com foco (com o foco no principal, o último aberto).
-        case .secondChannel, .addChannel: openPanel(.second, slot: nil)
-        case .changeChannel: openPanel(.second, slot: focusTile > 0 ? focusTile - 1 : model.extras.count - 1)
+        // (No "Mais" estes são páginas dele: ver PlayerPops.)
+        case .secondChannel, .addChannel: pops.ask(.add)
+        case .changeChannel: pops.ask(.change)
         case .search: openPanel(.search)
         case .recordings: openPanel(.recordings)
         case .backup: openPanel(.backup)
@@ -1188,9 +1170,8 @@ struct PlayerScreen: View {
     }
 
     /// Um painel aberto pela barra completa, no lugar dela. [slot]: na escolha de um canal, o lugar que muda (nil: mais um).
-    private func openPanel(_ target: Panel, slot: Int? = nil) {
+    private func openPanel(_ target: Panel) {
         hud = false
-        if target == .second { pickerSlot = slot }
         panel = target
     }
 

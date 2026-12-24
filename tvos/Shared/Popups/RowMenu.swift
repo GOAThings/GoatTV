@@ -272,7 +272,7 @@ private struct SecondClick: UIViewRepresentable {
         }
 
         /// Em cima desta linha, e com ela à vista (uma folha por cima dela não conta).
-        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+        override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let window, bounds.contains(recognizer.location(in: self)), let hit = window.hitTest(recognizer.location(in: window), with: nil) else { return false }
             return isDescendant(of: hit) || hit.superview.map { isDescendant(of: $0) } ?? false
         }

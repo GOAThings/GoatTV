@@ -8,6 +8,7 @@ struct Stage: View {
     enum Place { case page, full, mini }
 
     @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var rows
     @Environment(\.layoutDirection) private var direction
     let place: Place
     let hud: HudModel
@@ -53,6 +54,11 @@ struct Stage: View {
             tiles.zap(drag.translation.height < 0 ? 1 : -1)
         }, including: Desktop.on || place == .mini ? .subviews : .all)
         .onChange(of: hud.shown) { _, shown in if shown { model.island.stir() } }
+        // Com um menu que cresce de um botão da barra por cima do ecrã todo, ela não se esconde.
+        .onChange(of: rows.menu.open) { _, open in
+            hud.over = open
+            if !open, hud.shown { hud.touch() }
+        }
         // Uma legenda a fingir, enquanto se escolhe o aspeto delas.
         .onChange(of: hud.room.sampling) { _, on in tiles.player.subtitleSample = on ? model.strings.r("subtitles") : nil }
         // Ao mudar de sítio, ou de canal, os botões mostram-se um bocadinho.

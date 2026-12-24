@@ -147,21 +147,17 @@ private struct ChannelNow: View {
                 IconButton(symbol: "record.circle", title: s.r("record")) { model.recordNow(channel) }
                     .disabled(!model.canRecord())
             }
-            if model.extras.count < AppModel.maxExtras { IconButton(symbol: tiles.several ? "plus" : "rectangle.split.2x2", title: s.r("add_channel")) { actions.pick(nil) } }
+            if model.extras.count < AppModel.maxExtras { PickIcon(title: s.r("add_channel"), symbol: tiles.several ? "plus" : "rectangle.split.2x2") }
             if tiles.several { IconButton(symbol: big ? "rectangle.split.2x2" : "rectangle.bottomthird.inset.filled", title: s.r("split_screen")) { big.toggle() } }
             if extra {
                 // (A lista ao lado muda-o por um da mesma lista; aqui também por um de outra.)
-                IconButton(symbol: "rectangle.2.swap", title: s.r("change_this_channel")) { actions.pick(tiles.slot) }
+                PickIcon(slot: tiles.slot, title: s.r("change_this_channel"), symbol: "rectangle.2.swap")
                 IconButton(symbol: "xmark", title: s.r("close_this_channel")) { tiles.close(tiles.focus) }
             } else {
                 if PlayerOption.shown(model).contains(.backup) {
                     IconButton(symbol: "arrow.left.arrow.right", title: PlayerOption.backup.title(model)) { actions.option(.backup) }
                 }
-                Menu { PlayerMenu(tiles: tiles, actions: actions) } label: { IconButtonLabel(symbol: "ellipsis") }
-                    .buttonStyle(.plain)
-                    .fixedSize()
-                    .help(s.r("more"))
-                    .accessibilityLabel(s.r("more"))
+                MoreIcon(tiles: tiles, actions: actions)
             }
         }
     }
@@ -211,6 +207,36 @@ private struct ChannelNow: View {
 }
 
 // MARK: A lista ao lado
+
+/// Um botão que escolhe um canal, só com o ícone (ver ChannelPicker).
+private struct PickIcon: View {
+    var slot: Int?
+    let title: String
+    let symbol: String
+
+    var body: some View { ChannelPicker(slot: slot, title: title, symbol: symbol) { IconButtonLabel(symbol: symbol) } }
+}
+
+/// Os três pontos da página do canal: o "Mais" da barra, que aqui cresce deles.
+private struct MoreIcon: View {
+    @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var rows
+    let tiles: Tiles
+    let actions: PlayerActions
+    @AppStorage("pad_multi_big") private var big = false
+    @State private var spot = RowSpot()
+
+    var body: some View {
+        let title = model.strings.r("more")
+        IconButton(symbol: "ellipsis", title: title) {
+            let items = PlayerItems(model: model, tiles: tiles, actions: actions, big: $big), pages = items.pages
+            rows.open(.icon, from: spot.box(), round: spot.round, page: { items.page($0, pages) }, gone: { pages.reset() }) { color in
+                Image(systemName: "ellipsis").font(.system(size: PopSizes.here.symbol, weight: .semibold)).foregroundStyle(color).frame(maxWidth: .infinity)
+            }
+        }
+        .rowSpot(spot, round: 23)
+    }
+}
 
 /// O temporizador, com o que falta: as escolhas dele crescem do botão.
 private struct SleepButton: View {

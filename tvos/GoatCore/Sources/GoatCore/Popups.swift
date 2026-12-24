@@ -71,6 +71,9 @@ public final class GrowShape {
     public func again(_ now: Double) { shape.again(now: now) }
     public func shut() { shape.shut() }
 
+    /// Há mais, ou menos, altura para ela (o teclado do ecrã): conta a partir do próximo [fit].
+    public func limit(_ room: CGFloat) { self.room = Float(max(0, room)) }
+
     public func fit(left: CGFloat, width: CGFloat, rows: Int, bare: Bool = false, now: Double) {
         shape.fit(left: Float(left), width: Float(width), rows: Int32(clamping: rows), now: now, room: room, bare: bare)
     }

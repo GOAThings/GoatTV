@@ -313,8 +313,6 @@ struct PhoneMain: View {
     @State private var playerOption: PlayerOption?
     /// O que está à vista por cima da imagem do canal, no telemóvel.
     @State private var hud = HudModel()
-    /// A escolher um canal para juntar, ou para o lugar do que se diz.
-    @State private var picking: PickedPlace?
     /// Quantas vezes se pediu para a lista ir ao canal a dar.
     @State private var toPlaying = 0
     @State private var showRecordings = PhoneMain.startRecordings
@@ -339,18 +337,12 @@ struct PhoneMain: View {
     private var wide: Bool { Self.isPad && horizontal == .regular && vertical != .compact }
     private static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
-    private struct PickedPlace: Identifiable {
-        let slot: Int?
-        var id: Int { slot ?? -1 }
-    }
-
     /// O que os botões por cima do vídeo do iPhone mudam fora dele.
     private var actions: PhoneActions {
         PhoneActions(player: PlayerActions(guide: { epgFor = model.current },
                                            search: { tab = .search },
                                            recordings: { showRecordings = true },
                                            option: option,
-                                           pick: { picking = PickedPlace(slot: $0) },
                                            guideChannel: { epgFor = $0 },
                                            smallWindow: { SmallWindow.shared.show(model, onBack: {}, onClose: {}) },
                                            fullScreen: fill),
@@ -445,15 +437,7 @@ struct PhoneMain: View {
                     onOption: option, onLockedGroup: { homePinFor = $0 }, onSports: { showSports = true })
         } else {
             phone
-                .sheet(item: $picking) { secondPicker($0.slot) }
         }
-    }
-
-    private func secondPicker(_ slot: Int?) -> some View {
-        PhoneSecondPicker(slot: slot) { content, channel, group in
-            model.openExtra(content, channel, groupId: group, slot: slot)
-            picking = nil
-        } onClose: { picking = nil }
     }
 
     // MARK: O telemóvel

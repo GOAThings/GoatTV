@@ -80,12 +80,11 @@ struct PadMain: View {
 
     /// O que se abre numa folha a partir daqui.
     private enum Opened: Identifiable {
-        case playlist, channel(slot: Int?), guide(Channel)
+        case playlist, guide(Channel)
 
         var id: String {
             switch self {
             case .playlist: "playlist"
-            case .channel(let slot): "channel \(slot ?? -1)"
             case .guide(let channel): "guide \(channel.key)"
             }
         }
@@ -171,7 +170,6 @@ struct PadMain: View {
                       search: askSearch,
                       recordings: { open(.recordings) },
                       option: onOption,
-                      pick: { opened = .channel(slot: $0) },
                       guideChannel: { opened = .guide($0) },
                       smallWindow: smallWindow,
                       fullScreen: { expanded.toggle() })
@@ -401,11 +399,6 @@ struct PadMain: View {
     @ViewBuilder private func view(of what: Opened) -> some View {
         switch what {
         case .playlist: PlaylistFormPage { opened = nil }
-        case .channel(let slot):
-            PhoneSecondPicker(slot: slot) { content, channel, group in
-                model.openExtra(content, channel, groupId: group, slot: slot)
-                opened = nil
-            } onClose: { opened = nil }
         case .guide(let channel): NavigationStack { PhoneEpgPick(channel: channel, logo: false) { opened = nil } }.presentationDetents([.large])
         }
     }

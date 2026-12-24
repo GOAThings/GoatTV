@@ -11,12 +11,14 @@ struct PlayerItem {
     var stays = false
     /// O que acontece ao popup depois de se carregar nela; nil: o de sempre (ver PlayerItem.pop).
     var after: PopAfter?
+    /// Abre a escolha de um canal, uma das páginas de ChannelPages.
+    var into: String?
     var items: [PlayerItem] = []
     var action: () -> Void = {}
 }
 
-/// O que se pode fazer ao canal a dar e não cabe na barra, pela ordem do HUD da TV: o mesmo no "Mais" dela (ver HudPops) e no menu da
-/// página do canal (PlayerMenu).
+/// O que se pode fazer ao canal a dar e não cabe na barra, pela ordem do HUD da TV: o mesmo no "Mais" dela (ver HudPops) e nos três pontos da
+/// página do canal.
 @MainActor
 struct PlayerItems {
     let model: AppModel
@@ -29,9 +31,8 @@ struct PlayerItems {
     var onQuality: (() -> Void)?
     var onPicture: (() -> Void)?
 
-    private var s: Strings { model.strings }
+    var s: Strings { model.strings }
 
-    /// Em dois grupos, com um traço entre eles.
     var more: [[PlayerItem]] {
         guard let channel = model.current else { return [] }
         let shown = PlayerOption.shown(model)
@@ -92,12 +93,12 @@ struct PlayerItems {
     /// Mais canais ao mesmo tempo (até quatro; num telemóvel, dois).
     private var several: PlayerItem {
         let title = s.r("second_channel"), symbol = "rectangle.split.2x2"
-        guard tiles.several else { return PlayerItem(title: title, symbol: symbol) { actions.pick(nil) } }
-        if phone { return PlayerItem(title: s.r("change_second"), symbol: "rectangle.2.swap") { actions.pick(tiles.slot ?? 0) } }
+        guard tiles.several else { return PlayerItem(title: title, symbol: symbol, into: ChannelPages.root) }
+        if phone { return PlayerItem(title: s.r("change_second"), symbol: "rectangle.2.swap", into: ChannelPages.change) }
         var items = [PlayerItem(title: s.r("swap_channels"), symbol: "arrow.left.arrow.right") { tiles.swap() },
                      PlayerItem(title: s.r("split_screen"), symbol: big ? "rectangle.split.2x2" : "rectangle.bottomthird.inset.filled") { big.toggle() }]
-        if model.extras.count < AppModel.maxExtras { items.append(PlayerItem(title: s.r("add_channel"), symbol: "plus") { actions.pick(nil) }) }
-        if let slot = tiles.slot { items.append(PlayerItem(title: s.r("change_this_channel"), symbol: "rectangle.2.swap") { actions.pick(slot) }) }
+        if model.extras.count < AppModel.maxExtras { items.append(PlayerItem(title: s.r("add_channel"), symbol: "plus", into: ChannelPages.root)) }
+        if tiles.slot != nil { items.append(PlayerItem(title: s.r("change_this_channel"), symbol: "rectangle.2.swap", into: ChannelPages.change)) }
         if tiles.canClose(tiles.focus) { items.append(PlayerItem(title: s.r("close_this_channel"), symbol: "xmark") { tiles.close(tiles.focus) }) }
         return PlayerItem(title: title, symbol: symbol, items: items)
     }
@@ -126,39 +127,5 @@ struct PlayerItems {
         return PlayerItem(title: PlayerOption.quality.title(model), symbol: PlayerOption.quality.symbol, value: now?.label, items: [auto] + (now?.options ?? []).map { option in
             PlayerItem(title: option.label, checked: option.index == now?.selected) { player.selectHlsQuality(option.index) }
         })
-    }
-}
-
-/// O menu dos três pontos na página do canal, que é o do sistema.
-struct PlayerMenu: View {
-    @Environment(AppModel.self) private var model
-    let tiles: Tiles
-    let actions: PlayerActions
-    @AppStorage("pad_multi_big") private var big = false
-
-    var body: some View {
-        let groups = PlayerItems(model: model, tiles: tiles, actions: actions, big: $big).more
-        ForEach(Array(groups.enumerated()), id: \.offset) { at, items in
-            if at > 0 { Divider() }
-            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                if item.items.isEmpty { line(item) } else { Menu { ForEach(Array(item.items.enumerated()), id: \.offset) { line($1) } } label: { label(item) } }
-            }
-        }
-        // (Os ícones de um menu são da cor do que está escrito, e não da de destaque.)
-        .tint(.primary)
-    }
-
-    @ViewBuilder private func line(_ item: PlayerItem) -> some View {
-        if item.symbol.isEmpty || item.checked {
-            // (O sistema põe-lhe o visto.)
-            Toggle(isOn: Binding(get: { item.checked }, set: { _ in item.action() })) { label(item) }
-        } else {
-            Button(action: item.action) { label(item) }
-        }
-    }
-
-    @ViewBuilder private func label(_ item: PlayerItem) -> some View {
-        let title = item.title + (item.value.map { " · \($0)" } ?? "")
-        if item.symbol.isEmpty { Text(title) } else { Label(title, systemImage: item.symbol) }
     }
 }
