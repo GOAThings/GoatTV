@@ -39,9 +39,10 @@ device() { # <expressão do nome>
 
 install() { xcrun simctl uninstall "$SIM" $ID 2>/dev/null; xcrun simctl install "$SIM" "$1"; }
 
+# (Os botões do leitor ficam à vista muito tempo: aqui, ler o que está no ecrã leva uns segundos.)
 start() {
     xcrun simctl terminate "$SIM" $ID 2>/dev/null
-    xcrun simctl launch "$SIM" $ID -UITestPlaylist "$LIST" "$@" >/dev/null || bad "the app does not open ($*)"
+    xcrun simctl launch "$SIM" $ID -UITestPlaylist "$LIST" -HudSeconds 120 "$@" >/dev/null || bad "the app does not open ($*)"
 }
 
 running() { xcrun simctl spawn "$SIM" launchctl list 2>/dev/null | grep -q "$ID" || bad "the app closed by itself ($1)"; }
@@ -50,7 +51,11 @@ shot() { xcrun simctl io "$SIM" screenshot "$OUT/$1.png" >/dev/null 2>&1 || bad 
 # Um toque no que tem este texto (o Simulador diz ao Mac o que a app mostra); espera por ele uns segundos.
 find_() { # <tap ou hold> <texto> [segundos depois]
     open -a Simulator
-    for _ in $(seq 8); do "$TOOL" "$1" Simulator "$2" 2>/dev/null && { sleep "${3:-2}"; return; }; sleep 1; done
+    local until=$((SECONDS + 12))
+    while :; do
+        "$TOOL" "$1" Simulator "$2" 2>/dev/null && { sleep "${3:-2}"; return; }
+        [ $SECONDS -lt $until ] || break
+    done
     bad "\"$2\" is not on screen"
 }
 tap() { find_ tap "$@"; }
@@ -58,8 +63,6 @@ hold() { find_ hold "$@"; }
 sees() { "$TOOL" sees Simulator "$1" >/dev/null 2>&1 || bad "$2: \"$1\" is not on screen"; }
 touch_() { open -a Simulator; "$TOOL" touch Simulator "$1" "$2"; sleep "${3:-1}"; }
 swipe() { open -a Simulator; "$TOOL" swipe Simulator "$1" "$2" "$3" "$4"; sleep 1.5; }
-# Os botões do leitor escondem-se sozinhos ao fim de 4 segundos: espera-se por isso, e um toque na imagem mostra-os outra vez.
-hud() { sleep 5; touch_ "$1" "$2"; }
 
 # O vídeo anda? Duas imagens com uns segundos no meio.
 moving() { # <nome> [parte da imagem]
@@ -71,8 +74,12 @@ moving() { # <nome> [parte da imagem]
 }
 
 # ⌘← no Simulador: deita o iPad; ⌘→ põe-no outra vez ao alto.
-lie() { open -a Simulator; sleep 1; "$TOOL" key 123 cmd; sleep 3; }
-stand() { open -a Simulator; sleep 1; "$TOOL" key 124 cmd; sleep 3; }
+wide_() {
+    xcrun simctl io "$SIM" screenshot build/side.png >/dev/null 2>&1
+    [ "$(sips -g pixelWidth build/side.png | awk '/pixelWidth/ { print $2 }')" -gt "$(sips -g pixelHeight build/side.png | awk '/pixelHeight/ { print $2 }')" ]
+}
+lie() { for _ in 1 2 3; do wide_ && return; open -a Simulator; sleep 1; "$TOOL" key 123 cmd; sleep 4; done; wide_ || bad "the device does not lie down"; }
+stand() { for _ in 1 2 3; do wide_ || return; open -a Simulator; sleep 1; "$TOOL" key 124 cmd; sleep 4; done; }
 
 # MARK: O iPad
 
@@ -80,27 +87,29 @@ ipad_wide() {
     note "follow the system: dark, then light, with the app open"
     start -PhoneTab menu; sleep 14
     tap Appearance; shot 01-appearance-dark
-    xcrun simctl ui "$SIM" appearance light; sleep 3; shot 02-appearance-follows-light
+    xcrun simctl ui "$SIM" appearance light; sleep 4; shot 02-appearance-follows-light
     xcrun simctl ui "$SIM" appearance dark; sleep 3
 
     note "home and a channel"
     start -AppColors black; sleep 16
     shot 10-home
-    tap Watch 12
-    moving 11-channel
-    hud 0.35 0.3; shot 12-channel-hud
-    tap Audio; shot 13-audio
+    tap Watch 10
+    shot 11-channel-hud
+    tap Audio; shot 12-audio
     touch_ 0.2 0.9
-    hud 0.35 0.3; tap Subtitles; shot 14-subtitles
+    tap Subtitles; shot 13-subtitles
     touch_ 0.2 0.9
-    hud 0.35 0.3; tap "Full screen" 3
-    shot 15-full
-    hud 0.5 0.4; shot 16-full-hud
+    # Um toque na imagem esconde os botões; outro mostra-os.
+    touch_ 0.35 0.3; moving 14-channel
+    touch_ 0.35 0.3; sees Subtitles "a touch on the picture"
+    tap "Full screen" 3; shot 15-full-hud
+    touch_ 0.5 0.4 2; shot 16-full
+    touch_ 0.5 0.4
     tap Channels; shot 17-strip
     tap "Reel 24" 9; shot 18-strip-changed
-    hud 0.5 0.3; tap More; shot 19-more
+    tap More; shot 19-more
     touch_ 0.1 0.5
-    sleep 16; touch_ 0.5 0.3; tap "Exit full screen" 3
+    tap "Exit full screen" 3
     running "the player"
 
     note "the pages"
@@ -113,11 +122,10 @@ ipad_wide() {
     tap "TV guide" 4; tap All 2; shot 24-guide
     touch_ 0.62 0.45 1; shot 25-guide-balloon
     swipe 0.9 0.6 0.5 0.6; shot 26-guide-later
-    swipe 0.3 0.8 0.3 0.5; shot 27-guide-names
+    swipe 0.3 0.8 0.3 0.4; shot 27-guide-names
     # (Conforme a hora a que se corre, há a noite de hoje, o dia de amanhã, ou os dois.)
     if "$TOOL" sees Simulator Tonight >/dev/null 2>&1; then tap Tonight 2; else tap Tomorrow 2; fi
     shot 28-guide-evening
-    tap Now 2
     tap Favourites 2; shot 29-favourites
     tap Recordings 2; shot 30-recordings
     tap Settings 2; shot 31-settings
@@ -132,25 +140,24 @@ ipad_wide() {
     tap Entertainment; tap "Atlas Plus" 10
     shot 36-two-channels
     tap "Add channel" 3; tap Entertainment; tap "Fable Kids" 10
-    hud 0.35 0.3; shot 37-three-channels
+    shot 37-three-channels
     tap "TV guide" 3; shot 38-three-in-the-corner
     running "several channels"
 }
 
 ipad_looks() {
-    for look in light navy graphite channel warm; do
+    note "every page in light"
+    start -AppColors light; sleep 14; shot 40-light-home
+    tap Watch 8; shot 41-light-channel
+    tap Audio; shot 41-light-audio; touch_ 0.2 0.9
+    tap "Home screen" 3; tap Channels 3; shot 41-light-channels
+    tap "TV guide" 3; touch_ 0.62 0.45 1; shot 41-light-guide
+    for page in Favourites Recordings Settings; do tap $page 3; shot 41-light-$page; done
+    tap Appearance 2; shot 42-light-appearance
+    for look in navy graphite channel warm; do
         note "$look"
-        start -AppColors $look; sleep 14
-        shot 40-$look-home
-        [ $look = light ] || continue
-        tap Watch 8; hud 0.35 0.3; shot 41-light-channel
-        tap Audio; shot 41-light-audio; touch_ 0.2 0.9
-        tap "Home screen" 3; tap Channels 3; shot 41-light-channels
-        tap "TV guide" 3; touch_ 0.62 0.45 1; shot 41-light-guide
-        for page in Favourites Recordings Settings; do tap $page 3; shot 41-light-$page; done
-    done
-    for look in light navy graphite channel warm; do
-        start -AppColors $look -PhoneTab menu; sleep 12; tap Appearance 2; shot 42-$look-appearance
+        start -AppColors $look; sleep 14; shot 40-$look-home
+        tap Settings 2; tap Appearance 2; shot 42-$look-appearance
     done
     start -AppColors navy -PhoneTab guide; sleep 14; shot 43-navy-guide
 }
@@ -158,7 +165,7 @@ ipad_looks() {
 ipad_words() {
     note "German and Arabic"
     start -AppColors black -AppleLanguages "(de)" -AppleLocale de_DE; sleep 14; shot 50-german-home
-    tap Ansehen 8; hud 0.35 0.3; shot 51-german-channel
+    tap Ansehen 8; shot 51-german-channel
     start -AppColors light -AppleLanguages "(ar)" -AppleLocale ar_AE; sleep 14; shot 52-arabic-home
     start -AppColors light -AppleLanguages "(ar)" -AppleLocale ar_AE -PhoneTab guide; sleep 14; shot 53-arabic-guide
 }
@@ -168,10 +175,10 @@ ipad_tall() {
     start -AppColors black; sleep 14; shot 60-tall-home
     tap Groups 2; shot 61-tall-menu
     touch_ 0.9 0.5
-    tap Watch 8; hud 0.5 0.2; shot 62-tall-channel
-    tap "Full screen" 2; hud 0.5 0.5; shot 63-tall-full
+    tap Watch 8; shot 62-tall-channel
+    tap "Full screen" 3; shot 63-tall-full
     tap "Exit full screen" 3
-    tap Channels 3; shot 64-tall-channels
+    tap "Home screen" 2; tap Channels 3; shot 64-tall-channels
     tap List 2; shot 65-tall-channels-list; tap Pictures 1
     tap "TV guide" 3; shot 66-tall-guide
     tap Settings 3; shot 67-tall-settings
@@ -208,11 +215,11 @@ device '^ *iPad (Air 11|Pro 11|\(A16\))' && {
     install "$NOW"
     ipad_tall
     ipad_narrow
-    lie
+    start; sleep 8; lie
     ipad_wide
     ipad_looks
     ipad_words
-    xcrun simctl spawn "$SIM" log show --last 40m --predicate 'process == "GoatTV"' --style compact > build/ipad.log 2>/dev/null
+    xcrun simctl spawn "$SIM" log show --last 40m --info --predicate 'subsystem == "cc.slokker.goattv"' --style compact > build/ipad.log 2>/dev/null
 }
 if [ -n "$BEFORE" ]; then
     device '^ *iPhone 1[67]' && {

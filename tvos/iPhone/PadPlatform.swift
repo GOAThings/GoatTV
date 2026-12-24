@@ -41,6 +41,9 @@ struct SystemLook: UIViewRepresentable {
 
         private static func read(_ scene: UIWindowScene) {
             let light = scene.traitCollection.userInterfaceStyle == .light
+            #if DEBUG
+            DebugLog.add("System look: scene \(scene.traitCollection.userInterfaceStyle.rawValue), screen \(UIScreen.main.traitCollection.userInterfaceStyle.rawValue), colours \(Looks.shared.choice.rawValue)")
+            #endif
             if Looks.shared.systemLight != light { Looks.shared.systemLight = light }
         }
     }

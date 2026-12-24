@@ -5,6 +5,15 @@ import SwiftUI
 /// com o rato em cima deles, um menu ou um balão aberto, ou a arrastar a barra.
 @MainActor @Observable
 final class HudState {
+    /// Quanto tempo ficam à vista. (Com o dedo um pouco mais do que com o rato, que os mostra só de mexer.)
+    private static let stay: Double = {
+        #if DEBUG
+        // ("-HudSeconds 60": as máquinas onde as imagens dos testes se tiram são lentas.)
+        if let seconds = UserDefaults.standard.string(forKey: "HudSeconds").flatMap(Double.init) { return seconds }
+        #endif
+        return Desktop.on ? 3 : 4
+    }()
+
     private(set) var shown = true
     /// A fila dos canais, por baixo dos botões.
     var channels = false
@@ -33,7 +42,7 @@ final class HudState {
         hide = Task { [weak self] in
             while !Task.isCancelled {
                 // (Com a fila dos canais aberta ficam mais tempo: anda-se nela com os olhos.)
-                try? await Task.sleep(for: .seconds(self?.channels == true ? 8 : (Desktop.on ? 3 : 4)))
+                try? await Task.sleep(for: .seconds(max(Self.stay, self?.channels == true ? 8 : 0)))
                 guard let self, !Task.isCancelled else { return }
                 if self.over || OpenMenus.shared.open || self.open != nil || self.picking || self.scrub != nil { continue }
                 self.close()
