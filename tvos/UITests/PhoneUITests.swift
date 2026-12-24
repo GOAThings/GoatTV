@@ -96,7 +96,7 @@ class TouchTests: XCTestCase {
         if find(text, seconds: 0.5) != nil { XCTFail("\"\(text)\" is still on screen", file: file, line: line) }
     }
 
-    /// O nome por cima da fila dos canais: o grupo por onde se anda, que é o do canal ou o de todos.
+    /// O nome do grupo por onde se anda (por cima da fila dos canais, ou da grelha do guia): o do canal a dar, ou o de todos.
     func tapGroupOfRow() { tap(find("Movies", seconds: 1) == nil ? "All" : "Movies") }
 
     /// Um sítio do ecrã, em partes dele.
@@ -156,6 +156,15 @@ class TouchTests: XCTestCase {
 
 /// O iPad: os ecrãs largos, ao alto e deitado, nas cores todas, ao lado de outra app, e em alemão e árabe.
 final class PadTests: TouchTests {
+    /// Do início ao canal dele, em grande.
+    private func watch(_ wait: TimeInterval = 6) {
+        tap("Watch", wait: wait)
+        // (Da primeira vez, com a lista ainda a chegar, o toque pode perder-se.)
+        guard find("Audio", seconds: 3) == nil else { return }
+        print("== the first tap on Watch did nothing")
+        tap("Watch", wait: wait)
+    }
+
     /// A primeira vez que a app abre (pelo nome, é o primeiro teste: ainda não há lista): a entrada, ligar a conta, e uma lista que não abre.
     func testAtFirst() {
         for look in ["light", "black"] {
@@ -189,7 +198,7 @@ final class PadTests: TouchTests {
         lie()
         open(["-AppColors", "black"])
         shot("10-home")
-        tap("Watch", wait: 8)
+        watch(8)
         tap("Favourite")
         shot("11-watching")
         tap("Audio"); shot("12-audio")
@@ -205,7 +214,7 @@ final class PadTests: TouchTests {
         tap("Full screen", wait: 2.5); shot("15-full-screen")
         tap("Channels"); shot("16-row-of-channels")
         tap("Reel 24", wait: 8); shot("17-changed-in-the-row")
-        tapGroupOfRow(); shot("18-groups-of-the-row")
+        tapGroup(); shot("18-groups-of-the-row")
         touch(0.5, 0.2)
         tap("More"); shot("19-more")
         // Uma linha com escolhas abre-as no mesmo cartão.
@@ -224,7 +233,7 @@ final class PadTests: TouchTests {
     func testPages() {
         lie()
         open(["-AppColors", "black"])
-        tap("Watch", wait: 6)
+        watch()
         tap("Favourite")
         tap("Home screen", wait: 3); moving("22-home-live", least: 1)
         swipe((0.6, 0.85), (0.6, 0.35)); shot("23-home-scrolled")
@@ -238,8 +247,9 @@ final class PadTests: TouchTests {
         touch(0.5, 0.75)
         swipe((0.9, 0.6), (0.4, 0.6)); shot("29-guide-later")
         // Pelos nomes, com três canais (não há para onde ir) e com todos.
+        tapGroup(); tap("Movies")
         swipe((0.17, 0.75), (0.17, 0.4)); ask("look"); shot("30-guide-by-the-names-of-three")
-        tap("Movies"); tap("All")
+        tapGroup(); tap("All")
         sees("Orbit Movies")
         swipe((0.17, 0.75), (0.17, 0.4)); shot("30-guide-by-the-names")
         gone("Orbit Movies")
@@ -258,13 +268,13 @@ final class PadTests: TouchTests {
     func testCornersTheOtherWay() {
         lie()
         open(["-AppColors", "black", "-Corners", "ours,round"]); shot("90-other-corners-home")
-        tap("Watch", wait: 6); tap("More"); shot("91-other-corners-more")
+        watch(); tap("More"); shot("91-other-corners-more")
     }
 
     func testSeveralChannels() {
         lie()
         open(["-AppColors", "black"])
-        tap("Watch", wait: 6)
+        watch()
         for (name, channel) in [("two", "Atlas Plus"), ("three", "Fable Kids"), ("four", "Bright TV")] {
             tap("Add channel", wait: 2)
             tap("Entertainment")
@@ -281,7 +291,7 @@ final class PadTests: TouchTests {
         shot("50-standing-home")
         tap("Groups"); shot("51-standing-menu")
         touch(0.9, 0.5)
-        tap("Watch", wait: 6); shot("52-standing-watching")
+        watch(); shot("52-standing-watching")
         tap("Full screen", wait: 2.5); shot("53-standing-full-screen")
         tap("Channels"); shot("54-standing-row")
         tap("Exit full screen", wait: 2.5)
@@ -295,7 +305,7 @@ final class PadTests: TouchTests {
         for look in ["light", "navy", "graphite", "channel", "warm"] {
             open(["-AppColors", look])
             shot("60-\(look)-home")
-            tap("Watch", wait: 6); shot("61-\(look)-watching")
+            watch(); shot("61-\(look)-watching")
             tap("TV guide", wait: 3); shot("62-\(look)-guide")
             guard look == "light" else { continue }
             tap("Channels", wait: 2); shot("63-light-channels")
@@ -380,7 +390,7 @@ final class PhoneTests: TouchTests {
         moving("21-lying-moves")
         tap("Channels", wait: 3); shot("22-row-of-channels")
         tap("Reel 24", wait: 8); shot("23-changed-in-the-row")
-        tapGroupOfRow(); shot("24-groups-of-the-row")
+        tapGroup(); shot("24-groups-of-the-row")
         touch(0.9, 0.2)
         // Voltar fecha primeiro a fila.
         tap("Exit full screen")
