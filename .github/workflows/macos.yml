@@ -7,10 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "release: only the final build (no pictures); intel: only the Intel Mac"
-        default: ""
-      ref:
-        description: "another commit of this branch"
+        description: "release: only the final build (no pictures)"
         default: ""
   push:
     branches: [macos]
@@ -22,7 +19,6 @@ concurrency:
 
 jobs:
   build:
-    if: ${{ inputs.only != 'intel' }}
     runs-on: macos-26
     timeout-minutes: 60
     defaults:
@@ -30,8 +26,6 @@ jobs:
         working-directory: tvos
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref || github.sha }}
       - name: O Mac do CI
         run: |
           mkdir -p build/shots
@@ -134,58 +128,4 @@ jobs:
           path: |
             tvos/build/shots/90-*
             tvos/build/*.log
-          retention-days: 14
-
-  # A versão final num Mac com processador da Intel, que tem também o macOS anterior. Compila-a ele, para não esperar pelo outro.
-  intel:
-    runs-on: macos-15-intel
-    timeout-minutes: 90
-    defaults:
-      run:
-        working-directory: tvos
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref || github.sha }}
-      - name: O Mac do CI
-        run: |
-          mkdir -p build/shots
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
-          xcodebuild -version; sw_vers; uname -m
-          system_profiler SPDisplaysDataType | head -30
-      - name: Núcleo partilhado guardado
-        id: shared
-        uses: actions/cache/restore@v4
-        with:
-          path: tvos/GoatCore/Frameworks/GoatShared.xcframework
-          key: goatshared-mac-${{ hashFiles('shared/**', 'gradle/libs.versions.toml') }}
-      - uses: actions/setup-java@v4
-        if: steps.shared.outputs.cache-hit != 'true'
-        with:
-          distribution: temurin
-          java-version: "21"
-          cache: gradle
-      - name: Núcleo partilhado (GoatShared)
-        if: steps.shared.outputs.cache-hit != 'true'
-        run: scripts/build-shared.sh
-        env:
-          GOATSHARED_SLICES: "macos,macosx64"
-      - name: XcodeGen
-        run: scripts/fetch-xcodegen.sh
-      - run: /tmp/xcodegen/xcodegen/bin/xcodegen generate --spec macos.yml
-      - name: Compilar para um Intel
-        run: |
-          set -o pipefail
-          xcodebuild -project GoatTVMac.xcodeproj -scheme GoatTVMac -configuration Release \
-            -destination 'platform=macOS,arch=x86_64' -derivedDataPath build/dd ARCHS=x86_64 \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build 2>&1 | tee build/release.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | sort -u || true
-          grep -q "BUILD SUCCEEDED" build/release.log || { grep "error:" -A4 build/release.log | head -200; tail -40 build/release.log; exit 1; }
-      - name: Abrir a versão final
-        run: scripts/mac-pictures.sh build/dd/Build/Products/Release/GoatTV.app release
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: mac-final-build-intel
-          path: tvos/build/shots/90-*
           retention-days: 14
