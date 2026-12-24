@@ -137,11 +137,11 @@ internal class StageActions(
     val onExpand: () -> Unit,
     /** Todos os canais iguais, ou o que se ouve em grande. */
     val onBig: () -> Unit,
-    /** Escolher um canal: para juntar (null) ou para o lugar de um extra. */
-    val onPick: (engine: Int?) -> Unit,
     val onPip: (() -> Unit)?,
     val onGuide: () -> Unit,
     val onOption: (PlayerOption) -> Unit,
+    /** A dar na TV: o canal sai daqui. */
+    val onSent: () -> Unit,
     /** Passa o som para um canal. */
     val onHear: (engine: Int?) -> Unit,
     val onCloseTile: (engine: Int?) -> Unit,
@@ -341,7 +341,7 @@ internal fun TabletStage(
 
 /** A legenda a fingir, enquanto se escolhe o aspeto delas (à parte, para o vídeo todo não se escrever outra vez ao abri-lo). */
 @Composable
-private fun Sample(room: RoomHome, view: VideoView?) {
+internal fun Sample(room: RoomHome, view: VideoView?) {
     val sample = room.current?.sample
     DisposableEffect(view, sample) {
         view?.sample = sample
@@ -372,7 +372,7 @@ internal fun heirOf(vm: AppViewModel, extras: List<PlaybackState.SecondView>): P
 
 /** A forma da imagem (largura/altura) do canal que o leitor dá; até ele a dizer, a do anterior (16:9 no primeiro). */
 @Composable
-private fun rememberPictureShape(player: Player?): Float {
+internal fun rememberPictureShape(player: Player?): Float {
     var shape by remember { mutableFloatStateOf(16f / 9) }
     DisposableEffect(player) {
         player?.videoSize?.aspectOrNull()?.let { shape = it }
@@ -484,8 +484,6 @@ private fun Modifier.blackCorners(): Modifier = drawWithCache {
         drawPath(outside, Color.Black)
     }
 }
-
-
 
 /** Quanto se desliza para mudar de canal, e o tempo entre dois toques seguidos. */
 private val ZAP_DRAG = 44.dp

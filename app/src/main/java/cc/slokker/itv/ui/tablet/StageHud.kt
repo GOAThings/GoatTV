@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,6 +86,7 @@ import cc.slokker.itv.ui.mobile.pauseOrResume
 import cc.slokker.itv.ui.mobile.rememberRowState
 import cc.slokker.itv.ui.morph.BarHome
 import cc.slokker.itv.ui.morph.BarMenu
+import cc.slokker.itv.ui.morph.ForgetsWith
 import cc.slokker.itv.ui.morph.GrowMenu
 import cc.slokker.itv.ui.morph.LocalMorph
 import cc.slokker.itv.ui.morph.MorphPage
@@ -96,6 +98,8 @@ import cc.slokker.itv.ui.morph.numbersHere
 import cc.slokker.itv.ui.morph.picturePage
 import cc.slokker.itv.ui.morph.qualityPage
 import cc.slokker.itv.ui.morph.rememberBarMenu
+import cc.slokker.itv.ui.morph.rememberChannelMenu
+import cc.slokker.itv.ui.morph.rememberChannelPages
 import cc.slokker.itv.ui.morph.rememberGrowMenu
 import cc.slokker.itv.ui.morph.rememberRoomMenu
 import cc.slokker.itv.ui.morph.sourcesPage
@@ -144,18 +148,18 @@ internal fun StageHud(
                 val audio = rememberBarMenu(bar, HudButton.AUDIO) { at -> audioPage(vm, sound, at) }
                 val subtitles = rememberRoomMenu(room) { subtitlesPage(vm, sound) }
                 val open = remember(bar, audio, subtitles) { { option: PlayerOption -> if (option == PlayerOption.AUDIO) bar.open(audio) else room.open(subtitles) } }
-                if (extras.isEmpty()) OneChannel(vm, data, channel, playback, seek, bar, room, open, full, state, actions) else ManyChannels(extras, heard, big, bar, open, full, state, actions)
+                if (extras.isEmpty()) OneChannel(vm, data, channel, playback, seek, bar, room, open, full, state, actions) else ManyChannels(vm, extras, heard, big, bar, open, full, state, actions)
             }
         }
         LocalDesktop.current?.VolumeNotice(shown = !state.controls)
     }
 }
 
-/** Os botões a sair para baixo e a apagar-se, conforme [seen]. (De píxel em píxel: a meio de um, tudo o que têm ficava por desenhar de outra maneira.) */
-private fun Modifier.sinks(seen: () -> Float): Modifier = graphicsLayer {
+/** Os botões a sair para baixo (ou para [up]) e a apagar-se, conforme [seen]. (De píxel em píxel: a meio de um, tudo o que têm ficava por desenhar de outra maneira.) */
+internal fun Modifier.sinks(seen: () -> Float, up: Boolean = false): Modifier = graphicsLayer {
     val now = seen()
     alpha = now
-    translationY = ((1 - now) * 17.dp.toPx()).roundToInt().toFloat()
+    translationY = ((1 - now) * 17.dp.toPx() * if (up) -1 else 1).roundToInt().toFloat()
 }
 
 /** Uns botões a fingir, com tudo o que os verdadeiros desenham (ver Rehearsal). */
@@ -176,8 +180,8 @@ internal fun SampleHud(bar: BarHome, seen: () -> Float) {
 
 /** Os botões não se escondem com o rato em cima deles, nem com um menu aberto (o rato pode já lá não estar, mas o menu é deles). */
 @Composable
-private fun Holding(source: InteractionSource, bar: BarHome, room: RoomHome, state: StageState) {
-    val over by source.collectIsHoveredAsState()
+internal fun Holding(source: InteractionSource?, bar: BarHome, room: RoomHome, state: StageState) {
+    val over = source?.collectIsHoveredAsState()?.value == true
     val morph = LocalMorph.current
     val open = bar.busy || room.current != null || morph?.busy == true
     val held = (over || open) && state.controls
@@ -255,13 +259,12 @@ private fun rememberMore(vm: AppViewModel, channel: Channel, playback: MobilePla
     val quality = remember(bar, s) { BarMenu(bar, HudButton.MORE) { qualityPage() ?: MorphPage(s.hlsQuality, ItvIcons.Tune, emptyList(), s.noTracks) } }
     val sources = remember(bar, playback) { BarMenu(bar, HudButton.MORE) { sourcesPage(vm, shown, playback.core) } }
     val picture = remember(room) { RoomMenu { picturePage(vm) } }
-    val rows = remember(quality, sources, picture) {
-        MoreActions({ act.onOption(it) }, onAddChannel = { act.onPick(null) }, onQuality = { bar.open(quality) }, onSources = { bar.open(sources) }, onPicture = { room.open(picture) })
+    val pages = rememberChannelPages(vm, ADD, engine = null)
+    val rows = remember(quality, sources, picture, pages) {
+        MoreActions({ act.onOption(it) }, add = pages, onQuality = { bar.open(quality) }, onSources = { bar.open(sources) }, onPicture = { room.open(picture) }, onSent = { act.onSent() })
     }
-    val more = rememberGrowMenu(bar.anchor(HudButton.MORE), face = {
-        val look = bar.faces[HudButton.MORE]
-        HudItemFace(HudItem(HudButton.MORE, ItvIcons.More, s.more) {}, look?.named != false, look?.side ?: 0.dp)
-    }) { at -> morePage(vm, channel, playback, offLive, rows, at) }
+    val more = rememberGrowMenu(bar.anchor(HudButton.MORE), face = { BarWord(bar, HudButton.MORE, ItvIcons.More, s.more) }) { at -> morePage(vm, channel, playback, offLive, rows, at) }
+    pages.ForgetsWith(more)
     WhileOpen(more) {
         if (qualityPage() != null) Waits(bar, quality, OPENED_MS)
         if (vm.proMode) Waits(bar, sources, OPENED_MS)
@@ -270,8 +273,15 @@ private fun rememberMore(vm: AppViewModel, channel: Channel, playback: MobilePla
     return more
 }
 
+/** O que está escrito num botão da barra, na forma que cresce dele. */
 @Composable
-private fun WhileOpen(menu: GrowMenu, content: @Composable () -> Unit) {
+private fun BarWord(bar: BarHome, button: HudButton, icon: ImageVector, title: String) {
+    val look = bar.faces[button]
+    HudItemFace(HudItem(button, icon, title) {}, look?.named != false, look?.side ?: 0.dp)
+}
+
+@Composable
+internal fun WhileOpen(menu: GrowMenu, content: @Composable () -> Unit) {
     if (menu.alive) content()
 }
 
@@ -397,12 +407,18 @@ internal fun streamLine(playback: MobilePlayback): String {
 
 /** Com vários canais: os botões do conjunto (cada imagem já tem o nome e o X dela). */
 @Composable
-private fun ManyChannels(extras: List<PlaybackState.SecondView>, heard: Int?, big: Boolean, bar: BarHome, onOpen: (PlayerOption) -> Unit, full: Boolean, state: StageState, actions: StageActions) {
+private fun ManyChannels(vm: AppViewModel, extras: List<PlaybackState.SecondView>, heard: Int?, big: Boolean, bar: BarHome, onOpen: (PlayerOption) -> Unit, full: Boolean, state: StageState, actions: StageActions) {
     val s = LocalStrings.current
+    val morph = LocalMorph.current
+    // (As escolhas de um canal saem do botão delas.)
+    @Composable
+    fun menu(button: HudButton, icon: ImageVector, title: String, engine: Int?) = rememberChannelMenu(vm, engine, title, icon, bar.anchor(button)) { BarWord(bar, button, icon, title) }
+    val more = if (extras.size < PlaybackState.MAX_EXTRAS) menu(HudButton.ADD_CHANNEL, ItvIcons.Add, s.addChannel, engine = null) else null
+    val other = if (heard != null) menu(HudButton.CHANGE_CHANNEL, ItvIcons.SwapPlaylist, s.changeThisChannel, heard) else null
     val items = buildList {
         add(HudItem(HudButton.LAYOUT, if (big) TabletIcons.Tiles else TabletIcons.BigTile, s.splitScreen) { actions.onBig(); state.touch() })
-        if (extras.size < PlaybackState.MAX_EXTRAS) add(HudItem(HudButton.ADD_CHANNEL, ItvIcons.Add, s.addChannel) { actions.onPick(null); state.touch() })
-        if (heard != null) add(HudItem(HudButton.CHANGE_CHANNEL, ItvIcons.SwapPlaylist, s.changeThisChannel) { actions.onPick(heard); state.touch() })
+        if (more != null) add(HudItem(HudButton.ADD_CHANNEL, ItvIcons.Add, s.addChannel) { morph?.open(more) })
+        if (other != null) add(HudItem(HudButton.CHANGE_CHANNEL, ItvIcons.SwapPlaylist, s.changeThisChannel) { morph?.open(other) })
         add(HudItem(HudButton.AUDIO, ItvIcons.Audio, s.audio) { onOpen(PlayerOption.AUDIO); state.touch() })
         add(HudItem(HudButton.SUBTITLES, ItvIcons.Subtitles, s.subtitles) { onOpen(PlayerOption.SUBTITLES); state.touch() })
     }
@@ -411,6 +427,6 @@ private fun ManyChannels(extras: List<PlaybackState.SecondView>, heard: Int?, bi
 
 
 /** Quanto se espera com o "Mais" aberto: até ele já não se mexer. */
-private const val OPENED_MS = 1_200L
+internal const val OPENED_MS = 1_200L
 private val DIM = Color.White.copy(alpha = 0.7f)
 private val FADE = Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color.Black.copy(alpha = 0.5f), 1f to Color.Black.copy(alpha = 0.88f))

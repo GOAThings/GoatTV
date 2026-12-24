@@ -56,8 +56,8 @@ struct StageExtras: View {
     let full: Bool
 
     var body: some View {
-        // (Com um cartão aberto, a roda é dele.)
-        if hud.open == nil { WheelVolume().allowsHitTesting(false) }
+        // (Com um popup aberto, a roda é dele.)
+        if !hud.busy { WheelVolume().allowsHitTesting(false) }
         // Com os botões escondidos, o volume a mudar diz-se na ilha.
         Color.clear.allowsHitTesting(false).onChange(of: MacVolume.shared.changes) {
             let volume = MacVolume.shared

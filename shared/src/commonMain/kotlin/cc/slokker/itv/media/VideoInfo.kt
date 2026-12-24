@@ -40,6 +40,9 @@ class VideoInfo(
     val isHlg: Boolean get() = transfer == 18
     val isHdr: Boolean get() = isHdr10 || isHlg
 
+    /** O mesmo vídeo com a cadência [fps], medida pelas imagens (ver FpsEstimator). */
+    fun withFps(fps: Float) = VideoInfo(width, height, fps, bitDepth, primaries, transfer, matrix, fullRange, sarWidth, sarHeight, interlaced, profile, level)
+
     companion object {
         /** O SPS de H.264 (o NAL inteiro, com o byte do cabeçalho), ou null se não se perceber. */
         fun h264(nal: ByteArray, from: Int = 0, to: Int = nal.size): VideoInfo? = runCatching {

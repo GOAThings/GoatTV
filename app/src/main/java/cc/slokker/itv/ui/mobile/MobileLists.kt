@@ -7,6 +7,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,7 +63,6 @@ import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.ui.AppViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import cc.slokker.itv.ui.common.ChannelLogo
 import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
@@ -73,6 +74,10 @@ import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.common.dayLabel
 import cc.slokker.itv.data.at
 import cc.slokker.itv.data.isOn
+import cc.slokker.itv.ui.common.BoxedLogo
+import cc.slokker.itv.ui.morph.rememberChannelSpot
+import cc.slokker.itv.ui.tablet.LocalChannelMenu
+import cc.slokker.itv.ui.tablet.RowInk
 
 /**
  * Procurar: antes de escrever, as pesquisas recentes, o que está a dar nos canais vistos há pouco e os grupos;
@@ -139,7 +144,7 @@ internal fun PhoneSearch(
                 if (recents.isNotEmpty()) {
                     caption(s.searchNow)
                     items(recents, key = { "r" + it.uid }) { ch ->
-                        ChannelCard(vm, ch, false, rows, onClick = { vm.play(ch, vm.groupFor(ch)); played() }, onLong = { onEpg(ch) })
+                        ChannelCard(vm, ch, false, rows) { vm.play(ch, vm.groupFor(ch)); played() }
                     }
                 }
                 caption(s.groups)
@@ -166,7 +171,7 @@ internal fun PhoneSearch(
             if (filter != FILTER_PROGRAMMES && channels.isNotEmpty()) {
                 caption(s.searchChannels)
                 items(channels, key = { "c" + it.channel.uid }) { h ->
-                    ChannelCard(vm, h.channel, h.channel.key == current.key, rows, onClick = { rememberQuery(query); vm.play(h.channel, vm.groupFor(h.channel)); played() }, onLong = { onEpg(h.channel) })
+                    ChannelCard(vm, h.channel, h.channel.key == current.key, rows) { rememberQuery(query); vm.play(h.channel, vm.groupFor(h.channel)); played() }
                 }
             }
             if (filter != FILTER_CHANNELS) {
@@ -234,7 +239,7 @@ private fun ResultRow(channel: Channel, title: String, sub: String, progress: Fl
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showLogo) {
-            Box(Modifier.size(56.dp, 38.dp), contentAlignment = Alignment.Center) { ChannelLogo(channel, 38.dp) }
+            BoxedLogo(channel, 56.dp, 38.dp, 38.dp)
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -284,7 +289,7 @@ internal fun PhoneFavorites(vm: AppViewModel, current: Channel, onEpg: (Channel)
                 items(channels, key = { it.uid }) { ch ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (prefs.showLogos) {
-                            Box(Modifier.size(56.dp, 38.dp), contentAlignment = Alignment.Center) { ChannelLogo(ch, 38.dp) }
+                            BoxedLogo(ch, 56.dp, 38.dp, 38.dp)
                             Spacer(Modifier.width(14.dp))
                         }
                         Text(ch.name, color = ItvColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -306,7 +311,7 @@ internal fun PhoneFavorites(vm: AppViewModel, current: Channel, onEpg: (Channel)
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             items(channels, key = { it.uid }) { ch ->
-                FavoriteCard(vm, ch, playing = ch.key == current.key, showLogo = prefs.showLogos, onLong = { onEpg(ch) }) {
+                FavoriteCard(vm, ch, playing = ch.key == current.key, showLogo = prefs.showLogos) {
                     vm.play(ch, SpecialCategory.FAVORITES)
                     played()
                 }
@@ -336,27 +341,39 @@ private object TabletColumns : GridCells {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FavoriteCard(vm: AppViewModel, channel: Channel, playing: Boolean, showLogo: Boolean, onLong: () -> Unit, onClick: () -> Unit) {
+private fun FavoriteCard(vm: AppViewModel, channel: Channel, playing: Boolean, showLogo: Boolean, onClick: () -> Unit) {
     val accent = LocalAccent.current
     val now = rememberNow()
     val epg = rememberEpg(channel, vm::cachedEpg, vm::epgFor)
     val entry: EpgEntry? = epg.at(now)
-    Column(Modifier.clip(PhoneShapes.Tile).background(PhoneColors.Tile).menuClick(onMenu = onLong, onClick = onClick)) {
+    // (O menu sai do que está escrito por baixo do logótipo.)
+    val menu = LocalChannelMenu.current
+    val source = remember { MutableInteractionSource() }
+    val spot = menu?.let { rememberChannelSpot(channel, it, source, { SpecialCategory.FAVORITES }) { FavoriteText(channel, entry, now, playing = false, menu = true) } }
+    Column(Modifier.clip(PhoneShapes.Tile).background(PhoneColors.Tile).menuClick(onMenu = spot?.let { { menu.open(it) } }, interactionSource = source, onClick = onClick)) {
         Box(
             Modifier.fillMaxWidth().height(92.dp).background(
                 Brush.radialGradient(listOf(accent.start.copy(alpha = if (playing) 0.35f else 0.16f), Color.Transparent), center = Offset(80f, 40f), radius = 380f),
             ),
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.size(72.dp, 48.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.3f)), contentAlignment = Alignment.Center) { ChannelLogo(channel, 38.dp, initials = !showLogo) }
+            BoxedLogo(channel, 72.dp, 48.dp, 38.dp, initials = !showLogo, color = Color.Black.copy(alpha = 0.3f))
             Icon(ItvIcons.Star, null, tint = PhoneColors.FavoriteGold, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(16.dp))
         }
-        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)) {
-            Text(channel.name, color = if (playing) accent.start else ItvColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(entry?.title ?: " ", color = ItvColors.TextFaint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(2.dp).clip(CircleShape).background(PhoneColors.ProgressTrack)) {
-                if (entry != null) Box(Modifier.fillMaxWidth(entry.progress(now)).fillMaxHeight().background(accent.brush))
-            }
+        Box(Modifier.onPlaced { spot?.at = it }) { FavoriteText(channel, entry, now, playing, menu = false) }
+    }
+}
+
+/** O nome, o programa e quanto já passou; [menu]: no cimo do menu dele. */
+@Composable
+private fun FavoriteText(channel: Channel, entry: EpgEntry?, now: Long, playing: Boolean, menu: Boolean) {
+    val accent = LocalAccent.current
+    val ink = RowInk.of(menu)
+    Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)) {
+        Text(channel.name, color = if (playing) accent.start else ink.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(entry?.title ?: " ", color = ink.faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(2.dp).clip(CircleShape).background(PhoneColors.ProgressTrack)) {
+            if (entry != null) Box(Modifier.fillMaxWidth(entry.progress(now)).fillMaxHeight().background(accent.brush))
         }
     }
 }

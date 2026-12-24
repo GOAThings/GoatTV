@@ -6,6 +6,7 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -48,6 +50,7 @@ import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.common.LocalChannelLogos
+import cc.slokker.itv.ui.common.LogoTones
 import cc.slokker.itv.ui.i18n.capitals
 import cc.slokker.itv.ui.mobile.LocalCorners
 import cc.slokker.itv.ui.theme.Accent
@@ -87,22 +90,22 @@ internal fun PadCaption(text: String, modifier: Modifier = Modifier) = Text(
 
 /**
  * O logótipo do canal dentro de [width]×[height]: os largos enchem a largura, em vez de caberem num quadrado. Sem
- * logótipo (ou se falhar, ou com [initials]: os logótipos desligados, onde um buraco ficava mal), as iniciais do nome.
+ * logótipo (ou se falhar, ou com [initials]: os logótipos desligados, onde um buraco ficava mal), as iniciais do nome, com [letters] da altura.
  */
 @Composable
-internal fun PadLogo(channel: Channel, width: Dp, height: Dp, modifier: Modifier = Modifier, initials: Boolean = false, ink: Color = ItvColors.TextFaint) {
+internal fun PadLogo(channel: Channel, width: Dp, height: Dp, modifier: Modifier = Modifier, initials: Boolean = false, ink: Color = ItvColors.TextFaint, letters: Float = 0.36f) {
     val url = if (initials) null else LocalChannelLogos.current[channel.key] ?: channel.logo
     var failed by remember(url) { mutableStateOf(url == null) }
     Box(modifier.size(width, height), contentAlignment = Alignment.Center) {
         if (failed) {
-            val letters = remember(channel.name) { channel.name.split(' ').filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1) }.uppercase() }
-            PadText(letters, height.value * 0.36f, weight = FontWeight.Bold, color = ink)
+            val name = remember(channel.name) { channel.name.split(' ').filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1) }.uppercase() }
+            PadText(name, height.value * letters, weight = FontWeight.Bold, color = ink)
         } else {
             val context = LocalPlatformContext.current
             val px = with(LocalDensity.current) { IntSize(width.roundToPx(), height.roundToPx()) }
             // Do tamanho a que se vê: o Coil descodifica fora da thread principal e guarda já assim.
             val request = remember(url, px) { ImageRequest.Builder(context).data(url).size(px.width, px.height).build() }
-            AsyncImage(request, contentDescription = null, contentScale = ContentScale.Fit, onError = { failed = true }, modifier = Modifier.fillMaxSize())
+            AsyncImage(request, contentDescription = null, contentScale = ContentScale.Fit, onSuccess = { LogoTones.seen(url!!, it.result.image) }, onError = { failed = true }, modifier = Modifier.fillMaxSize())
         }
     }
 }
@@ -125,20 +128,6 @@ internal fun PadProgress(value: Float, accent: Accent?, modifier: Modifier = Mod
             drawRoundRect(fill, Offset(from, 0f), Size(done, size.height), round)
         },
     )
-}
-
-/** Um botão: branco (o principal) ou cinzento. */
-@Composable
-internal fun PadButton(icon: ImageVector, title: String, filled: Boolean = false, tint: Color? = null, onClick: () -> Unit) {
-    val ink = if (filled) ItvColors.OnSolid else ItvColors.Text
-    Row(
-        Modifier.height(44.dp).clip(LocalCorners.current.button).background(if (filled) ItvColors.Solid else TabletColors.Pill).clickable(onClick = onClick).padding(start = 16.dp, end = 18.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = tint ?: ink, modifier = Modifier.size(19.dp))
-        PadText(title, 15f, weight = FontWeight.SemiBold, color = ink)
-    }
 }
 
 /** Um botão em pílula, por baixo do vídeo. */
@@ -176,6 +165,10 @@ internal fun SquareButton(icon: ImageVector, title: String, tint: Color = ItvCol
 /** O ícone dele. */
 @Composable
 internal fun SquareFace(icon: ImageVector, size: Dp, tint: Color) = Box(Modifier.size(size), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.46f)) }
+
+/** O espaço que há, na escala de agora: quando só ela muda (o tamanho dos menus, num computador), o [BoxWithConstraints] continua a dizer o de antes. */
+@Composable
+internal fun BoxWithConstraintsScope.space(): DpSize = with(LocalDensity.current) { DpSize(constraints.maxWidth.toDp(), constraints.maxHeight.toDp()) }
 
 /** Num computador, o rato parado em cima de [content] mostra o que faz ([title]). */
 @Composable

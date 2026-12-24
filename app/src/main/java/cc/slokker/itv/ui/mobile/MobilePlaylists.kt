@@ -1,7 +1,6 @@
 package cc.slokker.itv.ui.mobile
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -28,30 +27,35 @@ import cc.slokker.itv.data.kind
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.morph.GrowSizes
+import cc.slokker.itv.ui.morph.Picker
+import cc.slokker.itv.ui.morph.PickerItem
 import cc.slokker.itv.ui.theme.ItvColors
 
-/** O nome da lista em uso, por baixo do cumprimento do início: tocar mostra as outras (ver [PlaylistSheet]). */
+/** O nome da lista em uso, por baixo do cumprimento do início: as outras saem dele, e a última linha junta uma. */
 @Composable
-internal fun PlaylistPill(name: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Row(
-        modifier.height(32.dp).clip(CircleShape).background(PhoneColors.Tile).clickable(onClick = onClick).padding(start = 12.dp, end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(ItvIcons.Playlist, null, tint = ItvColors.TextDim, modifier = Modifier.size(15.dp))
-        Spacer(Modifier.width(7.dp))
-        Text(
-            name, color = ItvColors.TextDim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        Spacer(Modifier.width(2.dp))
-        Icon(ItvIcons.Chevron, LocalStrings.current.playlists, tint = ItvColors.TextFaint, modifier = Modifier.size(18.dp).rotate(90f))
+internal fun PlaylistPill(vm: AppViewModel, content: PlaylistContent, modifier: Modifier = Modifier, onAdd: () -> Unit) {
+    val s = LocalStrings.current
+    val choices = rememberPlaylistChoices(vm, content)
+    Picker(
+        // (O ícone já é um "+".)
+        { choices.map { p -> PickerItem(p.id, p.name, on = p.current, icon = ItvIcons.Playlist, value = p.detail, act = p.onPick) } + PickerItem("add", s.addPlaylist.trimStart('+', ' '), icon = ItvIcons.Add, act = onAdd) },
+        modifier.clip(CircleShape).background(PhoneColors.Tile), ItvColors.TextDim, sizes = GrowSizes.Phone,
+    ) { ink ->
+        Row(Modifier.height(32.dp).padding(start = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(ItvIcons.Playlist, null, tint = ink, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(7.dp))
+            Text(content.playlist.name, color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Spacer(Modifier.width(2.dp))
+            Icon(ItvIcons.Chevron, s.playlists, tint = ink.copy(alpha = 0.6f), modifier = Modifier.size(18.dp).rotate(90f))
+        }
     }
 }
 
 /** Uma das listas para onde se pode mudar; [onPick] passa a usá-la (nada, se já é a que está em uso). */
 internal class PlaylistChoice(val id: String, val name: String, val detail: String, val current: Boolean, val onPick: () -> Unit)
 
-/** As listas para onde se pode mudar sem ir às Definições: a folha do telemóvel e o menu dos tablets. */
+/** As listas para onde se pode mudar sem ir às Definições (ver Picker). */
 @Composable
 internal fun rememberPlaylistChoices(vm: AppViewModel, content: PlaylistContent): List<PlaylistChoice> {
     val s = LocalStrings.current
@@ -66,18 +70,3 @@ internal fun rememberPlaylistChoices(vm: AppViewModel, content: PlaylistContent)
     }
 }
 
-/** As listas numa folha em baixo: um toque passa a usar outra (sem ir às Definições), e a última linha junta uma. */
-@Composable
-internal fun PlaylistSheet(vm: AppViewModel, content: PlaylistContent, onAdd: () -> Unit, onClose: () -> Unit) {
-    val s = LocalStrings.current
-    PhoneSheet(s.playlists, onClose) {
-        rememberPlaylistChoices(vm, content).forEach { p ->
-            MenuRow(p.name, null, ItvIcons.Playlist, checked = p.current, subtitle = p.detail) {
-                onClose()
-                p.onPick()
-            }
-        }
-        // O ícone já é um "+".
-        MenuRow(s.addPlaylist.trimStart('+', ' '), null, ItvIcons.Add, onClick = onAdd)
-    }
-}

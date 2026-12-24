@@ -222,6 +222,12 @@ public final class SteadyTime {
 
     public init(now: Int64) { steady = GoatShared.SteadyTime(last: now) }
 
+    /// 2: tudo demora o dobro.
+    public var scale: Double {
+        get { Double(steady.scale) }
+        set { steady.scale = Float(newValue) }
+    }
+
     public var time: Double { steady.time }
     public func rest(_ nanos: Int64) { steady.rest(nanos: nanos) }
     public func frame(_ nanos: Int64) -> Double { steady.frame(nanos: nanos) }

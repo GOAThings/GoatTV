@@ -128,6 +128,7 @@ private fun Opened(
     epgChannel: Channel?, actions: ListActions,
 ) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
+    val unlocked by vm.unlocked.collectAsStateWithLifecycle()
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val epgVersion by vm.epgVersion.collectAsStateWithLifecycle()
@@ -146,7 +147,7 @@ private fun Opened(
     val clock = face.clock
 
     // ---- Os canais ----
-    val channels = remember(data, group, favorites, prefs.sort, prefs.hiddenChannels, prefs.channelOrder) { vm.channelsOf(group) }
+    val channels = remember(data, group, favorites, prefs.sort, prefs.hiddenChannels, prefs.channelOrder, prefs.pinHash, prefs.lockedGroups, unlocked) { vm.channelsOf(group) }
     val favoriteKeys = remember(favorites, data) { favorites[data.playlist.id].orEmpty().toSet() }
     // O que se diz de cada um: muda com o guia, de minuto a minuto, e com o que se lhe faz.
     val words = remember(type, data, epgVersion, minute, favoriteKeys, playing.uid, prefs.showNumbers, prefs.epgInList, s) {

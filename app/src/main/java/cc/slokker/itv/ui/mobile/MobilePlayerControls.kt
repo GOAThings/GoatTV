@@ -2,27 +2,20 @@ package cc.slokker.itv.ui.mobile
 
 import android.os.SystemClock
 import cc.slokker.itv.ui.common.menuClick
-import cc.slokker.itv.ui.settings.SettingValues
-import cc.slokker.itv.ui.settings.SettingsCatalog
-import cc.slokker.itv.ui.settings.saveSetting
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.LifecycleStartEffect
-import cc.slokker.itv.ui.player.SecondPickerState
 import cc.slokker.itv.ui.player.rememberSecondPlayback
 import cc.slokker.itv.ui.player.setAudible
 import cc.slokker.itv.ui.player.extraStatus
 import cc.slokker.itv.ui.player.engine.aspectOrNull
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,24 +24,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.media3.common.C
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -68,26 +55,19 @@ import cc.slokker.itv.ui.player.BackupPanelState
 import cc.slokker.itv.ui.player.rememberBackupPanel
 import cc.slokker.itv.ui.i18n.Strings
 import cc.slokker.itv.data.Channel
-import cc.slokker.itv.ui.player.engine.rememberChannelAspect
-import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.player.rememberTeletextAvailable
 import cc.slokker.itv.ui.player.VideoView
 import cc.slokker.itv.ui.player.RadioView
-import cc.slokker.itv.ui.player.rememberStreamState
-import cc.slokker.itv.ui.player.trackOptions
 import cc.slokker.itv.ui.player.goatcore.HlsQualityControl
 import cc.slokker.itv.ui.tablet.LocalDesktop
-import cc.slokker.itv.ui.tablet.tabletColumn
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 import kotlinx.coroutines.delay
-import cc.slokker.itv.ui.player.engine.ChannelPlayback
 import cc.slokker.itv.ui.player.engine.status
 import cc.slokker.itv.data.at
-import cc.slokker.itv.data.minutesLeft
 import cc.slokker.itv.ui.player.engine.ZapTrace
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.runtime.mutableFloatStateOf
@@ -99,11 +79,23 @@ import androidx.compose.ui.zIndex
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.toSize
 import cc.slokker.itv.ui.morph.BehindFailure
-import cc.slokker.itv.ui.tablet.CoversWindow
+import cc.slokker.itv.ui.morph.RoomFit
+import cc.slokker.itv.ui.morph.RoomHome
+import cc.slokker.itv.ui.morph.RoomLayer
+import cc.slokker.itv.ui.morph.numbersHere
+import cc.slokker.itv.ui.tablet.Sample
 import cc.slokker.itv.ui.tablet.StageState
+import cc.slokker.itv.ui.tablet.rememberPictureShape
 
 @Composable
 internal fun VideoArea(
@@ -111,22 +103,22 @@ internal fun VideoArea(
     /** Ao alto: o canal passa ao mini-leitor. */
     onBack: () -> Unit,
     onGuide: () -> Unit, onChannels: () -> Unit, onOption: (PlayerOption) -> Unit, onFullscreen: () -> Unit,
-    /** A folha do "Mais" está aberta (é do ecrã todo, ver MobileMain); os botões esperam por ela. */
-    more: Boolean, onMore: () -> Unit,
-    /** Está-se a escolher o segundo canal. */
-    picking: Boolean, onPicking: (Boolean) -> Unit,
+    /** As escolhas que afastam a imagem, e até onde ela se pode afastar (ao alto elas ficam por baixo, ver MobileApp). */
+    room: RoomHome,
     /** Os canais extra ficam abertos ao sair daqui: num tablet, a janela passou a ter espaço para o outro desenho. */
     keepExtras: () -> Boolean = { false },
     /** O canal não abre, e a ilha está a dizê-lo. */
     failing: Boolean,
+    /** A dar na TV: sai daqui. */
+    onSent: () -> Unit,
 ) {
     val s = LocalStrings.current
     val state = remember { StageState() }
     val activeRecordings by vm.activeRecordings.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val seek = rememberPlayerSeek(vm, channel, playback)
-    LaunchedEffect(state.controls, state.touched, channel.key, seek.scrub, more) {
-        if (state.controls && seek.scrub == null && !more) {
+    LaunchedEffect(state.controls, state.touched, channel.key, seek.scrub, state.held) {
+        if (state.controls && seek.scrub == null && !state.held) {
             delay(CONTROLS_MS)
             state.controls = false
         }
@@ -154,7 +146,6 @@ internal fun VideoArea(
     /** O som (e o deslizar para mudar de canal) estão no segundo canal. */
     var focusSecond by remember { mutableStateOf(false) }
     val latestFocusSecond by rememberUpdatedState(focusSecond && second != null)
-    val picker = remember { SecondPickerState() }
     var secondView by remember { mutableStateOf<VideoView?>(null) }
     val secondPlayback = rememberSecondPlayback(vm, 0, second, prefs, streamFormat) { ratio -> secondView?.setAspectRatio(ratio) }
     val secondPlayer = secondPlayback?.player
@@ -170,12 +161,28 @@ internal fun VideoArea(
     }
     // Numa janela pequena (PiP do sistema) só cabe um: o segundo fecha (e liberta a ligação dele), como ao sair da app.
     LaunchedEffect(pip) { if (pip) vm.closeExtras() }
+    // Mudou de forma: o que estava ao lado (ou por baixo) da imagem já não é ali.
+    LaunchedEffect(fullscreen, second != null, pip) { room.close() }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val shape = rememberPictureShape(playback.core.player)
+    val density = LocalDensity.current
+    val fit = remember(room, size, fullscreen, second != null, shape, rtl, density) {
+        val stage = Rect(Offset.Zero, size.toSize())
+        // Deitado, sozinha, conta a imagem e não as barras pretas à volta dela.
+        val width = if (fullscreen && second == null) minOf(stage.width, stage.height * shape) else stage.width
+        val height = if (fullscreen && second == null) width / shape else stage.height
+        RoomFit(room, stage, Rect(Offset(stage.center.x - width / 2, stage.center.y - height / 2), Size(width, height)), rtl, with(density) { 22.dp.toPx() }, upright = !fullscreen)
+    }
+    Sample(room, playback.view)
     LifecycleStartEffect(Unit) { onStopOrDispose { if (!keepExtras()) vm.closeExtras() } }
     Box(
         Modifier
             .fillMaxSize()
+            .then(if (second == null && !pip) Modifier.numbersHere() else Modifier)
+            .onSizeChanged { size = it }
             .background(Color.Black)
-            .pointerInput(Unit) { detectTapGestures { at -> tapped(at.x / size.width) } }
+            .pointerInput(Unit) { detectTapGestures { at -> tapped(at.x / this.size.width) } }
             // Deslizar na vertical muda de canal.
             .pointerInput(Unit) {
                 var drag = 0f
@@ -230,7 +237,7 @@ internal fun VideoArea(
             BehindFailure(vm, channel, failing)
         }
         if (second == null) {
-            Box(Modifier.fillMaxSize(), content = main)
+            Box(Modifier.fillMaxSize().makesRoom(fit) { size.toSize() }, content = main)
         } else {
             val split: @Composable (Modifier) -> Unit = { m ->
                 Tile(m, audible = !focusSecond, onFocus = { focusSecond = false }, content = main)
@@ -246,43 +253,42 @@ internal fun VideoArea(
                     }
                 }
             }
+            val all = Modifier.fillMaxSize().makesRoom(fit) { size.toSize() }
             if (fullscreen) {
-                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(2.dp)) { split(Modifier.weight(1f).fillMaxHeight()) }
+                Row(all, horizontalArrangement = Arrangement.spacedBy(2.dp)) { split(Modifier.weight(1f).fillMaxHeight()) }
             } else {
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) { split(Modifier.weight(1f).fillMaxWidth()) }
+                Column(all, verticalArrangement = Arrangement.spacedBy(2.dp)) { split(Modifier.weight(1f).fillMaxWidth()) }
             }
         }
         // (A abrir, a voltar a ligar ou sem abrir di-lo a ilha; na janela pequena do sistema, que não a tem, roda um anel.)
         if (pip && !playback.ready) Spinner(Modifier.align(Alignment.Center))
-        // A escolha do segundo canal (lista → grupo → canal), numa janela; Voltar recua um passo.
-        if (picking) {
-            CoversWindow()
-            Dialog(onDismissRequest = { if (!picker.back()) { onPicking(false); picker.reset() } }) {
-                PhoneSecondPicker(
-                    vm = vm,
-                    state = picker,
-                    replacing = if (second != null) 0 else null,
-                    onPick = { content, ch, group ->
-                        vm.openExtra(content, ch, group, if (second != null) 0 else null)
-                        onPicking(false)
-                        picker.reset()
-                    },
-                    modifier = Modifier.heightIn(max = 560.dp),
-                )
-            }
-        }
         if (state.controls && !pip) {
             // O vídeo escurece um pouco, para os botões se verem mesmo num vídeo claro.
             Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.18f)))
             PhoneHud(
-                vm, channel, playback, seek, state, fullscreen, second != null,
+                vm, channel, playback, seek, state, fullscreen, second?.engine, room,
                 PhoneHudActions(
                     onBack = if (fullscreen) onFullscreen else onBack, onFullscreen = onFullscreen, onPip = onPip, onGuide = onGuide, onChannels = onChannels, onOption = onOption,
-                    onMore = onMore, onSecond = { onPicking(true) }, onCloseSecond = { vm.closeExtras() },
+                    onSent = onSent, onCloseSecond = { vm.closeExtras() },
                 ),
             )
         }
+        if (fullscreen && !pip) RoomLayer(room)
     }
+}
+
+/** A imagem de um telemóvel (ela toda, com o tamanho [whole]) a afastar-se, para dar lugar às escolhas. */
+private fun Modifier.makesRoom(fit: RoomFit, whole: () -> Size): Modifier = graphicsLayer {
+    val rect = Rect(Offset.Zero, whole())
+    val now = fit.place(rect)
+    if (now == rect || rect.isEmpty) return@graphicsLayer
+    transformOrigin = TransformOrigin(0f, 0f)
+    scaleX = now.width / rect.width
+    scaleY = now.height / rect.height
+    translationX = now.left
+    translationY = now.top
+    clip = true
+    fit.window(rect)?.let { shape = it }
 }
 
 /** A barra de progresso do leitor, para arrastar. */
@@ -364,125 +370,6 @@ internal fun PlayerOption.label(): String {
         PlayerOption.INFO -> s.streamInfo
         PlayerOption.TELETEXT -> s.teletext
         PlayerOption.TEST -> s.probeTestChannel
-    }
-}
-
-/** O áudio, as legendas ou o temporizador do canal a dar. */
-@Composable
-internal fun PlayerOptionsSheet(
-    vm: AppViewModel, playback: MobilePlayback, option: PlayerOption, onSent: () -> Unit = {},
-    /** O áudio e as legendas são deste: o canal que se ouve, que nos tablets pode ser um dos extra. */
-    heard: ChannelPlayback = playback.core,
-    onClose: () -> Unit,
-) {
-    val s = LocalStrings.current
-    val tracks = rememberStreamState(heard.player).tracks
-    val sleepAt by vm.sleepAt.collectAsStateWithLifecycle()
-    val prefs by vm.prefs.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    // Num computador é um balão ao pé do botão em que se carregou, e o vídeo não escurece.
-    val desktop = LocalDesktop.current
-
-    CoversWindow()
-    val back = if (desktop == null) Modifier.background(PhoneColors.Scrim) else Modifier
-    Box(Modifier.fillMaxSize().then(back).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
-        val card = if (desktop == null) {
-            Modifier.align(Alignment.BottomCenter).tabletColumn().fillMaxWidth().heightIn(max = 560.dp).clip(LocalCorners.current.sheet).background(PhoneColors.Sheet)
-        } else {
-            desktop.card(LocalCorners.current)
-        }
-        Column(
-            card.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            when (option) {
-                PlayerOption.AUDIO, PlayerOption.SUBTITLES -> {
-                    val text = option == PlayerOption.SUBTITLES
-                    Section(option.label()) {
-                        val options = trackOptions(tracks, if (text) C.TRACK_TYPE_TEXT else C.TRACK_TYPE_AUDIO, heard.player, text, heard::onManualTrack)
-                        if (options.isEmpty()) Note(s.noTracks)
-                        options.forEach { o ->
-                            MenuRow(o.label, null, checked = o.selected) {
-                                o.select()
-                                onClose()
-                            }
-                        }
-                    }
-                    // O atalho do aspeto das legendas: cada linha passa à opção seguinte, sem fechar.
-                    if (text) {
-                        val values = SettingValues(prefs, null)
-                        Section(null) {
-                            listOf(SettingsCatalog.SUBTITLE_SIZE, SettingsCatalog.SUBTITLE_STYLE, SettingsCatalog.SUBTITLE_POSITION).forEach { setting ->
-                                val choices = setting.phoneOptions(s)
-                                val current = choices.indexOfFirst { it.first == setting.read(values) }.coerceAtLeast(0)
-                                MenuRow(setting.title(s), choices[current].second) {
-                                    vm.saveSetting(setting, choices[(current + 1) % choices.size].first)
-                                }
-                            }
-                        }
-                    }
-                }
-                // A proporção da imagem só neste canal (fica na memória dele, ver ChannelMemory); a de todos é nas
-                // Definições, e escolher essa outra vez limpa a do canal.
-                PlayerOption.ASPECT -> Section(option.label()) {
-                    val channel = vm.playing.collectAsStateWithLifecycle().value
-                    val list = vm.content.collectAsStateWithLifecycle().value?.playlist?.id
-                    if (channel != null && list != null) {
-                        val aspect = rememberChannelAspect(vm, list, channel.key, prefs.aspect)
-                        listOf(Prefs.Aspect.FIT to s.aspectFit, Prefs.Aspect.ZOOM to s.aspectZoom, Prefs.Aspect.FILL to s.aspectFill).forEach { (value, label) ->
-                            MenuRow(label, null, checked = aspect == value) {
-                                vm.channelMemory.setAspect(list, channel.key, value, prefs.aspect)
-                                onClose()
-                            }
-                        }
-                    }
-                }
-                // Automático (a definição) ou uma qualidade fixa, até mudar de canal; por baixo, a que está a dar.
-                PlayerOption.QUALITY -> {
-                    val q = HlsQualityControl.now.collectAsStateWithLifecycle().value
-                    Section(option.label()) {
-                        if (q == null || q.options.isEmpty()) Note(s.noTracks)
-                        q?.label?.let { Note(it) }
-                        if (q != null && q.options.isNotEmpty()) {
-                            MenuRow(s.auto, null, checked = q.selected < 0) {
-                                HlsQualityControl.pin(-1)
-                                onClose()
-                            }
-                            q.options.forEach { o ->
-                                MenuRow(o.label, null, checked = q.selected == o.index) {
-                                    HlsQualityControl.pin(o.index)
-                                    onClose()
-                                }
-                            }
-                        }
-                    }
-                }
-
-                PlayerOption.SLEEP -> Section(sleepAt?.let { s.sleepRemaining(minutesLeft(it, System.currentTimeMillis())) } ?: s.sleepTimer) {
-                    MenuRow(s.subtitlesOff, null, checked = sleepAt == null) {
-                        vm.setSleepTimer(null)
-                        onClose()
-                    }
-                    listOf(15, 30, 45, 60, 90, 120).forEach { minutes ->
-                        MenuRow("$minutes min", null) {
-                            vm.setSleepTimer(minutes)
-                            onClose()
-                        }
-                    }
-                }
-                // Só nesta sessão (até a app fechar); para ficar sempre, nas Definições.
-                PlayerOption.BACKGROUND -> Section(option.label()) {
-                    val session by vm.backgroundAudioSession.collectAsStateWithLifecycle()
-                    ToggleRow(s.backgroundAudio, session ?: prefs.backgroundAudio, subtitle = s.backgroundAudioSub) { vm.setBackgroundAudioSession(it) }
-                }
-                PlayerOption.SEND_TV -> SendToTvSection(vm, onSent, onClose)
-                // Abrem-se à parte (ver MobileApp): em ecrã inteiro, na ilha, e no canto da imagem.
-                PlayerOption.TELETEXT, PlayerOption.BACKUP, PlayerOption.INFO, PlayerOption.TEST -> {}
-            }
-        }
     }
 }
 

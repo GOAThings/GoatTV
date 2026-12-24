@@ -154,8 +154,16 @@ final class GoatCoreView: UIView {
         }
     }
 
+    /// Uma legenda a fingir, para se ver o aspeto que se escolhe quando ninguém está a falar (nil: nenhuma).
+    var sample: String? {
+        didSet { if sample != oldValue { showSubtitle(said) } }
+    }
+    private var said = ""
+
     /// Mostra [text] nas legendas ("" esconde).
     func showSubtitle(_ text: String) {
+        said = text
+        let text = text.isEmpty ? sample ?? "" : text
         subtitle.text = text.isEmpty ? nil : text
         subtitle.isHidden = text.isEmpty
         setNeedsLayout()

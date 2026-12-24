@@ -91,7 +91,7 @@ internal class MobilePlayback(val core: ChannelPlayback, viewState: MutableState
 
 /**
  * O leitor do telemóvel: o mesmo [ChannelPlayback] da TV (ts ⇄ m3u8, erro explicado e 3 tentativas, voltar a
- * ligar, catch-up que continua onde ia, o ExoPlayer se o GoatCore não tocar), sem o comando nem os painéis.
+ * ligar, catch-up que continua onde ia), sem o comando nem os painéis.
  */
 @Composable
 internal fun rememberMobilePlayback(vm: AppViewModel, channel: Channel, data: PlaylistContent, prefs: Prefs, streamFormat: String?, active: Boolean): MobilePlayback {
@@ -103,11 +103,9 @@ internal fun rememberMobilePlayback(vm: AppViewModel, channel: Channel, data: Pl
     // Uma gravação usa a ligação deste canal: o player lê o anel dela (ver o efeito mais abaixo).
     val recordingRing by vm.recordingRing.collectAsStateWithLifecycle()
     val ringRecording = recordingRing?.let { it.playlistId == data.playlist.id && it.channelKey == channel.key } == true
-    // Um computador faz o mesmo que a TV: mede a ligação (avisa quando um canal está sempre a parar) e tem o surround por defeito.
-    val desktop = LocalDesktop.current != null
-    val core = rememberChannelPlayback(
-        if (desktop) PlaybackPolicy.TV else PlaybackPolicy.PHONE, host, prefs, net = vm.net.takeIf { desktop }, ringHls = ringRecording && vm.recordingRingIsHls(),
-    ) {
+    // Um computador tem o surround por defeito, como a TV.
+    val policy = if (LocalDesktop.current != null) PlaybackPolicy.TV else PlaybackPolicy.PHONE
+    val core = rememberChannelPlayback(policy, host, prefs, net = vm.net) {
         if (latestPrefs.freezeFrame) viewState.value?.capture(FREEZE_WIDTH, FREEZE_HEIGHT)?.asImageBitmap() else null
     }
     val playback = remember(core) { MobilePlayback(core, viewState) }

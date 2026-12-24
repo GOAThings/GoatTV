@@ -11,7 +11,7 @@ import java.util.TreeSet
 
 /**
  * O nosso FFmpeg (libgoatffmpeg.so; o código nativo e como se compila estão em ffmpeg-android/): lê os contentores que
- * o Media3 não lê ([FfmpegExtractor]) e descodifica os formatos que nem o aparelho nem o FFmpeg do nextlib tocam (WMV,
+ * o Media3 não lê ([FfmpegExtractor]) e descodifica os formatos que o aparelho não toca (WMV,
  * VC-1, Sorenson, RealVideo, WMA…). Não abre ligações: os bytes vêm sempre pela app.
  */
 internal object GoatFfmpeg {
@@ -24,12 +24,13 @@ internal object GoatFfmpeg {
         runCatching { System.loadLibrary("goatffmpeg") }.onFailure { Log.w("GoatCore", "goatffmpeg: ${it.message}") }.isSuccess
     }
 
-    /** Os formatos que os leitores do Media3 e o nosso também entregam, pelo nome do FFmpeg. */
+    /** Os formatos que os leitores do Media3 e o nosso também entregam, pelo nome do FFmpeg (o do formato, que nem sempre é o do descodificador). */
     private val names = mapOf(
         MimeTypes.VIDEO_H264 to "h264",
         MimeTypes.VIDEO_H265 to "hevc",
         MimeTypes.VIDEO_VP8 to "vp8",
         MimeTypes.VIDEO_VP9 to "vp9",
+        MimeTypes.VIDEO_AV1 to "av1",
         MimeTypes.VIDEO_MPEG2 to "mpeg2video",
         MimeTypes.VIDEO_MPEG to "mpeg1video",
         MimeTypes.AUDIO_AAC to "aac",
@@ -40,14 +41,14 @@ internal object GoatFfmpeg {
         MimeTypes.AUDIO_E_AC3 to "eac3",
         MimeTypes.AUDIO_E_AC3_JOC to "eac3",
         MimeTypes.AUDIO_TRUEHD to "truehd",
-        MimeTypes.AUDIO_DTS to "dca",
-        MimeTypes.AUDIO_DTS_HD to "dca",
+        MimeTypes.AUDIO_DTS to "dts",
+        MimeTypes.AUDIO_DTS_HD to "dts",
         MimeTypes.AUDIO_VORBIS to "vorbis",
         MimeTypes.AUDIO_OPUS to "opus",
         MimeTypes.AUDIO_FLAC to "flac",
         MimeTypes.AUDIO_ALAC to "alac",
-        MimeTypes.AUDIO_AMR_NB to "amrnb",
-        MimeTypes.AUDIO_AMR_WB to "amrwb",
+        MimeTypes.AUDIO_AMR_NB to "amr_nb",
+        MimeTypes.AUDIO_AMR_WB to "amr_wb",
         MimeTypes.AUDIO_MLAW to "pcm_mulaw",
         MimeTypes.AUDIO_ALAW to "pcm_alaw",
         MimeTypes.VIDEO_VC1 to "vc1",

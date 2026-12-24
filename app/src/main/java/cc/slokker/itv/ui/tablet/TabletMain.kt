@@ -59,8 +59,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,7 +66,6 @@ import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.ui.AppViewModel
-import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.island.LocalIsland
 import cc.slokker.itv.ui.mobile.EpgPickPage
 import cc.slokker.itv.ui.mobile.EpgSheet
@@ -79,7 +76,6 @@ import cc.slokker.itv.ui.mobile.PhoneBack
 import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.PhoneNav
 import cc.slokker.itv.ui.mobile.PhoneSearch
-import cc.slokker.itv.ui.mobile.PhoneSecondPicker
 import cc.slokker.itv.ui.mobile.PhoneShapes
 import cc.slokker.itv.ui.mobile.PlayerCorners
 import cc.slokker.itv.ui.mobile.PlayerOption
@@ -90,8 +86,6 @@ import cc.slokker.itv.ui.mobile.pauseOrResume
 import cc.slokker.itv.ui.morph.ChannelTrouble
 import cc.slokker.itv.ui.morph.LocalMorph
 import cc.slokker.itv.ui.morph.MorphHost
-import cc.slokker.itv.ui.player.SecondPickerState
-import cc.slokker.itv.ui.player.engine.ChannelPlayback
 import cc.slokker.itv.ui.player.engine.rememberChannelAspect
 import cc.slokker.itv.ui.player.setAudible
 import cc.slokker.itv.ui.state.PlaybackState
@@ -114,10 +108,11 @@ internal fun TabletMain(
     vm: AppViewModel, data: PlaylistContent, current: Channel, playback: MobilePlayback, nav: PhoneNav, go: ((PhoneNav) -> PhoneNav) -> Unit,
     pip: Boolean, onPip: (() -> Unit)?, epgFor: Channel?, onEpg: (Channel?) -> Unit, epgPick: Pair<Channel, Boolean>?, onEpgPick: (Pair<Channel, Boolean>?) -> Unit,
     /** Uma opção do leitor, e o canal de que é (null: o principal). */
-    onOption: (PlayerOption, ChannelPlayback?) -> Unit,
+    onOption: (PlayerOption) -> Unit, onSent: () -> Unit,
     onLockedGroup: (id: String, then: () -> Unit) -> Unit, onAddPlaylist: () -> Unit, trouble: ChannelTrouble,
 ) {
     val context = LocalContext.current
+    val played = LocalOnPlayed.current
     val scope = rememberCoroutineScope()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val streamFormat by vm.streamFormat.collectAsStateWithLifecycle()
@@ -133,8 +128,6 @@ internal fun TabletMain(
     var menuOpen by remember { mutableStateOf(false) }
     // O programa aberto em baixo no guia: o mini-leitor sobe, para não o tapar.
     var guideBar by remember { mutableStateOf(false) }
-    // A escolher um canal: para juntar, ou para o lugar de um extra.
-    var picking by remember { mutableStateOf<Picking?>(null) }
     // Num computador, a procura está na faixa de cima da janela (ver Desktop).
     val desktop = LocalDesktop.current
     var searching by remember(data.playlist.id) { mutableStateOf("") }
@@ -155,7 +148,7 @@ internal fun TabletMain(
         if (next == TabletPage.Watch && !nav.video) {
             // Sem nenhum a dar, abre-se o último (se tiver PIN, primeiro pede-o).
             vm.play(current, vm.selectedCategory.value)
-            if (vm.channelPin.value == null) go { it.played() }
+            played()
         } else {
             go { it.open(next) }
         }
@@ -199,10 +192,11 @@ internal fun TabletMain(
         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         val density = LocalDensity.current
         val bars = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
+        val space = space()
         val whole = with(density) {
             val left = bars.getLeft(this, LayoutDirection.Ltr).toDp().value
             val right = bars.getRight(this, LayoutDirection.Ltr).toDp().value
-            TabletFrame(maxWidth.value, maxHeight.value, FrameInsets(if (rtl) right else left, bars.getTop(this).toDp().value + (desktop?.bar ?: 0f), if (rtl) left else right, bars.getBottom(this).toDp().value))
+            TabletFrame(space.width.value, space.height.value, FrameInsets(if (rtl) right else left, bars.getTop(this).toDp().value + (desktop?.bar ?: 0f), if (rtl) left else right, bars.getBottom(this).toDp().value))
         }
         // O menu à vista: inteiro quando há espaço, só os ícones ao alto, com o canal em grande e, sem largura de sobra, no guia
         // (a grelha precisa dela). O ícone de cima abre-o por cima da página.
@@ -232,8 +226,8 @@ internal fun TabletMain(
                     key(data.playlist.id) {
                         if (watching) {
                             val actions = WatchActions(
-                                heard, extras.size, big, onBig = setBig, onPick = { picking = Picking(it) }, onClose = closeTile,
-                                onOption = { onOption(it, heard?.let { h -> players[h.engine].core }) }, onEpg = onEpg, onPip = onPip,
+                                heard, extras.size, big, onBig = setBig, onClose = closeTile,
+                                onOption = onOption, onSent = onSent, onEpg = onEpg, onPip = onPip,
                             )
                             TabletWatch(vm, data, current, playback, frame, actions) { modifier ->
                                 TabletChannels(vm, data, current, playing = heard?.channel?.key ?: current.key, frame.insets.bottom.dp, menu, onLockedGroup, modifier) { channel, group ->
@@ -272,7 +266,7 @@ internal fun TabletMain(
             val state = remember { StageState() }
             val actions = StageActions(
                 onExpand = { go { it.expand(!it.expanded) } }, onBig = setBig,
-                onPick = { picking = Picking(it) }, onPip = onPip, onGuide = { onEpg(current) }, onOption = { onOption(it, null) }, onHear = { focus = it },
+                onPip = onPip, onGuide = { onEpg(current) }, onOption = onOption, onSent = onSent, onHear = { focus = it },
                 onCloseTile = closeTile, onZap = zap, onOpen = { go { it.openPlayer() } },
                 onStop = {
                     scope.launch {
@@ -346,18 +340,10 @@ internal fun TabletMain(
                 }
             }
         }
-        picking?.let { pick ->
-            ChannelPicker(vm, extras, pick, onClose = { picking = null }) { content, channel, group, slot ->
-                vm.openExtra(content, channel, group, slot)
-                picking = null
-            }
-        }
+
         desktop?.Layer(vm, playback, watching && nav.video, onAddPlaylist)
     }
 }
-
-/** A escolha de um canal: para juntar ([engine] null), ou para o lugar do extra desse leitor. */
-private class Picking(val engine: Int?)
 
 /** As páginas ao lado do menu, menos o canal em grande. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -374,7 +360,7 @@ private fun PageArea(
     // Dentro destas as margens do sistema já estão contadas (as do lado do menu são dele), e o teclado não tapa nada.
     val framed = Modifier.fillMaxSize().padding(top = (desktop?.bar ?: 0f).dp).windowInsetsPadding(bars.only(WindowInsetsSides.Vertical + WindowInsetsSides.End)).consumeWindowInsets(bars).imePadding()
     // As páginas do telemóvel: a lista delas acaba acima do mini-leitor.
-    CompositionLocalProvider(LocalBarSpace provides bottom + 16.dp) {
+    CompositionLocalProvider(LocalBarSpace provides bottom + 16.dp, LocalChannelMenu provides menu) {
         when (val page = nav.page) {
             TabletPage.Watch -> {}
             // (A imagem do último canal vai até ao cimo da janela.)
@@ -424,25 +410,6 @@ private fun CenterCard(onClose: () -> Unit, content: @Composable () -> Unit) {
         Box(
             Modifier.widthIn(max = 620.dp).fillMaxWidth().heightIn(max = 760.dp).fillMaxHeight().clip(PhoneShapes.Card).background(ItvColors.Background).pointerInput(Unit) { detectTapGestures { } },
         ) { content() }
-    }
-}
-
-/** A escolha de um canal para juntar, ou para o lugar de um extra (lista → grupo → canal, ou procurar); Voltar recua um passo. */
-@Composable
-private fun ChannelPicker(
-    vm: AppViewModel, extras: List<PlaybackState.SecondView>, pick: Picking, onClose: () -> Unit,
-    onPick: (PlaylistContent, Channel, group: String, slot: Int?) -> Unit,
-) {
-    val s = LocalStrings.current
-    val state = remember(pick) { SecondPickerState() }
-    val slot = pick.engine?.let { e -> extras.indexOfFirst { it.engine == e }.takeIf { it >= 0 } }
-    CoversWindow()
-    Dialog(onDismissRequest = { if (!state.back()) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        PhoneSecondPicker(
-            vm, state, replacing = slot, onPick = { content, channel, group -> onPick(content, channel, group, slot) },
-            modifier = Modifier.padding(24.dp).widthIn(max = 520.dp).heightIn(max = 640.dp),
-            title = if (pick.engine == null) s.addChannel else s.changeThisChannel,
-        )
     }
 }
 

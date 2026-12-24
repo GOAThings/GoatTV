@@ -47,7 +47,7 @@ internal fun audioPage(vm: AppViewModel, heard: ChannelPlayback, at: String?): M
         s.audio, ItvIcons.Audio,
         options.map { MorphItem(it.key, it.label, on = it.selected, after = After.SHOW, act = it.select) } +
             MorphItem("delay", title, value = delays.firstOrNull { it.first == delay && it.first != 0 }?.second, into = "delay"),
-        note = s.noTracks,
+        note = s.noTracks.takeIf { options.isEmpty() },
     )
 }
 

@@ -18,7 +18,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.data.StreamCandidate
@@ -28,7 +27,7 @@ import cc.slokker.itv.ui.player.GoatCoreMediaPlayer
 import cc.slokker.itv.ui.player.NetMonitor
 import cc.slokker.itv.ui.player.Timeshift
 
-/** O [StreamEngine] de um player do Media3 (o GoatCore ou o ExoPlayer): passa os eventos dele ao [playback]. */
+/** O [StreamEngine] do GoatCore, visto como um player do Media3: passa os eventos dele ao [playback]. */
 internal class PlayerEngine(
     override val player: Player,
     private val playback: ChannelPlayback,
@@ -37,15 +36,8 @@ internal class PlayerEngine(
 ) : StreamEngine {
     private val gate = playback.gate
 
-    /** Parado por [holdForZap], com os descodificadores guardados até o canal seguinte estar a dar. */
-    private var holding = false
-
     private val listener = object : Player.Listener {
-        override fun onPlaybackStateChanged(playbackState: Int) {
-            // O canal seguinte já usa os descodificadores: deixa de os guardar quando estiver parado.
-            if (playbackState == Player.STATE_READY) keepCodecs(false)
-            playback.onState(this@PlayerEngine, playbackState)
-        }
+        override fun onPlaybackStateChanged(playbackState: Int) = playback.onState(this@PlayerEngine, playbackState)
         override fun onIsPlayingChanged(isPlaying: Boolean) = playback.onPlayingChanged(this@PlayerEngine, isPlaying)
         override fun onRenderedFirstFrame() = playback.onFirstFrame(this@PlayerEngine)
         override fun onPlayerError(error: PlaybackException) = playback.onError(this@PlayerEngine, error)
@@ -63,7 +55,7 @@ internal class PlayerEngine(
     }
 
 
-    override val supportsRing: Boolean get() = player is ExoPlayer || player is GoatCoreMediaPlayer
+    override val supportsRing: Boolean get() = player is GoatCoreMediaPlayer
     override val idle: Boolean get() = player.playbackState == Player.STATE_IDLE
     override val positionMs: Long get() = player.currentPosition
 
@@ -80,6 +72,7 @@ internal class PlayerEngine(
             gate = gate,
             startMs = options.startMs,
             adaptive = options.adaptiveBuffer,
+            bufferLevel = options.bufferLevel,
         )
         player.prepare()
         player.play()
@@ -90,24 +83,7 @@ internal class PlayerEngine(
         player.prepare()
     }
 
-    override fun stop() {
-        // Em segundo plano os descodificadores ficam livres para as outras apps.
-        keepCodecs(false)
-        player.stop()
-    }
-
-    override fun holdForZap() {
-        keepCodecs(true)
-        player.stop()
-    }
-
-    /** O ExoPlayer parado guarda os descodificadores ("foreground mode") só entre canais, a passar canais. */
-    private fun keepCodecs(keep: Boolean) {
-        val exo = player as? ExoPlayer ?: return
-        if (holding == keep) return
-        holding = keep
-        exo.setForegroundMode(keep)
-    }
+    override fun stop() = player.stop()
 
     override fun release() {
         player.removeListener(listener)
@@ -143,8 +119,6 @@ internal fun rememberChannelPlayback(
     prefs: Prefs,
     enabled: Boolean = true,
     net: NetMonitor? = null,
-    /** Uma gravação usa a ligação deste canal e o anel dela é de um HLS, que só o GoatCore lê. */
-    ringHls: Boolean = false,
     captureFreeze: suspend () -> ImageBitmap? = { null },
 ): ChannelPlayback {
     val context = LocalContext.current
@@ -159,14 +133,11 @@ internal fun rememberChannelPlayback(
             gate = if (policy.timeshift) StreamGate.MAIN else StreamGate(),
         ).also { it.freezeCapture = { latestCapture() } }
     }
-    // O motor é sempre o GoatCore, para todos os canais. A definição antiga (prefs.engine) já não conta; no debug,
-    // DebugEngine escolhe o ExoPlayer para comparar.
-    val engineName = if (ringHls) Prefs.Engine.GOATCORE else DebugEngine.override ?: Prefs.Engine.GOATCORE
     // Os ajustes da imagem: só na imagem principal, e só o "há ou não há" obriga a outro player (os valores mudam com
     // o canal a dar).
     val look = if (policy.picture) PictureLook.of(prefs) else PictureLook()
     val build = PlayerBuild.of(
-        prefs, engineName, policy.passthrough, picture = PICTURE_REOPENS && !look.neutral, upscale = if (policy.picture) prefs.upscale else Prefs.Upscale.OFF,
+        prefs, policy.passthrough, picture = PICTURE_REOPENS && !look.neutral, upscale = if (policy.picture) prefs.upscale else Prefs.Upscale.OFF,
         autoCrop = policy.picture && prefs.autoCrop,
     )
     // Criado (e ligado ao controlador) já aqui, para o ecrã ter o player na mesma composição.
@@ -181,18 +152,8 @@ internal fun rememberChannelPlayback(
     return playback
 }
 
-/**
- * Só no debug e só neste aparelho: o motor a usar, sem mexer nas definições da conta (que sincronizam para os outros
- * aparelhos). `adb shell setprop debug.goattv.engine goatcore` (vazio para voltar às definições); lê-se ao abrir a app.
- */
+/** Só no debug, para testes. */
 internal object DebugEngine {
-    val override: String? by lazy {
-        if (!cc.slokker.itv.BuildConfig.DEBUG) return@lazy null
-        runCatching {
-            Runtime.getRuntime().exec(arrayOf("getprop", "debug.goattv.engine")).inputStream.bufferedReader().readText().trim()
-        }.getOrNull()?.takeIf { it == Prefs.Engine.EXO || it == Prefs.Engine.GOATCORE }
-    }
-
     /** `adb shell setprop debug.goattv.capture 1`: o GoatCore guarda o início de cada canal em cache/goatcore.ts. */
     val capture: Boolean by lazy {
         cc.slokker.itv.BuildConfig.DEBUG && runCatching {

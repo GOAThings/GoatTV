@@ -2,11 +2,14 @@ package cc.slokker.itv.ui.morph
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -78,6 +83,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -90,6 +96,7 @@ import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.loading.OpeningChoice
 import cc.slokker.itv.ui.tablet.CoversWindow
 import cc.slokker.itv.ui.tablet.LocalDesktop
+import cc.slokker.itv.ui.tablet.space
 import kotlin.math.roundToInt
 
 /** Uma linha das escolhas ao lado da imagem. [apart]: antes dela há um traço. */
@@ -249,10 +256,15 @@ internal class RoomMenu(val page: @Composable () -> RoomPage) : Popup() {
 
 /**
  * Onde a imagem fica: [stage], o palco todo; [picture], a parte dele que ela enche mesmo (sem as barras pretas). Tudo o que está no palco vai com
- * ela, na mesma proporção. [round]: os cantos ao lado.
+ * ela, na mesma proporção. [round]: os cantos ao lado. [upright]: num telemóvel ao alto as escolhas ficam por baixo dela, e ela só encolhe um
+ * pouco.
  */
-internal class RoomFit(private val home: RoomHome, stage: Rect, private val picture: Rect, rtl: Boolean, private val round: Float) {
-    private val aside: Rect = run {
+internal class RoomFit(private val home: RoomHome, stage: Rect, private val picture: Rect, rtl: Boolean, private val round: Float, upright: Boolean = false) {
+    private val aside: Rect = if (upright) {
+        val width = stage.width * UPRIGHT
+        val gap = (stage.width - width) / 2
+        Rect(Offset(stage.left + gap, stage.top + gap * 0.6f), Size(width, width * picture.height / picture.width))
+    } else run {
         val width = minOf(stage.width * MakeRoom.PICTURE, stage.height * TALLEST * picture.width / picture.height)
         val height = width * picture.height / picture.width
         val left = if (rtl) stage.left + stage.width * MakeRoom.EDGE else stage.right - stage.width * MakeRoom.EDGE - width
@@ -285,17 +297,26 @@ internal class RoomFit(private val home: RoomHome, stage: Rect, private val pict
         return RoundWindow(picture.left - rect.left, picture.top - rect.top, picture.right - rect.left, picture.bottom - rect.top, round)
     }
 
-    private companion object {
-        const val TALLEST = 0.8f
+    companion object {
+        private const val TALLEST = 0.8f
+
+        /** Quanto da largura a imagem ocupa, num telemóvel ao alto. */
+        const val UPRIGHT = 0.86f
     }
 }
 
-/** As escolhas, no preto ao lado da imagem: por cima do palco todo, enquanto ela está afastada. (E as que esperam.) */
+/**
+ * As escolhas, no preto ao lado da imagem: por cima do palco todo, enquanto ela está afastada. (E as que esperam.) [under]: num telemóvel ao
+ * alto, onde está a imagem, por cima das escolhas.
+ */
 @Composable
-internal fun RoomLayer(home: RoomHome, modifier: Modifier = Modifier) = home.all.forEach { menu -> key(menu) { RoomRows(home, menu, modifier) } }
+internal fun RoomLayer(home: RoomHome, modifier: Modifier = Modifier, under: Rect? = null) {
+    IslandWaits(home.busy)
+    home.all.forEach { menu -> key(menu) { RoomRows(home, menu, modifier, under) } }
+}
 
 @Composable
-private fun RoomRows(home: RoomHome, menu: RoomMenu, modifier: Modifier) {
+private fun RoomRows(home: RoomHome, menu: RoomMenu, modifier: Modifier, under: Rect?) {
     val still = OpeningChoice.reduceMotion(LocalContext.current)
     LaunchedEffect(menu) {
         menu.clock.run { now ->
@@ -310,7 +331,9 @@ private fun RoomRows(home: RoomHome, menu: RoomMenu, modifier: Modifier) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // (Os botões do leitor continuam por baixo, sem se verem: os toques não passam para eles.)
     val holds = Modifier.pointerInput(menu) { detectTapGestures { } }.onPreviewKeyEvent { menu.onKey(it, rtl) }.focusRequester(menu.keys).focusable()
+    if (under != null) return Below(menu, page, under, rtl, modifier.fillMaxSize().waits(menu).then(if (menu.open) holds else Modifier))
     BoxWithConstraints(modifier.fillMaxSize().waits(menu).then(if (menu.open) holds else Modifier)) {
+        val (maxWidth, maxHeight) = space()
         // Tocar na imagem trá-la de volta.
         if (menu.open) Spacer(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(maxWidth * (MakeRoom.PICTURE + MakeRoom.EDGE)).pointerInput(menu) { detectTapGestures { menu.close() } })
         val unit = maxWidth.value / 1280
@@ -321,15 +344,41 @@ private fun RoomRows(home: RoomHome, menu: RoomMenu, modifier: Modifier) {
         Column(
             Modifier.align(Alignment.CenterStart).padding(start = start).width(width).verticalScroll(rememberScrollState()).padding(vertical = 14.dp).heightIn(min = maxHeight * MakeRoom.PICTURE),
         ) {
-            Heading(menu, page, sizes, rtl)
-            Spacer(Modifier.height((20 * unit).coerceIn(6f, 26f).dp))
-            page.note?.let { Text(it, Modifier.arrives(menu, 1).padding(vertical = 8.dp), color = FAINT, fontSize = (words * 0.62f).sp, lineHeight = 1.35.em) }
-            page.rows.forEachIndexed { i, row ->
-                if (menu.writes(i)) key(row.key) {
-                    if (row.apart) Spacer(Modifier.arrives(menu, i).padding(vertical = (14 * unit).coerceAtLeast(7f).dp).fillMaxWidth(0.9f).height(1.dp).background(Color.White.copy(alpha = 0.15f)))
-                    RoomLine(menu, row, i, sizes, rtl)
-                }
-            }
+            Lines(menu, page, sizes, top = (20 * unit).coerceIn(6f, 26f).dp, apart = (14 * unit).coerceAtLeast(7f).dp, rtl)
+        }
+    }
+}
+
+/** O título, o que houver a dizer, e as linhas. */
+@Composable
+private fun Lines(menu: RoomMenu, page: RoomPage, sizes: RoomSizes, top: Dp, apart: Dp, rtl: Boolean) {
+    Heading(menu, page, sizes, rtl)
+    Spacer(Modifier.height(top))
+    page.note?.let { Text(it, Modifier.arrives(menu, 1).padding(vertical = 8.dp), color = FAINT, fontSize = (sizes.words * 0.62f).sp, lineHeight = 1.35.em) }
+    page.rows.forEachIndexed { i, row ->
+        if (menu.writes(i)) key(row.key) {
+            if (row.apart) Spacer(Modifier.arrives(menu, i).padding(vertical = apart).fillMaxWidth(0.9f).height(1.dp).background(Color.White.copy(alpha = 0.15f)))
+            RoomLine(menu, row, i, sizes, rtl)
+        }
+    }
+}
+
+/** Num telemóvel ao alto: o preto da imagem ([picture]) desce por cima da página até ao fundo do ecrã, e as escolhas ficam por baixo dela. */
+@Composable
+private fun Below(menu: RoomMenu, page: RoomPage, picture: Rect, rtl: Boolean, modifier: Modifier) {
+    val density = LocalDensity.current
+    val (start, top, bottom) = with(density) { listOf(picture.width * MakeRoom.WORDS, picture.top + picture.height * RoomFit.UPRIGHT + picture.width * 0.075f, picture.bottom).map { it.toDp() } }
+    Box(
+        modifier.drawBehind {
+            val part = menu.room.part(menu.clock.now).coerceIn(0f, 1f)
+            // (E por cima dela, onde estão as horas do telemóvel.)
+            drawRect(Color.Black, size = Size(size.width, picture.top), alpha = part)
+            drawRect(Color.Black, Offset(0f, picture.bottom), Size(size.width, (size.height - picture.bottom) * part))
+        },
+    ) {
+        if (menu.open) Spacer(Modifier.fillMaxWidth().height(bottom).pointerInput(menu) { detectTapGestures { menu.close() } })
+        Column(Modifier.padding(top = top).fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = start.coerceAtLeast(22.dp), end = 22.dp, bottom = 18.dp)) {
+            Lines(menu, page, RoomSizes(20f, row = 50.dp, mark = 46.dp, width = with(density) { picture.width.toDp() } - 44.dp), top = 6.dp, apart = 10.dp, rtl)
         }
     }
 }
@@ -375,7 +424,7 @@ private fun RoomLine(menu: RoomMenu, row: RoomRow, index: Int, sizes: RoomSizes,
         translationX = (1 - seen) * away * if (rtl) 1 else -1
     }.then(if (row is RoomRow.Scale) Modifier else large)
     val name: @Composable (Modifier) -> Unit = {
-        Text(row.title, it, color = Color.White, fontSize = sizes.words.sp, lineHeight = 1.18.em, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.02).em, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(row.title, it, color = Color.White, fontSize = sizes.words.sp, lineHeight = 1.18.em, fontWeight = FontWeight.SemiBold, letterSpacing = if (rtl) TextUnit.Unspecified else (-0.02).em, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
     when (row) {
         is RoomRow.Pick -> Row(
@@ -386,8 +435,8 @@ private fun RoomLine(menu: RoomMenu, row: RoomRow, index: Int, sizes: RoomSizes,
             if (row.on) Icon(ItvIcons.Check, null, Modifier.size((sizes.words * 0.86f).dp).graphicsLayer { room.checkScale(clock.now).coerceAtLeast(0.01f).let { scaleX = it; scaleY = it } }, tint = BLUE)
         }
         is RoomRow.Marks -> FlowRow(base, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            name(Modifier.padding(end = 8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            name(Modifier.padding(end = 4.dp))
+            Row {
                 row.marks.forEachIndexed { i, mark ->
                     Mark(mark, on = i == row.chosen, sizes) {
                         menu.choose(index, act = false)
@@ -425,15 +474,19 @@ private fun Mark(mark: RoomMark, on: Boolean, sizes: RoomSizes, onClick: () -> U
     // (As letras de um estilo têm a cor dele, que em cima do branco não se via: aí a escolhida tem um anel.)
     val full = on && mark.style == null
     val ink = if (full) MORPH_INK else Color.White
+    val source = remember { MutableInteractionSource() }
+    // (O lugar para o dedo é a altura toda da linha, e chega ao da bola do lado.)
     Box(
-        Modifier.size(sizes.mark).clip(CircleShape).background(if (full) Color.White else Color.White.copy(alpha = 0.13f))
-            .then(if (on && !full) Modifier.border(2.5.dp, Color.White, CircleShape) else Modifier).clickable(role = Role.RadioButton, onClick = onClick).focusProperties { canFocus = false }
-            .semantics {
-                contentDescription = mark.label
-                selected = on
-            },
+        Modifier.size(sizes.mark + 8.dp, maxOf(sizes.mark, sizes.row)).clickable(source, null, role = Role.RadioButton, onClick = onClick).focusProperties { canFocus = false }.semantics {
+            contentDescription = mark.label
+            selected = on
+        },
         contentAlignment = Alignment.Center,
     ) {
+        Box(
+            Modifier.size(sizes.mark).clip(CircleShape).background(if (full) Color.White else Color.White.copy(alpha = 0.13f))
+                .then(if (on && !full) Modifier.border(2.5.dp, Color.White, CircleShape) else Modifier).indication(source, LocalIndication.current),
+        )
         when {
             mark.size != null -> Letter((sizes.mark.value * 0.42f * SubtitleLook.scale(mark.size).coerceIn(0.75f, 1.5f)), ink)
             mark.style != null -> {

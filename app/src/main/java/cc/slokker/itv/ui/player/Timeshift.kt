@@ -14,12 +14,10 @@ import androidx.compose.runtime.setValue
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
-import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
@@ -35,17 +33,16 @@ import java.io.InterruptedIOException
  * "Pausar o direto": pausar, recuar e voltar ao direto em qualquer canal, mesmo sem catch-up no servidor.
  *
  * Streams .ts (o normal no Xtream): a única ligação ao servidor passa a ser a do [ChannelFeed], que escreve tudo
- * num anel em disco ([TimeshiftRing], na cache da app); o ExoPlayer lê do anel ([RingDataSource]) e nunca abre
+ * num anel em disco ([TimeshiftRing], na cache da app); o player lê do anel ([RingDataSource]) e nunca abre
  * uma ligação sua — o fornecedor só deixa uma de cada vez. Uma gravação pode segurar a mesma ligação: ao sair, o
  * player larga-a mas ela continua, e ao voltar ao canal o player volta a ler do mesmo anel. Em direto o player lê logo atrás da escrita; em pausa
  * a escrita continua. Recuar ou avançar é recomeçar o player noutro ponto do anel (o TS ao vivo não tem índice
- * para o ExoPlayer saltar sozinho); o índice do anel diz onde fica cada instante.
+ * para o player saltar sozinho); o índice do anel diz onde fica cada instante.
  *
  * Guarda-se só o programa que se está a ver (pelo guia): ao passar para o seguinte, o anterior sai do anel; ao
  * mudar de canal ou sair, o anel é apagado (a não ser que uma gravação ainda o use). Sem guia, os últimos [NO_EPG_AGE_MS].
  *
- * HLS (.m3u8): cada bocado é um pedido à parte e a lista do servidor já guarda uns segundos ou minutos; usa-se
- * essa janela do próprio ExoPlayer (sem disco), quando tem pelo menos [HLS_MIN_WINDOW_MS].
+ * HLS (.m3u8): os bocados lêem-se seguidos, como um .ts (ver HlsDataSource), e vão para o mesmo anel.
  *
  * Em RTSP/RTMP, em catch-up ou com a definição desligada, nada disto existe (o player abre o stream como sempre).
  * O estado ([available], [behindMs]…) é da thread principal, atualizado por [update].
@@ -54,8 +51,6 @@ import java.io.InterruptedIOException
 internal class Timeshift(context: Context) {
     private val dir = ChannelFeed.dir(context)
     private var session: Session? = null
-    private var hls = false
-    private val window = Timeline.Window()
 
     /** Dá para pausar e recuar neste canal. */
     var available by mutableStateOf(false)
@@ -104,18 +99,10 @@ internal class Timeshift(context: Context) {
     val feed: ChannelFeed? get() = session?.takeIf { !it.notTs && it.ring.isTs == true }?.feed
 
     /**
-     * Abre [candidate] pelo anel e devolve a fonte para o ExoPlayer, ou null para abrir como sempre (HLS, pouco
-     * espaço livre). [direct]: a ligação HTTP ao servidor, que passa pelo [gate]. [reconnectMs]: de quanto em quanto
-     * tempo a ligação volta a ligar se cair (0 = não). Se uma gravação ainda tem este canal aberto, o player volta a
-     * esse anel (perto do direto), sem abrir outra ligação.
-     */
-    fun open(candidate: StreamCandidate, direct: DataSource.Factory, gate: StreamGate, extractors: ExtractorsFactory, reconnectMs: Long): MediaSource? {
-        val (s, offset) = openSession(candidate, direct, gate, extractors, reconnectMs) ?: return null
-        return s.sourceAt(offset)
-    }
-
-    /**
-     * Como [open], para o motor GoatCore: o anel (ver [GoatCoreMediaPlayer.setStream]); false sem ele. [playlist]: o mesmo
+     * Abre [candidate] pelo anel (ver [GoatCoreMediaPlayer.setStream]); false: abrir como sempre (pouco espaço livre).
+     * [direct]: a ligação HTTP ao servidor, que passa pelo [gate]. [reconnectMs]: de quanto em quanto tempo a ligação volta
+     * a ligar se cair (0 = não). Se uma gravação ainda tem este canal aberto, o player volta a esse anel (perto do direto),
+     * sem abrir outra ligação. [playlist]: o mesmo
      * canal diretamente do servidor, para um HLS que o leitor do núcleo não passa a TS (aí não há anel).
      */
     fun openRing(
@@ -128,7 +115,7 @@ internal class Timeshift(context: Context) {
         playlist: () -> MediaSource,
     ): Boolean {
         // O GoatCore lê o HLS como um stream seguido (HlsDataSource): o anel grava-o como um .ts.
-        val (s, offset) = openSession(candidate, direct, gate, extractors, reconnectMs, hlsAsStream = true) ?: return false
+        val (s, offset) = openSession(candidate, direct, gate, extractors, reconnectMs) ?: return false
         if (candidate.isHls) s.playlist = playlist
         s.play(player, offset, levelKey = candidate.url)
         return true
@@ -140,13 +127,8 @@ internal class Timeshift(context: Context) {
         gate: StreamGate,
         extractors: ExtractorsFactory,
         reconnectMs: Long,
-        hlsAsStream: Boolean = false,
     ): Pair<Session, Long>? {
         clear()
-        if (candidate.isHls && !hlsAsStream) {
-            hls = true
-            return null
-        }
         // Um HLS para o GoatCore: os segmentos seguidos, sempre em TS (os fMP4 passam a TS pelo caminho). Só um fMP4
         // cifrado chega como vem: aí o anel não serve e o player lê esta mesma ligação diretamente, sem pausa.
         val source = if (candidate.isHls) cc.slokker.itv.ui.player.goatcore.HlsDataSource.Factory(direct, primary = true) else direct
@@ -173,7 +155,6 @@ internal class Timeshift(context: Context) {
     fun clear() {
         session?.close()
         session = null
-        hls = false
         seeking = false
         following = true
         baselineMs = 0L
@@ -201,7 +182,7 @@ internal class Timeshift(context: Context) {
         val s = session
         if (s != null) {
             val ring = s.ring
-            if (ring.isTs != true || s.notTs || !(player is ExoPlayer || player is GoatCoreMediaPlayer)) return unavailable()
+            if (ring.isTs != true || s.notTs || player !is GoatCoreMediaPlayer) return unavailable()
             var live = ring.liveEdgeMs
             // O programa no ponto que se vê (não no direto: em pausa no fim do jogo, o jogo fica até se passar dele).
             // Folga de um minuto antes do início, que as horas do guia raramente são certas.
@@ -226,20 +207,6 @@ internal class Timeshift(context: Context) {
             available = true
             return
         }
-        if (hls && player is ExoPlayer) {
-            val timeline = player.currentTimeline
-            if (!timeline.isEmpty) {
-                val w = timeline.getWindow(player.currentMediaItemIndex, window)
-                if (w.isLive && w.isSeekable && w.durationUs != C.TIME_UNSET) {
-                    val edge = w.defaultPositionMs
-                    windowMs = edge
-                    behindMs = (edge - player.currentPosition).coerceIn(0, edge)
-                    available = edge >= HLS_MIN_WINDOW_MS
-                    atLive = player.playWhenReady && behindMs <= HLS_LIVE_SLACK_MS
-                    return
-                }
-            }
-        }
         unavailable()
     }
 
@@ -253,32 +220,16 @@ internal class Timeshift(context: Context) {
     /** Vai para [behind] ms atrás do direto (e continua a dar). */
     fun seekBehind(player: Player, behind: Long) {
         if (behind <= LIVE_SNAP_MS) return goLive(player)
-        val s = session
-        if (s != null) {
-            s.ring.entryAtOrBefore(s.ring.liveEdgeMs - baselineMs - behind)?.let { prepareAt(player, s, it) }
-            return
-        }
-        if (hls) {
-            seeking = true
-            player.seekTo((windowMs - behind).coerceAtLeast(0))
-            player.play()
-        }
+        val s = session ?: return
+        s.ring.entryAtOrBefore(s.ring.liveEdgeMs - baselineMs - behind)?.let { prepareAt(player, s, it) }
     }
 
     /** Volta ao direto. */
     fun goLive(player: Player) {
-        val s = session
-        if (s != null) {
-            // Um pouco antes do fim, para o player arrancar logo (e apanhar um keyframe) com o que já está no disco.
-            s.ring.entryAtOrBefore(s.ring.liveMediaMs - LIVE_START_MS)?.let { prepareAt(player, s, it, live = true) }
-                ?: player.play()
-            return
-        }
-        if (hls) {
-            seeking = true
-            player.seekToDefaultPosition()
-            player.play()
-        }
+        val s = session ?: return
+        // Um pouco antes do fim, para o player arrancar logo (e apanhar um keyframe) com o que já está no disco.
+        s.ring.entryAtOrBefore(s.ring.liveMediaMs - LIVE_START_MS)?.let { prepareAt(player, s, it, live = true) }
+            ?: player.play()
     }
 
     /** Continua depois da pausa; se o ponto da pausa já saiu do anel, continua do mais antigo que há. */
@@ -312,16 +263,12 @@ internal class Timeshift(context: Context) {
     }
 
     private fun prepareAt(player: Player, s: Session, entry: RingEntry, live: Boolean = false) {
-        if (player !is ExoPlayer && player !is GoatCoreMediaPlayer) return
+        if (player !is GoatCoreMediaPlayer) return
         s.end = 0
         s.startMediaMs = entry.mediaMs
         seeking = true
         following = live
-        if (player is ExoPlayer) {
-            player.setMediaSource(s.sourceAt(entry.offset))
-        } else if (player is GoatCoreMediaPlayer) {
-            s.play(player, entry.offset)
-        }
+        s.play(player, entry.offset)
         player.prepare()
         player.play()
         update(player)
@@ -351,7 +298,7 @@ internal class Timeshift(context: Context) {
         fun sourceAt(offset: Long): MediaSource = ringMedia("timeshift://ring/${feed.id}?at=$offset", { RingDataSource(this) }, extractors, ringErrors)
 
         /**
-         * A ligação já tentou as vezes que devia: quando o anel acabou com um erro, o ExoPlayer não volta a ler o
+         * A ligação já tentou as vezes que devia: quando o anel acabou com um erro, o Media3 não volta a ler o
          * mesmo erro do disco (eram mais 0, 1 e 2 s antes de o canal passar ao outro formato ou mostrar o erro).
          */
         private val ringErrors = object : DefaultLoadErrorHandlingPolicy() {
@@ -366,7 +313,7 @@ internal class Timeshift(context: Context) {
         }
     }
 
-    /** O que o ExoPlayer lê: o anel a partir de um ponto (`?at=`), ou o servidor diretamente se não for TS. */
+    /** O que o player lê: o anel a partir de um ponto (`?at=`), ou o servidor diretamente se não for TS. */
     private class RingDataSource(private val s: Session) : BaseDataSource(false) {
         private var uri: Uri? = null
         private var pos = 0L
@@ -466,8 +413,6 @@ internal class Timeshift(context: Context) {
         /** Menos atrás do que isto não vale a pergunta antes de mudar de canal (ver [worthAsking]). */
         private const val ASK_BEHIND_MS = 5_000L
 
-        private const val HLS_MIN_WINDOW_MS = 20_000L
-        private const val HLS_LIVE_SLACK_MS = 6_000L
         private const val WAIT_MS = 250L
         private const val KIND_POLL_MS = 20L
     }

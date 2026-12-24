@@ -9,11 +9,13 @@ struct PlayerItem {
     var checked = false
     /// Carregar nela não fecha o menu (a velocidade e o aspeto das legendas mudam-se a passos).
     var stays = false
+    /// O que acontece ao popup depois de se carregar nela; nil: o de sempre (ver PlayerItem.pop).
+    var after: PopAfter?
     var items: [PlayerItem] = []
     var action: () -> Void = {}
 }
 
-/// O que se pode fazer ao canal a dar e não cabe na barra, pela ordem do HUD da TV: o mesmo no cartão dela (ver HudCards) e no menu da
+/// O que se pode fazer ao canal a dar e não cabe na barra, pela ordem do HUD da TV: o mesmo no "Mais" dela (ver HudPops) e no menu da
 /// página do canal (PlayerMenu).
 @MainActor
 struct PlayerItems {
@@ -21,6 +23,9 @@ struct PlayerItems {
     let tiles: Tiles
     let actions: PlayerActions
     @Binding var big: Bool
+    /// Na barra: a qualidade é ela a passar a ser as escolhas, e o brilho e as cores afastam a imagem. (Longe dela, a qualidade é uma linha com escolhas.)
+    var onQuality: (() -> Void)?
+    var onPicture: (() -> Void)?
 
     private var s: Strings { model.strings }
 
@@ -42,7 +47,11 @@ struct PlayerItems {
                 model.player.speed = PlaybackSpeed.next(model.player.speed)
             })
         }
-        if shown.contains(.quality) { second.append(quality) }
+        if shown.contains(.quality) {
+            let quality = self.quality
+            second.append(onQuality.map { PlayerItem(title: quality.title, symbol: quality.symbol, value: quality.value, after: .then, action: $0) } ?? quality)
+        }
+        if let onPicture, !model.isRadio { second.append(PlayerItem(title: s.r("picture_section"), symbol: "slider.horizontal.3", after: .then, action: onPicture)) }
         // (Só nesta sessão, até a app fechar; para ficar sempre, nas Definições.)
         if shown.contains(.background) {
             let on = model.backgroundAudioOn
@@ -57,23 +66,6 @@ struct PlayerItems {
             })
         }
         return [first, second].filter { !$0.isEmpty }
-    }
-
-    /// As faixas de som de um dos canais.
-    func audio(_ player: PlayerEngine) -> [[PlayerItem]] {
-        [player.audioTracks.map { track in PlayerItem(title: track.name, checked: track.id == player.currentAudio) { player.selectAudio(track.id) } }]
-    }
-
-    /// As legendas, e o atalho do aspeto delas: cada linha passa à opção seguinte.
-    func subtitles(_ player: PlayerEngine) -> [[PlayerItem]] {
-        let tracks = player.subtitleTracks.map { track in
-            PlayerItem(title: track.id < 0 ? s.r("subtitles_off") : track.name, checked: track.id == player.currentSubtitle) { player.selectSubtitle(track.id) }
-        }
-        let looks = [("subtitle_size", model.prefs.subtitleSize), ("subtitle_style", model.prefs.subtitleStyle), ("subtitle_position", model.prefs.subtitlePosition)].map { key, current in
-            let options = s.subtitleLookOptions(key), at = options.firstIndex { $0.value == current } ?? 0
-            return PlayerItem(title: s.r(key), value: options[at].label, stays: true) { model.setPref(key, .string(options[(at + 1) % options.count].value)) }
-        }
-        return [tracks, looks]
     }
 
     private func option(_ option: PlayerOption) -> PlayerItem {
@@ -105,12 +97,12 @@ struct PlayerItems {
         let left = model.sleepAt.map { "\(Int($0.timeIntervalSinceNow / 60) + 1) min" }
         let off = PlayerItem(title: s.r("subtitles_off"), checked: left == nil) { model.setSleepTimer(nil) }
         return PlayerItem(title: s.r("sleep_timer"), symbol: "moon.fill", value: left, items: [off] + [15, 30, 45, 60, 90, 120].map { minutes in
-            PlayerItem(title: "\(minutes) min") { model.setSleepTimer(minutes) }
+            PlayerItem(title: "\(minutes) min", after: .close) { model.setSleepTimer(minutes) }
         })
     }
 
     /// Automática (a que está a dar) ou uma fixa, até mudar de canal.
-    private var quality: PlayerItem {
+    var quality: PlayerItem {
         let player = model.player, now = player.hlsQuality
         let auto = PlayerItem(title: s.r("auto"), checked: (now?.selected ?? -1) < 0) { player.selectHlsQuality(-1) }
         return PlayerItem(title: PlayerOption.quality.title(model), symbol: PlayerOption.quality.symbol, value: now?.label, items: [auto] + (now?.options ?? []).map { option in

@@ -275,15 +275,29 @@ watching() {
     sees Audio hud
     tap Audio
     whole 21-audio
+    # O atraso do som é outra página da barra; o Esc volta um passo de cada vez.
+    tap "Audio delay" 1
+    whole 21-audio-delay
     press 53
-    hud; tap Subtitles
+    press 53
+    hud; tap Subtitles 2.5
     whole 21-subtitles
+    # Uma bola do tamanho das letras: vê-se logo na legenda a fingir.
+    tap "Size, Large" 1
+    whole 21-subtitles-size
+    tap "Size, Normal" 1
     press 53
     hud; tap More
     whole 22-more
-    # Uma linha com escolhas abre-as no mesmo cartão.
+    # Uma linha com escolhas abre-as na mesma forma.
     tap "Aspect ratio" 1
     whole 22-more-aspect
+    press 53
+    # Com as setas e o Enter: a linha seguinte, e o que ela abre.
+    press 126; press 126
+    whole 22-more-arrows
+    tap Picture 2.5
+    whole 22-more-picture
     press 53
     # As setas para cima e para baixo mudam o volume; o M cala.
     point 1200 700 5
@@ -337,6 +351,9 @@ watching() {
 
     note "a channel that does not open"
     watch Static%2099 9
+    # (Entre duas tentativas diz outra vez que está a sintonizar.)
+    for _ in $(seq 20); do "$TOOL" sees GoatTV "Try again" >/dev/null 2>&1 && break; sleep 0.5; done
+    sees "Try again" error-card
     shot 32-error
     watch Fable%20Kids 12
 

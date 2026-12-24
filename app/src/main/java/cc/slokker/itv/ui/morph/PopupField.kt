@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
@@ -34,19 +35,25 @@ internal class PopupField(val text: String, val hint: String, val onText: (Strin
 /** Onde se escreve. [onDone]: a tecla do teclado do ecrã que diz que já está ([action]). */
 @Composable
 internal fun PopupInput(field: PopupField, modifier: Modifier = Modifier, icon: ImageVector? = null, action: ImeAction = ImeAction.Done, onDone: () -> Unit = {}) {
-    val type = islandType(14f, FontWeight.Medium)
     BasicTextField(
-        field.text, field.onText, modifier.fillMaxWidth().height(42.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.13f)).padding(horizontal = 15.dp),
-        singleLine = true, textStyle = type.copy(color = Color.White), cursorBrush = SolidColor(Color.White),
+        field.text, field.onText, modifier, singleLine = true, textStyle = islandType(14f, FontWeight.Medium).copy(color = Color.White), cursorBrush = SolidColor(Color.White),
         keyboardOptions = KeyboardOptions(imeAction = action, autoCorrectEnabled = false), keyboardActions = KeyboardActions { onDone() },
-        decorationBox = { write ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                icon?.let { Icon(it, null, Modifier.size(17.dp), tint = Color.White.copy(alpha = 0.6f)) }
-                Box(Modifier.weight(1f)) {
-                    if (field.text.isEmpty()) Text(field.hint, color = Color.White.copy(alpha = 0.6f), style = type, maxLines = 1)
-                    write()
-                }
-            }
-        },
+        decorationBox = { write -> PopupInputFace(field, icon = icon, write = write) },
     )
+}
+
+/** Como um campo se vê; sem [write] é só isso (o que ainda está a sair). */
+@Composable
+internal fun PopupInputFace(field: PopupField, modifier: Modifier = Modifier, icon: ImageVector? = null, write: (@Composable () -> Unit)? = null) {
+    val type = islandType(14f, FontWeight.Medium)
+    Row(
+        modifier.fillMaxWidth().height(42.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.13f)).padding(horizontal = 15.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        icon?.let { Icon(it, null, Modifier.size(17.dp), tint = Color.White.copy(alpha = 0.6f)) }
+        Box(Modifier.weight(1f)) {
+            if (field.text.isEmpty()) Text(field.hint, color = Color.White.copy(alpha = 0.6f), style = type, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (write != null) write() else Text(field.text, color = Color.White, style = type, maxLines = 1)
+        }
+    }
 }

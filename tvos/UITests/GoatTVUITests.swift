@@ -193,17 +193,17 @@ final class GoatTVUITests: XCTestCase {
         press(.up, wait: 1.5); shot("hud-buttons")
         XCTAssertNil(focusedCard(), "a fila ficou aberta")
         if focus("hud:more", .right, steps: 8) {
-            // O balão sai do botão, com o HUD à vista por trás; Voltar e ← fecham-no.
+            // Cresce do botão, com o HUD à vista por trás; Voltar e ↓ (para lá da primeira linha) recolhem-no.
             press(.select, wait: 1.5); shot("hud-more")
             XCTAssertTrue(app.buttons["more:favorite"].hasFocus, "o Mais abriu sem foco")
-            for _ in 0..<12 { press(.down, wait: 0.3) }
+            for _ in 0..<14 { press(.up, wait: 0.3) }
             shot("hud-more-end")
-            XCTAssertTrue(app.buttons["more:settings"].hasFocus, "as setas saíram do balão")
+            XCTAssertTrue(app.buttons["more:settings"].hasFocus, "as setas saíram do Mais")
             press(.menu, wait: 1.5)
             XCTAssertTrue(app.buttons["hud:more"].hasFocus, "Voltar do Mais não regressou ao botão")
-            press(.select, wait: 1.5); press(.left, wait: 1.5)
-            XCTAssertTrue(app.buttons["hud:more"].hasFocus, "← do Mais não regressou ao botão")
-            XCTAssertFalse(app.buttons["more:favorite"].exists, "o balão ficou aberto")
+            press(.select, wait: 1.5); press(.down, wait: 1.5)
+            XCTAssertTrue(app.buttons["hud:more"].hasFocus, "↓ do Mais não regressou ao botão")
+            XCTAssertFalse(app.buttons["more:favorite"].exists, "o Mais ficou aberto")
         }
         if focus("hud:channels", .left, steps: 8) {
             press(.select, wait: 2.5); shot("hud-channels")
@@ -341,8 +341,8 @@ final class GoatTVUITests: XCTestCase {
         press(.select, wait: 1.5)
         if focus("hud:more", .right, steps: 8) {
             press(.select, wait: 1.5); press(.select, wait: 1.2); shot("island-favorite")
-            if focus("more:sleep", .down, steps: 10) {
-                press(.select, wait: 2); press(.down, wait: 0.5); press(.select, wait: 1.2); shot("island-sleep")
+            if choose("more:sleep") {
+                press(.select, wait: 2); press(.up, wait: 0.5); press(.select, wait: 1.2); shot("island-sleep")
                 pause(5); shot("island-sleep-small")
                 XCTAssertTrue(app.descendants(matching: .any)["island:small:sleep"].exists, "sem a pequena do temporizador")
             }
@@ -385,18 +385,18 @@ final class GoatTVUITests: XCTestCase {
             for button in ["audio", "subtitles", "more"] where openHud(button) {
                 shot("round-\(theme)-\(button)"); press(.menu, wait: 1.5)
             }
-            if openHud("more"), focus("more:sleep", .down, steps: 10) {
+            if openHud("more"), choose("more:sleep") {
                 press(.select, wait: 1.5); shot("round-\(theme)-sleep"); press(.menu, wait: 1.5)
             }
             if theme == "glass" {
                 closeHud()
                 press(.playPause, wait: 3); shot("round-pause"); press(.menu, wait: 4)
                 // Outro canal ao lado: a lista, o quarto grupo, o segundo canal.
-                if openHud("more"), focus("more:second_channel", .down, steps: 10) {
+                if openHud("more"), choose("more:second_channel") {
                     press(.select, wait: 2); press(.select, wait: 2)
                     for _ in 0..<3 { press(.down, wait: 0.4) }
                     press(.select, wait: 2); press(.down, wait: 0.4); press(.select, wait: 10); shot("round-small-window")
-                    if openHud("more"), focus("more:layout", .down, steps: 10) {
+                    if openHud("more"), choose("more:layout") {
                         press(.select, wait: 1.5); closeHud(); pause(1); shot("round-split")
                     }
                 }
@@ -410,12 +410,90 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
     }
 
+    /// Os popups da barra: o "Mais" a crescer do botão dele, e as escolhas de uma linha na mesma forma; o áudio, com a barra a passar a ser as escolhas; e as
+    /// legendas e a imagem, com o vídeo ao lado. Depois, a meio do movimento (dez vezes mais devagar).
+    func testPopups() {
+        for language in ["en", "ar", "de"] {
+            app.terminate()
+            app.launchArguments = arguments(language: language, locale: language == "en" ? "en_US" : language)
+            app.launch()
+            pause(22); press(.down, wait: 9)
+            if openHud("more") {
+                shot("pop-more-\(language)")
+                XCTAssertTrue(app.buttons["more:favorite"].hasFocus, "o Mais abriu sem ser na primeira linha")
+                if choose("more:picture_fit") {
+                    press(.select, wait: 1.5); shot("pop-more-aspect-\(language)")
+                    XCTAssertTrue(app.buttons["more:fit"].exists, "a proporção não abriu na de agora")
+                    press(.up, wait: 0.5); press(.select, wait: 2); shot("pop-more-aspect-changed-\(language)")
+                    XCTAssertTrue(app.buttons["hud:more"].hasFocus, "escolhida a proporção, o Mais não se recolheu")
+                }
+            }
+            if openHud("more"), choose("more:picture_fit") {
+                press(.select, wait: 1.5); if choose("more:fit", .down) { press(.select, wait: 2) }
+            }
+            if openHud("audio") {
+                shot("pop-audio-\(language)")
+                if choose("bar:delay", language == "ar" ? .left : .right) {
+                    press(.select, wait: 1.5); shot("pop-audio-delay-\(language)")
+                    XCTAssertTrue(app.buttons["bar:delay0"].exists, "o atraso do som não abriu no de agora")
+                    press(.menu, wait: 1.2)
+                    XCTAssertTrue(app.buttons["bar:delay"].exists, "Voltar do atraso não regressou às faixas")
+                }
+                press(.menu, wait: 1.5)
+                XCTAssertTrue(app.buttons["hud:audio"].hasFocus, "Voltar do áudio não regressou ao botão")
+            }
+            if openHud("subtitles") {
+                pause(0.8); shot("pop-subtitles-\(language)")
+                if choose("room:subtitle_size", .down) {
+                    press(language == "ar" ? .left : .right, wait: 1); shot("pop-subtitles-size-\(language)")
+                    press(language == "ar" ? .right : .left, wait: 0.8)
+                }
+                press(.menu, wait: 2); shot("pop-subtitles-back-\(language)")
+                XCTAssertTrue(app.buttons["hud:subtitles"].hasFocus, "Voltar das legendas não regressou ao botão")
+            }
+            if openHud("more"), choose("more:picture") {
+                press(.select, wait: 2.5); shot("pop-picture-\(language)")
+                XCTAssertTrue(app.buttons["room:picture_brightness"].exists, "a imagem não abriu")
+                press(.menu, wait: 2)
+            }
+            closeHud()
+        }
+        for (button, at) in [("more", [0.4, 1.2, 2.4]), ("audio", [0.6, 1.6, 3]), ("subtitles", [1, 2.5, 4])] {
+            app.terminate()
+            app.launchArguments = arguments() + ["-PopSlow", "10"]
+            app.launch()
+            pause(22); press(.down, wait: 9)
+            guard !app.buttons["hud:more"].exists else { continue }
+            press(.select, wait: 1.5)
+            guard focus("hud:\(button)", .right, steps: 8) else { continue }
+            press(.select, wait: 0)
+            var gone = 0.0
+            for time in at {
+                pause(time - gone); gone = time
+                shot("pop-moving-\(button)-\(time)")
+            }
+        }
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
     /// Abre a barra, se for preciso, e carrega num botão dela.
     private func openHud(_ button: String) -> Bool {
         if !app.buttons["hud:more"].exists { press(.select, wait: 1.5) }
         guard focus("hud:\(button)", .right, steps: 8) else { return false }
         press(.select, wait: 1.5)
         return true
+    }
+
+    /// Anda num popup até estar na linha [id]. (O foco é todo dele: o nome do que o tem é que diz a linha.)
+    private func choose(_ id: String, _ direction: XCUIRemote.Button = .up, steps: Int = 16) -> Bool {
+        for _ in 0..<steps {
+            if app.buttons[id].exists { return true }
+            press(direction, wait: 0.4)
+        }
+        if app.buttons[id].exists { return true }
+        XCTFail("o popup não chega a \(id)")
+        shot("missing-\(id)")
+        return false
     }
 
     private func closeHud() {
@@ -505,7 +583,7 @@ final class GoatTVUITests: XCTestCase {
         // O painel das gravações (OK → Mais → Gravações) e ver a gravação, com a barra e o "GRAVADO".
         press(.select, wait: 2)
         if focusHud("hud:more") { press(.select, wait: 1.5) }
-        if focus("more:recordings") { press(.select, wait: 3) }
+        if choose("more:recordings") { press(.select, wait: 3) }
         shot("rec-panel")
         press(.select, wait: 1)
         XCTAssertTrue(app.staticTexts["RECORDED"].waitForExistence(timeout: 5), "a ver a gravação sem o \"RECORDED\"")

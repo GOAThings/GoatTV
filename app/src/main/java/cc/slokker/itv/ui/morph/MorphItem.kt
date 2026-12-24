@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import cc.slokker.itv.data.Channel
 
 /** O que acontece ao menu depois de se carregar numa linha dele. */
 internal enum class After {
@@ -31,6 +32,8 @@ internal class MorphItem(
     val key: String,
     val title: String,
     val icon: ImageVector? = null,
+    /** Em vez do ícone, o logótipo deste. */
+    val channel: Channel? = null,
     /** O que está escolhido, do outro lado da linha, ou um sinal. */
     val value: String? = null,
     val mark: ImageVector? = null,
@@ -40,6 +43,8 @@ internal class MorphItem(
     /** A página que se abre no lugar desta (ver [MorphPage]). */
     val into: String? = null,
     val after: After = After.CLOSE,
+    /** Vê-se, mas agora não se pode. */
+    val enabled: Boolean = true,
     act: () -> Unit = {},
 ) {
     /** (Só se chama ao carregar: não muda o que se vê.) */
@@ -48,22 +53,32 @@ internal class MorphItem(
 
     /** Vê-se o mesmo que [other]: fica esta, com o que a outra faz. */
     fun becomes(other: MorphItem): Boolean {
-        val same = key == other.key && title == other.title && icon == other.icon && value == other.value && mark == other.mark && on == other.on && tint == other.tint &&
-            into == other.into && after == other.after
+        val same = key == other.key && title == other.title && icon == other.icon && channel == other.channel && value == other.value && mark == other.mark &&
+            on == other.on && tint == other.tint && into == other.into && after == other.after && enabled == other.enabled
         if (same) act = other.act
         return same
     }
 }
 
 /**
- * Uma página de um menu: o título e as linhas, da mais perto do botão para a mais longe. [note]: o que dizer quando não há nenhuma; [start]: a
- * linha onde se começa; [field]: em vez do título, onde se escreve para procurar nas linhas.
+ * Uma página de um menu: o título e as linhas, da mais perto do botão para a mais longe. [note]: o que dizer quando não há nenhuma; [field]: em vez
+ * do título, onde se escreve para procurar nas linhas.
  */
 @Immutable
-internal class MorphPage(val title: String, val icon: ImageVector?, val items: List<MorphItem>, val note: String? = null, val start: Int = 0, val field: PopupField? = null) {
-    /** Vê-se o mesmo que na [other]: fica esta, com o que as linhas da outra fazem. */
-    fun becomes(other: MorphPage): Boolean = title == other.title && icon == other.icon && note == other.note && start == other.start && field === other.field &&
-        items.size == other.items.size && items.indices.all { items[it].becomes(other.items[it]) }
+internal class MorphPage(val title: String, val icon: ImageVector?, val items: List<MorphItem>, val note: String? = null, val field: PopupField? = null) {
+    /** A linha onde se começa: numa escolha, a que está escolhida. */
+    val start: Int get() = if (items is Rows<*>) 0 else items.indexOfFirst { it.on && it.after != After.STAY }.coerceAtLeast(0)
+
+    /** Vê-se o mesmo que na [other]: fica esta, com o que as linhas da outra fazem. (As [Rows] são muitas para as comparar uma a uma.) */
+    fun becomes(other: MorphPage): Boolean = title == other.title && icon == other.icon && note == other.note && field === other.field &&
+        (items === other.items || items !is Rows<*> && other.items !is Rows<*> && items.size == other.items.size && items.indices.all { items[it].becomes(other.items[it]) })
+}
+
+/** As linhas de uma lista que pode ser muito grande, sem nenhuma escolhida: cada uma só se faz quando se vai ver. */
+internal class Rows<T>(private val list: List<T>, private val row: (T) -> MorphItem) : AbstractList<MorphItem>() {
+    private val made = arrayOfNulls<MorphItem>(list.size)
+    override val size: Int get() = list.size
+    override fun get(index: Int): MorphItem = made[index] ?: row(list[index]).also { made[index] = it }
 }
 
 /** Uma página só é outra quando se vê alguma coisa diferente nela, e as linhas também: abrir um menu que já esperava não volta a escrever o que está nele. */
@@ -72,5 +87,6 @@ internal fun MorphPage.kept(): MorphPage {
     val last = remember { arrayOfNulls<MorphPage>(1) }
     val old = last[0] ?: return also { last[0] = it }
     if (old.becomes(this)) return old
-    return MorphPage(title, icon, items.map { row -> old.items.firstOrNull { it.key == row.key && it.becomes(row) } ?: row }, note, start, field).also { last[0] = it }
+    val rows = if (items is Rows<*> || old.items is Rows<*>) items else items.map { row -> old.items.firstOrNull { it.key == row.key && it.becomes(row) } ?: row }
+    return MorphPage(title, icon, rows, note, field).also { last[0] = it }
 }

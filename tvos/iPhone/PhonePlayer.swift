@@ -53,16 +53,16 @@ struct VideoPane: View {
     var body: some View {
         layers
         // (Só os grupos da fila dos canais: o resto abre-se em folhas.)
-        .hudCards(hud, tiles, actions.player)
+        .hudPops(hud, tiles, actions.player)
         .coordinateSpace(.named(Self.space))
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = max(1, $0) }
         .contentShape(Rectangle())
         .onTapGesture(coordinateSpace: .named(Self.space)) { tapped($0) }
         .gesture(DragGesture(minimumDistance: 40).onEnded { drag in
-            guard hud.open == nil, abs(drag.translation.height) > abs(drag.translation.width) else { return }
+            guard !hud.busy, abs(drag.translation.height) > abs(drag.translation.width) else { return }
             tiles.zap(drag.translation.height < 0 ? 1 : -1)
         })
-        .background { if pad { PlayerKeys(on: true) { pressed($0) } } }
+        .background { if pad { PlayerKeys(on: true, pop: hud.busy) { pressed($0) } } }
         .onChange(of: hud.shown) { _, shown in if shown { model.island.stir() } }
         // Ao rodar, a fila dos canais fecha-se (ao alto a lista está por baixo do vídeo) e os botões mostram-se um bocadinho.
         .onChange(of: full) {
@@ -97,6 +97,10 @@ struct VideoPane: View {
 
     /// Com um teclado ligado ao iPad.
     private func pressed(_ key: PlayerKey) -> Bool {
+        if hud.busy {
+            if let pop = PopKey(key) { hud.press(pop, rtl: model.strings.lang == "ar") }
+            return true
+        }
         switch key {
         case .pause: model.pauseOrResume()
         case .previousChannel: tiles.zap(-1)

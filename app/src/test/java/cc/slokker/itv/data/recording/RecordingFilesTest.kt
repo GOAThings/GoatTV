@@ -53,6 +53,14 @@ class RecordingFilesTest {
         assertEquals(JsonParser.parseString(json), JsonParser.parseString(files.encodeSchedule(s)))
     }
 
+    /** Uma ficha de uma versão antiga, sem o grupo do canal, lê-se na mesma (ver RecordingLock). */
+    @Test
+    fun aFichaAntigaNaoTemGrupo() {
+        val old = JsonParser.parseString(fixture("recording.json")).asJsonObject.apply { remove("groupId") }
+        assertNull(files.parseInfo(old.toString())!!.groupId)
+        assertEquals("news", files.parseInfo(fixture("recording.json"))!!.groupId)
+    }
+
     @Test
     fun campoQueFaltaFicaVazio() {
         val s = files.parseSchedule("""{"version":1}""")

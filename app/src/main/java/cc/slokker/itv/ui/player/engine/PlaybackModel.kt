@@ -13,6 +13,7 @@ import cc.slokker.itv.data.StreamCandidate
 import cc.slokker.itv.data.StreamFormat
 import cc.slokker.itv.data.catchupCandidates
 import cc.slokker.itv.data.streamCandidates
+import cc.slokker.itv.playback.AdaptiveBuffer
 import cc.slokker.itv.playback.SourceHistory
 import cc.slokker.itv.ui.common.ErrorInfo
 
@@ -33,7 +34,7 @@ internal data class PlaybackPolicy(
 
     /** O formato que funcionou depois de outro falhar fica na conta (só vale para a lista principal). */
     val learnFormat: Boolean,
-    /** Alimenta a medição da ligação (a página Ligação e o aviso de paragens, só na TV). */
+    /** Alimenta a medição da ligação (os números do canal, a página Ligação da TV e o aviso de paragens). */
     val diagnostics: Boolean,
     /** Áudio Dolby/DTS em bruto, conforme as definições (o segundo canal é sempre PCM). */
     val passthrough: Boolean,
@@ -53,8 +54,8 @@ internal data class PlaybackPolicy(
             surroundDefault = true, subtitleLanguage = true, failover = true,
         )
 
-        /** Como a TV; a medição da ligação não tem onde aparecer no telemóvel, nem o surround por defeito (é da TV). */
-        val PHONE = TV.copy(diagnostics = false, surroundDefault = false)
+        /** Como a TV, sem o surround por defeito (é dela). */
+        val PHONE = TV.copy(surroundDefault = false)
 
         /**
          * Os canais extra (imagem na imagem, ecrã dividido): sem pausa, PCM, a tentar sempre de 3 em 3 s,
@@ -317,12 +318,14 @@ internal data class OpenOptions(
     val reconnectMs: Long,
     /** Onde começar dentro da stream (a gravação do Stalker no catch-up); 0 = o início. */
     val startMs: Long = 0L,
-    /** O buffer automático (Prefs.Buffer.AUTO) num direto: no GoatCore (ver AdaptiveBuffer); os outros ficam no normal. */
+    /** O buffer automático (Prefs.Buffer.AUTO) num direto: aprende com a ligação (ver AdaptiveBuffer). */
     val adaptiveBuffer: Boolean = false,
+    /** Sem ele, o nível fixo: quanto juntar depois de uma paragem antes de voltar a dar. */
+    val bufferLevel: Int = AdaptiveBuffer.NORMAL,
 )
 
 /**
- * O player visto pelo [ChannelPlayback]: o GoatCore ou o ExoPlayer ([PlayerEngine]) ou, nos testes, um falso.
+ * O player visto pelo [ChannelPlayback]: o GoatCore ([PlayerEngine]) ou, nos testes, um falso.
  * Os eventos dele chegam ao controlador pelos `on…` com o próprio motor (os de um motor antigo ignoram-se).
  */
 internal interface StreamEngine {
@@ -341,11 +344,8 @@ internal interface StreamEngine {
     fun restartAtLive()
     fun stop()
 
-    /**
-     * Pára a stream (e larga a ligação) a meio de uma passagem de canais, mas guarda os descodificadores para o
-     * canal onde se parar (ver [ChannelPlayback.tune]).
-     */
-    fun holdForZap()
+    /** Pára a stream (e larga a ligação) a meio de uma passagem de canais (ver [ChannelPlayback.tune]). */
+    fun holdForZap() = stop()
     fun release()
 
     /** A leitura do anel acabou: true se continuou sozinho (fim de uma ligação, ou o ponto saiu do anel). */
@@ -389,7 +389,6 @@ internal class FreezeSample(
 
 /** O que obriga a criar um player novo (o resto das definições lê-se a cada tentativa). */
 internal data class PlayerBuild(
-    val engine: String,
     val buffer: String,
     val decoder: String,
     val audioDecoder: String,
@@ -412,14 +411,14 @@ internal data class PlayerBuild(
 ) {
     /** As definições com que se cria o player ([buildPlayer] lê só estas). */
     fun applyTo(prefs: Prefs): Prefs = prefs.copy(
-        engine = engine, buffer = buffer, decoder = decoder, audioDecoder = audioDecoder, audioPassthrough = audioPassthrough, hdr = hdr,
+        buffer = buffer, decoder = decoder, audioDecoder = audioDecoder, audioPassthrough = audioPassthrough, hdr = hdr,
         deinterlace = deinterlace, audioDelayMs = audioDelayMs, audioLevel = audioLevel,
         audioDelayAuto = audioDelayAuto, audioVoices = audioVoices, upscale = upscale, autoCrop = autoCrop,
     )
 
     companion object {
-        fun of(prefs: Prefs, engine: String, passthrough: Boolean, picture: Boolean = false, upscale: String = Prefs.Upscale.OFF, autoCrop: Boolean = false) = PlayerBuild(
-            engine, prefs.buffer, prefs.decoder, prefs.audioDecoder, prefs.audioPassthrough && passthrough, prefs.hdr, prefs.deinterlace, prefs.audioDelayMs,
+        fun of(prefs: Prefs, passthrough: Boolean, picture: Boolean = false, upscale: String = Prefs.Upscale.OFF, autoCrop: Boolean = false) = PlayerBuild(
+            prefs.buffer, prefs.decoder, prefs.audioDecoder, prefs.audioPassthrough && passthrough, prefs.hdr, prefs.deinterlace, prefs.audioDelayMs,
             prefs.audioLevel, prefs.audioDelayAuto, prefs.audioVoices, picture, upscale, autoCrop,
         )
     }

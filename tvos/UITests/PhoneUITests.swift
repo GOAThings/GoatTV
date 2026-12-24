@@ -182,7 +182,8 @@ class TouchTests: XCTestCase {
         tap("Orbit Movies", wait: 1.5)
         tap("Stop recording and switch", wait: 7)
         XCTAssertNil(counted("recording"), "still recording")
-        moving("c6-after-the-question")
+        // (Num iPhone ao alto, a imagem é só um quarto do ecrã.)
+        moving("c6-after-the-question", least: 1)
         // (Os outros testes começam pelo último canal.)
         tap("Lumen Cinema", wait: 4)
     }
@@ -277,10 +278,10 @@ final class PadTests: TouchTests {
         tap("Favourite")
         shot("11-watching")
         tapGroup(); shot("11-groups"); touch(0.3, 0.85)
-        tap("Audio"); shot("12-audio")
-        touch(0.3, 0.85)
-        tap("Subtitles"); shot("13-subtitles")
-        touch(0.3, 0.85)
+        // A barra passa ela a ser as escolhas; o título, com a seta, volta.
+        tap("Audio"); shot("12-audio"); tap("Audio delay*"); shot("12-audio-delay"); tap("Audio delay*"); tap("Audio")
+        // A imagem vai para o lado; tocar nela trá-la de volta.
+        tap("Subtitles", wait: 2.5); shot("13-subtitles"); tap("Size, Large"); shot("13-subtitles-size"); tap("Size, Normal"); tap("Subtitles", wait: 2)
         // Um toque na imagem esconde os botões; outro mostra-os.
         touch(0.35, 0.25)
         gone("Subtitles")
@@ -301,7 +302,9 @@ final class PadTests: TouchTests {
         tap("Search"); app.typeText("arena"); pause(2); shot("20-search-from-the-channel")
         tap("Arena Sport 1", wait: 8); shot("21-found")
         tap("Search"); app.typeText("static"); pause(2)
-        tap("Static 99", wait: 8); shot("21-does-not-open")
+        tap("Static 99", wait: 8)
+        // (Entre duas tentativas diz outra vez que está a sintonizar.)
+        sees("Try again"); shot("21-does-not-open")
         // (O último canal é por onde os outros testes começam.)
         tap("Daily World", wait: 5)
     }
@@ -477,7 +480,9 @@ final class PhoneTests: TouchTests {
         tap("Back", wait: 2.5); shot("12-small-player")
         touch(0.4, 0.865, wait: 2)
         swipe((0.9, 0.515), (0.2, 0.515))
-        tap("News"); tap("Static 99", wait: 8); shot("13-does-not-open")
+        tap("News"); tap("Static 99", wait: 8)
+        // (Entre duas tentativas diz outra vez que está a sintonizar.)
+        sees("Try again"); shot("13-does-not-open")
         // (O último canal é por onde os outros testes começam.)
         tap("Daily World", wait: 5)
     }
