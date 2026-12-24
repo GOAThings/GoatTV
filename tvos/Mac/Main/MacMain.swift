@@ -306,6 +306,13 @@ struct PadMain: View {
         .foregroundStyle(Theme.text)
         .appVolume(model)
         .background(PlayerKeys(handle: pressed))
+        // Os menus da barra do Mac.
+        .onAppear {
+            MacCommand.shared.press = pressed
+            MacCommand.shared.open = open
+            MacCommand.shared.search = askSearch
+        }
+        .onDisappear { MacCommand.shared.press = nil }
         .background {
             // (Nas outras páginas é a própria procura que a tem.)
             if page == .watch { Button("", action: askSearch).keyboardShortcut("k", modifiers: .command).opacity(0).accessibilityHidden(true) }

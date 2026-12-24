@@ -89,6 +89,13 @@ jobs:
           grep "warning:" build/debug.log | grep -v SourcePackages | sed "s|$PWD/||" | sort -u | head -60 || true
       - name: Imagens
         run: scripts/mac-pictures.sh build/dd/Build/Products/Debug/GoatTV.app
+      # Já, para se verem enquanto a versão final compila.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
+        with:
+          name: mac-pictures
+          path: tvos/build/shots
+          retention-days: 14
       - name: Compilar para todos os Macs
         # Também com uma imagem que não saiu como devia: diz na mesma se compila para todos.
         if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
@@ -116,6 +123,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mac-pictures
-          path: tvos/build/shots
+          name: mac-final-build
+          path: |
+            tvos/build/shots/90-*
+            tvos/build/*.log
           retention-days: 14

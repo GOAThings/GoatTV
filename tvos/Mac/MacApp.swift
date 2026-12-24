@@ -38,6 +38,7 @@ struct GoatMacApp: App {
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
         .defaultSize(width: 1360, height: 820)
+        .commands { MacCommands(model: model) }
     }
 }
 
