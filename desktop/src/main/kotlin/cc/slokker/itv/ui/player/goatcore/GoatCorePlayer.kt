@@ -53,6 +53,8 @@ class GoatCorePlayer(
     private val listener: Listener,
     /** Vídeo pelo processador (Definições → Descodificador). */
     private val softwareVideo: Boolean = false,
+    /** (O som descodifica-se sempre com o FFmpeg.) */
+    @Suppress("unused") private val softwareAudio: Boolean = false,
     /** Só no debug: guarda aqui os primeiros 12 MB do stream. */
     private val capture: java.io.File? = null,
     /** O motor do canal anterior a fechar. */

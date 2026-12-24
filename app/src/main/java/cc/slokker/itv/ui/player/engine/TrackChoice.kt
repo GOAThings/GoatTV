@@ -12,7 +12,6 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
 import cc.slokker.itv.media.AudioRole
 import cc.slokker.itv.playback.TrackMemory
 import cc.slokker.itv.ui.player.GoatCoreMediaPlayer
@@ -110,5 +109,5 @@ internal fun VideoSize.aspectOrNull(): Float? = if (width > 0 && height > 0) wid
 internal const val FREEZE_WIDTH = 1280
 internal const val FREEZE_HEIGHT = 720
 
-/** O formato do vídeo a tocar (o ExoPlayer e o GoatCore dão-no). */
-internal fun Player.videoFormat(): Format? = (this as? ExoPlayer)?.videoFormat ?: (this as? GoatCoreMediaPlayer)?.videoFormat
+/** O formato do vídeo a tocar. */
+internal fun Player.videoFormat(): Format? = (this as? GoatCoreMediaPlayer)?.videoFormat

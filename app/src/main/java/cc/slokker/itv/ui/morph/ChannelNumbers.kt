@@ -100,6 +100,7 @@ import cc.slokker.itv.ui.player.rememberStreamStats
 import cc.slokker.itv.ui.player.statsTitle
 import cc.slokker.itv.ui.player.tone
 import cc.slokker.itv.ui.tablet.LocalDesktop
+import cc.slokker.itv.ui.tablet.LocalTablet
 import cc.slokker.itv.ui.tablet.onWindowTop
 import cc.slokker.itv.ui.theme.tabular
 import kotlinx.coroutines.delay
@@ -285,13 +286,16 @@ private fun Small(net: NetState, fps: String, modifier: Modifier) {
         val type = islandType(13.1f, FontWeight.SemiBold).tabular
         // (Nalgumas línguas a unidade é comprida: as letras encolhem até caber.)
         BasicText(s.netMbit(speed(net)), Modifier.weight(1f), type.copy(color = Color.White), maxLines = 1, autoSize = TextAutoSize.StepBased(type.fontSize * 0.7f, type.fontSize, 0.5.sp))
-        if (fps.isNotEmpty()) Text(fps, color = Color.White.copy(alpha = 0.6f), style = islandType(12f, FontWeight.Normal).tabular.measures(), maxLines = 1)
+        if (fps.isNotEmpty()) Text(fps, color = Color.White.copy(alpha = 0.6f), style = islandType(12f, FontWeight.Normal).tabular.measures(fps), maxLines = 1)
     }
 }
 
-/** As medidas e os nomes dos formatos leem-se da esquerda mesmo onde se escreve da direita: 1920×1080 ao contrário era outra coisa. */
+/** As medidas e os nomes dos formatos ([text]) leem-se da esquerda mesmo onde se escreve da direita: 1920×1080 ao contrário era outra coisa. */
 @Composable
-private fun TextStyle.measures(): TextStyle = copy(textDirection = TextDirection.ContentOrLtr, textAlign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left)
+private fun TextStyle.measures(text: String): TextStyle =
+    if (LocalLayoutDirection.current == LayoutDirection.Ltr || text.any { it in ARABIC }) this else copy(textDirection = TextDirection.Ltr, textAlign = TextAlign.Right)
+
+private val ARABIC = '\u0590'..'\u08FF'
 
 private fun speed(net: NetState): String = net.history.lastOrNull()?.let { "%.1f".format(it) } ?: "—"
 
@@ -360,7 +364,8 @@ private fun Card(vm: AppViewModel, numbers: ChannelNumbers, playback: MobilePlay
         val more = LocalDesktop.current?.numberButtons(vm, playback).orEmpty()
         PopupButtons(
             listOf(PopupButton(s.probeTestChannel) { numbers.testing = true }) + if (!numbers.whole) listOf(PopupButton(s.more) { numbers.whole = true }) else {
-                more + PopupButton(s.netGraph, ItvIcons.Check.takeIf { prefs.netGraph }) { vm.setPref(Prefs.Key.NET_GRAPH, !prefs.netGraph) }
+                // (Num telemóvel a linha pequena não fica à vista: é o sítio da ilha.)
+                if (!LocalTablet.current) more else more + PopupButton(s.netGraph, ItvIcons.Check.takeIf { prefs.netGraph }) { vm.setPref(Prefs.Key.NET_GRAPH, !prefs.netGraph) }
             },
             numbers.choice, Modifier.padding(top = 12.dp), height = 34.dp, text = 12.4f,
         )
@@ -398,7 +403,7 @@ private fun Test(vm: AppViewModel, numbers: ChannelNumbers, playback: MobilePlay
 @Composable
 private fun Line(label: String, value: String) = Row(Modifier.fillMaxWidth().heightIn(min = 28.5.dp).padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
     Text(label, Modifier.weight(0.46f), color = Color.White.copy(alpha = 0.55f), style = islandType(13f, FontWeight.Normal), maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
-    Text(value, Modifier.weight(0.54f), color = Color.White, style = islandType(13f, FontWeight.Medium).tabular.measures(), maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
+    Text(value, Modifier.weight(0.54f), color = Color.White, style = islandType(13f, FontWeight.Medium).tabular.measures(value), maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 1.2.em)
 }
 
 /** A velocidade de segundo a segundo no último minuto, e a que o canal precisa. Aberto, anda sempre. */

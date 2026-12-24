@@ -1,7 +1,6 @@
 package cc.slokker.itv.ui.morph
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
@@ -71,6 +70,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -95,6 +95,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
+import cc.slokker.itv.ui.common.logoPlate
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.lists.Moving.Companion.mix
@@ -219,6 +220,8 @@ internal class GrowMenu(
     var leaving by mutableStateOf<MorphPage?>(null)
     var leftTops = FloatArray(0)
         private set
+    var leftWidth = 0
+        private set
 
     /** As linhas mudaram de página e a forma ainda não sabe: true a entrar, false a voltar. */
     private var turning: Boolean? = null
@@ -291,6 +294,7 @@ internal class GrowMenu(
         val shape = shape ?: return
         val now = clock.start()
         leftTops = FloatArray(items.size) { if (it == but || it !in shape.first(now)..shape.last(now)) Float.NaN else shape.rowTop(it, now) }
+        leftWidth = measured?.ink?.width ?: 0
         leaving = shown
         turning = into
         forward = into
@@ -330,7 +334,7 @@ internal class GrowMenu(
         next?.invoke()
     }
 
-    /** O que se mediu: onde isto se desenha, o tamanho do que está escrito, onde pode ficar, e o do botão. */
+    /** O que se mediu: onde isto se desenha, o tamanho do que está escrito (sem o [bleed]), onde pode ficar, e o do botão. */
     private class Measured(val here: LayoutCoordinates, val ink: IntSize, val area: Rect, val look: GrowShape.Look, val density: Density, val button: IntSize, val rtl: Boolean)
 
     private var measured: Measured? = null
@@ -394,11 +398,50 @@ internal class GrowMenu(
         return IntSize((maxOf(rest.right, first.size.width.toFloat()) - minOf(rest.left, 0f)).roundToInt(), (maxOf(rest.bottom, first.size.height.toFloat()) - minOf(rest.top, 0f)).roundToInt())
     }
 
+    /** O que há para as linhas: a largura e a altura do ecrã. */
+    var room = IntSize.Zero
+
+    /**
+     * Quanto o que está escrito se estende para lá de uma página com [width], de cada lado: vindo de uma mais larga, a forma ainda é a de antes, e o
+     * que está nela não pode ficar cortado.
+     */
+    fun spread(width: Int): Int {
+        val known = measured
+        val shape = shape
+        bleed = if (known == null || shape == null || !alive || opened !== shape) 0 else {
+            val left = left(width.toFloat(), known)
+            ceil(maxOf(0f, left - shape.left(clock.time), shape.right(clock.time) - left - width)).toInt()
+        }
+        return bleed
+    }
+
+    /** O de agora. */
+    var bleed = 0
+        private set
+
     /** Medidas as linhas ([ink]: o tamanho de tudo o que está escrito). [area]: onde a forma pode ficar. */
     fun settle(here: LayoutCoordinates, ink: IntSize, area: Rect, look: GrowShape.Look, density: Density, rtl: Boolean) {
         val now = Measured(here, ink, area, look, density, buttonSize(), rtl)
         measured = now
         if (alive) lay(now)
+    }
+
+    /** O lado esquerdo de uma forma com [width]. */
+    private fun left(width: Float, known: Measured): Float {
+        val area = known.area
+        val span = anchor.span?.takeIf { it.isAttached }?.let { known.here.localBoundingBoxOf(it, clipBounds = false) } ?: area
+        val from = maxOf(span.left, area.left).coerceAtMost(button.left)
+        val to = minOf(span.right, area.right).coerceAtLeast(button.right)
+        // (Ao meio do botão; com o título ao lado dele, ou as linhas alinhadas com o que diz, do lado por onde se começa a ler. O ícone fica por cima dos das linhas.)
+        val out = with(known.density) {
+            when (kind) {
+                GrowKind.ICON -> ((sizes.side + sizes.inside + sizes.icon / 2).toPx() - button.width / 2).coerceAtLeast(known.look.side)
+                GrowKind.NAME -> (sizes.side + sizes.inside).toPx()
+                else -> Float.NaN
+            }
+        }
+        val middle = if (out.isNaN() || button.width + 2 * out > width) button.center.x - width / 2 else if (known.rtl) button.right + out - width else button.left - out
+        return middle.coerceIn(from, (to - width).coerceAtLeast(from)).coerceAtMost((area.right - width).coerceAtLeast(area.left))
     }
 
     /** A forma abre-se, muda de página ou acerta-se. */
@@ -415,20 +458,8 @@ internal class GrowMenu(
             button = place(here) ?: Rect(area.center, Size(1f, 1f))
             home = button
         }
-        val span = anchor.span?.takeIf { it.isAttached }?.let { here.localBoundingBoxOf(it, clipBounds = false) } ?: area
-        val from = maxOf(span.left, area.left).coerceAtMost(button.left)
-        val to = minOf(span.right, area.right).coerceAtLeast(button.right)
         val width = ink.width.toFloat()
-        // (Ao meio do botão; com o título ao lado dele, ou as linhas alinhadas com o que diz, do lado por onde se começa a ler. O ícone fica por cima dos das linhas.)
-        val out = with(density) {
-            when (kind) {
-                GrowKind.ICON -> ((sizes.side + sizes.inside + sizes.icon / 2).toPx() - button.width / 2).coerceAtLeast(look.side)
-                GrowKind.NAME -> (sizes.side + sizes.inside).toPx()
-                else -> Float.NaN
-            }
-        }
-        val middle = if (out.isNaN() || button.width + 2 * out > width) button.center.x - width / 2 else if (known.rtl) button.right + out - width else button.left - out
-        val left = middle.coerceIn(from, (to - width).coerceAtLeast(from)).coerceAtMost((area.right - width).coerceAtLeast(area.left))
+        val left = left(width, known)
         val rows = items.size + noteRows
         // (Com o teclado do ecrã por cima do botão, a forma sobe toda com ele, ver [lift].)
         val above = button.bottom + look.foot - area.top - lift(area.bottom)
@@ -446,7 +477,7 @@ internal class GrowMenu(
             shape.fit(left, width, rows, now, if (shape.up) above else below, items.isEmpty())
         }
         turning = null
-        inkLeft = left.roundToInt()
+        inkLeft = left.roundToInt() - bleed
         inkTop = (if (shape.up) button.bottom + look.foot - ink.height else button.top - look.foot).roundToInt()
     }
 
@@ -490,6 +521,8 @@ internal class GrowMenu(
 /** Por cima da app: o menu que estiver aberto, e os que esperam. */
 @Composable
 internal fun MorphLayer(host: MorphHost) {
+    // (Num telemóvel os números do canal também são onde a ilha fica.)
+    IslandWaits(host.busy || LocalConfiguration.current.screenWidthDp < 600 && (host.numbers.open || host.numbers.lingers))
     host.floats.forEach { key(it) { FloatLayer(it) } }
     host.all.forEach { menu -> key(menu) { Grown(menu) { host.gone(menu) } } }
 }
@@ -511,7 +544,7 @@ private fun Grown(menu: GrowMenu, onGone: () -> Unit) {
             menu.shape = it
         }
     }
-    val page = menu.page(menu.at)
+    val page = menu.page(menu.at).kept()
     SideEffect { menu.shown = page }
     LaunchedEffect(menu, grow) {
         menu.clock.run { now ->
@@ -523,6 +556,7 @@ private fun Grown(menu: GrowMenu, onGone: () -> Unit) {
     }
     Prepares(menu, "grow") { minOf(menu.shown?.items?.size ?: 0, MANY) }
     if (menu.open) Held(menu)
+    val shade = rememberMorphShade(sizes.round)
     val pillRound = with(density) { sizes.pillRound?.toPx() ?: look.pill }
     val edge = with(density) { sizes.edge.toPx() }
     val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout).union(WindowInsets.ime)
@@ -535,7 +569,7 @@ private fun Grown(menu: GrowMenu, onGone: () -> Unit) {
         Modifier.fillMaxSize().onPlaced { here[0] = it }.graphicsLayer { translationY = if (menu.alive) -menu.lift(size.height - bars.getBottom(this) - edge) else 0f }
             .then(if (menu.open) Modifier.holds(menu, rtl) else Modifier).waits(menu).drawBehind {
             val now = menu.clock.now
-            morphShape(grow.left(now), grow.top(now), grow.width(now), grow.height(now), grow.round(now), grow.black(now), grow.edge(now), grow.seen(now))
+            morphShape(grow.left(now), grow.top(now), grow.width(now), grow.height(now), grow.round(now), grow.black(now), grow.edge(now), grow.seen(now), shade)
         },
     ) { measurables, constraints ->
         menu.stale
@@ -543,12 +577,13 @@ private fun Grown(menu: GrowMenu, onGone: () -> Unit) {
         val area = Rect(
             bars.getLeft(this, direction) + edge, bars.getTop(this) + edge, size.width - bars.getRight(this, direction) - edge, size.height - bars.getBottom(this) - edge,
         )
-        val ink = measurables.first().measure(Constraints(maxWidth = area.width.roundToInt().coerceAtLeast(0), maxHeight = area.height.roundToInt().coerceAtLeast(0)))
+        menu.room = IntSize(area.width.roundToInt().coerceAtLeast(0), area.height.roundToInt().coerceAtLeast(0))
+        val ink = measurables.first().measure(Constraints())
         layout(size.width, size.height) {
             // A janela mudou de tamanho: o botão já não está onde estava.
             if (window[0] != IntSize.Zero && window[0] != size) menu.close()
             window[0] = size
-            here[0]?.let { menu.settle(it, IntSize(ink.width, ink.height), area, look, density, rtl) }
+            here[0]?.let { menu.settle(it, IntSize(ink.width - 2 * menu.bleed, ink.height), area, look, density, rtl) }
             ink.placeWithLayer(0, 0) {
                 val now = menu.clock.now
                 val x = menu.inkLeft
@@ -609,38 +644,42 @@ private fun Ink(menu: GrowMenu, grow: GrowShape, page: MorphPage, pill: Dp, pill
             { leaving?.let { old -> gone.forEach { i -> old.items[i].channel?.let { RowLogo(it, sizes) } } } },
         ),
         modifier = Modifier.scrollable(slide, Orientation.Vertical, enabled = menu.open),
-    ) { written, constraints ->
+    ) { written, _ ->
         val (rows, old, note, face, title) = written
+        val room = menu.room
         val top = written[6]
         val line = pill.roundToPx()
         val pitch = (pill + sizes.gap).toPx()
         val button = menu.buttonSize()
         val iconic = if (beside) (button.width + sizes.icon.roundToPx()) / 2 + sizes.beside.roundToPx() else 0
         // (Com muitas, a largura não pode depender das que se veem; e ao procurar não muda a cada letra.)
-        val widest = if (many || page.field != null) constraints.maxWidth else maxOf((rows + title + written[5]).maxOfOrNull { it.maxIntrinsicWidth(line) } ?: 0, (top.maxOfOrNull { it.maxIntrinsicWidth(line) } ?: 0) + iconic)
-        val width = widest.coerceIn(sizes.narrow.roundToPx(), sizes.wide.roundToPx()).coerceAtLeast(button.width).coerceAtMost(constraints.maxWidth)
+        val widest = if (many || page.field != null) room.width else maxOf((rows + title + written[5]).maxOfOrNull { it.maxIntrinsicWidth(line) } ?: 0, (top.maxOfOrNull { it.maxIntrinsicWidth(line) } ?: 0) + iconic)
+        val width = widest.coerceIn(sizes.narrow.roundToPx(), sizes.wide.roundToPx()).coerceAtLeast(button.width).coerceAtMost(room.width)
+        val bleed = menu.spread(width)
         val fixed = Constraints.fixed(width, line)
         val placed = rows.map { it.measure(fixed) }
-        val left = old.map { it.measure(fixed) }
+        // (As que saem ficam como estavam, com a largura de antes.)
+        val before = if (menu.leftWidth > 0) menu.leftWidth else width
+        val left = old.map { it.measure(Constraints.fixed(before, line)) }
         val said = note.map { it.measure(Constraints.fixedWidth(width)) }
         menu.noteRows = said.sumOf { ceil(it.height / pitch).toInt() }
         val foot = face.map { it.measure(Constraints.fixed(button.width.coerceAtMost(width), button.height)) }
         val moving = title.map { it.measure(fixed) }
         val standing = written[5].map { it.measure(fixed) }
         val head = top.map { it.measure(if (beside) Constraints(maxWidth = width - iconic, minHeight = line, maxHeight = line) else Constraints.fixed(width, line)) }
-        val field = written[7].map { it.measure(fixed) }
+        val field = written[7].map { it.measure(Constraints.fixed(before, line)) }
         val logos = written[9].map { it.measure(Constraints()) }
         val oldLogos = written[10].map { it.measure(Constraints()) }
         val most = maxOf(page.items.size + menu.noteRows, leaving?.items?.size ?: 0) * pitch + sizes.pad.toPx() * 2 + button.height + sizes.foot.toPx()
-        val height = most.roundToInt().coerceAtMost(constraints.maxHeight)
-        val white = written[8].map { it.measure(Constraints.fixed(width, height)) }
-        layout(width, height) {
+        val height = most.roundToInt().coerceAtMost(room.height)
+        val white = written[8].map { it.measure(Constraints.fixed(width + 2 * bleed, height)) }
+        layout(width + 2 * bleed, height) {
             val blur = 5.dp.toPx()
-            // As linhas nascem com o lado da forma por onde se começa a ler.
-            fun aside(now: Double) = if (rtl) grow.right(now) - menu.inkLeft - width else grow.left(now) - menu.inkLeft
+            // O que está escrito, com [wide] de largura, vai com o lado da forma por onde se começa a ler.
+            fun aside(now: Double, wide: Int = width) = if (rtl) grow.right(now) - menu.inkLeft - wide else grow.left(now) - menu.inkLeft
             // Onde está o ícone (ou o logótipo) de uma linha, a contar do lado dela.
             val inset = (sizes.side + sizes.inside).toPx()
-            fun logoLeft(logo: Placeable) = if (rtl) width - inset - logo.width else inset
+            fun logoLeft(logo: Placeable, wide: Int = width) = if (rtl) wide - inset - logo.width else inset
             val titleTop = menu.button.center.y - menu.inkTop - line / 2f
             placed.forEachIndexed { k, it ->
                 val i = from + k
@@ -654,7 +693,9 @@ private fun Ink(menu: GrowMenu, grow: GrowShape, page: MorphPage, pill: Dp, pill
             left.forEachIndexed { k, it ->
                 val at = gone.getOrNull(k)?.let { menu.leftTops[it] } ?: return@forEachIndexed
                 it.placeWithLayer(0, 0) {
-                    appear(grow.oldSeen(clock.now), blur)
+                    val now = clock.now
+                    appear(grow.oldSeen(now), blur)
+                    translationX = aside(now, before)
                     translationY = at - menu.inkTop
                 }
             }
@@ -682,13 +723,15 @@ private fun Ink(menu: GrowMenu, grow: GrowShape, page: MorphPage, pill: Dp, pill
                     // (O título fica do lado do ícone onde há lugar: depois dele ou, com ele no fim da forma, antes.)
                     val left = menu.wordLeft(now) - menu.inkLeft
                     alpha = if (menu.at == null) grow.wordSeen(now) * grow.rowSeen(0, now) else grow.rowSeen(0, now)
-                    translationX = if (!beside) aside(now) else if (left + menu.button.width / 2 < width / 2f) left + iconic else left + menu.button.width - iconic - it.width
+                    translationX = if (!beside) aside(now) else if (left + menu.button.width / 2 < width / 2f + bleed) left + iconic else left + menu.button.width - iconic - it.width
                     translationY = titleTop.roundToInt().toFloat()
                 }
             }
             field.forEach {
                 it.placeWithLayer(0, 0) {
-                    alpha = grow.oldSeen(clock.now)
+                    val now = clock.now
+                    alpha = grow.oldSeen(now)
+                    translationX = aside(now, before)
                     translationY = titleTop.roundToInt().toFloat()
                 }
             }
@@ -696,12 +739,15 @@ private fun Ink(menu: GrowMenu, grow: GrowShape, page: MorphPage, pill: Dp, pill
                 it.placeWithLayer(0, 0) {
                     val now = clock.now
                     alpha = grow.titleSeen(now) * if (menu.forward && page.field != null) 1 - grow.fieldSeen(now) else 1f
+                    translationX = aside(now)
                     translationY = titleTop.roundToInt() + grow.titleShift(now)
                 }
             }
             standing.forEach {
                 it.placeWithLayer(0, 0) {
-                    alpha = grow.footSeen(clock.now)
+                    val now = clock.now
+                    alpha = grow.footSeen(now)
+                    translationX = aside(now)
                     translationY = titleTop.roundToInt().toFloat()
                 }
             }
@@ -719,8 +765,9 @@ private fun Ink(menu: GrowMenu, grow: GrowShape, page: MorphPage, pill: Dp, pill
             oldLogos.forEachIndexed { k, it ->
                 val at = gone.getOrNull(k)?.let { menu.leftTops[it] } ?: return@forEachIndexed
                 it.placeWithLayer(0, 0) {
-                    alpha = grow.oldSeen(clock.now)
-                    translationX = logoLeft(it).toFloat()
+                    val now = clock.now
+                    alpha = grow.oldSeen(now)
+                    translationX = aside(now, before) + logoLeft(it, before)
                     translationY = at - menu.inkTop + (line - it.height) / 2f
                 }
             }
@@ -765,7 +812,7 @@ private fun GrowRow(item: MorphItem, sizes: GrowSizes, check: () -> Float, modif
 
 /** O logótipo do canal de uma linha, numa placa escura: vê-se na forma e na pílula. */
 @Composable
-private fun RowLogo(channel: Channel, sizes: GrowSizes) = Box(Modifier.size(sizes.logo, sizes.logo * 0.65f).clip(PLATE_SHAPE).background(PLATE), contentAlignment = Alignment.Center) {
+private fun RowLogo(channel: Channel, sizes: GrowSizes) = Box(Modifier.size(sizes.logo, sizes.logo * 0.65f).clip(PLATE_SHAPE).logoPlate(channel, PLATE), contentAlignment = Alignment.Center) {
     PadLogo(channel, sizes.logo * 0.78f, sizes.logo * 0.44f, ink = ON_PLATE, letters = 0.6f)
 }
 

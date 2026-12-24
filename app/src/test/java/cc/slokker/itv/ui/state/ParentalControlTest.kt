@@ -23,6 +23,7 @@ class ParentalControlTest {
         prefs.value = when (key) {
             Prefs.Key.PIN_HASH -> prefs.value.copy(pinHash = value as String?)
             Prefs.Key.LOCKED_GROUPS -> prefs.value.copy(lockedGroups = (value as List<*>).map { it.toString() }.toSet())
+            Prefs.Key.LOCKED_CHANNELS -> prefs.value.copy(lockedChannels = (value as List<*>).map { it.toString() }.toSet())
             else -> prefs.value
         }
     }
@@ -52,6 +53,21 @@ class ParentalControlTest {
         assertEquals(setOf("p1:adult"), parental.unlocked.value)
         parental.reset()
         assertEquals(emptySet<String>(), parental.unlocked.value)
+    }
+
+    /** Com "Juntar variantes" só se vê uma linha: as outras cópias trancam-se e destrancam-se com ela. */
+    @Test
+    fun `the copies of a channel are locked and unlocked with it`() {
+        parental.setPin("1234")
+        parental.toggleChannelLock("p1", "late-hd", listOf("late-sd", "late-4k"))
+        assertEquals(setOf("p1:late-hd", "p1:late-sd", "p1:late-4k"), prefs.value.lockedChannels)
+        parental.toggleChannelLock("p1", "news")
+        parental.toggleChannelLock("p1", "late-hd", listOf("late-sd", "late-4k"))
+        assertEquals(setOf("p1:news"), prefs.value.lockedChannels)
+        // Uma das cópias já estava trancada à parte: trancar o canal apanha as que faltam.
+        parental.toggleChannelLock("p1", "late-sd")
+        parental.toggleChannelLock("p1", "late-hd", listOf("late-sd"))
+        assertEquals(setOf("p1:news", "p1:late-hd", "p1:late-sd"), prefs.value.lockedChannels)
     }
 
     @Test

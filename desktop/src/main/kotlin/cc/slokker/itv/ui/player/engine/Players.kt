@@ -21,6 +21,7 @@ import cc.slokker.itv.data.StreamCandidate
 import cc.slokker.itv.data.StreamDrm
 import cc.slokker.itv.desktop.player.GoatNative
 import cc.slokker.itv.media.PictureLook
+import cc.slokker.itv.playback.AdaptiveBuffer
 import cc.slokker.itv.ui.player.GoatCoreMediaPlayer
 import cc.slokker.itv.ui.player.HdrType
 import cc.slokker.itv.ui.player.Timeshift
@@ -31,7 +32,7 @@ import cc.slokker.itv.ui.player.goatcore.LiveSocketDataSource
 import cc.slokker.itv.ui.player.goatcore.UdpTsDataSource
 import java.io.File
 
-// O motor dos players no Windows: criar o GoatCore e abrir uma stream (o do Android tem também o ExoPlayer, para comparar).
+// O motor dos players no Windows: criar o GoatCore e abrir uma stream.
 
 /** O player com as definições [prefs]. */
 internal fun buildPlayer(context: Context, prefs: Prefs, picture: PictureLook = PictureLook()): Player {
@@ -66,12 +67,14 @@ internal fun Player.loadStream(
     gate: StreamGate? = null,
     startMs: Long = 0L,
     adaptive: Boolean = false,
+    bufferLevel: Int = AdaptiveBuffer.NORMAL,
 ) {
     val player = this as? GoatCoreMediaPlayer ?: return
     player.connection = gate?.probe
     // O buffer automático no direto: o nível aprendido é do fornecedor deste endereço (não do anel).
     player.adaptiveUrl = candidate.url.takeIf { adaptive }
     player.adaptiveDips = !candidate.isHls
+    player.bufferLevel = bufferLevel
     fun general(source: DataSource.Factory) = { GeneralSource(candidate.url, source) }
     if (candidate.isLocal) return FileDataSource.Factory().let { player.setStream(candidate.url, it, hls = false, startMs = startMs, general = general(it)) }
     val scheme = candidate.url.substringBefore("://", "").lowercase()

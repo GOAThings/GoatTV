@@ -1,16 +1,7 @@
-@file:OptIn(UnstableApi::class)
-
 package cc.slokker.itv.ui.player.engine
 
 import android.os.SystemClock
 import android.util.Log
-import androidx.annotation.OptIn
-import androidx.media3.common.C
-import androidx.media3.common.Player
-import androidx.media3.common.Tracks
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.DecoderReuseEvaluation
-import androidx.media3.exoplayer.analytics.AnalyticsListener
 
 /**
  * As marcas de tempo de cada mudança de canal (só no debug e no staging, tag "Zap"), para medir na TV e no
@@ -67,37 +58,6 @@ internal object ZapTrace {
 
     private fun line(name: String, detail: String) {
         Log.d(TAG, "#$id +${SystemClock.uptimeMillis() - startAt} $name $detail".trimEnd())
-    }
-
-    /** As marcas que vêm do ExoPlayer (faixas, primeiro frame, estado, áudio, descodificadores). */
-    val listener = object : AnalyticsListener {
-        override fun onTracksChanged(eventTime: AnalyticsListener.EventTime, tracks: Tracks) {
-            val video = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.length > 0 }?.getTrackFormat(0)
-            if (video != null) first("P", "${video.sampleMimeType} ${video.width}x${video.height} frameRate=${video.frameRate}")
-        }
-
-        override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) = first("R1")
-
-        override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
-            if (state == Player.STATE_READY) first("RD")
-            // Parou para carregar depois de já ter arrancado (o início com pouco buffer pode fazer isto).
-            if (state == Player.STATE_BUFFERING && synchronized(once) { "RD" in once }) mark("STALL")
-        }
-
-        override fun onIsPlayingChanged(eventTime: AnalyticsListener.EventTime, isPlaying: Boolean) {
-            if (isPlaying) first("PL")
-        }
-
-        override fun onAudioPositionAdvancing(eventTime: AnalyticsListener.EventTime, playoutStartSystemTimeMs: Long) = first("A")
-
-        override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) =
-            mark("VDEC", "$decoderName ${initializationDurationMs}ms")
-
-        override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: androidx.media3.common.Format, decoderReuseEvaluation: DecoderReuseEvaluation?) =
-            mark("VFMT", "${format.width}x${format.height} reuse=${decoderReuseEvaluation?.result} discard=${decoderReuseEvaluation?.discardReasons}")
-
-        override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: androidx.media3.exoplayer.audio.AudioSink.AudioTrackConfig) =
-            mark("ATRK", "enc=${audioTrackConfig.encoding} rate=${audioTrackConfig.sampleRate} offload=${audioTrackConfig.offload}")
     }
 
     /** Sem tecla há mais do que isto: o tune é o início (outra forma de escolher o canal). */

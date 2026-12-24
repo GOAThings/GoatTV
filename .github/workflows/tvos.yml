@@ -48,7 +48,7 @@ jobs:
         run: scripts/build-shared.sh
         # Só as fatias que este CI usa (ver shared/build.gradle.kts).
         env:
-          GOATSHARED_SLICES: "tvos,macos"
+          GOATSHARED_SLICES: ${{ inputs.runner == 'macos-26-intel' && 'tvos,macosx64' || 'tvos,macos' }}
       - name: Testes do GoatCore
         working-directory: tvos/GoatCore
         run: swift test

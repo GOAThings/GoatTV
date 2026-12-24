@@ -153,6 +153,8 @@ final class OpenMenus {
 /// Com um teclado ligado ao iPad: as teclas do leitor que o sistema não usa. Só com o canal em grande.
 struct PlayerKeys: View {
     let on: Bool
+    /// Há um popup aberto: as setas e o Enter são dele.
+    var pop = false
     let handle: (PlayerKey) -> Bool
 
     var body: some View {
@@ -166,6 +168,13 @@ struct PlayerKeys: View {
                 key(.guide, "g")
                 key(.record, "r")
                 key(.leave, .escape)
+                if pop {
+                    key(.louder, .upArrow)
+                    key(.quieter, .downArrow)
+                    key(.back, .leftArrow)
+                    key(.forward, .rightArrow)
+                    key(.choose, .return)
+                }
             }
             .opacity(0)
             .accessibilityHidden(true)

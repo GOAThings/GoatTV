@@ -52,6 +52,7 @@ import cc.slokker.itv.data.at
 import cc.slokker.itv.data.minutesLeft
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.formatTime
+import cc.slokker.itv.ui.common.logoPlate
 import cc.slokker.itv.ui.common.menuClick
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
@@ -200,7 +201,7 @@ private fun Title(channel: Channel, entry: EpgEntry?, now: Long, behind: Boolean
     val s = LocalStrings.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
         if (rows.showLogos && channel.hasLogo()) {
-            Box(Modifier.size(112.dp, 74.dp).clip(LocalCorners.current.plate).background(TabletColors.Plate), contentAlignment = Alignment.Center) { PadLogo(channel, 82.dp, 46.dp, ink = ON_PLATE) }
+            Box(Modifier.size(112.dp, 74.dp).clip(LocalCorners.current.plate).logoPlate(channel, TabletColors.Plate), contentAlignment = Alignment.Center) { PadLogo(channel, 82.dp, 46.dp, ink = ON_PLATE) }
         }
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -336,7 +337,7 @@ private fun SideFace(channel: Channel, entry: EpgEntry?, now: Long, rows: RowSta
     val ink = RowInk.of(source == null)
     Row(Modifier.fillMaxSize().padding(start = 9.dp, end = 13.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         if (rows.showLogos) {
-            Box((if (source == null) Modifier else Modifier.holdRing(source, 12.dp)).size(84.dp, 58.dp).clip(SIDE_PLATE).background(TabletColors.Plate), contentAlignment = Alignment.Center) { PadLogo(channel, 60.dp, 36.dp, ink = ON_PLATE) }
+            Box((if (source == null) Modifier else Modifier.holdRing(source, 12.dp)).size(84.dp, 58.dp).clip(SIDE_PLATE).logoPlate(channel, TabletColors.Plate), contentAlignment = Alignment.Center) { PadLogo(channel, 60.dp, 36.dp, ink = ON_PLATE) }
         }
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

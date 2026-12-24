@@ -59,13 +59,11 @@ struct HudBarButton: View {
     var edge: CGFloat?
     var named = true
     var main = false
-    /// O cartão dele está aberto.
-    var open = false
     var tint: Color?
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { HudBarLabel(symbol: symbol, title: title, size: size, edge: edge, named: named, main: main, open: open, tint: tint) }
+        Button(action: action) { HudBarLabel(symbol: symbol, title: title, size: size, edge: edge, named: named, main: main, tint: tint) }
             .buttonStyle(.plain)
             .accessibilityLabel(title)
     }
@@ -78,8 +76,6 @@ struct HudBarLabel: View {
     var edge: CGFloat?
     var named = true
     var main = false
-    /// O cartão dele está aberto.
-    var open = false
     var tint: Color?
     @State private var over = false
 
@@ -92,11 +88,11 @@ struct HudBarLabel: View {
         .foregroundStyle(ink)
         .padding(.horizontal, edge ?? size.roomy)
         .frame(height: size.button)
-        .background(main ? AnyShapeStyle(OnPicture.text) : AnyShapeStyle(OnPicture.text.opacity(over || open ? 0.16 : 0)),
+        .background(main ? AnyShapeStyle(OnPicture.text) : AnyShapeStyle(OnPicture.text.opacity(over ? 0.16 : 0)),
                     in: RoundedRectangle(cornerRadius: TouchCorners.inside(TouchCorners.player.bar(size.bar), (size.bar - size.button) / 2), style: .continuous))
         .contentShape(Rectangle())
         .overlay(alignment: .top) {
-            if over, !named, !open {
+            if over, !named {
                 Text(title).font(.goat(size: 13, weight: .semibold)).foregroundStyle(OnPicture.text).fixedSize()
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: TouchCorners.player.tag, style: .continuous))

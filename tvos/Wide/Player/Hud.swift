@@ -277,7 +277,7 @@ struct HudControls {
     }
 }
 
-/// A barra dos botões.
+/// A barra dos botões. Para o áudio e a qualidade é ela que passa a ser as escolhas; o resto do que abrem sai deles (ver HudPops).
 private struct HudButtons: View {
     @Environment(AppModel.self) private var model
     let full: Bool
@@ -295,32 +295,64 @@ private struct HudButtons: View {
         GeometryReader { geo in
             let fit = HudFit(items, titles: items.map { controls.title($0) }, size: size, width: geo.size.width)
             HStack(spacing: HudSize.gap) {
-                ForEach(items, id: \.self) { button($0, controls, size, fit.edge, fit.named.contains($0)) }
+                ForEach(Array(items.enumerated()), id: \.element) { place, key in
+                    button(key, controls, HudFace(place: place, named: fit.named.contains(key), edge: fit.edge, size: size))
+                        .away(place, for: hud.bar)
+                }
                 Spacer(minLength: 0)
-                HudEnds(full: full, size: size, fit: fit, hud: hud, actions: actions)
+                HStack(spacing: HudSize.gap) { HudEnds(full: full, size: size, fit: fit, hud: hud, actions: actions) }
+                    .away(items.count + 1, for: hud.bar)
             }
             .padding(.horizontal, 7)
             .frame(height: size.bar)
         }
         .frame(height: size.bar)
+        .hudSpot(.bar)
+        .hudBarMenu(hud, tiles, actions)
         .pictureGlass(TouchCorners.player.bar(size.bar))
         .opacity(hud.channels ? 0.72 : 1)
     }
 
-    /// O áudio, as legendas e o "Mais" abrem um cartão por cima do botão.
-    @ViewBuilder private func button(_ key: HudButton, _ controls: HudControls, _ size: HudSize, _ edge: CGFloat, _ named: Bool) -> some View {
+    /// O áudio, as legendas e o "Mais" abrem um popup.
+    @ViewBuilder private func button(_ key: HudButton, _ controls: HudControls, _ face: HudFace) -> some View {
+        // (Quem o abre quer saber como o botão está.)
+        let _ = hud.placed(key, face)
         let page: HudPage? = switch key {
         case .audio: .audio
         case .subtitles: .subtitles
         case .more: .more
         default: nil
         }
-        let button = HudBarButton(symbol: controls.symbol(key), title: controls.title(key), size: size, edge: edge, named: named, main: key == .pause,
-                                  open: page != nil && hud.open == page, tint: controls.tint(key)) {
+        Button {
             if let page { hud.toggle(page) } else { controls.act(key) }
             hud.touch()
+        } label: {
+            if key == .pause {
+                HudMainLabel(hud: hud, symbol: controls.symbol(key), title: controls.title(key), face: face)
+            } else {
+                HudBarLabel(symbol: controls.symbol(key), title: controls.title(key), size: face.size, edge: face.edge, named: face.named, tint: controls.tint(key))
+            }
         }
-        if let page { button.opens(page) } else { button.disabled(!controls.ready(key)) }
+        .buttonStyle(.plain)
+        .accessibilityLabel(controls.title(key))
+        .hudSpot(key == .more ? .more : key == .audio ? .audio : nil)
+        .disabled(!controls.ready(key))
+    }
+}
+
+/// O botão principal, o branco. Só há uma pílula branca: com um popup aberto está lá, e este fica como os outros.
+private struct HudMainLabel: View {
+    let hud: HudModel
+    let symbol: String
+    let title: String
+    let face: HudFace
+
+    var body: some View {
+        let taken = hud.taken
+        ZStack {
+            HudBarLabel(symbol: symbol, title: title, size: face.size, edge: face.edge, named: face.named, main: true).opacity(1 - taken)
+            if taken > 0 { HudBarLabel(symbol: symbol, title: title, size: face.size, edge: face.edge, named: face.named).opacity(taken).allowsHitTesting(false) }
+        }
     }
 }
 

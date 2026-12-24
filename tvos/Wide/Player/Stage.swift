@@ -8,6 +8,7 @@ struct Stage: View {
     enum Place { case page, full, mini }
 
     @Environment(AppModel.self) private var model
+    @Environment(\.layoutDirection) private var direction
     let place: Place
     let hud: HudModel
     let tiles: Tiles
@@ -21,17 +22,20 @@ struct Stage: View {
     var body: some View {
         ZStack {
             Color.black
-            pictures
+            GeometryReader { geo in
+                pictures.makesRoom(for: hud.room, RoomFit(stage: geo.size, picture: tiles.several || model.channelAspect != Prefs.Aspect.fit ? .zero : model.player.pictureSize, rtl: direction == .rightToLeft))
+            }
             // Uma rádio (só som): o logótipo, o nome e o programa no lugar da imagem preta.
             if model.isRadio, !tiles.several, model.player.state != .failed, let channel = model.current {
                 RadioView(channel: channel, logo: model.logo(for: channel), programme: model.currentProgramme, label: model.strings.r("radio_label"),
                           playing: model.player.state == .playing && !model.player.paused, accent: model.prefs.accent, compact: !full)
             }
             if place != .mini {
-                if hud.shown { StageHud(full: full, hud: hud, tiles: tiles, actions: actions).transition(.opacity) }
+                if hud.shown { StageHud(full: full, hud: hud, tiles: tiles, actions: actions).modifier(RoomAside(room: hud.room)).transition(.opacity) }
                 if place == .page, !hud.shown, !tiles.several { StageLine().transition(.opacity) }
                 if !tiles.several { failure }
                 StageExtras(hud: hud, full: full)
+                RoomMenuLayer(menu: hud.room, rtl: direction == .rightToLeft)
             }
         }
         .animation(.easeOut(duration: 0.18), value: hud.shown)
@@ -49,12 +53,19 @@ struct Stage: View {
             tiles.zap(drag.translation.height < 0 ? 1 : -1)
         }, including: Desktop.on || place == .mini ? .subviews : .all)
         .onChange(of: hud.shown) { _, shown in if shown { model.island.stir() } }
+        // Uma legenda a fingir, enquanto se escolhe o aspeto delas.
+        .onChange(of: hud.room.sampling) { _, on in tiles.player.subtitleSample = on ? model.strings.r("subtitles") : nil }
         // Ao mudar de sítio, ou de canal, os botões mostram-se um bocadinho.
         .onChange(of: place) {
-            (hud.open, hud.channels) = (nil, false)
+            hud.closePops()
+            hud.channels = false
             hud.touch()
         }
-        .onChange(of: model.current?.key) { hud.touch(); tiles.applyAudio() }
+        .onChange(of: model.current?.key) {
+            hud.closePops()
+            hud.touch()
+            tiles.applyAudio()
+        }
         .onChange(of: tiles.focus) { tiles.applyAudio() }
         .onChange(of: model.extras.map(\.channel.key)) { tiles.applyAudio() }
         .onAppear { hud.touch() }
@@ -66,6 +77,8 @@ struct Stage: View {
     /// Um toque num canal em silêncio passa-lhe o som; no que se ouve, mostra ou esconde os botões. Com o rato, o segundo de dois cliques
     /// seguidos enche o ecrã.
     private func clicked(_ engine: Int?) {
+        // (Fora do que está aberto por cima do vídeo: fecha-o.)
+        if hud.busy { return hud.closePops() }
         if Pointer.secondClick { return actions.fullScreen() }
         if tiles.several, tiles.focus != engine {
             tiles.focus = engine

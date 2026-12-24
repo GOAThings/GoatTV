@@ -38,22 +38,19 @@ struct PlayerScreen: View {
         case swap
         case playlist(String)
         case addPlaylist
-        /// A barra completa (OK): um botão, a linha do programa por cima deles, um canal da fila por baixo (a posição dele) e uma
-        /// linha do "Mais".
+        /// A barra completa (OK): um botão, a linha do programa por cima deles, e um canal da fila por baixo (a posição dele).
         case hud(HudButton)
         case hudLine
         case hudCard(Int)
-        case hudMore(HudButton)
         /// Um botão lateral da coluna dos grupos (o índice).
         case side(Int)
         /// Um programa no guia do canal ao lado da lista (pelo início).
         case programme(Int64)
 
-        /// Uma linha do menu das faixas (TrackPicker).
-        case track(String)
     }
 
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.layoutDirection) private var direction
     /// O tema dos painéis (ver Prefs.PanelLook).
     @Environment(\.panelLook) private var look
     private var shadowTheme: Bool { look != Prefs.PanelLook.glass }
@@ -63,8 +60,8 @@ struct PlayerScreen: View {
     /// A fila dos últimos canais vistos, por baixo da barra completa (↓ nos botões), e o canal que se deixou nela com o último OK.
     @State private var hudRow = false
     @State private var hudBefore: String?
-    /// O "Mais" da barra completa, no lugar dela.
-    @State private var hudMore = false
+    /// Os popups dos botões da barra completa: o "Mais", o áudio e a qualidade, as legendas e a imagem.
+    @State private var pops = PlayerPops()
     /// O botão da barra com o foco, ou o último que o teve: ao fechar o que ele abriu, volta-se a ele.
     @State private var hudButton: HudButton?
     /// O canal que já dá há um bocado e não se pode pausar: os botões da pausa e da gravação saem da barra ([PauseWatch]).
@@ -85,9 +82,6 @@ struct PlayerScreen: View {
     @State private var guideChannel: Channel?
     /// O aviso "este canal está sempre a parar" está à vista (uma vez por canal, 30 s, como no Android).
     @State private var netHint = false
-    /// O menu das faixas aberto ao centro (áudio ou legendas), como no Android.
-    @State private var trackPicker: TrackKind?
-    enum TrackKind { case audio, subtitles }
     @State private var playlistMenu = false
     /// Fecha os painéis e a barra ao fim de uns segundos sem mexer (ver [touch]).
     @State private var autoClose = AutoClose()
@@ -174,6 +168,12 @@ struct PlayerScreen: View {
         }
     }
 
+    /// Onde o vídeo fica ao lado das escolhas de um popup: a imagem, sem as barras pretas; com vários canais, o ecrã todo.
+    private var roomFit: RoomFit {
+        let alone = tileCount == 1 && model.channelAspect == Prefs.Aspect.fit
+        return RoomFit(stage: CGSize(width: 1920, height: 1080), picture: alone ? model.player.pictureSize : .zero, rtl: direction == .rightToLeft)
+    }
+
     private func videoView(_ view: UIView, box: VideoBox, name: String?, audible: Bool, status: String? = nil, inStage: Bool = false) -> some View {
         let small = box.size != nil
         // Mais arredondado no dividido (canais maiores), como no Android.
@@ -214,6 +214,9 @@ struct PlayerScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: box.alignment)
             .modifier(StageFit(on: inStage))
             .ignoresSafeArea()
+            // (Para o lado, a dar lugar às legendas ou ao brilho: ver RoomMenu.)
+            .makesRoom(for: pops.room, roomFit)
+            .ignoresSafeArea()
             .zIndex(box.z)
     }
 
@@ -252,15 +255,6 @@ struct PlayerScreen: View {
                     .padding(.top, 54)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .allowsHitTesting(false)
-            }
-
-            if let kind = trackPicker, panel == .none, !tvGuide {
-                let s = model.strings
-                TrackPicker(title: kind == .audio ? s.t("Audio", "Áudio") : s.t("Subtitles", "Legendas"),
-                            options: trackChoices(kind), subtitleLook: kind == .subtitles,
-                            focus: $focus, focusValue: { Focus.track($0) }, onClose: { closeTracks() })
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .transition(.opacity)
             }
 
 
@@ -354,12 +348,10 @@ struct PlayerScreen: View {
                 VStack {
                     Spacer()
                     hudView(channel)
+                        .modifier(RoomAside(room: pops.room))
                 }
-                .overlayPreferenceValue(HudMoreButton.self) { button in
-                    // O balão do "Mais", a sair do botão dele.
-                    GeometryReader { geo in
-                        if hudMore, let button { hudMoreView(channel, geo[button], geo.size) }
-                    }
+                .overlayPreferenceValue(HudPlaces.self) { places in
+                    GeometryReader { geo in popsLayer(channel, places.mapValues { geo[$0] }, geo.size) }
                 }
                 .ignoresSafeArea()
                 // À frente dos canais também enquanto sai (ao abrir o guia, a imagem do dividido tapava-a).
@@ -367,6 +359,11 @@ struct PlayerScreen: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
 
+
+            // As legendas e a imagem, no preto que o vídeo deixou.
+            RoomMenuLayer(menu: pops.room, rtl: direction == .rightToLeft)
+                .ignoresSafeArea()
+                .zIndex(0.85)
 
             // Tema Sombra: sem painel, as listas e as Definições ficam à esquerda por cima de uma sombra.
             if shadowTheme, listOpen && newList == nil || isPin || isSettings {
@@ -527,7 +524,6 @@ struct PlayerScreen: View {
         .animation(.easeOut(duration: 0.18), value: panel)
         .animation(.easeOut(duration: 0.18), value: showGuide)
         .animation(.easeOut(duration: 0.18), value: hud)
-        .animation(.easeOut(duration: 0.16), value: hudMore)
         .animation(.easeOut(duration: 0.24), value: hudRow)
         .animation(.easeOut(duration: 0.18), value: zapCard)
         .animation(.easeOut(duration: 0.25), value: tvGuide)
@@ -568,7 +564,7 @@ struct PlayerScreen: View {
 
     /// Não há nada aberto por cima do vídeo: um cartão da ilha pode ficar com o foco.
     private var nothingOpen: Bool {
-        panel == .none && !hud && !tvGuide && !sportsHub && trackPicker == nil && model.idlePhase != .stopped
+        panel == .none && !hud && !tvGuide && !sportsHub && model.idlePhase != .stopped
     }
 
     // O corpo vem em partes (layers → changes → prompts → timers → body): numa só cadeia, o compilador do tvOS
@@ -601,6 +597,15 @@ struct PlayerScreen: View {
                 openSideGroup(pending.playlist, pending.group)
             }
         }
+        // Sem a barra não há de onde os popups saiam.
+        .onChange(of: hud) { _, on in
+            guard !on else { return }
+            pops.more.shut()
+            pops.bar.shut()
+            pops.room.close()
+        }
+        // Uma legenda a fingir, enquanto se escolhe o aspeto delas.
+        .onChange(of: pops.room.sampling) { _, on in model.player.subtitleSample = on ? model.strings.r("subtitles") : nil }
         // Um canal com PIN pedido (lista, guia, lembrete, Top Shelf): o teclado do PIN no painel; respondido, fecha.
         .onChange(of: model.channelPin) { _, request in
             if request != nil {
@@ -1064,7 +1069,7 @@ struct PlayerScreen: View {
         guard let channel = model.current else { return }
         zapCard = false
         hudRow = false
-        hudMore = false
+        pops.shut()
         hudButton = nil
         hud = true
         touch()
@@ -1086,8 +1091,7 @@ struct PlayerScreen: View {
         let look = hudLook(channel)
         return PlayerHud(channel: channel, now: now, catchupPosition: model.catchup == nil ? nil : catchupPosition,
                          behindMs: tsShifted ? timeshift.behindMs : 0, buttons: buttons, look: look, ready: { HudRules.ready($0, state) },
-                         lately: hudRow ? model.watchedLately(before: hudBefore) : [], more: hudMore,
-                         moreWidth: hudMore ? HudMore.width(HudRules.more(state), look, model.strings) : 0, focus: $focus,
+                         lately: hudRow ? model.watchedLately(before: hudBefore) : [], pops: pops, focus: $focus,
                          action: { runHud($0, channel) }, onDown: openRow, onPick: pickCard, onUp: closeRow)
             .onPlayPauseCommand(perform: playPause)
             .onExitCommand(perform: closeHud)
@@ -1100,15 +1104,18 @@ struct PlayerScreen: View {
             }
     }
 
-    private func hudMoreView(_ channel: Channel, _ button: CGRect, _ screen: CGSize) -> some View {
-        HudMore(rows: HudRules.more(hudState(channel)), look: hudLook(channel), button: button, screen: screen, focus: $focus,
-                action: { runHud($0, channel) }, onClose: {
-            hudMore = false
-            touch()
-            focusLater(.hud(.more))
-        })
-        // Cresce do bico, que está no fundo do balão, e volta para ele.
-        .transition(.scale(scale: 0.92, anchor: UnitPoint(x: button.midX / max(1, screen.width), y: 1)).combined(with: .opacity))
+    /// Os popups que saem dos botões, por cima do ecrã todo.
+    private func popsLayer(_ channel: Channel, _ places: [HudButton?: CGRect], _ screen: CGSize) -> some View {
+        PlayerPopsLayer(pops: pops, channel: channel, rows: HudRules.more(hudState(channel)), look: hudLook(channel), places: places, screen: screen) { runHud($0, channel) }
+            .onChange(of: pops.open) { _, open in
+                touch()
+                // Ao fechar, o foco volta ao botão de onde saiu. (Se entretanto não se abriu outro.)
+                guard !open, hud else { return }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(80))
+                    if hud, !pops.open { focus = .hud(pops.from) }
+                }
+            }
     }
 
     /// ↓ nos botões: a fila dos últimos canais vistos (Definições → Mudança de canal), no primeiro, que é o de antes. Sem outro
@@ -1161,11 +1168,9 @@ struct PlayerScreen: View {
             openChannels()
         case .guide: openGuide()
         case .record: if model.recordingOf(channel) != nil { model.stopRecording(channel) } else { model.recordNow(channel) }
-        case .audio: openTracks(.audio)
-        case .subtitles: openTracks(.subtitles)
-        case .more:
-            hudMore = true
-            touch()
+        case .audio: pops.ask(.audio)
+        case .subtitles: pops.ask(.subtitles)
+        case .more: pops.ask(.more)
         case .favorite: model.toggleFavorite(channel)
         case .pictureFit: model.setChannelAspect(SideActions.next(SideActions.aspects, after: model.channelAspect))
         // O canal com foco passa para a imagem grande (se já lá está, troca com o seguinte).
@@ -1325,8 +1330,8 @@ struct PlayerScreen: View {
     /// (Definições → Aspeto). Não passa por um @State: cada passo do foco redesenhava o ecrã inteiro uma segunda vez.
     private func touch() {
         autoClose.restart {
-            // A barra com os botões fecha ao fim de 8 s (o "Mais" dela fica, como o menu das faixas); os painéis no tempo das definições.
-            guard (hud && !hudMore) || (panel != .none && model.prefs.panelTimeout > 0) else { return }
+            // A barra com os botões fecha ao fim de 8 s (com um popup dela aberto não); os painéis no tempo das definições.
+            guard (hud && !pops.open) || (panel != .none && model.prefs.panelTimeout > 0) else { return }
             // O teletexto lê-se devagar: não fecha sozinho.
             if panel == .teletext { return }
             if typing, case .settings = panel { return }
@@ -1392,35 +1397,15 @@ struct PlayerScreen: View {
     }
 
     /// Abre o menu das faixas ao centro (fecha o HUD e os painéis, como no Android).
-    private func openTracks(_ kind: TrackKind) {
-        hud = false
-        zapCard = false
+    /// O áudio ou as legendas, sem passar pela barra (um botão lateral): ela abre-se, porque é dela que eles saem.
+    private func openTracks(_ page: PlayerPops.Page) {
         if panel != .none { closePanel() }
-        trackPicker = kind
-        touch()
-    }
-
-    private func closeTracks() {
-        trackPicker = nil
-        focusLater(.surface)
-    }
-
-    /// As faixas do menu: as de áudio, ou "Desligadas" e as legendas.
-    private func trackChoices(_ kind: TrackKind) -> [TrackRow] {
-        let player = model.player
-        switch kind {
-        case .audio:
-            return player.audioTracks.map { t in
-                TrackRow(id: "a\(t.id)", label: t.name, selected: t.id == player.currentAudio) { player.selectAudio(t.id) }
-            }
-        case .subtitles:
-            return player.subtitleTracks.map { t in
-                TrackRow(id: "s\(t.id)", label: t.id < 0 ? model.strings.r("subtitles_off") : t.name,
-                            selected: t.id == player.currentSubtitle) { player.selectSubtitle(t.id) }
-            }
+        openHud()
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(320))
+            if hud { pops.ask(page) }
         }
     }
-
 
     /// ← ou Voltar no guia do canal: volta à lista, no canal de onde se veio.
     private func closeChannelGuide() {
@@ -2211,36 +2196,32 @@ private struct PauseWatch: View {
 struct HudChipStyle: ButtonStyle {
     var leading: CGFloat = 28
     var trailing: CGFloat = 34
-    /// Fica branco mesmo sem o foco (o "Mais" do HUD, com o balão dele aberto).
-    var held = false
     /// Já se pode carregar nele; senão, só guarda o lugar e está apagado.
     var ready = true
 
     func makeBody(configuration: Configuration) -> some View {
-        Chip(configuration: configuration, leading: leading, trailing: trailing, held: held, ready: ready)
+        Chip(configuration: configuration, leading: leading, trailing: trailing, ready: ready)
     }
 
     private struct Chip: View {
         let configuration: Configuration
         let leading: CGFloat
         let trailing: CGFloat
-        let held: Bool
         let ready: Bool
         @Environment(\.isFocused) private var focused
 
         var body: some View {
-            let lit = focused || held
             configuration.label
                 .font(.goat(size: 25, weight: .semibold))
-                .foregroundStyle((lit ? Color.black : Color.white.opacity(0.85)).opacity(ready ? 1 : 0.38))
+                .foregroundStyle((focused ? Color.black : Color.white.opacity(0.85)).opacity(ready ? 1 : 0.38))
                 .animation(.easeOut(duration: 0.2), value: ready)
                 .padding(.leading, leading)
                 .padding(.trailing, trailing)
                 .padding(.vertical, 16)
                 .background(RoundedRectangle(cornerRadius: Corners.player.control, style: .continuous)
-                    .fill(lit ? Color.white : (configuration.isPressed ? Color.white.opacity(0.8) : .clear)))
-                .scaleEffect(lit ? 1.05 : 1)
-                .animation(.easeOut(duration: 0.12), value: lit)
+                    .fill(focused ? Color.white : (configuration.isPressed ? Color.white.opacity(0.8) : .clear)))
+                .scaleEffect(focused ? 1.05 : 1)
+                .animation(.easeOut(duration: 0.12), value: focused)
         }
     }
 }

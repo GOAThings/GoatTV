@@ -16,6 +16,7 @@ class RecordingLockTest {
         // Também sem se saber o grupo (a lista da gravação não é a aberta).
         assertTrue(asks(channels = setOf("home:kids1"), group = null))
         assertFalse(asks())
+        assertFalse(asks(group = null))
         // Outro canal, ou o mesmo canal noutra lista.
         assertFalse(asks(channels = setOf("home:news", "work:kids1")))
     }
@@ -23,9 +24,18 @@ class RecordingLockTest {
     @Test
     fun soDoesALockedGroup() {
         assertTrue(asks(groups = setOf("home:7")))
-        assertFalse(asks(groups = setOf("home:7"), group = null))
         assertFalse(asks(groups = setOf("home:8", "work:7")))
         assertFalse(asks(groups = setOf("home:7"), unlocked = setOf("home:7")))
+    }
+
+    /** De outra lista não se sabe o grupo do canal: pede-se o PIN, se essa lista tem algum bloqueado. */
+    @Test
+    fun anUnknownGroupCountsAsLocked() {
+        assertTrue(asks(groups = setOf("home:7"), group = null))
+        assertFalse(asks(groups = setOf("work:7"), group = null))
+        assertFalse(asks(groups = setOf("home:7"), group = null, unlocked = setOf("home:7")))
+        assertTrue(asks(groups = setOf("home:7", "home:8"), group = null, unlocked = setOf("home:7")))
+        assertFalse(asks(groups = setOf("home:7"), group = null, unlocked = setOf(RecordingLock.channelUnlockKey("home", "kids1"))))
     }
 
     /** Com o PIN certo abre, e continua aberta nesta sessão; um grupo desbloqueado não abre um canal com PIN dele. */

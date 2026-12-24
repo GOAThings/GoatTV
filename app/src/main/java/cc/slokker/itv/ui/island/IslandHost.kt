@@ -419,15 +419,22 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
         rest()
     }
 
+    /** Está um menu aberto por cima ([on]), ou acabou de se fechar: também esperam por ele. (Pode haver mais do que um.) */
+    fun borrow(on: Boolean) {
+        borrowed += if (on) 1 else -1
+        rest()
+    }
+
     private var quiet = false
     private var lent = false
+    private var borrowed = 0
     private var dropped by mutableStateOf<String?>(null)
 
     /** O canal caiu e está a voltar (para quem tem a ilha emprestada o dizer). */
     val reconnecting: Boolean get() = dropped != null
 
     private fun rest() {
-        rule.hush(quiet || lent, clock())
+        rule.hush(quiet || lent || borrowed > 0, clock())
         look()
     }
 

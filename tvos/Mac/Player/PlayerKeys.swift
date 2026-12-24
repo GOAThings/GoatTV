@@ -6,6 +6,8 @@ import SwiftUI
 struct PlayerKeys: NSViewRepresentable {
     /// (No iPad, só com o canal em grande.)
     let on: Bool
+    /// (Só no iPad: aqui todas as teclas passam sempre por aqui.)
+    var pop = false
     let handle: (PlayerKey) -> Bool
 
     func makeNSView(context: Context) -> Listener { Listener() }

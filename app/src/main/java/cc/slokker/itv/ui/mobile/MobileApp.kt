@@ -225,8 +225,12 @@ fun MobileMain(vm: AppViewModel) {
             else -> nav = nav.after(back)
         }
     }
-    // Quem abre um canal (listas, guia, procura, catch-up) sai do ecrã inicial.
-    val played: () -> Unit = { nav = nav.played() }
+    // Quem abre um canal (listas, guia, procura, catch-up) sai do ecrã inicial. Se ele pede o PIN, só depois de o dizer: até lá, por trás do teclado, não
+    // volta a dar o último que se viu.
+    var afterPin by remember { mutableStateOf(false) }
+    val played: () -> Unit = { if (vm.channelPin.value == null) nav = nav.played() else afterPin = true }
+    val unlocked by vm.unlocked.collectAsStateWithLifecycle()
+    val openGroup = remember(nav.homeGroup, content, prefs, unlocked) { nav.homeGroup?.takeUnless(vm::isGroupLocked) }
     val openedFromOutside by vm.openedFromOutside.collectAsStateWithLifecycle()
     LaunchedEffect(openedFromOutside) {
         if (openedFromOutside) { played(); vm.openedFromOutsideHandled() }
@@ -317,7 +321,8 @@ fun MobileMain(vm: AppViewModel) {
                                 vm.playRecording(info)
                                 played()
                             }
-                            nav.homeGroup != null -> nav.homeGroup?.let { id ->
+                            // (Um grupo que voltou a ficar bloqueado não fica aberto.)
+                            openGroup != null -> openGroup.let { id ->
                                 Column(Modifier.fillMaxSize()) {
                                     PageHeader(vm.guideGroups().firstOrNull { it.id == id }?.name?.ifBlank { null } ?: data.categoryName(id), "TV") { nav = nav.closeGroup() }
                                     ChannelList(vm, vm.channelsOf(id), id, current) { epgFor = it }
@@ -399,7 +404,18 @@ fun MobileMain(vm: AppViewModel) {
     // Um canal com PIN pedido em qualquer sítio (lista, guia, lembrete): o PIN e depois abre.
     val channelPin by vm.channelPin.collectAsStateWithLifecycle()
     channelPin?.let { request ->
-        PinPopup(request.channel.name, request.channel, onClose = vm::cancelChannelPin, rejected = vm::pinRejected) { pin -> vm.unlockChannel(pin) }
+        val close = {
+            afterPin = false
+            vm.cancelChannelPin()
+        }
+        PinPopup(request.channel.name, request.channel, onClose = close, rejected = vm::pinRejected) { pin ->
+            vm.unlockChannel(pin).also { right ->
+                if (right && afterPin) {
+                    afterPin = false
+                    played()
+                }
+            }
+        }
     }
     var reminder by remember { mutableStateOf<Reminder?>(null) }
     LaunchedEffect(Unit) {

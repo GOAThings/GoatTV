@@ -50,15 +50,9 @@ struct HudChannels: View {
             Button {
                 hud.toggle(.groups)
                 hud.touch()
-            } label: {
-                HStack(spacing: 6) {
-                    Text(groups.name).font(.goat(size: 14.5, weight: .semibold))
-                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
-                }
-                .foregroundStyle(OnPicture.dim).contentShape(Rectangle().inset(by: Desktop.on ? 0 : -12))
-            }
+            } label: { HudGroupName(name: groups.name, color: OnPicture.dim).contentShape(Rectangle().inset(by: Desktop.on ? 0 : -12)) }
             .buttonStyle(.plain)
-            .opens(.groups)
+            .hudSpot(.groups)
             SideRow(items: channels, start: channels.indices.contains(at) ? channels[at].id : nil, spacing: 16, step: 5) { channel in
                 HudChannelCard(channel: channel, width: width, on: channels.indices.contains(at) && channels[at].key == channel.key) { play(channel) }
             }
@@ -80,7 +74,7 @@ struct HudChannels: View {
         }
         .onDisappear {
             (hud.strip, hud.group) = (nil, nil)
-            if hud.open == .groups { hud.open = nil }
+            hud.groups.shut()
         }
         .onChange(of: "\(model.current?.key ?? "")|\(groups.shown)") { toCurrent() }
     }

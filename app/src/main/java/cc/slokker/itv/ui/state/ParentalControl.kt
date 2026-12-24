@@ -85,10 +85,12 @@ class ParentalControl(
         return true
     }
 
-    fun toggleChannelLock(playlistId: String, channelKey: String) {
+    /** Bloqueia ou desbloqueia [channelKey], e com ele as [copies] do mesmo canal. */
+    fun toggleChannelLock(playlistId: String, channelKey: String, copies: List<String> = emptyList()) {
         val key = "$playlistId:$channelKey"
+        val all = (listOf(channelKey) + copies).mapTo(LinkedHashSet()) { "$playlistId:$it" }
         val current = prefs.value.lockedChannels
-        setPref(Prefs.Key.LOCKED_CHANNELS, (if (key in current) current - key else current + key).toList())
+        setPref(Prefs.Key.LOCKED_CHANNELS, (if (key in current) current - all else current + all).toList())
         onLocksChanged()
     }
 
