@@ -237,7 +237,7 @@ internal fun TabletStage(
     val desktop = LocalDesktop.current
     // Com um rato, os botões aparecem ao mexê-lo: o clique não os esconde.
     val tapped = { if (desktop == null) state.toggle() else state.show() }
-    if (!mini) desktop?.Keys(playback, seek, state)
+    if (!mini) desktop?.Keys(vm, channel, playback, seek, state, actions, place == StagePlace.Full)
     Box(Modifier.fillMaxSize().graphicsLayer { translationX = state.drag.x; translationY = state.drag.y }) {
         if (mini) MiniShadow(state.motion)
         Box(

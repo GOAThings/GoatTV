@@ -346,6 +346,7 @@ private fun BoxScope.StageError(channel: Channel, playback: MobilePlayback) {
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             CardButton(s.retry, LocalAccent.current.brush) { playback.core.retry() }
             if (info.fixes.isNotEmpty() && !explaining) CardButton(s.howToFix, SolidColor(PhoneColors.HudButton)) { explaining = true }
+            LocalDesktop.current?.FailedButton(channel) { title, onClick -> CardButton(title, SolidColor(PhoneColors.HudButton), onClick) }
         }
     }
 }

@@ -127,6 +127,7 @@ private fun MainNow(vm: AppViewModel, channel: Channel, playback: MobilePlayback
     val cu = catchup
     val shown = if (cu == null) live else list.firstOrNull { it.startMs == cu.startMs } ?: EpgEntry(cu.title, cu.startMs, cu.endMs)
     Heading(channel, shown, now, behind = cu != null, rows)
+    LocalDesktop.current?.Tags(playback, Modifier.padding(top = 12.dp))
     Description(shown, roomy)
     Buttons(vm, channel, playback, rows, actions)
     val later = if (cu == null) list.asSequence().filter { it.startMs >= (live?.endMs ?: now) }.take(3).toList() else emptyList()
@@ -237,6 +238,7 @@ private fun Buttons(vm: AppViewModel, channel: Channel, playback: MobilePlayback
         TrackPills(actions)
         if (actions.extras < PlaybackState.MAX_EXTRAS) PadPill(if (actions.extras == 0) TabletIcons.Tiles else ItvIcons.Add, s.addChannel) { actions.onPick(null) }
         if (actions.extras > 0) LayoutPill(actions)
+        LocalDesktop.current?.WatchPills(vm, channel, playback)
         SleepPill(vm, actions)
         MoreButton(vm, channel, playback, actions)
     }
@@ -285,6 +287,7 @@ private fun MoreButton(vm: AppViewModel, channel: Channel, playback: MobilePlayb
                     })
                 }
                 actions.onPip?.let { PadMenuRow(s.pictureInPicture, ItvIcons.Pip, onClick = then(it)) }
+                LocalDesktop.current?.MoreRows(vm, channel, playback) { open = false }
                 // Com um PIN definido: este canal passa a pedi-lo ao abrir. Tirar o bloqueio pede o PIN.
                 if (prefs.pinHash != null) {
                     val locked = vm.isChannelLockedSetting(channel)

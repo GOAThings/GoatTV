@@ -4,6 +4,15 @@
     <string name="full_screen">Full screen</string>
     <string name="leave_full_screen">Exit full screen</string>
     <string name="volume">Volume</string>
+    <string name="mute">Mute</string>
+    <string name="keys">Keyboard shortcuts</string>
+    <string name="key_space">Space</string>
+    <string name="keys_list">Channels over the picture</string>
+    <string name="back_to">Back to %1$s</string>
+    <string name="pro_sources_intro_pc">The best first; if it fails, the next one plays. Click one to open it.</string>
+    <string name="closing_recording">Closing GoatTV stops the recording.</string>
+    <string name="closing_minimize">Minimize and keep recording</string>
+    <string name="closing_stop">Stop and close</string>
     <string name="large_window">Large window</string>
     <string name="menu_size">Menu size</string>
     <string name="menu_size_sub">Ctrl + and Ctrl − change it anywhere in the app</string>

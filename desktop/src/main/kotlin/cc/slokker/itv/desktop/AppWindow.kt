@@ -59,10 +59,12 @@ import cc.slokker.itv.desktop.ui.DesktopParts
 import cc.slokker.itv.desktop.ui.HoverIndication
 import cc.slokker.itv.desktop.ui.KeyboardUse
 import cc.slokker.itv.desktop.ui.LocalWindowChrome
+import cc.slokker.itv.desktop.ui.Opened
 import cc.slokker.itv.desktop.ui.WindowButtons
 import cc.slokker.itv.desktop.ui.WindowChrome
 import cc.slokker.itv.desktop.ui.WindowMode
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.Screen
 import cc.slokker.itv.ui.common.KeyRepeats
 import cc.slokker.itv.ui.tablet.LocalDesktop
 import cc.slokker.itv.ui.theme.ItvTheme
@@ -86,10 +88,21 @@ fun AppWindow(app: ItvApp, options: TestOptions, onExit: () -> Unit) {
     var vm by remember { mutableStateOf<AppViewModel?>(null) }
     var activity by remember { mutableStateOf<MainActivity?>(null) }
     val life = remember { AppLife() }
-    val close = {
+    var parts by remember { mutableStateOf<DesktopParts?>(null) }
+    val leave = {
         if (asked == null && mode == WindowMode.Normal) memory.keep(state)
         life.end()
         onExit()
+    }
+    // Uma gravação a decorrer parava com a app: pergunta-se primeiro.
+    val close = {
+        val asks = parts?.takeIf { vm?.screen?.value == Screen.Player && vm?.activeRecordings?.value?.isNotEmpty() == true }
+        if (asks == null) {
+            leave()
+        } else {
+            state.isMinimized = false
+            asks.closing = leave
+        }
     }
     // A janela abre-se da próxima vez onde ficou (o ecrã inteiro e a janela pequena não contam).
     LaunchedEffect(state) {
@@ -99,7 +112,6 @@ fun AppWindow(app: ItvApp, options: TestOptions, onExit: () -> Unit) {
             if (mode == WindowMode.Normal && !state.isMinimized) memory.keep(state)
         }
     }
-    var parts by remember { mutableStateOf<DesktopParts?>(null) }
     Window(
         onCloseRequest = close, state = state, title = "GoatTV", focusable = !options.quiet,
         onPreviewKeyEvent = { event -> vm?.let { onKey(event, it, activity, parts, mode) } ?: false },
@@ -151,7 +163,12 @@ fun AppWindow(app: ItvApp, options: TestOptions, onExit: () -> Unit) {
         val screen = LocalDensity.current
         val density = remember(screen, MenuSize.scale) { Density(screen.density * MenuSize.scale, screen.fontScale) }
         chrome.caption = with(density) { CAPTION_HEIGHT.roundToPx() }
-        val desktop = remember { DesktopParts(CAPTION_HEIGHT.value, window).also { parts = it } }
+        val desktop = remember {
+            DesktopParts(CAPTION_HEIGHT.value, window).also {
+                it.onMinimize = { state.isMinimized = true }
+                parts = it
+            }
+        }
         CompositionLocalProvider(LocalDensity provides density) {
         BoxWithConstraints(Modifier.fillMaxSize().noteTouches(desktop) { vm?.noteInput() == true }) {
             val configuration = remember(maxWidth, maxHeight) {
@@ -198,8 +215,8 @@ private class AppLife : LifecycleOwner {
 
 /**
  * Cada tecla conta como alguém a ver. As da janela e as do canal em grande tratam-se antes de o ecrã as ver: Ctrl+K procura,
- * Ctrl + e Ctrl − mudam o tamanho dos menus, F11 (ou F) enche o ecrã, M cala, as setas mudam o volume e saltam no tempo, e
- * as páginas (ou Ctrl com as setas) mudam de canal. A escrever, só as que levam Ctrl.
+ * Ctrl + e Ctrl − mudam o tamanho dos menus, F11 (ou F) enche o ecrã, M cala, as setas mudam o volume e saltam no tempo, as
+ * páginas (ou Ctrl com as setas) mudam de canal, e o resto está no F1 (ver DesktopLayer). A escrever, só as que levam Ctrl.
  */
 private fun onKey(event: KeyEvent, vm: AppViewModel, activity: MainActivity?, parts: DesktopParts?, mode: WindowMode): Boolean {
     val down = event.type == KeyEventType.KeyDown
@@ -221,6 +238,8 @@ private fun onKey(event: KeyEvent, vm: AppViewModel, activity: MainActivity?, pa
     val plain = !ctrl && !event.isShiftPressed && !event.isAltPressed
     if (down && code == Keys.VK_TAB) KeyboardUse.on = true
     if (down && plain && mode == WindowMode.Small && code in LEAVE_SMALL) return true.also { activity.leavePip() }
+    if (down && plain && code == Keys.VK_ESCAPE && parts.back()) return true
+    if (down && plain && code == Keys.VK_F1) return true.also { if (parts.opened == Opened.Keys) parts.close() else parts.open(Opened.Keys) }
     if (down && plain && code == Keys.VK_M) return true.also { if (KeyRepeats.count == 0) AppVolume.mute() }
     fun shared(key: Int, withCtrl: Boolean) =
         activity.onKeyboard?.invoke(android.view.KeyEvent(if (down) android.view.KeyEvent.ACTION_DOWN else android.view.KeyEvent.ACTION_UP, key, KeyRepeats.count, withCtrl, event.isShiftPressed, event.isAltPressed)) == true
@@ -230,8 +249,11 @@ private fun onKey(event: KeyEvent, vm: AppViewModel, activity: MainActivity?, pa
         Keys.VK_PAGE_DOWN -> plain && shared(Keys.VK_DOWN, true)
         else -> shared(code, ctrl)
     }
+    if (used) return true
+    // As letras e os números do canal: manter uma carregada não a faz outra vez.
+    if (down && plain && (KeyRepeats.count == 0 || code == Keys.VK_BACK_SPACE) && parts.letters?.invoke(code) == true) return true
     // A andar pelos botões com o teclado, as setas são para isso.
-    return used || down && plain && !(KeyboardUse.on && mode == WindowMode.Normal) && parts.keys?.invoke(code) == true
+    return down && plain && !(KeyboardUse.on && mode == WindowMode.Normal) && parts.keys?.invoke(code) == true
 }
 
 private val LEAVE_SMALL = setOf(Keys.VK_ESCAPE, Keys.VK_F, Keys.VK_F11, Keys.VK_ENTER)
@@ -257,7 +279,8 @@ private fun Modifier.noteTouches(parts: DesktopParts, seen: () -> Boolean): Modi
 @Composable
 private fun TestStart(vm: AppViewModel, options: TestOptions, onClose: () -> Unit) {
     LaunchedEffect(Unit) {
-        options.demo?.let { vm.savePlaylist(null, PlaylistForm(type = PlaylistType.M3U, name = "Demo", url = it)) }
+        // (Várias, separadas por vírgulas: abre-se a primeira.)
+        options.demo?.split(',')?.withIndex()?.reversed()?.forEach { (i, url) -> vm.savePlaylist(null, PlaylistForm(type = PlaylistType.M3U, name = if (i == 0) "Demo" else "Demo ${i + 1}", url = url)) }
         options.seconds?.let {
             delay(it * 1_000)
             onClose()

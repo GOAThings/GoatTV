@@ -81,7 +81,11 @@ import kotlinx.coroutines.withContext
 
 /** O menu de um canal, a manter o dedo nele: juntá-lo aos que estão a dar (até quatro), os favoritos e o guia dele. */
 @Stable
-internal class ChannelMenu(private val canAdd: (Channel) -> Boolean, private val onAdd: (Channel, group: String) -> Unit, private val onEpg: (Channel) -> Unit) {
+internal class ChannelMenu(
+    private val canAdd: (Channel) -> Boolean, private val onAdd: (Channel, group: String) -> Unit, private val onEpg: (Channel) -> Unit,
+    /** Num computador há mais linhas (ver Desktop.ChannelRows). */
+    private val more: (@Composable (Channel, onClose: () -> Unit) -> Unit)? = null,
+) {
     /** O mais usado do menu, à vista na linha com o rato em cima. */
     @Composable
     fun Quick(vm: AppViewModel, channel: Channel, group: () -> String, rows: RowState) {
@@ -96,7 +100,7 @@ internal class ChannelMenu(private val canAdd: (Channel) -> Boolean, private val
     @Composable
     fun Show(vm: AppViewModel, channel: Channel, group: () -> String, rows: RowState, onClose: () -> Unit) {
         val s = LocalStrings.current
-        PadPopup(onClose, width = 240.dp) {
+        PadPopup(onClose, width = if (more == null) 240.dp else 270.dp) {
             if (canAdd(channel)) {
                 PadMenuRow(s.addChannel, TabletIcons.Tiles) {
                     onClose()
@@ -112,6 +116,7 @@ internal class ChannelMenu(private val canAdd: (Channel) -> Boolean, private val
                 onClose()
                 onEpg(channel)
             }
+            more?.invoke(channel, onClose)
         }
     }
 }
@@ -328,6 +333,8 @@ private fun ChannelLine(vm: AppViewModel, channel: Channel, on: Boolean, rows: R
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     PadText(channel.name, 16f, Modifier.weight(1f), weight = FontWeight.SemiBold)
+                    // (Num computador vê-se sempre quais são os favoritos; nos tablets está no menu.)
+                    if (LocalDesktop.current != null && !over && rows.isFavorite(channel)) Icon(ItvIcons.Star, null, tint = PhoneColors.FavoriteGold, modifier = Modifier.size(14.dp))
                     // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
                     if (rows.isLocked(channel)) Icon(ItvIcons.Lock, null, tint = ItvColors.TextFaint, modifier = Modifier.size(13.dp))
                     if (rows.showNumbers) PadText("${channel.num}", 12.5f, color = ItvColors.TextFaint.copy(alpha = 0.42f), digits = true)

@@ -18,6 +18,8 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,10 +36,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LongState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -70,13 +75,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
 import cc.slokker.itv.MainActivity
 import cc.slokker.itv.R
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.PlaylistContent
+import cc.slokker.itv.data.at
 import cc.slokker.itv.desktop.MenuSize
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.common.rememberEpg
+import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.MenuRow
@@ -84,6 +93,8 @@ import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.Picking
 import cc.slokker.itv.ui.mobile.PlayerSeek
+import cc.slokker.itv.ui.player.qualityBadges
+import cc.slokker.itv.ui.player.rememberStreamState
 import cc.slokker.itv.ui.settings.Setting
 import cc.slokker.itv.ui.settings.SettingsCatalog
 import cc.slokker.itv.ui.state.PlaybackState
@@ -91,6 +102,9 @@ import cc.slokker.itv.ui.tablet.Desktop
 import cc.slokker.itv.ui.tablet.GuideActions
 import cc.slokker.itv.ui.tablet.GuideHover
 import cc.slokker.itv.ui.tablet.GuideSpot
+import cc.slokker.itv.ui.tablet.PadMenuLine
+import cc.slokker.itv.ui.tablet.PadMenuRow
+import cc.slokker.itv.ui.tablet.PadPill
 import cc.slokker.itv.ui.tablet.PadText
 import cc.slokker.itv.ui.tablet.StageActions
 import cc.slokker.itv.ui.tablet.StageState
@@ -138,6 +152,40 @@ internal class DesktopParts(override val bar: Float, private val window: Window)
 
     /** As teclas do canal em grande que não são as dos tablets; true se fizeram alguma coisa. */
     var keys: ((code: Int) -> Boolean)? = null
+
+    /** O mesmo para as letras e os números, que não servem para andar pelos botões. */
+    var letters: ((code: Int) -> Boolean)? = null
+
+    /** O que está aberto por cima da janela (ver DesktopLayer). */
+    var opened by mutableStateOf<Opened?>(null)
+        private set
+    override var channelsOpen by mutableStateOf(false)
+
+    /** O número de canal que se está a escrever. */
+    var number by mutableStateOf("")
+
+    /** Pediu-se para fechar com uma gravação a decorrer: o que fazer se for mesmo para fechar. */
+    var closing by mutableStateOf<(() -> Unit)?>(null)
+    var onMinimize: () -> Unit = {}
+
+    fun open(what: Opened) {
+        opened = what
+    }
+
+    fun close() {
+        opened = null
+    }
+
+    fun minimize() = onMinimize()
+
+    /** O Esc fecha primeiro o que está por cima do canal; true se havia alguma coisa. */
+    fun back(): Boolean = when {
+        closing != null -> true.also { closing = null }
+        opened != null -> true.also { opened = null }
+        number.isNotEmpty() -> true.also { number = "" }
+        channelsOpen -> true.also { channelsOpen = false }
+        else -> false
+    }
 
     @Composable
     override fun Search(text: String, onText: (String) -> Unit, onLeave: () -> Unit, modifier: Modifier) {
@@ -212,7 +260,32 @@ internal class DesktopParts(override val bar: Float, private val window: Window)
     }
 
     @Composable
-    override fun Keys(playback: MobilePlayback, seek: PlayerSeek, state: StageState) {
+    override fun Keys(vm: AppViewModel, channel: Channel, playback: MobilePlayback, seek: PlayerSeek, state: StageState, actions: StageActions, full: Boolean) {
+        val s = LocalStrings.current
+        val letter by rememberUpdatedState<(Int) -> Boolean> { code ->
+            when (code) {
+                in KeyEvent.VK_0..KeyEvent.VK_9 -> if (number.length < 4) number += code - KeyEvent.VK_0
+                in KeyEvent.VK_NUMPAD0..KeyEvent.VK_NUMPAD9 -> if (number.length < 4) number += code - KeyEvent.VK_NUMPAD0
+                KeyEvent.VK_BACK_SPACE -> if (number.isNotEmpty()) number = number.dropLast(1) else if (!vm.playPrevious()) vm.showToast(s.noPreviousChannel)
+                KeyEvent.VK_L -> if (full) channelsOpen = !channelsOpen else return@rememberUpdatedState false
+                KeyEvent.VK_G -> actions.onGuide()
+                KeyEvent.VK_B -> open(Opened.Backup(channel))
+                KeyEvent.VK_W -> actions.onPip?.invoke()
+                KeyEvent.VK_R -> if (vm.recordingOf(channel) != null) vm.stopRecording(channel) else if (vm.catchup.value == null && playback.timeshift.available) vm.recordNow(channel, playback.timeshift.feed)
+                else -> return@rememberUpdatedState false
+            }
+            true
+        }
+        DisposableEffect(this) {
+            val mine: (Int) -> Boolean = { letter(it) }
+            letters = mine
+            onDispose {
+                if (letters === mine) letters = null
+                number = ""
+            }
+        }
+        // Fora do ecrã inteiro a lista já está ao lado.
+        if (!full) channelsOpen = false
         val now by rememberUpdatedState(playback)
         DisposableEffect(this, seek, state) {
             val mine: (Int) -> Boolean = { code ->
@@ -249,6 +322,79 @@ internal class DesktopParts(override val bar: Float, private val window: Window)
         }
     }
 
+    @Composable
+    override fun Backup(vm: AppViewModel, channel: Channel, playback: MobilePlayback, onClose: () -> Unit) {
+        // Abre-se sempre no mesmo cartão, venha de onde vier.
+        LaunchedEffect(channel.key) {
+            onClose()
+            open(Opened.Backup(channel))
+        }
+    }
+
+    @Composable
+    override fun ChannelRows(vm: AppViewModel, channel: Channel, onGuideOf: (logo: Boolean) -> Unit, onClose: () -> Unit) {
+        val s = LocalStrings.current
+        val prefs by vm.prefs.collectAsStateWithLifecycle()
+        fun then(action: () -> Unit): () -> Unit = {
+            onClose()
+            action()
+        }
+        PadMenuRow(if (vm.proMode) s.proSources else s.backupChannels, ItvIcons.SwapPlaylist, onClick = then { open(Opened.Backup(channel)) })
+        PadMenuLine()
+        PadMenuRow(s.channelRename, ItvIcons.Edit, onClick = then { open(Opened.Rename(channel)) })
+        // Sem conta não há guias nem logótipos para escolher: diz-se porquê.
+        fun pick(logo: Boolean) = then { if (vm.epgPickerAvailable) onGuideOf(logo) else vm.showToast(s.epgNeedsAccount) }
+        PadMenuRow(s.epgGuideChannel, ItvIcons.Guide, onClick = pick(false))
+        PadMenuRow(s.channelLogo, ImageIcon, onClick = pick(true))
+        if (prefs.pinHash != null) {
+            val locked = vm.isChannelLockedSetting(channel)
+            PadMenuRow(s.lockChannel, ItvIcons.Lock, checked = locked, onClick = then { if (locked) vm.askToRemoveLock(channel) else vm.toggleChannelLock(channel) })
+        }
+    }
+
+    @Composable
+    override fun WatchPills(vm: AppViewModel, channel: Channel, playback: MobilePlayback) {
+        val s = LocalStrings.current
+        val catchup by vm.catchup.collectAsStateWithLifecycle()
+        val now = rememberNow()
+        val epg = rememberEpg(channel, vm::cachedEpg, vm::epgFor)
+        val live = remember(epg, channel, now) { vm.programmes(channel, epg).at(now) }
+        if (catchup == null && live != null && vm.canCatchup(channel, live)) PadPill(ItvIcons.Replay, s.startOver) { vm.playCatchup(channel, live) }
+        if (catchup == null) PadPill(ItvIcons.SwapPlaylist, if (vm.proMode) s.proSources else s.backupChannels) { open(Opened.Backup(channel)) }
+    }
+
+    @Composable
+    override fun MoreRows(vm: AppViewModel, channel: Channel, playback: MobilePlayback, onClose: () -> Unit) {
+        val s = LocalStrings.current
+        val unlocked by vm.unlocked.collectAsStateWithLifecycle()
+        fun then(action: () -> Unit): () -> Unit = {
+            onClose()
+            action()
+        }
+        PadMenuRow(s.sideReconnect, ItvIcons.Replay, onClick = then { playback.core.retry() })
+        PadMenuRow(s.keyActionLast, ItvIcons.History, onClick = then { if (!vm.playPrevious()) vm.showToast(s.noPreviousChannel) })
+        PadMenuRow(s.connection, ItvIcons.Wifi, onClick = then { open(Opened.Connection) })
+        if (unlocked.isNotEmpty()) PadMenuRow(s.sideLockAgain, ItvIcons.Lock, onClick = then { vm.lockAgain() })
+        PadMenuRow(desktopText(R.string.keys), KeyboardIcon, onClick = then { open(Opened.Keys) })
+    }
+
+    @Composable
+    override fun FailedButton(channel: Channel, button: @Composable (title: String, onClick: () -> Unit) -> Unit) = button(LocalStrings.current.backupChannels) { open(Opened.Backup(channel)) }
+
+    @OptIn(ExperimentalLayoutApi::class)
+    @Composable
+    override fun Tags(playback: MobilePlayback, modifier: Modifier) {
+        val stream = rememberStreamState(playback.core.player)
+        if (!playback.ready) return
+        val tags = qualityBadges(stream, playback.core.currentCandidate?.format)
+        FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            tags.forEach { PadText(it, 12f, Modifier.clip(TAG).background(TabletColors.Pill).padding(horizontal = 8.dp, vertical = 3.dp), weight = FontWeight.SemiBold, color = ItvColors.TextDim, digits = true) }
+        }
+    }
+
+    @Composable
+    override fun Layer(vm: AppViewModel, playback: MobilePlayback, watching: Boolean, onAddPlaylist: () -> Unit) = DesktopLayer(this, vm, playback, watching, onAddPlaylist)
+
     override fun shows(setting: Setting): Boolean = setting !in ELSEWHERE
 
     @Composable
@@ -283,6 +429,7 @@ internal class DesktopParts(override val bar: Float, private val window: Window)
         val BESIDE_BUTTONS = 230.dp
         val FIELD = RoundedCornerShape(9.dp)
         val CARD = RoundedCornerShape(16.dp)
+        val TAG = RoundedCornerShape(6.dp)
         val SCROLL = ScrollbarStyle(
             minimalHeight = 32.dp, thickness = 7.dp, shape = RoundedCornerShape(4.dp), hoverDurationMillis = 200,
             unhoverColor = Color.White.copy(alpha = 0.10f), hoverColor = Color.White.copy(alpha = 0.32f),
@@ -319,7 +466,14 @@ internal fun BarText(text: String, enabled: Boolean = true, onClick: () -> Unit)
 
 /** Um texto que só o Windows tem (desktop/src/main/res); muda com a língua da app, como os outros (LocalStrings). */
 @Composable
-internal fun desktopText(id: Int): String {
+internal fun desktopText(id: Int, vararg with: Any): String {
     val context = LocalContext.current
-    return remember(id, LocalStrings.current) { context.resources.getString(id) }
+    return remember(id, LocalStrings.current, *with) { context.resources.getString(id, *with) }
+}
+
+private val KeyboardIcon by lazy {
+    ItvIcons.icon("Keyboard", "M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 12H4V7h16v10zM5 8h2v2H5zm3 0h2v2H8zm3 0h2v2h-2zm3 0h2v2h-2zm3 0h2v2h-2zM5 11h2v2H5zm3 0h2v2H8zm3 0h2v2h-2zm3 0h2v2h-2zm3 0h2v2h-2zM8 14h8v2H8z")
+}
+private val ImageIcon by lazy {
+    ItvIcons.icon("Image", "M19 5v14H5V5h14m0-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-4.86 8.86l-3 3.87L9 13.14 6 17h12l-3.86-5.14z")
 }

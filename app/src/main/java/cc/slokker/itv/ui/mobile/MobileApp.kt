@@ -156,6 +156,7 @@ fun MobileMain(vm: AppViewModel) {
     }
     // Temporizador: aviso no último minuto; ao acabar, para e fecha a app.
     val sleepAt by vm.sleepAt.collectAsStateWithLifecycle()
+    val onDesktop = LocalDesktop.current != null
     val strings = LocalStrings.current
     LaunchedEffect(sleepAt) {
         val at = sleepAt ?: return@LaunchedEffect
@@ -170,7 +171,8 @@ fun MobileMain(vm: AppViewModel) {
             }
             if (left <= 60_000 && !warned) {
                 warned = true
-                vm.showToast(strings.sleepSoon(((left + 999) / 1000).toInt()))
+                // (Num computador é um cartão, com "continuar a ver": ver DesktopLayer.)
+                if (!onDesktop) vm.showToast(strings.sleepSoon(((left + 999) / 1000).toInt()))
             }
             delay(if (left <= 61_000) 1_000 else minOf(left - 60_000, 30_000))
         }

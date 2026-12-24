@@ -527,11 +527,14 @@ private fun hlsQualityShown(): Boolean = HlsQualityControl.now.collectAsStateWit
 @Composable
 internal fun shownOptions(vm: AppViewModel, playback: MobilePlayback): List<PlayerOption> {
     val catchup by vm.catchup.collectAsStateWithLifecycle()
-    val backup = catchup == null && vm.content.collectAsStateWithLifecycle().value?.playlist?.id?.let(vm::backupOf) != null
+    // Num computador a reserva está sempre lá (sem lista de reserva, escolhe-se ali uma), o som continua sempre, e não se manda nada para a TV.
+    val desktop = LocalDesktop.current != null
+    val backup = catchup == null && (desktop || vm.content.collectAsStateWithLifecycle().value?.playlist?.id?.let(vm::backupOf) != null)
     val quality = hlsQualityShown()
     val teletext = rememberTeletextAvailable(playback.player)
     return PlayerOption.entries.filter {
-        (it != PlayerOption.BACKUP || backup) && (it != PlayerOption.QUALITY || quality) && (it != PlayerOption.BACKGROUND || !playback.radio) && (it != PlayerOption.TELETEXT || teletext)
+        (it != PlayerOption.BACKUP || backup) && (it != PlayerOption.QUALITY || quality) && (it != PlayerOption.BACKGROUND || !playback.radio && !desktop) &&
+            (it != PlayerOption.TELETEXT || teletext) && (it != PlayerOption.SEND_TV || !desktop)
     }
 }
 
@@ -581,6 +584,10 @@ internal fun PlayerOptionsSheet(
     val scope = rememberCoroutineScope()
     // Num computador é um balão ao pé do botão em que se carregou, e o vídeo não escurece.
     val desktop = LocalDesktop.current
+    if (desktop != null && option == PlayerOption.BACKUP) {
+        vm.playing.collectAsStateWithLifecycle().value?.let { desktop.Backup(vm, it, playback, onClose) }
+        return
+    }
     val back = if (desktop == null) Modifier.background(PhoneColors.Scrim) else Modifier
     Box(Modifier.fillMaxSize().then(back).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
         val card = if (desktop == null) {

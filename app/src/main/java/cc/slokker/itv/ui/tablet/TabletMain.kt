@@ -178,7 +178,10 @@ internal fun TabletMain(
         store.edit().putBoolean(MULTI_BIG, big).apply()
     }
     val canAdd: (Channel) -> Boolean = { nav.video && extras.size < PlaybackState.MAX_EXTRAS && it.key != current.key }
-    val menu = remember(canAdd, add, onEpg) { ChannelMenu(canAdd, add, onEpg) }
+    val guideOf by rememberUpdatedState(onEpgPick)
+    val menu = remember(canAdd, add, onEpg, desktop) {
+        ChannelMenu(canAdd, add, onEpg, desktop?.let { d -> { ch, close -> d.ChannelRows(vm, ch, onGuideOf = { logo -> guideOf(ch to logo) }, onClose = close) } })
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(ItvColors.Background)) {
         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -292,6 +295,21 @@ internal fun TabletMain(
             }
         }
         if (pip) return@BoxWithConstraints
+        // Num computador, em ecrã inteiro a lista dos canais abre-se por cima da imagem.
+        if (desktop != null) {
+            val side = if (rtl) -1 else 1
+            AnimatedVisibility(
+                desktop.channelsOpen && watching && nav.expanded, Modifier.align(Alignment.CenterEnd),
+                enter = slideInHorizontally(tween(260)) { it * side }, exit = slideOutHorizontally(tween(220)) { it * side },
+            ) {
+                key(data.playlist.id) {
+                    TabletChannels(
+                        vm, data, current, playing = heard?.channel?.key ?: current.key, 0.dp, menu, onLockedGroup,
+                        Modifier.width(420.dp).fillMaxHeight().background(TabletColors.Side.copy(alpha = 0.95f)).pointerInput(Unit) { detectTapGestures { } },
+                    ) { channel, group -> if (heard != null) vm.openExtra(data, channel, group, extras.indexOf(heard)) else vm.play(channel, group) }
+                }
+            }
+        }
         key(data.playlist.id) {
             SlidingMenu(menuOpen, onClose = { menuOpen = false }) {
                 TabletSide(
@@ -321,6 +339,7 @@ internal fun TabletMain(
                 picking = null
             }
         }
+        desktop?.Layer(vm, playback, watching && nav.video, onAddPlaylist)
     }
 }
 

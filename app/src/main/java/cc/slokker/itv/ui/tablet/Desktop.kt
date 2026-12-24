@@ -49,9 +49,9 @@ internal interface Desktop {
     @Composable
     fun stage(state: StageState, full: Boolean, live: Boolean): Modifier
 
-    /** As teclas do canal em grande que só fazem sentido num computador (o volume, os saltos). */
+    /** As teclas do canal em grande que só fazem sentido num computador (o volume, os saltos, o número do canal…). [full]: enche o ecrã. */
     @Composable
-    fun Keys(playback: MobilePlayback, seek: PlayerSeek, state: StageState)
+    fun Keys(vm: AppViewModel, channel: Channel, playback: MobilePlayback, seek: PlayerSeek, state: StageState, actions: StageActions, full: Boolean)
 
     /** O balão do programa por baixo do rato no guia ([spot]): o que é, e o que se pode fazer com ele. */
     @Composable
@@ -59,6 +59,37 @@ internal interface Desktop {
 
     /** Uma fila que passa para o lado: a roda do rato, que só anda para cima e para baixo, também a leva. */
     fun across(state: ScrollableState): Modifier
+
+    /** O que dá no lugar de [channel] quando ele não abre (os canais de reserva, ou as fontes do Modo TV Pro). */
+    @Composable
+    fun Backup(vm: AppViewModel, channel: Channel, playback: MobilePlayback, onClose: () -> Unit)
+
+    /** As linhas a mais do menu de um canal (o botão direito): o que na TV está nas Definições e no HUD. [onGuideOf]: escolher o guia ou (true) o logótipo dele. */
+    @Composable
+    fun ChannelRows(vm: AppViewModel, channel: Channel, onGuideOf: (logo: Boolean) -> Unit, onClose: () -> Unit)
+
+    /** Os botões a mais por baixo do vídeo, à vista: ver do princípio, os canais de reserva. */
+    @Composable
+    fun WatchPills(vm: AppViewModel, channel: Channel, playback: MobilePlayback)
+
+    /** As etiquetas da imagem e do som do canal a dar (1080p, 50 fps, 5.1…). */
+    @Composable
+    fun Tags(playback: MobilePlayback, modifier: Modifier)
+
+    /** A lista dos canais por cima do canal em ecrã inteiro está aberta. */
+    var channelsOpen: Boolean
+
+    /** As linhas a mais do menu dos três pontos do canal a dar. */
+    @Composable
+    fun MoreRows(vm: AppViewModel, channel: Channel, playback: MobilePlayback, onClose: () -> Unit)
+
+    /** O canal não abriu: o botão que leva aos de reserva. */
+    @Composable
+    fun FailedButton(channel: Channel, button: @Composable (title: String, onClick: () -> Unit) -> Unit)
+
+    /** O que abre por cima de tudo (ver DesktopLayer). */
+    @Composable
+    fun Layer(vm: AppViewModel, playback: MobilePlayback, watching: Boolean, onAddPlaylist: () -> Unit)
 
     /** Se [setting] quer dizer alguma coisa num computador. */
     fun shows(setting: Setting): Boolean

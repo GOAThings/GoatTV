@@ -158,7 +158,10 @@ private fun SideGroups(
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val unlocked by vm.unlocked.collectAsStateWithLifecycle()
     val s = LocalStrings.current
-    val groups = remember(data, prefs, favorites, unlocked, s) { vm.groupsWithLocked().filter { it.id != SpecialCategory.RECENT && it.id != SpecialCategory.FAVORITES } }
+    // (Num computador há espaço: os vistos há pouco são o primeiro grupo.)
+    val desktop = LocalDesktop.current != null
+    val recents = if (desktop) vm.recents.collectAsStateWithLifecycle().value else null
+    val groups = remember(data, prefs, favorites, unlocked, s, desktop) { vm.groupsWithLocked().filter { (desktop || it.id != SpecialCategory.RECENT) && it.id != SpecialCategory.FAVORITES } }
     val list = rememberLazyListState()
     Box(modifier.fillMaxWidth()) {
     LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -166,7 +169,7 @@ private fun SideGroups(
         items(groups, key = { it.id }) { g ->
             val locked = remember(g.id, prefs, unlocked) { vm.isGroupLocked(g.id) }
             // Contam-se só os grupos à vista (há listas com centenas).
-            val count = remember(g.id, data, prefs, favorites, unlocked) { if (locked) 0 else vm.channelsOf(g.id).size }
+            val count = remember(g.id, data, prefs, favorites, unlocked, recents) { if (locked) 0 else vm.channelsOf(g.id).size }
             val on = page == TabletPage.Group(g.id)
             Row(
                 Modifier.fillMaxWidth().height(38.dp).clip(GroupShape).background(if (on) TabletColors.Raised else Color.Transparent)

@@ -255,7 +255,7 @@ internal fun MenuRoot(vm: AppViewModel, state: MenuState, actions: MenuActions, 
         val type = c.playlist.type.kind.label
         PlaylistCard(
             c.playlist.name, "${if (c.pro != null) s.proMode else type} · ${s.groupChannels(c.channels.size)}",
-            chevron = side == null, on = side?.open == MenuSide.playlist(c.playlist.id),
+            chevron = side == null || LocalDesktop.current != null, on = side?.open == MenuSide.playlist(c.playlist.id),
         ) { if (c.pro == null) actions.playlist(c.playlist) }
     }
     // Como na TV: cada lista abre-se (usar, recarregar, editar, remover) e há sempre "Adicionar lista".
@@ -628,8 +628,9 @@ private fun CatalogSections(
             settings.forEach { setting ->
                 if (!custom(setting)) {
                     when (setting) {
-                        is Setting.Choice -> PickRow(setting.title(s), setting.phoneOptions(s), setting.read(values), open) { vm.saveSetting(setting, it) }
-                        is Setting.Toggle -> ToggleRow(setting.title(s), setting.read(values.prefs)) { vm.setPref(setting.key, it) }
+                        // (Num computador cabem as explicações, como na TV.)
+                        is Setting.Choice -> PickRow(setting.title(s), setting.phoneOptions(s), setting.read(values), open, subtitle = desktop?.let { setting.subtitle?.invoke(s) }) { vm.saveSetting(setting, it) }
+                        is Setting.Toggle -> ToggleRow(setting.title(s), setting.read(values.prefs), desktop?.let { setting.subtitle?.invoke(s) }) { vm.setPref(setting.key, it) }
                         is Setting.Custom -> Unit
                     }
                 }
@@ -646,8 +647,8 @@ private fun shortLabel(label: String) = if (label.length > 24) label.substringBe
 internal class Picking(val title: String, val options: List<Pair<Any?, String>>, val selected: Any?, val onPick: (Any?) -> Unit)
 
 @Composable
-private fun PickRow(title: String, options: List<Pair<Any?, String>>, value: Any?, open: (Picking) -> Unit, onPick: (Any?) -> Unit) {
-    MenuRow(title, options.firstOrNull { it.first == value }?.second?.let(::shortLabel), chevron = true) { open(Picking(title, options, value, onPick)) }
+private fun PickRow(title: String, options: List<Pair<Any?, String>>, value: Any?, open: (Picking) -> Unit, subtitle: String? = null, onPick: (Any?) -> Unit) {
+    MenuRow(title, options.firstOrNull { it.first == value }?.second?.let(::shortLabel), chevron = true, subtitle = subtitle) { open(Picking(title, options, value, onPick)) }
 }
 
 @Composable
