@@ -58,11 +58,14 @@ protocol IslandKeys: AnyObject {
     /// Um algarismo, e apagar o último. false: não se escreve aqui.
     func digit(_ n: Int) -> Bool
     func erase() -> Bool
+    /// Onde se está, para os testes e para quem ouve o ecrã (na TV).
+    var spot: (id: String, spoken: String) { get }
 }
 
 extension IslandKeys {
     func digit(_ n: Int) -> Bool { false }
     func erase() -> Bool { false }
+    var spot: (id: String, spoken: String) { ("island", "") }
 }
 
 /// O que não é uma linha nem um cartão com botões (o canal que não abre, o PIN, o caminho das fontes): a ilha toma a forma do que lá está desenhado
@@ -251,6 +254,9 @@ final class IslandHost {
         guard hasKeys else { return }
         if let panel { panel.onBack?() } else { big?.part.card?.onBack() }
     }
+
+    /// Onde se está, no painel que tem as teclas.
+    var spot: (id: String, spoken: String) { panel?.keys?.spot ?? ("island", "") }
 
     /// É preciso responder ao que está à vista.
     var modal: Bool { big?.part.card?.modal == true || panel?.shade != nil }

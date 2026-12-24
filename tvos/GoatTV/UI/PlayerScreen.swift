@@ -374,7 +374,7 @@ struct PlayerScreen: View {
                 .zIndex(0.85)
 
             // Tema Sombra: sem painel, as listas e as Definições ficam à esquerda por cima de uma sombra.
-            if shadowTheme, listOpen && newList == nil || isPin || isSettings {
+            if shadowTheme, listOpen && newList == nil || isSettings {
                 Theme.panelShadow
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
@@ -388,14 +388,9 @@ struct PlayerScreen: View {
                 }
             }
 
-            // O PIN pedido no guia: o guia escurece, senão as letras dele liam-se através do painel.
-            if tvGuide, panel == .channelPin {
-                Color.black.opacity(0.8).ignoresSafeArea().allowsHitTesting(false).zIndex(1.5).transition(.opacity)
-            }
-
             if let list = newList, newListReady || listOpen { newListView(list) }
 
-            if listOpen && newList == nil || isPin {
+            if listOpen && newList == nil {
                 HStack(alignment: .top, spacing: 20) {
                     sidePanel
                     if panel == .channels, showGuide, let channel = guideChannel ?? focusedChannel {
@@ -415,8 +410,6 @@ struct PlayerScreen: View {
                 .padding(.leading, 40)
                 .padding(.vertical, 40)
                 .ignoresSafeArea()
-                // O PIN pedido no guia fica por cima dele.
-                .zIndex(tvGuide ? 2 : 0)
                 .transition(.move(edge: .leading).combined(with: .opacity))
             }
 
@@ -507,6 +500,12 @@ struct PlayerScreen: View {
             }
 
             notices
+
+            // Pede-se um PIN: a ilha tem as teclas de um telemóvel, e as do comando são dela. (Também por cima do guia.)
+            if isPin {
+                pinNotice
+                IslandRemote().zIndex(3)
+            }
 
             // O ecrã de parado (definição idle_stop); a pergunta antes dele é da ilha.
             IdleOverlay()
@@ -1430,6 +1429,20 @@ struct PlayerScreen: View {
         }
     }
 
+    /// O PIN de um grupo, para ver os canais dele, ou o de um canal.
+    @ViewBuilder private var pinNotice: some View {
+        if case .pin(let groupId) = panel {
+            PinNotice(name: model.groups.first { $0.id == groupId }?.name ?? "", channel: nil, onClose: showGroups) { pin in
+                guard model.unlockGroup(groupId, pin: pin) else { return false }
+                showChannels(of: groupId)
+                return true
+            }
+            .id(groupId)
+        } else if let request = model.channelPin {
+            PinNotice(name: request.channel.name, channel: request.channel, onClose: { model.channelPin = nil }) { model.unlockChannel($0) }.id(request.id)
+        }
+    }
+
     private var isPin: Bool {
         if case .pin = panel { return true }
         return panel == .channelPin
@@ -1452,19 +1465,6 @@ struct PlayerScreen: View {
             if panel == .channels {
                 channelHeader
                 channelList
-            } else if case .pin(let groupId) = panel {
-                PinPad(title: model.strings.t("Enter the PIN", "Escreve o PIN"),
-                       subtitle: model.groups.first { $0.id == groupId }?.name) { pin in
-                    guard model.unlockGroup(groupId, pin: pin) else { return false }
-                    showChannels(of: groupId)
-                    return true
-                }
-                .padding(.top, 40)
-            } else if panel == .channelPin, let request = model.channelPin {
-                PinPad(title: model.strings.t("Enter the PIN", "Escreve o PIN"), subtitle: request.channel.name) { pin in
-                    model.unlockChannel(pin)
-                }
-                .padding(.top, 40)
             } else {
                 // ← nos grupos vai para a coluna de botões à esquerda (listas, gravações, definições); → volta.
                 HStack(alignment: .top, spacing: 20) {
@@ -1492,10 +1492,6 @@ struct PlayerScreen: View {
             if playlistMenu {
                 playlistMenu = false
                 focusLater(.swap)
-            } else if panel == .channelPin {
-                model.channelPin = nil
-            } else if isPin {
-                showGroups()
             } else if panel == .groups {
                 showChannels(of: browseGroup)
             } else if showGuide {

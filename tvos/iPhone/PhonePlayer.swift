@@ -62,7 +62,7 @@ struct VideoPane: View {
             guard !hud.busy, abs(drag.translation.height) > abs(drag.translation.width) else { return }
             tiles.zap(drag.translation.height < 0 ? 1 : -1)
         })
-        .background { if pad { PlayerKeys(on: true, pop: hud.busy || model.island.hasKeys) { pressed($0) } } }
+        .background { if pad { PlayerKeys(on: true, pop: hud.busy || model.island.hasKeys, digits: model.island.modal) { pressed($0) } } }
         .onChange(of: hud.shown) { _, shown in if shown { model.island.stir() } }
         // Ao rodar, a fila dos canais fecha-se (ao alto a lista está por baixo do vídeo) e os botões mostram-se um bocadinho.
         .onChange(of: full) {

@@ -150,41 +150,17 @@ struct BrandMark: View {
 }
 
 #if os(tvOS)
-/// Ecrã de erro (arranque, listas): o erro explicado e os botões do Android (Juntar lista, Tentar de novo,
-/// Definições, Terminar sessão). As Definições abrem por cima, à direita.
+/// Ecrã de erro (arranque, listas): di-lo a ilha, no meio do ecrã, com o que se pode fazer (Juntar lista, Tentar de novo, Definições, Terminar sessão). As
+/// Definições abrem por cima, à esquerda.
 struct ErrorScreen: View {
     @Environment(AppModel.self) private var model
     let info: ErrorInfo
     let addPlaylist: Bool
     @State private var settings: SettingsPanel.Page?
-    @FocusState private var focus: String?
-
-    init(info: ErrorInfo, addPlaylist: Bool) {
-        self.info = info
-        self.addPlaylist = addPlaylist
-    }
 
     var body: some View {
-        let s = model.strings
         ZStack {
-            ErrorPanel(info: info) {
-                HStack(spacing: 24) {
-                    if addPlaylist {
-                        Button(s.r("add_playlist")) { settings = .newPlaylistType }.focused($focus, equals: "add")
-                    }
-                    Button(s.r("retry")) { model.retry() }.focused($focus, equals: "retry")
-                    if model.content != nil || !model.playlists.isEmpty {
-                        Button(s.r("settings")) { settings = .root }
-                    }
-                    if model.hasAccount {
-                        Button(s.r("logout")) {
-                            if model.signOutNeedsPin { settings = .signOutGate } else { model.signOut() }
-                        }
-                    }
-                }
-                .buttonStyle(PillButtonStyle())
-                .disabled(settings != nil)
-            }
+            MiddleNotice(key: "load", question: settings == nil ? question : nil)
             if let page = settings {
                 // À esquerda, como no player, em todos os temas.
                 HStack {
@@ -196,12 +172,21 @@ struct ErrorScreen: View {
                 }
                 .padding(40)
                 .ignoresSafeArea()
+            } else {
+                IslandRemote()
             }
         }
-        .task {
-            try? await Task.sleep(for: .milliseconds(80))
-            focus = addPlaylist ? "add" : "retry"
-        }
+    }
+
+    private var question: MiddleQuestion {
+        let s = model.strings, app = model
+        var buttons: [PopButton] = []
+        if addPlaylist { buttons.append(PopButton(label: s.r("add_playlist")) { settings = .newPlaylistType }) }
+        buttons.append(PopButton(label: s.r("retry")) { app.retry() })
+        if model.content != nil || !model.playlists.isEmpty { buttons.append(PopButton(label: s.r("settings")) { settings = .root }) }
+        if model.hasAccount { buttons.append(PopButton(label: s.r("logout")) { if app.signOutNeedsPin { settings = .signOutGate } else { app.signOut() } }) }
+        return MiddleQuestion(title: info.title, icon: "exclamationmark.triangle.fill", color: IslandColors.failed, text: info.cause.map { [$0] } ?? [], points: info.fixes,
+                              detail: info.detail, buttons: buttons, shade: 0)
     }
 }
 

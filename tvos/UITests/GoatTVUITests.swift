@@ -420,6 +420,10 @@ final class GoatTVUITests: XCTestCase {
         guard focus("group:Movies", .up) else { return }
         press(.select, wait: 2); shot("lock-asks-for-the-group")
         XCTAssertTrue(asksPin, "o grupo abriu sem o PIN")
+        // Um PIN que não serve: as bolas ficam vermelhas, a ilha abana a cabeça, e espera por outro.
+        for _ in 0..<4 { press(.select, wait: 0.4) }
+        pause(0.4); shot("lock-wrong"); pause(1.5)
+        XCTAssertTrue(asksPin, "um PIN errado serviu")
         typePin(); pause(1.5); shot("lock-group")
         press(.select, wait: 8); shot("lock-watching")
         XCTAssertFalse(asksPin, "o grupo aberto voltou a pedir o PIN")
@@ -432,7 +436,7 @@ final class GoatTVUITests: XCTestCase {
     }
 
     /// A app está a pedir o PIN.
-    private var asksPin: Bool { app.buttons["5"].exists }
+    private var asksPin: Bool { app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "pin:")).firstMatch.exists }
 
     /// 1234, a partir do 5, que é onde o teclado começa.
     private func typePin() {

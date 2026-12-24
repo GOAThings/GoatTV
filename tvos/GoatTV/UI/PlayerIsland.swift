@@ -305,14 +305,13 @@ struct SleepNotice: View {
 struct StillWatchingNotice: View {
     @Environment(AppModel.self) private var model
 
-    var body: some View { Lasting(key: "idle", kind: .question, part: part) }
+    var body: some View { MiddleNotice(key: "idle", question: question) }
 
-    private var part: IslandPart? {
+    private var question: MiddleQuestion? {
         guard model.idlePhase == .prompt else { return nil }
         let s = model.strings, app = model
-        let keep = IslandButton(label: s.r("idle_keep")) { app.noteInput() }
-        return IslandPart(key: "idle", title: s.r("idle_prompt_title"), icon: "tv", iconColor: IslandColors.blue,
-                          card: IslandCard(text: s.r("idle_prompt_sub", "\(model.idleSecondsLeft)"), buttons: [keep], modal: true, onBack: { app.noteInput() }))
+        return MiddleQuestion(title: s.r("idle_prompt_title"), icon: "tv", text: [s.r("idle_prompt_sub", "\(model.idleSecondsLeft)")],
+                              buttons: [PopButton(label: s.r("idle_keep")) { app.noteInput() }], shade: 0.4, onBack: { app.noteInput() })
     }
 }
 

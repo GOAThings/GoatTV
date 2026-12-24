@@ -227,6 +227,7 @@ private struct PhoneActivation: View {
     }
 }
 
+/// A lista não carrega, ou ainda não há nenhuma: di-lo a ilha, no meio do ecrã, com o que se pode fazer.
 private struct PhoneError: View {
     @Environment(AppModel.self) private var model
     let info: ErrorInfo
@@ -235,33 +236,27 @@ private struct PhoneError: View {
     @State private var showingSettings = false
 
     var body: some View {
-        let s = model.strings
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(info.title).font(.title2.bold())
-                if let cause = info.cause { Text(cause).foregroundStyle(Theme.textDim) }
-                ForEach(info.fixes, id: \.self) { Text("• \($0)").font(.goat(.subheadline)).foregroundStyle(Theme.textDim) }
-                Group {
-                    if model.isLocal || model.playlists.isEmpty { MenuRow(s.r("add_playlist")) { adding = true } }
-                    MenuRow(s.r("retry")) { model.retry() }
-                    // Como na TV: com listas, as Definições (mudar de lista, editá-la, removê-la); sem conta, ligar uma.
-                    if !model.playlists.isEmpty { MenuRow(s.r("settings")) { showingSettings = true } }
-                    if model.hasAccount {
-                        MenuRow(s.r("logout")) {
-                            if model.signOutNeedsPin { askingSignOut = true } else { model.signOut() }
-                        }
-                    } else {
-                        MenuRow(s.r("connect_account")) { model.connectAccount() }
-                    }
-                }
-                .background(cardFill, in: cardShape)
-            }
-            .padding(20)
-            .padColumn()
+        Color.clear
+            .background { MiddleNotice(key: "load", question: adding || askingSignOut || showingSettings ? nil : question) }
+            .sheet(isPresented: $adding) { PlaylistFormPage { adding = false } }
+            .sheet(isPresented: $showingSettings) { MenuTab().presentationDetents([.large]) }
+            .modifier(SignOutPrompt(isPresented: $askingSignOut))
+    }
+
+    private var question: MiddleQuestion {
+        let s = model.strings, app = model
+        var buttons: [PopButton] = []
+        if model.isLocal || model.playlists.isEmpty { buttons.append(PopButton(label: s.r("add_playlist")) { adding = true }) }
+        buttons.append(PopButton(label: s.r("retry")) { app.retry() })
+        // Como na TV: com listas, as Definições (mudar de lista, editá-la, removê-la); sem conta, ligar uma.
+        if !model.playlists.isEmpty { buttons.append(PopButton(label: s.r("settings")) { showingSettings = true }) }
+        if model.hasAccount {
+            buttons.append(PopButton(label: s.r("logout")) { if app.signOutNeedsPin { askingSignOut = true } else { app.signOut() } })
+        } else {
+            buttons.append(PopButton(label: s.r("connect_account")) { app.connectAccount() })
         }
-        .sheet(isPresented: $adding) { PlaylistFormPage { adding = false } }
-        .sheet(isPresented: $showingSettings) { MenuTab().presentationDetents([.large]) }
-        .modifier(SignOutPrompt(isPresented: $askingSignOut))
+        return MiddleQuestion(title: info.title, icon: "exclamationmark.triangle.fill", color: IslandColors.failed, text: info.cause.map { [$0] } ?? [], points: info.fixes,
+                              detail: info.detail, buttons: buttons)
     }
 }
 
@@ -269,16 +264,17 @@ private struct PhoneError: View {
 private struct SignOutPrompt: ViewModifier {
     @Environment(AppModel.self) private var model
     @Binding var isPresented: Bool
-    @State private var pin = ""
 
     func body(content: Content) -> some View {
-        content.alert(model.strings.r("enter_pin"), isPresented: $isPresented) {
-            SecureField("PIN", text: $pin).keyboardType(.numberPad)
-            Button("OK") {
-                if model.checkPin(pin) { model.signOut() } else { model.showToast(model.pinRejected()) }
-                pin = ""
+        content.background {
+            if isPresented {
+                PinNotice(name: model.strings.r("logout"), channel: nil, onClose: { isPresented = false }) { pin in
+                    guard model.checkPin(pin) else { return false }
+                    isPresented = false
+                    model.signOut()
+                    return true
+                }
             }
-            Button(model.strings.r("cancel"), role: .cancel) { pin = "" }
         }
     }
 }
@@ -300,8 +296,6 @@ struct PhoneMain: View {
     @State private var stopped = true
     @State private var homeGroup: String?
     @State private var homePinFor: ChannelGroup?
-    @State private var homePin = ""
-    @State private var channelPinText = ""
     /// À espera do PIN de um canal: com ele certo, sai-se do ecrã inicial.
     @State private var afterPin = false
     /// Uma opção do leitor (o áudio, as legendas, o temporizador…), na folha dela.
@@ -548,28 +542,24 @@ struct PhoneMain: View {
         .environment(trouble)
         .environment(\.played, played)
         .environment(\.sentToTv, sentToTv)
-        .alert(model.strings.r("enter_pin"), isPresented: Binding(get: { homePinFor != nil }, set: { if !$0 { homePinFor = nil } })) {
-            SecureField("PIN", text: $homePin).keyboardType(.numberPad)
-            Button("OK") {
-                if let g = homePinFor {
-                    if model.unlockGroup(g.id, pin: homePin) { homeGroup = g.id } else { model.showToast(model.pinRejected()) }
-                }
-                homePin = ""
-            }
-            Button(model.strings.r("cancel"), role: .cancel) { homePin = "" }
-        }
+        // O PIN de um grupo do ecrã inicial.
+        .askPin(for: $homePinFor) { homeGroup = $0.id }
         // Um canal com PIN pedido (lista, guia, lembrete): o PIN, e depois abre (ou, do cadeado, tira-lhe o PIN).
-        .alert(model.channelPin.map { $0.removeLock ? model.strings.r("enter_pin") : model.strings.r("group_locked", $0.channel.name) } ?? "",
-               isPresented: Binding(get: { model.channelPin != nil }, set: { if !$0 { model.channelPin = nil } })) {
-            let request = model.channelPin
-            SecureField("PIN", text: $channelPinText).keyboardType(.numberPad)
-            Button("OK") {
-                let opened = afterPin
-                afterPin = false
-                if !model.unlockChannel(channelPinText, for: request) { model.showToast(model.pinRejected()) } else if opened { played() }
-                channelPinText = ""
+        .background {
+            if let request = model.channelPin {
+                PinNotice(name: request.channel.name, channel: request.channel, onClose: {
+                    model.channelPin = nil
+                    afterPin = false
+                }) { pin in
+                    guard model.unlockChannel(pin, for: request) else { return false }
+                    if afterPin {
+                        afterPin = false
+                        played()
+                    }
+                    return true
+                }
+                .id(request.id)
             }
-            Button(model.strings.r("cancel"), role: .cancel) { (channelPinText, afterPin) = ("", false) }
         }
     }
 
@@ -854,7 +844,6 @@ private struct ChannelsTab: View {
     var toPlaying = 0
     @State private var group: String?
     @State private var pinFor: ChannelGroup?
-    @State private var pin = ""
 
     var body: some View {
         let groups = model.groups
@@ -894,16 +883,7 @@ private struct ChannelsTab: View {
             }
         }
         .onChange(of: toPlaying) { group = nil }
-        .alert(model.strings.r("enter_pin"), isPresented: Binding(get: { pinFor != nil }, set: { if !$0 { pinFor = nil } })) {
-            SecureField("PIN", text: $pin).keyboardType(.numberPad)
-            Button("OK") {
-                if let g = pinFor {
-                    if model.unlockGroup(g.id, pin: pin) { group = g.id } else { model.showToast(model.pinRejected()) }
-                }
-                pin = ""
-            }
-            Button(model.strings.r("cancel"), role: .cancel) { pin = "" }
-        }
+        .askPin(for: $pinFor) { group = $0.id }
     }
 }
 
@@ -1222,7 +1202,6 @@ struct MenuTab: View {
     /// Com PIN, a página do controlo parental e o terminar sessão pedem-no sempre (como na TV).
     @State private var path = NavigationPath()
     @State private var askingParental = false
-    @State private var parentalPin = ""
     @State private var askingSignOut = false
     @State private var reporting = false
     @State private var message = ""
@@ -1554,13 +1533,15 @@ struct MenuTab: View {
             }
             Button(s.r("cancel"), role: .cancel) {}
         }
-        .alert(s.r("enter_pin"), isPresented: $askingParental) {
-            SecureField("PIN", text: $parentalPin).keyboardType(.numberPad)
-            Button("OK") {
-                if model.checkPin(parentalPin) { open(.parental) } else { model.showToast(model.pinRejected()) }
-                parentalPin = ""
+        .background {
+            if askingParental {
+                PinNotice(name: s.t("Parental controls", "Controlo parental"), channel: nil, onClose: { askingParental = false }) { pin in
+                    guard model.checkPin(pin) else { return false }
+                    askingParental = false
+                    open(.parental)
+                    return true
+                }
             }
-            Button(s.r("cancel"), role: .cancel) { parentalPin = "" }
         }
         .modifier(SignOutPrompt(isPresented: $askingSignOut))
         .alert(s.r("choose_pin"), isPresented: $choosingPin) {

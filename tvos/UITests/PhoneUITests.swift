@@ -191,12 +191,15 @@ class TouchTests: XCTestCase {
     // MARK: O PIN
 
     /// A app está a pedir o PIN.
-    var asksPin: Bool { app.secureTextFields.firstMatch.exists }
+    var asksPin: Bool { app.buttons["pin:1"].firstMatch.exists }
 
     func type(pin: String) {
-        guard app.secureTextFields.firstMatch.waitForExistence(timeout: 5) else { return XCTFail("nothing asks for the PIN") }
-        app.secureTextFields.firstMatch.typeText(pin)
-        tap("OK")
+        guard app.buttons["pin:1"].firstMatch.waitForExistence(timeout: 5) else { return XCTFail("nothing asks for the PIN") }
+        for digit in pin {
+            app.buttons["pin:\(digit)"].firstMatch.tap()
+            pause(0.2)
+        }
+        pause(1.5)
     }
 
     /// Sai da app por uns segundos, e volta.
@@ -548,6 +551,9 @@ final class PhoneTests: TouchTests {
         open(["-UITestSettings", "pin=1234,locked_groups=[demo:Movies]", "-RelockSeconds", "25"], until: "Groups"); shot("p0-home")
         touch(0.45, 0.28, wait: 8)
         tap("🔒 Movies"); shot("p1-asks-for-the-group")
+        // Um PIN que não serve: as bolas ficam vermelhas, a ilha abana a cabeça, e espera por outro.
+        type(pin: "9999"); shot("p1-wrong")
+        XCTAssertTrue(asksPin, "a wrong PIN is accepted")
         type(pin: "1234")
         tap("Orbit Movies", wait: 8); shot("p2-watching")
         XCTAssertFalse(asksPin, "the open group asks for the PIN again")

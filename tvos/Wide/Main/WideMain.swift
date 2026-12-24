@@ -348,7 +348,7 @@ struct PadMain: View {
         .ignoresSafeArea(.keyboard)
         .foregroundStyle(Theme.text)
         .appVolume(model)
-        .background(PlayerKeys(on: page == .watch, pop: hud.busy || model.island.hasKeys) { pressed($0) })
+        .background(PlayerKeys(on: page == .watch || model.island.modal, pop: hud.busy || model.island.hasKeys, digits: model.island.modal) { pressed($0) })
         .menuBar(press: { pressed($0, typed: false) }, open: open, search: askSearch)
         .background {
             // (Nas outras páginas é a própria procura que a tem.)

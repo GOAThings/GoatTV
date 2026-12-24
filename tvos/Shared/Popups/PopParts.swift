@@ -171,6 +171,8 @@ struct PopRemote: View {
     /// O nome da linha em que se está, para os testes, e o que se diz dela a quem ouve o ecrã.
     let id: String
     let spoken: String
+    /// Voltar é do sistema: sai da app.
+    var leaves = false
     let key: (PopKey) -> Void
     @FocusState private var focused: Bool
 
@@ -189,7 +191,7 @@ struct PopRemote: View {
                 @unknown default: break
                 }
             }
-            .onExitCommand { key(.back) }
+            .onExitCommand(perform: leaves ? nil : { key(.back) })
             .onAppear { DispatchQueue.main.async { focused = true } }
     }
 }
@@ -284,6 +286,28 @@ private struct PopWheel: NSViewRepresentable {
             slide(by * (event.hasPreciseScrollingDeltas ? 1 : 14))
             return true
         }
+    }
+}
+#endif
+
+#if os(tvOS)
+/// Enquanto a ilha espera uma resposta (um PIN, uma pergunta), as teclas do comando são dela, esteja o que estiver por trás.
+struct IslandRemote: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let island = model.island, spot = island.spot
+        PopRemote(id: spot.id, spoken: spot.spoken, leaves: !island.hasBack) { key in
+            switch key {
+            case .up: _ = island.move(0, -1)
+            case .down: _ = island.move(0, 1)
+            case .left: _ = island.move(-1, 0)
+            case .right: _ = island.move(1, 0)
+            case .enter: island.press()
+            case .back: island.back()
+            }
+        }
+        .ignoresSafeArea()
     }
 }
 #endif

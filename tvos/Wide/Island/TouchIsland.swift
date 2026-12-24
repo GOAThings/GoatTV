@@ -10,16 +10,17 @@ import SwiftUI
 struct TouchIsland: View {
     var body: some View {
         GeometryReader { geo in
-            IslandView().environment(\.islandFit, Self.fit(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing, top: geo.safeAreaInsets.top))
+            let edges = geo.safeAreaInsets
+            IslandView().environment(\.islandFit, Self.fit(width: geo.size.width + edges.leading + edges.trailing, height: geo.size.height + edges.top + edges.bottom, top: edges.top))
         }
     }
 
     /// Logo por baixo da barra do sistema. O texto fica do tamanho do dos menus de cada aparelho.
-    private static func fit(width: CGFloat, top: CGFloat) -> IslandFit {
+    private static func fit(width: CGFloat, height: CGFloat, top: CGFloat) -> IslandFit {
         let narrow = width < 600, size: CGFloat = Desktop.on ? 0.52 : (narrow ? 0.46 : 0.5)
         // Num iPhone ao alto, uma linha deixa ver os botões nas pontas do vídeo.
         return IslandFit(size: size, top: (Desktop.on ? 0 : top) + 8, side: 12, line: narrow ? width - 2 * 52 : 1120 * size, card: min(840 * size, width - 24),
-                         button: Desktop.touch(34), screen: width - (narrow ? 2 * 40 : 0), touch: true)
+                         button: Desktop.touch(34), screen: width - (narrow ? 2 * 40 : 0), tall: height, touch: true)
     }
 }
 

@@ -38,7 +38,7 @@ targets:
       - path: GoatTV/Player
       - path: GoatTV/UI/Strings.swift
       - path: GoatTV/UI/Translations.swift
-      - path: GoatTV/UI/ErrorPanel.swift
+      - path: GoatTV/UI/ErrorInfo.swift
       - path: GoatTV/UI/SportsParts.swift
       # A ilha dos avisos é a da Apple TV, com outro tamanho (ver Wide/Island).
       - path: GoatTV/UI/Island.swift

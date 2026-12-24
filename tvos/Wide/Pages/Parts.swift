@@ -271,23 +271,25 @@ enum ChannelActions {
 
 extension View {
     /// Pede o PIN de um grupo e, com ele certo, segue.
-    func askPin(for group: Binding<ChannelGroup?>, _ onOpen: @escaping (ChannelGroup) -> Void) -> some View { modifier(PinAlert(group: group, onOpen: onOpen)) }
+    func askPin(for group: Binding<ChannelGroup?>, _ onOpen: @escaping (ChannelGroup) -> Void) -> some View { modifier(PinQuestion(group: group, onOpen: onOpen)) }
 }
 
-private struct PinAlert: ViewModifier {
+private struct PinQuestion: ViewModifier {
     @Environment(AppModel.self) private var model
     @Binding var group: ChannelGroup?
     let onOpen: (ChannelGroup) -> Void
-    @State private var pin = ""
 
     func body(content: Content) -> some View {
-        content.alert(model.strings.r("enter_pin"), isPresented: Binding(get: { group != nil }, set: { if !$0 { group = nil } }), presenting: group) { g in
-            SecureField("PIN", text: $pin)
-            Button("OK") {
-                if model.unlockGroup(g.id, pin: pin) { onOpen(g) } else { model.showToast(model.pinRejected()) }
-                pin = ""
+        content.background {
+            if let asked = group {
+                PinNotice(name: asked.name, channel: nil, onClose: { group = nil }) { pin in
+                    guard model.unlockGroup(asked.id, pin: pin) else { return false }
+                    group = nil
+                    onOpen(asked)
+                    return true
+                }
+                .id(asked.id)
             }
-            Button(model.strings.r("cancel"), role: .cancel) { pin = "" }
         }
     }
 }

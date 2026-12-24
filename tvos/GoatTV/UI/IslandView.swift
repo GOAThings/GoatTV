@@ -94,6 +94,8 @@ struct IslandFit: Equatable {
     var button: CGFloat = 66
     /// A largura do ecrã: as pequenas só ficam ao lado da grande se lá couberem.
     var screen: CGFloat = 1920
+    /// A altura do ecrã.
+    var tall: CGFloat = 1080
     /// Sem comando: os botões carregam-se com o dedo ou o rato, e nada tem o foco.
     var touch = false
 
