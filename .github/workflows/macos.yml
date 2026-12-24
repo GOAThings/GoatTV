@@ -136,7 +136,7 @@ jobs:
   # A versão final num Mac com processador da Intel, que tem também o macOS anterior.
   intel:
     needs: build
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.build.result != 'cancelled' }}
     runs-on: macos-15-intel
     timeout-minutes: 30
     defaults:
