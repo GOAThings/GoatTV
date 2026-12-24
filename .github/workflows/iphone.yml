@@ -4,12 +4,12 @@ name: iPhone
 on:
   workflow_dispatch:
     inputs:
-      before:
-        description: "iPad pictures too, and iPhone pictures of this version and of another one to compare with (for example main)"
-        default: ""
       parts:
-        description: "Which pictures: ipad (used with a finger), player (the iPhone player), compare (iPhone pages of both versions)"
-        default: "ipad player compare"
+        description: "Pictures of the app in use: ipad, iphone, compare (iPhone pages against another version)"
+        default: ""
+      before:
+        description: "compare: the other version"
+        default: main
   push:
     branches: [main, mobile]
     paths: ["tvos/**", "shared/**", ".github/workflows/iphone.yml"]
@@ -79,9 +79,9 @@ jobs:
           name: iphone-screenshots
           path: tvos/build/shots
 
-  # A app num iPad, usada com o dedo, e as páginas do iPhone desta versão e da [before], para ver se uma mudança lhe tocou. Só à mão.
-  ipad:
-    if: ${{ inputs.before != '' }}
+  # A app em uso num iPad e num iPhone, com imagens de cada passo (ver tvos/scripts/phone-pictures.sh). Só à mão.
+  pictures:
+    if: ${{ inputs.parts != '' }}
     runs-on: macos-26
     timeout-minutes: 90
     defaults:
@@ -104,29 +104,32 @@ jobs:
           GOATSHARED_SLICES: "iossim"
       - name: XcodeGen
         run: scripts/fetch-xcodegen.sh
-      - name: Compilar as duas versões
+      - name: Compilar a app e os testes
+        run: |
+          mkdir -p build && /tmp/xcodegen/xcodegen/bin/xcodegen generate --spec iphone.yml
+          xcodebuild -project GoatTVPhone.xcodeproj -scheme GoatTV -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/sim -clonedSourcePackagesDirPath build/packages ARCHS=arm64 CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+            build-for-testing > build/sim.log 2>&1 || { grep -E "error:" build/sim.log | sort -u | head -40; tail -40 build/sim.log; exit 1; }
+      - name: Compilar a outra versão
+        if: ${{ contains(inputs.parts, 'compare') }}
         env:
           BEFORE: ${{ inputs.before }}
         run: |
-          HERE=$PWD; OTHER=$RUNNER_TEMP/before; mkdir -p build
+          HERE=$PWD; OTHER=$RUNNER_TEMP/before
           git fetch --depth 1 origin "$BEFORE" && git worktree add "$OTHER" FETCH_HEAD
           mkdir -p "$OTHER/tvos/GoatCore/Frameworks" && cp -R GoatCore/Frameworks/GoatShared.xcframework "$OTHER/tvos/GoatCore/Frameworks/"
-          for place in "$HERE" "$OTHER/tvos"; do
-            cd "$place" && mkdir -p build && /tmp/xcodegen/xcodegen/bin/xcodegen generate --spec iphone.yml
-            xcodebuild -project GoatTVPhone.xcodeproj -scheme GoatTV -configuration Debug -sdk iphonesimulator \
-              -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim -clonedSourcePackagesDirPath "$HERE/build/packages" \
-              ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > build/sim.log 2>&1 || { grep -E "error:" build/sim.log | head -40; tail -40 build/sim.log; exit 1; }
-          done
-      - name: Prints no iPad e no iPhone
+          cd "$OTHER/tvos" && mkdir -p build && /tmp/xcodegen/xcodegen/bin/xcodegen generate --spec iphone.yml
+          xcodebuild -project GoatTVPhone.xcodeproj -scheme GoatTV -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/sim -clonedSourcePackagesDirPath "$HERE/build/packages" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
+            build > build/sim.log 2>&1 || { grep -E "error:" build/sim.log | head -40; tail -40 build/sim.log; exit 1; }
+      - name: Usar a app
         env:
           PARTS: ${{ inputs.parts }}
-        run: |
-          APP=build/sim/Build/Products/Debug-iphonesimulator/GoatTV.app
-          scripts/ipad-pictures.sh build/shots "$PWD/$APP" "$RUNNER_TEMP/before/tvos/$APP"
+        run: scripts/phone-pictures.sh build/shots "$RUNNER_TEMP/before/tvos/build/sim/Build/Products/Debug-iphonesimulator/GoatTV.app"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ipad-screenshots
+          name: phone-pictures
           path: |
             tvos/build/shots
-            tvos/build/ipad.log
+            tvos/build/*Tests.log

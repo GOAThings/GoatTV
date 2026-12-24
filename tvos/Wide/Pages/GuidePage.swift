@@ -142,7 +142,7 @@ struct GuidePage: View {
                         HStack(spacing: 6) {
                             GuideNames(state: state, channels: channels, group: id, width: column, epgFor: $epgFor) { watch($0, id) }
                                 .guideHandle(state.scroll, .vertical)
-                            grid(channels, id, now)
+                            GeometryReader { grid(channels, id, now, tall: $0.size.height) }
                         }
                     }
                     .environment(\.layoutDirection, .leftToRight)
@@ -188,7 +188,8 @@ struct GuidePage: View {
 
     // MARK: A grelha
 
-    private func grid(_ channels: [Channel], _ group: String, _ now: Int64) -> some View {
+    /// [tall]: a altura que ela tem. (Com poucos canais enche-a na mesma: o iPad punha-os ao meio, longe dos nomes.)
+    private func grid(_ channels: [Channel], _ group: String, _ now: Int64, tall: CGFloat) -> some View {
         let scale = self.scale
         let upper = min(channels.count, window.rows.upperBound), lower = min(window.rows.lowerBound, upper)
         let from = scale.start + Int64(window.slots.lowerBound) * GuideScale.slot
@@ -196,7 +197,7 @@ struct GuidePage: View {
         return SwiftUI.ScrollView([.horizontal, .vertical], showsIndicators: false) {
             ZStack(alignment: .topLeading) {
                 // Um clique ao lado dos programas fecha o balão.
-                Color.clear.frame(width: scale.x(end), height: CGFloat(channels.count) * GuideScale.row + room + 20)
+                Color.clear.frame(width: scale.x(end), height: max(tall, CGFloat(channels.count) * GuideScale.row + room + 20))
                     .contentShape(Rectangle())
                     .onTapGesture { state.close() }
                 ForEach((lower..<upper).map { Line(index: $0, channel: channels[$0]) }) { line in

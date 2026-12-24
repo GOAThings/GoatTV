@@ -76,7 +76,9 @@ shot() {
     running || bad "the app is not running any more ($1)"
     local id
     id=$("$TOOL" id GoatTV) || return
-    screencapture -x -o -l"$id" "$SHOTS/$1.png" || bad "no picture $1"
+    # (Às vezes o Mac não a dá à primeira.)
+    for _ in 1 2 3; do screencapture -x -o -l"$id" "$SHOTS/$1.png" && return; sleep 1; done
+    bad "no picture $1"
 }
 
 # O ecrã todo: os menus, os balões e a janela pequena são janelas à parte.
@@ -163,10 +165,10 @@ opening() {
     # Ao voltar ao início, o canal está a dar lá mesmo.
     tap "Home screen" 3
     moving 03-home-live
-    "$TOOL" scroll GoatTV 900 600 -4
+    "$TOOL" scroll GoatTV 900 600 -14
     sleep 1.5
     shot 03-home-scrolled
-    "$TOOL" scroll GoatTV 900 600 6
+    "$TOOL" scroll GoatTV 900 600 18
 
     note "opened by a link when it was closed"
     start "goattv://play?name=Orbit%20Movies" && sleep 14

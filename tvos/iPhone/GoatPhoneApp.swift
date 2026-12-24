@@ -26,8 +26,9 @@ struct GoatPhoneApp: App {
             PhoneRoot()
                 .font(.goat(.body))
                 .environment(model)
-                .preferredColorScheme(Looks.shared.now.light ? .light : .dark)
-                .background { if !Looks.phone { SystemLook() } }
+                // (O iPhone é sempre escuro; no iPad é o SystemLook que trata disto.)
+                .preferredColorScheme(Looks.phone ? .dark : nil)
+                .background { if !Looks.phone { SystemLook(light: Looks.shared.now.light) } }
                 #if DEBUG
                 .modifier(TestWidth())
                 #endif

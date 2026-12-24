@@ -33,24 +33,29 @@ extension Looks {
     static func systemIsLight() -> Bool { UIScreen.main.traitCollection.userInterfaceStyle == .light }
 }
 
-/// Segue o modo do sistema. (O da cena, e não o da janela: a janela tem o modo das cores escolhidas.)
+/// Dá à janela o modo das cores escolhidas (as horas, o teclado e as folhas do sistema vão com ele) e segue o do sistema, que é o da cena.
+/// (O preferredColorScheme do SwiftUI muda o da cena toda: já não se sabia qual era o do sistema.)
 struct SystemLook: UIViewRepresentable {
+    /// As cores em uso são claras.
+    let light: Bool
+
     final class Watcher: UIView {
+        var light = false { didSet { dress() } }
         private weak var scene: UIWindowScene?
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
+            dress()
             guard let scene = window?.windowScene, scene !== self.scene else { return }
             self.scene = scene
             Self.read(scene)
             scene.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (scene: UIWindowScene, _: UITraitCollection) in Self.read(scene) }
         }
 
+        private func dress() { window?.overrideUserInterfaceStyle = light ? .light : .dark }
+
         private static func read(_ scene: UIWindowScene) {
             let light = scene.traitCollection.userInterfaceStyle == .light
-            #if DEBUG
-            DebugLog.add("System look: scene \(scene.traitCollection.userInterfaceStyle.rawValue), screen \(UIScreen.main.traitCollection.userInterfaceStyle.rawValue), colours \(Looks.shared.choice.rawValue)")
-            #endif
             if Looks.shared.systemLight != light { Looks.shared.systemLight = light }
         }
     }
@@ -61,7 +66,7 @@ struct SystemLook: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ uiView: Watcher, context: Context) {}
+    func updateUIView(_ uiView: Watcher, context: Context) { uiView.light = light }
 }
 
 // MARK: A janela

@@ -61,7 +61,8 @@ struct SideMenu: View {
         }
         .padding(.horizontal, 12)
         .padding(.top, Desktop.on ? (windowButtons == .zero ? 20 : 36) : 10 + windowButtons.height).padding(.bottom, 12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compact ? .top : .topLeading)
+        // (Numa janela baixa, os ícones não a obrigam a ser mais alta: contam com a altura toda, e não só com a que sobra da faixa da procura.)
+        .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: compact ? .top : .topLeading)
         .ignoresSafeArea(edges: Desktop.on ? .top : [])
         .background { if let side = Looks.shared.now.side { side.color.ignoresSafeArea() } }
         .foregroundStyle(Theme.text)
