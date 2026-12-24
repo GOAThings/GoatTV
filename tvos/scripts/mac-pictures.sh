@@ -41,6 +41,7 @@ sed 's# x-tvg-url="[^"]*"##' UITests/Demo/demo.m3u > build/demo/bare.m3u
 SERVER=$!
 trap 'kill $SERVER ${DISPLAY_PID:-} 2>/dev/null; pkill -x GoatTV 2>/dev/null' EXIT
 osascript -e 'set volume output muted true' 2>/dev/null
+for _ in $(seq 50); do curl -fso /dev/null "$LIST" && break; sleep 0.2; done
 
 # MARK: Abrir, ver e mexer
 
@@ -124,15 +125,20 @@ if [ "${2:-}" = release ]; then
         # (Num Mac com processador da Apple, a de Intel corre no Rosetta; sem ele, fica por ver.)
         arch -$kind /usr/bin/true 2>/dev/null || { note "$kind does not run on this Mac"; continue; }
         quit
-        open -n --arch $kind -a "$APP" "goattv://play?name=Lumen%20Cinema" --args -ApplePersistenceIgnoreState YES
-        # (No Rosetta, a primeira vez que abre leva o seu tempo.)
-        for _ in $(seq 12); do
-            sleep 7
+        # (Um canal leve: aqui é o processador que o descodifica, e no Rosetta a passo.)
+        open -n --arch $kind -a "$APP" "goattv://play?name=Orbit%20Movies" --args -ApplePersistenceIgnoreState YES
+        # (No Rosetta, a primeira vez que abre leva o seu tempo. A primeira mudança pode ser só a imagem a aparecer: contam-se duas.)
+        times=0 moved=0
+        for _ in $(seq 14); do
+            sleep 5
             "$TOOL" id GoatTV >/dev/null 2>&1 || continue
             shot 90-release-$kind-a; sleep 3; shot 90-release-$kind-b
-            [ "$("$TOOL" diff "$SHOTS/90-release-$kind-a.png" "$SHOTS/90-release-$kind-b.png" 520 160 1000 600)" -ge 5 ] && break
+            moved=$("$TOOL" diff "$SHOTS/90-release-$kind-a.png" "$SHOTS/90-release-$kind-b.png" 520 160 1000 600)
+            [ "${moved:-0}" -ge 5 ] && times=$((times + 1))
+            [ $times -ge 2 ] && break
         done
-        moving 90-release-$kind
+        note "90-release-$kind: the video changed by $moved %"
+        [ $times -ge 2 ] || bad "90-release-$kind: the video is not moving"
     done
     quit
     exit $FAILED
