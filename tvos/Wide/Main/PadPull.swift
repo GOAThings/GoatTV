@@ -165,9 +165,9 @@ final class PadPull {
     }
 
     #if DEBUG
-    /// ("-PullAt 0.5,-160": uns segundos depois de se abrir um canal vai até ali e pára, para uma imagem do caminho.)
+    /// ("-PullAt 0.5,-160": uns segundos depois de se abrir um canal vai até ali e pára, para uma imagem do caminho. "0.5,0,full": em ecrã inteiro.)
     func hold(full: Bool) async {
-        guard let words = UserDefaults.standard.string(forKey: "PullAt")?.split(separator: ","), let part = Double(words[0]), way == nil else { return }
+        guard let words = UserDefaults.standard.string(forKey: "PullAt")?.split(separator: ","), let part = Double(words[0]), full == (words.count > 2), way == nil else { return }
         try? await Task.sleep(for: .seconds(4))
         guard !Task.isCancelled else { return }
         grab(full ? .out : .corner)
