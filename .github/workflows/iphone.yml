@@ -15,6 +15,9 @@ on:
         type: choice
         options: [macos-26, macos-15, macos-26-intel]
         default: macos-26
+      ios:
+        description: "The pictures on this iOS (18: only on macos-15; 26: on both). Empty: the oldest that Mac has"
+        default: ""
   push:
     branches: [main, mobile]
     paths: ["tvos/**", "shared/**", ".github/workflows/iphone.yml"]
@@ -121,6 +124,7 @@ jobs:
       - name: Usar a app
         env:
           PARTS: ${{ inputs.parts }}
+          IOS: ${{ inputs.ios }}
         run: scripts/phone-pictures.sh build/shots "$RUNNER_TEMP/before/tvos/build/sim/Build/Products/Debug-iphonesimulator/GoatTV.app"
       - uses: actions/upload-artifact@v4
         if: always()

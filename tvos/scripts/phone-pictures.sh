@@ -66,7 +66,8 @@ trap 'kill $SERVER $LIVE $HELPER 2>/dev/null' EXIT
 SIM=""
 device() { # <expressão do nome>
     [ -n "$SIM" ] && xcrun simctl shutdown "$SIM" 2>/dev/null
-    SIM=$(xcrun simctl list devices available | grep -E "$1" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+    # (IOS="26": só um desses. Sem ela, o primeiro que houver.)
+    SIM=$(xcrun simctl list devices available | awk -v want="-- iOS ${IOS:-}" '/^--/ { on = index($0, want) == 1 } on' | grep -E "$1" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
     [ -n "$SIM" ] || { bad "no device $1"; return 1; }
     note "$(xcrun simctl list devices available | awk -v id="$SIM" '/^--/ { os = $0 } index($0, id) { print os, $0 }')"
     xcrun simctl boot "$SIM" 2>/dev/null
