@@ -449,6 +449,7 @@ private fun AddSource(state: BackupPanelState, card: SourcesCard) {
             }
         },
     )
+    End(list.size)
 }
 
 /** De que lista vêm as reservas: uma das outras, nenhuma, ou juntar uma. */
@@ -461,14 +462,19 @@ private fun ChooseList(vm: AppViewModel, id: String, chosen: String?, card: Sour
         card.open(SourcesPage.LIST)
     }
     Page(card, s.backupPlaylist, null, s.backupPlaylistSub, back = chosen != null)
-    Rows(
-        card,
-        playlists.filter { it.id != id }.map { p -> SourceRow(p.id, p.name, tag = p.type.kind.label, on = p.id == chosen, icon = ItvIcons.Playlist) { use(p.id) } } +
-            listOfNotNull(
-                if (chosen == null) null else SourceRow("none", s.backupPlaylistNone, icon = ItvIcons.Close) { use(null) },
-                onAdd?.let { SourceRow("add", s.addPlaylist.trimStart('+', ' '), icon = ItvIcons.Add, act = it) },
-            ),
-    )
+    val rows = playlists.filter { it.id != id }.map { p -> SourceRow(p.id, p.name, tag = p.type.kind.label, on = p.id == chosen, icon = ItvIcons.Playlist) { use(p.id) } } +
+        listOfNotNull(
+            if (chosen == null) null else SourceRow("none", s.backupPlaylistNone, icon = ItvIcons.Close) { use(null) },
+            onAdd?.let { SourceRow("add", s.addPlaylist.trimStart('+', ' '), icon = ItvIcons.Add, act = it) },
+        )
+    Rows(card, rows)
+    End(rows.size)
+}
+
+/** Por baixo da última linha de uma página. (Não cabendo todas, a que se vê a meio vai mesmo até à ponta.) */
+@Composable
+private fun End(rows: Int) {
+    if (rows <= VISIBLE) Spacer(Modifier.height(SIDE))
 }
 
 /** O cimo de uma página: o que é, e à direita o que se sabe dela. [note]: o que há a dizer antes das linhas (ou em vez delas). */
