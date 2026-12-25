@@ -123,7 +123,7 @@ internal fun morePage(vm: AppViewModel, channel: Channel, playback: MobilePlayba
         // Este canal passa a pedir o PIN ao abrir. Tirar o bloqueio pede o PIN.
         if (actions.lock && prefs.pinHash != null) {
             val locked = vm.isChannelLockedSetting(channel)
-            add(MorphItem("pin", s.lockChannel, ItvIcons.Lock, on = locked) { if (locked) vm.askToRemoveLock(channel) else vm.toggleChannelLock(channel) })
+            add(MorphItem("pin", s.lockChannel, ItvIcons.Lock, on = locked, after = After.THEN) { if (locked) vm.askToRemoveLock(channel) else vm.toggleChannelLock(channel) })
         }
     }
     return MorphPage(s.more, ItvIcons.More, items)

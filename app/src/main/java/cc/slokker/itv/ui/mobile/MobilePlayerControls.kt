@@ -77,6 +77,7 @@ import androidx.compose.ui.zIndex
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -101,6 +102,7 @@ import cc.slokker.itv.ui.morph.numbersHere
 import cc.slokker.itv.ui.tablet.Sample
 import cc.slokker.itv.ui.tablet.StageState
 import cc.slokker.itv.ui.tablet.rememberPictureShape
+import kotlinx.coroutines.flow.first
 
 /**
  * A imagem do canal a dar no telemóvel, com os botões por cima: a mesma em grande, em ecrã inteiro e no mini-leitor ([mini], onde é só a imagem). Quem a põe no
@@ -130,8 +132,13 @@ internal fun VideoArea(
             state.controls = false
         }
     }
-    // No mini-leitor não há botões; de volta em grande, aparecem.
-    LaunchedEffect(mini) { if (mini) state.controls = false else state.show() }
+    // No mini-leitor não há botões; de volta em grande, aparecem quando a imagem lá chegar (escrevê-los pelo caminho parava-a).
+    LaunchedEffect(mini) {
+        if (mini) state.controls = false else {
+            snapshotFlow { pull.near }.first { !it }
+            state.show()
+        }
+    }
     // Ao alto a lista está por baixo do vídeo: a fila dos canais é só do ecrã inteiro.
     if (!fullscreen) SideEffect { state.stripOpen = false }
     // Um toque mostra ou esconde os botões; dois seguidos num dos lados saltam 30 s ([x]: onde, de 0 a 1).

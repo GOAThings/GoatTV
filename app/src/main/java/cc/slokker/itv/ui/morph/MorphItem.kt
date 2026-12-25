@@ -66,8 +66,8 @@ internal class MorphItem(
  */
 @Immutable
 internal class MorphPage(val title: String, val icon: ImageVector?, val items: List<MorphItem>, val note: String? = null, val field: PopupField? = null) {
-    /** A linha onde se começa: numa escolha, a que está escolhida. */
-    val start: Int get() = if (items is Rows<*>) 0 else items.indexOfFirst { it.on && it.after != After.STAY }.coerceAtLeast(0)
+    /** A linha onde se começa: numa escolha, a que está escolhida. (Uma que só se liga e desliga, ou que abre outra coisa, não é uma escolha.) */
+    val start: Int get() = if (items is Rows<*>) 0 else items.indexOfFirst { it.on && it.after != After.STAY && it.after != After.THEN }.coerceAtLeast(0)
 
     /** Vê-se o mesmo que na [other]: fica esta, com o que as linhas da outra fazem. (As [Rows] são muitas para as comparar uma a uma.) */
     fun becomes(other: MorphPage): Boolean = title == other.title && icon == other.icon && note == other.note && field === other.field &&

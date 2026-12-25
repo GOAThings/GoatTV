@@ -87,6 +87,7 @@ import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.Picking
 import cc.slokker.itv.ui.mobile.PlayerSeek
 import cc.slokker.itv.ui.mobile.ToggleRow
+import cc.slokker.itv.ui.morph.After
 import cc.slokker.itv.ui.morph.LocalMorph
 import cc.slokker.itv.ui.morph.MorphItem
 import cc.slokker.itv.ui.morph.PopupButton
@@ -357,7 +358,7 @@ internal class DesktopParts(override val bar: Float, private val window: Window,
             MorphItem("rename", s.channelRename, ItvIcons.Edit) { open(Opened.Rename(channel)) },
             MorphItem("guide of", s.epgGuideChannel, ItvIcons.Guide) { pick(false) },
             MorphItem("logo", s.channelLogo, ImageIcon) { pick(true) },
-            if (prefs.pinHash == null) null else MorphItem("pin", s.lockChannel, ItvIcons.Lock, on = locked) { if (locked) vm.askToRemoveLock(channel) else vm.toggleChannelLock(channel) },
+            if (prefs.pinHash == null) null else MorphItem("pin", s.lockChannel, ItvIcons.Lock, on = locked, after = After.THEN) { if (locked) vm.askToRemoveLock(channel) else vm.toggleChannelLock(channel) },
         )
     }
 
