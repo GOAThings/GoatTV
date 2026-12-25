@@ -710,18 +710,18 @@ final class PhoneTests: TouchTests {
     func testGlassMenuLooks() {
         let guide = ["-PhoneTab", "guide"], hold = ["-MenuHold", "1.45"]
         open(guide + hold, until: nil); shot("l1-lens")
-        open(guide + ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"], until: nil); shot("l2-arabic")
+        open(guide + ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"], until: nil); tap("الكل", wait: 1.5); shot("l2-arabic")
         swipe((0.5, 0.75), (0.5, 0.5)); shot("l3-arabic-shrunk")
         open(guide + ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"], until: nil)
         shot("l4-large-letters-german")
-        open(guide + ["-PlainMenu", "YES"], until: nil); shot("l5-reduced-transparency")
+        open(guide + ["-PlainMenu", "YES"], until: nil); tap("All", wait: 1.5); shot("l5-reduced-transparency")
         swipe((0.5, 0.75), (0.5, 0.5)); shot("l6-reduced-transparency-shrunk")
         open(guide + hold + ["-PlainMenu", "YES"], until: nil); shot("l7-reduced-transparency-lens")
         open(["-PhoneTab", "menu"], until: nil); swipe((0.5, 0.75), (0.5, 0.35)); swipe((0.5, 0.75), (0.5, 0.1)); shot("l8-end-of-the-settings")
         // A meio de encolher, dez vezes mais devagar, com o leitor pequeno.
         watch(["-PopSlow", "10"]); pause(6)
         swipe((0.5, 0.17), (0.5, 0.8)); pause(8)
-        tap("Guide", wait: 7)
+        tap("Guide", wait: 7); tap("All", wait: 2)
         swipe((0.5, 0.7), (0.5, 0.4)); shot("l9-shrinking")
         pause(0.4); shot("l9-shrinking-more")
     }

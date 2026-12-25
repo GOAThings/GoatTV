@@ -10,7 +10,7 @@ using namespace metal;
     float2 away = p - float2(clamp(p.x, round - reach.x, reach.x - round), clamp(p.y, round - reach.y, reach.y - round));
     float far = length(away);
     if (far >= round) return at;
-    float e = clamp(1.0 + (far - round) / 17.0, 0.0, 1.0), bend = 1.0 - sqrt(max(1.0 - e * e, 0.0));
+    float e = clamp(1.0 + (far - round) / 14.0, 0.0, 1.0), bend = 1.0 - sqrt(max(1.0 - e * e, 0.0));
     float2 out = far > 0.001 ? away / far : float2(0.0);
-    return middle + p / (1.0 + 0.10 * more) - out * bend * 22.0 * more;
+    return middle + p / (1.0 + 0.12 * more) - out * bend * 9.0 * more;
 }

@@ -62,6 +62,12 @@ final class MenuMotion {
         if menu.scrolled(top, room: room, now: clock.now) { moved() }
     }
 
+    /// (Para quem ouve o ecrã: o botão redondo só a abre.)
+    func open() {
+        menu.go(menu.page, now: clock.start())
+        moved()
+    }
+
     /// Outro separador, ou outra página dele.
     func go(_ tab: PhoneTab, jump: Bool = false) {
         guard let i = PhoneTab.row.firstIndex(of: tab) else { return }
@@ -200,28 +206,34 @@ struct PhoneMenuBar: View {
 
     fileprivate static let space = "phone menu"
 
+    /// Os separadores, numa faixa no fim do ecrã com lugar para a lente. (Só essa: do tamanho da página, tapava-a a quem a ouve.)
     private var tabs: some View {
-        let s = model.strings
+        let s = model.strings, top = height - Self.strip
         return ZStack(alignment: .topLeading) {
             Color.clear.accessibilityHidden(true)
             ForEach(Array(PhoneTab.row.enumerated()), id: \.element) { i, t in
                 // Há versão nova: as Definições dizem onde a ir buscar.
                 MenuTabFace(menu: menu, index: i, tab: t, name: t.name(s), dot: t == .menu && model.updateVersion != nil, accent: Theme.accentStart(model.prefs.accent))
-                    .modifier(TabPlaced(menu: menu, index: i))
+                    .modifier(TabPlaced(menu: menu, index: i, top: top))
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(t.name(s))
                     .accessibilityIdentifier("menu:" + t.rawValue)
                     .accessibilityAddTraits(t == tab ? [.isButton, .isSelected] : .isButton)
-                    .accessibilityAction { choose(t) }
+                    .accessibilityAction { if menu.small { menu.open() } else { choose(t) } }
+                    .accessibilityHidden(menu.small && t != tab)
             }
         }
-        .modifier(MenuBent(menu: menu))
+        .frame(height: Self.strip)
+        .modifier(MenuBent(menu: menu, top: top))
         .allowsHitTesting(false)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("menu:bar")
         .accessibilityAddTraits(.isTabBar)
+        .offset(y: top)
         .background(alignment: .topLeading) { MenuTouch(menu: menu, choose: choose) }
     }
+
+    private static let strip = PhoneMenu.room(player: false) + 12
 }
 
 /// O dedo na barra: um toque, ou parado e a andar com a lente.
@@ -436,9 +448,10 @@ private struct PlayerPlaced: ViewModifier {
 private struct TabPlaced: ViewModifier {
     let menu: MenuMotion
     let index: Int
+    let top: CGFloat
     func body(content: Content) -> some View {
         let f = menu.frame, at = f.tabs[index]
-        content.frame(width: at.width, height: at.height).opacity(f.seen[index]).offset(x: at.minX, y: at.minY)
+        content.frame(width: at.width, height: at.height).opacity(f.seen[index]).offset(x: at.minX, y: at.minY - top)
     }
 }
 
@@ -473,9 +486,10 @@ private struct LensLight: ViewModifier {
 /// Os ícones por baixo da lente, maiores e dobrados na beira. (Só enquanto ela está lá.)
 private struct MenuBent: ViewModifier {
     let menu: MenuMotion
+    let top: CGFloat
     func body(content: Content) -> some View {
         let f = menu.frame, held = Float(min(1, max(0, f.held)))
-        content.distortionEffect(ShaderLibrary.menuLens(.float4(f.lens.minX, f.lens.minY, f.lens.width, f.lens.height), .float(held)),
+        content.distortionEffect(ShaderLibrary.menuLens(.float4(f.lens.minX, f.lens.minY - top, f.lens.width, f.lens.height), .float(held)),
                                  maxSampleOffset: CGSize(width: 34, height: 34), isEnabled: held > 0.01)
     }
 }
@@ -518,16 +532,24 @@ private struct ShrinksMenu: ViewModifier {
     @Environment(\.pageCovered) private var covered
 
     private struct Place: Equatable {
-        let top: CGFloat
-        let room: CGFloat
+        let offset: CGFloat
+        let above: CGFloat
+        /// O que há para andar, sem o que está por cima da página.
+        let rest: CGFloat
     }
+
+    /// O maior espaço que a página teve por cima.
+    private final class Above { var most: CGFloat = 0 }
+    @State private var above = Above()
 
     func body(content: Content) -> some View {
         #if os(iOS)
         content.onScrollGeometryChange(for: Place.self) { at in
-            Place(top: at.contentOffset.y + at.contentInsets.top, room: at.contentSize.height + at.contentInsets.top + at.contentInsets.bottom - at.containerSize.height)
+            Place(offset: at.contentOffset.y, above: at.contentInsets.top, rest: at.contentSize.height + at.contentInsets.bottom - at.containerSize.height)
         } action: { _, now in
-            if !covered { menu?.scrolled(now.top, room: now.room) }
+            // (Um título grande encolhe com a página: o espaço por cima dela diminui, e parecia que se andava para trás.)
+            above.most = max(above.most, now.above)
+            if !covered { menu?.scrolled(now.offset + above.most, room: now.rest + above.most) }
         }
         #else
         content
