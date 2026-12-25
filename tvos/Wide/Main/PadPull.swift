@@ -255,6 +255,6 @@ struct PadBehind: ViewModifier {
 
     func body(content: Content) -> some View {
         let seen = covered ? 0 : pull.way == .corner ? CornerPull.behind(pull.frame.turned) : 1
-        content.opacity(seen).allowsHitTesting(!covered).accessibilityHidden(covered)
+        content.opacity(seen).allowsHitTesting(!covered)
     }
 }

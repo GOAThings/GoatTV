@@ -80,6 +80,17 @@ device() { # <expressão do nome>
     xcrun simctl spawn "$SIM" log stream --level info --style compact --predicate 'subsystem == "cc.slokker.goattv"' > "$OUT/app-${SIM%%-*}.log" 2>/dev/null &
 }
 
+# O aparelho deita-se? (Já houve um Mac em que o Simulator aceitava o "Rotate Left" e ficava em pé: nenhum teste deitado servia.)
+shape() { osascript -e 'tell application "System Events" to tell process "Simulator" to get size of window 1' 2>/dev/null; }
+lies() {
+    local before after
+    before=$(shape); turn "Rotate Left" 123; sleep 3
+    after=$(shape); note "the device's window: $before, turned: $after"
+    # (Sem se conseguir medir, dizem-no os testes.)
+    [ -z "$before" ] || [ "$before" != "$after" ] || return 1
+    turn "Rotate Right" 124; sleep 1
+}
+
 # Um simulador acabado de ligar demora meio minuto no que depois faz num instante (a rede, os tipos de letra), e um canal sem imagem ao fim de
 # oito segundos dá erro: os testes só começam quando a app abre depressa. (E como da primeira vez: sem lista nenhuma.)
 warm() {
@@ -117,7 +128,13 @@ try() { # <pasta das imagens> <testes>...
 run() { # <parte> <expressão do nome> <classe>
     local tests=$3
     part "$1" || tests=$(printf "%s\n" ${PARTS:-} | grep "^$3/")
-    [ -n "$tests" ] && device "$2" && warm && try "$1" $tests
+    [ -n "$tests" ] && device "$2" || return
+    if [ "$1" = ipad ] && ! lies; then
+        note "once more from the start"
+        killall Simulator; sleep 3
+        device "$2" && lies || { bad "the device does not turn"; return; }
+    fi
+    warm && try "$1" $tests
 }
 
 # As páginas que se abrem só com um argumento.

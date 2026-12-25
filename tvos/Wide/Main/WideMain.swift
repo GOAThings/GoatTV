@@ -342,13 +342,15 @@ struct PadMain: View {
                 } else {
                     // A página de onde se veio está por trás da do canal, já feita: puxado para um canto, é ela que aparece.
                     let watching = page == .watch
-                    if !watching || prepared || pull.way == .corner {
-                        let below = measures(geo, under)
-                        ZStack(alignment: .topLeading) { layer(under, below, watching ? miniRect(below).height + 24 : room) }
-                            .modifier(PadBehind(pull: pull, covered: watching && pull.way != .corner))
+                    // (Com um leitor de ecrã só se faz na altura.)
+                    if !watching || (prepared && !ScreenReader.on) || pull.way == .corner {
+                        let below = measures(geo, under), covered = watching && pull.way != .corner
+                        ZStack(alignment: .topLeading) { layer(under, below, watching ? miniRect(below).height + 24 : room, hidden: covered) }
+                            .modifier(PadBehind(pull: pull, covered: covered))
                     }
                     if watching || pull.way == .corner {
-                        layer(.watch, measures(geo, .watch), 0).modifier(PadLeaving(pull: pull)).allowsHitTesting(watching).accessibilityHidden(!watching)
+                        ZStack(alignment: .topLeading) { layer(.watch, measures(geo, .watch), 0, hidden: !watching) }
+                            .modifier(PadLeaving(pull: pull)).allowsHitTesting(watching)
                     }
                 }
                 if staged { stage(frame) }
@@ -458,16 +460,18 @@ struct PadMain: View {
         }
     }
 
-    /// Uma página inteira: o menu ao lado dela, e a procura por cima. ([watch]: a do canal, sem ela.)
-    @ViewBuilder private func layer(_ page: PadPage, _ frame: PadFrame, _ room: CGFloat) -> some View {
-        // (Com o vídeo a encher o ecrã, o que está por trás dele não se lê em voz alta nem se toca.)
-        let behind = page == .watch && expanded
+    /// Uma página inteira: o menu ao lado dela, e a procura por cima. ([watch]: a do canal, sem ela.) [hidden]: outra tapa-a.
+    @ViewBuilder private func layer(_ page: PadPage, _ frame: PadFrame, _ room: CGFloat, hidden: Bool = false) -> some View {
+        // (Com o vídeo a encher o ecrã, o que está por trás dele não se lê em voz alta nem se toca. Diz-se aqui e só aqui: escondido outra vez por fora, o de dentro
+        // e o de fora anulam-se, e ficava lá tudo.)
+        let behind = hidden || (page == .watch && expanded), empty = behind && ScreenReader.on
         HStack(spacing: 0) {
-            side(page, compact: compact(frame.screen, page)).frame(width: frame.docked)
+            Group { if empty { Color.clear } else { side(page, compact: compact(frame.screen, page)) } }
+                .frame(width: frame.docked)
                 // (Nem por baixo do menu inteiro.)
                 .accessibilityHidden(behind || menuOpen)
             // O guia trata do espaço dele.
-            content(page, frame, room)
+            Group { if empty { Color.clear } else { content(page, frame, room) } }
                 // (No iPad, por baixo da procura; o início vai até ao cimo.)
                 .padding(.top, page == .watch || page == .home ? 0 : Desktop.strip)
                 .pageRoom(page == .guide ? 0 : room)
@@ -476,8 +480,8 @@ struct PadMain: View {
                 .clipShape(PageClip(top: page == .watch || page == .home ? -400 : Desktop.strip))
                 .accessibilityHidden(behind)
         }
-        if page != .watch {
-            SearchStrip(text: Binding(get: { searching }, set: search), results: page == .search, asked: $asked, onOpen: { open(.search) },
+        if page != .watch, !empty {
+            SearchStrip(text: Binding(get: { searching }, set: search), results: page == .search, hidden: behind, asked: $asked, onOpen: { open(.search) },
                         onLeave: { search(""); if page == .search { open(beforeSearch) } })
                 .padding(.leading, frame.docked)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

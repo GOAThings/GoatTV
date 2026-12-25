@@ -19,6 +19,9 @@ enum Desktop {
     static func touch(_ size: CGFloat) -> CGFloat { size }
 }
 
+/// (Num Mac a página tapada nunca se faz: não há nada para esconder de quem ouve o ecrã.)
+enum ScreenReader { static let on = false }
+
 extension View {
     /// Uma página que ocupa a janela sozinha (juntar a primeira lista) fica numa coluna, com o título e os botões dela.
     func desktopPage() -> some View { frame(maxWidth: 720).frame(maxWidth: .infinity) }
