@@ -2802,13 +2802,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // A ordem automática segue a fiabilidade de cada fonte; a que a pessoa escolheu à mão não se mexe.
         val list = if (picked == null) orderFailovers(found, main, content) else found
         val mainDown = providerOutage.isDown(id)
+        // Um que peça o PIN não abre no lugar deste, também se foi escolhido à mão antes de ser bloqueado.
+        val here = catalogFor(main)
+        val there = catalogFor(content)
         val streams = list.mapNotNull { f ->
             val mainKey = ChannelMatch.mainKeyOf(f)
             when {
-                mainKey != null -> main.byKey[mainKey]?.takeUnless { mainDown }?.let { c ->
+                mainKey != null -> main.byKey[mainKey]?.takeUnless { mainDown || !here.mayStandIn(it, here, channel) }?.let { c ->
                     BackupStream(PlaybackRequest.of(main, c, null, streamFormat.value, stalkerLinks), main.playlist.name, c.name, sameList = true, bad = isBadSource(main, mainKey))
                 }
-                content != null && !busy -> content.byKey[f]?.let { c ->
+                content != null && !busy -> content.byKey[f]?.takeIf { here.mayStandIn(it, there, channel) }?.let { c ->
                     BackupStream(PlaybackRequest.of(content, c, null, streamFormat.value, stalkerLinks), main.playlist.name, content.playlist.name, bad = isBadSource(content, f))
                 }
                 else -> null
@@ -2934,8 +2937,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val matcher = matcherFor(backupContent)
         return withContext(Dispatchers.Default) {
             val entry = ChannelMatch.entry(channel, mainContent)
-            val auto = matcher.find(entry.name, entry.epgId, null, entry.group)
+            // (O que pede o PIN não se oferece: abria por aqui sem ele. Ver ChannelCatalog.mayStandIn.)
             val closed = catalogFor(backupContent)
+            val auto = matcher.find(entry.name, entry.epgId, null, entry.group).let { found ->
+                val match = (found as? ChannelMatch.Result.Match)?.let { backupContent.channels.getOrNull(it.index) }
+                if (match == null || catalogFor(mainContent).mayStandIn(match, closed, channel)) found else ChannelMatch.Result.Missing
+            }
             val similar = matcher.ranked(channel.name, channel.epgId, BACKUP_SIMILAR).mapNotNull { backupContent.channels.getOrNull(it) }.filterNot(closed::asksPin)
             // Na própria lista: os parecidos sem o canal (o mesmo canal noutra qualidade, ou noutro grupo).
             val similarMain = mainContent?.let { m ->
