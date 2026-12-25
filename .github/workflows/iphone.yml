@@ -13,7 +13,7 @@ on:
       runner:
         description: "Mac (Intel: when no other is free)"
         type: choice
-        options: [macos-26, macos-26-intel]
+        options: [macos-26, macos-15, macos-26-intel]
         default: macos-26
   push:
     branches: [main, mobile]
@@ -81,13 +81,21 @@ jobs:
   # A app em uso num iPad e num iPhone, com imagens de cada passo (ver tvos/scripts/phone-pictures.sh). Só à mão.
   pictures:
     if: ${{ inputs.parts != '' }}
-    runs-on: macos-26
+    # (macos-15: os simuladores dele são de iOS 18, para se ver a app num iPhone de antes do vidro.)
+    runs-on: ${{ inputs.runner == 'macos-15' && 'macos-15' || 'macos-26' }}
     timeout-minutes: 120
     defaults:
       run:
         working-directory: tvos
     steps:
       - uses: actions/checkout@v4
+      - name: O Xcode 26
+        if: ${{ inputs.runner == 'macos-15' }}
+        working-directory: .
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          # (O compilador dos shaders vem à parte desde esta versão.)
+          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
       - name: Núcleo partilhado (GoatShared)
         uses: ./.github/actions/shared-core
         # Só as fatias que este CI usa (ver shared/build.gradle.kts).

@@ -659,6 +659,73 @@ final class PhoneTests: TouchTests {
         }
     }
 
+    /// Um sítio do menu, contado do fim do ecrã: o meio da barra está a 52, o do leitor pequeno a 124, e encolhidos ficam os dois a 47.
+    private func foot(_ x: CGFloat, _ up: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 1)).withOffset(CGVector(dx: 0, dy: -up)) }
+
+    /// O menu de vidro (desenho 95): com e sem o leitor pequeno; a encolher a ler para baixo, e a voltar para cima, no cimo, ao tocar no botão e noutra página; a
+    /// lente com o dedo; e o leitor pequeno ao lado do botão, a tocar e a puxar.
+    func testGlassMenu() {
+        open(until: "Groups"); shot("g0-home-nothing-playing")
+        tap("Guide", wait: 2); tap("All", wait: 1.5); shot("g1-at-rest-nothing-playing")
+        XCTAssertTrue(app.buttons["Guide"].firstMatch.isSelected, "the page of now is not the selected one")
+        swipe((0.5, 0.75), (0.5, 0.5)); shot("g2-shrunk-nothing-playing")
+        gone("Settings")
+        // Tocar no botão só a abre: a página fica a mesma.
+        foot(0.1, 47).tap(); pause(1.2); shot("g3-opened-by-its-button")
+        sees("Settings")
+        XCTAssertTrue(app.buttons["Guide"].firstMatch.isSelected, "the button changed the page")
+        swipe((0.5, 0.75), (0.5, 0.5)); gone("Settings")
+        swipe((0.5, 0.45), (0.5, 0.62)); shot("g4-opened-by-going-up")
+        sees("Settings")
+        // Com um canal a dar.
+        tap("TV", wait: 2)
+        touch(0.45, 0.28, wait: 8)
+        if find("Subtitles", seconds: 3) == nil { touch(0.45, 0.28, wait: 8) }
+        swipe((0.5, 0.17), (0.5, 0.55)); shot("g5-home-with-the-player")
+        tap("Guide", wait: 2); tap("All", wait: 1.5); shot("g6-at-rest-with-the-player")
+        swipe((0.5, 0.7), (0.5, 0.45)); shot("g7-shrunk-with-the-player")
+        gone("Settings")
+        // Outra página abre-a.
+        foot(0.1, 47).tap(); pause(1); tap("Favourites", wait: 1.5); shot("g8-favourites"); sees("Settings")
+        tap("Guide", wait: 2); tap("All", wait: 1.5)
+        swipe((0.5, 0.7), (0.5, 0.45)); gone("Settings")
+        // Ao lado do botão, o leitor ainda se toca, e o canal puxado para baixo volta a pousar nele.
+        foot(0.45, 47).tap(); pause(2); shot("g9-big-again"); sees("Subtitles")
+        swipe((0.5, 0.75), (0.5, 0.5)); shot("g10-shrunk-under-the-channel")
+        swipe((0.5, 0.17), (0.5, 0.6)); shot("g11-small-again")
+        gone("Subtitles")
+        // A lente: parada e a andar, larga-se noutro separador; para cima, não escolhe nada.
+        let guide = foot(0.3, 52)
+        guide.press(forDuration: 0.6, thenDragTo: foot(0.7, 52), withVelocity: .slow, thenHoldForDuration: 0.4)
+        pause(1.5); shot("g12-the-lens-chose-search")
+        XCTAssertTrue(app.buttons["Search"].firstMatch.isSelected, "letting go does not choose the page under the lens")
+        foot(0.7, 52).press(forDuration: 0.5, thenDragTo: foot(0.3, 220), withVelocity: .default, thenHoldForDuration: 0.1)
+        pause(1.5)
+        XCTAssertTrue(app.buttons["Search"].firstMatch.isSelected, "leaving the bar upwards chooses a page")
+        // A escrever, o teclado tapa-o.
+        app.textFields.firstMatch.tap(); app.typeText("arena"); pause(2); shot("g13-typing")
+    }
+
+    /// Como ele fica: a lente a meio de dois separadores, em árabe, com letras grandes, e com a transparência reduzida.
+    func testGlassMenuLooks() {
+        let guide = ["-PhoneTab", "guide"], hold = ["-MenuHold", "1.45"]
+        open(guide + hold, until: nil); shot("l1-lens")
+        open(guide + ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"], until: nil); shot("l2-arabic")
+        swipe((0.5, 0.75), (0.5, 0.5)); shot("l3-arabic-shrunk")
+        open(guide + ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"], until: nil)
+        shot("l4-large-letters-german")
+        open(guide + ["-PlainMenu", "YES"], until: nil); shot("l5-reduced-transparency")
+        swipe((0.5, 0.75), (0.5, 0.5)); shot("l6-reduced-transparency-shrunk")
+        open(guide + hold + ["-PlainMenu", "YES"], until: nil); shot("l7-reduced-transparency-lens")
+        open(["-PhoneTab", "menu"], until: nil); swipe((0.5, 0.75), (0.5, 0.35)); swipe((0.5, 0.75), (0.5, 0.1)); shot("l8-end-of-the-settings")
+        // A meio de encolher, dez vezes mais devagar, com o leitor pequeno.
+        watch(["-PopSlow", "10"]); pause(6)
+        swipe((0.5, 0.17), (0.5, 0.8)); pause(8)
+        tap("Guide", wait: 7)
+        swipe((0.5, 0.7), (0.5, 0.4)); shot("l9-shrinking")
+        pause(0.4); shot("l9-shrinking-more")
+    }
+
     /// Os menus pretos, que crescem do que se carregou: o de um canal com o dedo parado nele, as listas de favoritos da estrela, o "Mais" e as páginas dele, o
     /// áudio, as legendas por baixo da imagem (e ao lado dela, deitado), os números no canto, e os canais de reserva na ilha.
     func testMenus() {
