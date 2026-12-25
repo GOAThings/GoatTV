@@ -122,6 +122,9 @@ internal data class IslandPart(
     val iconColor: Color = IslandColors.Blue,
     val digits: String? = null,
     val end: IslandEnd? = null,
+    /** O que se diz no lugar de [sub] enquanto se espera ([waiting]), com uma luz a passar. O lugar é sempre o do mais comprido dos dois: a ilha não muda de tamanho. */
+    val wait: String? = null,
+    val waiting: Boolean = false,
     val card: IslandCard? = null,
     /** A pequena de que isto fala: não se vê ao lado enquanto se diz. */
     val hides: String? = null,
@@ -207,12 +210,27 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
 
         /** O tamanho do que diz, e o que dele já se vê (só se lê ao desenhar). */
         var size by mutableStateOf(IntSize.Zero)
+            private set
+
+        /** Já à vista, mudou de tamanho: até a forma lá chegar, fica encostado ao princípio dela (e não ao meio), para o que já lá estava não dar um salto. */
+        private var changed by mutableStateOf(false)
         val alpha = Animatable(0f)
         val grown = Animatable(0f)
         val pop = Animatable(0f)
 
         /** À espera de ser a sua vez (ver [ahead]). */
         val stand = Standing()
+
+        fun measured(w: Int, h: Int) {
+            if (size != IntSize.Zero && size.width != w && alpha.value > 0.5f) changed = true
+            size = IntSize(w, h)
+        }
+
+        /** Quanto está para o lado do meio da forma, que tem agora [wide] de largura. */
+        fun aside(wide: Float): Float = if (changed && !leaving) (size.width - wide) / 2 else 0f
+
+        /** E quanto o que está na outra ponta (o anel, o sinal) anda para ficar sempre encostado a ela. */
+        fun pull(wide: Float): Float = if (changed && !leaving) wide - size.width else 0f
 
         /** Onde ficou o que diz, e o logótipo lá dentro. */
         var box: LayoutCoordinates? = null

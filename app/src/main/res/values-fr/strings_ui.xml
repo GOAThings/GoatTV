@@ -293,6 +293,7 @@
     <string name="epg_refreshed">Guide des programmes actualisé</string>
     <string name="press_back_to_exit">Appuyez à nouveau sur Retour pour quitter</string>
     <string name="tuning">Syntonisation…</string>
+    <string name="connecting">Connexion</string>
     <string name="reconnecting">Reconnexion…</string>
     <string name="cant_open_channel">Impossible d\'ouvrir la chaîne.</string>
     <string name="group_locked">\"%1$s\" est verrouillé</string>

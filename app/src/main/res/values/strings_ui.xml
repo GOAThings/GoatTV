@@ -294,6 +294,7 @@
     <string name="epg_refreshed">TV guide refreshed</string>
     <string name="press_back_to_exit">Press Back again to exit</string>
     <string name="tuning">Tuning…</string>
+    <string name="connecting">Connecting</string>
     <string name="reconnecting">Reconnecting…</string>
     <string name="cant_open_channel">Couldn\'t open the channel.</string>
     <string name="group_locked">\"%1$s\" is locked</string>

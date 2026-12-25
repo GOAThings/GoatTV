@@ -329,11 +329,29 @@ struct IslandView: View {
     private struct Slot: Identifiable {
         let id: Int
         var part: IslandPart
-        var size = CGSize.zero
+        private(set) var size = CGSize.zero
+        /// Já à vista, mudou de largura: até a forma lá chegar, fica encostado ao princípio dela (e não ao meio), para o que já lá estava não dar um salto.
+        private var changed = false
         var leaving = false
         var alpha = Moving(0), grown = Moving(0), pop = Moving(0)
 
         var end: Double { max(alpha.end, grown.end, pop.end) }
+
+        init(id: Int, part: IslandPart) {
+            self.id = id
+            self.part = part
+        }
+
+        mutating func measured(_ now: CGSize, at clock: Double) {
+            if size != .zero, now.width != size.width, alpha.value(clock) > 0.5 { changed = true }
+            size = now
+        }
+
+        /// Quanto está para o lado do meio da forma, que tem agora [wide] de largura.
+        func aside(_ wide: CGFloat) -> CGFloat { changed && !leaving ? (size.width - wide) / 2 : 0 }
+
+        /// E quanto o que está na outra ponta (o anel, o sinal) anda para ficar sempre encostado a ela.
+        func pull(_ wide: CGFloat) -> CGFloat { changed && !leaving ? wide - size.width : 0 }
     }
 
     @Environment(AppModel.self) private var model
@@ -479,19 +497,19 @@ struct IslandView: View {
         // A voar, as palavras só se veem a meio do caminho, e vão com a forma.
         let said = flight.map { $0.words(now) }, alpha = said.map { slot.leaving ? 0 : $0 } ?? min(1, max(0, slot.alpha.value(now)))
         let grown = said.map { 1.10 - 0.10 * $0 } ?? 0.84 + 0.16 * slot.grown.value(now)
-        return IslandBig(part: slot.part, pop: slot.pop.value(now), chosen: model.island.hasKeys && !slot.leaving ? model.island.choice : nil, flying: flight != nil,
+        return IslandBig(part: slot.part, pop: slot.pop.value(now), chosen: model.island.hasKeys && !slot.leaving ? model.island.choice : nil, flying: flight != nil, pull: slot.pull(place.main.width),
                          place: { if !slot.leaving { model.island.place($0, $1) } })
             .environment(\.layoutDirection, direction)
             .fixedSize()
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
                 guard let i = slots.firstIndex(where: { $0.id == slot.id }) else { return }
-                slots[i].size = size
+                slots[i].measured(size, at: Self.clock)
                 aim()
             }
             .scaleEffect(CGFloat(grown), anchor: UnitPoint(x: 0.5, y: 0.4))
             .blur(radius: still || flight != nil ? 0 : fit(CGFloat((1 - alpha) * 18)))
             .opacity(alpha)
-            .offset(x: place.main.midX - slot.size.width / 2, y: flight == nil ? place.top : place.main.midY - slot.size.height / 2)
+            .offset(x: place.main.midX - slot.size.width / 2 + slot.aside(place.main.width) * (direction == .rightToLeft ? -1 : 1), y: flight == nil ? place.top : place.main.midY - slot.size.height / 2)
     }
 
     /// A grande mudou: a mesma muda no sítio; outra entra enquanto esta sai.
@@ -655,6 +673,8 @@ struct IslandLine: View {
     var pop = 1.0
     /// A forma ainda vem a voar de uma lista: o logótipo vai com ela, e aqui não se vê.
     var flying = false
+    /// Quanto o anel ou o sinal anda para ficar encostado à ponta da forma, enquanto ela muda de largura.
+    var pull: CGFloat = 0
     /// A cor da segunda linha (um PIN certo ou errado), e quantas ela pode ocupar.
     var tint: Color?
     var lines = 1
@@ -680,7 +700,7 @@ struct IslandLine: View {
                 // Sem nada à esquerda o texto não encosta à curva.
                 .padding(.leading, channel == nil && part.icon == nil && part.digits == nil ? fit(24) : 0)
                 .padding(.trailing, part.end == nil ? 0 : fit(16))
-            if let end = part.end { IslandEndView(end: end, pop: pop) }
+            if let end = part.end { IslandEndView(end: end, pop: pop).modifier(IslandPulled(pull: pull)) }
         }
         .padding(.leading, fit(before))
         .padding(.trailing, fit(after))
@@ -689,7 +709,7 @@ struct IslandLine: View {
 
     @ViewBuilder
     private var text: some View {
-        if let sub = part.sub {
+        if part.sub != nil || part.wait != nil {
             UpTo(width: fit(min(760, room))) {
                 VStack(alignment: .leading, spacing: fit(4)) {
                     HStack(alignment: .firstTextBaseline, spacing: fit(12)) {
@@ -697,7 +717,11 @@ struct IslandLine: View {
                         Text(part.title).font(.goat(size: fit(28), weight: .semibold).monospacedDigit())
                     }
                     .lineLimit(1)
-                    Text(sub).font(.goat(size: fit(24)).monospacedDigit()).foregroundStyle(tint ?? Self.dim).lineLimit(lines)
+                    if let wait = part.wait {
+                        IslandWaiting(text: wait, on: part.waiting) { second }
+                    } else {
+                        second
+                    }
                 }
             }
         } else if let width = GoatFont.twoLines(part.title, size: fit(28), weight: .semibold, most: fit(min(950, room))) {
@@ -711,6 +735,68 @@ struct IslandLine: View {
         } else {
             Text(part.title).font(.goat(size: fit(28), weight: .semibold)).lineLimit(1)
         }
+    }
+
+    @ViewBuilder
+    private var second: some View {
+        if let sub = part.sub { Text(sub).font(.goat(size: fit(24)).monospacedDigit()).foregroundStyle(tint ?? Self.dim).lineLimit(lines) }
+    }
+}
+
+/// Uma linha que, enquanto se espera ([on]), diz [text] com uma luz a passar, e depois o que lá estava ([then]). Estão lá sempre as duas: o tamanho é um só.
+private struct IslandWaiting<Then: View>: View {
+    @Environment(\.islandFit) private var fit
+    @Environment(\.accessibilityReduceMotion) private var still
+    let text: String
+    let on: Bool
+    @ViewBuilder let then: Then
+
+    var body: some View {
+        let slide = still ? 0 : fit(12)
+        ZStack(alignment: .leading) {
+            then.opacity(on ? 0 : 1).offset(y: on ? -slide : 0)
+            words.opacity(on ? 1 : 0).offset(y: on ? 0 : slide).accessibilityHidden(!on)
+        }
+        .animation(.easeInOut(duration: 0.26), value: on)
+    }
+
+    private var words: some View {
+        TimelineView(.animation(paused: !on || still)) { timeline in
+            let turn = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.5) / 1.5 * 1.6 - 0.3, dim = Color.white.opacity(0.5)
+            Text(text)
+                .font(.goat(size: fit(24)).monospacedDigit())
+                .lineLimit(1)
+                .foregroundStyle(still ? AnyShapeStyle(IslandLine.dim) : AnyShapeStyle(LinearGradient(colors: [dim, .white, dim], startPoint: UnitPoint(x: turn - 0.34, y: 0.5), endPoint: UnitPoint(x: turn + 0.34, y: 0.5))))
+        }
+    }
+}
+
+/// Anda com a ponta da forma (para trás ou para a frente do sítio dele). Por cima das palavras, se elas ainda lá não cabem.
+private struct IslandPulled: ViewModifier {
+    @Environment(\.islandFit) private var fit
+    @Environment(\.layoutDirection) private var direction
+    let pull: CGFloat
+
+    func body(content: Content) -> some View {
+        let mirrored = direction == .rightToLeft, soft = fit(24)
+        content
+            .environment(\.layoutDirection, direction)
+            .background {
+                if pull < 0 {
+                    HStack(spacing: 0) {
+                        LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: soft)
+                        Color.black
+                    }
+                    .padding(.leading, -soft)
+                    .padding(.trailing, -fit(28))
+                    .padding(.vertical, -soft)
+                    .environment(\.layoutDirection, .leftToRight)
+                    .scaleEffect(x: mirrored ? -1 : 1)
+                }
+            }
+            .offset(x: mirrored ? -pull : pull)
+            // (O que anda conta-se a partir da esquerda, em todas as línguas.)
+            .environment(\.layoutDirection, .leftToRight)
     }
 }
 
@@ -770,6 +856,7 @@ private struct IslandBig: View {
     let chosen: Int?
     /// A forma ainda vem a voar de uma lista: o logótipo vai com ela, e aqui não se vê.
     var flying = false
+    var pull: CGFloat = 0
     /// Onde ficou cada botão: o meio e o cimo dele.
     let place: @MainActor (Int, CGPoint) -> Void
 
@@ -781,7 +868,7 @@ private struct IslandBig: View {
             } else if let card = part.card {
                 cardView(card)
             } else {
-                IslandLine(part: part, pop: pop, flying: flying).contentShape(Rectangle()).modifier(IslandTouch(run: part.tap?.run))
+                IslandLine(part: part, pop: pop, flying: flying, pull: pull).contentShape(Rectangle()).modifier(IslandTouch(run: part.tap?.run))
             }
         }
         .foregroundStyle(.white)

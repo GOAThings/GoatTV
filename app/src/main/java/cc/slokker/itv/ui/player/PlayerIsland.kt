@@ -119,7 +119,7 @@ internal fun ConnectionNotice(
         backup != null -> IslandPart(
             CONNECTION, s.backupConnecting.bare(), s.backupConnectingTo(backup.label, backup.position, backup.total), channel, end = IslandEnd.Turning(IslandColors.Blue),
         )
-        else -> IslandPart(CONNECTION, channel.name, s.tuning.bare(), channel, end = IslandEnd.Turning(Color.White))
+        else -> IslandPart(CONNECTION, channel.name, channel = channel, wait = s.connecting, waiting = true)
     }
     val before = remember { arrayOfNulls<Connecting>(1) }
     val opened = !hidden && playback.failure == null
@@ -148,7 +148,7 @@ internal fun ConnectionNotice(
                 )
             }
             was.kind != IslandKind.TUNING -> island.finish(CONNECTION, Island.BACK_MS, IslandPart(CONNECTION, s.backOn, channel.name, channel, end = IslandEnd.Mark(ItvIcons.Check, IslandColors.Green)))
-            else -> island.finish(CONNECTION, Island.OPENED_MS, was.part.copy(end = (was.part.end as? IslandEnd.Turning)?.copy(closed = true)))
+            else -> island.finish(CONNECTION)
         }
     }
     DisposableEffect(island) { onDispose { island.finish(CONNECTION) } }
@@ -462,8 +462,8 @@ internal class IslandKeys(private val island: IslandHost) {
 
 /**
  * Com uma das listas novas, é a ilha que diz para que canal se mudou (e não o texto do canto): o canal e o que lá está a dar, logo que se muda,
- * também quando a gota da lista pousa nela. O anel só aparece se ele demorar mesmo a abrir. A linha sai ao fim do tempo de sempre ([stayMs]),
- * contado de quando ele abre. Sem guia, "a sintonizar" até lá. [token] muda cada vez que se quer dizer outra vez.
+ * também quando a gota da lista pousa nela. Se ele demorar mesmo a abrir, a segunda linha diz que está a ligar, sem a ilha mudar de tamanho. Ela sai
+ * ao fim do tempo de sempre ([stayMs]), contado de quando o canal abre. [token] muda cada vez que se quer dizer outra vez.
  */
 @Composable
 internal fun ZapNotice(
@@ -476,20 +476,15 @@ internal fun ZapNotice(
     // Uma fonte de reserva, ou o canal a voltar, já têm as palavras delas.
     val other = playback.onBackup != null
     val opening = connecting && !playback.wasPlaying && !other
-    var ring by remember { mutableStateOf<IslandEnd.Turning?>(null) }
+    var slow by remember(channel.key, token) { mutableStateOf(false) }
     LaunchedEffect(channel.key, token, opening) {
-        if (opening) {
-            ring = null
-            delay(SLOW_MS)
-            ring = IslandEnd.Turning(Color.White)
-        } else ring?.let {
-            ring = it.copy(closed = true)
-            delay(RING_OUT_MS)
-            ring = null
-        }
+        slow = false
+        if (!opening) return@LaunchedEffect
+        delay(SLOW_MS)
+        slow = true
     }
     val part = IslandPart(
-        ZAP, channel.name, lead = channel.num.takeIf { prefs.showNumbers && it > 0 }?.toString(), sub = programme ?: s.tuning.bare().takeIf { opening }, channel = channel, end = ring,
+        ZAP, channel.name, lead = channel.num.takeIf { prefs.showNumbers && it > 0 }?.toString(), sub = programme ?: s.noGuideInfo, channel = channel, wait = s.connecting, waiting = slow,
     )
     val latest by rememberUpdatedState(part)
     val busy by rememberUpdatedState(opening)
@@ -507,9 +502,8 @@ internal fun ZapNotice(
 
 private const val ZAP = "zap"
 
-/** Até aqui abrir um canal é normal, e o anel nem aparece; e quanto ele fica cheio depois de o canal abrir. */
+/** Até aqui abrir um canal é normal, e nem se diz que está a ligar. */
 private const val SLOW_MS = 900L
-private const val RING_OUT_MS = 500L
 
 /** Na TV, por trás de um canal que não abre (ver [BehindFailure]). Lê-se só aqui: o resto do ecrã não se refaz por isso. */
 @Composable

@@ -116,6 +116,9 @@ struct IslandPart: Equatable {
     /// O número que se está a escrever, em grande.
     var digits: String?
     var end: IslandEnd?
+    /// O que se diz no lugar de [sub] enquanto se espera ([waiting]), com uma luz a passar. O lugar é sempre o do mais comprido dos dois: a ilha não muda de tamanho.
+    var wait: String?
+    var waiting = false
     var card: IslandCard?
     /// A pequena de que isto fala: não se vê ao lado enquanto se diz.
     var hides: String?

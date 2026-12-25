@@ -293,6 +293,7 @@
     <string name="epg_refreshed">Tv-guiden är uppdaterad</string>
     <string name="press_back_to_exit">Tryck på Tillbaka igen för att avsluta</string>
     <string name="tuning">Ställer in…</string>
+    <string name="connecting">Ansluter</string>
     <string name="reconnecting">Återansluter…</string>
     <string name="cant_open_channel">Det gick inte att öppna kanalen.</string>
     <string name="group_locked">\"%1$s\" är låst</string>

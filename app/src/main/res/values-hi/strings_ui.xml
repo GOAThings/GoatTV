@@ -293,6 +293,7 @@
     <string name="epg_refreshed">प्रोग्राम गाइड रीफ़्रेश हुई</string>
     <string name="press_back_to_exit">बाहर निकलने के लिए फिर से वापस दबाएँ</string>
     <string name="tuning">ट्यून हो रहा है…</string>
+    <string name="connecting">कनेक्ट हो रहा है</string>
     <string name="reconnecting">फिर से कनेक्ट हो रहा है…</string>
     <string name="cant_open_channel">चैनल नहीं खुल सका।</string>
     <string name="group_locked">\"%1$s\" लॉक है</string>

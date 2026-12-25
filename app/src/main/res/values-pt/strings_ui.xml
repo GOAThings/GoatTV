@@ -293,6 +293,7 @@
     <string name="epg_refreshed">Guia de programação atualizado</string>
     <string name="press_back_to_exit">Carrega outra vez em Voltar para sair</string>
     <string name="tuning">A sintonizar…</string>
+    <string name="connecting">A ligar</string>
     <string name="reconnecting">A reconectar…</string>
     <string name="cant_open_channel">Não foi possível abrir o canal.</string>
     <string name="group_locked">\"%1$s\" está bloqueado</string>

@@ -293,6 +293,7 @@
     <string name="epg_refreshed">Panduan acara diperbarui</string>
     <string name="press_back_to_exit">Tekan Kembali lagi untuk keluar</string>
     <string name="tuning">Menyetel…</string>
+    <string name="connecting">Menghubungkan</string>
     <string name="reconnecting">Menghubungkan ulang…</string>
     <string name="cant_open_channel">Tidak dapat membuka saluran.</string>
     <string name="group_locked">\"%1$s\" terkunci</string>

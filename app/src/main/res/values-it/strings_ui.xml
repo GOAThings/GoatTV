@@ -293,6 +293,7 @@
     <string name="epg_refreshed">Guida TV aggiornata</string>
     <string name="press_back_to_exit">Premi di nuovo Indietro per uscire</string>
     <string name="tuning">Sintonizzazione…</string>
+    <string name="connecting">Connessione</string>
     <string name="reconnecting">Riconnessione…</string>
     <string name="cant_open_channel">Impossibile aprire il canale.</string>
     <string name="group_locked">\"%1$s\" è bloccato</string>

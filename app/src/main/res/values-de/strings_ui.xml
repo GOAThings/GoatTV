@@ -293,6 +293,7 @@
     <string name="epg_refreshed">Programmübersicht aktualisiert</string>
     <string name="press_back_to_exit">Zum Beenden erneut Zurück drücken</string>
     <string name="tuning">Wird eingestellt…</string>
+    <string name="connecting">Verbinden</string>
     <string name="reconnecting">Verbindung wird wiederhergestellt…</string>
     <string name="cant_open_channel">Der Sender konnte nicht geöffnet werden.</string>
     <string name="group_locked">„%1$s“ ist gesperrt</string>

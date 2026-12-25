@@ -293,6 +293,7 @@
     <string name="epg_refreshed">Tv-gids vernieuwd</string>
     <string name="press_back_to_exit">Druk nogmaals op Terug om af te sluiten</string>
     <string name="tuning">Afstemmen…</string>
+    <string name="connecting">Verbinden</string>
     <string name="reconnecting">Opnieuw verbinden…</string>
     <string name="cant_open_channel">Kan de zender niet openen.</string>
     <string name="group_locked">\"%1$s\" is vergrendeld</string>

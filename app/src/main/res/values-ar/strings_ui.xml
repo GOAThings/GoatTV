@@ -293,6 +293,7 @@
     <string name="epg_refreshed">تم تحديث دليل البرامج</string>
     <string name="press_back_to_exit">اضغط رجوع مرة أخرى للخروج</string>
     <string name="tuning">جارٍ الضبط…</string>
+    <string name="connecting">جارٍ الاتصال</string>
     <string name="reconnecting">جارٍ إعادة الاتصال…</string>
     <string name="cant_open_channel">تعذّر فتح القناة.</string>
     <string name="group_locked">«%1$s» مقفلة</string>

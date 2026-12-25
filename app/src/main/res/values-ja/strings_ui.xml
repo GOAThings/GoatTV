@@ -293,6 +293,7 @@
     <string name="epg_refreshed">番組ガイドを更新しました</string>
     <string name="press_back_to_exit">もう一度戻るを押すと終了します</string>
     <string name="tuning">チューニング中…</string>
+    <string name="connecting">接続中</string>
     <string name="reconnecting">再接続しています…</string>
     <string name="cant_open_channel">チャンネルを開けませんでした。</string>
     <string name="group_locked">「%1$s」はロックされています</string>

@@ -293,6 +293,7 @@
     <string name="epg_refreshed">Ghidul TV a fost actualizat</string>
     <string name="press_back_to_exit">Apasă din nou Înapoi pentru a ieși</string>
     <string name="tuning">Se deschide canalul…</string>
+    <string name="connecting">Se conectează</string>
     <string name="reconnecting">Se reconectează…</string>
     <string name="cant_open_channel">Canalul nu s-a putut deschide.</string>
     <string name="group_locked">„%1$s” este blocat</string>

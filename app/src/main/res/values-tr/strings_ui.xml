@@ -293,6 +293,7 @@
     <string name="epg_refreshed">Yayın akışı yenilendi</string>
     <string name="press_back_to_exit">Çıkmak için tekrar Geri\'ye basın</string>
     <string name="tuning">Ayarlanıyor…</string>
+    <string name="connecting">Bağlanıyor</string>
     <string name="reconnecting">Yeniden bağlanılıyor…</string>
     <string name="cant_open_channel">Kanal açılamadı.</string>
     <string name="group_locked">\"%1$s\" kilitli</string>

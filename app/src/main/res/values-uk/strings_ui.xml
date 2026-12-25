@@ -293,6 +293,7 @@
     <string name="epg_refreshed">Телепрограму оновлено</string>
     <string name="press_back_to_exit">Натисніть «Назад» ще раз, щоб вийти</string>
     <string name="tuning">Відкриття каналу…</string>
+    <string name="connecting">Підключення</string>
     <string name="reconnecting">Повторне з’єднання…</string>
     <string name="cant_open_channel">Не вдалося відкрити канал.</string>
     <string name="group_locked">«%1$s» заблоковано</string>

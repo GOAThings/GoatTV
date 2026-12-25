@@ -293,6 +293,7 @@
     <string name="epg_refreshed">Ο οδηγός τηλεόρασης ανανεώθηκε</string>
     <string name="press_back_to_exit">Πατήστε ξανά Πίσω για έξοδο</string>
     <string name="tuning">Συντονισμός…</string>
+    <string name="connecting">Σύνδεση</string>
     <string name="reconnecting">Επανασύνδεση…</string>
     <string name="cant_open_channel">Δεν ήταν δυνατό το άνοιγμα του καναλιού.</string>
     <string name="group_locked">«%1$s»: κλειδωμένο</string>

@@ -717,6 +717,7 @@ class Strings(context: Context) {
     // ---- Player ----
     val pressBackToExit get() = s(R.string.press_back_to_exit)
     val tuning get() = s(R.string.tuning)
+    val connecting get() = s(R.string.connecting)
     val reconnecting get() = s(R.string.reconnecting)
     fun reconnectAttempt(channel: String, n: Int) = s(R.string.reconnect_attempt, channel, n)
     val backOn get() = s(R.string.back_on)

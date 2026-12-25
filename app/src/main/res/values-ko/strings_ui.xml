@@ -293,6 +293,7 @@
     <string name="epg_refreshed">편성표를 새로고침했어요</string>
     <string name="press_back_to_exit">종료하려면 뒤로를 한 번 더 누르세요</string>
     <string name="tuning">채널 연결 중…</string>
+    <string name="connecting">연결 중</string>
     <string name="reconnecting">다시 연결하는 중…</string>
     <string name="cant_open_channel">채널을 열 수 없어요.</string>
     <string name="group_locked">\'%1$s\'은(는) 잠겨 있어요</string>

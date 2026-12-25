@@ -293,6 +293,7 @@
     <string name="epg_refreshed">节目指南已刷新</string>
     <string name="press_back_to_exit">再按一次返回键退出</string>
     <string name="tuning">正在调谐…</string>
+    <string name="connecting">正在连接</string>
     <string name="reconnecting">正在重新连接…</string>
     <string name="cant_open_channel">无法打开频道。</string>
     <string name="group_locked">“%1$s”已锁定</string>
