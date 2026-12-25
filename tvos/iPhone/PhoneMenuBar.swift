@@ -592,7 +592,8 @@ private struct ShrinksMenu: ViewModifier {
     func body(content: Content) -> some View {
         #if os(iOS)
         content.onScrollGeometryChange(for: Place.self) { at in
-            var place = Place(offset: at.contentOffset.y, above: at.contentInsets.top, rest: at.contentSize.height - at.visibleRect.height - at.contentInsets.top)
+            // (O que se vê é a altura toda, também por baixo do menu; o tamanho que o sistema chama "bounds" não conta as margens.)
+            var place = Place(offset: at.contentOffset.y, above: at.contentInsets.top, rest: at.contentSize.height + at.contentInsets.bottom - at.visibleRect.height)
             #if DEBUG
             place.words = "offset \(Int(at.contentOffset.y)) insets \(Int(at.contentInsets.top)) \(Int(at.contentInsets.bottom)) content \(Int(at.contentSize.height)) "
                 + "bounds \(Int(at.bounds.height)) container \(Int(at.containerSize.height)) seen \(Int(at.visibleRect.minY)) \(Int(at.visibleRect.height))"
