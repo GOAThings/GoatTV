@@ -92,6 +92,14 @@ internal class GlassPane(private val layer: GraphicsLayer, private val bend: Gla
     }
 }
 
+/** Um traço escuro muito fino, por fora da beira de um vidro: separa-o de uma página clara. */
+internal fun DrawScope.glassEdge(at: Rect, round: Float, strength: Float = 1f) {
+    val line = 0.7.dp.toPx()
+    drawRoundRect(
+        Color.Black, Offset(at.left - line / 2, at.top - line / 2), Size(at.width + line, at.height + line), CornerRadius(round + line / 2), alpha = 0.55f * strength, style = Stroke(line),
+    )
+}
+
 /** A luz na beira, onde não há shaders: forte num canto e no contrário, fraca no resto. */
 internal fun DrawScope.glassRim(at: Rect, round: Float, strength: Float = 1f) {
     val line = 1.2.dp.toPx()
@@ -107,8 +115,8 @@ internal fun DrawScope.glassRim(at: Rect, round: Float, strength: Float = 1f) {
 
 /**
  * O AGSL do vidro por cima de uma página já desfocada; o Skia do Windows também o lê. Como o da Apple: claro no meio, dobrado e com as cores a separarem-se na
- * beira, e uma linha de luz ao longo do cimo e do fundo. Aclara a página em vez de a escurecer (medido num iPhone: uns 12 % de branco); só o que já é claro
- * por trás escurece, para as letras brancas se lerem sempre.
+ * beira, onde se vê ao espelho o que está por trás, e uma linha de luz ao longo do cimo e do fundo. O que é muito claro escurece mais ([GlassLook.dim]), para
+ * as letras brancas se lerem sempre.
  */
 internal const val PAGE_GLASS_SHADER = """
         uniform shader page;
