@@ -60,7 +60,8 @@ Six colours, and dark or light with the tablet.
 
 | | |
 |---|---|
-| ![Home](docs/screenshots/windows-home.jpg) | ![Player](docs/screenshots/windows-player.jpg) |
+| ![Windows](docs/screenshots/windows-home.jpg) | ![Player on Windows](docs/screenshots/windows-player.jpg) |
+| ![Mac](docs/screenshots/mac-home.jpg) | ![Player on the Mac](docs/screenshots/mac-player.jpg) |
 
 Screenshots use a demo playlist with made-up channels. Video and programme pictures: Big Buck Bunny, Sintel, Tears of
 Steel and Cosmos Laundromat, © Blender Foundation (CC BY), [studio.blender.org](https://studio.blender.org/films/).
