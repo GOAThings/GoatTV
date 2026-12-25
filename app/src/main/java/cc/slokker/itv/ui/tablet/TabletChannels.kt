@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.tablet
 
+import cc.slokker.itv.ui.morph.SpotMenu
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
