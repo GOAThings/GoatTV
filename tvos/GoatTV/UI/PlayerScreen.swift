@@ -1304,7 +1304,7 @@ struct PlayerScreen: View {
             // O teletexto, os números e os canais de reserva leem-se devagar: não fecham sozinhos.
             if panel == .teletext || panel == .numbers || panel == .backup { return }
             if typing, case .settings = panel { return }
-            try? await Task.sleep(for: .seconds(hud && panel == .none ? Self.hudStays : model.prefs.panelTimeout))
+            try? await Task.sleep(for: .seconds(hud && panel == .none ? Self.hudStays : Double(model.prefs.panelTimeout)))
             guard !Task.isCancelled else { return }
             if hud { closeHud() } else { closePanel() }
         }
