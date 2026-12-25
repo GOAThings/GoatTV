@@ -133,8 +133,8 @@ fun MobileMenu(vm: AppViewModel) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     // Modo TV Pro: os países sem tabela saem das listas em cache (ver AppViewModel.proLineupChoices).
     LaunchedEffect(Unit) { vm.scanProCountries() }
-    val needPin = vm.settingsNeedPin()
-    var unlockedMenu by remember { mutableStateOf(!needPin) }
+    val resets by vm.pinResets.collectAsStateWithLifecycle()
+    var unlockedMenu by remember(resets) { mutableStateOf(!vm.settingsNeedPin()) }
     if (!unlockedMenu) {
         return PinDialog(s.enterPin, onClose = null, rejected = vm::pinRejected) { pin -> vm.unlockSettings(pin).also { if (it) unlockedMenu = true } }
     }

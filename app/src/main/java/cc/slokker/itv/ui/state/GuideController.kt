@@ -433,7 +433,7 @@ class GuideController(
         internal fun matchGuide(channels: List<Channel>, guide: List<EpgGuideChannel>): List<Pair<Channel, EpgGuideChannel>> {
             val byId = guide.filter { it.id != null }.associateBy { it.id!!.lowercase() }
             val byName = HashMap<String, EpgGuideChannel>()
-            guide.forEach { g -> g.name?.let { XmltvGuide.normalizeName(it) }?.takeIf { it.isNotEmpty() }?.let { byName.putIfAbsent(it, g) } }
+            guide.forEach { g -> g.name?.let { XmltvGuide.normalizeName(it) }?.takeIf { it.isNotEmpty() }?.let { byName.getOrPut(it) { g } } }
             return channels.asSequence()
                 .mapNotNull { ch -> (ch.epgId?.lowercase()?.let(byId::get) ?: byName[XmltvGuide.normalizeName(ch.name)])?.let { ch to it } }
                 .distinctBy { it.first.key }
