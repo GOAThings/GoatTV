@@ -100,8 +100,6 @@ struct PlayerActions {
     let search: () -> Void
     let recordings: () -> Void
     let option: (PlayerOption) -> Void
-    /// Juntar um canal, ou mudar o do lugar que se diz.
-    let pick: (Int?) -> Void
     let guideChannel: (Channel) -> Void
     let smallWindow: () -> Void
     let fullScreen: () -> Void

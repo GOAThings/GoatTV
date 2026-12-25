@@ -130,7 +130,7 @@ private struct ChannelNow: View {
 
     /// Os mais usados à vista; os outros no botão dos três pontos.
     private func buttons(_ channel: Channel, extra: Bool, known: Bool) -> some View {
-        let s = model.strings, ts = model.player.timeshift, favorite = known && model.isFavorite(channel)
+        let s = model.strings, ts = model.player.timeshift
         return HStack(spacing: 9) {
             // Atrás do direto, ou num catch-up: voltar a ele.
             if !extra, model.catchup != nil || ts.shifted {
@@ -138,32 +138,26 @@ private struct ChannelNow: View {
             }
             // Com o temporizador ligado, quanto falta; desligado, está nos três pontos.
             if let at = model.sleepAt {
-                WideButton(symbol: "moon.fill", title: "\(Int(at.timeIntervalSinceNow / 60) + 1) min", tint: Theme.sky, height: 46) { actions.option(.sleep) }
+                SleepButton(at: at)
             }
-            if known {
-                IconButton(symbol: favorite ? "star.fill" : "star", title: s.r(favorite ? "remove_favorite" : "add_favorite"), tint: favorite ? Theme.star : nil) { model.toggleFavorite(channel) }
-            }
+            if known { StarIcon(channel: channel) }
             if !extra, model.recordingOf(channel) != nil {
                 IconButton(symbol: "stop.circle.fill", title: s.r("stop_recording"), tint: .red) { model.stopRecording(channel) }
             } else if !extra, model.canRecord(soon: true) {
                 IconButton(symbol: "record.circle", title: s.r("record")) { model.recordNow(channel) }
                     .disabled(!model.canRecord())
             }
-            if model.extras.count < AppModel.maxExtras { IconButton(symbol: tiles.several ? "plus" : "rectangle.split.2x2", title: s.r("add_channel")) { actions.pick(nil) } }
+            if model.extras.count < AppModel.maxExtras { PickIcon(title: s.r("add_channel"), symbol: tiles.several ? "plus" : "rectangle.split.2x2") }
             if tiles.several { IconButton(symbol: big ? "rectangle.split.2x2" : "rectangle.bottomthird.inset.filled", title: s.r("split_screen")) { big.toggle() } }
             if extra {
                 // (A lista ao lado muda-o por um da mesma lista; aqui também por um de outra.)
-                IconButton(symbol: "rectangle.2.swap", title: s.r("change_this_channel")) { actions.pick(tiles.slot) }
+                PickIcon(slot: tiles.slot, title: s.r("change_this_channel"), symbol: "rectangle.2.swap")
                 IconButton(symbol: "xmark", title: s.r("close_this_channel")) { tiles.close(tiles.focus) }
             } else {
                 if PlayerOption.shown(model).contains(.backup) {
                     IconButton(symbol: "arrow.left.arrow.right", title: PlayerOption.backup.title(model)) { actions.option(.backup) }
                 }
-                Menu { PlayerMenu(tiles: tiles, actions: actions) } label: { IconButtonLabel(symbol: "ellipsis") }
-                    .buttonStyle(.plain)
-                    .fixedSize()
-                    .help(s.r("more"))
-                    .accessibilityLabel(s.r("more"))
+                MoreIcon(tiles: tiles, actions: actions)
             }
         }
     }
@@ -213,6 +207,59 @@ private struct ChannelNow: View {
 }
 
 // MARK: A lista ao lado
+
+/// Um botão que escolhe um canal, só com o ícone (ver ChannelPicker).
+private struct PickIcon: View {
+    var slot: Int?
+    let title: String
+    let symbol: String
+
+    var body: some View { ChannelPicker(slot: slot, title: title, symbol: symbol) { IconButtonLabel(symbol: symbol) } }
+}
+
+/// Os três pontos da página do canal: o "Mais" da barra, que aqui cresce deles.
+private struct MoreIcon: View {
+    @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var rows
+    let tiles: Tiles
+    let actions: PlayerActions
+    @AppStorage("pad_multi_big") private var big = false
+    @State private var spot = RowSpot()
+
+    var body: some View {
+        let title = model.strings.r("more")
+        IconButton(symbol: "ellipsis", title: title) {
+            let items = PlayerItems(model: model, tiles: tiles, actions: actions, big: $big), pages = items.pages
+            rows.open(.icon, from: spot.box(), round: spot.round, page: { items.page($0, pages) }, gone: { pages.reset() }) { color in
+                Image(systemName: "ellipsis").font(.system(size: PopSizes.here.symbol, weight: .semibold)).foregroundStyle(color).frame(maxWidth: .infinity)
+            }
+        }
+        .rowSpot(spot, round: 23)
+    }
+}
+
+/// O temporizador, com o que falta: as escolhas dele crescem do botão.
+private struct SleepButton: View {
+    @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var rows
+    let at: Date
+    @State private var spot = RowSpot()
+
+    var body: some View {
+        let left = "\(Int(at.timeIntervalSinceNow / 60) + 1) min"
+        WideButton(symbol: "moon.fill", title: left, tint: Theme.sky, height: 46) {
+            let model = model
+            rows.open(.button, from: spot.box(), round: spot.round, page: { _ in PopPages.sleep(model) }) { color in
+                HStack(spacing: 8) {
+                    Image(systemName: "moon.fill")
+                    Text(left)
+                }
+                .font(.goat(size: 15, weight: .semibold)).lineLimit(1).foregroundStyle(color).frame(maxWidth: .infinity)
+            }
+        }
+        .rowSpot(spot, round: 23)
+    }
+}
 
 /// Os canais de um grupo ao lado da imagem. Um toque muda o canal que se ouve (com vários no ecrã, o que tem a moldura).
 private struct ChannelsBeside: View {
@@ -336,6 +383,7 @@ private struct ChannelsBeside: View {
 /// Um canal da lista ao lado: o logótipo numa placa, o número e o nome, o programa e quanto passou dele.
 private struct ListedChannel: View {
     @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var rows
     let channel: Channel
     let group: String
     let on: Bool
@@ -343,43 +391,51 @@ private struct ListedChannel: View {
     @Binding var epgFor: Channel?
     let action: () -> Void
     @State private var over = false
+    @State private var spot = RowSpot()
 
     var body: some View {
         let entry = model.prefs.epgInList ? model.onNow(channel).now : nil
-        Button(action: action) {
-            HStack(spacing: small ? 11 : 14) {
-                if model.prefs.showLogos {
-                    ChannelLogo(url: model.logo(for: channel), name: channel.name, size: small ? CGSize(width: 46, height: 30) : CGSize(width: 62, height: 38), plate: true)
-                        .frame(width: small ? 58 : 80, height: small ? 44 : 56)
-                        .background(Theme.plate, in: RoundedRectangle(cornerRadius: TouchCorners.rest.plate(small ? 44 : 56), style: .continuous))
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 7) {
-                        if model.prefs.showNumbers { Text(verbatim: "\(channel.num)").font(.goat(size: 15)).monospacedDigit().foregroundStyle(Theme.textFaint) }
-                        Text(channel.name).font(.goat(size: 15.5, weight: .semibold))
-                        Spacer(minLength: 0)
-                        // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
-                        if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(Theme.textFaint) }
-                    }
-                    if let entry {
-                        Text(entry.title).font(.goat(size: 13.5)).foregroundStyle(Theme.textDim)
-                        ProgressBarLine(value: entry.progress(now: nowMs()), tint: on ? AnyShapeStyle(Theme.accent(model.prefs.accent)) : AnyShapeStyle(Theme.ink.opacity(0.7)), height: 3)
-                            .padding(.top, 5)
-                    }
-                }
-                .lineLimit(1)
-            }
-            .padding(.horizontal, 8).frame(height: 76)
-            .background(Theme.ink.opacity(on ? 0.12 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: TouchCorners.rest.tallRow, style: .continuous))
-            .contentShape(Rectangle())
+        Button { rows.tap(action) } label: {
+            face(entry, nil)
+                .background(Theme.ink.opacity(on ? 0.12 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: TouchCorners.rest.tallRow, style: .continuous))
+                .rowSpot(spot, round: TouchCorners.rest.tallRow)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { over = $0 }
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: TouchCorners.rest.tallRow, style: .continuous))
-        .contextMenu { ChannelMenu(channel: channel, group: group, epgFor: $epgFor) }
+        .channelMenu(channel, group, from: spot, epgFor: $epgFor) { face(entry, $0) }
         .task(id: channel.key) { model.requestShortEpg(channel) }
         .accessibilityLabel([channel.name, entry?.title].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// O que está escrito na linha. [ink]: no cimo do menu do canal, numa cor.
+    private func face(_ entry: EpgEntry?, _ ink: Color?) -> some View {
+        let faint = ink?.opacity(0.5) ?? Theme.textFaint
+        return HStack(spacing: small ? 11 : 14) {
+            if model.prefs.showLogos {
+                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: small ? CGSize(width: 46, height: 30) : CGSize(width: 62, height: 38), plate: true)
+                    .frame(width: small ? 58 : 80, height: small ? 44 : 56)
+                    .background(Theme.plate, in: RoundedRectangle(cornerRadius: TouchCorners.rest.plate(small ? 44 : 56), style: .continuous))
+                    .holdRing(ink == nil ? spot : RowSpot(), round: TouchCorners.rest.plate(small ? 44 : 56), color: Theme.text)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    if model.prefs.showNumbers { Text(verbatim: "\(channel.num)").font(.goat(size: 15)).monospacedDigit().foregroundStyle(faint) }
+                    Text(channel.name).font(.goat(size: 15.5, weight: .semibold)).foregroundStyle(ink ?? Theme.text)
+                    Spacer(minLength: 0)
+                    // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
+                    if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(faint) }
+                }
+                if let entry {
+                    Text(entry.title).font(.goat(size: 13.5)).foregroundStyle(ink?.opacity(0.62) ?? Theme.textDim)
+                    ProgressBarLine(value: entry.progress(now: nowMs()), tint: on ? AnyShapeStyle(Theme.accent(model.prefs.accent)) : AnyShapeStyle((ink ?? Theme.ink).opacity(0.7)), height: 3)
+                        .padding(.top, 5)
+                }
+            }
+            .lineLimit(1)
+        }
+        .padding(.horizontal, 8).frame(height: 76)
     }
 }
 

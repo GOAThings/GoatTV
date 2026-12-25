@@ -81,7 +81,9 @@ private struct HudPops: View {
         switch page {
         case .more:
             guard let button = places[.more] else { break }
-            hud.more.page = { items.page($0) }
+            let pages = items.pages
+            hud.more.page = { items.page($0, pages) }
+            hud.more.gone = { pages.reset() }
             hud.more.show(from: button, in: area, span: places[.bar].map { $0.minX...$0.maxX }, rtl: rtl, still: still)
         case .groups:
             guard let button = places[.groups] else { break }
@@ -186,14 +188,22 @@ struct HudGroupName: View {
 extension PlayerItem {
     /// Numa linha de um popup. (Sem ícone é uma de várias escolhas: vê-se o visto a passar para ela.)
     var pop: PopItem {
-        PopItem(id: title, title: title, icon: symbol.isEmpty ? nil : symbol, value: value, on: checked, into: items.isEmpty ? nil : title,
+        PopItem(id: title, title: title, icon: symbol.isEmpty ? nil : symbol, value: value, on: checked, into: into ?? (items.isEmpty ? nil : title),
                 after: after ?? (stays ? .stay : symbol.isEmpty ? .show : .close), act: action)
     }
 }
 
 extension PlayerItems {
+    /// As páginas em que se escolhe um canal, para um "Mais" que se abre.
+    var pages: ChannelPages {
+        let tiles = tiles
+        return ChannelPages(model) { tiles.slot ?? 0 }
+    }
+
     /// O "Mais", ou as escolhas de uma linha dele: a primeira é a mais perto do botão.
-    func page(_ at: String?) -> PopPage {
+    func page(_ at: String?, _ pages: ChannelPages) -> PopPage {
+        let change = at == ChannelPages.change, title = s.r(change ? (phone ? "change_second" : "change_this_channel") : tiles.several ? "add_channel" : "second_channel")
+        if let page = pages.page(at, title: title, icon: change ? "rectangle.2.swap" : "rectangle.split.2x2") { return page }
         let all = more.joined()
         if let at, let item = all.first(where: { $0.title == at }) { return PopPage(title: item.title, icon: item.symbol, items: item.items.map(\.pop)) }
         return PopPage(title: model.strings.r("more"), icon: "ellipsis", items: all.map(\.pop))

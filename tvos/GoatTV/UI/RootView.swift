@@ -8,6 +8,8 @@ struct RootView: View {
     @State private var introDone = OpeningChoice.style == Prefs.Opening.off
     private let opening = OpeningChoice.style
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// O menu que sai de uma linha (um canal, um programa): um só para todas.
+    @State private var rows = RowMenu()
 
     var body: some View {
         ZStack {
@@ -50,6 +52,8 @@ struct RootView: View {
                     TvOpening(style: opening) { introDone = true }.zIndex(1)
                 }
             }
+            // O menu das linhas (o de um canal, mantendo OK), por baixo só dos avisos.
+            RowMenuLayer(rows: rows).zIndex(1.5)
             // Os avisos, por cima de tudo (durante a abertura esperam).
             IslandView().zIndex(2)
         }
@@ -62,10 +66,7 @@ struct RootView: View {
         // O Auto frame rate espera que ela acabe: a TV a mudar de modo fica preta uns segundos.
         .onChange(of: introDone, initial: true) { _, done in model.player.openingMoving = !done }
         .onChange(of: quiet, initial: true) { _, quiet in model.island.hush(quiet) }
-        // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
-        .favoritePicker()
-        // The app closed on its own last time: offer to send the report.
-        .crashPrompt()
+        .environment(rows)
         // O tema dos painéis (Definições → Aspeto → Tema) chega a todas as caixas e listas.
         .environment(\.panelLook, model.prefs.panelLook)
         .environment(\.rail, model.prefs.usesRail ? Theme.railColor(model.prefs.outlineColor, accent: model.prefs.accent) : nil)
@@ -87,39 +88,6 @@ struct RootView: View {
 }
 
 #endif
-
-/// "Juntar a…": com várias listas de favoritos ligadas, a estrela (o Menu, o manter OK…) pergunta para que lista vai
-/// o canal — os Favoritos, uma das listas ou uma lista nova (o nome muda-se nas Definições). Na Apple TV e no iPhone.
-private struct FavoritePickerModifier: ViewModifier {
-    @Environment(AppModel.self) private var model
-
-    func body(content: Content) -> some View {
-        let s = model.strings
-        let channel = model.favoritePicker
-        content.confirmationDialog(
-            channel.map { s.r("favorite_list_add_to", $0.name) } ?? "",
-            isPresented: Binding(get: { model.favoritePicker != nil }, set: { if !$0 { model.favoritePicker = nil } }),
-            titleVisibility: .visible,
-            presenting: channel
-        ) { ch in
-            Button(mark(model.isFavorite(ch)) + s.r("favorites")) { model.toggleMainFavorite(ch) }
-            ForEach(model.favoriteLists) { l in
-                Button(mark(l.keys.contains(ch.key)) + l.name) { model.toggleInFavoriteList(ch, l.id) }
-            }
-            if model.favoriteLists.count < FavoriteLists.maxLists {
-                Button(s.r("favorite_list_new")) { model.addFavoriteList(with: ch) }
-            }
-            Button(s.r("cancel"), role: .cancel) {}
-        }
-    }
-
-    /// O canal já está nesta lista: um visto antes do nome (os botões do sistema não têm outro sítio para ele).
-    private func mark(_ on: Bool) -> String { on ? "✓ " : "" }
-}
-
-extension View {
-    func favoritePicker() -> some View { modifier(FavoritePickerModifier()) }
-}
 
 /// O logótipo GOAT TV com uma mensagem por baixo (arranque e a carregar).
 struct BrandView: View {
@@ -152,41 +120,17 @@ struct BrandMark: View {
 }
 
 #if os(tvOS)
-/// Ecrã de erro (arranque, listas): o erro explicado e os botões do Android (Juntar lista, Tentar de novo,
-/// Definições, Terminar sessão). As Definições abrem por cima, à direita.
+/// Ecrã de erro (arranque, listas): di-lo a ilha, no meio do ecrã, com o que se pode fazer (Juntar lista, Tentar de novo, Definições, Terminar sessão). As
+/// Definições abrem por cima, à esquerda.
 struct ErrorScreen: View {
     @Environment(AppModel.self) private var model
     let info: ErrorInfo
     let addPlaylist: Bool
     @State private var settings: SettingsPanel.Page?
-    @FocusState private var focus: String?
-
-    init(info: ErrorInfo, addPlaylist: Bool) {
-        self.info = info
-        self.addPlaylist = addPlaylist
-    }
 
     var body: some View {
-        let s = model.strings
         ZStack {
-            ErrorPanel(info: info) {
-                HStack(spacing: 24) {
-                    if addPlaylist {
-                        Button(s.r("add_playlist")) { settings = .newPlaylistType }.focused($focus, equals: "add")
-                    }
-                    Button(s.r("retry")) { model.retry() }.focused($focus, equals: "retry")
-                    if model.content != nil || !model.playlists.isEmpty {
-                        Button(s.r("settings")) { settings = .root }
-                    }
-                    if model.hasAccount {
-                        Button(s.r("logout")) {
-                            if model.signOutNeedsPin { settings = .signOutGate } else { model.signOut() }
-                        }
-                    }
-                }
-                .buttonStyle(PillButtonStyle())
-                .disabled(settings != nil)
-            }
+            MiddleNotice(key: "load", question: settings == nil ? question : nil)
             if let page = settings {
                 // À esquerda, como no player, em todos os temas.
                 HStack {
@@ -198,52 +142,22 @@ struct ErrorScreen: View {
                 }
                 .padding(40)
                 .ignoresSafeArea()
+            } else {
+                IslandRemote()
             }
         }
-        .task {
-            try? await Task.sleep(for: .milliseconds(80))
-            focus = addPlaylist ? "add" : "retry"
-        }
+    }
+
+    private var question: MiddleQuestion {
+        let s = model.strings, app = model
+        var buttons: [PopButton] = []
+        if addPlaylist { buttons.append(PopButton(label: s.r("add_playlist")) { settings = .newPlaylistType }) }
+        buttons.append(PopButton(label: s.r("retry")) { app.retry() })
+        if model.content != nil || !model.playlists.isEmpty { buttons.append(PopButton(label: s.r("settings")) { settings = .root }) }
+        if model.hasAccount { buttons.append(PopButton(label: s.r("logout")) { if app.signOutNeedsPin { settings = .signOutGate } else { app.signOut() } }) }
+        return MiddleQuestion(title: info.title, icon: "exclamationmark.triangle.fill", color: IslandColors.failed, text: info.cause.map { [$0] } ?? [], points: info.fixes,
+                              detail: info.detail, buttons: buttons, shade: 0)
     }
 }
 
 #endif
-
-/// The app closed on its own last time (CrashCapture): offers to send the report at once, since a crash can come back
-/// before anyone reaches Settings → Account → Send report.
-struct CrashPrompt: ViewModifier {
-    @Environment(AppModel.self) private var model
-    @State private var asked = false
-
-    func body(content: Content) -> some View {
-        @Bindable var model = model
-        let s = model.strings
-        content
-            .alert(s.t("GoatTV closed unexpectedly", "O GoatTV fechou inesperadamente"), isPresented: $model.crashPrompt) {
-                Button(s.t("Send report", "Enviar relatório")) {
-                    asked = true
-                    model.sendReport("App closed unexpectedly (sent from the prompt at launch)")
-                }
-                Button(s.t("Not now", "Agora não"), role: .cancel) {}
-            } message: {
-                Text(s.t("Send a report so it can be fixed?", "Enviar um relatório para se poder corrigir?"))
-            }
-            .onChange(of: model.report) { _, state in
-                guard asked else { return }
-                switch state {
-                case .sent(let id):
-                    asked = false
-                    model.showToast(s.t("Report %@ sent", "Relatório %@ enviado", id))
-                case .failed(let why):
-                    asked = false
-                    model.showToast(why)
-                default:
-                    break
-                }
-            }
-    }
-}
-
-extension View {
-    func crashPrompt() -> some View { modifier(CrashPrompt()) }
-}

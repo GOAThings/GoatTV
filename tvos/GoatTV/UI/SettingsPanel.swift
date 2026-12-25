@@ -13,11 +13,8 @@ struct SettingsPanel: View {
         case subtitles
         /// A qualidade do HLS a dar: Automático ou uma fixa até mudar de canal (só com mais de uma).
         case hlsQuality
-        case streamInfo
         /// A ligação do canal a dar: o veredicto, os números e o que experimentar (como no Android).
         case connection
-        /// "Testar este canal" (observa o canal a dar uns segundos e diz de quem é o problema).
-        case channelTest
         /// "Testar esta lista": a lista e o guia da lista [id] respondem?
         case listTest(String)
         case general
@@ -152,10 +149,7 @@ struct SettingsPanel: View {
     }
 
     @State private var stack: [Page] = []
-    @State private var channelProbe = ChannelProbe()
     @State private var listProbe = ListProbe()
-    /// "Informação do stream": as linhas, refeitas de segundo a segundo enquanto a página está aberta.
-    @State private var streamStats = StreamStatsMonitor()
     /// A linha que abriu cada página, para o foco voltar a ela ao recuar.
     @State private var openedFrom: [String] = []
     @State private var pendingFocus: String?
@@ -226,15 +220,6 @@ struct SettingsPanel: View {
             if case .backupChannels(let id) = page { model.checkBackupCoverage(id) }
             await loadRemote(page)
             if focus == nil || focus == "loading" { focus = firstFocus }
-        }
-        // "Informação do stream": os números de segundo a segundo, só enquanto a página está aberta.
-        .task(id: page == .streamInfo) {
-            guard page == .streamInfo else { return }
-            streamStats.reset()
-            while !Task.isCancelled {
-                streamStats.update(model)
-                try? await Task.sleep(for: .seconds(1))
-            }
         }
     }
 
@@ -399,7 +384,7 @@ struct SettingsPanel: View {
             BackupChannelsList(playlistId: id) { channel in push(.backupChannelPick(id, channel.key), from: "bc:" + channel.key) }
         case .backupChannelPick(let id, let key):
             if let channel = model.backupReview(id)?.main.byKey[key] {
-                BackupChannelPanel(channel: channel, mainId: id, onTry: nil, embedded: true)
+                BackupChannelPanel(channel: channel, mainId: id)
             }
         case .favoriteListName(let id):
             if let list = model.favoriteLists.first(where: { $0.id == id }) {
@@ -708,9 +693,7 @@ struct SettingsPanel: View {
         case .audio: return s.t("Audio", "Áudio")
         case .subtitles: return s.t("Subtitles", "Legendas")
         case .hlsQuality: return s.r("hls_quality")
-        case .streamInfo: return s.t("Stream info", "Informação do stream")
         case .connection: return s.r("connection")
-        case .channelTest: return s.r("probe_test_channel")
         case .listTest: return s.r("probe_test_list")
         case .general: return s.t("General", "Geral")
         case .playback: return s.t("Playback", "Reprodução")
@@ -816,30 +799,6 @@ struct SettingsPanel: View {
         return list
     }
 
-    /// O painel "Testar este canal": a frase do veredicto e os números dos 10 segundos (as chaves probe_* do Android).
-    private func channelTestItems() -> [Item] {
-        func again() -> Item {
-            .action("again", s.r("probe_again")) {
-                channelProbe.clear()
-                channelProbe.start(model.player, interlacedWord: s.r("probe_interlaced"), hdrWord: s.r("probe_hdr"))
-            }
-        }
-        switch channelProbe.phase {
-        case .idle:
-            return [again()]
-        case .unsupported:
-            return [.info("unsupported", s.r("probe_unsupported"), ""), again()]
-        case .running(let second):
-            return [.info("running", s.r("probe_testing", "\(second)"), "")]
-        case .done(let r):
-            let lines = ChannelProbe.lines(r, s)
-            var list: [Item] = [.info("verdict", lines.verdict, "")]
-            for (i, row) in lines.rows.enumerated() { list.append(.info("r\(i)", row.0, row.1)) }
-            list.append(again())
-            return list
-        }
-    }
-
     /// O painel "Testar esta lista": uma lista e um guia, cada um com a resposta, o tempo, o tamanho e a contagem.
     private func listTestItems() -> [Item] {
         var list: [Item] = []
@@ -905,7 +864,8 @@ struct SettingsPanel: View {
                 .nav("name", s.r("channel_rename"), value: channel.name, subtitle: s.r("channel_name_sub"), to: .channelName),
                 .nav("subs", s.t("Subtitles", "Legendas"), value: trackName(player.subtitleTracks, player.currentSubtitle), to: .subtitles),
                 pickItem("aspect"),
-                .nav("info", s.t("Stream info", "Informação do stream"), subtitle: s.r("stats_info_sub"), to: .streamInfo),
+                // (Os números do canal são no canto da imagem dele: as Definições fecham-se. Ver ChannelNumbers.)
+                .action("info", s.r("stream_info"), subtitle: s.r("stats_info_sub")) { model.numbersAsked = false },
                 .nav("net", s.r("connection"), value: s.netShort(model.net.state.verdict), to: .connection),
             ]
             // Com várias listas de favoritos, uma linha por lista logo a seguir ao Favorito (aqui marca-se, não se pergunta).
@@ -919,11 +879,7 @@ struct SettingsPanel: View {
                 list.append(.action("teletext", s.r("teletext")) { model.teletextRequest += 1 })
             }
             list += [
-                .action("probe", s.r("probe_test_channel"), subtitle: s.r("probe_test_channel_sub")) {
-                    channelProbe.clear()
-                    channelProbe.start(model.player, interlacedWord: s.r("probe_interlaced"), hdrWord: s.r("probe_hdr"))
-                    push(.channelTest, from: "probe")
-                },
+                .action("probe", s.r("probe_test_channel"), subtitle: s.r("probe_test_channel_sub")) { model.numbersAsked = true },
             ]
             // Só num HLS com mais de uma qualidade (como no Android, a seguir às legendas).
             if let q = player.hlsQuality, !q.options.isEmpty {
@@ -969,15 +925,8 @@ struct SettingsPanel: View {
                 }
             }
 
-        case .streamInfo:
-            // Os números do canal a dar, de segundo a segundo (ver StreamStatsMonitor e o .task do body).
-            return streamStats.rows.map { Item.info($0.key, s.r($0.key), $0.value) }
-
         case .connection:
             return connectionItems()
-
-        case .channelTest:
-            return channelTestItems()
 
         case .listTest:
             return listTestItems()

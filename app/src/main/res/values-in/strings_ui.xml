@@ -1139,6 +1139,7 @@
     <string name="favorite_list_removed">%1$s dihapus dari %2$s</string>
     <string name="full_screen">Layar penuh</string>
     <string name="leave_full_screen">Keluar dari layar penuh</string>
+    <string name="minimize_player">Kecilkan pemutar</string>
     <string name="back_to">Kembali ke %1$s</string>
     <string name="colours">Warna</string>
     <string name="look_system">Ikuti sistem</string>

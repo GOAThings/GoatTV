@@ -1453,6 +1453,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Quando o leitor deixou de estar à vista (elapsedRealtime); 0 = está, ou continua a dar por trás (a rádio, só o som). */
     private var hiddenAt = 0L
 
+    /** O leitor estava aberto quando se saiu da app (e não fechado antes, no X de um telemóvel). */
+    private var leftOpen = false
+
+    /** Ver [ParentalControl.resets]. */
+    val pinResets: StateFlow<Int> get() = parental.resets
+
     /**
      * A app voltou ao ecrã, antes de o leitor voltar a ligar. Ao fim de [RELOCK_MS] sem ela à vista (a TV em standby de um dia para o outro) o que se
      * desbloqueou volta a pedir o PIN: o Android não fecha a app, e "até ela fechar" podiam ser dias.
@@ -1466,11 +1472,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun relock() {
         if (parental.unlocked.value.isEmpty() && parental.settingsNeedPin() == prefs.value.settingsPin) return
         parental.reset()
+        // Uma gravação de um canal com PIN não continua: fica o canal que estava por baixo dela.
+        val file = playback.catchup.value?.recording
+        if (file != null && recordingList.value.any { recordings.files.videoFile(it.id).toURI().toString() == file && recordingLocked(it) }) playback.exitCatchup()
         val playing = playback.playing.value ?: return
         if (!catalog().asksPin(playing)) return
         val open = catalog().let { cat -> cat.firstOfAll()?.takeIf { !cat.isBlocked(it) } ?: content.value?.channels?.firstOrNull { !cat.isBlocked(it) } } ?: return
         playback.playIn(open, SpecialCategory.ALL)
-        _channelPin.value = ChannelPin(playing, playing.categoryId)
+        if (leftOpen) _channelPin.value = ChannelPin(playing, playing.categoryId)
     }
 
     /** Botão lateral "Bloquear outra vez": os grupos desbloqueados com o PIN (e as Definições) voltam a pedi-lo. */
@@ -2312,6 +2321,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** O player está à vista (a TV, ou o telemóvel com o canal aberto) ou não. */
     fun onPlayerVisible(visible: Boolean) {
+        if (!visible) leftOpen = playerVisible
         playerVisible = visible
         hiddenAt = if (visible) 0L else idleClock()
         updateWatching()

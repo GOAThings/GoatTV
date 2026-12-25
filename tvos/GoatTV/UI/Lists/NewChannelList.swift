@@ -6,6 +6,7 @@ import UIKit
 /// abre: aqui enche-se com o que o modelo sabe e recebem-se as teclas; o resto é do ListController. Faz o que a clássica faz, e é preta em todos os temas.
 struct NewChannelList: View {
     @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var menus
     @Environment(\.layoutDirection) private var direction
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.displayScale) private var pixels
@@ -30,6 +31,9 @@ struct NewChannelList: View {
 
     /// O canal do guia, também enquanto ele se fecha.
     @State private var last: Channel?
+    /// OK mantido na linha em que se está, e onde está o logótipo dela: corre um traço à volta dele.
+    @State private var spot = RowSpot()
+    @State private var held: ListController.Piece?
 
     /// O que muda o que a lista diz.
     private struct Facts: Equatable {
@@ -42,7 +46,8 @@ struct NewChannelList: View {
         let favorites: [String]
         let numbers: Bool
         let programmes: Bool
-        let locked: Int
+        /// O que pede o PIN: os canais, os grupos, o que já se abriu, e se há PIN.
+        let locks: [Set<String>]
         let language: String
     }
 
@@ -66,7 +71,7 @@ struct NewChannelList: View {
     private var facts: Facts {
         let prefs = model.prefs, id = model.content?.playlist.id
         return Facts(playlist: id, group: group, count: channels.count, playing: model.current?.uid, guide: model.guideVersion, minute: now / 60_000,
-                     favorites: id.flatMap { model.favorites[$0] } ?? [], numbers: prefs.showNumbers, programmes: prefs.epgInList, locked: prefs.lockedChannels.count,
+                     favorites: id.flatMap { model.favorites[$0] } ?? [], numbers: prefs.showNumbers, programmes: prefs.epgInList, locks: prefs.pinHash == nil ? [] : [prefs.lockedChannels, prefs.lockedGroups, model.unlocked],
                      language: model.strings.watchingNow)
     }
 
@@ -85,6 +90,9 @@ struct NewChannelList: View {
                 StageSurface(stage: controller.stage)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
+                if let logo = held?.logo {
+                    Color.clear.holdRing(spot, round: held?.logoRound ?? 0, color: .white).frame(width: logo.width, height: logo.height).offset(x: logo.minX, y: logo.minY).allowsHitTesting(false)
+                }
                 if level != nil { keys }
                 if let channel = guide ?? (controller.guideBox == nil ? nil : last) { panel(channel) }
             }
@@ -112,8 +120,10 @@ struct NewChannelList: View {
         // (Para o menu e o VoiceOver saberem o canal em que se parou.)
         let _ = controller.rested
         return Button {
-            touch()
-            if let order = controller.select() { run(order) }
+            menus.tap {
+                touch()
+                if let order = controller.select() { run(order) }
+            }
         } label: {
             Color.black.opacity(0.001).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -127,35 +137,29 @@ struct NewChannelList: View {
             if let order = controller.move(direction, rtl: rtl) { run(order) }
         }
         .onExitCommand(perform: back)
-        .contextMenu {
-            if level == .channels, let channel = controller.chosen {
-                Button(model.isFavorite(channel) ? model.strings.removeFavorite : model.strings.addFavorite) {
-                    if let channel = controller.chosen { model.toggleFavorite(channel) }
-                }
-            }
-            if level == .playlists, let id = controller.row?.id { playlistActions(id) }
-        }
+        .holds(spot, model.strings.r("more"), open: hold)
+        .onChange(of: spot.held) { _, on in if on { held = controller.piece(picture: false) } }
         .task {
             try? await Task.sleep(for: .milliseconds(30))
             focus.wrappedValue = .list
         }
     }
 
-    /// Manter OK numa lista de canais: voltar a buscar os canais e, na que está aberta, o guia.
-    @ViewBuilder
-    private func playlistActions(_ id: String) -> some View {
-        if let playlist = model.playlists.first(where: { $0.id == id }) {
-            let current = id == model.content?.playlist.id
-            Button(model.strings.r("reload_channels")) {
-                back()
-                if current { model.reloadPlaylist() } else { model.switchPlaylist(playlist) }
-            }
-            if current {
-                Button(model.strings.r("refresh_epg")) {
-                    back()
-                    model.refreshEpg()
-                }
-            }
+    /// Manter OK: o menu do canal em que se está, ou o de uma lista de canais, sai da linha dele, tal como está pintada.
+    private func hold() {
+        touch()
+        let model = self.model, group = self.group, focus = self.focus
+        guard level == .channels || level == .playlists, let piece = controller.piece(picture: true) else { return }
+        let page: (String?) -> PopPage
+        if level == .channels {
+            guard let channel = controller.chosen else { return }
+            page = { ChannelRows.page($0, channel, group, model) }
+        } else {
+            guard let id = controller.row?.id, let playlist = model.playlists.first(where: { $0.id == id }) else { return }
+            page = { _ in ChannelRows.playlist(playlist, model, before: back) }
+        }
+        menus.open(from: piece.box, round: piece.round, page: page, gone: { focus.wrappedValue = .list }) { _ in
+            if let image = piece.image { Image(uiImage: image).resizable() }
         }
     }
 

@@ -1120,6 +1120,7 @@
     <string name="favorite_list_removed">%1$s borttagen från %2$s</string>
     <string name="full_screen">Helskärm</string>
     <string name="leave_full_screen">Avsluta helskärm</string>
+    <string name="minimize_player">Minimera spelaren</string>
     <string name="back_to">Tillbaka till %1$s</string>
     <string name="colours">Färger</string>
     <string name="look_system">Som i systemet</string>

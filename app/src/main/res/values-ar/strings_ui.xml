@@ -1153,6 +1153,7 @@
     <string name="favorite_list_removed">تمت إزالة %1$s من %2$s</string>
     <string name="full_screen">ملء الشاشة</string>
     <string name="leave_full_screen">إنهاء ملء الشاشة</string>
+    <string name="minimize_player">تصغير المشغّل</string>
     <string name="back_to">العودة إلى %1$s</string>
     <string name="colours">الألوان</string>
     <string name="look_system">مثل النظام</string>

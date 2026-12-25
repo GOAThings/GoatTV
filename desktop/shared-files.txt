@@ -104,7 +104,9 @@ ui/mobile/MobileSports.kt
 ui/mobile/PhoneColors.kt
 ui/mobile/PhoneHud.kt
 ui/mobile/PhoneNav.kt
+ui/mobile/PhonePull.kt
 ui/mobile/PhoneRows.kt
+ui/mobile/PhoneStage.kt
 ui/mobile/PhoneTheme.kt
 ui/mobile/PlayerSeek.kt
 ui/mobile/SendToTvSheet.kt

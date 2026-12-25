@@ -267,8 +267,8 @@ class PlaylistController(
         val ok = loaded.filterNotNull()
         if (ok.isEmpty()) error(I18n.s.errPlaylistEmpty(playlist.name).title)
         // Cada lista com as opções dela (nomes limpos, variantes juntas), como apareceria sozinha.
-        val viewed = ok.map { proOpen(view(it)) }
-        return withContext(Dispatchers.Default) { ProContent.build(ProLineup.lineupIdOf(playlist.id), viewed, proHealth, sourceHistory) }
+        val seen = ok.map { view(it) }
+        return withContext(Dispatchers.Default) { ProContent.build(ProLineup.lineupIdOf(playlist.id), seen.map(proOpen), proHealth, sourceHistory) }
     }
 
     /** Os nomes dos grupos de cada lista (da cache), para os países do Modo TV Pro: lê-se uma vez por sessão. */

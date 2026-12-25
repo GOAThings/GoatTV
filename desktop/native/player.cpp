@@ -683,6 +683,8 @@ void Player::audioLoop() {
     DWORD task = 0;
     HANDLE priority = AvSetMmThreadCharacteristicsW(L"Pro Audio", &task);
     bool stopped = false;
+    // Num computador sem saída de som nenhuma (sem colunas, numa sessão remota) o canal tem de andar na mesma: converte-se para esta, que ninguém ouve.
+    av_channel_layout_default(&resamplerLayout, outputChannels);
     while (running) {
         WaitForSingleObject(audioWake, 10);
         if (!running) break;
@@ -826,7 +828,8 @@ bool Player::openOutput() {
         stretchSpeed = 0;
     }
     if (FAILED(r)) {
-        say("no sound output (0x%08lx)", static_cast<unsigned long>(r));
+        if (!outputMissing) say("no sound output (0x%08lx)", static_cast<unsigned long>(r));
+        outputMissing = true;
         closeOutput();
         return false;
     }
@@ -835,6 +838,7 @@ bool Player::openOutput() {
         av_channel_layout_uninit(&resamplerLayout);
         av_channel_layout_default(&resamplerLayout, outputChannels);
     }
+    outputMissing = false;
     swr_free(&resampler);
     say("sound output %d Hz, %d channels, %u ms", outputRate, outputChannels, outputFrames * 1000 / static_cast<UINT32>(outputRate));
     return true;

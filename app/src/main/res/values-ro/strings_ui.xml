@@ -1123,6 +1123,7 @@
     <string name="favorite_list_removed">%1$s eliminat din %2$s</string>
     <string name="full_screen">Ecran complet</string>
     <string name="leave_full_screen">Ieși din ecran complet</string>
+    <string name="minimize_player">Minimizează playerul</string>
     <string name="back_to">Înapoi la %1$s</string>
     <string name="colours">Culori</string>
     <string name="look_system">Ca în sistem</string>

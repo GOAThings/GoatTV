@@ -1147,6 +1147,7 @@
     <string name="favorite_list_removed">%1$s удалён из %2$s</string>
     <string name="full_screen">Во весь экран</string>
     <string name="leave_full_screen">Выйти из полноэкранного режима</string>
+    <string name="minimize_player">Свернуть плеер</string>
     <string name="back_to">Вернуться к плейлисту %1$s</string>
     <string name="colours">Цвета</string>
     <string name="look_system">Как в системе</string>

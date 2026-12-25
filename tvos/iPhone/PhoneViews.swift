@@ -32,6 +32,8 @@ struct PhoneRoot: View {
     @State private var introDone = false
     /// A IPA descarregada pela folha de versão nova, para a folha de partilha.
     @State private var sharedIPA: DownloadedIPA?
+    /// O menu que sai de uma linha (um canal): um só para todas.
+    @State private var rows = RowMenu()
 
     /// Durante a abertura, e por trás do logótipo a carregar, os avisos esperam.
     private var quiet: Bool {
@@ -73,6 +75,8 @@ struct PhoneRoot: View {
                 // Ao sair, o SwiftUI punha-a por baixo do resto, e ela cortava em vez de se desvanecer.
                 .zIndex(1)
             }
+            // O menu das linhas (o de um canal, com o dedo parado nele), por baixo só dos avisos.
+            RowMenuLayer(rows: rows).zIndex(1.5)
             // Os avisos da app, todos no mesmo sítio; durante a abertura esperam.
             IslandLayer().zIndex(2)
             CrashNotice()
@@ -83,8 +87,7 @@ struct PhoneRoot: View {
             if screen == .welcome { LastPictures.shared.clear() }
         }
         .sheet(item: $sharedIPA) { ShareSheet(url: $0.url) }
-        // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
-        .favoritePicker()
+        .environment(rows)
         .onChange(of: quiet, initial: true) { _, quiet in model.island.hush(quiet) }
         // Em árabe está tudo ao contrário (a língua é a da app, e não só a do sistema), menos as letras GOAT TV.
         .environment(\.layoutDirection, model.strings.lang == "ar" ? .rightToLeft : .leftToRight)
@@ -227,6 +230,7 @@ private struct PhoneActivation: View {
     }
 }
 
+/// A lista não carrega, ou ainda não há nenhuma: di-lo a ilha, no meio do ecrã, com o que se pode fazer.
 private struct PhoneError: View {
     @Environment(AppModel.self) private var model
     let info: ErrorInfo
@@ -235,33 +239,27 @@ private struct PhoneError: View {
     @State private var showingSettings = false
 
     var body: some View {
-        let s = model.strings
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(info.title).font(.title2.bold())
-                if let cause = info.cause { Text(cause).foregroundStyle(Theme.textDim) }
-                ForEach(info.fixes, id: \.self) { Text("• \($0)").font(.goat(.subheadline)).foregroundStyle(Theme.textDim) }
-                Group {
-                    if model.isLocal || model.playlists.isEmpty { MenuRow(s.r("add_playlist")) { adding = true } }
-                    MenuRow(s.r("retry")) { model.retry() }
-                    // Como na TV: com listas, as Definições (mudar de lista, editá-la, removê-la); sem conta, ligar uma.
-                    if !model.playlists.isEmpty { MenuRow(s.r("settings")) { showingSettings = true } }
-                    if model.hasAccount {
-                        MenuRow(s.r("logout")) {
-                            if model.signOutNeedsPin { askingSignOut = true } else { model.signOut() }
-                        }
-                    } else {
-                        MenuRow(s.r("connect_account")) { model.connectAccount() }
-                    }
-                }
-                .background(cardFill, in: cardShape)
-            }
-            .padding(20)
-            .padColumn()
+        Color.clear
+            .background { MiddleNotice(key: "load", question: adding || askingSignOut || showingSettings ? nil : question) }
+            .sheet(isPresented: $adding) { PlaylistFormPage { adding = false } }
+            .sheet(isPresented: $showingSettings) { MenuTab().presentationDetents([.large]) }
+            .modifier(SignOutPrompt(isPresented: $askingSignOut))
+    }
+
+    private var question: MiddleQuestion {
+        let s = model.strings, app = model
+        var buttons: [PopButton] = []
+        if model.isLocal || model.playlists.isEmpty { buttons.append(PopButton(label: s.r("add_playlist")) { adding = true }) }
+        buttons.append(PopButton(label: s.r("retry")) { app.retry() })
+        // Como na TV: com listas, as Definições (mudar de lista, editá-la, removê-la); sem conta, ligar uma.
+        if !model.playlists.isEmpty { buttons.append(PopButton(label: s.r("settings")) { showingSettings = true }) }
+        if model.hasAccount {
+            buttons.append(PopButton(label: s.r("logout")) { if app.signOutNeedsPin { askingSignOut = true } else { app.signOut() } })
+        } else {
+            buttons.append(PopButton(label: s.r("connect_account")) { app.connectAccount() })
         }
-        .sheet(isPresented: $adding) { PlaylistFormPage { adding = false } }
-        .sheet(isPresented: $showingSettings) { MenuTab().presentationDetents([.large]) }
-        .modifier(SignOutPrompt(isPresented: $askingSignOut))
+        return MiddleQuestion(title: info.title, icon: "exclamationmark.triangle.fill", color: IslandColors.failed, text: info.cause.map { [$0] } ?? [], points: info.fixes,
+                              detail: info.detail, buttons: buttons)
     }
 }
 
@@ -269,16 +267,17 @@ private struct PhoneError: View {
 private struct SignOutPrompt: ViewModifier {
     @Environment(AppModel.self) private var model
     @Binding var isPresented: Bool
-    @State private var pin = ""
 
     func body(content: Content) -> some View {
-        content.alert(model.strings.r("enter_pin"), isPresented: $isPresented) {
-            SecureField("PIN", text: $pin).keyboardType(.numberPad)
-            Button("OK") {
-                if model.checkPin(pin) { model.signOut() } else { model.showToast(model.pinRejected()) }
-                pin = ""
+        content.background {
+            if isPresented {
+                PinNotice(name: model.strings.r("logout"), channel: nil, onClose: { isPresented = false }) { pin in
+                    guard model.checkPin(pin) else { return false }
+                    isPresented = false
+                    model.signOut()
+                    return true
+                }
             }
-            Button(model.strings.r("cancel"), role: .cancel) { pin = "" }
         }
     }
 }
@@ -299,16 +298,21 @@ struct PhoneMain: View {
     /// Nada a dar (ao abrir no ecrã inicial, ou depois de fechar o mini-leitor).
     @State private var stopped = true
     @State private var homeGroup: String?
+    /// A página por trás do canal em grande: a de onde se veio.
+    @State private var from = Place()
+    @State private var pull = PhonePull()
+    /// As duas páginas estão feitas; e a altura da barra dos separadores.
+    @State private var prepared = false
+    @State private var tabsHeight: CGFloat = 50
+    @Environment(\.layoutDirection) private var direction
+    @Environment(\.accessibilityReduceMotion) private var still
     @State private var homePinFor: ChannelGroup?
-    @State private var homePin = ""
-    @State private var channelPinText = ""
-    /// Uma opção do leitor (o áudio, as legendas, o temporizador…), na folha dela.
+    /// À espera do PIN de um canal: com ele certo, sai-se do ecrã inicial.
+    @State private var afterPin = false
+    /// Uma opção do leitor que é numa folha (mandar para a TV, o teletexto).
     @State private var playerOption: PlayerOption?
-    /// A folha do "Mais" do leitor, e o que fazer quando ela acabar de sair (ver PhoneMore).
-    @State private var more = false
-    @State private var afterMore: (() -> Void)?
-    /// A escolher um canal para juntar, ou para o lugar do que se diz.
-    @State private var picking: PickedPlace?
+    /// O que está à vista por cima da imagem do canal, no telemóvel.
+    @State private var hud = HudModel()
     /// Quantas vezes se pediu para a lista ir ao canal a dar.
     @State private var toPlaying = 0
     @State private var showRecordings = PhoneMain.startRecordings
@@ -319,6 +323,13 @@ struct PhoneMain: View {
     @State private var windowed = false
     /// O canal extra que se ouve (o leitor dele, ver AppModel.extraPlayers); nil = o principal.
     @State private var focus: Int?
+    /// O que se pode fazer quando o canal não abre (di-lo a ilha, por cima da imagem dele).
+    @State private var trouble = ChannelTrouble()
+    /// Os números do canal, no canto da imagem: quem os pede só diz quais.
+    @State private var numbers = ChannelNumbers()
+    /// Os canais de reserva do que está a dar, na ilha.
+    @State private var reserves = false
+    @State private var addingPlaylist = false
     /// Um programa com lembrete que vai começar.
     @State private var reminder: AppModel.Reminder?
 
@@ -326,24 +337,43 @@ struct PhoneMain: View {
     private var wide: Bool { Self.isPad && horizontal == .regular && vertical != .compact }
     private static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
-    private struct PickedPlace: Identifiable {
-        let slot: Int?
-        var id: Int { slot ?? -1 }
-    }
-
     /// O que os botões por cima do vídeo do iPhone mudam fora dele.
     private var actions: PhoneActions {
         PhoneActions(player: PlayerActions(guide: { epgFor = model.current },
                                            search: { tab = .search },
                                            recordings: { showRecordings = true },
-                                           option: { playerOption = $0 },
-                                           pick: { picking = PickedPlace(slot: $0) },
+                                           option: option,
                                            guideChannel: { epgFor = $0 },
                                            smallWindow: { SmallWindow.shared.show(model, onBack: {}, onClose: {}) },
                                            fullScreen: fill),
-                     back: { if filled { fill() } else { home = true } },
-                     channels: { toPlaying += 1 },
-                     more: { more = true })
+                     back: back,
+                     channels: { toPlaying += 1 })
+    }
+
+    /// Uma opção do canal, na folha dela; os números e o teste dele são no canto da imagem.
+    private func option(_ option: PlayerOption) {
+        switch option {
+        case .info: numbers.show()
+        case .test: numbers.show(test: true)
+        case .backup: reserves = true
+        default: playerOption = option
+        }
+    }
+
+    /// O leitor pequeno volta a ser grande, por cima da página em que se está.
+    private func enlarge() {
+        // (Das Definições não se vem: lá o canal fecha-se.)
+        from = tab == .menu ? Place() : Place(tab: tab, group: homeGroup)
+        (tab, home) = (.tv, false)
+    }
+
+    /// Sai do ecrã inteiro; ao alto, o canal fica pequeno, por cima da página de onde se veio.
+    private func back() {
+        guard !filled else {
+            fill()
+            return pull.go(small: false)
+        }
+        (tab, home, homeGroup) = (from.tab, true, from.group)
     }
 
     /// Entra no ecrã inteiro ou sai dele: o iPhone roda, o iPad só muda o tamanho do vídeo.
@@ -368,8 +398,11 @@ struct PhoneMain: View {
         model.player.stop()
     }
 
-    /// Abriu-se um canal: sai do ecrã inicial.
+    /// Abriu-se um canal: sai do ecrã inicial. Se ele pede o PIN, só depois de o dizer.
     private func played() {
+        guard model.channelPin == nil else { return afterPin = true }
+        // (Das Definições não: lá o canal fecha-se.)
+        if tab != .tv || home { from = tab == .menu ? Place() : Place(tab: tab, group: homeGroup) }
         stopped = false
         home = false
         homeGroup = nil
@@ -401,118 +434,172 @@ struct PhoneMain: View {
     @ViewBuilder private var layout: some View {
         if wide {
             PadMain(tab: $tab, home: $home, stopped: $stopped, homeGroup: $homeGroup, expanded: $expanded, focus: $focus, epgFor: $epgFor,
-                    onOption: { playerOption = $0 }, onLockedGroup: { homePinFor = $0 }, onSports: { showSports = true })
+                    onOption: option, onLockedGroup: { homePinFor = $0 }, onSports: { showSports = true })
         } else {
             phone
-                .sheet(isPresented: $more, onDismiss: {
-                    let next = afterMore
-                    afterMore = nil
-                    next?()
-                }) { moreSheet }
-                .sheet(item: $picking) { secondPicker($0.slot) }
         }
     }
 
-    @ViewBuilder private var moreSheet: some View {
-        if let channel = model.current {
-            PhoneMore(channel: channel, tiles: Tiles(model: model, focus: $focus), actions: actions.player) { next in
-                afterMore = next
-                more = false
-            }
-        }
+    // MARK: O telemóvel
+
+    /// Uma das páginas por trás do canal: o separador e, no da TV, o grupo aberto.
+    private struct Place: Equatable {
+        var tab = PhoneTab.tv
+        var group: String?
     }
 
-    private func secondPicker(_ slot: Int?) -> some View {
-        PhoneSecondPicker(slot: slot) { content, channel, group in
-            model.openExtra(content, channel, groupId: group, slot: slot)
-            picking = nil
-        } onClose: { picking = nil }
-    }
-
+    /// Ao alto a imagem do canal está em cima, com a lista por baixo, ou pequena por cima dos separadores; é sempre a mesma, e vai de um sítio ao outro (ver
+    /// PhonePull). Deitado, enche o ecrã.
     private var phone: some View {
-        let settings = tab == .menu
-        // A dar: em grande no separador TV, ou no mini-leitor por cima dos separadores (no início, no guia...).
-        let video = !settings && !stopped
-        let big = video && tab == .tv && !home
-        let landscape = filled
+        let video = tab != .menu && !stopped, big = video && tab == .tv && !home, lying = filled
         return GeometryReader { geo in
-        let buttons = geo.windowButtons
+            let buttons = geo.windowButtons, high = geo.size.width * 9 / (model.second == nil ? 16 : 8)
+            let tall = lying ? geo.size.height : high
+            let row = CGRect(x: 8, y: geo.size.height - tabsHeight - 8 - MiniPlayer.height, width: geo.size.width - 16, height: MiniPlayer.height)
+            ZStack(alignment: .topLeading) {
+                if !lying {
+                    // Por trás do canal em grande está a página de onde se veio, já feita: ao puxá-lo para baixo só tem de aparecer.
+                    if !big || pull.moving || prepared {
+                        page(big ? from : Place(tab: tab, group: homeGroup), room: video, buttons).modifier(PulledBehind(pull: pull, covered: big && !pull.moving))
+                    }
+                    if big || video && (pull.moving || prepared) {
+                        channelPage(high).modifier(PulledPage(pull: pull, bottom: high, covered: !big && !pull.moving))
+                    }
+                    tabs.frame(maxHeight: .infinity, alignment: .bottom).environment(\.layoutDirection, direction)
+                    if video { mini(row, big: big) }
+                }
+                if video {
+                    if !lying { RoomMenuBelow(menu: hud.room, picture: CGSize(width: geo.size.width, height: high), rtl: direction == .rightToLeft) }
+                    VideoPane(full: lying, tiles: Tiles(model: model, focus: $focus), actions: actions, pull: pull, hud: hud)
+                        .environment(\.layoutDirection, direction)
+                        .frame(width: geo.size.width, height: tall)
+                        .modifier(PulledPicture(pull: pull))
+                        // (Pequena, os toques são da barra dela; com o dedo a puxá-la, ainda são dela.)
+                        .allowsHitTesting(big || pull.moving)
+                }
+                if big, !pull.moving { NumbersLayer(numbers: numbers, player: focus.map { model.extraPlayers[$0] } ?? model.player).environment(\.layoutDirection, direction) }
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+            // (Os sítios contam-se da esquerda, em todas as línguas.)
+            .environment(\.layoutDirection, .leftToRight)
+            .environment(\.windowButtons, buttons)
+            .onChange(of: PulledPlaces(size: geo.size, high: tall, row: row, lying: lying, rtl: direction == .rightToLeft), initial: true) { _, places in
+                pull.place(big: places.big, little: places.little)
+            }
+            // A ilha dos avisos fica por cima da imagem grande, e é lá que diz o que se pode fazer quando o canal não abre.
+            .onChange(of: big ? CGPoint(x: geo.frame(in: .global).midX, y: geo.frame(in: .global).minY + tall / 2) : nil, initial: true) { _, at in
+                model.island.set(middle: at?.x, deep: at?.y)
+            }
+        }
+        .onAppear { pull.snap(small: !big) }
+        // De grande a pequena vai sozinha, venha isso de onde vier: o botão de voltar, um separador, um canal que se abriu. Sem nada a dar antes, já lá está.
+        .onChange(of: [video, big]) { was, now in
+            guard now[0] else { return }
+            if was[0] { pull.go(small: !now[1]) } else { pull.snap(small: !now[1]) }
+        }
+        .onChange(of: still, initial: true) { _, still in pull.still = still }
+        // As duas páginas ficam feitas um bocado depois, quando já não há mais nada a acontecer.
+        .task(id: video) {
+            prepared = false
+            guard video else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled { prepared = true }
+        }
+    }
+
+    /// A barra do leitor pequeno. Puxada para cima, ou com um toque, ele volta a ser grande.
+    private func mini(_ row: CGRect, big: Bool) -> some View {
+        let up = DragGesture(minimumDistance: PlayerPull.slop, coordinateSpace: .global)
+            .onChanged { drag in pull.moved(drag) { down in !down } }
+            .onEnded { drag in if pull.dropped(drag, width: .greatestFiniteMagnitude) == false { enlarge() } }
+        return MiniPlayer(onOpen: enlarge, onClose: { stopped = true; model.player.stop() })
+            .environment(\.layoutDirection, direction)
+            .frame(width: row.width).offset(x: row.minX, y: row.minY)
+            .modifier(PulledBar(pull: pull, middle: row.midY))
+            .gesture(up)
+            .allowsHitTesting(!big)
+            .accessibilityHidden(big)
+    }
+
+    /// Por baixo da imagem grande: o canal e o programa, e a lista.
+    private func channelPage(_ high: CGFloat) -> some View {
         VStack(spacing: 0) {
-            if big {
-                // Ao alto, 16:9 com a largura toda; deitado, o ecrã todo.
-                VideoPane(full: landscape, tiles: Tiles(model: model, focus: $focus), actions: actions)
-                    .frame(maxWidth: .infinity, maxHeight: landscape ? .infinity : nil)
-                    .frame(height: landscape ? nil : geo.size.width * 9 / (model.second == nil ? 16 : 8))
-            }
-            if !landscape {
-                Group {
-                    switch tab {
-                    case .tv:
-                        if !home {
-                            VStack(spacing: 0) {
-                                if let current = model.current { PhoneNow(channel: current) { epgFor = current } }
-                                ChannelsTab(epgFor: $epgFor, toPlaying: toPlaying)
-                            }
-                        } else if let id = homeGroup {
-                            VStack(spacing: 0) {
-                                ZStack {
-                                    Text(model.groups.first { $0.id == id }?.name ?? "").font(.goat(.headline)).lineLimit(1).padding(.horizontal, 70)
-                                    HStack {
-                                        Button { homeGroup = nil } label: {
-                                            HStack(spacing: 2) { Image(systemName: "chevron.backward").font(.body.weight(.semibold)); Text("TV") }
-                                                .foregroundStyle(Theme.sky)
-                                        }
-                                        Spacer()
-                                    }
-                                    .padding(.horizontal, 10)
-                                }
-                                .padding(.vertical, 10)
-                                ChannelList(channels: model.channels(in: id), group: id, epgFor: $epgFor)
-                            }
-                        } else {
-                            PhoneHome(
-                                onPlay: { channel in
-                                    model.play(channel, from: channel.key == model.current?.key ? model.groupId : model.groupFor(channel))
-                                    played()
-                                },
-                                onGroup: { homeGroup = $0 },
-                                onLockedGroup: { homePinFor = $0 },
-                                onSearch: { tab = .search },
-                                onRecordings: { showRecordings = true },
-                                onSports: { showSports = true },
-                                onFavorites: { tab = .favorites }
-                            )
-                        }
-                    case .guide: ChannelsTab(epgFor: $epgFor, guide: true)
-                    case .favorites: PhoneFavorites(epgFor: $epgFor)
-                    case .search:
-                        PhoneSearch(epgFor: $epgFor) { id in
-                            tab = .tv
-                            home = true
-                            homeGroup = id
-                        }
-                    case .menu: MenuTab()
-                    case .recordings: PhoneRecordings(page: true)
-                    }
-                }
-                .frame(maxHeight: .infinity)
-                // Numa janela do iPad, as páginas começam por baixo dos botões dela (a barra das Definições já os evita).
-                .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: big || settings ? 0 : buttons.height) }
-                // A barra fica colada ao fundo do ecrã, por baixo da lista.
-                .safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(height: high)
+            if let current = model.current { PhoneNow(channel: current) { epgFor = current } }
+            ChannelsTab(epgFor: $epgFor, toPlaying: toPlaying)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: tabsHeight) }
+        .background { Theme.background.ignoresSafeArea() }
+        .environment(\.layoutDirection, direction)
+    }
+
+    /// A página de um separador. [room]: deixa lugar no fim para o leitor pequeno.
+    private func page(_ at: Place, room: Bool, _ buttons: CGSize) -> some View {
+        Group {
+            switch at.tab {
+            case .tv:
+                // (Um grupo que voltou a ficar bloqueado não fica aberto.)
+                if let id = at.group, !model.isGroupLocked(id) {
                     VStack(spacing: 0) {
-                        if video, !big {
-                            MiniPlayer(onOpen: { tab = .tv; home = false }, onClose: { stopped = true; model.player.stop() })
-                                .padding(.horizontal, 8).padding(.bottom, 8)
+                        ZStack {
+                            Text(model.groups.first { $0.id == id }?.name ?? "").font(.goat(.headline)).lineLimit(1).padding(.horizontal, 70)
+                            HStack {
+                                Button { homeGroup = nil } label: {
+                                    HStack(spacing: 2) { Image(systemName: "chevron.backward").font(.body.weight(.semibold)); Text("TV") }
+                                        .foregroundStyle(Theme.sky)
+                                }
+                                Spacer()
+                            }
+                            .padding(.horizontal, 10)
                         }
-                        // Tocar em "TV" já na TV volta ao ecrã inicial (o canal continua no mini-leitor).
-                        TabRow(tab: $tab) { if $0 == .tv { home = true; homeGroup = nil } }
+                        .padding(.vertical, 10)
+                        ChannelList(channels: model.channels(in: id), group: id, epgFor: $epgFor)
                     }
+                } else {
+                    PhoneHome(
+                        onPlay: { channel in
+                            model.play(channel, from: channel.key == model.current?.key ? model.groupId : model.groupFor(channel))
+                            played()
+                        },
+                        onGroup: { homeGroup = $0 },
+                        onLockedGroup: { homePinFor = $0 },
+                        onSearch: { tab = .search },
+                        onRecordings: { showRecordings = true },
+                        onSports: { showSports = true },
+                        onFavorites: { tab = .favorites }
+                    )
                 }
+            case .guide: ChannelsTab(epgFor: $epgFor, guide: true)
+            case .favorites: PhoneFavorites(epgFor: $epgFor)
+            case .search:
+                PhoneSearch(epgFor: $epgFor) { id in
+                    tab = .tv
+                    home = true
+                    homeGroup = id
+                }
+            case .menu: MenuTab()
+            case .recordings: PhoneRecordings(page: true)
             }
         }
-        .environment(\.windowButtons, buttons)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Numa janela do iPad, as páginas começam por baixo dos botões dela (a barra das Definições já os evita).
+        .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: at.tab == .menu ? 0 : buttons.height) }
+        // Os separadores, e o leitor pequeno por cima deles.
+        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: tabsHeight + (room ? MiniPlayer.height + 8 : 0)) }
+        .environment(\.layoutDirection, direction)
+    }
+
+    /// A barra dos separadores, colada ao fundo do ecrã: é uma só, e não se mexe enquanto uma página aparece por trás da outra.
+    private var tabs: some View {
+        // Tocar em "TV" já na TV volta ao ecrã inicial (o canal continua no leitor pequeno).
+        TabRow(tab: Binding(get: { tab }, set: { next in
+            // (Do guia para a TV, com um canal a dar, volta-se a ele.)
+            if next == .tv, tab != .tv, !home { enlarge() } else { tab = next }
+        })) {
+            guard $0 == .tv else { return }
+            (home, homeGroup) = (true, nil)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabsHeight = $0 }
     }
 
     /// O ecrã com as folhas e as perguntas dele. (À parte do resto do body: tudo junto era de mais para o compilador.)
@@ -525,29 +612,48 @@ struct PhoneMain: View {
         .sheet(isPresented: $showRecordings) { PhoneRecordings().environment(\.played, played) }
         .sheet(isPresented: $showSports) { PhoneSports().environment(\.played, played) }
         // O que se diz na ilha enquanto dura. (Os avisos curtos vêm do modelo.)
-        .background { TouchNotices(watching: tab == .tv && !home && !stopped && !SmallWindow.shared.open, reminder: reminder) { watch in reminder.map { answerReminder($0, watch: watch) } } }
+        .background {
+            TouchNotices(watching: tab == .tv && !home && !stopped && !SmallWindow.shared.open, trouble: trouble, reminder: reminder) { watch in reminder.map { answerReminder($0, watch: watch) } }
+                .onChange(of: [PlayerOption.shown(model).contains(.backup), wide, filled], initial: true) { _, now in
+                    trouble.onBackup = { reserves = true }
+                    trouble.set(backup: now[0])
+                    // (Nas janelas largas, ver PadMain.) Ao alto, os canais estão por baixo da imagem.
+                    guard !now[1] else { return }
+                    trouble.onOthers = {
+                        fill()
+                        toPlaying += 1
+                    }
+                    trouble.set(others: now[2])
+                }
+        }
+        .environment(trouble)
+        .environment(numbers)
         .environment(\.played, played)
         .environment(\.sentToTv, sentToTv)
-        .alert(model.strings.r("enter_pin"), isPresented: Binding(get: { homePinFor != nil }, set: { if !$0 { homePinFor = nil } })) {
-            SecureField("PIN", text: $homePin).keyboardType(.numberPad)
-            Button("OK") {
-                if let g = homePinFor {
-                    if model.unlockGroup(g.id, pin: homePin) { homeGroup = g.id } else { model.showToast(model.pinRejected()) }
-                }
-                homePin = ""
+        // O PIN de um grupo do ecrã inicial.
+        .askPin(for: $homePinFor) { homeGroup = $0.id }
+        .sheet(isPresented: $addingPlaylist) { PlaylistFormPage { addingPlaylist = false } }
+        .background {
+            if reserves, let channel = model.current {
+                SourcesNotice(channel: channel, onTry: { model.tryBackup($0) }, onAddPlaylist: { addingPlaylist = true }, onClose: { reserves = false })
             }
-            Button(model.strings.r("cancel"), role: .cancel) { homePin = "" }
         }
         // Um canal com PIN pedido (lista, guia, lembrete): o PIN, e depois abre (ou, do cadeado, tira-lhe o PIN).
-        .alert(model.channelPin.map { $0.removeLock ? model.strings.r("enter_pin") : model.strings.r("group_locked", $0.channel.name) } ?? "",
-               isPresented: Binding(get: { model.channelPin != nil }, set: { if !$0 { model.channelPin = nil } })) {
-            let request = model.channelPin
-            SecureField("PIN", text: $channelPinText).keyboardType(.numberPad)
-            Button("OK") {
-                if !model.unlockChannel(channelPinText, for: request) { model.showToast(model.pinRejected()) }
-                channelPinText = ""
+        .background {
+            if let request = model.channelPin {
+                PinNotice(name: request.channel.name, channel: request.channel, onClose: {
+                    model.channelPin = nil
+                    afterPin = false
+                }) { pin in
+                    guard model.unlockChannel(pin, for: request) else { return false }
+                    if afterPin {
+                        afterPin = false
+                        played()
+                    }
+                    return true
+                }
+                .id(request.id)
             }
-            Button(model.strings.r("cancel"), role: .cancel) { channelPinText = "" }
         }
     }
 
@@ -637,58 +743,15 @@ struct PhoneMain: View {
     }
 }
 
-/// "Como resolver": o erro por inteiro, com os passos e o código técnico (o que a TV mostra no ecrã do erro).
-struct PlaybackErrorSheet: View {
-    @Environment(AppModel.self) private var model
-    let info: ErrorInfo
-    let onClose: () -> Void
-
-    var body: some View {
-        let s = model.strings
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(info.title).font(.title3.bold())
-                if let cause = info.cause { Text(cause).foregroundStyle(Theme.textDim) }
-                Text(s.r("how_to_fix").capitals).font(.caption.weight(.bold)).foregroundStyle(Theme.textFaint).padding(.top, 8)
-                ForEach(Array(info.fixes.enumerated()), id: \.offset) { i, fix in
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text("\(i + 1)").font(.footnote.weight(.semibold))
-                            .frame(width: 24, height: 24)
-                            .background(Theme.ink.opacity(0.10), in: Circle())
-                        Text(fix).font(.goat(.subheadline))
-                    }
-                }
-                if let detail = info.detail { Text(detail).font(.goat(.caption1)).foregroundStyle(Theme.textFaint).padding(.top, 8) }
-                Button(s.r("retry")) { onClose(); model.retryPlayback() }
-                    .font(.goat(.headline)).foregroundStyle(Theme.onAccent)
-                    .frame(maxWidth: .infinity).padding(.vertical, 12)
-                    .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: TouchCorners.player.button(46), style: .continuous))
-                    .buttonStyle(.plain)
-                    .padding(.top, 12)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
-        }
-        .foregroundStyle(Theme.text)
-        .background(Theme.background)
-        .presentationDetents([.medium, .large])
-        .playerSheet()
-    }
-}
-
-/// O que se escolhe no canal a dar, cada um no seu botão.
+/// O que se pode fazer ao canal a dar, conforme o canal e a lista.
 enum PlayerOption: String, CaseIterable, Identifiable {
-    case audio, subtitles, aspect, quality, backup, sleep, background, sendTv, info, teletext, test
+    case quality, backup, background, sendTv, info, teletext, test
 
     var id: String { rawValue }
     var symbol: String {
         switch self {
-        case .audio: "music.note"
-        case .subtitles: "captions.bubble"
-        case .aspect: "aspectratio"
         case .quality: "slider.horizontal.3"
         case .backup: "arrow.left.arrow.right.circle"
-        case .sleep: "moon.fill"
         case .background: "headphones"
         case .sendTv: "tv"
         case .info: "info.circle"
@@ -698,12 +761,8 @@ enum PlayerOption: String, CaseIterable, Identifiable {
     }
     var key: String {
         switch self {
-        case .audio: "audio"
-        case .subtitles: "subtitles"
-        case .aspect: "aspect"
         case .quality: "hls_quality"
         case .backup: "backup_channel"
-        case .sleep: "sleep_timer"
         case .background: "background_audio"
         case .sendTv: "send_to_tv"
         case .info: "stream_info"
@@ -729,137 +788,13 @@ enum PlayerOption: String, CaseIterable, Identifiable {
     }
 }
 
-/// O áudio, as legendas ou o temporizador do canal a dar.
+/// O que se faz ao canal a dar e é numa folha: mandá-lo para a TV, ou o teletexto.
 struct PlayerOptionsSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     let player: PlayerEngine
     let option: PlayerOption
 
     var body: some View {
-        if option == .backup, let channel = model.current {
-            if model.proMode {
-                NavigationStack { PhoneProSourcesSheet(channel: channel) }
-            } else {
-                NavigationStack { PhoneBackupChannelSheet(channel: channel) }
-            }
-        } else if option == .sendTv {
-            PhoneSendToTvSheet()
-        } else if option == .info {
-            PhoneStreamInfoSheet()
-        } else if option == .teletext {
-            PhoneTeletextSheet(player: player)
-        } else if option == .test {
-            PhoneChannelTestSheet(player: player)
-        } else {
-            options
-        }
-    }
-
-    private var options: some View {
-        let s = model.strings
-        return NavigationStack {
-            List {
-                switch option {
-                case .audio:
-                    let tracks = player.audioTracks
-                    if tracks.isEmpty { Text(s.r("no_tracks")).foregroundStyle(Theme.textFaint) }
-                    ForEach(tracks, id: \.id) { track in
-                        row(track.name, track.id == player.currentAudio) { player.selectAudio(track.id) }
-                    }
-                case .subtitles:
-                    let tracks = player.subtitleTracks
-                    if tracks.isEmpty { Text(s.r("no_tracks")).foregroundStyle(Theme.textFaint) }
-                    ForEach(tracks, id: \.id) { track in
-                        row(track.id < 0 ? s.r("subtitles_off") : track.name, track.id == player.currentSubtitle) { player.selectSubtitle(track.id) }
-                    }
-                    // O atalho do aspeto das legendas: cada linha passa à opção seguinte, sem fechar.
-                    Section(s.r("settings_appearance")) {
-                        lookRow("subtitle_size", model.prefs.subtitleSize)
-                        lookRow("subtitle_style", model.prefs.subtitleStyle)
-                        lookRow("subtitle_position", model.prefs.subtitlePosition)
-                    }
-                case .aspect:
-                    // A proporção da imagem só neste canal (fica na memória dele, ver ChannelMemory); a de todos é nas
-                    // Definições, e escolher essa outra vez limpa a do canal.
-                    ForEach([Prefs.Aspect.fit, Prefs.Aspect.zoom, Prefs.Aspect.fill], id: \.self) { aspect in
-                        row(s.r("aspect_\(aspect)"), aspect == model.channelAspect) { model.setChannelAspect(aspect) }
-                    }
-                case .quality:
-                    // Automático (a definição) ou uma qualidade fixa até mudar de canal; por baixo do Automático, a que dá.
-                    if let q = player.hlsQuality, !q.options.isEmpty {
-                        Button {
-                            player.selectHlsQuality(-1)
-                            dismiss()
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(s.r("auto")).foregroundStyle(Theme.text)
-                                    if let now = q.label { Text(now).font(.goat(.caption1)).foregroundStyle(Theme.textFaint) }
-                                }
-                                Spacer()
-                                if q.selected < 0 { Image(systemName: "checkmark").foregroundStyle(Theme.sky) }
-                            }
-                        }
-                        ForEach(q.options, id: \.index) { o in
-                            row(o.label, o.index == q.selected) { player.selectHlsQuality(o.index) }
-                        }
-                    } else {
-                        Text(s.r("no_tracks")).foregroundStyle(Theme.textFaint)
-                    }
-                case .backup, .sendTv, .info, .teletext, .test:
-                    EmptyView()
-                case .background:
-                    // Só nesta sessão (até a app fechar); para ficar sempre, nas Definições.
-                    Toggle(isOn: Binding(get: { model.backgroundAudioOn }, set: { model.setBackgroundAudioSession($0) })) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(s.r("background_audio")).foregroundStyle(Theme.text)
-                            Text(s.r("background_audio_sub")).font(.goat(.caption1)).foregroundStyle(Theme.textFaint)
-                        }
-                    }
-                    .tint(Theme.sky)
-                case .sleep:
-                    row(s.r("subtitles_off"), model.sleepAt == nil) { model.setSleepTimer(nil) }
-                    ForEach([15, 30, 45, 60, 90, 120], id: \.self) { minutes in
-                        row("\(minutes) min", false) { model.setSleepTimer(minutes) }
-                    }
-                }
-            }
-            .navigationTitle(option == .sleep ? model.sleepAt.map { s.r("sleep_remaining", "\(Int($0.timeIntervalSinceNow / 60) + 1)") } ?? s.r("sleep_timer") : option.title(model))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(s.r("cancel")) { dismiss() } } }
-        }
-        .presentationDetents([.medium, .large])
-        .playerSheet()
-    }
-
-    /// Uma linha do aspeto das legendas: mostra a opção escolhida e passa à seguinte.
-    private func lookRow(_ key: String, _ current: String) -> some View {
-        let s = model.strings
-        let options = s.subtitleLookOptions(key)
-        let i = options.firstIndex { $0.value == current } ?? 0
-        return Button {
-            model.setPref(key, .string(options[(i + 1) % options.count].value))
-        } label: {
-            HStack {
-                Text(s.r(key)).foregroundStyle(Theme.text)
-                Spacer()
-                Text(options[i].label).foregroundStyle(Theme.textFaint)
-            }
-        }
-    }
-
-    private func row(_ title: String, _ checked: Bool, action: @escaping () -> Void) -> some View {
-        Button {
-            action()
-            dismiss()
-        } label: {
-            HStack {
-                Text(title).foregroundStyle(Theme.text)
-                Spacer()
-                if checked { Image(systemName: "checkmark").foregroundStyle(Theme.sky) }
-            }
-        }
+        if option == .teletext { PhoneTeletextSheet(player: player) } else { PhoneSendToTvSheet() }
     }
 }
 
@@ -871,7 +806,6 @@ private struct ChannelsTab: View {
     var toPlaying = 0
     @State private var group: String?
     @State private var pinFor: ChannelGroup?
-    @State private var pin = ""
 
     var body: some View {
         let groups = model.groups
@@ -911,16 +845,7 @@ private struct ChannelsTab: View {
             }
         }
         .onChange(of: toPlaying) { group = nil }
-        .alert(model.strings.r("enter_pin"), isPresented: Binding(get: { pinFor != nil }, set: { if !$0 { pinFor = nil } })) {
-            SecureField("PIN", text: $pin).keyboardType(.numberPad)
-            Button("OK") {
-                if let g = pinFor {
-                    if model.unlockGroup(g.id, pin: pin) { group = g.id } else { model.showToast(model.pinRejected()) }
-                }
-                pin = ""
-            }
-            Button(model.strings.r("cancel"), role: .cancel) { pin = "" }
-        }
+        .askPin(for: $pinFor) { group = $0.id }
     }
 }
 
@@ -957,56 +882,64 @@ private struct ChannelList: View {
 
 struct ChannelCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var rows
     let channel: Channel
     let group: String
     /// O programa encontrado na pesquisa, em vez do que está a dar.
     var found: EpgEntry?
     @Binding var epgFor: Channel?
     @Environment(\.played) private var played
+    @State private var spot = RowSpot()
 
     var body: some View {
         let playing = model.current?.key == channel.key
         let time = Int64(Date().timeIntervalSince1970 * 1000)
         let now = found ?? (model.prefs.epgInList ? model.nowNext(for: channel).now : nil)
         Button {
-            if let found, found.startMs > time {
-                epgFor = channel
-            } else {
-                model.play(channel, from: group)
-                played()
+            rows.tap {
+                if let found, found.startMs > time {
+                    epgFor = channel
+                } else {
+                    model.play(channel, from: group)
+                    played()
+                }
             }
         } label: {
-            HStack(spacing: 14) {
-                if model.prefs.showLogos {
-                    ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 56, height: 38))
-                }
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(channel.name).font(.body.weight(.semibold)).foregroundStyle(playing ? Theme.sky : Theme.text).lineLimit(1)
-                        Spacer(minLength: 8)
-                        // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
-                        if model.hasPadlock(channel) {
-                            Image(systemName: "lock.fill").font(.footnote).foregroundStyle(Theme.textFaint)
-                        }
-                        if model.prefs.showNumbers {
-                            Text(verbatim: "\(channel.num)").font(.goat(.footnote)).monospacedDigit().foregroundStyle(Theme.textFaint.opacity(0.6))
-                        }
+            face(now, time, playing: playing, ink: nil)
+                .background(playing ? selectedFill : .clear, in: listShape)
+                .rowSpot(spot, round: TouchCorners.rest.row)
+                .contentShape(listShape)
+        }
+        .channelMenu(channel, group, from: spot, epgFor: $epgFor) { face(now, time, playing: false, ink: $0) }
+        .task(id: channel.key) { model.requestShortEpg(channel) }
+    }
+
+    /// O que está escrito na linha. [ink]: no cimo do menu do canal, numa cor.
+    private func face(_ now: EpgEntry?, _ time: Int64, playing: Bool, ink: Color?) -> some View {
+        let faint = ink?.opacity(0.6) ?? Theme.textFaint
+        return HStack(spacing: 14) {
+            if model.prefs.showLogos {
+                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 56, height: 38)).holdRing(ink == nil ? spot : RowSpot(), round: 10, color: Theme.text)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(channel.name).font(.body.weight(.semibold)).foregroundStyle(ink ?? (playing ? Theme.sky : Theme.text)).lineLimit(1)
+                    Spacer(minLength: 8)
+                    // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
+                    if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.footnote).foregroundStyle(faint) }
+                    if model.prefs.showNumbers {
+                        Text(verbatim: "\(channel.num)").font(.goat(.footnote)).monospacedDigit().foregroundStyle(faint.opacity(0.6))
                     }
-                    if let now {
-                        Text(found == nil ? now.title : "\(phoneTime(now.startMs))  \(now.title)").font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
-                        if now.startMs <= time {
-                            ThinProgress(value: Double(now.progress(now: time)), color: playing ? Theme.sky : Theme.ink.opacity(0.34))
-                                .padding(.top, 5)
-                        }
+                }
+                if let now {
+                    Text(found == nil ? now.title : "\(phoneTime(now.startMs))  \(now.title)").font(.goat(.footnote)).foregroundStyle(faint).lineLimit(1)
+                    if now.startMs <= time {
+                        ThinProgress(value: Double(now.progress(now: time)), color: playing ? Theme.sky : (ink ?? Theme.ink).opacity(0.34)).padding(.top, 5)
                     }
                 }
             }
-            .padding(.horizontal, 10).padding(.vertical, 11)
-            .background(playing ? selectedFill : .clear, in: listShape)
-            .contentShape(listShape)
         }
-        .simultaneousGesture(LongPressGesture().onEnded { _ in epgFor = channel })
-        .task(id: channel.key) { model.requestShortEpg(channel) }
+        .padding(.horizontal, 10).padding(.vertical, 11)
     }
 }
 
@@ -1036,6 +969,9 @@ private struct GuideSheet: View {
     /// A mudar o nome do canal (o texto escrito; vazio volta ao da lista).
     @State private var renaming = false
     @State private var newName = ""
+    /// As listas de favoritos, que saem da estrela (o menu do ecrã está por trás desta folha).
+    @State private var rows = RowMenu()
+    @State private var star = RowSpot()
 
     var body: some View {
         let now = Int64(Date().timeIntervalSince1970 * 1000)
@@ -1103,12 +1039,13 @@ private struct GuideSheet: View {
                         Button(model.strings.t("Channel logo", "Logótipo do canal")) { pickingLogo = true }
                     } label: { Image(systemName: "ellipsis.circle") }
                 }
-                Button { model.toggleFavorite(channel) } label: { Image(systemName: model.isFavorite(channel) ? "star.fill" : "star") }
+                Button { rows.star(channel, model, from: star) } label: { Image(systemName: model.isFavorite(channel) ? "star.fill" : "star").rowSpot(star, round: 14) }
             }
             .navigationDestination(item: $pickingLogo) { logo in
                 PhoneEpgPick(channel: channel, logo: logo) { dismiss() }
             }
         }
+        .overlay { RowMenuLayer(rows: rows, main: false) }
         .presentationDetents([.medium, .large])
     }
 }
@@ -1239,7 +1176,6 @@ struct MenuTab: View {
     /// Com PIN, a página do controlo parental e o terminar sessão pedem-no sempre (como na TV).
     @State private var path = NavigationPath()
     @State private var askingParental = false
-    @State private var parentalPin = ""
     @State private var askingSignOut = false
     @State private var reporting = false
     @State private var message = ""
@@ -1571,13 +1507,15 @@ struct MenuTab: View {
             }
             Button(s.r("cancel"), role: .cancel) {}
         }
-        .alert(s.r("enter_pin"), isPresented: $askingParental) {
-            SecureField("PIN", text: $parentalPin).keyboardType(.numberPad)
-            Button("OK") {
-                if model.checkPin(parentalPin) { open(.parental) } else { model.showToast(model.pinRejected()) }
-                parentalPin = ""
+        .background {
+            if askingParental {
+                PinNotice(name: s.t("Parental controls", "Controlo parental"), channel: nil, onClose: { askingParental = false }) { pin in
+                    guard model.checkPin(pin) else { return false }
+                    askingParental = false
+                    open(.parental)
+                    return true
+                }
             }
-            Button(s.r("cancel"), role: .cancel) { parentalPin = "" }
         }
         .modifier(SignOutPrompt(isPresented: $askingSignOut))
         .alert(s.r("choose_pin"), isPresented: $choosingPin) {
@@ -1597,22 +1535,29 @@ struct MenuTab: View {
             Button(s.r("cancel"), role: .cancel) {}
         }
         .overlay {
-            if model.settingsNeedPin, !unlocked {
-                VStack(spacing: 12) {
-                    Text(s.r("enter_pin")).font(.goat(.headline))
-                    SecureField("PIN", text: $pinText).keyboardType(.numberPad)
-                        .multilineTextAlignment(.center)
-                        .padding(14).background(cardFill, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(14), style: .continuous))
-                        .frame(width: 180)
-                        .onChange(of: pinText) { _, new in
-                            guard new.count == 4 else { return }
-                            unlocked = model.unlockSettings(new)
-                            if !unlocked { model.showToast(model.pinRejected()) }
-                            pinText = ""
-                        }
+            ZStack {
+                if model.settingsNeedPin, !unlocked {
+                    VStack(spacing: 12) {
+                        Text(s.r("enter_pin")).font(.goat(.headline))
+                        SecureField("PIN", text: $pinText).keyboardType(.numberPad)
+                            .multilineTextAlignment(.center)
+                            .padding(14).background(cardFill, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(14), style: .continuous))
+                            .frame(width: 180)
+                            .onChange(of: pinText) { _, new in
+                                guard new.count == 4 else { return }
+                                unlocked = model.unlockSettings(new)
+                                if !unlocked { model.showToast(model.pinRejected()) }
+                                pinText = ""
+                            }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.background)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.background)
+            }
+            // Voltou-se à app muito depois: o que estava aberto por trás de um PIN fecha-se.
+            .onChange(of: model.relocks) {
+                (unlocked, choosingPin, confirmingPinOff, path) = (false, false, false, NavigationPath())
+                if page == .parental { page = .playback }
             }
         }
     }
@@ -1887,7 +1832,8 @@ struct MenuTab: View {
             if p.pinHash != nil {
                 section(s.t("Locked groups", "Grupos bloqueados")) {
                     ForEach(model.allGroups, id: \.id) { g in
-                        MenuRow(g.name, value: model.isGroupLocked(g.id) ? "🔒" : nil) { model.toggleGroupLock(g.id) }
+                        // (O cadeado é o da definição, também num grupo que já se abriu com o PIN.)
+                        MenuRow(g.name, value: model.isGroupLockable(g.id) ? "🔒" : nil) { model.toggleGroupLock(g.id) }
                     }
                 }
                 section(s.r("locked_channels")) {
@@ -2135,17 +2081,14 @@ private struct PhoneBackupPlaylistPicker: View {
     }
 }
 
-/// Os failovers do canal a ver (como o painel da TV, ver BackupChannelPanel): a lista numerada, com a etiqueta da lista
+/// Os failovers de um canal, nas Definições (os do canal a ver são na ilha: ver SourcesPanel): a lista numerada, com a etiqueta da lista
 /// de cada um, a pega para os arrastar e, ao manter carregado (ou deslizar), "Tirar"; por baixo, "Juntar um canal" (uma
-/// página com a pesquisa nas duas listas e os sugeridos; um toque junta e volta), "Experimentar agora" e "Voltar ao
-/// automático" (só com uma escolha à mão).
+/// página com a pesquisa nas duas listas e os sugeridos; um toque junta e volta) e "Voltar ao automático" (só com uma escolha à mão).
 private struct PhoneBackupChannelSheet: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     let channel: Channel
-    /// A lista principal (nil = a em uso) e se há "Experimentar agora" (não nas Definições, onde nada está a dar).
-    var mainId: String? = nil
-    var canTry = true
+    /// A lista principal.
+    let mainId: String
     @State private var choices: BackupChoices?
     @State private var loading = true
     @State private var adding = false
@@ -2195,37 +2138,26 @@ private struct PhoneBackupChannelSheet: View {
                     } footer: {
                         if !failovers.isEmpty { Text(s.r("backup_failovers_hint_phone")) }
                     }
-                    if (canTry && !failovers.isEmpty) || !choices.automatic {
+                    if !choices.automatic {
                         Section {
-                            if canTry, !failovers.isEmpty {
-                                Button {
-                                    model.tryBackup(failovers)
-                                    dismiss()
-                                } label: { Label(s.r("backup_channel_try"), systemImage: "play.fill").foregroundStyle(Theme.text) }
-                            }
-                            if !choices.automatic {
-                                Button { save(nil) } label: {
-                                    Label {
-                                        VStack(alignment: .leading) {
-                                            Text(s.r("backup_reset_auto")).foregroundStyle(Theme.text)
-                                            Text(model.backupAutoLabel(choices)).font(.footnote).foregroundStyle(Theme.textFaint)
-                                        }
-                                    } icon: { Image(systemName: "arrow.counterclockwise") }
-                                }
+                            Button { save(nil) } label: {
+                                Label {
+                                    VStack(alignment: .leading) {
+                                        Text(s.r("backup_reset_auto")).foregroundStyle(Theme.text)
+                                        Text(model.backupAutoLabel(choices)).font(.footnote).foregroundStyle(Theme.textFaint)
+                                    }
+                                } icon: { Image(systemName: "arrow.counterclockwise") }
                             }
                         }
                     }
                 } else {
-                    Text(s.r("backup_unavailable", (mainId ?? model.content?.playlist.id).flatMap { model.backupOf($0)?.name } ?? "")).foregroundStyle(Theme.textFaint)
+                    Text(s.r("backup_unavailable", model.backupOf(mainId)?.name ?? "")).foregroundStyle(Theme.textFaint)
                 }
         }
         // As pegas para arrastar os failovers (e o "−" para os tirar) ficam sempre à vista.
         .environment(\.editMode, .constant(.active))
-        .navigationTitle(canTry ? s.r("backup_channel") : channel.name)
+        .navigationTitle(channel.name)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { if canTry { ToolbarItem(placement: .cancellationAction) { Button(s.r("close")) { dismiss() } } } }
-        .presentationDetents([.medium, .large])
-        .playerSheet()
         .navigationDestination(isPresented: $adding) {
             if let choices {
                 PhoneBackupAdd(channel: channel, choices: choices) { list in
@@ -2329,7 +2261,7 @@ private struct PhoneBackupChannelsList: View {
                         ForEach(model.backupRows(review, filter, query), id: \.main) { row in
                             let text = model.backupRowText(review, row)
                             NavigationLink {
-                                PhoneBackupChannelSheet(channel: review.main.channels[row.main], mainId: playlistId, canTry: false)
+                                PhoneBackupChannelSheet(channel: review.main.channels[row.main], mainId: playlistId)
                             } label: {
                                 VStack(alignment: .leading) {
                                     Text(text.title).foregroundStyle(Theme.text)
@@ -2403,45 +2335,6 @@ private struct PhonePlaybackHistory: View {
             }
         }
         .navigationTitle(s.r("playback_history"))
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-/// Modo TV Pro: as fontes do canal a ver (como o painel da TV, ver ProSourcesPanel), da melhor para a pior. Tocar numa
-/// abre-a já (e as seguintes ficam como failovers dela).
-private struct PhoneProSourcesSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let channel: Channel
-
-    var body: some View {
-        let s = model.strings
-        List {
-            Section {
-                ForEach(model.proSources(channel)) { src in
-                    Button {
-                        model.tryProSource(src.index)
-                        dismiss()
-                    } label: {
-                        HStack(spacing: 12) {
-                            Text("\(src.index + 1)").font(.headline.monospacedDigit()).foregroundStyle(Theme.textFaint).frame(width: 24, alignment: .leading)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text([AppModel.qualityLabel(src.quality), src.playlistName].compactMap { $0 }.joined(separator: " · "))
-                                    .foregroundStyle(Theme.text).lineLimit(1)
-                                Text(src.channelName).font(.goat(.footnote)).foregroundStyle(Theme.textDim).lineLimit(1)
-                                // O que se passou com a fonte esta semana (ver SourceHistory).
-                                if let history = src.history { Text(history).font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(2) }
-                            }
-                            Spacer(minLength: 0)
-                            if src.down { Text(s.r("pro_source_down")).font(.goat(.footnote)).foregroundStyle(Theme.error) }
-                        }
-                    }
-                }
-            } footer: {
-                Text(s.r("pro_sources_intro"))
-            }
-        }
-        .navigationTitle("\(channel.name) · \(s.r("pro_sources"))")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

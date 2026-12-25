@@ -31,6 +31,11 @@ class ParentalControl(
     /** As Definições já foram desbloqueadas com o PIN nesta sessão. */
     private var settingsUnlocked = false
 
+    private val _resets = MutableStateFlow(0)
+
+    /** Quantas vezes tudo voltou a pedir o PIN: as Definições que ficaram abertas pedem-no outra vez. */
+    val resets: StateFlow<Int> = _resets
+
     fun checkPin(pin: String): Boolean {
         val hash = prefs.value.pinHash ?: return true
         return pinAttempts.check(now(), Prefs.hashPin(pin) == hash)
@@ -106,6 +111,7 @@ class ParentalControl(
     fun reset() {
         _unlocked.value = emptySet()
         settingsUnlocked = false
+        _resets.value++
     }
 
 }

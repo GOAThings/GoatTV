@@ -10,24 +10,26 @@ import SwiftUI
 struct TouchIsland: View {
     var body: some View {
         GeometryReader { geo in
-            IslandView().environment(\.islandFit, Self.fit(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing, top: geo.safeAreaInsets.top))
+            let edges = geo.safeAreaInsets
+            IslandView().environment(\.islandFit, Self.fit(width: geo.size.width + edges.leading + edges.trailing, height: geo.size.height + edges.top + edges.bottom, top: edges.top))
         }
     }
 
     /// Logo por baixo da barra do sistema. O texto fica do tamanho do dos menus de cada aparelho.
-    private static func fit(width: CGFloat, top: CGFloat) -> IslandFit {
+    private static func fit(width: CGFloat, height: CGFloat, top: CGFloat) -> IslandFit {
         let narrow = width < 600, size: CGFloat = Desktop.on ? 0.52 : (narrow ? 0.46 : 0.5)
         // Num iPhone ao alto, uma linha deixa ver os botões nas pontas do vídeo.
         return IslandFit(size: size, top: (Desktop.on ? 0 : top) + 8, side: 12, line: narrow ? width - 2 * 52 : 1120 * size, card: min(840 * size, width - 24),
-                         button: Desktop.touch(34), screen: width - (narrow ? 2 * 40 : 0), touch: true)
+                         button: Desktop.touch(34), screen: width - (narrow ? 2 * 40 : 0), tall: height, touch: true)
     }
 }
 
 /// O que se diz na ilha enquanto dura: um canal a abrir ou a voltar, as perguntas das gravações, os lembretes, o temporizador e "ainda estás a
-/// ver?". [watching]: o canal está em grande; noutra página a ligação dele não interessa.
+/// ver?". [watching]: o canal está em grande; noutra página a ligação dele não interessa. [trouble]: o que se pode fazer quando ele não abre.
 struct TouchNotices: View {
     @Environment(AppModel.self) private var model
     let watching: Bool
+    let trouble: ChannelTrouble
     let reminder: AppModel.Reminder?
     let onReminder: (Bool) -> Void
     @State private var sleepLeft: Int?
@@ -36,7 +38,7 @@ struct TouchNotices: View {
     var body: some View {
         let player = model.player, away = !watching || !model.extras.isEmpty, playing = player.state == .playing
         ZStack {
-            ConnectionNotice(connecting: (player.state == .opening || player.reconnects > 0) && !player.timeshift.shifted, failed: player.state == .failed, hidden: away)
+            ConnectionNotice(connecting: (player.state == .opening || player.reconnects > 0) && !player.timeshift.shifted, hidden: away, trouble: trouble)
             SwitchNotice()
             PlannedRecordingNotice()
             SleepNotice(seconds: sleepLeft)
@@ -110,60 +112,62 @@ struct TouchNotices: View {
     }
 }
 
-/// Uma versão nova: instalar já ou depois. Sem resposta sai ao fim de um bocado (está nas Definições).
+/// Uma versão nova: primeiro uma linha, que não se mete no caminho; com um toque desce para o meio e diz o que traz. Sem resposta sai ao fim de um bocado
+/// (está nas Definições).
 struct UpdateNotice: View {
     @Environment(AppModel.self) private var model
     let onUpdate: () -> Void
+    @State private var open = false
 
     var body: some View {
-        Lasting(key: "update", kind: .update, part: part)
-            .task(id: model.updateNotice) {
-                guard model.updateNotice != nil else { return }
+        MiddleNotice(key: "update", kind: open ? .card : .update, line: line, question: question)
+            .onChange(of: model.updateNotice) { open = false }
+            .task(id: open ? nil : model.updateNotice?.version) {
+                guard !open, model.updateNotice != nil else { return }
                 try? await Task.sleep(for: .seconds(40))
                 if !Task.isCancelled { model.dismissUpdateNotice() }
             }
     }
 
-    private var part: IslandPart? {
+    private var line: IslandPart? {
+        guard !open, let notice = model.updateNotice else { return nil }
+        let s = model.strings
+        return IslandPart(key: "update", title: s.r("update_new"), sub: s.r("update_whats_new", notice.version), icon: "arrow.down", iconColor: IslandColors.blue,
+                          tap: IslandTap { open = true })
+    }
+
+    private var question: MiddleQuestion? {
         guard let notice = model.updateNotice else { return nil }
         let s = model.strings, app = model, go = onUpdate
-        let buttons = [IslandButton(label: s.r("update_now")) {
+        return MiddleQuestion(title: s.r("update_whats_new", notice.version), icon: "arrow.down", points: Array(notice.highlights.prefix(4)), buttons: [PopButton(label: s.r("update_now")) {
             app.dismissUpdateNotice()
             go()
-        }, IslandButton(label: s.r("update_later")) { app.dismissUpdateNotice() }]
-        return IslandPart(key: "update", title: s.r("update_whats_new", notice.version), sub: s.r("update_ready_label"), icon: "arrow.down", iconColor: IslandColors.blue,
-                          card: IslandCard(points: Array(notice.highlights.prefix(3)), buttons: buttons, onBack: { app.dismissUpdateNotice() }))
+        }, PopButton(label: s.r("update_later")) { app.dismissUpdateNotice() }], shade: 0.46, onBack: { app.dismissUpdateNotice() })
     }
 }
 
-/// A app fechou-se sozinha da última vez: mandar o relatório?
-struct CrashNotice: View {
-    @Environment(AppModel.self) private var model
-    @State private var asked = false
-
-    var body: some View {
-        Lasting(key: "crash", kind: .card, part: part)
-            .onChange(of: model.report) { _, state in
-                guard asked else { return }
-                switch state {
-                case .sent(let id): model.showToast(model.strings.r("report_sent", id), .done)
-                case .failed(let why): model.showToast(why, .warning)
-                default: return
-                }
-                asked = false
-            }
-    }
-
-    private var part: IslandPart? {
-        guard model.crashPrompt else { return nil }
-        let s = model.strings, app = model
-        let buttons = [IslandButton(label: s.r("send_report")) {
-            asked = true
-            app.crashPrompt = false
-            app.sendReport("App closed unexpectedly (sent from the prompt at launch)")
-        }, IslandButton(label: s.r("not_now")) { app.crashPrompt = false }]
-        return IslandPart(key: "crash", title: s.r("closed_unexpectedly"), icon: "exclamationmark.bubble.fill", iconColor: IslandColors.blue,
-                          card: IslandCard(text: s.r("closed_unexpectedly_sub"), buttons: buttons,
-                                           onBack: { app.crashPrompt = false }))
+extension IslandHost {
+    /// Uma tecla do teclado, se for do que a ilha tem à vista.
+    func press(_ key: PlayerKey) -> Bool {
+        if key == .leave, let card = big?.part.card {
+            card.onBack()
+            return true
+        }
+        guard hasKeys, big?.part.panel != nil else { return false }
+        if case .digit(let n) = key { return digit(n) || modal }
+        // (É a de apagar.)
+        if key == .lastChannel { return erase() || modal }
+        switch PopKey(key) {
+        case .left: return move(-1, 0)
+        case .right: return move(1, 0)
+        case .up: return move(0, -1)
+        case .down: return move(0, 1)
+        case .enter: press()
+        case .back:
+            guard hasBack else { return modal }
+            back()
+        case nil: return modal
+        }
+        return true
     }
 }

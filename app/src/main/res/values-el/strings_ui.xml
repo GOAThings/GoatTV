@@ -1120,6 +1120,7 @@
     <string name="favorite_list_removed">%1$s: αφαιρέθηκε από %2$s</string>
     <string name="full_screen">Πλήρης οθόνη</string>
     <string name="leave_full_screen">Έξοδος από πλήρη οθόνη</string>
+    <string name="minimize_player">Ελαχιστοποίηση αναπαραγωγής</string>
     <string name="back_to">Επιστροφή στη λίστα %1$s</string>
     <string name="colours">Χρώματα</string>
     <string name="look_system">Όπως το σύστημα</string>

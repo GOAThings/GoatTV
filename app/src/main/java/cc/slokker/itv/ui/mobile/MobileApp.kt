@@ -10,16 +10,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -27,10 +23,12 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
@@ -39,9 +37,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -50,7 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,6 +64,7 @@ import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.island.LocalIsland
 import cc.slokker.itv.ui.morph.BarMenus
 import cc.slokker.itv.ui.morph.BarSizes
 import cc.slokker.itv.ui.morph.ChannelTrouble
@@ -86,6 +86,7 @@ import cc.slokker.itv.ui.tablet.LocalChannelMenu
 import cc.slokker.itv.ui.tablet.LocalDesktop
 import cc.slokker.itv.ui.tablet.LocalTablet
 import cc.slokker.itv.ui.tablet.SampleHud
+import cc.slokker.itv.ui.tablet.StageState
 import cc.slokker.itv.ui.tablet.TabletMain
 import cc.slokker.itv.ui.tablet.TabletWindowEffects
 import cc.slokker.itv.ui.tablet.rememberTabletLayout
@@ -228,9 +229,25 @@ fun MobileMain(vm: AppViewModel) {
     // Quem abre um canal (listas, guia, procura, catch-up) sai do ecrã inicial. Se ele pede o PIN, só depois de o dizer: até lá, por trás do teclado, não
     // volta a dar o último que se viu.
     var afterPin by remember { mutableStateOf(false) }
-    val played: () -> Unit = { if (vm.channelPin.value == null) nav = nav.played() else afterPin = true }
+    // (Aberto de fora do ecrã dele, a lista por baixo da imagem começa do princípio, no grupo onde se escolheu.)
+    var opened by remember { mutableIntStateOf(0) }
+    val played: () -> Unit = {
+        if (vm.channelPin.value == null) {
+            if (!nav.big) opened++
+            nav = nav.played()
+        } else {
+            afterPin = true
+        }
+    }
     val unlocked by vm.unlocked.collectAsStateWithLifecycle()
-    val openGroup = remember(nav.homeGroup, content, prefs, unlocked) { nav.homeGroup?.takeUnless(vm::isGroupLocked) }
+    // Com um canal em grande, por trás dele está a página para onde se volta ao puxá-lo para baixo: como estava, escrita e sem se ver.
+    val under = if (big) nav.minimize() else nav
+    val openGroup = remember(under.homeGroup, content, prefs, unlocked) { under.homeGroup?.takeUnless(vm::isGroupLocked) }
+    // (A app abriu já com um canal em grande: essa página espera que ele comece.)
+    val rested by produceState(!big) {
+        delay(RESTED_MS)
+        value = true
+    }
     val openedFromOutside by vm.openedFromOutside.collectAsStateWithLifecycle()
     LaunchedEffect(openedFromOutside) {
         if (openedFromOutside) { played(); vm.openedFromOutsideHandled() }
@@ -261,7 +278,24 @@ fun MobileMain(vm: AppViewModel) {
     }
     // Num telemóvel: as legendas e a imagem, por baixo dela ao alto e ao lado deitado; e o menu de um canal.
     val room = remember { RoomHome() }
-    var stage by remember { mutableStateOf<Rect?>(null) }
+    val pull = remember { PhonePull() }
+    val hud = remember { StageState() }
+    val strip = if (landscape) 0.dp else LocalDesktop.current?.caption ?: 0.dp
+    val lower = with(LocalDensity.current) { strip.toPx() }
+    val stage by remember(pull, lower) { derivedStateOf { pull.places?.takeUnless { it.full }?.big?.translate(0f, lower) } }
+    val island = LocalIsland.current
+    SideEffect {
+        pull.leave = { fill(false) }
+        // Com um popup aberto, o PIN (ou o que for que espere uma resposta), o guia do canal ou outra página por cima, o dedo na imagem não a puxa.
+        pull.zaps = {
+            !pip && options == null && epgFor == null && epgPick == null && !addingPlaylist && !hud.held && morph.current == null && room.current == null && !morph.numbers.open &&
+                island?.big?.let { it.card?.modal == true || it.panel?.shade != null } != true
+        }
+        pull.free = { pull.zaps() && island?.big?.let { it.card?.buttons?.isNotEmpty() == true || it.panel?.keys != null } != true }
+    }
+    // O que se estava a escrever na procura acaba quando o canal se abre: a página dela continua lá, por trás.
+    val focus = LocalFocusManager.current
+    LaunchedEffect(big) { if (big && !nav.wide && under.tab == PhoneTab.Search) focus.clearFocus() }
     val secondFree by rememberUpdatedState(big && extras.isEmpty())
     val desktop = LocalDesktop.current
     val menu = remember(morph, desktop) {
@@ -271,7 +305,7 @@ fun MobileMain(vm: AppViewModel) {
             more = desktop?.let { d -> { ch -> d.channelItems(vm, ch) { logo -> epgPick = ch to logo } } }, phone = true,
         )
     }
-    CompositionLocalProvider(LocalOnPlayed provides played, LocalBarSpace provides if (mini) BAR_SPACE + MINI_SPACE else BAR_SPACE, LocalMorph provides morph, LocalChannelMenu provides menu) {
+    CompositionLocalProvider(LocalOnPlayed provides played, LocalMorph provides morph, LocalChannelMenu provides menu) {
         if (nav.wide) {
             TabletMain(
                 vm, data, current, playback, nav, go = { nav = it(nav) }, pip = pip, onPip = pipAction,
@@ -282,42 +316,21 @@ fun MobileMain(vm: AppViewModel) {
             return@CompositionLocalProvider
         }
         // (Num computador, com a janela pequena de mais para o desenho dos tablets: a faixa de cima é dos botões dela.)
-        val strip = if (landscape) 0.dp else LocalDesktop.current?.caption ?: 0.dp
-        Column(Modifier.fillMaxSize().backstage().drawBehind { cover(ItvColors.Background) }.padding(top = strip)) {
-            if (!big && !landscape) {
-                Spacer(Modifier.statusBarsPadding())
-            } else {
-                Box(
-                    // Com o segundo canal, ao alto, os dois 16:9 um por cima do outro (como no iPhone). Numa janela larga e baixa (num
-                    // computador, com os menus muito grandes) a imagem deixa sempre lugar à lista.
-                    if (landscape) {
-                        Modifier.fillMaxSize()
-                    } else {
-                        val window = LocalConfiguration.current
-                        val shape = if (extras.isEmpty()) 16f / 9f else 8f / 9f
-                        val tallest = window.screenHeightDp * TALLEST_PICTURE
-                        Modifier.fillMaxWidth().statusBarsPadding().then(if (window.screenWidthDp / shape > tallest) Modifier.height(tallest.dp) else Modifier.aspectRatio(shape)).onGloballyPositioned { stage = it.boundsInRoot() }
-                    },
-                ) {
-                    PlayerCorners {
-                        VideoArea(
-                            vm, current, playback, landscape, pip, onPip = pipAction, onBack = { nav = nav.after(PhoneBack.HOME) }, onGuide = guideOfCurrent, onChannels = { jump++ },
-                            onOption = choose, onFullscreen = { fill(!landscape) }, room = room,
-                            keepExtras = { nav.wide }, failing = trouble.failing, onSent = sentToTv,
-                        )
-                    }
-                }
-            }
-            if (!landscape) {
-                Box(Modifier.weight(1f).fillMaxWidth().imePadding()) {
-                    when (tab) {
+        PhoneStage(
+            pull, video, big, landscape, two = extras.isNotEmpty(), tallest = (LocalConfiguration.current.screenHeightDp * TALLEST_PICTURE).dp,
+            arrived = { small -> if (small) nav = nav.minimize() else if (nav.video) nav = nav.openPlayer() },
+            Modifier.fillMaxSize().backstage().drawBehind { cover(if (landscape) Color.Black else ItvColors.Background) }.padding(top = strip),
+            behind = {
+                if (!big || rested) CompositionLocalProvider(LocalBarSpace provides if (video) BAR_SPACE + MINI_SPACE else BAR_SPACE) {
+                    Box(Modifier.fillMaxSize()) { when (under.tab) {
                         PhoneTab.Tv -> when {
-                            !nav.home -> Column(Modifier.fillMaxSize()) {
+                            // (O canal em grande foi fechado noutro separador.)
+                            !under.home -> Column(Modifier.fillMaxSize()) {
                                 PlayerCorners { PhoneNow(vm, current) { epgFor = current } }
                                 ChannelsTab(vm, current, jump = jump) { epgFor = it }
                             }
-                            nav.sports -> SportsPage(vm, onBack = { nav = nav.closeSports() }, onPlayed = { played() })
-                            nav.recordings -> RecordingsPage(vm, onBack = { nav = nav.closeRecordings() }) { info ->
+                            under.sports -> SportsPage(vm, onBack = { nav = nav.closeSports() }, onPlayed = { played() })
+                            under.recordings -> RecordingsPage(vm, onBack = { nav = nav.closeRecordings() }) { info ->
                                 vm.playRecording(info)
                                 played()
                             }
@@ -350,20 +363,29 @@ fun MobileMain(vm: AppViewModel) {
                         PhoneTab.Favorites -> PhoneFavorites(vm, current) { epgFor = it }
                         PhoneTab.Search -> PhoneSearch(vm, current, onEpg = { epgFor = it }) { id -> nav = nav.groupFromSearch(id) }
                         PhoneTab.Menu -> MobileMenu(vm)
-                    }
-                    // A barra fica colada ao fundo do ecrã, por cima da lista (com o mini-leitor por cima dela, se há um
-                    // canal a dar fora do ecrã do canal). Tocar em "TV" já na TV volta ao início.
-                    Column(Modifier.align(Alignment.BottomCenter)) {
-                        if (mini) {
-                            MiniPlayer(
-                                vm, current, playback,
-                                onOpen = { nav = nav.openPlayer() },
-                                onClose = { nav = nav.closePlayer() },
-                                modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
-                            )
-                        }
-                        BottomBar(tab) { nav = nav.tabTapped(it) }
-                    }
+                    } }
+                }
+            },
+            page = {
+                if (video) Column(Modifier.fillMaxSize().pointerInput(Unit) { }) {
+                    PlayerCorners { PhoneNow(vm, current) { epgFor = current } }
+                    key(opened) { ChannelsTab(vm, current, jump = jump) { epgFor = it } }
+                }
+            },
+            picture = {
+                if (video) PlayerCorners {
+                    VideoArea(
+                        vm, current, playback, hud, pull, mini, landscape, pip, onPip = pipAction, onBack = { nav = nav.after(PhoneBack.HOME) }, onMinimize = { nav = nav.minimize() },
+                        onGuide = guideOfCurrent, onChannels = { jump++ }, onOption = choose, onFullscreen = { fill(!landscape) }, room = room,
+                        keepExtras = { nav.wide }, failing = trouble.failing, onSent = sentToTv,
+                    )
+                }
+            },
+            bar = { if (video) MiniPlayer(vm, current, playback, pull, onOpen = { nav = nav.openPlayer() }, onClose = { nav = nav.closePlayer() }) },
+            // Tocar em "TV" já na TV volta ao início.
+            tabs = { BottomBar(tab) { nav = nav.tabTapped(it) } },
+            over = {
+                if (epgFor != null || epgPick != null) Box(Modifier.fillMaxSize()) {
                     epgFor?.let { channel ->
                         EpgSheet(vm, channel, onPick = { logo -> epgPick = channel to logo }) { epgFor = null }
                     }
@@ -374,8 +396,8 @@ fun MobileMain(vm: AppViewModel) {
                         }
                     }
                 }
-            }
-        }
+            },
+        )
     }
     if (tablet) TabletWindowEffects(vm, nav)
     if (!pip) {
@@ -506,8 +528,10 @@ private fun androidx.compose.foundation.layout.RowScope.BarItem(label: String, i
     }
 }
 
-/** Quanto da altura da janela a imagem pode ter, com a lista por baixo. */
+/** Quanto da altura da janela a imagem pode ter, com a lista por baixo. (Numa larga e baixa, num computador com os menus muito grandes, conta.) */
 private const val TALLEST_PICTURE = 0.62f
+
+private const val RESTED_MS = 2_500L
 
 private val BAR_SPACE = 92.dp
 private val MINI_SPACE = 70.dp

@@ -251,6 +251,7 @@ class Player {
     UINT64 clockFrequency = 0;
     UINT32 outputFrames = 0;
     int outputRate = 48000, outputChannels = 2;
+    bool outputMissing = false;
     bool outputStarted = false;
     double outputRetryAt = 0;
     int64_t writtenFrames = 0;

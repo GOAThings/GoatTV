@@ -515,36 +515,45 @@ private struct GuideNameRows: View, Equatable {
 
 private struct GuideName: View {
     @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var rows
     let channel: Channel
     let width: CGFloat
     let on: Bool
     @Binding var epgFor: Channel?
     let action: () -> Void
     @State private var over = false
+    @State private var spot = RowSpot()
 
     var body: some View {
-        let wide = width > 180
-        Button(action: action) {
-            HStack(spacing: wide ? 11 : 8) {
-                if model.prefs.showNumbers, wide {
-                    Text(verbatim: "\(channel.num)").font(.goat(size: 13)).monospacedDigit().foregroundStyle(Theme.textFaint).lineLimit(1).minimumScaleFactor(0.7)
-                        .frame(width: 26, alignment: .trailing)
-                }
-                if model.prefs.showLogos { ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 42, height: 30)) }
-                Text(channel.name).font(.goat(size: wide ? 15 : 13.5, weight: .semibold)).multilineTextAlignment(.leading).lineLimit(2)
-                Spacer(minLength: 0)
-                if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(Theme.textFaint) }
-            }
-            .padding(.leading, wide ? 4 : 8).padding(.trailing, 8)
-            .frame(width: width, height: GuideScale.cell)
-            .background(Theme.ink.opacity(on ? 0.12 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: TouchCorners.rest.row, style: .continuous))
-            .contentShape(Rectangle())
+        Button { rows.tap(action) } label: {
+            face(Theme.text, faint: Theme.textFaint, ring: true)
+                .background(Theme.ink.opacity(on ? 0.12 : (over ? 0.06 : 0)), in: RoundedRectangle(cornerRadius: TouchCorners.rest.row, style: .continuous))
+                .rowSpot(spot, round: TouchCorners.rest.row)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { over = $0 }
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: TouchCorners.rest.row, style: .continuous))
-        .contextMenu { ChannelMenu(channel: channel, group: model.groupFor(channel), epgFor: $epgFor) }
+        .channelMenu(channel, model.groupFor(channel), from: spot, epgFor: $epgFor) { face($0, faint: $0.opacity(0.5), ring: false) }
         .accessibilityLabel(channel.name)
+    }
+
+    /// O que está escrito, e que fica no cimo do menu do canal.
+    private func face(_ ink: Color, faint: Color, ring: Bool) -> some View {
+        let wide = width > 180
+        return HStack(spacing: wide ? 11 : 8) {
+            if model.prefs.showNumbers, wide {
+                Text(verbatim: "\(channel.num)").font(.goat(size: 13)).monospacedDigit().foregroundStyle(faint).lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(width: 26, alignment: .trailing)
+            }
+            if model.prefs.showLogos {
+                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 42, height: 30)).holdRing(ring ? spot : RowSpot(), round: 8, color: Theme.text)
+            }
+            Text(channel.name).font(.goat(size: wide ? 15 : 13.5, weight: .semibold)).foregroundStyle(ink).multilineTextAlignment(.leading).lineLimit(2)
+            Spacer(minLength: 0)
+            if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(faint) }
+        }
+        .padding(.leading, wide ? 4 : 8).padding(.trailing, 8)
+        .frame(width: width, height: GuideScale.cell)
     }
 }
 
