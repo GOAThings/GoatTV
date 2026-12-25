@@ -108,8 +108,8 @@ struct VideoPane: View {
         .onChange(of: tiles.focus) { tiles.applyAudio() }
         .onChange(of: model.extras.map(\.channel.key)) { tiles.applyAudio() }
         .onAppear { if !pull.small { hud.touch() } }
-        // Grande outra vez, os botões mostram-se um bocadinho.
-        .onChange(of: pull.small) { _, small in if small { hud.close() } else { hud.touch() } }
+        // Grande outra vez, os botões mostram-se um bocadinho. (Só quando ela já chegou: escrevê-los a meio do caminho parava-a.)
+        .onChange(of: [pull.small, pull.moving]) { _, now in if now[0] { hud.close() } else if !now[1] { hud.touch() } }
         .onChange(of: hud.busy || rows.menu.open || hud.channels || pull.small, initial: true) { _, busy in
             trouble.set(busy: busy)
             model.island.set(free: !busy)
@@ -130,7 +130,7 @@ struct VideoPane: View {
             }
             .onEnded { drag in
                 let small = pull.dropped(drag, width: width, rtl: direction == .rightToLeft) { to in if !hud.busy { tiles.zap(to) } }
-                if small == true { actions.back() } else if small == false { hud.touch() }
+                if small == true { actions.back() }
             }
     }
 
