@@ -398,10 +398,12 @@
     <string name="guide_style">Aspecto de la guía</string>
     <string name="guide_style_classic">Clásico</string>
     <string name="guide_style_stage">Imagen arriba</string>
-    <string name="list_style_classic">Clásica</string>
     <string name="list_style_island">Isla lateral</string>
+    <string name="list_style_island_sub">Una isla negra con los logotipos</string>
     <string name="list_style_beside">Junto a la imagen</string>
+    <string name="list_style_beside_sub">La imagen se aparta para dejar sitio a los canales</string>
     <string name="list_style_top">En la isla</string>
+    <string name="list_style_top_sub">Los canales en la isla negra de arriba</string>
     <string name="guide_color">Color de la guía</string>
     <string name="guide_color_black">Negro</string>
     <string name="guide_color_grey">Gris</string>

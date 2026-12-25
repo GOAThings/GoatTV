@@ -261,6 +261,9 @@ data class Prefs(
     /** As Definições também pedem o PIN. */
     val settingsPin: Boolean = false,
 ) {
+    /** O tema da TV, como se escolhe nas Definições (um dos [Themes]): uma das listas pretas é tema também. */
+    val theme: String get() = if (listStyle == ListStyles.CLASSIC) panelStyle else listStyle
+
     /** O aspeto dos painéis: o tema, e no Sombra com ou sem o seletor branco (um dos [PanelStyles]). */
     val panelLook: String
         get() = when {
@@ -585,6 +588,15 @@ data class Prefs(
 
         /** Sem caixa: as listas sobre a sombra à esquerda (o Sombra, com ou sem seletor branco). */
         fun isShadow(look: String) = look == SHADOW || look == SHADOW_WHITE
+    }
+
+    /** Os temas da TV, pela ordem das Definições: os três dos painéis e, a seguir, as listas pretas. */
+    object Themes {
+        val IDS = PanelStyles.IDS + listOf(ListStyles.ISLAND, ListStyles.BESIDE, ListStyles.TOP)
+
+        /** O que se grava ao escolher um: os três primeiros trazem de volta a lista clássica; com uma lista preta, os outros painéis ficam como estavam. */
+        fun saves(theme: String): List<Pair<String, String>> =
+            if (theme in PanelStyles.IDS) listOf(Key.LIST_STYLE to ListStyles.CLASSIC, Key.PANEL_STYLE to theme) else listOf(Key.LIST_STYLE to theme)
     }
 
     /** Origem dos logótipos; fora estes dois valores, é o código de um país do guia (ex.: "pt"). */

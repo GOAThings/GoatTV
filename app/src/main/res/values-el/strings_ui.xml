@@ -398,10 +398,12 @@
     <string name="guide_style">Εμφάνιση οδηγού TV</string>
     <string name="guide_style_classic">Κλασική</string>
     <string name="guide_style_stage">Εικόνα επάνω</string>
-    <string name="list_style_classic">Κλασική</string>
     <string name="list_style_island">Νησίδα στο πλάι</string>
+    <string name="list_style_island_sub">Μια μαύρη νησίδα με τα λογότυπα</string>
     <string name="list_style_beside">Δίπλα στην εικόνα</string>
+    <string name="list_style_beside_sub">Η εικόνα κάνει χώρο για τα κανάλια</string>
     <string name="list_style_top">Στη νησίδα</string>
+    <string name="list_style_top_sub">Τα κανάλια στη μαύρη νησίδα επάνω</string>
     <string name="guide_color">Χρώμα οδηγού</string>
     <string name="guide_color_black">Μαύρο</string>
     <string name="guide_color_grey">Γκρι</string>

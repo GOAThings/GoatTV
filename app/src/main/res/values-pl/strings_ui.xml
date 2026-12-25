@@ -398,10 +398,12 @@
     <string name="guide_style">Wygląd przewodnika TV</string>
     <string name="guide_style_classic">Klasyczny</string>
     <string name="guide_style_stage">Obraz u góry</string>
-    <string name="list_style_classic">Klasyczna</string>
     <string name="list_style_island">Wyspa z boku</string>
+    <string name="list_style_island_sub">Czarna wyspa z logotypami</string>
     <string name="list_style_beside">Obok obrazu</string>
+    <string name="list_style_beside_sub">Obraz odsuwa się, by zrobić miejsce kanałom</string>
     <string name="list_style_top">W wyspie</string>
+    <string name="list_style_top_sub">Kanały w czarnej wyspie u góry</string>
     <string name="guide_color">Kolor przewodnika</string>
     <string name="guide_color_black">Czarny</string>
     <string name="guide_color_grey">Szary</string>

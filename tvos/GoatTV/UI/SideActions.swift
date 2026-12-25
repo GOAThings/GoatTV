@@ -105,7 +105,7 @@ enum SideActions {
     static let aspects = [Prefs.Aspect.fit, Prefs.Aspect.zoom, Prefs.Aspect.fill]
     static let audioLevels = ["off", "level", "night"]
     static let deinterlaces = ["yadif2x", "yadif", "off"]
-    static let themes = [Prefs.PanelLook.glass, Prefs.PanelLook.shadow, Prefs.PanelLook.solid]
+    static let themes = Prefs.Themes.all
 
     static func next(_ order: [String], after current: String) -> String {
         let i = order.firstIndex(of: current) ?? -1
@@ -121,10 +121,21 @@ enum SideActions {
         case (audioLevel, "night"): return s.r("audio_level_night")
         case (deinterlace, "yadif2x"): return s.r("deinterlace_smooth")
         case (deinterlace, "yadif"): return s.r("deinterlace_normal")
-        case (nextTheme, Prefs.PanelLook.shadow): return s.r("panel_style_shadow")
-        case (nextTheme, Prefs.PanelLook.solid): return s.r("panel_style_solid")
-        case (nextTheme, _): return s.r("panel_style_glass")
+        case (nextTheme, _): return themeName(value, s)
         default: return s.r("off")
+        }
+    }
+
+    static func themeName(_ theme: String, _ s: Strings) -> String { s.r(themeText(theme)) }
+
+    /// Uma linha a dizer como é, para a página Tema.
+    static func themeSub(_ theme: String, _ s: Strings) -> String { s.r(themeText(theme) + "_sub") }
+
+    private static func themeText(_ theme: String) -> String {
+        switch theme {
+        case Prefs.PanelLook.shadow, Prefs.PanelLook.solid: return "panel_style_" + theme
+        case Prefs.ListStyle.island, Prefs.ListStyle.beside, Prefs.ListStyle.top: return "list_style_" + theme
+        default: return "panel_style_glass"
         }
     }
 

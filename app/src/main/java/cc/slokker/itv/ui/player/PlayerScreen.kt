@@ -714,9 +714,9 @@ fun PlayerScreen(vm: AppViewModel) {
                 savePicture()
             }
             Prefs.SideButtons.NEXT_THEME -> {
-                val next = SideActions.next(SideActions.THEMES, prefs.panelStyle)
-                vm.setPref(Prefs.Key.PANEL_STYLE, next)
-                vm.notify(AppNotice.value(s.panelStyle, s.panelStyleName(next), NoticeMark.THEME))
+                val next = SideActions.next(Prefs.Themes.IDS, prefs.theme)
+                Prefs.Themes.saves(next).forEach { (key, value) -> vm.setPref(key, value) }
+                vm.notify(AppNotice.value(s.panelStyle, s.themeName(next), NoticeMark.THEME))
             }
             Prefs.SideButtons.LOCK_AGAIN -> vm.lockAgain()
             // Automático → cada qualidade do stream a dar → Automático; com uma só, diz que não há por onde escolher.

@@ -398,10 +398,12 @@
     <string name="guide_style">Вигляд телегіда</string>
     <string name="guide_style_classic">Класичний</string>
     <string name="guide_style_stage">Відео вгорі</string>
-    <string name="list_style_classic">Класичний</string>
     <string name="list_style_island">Острів збоку</string>
+    <string name="list_style_island_sub">Чорний острів із логотипами</string>
     <string name="list_style_beside">Поруч із зображенням</string>
+    <string name="list_style_beside_sub">Зображення відсувається, звільняючи місце каналам</string>
     <string name="list_style_top">В острові</string>
+    <string name="list_style_top_sub">Канали в чорному острові вгорі</string>
     <string name="guide_color">Колір телегіда</string>
     <string name="guide_color_black">Чорний</string>
     <string name="guide_color_grey">Сірий</string>

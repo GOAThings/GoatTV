@@ -398,10 +398,12 @@
     <string name="guide_style">TV rehberi görünümü</string>
     <string name="guide_style_classic">Klasik</string>
     <string name="guide_style_stage">Görüntü üstte</string>
-    <string name="list_style_classic">Klasik</string>
     <string name="list_style_island">Yanda ada</string>
+    <string name="list_style_island_sub">Logoların olduğu siyah ada</string>
     <string name="list_style_beside">Görüntünün yanında</string>
+    <string name="list_style_beside_sub">Görüntü, kanallara yer açmak için yana kayar</string>
     <string name="list_style_top">Adanın içinde</string>
+    <string name="list_style_top_sub">Kanallar üstteki siyah adada</string>
     <string name="guide_color">Rehber rengi</string>
     <string name="guide_color_black">Siyah</string>
     <string name="guide_color_grey">Gri</string>

@@ -1,6 +1,5 @@
 package cc.slokker.itv.ui.settings
 
-import cc.slokker.itv.ui.lists.ListStyles
 import androidx.compose.ui.graphics.Brush
 import cc.slokker.itv.data.Languages
 import cc.slokker.itv.data.displayName
@@ -465,7 +464,7 @@ object SettingsCatalog {
         tv = Place(TvPage.CHANNELS, 30),
         phone = Place(PhonePage.CHANNELS, 80),
     )
-    /** Abre a página Tema (Vidro ou Sombra, e no Sombra o seletor branco). */
+    /** Abre a página Tema (Vidro, Sombra, Sólido ou uma das listas pretas; no Sombra também o seletor branco). */
     val PANEL_STYLE = Setting.Custom(Prefs.Key.PANEL_STYLE, tv = Place(TvPage.APPEARANCE, 5, TvSection.PANELS_COLOUR))
     /** Abre a página dos botões laterais da coluna dos grupos (só na TV: no telemóvel não há essa coluna). */
     val SIDE_BUTTONS = Setting.Custom(Prefs.Key.SIDE_BUTTONS, tv = Place(TvPage.APPEARANCE, 7, TvSection.PANELS_COLOUR))
@@ -511,13 +510,6 @@ object SettingsCatalog {
         options = { s -> (0..100 step 10).map { it to s.percent(it) } },
         read = { it.prefs.glassOpacity },
         tv = Place(TvPage.APPEARANCE, 40, TvSection.PANELS_COLOUR),
-    )
-    /** Como é a lista dos canais: a clássica, no tema escolhido, ou uma das pretas (ver [ListStyles]). */
-    val LIST_STYLE = Setting.Choice(
-        Prefs.Key.LIST_STYLE, { it.sectionChannelList },
-        options = { s -> ListStyles.BUILT.map { it to s.listStyleName(it) } },
-        read = { it.prefs.listStyle },
-        tv = Place(TvPage.APPEARANCE, 43, TvSection.PANELS_COLOUR),
     )
     /** O guia da TV: o clássico (por cima do vídeo) ou com a imagem em cima; a cor só aparece neste. */
     val GUIDE_STYLE = Setting.Choice(
@@ -613,7 +605,7 @@ object SettingsCatalog {
         STREAM_FORMAT, BUFFER, HLS_QUALITY, DECODER, DEINTERLACE, ASPECT, AUTO_CROP, FREEZE_FRAME, TIMESHIFT, PROTECT_PAUSED, RECONNECT, FAILOVERS_CLEAR, AFR, AFR_FALLBACK, HDR, PASSTHROUGH,
         SURROUND, AUDIO_DELAY, AUDIO_DELAY_AUTO, AUDIO_LEVEL, AUDIO_VOICES, AUDIO_LANGUAGE, SUBTITLE_LANGUAGE, SUBTITLE_SIZE, SUBTITLE_STYLE, SUBTITLE_POSITION, PICTURE_BRIGHTNESS, PICTURE_CONTRAST, PICTURE_SATURATION, PICTURE_SHARPNESS, UPSCALE, PICTURE_RESET, AUDIO_DECODER, PIP, BACKGROUND_AUDIO, USER_AGENT, AUTO_START, EXIT_CONFIRM, IDLE_STOP, MOBILE_DATA_QUALITY, UP_DOWN, REVERSE_ZAP, ZAP_DELAY, KEY_RED, KEY_GREEN, KEY_YELLOW, KEY_BLUE, REMINDER_SWITCH, EPG_PAST, EPG_FUTURE, INFO_SECONDS, HUD_RECENTS, STARTUP, PHONE_STARTUP,
         BACK_ACTION, LANGUAGE, UI_SCALE, TEXT_SIZE, SHOW_NUMBERS, SHOW_LOGOS, LOGO_SOURCE, SORT, VISIBLE_GROUPS, FAVORITE_LISTS, PANEL_STYLE, SIDE_BUTTONS, PANEL_WIDTH,
-        ACCENT, SELECTOR_STYLE, OUTLINE_COLOR, GLASS_BLUR, GLASS_OPACITY, LIST_STYLE, GUIDE_STYLE, GUIDE_COLOR, OPENING, PANEL_TIMEOUT, EPG_REFRESH, PLAYLIST_REFRESH, EPG_OFFSET, CATCHUP_OFFSET,
+        ACCENT, SELECTOR_STYLE, OUTLINE_COLOR, GLASS_BLUR, GLASS_OPACITY, GUIDE_STYLE, GUIDE_COLOR, OPENING, PANEL_TIMEOUT, EPG_REFRESH, PLAYLIST_REFRESH, EPG_OFFSET, CATCHUP_OFFSET,
         EPG_IN_LIST, RECORD_PADDING_BEFORE, RECORD_PADDING_AFTER, RECORD_STORAGE,
     )
 

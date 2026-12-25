@@ -398,10 +398,12 @@
     <string name="guide_style">Aussehen des TV-Programms</string>
     <string name="guide_style_classic">Klassisch</string>
     <string name="guide_style_stage">Bild oben</string>
-    <string name="list_style_classic">Klassisch</string>
     <string name="list_style_island">Insel an der Seite</string>
+    <string name="list_style_island_sub">Eine schwarze Insel mit den Logos</string>
     <string name="list_style_beside">Neben dem Bild</string>
+    <string name="list_style_beside_sub">Das Bild rückt für die Sender zur Seite</string>
     <string name="list_style_top">In der Insel</string>
+    <string name="list_style_top_sub">Die Sender in der schwarzen Insel oben</string>
     <string name="guide_color">Farbe des TV-Programms</string>
     <string name="guide_color_black">Schwarz</string>
     <string name="guide_color_grey">Grau</string>

@@ -1683,7 +1683,7 @@ struct PlayerScreen: View {
         switch action {
         case SideActions.audioLevel: return name + ": " + SideActions.valueName(action, model.prefs.audioLevel, s)
         case SideActions.deinterlace: return name + ": " + SideActions.valueName(action, model.prefs.deinterlace, s)
-        case SideActions.nextTheme: return name + ": " + SideActions.valueName(action, model.prefs.panelStyle, s)
+        case SideActions.nextTheme: return name + ": " + SideActions.themeName(model.prefs.theme, s)
         case SideActions.hlsQuality:
             guard let q = model.player.hlsQuality, q.options.count > 1 else { return name }
             let chosen = q.selected < 0 ? s.r("auto") : (q.options.first { $0.index == q.selected }?.label ?? s.r("auto"))
@@ -1700,7 +1700,7 @@ struct PlayerScreen: View {
         func cycle(_ key: String, _ order: [String], _ current: String) {
             let next = SideActions.next(order, after: current)
             model.setPref(key, .string(next))
-            let mark: NoticeMark = action == SideActions.audioLevel ? .sound : action == SideActions.nextTheme ? .theme : .picture
+            let mark: NoticeMark = action == SideActions.audioLevel ? .sound : .picture
             model.notify(.value(s.r(key), SideActions.valueName(action, next, s), mark))
         }
         switch action {
@@ -1715,7 +1715,10 @@ struct PlayerScreen: View {
             model.notify(.value(s.r("aspect"), SideActions.valueName(action, next, s), .aspect))
         case SideActions.audioLevel: cycle("audio_level", SideActions.audioLevels, model.prefs.audioLevel)
         case SideActions.deinterlace: cycle("deinterlace", SideActions.deinterlaces, model.prefs.deinterlace)
-        case SideActions.nextTheme: cycle("panel_style", SideActions.themes, model.prefs.panelStyle)
+        case SideActions.nextTheme:
+            let next = SideActions.next(SideActions.themes, after: model.prefs.theme)
+            for (key, value) in Prefs.Themes.saves(next) { model.setPref(key, .string(value)) }
+            model.notify(.value(s.r("panel_style"), SideActions.themeName(next, s), .theme))
         case SideActions.lockAgain: model.lockAgain()
         // Automático → cada qualidade do stream a dar → Automático; com uma só, diz que não há por onde escolher.
         case SideActions.hlsQuality:

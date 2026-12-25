@@ -274,6 +274,22 @@ final class GoatTVUITests: XCTestCase {
     /// A ilha dos avisos: a sintonizar, um favorito, o temporizador, e o que num teste não acontece (ver IslandDemo), com uma e com duas
     /// pequenas ao lado. As teclas são do cartão que tem botões. Também em alemão e em árabe (ver as capturas).
     /// As listas de canais novas, em cada uma: abrir, um passo, a correr, os grupos e os botões deles, o guia de um canal, e OK (a forma que voa para a ilha).
+    func testThemes() {
+        app.launch()
+        pause(18)
+        press(.left, wait: 2)
+        press(.left, wait: 2)
+        guard focusGear() else { return shot("no-gear") }
+        press(.select, wait: 2)
+        open("appearance"); shot("appearance")
+        XCTAssertFalse(app.buttons["list_style"].exists, "a lista dos canais ainda tem uma linha só dela")
+        open("panel_style"); shot("themes")
+        open("theme_island"); shot("themes-island")
+        for _ in 0..<4 { press(.menu, wait: 1.2) }
+        pause(1); press(.left, wait: 2.5); shot("island-chosen")
+        XCTAssertTrue(app.buttons["newlist"].exists, "a lista ficou a clássica")
+    }
+
     func testLists() {
         for style in ["island", "beside", "top"] {
             app.terminate()

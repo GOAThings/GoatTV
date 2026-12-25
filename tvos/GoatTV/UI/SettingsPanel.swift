@@ -1044,8 +1044,7 @@ struct SettingsPanel: View {
                 pickItem("ui_scale"),
                 pickItem("text_size"),
                 .header("hpanels", s.r("section_panels_colour")),
-                .nav("panel_style", s.r("panel_style"), value: s.r(prefs.panelStyle == Prefs.PanelLook.shadow ? "panel_style_shadow"
-                         : prefs.panelStyle == Prefs.PanelLook.solid ? "panel_style_solid" : "panel_style_glass"), to: .theme),
+                .nav("panel_style", s.r("panel_style"), value: SideActions.themeName(prefs.theme, s), to: .theme),
                 .nav("side_buttons", s.r("side_buttons"),
                      value: prefs.sideButtons.isEmpty ? s.r("none") : s.r("side_buttons_count", "\(prefs.sideButtons.count)", "\(AppModel.sideButtonsMax)"),
                      subtitle: s.r("side_buttons_sub"), to: .sideButtons),
@@ -1056,7 +1055,6 @@ struct SettingsPanel: View {
             // nas Definições).
             if prefs.panelLook != Prefs.PanelLook.shadow { list.append(contentsOf: [pickItem("selector_style"), pickItem("outline_color")]) }
             if prefs.panelStyle == Prefs.PanelLook.glass { list.append(contentsOf: (RealGlass.available ? [pickItem("glass_blur")] : []) + [pickItem("glass_opacity")]) }
-            list.append(pickItem("list_style"))
             // A cor é só do guia com a imagem em cima.
             list.append(pickItem("guide_style"))
             if prefs.guideStyle == Prefs.GuideStyle.stage { list.append(pickItem("guide_color")) }
@@ -1065,19 +1063,13 @@ struct SettingsPanel: View {
             return list
 
         case .theme:
-            var list: [Item] = [
-                .check("theme_glass", s.r("panel_style_glass"), prefs.panelStyle == Prefs.PanelLook.glass, subtitle: s.r("panel_style_glass_sub")) {
-                    model.setPref("panel_style", .string(Prefs.PanelLook.glass))
-                },
-                .check("theme_shadow", s.r("panel_style_shadow"), prefs.panelStyle == Prefs.PanelLook.shadow, subtitle: s.r("panel_style_shadow_sub")) {
-                    model.setPref("panel_style", .string(Prefs.PanelLook.shadow))
-                },
-                // Os painéis pretos em dois tons do Modo TV Pro, também para as outras listas.
-                .check("theme_solid", s.r("panel_style_solid"), prefs.panelStyle == Prefs.PanelLook.solid, subtitle: s.r("panel_style_solid_sub")) {
-                    model.setPref("panel_style", .string(Prefs.PanelLook.solid))
-                },
-            ]
-            if prefs.panelStyle == Prefs.PanelLook.shadow {
+            // Vidro, Sombra, Sólido (os painéis pretos em dois tons do Modo TV Pro) ou uma das listas pretas.
+            var list: [Item] = Prefs.Themes.all.map { theme in
+                .check("theme_\(theme)", SideActions.themeName(theme, s), prefs.theme == theme, subtitle: SideActions.themeSub(theme, s)) {
+                    for (key, value) in Prefs.Themes.saves(theme) { model.setPref(key, .string(value)) }
+                }
+            }
+            if prefs.theme == Prefs.PanelLook.shadow {
                 list.append(.toggle("white_selector", s.r("panel_style_shadow_white"), prefs.whiteSelector, subtitle: s.r("white_selector_sub")) {
                     model.setPref("white_selector", .bool($0))
                 })
@@ -2022,13 +2014,6 @@ struct SettingsPanel: View {
                      o(.string(Prefs.Opening.off), s.r("opening_off"))]
                         .filter { option in p.afrMode == Prefs.AfrMode.off || Prefs.Opening.withAfr.contains { option.value == JSON.string($0) } },
                     .string(p.openingShown))
-        case "list_style":
-            return (s.r("section_channel_list"),
-                    [
-                        o(.string(Prefs.ListStyle.classic), s.r("list_style_classic")), o(.string(Prefs.ListStyle.island), s.r("list_style_island")),
-                        o(.string(Prefs.ListStyle.beside), s.r("list_style_beside")), o(.string(Prefs.ListStyle.top), s.r("list_style_top")),
-                    ],
-                    .string(p.listStyle))
         case "guide_style":
             return (s.r("guide_style"),
                     [o(.string(Prefs.GuideStyle.classic), s.r("guide_style_classic")), o(.string(Prefs.GuideStyle.stage), s.r("guide_style_stage"))],

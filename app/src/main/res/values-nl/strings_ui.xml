@@ -398,10 +398,12 @@
     <string name="guide_style">Uiterlijk van tv-gids</string>
     <string name="guide_style_classic">Klassiek</string>
     <string name="guide_style_stage">Beeld bovenaan</string>
-    <string name="list_style_classic">Klassiek</string>
     <string name="list_style_island">Eiland aan de zijkant</string>
+    <string name="list_style_island_sub">Een zwart eiland met de logo\'s</string>
     <string name="list_style_beside">Naast het beeld</string>
+    <string name="list_style_beside_sub">Het beeld schuift opzij voor de zenders</string>
     <string name="list_style_top">In het eiland</string>
+    <string name="list_style_top_sub">De zenders in het zwarte eiland bovenaan</string>
     <string name="guide_color">Kleur van de gids</string>
     <string name="guide_color_black">Zwart</string>
     <string name="guide_color_grey">Grijs</string>

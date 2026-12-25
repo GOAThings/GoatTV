@@ -398,10 +398,12 @@
     <string name="guide_style">番組表の表示</string>
     <string name="guide_style_classic">クラシック</string>
     <string name="guide_style_stage">映像を上に表示</string>
-    <string name="list_style_classic">クラシック</string>
     <string name="list_style_island">横のアイランド</string>
+    <string name="list_style_island_sub">ロゴが並ぶ黒いアイランド</string>
     <string name="list_style_beside">映像の横</string>
+    <string name="list_style_beside_sub">映像が横に寄り、チャンネルが並びます</string>
     <string name="list_style_top">アイランド内</string>
+    <string name="list_style_top_sub">上の黒いアイランドにチャンネルを表示</string>
     <string name="guide_color">番組表の色</string>
     <string name="guide_color_black">ブラック</string>
     <string name="guide_color_grey">グレー</string>

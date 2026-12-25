@@ -398,10 +398,12 @@
     <string name="guide_style">Вид телегида</string>
     <string name="guide_style_classic">Классический</string>
     <string name="guide_style_stage">Видео сверху</string>
-    <string name="list_style_classic">Классический</string>
     <string name="list_style_island">Остров сбоку</string>
+    <string name="list_style_island_sub">Чёрный остров с логотипами</string>
     <string name="list_style_beside">Рядом с изображением</string>
+    <string name="list_style_beside_sub">Изображение отодвигается, освобождая место каналам</string>
     <string name="list_style_top">В острове</string>
+    <string name="list_style_top_sub">Каналы в чёрном острове вверху</string>
     <string name="guide_color">Цвет телегида</string>
     <string name="guide_color_black">Чёрный</string>
     <string name="guide_color_grey">Серый</string>

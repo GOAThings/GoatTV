@@ -398,10 +398,12 @@
     <string name="guide_style">مظهر دليل البرامج</string>
     <string name="guide_style_classic">كلاسيكي</string>
     <string name="guide_style_stage">الصورة في الأعلى</string>
-    <string name="list_style_classic">كلاسيكية</string>
     <string name="list_style_island">جزيرة على الجانب</string>
+    <string name="list_style_island_sub">جزيرة سوداء بها الشعارات</string>
     <string name="list_style_beside">بجانب الصورة</string>
+    <string name="list_style_beside_sub">تتنحى الصورة جانبًا لإفساح المجال للقنوات</string>
     <string name="list_style_top">داخل الجزيرة</string>
+    <string name="list_style_top_sub">القنوات في الجزيرة السوداء بالأعلى</string>
     <string name="guide_color">لون الدليل</string>
     <string name="guide_color_black">أسود</string>
     <string name="guide_color_grey">رمادي</string>

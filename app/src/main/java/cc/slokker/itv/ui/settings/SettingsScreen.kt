@@ -741,7 +741,7 @@ private fun prefPageItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
 
         Route.Appearance -> nav.catalogItems(TvPage.APPEARANCE, values, s) { setting ->
             when (setting) {
-                SettingsCatalog.PANEL_STYLE -> Item.Nav(Prefs.Key.PANEL_STYLE, s.panelStyle, value = s.panelStyleName(prefs.panelStyle)) {
+                SettingsCatalog.PANEL_STYLE -> Item.Nav(Prefs.Key.PANEL_STYLE, s.panelStyle, value = s.themeName(prefs.theme)) {
                     push(Route.Theme, Prefs.Key.PANEL_STYLE)
                 }
                 SettingsCatalog.SIDE_BUTTONS -> Item.Nav(
@@ -765,18 +765,14 @@ private fun prefPageItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
             }
         }
 
-        // O tema: Vidro (o original), Sombra ou Sólido (o do Modo TV Pro); só no Sombra aparece o seletor branco.
+        // O tema: Vidro (o original), Sombra, Sólido (o do Modo TV Pro) ou uma das listas pretas; só no Sombra aparece o seletor branco.
         Route.Theme -> buildList {
-            add(Item.Check("theme_glass", s.panelStyleName(Prefs.PanelStyles.GLASS), prefs.panelStyle == Prefs.PanelStyles.GLASS, s.panelStyleGlassSub) {
-                vm.setPref(Prefs.Key.PANEL_STYLE, Prefs.PanelStyles.GLASS)
-            })
-            add(Item.Check("theme_shadow", s.panelStyleName(Prefs.PanelStyles.SHADOW), prefs.panelStyle == Prefs.PanelStyles.SHADOW, s.panelStyleShadowSub) {
-                vm.setPref(Prefs.Key.PANEL_STYLE, Prefs.PanelStyles.SHADOW)
-            })
-            add(Item.Check("theme_solid", s.panelStyleName(Prefs.PanelStyles.SOLID), prefs.panelStyle == Prefs.PanelStyles.SOLID, s.panelStyleSolidSub) {
-                vm.setPref(Prefs.Key.PANEL_STYLE, Prefs.PanelStyles.SOLID)
-            })
-            if (prefs.panelStyle == Prefs.PanelStyles.SHADOW) {
+            for (theme in Prefs.Themes.IDS) {
+                add(Item.Check("theme_$theme", s.themeName(theme), prefs.theme == theme, s.themeSub(theme)) {
+                    Prefs.Themes.saves(theme).forEach { (key, value) -> vm.setPref(key, value) }
+                })
+            }
+            if (prefs.theme == Prefs.PanelStyles.SHADOW) {
                 add(Item.Toggle(Prefs.Key.WHITE_SELECTOR, s.whiteSelector, prefs.whiteSelector, s.whiteSelectorSub) { vm.setPref(Prefs.Key.WHITE_SELECTOR, it) })
             }
         }

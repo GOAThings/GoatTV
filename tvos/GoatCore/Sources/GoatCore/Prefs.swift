@@ -203,6 +203,20 @@ public struct Prefs: Equatable, Sendable {
         public static let solid = "solid"
     }
 
+    /// Os temas da TV, pela ordem das Definições: os três dos painéis e, a seguir, as listas pretas (Prefs.Themes no Android).
+    public enum Themes {
+        public static let panels = [PanelLook.glass, PanelLook.shadow, PanelLook.solid]
+        public static let all = panels + [ListStyle.island, ListStyle.beside, ListStyle.top]
+
+        /// O que se grava ao escolher um: os três primeiros trazem de volta a lista clássica; com uma lista preta, os outros painéis ficam como estavam.
+        public static func saves(_ theme: String) -> [(key: String, value: String)] {
+            panels.contains(theme) ? [("list_style", ListStyle.classic), ("panel_style", theme)] : [("list_style", theme)]
+        }
+    }
+
+    /// O tema, como se escolhe nas Definições (um dos [Themes]): uma das listas pretas é tema também.
+    public var theme: String { listStyle == ListStyle.classic ? panelStyle : listStyle }
+
     public var panelLook: String {
         if panelStyle == PanelLook.glass || panelStyle == PanelLook.solid { return panelStyle }
         return whiteSelector ? PanelLook.shadowWhite : PanelLook.shadow

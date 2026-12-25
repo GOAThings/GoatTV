@@ -972,7 +972,7 @@ internal fun sideButtonLabel(
     val value = when (action) {
         Prefs.SideButtons.AUDIO_LEVEL -> SideActions.audioLevelName(prefs.audioLevel, s)
         Prefs.SideButtons.DEINTERLACE -> SideActions.deinterlaceName(prefs.deinterlace, s)
-        Prefs.SideButtons.NEXT_THEME -> s.panelStyleName(prefs.panelStyle)
+        Prefs.SideButtons.NEXT_THEME -> s.themeName(prefs.theme)
         Prefs.SideButtons.HLS_QUALITY -> quality ?: return name
         else -> return name
     }

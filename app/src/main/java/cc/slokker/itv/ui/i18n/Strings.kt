@@ -844,16 +844,26 @@ class Strings(context: Context) {
     val channelNumbers get() = s(R.string.channel_numbers)
     val channelLogos get() = s(R.string.channel_logos)
     val panelStyle get() = s(R.string.panel_style)
-    fun panelStyleName(id: String) = s(
+    fun themeName(id: String) = s(
         when (id) {
             "shadow" -> R.string.panel_style_shadow
             "solid" -> R.string.panel_style_solid
+            "island" -> R.string.list_style_island
+            "beside" -> R.string.list_style_beside
+            "top" -> R.string.list_style_top
             else -> R.string.panel_style_glass
         },
     )
-    val panelStyleGlassSub get() = s(R.string.panel_style_glass_sub)
-    val panelStyleShadowSub get() = s(R.string.panel_style_shadow_sub)
-    val panelStyleSolidSub get() = s(R.string.panel_style_solid_sub)
+    fun themeSub(id: String) = s(
+        when (id) {
+            "shadow" -> R.string.panel_style_shadow_sub
+            "solid" -> R.string.panel_style_solid_sub
+            "island" -> R.string.list_style_island_sub
+            "beside" -> R.string.list_style_beside_sub
+            "top" -> R.string.list_style_top_sub
+            else -> R.string.panel_style_glass_sub
+        },
+    )
     val whiteSelector get() = s(R.string.panel_style_shadow_white)
     val whiteSelectorSub get() = s(R.string.white_selector_sub)
     val opening get() = s(R.string.opening)
@@ -870,14 +880,6 @@ class Strings(context: Context) {
         },
     )
     val guideStyle get() = s(R.string.guide_style)
-    fun listStyleName(id: String) = s(
-        when (id) {
-            "island" -> R.string.list_style_island
-            "beside" -> R.string.list_style_beside
-            "top" -> R.string.list_style_top
-            else -> R.string.list_style_classic
-        },
-    )
     fun guideStyleName(id: String) = s(if (id == "stage") R.string.guide_style_stage else R.string.guide_style_classic)
     val guideColor get() = s(R.string.guide_color)
     fun guideColorName(id: String) = s(if (id == "grey") R.string.guide_color_grey else R.string.guide_color_black)

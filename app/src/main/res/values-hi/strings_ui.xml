@@ -398,10 +398,12 @@
     <string name="guide_style">टीवी गाइड का रूप</string>
     <string name="guide_style_classic">क्लासिक</string>
     <string name="guide_style_stage">ऊपर वीडियो</string>
-    <string name="list_style_classic">क्लासिक</string>
     <string name="list_style_island">किनारे पर आइलैंड</string>
+    <string name="list_style_island_sub">लोगो वाला काला आइलैंड</string>
     <string name="list_style_beside">तस्वीर के बगल में</string>
+    <string name="list_style_beside_sub">चैनलों के लिए तस्वीर एक ओर हट जाती है</string>
     <string name="list_style_top">आइलैंड में</string>
+    <string name="list_style_top_sub">ऊपर काले आइलैंड में चैनल</string>
     <string name="guide_color">गाइड का रंग</string>
     <string name="guide_color_black">काला</string>
     <string name="guide_color_grey">स्लेटी</string>
