@@ -15,7 +15,8 @@ targets:
     platform: tvOS
     sources:
       - path: TopShelf
-      - path: Shared
+      # Só o que usa: o resto da pasta são os menus da app, que precisam do GoatCore.
+      - path: Shared/AppGroup.swift
       # O manifesto de privacidade (as APIs de "motivo obrigatório" e os dados recolhidos), pedido pela Apple.
       - path: Privacy
         buildPhase: resources
