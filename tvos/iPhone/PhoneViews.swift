@@ -135,7 +135,7 @@ private struct PhoneWelcome: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 4) {
                 if let badge {
-                    Text(badge.capitals).font(.caption2.weight(.semibold)).foregroundStyle(Theme.onAccent)
+                    Text(badge.capitals).font(.caption2.weight(.semibold)).foregroundStyle(Theme.onAccent(model.prefs.accent))
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(6), style: .continuous))
                         .padding(.bottom, 6)
@@ -204,7 +204,7 @@ private struct PhoneActivation: View {
             if let text = a.qrText ?? a.url, let url = URL(string: text.contains("://") ? text : "https://\(text)") {
                 Link(destination: url) {
                     Text(s.t("Sign in to approve", "Entrar para aprovar"))
-                        .font(.goat(.headline)).foregroundStyle(Theme.onAccent)
+                        .font(.goat(.headline)).foregroundStyle(Theme.onAccent(model.prefs.accent))
                         .frame(maxWidth: .infinity).padding(.vertical, 15)
                         .background(Theme.accent(model.prefs.accent), in: cardShape)
                 }
@@ -1587,7 +1587,7 @@ struct MenuTab: View {
         // A lista em uso em destaque, como o canal atual nas Definições da TV; as outras por baixo.
         if let content = model.content {
             HStack(spacing: 14) {
-                Image(systemName: "list.bullet").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.onAccent)
+                Image(systemName: "list.bullet").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.onAccent(p.accent))
                     .frame(width: 48, height: 48)
                     .background(Theme.accent(p.accent), in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(14), style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {

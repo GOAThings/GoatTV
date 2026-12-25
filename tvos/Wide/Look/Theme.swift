@@ -37,7 +37,11 @@ enum Theme {
     static var sky: Color { look.accent[0].color }
     static var indigo: Color { look.accent[1].color }
     /// O que está escrito por cima da cor de destaque.
-    static var onAccent: Color { look.onAccent.color }
+    static func onAccent(_ id: String) -> Color {
+        guard AccentColours.all[id] != nil, let start = tones(id).first else { return look.onAccent.color }
+        // (Por cima do dourado, do verde e do branco, a preto: o branco não se lia.)
+        return AccentColours.contrast(AccentColours.RGB(start.red, start.green, start.blue), AccentColours.rgb(0xFFFFFF)) < 2 ? hex(0x111114) : .white
+    }
     static var accent: LinearGradient { gradient(look.accent) }
 
     static var error: Color { look.light ? hex(0xD8342B) : hex(0xFF6961) }
