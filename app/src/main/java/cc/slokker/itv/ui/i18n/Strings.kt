@@ -740,7 +740,6 @@ class Strings(context: Context) {
     /** O PIN de um canal ou de um grupo. */
     val pinLocked get() = s(R.string.pin_locked)
     val pinUnlocked get() = s(R.string.pin_unlocked)
-    fun groupLocked(name: String) = s(R.string.group_locked, name)
     val wrongPinRetry get() = s(R.string.wrong_pin_retry)
     val noFavoritesYet get() = s(R.string.no_favorites_yet)
     val noChannelsInGroup get() = s(R.string.no_channels_in_group)

@@ -826,7 +826,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun openAsked(playlist: Playlist, loaded: PlaylistContent): Boolean {
         pendingLink?.takeIf { it.first == playlist.id }?.let { (_, key) ->
             pendingLink = null
-            loaded.byKey[key]?.takeIf { !isGroupLocked(it.categoryId) }?.let { channel ->
+            // (O de um grupo bloqueado também pede o PIN, em vez de não acontecer nada.)
+            loaded.byKey[key]?.let { channel ->
                 play(channel, channel.categoryId)
                 consumeReminderOpened(key)
                 _openedFromOutside.value = true
@@ -1762,15 +1763,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val content = content.value
         if (content != null && content.playlist.id == playlistId && loadJob?.isActive != true) {
             val channel = content.byKey[channelKey]
-            when {
-                channel == null -> showToast(I18n.s.channelGone, NoticeMark.WARNING)
-                isGroupLocked(channel.categoryId) -> showToast(I18n.s.groupLocked(content.categoryName(channel.categoryId)), NoticeMark.WARNING)
-                else -> {
-                    play(channel, groupFor(channel))
-                    consumeReminderOpened(channelKey)
-                    _openedFromOutside.value = true
-                }
-            }
+            if (channel == null) return showToast(I18n.s.channelGone, NoticeMark.WARNING)
+            // (Com o PIN por pôr, pede-o: o do canal ou o do grupo.)
+            play(channel, groupFor(channel))
+            consumeReminderOpened(channelKey)
+            _openedFromOutside.value = true
             return
         }
         pendingLink = playlistId to channelKey
@@ -2216,12 +2213,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun consumeReminder(reminder: Reminder, watch: Boolean) {
         reminderList.consume(reminder)
         if (!watch) return
-        val content = content.value ?: return
-        val channel = content.byKey[reminder.channelKey] ?: return
-        if (isGroupLocked(channel.categoryId)) {
-            showToast(I18n.s.groupLocked(content.categoryName(channel.categoryId)), NoticeMark.WARNING)
-            return
-        }
+        // (Com o PIN por pôr, pede-o: o do canal ou o do grupo.)
+        val channel = content.value?.byKey?.get(reminder.channelKey) ?: return
         play(channel, groupFor(channel))
     }
 
