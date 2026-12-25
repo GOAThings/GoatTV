@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.data.Prefs.AppColors
 
@@ -95,8 +96,33 @@ internal object Looks {
 
     val now: Look get() = of(chosen)
 
-    /** A cor de destaque: a destas cores, se na conta não se escolheu outra. */
-    fun accent(id: String): Accent = if (id == Prefs.Accents.DEFAULT) now.accent else Accent.byId(id)
+    /** A cor de destaque: a destas cores, se na conta não se escolheu outra. (As que se escolhem são para o escuro.) */
+    fun accent(id: String): Accent = if (id == Prefs.Accents.DEFAULT) now.accent else Accent.byId(id).let { if (now.light) it.on(now) else it }
+
+    /** No claro, a mesma cor mais escura, até se ler (tanto como o azul dele); o branco passa a preto, como os botões. */
+    private fun Accent.on(look: Look): Accent {
+        if (start.hsl().saturation == 0f) return copy(start = look.solid, end = look.text.copy(alpha = 0.72f).compositeOver(look.background))
+        return copy(start = start.readable(look.background), end = end.readable(look.background))
+    }
+
+    private fun Color.readable(background: Color): Color {
+        val tone = hsl()
+        var light = tone.lightness
+        var color = this
+        while (contrast(color, background) < READABLE && light > 0f) {
+            light -= 0.01f
+            color = Color.hsl(tone.hue, tone.saturation, light.coerceAtLeast(0f))
+        }
+        return color
+    }
+
+    /** Quanto uma cor se distingue da outra: de 1 (nada) a 21. */
+    internal fun contrast(a: Color, b: Color): Float {
+        val (dark, bright) = listOf(a.luminance(), b.luminance()).sorted()
+        return (bright + 0.05f) / (dark + 0.05f)
+    }
+
+    private const val READABLE = 3.3f
 
     /** As da última vez, para a primeira imagem da app: as definições da conta só chegam a seguir. [light]: o sistema está no modo claro. */
     fun load(from: SharedPreferences, light: Boolean) {

@@ -102,22 +102,23 @@ internal object ChannelLook {
         return to
     }
 
-    private class Hsl(val hue: Float, val saturation: Float, val lightness: Float)
-
-    private fun Color.hsl(): Hsl {
-        val max = maxOf(red, green, blue)
-        val min = minOf(red, green, blue)
-        val light = (max + min) / 2
-        val d = max - min
-        if (d < 0.0001f) return Hsl(0f, 0f, light)
-        val hue = when (max) {
-            red -> ((green - blue) / d + 6) % 6
-            green -> (blue - red) / d + 2
-            else -> (red - green) / d + 4
-        } * 60
-        return Hsl(hue.coerceIn(0f, 360f), (d / (1 - abs(2 * light - 1)).coerceAtLeast(0.0001f)).coerceIn(0f, 1f), light)
-    }
-
     private const val HUES = 24
     private const val RADIUS = 3
+}
+
+/** O tom (0 a 360), a cor (0 a 1) e a luz (0 a 1). */
+internal class Hsl(val hue: Float, val saturation: Float, val lightness: Float)
+
+internal fun Color.hsl(): Hsl {
+    val max = maxOf(red, green, blue)
+    val min = minOf(red, green, blue)
+    val light = (max + min) / 2
+    val d = max - min
+    if (d < 0.0001f) return Hsl(0f, 0f, light)
+    val hue = when (max) {
+        red -> ((green - blue) / d + 6) % 6
+        green -> (blue - red) / d + 2
+        else -> (red - green) / d + 4
+    } * 60
+    return Hsl(hue.coerceIn(0f, 360f), (d / (1 - abs(2 * light - 1)).coerceAtLeast(0.0001f)).coerceIn(0f, 1f), light)
 }
