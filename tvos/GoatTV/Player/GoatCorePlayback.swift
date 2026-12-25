@@ -1942,6 +1942,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             }
         }
         display.enqueue(b)
+        handed += 1
         if compressed { rememberCompressed(b) }
         remember(b)
         let pts = CMSampleBufferGetPresentationTimeStamp(b)
@@ -2152,9 +2153,26 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
         watch = t
     }
 
+    /// As imagens que já se deram à camada.
+    private var handed = 0
+    /// ("-LogShown YES": o que o sistema diz que mostrou delas, de dois em dois segundos, para o registo. No Rosetta não mostra nenhuma, e não se queixa.)
+    private let logsShown = UserDefaults.standard.bool(forKey: "LogShown")
+    private var loggedShown: Int64 = 0
+
+    private func logShown() {
+        guard logsShown, ProbeCounters.nowMs() - loggedShown > 2_000, #available(iOS 17.4, tvOS 17.4, macOS 14.4, *) else { return }
+        loggedShown = ProbeCounters.nowMs()
+        let handed = self.handed, rate = synchronizer.rate
+        display.sampleBufferRenderer.loadVideoPerformanceMetrics { m in
+            let says = m.map { "\($0.totalNumberOfFrames) pictures, \($0.numberOfDroppedFrames) dropped, \($0.numberOfCorruptedFrames) corrupted, late by \($0.totalAccumulatedFrameDelay) s" }
+            DebugLog.add("GoatCore: handed \(handed) pictures at rate \(rate); the system counts \(says ?? "nothing")")
+        }
+    }
+
     private func checkBuffer() {
         checkNetwork()
         guard running, !cancelled else { return }
+        logShown()
         let now = synchronizer.currentTime()
         // O vídeo à espera do aumento (ver [held]) conta como já estando no leitor.
         // Sem imagem, conta o som (o vídeo à espera em [parked] não está no leitor).

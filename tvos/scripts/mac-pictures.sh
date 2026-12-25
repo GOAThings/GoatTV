@@ -141,7 +141,7 @@ if [ "${2:-}" = release ]; then
         log stream --level info --style compact --predicate 'subsystem == "cc.slokker.goattv" OR (process == "GoatTV" AND (messageType == error OR messageType == fault))' > "$SHOTS/90-release-$kind.log" 2>&1 &
         LOG=$!
         # (Um canal leve: aqui é o processador que o descodifica, e no Rosetta a passo.)
-        open -n --arch $kind -a "$APP" "goattv://play?name=Orbit%20Movies" --args -ApplePersistenceIgnoreState YES
+        open -n --arch $kind -a "$APP" "goattv://play?name=Orbit%20Movies" --args -ApplePersistenceIgnoreState YES -LogShown YES
         # (No Rosetta, a primeira vez que abre leva o seu tempo. A primeira mudança pode ser só a imagem a aparecer: contam-se duas.)
         times=0 moved=0
         for _ in $(seq 14); do
@@ -155,6 +155,7 @@ if [ "${2:-}" = release ]; then
         done
         note "90-release-$kind: the video changed by $moved %"
         kill $LOG 2>/dev/null
+        grep "the system counts" "$SHOTS/90-release-$kind.log" | sed "s/.*GoatCore: //" | tail -4
         [ $times -ge 2 ] && continue
         # Em que está ela ocupada?
         running || {

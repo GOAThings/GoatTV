@@ -50,7 +50,7 @@ final class GrowMenu {
     /// Quanto espera antes de se recolher: o bastante para se ver a pílula afundar, ou o visto a mudar de linha.
     private static let soon = 0.10, shown = 0.60
     /// Com mais linhas do que isto não se medem todas.
-    static let many = 40
+    nonisolated static let many = 40
 
     init() { clock.tick = { [weak self] in self?.tick($0) ?? false } }
 

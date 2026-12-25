@@ -461,7 +461,7 @@ private struct SourceRows: View {
     let width: CGFloat
 
     /// (Num telemóvel cada linha tem de ter lugar para o dedo.)
-    private var high: CGFloat { max(fit(96), fit.touch ? Desktop.touch(44) : 0) }
+    private var high: CGFloat { max(fit(96), !fit.touch ? 0 : fit.screen < 600 ? 54 : 48) }
 
     var body: some View {
         let pitch = high + fit(3), whole = pitch * CGFloat(rows.count), seen = min(whole, pitch * 5.5)

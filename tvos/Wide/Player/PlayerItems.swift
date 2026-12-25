@@ -115,7 +115,7 @@ struct PlayerItems {
     private var sleep: PlayerItem {
         let left = model.sleepAt.map { "\(Int($0.timeIntervalSinceNow / 60) + 1) min" }
         let off = PlayerItem(title: s.r("subtitles_off"), checked: left == nil) { model.setSleepTimer(nil) }
-        return PlayerItem(title: s.r("sleep_timer"), symbol: "moon.fill", value: left, items: [off] + [15, 30, 45, 60, 90, 120].map { minutes in
+        return PlayerItem(title: s.r("sleep_timer"), symbol: "moon.fill", value: left, items: [off] + PopPages.sleepTimes.map { minutes in
             PlayerItem(title: "\(minutes) min", after: .close) { model.setSleepTimer(minutes) }
         })
     }
