@@ -446,6 +446,8 @@ public final class PhoneMenu {
 
     /// O fim da barra, acima do fim do ecrã; e o que a página deixa livre no fim, a contar daí.
     public static let bottom = CGFloat(GoatShared.PhoneMenu.companion.BOTTOM)
+    /// Dos lados da página à barra, e da beira da barra à cápsula de um separador.
+    public static let side = CGFloat(GoatShared.PhoneMenu.companion.SIDE), inset = CGFloat(GoatShared.PhoneMenu.companion.INSET)
     public static func room(player: Bool) -> CGFloat { CGFloat(GoatShared.PhoneMenu.companion.room(player: player)) }
 
     public var still: Bool {

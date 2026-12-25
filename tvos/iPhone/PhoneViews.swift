@@ -475,7 +475,7 @@ struct PhoneMain: View {
                             .modifier(PulledPage(pull: pull, bottom: high, covered: !big && !pull.moving)).allowsHitTesting(big)
                     }
                     if Self.floats {
-                        PhoneMenuBar(menu: menu, pull: pull, height: geo.size.height + foot, playing: video, open: big, tab: tab, choose: choose,
+                        PhoneMenuBar(menu: menu, pull: pull, width: geo.size.width, height: geo.size.height + foot, playing: video, open: big, tab: tab, choose: choose,
                                      player: .init(enlarge: enlarge, close: close))
                             .environment(\.layoutDirection, direction)
                             // (Passa do fim da zona segura, mas não conta para o tamanho da página: ela ficava mais alta, e as últimas linhas por baixo dele.)

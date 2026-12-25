@@ -76,6 +76,9 @@ class PhoneMenuTest {
         t = m.read(0f, 560f, t, room = 500f)
         t = m.read(560f, 500f, t, room = 500f)
         assertTrue(m.small)
+        // Nem quando a lista, afinal, é mais curta.
+        m.scrolled(430f, 430f, t)
+        assertTrue(m.small)
         // Nem o contrário no princípio.
         m.open(t)
         t = m.read(-60f, 0f, t)

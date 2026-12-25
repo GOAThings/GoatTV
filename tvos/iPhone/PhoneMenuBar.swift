@@ -171,6 +171,7 @@ struct PhoneMenuBar: View {
     @Environment(\.layoutDirection) private var direction
     let menu: MenuMotion
     let pull: PhonePull
+    let width: CGFloat
     let height: CGFloat
     /// Há um canal a dar: o leitor pequeno está lá (ou à espera dele). [open]: o canal está em grande.
     let playing: Bool
@@ -178,6 +179,7 @@ struct PhoneMenuBar: View {
     let tab: PhoneTab
     let choose: (PhoneTab) -> Void
     let player: MenuPlayer.Actions
+    @ScaledMetric(relativeTo: .caption2) private var letters: CGFloat = 11
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -209,19 +211,23 @@ struct PhoneMenuBar: View {
 
     /// Os separadores, numa faixa no fim do ecrã com lugar para a lente. (Só essa: do tamanho da página, tapava-a a quem a ouve.)
     private var tabs: some View {
-        let s = model.strings, top = height - Self.strip
+        let s = model.strings, top = height - Self.strip, all = Array(PhoneTab.row.enumerated()), size = nameSize
         return ZStack(alignment: .topLeading) {
             Color.clear.accessibilityHidden(true)
-            ForEach(Array(PhoneTab.row.enumerated()), id: \.element) { i, t in
+            ForEach(all, id: \.element) { i, t in
                 // Há versão nova: as Definições dizem onde a ir buscar.
-                MenuTabFace(menu: menu, index: i, tab: t, name: t.name(s), dot: t == .menu && model.updateVersion != nil, accent: Theme.accentStart(model.prefs.accent))
+                MenuTabFace(menu: menu, index: i, tab: t, name: t.name(s), size: size, dot: t == .menu && model.updateVersion != nil, accent: Theme.accentStart(model.prefs.accent))
                     .modifier(TabPlaced(menu: menu, index: i, top: top))
-                    .accessibilityElement(children: .ignore)
+                    .accessibilityHidden(true)
+            }
+            // Para quem ouve o ecrã, à parte: com a barra encolhida só lá está o botão redondo, que a abre.
+            ForEach(all.filter { !menu.small || $0.element == tab }, id: \.element) { i, t in
+                Color.clear.modifier(TabPlaced(menu: menu, index: i, top: top, seen: true))
+                    .accessibilityElement()
                     .accessibilityLabel(t.name(s))
                     .accessibilityIdentifier("menu:" + t.rawValue)
                     .accessibilityAddTraits(t == tab ? [.isButton, .isSelected] : .isButton)
                     .accessibilityAction { if menu.small { menu.open() } else { choose(t) } }
-                    .accessibilityHidden(menu.small && t != tab)
             }
         }
         .frame(height: Self.strip)
@@ -230,6 +236,13 @@ struct PhoneMenuBar: View {
         .accessibilityIdentifier("menu:bar")
         .accessibilityAddTraits(.isTabBar)
         .offset(y: top)
+    }
+
+    /// Com letras grandes no sistema as dos nomes também crescem, até um quarto a mais; e são todas do mesmo tamanho, o do nome mais comprido que caiba.
+    private var nameSize: CGFloat {
+        let size = min(letters, 11 * 1.25), room = (width - 2 * (PhoneMenu.side + PhoneMenu.inset)) / CGFloat(PhoneTab.row.count) - 6
+        let longest = PhoneTab.row.map { GoatFont.width($0.name(model.strings), size: size, weight: .semibold) }.max() ?? 1
+        return size * min(1, max(0.3, room / max(1, longest)))
     }
 
     private static let strip = PhoneMenu.room(player: false) + 12
@@ -258,10 +271,9 @@ private struct MenuTabFace: View {
     let index: Int
     let tab: PhoneTab
     let name: String
+    let size: CGFloat
     let dot: Bool
     let accent: Color
-    /// Com letras grandes no sistema as dos nomes também crescem; o que não couber numa linha encolhe.
-    @ScaledMetric(relativeTo: .caption2) private var size: CGFloat = 11
 
     var body: some View {
         let on = menu.lit == index
@@ -269,7 +281,7 @@ private struct MenuTabFace: View {
             Image(systemName: on ? tab.filled : tab.symbol).font(.system(size: 20, weight: .medium)).frame(width: 30, height: 24)
                 .overlay(alignment: .topTrailing) { if dot { Circle().fill(accent).frame(width: 8, height: 8).offset(x: 1, y: -1) } }
                 .modifier(IconDown(menu: menu))
-            Text(name).font(.goat(size: min(size, 14), weight: .semibold)).lineLimit(1).minimumScaleFactor(0.4).padding(.horizontal, 3).frame(height: 17)
+            Text(name).font(.goat(size: size, weight: .semibold)).lineLimit(1).fixedSize().frame(height: 17)
                 .modifier(WordSeen(menu: menu))
         }
         .foregroundStyle(on ? accent : Color(red: 0.949, green: 0.957, blue: 0.973))
@@ -450,9 +462,11 @@ private struct TabPlaced: ViewModifier {
     let menu: MenuMotion
     let index: Int
     let top: CGFloat
+    /// Sempre lá, mesmo quando não se vê.
+    var seen = false
     func body(content: Content) -> some View {
         let f = menu.frame, at = f.tabs[index]
-        content.frame(width: at.width, height: at.height).opacity(f.seen[index]).offset(x: at.minX, y: at.minY - top)
+        content.frame(width: at.width, height: at.height).opacity(seen ? 1 : f.seen[index]).offset(x: at.minX, y: at.minY - top)
     }
 }
 
@@ -523,8 +537,13 @@ extension View {
 
 private struct OverMenu: ViewModifier {
     @Environment(\.menuRoom) private var room
+    @Environment(MenuMotion.self) private var menu: MenuMotion?
 
-    func body(content: Content) -> some View { content.contentMargins(.bottom, room > 0 ? room + 8 : nil, for: .scrollContent).shrinksMenu() }
+    func body(content: Content) -> some View {
+        content.contentMargins(.bottom, room > 0 ? room + 8 : nil, for: .scrollContent).shrinksMenu()
+            // (Outra página: a de antes podia estar a meio, e esta pode nem ter para onde andar.)
+            .onAppear { menu?.open() }
+    }
 }
 
 private struct ShrinksMenu: ViewModifier {
@@ -545,7 +564,7 @@ private struct ShrinksMenu: ViewModifier {
     func body(content: Content) -> some View {
         #if os(iOS)
         content.onScrollGeometryChange(for: Place.self) { at in
-            Place(offset: at.contentOffset.y, above: at.contentInsets.top, rest: at.contentSize.height + at.contentInsets.bottom - at.containerSize.height)
+            Place(offset: at.contentOffset.y, above: at.contentInsets.top, rest: at.contentSize.height + at.contentInsets.bottom - at.bounds.height)
         } action: { _, now in
             // (Um título grande encolhe com a página: o espaço por cima dela diminui, e parecia que se andava para trás.)
             above.most = max(above.most, now.above)

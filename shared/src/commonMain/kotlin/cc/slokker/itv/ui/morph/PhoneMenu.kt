@@ -45,7 +45,8 @@ class PhoneMenu(private val count: Int = 5) {
      */
     fun scrolled(top: Float, room: Float, now: Double): Boolean {
         val at = top.coerceIn(0f, room.coerceAtLeast(0f))
-        val from = mark ?: at
+        // (Uma lista que afinal é mais curta puxa a página para cima: também não é a pessoa.)
+        val from = (mark ?: at).coerceAtMost(room.coerceAtLeast(0f))
         mark = if (small) maxOf(from, at) else minOf(from, at)
         val turn = when {
             room < ROOM || at <= TOP -> false
