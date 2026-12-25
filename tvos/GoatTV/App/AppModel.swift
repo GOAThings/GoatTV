@@ -1855,7 +1855,8 @@ final class AppModel {
         if let open = pendingOpen {
             if open.playlist == loaded.playlist.id {
                 pendingOpen = nil
-                if let channel = loaded.byKey[open.key], !library.isGroupLocked(channel.categoryId) {
+                // (De um grupo bloqueado pede o PIN dele, como em qualquer outro sítio.)
+                if let channel = loaded.byKey[open.key] {
                     play(channel, from: channel.categoryId)
                     consumeReminderOpened(open.key)
                     openedFromOutside = true
@@ -2238,11 +2239,8 @@ final class AppModel {
     func consumeReminder(_ reminder: Reminder, watch: Bool) {
         reminders.removeAll { $0 == reminder }
         saveReminders()
+        // (De um grupo bloqueado pede o PIN dele, como no Android.)
         guard watch, let content, let channel = content.byKey[reminder.channelKey] else { return }
-        if library?.isGroupLocked(channel.categoryId) ?? true {
-            showToast(strings.r("group_locked", content.categoryName(channel.categoryId) ?? channel.categoryId), .warning)
-            return
-        }
         play(channel, from: groupFor(channel))
     }
 
@@ -3525,7 +3523,7 @@ final class AppModel {
               let playlistId = query.first(where: { $0.name == "playlist" })?.value,
               let key = query.first(where: { $0.name == "channel" })?.value else { return }
         if let content, content.playlist.id == playlistId {
-            if let channel = content.byKey[key], !(library?.isGroupLocked(channel.categoryId) ?? true) {
+            if let channel = content.byKey[key] {
                 play(channel, from: groupFor(channel))
                 consumeReminderOpened(key)
                 openedFromOutside = true

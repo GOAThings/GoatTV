@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -47,7 +46,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
@@ -59,7 +57,6 @@ import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.focusWithRetry
 import cc.slokker.itv.ui.glass.GlassRow
 import cc.slokker.itv.ui.glass.ItvIcons
-import cc.slokker.itv.ui.glass.glass
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.i18n.Strings
 import cc.slokker.itv.ui.theme.ItvColors
@@ -68,7 +65,7 @@ import cc.slokker.itv.ui.theme.LocalAccent
 import kotlinx.coroutines.delay
 
 /**
- * O painel "Canal de reserva" do canal a dar (na TV e no telemóvel): os failovers dele, pela ordem em que se tentam
+ * Os canais de reserva de um canal (na ilha, ver [SourcesPopup], e nas Definições da TV): os failovers dele, pela ordem em que se tentam
  * quando não abre (canais da reserva ou da própria lista). Sem escolha, é o automático (o do ChannelMatch). Pode-se
  * juntar (os parecidos e a pesquisa nas duas listas), tirar e mudar a ordem; qualquer mudança grava a lista (ganha ao
  * automático). "Automático" apaga a escolha e "Nenhum" deixa-a vazia (este canal não muda de lista). "Experimentar
@@ -197,49 +194,13 @@ internal fun rememberBackupPanel(vm: AppViewModel, channel: Channel, mainId: Str
     return state
 }
 
-/** Em que página está o painel da TV: os failovers, ou "Juntar um canal" (Voltar recua de uma para a outra). */
-@Stable
-internal class BackupPanelNav {
-    var adding by mutableStateOf(false)
-
-    /** Voltar: de "Juntar um canal" volta aos failovers (true); nos failovers, quem chama fecha o painel (false). */
-    fun back(): Boolean {
-        if (!adding) return false
-        adding = false
-        return true
-    }
-}
-
-/** O painel na TV, encostado à esquerda como os outros. Voltar recua (ver [BackupPanelNav]) e depois fecha-o. */
-@Composable
-internal fun BackupChannelPanel(vm: AppViewModel, channel: Channel, width: Dp, nav: BackupPanelNav, onTry: (List<String>) -> Unit, modifier: Modifier = Modifier) {
-    val s = LocalStrings.current
-    val state = rememberBackupPanel(vm, channel)
-    Column(
-        modifier
-            .padding(start = 24.dp, top = 24.dp, bottom = 24.dp)
-            .width(width)
-            .fillMaxHeight()
-            .glass(ItvShapes.Side.Panel)
-            .padding(horizontal = 12.dp, vertical = 16.dp),
-    ) {
-        Text(if (nav.adding) s.backupAddChannel else s.backupChannel, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 8.dp))
-        if (nav.adding) {
-            BackupAddBody(vm, state) { nav.adding = false }
-        } else {
-            BackupChannelBody(vm, state, onTry = onTry, onAdd = { nav.adding = true })
-        }
-    }
-}
-
 /**
- * Os failovers de um canal (também nas Definições → lista → Canais de reserva, aí sem "Experimentar agora": [onTry]
- * null): a lista numerada, com a etiqueta da lista de cada um; OK pega/larga um (com ele "na mão", ↑/↓ movem-no, como
- * em "Reordenar grupos"), OK longo tira-o. Por baixo, "Juntar um canal" ([onAdd]), "Experimentar agora" e "Voltar ao
- * automático" (só com uma escolha à mão).
+ * Os failovers de um canal nas Definições da TV (lista → Canais de reserva): a lista numerada, com a etiqueta da lista de cada um; OK
+ * pega/larga um (com ele "na mão", ↑/↓ movem-no, como em "Reordenar grupos"), OK longo tira-o. Por baixo, "Juntar um canal" ([onAdd]) e
+ * "Voltar ao automático" (só com uma escolha à mão).
  */
 @Composable
-internal fun BackupChannelBody(vm: AppViewModel, state: BackupPanelState, onTry: ((List<String>) -> Unit)?, onAdd: () -> Unit) {
+internal fun BackupChannelBody(vm: AppViewModel, state: BackupPanelState, onAdd: () -> Unit) {
     val s = LocalStrings.current
     val channel = state.channel
     var moving by remember { mutableStateOf<String?>(null) }
@@ -305,15 +266,7 @@ internal fun BackupChannelBody(vm: AppViewModel, state: BackupPanelState, onTry:
                     )
                 }
                 item(key = "line") { Box(Modifier.padding(horizontal = 8.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.12f))) }
-                if (onTry != null && failovers.isNotEmpty()) {
-                    item(key = "try") {
-                        GlassRow(
-                            onClick = { onTry(failovers) },
-                            leading = { Icon(ItvIcons.Play, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(12.dp)) },
-                            title = s.backupChannelTry,
-                        )
-                    }
-                }
+
                 if (!state.automatic) {
                     item(key = "auto") {
                         GlassRow(

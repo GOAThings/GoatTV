@@ -231,6 +231,59 @@ class IslandTest {
     }
 
     @Test
+    fun `um canal que nao abre deixa passar os avisos e volta`() {
+        island.put("connection", IslandKind.FAILED, 0)
+        assertEquals("connection", island.look(0).big)
+        // Há muito tempo assim: "Voltar outra vez para sair" vê-se logo, e o canal volta depois dele.
+        island.say("exit", 25, 60_000)
+        assertEquals("60000:exit 63100:connection", run(60_000, 90_000))
+        // Acabou de o dizer: primeiro lê-se.
+        island.put("other", IslandKind.FAILED, 100_000)
+        island.finish("connection", 100_000)
+        island.look(100_000)
+        island.say("star", 25, 100_100)
+        assertEquals("100100:other 101200:star 104300:other", run(100_100, 130_000))
+        // Um lembrete e o número que se escreve passam-lhe à frente; uma versão nova espera, e um cartão também.
+        island.put("update", IslandKind.UPDATE, 140_000)
+        island.put("card", IslandKind.CARD, 140_000)
+        assertEquals("other", island.look(140_000).big)
+        island.put("number", IslandKind.NUMBER, 141_000)
+        assertEquals("number", island.look(141_000).big)
+        island.put("due", IslandKind.REMINDER, 142_000)
+        assertEquals("due", island.look(142_000).big)
+        island.finish("number", 143_000)
+        island.finish("due", 143_000)
+        island.finish("other", 143_000)
+        assertEquals("card", island.look(143_000).big)
+    }
+
+    @Test
+    fun `de duas perguntas ve-se a ultima e a outra volta depois`() {
+        island.put("planned", IslandKind.QUESTION, 0)
+        assertEquals("planned", island.look(0).big)
+        island.put("pin", IslandKind.QUESTION, 5_000)
+        assertEquals("pin", island.look(5_000).big)
+        assertEquals(listOf("planned"), island.beneath)
+        // Os segundos da de baixo continuam a contar, sem a trazer para a frente.
+        island.put("planned", IslandKind.QUESTION, 6_000)
+        assertEquals("pin", island.look(6_000).big)
+        island.finish("pin", 7_000)
+        assertEquals("planned", island.look(7_000).big)
+        assertEquals(emptyList(), island.beneath)
+        // O último minuto do temporizador, com o PIN aberto antes dele.
+        island.finish("planned", 8_000)
+        island.put("pin", IslandKind.QUESTION, 8_000)
+        island.put("sleep", IslandKind.QUESTION, 9_000)
+        assertEquals("sleep", island.look(9_000).big)
+        island.finish("sleep", 10_000)
+        assertEquals("pin", island.look(10_000).big)
+        // Com um menu aberto num telemóvel, o mesmo.
+        island.hold(true, 11_000)
+        island.put("switch", IslandKind.QUESTION, 11_000)
+        assertEquals("switch", island.look(11_000).big)
+    }
+
+    @Test
     fun `o titulo de uma frase com o nome no fim`() {
         assertEquals("Recording saved", Island.title("Recording saved: Night News", "Night News"))
         assertEquals("Enregistrement terminé", Island.title("Enregistrement terminé : Journal", "Journal"))

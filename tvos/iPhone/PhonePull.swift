@@ -21,6 +21,8 @@ final class PhonePull {
     }
     /// A mexer-se, ou com o dedo nela: as duas páginas veem-se.
     private(set) var moving = false
+    /// Com o dedo nela.
+    private(set) var held = false
     /// Onde a imagem está grande e onde está pequena, a contar do canto da página.
     @ObservationIgnored private var big = CGRect.zero
     @ObservationIgnored private var little = CGRect.zero
@@ -84,7 +86,7 @@ final class PhonePull {
             // (Sem o bocado que ele andou até se perceber o que queria: senão ela dava um salto.)
             start = drag.translation.height
             if finger == .pulling {
-                moving = true
+                (moving, held) = (true, true)
                 pull.grab(clock.start())
             }
         }
@@ -96,7 +98,10 @@ final class PhonePull {
 
     /// O dedo saiu. nil: não a estava a puxar; senão, se fica pequena. [onSide]: deslizou para um lado (o canal a seguir ou o de antes).
     func dropped(_ drag: DragGesture.Value, width: CGFloat, rtl: Bool = false, onSide: (Int) -> Void = { _ in }) -> Bool? {
-        defer { (finger, left) = (nil, Date()) }
+        defer {
+            (finger, left) = (nil, Date())
+            if held { held = false }
+        }
         guard finger == .pulling else {
             let to = finger == .sideways ? PlayerPull.channel(drag.translation.width, speed: drag.velocity.width, width: width, rtl: rtl) : 0
             if to != 0 { onSide(to) }
@@ -157,7 +162,8 @@ struct PulledCorners: ViewModifier {
     }
 }
 
-/// O que está por baixo da imagem grande, a [bottom] do cimo: vai com ela, e apaga-se. [covered]: não se vê, mas está pronto.
+/// O que está por baixo da imagem grande, a [bottom] do cimo: vai com ela, e apaga-se. O que está escrito vai-se logo, a um quarto do caminho, senão liam-se duas
+/// páginas uma por cima da outra; o fundo dele leva o tempo todo. [covered]: não se vê, mas está pronto.
 struct PulledPage: ViewModifier {
     let pull: PhonePull
     let bottom: CGFloat
@@ -165,8 +171,13 @@ struct PulledPage: ViewModifier {
 
     func body(content: Content) -> some View {
         let f = pull.frame
-        content.offset(y: covered ? 0 : max(0, f.picture.maxY - bottom)).opacity(covered ? 0 : f.page).allowsHitTesting(!covered).accessibilityHidden(covered)
+        content.opacity(covered ? 0 : min(1, max(0, (f.page - Self.words) / (1 - Self.words))))
+            .background { Theme.background.ignoresSafeArea().opacity(covered ? 0 : f.page) }
+            .offset(y: covered ? 0 : max(0, f.picture.maxY - bottom)).allowsHitTesting(!covered).accessibilityHidden(covered)
     }
+
+    /// Quanto ainda se vê do fundo quando o que está escrito acaba de se apagar. (O mesmo do Android: PhonePull.WORDS.)
+    private static let words = 0.7
 }
 
 /// A página de onde se veio, por trás. [covered]: o canal tapa-a toda; não se desenha, mas está pronta para quando se puxar.

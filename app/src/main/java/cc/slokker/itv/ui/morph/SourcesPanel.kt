@@ -1,5 +1,9 @@
 package cc.slokker.itv.ui.morph
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -132,8 +136,12 @@ internal class SourcesCard(private val state: BackupPanelState?) : PopupKeys {
     var at by mutableIntStateOf(0)
         private set
 
-    /** Há com que apontar (um comando, um teclado, um rato): a pílula está logo na primeira. */
-    var pointed = true
+    /** Com um comando: está-se no campo da pesquisa (OK escreve nele), por cima da primeira linha. */
+    var onField by mutableStateOf(false)
+        private set
+
+    /** Há um campo a que se chega com as setas; [write] abre-lhe o teclado. */
+    var write: (() -> Unit)? = null
 
     override val writes: Boolean get() = page == SourcesPage.ADD
 
@@ -141,6 +149,7 @@ internal class SourcesCard(private val state: BackupPanelState?) : PopupKeys {
         this.page = page
         rows = emptyList()
         touched = false
+        onField = false
         at = 0
         list.choose(0, clock.start())
         choice.show(false)
@@ -153,6 +162,7 @@ internal class SourcesCard(private val state: BackupPanelState?) : PopupKeys {
         this.lifts = lifts
         list.lay(rows.map { it.key }, clock.start())
         when {
+            onField -> {}
             rows.isEmpty() -> if (page == SourcesPage.LIST) leave()
             // Outra pesquisa: fica na primeira que ainda se pode juntar.
             page == SourcesPage.ADD && rows.map { it.key } != before.map { it.key } -> go(rows.indexOfFirst { !it.dim }.coerceAtLeast(0))
@@ -190,6 +200,12 @@ internal class SourcesCard(private val state: BackupPanelState?) : PopupKeys {
         if (dx != 0) return at < 0 && choice.move(dx, 0)
         if (list.lifted) return true.also { shift(dy) }
         when {
+            onField -> if (dy > 0) toRows()
+            dy < 0 && at <= 0 && write != null -> {
+                onField = true
+                at = -1
+                clock.start()
+            }
             at < 0 -> if (!choice.move(0, dy) && dy < 0) go(rows.lastIndex)
             at + dy in rows.indices -> go(at + dy)
             dy > 0 && buttons -> leave()
@@ -197,7 +213,18 @@ internal class SourcesCard(private val state: BackupPanelState?) : PopupKeys {
         return true
     }
 
+    /** Do campo para a primeira linha que se pode juntar. */
+    fun toRows() {
+        if (rows.isEmpty()) return
+        onField = false
+        go(rows.indexOfFirst { !it.dim }.coerceAtLeast(0))
+    }
+
     override fun ok() {
+        if (onField) {
+            write?.invoke()
+            return
+        }
         if (at < 0) return choice.pick()
         val row = rows.getOrNull(at) ?: return
         list.press(clock.start())
@@ -388,11 +415,27 @@ private fun AddSource(state: BackupPanelState, card: SourcesCard) {
     val added = state.failovers.toSet()
     Page(card, s.backupAddChannel, null, note = null, back = true)
     val desktop = LocalDesktop.current != null
+    val remote = withRemote()
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // (Com um comando o teclado só se abre com OK no campo: aqui começa-se nos sugeridos.)
+    if (remote) DisposableEffect(card) {
+        card.write = {
+            runCatching { focus.requestFocus() }
+            keyboard?.show()
+        }
+        onDispose { card.write = null }
+    }
     PopupInput(
-        PopupField(state.query, s.backupChannelSearchAll) { state.query = it }, Modifier.then(if (desktop) Modifier.focusOnOpen() else Modifier).padding(horizontal = SIDE).padding(bottom = 6.dp),
+        PopupField(state.query, s.backupChannelSearchAll) { state.query = it },
+        Modifier.then(if (desktop) Modifier.focusOnOpen() else if (remote) Modifier.focusRequester(focus) else Modifier).padding(horizontal = SIDE).padding(bottom = 6.dp)
+            .then(if (remote && card.onField) Modifier.border(2.dp, Color.White, CircleShape) else Modifier),
         ItvIcons.Search, ImeAction.Search,
-    )
-    Text(
+    ) {
+        keyboard?.hide()
+        card.toRows()
+    }
+    if (list.isNotEmpty() || state.query.isNotBlank()) Text(
         if (state.query.isBlank()) s.backupSuggested else s.backupChannelResults, Modifier.padding(horizontal = SIDE + 14.dp, vertical = 5.dp), color = DIM, style = islandType(12f, FontWeight.Medium),
     )
     Rows(
@@ -406,6 +449,7 @@ private fun AddSource(state: BackupPanelState, card: SourcesCard) {
             }
         },
     )
+    End(list.size)
 }
 
 /** De que lista vêm as reservas: uma das outras, nenhuma, ou juntar uma. */
@@ -418,14 +462,19 @@ private fun ChooseList(vm: AppViewModel, id: String, chosen: String?, card: Sour
         card.open(SourcesPage.LIST)
     }
     Page(card, s.backupPlaylist, null, s.backupPlaylistSub, back = chosen != null)
-    Rows(
-        card,
-        playlists.filter { it.id != id }.map { p -> SourceRow(p.id, p.name, tag = p.type.kind.label, on = p.id == chosen, icon = ItvIcons.Playlist) { use(p.id) } } +
-            listOfNotNull(
-                if (chosen == null) null else SourceRow("none", s.backupPlaylistNone, icon = ItvIcons.Close) { use(null) },
-                onAdd?.let { SourceRow("add", s.addPlaylist.trimStart('+', ' '), icon = ItvIcons.Add, act = it) },
-            ),
-    )
+    val rows = playlists.filter { it.id != id }.map { p -> SourceRow(p.id, p.name, tag = p.type.kind.label, on = p.id == chosen, icon = ItvIcons.Playlist) { use(p.id) } } +
+        listOfNotNull(
+            if (chosen == null) null else SourceRow("none", s.backupPlaylistNone, icon = ItvIcons.Close) { use(null) },
+            onAdd?.let { SourceRow("add", s.addPlaylist.trimStart('+', ' '), icon = ItvIcons.Add, act = it) },
+        )
+    Rows(card, rows)
+    End(rows.size)
+}
+
+/** Por baixo da última linha de uma página. (Não cabendo todas, a que se vê a meio vai mesmo até à ponta.) */
+@Composable
+private fun End(rows: Int) {
+    if (rows <= VISIBLE) Spacer(Modifier.height(SIDE))
 }
 
 /** O cimo de uma página: o que é, e à direita o que se sabe dela. [note]: o que há a dizer antes das linhas (ou em vez delas). */
@@ -456,14 +505,12 @@ private fun Below(card: SourcesCard, buttons: List<PopupButton>) {
 /** As linhas, com a pílula branca naquela em que se está. [lifts]: pega-se nelas para as mudar de sítio, e podem-se tirar. */
 @Composable
 private fun Rows(card: SourcesCard, rows: List<SourceRow>, lifts: Boolean = false) {
-    val desktop = LocalDesktop.current != null
     // (Num telemóvel cada linha tem de ter lugar para o dedo.)
-    val high = if (desktop) ROW else if (LocalConfiguration.current.screenWidthDp < 600) 54.dp else 50.dp
+    val high = if (LocalDesktop.current != null || withRemote()) ROW else if (LocalConfiguration.current.screenWidthDp < 600) 54.dp else 50.dp
     val pitch = high + ROW_GAP
     val clock = card.clock
     val list = card.list
     list.still = OpeningChoice.reduceMotion(LocalContext.current)
-    card.pointed = desktop
     SideEffect { card.settle(rows, lifts) }
     LaunchedEffect(card) { clock.run { !list.rests(it) } }
     if (rows.isEmpty()) return
@@ -540,6 +587,7 @@ private fun Line(card: SourcesCard, row: SourceRow, index: Int, lifts: Boolean, 
     val at by rememberUpdatedState(index)
     val current by rememberUpdatedState(row)
     val desktop = LocalDesktop.current != null
+    val remote = withRemote()
     Row(
         Modifier.pointerInput(card) {
             awaitPointerEventScope {
@@ -557,7 +605,7 @@ private fun Line(card: SourcesCard, row: SourceRow, index: Int, lifts: Boolean, 
         ) {
             card.point(at)
             if (!lifts) current.act()
-        }.focusProperties { canFocus = false }.semantics(mergeDescendants = true) { if (row.on) selected = true }.padding(start = PILL_SIDE + 16.dp, end = PILL_SIDE + if (lifts) 6.dp else 15.dp).fillMaxHeight(),
+        }.focusProperties { canFocus = false }.semantics(mergeDescendants = true) { if (row.on) selected = true }.padding(start = PILL_SIDE + 16.dp, end = PILL_SIDE + if (lifts && !remote) 6.dp else 15.dp).fillMaxHeight(),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (row.numbered) Text("${index + 1}", Modifier.width(15.dp), color = Color.White.copy(alpha = 0.5f), style = islandType(14f, FontWeight.Medium).tabular, maxLines = 1)
@@ -566,14 +614,19 @@ private fun Line(card: SourcesCard, row: SourceRow, index: Int, lifts: Boolean, 
             Text(row.title, color = Color.White, style = islandType(14.6f, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             row.sub?.let { Text(it, color = Color.White.copy(alpha = 0.64f), style = islandType(11.6f, FontWeight.Normal).tabular, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
-        row.tag?.let {
-            Text(
-                it, Modifier.background(Color(0xFF80828C).copy(alpha = 0.26f), CircleShape).padding(horizontal = 10.dp, vertical = 3.dp), color = Color.White.copy(alpha = 0.78f),
-                style = islandType(11.3f, FontWeight.Medium), maxLines = 1,
-            )
+        val hand = { if (card.list.chosen == at) card.list.held(card.clock.now).coerceIn(0f, 1f) else 0f }
+        Box(contentAlignment = Alignment.CenterEnd) {
+            row.tag?.let {
+                Text(
+                    it, (if (remote && lifts) Modifier.graphicsLayer { alpha = 1 - hand() } else Modifier).background(Color(0xFF80828C).copy(alpha = 0.26f), CircleShape).padding(horizontal = 10.dp, vertical = 3.dp),
+                    color = Color.White.copy(alpha = 0.78f), style = islandType(11.3f, FontWeight.Medium), maxLines = 1,
+                )
+            }
+            // Com um comando, a que está na mão diz para onde anda, no lugar da lista em que está.
+            if (remote && lifts) Icon(ItvIcons.UpDown, null, Modifier.size(21.dp).graphicsLayer { alpha = hand() }, tint = Color.White)
         }
         if (row.on) Icon(ItvIcons.Check, null, Modifier.size(18.dp), tint = Color.White)
-        if (lifts) Handles(card, at = { at }, chosen = card.at == index, touch = !desktop, pitch, handle = s.backupFailoversHintPhone, remove = s.backupFailoverRemove)
+        if (lifts && !remote) Handles(card, at = { at }, chosen = card.at == index, touch = !desktop, pitch, handle = s.backupFailoversHintPhone, remove = s.backupFailoverRemove)
     }
 }
 

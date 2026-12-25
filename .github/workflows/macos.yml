@@ -10,7 +10,7 @@ on:
         description: "compile: only the test build, for the errors; release: only the final build (no pictures); archive: the app as it goes to TestFlight, sandboxed but not signed, used once like a person would; app: a test app for every Mac, sandboxed and encrypted, to take away"
         default: ""
       parts:
-        description: "Only these pictures, and no final build (opening searching watching menus pages island counting looks lists)"
+        description: "Only these pictures, and no final build (opening searching watching pages menus island counting looks lists)"
         default: ""
       sandbox:
         description: "The pictures with the app inside the App Sandbox (Mac/GoatTV.entitlements), as TestFlight wants it"

@@ -99,6 +99,13 @@ internal object Looks {
     /** A cor de destaque: a destas cores, se na conta não se escolheu outra. (As que se escolhem são para o escuro.) */
     fun accent(id: String): Accent = if (id == Prefs.Accents.DEFAULT) now.accent else Accent.byId(id).let { if (now.light) it.on(now) else it }
 
+    /** O que está escrito por cima da cor de destaque [accent]: branco, ou quase preto nas claras (dourado, verde, branco), onde o branco não se lê. */
+    fun onAccent(accent: Accent): Color = when {
+        on && accent == now.accent -> now.onAccent
+        contrast(accent.start, Color.White) < WHITE_READS -> Color(0xFF111114)
+        else -> Color.White
+    }
+
     /** No claro, a mesma cor mais escura, até se ler (tanto como o azul dele); o branco passa a preto, como os botões. */
     private fun Accent.on(look: Look): Accent {
         if (start.hsl().saturation == 0f) return copy(start = look.solid, end = look.text.copy(alpha = 0.72f).compositeOver(look.background))
@@ -123,6 +130,7 @@ internal object Looks {
     }
 
     private const val READABLE = 3.3f
+    private const val WHITE_READS = 2f
 
     /** As da última vez, para a primeira imagem da app: as definições da conta só chegam a seguir. [light]: o sistema está no modo claro. */
     fun load(from: SharedPreferences, light: Boolean) {

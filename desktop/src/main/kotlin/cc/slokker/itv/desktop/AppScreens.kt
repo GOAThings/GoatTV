@@ -30,8 +30,7 @@ import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.island.IslandHost
 import cc.slokker.itv.ui.island.LocalIsland
 import cc.slokker.itv.ui.loading.GoatLoading
-import cc.slokker.itv.ui.loading.LoadingScreen
-import cc.slokker.itv.ui.mobile.MobileLoadError
+import cc.slokker.itv.ui.mobile.LoadError
 import cc.slokker.itv.ui.mobile.MobileMain
 import cc.slokker.itv.ui.mobile.MobileMenu
 import cc.slokker.itv.ui.mobile.MobileUpdateNotice
@@ -107,15 +106,12 @@ internal fun AppScreens(vm: AppViewModel, stage: Boolean, small: Boolean) {
                 )
                 is Screen.Loading -> if (s.error != null) {
                     // (O cartão é da ilha, por cima de tudo: com o PIN para terminar sessão aberto, tapava-o.)
-                    if (!logoutPin) MobileLoadError(
+                    if (!logoutPin) LoadError(
                         s.error, onRetry = vm::retry, onSettings = vm::openSettings.takeIf { playlists.isNotEmpty() }, onLogout = logout.takeIf { !local },
                         onAddPlaylist = vm::openAddPlaylist.takeIf { !local && playlists.isEmpty() },
                     )
                 } else {
-                    LoadingScreen(
-                        state = s, canOpenSettings = playlists.isNotEmpty(), onRetry = vm::retry, onSettings = vm::openSettings, onLogout = logout.takeIf { !local },
-                        onAddPlaylist = null, leaving = leaving, onCalm = calmed, covered = false, tv = false,
-                    )
+                    GoatLoading(s.message, leaving = leaving, onCalm = calmed)
                 }
                 Screen.Player -> MobileMain(vm)
                 Screen.Settings -> if (playlists.isEmpty()) {

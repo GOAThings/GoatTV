@@ -79,6 +79,37 @@ class PhonePullTest {
     }
 
     @Test
+    fun `the small player can be pulled up again at once, by any part of its bar`() = playing {
+        assertTrue(finger(400f))
+        pull.drop(0f)
+        pull.lift()
+        wait(0.35)
+        // Ainda a assentar, e a app ainda não mudou.
+        assertTrue(arrived.isEmpty())
+        assertTrue(pull.touch(Offset(390f, 800f), 32f))
+        pull.grab()
+        pull.drag(-300f)
+        pull.drop(0f)
+        pull.lift()
+        wait(1.0)
+        assertEquals(listOf(1f, 0f), listOf(pull.page, pull.bar))
+        assertTrue(arrived.isEmpty())
+        assertFalse(pull.near)
+    }
+
+    @Test
+    fun `where letting go is enough the words of the page are gone, before the next page can be read`() = playing {
+        assertEquals(1f, pull.words)
+        val way = 775.5f + 23.5f - 140f
+        assertTrue(finger(way * 0.1f))
+        assertTrue(pull.words > 0.6f)
+        pull.drag(way * 0.25f)
+        assertEquals(0f, pull.words)
+        assertTrue(pull.page > 0.6f)
+        pull.lift()
+    }
+
+    @Test
     fun `a button takes it there too, and a channel that opens is already there`() = playing(small = true) {
         assertEquals(1f, pull.bar)
         assertFalse(pull.near)
@@ -101,8 +132,14 @@ class PhonePullTest {
         pull.follow(video = true, small = true)
         // A imagem acaba o caminho dela.
         assertTrue(pull.near)
+        // Tocou-se já no mini-leitor: ele volta a crescer. (Com a app ainda "em grande", abri-lo não mudava nada.)
+        wait(0.3)
+        assertTrue(pull.touch(Offset(300f, 800f), 32f))
+        pull.lift()
+        pull.follow(video = true, small = false)
         wait(1.0)
         assertFalse(pull.near)
+        assertEquals(1f, pull.page)
         assertEquals(1, arrived.size)
     }
 

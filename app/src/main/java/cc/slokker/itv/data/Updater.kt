@@ -31,13 +31,13 @@ class AppRelease(val version: String, val notes: String, val apkUrl: String, val
  */
 class Updater(private val context: Context, private val http: OkHttpClient, private val gson: Gson) {
 
-    private val _installFailures = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    private val _installFailures = MutableSharedFlow<String?>(extraBufferCapacity = 1)
 
-    /** Motivos de instalações falhadas (do instalador do Android), para a app os mostrar por extenso. */
-    val installFailures: SharedFlow<String> = _installFailures
+    /** Motivos de instalações falhadas (do instalador do Android), para a app os mostrar por extenso; null: a pessoa disse que não. */
+    val installFailures: SharedFlow<String?> = _installFailures
 
     /** true: a app está aberta e di-lo ela (na TV, na ilha). */
-    fun reportInstallFailure(message: String): Boolean = _installFailures.tryEmit(message) && _installFailures.subscriptionCount.value > 0
+    fun reportInstallFailure(message: String?): Boolean = _installFailures.tryEmit(message) && _installFailures.subscriptionCount.value > 0
 
     /** Só a app "a sério" se atualiza (as versões de teste têm outro id e não podem receber o APK release). */
     val enabled: Boolean = BuildConfig.APPLICATION_ID == RELEASE_APP_ID

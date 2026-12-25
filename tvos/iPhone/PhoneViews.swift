@@ -463,7 +463,8 @@ struct PhoneMain: View {
                         page(big ? from : Place(tab: tab, group: homeGroup), room: video, buttons).modifier(PulledBehind(pull: pull, covered: big && !pull.moving))
                     }
                     if big || video && (pull.moving || prepared) {
-                        channelPage(high).modifier(PulledPage(pull: pull, bottom: high, covered: !big && !pull.moving))
+                        // (A caminho de pequena, os toques já são da página de trás.)
+                        channelPage(high).modifier(PulledPage(pull: pull, bottom: high, covered: !big && !pull.moving)).allowsHitTesting(big)
                     }
                     tabs.frame(maxHeight: .infinity, alignment: .bottom).environment(\.layoutDirection, direction)
                     if video { mini(row, big: big) }
@@ -474,8 +475,8 @@ struct PhoneMain: View {
                         .environment(\.layoutDirection, direction)
                         .frame(width: geo.size.width, height: tall)
                         .modifier(PulledPicture(pull: pull))
-                        // (Pequena, os toques são da barra dela; com o dedo a puxá-la, ainda são dela.)
-                        .allowsHitTesting(big || pull.moving)
+                        // (Pequena, ou ainda a chegar lá, os toques são da barra dela, para se poder puxar logo para cima; com o dedo a puxá-la, ainda são dela.)
+                        .allowsHitTesting(big || pull.held)
                 }
                 if big, !pull.moving { NumbersLayer(numbers: numbers, player: focus.map { model.extraPlayers[$0] } ?? model.player, top: 50).environment(\.layoutDirection, direction) }
             }
@@ -529,7 +530,6 @@ struct PhoneMain: View {
             ChannelsTab(epgFor: $epgFor, toPlaying: toPlaying)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: tabsHeight) }
-        .background { Theme.background.ignoresSafeArea() }
         .environment(\.layoutDirection, direction)
     }
 

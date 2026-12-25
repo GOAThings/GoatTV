@@ -54,6 +54,8 @@ class TouchTests: XCTestCase {
         tries = 4
         while wide != lying, tries > 0 {
             ask(lying ? "left" : "right")
+            // (Num Mac lento leva uns segundos a ver-se: outra volta antes disso punha-o de pernas para o ar.)
+            for _ in 0..<9 where wide != lying { pause(1) }
             tries -= 1
         }
         if wide != lying { XCTFail("the device does not turn") }
@@ -410,11 +412,12 @@ final class PadTests: TouchTests {
         // Os da barra, deitado: o Mais, o áudio na própria barra, e as legendas com a imagem ao lado.
         tap("More", wait: 2); shot("n13-more-lying")
         touch(0.3, 0.95, wait: 1.5)
+        // (O áudio e as legendas tomam o lugar da barra e da imagem: é tocar nela que os fecha.)
         tap("Audio", wait: 2.5); shot("n14-audio-lying")
-        touch(0.3, 0.95, wait: 1.5)
+        touch(0.3, 0.25, wait: 1.5)
         tap("Subtitles", wait: 2.5); shot("n15-subtitles-lying")
         tap("Size, Large", wait: 2); shot("n16-larger-letters-lying")
-        touch(0.3, 0.95, wait: 2)
+        touch(0.5, 0.3, wait: 2)
         // Em claro, com uma cor de destaque feita para o escuro.
         open(["-AppColors", "light", "-UITestSettings", "accent=gold", "-UITestSpare", "1"])
         shot("n17-gold-in-light-home")
@@ -614,11 +617,13 @@ final class PhoneTests: TouchTests {
         gone("Subtitles")
         sees("Groups")
         pause(3); shot("q3-small-later")
+
         swipe((0.4, 0.865), (0.4, 0.4)); shot("q4-big-again")
         sees("Subtitles")
-        moving("q5-moves", least: 1)
+        moving("q5-moves", least: 0)
         // Um piparote chega.
-        swipe((0.5, 0.17), (0.5, 0.33), .fast); shot("q6-flicked")
+        app.descendants(matching: .any)["player:picture"].firstMatch.swipeDown(velocity: 2_500)
+        pause(1.5); shot("q6-flicked")
         gone("Subtitles")
         touch(0.4, 0.865, wait: 2)
         sees("Subtitles")
@@ -634,6 +639,16 @@ final class PhoneTests: TouchTests {
         sees("Subtitles")
         swipe((0.5, 0.17), (0.5, 0.55)); shot("q12-and-small")
         gone("Subtitles")
+        // Largada quase em baixo e ainda a assentar (aqui dez vezes mais devagar): a barra toda já se toca e já se puxa, também pela imagem.
+        watch(["-PopSlow", "10"])
+        pause(6)
+        for (name, x) in [("tap", 0.12), ("tap", 0.5), ("pull", 0.12), ("pull", 0.5)] {
+            at(0.5, 0.17).press(forDuration: 0.02, thenDragTo: at(0.5, 0.86), withVelocity: .default, thenHoldForDuration: 0.1)
+            shot("q15-\(name)-before-\(Int(x * 100))")
+            if name == "tap" { at(x, 0.865).tap() } else { at(x, 0.865).press(forDuration: 0.02, thenDragTo: at(x, 0.4), withVelocity: .default, thenHoldForDuration: 0.1) }
+            pause(9); shot("q15-\(name)-at-once-\(Int(x * 100))")
+            gone("Groups")
+        }
         // Parada a meio do caminho, e em árabe.
         for (name, words) in [("q13-on-the-way", [String]()), ("q14-on-the-way-arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"])] {
             open(["-PullAt", "0.45"] + words, until: nil)

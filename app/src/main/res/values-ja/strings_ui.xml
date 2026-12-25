@@ -1164,6 +1164,8 @@
     <string name="update_new">新しい GoatTV が届きました</string>
     <string name="update_keep_watching">そのまま視聴できます</string>
     <string name="update_install">今すぐインストール</string>
+    <string name="update_press_see">OK を押すと新機能を表示</string>
+    <string name="update_press_install">OK を押してインストール</string>
     <string name="pin_locked">ロック中</string>
     <string name="pin_unlocked">ロックを解除しました</string>
     <string name="backup_your_order">自分で決めた順番</string>

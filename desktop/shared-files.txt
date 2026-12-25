@@ -80,7 +80,6 @@ ui/glass/SlidingFocus.kt
 ui/i18n/Capitals.kt
 ui/i18n/Strings.kt
 ui/loading/GoatLogoAnimation.kt
-ui/loading/LoadingScreen.kt
 ui/island/IslandContent.kt
 ui/island/IslandHost.kt
 ui/island/IslandLayer.kt

@@ -11,19 +11,15 @@ import cc.slokker.itv.data.BugReport
 import cc.slokker.itv.playback.IslandKind
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
-import cc.slokker.itv.ui.island.IslandButton
-import cc.slokker.itv.ui.island.IslandCard
 import cc.slokker.itv.ui.island.IslandColors
-import cc.slokker.itv.ui.island.IslandPart
 import cc.slokker.itv.ui.island.LocalIsland
 import cc.slokker.itv.ui.morph.MiddleNotice
 import cc.slokker.itv.ui.morph.PopupButton
-import cc.slokker.itv.ui.player.Lasting
 import kotlinx.coroutines.delay
 
 /**
  * A app fechou-se sozinha da última vez ([BugReport.asks]): mandar o relatório? Pergunta-se uma vez, ao abrir, porque um crash que volta pode não
- * deixar chegar às Definições. [tv]: na ilha, com as teclas do comando; sem resposta, vai-se embora.
+ * deixar chegar às Definições. [tv]: por cima do canal; sem resposta, vai-se embora.
  */
 @Composable
 internal fun CrashNotice(vm: AppViewModel, tv: Boolean = false) {
@@ -51,16 +47,9 @@ internal fun CrashNotice(vm: AppViewModel, tv: Boolean = false) {
             vm.sendReport("App closed unexpectedly (sent from the prompt at launch)")
         }
     }
-    if (!tv) {
-        val buttons = listOf(PopupButton(s.sendReport) { send() }, PopupButton(s.notNow) { later() })
-        MiddleNotice("crash", s.closedUnexpectedly, ItvIcons.Report, IslandColors.Blue, buttons, listOf(s.closedUnexpectedlySub), onBack = later, kind = IslandKind.CARD)
-        return
-    }
-    val part = remember(s, send) {
-        val buttons = listOf(IslandButton(s.sendReport) { send() }, IslandButton(s.notNow) { later() })
-        IslandPart("crash", s.closedUnexpectedly, icon = ItvIcons.Report, iconColor = IslandColors.Blue, card = IslandCard(s.closedUnexpectedlySub, buttons = buttons, onBack = later))
-    }
-    Lasting(island, "crash", part, IslandKind.CARD)
+    val buttons = listOf(PopupButton(s.sendReport) { send() }, PopupButton(s.notNow) { later() })
+    MiddleNotice("crash", s.closedUnexpectedly, ItvIcons.Report, IslandColors.Blue, buttons, listOf(s.closedUnexpectedlySub), onBack = later, kind = IslandKind.CARD)
+    if (!tv) return
     val seen = island.big?.key == "crash"
     LaunchedEffect(seen) {
         if (seen) {

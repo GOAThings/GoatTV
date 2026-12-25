@@ -312,7 +312,7 @@ private fun IconTile(icon: ImageVector, brand: Boolean = false) {
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = if (brand) Color.White else LocalContentColor.current.copy(alpha = 0.85f))
+        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = if (brand) ItvColors.OnAccent else LocalContentColor.current.copy(alpha = 0.85f))
     }
     Spacer(Modifier.width(14.dp))
 }

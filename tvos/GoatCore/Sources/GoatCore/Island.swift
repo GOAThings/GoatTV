@@ -11,6 +11,8 @@ public enum IslandKind: String, CaseIterable, Sendable {
     case reminder = "REMINDER"
     /// O número que se está a escrever.
     case number = "NUMBER"
+    /// O canal não abre: fica à vista até abrir, mas deixa passar o resto, como enquanto ele volta.
+    case failed = "FAILED"
     /// Um cartão com botões que pode esperar (este canal está sempre a parar).
     case card = "CARD"
     /// Um aviso curto.

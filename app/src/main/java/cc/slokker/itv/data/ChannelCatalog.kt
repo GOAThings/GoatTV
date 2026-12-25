@@ -194,6 +194,16 @@ class ChannelCatalog(
     fun asksPin(channel: Channel): Boolean =
         RecordingLock.asksPin(prefs.pinHash != null, prefs.lockedChannels, prefs.lockedGroups, unlocked, playlistId, channel.key, channel.categoryId)
 
+    /**
+     * [copy], de [from], pode dar no lugar de [channel], que está a dar? Nunca um que peça o PIN no lugar de um que não o pede; se já se pôs o PIN para
+     * [channel], as cópias dele vão com ele.
+     */
+    fun mayStandIn(copy: Channel, from: ChannelCatalog, channel: Channel): Boolean = !from.asksPin(copy) || needsPin(channel)
+
+    /** O canal ou o grupo dele estão bloqueados, mesmo que já se tenha posto o PIN. */
+    private fun needsPin(channel: Channel): Boolean =
+        RecordingLock.asksPin(prefs.pinHash != null, prefs.lockedChannels, prefs.lockedGroups, emptySet(), playlistId, channel.key, channel.categoryId)
+
     /** Canal com o número [n] (teclas numéricas do comando). Os bloqueados e os escondidos (canal ou grupo) não contam. */
     fun channelByNumber(n: Int): Channel? = content?.channels?.firstOrNull { it.num == n && isVisible(it) }
 

@@ -865,15 +865,20 @@ menus() {
     whole 24-pin-group
     press 53
     gone "Enter the parental PIN" pin-esc
+    # Uma ligação (ou um lembrete) para um canal de um grupo bloqueado pede-o também.
+    open -a "$APP" "goattv://play?playlist=demo&channel=harbor"; sleep 3
+    whole 24-pin-link
+    sees "Enter the parental PIN" pin-link
+    press 53
     start "goattv://play?name=Orbit%20Movies" -AppleLanguages "(ar)" -UITestSpare 1 && sleep 14
     "$TOOL" right GoatTV 150 300; sleep 1.5
     whole 24-channel-menu-arabic
     press 53
 }
 
-# "MAC_PARTS": só estas partes ("watching menus").
+# "MAC_PARTS": só estas partes ("watching menus"). (As páginas seguem-se ao que se fez a ver: a app fica aberta, com os favoritos e as gravações.)
 if "$TOOL" allowed - | grep -q "mouse true windows true"; then
-    for part in ${MAC_PARTS:-opening searching watching menus pages island counting looks lists}; do $part; done
+    for part in ${MAC_PARTS:-opening searching watching pages menus island counting looks lists}; do $part; done
 else
     bad "no permission to use the mouse here"
 fi

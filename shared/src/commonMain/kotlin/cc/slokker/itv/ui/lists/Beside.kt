@@ -167,7 +167,7 @@ class Beside : ListMotion {
     /** O nome: [most] é o tamanho com que cabe quando é o escolhido (1, ou menos num nome comprido). */
     fun nameScale(d: Float, most: Float): Float = mix(SMALL, most.coerceAtLeast(SMALL), near(d))
     fun nameAlpha(d: Float): Float = mix(0.72f, 1f, near(d))
-    fun nameY(d: Float): Float = rowY(d) - 27 * near(d)
+    fun nameY(d: Float): Float = rowY(d) - NAME_UP * near(d)
 
     /** O programa, por baixo do nome do escolhido. */
     fun moreAlpha(d: Float): Float = ((near(d) - 0.45f) / 0.55f).coerceIn(0f, 1f)
@@ -220,6 +220,9 @@ class Beside : ListMotion {
         /** O nome dos outros, em relação ao do escolhido, e a largura que há para ele. */
         const val SMALL = 0.68f
         const val NAME_WIDTH = 304f
+
+        /** Quanto o nome do escolhido sobe, para o programa caber por baixo. */
+        const val NAME_UP = 27f
 
         const val BUTTON = 50f
         const val BUTTON_GAP = 14f

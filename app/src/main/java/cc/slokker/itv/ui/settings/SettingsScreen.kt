@@ -304,7 +304,7 @@ private fun currentItems(vm: AppViewModel, player: Player?, playing: Channel?, n
     return buildList {
         val ch = playing ?: return@buildList
         val isFav = ch.key in favorites[content?.playlist?.id].orEmpty()
-        add(Item.Toggle("fav", s.favorite, isFav, ch.name) { vm.toggleMainFavorite(ch) })
+        add(Item.Toggle("fav", s.favorite, isFav, ch.name) { vm.toggleFavorite(ch) })
         // Com várias listas de favoritos, uma linha por lista (aqui não se pergunta: marca-se).
         if (prefs.favoriteListsOn) {
             vm.favoriteLists().forEach { l ->
