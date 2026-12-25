@@ -58,7 +58,7 @@ internal data class PhoneNav(
     val wide: Boolean = false,
     /** Tablets: o canal no ecrã todo. É um botão: não se roda o tablet para o ter. */
     val expanded: Boolean = false,
-    /** Tablets: a página de onde se abriu o canal; encolhê-lo volta a ela. */
+    /** A página de onde se abriu o canal: encolhê-lo volta a ela (num telemóvel, puxando-o para baixo). */
     val from: TabletPage = TabletPage.Home,
 ) {
     val settings: Boolean get() = tab == PhoneTab.Menu
@@ -69,7 +69,7 @@ internal data class PhoneNav(
     /** O canal em grande, por cima da lista do separador TV. */
     val big: Boolean get() = video && tab == PhoneTab.Tv && !home
 
-    /** Tablets: a página à direita do menu. */
+    /** A página onde se está (nos tablets, à direita do menu). */
     val page: TabletPage
         get() = when (tab) {
             PhoneTab.Tv -> when {
@@ -111,7 +111,7 @@ internal data class PhoneNav(
     fun after(back: PhoneBack): PhoneNav = when (back) {
         PhoneBack.TV_TAB -> copy(tab = PhoneTab.Tv)
         PhoneBack.LEAVE_GROUP -> copy(homeGroup = null, recordings = false, sports = false)
-        PhoneBack.HOME -> if (wide) minimize() else copy(home = true)
+        PhoneBack.HOME -> if (wide) minimize() else copy(home = true, from = TabletPage.Home)
         PhoneBack.CLOSE_OPTIONS, PhoneBack.LEAVE_FULLSCREEN, PhoneBack.CLOSE_EPG -> this
     }
 
@@ -119,9 +119,12 @@ internal data class PhoneNav(
     fun played(): PhoneNav =
         copy(stopped = false, home = false, homeGroup = null, recordings = false, sports = false, tab = PhoneTab.Tv, from = source)
 
-    /** Toque num separador; "TV" outra vez, já na TV, volta ao ecrã inicial. */
-    fun tabTapped(tapped: PhoneTab): PhoneNav =
-        if (tapped == PhoneTab.Tv && tab == PhoneTab.Tv) copy(tab = tapped, home = true, homeGroup = null, recordings = false, sports = false) else copy(tab = tapped)
+    /** Toque num separador; "TV" outra vez, já na TV, volta ao ecrã inicial. (De outro, com um canal em grande, volta a ele.) */
+    fun tabTapped(tapped: PhoneTab): PhoneNav = when {
+        tapped != PhoneTab.Tv -> copy(tab = tapped)
+        tab == PhoneTab.Tv -> copy(home = true, homeGroup = null, recordings = false, sports = false, from = TabletPage.Home)
+        else -> copy(tab = tapped, from = if (home) from else source)
+    }
 
     /** Toque no mini-leitor: o canal em grande. */
     fun openPlayer(): PhoneNav = copy(tab = PhoneTab.Tv, home = false, from = source)
@@ -157,8 +160,8 @@ internal data class PhoneNav(
 
     // ---- Tablets -----------------------------------------------------------------------------
 
-    /** A página de onde se está a abrir o canal (só nos tablets; já no canal, fica a de antes). */
-    private val source: TabletPage get() = if (!wide || page == TabletPage.Watch) from else page
+    /** A página de onde se está a abrir o canal. Já no canal, fica a de antes; e num telemóvel não se volta às Definições: lá não há canal a dar. */
+    private val source: TabletPage get() = if (page == TabletPage.Watch || settings && !wide) from else page
 
     /** A janela passou a ter espaço para o menu ao lado, ou deixou de ter (outra app ao lado, rodar um tablet pequeno). */
     fun resized(wide: Boolean): PhoneNav = copy(wide = wide)

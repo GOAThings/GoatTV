@@ -1143,6 +1143,7 @@
     <string name="favorite_list_removed">%1$s quitado de %2$s</string>
     <string name="full_screen">Pantalla completa</string>
     <string name="leave_full_screen">Salir de pantalla completa</string>
+    <string name="minimize_player">Minimizar el reproductor</string>
     <string name="back_to">Volver a %1$s</string>
     <string name="colours">Colores</string>
     <string name="look_system">Igual que el sistema</string>

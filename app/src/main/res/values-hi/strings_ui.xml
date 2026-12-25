@@ -1141,6 +1141,7 @@
     <string name="favorite_list_removed">%1$s, %2$s से हटाया गया</string>
     <string name="full_screen">पूर्ण स्क्रीन</string>
     <string name="leave_full_screen">पूर्ण स्क्रीन बंद करें</string>
+    <string name="minimize_player">प्लेयर छोटा करें</string>
     <string name="back_to">%1$s पर लौटें</string>
     <string name="colours">रंग</string>
     <string name="look_system">सिस्टम जैसा</string>
