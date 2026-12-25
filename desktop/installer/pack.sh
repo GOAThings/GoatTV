@@ -13,9 +13,9 @@ sed -n 's/^-cp "\(.*\)"\r\{0,1\}$/\1/p' desktop/build/app/run.txt | tr ';' '\n' 
 done
 cp desktop/build/app/native/*.dll "$W/in/native/"
 echo "$(ls "$W/in"/*.jar | wc -l) jar, $(ls "$W/in/native" | wc -l) dll"
-# Do Java só o que a app usa, por comprimir: abre mais depressa, e o instalador comprime melhor.
+# Do Java só o que a app usa, por comprimir: abre mais depressa, e o instalador comprime melhor. (O java.exe fica: é ele que, ao fechar, guarda o ensaio.)
 "$JB/jlink.exe" --add-modules java.se,jdk.unsupported,jdk.unsupported.desktop,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.crypto.mscapi,jdk.charsets,jdk.localedata,jdk.zipfs,jdk.accessibility,jdk.management,jdk.httpserver \
-    --strip-debug --no-header-files --no-man-pages --strip-native-commands --compress zip-0 --output "$(cygpath -m "$W/java")"
+    --strip-debug --no-header-files --no-man-pages --compress zip-0 --output "$(cygpath -m "$W/java")"
 V=$(grep -oE 'versionName *= *"[^"]+"' app/build.gradle.kts | head -1 | grep -oE '[0-9]+(\.[0-9]+)+')
 # Sem limites, o Java só arruma a memória a partir de um quarto da do computador e nunca a devolve; uma lista de 60 000 canais precisa de uns 100 MB.
 OPTIONS=(-Dgoat.native='$APPDIR/native' -XX:ErrorFile='$ROOTDIR/../../GoatTV/files/native_crash.txt' --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow
