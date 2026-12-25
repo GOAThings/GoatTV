@@ -130,9 +130,12 @@ func seen(_ app: String) -> [Seen] {
     return modal.isEmpty ? all : modal
 }
 
-/// O sítio do texto [wanted] (o elemento mais pequeno que o diz, dos que estão à vista; os botões primeiro).
-func place(_ app: String, _ wanted: String) -> Seen {
-    let window = mainWindow(app).frame
+/// O sítio do texto [asked] (o elemento mais pequeno que o diz, dos que estão à vista; os botões primeiro). "More@450,526": dos que o dizem, o que está mais
+/// perto desse ponto da janela.
+func place(_ app: String, _ asked: String) -> Seen {
+    let window = mainWindow(app).frame, parts = asked.components(separatedBy: "@"), wanted = parts[0]
+    let near = parts.count > 1 ? parts[1].split(separator: ",").compactMap { Double($0) } : []
+    func away(_ e: Seen) -> CGFloat { hypot(e.frame.midX - window.minX - near[0], e.frame.midY - window.minY - near[1]) }
     // ("Go live*": o que começa assim.)
     let start = wanted.hasSuffix("*") ? String(wanted.dropLast()) : wanted + ","
     let hits = seen(app).filter { e in
@@ -141,6 +144,7 @@ func place(_ app: String, _ wanted: String) -> Seen {
     }
     guard let best = hits.min(by: { a, b in
         let first = a.role == kAXButtonRole, second = b.role == kAXButtonRole
+        if first == second, near.count == 2 { return away(a) < away(b) }
         return first == second ? a.frame.width * a.frame.height < b.frame.width * b.frame.height : first
     }) else { fail("\"\(wanted)\" is not on screen") }
     return best

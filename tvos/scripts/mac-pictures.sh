@@ -288,7 +288,7 @@ watching() {
     whole 21-subtitles-size
     tap "Size, Normal" 1
     press 53
-    hud; tap More
+    hud; tap More@685,526
     whole 22-more
     # Uma linha com escolhas abre-as na mesma forma.
     tap "Aspect ratio" 1
