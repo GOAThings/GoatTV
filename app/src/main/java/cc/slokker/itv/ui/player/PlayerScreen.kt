@@ -2,6 +2,7 @@
 
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.morph.LocalRootKeys
 import cc.slokker.itv.ui.morph.Reserves
 import cc.slokker.itv.ui.morph.SourcesPopup
 import cc.slokker.itv.ui.morph.playFrom
@@ -14,7 +15,6 @@ import cc.slokker.itv.ui.morph.RoomFit
 import cc.slokker.itv.ui.morph.RoomLayer
 import cc.slokker.itv.ui.morph.RoomMenu
 import cc.slokker.itv.ui.morph.subtitlesPage
-import cc.slokker.itv.ui.common.focusWithRetry
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.graphics.graphicsLayer
@@ -362,6 +362,9 @@ fun PlayerScreen(vm: AppViewModel) {
         popups.asked = button
     }
 
+    /** A estrela do canal a dar: muda-se logo ou, com várias listas de favoritos, vê-se em quais está (a sair da barra). */
+    fun favoriteCurrent() = if (prefs.favoriteListsOn) openMenu(HudButton.FAVORITE) else vm.toggleFavorite(current)
+
     /** Diz para que canal se mudou: no canto de baixo ou, com uma das listas novas, na ilha (ver [ZapNotice]). */
     fun sayChannel() {
         if (!zapInIsland) return showInfo()
@@ -528,7 +531,7 @@ fun PlayerScreen(vm: AppViewModel) {
                 showGuide = true
             }
             Prefs.KeyAction.CHANNELS -> openChannels()
-            Prefs.KeyAction.FAVORITE -> vm.toggleFavorite(current)
+            Prefs.KeyAction.FAVORITE -> favoriteCurrent()
             Prefs.KeyAction.PREVIOUS -> if (!vm.playPrevious()) vm.showToast(I18n.s.noPreviousChannel)
             Prefs.KeyAction.RECORDINGS -> showRecordings = true
             Prefs.KeyAction.SPORTS -> if (SportsHub.ENABLED) showSports = true else return false
@@ -922,10 +925,7 @@ fun PlayerScreen(vm: AppViewModel) {
     val hudShown = infoVisible && infoFull && !covered()
     val hudOpen = hudShown && pinFor == null && channelPin == null
     LaunchedEffect(hudShown) { if (!hudShown) popups.close() }
-    // As legendas abertas sem a barra: fechadas, as teclas voltam ao player.
-    LaunchedEffect(popups) {
-        snapshotFlow { popups.busy }.drop(1).collect { busy -> if (!busy && !keysTaken() && !(infoVisible && infoFull)) focusWithRetry(rootFocus) }
-    }
+    val favoriteGrow = remember(vm, popups) { FavoriteGrow(vm, popups.grow) }
 
     // Teclas numéricas: o número fica à espera de mais algarismos e muda de canal ao fim de um bocado (logo, se
     // nenhum canal tem um número mais comprido que comece assim).
@@ -1054,7 +1054,9 @@ fun PlayerScreen(vm: AppViewModel) {
     val stage = remember(window) { Rect(0f, 0f, window.width.toFloat(), window.height.toFloat()) }
     val aside = remember(popups, stage, rtl) { RoomFit(popups.room, stage, stage, rtl, round = stage.width * MakeRoom.ROUND / 1280) }
 
-    CompositionLocalProvider(LocalGlassBackdrop provides backdrop, LocalMorph provides popups.grow) {
+    CompositionLocalProvider(
+        LocalGlassBackdrop provides backdrop, LocalMorph provides popups.grow, LocalRootKeys provides true, LocalFavoriteGrow provides favoriteGrow.takeIf { prefs.favoriteListsOn },
+    ) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -1309,7 +1311,7 @@ fun PlayerScreen(vm: AppViewModel) {
                             true
                         }
                         AndroidKeyEvent.KEYCODE_MENU -> {
-                            vm.toggleFavorite(current); true
+                            favoriteCurrent(); true
                         }
                         else -> false
                     }
@@ -1570,9 +1572,7 @@ fun PlayerScreen(vm: AppViewModel) {
                     },
                 ) }
             }
-            RoomLayer(popups.room)
-            MorphLayer(popups.grow)
-            HudBackstage()
+
 
             catchup?.let { cu ->
                 if (!showGuide && !showSports) {
@@ -1855,6 +1855,11 @@ fun PlayerScreen(vm: AppViewModel) {
                     settingsAtNewPlaylist = false
                 })
             }
+
+            // Por cima de tudo, o que sai de um botão da barra ou da linha de um canal.
+            RoomLayer(popups.room)
+            MorphLayer(popups.grow)
+            HudBackstage()
 
             // O PIN de um canal ou de um grupo pede-o a ilha, que cresce e tem as teclas de um telemóvel (ver IslandKeys).
             channelPin?.let { request ->

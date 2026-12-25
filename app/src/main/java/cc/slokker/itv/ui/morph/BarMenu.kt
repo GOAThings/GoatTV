@@ -477,16 +477,18 @@ private fun Held(menu: BarMenu, anchor: MorphAnchor) {
     val desktop = LocalDesktop.current
     val focus = LocalFocusManager.current
     val input = LocalInputModeManager.current
+    val rooted = LocalRootKeys.current
     BackHandler { menu.back() }
     DisposableEffect(menu) {
         if (desktop != null) desktop.menus++
         onDispose {
             if (desktop != null) desktop.menus--
+            if (rooted) return@onDispose
             focus.clearFocus()
             if (desktop?.keyboard ?: (input.inputMode == InputMode.Keyboard)) runCatching { anchor.focus.requestFocus() }
         }
     }
-    LaunchedEffect(menu) { runCatching { menu.keys.requestFocus() } }
+    if (!rooted) LaunchedEffect(menu) { runCatching { menu.keys.requestFocus() } }
 }
 
 /** Quanto os botões se afastam ao fugir. */

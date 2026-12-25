@@ -64,11 +64,8 @@ import cc.slokker.itv.ui.mobile.PhoneColors
 import cc.slokker.itv.ui.mobile.RowState
 import cc.slokker.itv.ui.mobile.rememberRowState
 import cc.slokker.itv.ui.morph.ChannelSpot
-import cc.slokker.itv.ui.morph.GrowKind
-import cc.slokker.itv.ui.morph.GrowMenu
 import cc.slokker.itv.ui.morph.GrowSizes
 import cc.slokker.itv.ui.morph.LISTS
-import cc.slokker.itv.ui.morph.MorphAnchor
 import cc.slokker.itv.ui.morph.MorphHost
 import cc.slokker.itv.ui.morph.MorphItem
 import cc.slokker.itv.ui.morph.MorphPage
@@ -90,42 +87,16 @@ import kotlinx.coroutines.withContext
  */
 @Stable
 internal class ChannelMenu(
-    private val vm: AppViewModel, private val host: MorphHost, private val canAdd: (Channel) -> Boolean, private val onAdd: (Channel, group: String) -> Unit,
+    private val vm: AppViewModel, host: MorphHost, private val canAdd: (Channel) -> Boolean, private val onAdd: (Channel, group: String) -> Unit,
     private val onEpg: (Channel) -> Unit,
     /** Num computador há mais linhas (ver Desktop.channelItems). */
     private val more: (@Composable (Channel) -> List<MorphItem>)? = null,
     /** Num telemóvel só se junta um, o segundo canal. */
     private val phone: Boolean = false,
-) {
-    private var spot by mutableStateOf<ChannelSpot?>(null)
-    private val anchor = MorphAnchor(round = 16.dp)
-    private val menu = GrowMenu(anchor, if (phone) GrowSizes.Phone else GrowSizes(round = 26.dp), { spot?.face?.invoke() }, GrowKind.ROW) { page(it) }
-
-    /** Está-se em [to]: o menu fica pronto a sair de lá. */
-    fun near(to: ChannelSpot) {
-        if (menu.alive || to.at == null) return
-        anchor.at = to.at
-        anchor.until = to.until
-        spot = to
-        host.keep(menu)
-    }
-
-    /** [from] já não está no ecrã. */
-    fun leave(from: ChannelSpot) {
-        if (spot === from) host.drop(menu)
-    }
-
-    fun open(from: ChannelSpot) {
-        // (O de outro canal ainda a recolher-se sai da frente.)
-        if (menu.alive && spot !== from) host.gone(menu)
-        near(from)
-        host.open(menu)
-    }
-
+) : SpotMenu(host, if (phone) GrowSizes.Phone else GrowSizes(round = 26.dp)) {
     @Composable
-    private fun page(at: String?): MorphPage {
+    override fun page(spot: ChannelSpot, at: String?): MorphPage {
         val s = LocalStrings.current
-        val spot = spot ?: return MorphPage("", null, emptyList())
         val channel = spot.channel
         if (at == LISTS) return favoritePage(vm, channel)
         return MorphPage(

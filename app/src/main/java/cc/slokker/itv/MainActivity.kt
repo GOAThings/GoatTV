@@ -602,8 +602,6 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
         if (phone) MobileUpdateNotice(vm)
         // (Na TV também é com o player, que tem as teclas da ilha.)
         if (phone && screen != Screen.Starting && screen !is Screen.Loading) CrashNotice(vm)
-        // Várias listas de favoritos: a estrela pergunta para que lista vai o canal. (Num telemóvel saem da própria estrela, ver StarMenu.)
-        if (!phone) cc.slokker.itv.ui.player.FavoritePickerDialog(vm)
         // Nunca por cima da abertura, nem do logo enquanto se carrega (os avisos esperam), nem na janela pequena do sistema.
         val covered = screen.animatedLoading() || (if (opening != null) !openingGone else !introDone) || (activity as? MainActivity)?.inPip == true
         LaunchedEffect(covered) { island.hush(covered) }

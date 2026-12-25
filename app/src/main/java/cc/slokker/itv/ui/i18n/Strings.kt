@@ -712,7 +712,6 @@ class Strings(context: Context) {
     val favoriteListRename get() = s(R.string.favorite_list_rename)
     val favoriteListDelete get() = s(R.string.favorite_list_delete)
     val favoriteListDeleteSub get() = s(R.string.favorite_list_delete_sub)
-    fun favoriteListAddTo(channel: String) = s(R.string.favorite_list_add_to, channel)
     fun favoriteListAdded(channel: String, list: String) = s(R.string.favorite_list_added, channel, list)
     fun favoriteListRemoved(channel: String, list: String) = s(R.string.favorite_list_removed, channel, list)
     fun saveFailed(code: Int) = s(R.string.save_failed, code)

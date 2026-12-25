@@ -1,5 +1,12 @@
 package cc.slokker.itv.ui.player
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.layout.onPlaced
+import cc.slokker.itv.ui.glass.GlassRowInk
+import cc.slokker.itv.ui.morph.ChannelSpot
+import cc.slokker.itv.ui.morph.holdRing
 import cc.slokker.itv.BuildConfig
 import androidx.compose.animation.EnterExitState
 import cc.slokker.itv.ui.lists.ListSwitches
@@ -269,6 +276,9 @@ internal val LISTS_START = 32.dp
 private const val PANEL_ANIM_MS = 260
 private val LIST_LOGO_SIZE = 34.dp
 
+/** Quanto tempo se está num canal até o menu dele se preparar: passar por ele não conta. */
+private const val NEAR_MS = 300L
+
 private fun List<EpgEntry>.currentTitle(): String? = current()?.title
 
 private fun List<EpgEntry>.current(): EpgEntry? {
@@ -352,6 +362,21 @@ private fun ChannelList(
     // senão o primeiro; e a lista mostra-o, se ele estiver fora da vista.
     val targetFocus = remember { FocusRequester() }
     var targetUid by remember { mutableIntStateOf(-1) }
+
+    // Com várias listas de favoritos, manter OK (ou Menu) mostra em quais está o canal, a sair da linha dele; o daquele em que se parou já fica pronto.
+    val grow = LocalFavoriteGrow.current
+    val spots = remember(channels) { HashMap<Int, ChannelSpot>() }
+    if (grow != null) LaunchedEffect(grow, spots) {
+        snapshotFlow { focusedUid }.collectLatest { uid ->
+            delay(NEAR_MS)
+            spots[uid]?.let(grow::near)
+        }
+    }
+    fun favorite(ch: Channel) {
+        val spot = spots[ch.uid]
+        if (grow == null || spot == null) vm.toggleFavorite(ch) else grow.open(spot)
+    }
+
     LaunchedEffect(active, channels) {
         if (!active) return@LaunchedEffect
         if (channels.isEmpty()) {
@@ -425,9 +450,54 @@ private fun ChannelList(
                 val isPlaying = ch.uid == playing.uid
                 val locked = prefs.isChannelLocked(data.playlist.id, ch.key)
                 val programme = if (prefs.epgInList) remember(ch.key, epgVersion, minute) { vm.cachedEpg(ch).current() } else null
+                // Todas as linhas com a mesma altura: o programa numa linha (anda para o lado na que tem foco),
+                // ou "Sem informação" sem guia. Assim mudar o foco não mexe no layout da lista.
+                val subtitle = when {
+                    programme != null -> programme.title
+                    isPlaying -> LocalStrings.current.watchingNow
+                    prefs.epgInList -> LocalStrings.current.noGuideInfo
+                    else -> null
+                }
+                // Barra do programa (o espaço fica reservado sem guia, para as linhas terem todas a mesma altura).
+                val progress = programme?.let { e -> ((minute * 60_000 - e.startMs).toFloat() / (e.endMs - e.startMs)).coerceIn(0f, 1f) }
+                val source = remember { MutableInteractionSource() }
+                // ([held]: na linha mesmo, uma linha corre à volta do logótipo enquanto se mantém OK.)
+                fun leading(held: Boolean): (@Composable RowScope.() -> Unit)? = if (!prefs.showNumbers && !prefs.showLogos) null else {
+                    {
+                        if (prefs.showNumbers) ChannelNumber(ch.num, 32.dp, LocalContentColor.current.copy(alpha = 0.75f))
+                        if (prefs.showLogos) ChannelLogo(ch, LIST_LOGO_SIZE, if (held) Modifier.holdRing(source, 8.dp) else Modifier)
+                        Spacer(Modifier.width(10.dp))
+                    }
+                }
+                // Modo TV Pro: a qualidade da melhor fonte, como na box ("FHD").
+                val trailing: (@Composable RowScope.() -> Unit)? = if (ch.key !in favoriteKeys && !locked && !isPlaying && data.pro == null) null else {
+                    {
+                        if (ch.key in favoriteKeys) Text("★", color = GoatPalette.Warning)
+                        // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
+                        if (locked) Icon(ItvIcons.Lock, null, modifier = Modifier.size(14.dp), tint = LocalContentColor.current.copy(alpha = 0.75f))
+                        if (isPlaying) LiveDot()
+                        data.pro?.quality(ch.key)?.let { QualityBadge(it) }
+                    }
+                }
+                val spot = if (grow == null) null else remember(ch, spots) { ChannelSpot(ch) }
+                if (spot != null) {
+                    SideEffect {
+                        spot.face = {
+                            CompositionLocalProvider(LocalContentColor provides Color.White) { GlassRowInk(ch.name, subtitle, 1, progress, prefs.epgInList, leading(held = false), trailing) }
+                        }
+                    }
+                    DisposableEffect(spot) {
+                        spots[ch.uid] = spot
+                        onDispose {
+                            if (spots[ch.uid] === spot) spots -= ch.uid
+                            grow?.leave(spot)
+                        }
+                    }
+                }
                 GlassRow(
                     onClick = { onPlay(ch) },
-                    onLongClick = { vm.toggleFavorite(ch) },
+                    onLongClick = { favorite(ch) },
+                    interaction = source,
                     selected = isPlaying && !white,
                     mark = RowMark.Tick,
                     // Só contorno no foco: os logótipos (muitos brancos sobre transparente) não precisam de placa.
@@ -435,46 +505,20 @@ private fun ChannelList(
                     slidingFocus = !white,
                     growOnFocus = false,
                     title = ch.name,
-                    // Todas as linhas com a mesma altura: o programa numa linha (anda para o lado na que tem foco),
-                    // ou "Sem informação" sem guia. Assim mudar o foco não mexe no layout da lista.
-                    subtitle = when {
-                        programme != null -> programme.title
-                        isPlaying -> LocalStrings.current.watchingNow
-                        prefs.epgInList -> LocalStrings.current.noGuideInfo
-                        else -> null
-                    },
+                    subtitle = subtitle,
                     subtitleLines = 1,
-                    // Barra do programa (o espaço fica reservado sem guia, para as linhas terem todas a mesma altura).
-                    progress = programme?.let { e -> ((minute * 60_000 - e.startMs).toFloat() / (e.endMs - e.startMs)).coerceIn(0f, 1f) },
+                    progress = progress,
                     reserveProgress = prefs.epgInList,
-                    leading = if (prefs.showNumbers || prefs.showLogos) {
-                        {
-                            if (prefs.showNumbers) ChannelNumber(ch.num, 32.dp, LocalContentColor.current.copy(alpha = 0.75f))
-                            if (prefs.showLogos) ChannelLogo(ch, LIST_LOGO_SIZE)
-                            Spacer(Modifier.width(10.dp))
-                        }
-                    } else {
-                        null
-                    },
-                    // Modo TV Pro: a qualidade da melhor fonte, como na box ("FHD").
-                    trailing = if (ch.key in favoriteKeys || locked || isPlaying || data.pro != null) {
-                        {
-                            if (ch.key in favoriteKeys) Text("★", color = GoatPalette.Warning)
-                            // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
-                            if (locked) Icon(ItvIcons.Lock, null, modifier = Modifier.size(14.dp), tint = LocalContentColor.current.copy(alpha = 0.75f))
-                            if (isPlaying) LiveDot()
-                            data.pro?.quality(ch.key)?.let { QualityBadge(it) }
-                        }
-                    } else {
-                        null
-                    },
+                    leading = leading(held = true),
+                    trailing = trailing,
                     modifier = Modifier
+                        .then(if (spot != null) Modifier.onPlaced { spot.at = it } else Modifier)
                         .then(if (ch.uid == targetUid) Modifier.focusRequester(targetFocus) else Modifier)
                         .onFocusChanged { if (it.isFocused) focusedUid = ch.uid }
                         .onPreviewKeyEvent { e ->
                             // Botão Menu = favorito (alternativa a manter OK).
                             val isMenu = e.key.nativeKeyCode == AndroidKeyEvent.KEYCODE_MENU
-                            if (isMenu && e.type == KeyEventType.KeyUp) vm.toggleFavorite(ch)
+                            if (isMenu && e.type == KeyEventType.KeyUp) favorite(ch)
                             isMenu
                         },
                 )

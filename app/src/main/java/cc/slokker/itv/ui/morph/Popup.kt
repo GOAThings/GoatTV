@@ -169,6 +169,9 @@ internal open class Popups<P : Popup> {
     }
 }
 
+/** As teclas chegam aos popups da raiz do ecrã (a TV, ver HudPopups): o foco fica no botão de onde saem, e no fim não há nada a devolver. */
+internal val LocalRootKeys = staticCompositionLocalOf { false }
+
 /** [popup] espera pelo clique enquanto isto estiver no ecrã; começa a escrever-se passados [after] ms, quando o que apareceu com ele já parou. */
 @Composable
 internal fun <P : Popup> Waits(home: Popups<P>?, popup: P, after: Long = SETTLED_MS) {

@@ -906,16 +906,18 @@ private fun Held(menu: GrowMenu) {
     val desktop = LocalDesktop.current
     val focus = LocalFocusManager.current
     val input = LocalInputModeManager.current
+    val rooted = LocalRootKeys.current
     BackHandler { menu.back() }
     CoversWindow()
     DisposableEffect(menu) {
         if (desktop != null) desktop.menus++
         onDispose {
             if (desktop != null) desktop.menus--
+            if (rooted) return@onDispose
             focus.clearFocus()
             if (desktop?.keyboard ?: (input.inputMode == InputMode.Keyboard)) runCatching { menu.anchor.focus.requestFocus() }
         }
     }
     // (A cada página outra vez: na de antes podia ser do campo dela.)
-    LaunchedEffect(menu, menu.at) { runCatching { menu.keys.requestFocus() } }
+    if (!rooted) LaunchedEffect(menu, menu.at) { runCatching { menu.keys.requestFocus() } }
 }

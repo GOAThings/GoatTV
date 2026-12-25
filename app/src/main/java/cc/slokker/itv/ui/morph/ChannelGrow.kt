@@ -1,5 +1,7 @@
 package cc.slokker.itv.ui.morph
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -35,7 +37,6 @@ import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.PhoneColors
-import cc.slokker.itv.ui.tablet.ChannelMenu
 import cc.slokker.itv.ui.tablet.LocalDesktop
 import kotlinx.coroutines.delay
 
@@ -51,12 +52,45 @@ internal class ChannelSpot(val channel: Channel) {
     var at: LayoutCoordinates? = null
     var until: LayoutCoordinates? = null
     var group: () -> String = { channel.categoryId }
-    var face: @Composable () -> Unit = {}
+    var face by mutableStateOf<@Composable () -> Unit>({})
+}
+
+/** Um menu só para todos os canais de uma lista: prepara-se para aquele em que se está, e sai de lá (ver [ChannelSpot]). [round]: os cantos do sítio. */
+@Stable
+internal abstract class SpotMenu(private val host: MorphHost, sizes: GrowSizes, round: Dp = 16.dp) {
+    private var spot by mutableStateOf<ChannelSpot?>(null)
+    private val anchor = MorphAnchor(round)
+    private val menu = GrowMenu(anchor, sizes, { spot?.face?.invoke() }, GrowKind.ROW) { at -> spot?.let { page(it, at) } ?: MorphPage("", null, emptyList()) }
+
+    /** As linhas do canal que está em [spot]; [at]: ver [GrowMenu.page]. */
+    @Composable
+    protected abstract fun page(spot: ChannelSpot, at: String?): MorphPage
+
+    /** Está-se em [to]: o menu fica pronto a sair de lá. */
+    fun near(to: ChannelSpot) {
+        if (menu.alive || to.at == null) return
+        anchor.at = to.at
+        anchor.until = to.until
+        spot = to
+        host.keep(menu)
+    }
+
+    /** [from] já não está no ecrã. */
+    fun leave(from: ChannelSpot) {
+        if (spot === from) host.drop(menu)
+    }
+
+    fun open(from: ChannelSpot) {
+        // (O de outro canal ainda a recolher-se sai da frente.)
+        if (menu.alive && spot !== from) host.gone(menu)
+        near(from)
+        host.open(menu)
+    }
 }
 
 /** O sítio de um canal, para o menu dele: fica pronto a sair daqui mal o rato, o foco ou o dedo cá chegam ([source]). */
 @Composable
-internal fun rememberChannelSpot(channel: Channel, menu: ChannelMenu, source: InteractionSource, group: () -> String, face: @Composable () -> Unit): ChannelSpot {
+internal fun rememberChannelSpot(channel: Channel, menu: SpotMenu, source: InteractionSource, group: () -> String, face: @Composable () -> Unit): ChannelSpot {
     val spot = remember(channel) { ChannelSpot(channel) }
     spot.group = group
     spot.face = face
@@ -82,7 +116,7 @@ internal fun favoritePage(vm: AppViewModel, channel: Channel): MorphPage {
     val main = remember(favorites, channel) { vm.isFavorite(channel) }
     return MorphPage(
         s.favoriteLists, ItvIcons.Star,
-        listOf(MorphItem("main", s.favorites, on = main, after = After.STAY) { vm.toggleMainFavorite(channel, quiet = true) }) +
+        listOf(MorphItem("main", s.favorites, on = main, after = After.STAY) { vm.toggleFavorite(channel, quiet = true) }) +
             lists.map { list -> MorphItem(list.id, list.name, on = channel.key in list.keys, after = After.STAY) { vm.toggleInFavoriteList(channel, list.id, quiet = true) } } +
             listOfNotNull(if (lists.size >= FavoriteLists.MAX_LISTS) null else MorphItem("new", s.favoriteListNew, ItvIcons.Add, after = After.STAY) { vm.addFavoriteList(channel, quiet = true) }),
     )

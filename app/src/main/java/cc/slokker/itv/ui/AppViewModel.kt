@@ -1587,32 +1587,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun isFavorite(channel: Channel): Boolean = catalog().isFavorite(channel)
 
-    /**
-     * A estrela (e o Menu, o manter OK…): adiciona/remove dos favoritos e grava logo na conta. Com várias listas de
-     * favoritos ligadas, pergunta primeiro para que lista ([favoritePicker]).
-     */
-    fun toggleFavorite(channel: Channel) {
-        if (prefs.value.favoriteListsOn && content.value != null) {
-            _favoritePicker.value = channel
-            return
-        }
-        toggleMainFavorite(channel)
-    }
-
-    /** O canal à espera de se escolher a lista de favoritos (a janela "Juntar a…"); null fechada. */
-    private val _favoritePicker = MutableStateFlow<Channel?>(null)
-    val favoritePicker: StateFlow<Channel?> = _favoritePicker.asStateFlow()
-
-    fun closeFavoritePicker() {
-        _favoritePicker.value = null
-    }
 
     /** O canal está na lista [listId] da lista aberta. */
     fun isInFavoriteList(channel: Channel, listId: String): Boolean =
         favoriteLists().firstOrNull { it.id == listId }?.keys?.contains(channel.key) == true
 
-    /** Adiciona/remove dos Favoritos de sempre (sem perguntar a lista). [quiet]: vê-se onde se carregou, e não é preciso dizê-lo. */
-    fun toggleMainFavorite(channel: Channel, quiet: Boolean = false) {
+    /**
+     * A estrela (e o Menu, o manter OK…): adiciona/remove dos Favoritos de sempre e grava logo na conta. (Com várias listas de favoritos ligadas,
+     * quem chama mostra primeiro em quais está: ver favoritePage.) [quiet]: vê-se onde se carregou, e não é preciso dizê-lo.
+     */
+    fun toggleFavorite(channel: Channel, quiet: Boolean = false) {
         val playlistId = content.value?.playlist?.id ?: return
         val added = profile.toggleFavorite(playlistId, channel.key)
         if (!quiet) notifyFavorite(if (added) I18n.s.favoriteAdded(channel.name) else I18n.s.favoriteRemoved(channel.name), channel, added)
