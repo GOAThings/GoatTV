@@ -36,5 +36,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           pip3 install --quiet --break-system-packages pyjwt cryptography
-          gh release view --json body --jq .body 2>/dev/null | sed -E 's/\*\*//g; s/^- /• /' > whats-new.txt || true
-          python3 tvos/scripts/testflight-submit.py systems.thegoat.goattv ${{ matrix.platform }} "${{ inputs.build_number }}" whats-new.txt
+          python3 tvos/scripts/testflight-submit.py systems.thegoat.goattv
