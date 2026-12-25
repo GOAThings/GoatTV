@@ -865,6 +865,11 @@ menus() {
     whole 24-pin-group
     press 53
     gone "Enter the parental PIN" pin-esc
+    # Uma ligação (ou um lembrete) para um canal de um grupo bloqueado pede-o também.
+    open -a "$APP" "goattv://play?playlist=demo&channel=harbor"; sleep 3
+    whole 24-pin-link
+    sees "Enter the parental PIN" pin-link
+    press 53
     start "goattv://play?name=Orbit%20Movies" -AppleLanguages "(ar)" -UITestSpare 1 && sleep 14
     "$TOOL" right GoatTV 150 300; sleep 1.5
     whole 24-channel-menu-arabic
