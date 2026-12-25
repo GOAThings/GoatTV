@@ -403,29 +403,34 @@ final class PadTests: TouchTests {
         return found
     }
 
-    /// O canal que está a dar, pelo que está escrito: o título da página dele ([big]), ou o leitor pequeno no canto.
+    /// O canal que está a dar, pelo que está escrito: o título da página dele ([big]: as maiores letras), ou o nome no leitor pequeno, por baixo do X dele e à
+    /// esquerda. (Os cartões que ele tapa também têm nomes, noutro sítio.)
     private func playing(big: Bool) -> String? {
-        let size = app.frame.size
-        var all: [(name: String, frame: CGRect)] = []
+        var names: [(name: String, frame: CGRect)] = [], close = CGRect.zero
         walk { s in
-            guard s.elementType == .staticText, Self.names.contains(s.label) else { return }
-            let corner = s.frame.midX > size.width * 0.6 && s.frame.midY > size.height * 0.78
-            if big || corner { all.append((name: s.label, frame: s.frame)) }
+            if s.elementType == .staticText, Self.names.contains(s.label) { names.append((name: s.label, frame: s.frame)) }
+            if s.elementType == .button, s.label == "Close", s.frame.maxY > close.maxY { close = s.frame }
         }
-        return all.max { $0.frame.height < $1.frame.height }?.name
+        if big { return names.max { $0.frame.height < $1.frame.height }?.name }
+        return names.first { name, frame in
+            let left = close.maxX - frame.minX, down = frame.midY - close.minY
+            return left > 240 && left < 300 && down > 100 && down < 171
+        }?.name
     }
 
     /// Uma lista: anda com o dedo a começar num canal, para cima e para baixo, e parado num deles abre-se o menu dele. O canal a dar fica o mesmo.
     /// [big]: ao lado da imagem, ou por baixo dela. [must]: tem mais do que cabe no ecrã. [on]: em que linhas se põe o dedo; [holds]: têm menu.
     private func list(_ name: String, big: Bool = false, must: Bool = true, holds: Bool = true, on kind: @escaping (String, CGRect) -> Bool = { _, _ in true }, line: UInt = #line) {
         let size = app.frame.size, corner = app.coordinate(withNormalizedOffset: .zero)
-        // O canal (sem ser o que está a dar) mais perto desta altura do ecrã, fora do leitor pequeno e do que está meio escondido.
+        // O canal (sem ser o que está a dar) mais perto desta altura do ecrã, fora do leitor pequeno e do que está escondido por cima da lista (ao alto, por
+        // trás da imagem).
         func row(_ height: CGFloat) -> (name: String, at: CGVector)? {
+            let highest = size.height * (big && size.height > size.width ? 0.68 : 0.27)
             let lowest = size.height * (big ? 0.95 : 0.76), right = size.width * (big ? 1 : 0.68), wanted = size.height * height
             var best: (name: String, at: CGVector)?
             for (label, frame) in rows() where !label.hasPrefix("Lumen Cinema") && kind(label, frame) {
                 let x = frame.midX, y = frame.midY
-                guard y > size.height * 0.27, y < lowest, x < right else { continue }
+                guard y > highest, y < lowest, x < right else { continue }
                 if let old = best, abs(old.at.dy - wanted) <= abs(y - wanted) { continue }
                 best = (name: label, at: CGVector(dx: x, dy: y))
             }
