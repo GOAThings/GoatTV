@@ -3,6 +3,7 @@ package cc.slokker.itv.ui.glass
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathNode
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
@@ -311,5 +312,45 @@ object ItvIcons {
         defaultHeight = 24.dp,
         viewportWidth = 24f,
         viewportHeight = 24f,
-    ).addPath(pathData = PathParser().parsePathString(path).toNodes(), fill = SolidColor(Color.White)).build()
+    ).addPath(pathData = PathParser().parsePathString(path).toNodes().fixedStarts(), fill = SolidColor(Color.White)).build()
+}
+
+/**
+ * Cada forma a começar num ponto fixo. No Android 6 e 7, um "zm" (fechar e saltar) conta a partir do último ponto da forma anterior, e não do
+ * início dela: das três linhas do ícone das listas viam-se triângulos.
+ */
+internal fun List<PathNode>.fixedStarts(): List<PathNode> {
+    var x = 0f
+    var y = 0f
+    var startX = 0f
+    var startY = 0f
+    fun to(toX: Float, toY: Float) { x = toX; y = toY }
+    return map { n ->
+        when (n) {
+            is PathNode.MoveTo -> to(n.x, n.y)
+            is PathNode.RelativeMoveTo -> to(x + n.dx, y + n.dy)
+            is PathNode.LineTo -> to(n.x, n.y)
+            is PathNode.RelativeLineTo -> to(x + n.dx, y + n.dy)
+            is PathNode.HorizontalTo -> to(n.x, y)
+            is PathNode.RelativeHorizontalTo -> to(x + n.dx, y)
+            is PathNode.VerticalTo -> to(x, n.y)
+            is PathNode.RelativeVerticalTo -> to(x, y + n.dy)
+            is PathNode.CurveTo -> to(n.x3, n.y3)
+            is PathNode.RelativeCurveTo -> to(x + n.dx3, y + n.dy3)
+            is PathNode.ReflectiveCurveTo -> to(n.x2, n.y2)
+            is PathNode.RelativeReflectiveCurveTo -> to(x + n.dx2, y + n.dy2)
+            is PathNode.QuadTo -> to(n.x2, n.y2)
+            is PathNode.RelativeQuadTo -> to(x + n.dx2, y + n.dy2)
+            is PathNode.ReflectiveQuadTo -> to(n.x, n.y)
+            is PathNode.RelativeReflectiveQuadTo -> to(x + n.dx, y + n.dy)
+            is PathNode.ArcTo -> to(n.arcStartX, n.arcStartY)
+            is PathNode.RelativeArcTo -> to(x + n.arcStartDx, y + n.arcStartDy)
+            is PathNode.Close -> to(startX, startY)
+        }
+        if (n is PathNode.MoveTo || n is PathNode.RelativeMoveTo) {
+            startX = x
+            startY = y
+            PathNode.MoveTo(x, y)
+        } else n
+    }
 }

@@ -231,7 +231,7 @@ internal fun VideoArea(
         }
         val main: @Composable BoxScope.() -> Unit = {
             AndroidView(
-                factory = { VideoView(it).also { v -> playback.view = v } },
+                factory = { VideoView(it, shrinks = true).also { v -> playback.view = v } },
                 update = {
                     playback.view = it
                     // Como na TV: o ecrã não se apaga enquanto o canal dá (ou carrega). Uma rádio deixa-o apagar (o som
@@ -252,7 +252,7 @@ internal fun VideoArea(
             if (second != null) {
                 Tile(Modifier, audible = focusSecond, onFocus = { focusSecond = true }) {
                     AndroidView(
-                        factory = { VideoView(it).also { v -> secondView = v } },
+                        factory = { VideoView(it, shrinks = true).also { v -> secondView = v } },
                         onRelease = { secondView = null },
                         modifier = Modifier.fillMaxSize(),
                     )
