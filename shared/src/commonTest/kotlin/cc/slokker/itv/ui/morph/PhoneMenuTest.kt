@@ -76,6 +76,9 @@ class PhoneMenuTest {
         t = m.read(0f, 560f, t, room = 500f)
         t = m.read(560f, 500f, t, room = 500f)
         assertTrue(m.small)
+        // Nem quando a lista, afinal, é mais curta.
+        m.scrolled(430f, 430f, t)
+        assertTrue(m.small)
         // Nem o contrário no princípio.
         m.open(t)
         t = m.read(-60f, 0f, t)
@@ -129,8 +132,9 @@ class PhoneMenuTest {
         assertFalse(m.rests(1.1))
         assertTrue(m.linger(1.3))
         assertTrue(m.holding)
-        // Cresce 13 para cada lado e 10 para cima e para baixo, e fica no meio do dedo.
-        assertSpot(55.6f - 37.6f - 13f, 802f, 101.2f, 76f, m.lens(3.0))
+        // Cresce 10 para cada lado e 12 para cima e para baixo, e fica no meio do dedo; a barra também cresce, nas pontas.
+        assertSpot(55.6f - 37.6f - 10f, 800f, 95.2f, 80f, m.lens(3.0))
+        assertSpot(7f, 808f, 398f, 64f, m.bar(3.0))
         var ticks = 0
         var t = 3.0
         for (x in 55..206 step 3) {

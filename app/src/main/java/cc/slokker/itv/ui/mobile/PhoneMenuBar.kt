@@ -320,15 +320,15 @@ internal fun PhoneMenuBar(menu: PhoneMenuState, glass: MenuGlass, tab: PhoneTab,
                     Modifier.pointerInput(menu) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                            val corner = menu.bar.topLeft
                             down.consume()
-                            menu.press(down.position + corner)
+                            // (A barra cresce nas pontas com a lente: o canto dela pergunta-se de cada vez.)
+                            menu.press(down.position + menu.bar.topLeft)
                             var done = false
                             try {
                                 while (!done) {
                                     val finger = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
                                     finger.consume()
-                                    if (menu.drag(finger.position + corner)) tick()
+                                    if (menu.drag(finger.position + menu.bar.topLeft)) tick()
                                     if (!finger.pressed) {
                                         done = true
                                         menu.release()?.let { choose(it) }

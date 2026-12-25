@@ -151,7 +151,19 @@ internal const val PAGE_GLASS_SHADER = """
             float k = 1.0 - sqrt(max(1.0 - e * e, 0.0));
             float2 at = middle + c / zoom - n * k * bend;
             float2 apart = n * k * split;
-            float3 s = float3(seen(at + apart).r, seen(at).g, seen(at - apart).b);
+            float3 s = seen(at);
+            // As cores separam-se aos poucos, do vermelho ao azul, como num prisma.
+            if (k * split > 0.5) {
+                float3 total = float3(0.0);
+                s = float3(0.0);
+                for (int i = 0; i < 9; i++) {
+                    float t = float(i) / 4.0 - 1.0;
+                    float3 w = float3(clamp(0.35 + 0.9 * t, 0.0, 1.0), 1.0 - abs(t), clamp(0.35 - 0.9 * t, 0.0, 1.0));
+                    s += seen(at + apart * t) * w;
+                    total += w;
+                }
+                s /= total;
+            }
             float light = dot(s, float3(0.2126, 0.7152, 0.0722));
             s = clamp(mix(float3(light), s, vivid), 0.0, 1.0) / (1.0 + dim * light);
             float4 veil = mix(top, bottom, clamp(p.y / size.y, 0.0, 1.0));

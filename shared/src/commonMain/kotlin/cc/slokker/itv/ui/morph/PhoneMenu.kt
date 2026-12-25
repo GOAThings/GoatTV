@@ -45,7 +45,8 @@ class PhoneMenu(private val count: Int = 5) {
      */
     fun scrolled(top: Float, room: Float, now: Double): Boolean {
         val at = top.coerceIn(0f, room.coerceAtLeast(0f))
-        val from = mark ?: at
+        // (Uma lista que afinal é mais curta puxa a página para cima: também não é a pessoa.)
+        val from = (mark ?: at).coerceAtMost(room.coerceAtLeast(0f))
         mark = if (small) maxOf(from, at) else minOf(from, at)
         val turn = when {
             room < ROOM || at <= TOP -> false
@@ -200,11 +201,12 @@ class PhoneMenu(private val count: Int = 5) {
     /** O separador com a cor de destaque: o que está debaixo da cápsula. */
     fun lit(now: Double): Int = if (small) page else at.value(now).roundToInt().coerceIn(0, count - 1)
 
-    /** A barra. Os cantos dela são sempre metade da altura. */
+    /** A barra, um pouco mais comprida enquanto o dedo tem a lente. Os cantos dela são sempre metade da altura. */
     fun bar(now: Double): Spot {
         val k = shrunk(now)
         val height = mix(HEIGHT, BUTTON, k)
-        return turned(SIDE, bottom - height, mix(full, BUTTON, k), height)
+        val more = SWELL * held(now)
+        return turned(SIDE - more, bottom - height, mix(full, BUTTON, k) + 2 * more, height)
     }
 
     /** O leitor pequeno: por cima da barra, ou ao lado do botão. */
@@ -268,9 +270,10 @@ class PhoneMenu(private val count: Int = 5) {
         /** O que a página tem de deixar livre no fim: a barra, e o leitor pequeno quando há um. (O mesmo, encolhida ou não: senão a página saltava.) */
         fun room(player: Boolean): Float = BOTTOM + HEIGHT + GAP + if (player) PLAYER + GAP else 0f
 
-        /** Quanto a lente cresce para cada lado, e para cima e para baixo. */
-        const val LENS_SIDE = 13f
-        const val LENS_UP = 10f
+        /** Quanto a lente cresce para cada lado, e para cima e para baixo (como a do iPhone); e a barra, em cada ponta, com ela. */
+        const val LENS_SIDE = 10f
+        const val LENS_UP = 12f
+        const val SWELL = 7f
 
         /** Quanto se anda na página até a barra mudar, quanto ela tem de ter para isso, e onde é o princípio. */
         const val STEP = 24f
