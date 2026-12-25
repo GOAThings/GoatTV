@@ -1743,6 +1743,9 @@ struct MenuTab: View {
                 pick(s.r("audio_language"), "audio_language", .string(p.audioLanguage), [(.string(""), s.r("auto"))] + phoneLanguageOptions)
                 pick(s.r("audio_delay"), "audio_delay_ms", .number(Double(p.audioDelayMs)),
                      Prefs.audioDelayOptions.map { (.number(Double($0)), $0 == 0 ? s.r("off") : String(format: "%+d ms", $0)) })
+                pick(s.r("audio_level"), "audio_level", p.audioLevel,
+                     [("off", s.r("off")), ("level", s.r("audio_level_level")), ("night", s.r("audio_level_night"))])
+                pick(s.r("audio_voices"), "audio_voices", p.audioVoices, [("off", s.r("off")), ("on", s.r("on"))])
             }
             // A imagem (como no Android): não se aplica ao HDR, aos 10 bits nem ao 4K.
             section(s.r("picture_section")) {
@@ -1760,9 +1763,6 @@ struct MenuTab: View {
             }
             // As legendas: a língua e o aspeto (como no Android, ver SettingsCatalog).
             section(s.r("subtitles")) {
-                pick(s.r("audio_level"), "audio_level", p.audioLevel,
-                     [("off", s.r("off")), ("level", s.r("audio_level_level")), ("night", s.r("audio_level_night"))])
-                pick(s.r("audio_voices"), "audio_voices", p.audioVoices, [("off", s.r("off")), ("on", s.r("on"))])
                 pick(s.r("subtitle_language"), "subtitle_language", .string(p.subtitleLanguage), [(.string(""), s.r("subtitles_off"))] + phoneLanguageOptions)
                 pick(s.r("subtitle_size"), "subtitle_size", p.subtitleSize, s.subtitleLookOptions("subtitle_size").map { ($0.value, $0.label) })
                 pick(s.r("subtitle_style"), "subtitle_style", p.subtitleStyle, s.subtitleLookOptions("subtitle_style").map { ($0.value, $0.label) })
