@@ -76,7 +76,7 @@ internal fun PhoneStage(
         listOf(
             behind, { Spacer(hold.fillMaxSize().drawBehind { drawRect(ItvColors.Background, alpha = pull.page) }) }, page, { Spacer(Modifier.background(PhoneColors.MiniPlayer)) }, picture, bar, tabs, over,
         ),
-        modifier.then(if (full) Modifier else Modifier.imePadding()).pulls(pull, rtl) { pull.settle { arrive(it) } },
+        modifier.then(if (full) Modifier else Modifier.imePadding()).pulls(pull, rtl) { arrive(it) },
     ) { all, constraints ->
         fun of(plane: Plane): List<Measurable> = all[plane.ordinal]
         val width = constraints.maxWidth

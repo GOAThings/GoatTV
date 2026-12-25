@@ -943,6 +943,8 @@ fun PlayerScreen(vm: AppViewModel) {
             delay(500)
             if (SystemClock.uptimeMillis() - lastInput[0] >= prefs.panelTimeout * 1_000L) {
                 panel = Panel.None
+                // O menu que saiu do painel vai com ele: sozinho por cima da imagem tapava os avisos.
+                popups.close()
                 break
             }
         }

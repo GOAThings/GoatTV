@@ -132,8 +132,14 @@ class PhonePullTest {
         pull.follow(video = true, small = true)
         // A imagem acaba o caminho dela.
         assertTrue(pull.near)
+        // Tocou-se já no mini-leitor: ele volta a crescer. (Com a app ainda "em grande", abri-lo não mudava nada.)
+        wait(0.3)
+        assertTrue(pull.touch(Offset(300f, 800f), 32f))
+        pull.lift()
+        pull.follow(video = true, small = false)
         wait(1.0)
         assertFalse(pull.near)
+        assertEquals(1f, pull.page)
         assertEquals(1, arrived.size)
     }
 
