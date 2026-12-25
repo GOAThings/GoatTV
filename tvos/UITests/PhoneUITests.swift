@@ -768,7 +768,9 @@ final class PhoneTests: TouchTests {
         watch(["-PopSlow", "10"]); pause(6)
         swipe((0.5, 0.17), (0.5, 0.8)); pause(8)
         tap("Guide", wait: 7); tap("All", wait: 2)
-        swipe((0.5, 0.7), (0.5, 0.4)); shot("l9-shrinking")
+        swipe((0.5, 0.7), (0.5, 0.4))
+        let x = menu("player").frame.minX; shot("l9-shrinking")
+        XCTAssertTrue(x > 15 && x < 75, "the menu jumps to its small shape instead of going there: the player is at \(x)")
         pause(0.4); shot("l9-shrinking-more")
     }
 

@@ -34,6 +34,14 @@ final class PopClock {
         return now
     }
 
+    /// A hora de agora sem começar nada, para uma conta que pode não dar em movimento nenhum. ([now] é a do último frame: depois de um tempo parado, o que
+    /// começasse nela já ia no fim.)
+    func peek() -> Double {
+        if let link, !link.isPaused { return now }
+        time.rest(Self.nanos)
+        return time.time
+    }
+
     private func made() -> CADisplayLink? {
         let target = PopLink { [weak self] in self?.frame($0) }
         #if os(macOS)

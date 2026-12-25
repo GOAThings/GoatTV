@@ -59,7 +59,7 @@ final class MenuMotion {
 
     /// A página andou. (A meio de um deslizar só se faz a conta: nada se redesenha se a barra não muda.)
     func scrolled(_ top: CGFloat, room: CGFloat) {
-        if menu.scrolled(top, room: room, now: clock.now) { moved() }
+        if menu.scrolled(top, room: room, now: clock.peek()) { moved() }
     }
 
     /// (Para quem ouve o ecrã: o botão redondo só a abre.)
