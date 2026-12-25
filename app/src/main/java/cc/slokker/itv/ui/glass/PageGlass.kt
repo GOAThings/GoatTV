@@ -107,7 +107,8 @@ internal fun DrawScope.glassRim(at: Rect, round: Float, strength: Float = 1f) {
 
 /**
  * O AGSL do vidro por cima de uma página já desfocada; o Skia do Windows também o lê. Como o da Apple: claro no meio, dobrado e com as cores a separarem-se na
- * beira, e uma linha de luz que corre a curva, forte num canto e no contrário. O que é claro por trás escurece, para as letras brancas se lerem sempre.
+ * beira, e uma linha de luz ao longo do cimo e do fundo. Aclara a página em vez de a escurecer (medido num iPhone: uns 12 % de branco); só o que já é claro
+ * por trás escurece, para as letras brancas se lerem sempre.
  */
 internal const val PAGE_GLASS_SHADER = """
         uniform shader page;
@@ -147,14 +148,12 @@ internal const val PAGE_GLASS_SHADER = """
             s = clamp(mix(float3(light), s, vivid), 0.0, 1.0) / (1.0 + dim * light);
             float4 veil = mix(top, bottom, clamp(p.y / size.y, 0.0, 1.0));
             s = mix(s, veil.rgb, veil.a);
-            // A luz vem de cima, à esquerda: a linha na beira, e um brilho largo e fraco por dentro dela.
-            float facing = dot(n, float2(-0.55, -0.835));
-            float along = p.x / size.x;
-            float up = max(facing, 0.0) * mix(1.0, 0.45, along);
-            float down = max(-facing, 0.0) * mix(0.35, 0.8, along);
+            // A luz: uma linha fina e certa ao longo do cimo e do fundo, que se apaga nas pontas redondas, e um brilho muito fraco por dentro dela.
+            float over = max(-n.y, 0.0);
+            float under = max(n.y, 0.0);
             float rim = 1.0 - smoothstep(0.35 * line, 1.35 * line, abs(inside - 0.6 * line));
             float glow = e * e * e;
-            s += (rim * (0.10 + 0.62 * up * up + 0.42 * down * down) + glow * (0.02 + 0.13 * up + 0.08 * down)) * shine;
+            s += (rim * (0.07 + 0.20 * over * over + 0.17 * under * under) + glow * 0.045) * shine;
             return half4(half3(clamp(s, 0.0, 1.0)), 1.0);
         }
 """
