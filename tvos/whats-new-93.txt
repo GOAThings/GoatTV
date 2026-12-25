@@ -1,0 +1,23 @@
+A big update for iPhone, iPad and Apple TV.
+
+Everywhere
+• One new player bar: the buttons have names, and More, Audio and Subtitles open right out of the button you press.
+• Notices have one place: a small black island at the top. It tells you what is happening (opening, reconnecting, recording, reminders) and goes away by itself.
+• When a channel does not open, GoatTV says why and shows how it tries your other sources, one after the other.
+• Channels with a PIN ask for it on every way in: typing their number, search, the last channels, a second channel and their recordings. After 10 minutes away they lock themselves again.
+• The sound and subtitles you chose stay after a reconnect.
+• Programme titles with broken letters are repaired.
+
+iPhone
+• The menu at the bottom is a bar of glass now. It gets out of the way while you scroll down and comes back when you scroll up. You can also slide your finger along it.
+• Pull the picture down to make it small and keep browsing. Swipe it to the side to change channel (this was up and down before).
+
+iPad
+• Six colours, and the app follows the light or dark mode of the iPad.
+
+Apple TV
+• Three new channel lists: Island at the side, Beside the picture, and In the island. You find them in Settings, Appearance, Channel list. The classic list stays the default.
+• Press down in the player bar to see the last channels you watched. You can turn it off.
+• The guide of a channel shows pictures of what is on and what comes next.
+
+New: GoatTV for Mac, on this same TestFlight page (macOS 14 or newer, Apple chip or Intel).

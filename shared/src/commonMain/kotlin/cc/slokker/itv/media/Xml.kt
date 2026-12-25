@@ -94,7 +94,7 @@ object Xml {
         }
         // Um XML cortado: o que ficou aberto conta na mesma.
         while (stack.isNotEmpty()) {
-            val node = stack.removeLast().build()
+            val node = stack.removeAt(stack.lastIndex).build()
             if (stack.isEmpty()) root = root ?: node else stack.last().children += node
         }
         return root

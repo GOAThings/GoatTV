@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui
 
+import cc.slokker.itv.ui.player.SLEEP_WARNING_MS
 import cc.slokker.itv.data.GroupCountries
 import cc.slokker.itv.data.SubscriptionRules
 import cc.slokker.itv.data.recording.RecordingResumeRules
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.i18n.Strings
 import cc.slokker.itv.ui.i18n.I18n
 import cc.slokker.itv.ui.common.ErrorInfo
@@ -64,6 +66,7 @@ import cc.slokker.itv.ui.player.engine.PlaybackRequest
 import kotlinx.coroutines.withTimeoutOrNull
 import cc.slokker.itv.data.ChannelCatalog
 import cc.slokker.itv.data.GroupNames
+import cc.slokker.itv.data.EarlyList
 import cc.slokker.itv.data.EpgEntry
 import cc.slokker.itv.data.Playlist
 import cc.slokker.itv.data.PlaylistType
@@ -100,14 +103,19 @@ import cc.slokker.itv.data.api.toPlaylist
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlin.random.Random
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.util.Log
@@ -118,7 +126,9 @@ import java.io.IOException
 import cc.slokker.itv.data.at
 import cc.slokker.itv.data.after
 import cc.slokker.itv.data.isOn
+import cc.slokker.itv.data.withoutLocked
 import cc.slokker.itv.data.recording.RecordingInfo
+import cc.slokker.itv.data.recording.RecordingLock
 import cc.slokker.itv.data.recording.RecordingPlan
 import cc.slokker.itv.data.recording.RecordingReason
 import cc.slokker.itv.data.recording.RecordingState
@@ -127,6 +137,7 @@ import cc.slokker.itv.data.recording.ScheduledRecording
 import cc.slokker.itv.data.recording.SeriesRule
 import cc.slokker.itv.recording.RecordingManager
 import cc.slokker.itv.ui.player.ChannelFeed
+import java.io.File
 
 /** Estado das atualizações da app. */
 sealed interface UpdateState {
@@ -135,7 +146,10 @@ sealed interface UpdateState {
     data object UpToDate : UpdateState
     data class Available(val release: AppRelease) : UpdateState
     data class Downloading(val release: AppRelease, val progress: Float) : UpdateState
-    data class Installing(val release: AppRelease) : UpdateState
+
+    /** Descarregada, à espera de se dizer que sim. */
+    data class Ready(val release: AppRelease, val file: File) : UpdateState
+    data class Installing(val release: AppRelease, val file: File) : UpdateState
     data class Failed(val message: String) : UpdateState
 }
 
@@ -202,7 +216,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope, c.gson,
         repository = ::repository,
         generation = { sessionGeneration },
-        onSaveFailed = { code -> showToast(if (code == null) I18n.s.saveOffline else I18n.s.saveFailed(code)) },
+        onSaveFailed = { code -> showToast(if (code == null) I18n.s.saveOffline else I18n.s.saveFailed(code), NoticeMark.WARNING) },
         onLanguage = Strings::apply,
     )
 
@@ -218,7 +232,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun repository(): ProfileRepository = when {
         _local.value || c.token == null -> localProfile
-        c.testMode -> testModeProfile
+        c.testMode || c.readOnly -> testModeProfile
         else -> accountProfile
     }
 
@@ -227,12 +241,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Os canais da lista aberta, a renovação por trás e as listas do segundo canal (ver PlaylistController). */
     private val lists = PlaylistController(
-        viewModelScope, c::loadPlaylist, c.cache, c.backend, profile, ::repository, refreshes, profile.prefs, ::showToast,
+        viewModelScope, { c.loadPlaylist(it) }, c.cache, c.backend, profile, ::repository, refreshes, profile.prefs, ::showToast,
+        loadEarly = { playlist, early -> c.loadPlaylist(playlist, early) },
         onRefreshed = { fresh, guideChanged ->
             if (guideChanged) guide.open(fresh)
             playback.onContentRefreshed(fresh)
         },
         proMembers = { playlists.value.filterNot { it.id in prefs.value.proSkip } },
+        proOpen = { it.withoutLocked(prefs.value) },
         proHealth = c.proHealth,
         sourceHistory = c.sourceHistory,
         sentIndexes = c.sentIndexes,
@@ -298,7 +314,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Lembretes de programas (só nesta TV). */
-    private val reminderList = Reminders(viewModelScope, c.cache, { content.value?.playlist?.id }, ::showToast, ::logoOf) { cc.slokker.itv.data.ReminderAlarm.arm(getApplication(), it) }
+    private val reminderList = Reminders(viewModelScope, c.cache, { content.value?.playlist?.id }, ::notify, ::logoOf) { cc.slokker.itv.data.ReminderAlarm.arm(getApplication(), it) }
     val reminders: StateFlow<List<Reminder>> = reminderList.reminders
 
     /** Segundo canal no ecrã (imagem na imagem / dividido). Pode ser de outra lista (outro fornecedor). */
@@ -354,13 +370,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Muda quando chega guia novo: a grelha e as listas voltam a ler. */
     val epgVersion: StateFlow<Int> get() = guide.version
 
-    private val _toast = MutableStateFlow<String?>(null)
-    val toast: StateFlow<String?> = _toast.asStateFlow()
+    private val _notices = kotlinx.coroutines.channels.Channel<AppNotice>(kotlinx.coroutines.channels.Channel.BUFFERED)
 
-    /** "A lista X não responde. A dar da Y.": na TV num canto do player (SourceNotice), no telemóvel como os outros avisos. */
-    private val _sourceNotice = MutableStateFlow<String?>(null)
-    val sourceNotice: StateFlow<String?> = _sourceNotice.asStateFlow()
-    private var sourceNoticeJob: Job? = null
+    /** Os avisos curtos, um a um, para a ilha (os que chegarem antes de ela existir esperam). */
+    val notices: Flow<AppNotice> = _notices.receiveAsFlow()
 
     private var retryAction: () -> Unit = { startLoading(resume = true) }
     private var loadJob: Job? = null
@@ -379,14 +392,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // Modo de teste: segue com a cache (a sessão de teste é falsa e o servidor recusa-a).
                 if (_screen.value != Screen.Activation && !c.testMode) {
                     resetToActivation()
-                    showToast(I18n.s.sessionEnded)
+                    showToast(I18n.s.sessionEnded, NoticeMark.WARNING)
                 }
             }
         }
         // Com a app aberta horas a fio, as listas e o guia também se renovam pelo intervalo escolhido.
         // Uma instalação que o Android recusou: fica o motivo nas Definições (e dá para tentar outra vez).
         viewModelScope.launch {
-            c.updater.installFailures.collect { _update.value = UpdateState.Failed(it) }
+            c.updater.installFailures.collect { reason -> if (reason == null) installCancelled() else updateFailed(reason) }
         }
         // Atualizações da app: pouco depois de abrir e depois de 12 em 12 horas.
         viewModelScope.launch {
@@ -596,7 +609,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 404 -> {
                     if (_screen.value != Screen.Activation && !c.testMode) {
                         resetToActivation()
-                        showToast(I18n.s.sessionEnded)
+                        showToast(I18n.s.sessionEnded, NoticeMark.WARNING)
                     }
                     return false
                 }
@@ -654,13 +667,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         profile.setLastChannel(playlistId, channelKey, at)
     }
 
+    /** A lista a abrir da próxima vez, neste aparelho (e na conta, para um aparelho novo). */
+    private fun rememberPlaylist(id: String) {
+        c.session.choosePlaylist(id, viewModelScope)
+        profile.setLastPlaylist(id)
+    }
+
     private suspend fun lastPlaylist(): Playlist {
         // Um link do ecrã inicial manda na lista a abrir (se ainda existir).
         pendingLink?.first?.let { id -> playlists.value.firstOrNull { it.id == id }?.let { return it } }
         adoptNewerLastChannel()
         // Modo TV Pro: abre sempre a lista única (as listas da pessoa ficam por trás dela).
         prefs.value.proLineup?.let { return ProContent.playlist(it) }
-        val lastId = profile.lastPlaylistId ?: c.session.lastPlaylist()
+        // A deste aparelho: ver uma coisa no telemóvel não muda onde a TV abre (nem o contrário).
+        val lastId = c.session.lastPlaylist() ?: profile.lastPlaylistId
         return playlists.value.firstOrNull { it.id == lastId } ?: playlists.value.first()
     }
 
@@ -672,16 +692,44 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         retryAction = { loadJob = viewModelScope.launch { loadPlaylist(playlist, resume) } }
         lists.cached(playlist)?.let { return openCached(playlist, it, resume) }
         _screen.value = Screen.Loading(I18n.s.loadingPlaylist(playlist.name))
+        var open = false
         val loaded = try {
-            lists.download(playlist)
+            if (c.opensEarly) downloadEarly(playlist, resume) { open = true } else lists.download(playlist)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            _screen.value = Screen.Loading("", explainPlaylistError(I18n.s, playlist.name, e))
+            // O que já se abriu fica: só falta o resto da lista.
+            if (open) showToast(I18n.s.playlistLoadFailed(playlist.name, e.message ?: e.javaClass.simpleName))
+            else _screen.value = Screen.Loading("", explainPlaylistError(I18n.s, playlist.name, e))
             return
         }
-        showContent(loaded, resume)
+        if (open) lists.completed(loaded) else showContent(loaded, resume)
     }
+
+    /** Descarrega [playlist] e, se ela demorar, abre-a já com os primeiros canais ([opened]); até lá diz quantos chegaram. */
+    private suspend fun downloadEarly(playlist: Playlist, resume: Boolean, opened: () -> Unit): PlaylistContent = coroutineScope {
+        val first = CompletableDeferred<PlaylistContent?>()
+        val early = EarlyList(
+            wanted = if (resume) lastChannelOf(playlist) else null,
+            progress = { n -> if (!first.isCompleted) _screen.value = Screen.Loading("${I18n.s.loadingPlaylist(playlist.name)}\n${I18n.s.groupChannels(n)}") },
+        ) { first.complete(it) }
+        val all = async {
+            try {
+                lists.download(playlist, early)
+            } finally {
+                first.complete(null)
+            }
+        }
+        first.await()?.let {
+            opened()
+            showContent(it, resume, whole = false)
+        }
+        all.await()
+    }
+
+    /** O canal onde se ficou em [playlist], se foi a última que se viu. */
+    private suspend fun lastChannelOf(playlist: Playlist): String? =
+        if (c.session.lastPlaylist() == playlist.id) c.session.lastChannel() else profile.lastChannelKey.takeIf { profile.lastPlaylistId == playlist.id }
 
     /** Abre já [playlist] com os canais guardados, e renova-os por trás depois de o canal arrancar. */
     private suspend fun openCached(playlist: Playlist, cached: PlaylistContent, resume: Boolean) {
@@ -741,10 +789,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val ends = content.account?.expiresAtMs ?: return
         if (!SubscriptionRules.endsSoon(ends, System.currentTimeMillis())) return
         if (!subscriptionWarned.add(content.playlist.id)) return
-        showToast(I18n.s.subscriptionEnds(content.playlist.name, I18n.s.date(ends)))
+        showToast(I18n.s.subscriptionEnds(content.playlist.name, I18n.s.date(ends)), NoticeMark.WARNING)
     }
 
-    private suspend fun showContent(raw: PlaylistContent, resume: Boolean) {
+    private suspend fun showContent(raw: PlaylistContent, resume: Boolean, whole: Boolean = true) {
         // A lista como se mostra (nomes limpos, variantes juntas): é esta que se abre daqui para a frente.
         val loaded = lists.view(raw)
         val playlist = loaded.playlist
@@ -753,11 +801,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             var users = 1
             val before = playback.extras.value.size
             playback.closeExtras { sv -> sv.content.playlist.sharesConnectionsWith(playlist) && ++users > limit }
-            if (playback.extras.value.size < before) showToast(I18n.s.secondClosedSameAccount)
+            if (playback.extras.value.size < before) showToast(I18n.s.secondClosedSameAccount, NoticeMark.WARNING)
         }
         guide.clearShort()
-        guide.open(loaded)
-        lists.show(raw, loaded)
+        // (O guia escolhe-se pelos canais: espera pela lista toda.)
+        if (whole) guide.open(loaded)
+        lists.show(raw, loaded, whole)
         playback.clearForNewContent()
         warnSubscription(loaded)
         if (loaded.channels.isEmpty()) {
@@ -765,37 +814,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
 
-        // Aberta por um link do ecrã inicial: vai para esse canal.
+        // Aberta de fora (um link do ecrã inicial, a voz): vai para esse canal. Se ele pede o PIN, o teclado precisa do leitor: abre-se por baixo o canal do
+        // costume, e o teclado fica por cima, à espera.
+        val before = _channelPin.value
+        if (openAsked(playlist, loaded) && _channelPin.value === before) return
+        val asked = _channelPin.value.takeIf { it !== before }
+        openUsual(playlist, loaded, resume)
+        if (asked != null) _channelPin.value = asked
+    }
+
+    /** O canal que se pediu de fora com a app a arrancar; false se não se pediu nenhum (ou não o há). */
+    private fun openAsked(playlist: Playlist, loaded: PlaylistContent): Boolean {
         pendingLink?.takeIf { it.first == playlist.id }?.let { (_, key) ->
             pendingLink = null
-            loaded.byKey[key]?.takeIf { !isGroupLocked(it.categoryId) }?.let { channel ->
+            // (O de um grupo bloqueado também pede o PIN, em vez de não acontecer nada.)
+            loaded.byKey[key]?.let { channel ->
                 play(channel, channel.categoryId)
                 consumeReminderOpened(key)
                 _openedFromOutside.value = true
-                return
+                return true
             }
         }
+        val name = pendingVoice ?: return false
+        pendingVoice = null
+        return playByVoice(name)
+    }
 
-        // Aberta pela voz: o canal com esse nome.
-        pendingVoice?.let { name ->
-            pendingVoice = null
-            if (playByVoice(name)) return
-        }
-
-        // Uma gravação deste canal a decorrer (a app foi aberta a meio): abre nele, que é a ligação que já está aberta.
-        activeRecordings.value.firstOrNull { it.playlistId == playlist.id }?.channelKey?.let { loaded.byKey[it] }?.let { channel ->
+    /** Ninguém disse que canal: o que uma gravação já está a usar, o último que se viu, ou o primeiro. */
+    private suspend fun openUsual(playlist: Playlist, loaded: PlaylistContent, resume: Boolean) {
+        // Uma gravação deste canal a decorrer (a app foi aberta a meio): abre nele, que é a ligação que já está aberta. (Sem PIN por dizer.)
+        activeRecordings.value.firstOrNull { it.playlistId == playlist.id }?.channelKey?.let { loaded.byKey[it] }?.takeUnless { catalog().isBlocked(it) }?.let { channel ->
             playback.playIn(channel, channel.categoryId)
             _screen.value = Screen.Player
             return
         }
 
         if (resume) {
-            val lastKey = if (profile.lastPlaylistId == playlist.id) {
-                profile.lastChannelKey
-            } else {
-                c.session.lastChannel().takeIf { c.session.lastPlaylist() == playlist.id }
-            }
-            val channel = lastKey?.let { loaded.byKey[it] }?.takeIf { !catalog().isBlocked(it) }
+            val channel = lastChannelOf(playlist)?.let { loaded.byKey[it] }?.takeIf { !catalog().isBlocked(it) }
             if (channel != null) {
                 playback.openPanelOnStart(prefs.value.startup == Prefs.Startup.LIST)
                 play(channel, channel.categoryId)
@@ -844,7 +899,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         syncConfig()
         when {
             content.value == null -> {
-                profile.setLastPlaylist(playlist.id)
+                rememberPlaylist(playlist.id)
                 startLoading(resume = false)
             }
             // A lista nova passa a ser a que se vê.
@@ -931,7 +986,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             profile.upsertPlaylist(playlist)
             when {
                 first -> {
-                    profile.setLastPlaylist(playlist.id)
+                    rememberPlaylist(playlist.id)
                     startLoading(resume = false)
                 }
                 // A lista nova passa a ser a que se vê; a editada em uso recarrega com os dados novos.
@@ -1118,7 +1173,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!force && activeRecordings.value.isNotEmpty() && _switchPrompt.value == null) {
             return guarded(null) { switchPlaylist(playlist, force = true) }
         }
-        profile.setLastPlaylist(playlist.id)
+        rememberPlaylist(playlist.id)
         loadJob?.cancel()
         loadJob = viewModelScope.launch { loadPlaylist(playlist, resume = false) }
     }
@@ -1152,7 +1207,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             val target = lineup?.let { ProContent.playlist(it) }
-                ?: playlists.value.firstOrNull { it.id == (profile.lastPlaylistId ?: c.session.lastPlaylist()) } ?: playlists.value.firstOrNull() ?: return@launch
+                ?: playlists.value.firstOrNull { it.id == (c.session.lastPlaylist() ?: profile.lastPlaylistId) } ?: playlists.value.firstOrNull() ?: return@launch
             loadPlaylist(target, resume = true)
         }
     }
@@ -1192,7 +1247,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun clearFailovers() {
         c.sourceHistory.clear()
         c.proHealth.clear()
-        showToast(I18n.s.failoversCleared)
+        showToast(I18n.s.failoversCleared, NoticeMark.DONE)
     }
 
     /**
@@ -1396,10 +1451,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Confere o PIN; se estiver certo, desbloqueia [groupId] até a app fechar. */
     fun unlockGroup(groupId: String, pin: String): Boolean = parental.unlockGroup(content.value?.playlist?.id, groupId, pin)
 
+    /** Quando o leitor deixou de estar à vista (elapsedRealtime); 0 = está, ou continua a dar por trás (a rádio, só o som). */
+    private var hiddenAt = 0L
+
+    /** O leitor estava aberto quando se saiu da app (e não fechado antes, no X de um telemóvel). */
+    private var leftOpen = false
+
+    /** Ver [ParentalControl.resets]. */
+    val pinResets: StateFlow<Int> get() = parental.resets
+
+    /**
+     * A app voltou ao ecrã, antes de o leitor voltar a ligar. Ao fim de [RELOCK_MS] sem ela à vista (a TV em standby de um dia para o outro) o que se
+     * desbloqueou volta a pedir o PIN: o Android não fecha a app, e "até ela fechar" podiam ser dias.
+     */
+    fun cameBack() {
+        val away = if (hiddenAt == 0L) 0L else idleClock() - hiddenAt
+        if (away >= RELOCK_MS) relock()
+    }
+
+    /** Tudo volta a pedir o PIN; se for o caso do canal que está a dar, fica outro no lugar dele, com o teclado por cima. */
+    private fun relock() {
+        if (parental.unlocked.value.isEmpty() && parental.settingsNeedPin() == prefs.value.settingsPin) return
+        parental.reset()
+        // Uma gravação de um canal com PIN não continua: fica o canal que estava por baixo dela.
+        val file = playback.catchup.value?.recording
+        if (file != null && recordingList.value.any { recordings.files.videoFile(it.id).toURI().toString() == file && recordingLocked(it) }) playback.exitCatchup()
+        val playing = playback.playing.value ?: return
+        if (!catalog().asksPin(playing)) return
+        val open = catalog().let { cat -> cat.firstOfAll()?.takeIf { !cat.isBlocked(it) } ?: content.value?.channels?.firstOrNull { !cat.isBlocked(it) } } ?: return
+        playback.playIn(open, SpecialCategory.ALL)
+        // (Também no "Ver outra vez", com o leitor ainda à frente.)
+        if (leftOpen || playerVisible) _channelPin.value = ChannelPin(playing, playing.categoryId)
+    }
+
     /** Botão lateral "Bloquear outra vez": os grupos desbloqueados com o PIN (e as Definições) voltam a pedi-lo. */
     fun lockAgain() {
         parental.reset()
-        showToast(I18n.s.sideLockedAgain)
+        showToast(I18n.s.sideLockedAgain, NoticeMark.DONE)
     }
 
     /**
@@ -1445,9 +1533,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** O canal pede o PIN para abrir agora (desbloqueado nesta sessão já não). */
     fun isChannelLocked(channel: Channel): Boolean = catalog().isChannelLocked(channel)
 
+    /** Com "Juntar variantes", as outras cópias do canal (SD, HD…) vão com ele: separadas outra vez, abriam sem o PIN. */
     fun toggleChannelLock(channel: Channel) {
-        val playlistId = content.value?.playlist?.id ?: return
-        parental.toggleChannelLock(playlistId, channel.key)
+        val content = content.value ?: return
+        parental.toggleChannelLock(content.playlist.id, channel.key, content.variants[channel.key].orEmpty())
     }
 
     /** Os canais desta lista que pedem o PIN, pela ordem da lista (Controlo parental → Canais bloqueados). */
@@ -1489,7 +1578,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * true = há que esperar por ele.
      */
     private fun asksPin(channel: Channel, then: () -> Unit): Boolean {
-        if (playback.playing.value?.key == channel.key || !catalog().isChannelLocked(channel)) return false
+        if (playback.playing.value?.key == channel.key || !catalog().asksPin(channel)) return false
         _channelPin.value = ChannelPin(channel, channel.categoryId, then = then)
         return true
     }
@@ -1510,36 +1599,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun isFavorite(channel: Channel): Boolean = catalog().isFavorite(channel)
 
-    /**
-     * A estrela (e o Menu, o manter OK…): adiciona/remove dos favoritos e grava logo na conta. Com várias listas de
-     * favoritos ligadas, pergunta primeiro para que lista ([favoritePicker]).
-     */
-    fun toggleFavorite(channel: Channel) {
-        if (prefs.value.favoriteListsOn && content.value != null) {
-            _favoritePicker.value = channel
-            return
-        }
-        toggleMainFavorite(channel)
-    }
-
-    /** O canal à espera de se escolher a lista de favoritos (a janela "Juntar a…"); null fechada. */
-    private val _favoritePicker = MutableStateFlow<Channel?>(null)
-    val favoritePicker: StateFlow<Channel?> = _favoritePicker.asStateFlow()
-
-    fun closeFavoritePicker() {
-        _favoritePicker.value = null
-    }
 
     /** O canal está na lista [listId] da lista aberta. */
     fun isInFavoriteList(channel: Channel, listId: String): Boolean =
         favoriteLists().firstOrNull { it.id == listId }?.keys?.contains(channel.key) == true
 
-    /** Adiciona/remove dos Favoritos de sempre (sem perguntar a lista). */
-    fun toggleMainFavorite(channel: Channel) {
+    /**
+     * A estrela (e o Menu, o manter OK…): adiciona/remove dos Favoritos de sempre e grava logo na conta. (Com várias listas de favoritos ligadas,
+     * quem chama mostra primeiro em quais está: ver favoritePage.) [quiet]: vê-se onde se carregou, e não é preciso dizê-lo.
+     */
+    fun toggleFavorite(channel: Channel, quiet: Boolean = false) {
         val playlistId = content.value?.playlist?.id ?: return
         val added = profile.toggleFavorite(playlistId, channel.key)
-        showToast(if (added) I18n.s.favoriteAdded(channel.name) else I18n.s.favoriteRemoved(channel.name))
+        if (!quiet) notifyFavorite(if (added) I18n.s.favoriteAdded(channel.name) else I18n.s.favoriteRemoved(channel.name), channel, added)
     }
+
+    /** Um favorito posto ou tirado, dos Favoritos de sempre ou da lista [list]. */
+    private fun notifyFavorite(text: String, channel: Channel, added: Boolean, list: String? = null) = notify(
+        AppNotice(
+            text, if (added) NoticeMark.STAR else NoticeMark.UNSTAR, channel,
+            title = if (added) I18n.s.favoriteAddedTitle else I18n.s.favoriteRemovedTitle,
+            sub = listOfNotNull(channel.name, list).joinToString(" · "), key = "favorite",
+        ),
+    )
 
     /** Move um favorito [delta] posições (−1 = para cima). */
     fun moveFavorite(channel: Channel, delta: Int) {
@@ -1561,17 +1643,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Põe ou tira o canal da lista [listId] (com aviso, como os Favoritos). */
-    fun toggleInFavoriteList(channel: Channel, listId: String) {
+    fun toggleInFavoriteList(channel: Channel, listId: String, quiet: Boolean = false) {
         val playlistId = content.value?.playlist?.id ?: return
         val lists = prefs.value.favoriteLists[playlistId].orEmpty()
         val name = lists.firstOrNull { it.id == listId }?.name ?: return
         val (updated, added) = FavoriteLists.toggle(lists, listId, channel.key)
         saveFavoriteLists(playlistId, updated)
-        showToast(if (added) I18n.s.favoriteListAdded(channel.name, name) else I18n.s.favoriteListRemoved(channel.name, name))
+        if (!quiet) notifyFavorite(if (added) I18n.s.favoriteListAdded(channel.name, name) else I18n.s.favoriteListRemoved(channel.name, name), channel, added, name)
     }
 
     /** Uma lista nova ("Lista 2"…), já com [channel] se vier; null se já há [FavoriteLists.MAX_LISTS]. */
-    fun addFavoriteList(channel: Channel? = null): FavoriteList? {
+    fun addFavoriteList(channel: Channel? = null, quiet: Boolean = false): FavoriteList? {
         val playlistId = content.value?.playlist?.id ?: return null
         val lists = prefs.value.favoriteLists[playlistId].orEmpty()
         val id = FavoriteLists.makeId()
@@ -1580,7 +1662,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (channel != null) updated = FavoriteLists.toggle(updated, id, channel.key).first
         saveFavoriteLists(playlistId, updated)
         val made = updated.first { it.id == id }
-        if (channel != null) showToast(I18n.s.favoriteListAdded(channel.name, made.name))
+        if (channel != null && !quiet) notifyFavorite(I18n.s.favoriteListAdded(channel.name, made.name), channel, added = true, made.name)
         return made
     }
 
@@ -1653,11 +1735,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun play(channel: Channel, groupId: String) {
         // Escolher um canal (também o mesmo) é um comando: tira do ecrã de parado.
         idleWatchAgain()
-        // Um canal com PIN: primeiro o PIN (o ecrã pergunta, ver [channelPin]).
-        if (catalog().isChannelLocked(channel)) {
+        // Um canal com PIN, ou de um grupo bloqueado: primeiro o PIN (o ecrã pergunta, ver [channelPin]).
+        if (catalog().asksPin(channel)) {
             _channelPin.value = ChannelPin(channel, groupId)
+            // (O teclado é do leitor.)
+            if (playback.playing.value != null) _screen.value = Screen.Player
             return
         }
+        _channelPin.value = null
         // Com uma gravação de outro canal a decorrer, pergunta antes de largar a ligação dela.
         guarded(channel) {
             playback.playIn(channel, groupId)
@@ -1670,6 +1755,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** O último canal visto antes do atual: o da sessão, ou o dos Recentes (ex.: logo ao abrir a app). */
     fun previousChannel(): Channel? = playback.previousChannel()
+
+    /** Os últimos canais vistos, sem o que está a dar: o primeiro é o de antes dele (a fila por baixo da barra do player, na TV). */
+    fun watchedLately(): List<Channel> = catalog().watchedLately(playback.playing.value?.key, previousChannel()?.key)
 
     /** → no player: volta ao canal anterior (e carregar outra vez regressa). */
     fun playPrevious(): Boolean {
@@ -1686,15 +1774,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val content = content.value
         if (content != null && content.playlist.id == playlistId && loadJob?.isActive != true) {
             val channel = content.byKey[channelKey]
-            when {
-                channel == null -> showToast(I18n.s.channelGone)
-                isGroupLocked(channel.categoryId) -> showToast(I18n.s.groupLocked(content.categoryName(channel.categoryId)))
-                else -> {
-                    play(channel, groupFor(channel))
-                    consumeReminderOpened(channelKey)
-                    _openedFromOutside.value = true
-                }
-            }
+            if (channel == null) return showToast(I18n.s.channelGone, NoticeMark.WARNING)
+            // (Com o PIN por pôr, pede-o: o do canal ou o do grupo.)
+            play(channel, groupFor(channel))
+            consumeReminderOpened(channelKey)
+            _openedFromOutside.value = true
             return
         }
         pendingLink = playlistId to channelKey
@@ -1804,7 +1888,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Dito só em parte ("Lumen" para "Lumen Cinema"): serve quando um só canal tem esse nome.
         val channel = key?.let { content.byKey[it] } ?: pool.filter { it.name.contains(wanted, ignoreCase = true) }.distinctBy { it.key }.singleOrNull()
         if (channel == null) {
-            showToast(I18n.s.noChannelNamed(wanted))
+            showToast(I18n.s.noChannelNamed(wanted), NoticeMark.WARNING)
             return false
         }
         play(channel, groupFor(channel))
@@ -1869,10 +1953,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun numberCanGrow(typed: String): Boolean = catalog().numberCanGrow(typed)
 
-    /** Teclas numéricas: muda já de canal (sem mudar de ecrã) e o zapping passa a ser por "Todos". */
+    /** Teclas numéricas: muda já de canal (sem mudar de ecrã) e o zapping passa a ser por "Todos". Um canal com PIN pede-o primeiro. */
     fun playNumber(n: Int): Boolean {
         val channel = channelByNumber(n) ?: return false
-        guarded(channel) { playback.playIn(channel, SpecialCategory.ALL) }
+        if (catalog().asksPin(channel)) _channelPin.value = ChannelPin(channel, SpecialCategory.ALL)
+        else guarded(channel) { playback.playIn(channel, SpecialCategory.ALL) }
         return true
     }
 
@@ -2032,7 +2117,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Liga o temporizador para daqui a [minutes] minutos (null desliga). */
     fun setSleepTimer(minutes: Int?, announce: Boolean = true) {
         _sleepAt.value = minutes?.let { System.currentTimeMillis() + it * 60_000L }
-        if (announce) showToast(minutes?.let { I18n.s.sleepSet(it) } ?: I18n.s.sleepOff)
+        if (!announce) return
+        val s = I18n.s
+        notify(AppNotice(minutes?.let { s.sleepSet(it) } ?: s.sleepOff, NoticeMark.SLEEP, title = s.sleepTimer, sub = minutes?.let { s.sleepSet(it) } ?: s.off, key = "sleep"))
+    }
+
+    /** Uma tecla que foi para o PIN ou para outro painel da ilha: no último minuto do temporizador também mostra que há alguém a ver. */
+    fun stayAwake() {
+        val at = _sleepAt.value ?: return
+        if (at - System.currentTimeMillis() <= SLEEP_WARNING_MS) setSleepTimer(null)
     }
 
     // ---- Parar se ninguém estiver a ver (definição idle_stop, ver playback/IdleWatch) -----------------
@@ -2097,6 +2190,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             idleWatch.onInput(idleClock())
             return
         }
+        // Parou sozinha ao fim de horas sem ninguém: o que se desbloqueou também já não conta.
+        if (idleWatch.phase() == IdleWatch.STOPPED) relock()
         idleWatch.watchAgain(idleClock())
         publishIdle()
     }
@@ -2135,12 +2230,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun consumeReminder(reminder: Reminder, watch: Boolean) {
         reminderList.consume(reminder)
         if (!watch) return
-        val content = content.value ?: return
-        val channel = content.byKey[reminder.channelKey] ?: return
-        if (isGroupLocked(channel.categoryId)) {
-            showToast(I18n.s.groupLocked(content.categoryName(channel.categoryId)))
-            return
-        }
+        // (Com o PIN por pôr, pede-o: o do canal ou o do grupo.)
+        val channel = content.value?.byKey?.get(reminder.channelKey) ?: return
         play(channel, groupFor(channel))
     }
 
@@ -2177,21 +2268,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             recordings.events.collect { e ->
                 val s = I18n.s
                 when (e) {
-                    is RecordingManager.Event.Started -> showToast(s.recordingNow(e.info.title))
-                    is RecordingManager.Event.Finished -> showToast(
-                        when {
-                            e.info.state == RecordingState.DONE || e.info.reason == RecordingReason.USER -> s.recordingSaved(e.info.title)
-                            e.info.reason == RecordingReason.LOW_SPACE -> s.recordingStoppedSpace
-                            else -> s.recordingStoppedConnection
-                        },
-                    )
+                    is RecordingManager.Event.Started -> notifyRecordingNow(e.info)
+                    is RecordingManager.Event.Finished -> when {
+                        e.info.state == RecordingState.DONE || e.info.reason == RecordingReason.USER -> {
+                            val minutes = ((e.info.fileEndMs - e.info.fileStartMs) / 60_000).toInt()
+                            notify(
+                                AppNotice.of(
+                                    s.recordingSaved(e.info.title), e.info.title, NoticeMark.DONE, channelOf(e.info.playlistId, e.info.channelKey),
+                                    more = if (minutes > 0) s.minutes(minutes) else null, key = "recording",
+                                ),
+                            )
+                        }
+                        else -> showToast(if (e.info.reason == RecordingReason.LOW_SPACE) s.recordingStoppedSpace else s.recordingStoppedConnection, NoticeMark.WARNING)
+                    }
                     is RecordingManager.Event.Skipped -> when (e.reason) {
                         RecordingPlan.SKIP_USER -> Unit
-                        RecordingPlan.SKIP_HLS -> showToast(s.recordingHlsOnly)
-                        RecordingPlan.SKIP_SPACE -> showToast(s.recordingNoSpace)
+                        RecordingPlan.SKIP_HLS -> showToast(s.recordingHlsOnly, NoticeMark.WARNING)
+                        RecordingPlan.SKIP_SPACE -> showToast(s.recordingNoSpace, NoticeMark.WARNING)
                         RecordingPlan.SKIP_CONNECTION_LIMIT ->
-                            showToast("${s.recordingSkipped(e.recording.title)} · ${s.secondOneConnection}")
-                        else -> showToast(s.recordingSkipped(e.recording.title))
+                            showToast("${s.recordingSkipped(e.recording.title)} · ${s.secondOneConnection}", NoticeMark.WARNING)
+                        else -> notify(
+                            AppNotice.of(s.recordingSkipped(e.recording.title), e.recording.title, NoticeMark.OFF, channelOf(e.recording.playlistId, e.recording.channelKey), key = "recording"),
+                        )
                     }
                 }
             }
@@ -2231,7 +2329,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** O player está à vista (a TV, ou o telemóvel com o canal aberto) ou não. */
     fun onPlayerVisible(visible: Boolean) {
+        if (!visible) leftOpen = playerVisible
         playerVisible = visible
+        hiddenAt = if (visible) 0L else idleClock()
         updateWatching()
     }
 
@@ -2270,8 +2370,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** O endereço de [channel] que uma gravação usa (o player abre-o pelo anel dela), ou null. */
     fun recordingRingUrl(channel: Channel): String? = recordings.ringUrl(content.value?.playlist?.id, channel.key)
 
-    /** O anel da gravação ([recordingRing]) é de um HLS: o player tem de ser o GoatCore. */
-    fun recordingRingIsHls(): Boolean = recordings.ringIsHls()
 
     /**
      * [action] precisa da ligação ao fornecedor para outra coisa ([channel] em direto, ou null: outro canal, um
@@ -2315,21 +2413,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** "Gravar" no player: o programa a dar, desde o início que o anel da pausa do direto ainda tem. */
     internal fun recordNow(channel: Channel, feed: ChannelFeed?) {
         val s = I18n.s
-        if (feed == null) return showToast(s.recordingNotRecordable)
+        if (feed == null) return showToast(s.recordingNotRecordable, NoticeMark.WARNING)
         val content = content.value
         val p = programmeNow(channel)
         val refusal = recordings.recordNow(
             feed,
-            RecordingManager.Meta(content?.playlist?.id, channel.key, channel.name, logoOf(channel), p?.title ?: channel.name, p?.startMs, p?.endMs),
+            RecordingManager.Meta(content?.playlist?.id, channel.key, channel.name, logoOf(channel), p?.title ?: channel.name, p?.startMs, p?.endMs, groupId = channel.categoryId),
         )
         when (refusal) {
             null -> Unit
-            RecordingManager.Refusal.NO_SPACE -> showToast(s.recordingNoSpace)
-            RecordingManager.Refusal.OTHER_CHANNEL -> showToast(s.recordingOtherChannel)
-            RecordingManager.Refusal.ALREADY -> showToast(s.recordingNow(p?.title ?: channel.name))
-            RecordingManager.Refusal.NOT_RECORDABLE -> showToast(s.recordingNotRecordable)
+            RecordingManager.Refusal.NO_SPACE -> showToast(s.recordingNoSpace, NoticeMark.WARNING)
+            RecordingManager.Refusal.OTHER_CHANNEL -> showToast(s.recordingOtherChannel, NoticeMark.WARNING)
+            RecordingManager.Refusal.ALREADY -> (recordingOf(channel)?.info)?.let(::notifyRecordingNow) ?: showToast(s.recordingNow(p?.title ?: channel.name))
+            RecordingManager.Refusal.NOT_RECORDABLE -> showToast(s.recordingNotRecordable, NoticeMark.WARNING)
         }
     }
+
+    /** "A gravar", o programa e até quando (com guia). */
+    private fun notifyRecordingNow(info: RecordingInfo) {
+        val guide = info.programmeEndMs - info.programmeStartMs < RecordingPlan.MAX_NO_EPG_MS
+        notify(
+            AppNotice(
+                I18n.s.recordingNow(info.title), NoticeMark.RECORD, channelOf(info.playlistId, info.channelKey), title = I18n.s.recordingPill,
+                sub = listOfNotNull(info.title, if (guide) "${formatTime(info.programmeStartMs)} – ${formatTime(info.programmeEndMs)}" else null).joinToString(" · "),
+                key = "recording",
+            ),
+        )
+    }
+
+    /** O canal [key] da lista [playlistId], se for a que está aberta (para o logótipo dele num aviso). */
+    internal fun channelOf(playlistId: String?, key: String?): Channel? = content.value?.takeIf { it.playlist.id == playlistId }?.byKey?.get(key)
 
     /** "Parar a gravação" de [channel]. */
     fun stopRecording(channel: Channel) {
@@ -2344,17 +2457,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (playback.catchup.value?.recording == file) playback.exitCatchup()
         c.recordingResume.clear(file)
         recordings.delete(id)
-        showToast(I18n.s.recordingDeleted)
+        showToast(I18n.s.recordingDeleted, NoticeMark.DONE)
     }
 
     fun cancelScheduled(id: String) {
         recordings.cancel(id)
-        showToast(I18n.s.recordingCancelled)
+        showToast(I18n.s.recordingCancelled, NoticeMark.OFF)
     }
 
     fun cancelSeries(seriesId: String) {
         recordings.cancelSeries(seriesId)
-        showToast(I18n.s.recordingCancelled)
+        showToast(I18n.s.recordingCancelled, NoticeMark.OFF)
     }
 
     /** O espaço livre onde ficam as gravações. */
@@ -2404,6 +2517,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             title = entry.title, startMs = entry.startMs, endMs = entry.endMs, candidates = candidates,
             userAgent = SafeInput.headerSafe(channel.userAgent ?: prefs.value.userAgent).ifBlank { IPTV_USER_AGENT },
             referrer = channel.referrer, seriesId = seriesId,
+            groupId = channel.categoryId,
         )
     }
 
@@ -2429,10 +2543,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             RecordMark.NONE -> {
                 // A dar agora no canal a ver: grava-se do anel (desde o início do programa).
                 if (entry.startMs <= now && playback.playing.value?.key == channel.key && feed != null) return recordNow(channel, feed)
-                val r = scheduledFor(channel, entry) ?: return showToast(s.recordingNotRecordable)
-                if (r.url == null) return showToast(s.recordingHlsOnly)
-                val overlap = recordings.schedule(r)
-                showToast(overlap.firstOrNull()?.let { s.recordingOverlap(it.title) } ?: s.recordingScheduled(entry.title))
+                val r = scheduledFor(channel, entry) ?: return showToast(s.recordingNotRecordable, NoticeMark.WARNING)
+                if (r.url == null) return showToast(s.recordingHlsOnly, NoticeMark.WARNING)
+                val overlap = recordings.schedule(r).firstOrNull()
+                if (overlap != null) showToast(s.recordingOverlap(overlap.title), NoticeMark.WARNING)
+                else notify(AppNotice.of(s.recordingScheduled(entry.title), entry.title, NoticeMark.RECORD, channel, more = formatTime(entry.startMs), key = "recording"))
             }
             RecordMark.ONE -> {
                 val first = recordings.scheduledFor(playlistId, channel.key, entry.startMs)
@@ -2445,18 +2560,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 } else {
                     recordings.addSeries(rule, one, ::seriesInstance)
                 }
-                showToast(s.recordingSeriesScheduled(entry.title))
+                notify(AppNotice.of(s.recordingSeriesScheduled(entry.title), entry.title, NoticeMark.RECORD, channel, key = "recording"))
             }
             RecordMark.SERIES -> {
                 recordings.seriesFor(playlistId, channel.key, entry.title)?.let { recordings.cancelSeries(it.id) }
                 recordings.scheduledFor(playlistId, channel.key, entry.startMs)?.let { recordings.cancel(it.id) }
-                showToast(s.recordingCancelled)
+                notify(AppNotice(s.recordingCancelled, NoticeMark.OFF, channel, title = s.recordingCancelled, sub = entry.title, key = "recording"))
             }
         }
     }
 
     /** O player diz onde vai numa gravação: guarda-se para continuar daí (ver playRecording). */
     fun rememberRecordingPosition(recording: String, positionMs: Long) = c.recordingResume.set(recording, positionMs)
+
+    /** O canal da gravação [info] tem PIN (ele, ou o grupo dele): vê-la pede-o, menos com o que já se deu nesta sessão ([unlocked]). */
+    fun recordingLocked(info: RecordingInfo, unlocked: Set<String> = emptySet()): Boolean {
+        val prefs = prefs.value
+        val group = info.groupId ?: content.value?.takeIf { it.playlist.id == info.playlistId }?.byKey?.get(info.channelKey)?.categoryId
+        return RecordingLock.asksPin(prefs.pinHash != null, prefs.lockedChannels, prefs.lockedGroups, unlocked, info.playlistId, info.channelKey, group)
+    }
 
     /** Vê uma gravação do disco no player (com a barra e os saltos do catch-up; sem ligação ao fornecedor). */
     fun playRecording(info: RecordingInfo) {
@@ -2465,6 +2587,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!file.exists()) return
         val channel = content?.takeIf { it.playlist.id == info.playlistId }?.byKey?.get(info.channelKey)
             ?: Channel(uid = -1, key = "rec:${info.id}", num = 0, name = info.channelName, logo = info.logo, categoryId = "")
+        // De um canal com PIN: primeiro o PIN, como para o abrir.
+        if (recordingLocked(info, unlocked.value)) {
+            _channelPin.value = ChannelPin(channel.copy(key = info.channelKey.orEmpty()), channel.categoryId, playlistId = info.playlistId) { playRecording(info) }
+            return
+        }
         // Sem canal a dar não há player: abre-se o canal da gravação (ou o primeiro) por baixo dela.
         if (playback.playing.value == null) {
             // Um canal com PIN não fica por baixo: ao sair da gravação, dava sem o pedir.
@@ -2558,11 +2685,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun openExtra(content: PlaylistContent, channel: Channel, groupId: String, slot: Int? = null) {
         val replacing = playback.replacedExtraSlot(slot)
         if (!providerRoom(content.playlist, content.account?.maxConnections, exceptTile = replacing?.let { it + 1 })) {
-            showToast(I18n.s.secondOneConnection)
+            showToast(I18n.s.secondOneConnection, NoticeMark.WARNING)
             return
         }
         // Um canal com PIN: primeiro o PIN, como no principal.
-        if (catalogFor(content).isChannelLocked(channel)) {
+        if (catalogFor(content).asksPin(channel)) {
             _channelPin.value = ChannelPin(channel, groupId, playlistId = content.playlist.id) { openExtra(content, channel, groupId, slot) }
             return
         }
@@ -2686,13 +2813,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // A ordem automática segue a fiabilidade de cada fonte; a que a pessoa escolheu à mão não se mexe.
         val list = if (picked == null) orderFailovers(found, main, content) else found
         val mainDown = providerOutage.isDown(id)
+        // Um que peça o PIN não abre no lugar deste, também se foi escolhido à mão antes de ser bloqueado.
+        val here = catalogFor(main)
+        val there = catalogFor(content)
         val streams = list.mapNotNull { f ->
             val mainKey = ChannelMatch.mainKeyOf(f)
             when {
-                mainKey != null -> main.byKey[mainKey]?.takeUnless { mainDown }?.let { c ->
+                mainKey != null -> main.byKey[mainKey]?.takeUnless { mainDown || !here.mayStandIn(it, here, channel) }?.let { c ->
                     BackupStream(PlaybackRequest.of(main, c, null, streamFormat.value, stalkerLinks), main.playlist.name, c.name, sameList = true, bad = isBadSource(main, mainKey))
                 }
-                content != null && !busy -> content.byKey[f]?.let { c ->
+                content != null && !busy -> content.byKey[f]?.takeIf { here.mayStandIn(it, there, channel) }?.let { c ->
                     BackupStream(PlaybackRequest.of(content, c, null, streamFormat.value, stalkerLinks), main.playlist.name, content.playlist.name, bad = isBadSource(content, f))
                 }
                 else -> null
@@ -2818,23 +2948,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val matcher = matcherFor(backupContent)
         return withContext(Dispatchers.Default) {
             val entry = ChannelMatch.entry(channel, mainContent)
-            val auto = matcher.find(entry.name, entry.epgId, null, entry.group)
-            val similar = matcher.ranked(channel.name, channel.epgId, BACKUP_SIMILAR).mapNotNull { backupContent.channels.getOrNull(it) }
+            // (O que pede o PIN não se oferece: abria por aqui sem ele. Ver ChannelCatalog.mayStandIn.)
+            val closed = catalogFor(backupContent)
+            val auto = matcher.find(entry.name, entry.epgId, null, entry.group).let { found ->
+                val match = (found as? ChannelMatch.Result.Match)?.let { backupContent.channels.getOrNull(it.index) }
+                if (match == null || catalogFor(mainContent).mayStandIn(match, closed, channel)) found else ChannelMatch.Result.Missing
+            }
+            val similar = matcher.ranked(channel.name, channel.epgId, BACKUP_SIMILAR).mapNotNull { backupContent.channels.getOrNull(it) }.filterNot(closed::asksPin)
             // Na própria lista: os parecidos sem o canal (o mesmo canal noutra qualidade, ou noutro grupo).
             val similarMain = mainContent?.let { m ->
-                ChannelMatch.Matcher(m.channels.map { ChannelMatch.entry(it, m) }).ranked(channel.name, channel.epgId, BACKUP_SIMILAR + 1)
-                    .mapNotNull { m.channels.getOrNull(it) }.filter { it.key != channel.key }.take(BACKUP_SIMILAR)
+                val open = open(m)
+                ChannelMatch.Matcher(open.map { ChannelMatch.entry(it, m) }).ranked(channel.name, channel.epgId, BACKUP_SIMILAR + 1)
+                    .mapNotNull(open::getOrNull).filter { it.key != channel.key }.take(BACKUP_SIMILAR)
             }.orEmpty()
             val variants = mainContent?.variants?.get(channel.key).orEmpty().map(ChannelMatch::mainFailover)
             BackupChoices(id, backup, backupContent, mainContent, auto, similar, similarMain, backupChoice(id, channel.key), backupManual(id), variants)
         }
     }
 
+    /** Os canais de [content] que não pedem o PIN agora: os outros não se oferecem como reserva (abriam por aí sem ele). */
+    private fun open(content: PlaylistContent?): List<Channel> {
+        val catalog = catalogFor(content)
+        return content?.channels.orEmpty().filterNot(catalog::asksPin)
+    }
+
     /** Pesquisa nos canais da reserva e da própria lista (pelo nome, sem acentos nem maiúsculas): os da reserva primeiro. */
     fun searchBackup(choices: BackupChoices, query: String): List<Pair<Channel, Boolean>> {
         val q = searchKey(query.trim())
         if (q.length < 2) return emptyList()
-        fun hits(c: PlaylistContent?) = c?.channels.orEmpty().asSequence().filter { q in searchKey(it.name) }
+        fun hits(c: PlaylistContent?) = open(c).asSequence().filter { q in searchKey(it.name) }
         return (hits(choices.content).map { it to false } + hits(choices.main).map { it to true }).take(MAX_SEARCH).toList()
     }
 
@@ -2862,7 +3004,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val state = _update.value
-        if (state is UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing) return
+        if (state is UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Ready || state is UpdateState.Installing) return
         lastUpdateCheck = System.currentTimeMillis()
         _update.value = UpdateState.Checking
         viewModelScope.launch {
@@ -2926,9 +3068,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _updateNotice.value = null
     }
 
-    /** Descarrega e instala a versão nova (o Android pede confirmação). */
-    fun installUpdate() {
-        val release = (_update.value as? UpdateState.Available)?.release
+    /** Descarrega e instala a versão nova (o Android pede confirmação). [ask]: descarregada, espera que se diga outra vez que sim. */
+    fun installUpdate(ask: Boolean = false) {
+        val loaded = _update.value as? UpdateState.Ready
+        val release = loaded?.release ?: (_update.value as? UpdateState.Available)?.release
             ?: (_update.value as? UpdateState.Failed)?.let { return checkForUpdate(manual = true) }
             ?: return
         // Da primeira vez, o Android tem de autorizar a GoatTV a instalar apps.
@@ -2939,17 +3082,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             try {
-                _update.value = UpdateState.Downloading(release, 0f)
-                val apk = c.updater.download(release) { p -> _update.value = UpdateState.Downloading(release, p) }
-                _update.value = UpdateState.Installing(release)
+                val file = loaded?.file ?: run {
+                    _update.value = UpdateState.Downloading(release, 0f)
+                    c.updater.download(release) { p -> _update.value = UpdateState.Downloading(release, p) }
+                }
+                if (loaded == null && ask) {
+                    _update.value = UpdateState.Ready(release, file)
+                    return@launch
+                }
+                _update.value = UpdateState.Installing(release, file)
                 flushLastChannel()
-                c.updater.install(apk)
+                c.updater.install(file)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _update.value = UpdateState.Failed(e.message ?: e.javaClass.simpleName)
+                updateFailed(e.message ?: e.javaClass.simpleName)
             }
         }
+    }
+
+    /** Disse-se que não ao Android: fica pronta para outra vez, nas Definições, e não volta a aparecer por cima do canal. */
+    private fun installCancelled() {
+        val was = _update.value as? UpdateState.Installing ?: return
+        _updateNotice.value = null
+        _update.value = UpdateState.Ready(was.release, was.file)
+    }
+
+    /** Diz-se logo, e por extenso fica nas Definições. */
+    private fun updateFailed(reason: String) {
+        _update.value = UpdateState.Failed(reason)
+        notify(AppNotice.of(I18n.s.updateFailed(reason), reason, NoticeMark.WARNING, key = "update-failed"))
     }
 
     // ---- PIN das Definições ------------------------------------------------------------------
@@ -3091,26 +3253,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Avisos e gravação na conta --------------------------------------------------------
 
-    fun showToast(message: String) {
-        _toast.value = message
+    /** Um aviso curto, na ilha. */
+    fun notify(notice: AppNotice) {
+        _notices.trySend(notice)
     }
 
-    fun clearToast(message: String) {
-        if (_toast.value == message) _toast.value = null
-    }
+    /** Uma frase. */
+    fun showToast(message: String, mark: NoticeMark = NoticeMark.INFO) = notify(AppNotice(message, mark))
 
-    fun showSourceNotice(message: String) {
-        _sourceNotice.value = message
-        sourceNoticeJob?.cancel()
-        sourceNoticeJob = viewModelScope.launch {
-            delay(SOURCE_NOTICE_MS)
-            _sourceNotice.value = null
-        }
-    }
-
-    fun clearSourceNotice(message: String) {
-        if (_sourceNotice.value == message) _sourceNotice.value = null
-    }
+    /** "A lista X não responde. A dar da Y." */
+    fun showSourceNotice(message: String) = notify(AppNotice(message, NoticeMark.SOURCE, playback.playing.value, key = "source"))
 
     /** Modo de teste ou sem vídeo: os players não abrem streams (ver AppContainer.streamsDisabled). */
     val streamsDisabled: Boolean get() = c.streamsDisabled
@@ -3118,10 +3270,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val TAG = "GoatTV"
+        /** Ao fim disto sem a app à vista, o que se desbloqueou volta a pedir o PIN. */
+        const val RELOCK_MS = 10 * 60_000L
         /** Sem nada por que esperar (sem sessão, a arrancar): volta a ver de tanto em tanto. */
         const val LIVE_IDLE_MS = 5_000L
-        /** O aviso de que um failover está a dar fica este tempo à vista. */
-        const val SOURCE_NOTICE_MS = 5_000L
+
         /** O registo da lista de reserva (vai no relatório: só nomes de canais e de listas). */
         const val TAG_BACKUP = "GoatTV.Backup"
         const val BACKUP_LOAD_MS = 20_000L

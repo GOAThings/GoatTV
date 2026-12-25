@@ -74,7 +74,8 @@ import cc.slokker.itv.ui.theme.ItvColors
 internal fun TabletSettings(vm: AppViewModel, bottomSpace: Dp) {
     val s = LocalStrings.current
     // Com "Proteger as Definições", o PIN vem antes de qualquer página.
-    var unlocked by remember { mutableStateOf(!vm.settingsNeedPin()) }
+    val resets by vm.pinResets.collectAsStateWithLifecycle()
+    var unlocked by remember(resets) { mutableStateOf(!vm.settingsNeedPin()) }
     if (!unlocked) {
         return PinDialog(s.enterPin, onClose = null, rejected = vm::pinRejected) { pin -> vm.unlockSettings(pin).also { if (it) unlocked = true } }
     }
@@ -92,7 +93,7 @@ internal fun TabletSettings(vm: AppViewModel, bottomSpace: Dp) {
     // O fim de cada coluna fica acima do mini-leitor e da barra do sistema.
     val room = bottomSpace + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp
     CompositionLocalProvider(LocalBarSpace provides room) {
-        BoxWithConstraints(Modifier.fillMaxSize().recalculateWindowInsets().background(ItvColors.Background).imePadding()) {
+        BoxWithConstraints(Modifier.fillMaxSize().recalculateWindowInsets().background(TabletColors.Page).imePadding()) {
             val beside = maxWidth >= TWO_COLUMNS
             val side = (maxWidth * 0.38f).coerceIn(300.dp, 370.dp)
             val back = stack.back(beside)
@@ -186,7 +187,7 @@ private fun SideRow(title: String, value: String?, icon: ImageVector?, on: Boole
     Column(Modifier.fillMaxWidth().background(if (on) TabletColors.Pill else Color.Transparent).clickable(onClick = onClick)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
-                Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.07f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(ItvColors.Ink.copy(alpha = 0.07f)), contentAlignment = Alignment.Center) {
                     Icon(icon, null, tint = ItvColors.TextDim, modifier = Modifier.size(19.dp))
                 }
                 Spacer(Modifier.width(14.dp))

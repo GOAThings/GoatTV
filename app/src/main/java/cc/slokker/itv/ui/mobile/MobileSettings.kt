@@ -47,7 +47,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import cc.slokker.itv.MainActivity
@@ -74,6 +74,7 @@ import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.i18n.Strings
 import cc.slokker.itv.ui.i18n.maskEmail
+import cc.slokker.itv.ui.tablet.LocalDesktop
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 import kotlinx.coroutines.CoroutineScope
@@ -85,7 +86,9 @@ import cc.slokker.itv.ui.settings.Setting
 import cc.slokker.itv.ui.settings.SettingValues
 import cc.slokker.itv.ui.settings.SettingsCatalog
 import cc.slokker.itv.ui.settings.saveSetting
+import cc.slokker.itv.ui.tablet.LookPicker
 import cc.slokker.itv.ui.tablet.tabletColumn
+import cc.slokker.itv.ui.theme.Looks
 
 /** As páginas das Definições (o tablet tem mais algumas, ver SettingsPage). */
 internal enum class MenuPage { Playback, Channels, Guide, Appearance, Parental, History }
@@ -131,8 +134,8 @@ fun MobileMenu(vm: AppViewModel) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     // Modo TV Pro: os países sem tabela saem das listas em cache (ver AppViewModel.proLineupChoices).
     LaunchedEffect(Unit) { vm.scanProCountries() }
-    val needPin = vm.settingsNeedPin()
-    var unlockedMenu by remember { mutableStateOf(!needPin) }
+    val resets by vm.pinResets.collectAsStateWithLifecycle()
+    var unlockedMenu by remember(resets) { mutableStateOf(!vm.settingsNeedPin()) }
     if (!unlockedMenu) {
         return PinDialog(s.enterPin, onClose = null, rejected = vm::pinRejected) { pin -> vm.unlockSettings(pin).also { if (it) unlockedMenu = true } }
     }
@@ -182,9 +185,13 @@ fun MobileMenu(vm: AppViewModel) {
     }
     val pick: (Picking) -> Unit = { picking = it }
     page?.let { BackHandler { page = null } }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    // (Cada página começa do princípio, e ao voltar as Definições estão onde ficaram.)
+    val rootAt = rememberScrollState()
+    val pageAt = key(page) { rememberScrollState() }
+    Column(Modifier.fillMaxSize().verticalScroll(if (page == null) rootAt else pageAt).padding(bottom = LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         when (val open = page) {
             null -> {
+                BringsMenu()
                 Text(s.settings, color = ItvColors.Text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp))
                 MenuRoot(
                     vm, state,
@@ -254,7 +261,7 @@ internal fun MenuRoot(vm: AppViewModel, state: MenuState, actions: MenuActions, 
         val type = c.playlist.type.kind.label
         PlaylistCard(
             c.playlist.name, "${if (c.pro != null) s.proMode else type} · ${s.groupChannels(c.channels.size)}",
-            chevron = side == null, on = side?.open == MenuSide.playlist(c.playlist.id),
+            chevron = side == null || LocalDesktop.current != null, on = side?.open == MenuSide.playlist(c.playlist.id),
         ) { if (c.pro == null) actions.playlist(c.playlist) }
     }
     // Como na TV: cada lista abre-se (usar, recarregar, editar, remover) e há sempre "Adicionar lista".
@@ -303,8 +310,9 @@ internal fun MenuRoot(vm: AppViewModel, state: MenuState, actions: MenuActions, 
         // Sem conta: ligar a conta passa as definições deste telemóvel para lá e sincroniza tudo.
         else Entry(s.connectAccount, null, ItvIcons.Account, chevron = true, onClick = vm::connectAccount)
         when (val u = update) {
-            is UpdateState.Available -> Entry(u.release.version, null, ItvIcons.Update, onClick = vm::installUpdate)
+            is UpdateState.Available -> Entry(u.release.version, null, ItvIcons.Update) { vm.installUpdate() }
             is UpdateState.Downloading -> Entry(u.release.version, "${(u.progress * 100).toInt()}%", ItvIcons.Update) { }
+            is UpdateState.Ready -> Entry(s.updateInstall, u.release.version, ItvIcons.Update) { vm.installUpdate() }
             is UpdateState.Installing -> Entry(s.installing, null, ItvIcons.Update) { }
             UpdateState.UpToDate -> Entry(s.upToDate, BuildConfig.VERSION_NAME, ItvIcons.Update) { vm.checkForUpdate(true) }
             else -> Entry(s.checkUpdates, BuildConfig.VERSION_NAME, ItvIcons.Update) { vm.checkForUpdate(true) }
@@ -421,7 +429,10 @@ internal fun MenuGuide(vm: AppViewModel, pick: (Picking) -> Unit, confirmReset: 
 internal fun MenuAppearance(vm: AppViewModel, pick: (Picking) -> Unit) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val format by vm.streamFormat.collectAsStateWithLifecycle()
-    CatalogSections(PhonePage.APPEARANCE, vm, SettingValues(prefs, format), pick) { false }
+    val desktop = LocalDesktop.current
+    // Num ecrã grande, as cores da app.
+    if (Looks.on) LookPicker(vm)
+    CatalogSections(PhonePage.APPEARANCE, vm, SettingValues(prefs, format), pick, after = { if (it == PhoneSection.MAIN) desktop?.AppearanceRows(pick) }) { false }
 }
 
 /** O diário do player neste aparelho (o mesmo que vai no relatório), da linha mais recente para a mais antiga. */
@@ -486,11 +497,11 @@ private fun PlaylistCard(name: String, detail: String, chevron: Boolean = true, 
     Row(
         Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(PhoneShapes.Card)
             .background(Brush.linearGradient(listOf(PhoneColors.HeroTop, PhoneColors.PlaylistCardBottom)))
-            .then(if (on) Modifier.border(1.dp, Color.White.copy(alpha = 0.3f), PhoneShapes.Card) else Modifier).clickable(onClick = onClick).padding(16.dp),
+            .then(if (on) Modifier.border(1.dp, ItvColors.Ink.copy(alpha = 0.3f), PhoneShapes.Card) else Modifier).clickable(onClick = onClick).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(accent.brush), contentAlignment = Alignment.Center) {
-            Icon(ItvIcons.Playlist, null, tint = Color.White, modifier = Modifier.size(24.dp))
+            Icon(ItvIcons.Playlist, null, tint = ItvColors.OnAccent, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -618,18 +629,25 @@ private fun CatalogSections(
     custom: @Composable (Setting) -> Boolean,
 ) {
     val s = LocalStrings.current
-    SettingsCatalog.phone(page).forEach { (section, settings) ->
+    // Num computador há umas que não querem dizer nada.
+    val desktop = LocalDesktop.current
+    SettingsCatalog.phone(page).forEach { (section, all) ->
+        val settings = if (desktop == null) all else all.filter(desktop::shows)
         Section(section.title?.invoke(s)) {
             settings.forEach { setting ->
                 if (!custom(setting)) {
                     when (setting) {
-                        is Setting.Choice -> PickRow(setting.title(s), setting.phoneOptions(s), setting.read(values), open) { vm.saveSetting(setting, it) }
-                        is Setting.Toggle -> ToggleRow(setting.title(s), setting.read(values.prefs)) { vm.setPref(setting.key, it) }
+                        // (Num computador cabem as explicações, como na TV.)
+                        is Setting.Choice -> PickRow(setting.title(s), setting.phoneOptions(s), setting.read(values), open, subtitle = setting.subtitle?.takeIf { desktop?.explains(setting) == true }?.invoke(s)) {
+                            vm.saveSetting(setting, it)
+                        }
+                        is Setting.Toggle -> ToggleRow(setting.title(s), setting.read(values.prefs), setting.subtitle?.takeIf { desktop?.explains(setting) == true }?.invoke(s)) { vm.setPref(setting.key, it) }
                         is Setting.Custom -> Unit
                     }
                 }
             }
             after(section)
+            desktop?.SectionRows(page, section, vm, open)
         }
     }
 }
@@ -641,8 +659,8 @@ private fun shortLabel(label: String) = if (label.length > 24) label.substringBe
 internal class Picking(val title: String, val options: List<Pair<Any?, String>>, val selected: Any?, val onPick: (Any?) -> Unit)
 
 @Composable
-private fun PickRow(title: String, options: List<Pair<Any?, String>>, value: Any?, open: (Picking) -> Unit, onPick: (Any?) -> Unit) {
-    MenuRow(title, options.firstOrNull { it.first == value }?.second?.let(::shortLabel), chevron = true) { open(Picking(title, options, value, onPick)) }
+private fun PickRow(title: String, options: List<Pair<Any?, String>>, value: Any?, open: (Picking) -> Unit, subtitle: String? = null, onPick: (Any?) -> Unit) {
+    MenuRow(title, options.firstOrNull { it.first == value }?.second?.let(::shortLabel), chevron = true, subtitle = subtitle) { open(Picking(title, options, value, onPick)) }
 }
 
 @Composable
@@ -776,8 +794,11 @@ private fun SubPage(title: String, onClose: () -> Unit, rows: @Composable () -> 
 fun PlaylistFormPage(vm: AppViewModel, editing: Playlist? = null, onDone: () -> Unit) {
     val s = LocalStrings.current
     BackHandler(onBack = onDone)
+    BringsMenu()
+    // (Dentro das Definições o menu está por cima do fim dela.)
+    val room = if (LocalPhoneMenu.current != null) LocalBarSpace.current else 0.dp
     Column(
-        Modifier.fillMaxSize().background(ItvColors.Background).statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).tabletColumn(680.dp).padding(16.dp),
+        Modifier.fillMaxSize().background(ItvColors.Background).statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).tabletColumn(680.dp).padding(16.dp).padding(bottom = room),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(if (editing != null) s.edit else s.addPlaylist, color = ItvColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -801,8 +822,8 @@ internal fun PlaylistFormFields(vm: AppViewModel, editing: Playlist?, onDone: ()
         types.filter { !typeLocked || it.first == form.type }.forEach { (type, label) ->
             val on = form.type == type
             Text(
-                label, color = if (on) Color.Black else ItvColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(CircleShape).background(if (on) Color.White else PhoneColors.Card).clickable(enabled = !typeLocked) { form = form.withType(type, vm.deviceMac) }.padding(horizontal = 18.dp, vertical = 9.dp),
+                label, color = if (on) ItvColors.OnSolid else ItvColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(CircleShape).background(if (on) ItvColors.Solid else PhoneColors.Card).clickable(enabled = !typeLocked) { form = form.withType(type, vm.deviceMac) }.padding(horizontal = 18.dp, vertical = 9.dp),
             )
         }
     }
@@ -825,7 +846,7 @@ internal fun PlaylistFormFields(vm: AppViewModel, editing: Playlist?, onDone: ()
     Field(s.epgUrl, form.epgUrl, keyboard = KeyboardType.Uri) { form = form.copy(epgUrl = it) }
     error?.let { Text(it, color = ItvColors.Error, fontSize = 14.sp) }
     Text(
-        s.save, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+        s.save, color = ItvColors.OnAccent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
         modifier = Modifier.clip(PhoneShapes.Card).background(LocalAccent.current.brush).clickable {
             val problem = form.problem()
             if (problem != null) {
@@ -857,7 +878,7 @@ internal fun BackupChannelsPage(vm: AppViewModel, playlistId: String, onClose: (
         BackHandler { opened = null }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             PageHeader(channel.name, s.backupChannels) { opened = null }
-            BackupSection(vm, channel, playlistId, onTry = null)
+            BackupSection(vm, channel, playlistId)
         }
         return
     }
@@ -878,9 +899,9 @@ internal fun BackupChannelsPage(vm: AppViewModel, playlistId: String, onClose: (
                 val on = f == filter
                 Text(
                     "${f.label(s)} (${counts[f]})",
-                    color = if (on) Color.Black else ItvColors.Text,
+                    color = if (on) ItvColors.OnSolid else ItvColors.Text,
                     fontSize = 14.sp,
-                    modifier = Modifier.clip(CircleShape).background(if (on) Color.White else PhoneColors.Card).clickable { filter = f }.padding(horizontal = 12.dp, vertical = 7.dp),
+                    modifier = Modifier.clip(CircleShape).background(if (on) ItvColors.Solid else PhoneColors.Card).clickable { filter = f }.padding(horizontal = 12.dp, vertical = 7.dp),
                 )
             }
         }

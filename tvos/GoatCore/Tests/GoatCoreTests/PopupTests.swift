@@ -1,0 +1,101 @@
+import CoreGraphics
+import Foundation
+@testable import GoatCore
+
+/// Os popups: os números e as molas são os do Kotlin, e é lá que se testam; aqui vê-se que chegam ao Swift no sítio certo (nenhum trocado com outro).
+extension CoreTests {
+    private static func near(_ a: CGFloat, _ b: CGFloat, _ by: CGFloat = 1.5, _ what: String = "") throws {
+        guard abs(a - b) <= by else { throw Failure(description: "\(what): \(a), and not \(b)") }
+    }
+
+    /// As cores de destaque são para o escuro: no fundo claro escurecem até se lerem, com o mesmo tom. (O branco lá é o preto dos botões.)
+    static func accentsInLight() throws {
+        let light = AccentColours.rgb(0xF2F3F6)
+        try expect(AccentColours.contrast(AccentColours.rgb(0xFDE68A), light) < 1.3, true, "gold is not readable as it is")
+        try expect(Set(AccentColours.all.keys), ["violet", "mint", "sunset", "gold", "white"])
+        for (id, colours) in AccentColours.all where id != "white" {
+            for c in colours {
+                let now = AccentColours.readable(c, on: light)
+                try expect(AccentColours.contrast(now, light) >= 3.2, true, "\(id) \(now)")
+                // O mesmo tom: a parte mais forte e a mais fraca são as mesmas.
+                try expect([c.x, c.y, c.z].firstIndex(of: c.max()), [now.x, now.y, now.z].firstIndex(of: now.max()), "\(id): another hue")
+            }
+        }
+        // O que já se lê fica como está.
+        let blue = AccentColours.rgb(0x1668D8)
+        try expect(AccentColours.readable(blue, on: light) == blue, true)
+    }
+
+    /// Um menu que cresce do botão para cima, até parar, e volta para ele.
+    static func popupMenu() throws {
+        let shape = GrowShape(GrowShape.Look(pitch: 48, pill: 46, side: 8, pad: 10, foot: 3, round: 30)), button = CGRect(x: 300, y: 500, width: 90, height: 42)
+        shape.open(button, round: 21, left: 100, width: 290, up: true, room: 480, rows: 5, chosen: 2, now: 0)
+        try near(shape.frame(0).box.midX, button.midX, 40, "starts at the button")
+        let open = shape.frame(5)
+        try expect(shape.rests(5), true)
+        try near(open.box.minX, 100, 1.5, "left"); try near(open.box.width, 290, 1.5, "width"); try near(open.box.maxY, button.maxY + 3, 1.5, "foot")
+        try near(open.box.height, 10 * 2 + 5 * 48 + 42 + 3, 6, "height")
+        try near(open.pill.height, 46, 1.5, "pill"); try near(open.pill.width, 290 - 16, 1.5, "pill's width"); try near(open.pill.minY, shape.rowTop(2, 5), 1.5, "pill on the row")
+        // (Para cima, a primeira linha é a mais perto do botão.)
+        try expect(shape.rowTop(0, 5) > shape.rowTop(4, 5), true)
+        shape.choose(4, now: 6)
+        try near(shape.frame(9).pill.minY, shape.rowTop(4, 9), 1.5, "pill goes to the row")
+        shape.close(left: button.minX, width: button.width, now: 10)
+        try expect(shape.closed(14), true)
+    }
+
+    /// A imagem do telemóvel entre os dois sítios, com o dedo e sozinha.
+    static func popupPull() throws {
+        let big = CGRect(x: 0, y: 0, width: 390, height: 220), little = CGRect(x: 16, y: 700, width: 84, height: 47), pull = PlayerPull(small: false)
+        try expect(pull.frame(big, little, 0).picture, big)
+        try expect(PlayerPull.upright(CGSize(width: 3, height: 20)), true)
+        try expect(PlayerPull.upright(CGSize(width: 20, height: 3)), false)
+        let way = PlayerPull.way(big, little)
+        pull.grab(1)
+        pull.drag(way / 2, way: way)
+        let half = pull.frame(big, little, 1)
+        try near(half.value, 0.5, 0.02, "half the way")
+        try near(half.picture.midY, (big.midY + little.midY) / 2, 30, "follows the finger")
+        // Largada a mais de um quarto do caminho, fica pequena; e com um botão volta.
+        try expect(pull.drop(0, way: way, now: 1.1), true)
+        let small = pull.frame(big, little, 5)
+        try near(small.picture.minX, little.minX, 1.5, "small, left"); try near(small.picture.width, little.width, 1.5, "small, width"); try near(CGFloat(small.bar), 1, 0.02, "bar")
+        try near(CGFloat(small.page), 0, 0.02, "page")
+        pull.go(small: false, now: 6)
+        try near(pull.frame(big, little, 10).picture.width, big.width, 1.5, "big again")
+        // Para um lado: o canal a seguir, e o de antes; em árabe ao contrário.
+        try expect(PlayerPull.channel(-200, speed: -300, width: 390, rtl: false), 1)
+        try expect(PlayerPull.channel(200, speed: 300, width: 390, rtl: false), -1)
+        try expect(PlayerPull.channel(200, speed: 300, width: 390, rtl: true), 1)
+        try expect(PlayerPull.channel(4, speed: 0, width: 390, rtl: false), 0)
+    }
+
+    /// Os números no canto: a linha pequena, o cartão, e outra vez a linha.
+    static func popupCorner() throws {
+        let card = CornerCard(small: CGSize(width: 222, height: 42), round: 30)
+        card.show(0)
+        try near(card.frame(4).width, 222, 1.5, "line, width"); try near(card.frame(4).height, 42, 1.5, "line, height"); try near(CGFloat(card.frame(4).line), 1, 0.02, "line is written")
+        card.open(CGSize(width: 322, height: 400), now: 5)
+        let open = card.frame(9)
+        try near(open.width, 322, 1.5, "card, width"); try near(open.height, 400, 1.5, "card, height"); try near(open.round, 30, 1.5, "card, corners"); try near(CGFloat(open.card), 1, 0.02, "card is written")
+        card.shrink(10)
+        try near(card.frame(14).height, 42, 1.5, "small again")
+        card.hide(15)
+        try expect(card.closed(19), true)
+    }
+
+    /// Pegar numa linha e mudá-la de sítio: a pílula vai com ela.
+    static func popupLift() throws {
+        let list = LiftList()
+        list.lay(["a", "b", "c"], now: 0)
+        list.choose(1, now: 1)
+        try near(list.pill(4), 1, 0.02, "pill on b"); try near(list.place("c", 4), 2, 0.02, "c is third")
+        list.lift(true, now: 5)
+        list.lay(["a", "c", "b"], now: 5.5)
+        try expect(list.lifted, true)
+        try near(list.place("b", 9), 2, 0.02, "b goes down"); try near(list.place("c", 9), 1, 0.02, "c makes room"); try near(list.pill(9), 2, 0.02, "the pill goes with b"); try near(list.held(9), 1, 0.05, "held")
+        list.lift(false, now: 10)
+        try near(list.held(14), 0, 0.02, "put down")
+        try expect(list.rests(14), true)
+    }
+}

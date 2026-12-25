@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.settings
 
+import cc.slokker.itv.ui.lists.ListStyles
 import androidx.compose.ui.graphics.Brush
 import cc.slokker.itv.data.Languages
 import cc.slokker.itv.data.displayName
@@ -384,6 +385,12 @@ object SettingsCatalog {
         read = { it.prefs.infoSeconds },
         tv = Place(TvPage.ZAPPING, 30),
     )
+    /** Só na TV: com a barra do player aberta, ↓ mostra os últimos canais vistos (ver HudChannels). */
+    val HUD_RECENTS = Setting.Toggle(
+        Prefs.Key.HUD_RECENTS, { it.hudRecents }, { it.hudRecentsSub },
+        read = { it.hudRecents },
+        tv = Place(TvPage.ZAPPING, 40),
+    )
     val STARTUP = Setting.Choice(
         Prefs.Key.STARTUP, { it.onStartup },
         options = { s -> listOf(Prefs.Startup.LAST to s.startupLast, Prefs.Startup.LIST to s.startupList) },
@@ -505,6 +512,13 @@ object SettingsCatalog {
         read = { it.prefs.glassOpacity },
         tv = Place(TvPage.APPEARANCE, 40, TvSection.PANELS_COLOUR),
     )
+    /** Como é a lista dos canais: a clássica, no tema escolhido, ou uma das pretas (ver [ListStyles]). */
+    val LIST_STYLE = Setting.Choice(
+        Prefs.Key.LIST_STYLE, { it.sectionChannelList },
+        options = { s -> ListStyles.BUILT.map { it to s.listStyleName(it) } },
+        read = { it.prefs.listStyle },
+        tv = Place(TvPage.APPEARANCE, 43, TvSection.PANELS_COLOUR),
+    )
     /** O guia da TV: o clássico (por cima do vídeo) ou com a imagem em cima; a cor só aparece neste. */
     val GUIDE_STYLE = Setting.Choice(
         Prefs.Key.GUIDE_STYLE, { it.guideStyle },
@@ -521,7 +535,8 @@ object SettingsCatalog {
     val OPENING = Setting.Choice(
         Prefs.Key.OPENING, { it.opening },
         options = { s -> Prefs.Openings.IDS.map { it to s.openingName(it) } },
-        read = { it.prefs.opening },
+        read = { Prefs.Openings.shown(it.prefs.opening, it.prefs.afrMode) },
+        limit = { prefs, s -> if (prefs.afrMode == Prefs.AfrMode.OFF) null else Limit(Prefs.Openings.WITH_AFR.toSet(), s.openingAfr) },
         tv = Place(TvPage.APPEARANCE, 47, TvSection.PANELS_COLOUR),
     )
     val PANEL_TIMEOUT = Setting.Choice(
@@ -596,9 +611,9 @@ object SettingsCatalog {
     /** Por esta ordem não quer dizer nada: cada página ordena pelas suas posições. */
     val ALL: List<Setting> = listOf(
         STREAM_FORMAT, BUFFER, HLS_QUALITY, DECODER, DEINTERLACE, ASPECT, AUTO_CROP, FREEZE_FRAME, TIMESHIFT, PROTECT_PAUSED, RECONNECT, FAILOVERS_CLEAR, AFR, AFR_FALLBACK, HDR, PASSTHROUGH,
-        SURROUND, AUDIO_DELAY, AUDIO_DELAY_AUTO, AUDIO_LEVEL, AUDIO_VOICES, AUDIO_LANGUAGE, SUBTITLE_LANGUAGE, SUBTITLE_SIZE, SUBTITLE_STYLE, SUBTITLE_POSITION, PICTURE_BRIGHTNESS, PICTURE_CONTRAST, PICTURE_SATURATION, PICTURE_SHARPNESS, UPSCALE, PICTURE_RESET, AUDIO_DECODER, PIP, BACKGROUND_AUDIO, USER_AGENT, AUTO_START, EXIT_CONFIRM, IDLE_STOP, MOBILE_DATA_QUALITY, UP_DOWN, REVERSE_ZAP, ZAP_DELAY, KEY_RED, KEY_GREEN, KEY_YELLOW, KEY_BLUE, REMINDER_SWITCH, EPG_PAST, EPG_FUTURE, INFO_SECONDS, STARTUP, PHONE_STARTUP,
+        SURROUND, AUDIO_DELAY, AUDIO_DELAY_AUTO, AUDIO_LEVEL, AUDIO_VOICES, AUDIO_LANGUAGE, SUBTITLE_LANGUAGE, SUBTITLE_SIZE, SUBTITLE_STYLE, SUBTITLE_POSITION, PICTURE_BRIGHTNESS, PICTURE_CONTRAST, PICTURE_SATURATION, PICTURE_SHARPNESS, UPSCALE, PICTURE_RESET, AUDIO_DECODER, PIP, BACKGROUND_AUDIO, USER_AGENT, AUTO_START, EXIT_CONFIRM, IDLE_STOP, MOBILE_DATA_QUALITY, UP_DOWN, REVERSE_ZAP, ZAP_DELAY, KEY_RED, KEY_GREEN, KEY_YELLOW, KEY_BLUE, REMINDER_SWITCH, EPG_PAST, EPG_FUTURE, INFO_SECONDS, HUD_RECENTS, STARTUP, PHONE_STARTUP,
         BACK_ACTION, LANGUAGE, UI_SCALE, TEXT_SIZE, SHOW_NUMBERS, SHOW_LOGOS, LOGO_SOURCE, SORT, VISIBLE_GROUPS, FAVORITE_LISTS, PANEL_STYLE, SIDE_BUTTONS, PANEL_WIDTH,
-        ACCENT, SELECTOR_STYLE, OUTLINE_COLOR, GLASS_BLUR, GLASS_OPACITY, GUIDE_STYLE, GUIDE_COLOR, OPENING, PANEL_TIMEOUT, EPG_REFRESH, PLAYLIST_REFRESH, EPG_OFFSET, CATCHUP_OFFSET,
+        ACCENT, SELECTOR_STYLE, OUTLINE_COLOR, GLASS_BLUR, GLASS_OPACITY, LIST_STYLE, GUIDE_STYLE, GUIDE_COLOR, OPENING, PANEL_TIMEOUT, EPG_REFRESH, PLAYLIST_REFRESH, EPG_OFFSET, CATCHUP_OFFSET,
         EPG_IN_LIST, RECORD_PADDING_BEFORE, RECORD_PADDING_AFTER, RECORD_STORAGE,
     )
 
@@ -747,6 +762,9 @@ fun Place(page: TvPage, order: Int, section: TvSection = TvSection.MAIN) = Place
 @Suppress("FunctionName")
 fun Place(page: PhonePage, order: Int, section: PhoneSection = PhoneSection.MAIN) = Place<PhonePage, PhoneSection>(page, order, section)
 
+/** Só estas [options] valem agora, e [why] (fica por baixo do título). */
+class Limit(val options: Set<Any?>, val why: String)
+
 /** Uma definição do catálogo (ver [SettingsCatalog]). [key] é a chave das Prefs (ou "format"); serve também de chave da linha. */
 sealed class Setting(
     val key: String,
@@ -765,6 +783,8 @@ sealed class Setting(
         val subtitle: ((Strings) -> String)? = null,
         /** Amostras de cor por opção (na TV, ao escolher). */
         val swatches: ((Prefs) -> Map<Any?, Brush>)? = null,
+        /** Com outra definição ligada, só algumas opções valem (na TV). */
+        val limit: ((Prefs, Strings) -> Limit?)? = null,
         tv: Place<TvPage, TvSection>? = null,
         phone: Place<PhonePage, PhoneSection>? = null,
     ) : Setting(key, tv, phone) {

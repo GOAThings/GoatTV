@@ -14,6 +14,15 @@ on:
         description: "Com a Top Shelf (extensão + App Group)"
         type: boolean
         default: false
+      runner:
+        description: "Mac (Intel: when no other is free)"
+        type: choice
+        options: [macos-26, macos-26-intel]
+        default: macos-26
+      shared_tests:
+        description: "The tests of the shared core too, compiled for Apple (minutes more)"
+        type: boolean
+        default: false
 
 concurrency:
   group: tvos-${{ github.ref }}
@@ -21,28 +30,31 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26
+    # Os Macs arm64 do GitHub às vezes estão todos ocupados durante horas (e um trabalho desiste ao fim de 15 minutos).
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     defaults:
       run:
         working-directory: tvos
     steps:
       - uses: actions/checkout@v4
       - run: xcodebuild -version
+      - name: Núcleo partilhado (GoatShared)
+        uses: ./.github/actions/shared-core
+        # Só as fatias que este CI usa (ver shared/build.gradle.kts).
+        with:
+          slices: ${{ inputs.runner == 'macos-26-intel' && 'tvos,macosx64' || 'tvos,macos' }}
+      # Os mesmos que correm no Java: há partes que cada lado faz à sua maneira (os fusos horários, os números, o texto).
       - uses: actions/setup-java@v4
+        if: ${{ inputs.shared_tests }}
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
-      # O Kotlin/Native descarrega o compilador e as bibliotecas da Apple na primeira vez (centenas de MB).
-      - uses: actions/cache@v4
-        with:
-          path: ~/.konan
-          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
-      - name: Núcleo partilhado (GoatShared)
-        run: scripts/build-shared.sh
-        # Só as fatias que este CI usa (ver shared/build.gradle.kts).
+      - name: Testes do núcleo partilhado, na Apple
+        if: ${{ inputs.shared_tests }}
+        working-directory: .
+        run: ./gradlew --no-daemon :shared:${{ inputs.runner == 'macos-26-intel' && 'macosX64Test' || 'macosArm64Test' }}
         env:
-          GOATSHARED_SLICES: "tvos,macos"
+          GOATSHARED_SLICES: ${{ inputs.runner == 'macos-26-intel' && 'macosx64' || 'macos' }}
       - name: Testes do GoatCore
         working-directory: tvos/GoatCore
         run: swift test

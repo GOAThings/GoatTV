@@ -98,7 +98,6 @@ class RecordingManager(context: Context) {
     private val _ringFor = MutableStateFlow<RecordingPlan.Busy?>(null)
     val ringFor: StateFlow<RecordingPlan.Busy?> = _ringFor.asStateFlow()
     private var ringForUrl: String? = null
-    private var ringForHls = false
 
     sealed interface Event {
         data class Finished(val info: RecordingInfo) : Event
@@ -166,6 +165,7 @@ class RecordingManager(context: Context) {
         val programmeStartMs: Long?,
         val programmeEndMs: Long?,
         val scheduledId: String? = null,
+        val groupId: String? = null,
     )
 
     /** Porque não começou. */
@@ -207,7 +207,7 @@ class RecordingManager(context: Context) {
             id = id, playlistId = meta.playlistId, channelKey = meta.channelKey, channelName = meta.channelName, logo = meta.logo,
             title = meta.title, programmeStartMs = meta.programmeStartMs ?: from, programmeEndMs = meta.programmeEndMs ?: to,
             startMs = from, endMs = to, fileStartMs = fileStart, fileEndMs = fileStart, mediaStartMs = mediaStart, mediaEndMs = mediaStart,
-            bytes = 0, state = RecordingState.RECORDING, scheduledId = meta.scheduledId,
+            bytes = 0, state = RecordingState.RECORDING, scheduledId = meta.scheduledId, groupId = meta.groupId,
         )
         val writer = RecordingWriter(
             feed.ring, files.videoFile(id), offset, mediaEnd, freeBytes = ::freeBytes,
@@ -443,7 +443,7 @@ class RecordingManager(context: Context) {
      */
     private fun startScheduled(r: ScheduledRecording, w: RecordingPlan.Window, now: Long) {
         val url = r.url ?: return skip(r, RecordingPlan.SKIP_HLS)
-        val meta = Meta(r.playlistId, r.channelKey, r.channelName, r.logo, r.title, r.startMs, r.endMs, scheduledId = r.id)
+        val meta = Meta(r.playlistId, r.channelKey, r.channelName, r.logo, r.title, r.startMs, r.endMs, scheduledId = r.id, groupId = r.groupId)
         val shared = ChannelFeed.find(url)?.takeIf { it.hold(ChannelFeed.Holder.RECORDING) }
         if (shared != null) {
             connectionWait.admit(r.id, hasRoom = true)
@@ -483,7 +483,7 @@ class RecordingManager(context: Context) {
     private fun placeholder(r: ScheduledRecording, now: Long) = RecordingInfo(
         id = r.id, playlistId = r.playlistId, channelKey = r.channelKey, channelName = r.channelName, logo = r.logo, title = r.title,
         programmeStartMs = r.startMs, programmeEndMs = r.endMs, startMs = now, endMs = r.endMs, fileStartMs = now, fileEndMs = now,
-        mediaStartMs = 0, mediaEndMs = 0, bytes = 0, state = RecordingState.RECORDING,
+        mediaStartMs = 0, mediaEndMs = 0, bytes = 0, state = RecordingState.RECORDING, groupId = r.groupId,
     )
 
     /**
@@ -505,16 +505,12 @@ class RecordingManager(context: Context) {
             else -> null
         }
         ringForUrl = activeOne?.feed?.url ?: soon?.url
-        ringForHls = activeOne?.feed?.hls ?: soon?.urlIsHls ?: false
         if (_ringFor.value != next) _ringFor.value = next
     }
 
     /** O URL que o player deve abrir pelo anel para o canal [playlistId]/[channelKey] (ver [ringFor]), ou null. */
     fun ringUrl(playlistId: String?, channelKey: String): String? =
         ringForUrl?.takeIf { _ringFor.value?.let { it.playlistId == playlistId && it.channelKey == channelKey } == true }
-
-    /** O anel de [ringFor] é de um HLS (só o GoatCore o lê). */
-    fun ringIsHls(): Boolean = ringForHls
 
     companion object {
         private const val TAG = "Recordings"

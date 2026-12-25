@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Если это повторяется, закройте и снова откройте приложение.</string>
     <string name="favorite_added">★ %1$s добавлен в избранное</string>
     <string name="favorite_removed">%1$s удалён из избранного</string>
+    <string name="favorite_added_title">Добавлено в избранное</string>
+    <string name="favorite_removed_title">Удалено из избранного</string>
     <string name="save_failed">Не удалось сохранить в аккаунт (%1$s).</string>
     <string name="save_offline">Нет сети: не удалось сохранить в аккаунт.</string>
     <string name="epg_refreshed">Телепрограмма обновлена</string>
@@ -375,6 +377,8 @@
     <string name="reverse_up_down">Поменять ↑/↓</string>
     <string name="reverse_up_down_sub">↑ переключает на следующий канал</string>
     <string name="info_on_zap">Информация при переключении</string>
+    <string name="hud_recents">Последние каналы под панелью плеера</string>
+    <string name="hud_recents_sub">При открытой панели нажмите ↓, чтобы увидеть последние просмотренные каналы</string>
     <string name="dont_show">Не показывать</string>
     <string name="seconds">%1$s с</string>
     <string name="zap_delay">Задержка переключения</string>
@@ -394,6 +398,10 @@
     <string name="guide_style">Вид телегида</string>
     <string name="guide_style_classic">Классический</string>
     <string name="guide_style_stage">Видео сверху</string>
+    <string name="list_style_classic">Классический</string>
+    <string name="list_style_island">Остров сбоку</string>
+    <string name="list_style_beside">Рядом с изображением</string>
+    <string name="list_style_top">В острове</string>
     <string name="guide_color">Цвет телегида</string>
     <string name="guide_color_black">Чёрный</string>
     <string name="guide_color_grey">Серый</string>
@@ -405,6 +413,7 @@
     <string name="opening_old_tv_silent">Старый телевизор, без звука</string>
     <string name="opening_original">Оригинальная</string>
     <string name="opening_off">Выкл.</string>
+    <string name="opening_afr">При включённой автоматической частоте кадров показывается только оригинальная</string>
     <string name="color_default">По умолчанию</string>
     <string name="panel_style">Тема</string>
     <string name="panel_style_shadow">Тень</string>
@@ -711,6 +720,9 @@
     <string name="too_many_requests">Слишком много запросов: подождите минуту и повторите.</string>
     <string name="send_report">Отправить отчёт</string>
     <string name="send_report_sub">Отправляет журнал этого телевизора, чтобы мы увидели, что пошло не так</string>
+    <string name="closed_unexpectedly">Приложение GoatTV неожиданно закрылось</string>
+    <string name="closed_unexpectedly_sub">Отчёт поможет узнать причину. В нём нет паролей и адресов плейлистов.</string>
+    <string name="not_now">Не сейчас</string>
     <string name="playback_history">История воспроизведения</string>
     <string name="playback_history_sub">Что делал плеер на этом устройстве за последние 3 дня</string>
     <string name="playback_history_empty">На этом устройстве ещё ничего не воспроизводилось.</string>
@@ -739,6 +751,9 @@
     <string name="guide_now">Сейчас</string>
     <string name="player_live">ЭФИР</string>
     <string name="player_go_live">В эфир</string>
+    <string name="more">Ещё</string>
+    <string name="next_at">Далее %1$s</string>
+    <string name="watched_lately">Недавно смотрели</string>
     <string name="home_screen">Главный экран</string>
     <string name="home_continue">Продолжить</string>
     <string name="home_on_now">Сейчас в эфире</string>
@@ -814,6 +829,7 @@
     <string name="net_last_minute">Мбит/с · последняя минута</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · попытка %2$d</string>
+    <string name="back_on">Снова в эфире</string>
     <string name="update_ready_label">Обновление готово</string>
     <string name="update_whats_new">Что нового в %1$s</string>
     <string name="update_hold_ok">Удерживайте OK для установки</string>
@@ -1129,4 +1145,37 @@
     <string name="favorite_list_add_to">Добавить %1$s в…</string>
     <string name="favorite_list_added">★ %1$s добавлен в %2$s</string>
     <string name="favorite_list_removed">%1$s удалён из %2$s</string>
+    <string name="full_screen">Во весь экран</string>
+    <string name="leave_full_screen">Выйти из полноэкранного режима</string>
+    <string name="minimize_player">Свернуть плеер</string>
+    <string name="back_to">Вернуться к плейлисту %1$s</string>
+    <string name="colours">Цвета</string>
+    <string name="look_system">Как в системе</string>
+    <string name="look_navy">Тёмно-синий</string>
+    <string name="look_graphite">Графитовый</string>
+    <string name="look_channel">Цвета канала</string>
+    <string name="look_light">Светлый</string>
+    <string name="look_warm">Тёплый</string>
+    <string name="your_channels">Ваши каналы</string>
+    <string name="all_channels">Все каналы</string>
+    <string name="show_pictures">Картинки</string>
+    <string name="column_next">Далее</string>
+    <string name="tonight">Вечером</string>
+    <string name="subtitle_look_size">Размер</string>
+    <string name="subtitle_look_style">Стиль</string>
+    <string name="subtitle_look_position">Положение</string>
+    <string name="channel_not_opening">%1$s не открывается</string>
+    <string name="tries_by_itself">GoatTV попробует ещё раз сам.</string>
+    <string name="other_channels">Другие каналы</string>
+    <string name="no_answer">Нет ответа</string>
+    <string name="picture_stopped">Изображение остановилось</string>
+    <string name="source_on">%1$s работает</string>
+    <string name="update_new">Вышел новый GoatTV</string>
+    <string name="update_keep_watching">Можно смотреть дальше</string>
+    <string name="update_install">Установить сейчас</string>
+    <string name="update_press_see">Нажмите OK, чтобы узнать, что нового</string>
+    <string name="update_press_install">Нажмите OK для установки</string>
+    <string name="pin_locked">Заблокировано</string>
+    <string name="pin_unlocked">Разблокировано</string>
+    <string name="backup_your_order">Ваш порядок</string>
 </resources>

@@ -1,5 +1,9 @@
 package cc.slokker.itv.ui.settings
 
+import cc.slokker.itv.ui.morph.PinPopup
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import cc.slokker.itv.ui.common.focusWithRetry
 import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.data.ChannelMatch
 import cc.slokker.itv.ui.player.OnManualTrack
@@ -63,7 +67,6 @@ import cc.slokker.itv.data.api.EpgGuideChannel
 import cc.slokker.itv.data.PlaylistForm
 import cc.slokker.itv.data.kind
 import cc.slokker.itv.ui.AppViewModel
-import cc.slokker.itv.ui.common.PinPad
 import cc.slokker.itv.ui.common.leftGoesBack
 import cc.slokker.itv.ui.common.onBackKey
 import cc.slokker.itv.ui.glass.AuroraBackground
@@ -83,7 +86,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 .align(Alignment.Center)
                 .width(460.dp)
                 .fillMaxHeight()
-                .glass(ItvShapes.Panel)
+                .glass(ItvShapes.Side.Panel)
                 .padding(horizontal = 8.dp, vertical = 12.dp),
         ) {
             SettingsContent(vm, player = null, playing = null, onClose = vm::closeSettings, startAtNewPlaylist = vm.settingsStartAtNewPlaylist)
@@ -302,6 +305,15 @@ fun SettingsContent(
         alive += entry
     }
 
+    // As que ficaram abertas muito tempo sem ninguém voltam a pedir o PIN (ver AppViewModel.relock).
+    val resets by vm.pinResets.collectAsStateWithLifecycle()
+    LaunchedEffect(resets) {
+        if (vm.settingsNeedPin() && stack.first().route != Route.SettingsGate) {
+            dropTo(1)
+            replace(Route.SettingsGate)
+        }
+    }
+
     /** Volta à página "Canal atual" (depois de escolher o guia do canal); aberto pelo HUD, fecha. */
     fun popToCurrent() {
         val i = stack.indexOfLast { it.route == Route.Current }
@@ -344,38 +356,14 @@ fun SettingsContent(
             )
             Box(Modifier.weight(1f)) {
             when (entry.route) {
-                Route.ParentalGate -> PinPad(
-                    title = LocalStrings.current.enterPin,
-                    message = null,
-                    onDone = { pin -> if (vm.checkPin(pin)) replace(Route.Parental) else vm.showToast(vm.pinRejected()) },
-                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-                    enabled = true,
-                )
-                Route.SettingsGate -> PinPad(
-                    title = LocalStrings.current.enterPin,
-                    message = null,
-                    onDone = { pin -> if (vm.unlockSettings(pin)) replace(Route.Root) else vm.showToast(vm.pinRejected()) },
-                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-                    enabled = true,
-                )
-                Route.LogoutGate -> PinPad(
-                    title = LocalStrings.current.enterPin,
-                    message = null,
-                    onDone = { pin -> if (vm.checkPin(pin)) vm.logoutThisTv() else vm.showToast(vm.pinRejected()) },
-                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-                    enabled = true,
-                )
-                Route.NewPin -> PinPad(
-                    title = LocalStrings.current.choosePin,
-                    message = null,
-                    onDone = { pin ->
-                        vm.setPin(pin)
-                        vm.showToast(I18n.s.pinSet)
-                        pop()
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-                    enabled = true,
-                )
+                Route.ParentalGate -> PinPage(vm, title, onClose = { pop() }) { pin -> vm.checkPin(pin).also { if (it) replace(Route.Parental) } }
+                Route.SettingsGate -> PinPage(vm, title, onClose = { pop() }) { pin -> vm.unlockSettings(pin).also { if (it) replace(Route.Root) } }
+                Route.LogoutGate -> PinPage(vm, title, onClose = { pop() }) { pin -> vm.checkPin(pin).also { if (it) vm.logoutThisTv() } }
+                Route.NewPin -> PinPage(vm, title, onClose = { pop() }, asks = LocalStrings.current.choosePin, done = LocalStrings.current.pinSet) { pin ->
+                    vm.setPin(pin)
+                    pop()
+                    true
+                }
                 Route.GroupsOrder -> GroupsOrderPage(vm, enabled = true)
                 is Route.SideButtons -> SideButtonsPage(
                     vm, entry.route, focusKey = entry.returnKey, enabled = true,
@@ -392,7 +380,7 @@ fun SettingsContent(
                 ) { channel ->
                     push(Route.BackupChannelPick(entry.route.playlistId, channel), "bc:" + channel.key)
                 }
-                is Route.BackupChannelPick -> BackupChannelBody(vm, rememberBackupPanel(vm, entry.route.channel, entry.route.playlistId), onTry = null) {
+                is Route.BackupChannelPick -> BackupChannelBody(vm, rememberBackupPanel(vm, entry.route.channel, entry.route.playlistId)) {
                     push(Route.BackupChannelAdd(entry.route.playlistId, entry.route.channel), "bcadd")
                 }
                 is Route.BackupChannelAdd -> BackupAddBody(vm, rememberBackupPanel(vm, entry.route.channel, entry.route.playlistId)) { pop() }
@@ -526,3 +514,18 @@ internal class PageShown(val count: Int, val returnKey: () -> String?)
 internal val LocalPageShown = compositionLocalOf { PageShown(0) { null } }
 
 private val PageSpring = spring<Float>(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 0.002f)
+
+/** Uma página que é só o PIN: pede-o a ilha (ver [PinPopup]). Aqui fica o foco, para as teclas chegarem à app e daí a ela. */
+@Composable
+private fun PinPage(vm: AppViewModel, title: String, onClose: () -> Unit, asks: String? = null, done: String? = null, check: (String) -> Boolean) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusWithRetry(focus) }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp).focusRequester(focus).focusable(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(ItvIcons.Lock, contentDescription = null, modifier = Modifier.size(18.dp), tint = ItvColors.TextDim)
+        Text(asks ?: LocalStrings.current.enterPin, style = MaterialTheme.typography.bodyMedium, color = ItvColors.TextDim)
+    }
+    PinPopup(title, null, onClose, rejected = { vm.pinRejected(I18n.s.wrongPinRetry) }, asks, done, check)
+}

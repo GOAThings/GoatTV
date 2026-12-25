@@ -3,10 +3,9 @@ package cc.slokker.itv.data.m3u
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.StreamCandidate
 import cc.slokker.itv.data.StreamFormat
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.number
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
+import cc.slokker.itv.data.WallTime
+import cc.slokker.itv.data.Zone
+import cc.slokker.itv.data.localZone
 
 /**
  * O catch-up das listas M3U, como os outros players o leem (a referência é o README e o código do Kodi IPTV Simple;
@@ -60,7 +59,7 @@ object M3uCatchup {
             else -> return null
         }
         // O default e o append são o modelo: sem ele não há URL (no Kodi caem no "formato da consulta" das definições).
-        if ((type == DEFAULT || type == APPEND) && (source.isEmpty() || expand(source, 0, 0, 0, TimeZone.UTC) == null)) return null
+        if ((type == DEFAULT || type == APPEND) && (source.isEmpty() || expand(source, 0, 0, 0, Zone.UTC) == null)) return null
         // O xc e o Flussonic fazem-se a partir do URL do canal: um URL que não é desses não tem catch-up.
         if (type == XC && xtreamParts(url) == null) return null
         if ((type == FLUSSONIC || type == FLUSSONIC_TS) && flussonic(url, type == FLUSSONIC_TS) == null) return null
@@ -82,7 +81,7 @@ object M3uCatchup {
      * As datas ({Y}, {H}…, o xc) vão na hora de [zone] (a deste aparelho, como no Kodi). Vazia se o URL do canal não
      * servir para o tipo.
      */
-    fun candidates(channel: Channel, startS: Long, endS: Long, nowS: Long, zone: TimeZone = TimeZone.currentSystemDefault()): List<StreamCandidate> {
+    fun candidates(channel: Channel, startS: Long, endS: Long, nowS: Long, zone: Zone = localZone()): List<StreamCandidate> {
         val url = channel.url ?: return emptyList()
         val urls: List<String> = when (channel.catchupType) {
             DEFAULT -> listOfNotNull(channel.catchupSource?.let { expand(it, startS, endS, nowS, zone) })
@@ -104,7 +103,7 @@ object M3uCatchup {
      * - {Y} {m} {d} {H} {M} {S}: o início; {utc:Y-m-d:H-M} ${start:YmdHMS} (e os outros nomes): uma hora escrita
      *   com essas letras.
      */
-    fun expand(template: String, startS: Long, endS: Long, nowS: Long, zone: TimeZone): String? {
+    fun expand(template: String, startS: Long, endS: Long, nowS: Long, zone: Zone): String? {
         var unknown = false
         val out = PLACEHOLDER.replace(template) { m ->
             val name = m.groupValues[1]
@@ -139,14 +138,14 @@ object M3uCatchup {
     private const val PARTS = "YmdHMS"
 
     /** [seconds] escrito com as letras de [pattern] (Y m d H M S; o resto fica como está), na hora de [zone]. */
-    private fun format(seconds: Long, pattern: String, zone: TimeZone): String {
-        val t = Instant.fromEpochSeconds(seconds).toLocalDateTime(zone)
+    private fun format(seconds: Long, pattern: String, zone: Zone): String {
+        val t = WallTime.of(seconds * 1_000, zone)
         // Algarismos latinos sempre (também com a app em árabe ou hindi).
         fun two(n: Int) = n.toString().padStart(2, '0')
         return pattern.map { ch ->
             when (ch) {
                 'Y' -> t.year.toString().padStart(4, '0')
-                'm' -> two(t.month.number)
+                'm' -> two(t.month)
                 'd' -> two(t.day)
                 'H' -> two(t.hour)
                 'M' -> two(t.minute)
@@ -198,7 +197,7 @@ object M3uCatchup {
     private val XC_URL = Regex("""(https?://[^/]+)/(?:live/)?([^/]+)/([^/]+)/([^/.?]+)(\.m3u8?|\.ts)?""")
 
     /** O catch-up xc: o `/timeshift/` do Xtream, ao minuto, e o `timeshift.php` (os servidores aceitam um ou os dois). */
-    private fun xtream(url: String, startS: Long, endS: Long, zone: TimeZone): List<String> {
+    private fun xtream(url: String, startS: Long, endS: Long, zone: Zone): List<String> {
         val (origin, user, pass, id, ext) = xtreamParts(url) ?: return emptyList()
         val minutes = ((endS - startS + 59) / 60).coerceAtLeast(1)
         val start = format(startS, "Y-m-d:H-M", zone)

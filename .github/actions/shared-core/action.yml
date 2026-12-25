@@ -1,0 +1,46 @@
+name: Shared core
+description: GoatShared.xcframework for the Apple apps, kept between runs until the shared code changes
+
+# Uma volta só com Swift não espera pelo Kotlin. (Guarda-se logo a seguir a feito, e não no fim: uma compilação que falhe não o perde.)
+inputs:
+  slices:
+    description: "Only these (see shared/build.gradle.kts): tvos, tvossim, ios, iossim, macos, macosx64"
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # (O compilador dos shaders vem à parte do Xcode, e nem todos os Macs do GitHub o têm.)
+    - shell: bash
+      run: xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain
+    - id: name
+      shell: bash
+      run: echo "slices=$(echo '${{ inputs.slices }}' | tr ',' '-')" >> "$GITHUB_OUTPUT"
+    - id: kept
+      uses: actions/cache/restore@v4
+      with:
+        path: tvos/GoatCore/Frameworks/GoatShared.xcframework
+        key: goatshared-${{ steps.name.outputs.slices }}-${{ hashFiles('shared/build.gradle.kts', 'shared/src/*Main/**', 'gradle/libs.versions.toml') }}
+    - if: steps.kept.outputs.cache-hit != 'true'
+      uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: "21"
+        cache: gradle
+    # O Kotlin/Native descarrega o compilador e as bibliotecas da Apple na primeira vez (centenas de MB). (O dos Macs com Intel é outro.)
+    - if: steps.kept.outputs.cache-hit != 'true'
+      uses: actions/cache@v4
+      with:
+        path: ~/.konan
+        key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+    - if: steps.kept.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: tvos
+      run: scripts/build-shared.sh
+      env:
+        GOATSHARED_SLICES: ${{ inputs.slices }}
+    - if: steps.kept.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: tvos/GoatCore/Frameworks/GoatShared.xcframework
+        key: ${{ steps.kept.outputs.cache-primary-key }}

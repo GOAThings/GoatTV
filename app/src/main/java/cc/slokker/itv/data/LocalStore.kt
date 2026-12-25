@@ -44,7 +44,7 @@ class LocalStore(context: Context, private val gson: Gson) {
                 // Escreve para um ficheiro temporário e troca: nunca fica meio escrito.
                 val tmp = File(file.parentFile, file.name + ".tmp")
                 tmp.writer().use { gson.toJson(config, it) }
-                tmp.renameTo(file)
+                tmp.moveOver(file)
             }
         }
     }

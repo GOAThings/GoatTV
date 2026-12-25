@@ -42,6 +42,7 @@ import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.mobile.Corners
 import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.mobile.Spinner
 import cc.slokker.itv.ui.mobile.pauseOrResume
@@ -60,7 +61,7 @@ private val MiniShade = Brush.verticalGradient(
  */
 @Composable
 internal fun MiniOverlay(
-    vm: AppViewModel, channel: Channel, playback: MobilePlayback, extra: Channel?, core: ChannelPlayback?, target: Rect, state: StageState, actions: StageActions,
+    vm: AppViewModel, playback: MobilePlayback, extra: Channel?, core: ChannelPlayback?, target: Rect, state: StageState, actions: StageActions,
 ) {
     val s = LocalStrings.current
     val catchup by vm.catchup.collectAsStateWithLifecycle()
@@ -70,7 +71,7 @@ internal fun MiniOverlay(
     // O canal abriu-se em grande a meio do gesto (um lembrete, o teclado): o que o dedo levou desfaz-se.
     DisposableEffect(state) { onDispose { if (state.drag != Offset.Zero) state.drop() } }
     Box(
-        Modifier.fillMaxSize().background(MiniShade)
+        Modifier.fillMaxSize().onWindowTop().background(MiniShade)
             .pointerInput(Unit) { detectTapGestures { act.onOpen() } }
             .pointerInput(Unit) {
                 val speed = VelocityTracker()
@@ -100,8 +101,8 @@ internal fun MiniOverlay(
         MiniButton(ItvIcons.Close, s.close, 17, Modifier.align(Alignment.TopEnd), actions.onStop)
         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f).padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                PadText(extra?.name ?: channel.name, 14f, weight = FontWeight.Bold, color = Color.White)
-                if (extra == null) playback.programme?.let { PadText(it, 12f, color = ItvColors.TextDim) }
+                PadText(extra?.name ?: playback.shown.channel.name, 14f, weight = FontWeight.Bold, color = Color.White)
+                if (extra == null) playback.programme?.let { PadText(it, 12f, color = ItvColors.OnPictureDim) }
             }
             if (extra == null) MiniButton(if (playback.playing) ItvIcons.Pause else ItvIcons.Play, if (playback.playing) s.pause else s.resume, 19) { playback.pauseOrResume(catchup) }
         }
@@ -125,7 +126,7 @@ internal fun MiniShadow(motion: StageMotion) {
         Modifier.fillMaxSize()
             .graphicsLayer {
                 shape = StageShape(motion.now(STAGE), motion.corner)
-                shadowElevation = 18.dp.toPx() * (motion.corner / MINI_CORNER.toPx())
+                shadowElevation = 18.dp.toPx() * (motion.corner / Corners.player.mini.toPx())
             }
             .drawBehind {
                 val at = motion.now(STAGE)

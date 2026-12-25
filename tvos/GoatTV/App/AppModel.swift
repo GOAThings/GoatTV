@@ -5,7 +5,9 @@ import TVServices
 import GoatCore
 import Network
 import Observation
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// O estado da app: conta, listas, canal a dar, guia. Tudo no thread principal; o trabalho pesado (descarregar e
 /// ler listas e guias) corre fora dele, nas funções async do GoatCore.
@@ -63,7 +65,6 @@ final class AppModel {
 
     /// Muda quando chega guia novo (as vistas pedem os programas de novo).
     private(set) var guideVersion = 0
-    private(set) var toast: String?
     /// Muda a cada mudança de canal (a barra de informação aparece).
     private(set) var zapCount = 0
 
@@ -74,6 +75,8 @@ final class AppModel {
     var remoteStopped = false
     /// Muda quando se pede o teletexto (Canal atual → Teletexto): o ecrã do player abre-o por cima do vídeo.
     var teletextRequest = 0
+    /// Pediram-se os números do canal a dar (false) ou o teste dele (true): o ecrã do player mostra-os no canto da imagem, e volta a pôr nil.
+    var numbersAsked: Bool?
     /// Parar se ninguém estiver a ver (idle_stop): a fase da contagem, que o aviso e o ecrã de parado mostram.
     private(set) var idlePhase = IdleWatch.Phase.watching
     /// Os segundos que faltam no aviso "Ainda estás a ver?".
@@ -130,11 +133,13 @@ final class AppModel {
     /// O failover que está a abrir é por a fonte da principal ter um historial mau (e não por ter falhado): sem aviso.
     @ObservationIgnored var failoverQuiet = false
     var failoversFailed: [String] = []
+    /// Esses, e se foi a pessoa que os escolheu (então a fonte do canal não falhou): o caminho que a ilha mostra (ver RouteShow).
+    var failoversTried: [FailoverStream] = []
+    @ObservationIgnored var failoverByHand = false
     /// A ligação do canal a dar (a página Ligação, o gráfico e o aviso das paragens); medida pelo PlayerScreen.
     @ObservationIgnored let net = NetMonitor()
-    /// "A lista X não responde. A dar da Y.": na TV, a linha no topo durante 5 s (SourceNotice, como no Android).
-    var sourceNotice: String?
-    @ObservationIgnored var sourceNoticeTask: Task<Void, Never>?
+    /// Os avisos da app, todos no mesmo sítio (ver IslandView).
+    @ObservationIgnored let island = IslandHost()
     @ObservationIgnored private var secondContents: [String: PlaylistContent] = [:]
     /// A última vista de cada lista do segundo canal (ou da reserva), para não a refazer a cada pedido.
     @ObservationIgnored private var secondViews: [String: (options: ContentView.Options, content: PlaylistContent)] = [:]
@@ -241,7 +246,6 @@ final class AppModel {
     /// A lista que se escolheu ainda se está a ler do disco: no ecrã continua a anterior.
     private(set) var switching = false
     @ObservationIgnored private var watchTask: Task<Void, Never>?
-    @ObservationIgnored private var toastTask: Task<Void, Never>?
     @ObservationIgnored private var saveChain: Task<Void, Never>?
     @ObservationIgnored private var playingSince = Date()
     /// Sobe ao terminar sessão: o que ainda vinha a caminho vê que já não é desta sessão e não grava nada.
@@ -618,6 +622,27 @@ final class AppModel {
         }
     }
 
+    #if DEBUG
+    /// As definições com que um teste de interface começa: -UITestSettings "panel_style=solid,ui_scale=120,pin=1234,locked_groups=[demo:Movies|demo:News]".
+    private static func testSettings() -> [String: JSON] {
+        var settings: [String: JSON] = [:]
+        for pair in (UserDefaults.standard.string(forKey: "UITestSettings") ?? "").split(separator: ",") {
+            let parts = pair.split(separator: "=").map(String.init)
+            guard parts.count == 2 else { continue }
+            if parts[0] == "pin" {
+                settings["parental_pin_sha256"] = .string(Prefs.hashPin(parts[1]))
+                continue
+            }
+            if parts[1].hasPrefix("[") {
+                settings[parts[0]] = .strings(parts[1].dropFirst().dropLast().split(separator: "|").map(String.init))
+                continue
+            }
+            settings[parts[0]] = Bool(parts[1]).map { JSON.bool($0) } ?? Double(parts[1]).map { JSON.number($0) } ?? JSON.string(parts[1])
+        }
+        return settings
+    }
+    #endif
+
     func start() {
         guard screen == .starting else { return }
         if CrashCapture.crashedLastTime, let crash = CrashCapture.lastCrash {
@@ -629,12 +654,16 @@ final class AppModel {
         #if DEBUG
         // Testes de interface (UITests/): começa sem conta, só com a lista de demonstração servida pelo runner.
         if let url = UserDefaults.standard.string(forKey: "UITestPlaylist") {
-            let demo = JSON.object([
-                "playlists": .array([.object(["id": .string("demo"), "type": .string("m3u"), "name": .string("Demo"),
-                                              "url": .string(url), "epg_url": .string("")])]),
-                "favorites": .object([:]),
-                "settings": .object([:]),
-            ])
+            func list(_ id: String, _ name: String) -> JSON { .object(["id": .string(id), "type": .string("m3u"), "name": .string(name), "url": .string(url), "epg_url": .string("")]) }
+            var lists = [list("demo", "Demo")], settings = Self.testSettings()
+            // (-UITestSpare 1: uma segunda lista, com os mesmos canais, a servir de reserva à primeira.)
+            if UserDefaults.standard.bool(forKey: "UITestSpare") {
+                lists.append(list("spare", "Spare"))
+                settings["backup_playlist"] = .object(["demo": .string("spare")])
+            }
+            // (-UITestFavorites "lumen|orbit": já com favoritos.)
+            let stars = UserDefaults.standard.string(forKey: "UITestFavorites").map { $0.split(separator: "|").map { JSON.string(String($0)) } } ?? []
+            let demo = JSON.object(["playlists": .array(lists), "favorites": .object(stars.isEmpty ? [:] : ["demo": .array(stars)]), "settings": .object(settings)])
             UserDefaults.standard.set(demo.encoded(), forKey: Self.localKey)
             UserDefaults.standard.set(true, forKey: "local")
             isLocal = true
@@ -738,7 +767,7 @@ final class AppModel {
             for gone in playlistsBefore where !playlists.contains(where: { $0.id == gone.id }) {
                 cache.remove("content-\(gone.id)")
             }
-            if locksBefore.0 != prefs.pinHash || locksBefore.1 != prefs.lockedGroups || locksBefore.2 != prefs.lockedChannels { updateTopShelf() }
+            if locksBefore.0 != prefs.pinHash || locksBefore.1 != prefs.lockedGroups || locksBefore.2 != prefs.lockedChannels { locksChanged() }
             // A conta ficou sem listas para esta TV: fecha a que está aberta e mostra o aviso de conta sem listas.
             guard let playlist = startPlaylist() else {
                 player.stop()
@@ -1088,14 +1117,64 @@ final class AppModel {
 
     /// "Bloquear outra vez": os grupos desbloqueados com o PIN (e as Definições) voltam a pedi-lo.
     func lockAgain() {
-        unlocked = []
-        settingsUnlocked = false
-        showToast(strings.r("side_locked_again"))
+        lockAll()
+        showToast(strings.r("side_locked_again"), .done)
     }
 
     // MARK: Controlo parental
 
     @ObservationIgnored private var settingsUnlocked = false
+
+    /// Tudo o que se desbloqueou volta a pedir o PIN.
+    private func lockAll() {
+        if !unlocked.isEmpty { unlocked = [] }
+        settingsUnlocked = false
+    }
+
+    /// Ninguém esteve cá: ao fim de [relockAfter] sem a app à vista (a TV em repouso de um dia para o outro), ou quando ela parou sozinha. "Até a app fechar"
+    /// podiam ser dias. O que estiver aberto por trás de um PIN fecha-se ([relocks]).
+    private func relock() {
+        guard prefs.pinHash != nil else { return }
+        lockAll()
+        relocks += 1
+    }
+
+    /// Quantas vezes isso aconteceu.
+    private(set) var relocks = 0
+
+    private static let relockAfter: Duration = {
+        #if DEBUG
+        // ("-RelockSeconds 3": um teste não espera dez minutos.)
+        if let seconds = UserDefaults.standard.string(forKey: "RelockSeconds").flatMap(Double.init) { return .seconds(seconds) }
+        #endif
+        return .seconds(600)
+    }()
+
+    /// Desde quando a app não está à vista, e se nessa altura havia um canal a dar. (Este relógio também anda com o aparelho a dormir.)
+    @ObservationIgnored private var hiddenAt: ContinuousClock.Instant?
+    @ObservationIgnored private var hiddenPlaying = false
+
+    /// Volta a dar [channel], que estava a dar antes de a app parar. Se entretanto ele pede o PIN, fica no lugar dele o primeiro que não o pede, com o teclado
+    /// por cima.
+    private func reopen(_ channel: Channel) {
+        guard let library, library.asksPin(channel) else { return play(channel, remember: false) }
+        let group = groupFor(channel)
+        openFree(library)
+        channelPin = ChannelPinRequest(channel: channel, group: group)
+    }
+
+    /// O primeiro canal que se pode abrir sem PIN. Com todos bloqueados não fica nenhum. false: não há.
+    @discardableResult
+    private func openFree(_ library: Library) -> Bool {
+        guard let open = channels(in: SpecialCategory.all).first(where: { !library.isBlocked($0) }) ?? content?.channels.first(where: { !library.isBlocked($0) }) else {
+            player.stop()
+            catchup = nil
+            current = nil
+            return false
+        }
+        play(open, from: SpecialCategory.all, remember: false)
+        return true
+    }
 
     /// As tentativas erradas contam em todos os sítios que pedem o PIN, e continuam depois de fechar a app.
     @ObservationIgnored private var pinAttempts = PinAttempts(
@@ -1139,6 +1218,19 @@ final class AppModel {
 
     func isGroupLocked(_ groupId: String) -> Bool { library?.isGroupLocked(groupId) ?? false }
 
+    /// O grupo em que uma lista pode abrir: [groupId] ou, se ele voltou a pedir o PIN ("Bloquear outra vez", ou bloqueado agora nas Definições), "Todos".
+    func openGroup(_ groupId: String) -> String { isGroupLocked(groupId) ? SpecialCategory.all : groupId }
+
+    /// O grupo que uma lista com os grupos por cima mostra (iPhone e iPad): [wanted], ou o que está em uso. Pode não estar à vista (ex.: "Todos" escondido) ou
+    /// pedir o PIN: fica o do canal a dar, "Todos", ou o primeiro que se possa ver.
+    func shownGroup(_ wanted: String?) -> String {
+        let groups = self.groups
+        for id in [wanted ?? groupId, current?.categoryId, SpecialCategory.all] {
+            if let id, groups.contains(where: { $0.id == id }), !isGroupLocked(id) { return id }
+        }
+        return groups.first { !isGroupLocked($0.id) }?.id ?? SpecialCategory.all
+    }
+
     func isGroupLockable(_ groupId: String) -> Bool {
         guard let id = content?.playlist.id else { return false }
         return prefs.isLocked(id, groupId)
@@ -1164,7 +1256,7 @@ final class AppModel {
         savePinAttempts()
         applySettings()
         saveSettings()
-        updateTopShelf()
+        locksChanged()
     }
 
     func toggleGroupLock(_ groupId: String) {
@@ -1173,7 +1265,13 @@ final class AppModel {
         let key = "\(id):\(groupId)"
         if set.contains(key) { set.remove(key) } else { set.insert(key) }
         setPref("locked_groups", .strings(set.sorted()))
+        locksChanged()
+    }
+
+    /// O que pede o PIN mudou: a Top Shelf não mostra esses canais, nem eles entram na lista única do Modo TV Pro.
+    private func locksChanged() {
         updateTopShelf()
+        if let lineup = prefs.proLineup, proMode { Task { await loadPro(lineup, resume: false, quiet: true) } }
     }
 
     // MARK: Canais com PIN (como no Android: ficam na lista, e abrir pede o PIN)
@@ -1206,13 +1304,11 @@ final class AppModel {
         return prefs.isChannelLocked(id, channel.key)
     }
 
+    /// Com "Juntar versões", as outras cópias do canal (SD, HD…) vão com ele.
     func toggleChannelLock(_ channel: Channel) {
-        guard let id = content?.playlist.id else { return }
-        var set = prefs.lockedChannels
-        let key = "\(id):\(channel.key)"
-        if set.contains(key) { set.remove(key) } else { set.insert(key) }
-        setPref("locked_channels", .strings(set.sorted()))
-        updateTopShelf()
+        guard let content else { return }
+        setPref("locked_channels", .strings(prefs.togglingLock(content.playlist.id, channel.key, copies: content.variants[channel.key] ?? []).sorted()))
+        locksChanged()
     }
 
     /// Os canais desta lista que pedem o PIN, pela ordem da lista (Controlo parental → Canais bloqueados).
@@ -1240,10 +1336,10 @@ final class AppModel {
         return true
     }
 
-    /// [channel] (da lista aberta, e que não é o que está a dar) tem PIN: pergunta-o, e com o certo faz [then].
+    /// [channel] (da lista aberta, e que não é o que está a dar) pede o PIN: pergunta-o, e com o certo faz [then].
     /// true = há que esperar por ele.
     private func asksPin(_ channel: Channel, _ then: @escaping @MainActor () -> Void) -> Bool {
-        guard current?.key != channel.key, library?.isChannelLocked(channel) == true else { return false }
+        guard current?.key != channel.key, library?.asksPin(channel) == true else { return false }
         channelPin = ChannelPinRequest(channel: channel, group: nil, then: then)
         return true
     }
@@ -1273,7 +1369,8 @@ final class AppModel {
             // Modo TV Pro: abre sempre a lista única (as listas da pessoa ficam por trás dela).
             return ProContent.playlist(lineup, strings)
         }
-        let lastId = pendingOpen?.playlist ?? settings["last_playlist"]?.text ?? session.lastPlaylist
+        // A deste aparelho: ver uma coisa no telemóvel não muda onde a TV abre (nem o contrário).
+        let lastId = pendingOpen?.playlist ?? session.lastPlaylist ?? settings["last_playlist"]?.text
         return playlists.first { $0.id == lastId } ?? playlists.first
     }
 
@@ -1466,7 +1563,7 @@ final class AppModel {
         epgMappings = [:]
         mappingsLoadedFor = nil
         screen = .welcome
-        if let message { showToast(message) }
+        if let message { showToast(message, .warning) }
     }
 
     func retry() {
@@ -1640,9 +1737,9 @@ final class AppModel {
             if content == nil || !quiet { screen = .error(strings.errPlaylistEmpty(target.name)) }
             return
         }
-        // Cada lista com as opções dela (nomes limpos, versões juntas), como apareceria sozinha.
+        // Cada lista com as opções dela (nomes limpos, versões juntas), como apareceria sozinha, e sem os canais que pedem o PIN.
         var viewed: [PlaylistContent] = []
-        for c in ok { viewed.append(await prepare(c).content) }
+        for c in ok { viewed.append(await prepare(c).content.withoutLocked(prefs)) }
         let lists = viewed
         let result = await Task.detached(priority: .userInitiated) { ProLineup.build(lineupId, members: lists) }.value
         guard generation == sessionGeneration, prefs.proLineup == lineupId else { return }
@@ -1708,7 +1805,7 @@ final class AppModel {
         guard let account = content.account, let ends = account.expiresAtMs,
               account.endsSoon(nowMs: Int64(Date().timeIntervalSince1970 * 1000)),
               subscriptionWarned.insert(content.playlist.id).inserted else { return }
-        showToast(strings.r("subscription_ends", content.playlist.name, strings.date(ms: ends)))
+        showToast(strings.r("subscription_ends", content.playlist.name, strings.date(ms: ends)), .warning)
     }
 
     /// Põe a lista no ecrã. [resume]: abre o último canal visto (ou o primeiro). [fresh]: os canais acabam de vir do fornecedor.
@@ -1728,7 +1825,7 @@ final class AppModel {
                 users += 1
                 return users > limit
             }
-            if extras.count < before { showToast(strings.r("second_closed_same_account")) }
+            if extras.count < before { showToast(strings.r("second_closed_same_account"), .warning) }
         }
         rawContent = raw
         shownOptions = options
@@ -1749,21 +1846,23 @@ final class AppModel {
         loadGuides()
         if hasAccount { loadEpgMappings(loaded) }
         guard let library else { return }
+        let before = channelPin
         // Um canal pedido à Siri antes de a lista estar pronta.
         if let name = pendingName {
             pendingName = nil
             playByName(name)
-            if current != nil { return }
+            if current != nil, channelPin == before { return }
         }
         // Um canal escolhido na Top Shelf.
         if let open = pendingOpen {
             if open.playlist == loaded.playlist.id {
                 pendingOpen = nil
-                if let channel = loaded.byKey[open.key], !library.isGroupLocked(channel.categoryId) {
+                // (De um grupo bloqueado pede o PIN dele, como em qualquer outro sítio.)
+                if let channel = loaded.byKey[open.key] {
                     play(channel, from: channel.categoryId)
                     consumeReminderOpened(open.key)
                     openedFromOutside = true
-                    return
+                    if channelPin == before { return }
                 }
             } else if let playlist = playlists.first(where: { $0.id == open.playlist }) {
                 Task { @MainActor in self.switchPlaylist(playlist) }
@@ -1771,10 +1870,13 @@ final class AppModel {
                 pendingOpen = nil
             }
         }
+        // O que se pediu de fora pede o PIN, e o teclado precisa do leitor: abre-se por baixo o canal do costume, e ele fica por cima, à espera.
+        let asked = channelPin == before ? nil : channelPin
+        defer { if let asked, channelPin == nil { channelPin = asked } }
         if resume || current == nil || !samePlaylist {
-            let lastKey = settings["last_playlist"]?.text == loaded.playlist.id
-                ? settings["last_channel"]?.text
-                : (session.lastPlaylist == loaded.playlist.id ? session.lastChannel : nil)
+            let lastKey = session.lastPlaylist == loaded.playlist.id
+                ? session.lastChannel
+                : (settings["last_playlist"]?.text == loaded.playlist.id ? settings["last_channel"]?.text : nil)
             let last = lastKey.flatMap { loaded.byKey[$0] }.flatMap { library.isBlocked($0) ? nil : $0 }
             if let channel = last ?? channels(in: SpecialCategory.all).first(where: { !library.isBlocked($0) }) {
                 // O último canal abre no grupo dele (como no Android); sem nenhum, começa-se por "Todos".
@@ -1784,7 +1886,7 @@ final class AppModel {
                 player.stop()
                 catchup = nil
                 current = nil
-                showToast(strings.t("Every channel in this playlist is locked", "Todos os canais desta lista estão bloqueados"))
+                showToast(strings.t("Every channel in this playlist is locked", "Todos os canais desta lista estão bloqueados"), .warning)
             }
         } else if let current, let updated = loaded.byKey[current.key] {
             self.current = updated
@@ -1799,11 +1901,12 @@ final class AppModel {
         guard let content else { return }
         // Escolher um canal (também o mesmo) é um comando: tira do ecrã de parado e recomeça a contagem.
         idleWatchAgain()
-        // Um canal com PIN: primeiro o PIN (o ecrã pergunta, ver channelPin).
-        if opening, !force, library?.isChannelLocked(channel) == true {
+        // Um canal com PIN, ou de um grupo bloqueado: primeiro o PIN (o ecrã pergunta, ver channelPin).
+        if opening, !force, library?.asksPin(channel) == true {
             channelPin = ChannelPinRequest(channel: channel, group: group)
             return
         }
+        if channelPin != nil { channelPin = nil }
         if opening, !force, guardRecording(channel, { [weak self] in
             self?.play(channel, from: group, remember: remember, opening: opening, force: true)
         }) { return }
@@ -2091,9 +2194,9 @@ final class AppModel {
         syncReminderNotifications()
     }
 
-    /// iPhone: as notificações dos lembretes acompanham a lista (ver ReminderNotifications). Na Apple TV não há.
+    /// iPhone e Mac: as notificações dos lembretes acompanham a lista (ver ReminderNotifications). Na Apple TV não há.
     private func syncReminderNotifications() {
-        #if os(iOS)
+        #if !os(tvOS)
         let startingNow = strings.r("starting_now")
         // Os logótipos dos canais da lista aberta (lidos aqui, na thread principal), para a imagem da notificação.
         var logos: [String: URL] = [:]
@@ -2116,11 +2219,14 @@ final class AppModel {
         guard let id = content?.playlist.id else { return }
         if let i = reminders.firstIndex(where: { $0.playlistId == id && $0.channelKey == channel.key && $0.startMs == entry.startMs }) {
             reminders.remove(at: i)
-            showToast(strings.t("Reminder removed", "Lembrete tirado"))
+            let text = strings.t("Reminder removed", "Lembrete tirado")
+            notify(AppNotice(text, .off, channel: channel, title: text, sub: entry.title, key: "reminder"))
         } else {
             reminders.append(Reminder(playlistId: id, channelKey: channel.key, channelName: channel.name, title: entry.title, startMs: entry.startMs))
             reminders.sort { $0.startMs < $1.startMs }
-            showToast(strings.t("You'll be reminded: %@", "Lembrete marcado: %@", "\(entry.title)"))
+            let set = strings.r("reminder_set", entry.title)
+            notify(AppNotice(strings.t("You'll be reminded: %@", "Lembrete marcado: %@", "\(entry.title)"), .bell, channel: channel,
+                             title: IslandRule.title(set, name: entry.title) ?? set, sub: "\(entry.title) · \(Self.time(entry.startMs))", key: "reminder"))
         }
         saveReminders()
     }
@@ -2135,13 +2241,13 @@ final class AppModel {
     func consumeReminder(_ reminder: Reminder, watch: Bool) {
         reminders.removeAll { $0 == reminder }
         saveReminders()
+        // (De um grupo bloqueado pede o PIN dele, como no Android.)
         guard watch, let content, let channel = content.byKey[reminder.channelKey] else { return }
-        if library?.isGroupLocked(channel.categoryId) ?? true {
-            showToast(strings.r("group_locked", content.categoryName(channel.categoryId) ?? channel.categoryId))
-            return
-        }
         play(channel, from: groupFor(channel))
     }
+
+    /// Uma hora ("21:30") para um aviso.
+    static func time(_ ms: Int64) -> String { hhmm(Date(timeIntervalSince1970: Double(ms) / 1000)) }
 
     /// Com "os lembretes mudam de canal": os segundos até o lembrete mudar sozinho (como no Android).
     static let reminderSwitchSeconds = 10
@@ -2151,14 +2257,16 @@ final class AppModel {
     func setSleepTimer(_ minutes: Int?, announce: Bool = true) {
         sleepAt = minutes.map { Date().addingTimeInterval(Double($0) * 60) }
         guard announce else { return }
+        let title = strings.t("Sleep timer", "Temporizador")
         if let minutes {
             #if os(tvOS)
-            showToast(strings.t("The TV turns off in %@ min", "Desliga daqui a %@ min", "\(minutes)"))
+            let text = strings.t("The TV turns off in %@ min", "Desliga daqui a %@ min", "\(minutes)")
             #else
-            showToast(strings.r("sleep_set", "\(minutes)"))
+            let text = strings.r("sleep_set", "\(minutes)")
             #endif
+            notify(AppNotice(text, .sleep, title: title, sub: text, key: "sleep"))
         } else {
-            showToast(strings.t("Sleep timer off", "Temporizador desligado"))
+            notify(AppNotice(strings.t("Sleep timer off", "Temporizador desligado"), .sleep, title: title, sub: strings.t("Off", "Desligado"), key: "sleep"))
         }
     }
 
@@ -2223,12 +2331,13 @@ final class AppModel {
     }
 
     /// Ninguém estava a ver: larga o canal (e os extra) e a ligação ao fornecedor; o centro de controlo e o ecrã
-    /// bloqueado ficam com o canal parado ("reproduzir" volta a abri-lo).
+    /// bloqueado ficam com o canal parado ("reproduzir" volta a abri-lo). O que se desbloqueou volta a pedir o PIN.
     private func stopForIdle() {
         flushWatched()
         closeSecond()
         player.stop()
         remoteStopped = true
+        relock()
         updateWatching()
     }
 
@@ -2251,7 +2360,7 @@ final class AppModel {
     /// "Ver outra vez" no ecrã de parado: volta a abrir o mesmo canal.
     func watchAgain() {
         idleWatchAgain()
-        if let current { play(current, remember: false) }
+        if let current { reopen(current) }
     }
 
     // MARK: Dados móveis
@@ -2364,7 +2473,9 @@ final class AppModel {
     }
 
     func channelsForSecond(_ c: PlaylistContent, _ groupId: String) -> [Channel] {
-        secondLibrary(c).channels(in: groupId)
+        // (Um grupo que voltou a pedir o PIN com a escolha aberta já não se mostra.)
+        let library = secondLibrary(c)
+        return library.isGroupLocked(groupId) ? [] : library.channels(in: groupId)
     }
 
     /// Abre um canal extra (ou, com [slot], muda o desse lugar).
@@ -2372,10 +2483,10 @@ final class AppModel {
         // Uma gravação pode ter ficado com a ligação enquanto se escolhia o canal.
         let replacing = slot.flatMap { extras.indices.contains($0) ? $0 + 1 : nil }
         guard connectionFree(c.playlist, limit: c.account?.maxConnections, except: replacing) else {
-            return showToast(strings.r("second_one_connection"))
+            return showToast(strings.r("second_one_connection"), .warning)
         }
         // Um canal com PIN: primeiro o PIN, como no principal.
-        if secondLibrary(c).isChannelLocked(channel) {
+        if secondLibrary(c).asksPin(channel) {
             channelPin = ChannelPinRequest(channel: channel, group: groupId, playlistId: c.playlist.id) { [weak self] in
                 self?.openExtra(c, channel, groupId: groupId, slot: slot)
             }
@@ -2453,8 +2564,15 @@ final class AppModel {
     func closeSecond() { closeExtras() }
 
     func playPrevious() {
-        guard let previous, !(library?.isGroupLocked(previous.categoryId) ?? true) else { return }
+        guard let previous else { return }
         play(previous)
+    }
+
+    /// Os últimos canais vistos, sem o que está a dar: o primeiro é o de antes dele (a fila por baixo da barra do player). [before]: o
+    /// canal que se deixou agora mesmo na fila, que só passa a [previous] quando se fica nele uns segundos.
+    func watchedLately(before: String?) -> [Channel] {
+        let left = before == current?.key ? nil : before
+        return library?.watchedLately(playing: current?.key, before: left ?? previous?.key) ?? []
     }
 
     func channels(in group: String) -> [Channel] {
@@ -2481,14 +2599,21 @@ final class AppModel {
     }
 
     /// Junta/tira dos Favoritos de sempre (sem perguntar a lista).
-    func toggleMainFavorite(_ channel: Channel) {
+    /// [quiet]: sem o aviso (vê-se o visto na lista de onde se mudou).
+    func toggleMainFavorite(_ channel: Channel, quiet: Bool = false) {
         guard let id = content?.playlist.id else { return }
         var list = favorites[id] ?? []
         let added = !list.contains(channel.key)
         if added { list.append(channel.key) } else { list.removeAll { $0 == channel.key } }
         favorites[id] = list
-        showToast(added ? strings.favoriteAdded(channel.name) : strings.favoriteRemoved(channel.name))
+        if !quiet { notifyFavorite(added ? strings.favoriteAdded(channel.name) : strings.favoriteRemoved(channel.name), channel, added) }
         saveFavorites()
+    }
+
+    /// Um favorito posto ou tirado, dos Favoritos de sempre ou da lista [list].
+    private func notifyFavorite(_ text: String, _ channel: Channel, _ added: Bool, list: String? = nil) {
+        notify(AppNotice(text, added ? .star : .unstar, channel: channel, title: strings.r(added ? "favorite_added_title" : "favorite_removed_title"),
+                         sub: [channel.name, list].compactMap { $0 }.joined(separator: " · "), key: "favorite"))
     }
 
     // MARK: Várias listas de favoritos (Definições → Canais, desligado por defeito)
@@ -2507,18 +2632,19 @@ final class AppModel {
     }
 
     /// Põe ou tira o canal da lista [listId] (com aviso, como os Favoritos).
-    func toggleInFavoriteList(_ channel: Channel, _ listId: String) {
+    func toggleInFavoriteList(_ channel: Channel, _ listId: String, quiet: Bool = false) {
         guard let id = content?.playlist.id else { return }
         let lists = prefs.favoriteLists[id] ?? []
         guard let name = lists.first(where: { $0.id == listId })?.name else { return }
         let (updated, added) = FavoriteLists.toggle(lists, id: listId, key: channel.key)
         saveFavoriteLists(id, updated)
-        showToast(added ? strings.r("favorite_list_added", channel.name, name) : strings.r("favorite_list_removed", channel.name, name))
+        guard !quiet else { return }
+        notifyFavorite(added ? strings.r("favorite_list_added", channel.name, name) : strings.r("favorite_list_removed", channel.name, name), channel, added, list: name)
     }
 
     /// Uma lista nova ("Lista 2"…), já com [channel] se vier; nil se já há o máximo.
     @discardableResult
-    func addFavoriteList(with channel: Channel? = nil) -> FavoriteList? {
+    func addFavoriteList(with channel: Channel? = nil, quiet: Bool = false) -> FavoriteList? {
         guard let id = content?.playlist.id else { return nil }
         let lists = prefs.favoriteLists[id] ?? []
         let listId = FavoriteLists.makeId()
@@ -2527,7 +2653,7 @@ final class AppModel {
         if let channel { updated = FavoriteLists.toggle(updated, id: listId, key: channel.key).lists }
         saveFavoriteLists(id, updated)
         let made = updated.first { $0.id == listId }
-        if let channel, let made { showToast(strings.r("favorite_list_added", channel.name, made.name)) }
+        if !quiet, let channel, let made { notifyFavorite(strings.r("favorite_list_added", channel.name, made.name), channel, true, list: made.name) }
         return made
     }
 
@@ -2561,9 +2687,9 @@ final class AppModel {
             guard let self else { return }
             do {
                 let (status, _) = try await self.backend.updateProfile(["favorites": body])
-                if !(200..<300).contains(status), status != 401 { self.showToast(self.strings.saveFailed(status)) }
+                if !(200..<300).contains(status), status != 401 { self.showToast(self.strings.saveFailed(status), .warning) }
             } catch {
-                self.showToast(self.strings.saveOffline)
+                self.showToast(self.strings.saveOffline, .warning)
             }
         }
     }
@@ -2665,13 +2791,13 @@ final class AppModel {
         guard let id = content?.playlist.id, let guideId = guide.id else { return false }
         let r = await epgCall { try await backend.putEpgMapping(playlistId: id, channelKey: channel.key, country: country, channelId: guideId, channelName: channel.name) }
         if case .error(let message) = r {
-            showToast(message)
+            showToast(message, .warning)
             return false
         }
         let name = guide.name ?? guideId
         epgMappings[channel.key] = EpgMapping(country: country, channelId: guideId, channelName: channel.name, guideName: name, icon: guide.icon)
         mappingsLoadedFor = id
-        showToast(strings.t("%@ now uses the guide of %@", "%@ passa a usar o guia de %@", "\(channel.name)", "\(name)"))
+        showToast(strings.t("%@ now uses the guide of %@", "%@ passa a usar o guia de %@", "\(channel.name)", "\(name)"), .done)
         refreshAccountGuide(again: guide.now == nil)
         return true
     }
@@ -2681,11 +2807,11 @@ final class AppModel {
         guard let id = content?.playlist.id else { return false }
         let r = await epgCall { try await backend.deleteEpgMapping(playlistId: id, channelKey: channel.key) }
         if case .error(let message) = r {
-            showToast(message)
+            showToast(message, .warning)
             return false
         }
         epgMappings.removeValue(forKey: channel.key)
-        showToast(strings.t("%@ uses the playlist's guide again", "%@ volta ao guia da lista", "\(channel.name)"))
+        showToast(strings.t("%@ uses the playlist's guide again", "%@ volta ao guia da lista", "\(channel.name)"), .done)
         refreshAccountGuide(again: false)
         return true
     }
@@ -2699,14 +2825,14 @@ final class AppModel {
             let guide: [EpgGuideChannel]
             switch await epgCountryChannels(country) {
             case .error(let message):
-                showToast(message)
+                showToast(message, .warning)
                 return
             case .ok(let r):
                 guide = r.channels.filter { $0.id != nil }
             }
             let matches = Guide.match(content.channels.filter { epgMappings[$0.key] == nil }, guide)
             if matches.isEmpty {
-                showToast(strings.t("No channel of this playlist is in %@'s guide", "Nenhum canal desta lista está no guia de %@", "\(countryName)"))
+                showToast(strings.t("No channel of this playlist is in %@'s guide", "Nenhum canal desta lista está no guia de %@", "\(countryName)"), .warning)
                 return
             }
             var added = 0
@@ -2729,7 +2855,7 @@ final class AppModel {
             }
             mappingsLoadedFor = id
             showToast(added > 0 ? strings.t("%@ channels now use %@'s guide", "%@ canais passam a usar o guia de %@", "\(added)", "\(countryName)")
-                      : lastError ?? strings.t("No connection to the guide server", "Sem ligação ao servidor do guia"))
+                      : lastError ?? strings.t("No connection to the guide server", "Sem ligação ao servidor do guia"), added > 0 ? .done : .warning)
             if added > 0 { refreshAccountGuide(again: true) }
         }
     }
@@ -2745,7 +2871,7 @@ final class AppModel {
                 case .error(let message): lastError = message
                 }
             }
-            showToast(lastError ?? strings.t("Every channel uses the playlist's guide again", "Todos os canais voltaram ao guia da lista"))
+            showToast(lastError ?? strings.t("Every channel uses the playlist's guide again", "Todos os canais voltaram ao guia da lista"), lastError == nil ? .done : .warning)
             refreshAccountGuide(again: false)
         }
     }
@@ -2963,7 +3089,7 @@ final class AppModel {
                 let status = result.status
                 let reply = result.body
                 guard (200..<300).contains(status) || status == 409 else {
-                    if status != 401 { self.showToast(self.strings.saveFailed(status)) }
+                    if status != 401 { self.showToast(self.strings.saveFailed(status), .warning) }
                     return
                 }
                 if let rev = reply?["settings_rev"]?.int { self.settingsRev = Int64(rev) }
@@ -3237,18 +3363,18 @@ final class AppModel {
     func clearFailovers() {
         sourceHistory.clear()
         proHealth.clear()
-        showToast(strings.r("failovers_cleared"))
+        showToast(strings.r("failovers_cleared"), .done)
     }
 
-    func showToast(_ message: String) {
-        toast = message
-        toastTask?.cancel()
-        toastTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled else { return }
-            self?.toast = nil
-        }
+    /// Um aviso curto, na ilha.
+    func notify(_ notice: AppNotice) {
+        // (A ilha está a mostrar de que fonte ele dá: não é preciso dizê-lo outra vez.)
+        if notice.mark == .source, notice.key == "source", island.tellsSource, island.big?.part.key == "connection" { return }
+        island.say(notice.part)
     }
+
+    /// Uma frase.
+    func showToast(_ message: String, _ mark: NoticeMark = .info) { notify(AppNotice(message, mark)) }
 
     /// A app vai para segundo plano: guarda o canal, para o vídeo (liberta a ligação Xtream), fecha o segundo canal
     /// e devolve a TV ao modo normal.
@@ -3266,6 +3392,7 @@ final class AppModel {
         updateTopShelf()
         flushWatched()
         closeSecond()
+        (hiddenAt, hiddenPlaying) = (.now, player.state != .idle)
         // No Picture in Picture o canal continua a dar fora da app; para (e liberta a ligação) quando ele fechar.
         keptForPip = player.inPictureInPicture
         #if os(iOS)
@@ -3314,6 +3441,7 @@ final class AppModel {
         checkForUpdate()
         guard backgrounded else { return }
         backgrounded = false
+        let away = hiddenAt.map { ContinuousClock.now - $0 } ?? .zero
         // A imagem volta já (na imagem-chave do momento), também no canal que se abrir a seguir.
         let keptSound = keptForSound
         keptForSound = false
@@ -3328,13 +3456,16 @@ final class AppModel {
         }
         keptForPip = false
         keptForRadio = false
+        if away >= Self.relockAfter { relock() }
         guard screen == .player, let current else { return }
-        if let cu = catchup {
+        // (Sem nada a dar quando se saiu, um canal que pede o PIN fica por abrir.)
+        if !hiddenPlaying, library?.asksPin(current) == true { return }
+        if let cu = catchup, !asksPin(cu) {
             var resume = cu
             resume.positionMs = catchupPosition
             startCatchup(resume)
         } else {
-            play(current, remember: false)
+            reopen(current)
         }
     }
 
@@ -3375,7 +3506,7 @@ final class AppModel {
         var seen = Set<String>()
         let partial = allowed.filter { $0.name.localizedCaseInsensitiveContains(wanted) && seen.insert($0.key).inserted }
         guard let channel = TvSend.byName(wanted, pool: pool).flatMap({ content.byKey[$0] }) ?? (partial.count == 1 ? partial[0] : nil) else {
-            showToast(strings.r("no_channel_number", wanted))
+            showToast(strings.r("no_channel_number", wanted), .warning)
             return
         }
         play(channel, from: groupFor(channel))
@@ -3394,7 +3525,7 @@ final class AppModel {
               let playlistId = query.first(where: { $0.name == "playlist" })?.value,
               let key = query.first(where: { $0.name == "channel" })?.value else { return }
         if let content, content.playlist.id == playlistId {
-            if let channel = content.byKey[key], !(library?.isGroupLocked(channel.categoryId) ?? true) {
+            if let channel = content.byKey[key] {
                 play(channel, from: groupFor(channel))
                 consumeReminderOpened(key)
                 openedFromOutside = true
@@ -3483,8 +3614,8 @@ final class AppModel {
     private(set) var updateVersion: String?
     @ObservationIgnored private var updateCheckedAt: Date?
 
-    /// Versão nova encontrada sozinha, por avisar, com as novidades das notas da versão: na Apple TV um cartão no
-    /// player (ver UpdateCard), no iPhone uma folha em baixo (ver PhoneUpdateSheet).
+    /// Versão nova encontrada sozinha, por avisar, com as novidades das notas da versão: um cartão na
+    /// ilha (ver UpdateReadyNotice, e UpdateNotice no iPhone e no Mac).
     struct UpdateNotice: Equatable {
         let version: String
         let highlights: [String]
@@ -3501,7 +3632,15 @@ final class AppModel {
     /// [force]: pedida nas Definições ("Procurar atualizações"): procura já e diz se não há nada novo.
     func checkForUpdate(force: Bool = false) {
         #if DEBUG
-        if UserDefaults.standard.string(forKey: "UITestPlaylist") != nil { return }
+        if UserDefaults.standard.string(forKey: "UITestPlaylist") != nil {
+            // (-UITestUpdate 1: uma versão nova a fingir.)
+            guard UserDefaults.standard.bool(forKey: "UITestUpdate") else { return }
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(14))
+                self?.updateNotice = UpdateNotice(version: "1.2", highlights: ["Menus come out of the button you press", "Pull the channel down to make it small", "Backup channels in one list"])
+            }
+            return
+        }
         #endif
         // A versão do TestFlight atualiza-se pelo TestFlight: nunca procura a IPA do GitHub (nem o aviso nem o
         // "Descarrega o GoatTV.ipa" das Definições, que a Apple não aceita).
@@ -3521,11 +3660,11 @@ final class AppModel {
                   (response as? HTTPURLResponse)?.statusCode == 200,
                   let json = try? JSON.parse(data),
                   let version = AppUpdate.version(fromLatest: json) else {
-                if force { self?.showToast(self?.strings.r("update_check_failed") ?? "") }
+                if force { self?.showToast(self?.strings.r("update_check_failed") ?? "", .warning) }
                 return
             }
             guard AppUpdate.isNewer(version, than: current) else {
-                if force { self?.showToast(self?.strings.r("up_to_date") ?? "") }
+                if force { self?.showToast(self?.strings.r("up_to_date") ?? "", .done) }
                 return
             }
             let highlights = AppUpdate.highlights(AppUpdate.notes(fromLatest: json))
@@ -3662,28 +3801,31 @@ extension AppModel {
                 // A primeira vez: o tvOS pode apagar a cache (onde ficam as gravações) com pouco espaço.
                 if !UserDefaults.standard.bool(forKey: warnedKey) {
                     UserDefaults.standard.set(true, forKey: warnedKey)
-                    self.showToast(s.r("recording_now", info.title) + " · " + Self.cacheWarning(s))
+                    self.showToast(s.r("recording_now", info.title) + " · " + Self.cacheWarning(s), .record)
                     return
                 }
                 #endif
-                self.showToast(s.r("recording_now", info.title))
+                self.notifyRecordingNow(info)
             case .finished(let info):
                 if info.reason == RecordingReason.appEnded { return }
                 if info.state == RecordingState.done || info.reason == RecordingReason.user {
-                    self.showToast(s.r("recording_saved", info.title))
+                    let minutes = (info.fileEndMs - info.fileStartMs) / 60_000
+                    self.notify(.of(s.r("recording_saved", info.title), info.title, .done, channel: self.channel(info.playlistId, info.channelKey),
+                                    more: minutes > 0 ? s.r("minutes", "\(minutes)") : nil, key: "recording"))
                 } else if info.reason == RecordingReason.lowSpace {
-                    self.showToast(s.r("recording_stopped_space"))
+                    self.showToast(s.r("recording_stopped_space"), .warning)
                 } else if info.state != RecordingState.failed || info.reason == RecordingReason.connection {
-                    self.showToast(s.r("recording_stopped_connection"))
+                    self.showToast(s.r("recording_stopped_connection"), .warning)
                 }
             case .skipped(let r, let reason):
                 switch reason {
                 case RecordingPlan.skipUser: break
-                case RecordingPlan.skipHls: self.showToast(s.r("recording_hls_only"))
-                case RecordingPlan.skipSpace: self.showToast(s.r("recording_no_space"))
+                case RecordingPlan.skipHls: self.showToast(s.r("recording_hls_only"), .warning)
+                case RecordingPlan.skipSpace: self.showToast(s.r("recording_no_space"), .warning)
                 case RecordingPlan.skipConnectionLimit:
-                    self.showToast(s.r("recording_skipped", r.title) + " · " + s.r("second_one_connection"))
-                default: self.showToast(s.r("recording_skipped", r.title))
+                    self.showToast(s.r("recording_skipped", r.title) + " · " + s.r("second_one_connection"), .warning)
+                default:
+                    self.notify(.of(s.r("recording_skipped", r.title), r.title, .off, channel: self.channel(r.playlistId, r.channelKey), key: "recording"))
                 }
             }
         }
@@ -3767,22 +3909,37 @@ extension AppModel {
 
     private func logoString(_ channel: Channel) -> String? { logo(for: channel)?.absoluteString ?? channel.logo }
 
+    /// O canal [key] da lista [playlistId], se for a que está aberta (para o logótipo dele num aviso).
+    func channel(_ playlistId: String?, _ key: String?) -> Channel? {
+        guard let content, content.playlist.id == playlistId, let key else { return nil }
+        return content.byKey[key]
+    }
+
+    /// "A gravar", o programa e até quando (com guia).
+    private func notifyRecordingNow(_ info: RecordingInfo) {
+        let guide = info.programmeEndMs - info.programmeStartMs < RecordingPlan.maxNoEpgMs
+        let times = guide ? "\(Self.time(info.programmeStartMs)) – \(Self.time(info.programmeEndMs))" : nil
+        notify(AppNotice(strings.r("recording_now", info.title), .record, channel: channel(info.playlistId, info.channelKey), title: strings.r("recording_pill"),
+                         sub: [info.title, times].compactMap { $0 }.joined(separator: " · "), key: "recording"))
+    }
+
     /// "Gravar" no leitor: o programa a dar, desde o início que o anel da pausa do direto ainda tem.
     func recordNow(_ channel: Channel) {
         let s = strings
         guard catchup == nil, channel.key == current?.key, let feed = player.timeshift.feed else {
-            return showToast(s.r("recording_not_recordable"))
+            return showToast(s.r("recording_not_recordable"), .warning)
         }
         let p = nowNext(for: channel).now
         let meta = RecordingManager.Meta(playlistId: content?.playlist.id, channelKey: channel.key, channelName: channel.name,
                                          logo: logoString(channel), title: p?.title ?? channel.name, programmeStartMs: p?.startMs,
-                                         programmeEndMs: p?.endMs)
+                                         programmeEndMs: p?.endMs, groupId: channel.categoryId)
         switch recordings.recordNow(feed: feed, meta: meta) {
         case nil: break
-        case .noSpace?: showToast(s.r("recording_no_space"))
-        case .otherChannel?: showToast(s.r("recording_other_channel"))
-        case .already?: showToast(s.r("recording_now", p?.title ?? channel.name))
-        case .notRecordable?: showToast(s.r("recording_not_recordable"))
+        case .noSpace?: showToast(s.r("recording_no_space"), .warning)
+        case .otherChannel?: showToast(s.r("recording_other_channel"), .warning)
+        case .already?:
+            if let info = recordingOf(channel) { notifyRecordingNow(info) } else { showToast(s.r("recording_now", p?.title ?? channel.name), .record) }
+        case .notRecordable?: showToast(s.r("recording_not_recordable"), .warning)
         }
     }
 
@@ -3798,17 +3955,17 @@ extension AppModel {
         if catchup?.recording == recordings.files.videoFile(id).absoluteString { exitCatchup() }
         recordingResume.removeObject(forKey: recordings.files.videoFile(id).absoluteString)
         recordings.delete(id)
-        showToast(strings.r("recording_deleted"))
+        showToast(strings.r("recording_deleted"), .done)
     }
 
     func cancelScheduled(_ id: String) {
         recordings.cancel(id)
-        showToast(strings.r("recording_cancelled"))
+        showToast(strings.r("recording_cancelled"), .off)
     }
 
     func cancelSeries(_ seriesId: String) {
         recordings.cancelSeries(seriesId)
-        showToast(strings.r("recording_cancelled"))
+        showToast(strings.r("recording_cancelled"), .off)
     }
 
     /// Como está marcado um programa no guia.
@@ -3836,7 +3993,8 @@ extension AppModel {
         return ScheduledRecording(id: "s-\(entry.startMs)-" + UUID().uuidString.prefix(6).lowercased(), playlistId: playlist.id,
                                   channelKey: channel.key, channelName: channel.name, logo: logoString(channel), title: entry.title,
                                   startMs: entry.startMs, endMs: entry.endMs, candidates: candidates,
-                                  userAgent: agent.isEmpty ? iptvUserAgent : agent, referrer: src.channel.referrer, seriesId: seriesId)
+                                  userAgent: agent.isEmpty ? iptvUserAgent : agent, referrer: src.channel.referrer, seriesId: seriesId,
+                                  groupId: channel.categoryId)
     }
 
     fileprivate func seriesInstance(_ rule: SeriesRule, _ entry: EpgEntry) -> ScheduledRecording? {
@@ -3852,10 +4010,10 @@ extension AppModel {
         // Um canal com PIN: a gravação marcada muda para ele à hora sem o pedir, por isso pede-se aqui.
         if asksPin(channel, { [weak self] in self?.recordProgramme(channel, entry) }) { return }
         if entry.startMs <= now, current?.key == channel.key, catchup == nil { return recordNow(channel) }
-        guard let r = scheduledRecording(channel, entry) else { return showToast(s.r("recording_not_recordable")) }
-        guard r.url != nil else { return showToast(s.r("recording_hls_only")) }
-        let overlap = recordings.add(r)
-        showToast(overlap.first.map { s.r("recording_overlap", $0.title) } ?? s.r("recording_scheduled", entry.title))
+        guard let r = scheduledRecording(channel, entry) else { return showToast(s.r("recording_not_recordable"), .warning) }
+        guard r.url != nil else { return showToast(s.r("recording_hls_only"), .warning) }
+        if let overlap = recordings.add(r).first { return showToast(s.r("recording_overlap", overlap.title), .warning) }
+        notify(.of(s.r("recording_scheduled", entry.title), entry.title, .record, channel: channel, more: Self.time(entry.startMs), key: "recording"))
     }
 
     /// "Gravar a série": este programa (se ainda não grava) e os seguintes com o mesmo título neste canal.
@@ -3867,7 +4025,7 @@ extension AppModel {
         var first = recordings.scheduledFor(id, channel.key, entry.startMs) ?? (entry.startMs > nowMs() ? scheduledRecording(channel, entry) : nil)
         first?.seriesId = rule.id
         recordings.addSeries(rule, first: first) { [weak self] rule, entry in self?.seriesInstance(rule, entry) }
-        showToast(strings.r("recording_series_scheduled", entry.title))
+        notify(.of(strings.r("recording_series_scheduled", entry.title), entry.title, .record, channel: channel, key: "recording"))
     }
 
     /// Desmarca o programa (e a série dele).
@@ -3876,7 +4034,8 @@ extension AppModel {
         if let rule = recordings.seriesFor(id, channel.key, entry.title) { recordings.cancelSeries(rule.id) }
         if let r = recordings.scheduledFor(id, channel.key, entry.startMs) { recordings.cancel(r.id) }
         if let active = recordingOf(channel), active.programmeStartMs == entry.startMs { recordings.stop(active.id) }
-        showToast(strings.r("recording_cancelled"))
+        let text = strings.r("recording_cancelled")
+        notify(AppNotice(text, .off, channel: channel, title: text, sub: entry.title, key: "recording"))
     }
 
     /// O botão de gravar num programa (telemóvel), como a tecla Menu do Android: gravar → gravar a série → desmarcar.
@@ -3886,6 +4045,17 @@ extension AppModel {
         case .one: recordSeries(channel, entry)
         case .series: cancelRecordMark(channel, entry)
         }
+    }
+
+    /// O canal da gravação tem PIN (ele, ou o grupo dele): vê-la pede-o, menos com o que já se deu nesta sessão ([unlocked]).
+    func recordingLocked(_ info: RecordingInfo, unlocked: Set<String> = []) -> Bool {
+        RecordingLock.asksPin(info, prefs, unlocked: unlocked, group: channel(info.playlistId, info.channelKey)?.categoryId)
+    }
+
+    /// O que se estava a ver do que já deu ([cu]) pede agora o PIN: o do canal, ou o da gravação.
+    private func asksPin(_ cu: Catchup) -> Bool {
+        guard let file = cu.recording else { return library?.asksPin(cu.channel) == true }
+        return recordings.list.first { recordings.files.videoFile($0.id).absoluteString == file }.map { recordingLocked($0, unlocked: unlocked) } == true
     }
 
     /// Vê uma gravação do disco no leitor (com a barra e os saltos do catch-up; sem ligação ao fornecedor).
@@ -3898,6 +4068,13 @@ extension AppModel {
         }
         let channel = known
             ?? Channel(uid: -1, key: "rec:\(info.id)", num: 0, name: info.channelName, logo: info.logo, categoryId: "")
+        // De um canal com PIN: primeiro o PIN, como para o abrir.
+        if recordingLocked(info, unlocked: unlocked) {
+            var asked = channel
+            asked.key = info.channelKey ?? ""
+            channelPin = ChannelPinRequest(channel: asked, group: nil, playlistId: info.playlistId) { [weak self] in self?.playRecording(info) }
+            return
+        }
         let end = info.recording ? nowMs() : info.fileEndMs
         // Continua onde se ficou da outra vez (ver RecordingResume).
         let from = RecordingResume.startAt(savedMs: Int64(recordingResume.integer(forKey: file.absoluteString)), durationMs: end - info.fileStartMs)

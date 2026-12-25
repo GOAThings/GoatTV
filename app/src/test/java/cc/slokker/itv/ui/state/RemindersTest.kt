@@ -26,7 +26,7 @@ class RemindersTest {
     private val scope = CoroutineScope(job + Dispatchers.Unconfined)
     private var playlistId: String? = "p1"
     private val toasts = mutableListOf<String>()
-    private val reminders = Reminders(scope, cache, { playlistId }, { toasts += it })
+    private val reminders = Reminders(scope, cache, { playlistId }, { toasts += it.text })
     private lateinit var s: cc.slokker.itv.ui.i18n.Strings
 
     private val now = 10_000_000L

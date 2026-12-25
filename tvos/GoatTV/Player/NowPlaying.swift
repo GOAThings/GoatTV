@@ -1,7 +1,9 @@
 import GoatCore
 import MediaPlayer
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// O canal a dar no centro de controlo, no ecrã bloqueado (iPhone) e na app Comando da Apple TV: o nome, o programa e
 /// o logótipo; e os comandos (reproduzir, pausa, canal seguinte e anterior), como a sessão de media do Android.
@@ -34,6 +36,9 @@ final class NowPlaying {
         let center = MPNowPlayingInfoCenter.default()
         guard let info else {
             center.nowPlayingInfo = nil
+            #if os(macOS)
+            center.playbackState = .stopped
+            #endif
             return
         }
         register()
@@ -46,6 +51,10 @@ final class NowPlaying {
         if let programme = info.programme { d[MPMediaItemPropertyArtist] = programme }
         if let a = artwork, a.url == info.logo { d[MPMediaItemPropertyArtwork] = a.art }
         center.nowPlayingInfo = d
+        #if os(macOS)
+        // O macOS não sabe sozinho se o canal está a dar, e sem isto as teclas do teclado não chegam cá.
+        center.playbackState = info.playing ? .playing : .paused
+        #endif
         if logoChanged { loadArtwork(info.logo) }
     }
 
@@ -116,15 +125,18 @@ extension AppModel {
         return radio
     }
 
-    /// O programa a dar (o guia, ou o do catch-up).
+    /// O canal de que se diz o nome: o da gravação, ou do programa que já deu, enquanto estiver a dar, e nunca o que ficou por baixo (como no Android, ver NowShown).
+    var channelShown: Channel? { catchup?.channel ?? current }
+
+    /// O programa a dar (o do guia, ou o título da gravação ou do catch-up).
     var currentProgramme: String? {
-        guard let current else { return nil }
-        return catchup?.title ?? nowNext(for: current).now?.title
+        if let catchup { return catchup.title.isEmpty ? nil : catchup.title }
+        return current.flatMap { nowNext(for: $0).now?.title }
     }
 
     /// O que o centro de controlo mostra; nil sem nada a dar.
     var nowPlayingInfo: NowPlaying.Info? {
-        guard let current, player.state != .idle || remoteStopped else { return nil }
+        guard let current = channelShown, player.state != .idle || remoteStopped else { return nil }
         return NowPlaying.Info(key: current.key, title: current.name, programme: currentProgramme, logo: logo(for: current),
                                playing: player.state == .playing && !player.paused && !remoteStopped, radio: isRadio)
     }

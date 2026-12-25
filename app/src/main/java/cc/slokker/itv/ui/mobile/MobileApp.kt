@@ -5,72 +5,81 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.Icon
-import androidx.tv.material3.Text
 import cc.slokker.itv.MainActivity
 import cc.slokker.itv.data.Channel
+import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.data.Reminder
-import cc.slokker.itv.ui.player.behindLabel
-import cc.slokker.itv.ui.player.engine.ChannelPlayback
 import cc.slokker.itv.ui.player.reminderCountdown
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.playback.IdleWatch
-import cc.slokker.itv.ui.glass.ItvIcons
-import cc.slokker.itv.ui.player.IdleOverlays
-import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.island.LocalIsland
+import cc.slokker.itv.ui.morph.BarMenus
+import cc.slokker.itv.ui.morph.BarSizes
+import cc.slokker.itv.ui.morph.ChannelTrouble
+import cc.slokker.itv.ui.morph.LocalMorph
+import cc.slokker.itv.ui.morph.MorphHost
+import cc.slokker.itv.ui.morph.MorphLayer
+import cc.slokker.itv.ui.morph.NumbersLayer
+import cc.slokker.itv.ui.morph.PinPopup
+import cc.slokker.itv.ui.morph.Rehearsal
+import cc.slokker.itv.ui.morph.Reserves
+import cc.slokker.itv.ui.morph.RoomHome
+import cc.slokker.itv.ui.morph.RoomLayer
+import cc.slokker.itv.ui.morph.SourcesPopup
+import cc.slokker.itv.ui.morph.backstage
+import cc.slokker.itv.ui.morph.cover
+import cc.slokker.itv.ui.morph.playFrom
+import cc.slokker.itv.ui.tablet.ChannelMenu
+import cc.slokker.itv.ui.tablet.LocalChannelMenu
+import cc.slokker.itv.ui.tablet.LocalDesktop
 import cc.slokker.itv.ui.tablet.LocalTablet
+import cc.slokker.itv.ui.tablet.SampleHud
+import cc.slokker.itv.ui.tablet.StageState
 import cc.slokker.itv.ui.tablet.TabletMain
 import cc.slokker.itv.ui.tablet.TabletWindowEffects
 import cc.slokker.itv.ui.tablet.rememberTabletLayout
-import cc.slokker.itv.ui.tablet.tabletColumn
 import cc.slokker.itv.ui.theme.ItvColors
-import cc.slokker.itv.ui.theme.LocalAccent
-import cc.slokker.itv.ui.common.formatTime
 import kotlinx.coroutines.delay
 
 /** Chamado depois de abrir um canal a partir de uma lista: no ecrã inicial, passa a mostrar o vídeo. */
@@ -91,7 +100,9 @@ fun MobileMain(vm: AppViewModel) {
     val current = channel ?: return
     val data = content ?: return
     // Ao abrir, o ecrã inicial (recentes e grupos) sem nada a dar, ou já o último canal (ver PhoneNav).
-    var nav by rememberSaveable(stateSaver = PhoneNavSaver) { mutableStateOf(PhoneNav.start(prefs.phoneStartup)) }
+    // (Aberta sozinha pelo Windows, minimizada, a app não abre canal nenhum.)
+    val quiet = LocalDesktop.current?.startsQuiet == true
+    var nav by rememberSaveable(stateSaver = PhoneNavSaver) { mutableStateOf(PhoneNav.start(if (quiet) Prefs.PhoneStartup.HOME else prefs.phoneStartup)) }
     // Tablets: com espaço na janela, o menu fica ao lado das páginas.
     val tablet = LocalTablet.current
     val activity = LocalContext.current as? Activity
@@ -109,8 +120,6 @@ fun MobileMain(vm: AppViewModel) {
     var homePinFor by remember(data.playlist.id) { mutableStateOf<String?>(null) }
     // O que fazer com o PIN certo, se não for abrir o grupo no início (nos tablets, também se abre na lista ao lado do vídeo).
     var homePinThen by remember(data.playlist.id) { mutableStateOf<(() -> Unit)?>(null) }
-    // As listas (a pílula do início) e o formulário de uma nova.
-    var choosingPlaylist by remember { mutableStateOf(false) }
     var addingPlaylist by remember { mutableStateOf(false) }
     // A dar: em grande no separador TV, ou no mini-leitor por cima dos separadores (no início, no guia...).
     val video = nav.video
@@ -126,7 +135,8 @@ fun MobileMain(vm: AppViewModel) {
     // O telemóvel enche o ecrã ao rodar; num tablet é um botão, seja qual for o desenho.
     val landscape = nav.fullscreen(pip, rotated = if (tablet) nav.expanded else LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE)
     val mini = nav.mini(landscape)
-    val pipAction = if (prefs.pipEnabled && main?.pipSupported == true) main::enterPip else null
+    // (Num computador é só um botão: não há sair da app sem querer.)
+    val pipAction = if ((prefs.pipEnabled || LocalDesktop.current != null) && main?.pipSupported == true) main::enterPip else null
     // Nas Definições (do telemóvel) o canal está fechado: não há nada para levar para a janela pequena.
     // Uma rádio não vai para a janela pequena: continua só com o som (e a notificação de media).
     val pipOnLeave = prefs.pipEnabled && video && !playback.radio
@@ -142,22 +152,24 @@ fun MobileMain(vm: AppViewModel) {
     }
     var epgFor by remember(data.playlist.id) { mutableStateOf<Channel?>(null) }
     var epgPick by remember(data.playlist.id) { mutableStateOf<Pair<Channel, Boolean>?>(null) }
-    // Áudio, legendas ou temporizador, cada um no seu botão; e de que canal, se não for o principal (tablets).
+    // O que se abre à parte: o teletexto, e os canais de reserva.
     var options by remember { mutableStateOf<PlayerOption?>(null) }
-    var optionsOf by remember { mutableStateOf<ChannelPlayback?>(null) }
     val showingOptions = options != null
+    // No telemóvel: quantas vezes se pediu para ir ao canal a dar na lista.
+    var jump by remember { mutableIntStateOf(0) }
+
     val view = LocalView.current
     var hapticKey by remember { mutableStateOf(current.key) }
     LaunchedEffect(current.key) {
         if (hapticKey != current.key) view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         hapticKey = current.key
     }
-    // Temporizador: aviso no último minuto; ao acabar, para e fecha a app.
+    // Temporizador: no último minuto conta-se ([sleepLeft], em segundos); ao acabar, para e fecha a app.
     val sleepAt by vm.sleepAt.collectAsStateWithLifecycle()
-    val strings = LocalStrings.current
+    val sleepLeft = remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(sleepAt) {
+        sleepLeft.value = null
         val at = sleepAt ?: return@LaunchedEffect
-        var warned = false
         while (true) {
             val left = at - System.currentTimeMillis()
             if (left <= 0) {
@@ -166,10 +178,7 @@ fun MobileMain(vm: AppViewModel) {
                 activity?.finish()
                 break
             }
-            if (left <= 60_000 && !warned) {
-                warned = true
-                vm.showToast(strings.sleepSoon(((left + 999) / 1000).toInt()))
-            }
+            if (left <= 60_000) sleepLeft.value = ((left + 999) / 1000).toInt()
             delay(if (left <= 61_000) 1_000 else minOf(left - 60_000, 30_000))
         }
     }
@@ -190,6 +199,11 @@ fun MobileMain(vm: AppViewModel) {
             activity?.requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
         }
     }
+    // O guia do canal está por baixo do vídeo: em ecrã inteiro, volta-se ao alto para o ver.
+    val guideOfCurrent = {
+        if (landscape) fill(false)
+        epgFor = playback.guided(current)
+    }
     val back = nav.back(optionsOpen = showingOptions, fullscreen = landscape, epgOpen = epgFor != null)
     BackHandler(back != null) {
         when (back) {
@@ -200,63 +214,123 @@ fun MobileMain(vm: AppViewModel) {
             else -> nav = nav.after(back)
         }
     }
-    // Quem abre um canal (listas, guia, procura, catch-up) sai do ecrã inicial.
-    val played: () -> Unit = { nav = nav.played() }
+    // Quem abre um canal (listas, guia, procura, catch-up) sai do ecrã inicial. Se ele pede o PIN, só depois de o dizer: até lá, por trás do teclado, não
+    // volta a dar o último que se viu.
+    var afterPin by remember { mutableStateOf(false) }
+    // (Aberto de fora do ecrã dele, a lista por baixo da imagem começa do princípio, no grupo onde se escolheu.)
+    var opened by remember { mutableIntStateOf(0) }
+    val played: () -> Unit = {
+        if (vm.channelPin.value == null) {
+            if (!nav.big) opened++
+            nav = nav.played()
+        } else {
+            afterPin = true
+        }
+    }
+    val unlocked by vm.unlocked.collectAsStateWithLifecycle()
+    // Com um canal em grande, por trás dele está a página para onde se volta ao puxá-lo para baixo: como estava, escrita e sem se ver.
+    val under = if (big) nav.minimize() else nav
+    val openGroup = remember(under.homeGroup, content, prefs, unlocked) { under.homeGroup?.takeUnless(vm::isGroupLocked) }
+    // (A app abriu já com um canal em grande: essa página espera que ele comece.)
+    val rested by produceState(!big) {
+        delay(RESTED_MS)
+        value = true
+    }
     val openedFromOutside by vm.openedFromOutside.collectAsStateWithLifecycle()
     LaunchedEffect(openedFromOutside) {
         if (openedFromOutside) { played(); vm.openedFromOutsideHandled() }
     }
 
-    CompositionLocalProvider(LocalOnPlayed provides played, LocalBarSpace provides if (mini) BAR_SPACE + MINI_SPACE else BAR_SPACE) {
+    // O que se pode fazer quando o canal não abre (di-lo a ilha, por cima da imagem dele).
+    val trouble = remember { ChannelTrouble() }
+    val reserves = PlayerOption.BACKUP in shownOptions(vm, playback)
+    SideEffect {
+        trouble.onBackup = if (reserves) ({ options = PlayerOption.BACKUP }) else null
+        // (Num tablet, ver TabletMain.) Ao alto os canais estão por baixo da imagem.
+        if (!nav.wide) trouble.onOthers = if (landscape) ({ fill(false); jump++ }) else null
+    }
+    // Os menus que saem dos botões desenham-se por cima de tudo (ver MorphLayer, no fim).
+    val morph = remember { MorphHost() }
+    // Os números do canal e o teste dele são no canto da imagem.
+    val choose: (PlayerOption) -> Unit = { option ->
+        when (option) {
+            PlayerOption.INFO -> morph.numbers.show()
+            PlayerOption.TEST -> morph.numbers.show(test = true)
+            else -> options = option
+        }
+    }
+    // A dar na TV: o telemóvel para o canal (larga a ligação ao fornecedor) e volta ao ecrã inicial.
+    val sentToTv = {
+        if (landscape) fill(false)
+        nav = nav.sentToTv()
+    }
+    // Num telemóvel: as legendas e a imagem, por baixo dela ao alto e ao lado deitado; e o menu de um canal.
+    val room = remember { RoomHome() }
+    val pull = remember { PhonePull() }
+    val glassMenu = remember { PhoneMenuState().apply { go(tab, jump = true) } }
+    val glass = rememberMenuGlass()
+    val hud = remember { StageState() }
+    val strip = if (landscape) 0.dp else LocalDesktop.current?.caption ?: 0.dp
+    val lower = with(LocalDensity.current) { strip.toPx() }
+    val stage by remember(pull, lower) { derivedStateOf { pull.places?.takeUnless { it.full }?.big?.translate(0f, lower) } }
+    val island = LocalIsland.current
+    SideEffect {
+        pull.leave = { fill(false) }
+        // Com um popup aberto, o PIN (ou o que for que espere uma resposta), o guia do canal ou outra página por cima, o dedo na imagem não a puxa.
+        pull.zaps = {
+            !pip && options == null && epgFor == null && epgPick == null && !addingPlaylist && !hud.held && morph.current == null && room.current == null && !morph.numbers.open &&
+                island?.big?.let { it.card?.modal == true || it.panel?.shade != null } != true
+        }
+        pull.free = { pull.zaps() && island?.big?.let { it.card?.buttons?.isNotEmpty() == true || it.panel?.keys != null } != true }
+    }
+    // O que se estava a escrever na procura acaba quando o canal se abre: a página dela continua lá, por trás.
+    val focus = LocalFocusManager.current
+    LaunchedEffect(big) { if (big && !nav.wide && under.tab == PhoneTab.Search) focus.clearFocus() }
+    // Outra página, também dentro do mesmo separador: o menu volta todo.
+    LaunchedEffect(tab, under.home, under.homeGroup, under.recordings, under.sports, big) { glassMenu.go(tab) }
+    val secondFree by rememberUpdatedState(big && extras.isEmpty())
+    val desktop = LocalDesktop.current
+    val menu = remember(morph, desktop) {
+        ChannelMenu(
+            vm, morph, canAdd = { secondFree && it.key != vm.playing.value?.key && vm.content.value?.playlist?.let { p -> vm.secondAllowed(p, null) } == true },
+            onAdd = { channel, group -> vm.content.value?.let { vm.openExtra(it, channel, group, null) } }, onEpg = { epgFor = it },
+            more = desktop?.let { d -> { ch -> d.channelItems(vm, ch) { logo -> epgPick = ch to logo } } }, phone = true,
+        )
+    }
+    CompositionLocalProvider(LocalOnPlayed provides played, LocalMorph provides morph, LocalChannelMenu provides menu) {
         if (nav.wide) {
             TabletMain(
                 vm, data, current, playback, nav, go = { nav = it(nav) }, pip = pip, onPip = pipAction,
                 epgFor = epgFor, onEpg = { epgFor = it }, epgPick = epgPick, onEpgPick = { epgPick = it },
-                onOption = { option, heard -> options = option; optionsOf = heard },
-                onLockedGroup = { id, then -> homePinFor = id; homePinThen = then }, onAddPlaylist = { addingPlaylist = true },
+                onOption = choose, onSent = sentToTv,
+                onLockedGroup = { id, then -> homePinFor = id; homePinThen = then }, onAddPlaylist = { addingPlaylist = true }, trouble = trouble,
             )
             return@CompositionLocalProvider
         }
-        Column(Modifier.fillMaxSize().background(ItvColors.Background)) {
-            if (!big && !landscape) {
-                Spacer(Modifier.statusBarsPadding())
-            } else {
-                Box(
-                    // Com o segundo canal, ao alto, os dois 16:9 um por cima do outro (como no iPhone).
-                    if (landscape) Modifier.fillMaxSize() else Modifier.fillMaxWidth().statusBarsPadding().aspectRatio(if (extras.isEmpty()) 16f / 9f else 8f / 9f),
-                ) {
-                    // O guia e a lista de canais estão por baixo do vídeo: em ecrã inteiro, volta-se ao alto para os ver.
-                    VideoArea(
-                        vm, current, playback, landscape, pip, onPip = pipAction,
-                        onGuide = {
-                            if (landscape) fill(false)
-                            epgFor = current
-                        },
-                        onChannels = { fill(false) },
-                        onOption = { options = it; optionsOf = null },
-                        onFullscreen = { fill(!landscape) },
-                        keepExtras = { nav.wide },
-                    )
-                }
-            }
-            if (!landscape) {
-                Box(Modifier.weight(1f).fillMaxWidth().imePadding()) {
-                    when (tab) {
+        // (Num computador, com a janela pequena de mais para o desenho dos tablets: a faixa de cima é dos botões dela.)
+        PhoneStage(
+            pull, glassMenu, glass, video, big, landscape, two = extras.isNotEmpty(), tallest = (LocalConfiguration.current.screenHeightDp * TALLEST_PICTURE).dp,
+            arrived = { small -> if (small) nav = nav.minimize() else if (nav.video) nav = nav.openPlayer() },
+            Modifier.fillMaxSize().backstage().drawBehind { cover(if (landscape) Color.Black else ItvColors.Background) }.padding(top = strip),
+            behind = {
+                if (!big || rested) CompositionLocalProvider(LocalBarSpace provides endRoom(video), LocalPhoneMenu provides glassMenu) {
+                    Box(Modifier.fillMaxSize()) { when (under.tab) {
                         PhoneTab.Tv -> when {
-                            !nav.home -> Column(Modifier.fillMaxSize()) {
-                                PlayerActions(vm, current, playback, onGuide = { epgFor = current }, onPip = pipAction, onOption = { options = it; optionsOf = null })
-                                NextUp(vm, current)
-                                ChannelsTab(vm, current) { epgFor = it }
+                            // (O canal em grande foi fechado noutro separador.)
+                            !under.home -> Column(Modifier.fillMaxSize()) {
+                                PlayerCorners { PhoneNow(vm, playback.shown.channel) { epgFor = playback.shown.channel } }
+                                ChannelsTab(vm, playback.shown.channel, jump = jump) { epgFor = it }
                             }
-                            nav.sports -> SportsPage(vm, onBack = { nav = nav.closeSports() }, onPlayed = { played() })
-                            nav.recordings -> RecordingsPage(vm, onBack = { nav = nav.closeRecordings() }) { info ->
+                            under.sports -> SportsPage(vm, onBack = { nav = nav.closeSports() }, onPlayed = { played() })
+                            under.recordings -> RecordingsPage(vm, onBack = { nav = nav.closeRecordings() }) { info ->
                                 vm.playRecording(info)
                                 played()
                             }
-                            nav.homeGroup != null -> nav.homeGroup?.let { id ->
+                            // (Um grupo que voltou a ficar bloqueado não fica aberto.)
+                            openGroup != null -> openGroup.let { id ->
                                 Column(Modifier.fillMaxSize()) {
                                     PageHeader(vm.guideGroups().firstOrNull { it.id == id }?.name?.ifBlank { null } ?: data.categoryName(id), "TV") { nav = nav.closeGroup() }
-                                    ChannelList(vm, vm.channelsOf(id), id, current) { epgFor = it }
+                                    ChannelList(vm, vm.channelsOf(id), id, playback.shown.channel) { epgFor = it }
                                 }
                             }
                             // Outra lista começa do princípio: o que se guardou é pelo uid do canal, que se repete em todas.
@@ -273,28 +347,37 @@ fun MobileMain(vm: AppViewModel) {
                                     onRecordings = { nav = nav.openRecordings() },
                                     onSports = { nav = nav.openSports() },
                                     onFavorites = { nav = nav.tabTapped(PhoneTab.Favorites) },
-                                    onPlaylists = { choosingPlaylist = true },
+                                    onAddPlaylist = { addingPlaylist = true },
                                 )
                             }
                         }
-                        PhoneTab.Guide -> ChannelsTab(vm, current, guide = true) { epgFor = it }
-                        PhoneTab.Favorites -> PhoneFavorites(vm, current) { epgFor = it }
-                        PhoneTab.Search -> PhoneSearch(vm, current, onEpg = { epgFor = it }) { id -> nav = nav.groupFromSearch(id) }
+                        PhoneTab.Guide -> ChannelsTab(vm, playback.shown.channel, guide = true) { epgFor = it }
+                        PhoneTab.Favorites -> PhoneFavorites(vm, playback.shown.channel) { epgFor = it }
+                        PhoneTab.Search -> PhoneSearch(vm, playback.shown.channel, onEpg = { epgFor = it }) { id -> nav = nav.groupFromSearch(id) }
                         PhoneTab.Menu -> MobileMenu(vm)
-                    }
-                    // A barra fica colada ao fundo do ecrã, por cima da lista (com o mini-leitor por cima dela, se há um
-                    // canal a dar fora do ecrã do canal). Tocar em "TV" já na TV volta ao início.
-                    Column(Modifier.align(Alignment.BottomCenter)) {
-                        if (mini) {
-                            MiniPlayer(
-                                vm, current, playback,
-                                onOpen = { nav = nav.openPlayer() },
-                                onClose = { nav = nav.closePlayer() },
-                                modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
-                            )
-                        }
-                        BottomBar(tab) { nav = nav.tabTapped(it) }
-                    }
+                    } }
+                }
+            },
+            page = {
+                if (video) Column(Modifier.fillMaxSize().pointerInput(Unit) { }) {
+                    PlayerCorners { PhoneNow(vm, playback.shown.channel) { epgFor = playback.shown.channel } }
+                    CompositionLocalProvider(LocalBarSpace provides endRoom(false)) { key(opened) { ChannelsTab(vm, playback.shown.channel, jump = jump) { epgFor = it } } }
+                }
+            },
+            picture = {
+                if (video) PlayerCorners {
+                    VideoArea(
+                        vm, current, playback, hud, pull, mini, landscape, pip, onPip = pipAction, onBack = { nav = nav.after(PhoneBack.HOME) }, onMinimize = { nav = nav.minimize() },
+                        onGuide = guideOfCurrent, onChannels = { jump++ }, onOption = choose, onFullscreen = { fill(!landscape) }, room = room,
+                        keepExtras = { nav.wide }, failing = trouble.failing, onSent = sentToTv,
+                    )
+                }
+            },
+            bar = { if (video) MiniPlayer(vm, current, playback, pull, glassMenu, onOpen = { nav = nav.openPlayer() }, onClose = { nav = nav.closePlayer() }) },
+            // Tocar em "TV" já na TV volta ao início.
+            tabs = { PhoneMenuBar(glassMenu, glass, tab) { nav = nav.tabTapped(it) } },
+            over = {
+                if (epgFor != null || epgPick != null) Box(Modifier.fillMaxSize()) {
                     epgFor?.let { channel ->
                         EpgSheet(vm, channel, onPick = { logo -> epgPick = channel to logo }) { epgFor = null }
                     }
@@ -305,25 +388,26 @@ fun MobileMain(vm: AppViewModel) {
                         }
                     }
                 }
-            }
-        }
+            },
+        )
     }
     if (tablet) TabletWindowEffects(vm, nav)
-    // A dar na TV: o telemóvel para o canal (larga a ligação ao fornecedor) e volta ao ecrã inicial.
-    val sentToTv = {
-        if (landscape) fill(false)
-        nav = nav.sentToTv()
+    if (!pip) {
+        // (Ao alto, o preto da imagem desce por cima da página, até ao fundo.)
+        if (!nav.wide && big && !landscape) RoomLayer(room, under = stage)
+        Rehearsal { bar, seen -> if (tablet) SampleHud(bar, seen) else BarMenus(bar, BarSizes(), Modifier.fillMaxWidth().height(48.dp)) }
+        val desktop = LocalDesktop.current
+        NumbersLayer(vm, morph.numbers, playback.player, stays = tablet && prefs.netGraph, more = { desktop?.numberButtons(vm, playback).orEmpty() }) { morph.current != null }
+        MorphLayer(morph)
     }
-    options?.let {
-        if (pip) return@let
-        // O teletexto em ecrã inteiro, por cima de tudo (o resto das opções numa folha).
-        if (it == PlayerOption.TELETEXT) cc.slokker.itv.ui.player.PhoneTeletext(playback.player) { options = null }
-        else PlayerOptionsSheet(vm, playback, it, onSent = sentToTv, heard = optionsOf ?: playback.core) { options = null }
+    if (!pip) Reserves(open = options == PlayerOption.BACKUP, morph, trouble) { waits ->
+        SourcesPopup(vm, current, onTry = { vm.playFrom(playback.core, current, it) }, onAddPlaylist = { addingPlaylist = true }, waits) { options = null }
     }
-    if (choosingPlaylist) PlaylistSheet(vm, data, onAdd = { choosingPlaylist = false; addingPlaylist = true }) { choosingPlaylist = false }
+    // (Em ecrã inteiro, por cima de tudo.)
+    if (options == PlayerOption.TELETEXT && !pip) cc.slokker.itv.ui.player.PhoneTeletext(playback.player) { options = null }
     if (addingPlaylist) PlaylistFormPage(vm) { addingPlaylist = false }
     homePinFor?.let { id ->
-        PinDialog(LocalStrings.current.enterPin, onClose = { homePinFor = null }, rejected = vm::pinRejected) { pin ->
+        PinPopup(data.categoryName(id), null, onClose = { homePinFor = null }, rejected = vm::pinRejected) { pin ->
             vm.unlockGroup(id, pin).also {
                 if (it) {
                     homePinThen?.invoke() ?: run { nav = nav.openGroup(id) }
@@ -335,7 +419,18 @@ fun MobileMain(vm: AppViewModel) {
     // Um canal com PIN pedido em qualquer sítio (lista, guia, lembrete): o PIN e depois abre.
     val channelPin by vm.channelPin.collectAsStateWithLifecycle()
     channelPin?.let { request ->
-        PinDialog(if (request.removeLock) LocalStrings.current.enterPin else LocalStrings.current.groupLocked(request.channel.name), onClose = vm::cancelChannelPin, rejected = vm::pinRejected) { pin -> vm.unlockChannel(pin) }
+        val close = {
+            afterPin = false
+            vm.cancelChannelPin()
+        }
+        PinPopup(request.channel.name, request.channel, onClose = close, rejected = vm::pinRejected) { pin ->
+            vm.unlockChannel(pin).also { right ->
+                if (right && afterPin) {
+                    afterPin = false
+                    played()
+                }
+            }
+        }
     }
     var reminder by remember { mutableStateOf<Reminder?>(null) }
     LaunchedEffect(Unit) {
@@ -350,9 +445,6 @@ fun MobileMain(vm: AppViewModel) {
         reminder = null
         played()
     }
-    // Gravações: mudar de canal com uma a decorrer (pergunta-se), e uma marcada noutro canal quase a começar.
-    val switchPrompt by vm.switchPrompt.collectAsStateWithLifecycle()
-    val recordingPrompt by vm.recordingPrompt.collectAsStateWithLifecycle()
     val recordingSchedule by vm.recordingSchedule.collectAsStateWithLifecycle()
     val activeRecordings by vm.activeRecordings.collectAsStateWithLifecycle()
     // Android 13+: a notificação da gravação (com "Parar") e a dos lembretes só aparecem com autorização; pede-se uma vez.
@@ -361,42 +453,18 @@ fun MobileMain(vm: AppViewModel) {
     LaunchedEffect(wantsNotifications) {
         if (wantsNotifications && activity != null) askNotificationsOnce(activity)
     }
-    if (!pip) switchPrompt?.takeIf { it.live }?.let {
-        PhonePromptCard(
-            overline = behindLabel(playback.timeshift.behindMs), title = strings.behindSwitchTitle, text = strings.behindSwitchText,
-            primary = strings.behindSwitchGo, secondary = strings.behindSwitchStay,
-            onPrimary = { vm.answerSwitch(stop = true); played() }, onSecondary = { vm.answerSwitch(stop = false) },
-        )
-    }
-    if (!pip) switchPrompt?.takeIf { !it.live }?.let { p ->
-        PhonePromptCard(
-            overline = strings.recBadge, title = strings.recordingSwitchTitle(p.title), text = strings.recordingSwitchText,
-            primary = strings.recordingStopAndSwitch, secondary = strings.recordingKeep,
-            onPrimary = { vm.answerSwitch(stop = true); played() }, onSecondary = { vm.answerSwitch(stop = false) },
-        )
-    }
-    if (!pip && switchPrompt == null) recordingPrompt?.let { r ->
-        PhonePromptCard(
-            overline = strings.recordingSoon(r.channelName), title = r.title, text = formatTime(r.startMs),
-            primary = strings.recordingSwitchTo(r.channelName), secondary = strings.recordingSkip,
-            onPrimary = { vm.answerRecordingPrompt(r.id, switch = true); played() }, onSecondary = { vm.answerRecordingPrompt(r.id, switch = false) },
-        )
-    }
-    if (!pip) IdleOverlays(vm) { playback.core.onStart() }
+
     // Já tratado de fora (aberto pela notificação): o cartão sai.
     if (reminder != null && reminder !in reminders) reminder = null
-    if (!pip) reminder?.let { r ->
-        Box(Modifier.fillMaxSize().statusBarsPadding().padding(12.dp)) {
-            Row(Modifier.tabletColumn(520.dp).fillMaxWidth().clip(PhoneShapes.Card).background(PhoneColors.Reminder).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(r.title, color = ItvColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(reminderSwitchIn?.let { "${r.channelName} · ${strings.recordingSwitchingIn(it)}" } ?: r.channelName, color = ItvColors.TextDim, fontSize = 13.sp)
-                }
-                ControlButton(ItvIcons.Play) { vm.consumeReminder(r, watch = true); reminder = null; played() }
-                ControlButton(ItvIcons.Close) { vm.consumeReminder(r, watch = false); reminder = null }
-            }
-        }
-    }
+    MobileNotices(
+        vm, current, playback, watching = if (nav.wide) nav.page == TabletPage.Watch else big || landscape, several = extras.isNotEmpty(), trouble, sleepLeft, reminder, reminderSwitchIn,
+        onReminder = { r, watch ->
+            vm.consumeReminder(r, watch)
+            reminder = null
+            if (watch) played()
+        },
+        onSwitched = played,
+    )
 }
 
 /** Pede a autorização das notificações (Android 13+) uma só vez: sem ela a gravação continua, só não se vê a notificação. */
@@ -426,38 +494,23 @@ private fun FullscreenBars(fullscreen: Boolean) {
     }
 }
 
+/** O que as listas deixam livre no fim: o lugar do menu, e do leitor pequeno se há um ([player]). O teclado tapa-os: aí chega uma folga. */
 @Composable
-private fun BottomBar(tab: PhoneTab, modifier: Modifier = Modifier, onTab: (PhoneTab) -> Unit) {
-    val s = LocalStrings.current
-    Column(modifier.fillMaxWidth().background(PhoneColors.TabBar).navigationBarsPadding()) {
-        Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color.White.copy(alpha = 0.1f)))
-        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp)) {
-            BarItem("TV", ItvIcons.Guide, tab == PhoneTab.Tv) { onTab(PhoneTab.Tv) }
-            BarItem(s.tabGuide, ItvIcons.Calendar, tab == PhoneTab.Guide) { onTab(PhoneTab.Guide) }
-            BarItem(s.favorites, ItvIcons.Star, tab == PhoneTab.Favorites) { onTab(PhoneTab.Favorites) }
-            BarItem(s.search, ItvIcons.Search, tab == PhoneTab.Search) { onTab(PhoneTab.Search) }
-            BarItem(s.settings, ItvIcons.Settings, tab == PhoneTab.Menu) { onTab(PhoneTab.Menu) }
-        }
-    }
+private fun endRoom(player: Boolean): Dp {
+    val keys = WindowInsets.ime
+    val density = LocalDensity.current
+    val typing by remember(keys, density) { derivedStateOf { keys.getBottom(density) > 0 } }
+    return if (typing) 12.dp else menuRoom(player)
 }
 
-@Composable
-private fun androidx.compose.foundation.layout.RowScope.BarItem(label: String, icon: ImageVector, on: Boolean, onClick: () -> Unit) {
-    val tint = if (on) LocalAccent.current.start else ItvColors.TextFaint
-    Column(
-        Modifier.weight(1f).clickable(onClick = onClick).padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
-        Text(label, color = tint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
+/** Quanto da altura da janela a imagem pode ter, com a lista por baixo. (Numa larga e baixa, num computador com os menus muito grandes, conta.) */
+private const val TALLEST_PICTURE = 0.62f
 
-private val BAR_SPACE = 92.dp
-private val MINI_SPACE = 70.dp
+private const val RESTED_MS = 2_500L
+
 
 /** Guarda o [PhoneNav] ao rodar e quando a app vai para trás. */
 private val PhoneNavSaver = listSaver<PhoneNav, Any?>({ it.toList() }, { PhoneNav.fromList(it) })
 
-/** O espaço por baixo das listas: a barra dos separadores e, quando há, o mini-leitor. */
-internal val LocalBarSpace = compositionLocalOf { BAR_SPACE }
+/** O espaço por baixo das listas: o menu e, quando há, o leitor pequeno (ver [endRoom]). O dos tablets é o do mini-leitor deles. */
+internal val LocalBarSpace = compositionLocalOf { 92.dp }

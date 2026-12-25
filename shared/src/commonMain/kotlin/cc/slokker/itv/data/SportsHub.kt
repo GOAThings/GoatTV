@@ -1,9 +1,5 @@
 package cc.slokker.itv.data
 
-import kotlin.time.Instant
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
-
 /** Um canal de desporto da lista, com o guia dele (os programas, passado incluído). */
 data class SportsSource(val key: String, val name: String, val group: String, val entries: List<EpgEntry>)
 
@@ -123,7 +119,7 @@ object SportsHub {
         class Airing(val parsed: Parsed, val start: Long, val end: Long, val channel: String)
         val airings = ArrayList<Airing>()
         val userCountries = countriesOf(country, language)
-        val thisYear = Instant.fromEpochMilliseconds(now).toLocalDateTime(TimeZone.currentSystemDefault()).year
+        val thisYear = WallTime.of(now, localZone()).year
         val byKey = HashMap<String, SportsSource>()
         for (src in sources) {
             byKey[src.key] = src
@@ -206,8 +202,8 @@ object SportsHub {
 
     /** A data [dated] (mês × 100 + dia) é a do dia de [ms], do anterior ou do seguinte (os fusos não batem certo). */
     private fun nearDay(dated: Int, ms: Long): Boolean = (-1..1).any { d ->
-        val t = Instant.fromEpochMilliseconds(ms + d * 86_400_000L).toLocalDateTime(TimeZone.currentSystemDefault())
-        t.monthNumber * 100 + t.dayOfMonth == dated
+        val t = WallTime.of(ms + d * 86_400_000L, localZone())
+        t.month * 100 + t.day == dated
     }
 
     /** O mesmo par de equipas (pela mesma ordem ou trocada: há guias que as trocam). */

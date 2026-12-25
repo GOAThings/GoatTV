@@ -47,16 +47,17 @@ import com.google.common.util.concurrent.ListenableFuture
 import java.io.IOException
 
 /**
- * O motor próprio ([GoatCorePlayer], experimental) com a interface [Player] do Media3, como o ExoPlayer: o resto do
- * leitor (tentativas, failovers, reconexão) não precisa de saber qual está a tocar. A ligação ao fornecedor é a mesma
- * fonte HTTP do ExoPlayer (com o portão de uma ligação de cada vez), por isso os erros HTTP chegam como chegam do
- * ExoPlayer. Um formato que o núcleo partilhado não lê abre-se pelo caminho geral do mesmo motor (ver MediaFeed); o que
+ * O motor da app ([GoatCorePlayer]) com a interface [Player] do Media3, que é o que o resto do leitor conhece
+ * (tentativas, failovers, reconexão). A ligação ao fornecedor é uma fonte HTTP do Media3 (com o portão de uma ligação
+ * de cada vez), por isso os erros HTTP chegam como chegam dele. Um formato que o núcleo partilhado não lê abre-se pelo caminho geral do mesmo motor (ver MediaFeed); o que
  * nem assim se toca neste aparelho é um erro de descodificação, e o leitor passa ao outro formato ou aos failovers.
  */
 internal class GoatCoreMediaPlayer(
     private val appContext: android.content.Context,
     /** Vídeo por software (ver [GoatCorePlayer]). */
     private val softwareVideo: Boolean,
+    /** Som por software (ver [GoatCorePlayer]). */
+    private val softwareAudio: Boolean = false,
     /** Só no debug (ver DebugEngine.capture). */
     private val capture: java.io.File? = null,
     /** AC-3/E-AC-3 em bruto para a TV ou o recetor (ver [GoatCorePlayer.passthrough]). */
@@ -283,13 +284,16 @@ internal class GoatCoreMediaPlayer(
      */
     var adaptiveUrl: String? = null
 
+    /** Sem ele (um dos buffers fixos, ou fora do direto): o nível, que diz quanto juntar depois de uma paragem (AdaptiveBuffer.levelOf). */
+    var bufferLevel = cc.slokker.itv.playback.AdaptiveBuffer.NORMAL
+
     /** A ver o direto (não em pausa nem atrás dele no anel): só aí o buffer automático aprende e acelera. */
     var atLive: () -> Boolean = { true }
 
     /** O que está à frente diz se a ligação acompanha (não num HLS, que chega aos segmentos; ver AdaptiveBuffer.onPlaying). */
     var adaptiveDips = true
 
-    /** O buffer automático do motor a dar (ver [adapt]); novo em cada motor. */
+    /** O buffer do motor a dar, automático ou fixo (ver [adapt]); novo em cada motor. */
     private var adaptive: cc.slokker.itv.playback.AdaptiveBuffer? = null
 
     /** Parado depois de uma paragem à espera de ter o alvo do [adaptive] à frente (desde quando, elapsedRealtime). */
@@ -408,6 +412,9 @@ internal class GoatCoreMediaPlayer(
         general: (() -> MediaSource)? = null,
     ) {
         stopCore()
+        // O mesmo stream outra vez (a ligação caiu e voltou), ou noutro ponto do anel: ficam o som e as legendas escolhidos.
+        val before = this.uri?.toString()
+        val same = url == before || (url.startsWith("timeshift:") && url.substringBefore('?') == before?.substringBefore('?'))
         this.source = source
         this.general = general
         this.generalOnly = generalOnly
@@ -419,8 +426,12 @@ internal class GoatCoreMediaPlayer(
         firstFrameMs = -1L
         offsetMs = 0L
         mediaItem = MediaItem.fromUri(url)
-        chosenAudio = -1
-        chosenText = -1
+        if (!same) {
+            chosenAudio = -1
+            chosenText = -1
+            // (Sem isto, mexer nas legendas deste canal punha também o som que se escolheu no anterior.)
+            params = params.buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO).clearOverridesOfType(C.TRACK_TYPE_TEXT).build()
+        }
         cues = androidx.media3.common.text.CueGroup.EMPTY_TIME_ZERO
         tsTracks = emptyList()
         // O que o SPS disse é do canal anterior: as faixas deste chegam antes do SPS dele, e saíam com a cadência
@@ -453,7 +464,7 @@ internal class GoatCoreMediaPlayer(
         // Um motor novo mede as barras de novo.
         activeArea = CropRect.FULL
         applyCrop()
-        val player = GoatCorePlayer(surface, softwareVideo = softwareVideo, capture = capture, previous = closing, passthrough = passthrough,
+        val player = GoatCorePlayer(surface, softwareVideo = softwareVideo, softwareAudio = softwareAudio, capture = capture, previous = closing, passthrough = passthrough,
             audioLevel = audioLevel, levelKey = levelKey,
             audioDelayMs = audioDelayMs, audioDelayAuto = audioDelayAuto, audioVoices = audioVoices, stereoOutput = stereoOutput,
             deinterlace = deinterlace, picture = { picture }, upscale = upscale, surfaceSize = ::videoSurfaceSize, autoCrop = autoCrop,
@@ -524,7 +535,7 @@ internal class GoatCoreMediaPlayer(
         adaptive = adaptiveUrl?.let { url ->
             val key = cc.slokker.itv.playback.AdaptiveBuffer.providerKey(url)
             cc.slokker.itv.playback.AdaptiveBuffer(adaptiveMemory.startLevel(key)).also { adaptiveKey = key }
-        }
+        } ?: cc.slokker.itv.playback.AdaptiveBuffer(bufferLevel).apply { fixed = true }
         holding = false
         wasOutputting = false
         drain = 1f
@@ -535,6 +546,8 @@ internal class GoatCoreMediaPlayer(
         player.setVolume(effectiveVolume())
         player.setSpeed(speed)
         player.setPaused(!playWhenReady)
+        if (chosenAudio >= 0) player.selectAudio(chosenAudio)
+        if (chosenText >= 0) player.selectText(chosenText)
         // HLS: os segmentos TS um atrás do outro (ver HlsInputStream); o resto é o stream direto.
         val from = startMs
         val general = general?.let { make ->
@@ -583,8 +596,8 @@ internal class GoatCoreMediaPlayer(
     private var adaptiveKey = ""
 
     /**
-     * O buffer automático, de quarto em quarto de segundo (ver AdaptiveBuffer): numa paragem a meio, o motor fica em
-     * pausa até ter o alvo à frente (no máximo [HOLD_MAX_MS]), em vez de dar aos soluços; a dar, aprende com o que
+     * O buffer, de quarto em quarto de segundo (ver AdaptiveBuffer): numa paragem a meio, o motor fica em
+     * pausa até ter o alvo à frente (no máximo [HOLD_MAX_MS]), em vez de dar aos soluços; o automático, a dar, aprende com o que
      * está à frente e, depois de descer de nível, gasta o que está a mais a tocar um pouco mais depressa (o som PCM
      * mantém o tom; em passthrough não se acelera). O motor mostra a primeira imagem logo, como sempre.
      */
@@ -606,7 +619,7 @@ internal class GoatCoreMediaPlayer(
         }
         val live = atLive()
         val outputting = c.starvedMs <= STARVED_MS
-        val stalled = wasOutputting && !outputting
+        val stalled = if (outputting) live && speed == 1f && a.crawling(now, c.positionMs, lead) else wasOutputting
         wasOutputting = outputting
         if (stalled) {
             if (live && a.onStall(now)) adaptiveMemory.remember(adaptiveKey, a.level)

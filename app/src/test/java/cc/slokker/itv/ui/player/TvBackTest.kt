@@ -11,8 +11,8 @@ class TvBackTest {
     fun `each open thing is closed before the next one, in order`() {
         // Tudo aberto: cada Voltar fecha o de cima; depois de o fechar, o seguinte é o próximo da lista.
         val order = listOf(
-            TvBack.DISMISS_REMINDER, TvBack.CLEAR_NUMBER, TvBack.CLOSE_NET_HINT, TvBack.CLOSE_PIN, TvBack.CLOSE_PLAYLIST_MENU,
-            TvBack.CLOSE_SLEEP, TvBack.SECOND_PICKER, TvBack.CLOSE_TRACKS, TvBack.CLOSE_SEARCH, TvBack.CLOSE_BACKUP, TvBack.CLOSE_RECORDINGS,
+            TvBack.CLEAR_NUMBER, TvBack.CLOSE_PIN, TvBack.CLOSE_PLAYLIST_MENU,
+            TvBack.POPUP_BACK, TvBack.SECOND_PICKER, TvBack.CLOSE_SEARCH, TvBack.CLOSE_BACKUP, TvBack.CLOSE_RECORDINGS,
             TvBack.CLOSE_SPORTS, TvBack.CLOSE_GUIDE,
             TvBack.CLOSE_EPG_PANEL, TvBack.CLOSE_PANEL, TvBack.HIDE_INFO, TvBack.EXIT_CATCHUP, TvBack.GO_LIVE, TvBack.CLOSE_SECOND,
         )
@@ -46,14 +46,11 @@ class TvBackTest {
     }
 
     private fun stateWith(open: Set<TvBack>) = TvBackState(
-        reminder = TvBack.DISMISS_REMINDER in open,
         numberEntry = TvBack.CLEAR_NUMBER in open,
-        netHint = TvBack.CLOSE_NET_HINT in open,
         pin = TvBack.CLOSE_PIN in open,
         playlistMenu = TvBack.CLOSE_PLAYLIST_MENU in open,
-        sleep = TvBack.CLOSE_SLEEP in open,
+        popup = TvBack.POPUP_BACK in open,
         secondPicker = TvBack.SECOND_PICKER in open,
-        tracks = TvBack.CLOSE_TRACKS in open,
         search = TvBack.CLOSE_SEARCH in open,
         backup = TvBack.CLOSE_BACKUP in open,
         recordings = TvBack.CLOSE_RECORDINGS in open,

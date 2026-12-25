@@ -1,0 +1,182 @@
+name: Mac
+
+# A app do Mac (tvos/macos.yml): compila sem assinatura e tira imagens com ela aberta no próprio Mac do CI, com a lista de
+# demonstração. Primeiro a versão de testes para este Mac (é a que as imagens usam e a que diz os erros mais depressa),
+# depois a verdadeira, para os Macs com Apple e com Intel.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "compile: only the test build, for the errors; release: only the final build (no pictures); archive: the app as it goes to TestFlight, sandboxed but not signed, used once like a person would; app: a test app for every Mac, sandboxed and encrypted, to take away"
+        default: ""
+      parts:
+        description: "Only these pictures, and no final build (opening searching watching pages menus island counting looks lists)"
+        default: ""
+      sandbox:
+        description: "The pictures with the app inside the App Sandbox (Mac/GoatTV.entitlements), as TestFlight wants it"
+        type: boolean
+        default: false
+      runner:
+        description: "Mac (Intel: when no other is free; it only compiles)"
+        type: choice
+        options: [macos-26, macos-15, macos-26-intel]
+        default: macos-26
+  push:
+    branches: [macos]
+    paths: ["tvos/**", "shared/**", ".github/workflows/macos.yml"]
+
+concurrency:
+  group: macos-${{ github.ref }}-${{ inputs.only }}-${{ inputs.runner }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: tvos
+    steps:
+      - uses: actions/checkout@v4
+      # (O macOS 15 traz os dois; a app precisa do SDK novo, e aí vê-se se ela corre num Mac mais antigo.)
+      - name: O Xcode 26
+        if: ${{ inputs.runner == 'macos-15' }}
+        working-directory: .
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+      - name: O Mac do CI
+        run: |
+          mkdir -p build/shots
+          osascript -e 'set volume output muted true' || true
+          xcodebuild -version
+          sw_vers
+          system_profiler SPDisplaysDataType SPAudioDataType | head -60
+          screencapture -x build/shots/00-before.png || echo "screencapture: not allowed"
+      - name: Núcleo partilhado (GoatShared)
+        uses: ./.github/actions/shared-core
+        # Só as fatias que este CI usa (ver shared/build.gradle.kts).
+        with:
+          slices: "macos,macosx64"
+      - name: XcodeGen
+        run: scripts/fetch-xcodegen.sh
+      - run: /tmp/xcodegen/xcodegen/bin/xcodegen generate --spec macos.yml
+      # O FFmpeg já compilado vem com o repositório dele.
+      - name: Pacotes
+        run: |
+          xcodebuild -project GoatTVMac.xcodeproj -scheme GoatTVMac -derivedDataPath build/dd -resolvePackageDependencies | tail -5
+          du -sh build/dd/SourcePackages
+      # A mesma compilação que o testflight.yml envia, só sem a assinatura da loja.
+      - name: A app como vai para o TestFlight
+        if: ${{ inputs.only == 'archive' }}
+        run: scripts/mac-archive.sh
+      - name: Usá-la como uma pessoa
+        if: ${{ inputs.only == 'archive' && runner.arch != 'X64' }}
+        run: scripts/mac-pictures.sh build/GoatTV.xcarchive/Products/Applications/GoatTV.app sandbox
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && inputs.only == 'archive' }}
+        with:
+          name: mac-store-app-pictures
+          path: |
+            tvos/build/shots
+            tvos/build/archive.log
+          retention-days: 14
+      # Otimizada como a final, mas com as opções de teste (-UITestPlaylist e as outras). Sai cifrada, como as do Android (ver android.yml): os ficheiros de um
+      # projeto público são de toda a gente. Abre-se com a chave que só está no PC de quem a testa:
+      #   openssl cms -decrypt -binary -inform DER -in GoatTV-mac-test.zip.cms -inkey key.pem -out GoatTV-mac-test.zip
+      - name: A app de testes
+        if: ${{ inputs.only == 'app' }}
+        run: |
+          set -o pipefail
+          xcodebuild -project GoatTVMac.xcodeproj -scheme GoatTVMac -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build/dd ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG' \
+            build 2>&1 | tee build/app.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | sort -u || true
+          grep -q "BUILD SUCCEEDED" build/app.log
+          APP=build/dd/Build/Products/Release/GoatTV.app
+          lipo -info "$APP/Contents/MacOS/GoatTV"
+          scripts/mac-sandbox.sh "$APP"
+          ditto -c -k --keepParent "$APP" build/GoatTV-mac-test.zip
+          mkdir -p build/out
+          SSL="$(brew --prefix openssl@3 2>/dev/null)/bin/openssl"; [ -x "$SSL" ] || SSL=openssl
+          "$SSL" cms -encrypt -binary -aes256 -in build/GoatTV-mac-test.zip -outform DER -out build/out/GoatTV-mac-test.zip.cms ../.github/test-builds.pem
+          rm build/GoatTV-mac-test.zip
+          ls -l build/out
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.only == 'app' }}
+        with:
+          name: mac-test-app
+          path: tvos/build/out
+          retention-days: 5
+          compression-level: 0
+      - name: Compilar para este Mac (testes)
+        id: debug
+        if: ${{ !inputs.only || inputs.only == 'compile' }}
+        run: |
+          set -o pipefail
+          xcodebuild -project GoatTVMac.xcodeproj -scheme GoatTVMac -configuration Debug \
+            -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath build/dd \
+            -IDEBuildingContinueBuildingAfterErrors=YES \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build/debug.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | sort -u || true
+          grep -q "BUILD SUCCEEDED" build/debug.log
+          # Os avisos do nosso código (os dos pacotes não interessam aqui).
+          grep "warning:" build/debug.log | grep -v SourcePackages | sed "s|$PWD/||" | sort -u | head -60 || true
+      # Assinada só para este Mac, sem certificado nenhum: chega para o sistema a fechar na caixa dela.
+      - name: App Sandbox
+        if: ${{ !inputs.only && inputs.sandbox }}
+        run: |
+          APP=build/dd/Build/Products/Debug/GoatTV.app
+          for f in "$APP"/Contents/Frameworks/* "$APP"/Contents/MacOS/*.dylib; do [ -e "$f" ] && codesign --force --sign - "$f"; done
+          codesign --force --sign - --entitlements Mac/GoatTV.entitlements "$APP"
+          codesign -d --entitlements - "$APP"
+      - name: Imagens
+        if: ${{ !inputs.only }}
+        env:
+          MAC_PARTS: ${{ inputs.parts }}
+        run: |
+          scripts/mac-pictures.sh build/dd/Build/Products/Debug/GoatTV.app
+      - name: A caixa da app
+        if: ${{ !cancelled() && !inputs.only && inputs.sandbox }}
+        run: |
+          ls ~/Library/Containers | grep -i goattv
+          ls -la ~/Movies/GoatTV ~/Pictures/GoatTV || true
+          log show --last 40m --style compact --predicate 'process == "sandboxd" OR (sender == "Sandbox" AND eventMessage CONTAINS "GoatTV")' | grep -i "deny" | sed 's/.*Sandbox: //' | sort | uniq -c | sort -rn | head -40 || true
+      # Já, para se verem enquanto a versão final compila.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && !inputs.only && steps.debug.outcome == 'success' }}
+        with:
+          name: mac-pictures
+          path: tvos/build/shots
+          retention-days: 14
+      - name: Compilar para todos os Macs
+        # Também com uma imagem que não saiu como devia: diz na mesma se compila para todos.
+        if: ${{ !cancelled() && !inputs.parts && (!inputs.only && steps.debug.outcome == 'success' || inputs.only == 'release') }}
+        id: release
+        run: |
+          set -o pipefail
+          xcodebuild -project GoatTVMac.xcodeproj -scheme GoatTVMac -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build/release.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | sort -u || true
+          grep -q "BUILD SUCCEEDED" build/release.log
+          lipo -info build/dd/Build/Products/Release/GoatTV.app/Contents/MacOS/GoatTV
+          du -sh build/dd/Build/Products/Release/GoatTV.app
+      - name: Abrir a versão final
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+        run: scripts/mac-pictures.sh build/dd/Build/Products/Release/GoatTV.app release
+      - name: Erros
+        if: failure()
+        run: |
+          for log in build/debug.log build/release.log build/archive.log build/app.log; do
+            [ -f $log ] && ! grep -qE "(BUILD|ARCHIVE) SUCCEEDED" $log || continue
+            echo "== $log"
+            grep -q "error:" $log && grep -E "error:" -A4 $log | head -500 || tail -80 $log
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-final-build
+          path: |
+            tvos/build/shots/90-*
+            tvos/build/*.log
+          retention-days: 14

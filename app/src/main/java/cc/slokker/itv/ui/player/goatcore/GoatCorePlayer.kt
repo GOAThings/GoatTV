@@ -40,6 +40,7 @@ import cc.slokker.itv.media.PictureLook
 import cc.slokker.itv.media.ToneMapping
 import cc.slokker.itv.media.Upscaling
 import cc.slokker.itv.media.VideoInfo
+import cc.slokker.itv.playback.FpsEstimator
 import cc.slokker.itv.media.VideoStart
 import cc.slokker.itv.media.ErrorConcealment
 import cc.slokker.itv.media.WebVtt
@@ -64,6 +65,8 @@ class GoatCorePlayer(
     private val listener: Listener,
     /** Vídeo por software (Definições → Descodificador; sempre no emulador, onde o de hardware bloqueia em 1080p). */
     private val softwareVideo: Boolean = false,
+    /** Som por software (Definições → Descodificador de áudio): o FFmpeg da app antes do descodificador do aparelho. */
+    private val softwareAudio: Boolean = false,
     /** Só no debug: guarda aqui os primeiros 12 MB do stream (para os analisar no PC). */
     private val capture: java.io.File? = null,
     /**
@@ -1049,6 +1052,24 @@ class GoatCorePlayer(
         listener.onCues(pts * 100 / 9, cues, androidx.media3.common.C.TIME_UNSET)
     }
 
+    /** Mede a cadência de um canal que não a diz, pelas imagens que se mostram (o AFR precisa dela). [measuring]: o SPS a que a medida pertence. */
+    private val fpsEstimator = FpsEstimator()
+    private var measuring: VideoInfo? = null
+
+    private fun measureFps(ptsUs: Long) {
+        val info = videoInfo?.takeIf { it.fps <= 0f } ?: return
+        if (measuring !== info) {
+            measuring = info
+            fpsEstimator.reset()
+        }
+        val fps = fpsEstimator.add(ptsUs).toFloat()
+        if (fps <= 0f || videoInfo !== info) return
+        Log.i(TAG, "frame rate measured: $fps")
+        val known = info.withFps(fps)
+        videoInfo = known
+        listener.onVideoInfo(known)
+    }
+
     /** O SPS dos conjuntos [sets] (sem o código de início) em [VideoInfo], para quem mostra e para o descodificador. */
     private fun spsInfo(sets: List<ByteArray>) {
         val info = if (hevc) {
@@ -1448,7 +1469,7 @@ class GoatCorePlayer(
             // Só não criar ou configurar o descodificador quer dizer formato que o aparelho não toca; depois disso é
             // uma falha como as outras (volta-se a tentar).
             // Sem ter saído uma única imagem, é o formato que este descodificador não faz (HEVC de 10 bits num que só faz
-            // 8, um perfil a mais…): outro motor talvez sim (o ExoPlayer tem o FFmpeg).
+            // 8, um perfil a mais…).
             // A imagem a sair a meio (a superfície largada): não é uma falha, volta quando a imagem voltar.
             if (videoOff && running) return true
             val unsupported = !stats.configured || stats.codecOutputs == 0
@@ -1826,6 +1847,7 @@ class GoatCorePlayer(
      * (o descodificador do sistema espera ele pela hora; o FFmpeg desenha logo, por isso 0).
      */
     private inline fun present(ptsUs: Long, aheadUs: Long, show: (atNs: Long?) -> Unit, drop: () -> Unit) {
+        measureFps(ptsUs)
         if (cropper != null) shownAfd(ptsUs)
         // A primeira imagem mostra-se logo que está descodificada (como o ExoPlayer): mudar de canal parece mais rápido,
         // e o som e as imagens seguintes acertam-se pelo relógio a partir daí.
@@ -2251,9 +2273,10 @@ class GoatCorePlayer(
         // Em bruto se a saída o aceitar; se a saída direta falhar (null), descodifica-se aqui (ver [PassthroughGuard]).
         if (passthrough) s.encoding?.takeIf { PassthroughGuard.allowed(it) && directSupported(it, s.rate) }
             ?.let { enc -> bitstream(firstUnit, s, enc)?.let { return it } }
+        if (softwareAudio && s.ffmpeg) ffmpegSession(firstUnit, s)?.let { return it }
         // Sem descodificador no aparelho (a SHIELD não tem AC-3), ou com um que não faz este som: o FFmpeg da app.
         if (hasDecoder(s.mime) || !s.ffmpeg) codecSession(firstUnit, s, initial)?.let { return it }
-        if (s.ffmpeg) ffmpegSession(firstUnit, s)?.let { return it }
+        if (s.ffmpeg && !softwareAudio) ffmpegSession(firstUnit, s)?.let { return it }
         return silence("no audio decoder for ${s.mime}", s)
     }
 
@@ -2642,11 +2665,19 @@ class GoatCorePlayer(
                     return DirectEnd.MARK
                 }
                 if (!started) {
+                    // O relógio do sistema não espera por ninguém. De um servidor que só manda ao ritmo do canal não há nada à frente: as imagens chegavam depois da
+                    // hora (as entrelaçadas ainda levam uns campos a descodificar) e metade saltava-se. O que faltar para [DIRECT_LEAD_US] espera-se aqui, uma vez.
+                    if (clockBasePtsUs == Long.MIN_VALUE) {
+                        val ahead = lastQueuedPtsUs.takeIf { it != Long.MIN_VALUE }?.let { it - u.ptsUs } ?: 0L
+                        val short = (DIRECT_LEAD_US - ahead).coerceIn(0L, DIRECT_LEAD_US)
+                        startWallClock(u.ptsUs - short)
+                        if (short > 0) Log.i(TAG, "audio passthrough: ${ahead / 1000} ms ahead, starting ${short / 1000} ms later")
+                    }
                     if (!startAudioAt(u.ptsUs)) continue
                     started = true
                     // Em passthrough a posição que o AudioTrack dá não é de confiança (no AC-3 mono da SHIELD andava a
                     // metade): o relógio é o do sistema a partir daqui, e o som, escrito ao ritmo dele, acompanha.
-                    if (clockBasePtsUs == Long.MIN_VALUE || nowPtsUs() < u.ptsUs - 40_000) startWallClock(u.ptsUs)
+                    if (nowPtsUs() < u.ptsUs - 40_000) startWallClock(u.ptsUs)
                     bitstreamTrack = t
                     t.setVolume(volume)
                     if (!paused && speed == 1f) t.play()
@@ -2797,6 +2828,9 @@ class GoatCorePlayer(
         private const val DIRECT_ACQUIRE_MS = 3_000L
         /** Passthrough: uma saída a tocar que não aceita som há este tempo parou (o HDMI caiu). */
         private const val DIRECT_STALL_MS = 1_500L
+
+        /** Quanto vídeo tem de haver à frente quando o som em bruto começa. */
+        private const val DIRECT_LEAD_US = 400_000L
         /** Passthrough: quantas vezes se abre a saída direta num canal antes de descodificar aqui. */
         private const val DIRECT_MAX_OPENS = 4
 
@@ -2895,7 +2929,7 @@ class GoatCorePlayer(
         private const val SCAN_BOTTOM_FIRST = 2
 
         /** Os descodificadores que já se viu darem os campos juntos (ver InterlaceVerdict), enquanto a app está aberta. */
-        private val wovenDecoders: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+        private val wovenDecoders: MutableSet<String> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
 
         /** O aumento que cada resolução aguentou nesta sessão (ver [VideoGpuStage]); sincroniza-se nele. */
         private val upscaleMemory = cc.slokker.itv.media.UpscaleMemory()

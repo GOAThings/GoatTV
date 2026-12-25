@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="volume">Ses düzeyi</string>
+    <string name="mute">Sesi kapat</string>
+    <string name="keys">Klavye kısayolları</string>
+    <string name="key_space">Boşluk</string>
+    <string name="keys_list">Görüntünün üzerinde kanal listesi</string>
+    <string name="pro_sources_intro">En iyisi önce; olmazsa sıradakine geçer. Açmak için birine tıklayın.</string>
+    <string name="closing_recording">GoatTV\'yi kapatırsanız kayıt durur.</string>
+    <string name="closing_minimize">Küçült ve kayda devam et</string>
+    <string name="closing_stop">Durdur ve kapat</string>
+    <string name="key_jump">30 saniye geri ve ileri</string>
+    <string name="start_with_windows">Windows ile birlikte başlat</string>
+    <string name="start_with_windows_sub">Simge durumunda açılır, böylece planlanan kayıtlar ve hatırlatıcılar çalışır</string>
+    <string name="large_window">Büyük pencere</string>
+    <string name="menu_size">Menü boyutu</string>
+    <string name="menu_size_sub">Uygulamanın her yerinde Ctrl + ve Ctrl − ile değişir</string>
+    <string name="welcome_local_tablet">Bu bilgisayardaki oynatma listeleri</string>
+    <string name="welcome_local_tablet_sub">Hesap olmadan: Xtream veya M3U listelerini buradan ekleyin. Her şey yalnızca bu bilgisayarda kalır.</string>
+    <string name="err_backend_offline_3">Bilgisayarın bağlı olduğunu kontrol edin (Windows Ayarları → Ağ ve İnternet).</string>
+    <string name="err_playlist_ssl_3">Bilgisayarın tarihini ve saatini kontrol edin (Windows Ayarları).</string>
+    <string name="backup_failovers_hint_phone">Kaldırmak için sağ tıkla · Sıralamak için ≡ sürükle</string>
+    <string name="favorites_hint">Daha fazla eklemek için bir kanalın yıldızına tıklayın ya da kanala sağ tıklayın.</string>
+    <string name="upscale_sub">Ekrandan küçük videoyu daha keskin gösterir</string>
+    <string name="audio_level_sub">Tüm kanallarda aynı ses seviyesi, yavaşça ayarlanır</string>
+    <string name="audio_voices_sub">Stereo hoparlörlerde surround ses, diyaloglar daha yüksek olacak şekilde karıştırılır</string>
+    <string name="idle_stop_sub">Sağlayıcı bağlantısını serbest bırakır (çoğu yalnızca birine izin verir) ve enerji tasarrufu sağlar. Bu süre boyunca fare veya klavye kullanılmazsa hâlâ izleyip izlemediğiniz sorulur; yanıt gelmezse kanal durdurulur</string>
+    <string name="err_channel_rate_limited_3">1 ila 2 dakika bekleyip tekrar deneyin.</string>
+    <string name="err_provider_server_3">Birkaç dakika bekleyip tekrar deneyin.</string>
+    <string name="err_stream_format_3">Tekrar deneyin.</string>
+    <string name="err_cant_play_3">Tekrar deneyin.</string>
+    <string name="err_audio_2">Bilgisayar sesi%1$s oynatamadı.</string>
+    <string name="no_favorites_yet">Henüz favori yok.\nEklemek için bir kanalın yıldızına tıklayın.</string>
+    <string name="playlist_only_here">Yalnızca bu bilgisayarda kaydedilir</string>
+    <string name="no_account">Hesap yok (yalnızca bu bilgisayar)</string>
+    <string name="connect_account_sub">Oynatma listelerini, favorileri ve ayarları cihazlarınız arasında eşitler. Bu bilgisayarın ayarları hesaba geçer; oynatma listeleri thegoat.systems üzerinden eklenir.</string>
+    <string name="local_profile_moved">Bu bilgisayarın ayarları ve favorileri hesabınıza taşındı</string>
+    <string name="remove_playlist_sub">Bu bilgisayardan siler</string>
+    <string name="playlist_account_hint">GOAT hesabınıza kaydedilir (tüm cihazlarda)</string>
+    <string name="remove_playlist_account_sub">Hesaptan, tüm cihazlardan siler</string>
+    <string name="playlist_forbidden">Bu bilgisayar henüz oynatma listelerini değiştiremiyor: thegoat.systems kullanın</string>
+    <string name="send_report_sub">Neyin yanlış gittiğini görmemiz için uygulamanın kaydını gönderir</string>
+    <string name="net_slow_sub">Kanalın yaklaşık %1$s Mbit/sn’ye ihtiyacı var ama bilgisayar sunucudan yalnızca %2$s Mbit/sn alıyor, bu yüzden yüklemek için duruyor.</string>
+    <string name="net_hint_slow">10 dakikada %1$d kez durdu. Bilgisayar sunucudan %2$s Mbit/sn alıyor, kanalın ihtiyacı %3$s.</string>
+    <string name="logout_this_tv">Bu bilgisayarda oturumu kapat</string>
+    <string name="look_system">Windows ile aynı</string>
+</resources>

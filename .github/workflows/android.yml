@@ -1,0 +1,68 @@
+name: Android
+
+# Os testes e as apps de teste do Android, sem ocupar um PC: ao enviar um ramo de trabalho, ou à mão.
+# As apps saem cifradas (.github/test-builds.pem): os ficheiros de um projeto público são de toda a gente, e isto não são versões
+# publicadas. Abrem-se com a chave que só está no PC de quem as testa:
+#   openssl cms -decrypt -binary -inform DER -in x.apk.cms -inkey key.pem -out x.apk
+on:
+  workflow_dispatch:
+    inputs:
+      gradle:
+        description: "More Gradle arguments for the apps"
+        default: "-PlistParts=true -PemulatorAbi=x86"
+  push:
+    branches: [hud, lighter, next]
+    paths-ignore: ["tvos/**", "ffmpeg-android/**", "**.md"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - name: Testes
+        run: ./gradlew --no-daemon :shared:jvmTest :app:testDebugUnitTest
+      - name: O que falhou
+        if: failure()
+        run: |
+          grep -rlE "<failure|<error" --include="TEST-*.xml" . | head -20 | while read -r f; do echo "== $f"; grep -E -A6 "<failure|<error" "$f" | cut -c1-300 | head -40; done
+  old-androids:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - name: Nada que um Android antigo não tenha
+        run: ./gradlew --no-daemon :app:lintDebug || { cat app/build/reports/lint-results-debug.txt; exit 1; }
+  apps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - name: Apps
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease ${{ github.event.inputs.gradle || '-PlistParts=true -PemulatorAbi=x86' }}
+      - name: Cifrar
+        run: |
+          mkdir out
+          for f in $(find app/build/outputs/apk -name "*.apk"); do
+            ls -l "$f"
+            openssl cms -encrypt -binary -aes256 -in "$f" -outform DER -out "out/$(basename "$f").cms" .github/test-builds.pem
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apps
+          path: out
+          retention-days: 3
+          compression-level: 0

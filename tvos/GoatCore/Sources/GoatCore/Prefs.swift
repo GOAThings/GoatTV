@@ -99,6 +99,8 @@ public struct Prefs: Equatable, Sendable {
     /// O atraso ao mudar de canal, em ms ([ZapDelay]: automático, desligado ou um tempo fixo).
     public var zapDelayMs = ZapDelay.auto
     public var infoSeconds = 4
+    /// ↓ nos botões da barra do player mostra os últimos canais vistos (`hud_recents`).
+    public var hudRecents = true
     public var startup = Startup.last
     /// Telemóvel: ao abrir, o ecrã inicial (recentes e grupos) ou já o último canal a dar.
     public var phoneStartup = PhoneStartup.home
@@ -140,10 +142,14 @@ public struct Prefs: Equatable, Sendable {
     public var selectorStyle = SelectorStyle.rail
     /// A abertura da app (`opening`): ver Opening.
     public var opening = Opening.doors
+    /// A lista dos canais (`list_style`): ver ListStyle. Com vários canais ao mesmo tempo abre sempre a clássica.
+    public var listStyle = ListStyle.classic
     /// O guia da TV (`guide_style`): "classic" (por cima do vídeo) ou "stage" (a imagem numa janela em cima).
     public var guideStyle = GuideStyle.classic
     /// A cor do guia com a imagem em cima (`guide_color`): "black" ou "grey".
     public var guideColor = GuideColor.black
+    /// As cores da app nos computadores (`app_colors`), as mesmas no Windows e no Mac; a TV, o iPhone e o iPad não ligam.
+    public var appColors = AppColors.system
     /// Ligação: o gráfico da velocidade num canto do vídeo, e o aviso quando o canal está sempre a parar (como no Android).
     public var netGraph = false
     public var netWarnings = true
@@ -208,9 +214,21 @@ public struct Prefs: Equatable, Sendable {
         public static let doors = "doors", through = "through", corner = "corner", original = "original", off = "off"
         public static let oldTv = "old_tv", oldTvSilent = "old_tv_silent"
         public static let all = [doors, through, corner, oldTv, oldTvSilent, original, off]
+        /// As que passam com o Auto frame rate ligado (a TV fica preta uns segundos ao mudar de modo).
+        public static let withAfr = [original, off]
     }
+
+    /// A abertura que passa mesmo: com o Auto frame rate, a original (ou nenhuma, se foi essa a escolha).
+    public var openingShown: String { AppleBridge.shared.openingShown(opening: opening, afrMode: afrMode) }
+    /// O painel de sempre, uma ilha preta ao lado, os canais no preto ao lado da imagem, ou uma linha na ilha dos avisos.
+    public enum ListStyle { public static let classic = "classic", island = "island", beside = "beside", top = "top" }
     public enum GuideStyle { public static let classic = "classic", stage = "stage" }
     public enum GuideColor { public static let black = "black", grey = "grey" }
+    /// As do sistema (preto no modo escuro, claro no modo claro), ou uma das seis, pela ordem das Definições. "channel": as da imagem do canal.
+    public enum AppColors {
+        public static let system = "system", black = "black", navy = "navy", graphite = "graphite", channel = "channel", light = "light", warm = "warm"
+        public static let all = [system, black, navy, graphite, channel, light, warm]
+    }
 
     /// As listas usam a barra de luz (o tema Sombra tem o seu foco e nunca a usa).
     public var usesRail: Bool { selectorStyle == SelectorStyle.rail && panelStyle != PanelLook.shadow }
@@ -378,6 +396,7 @@ public struct Prefs: Equatable, Sendable {
         reverseZap = p.reverseZap
         zapDelayMs = Int(p.zapDelayMs)
         infoSeconds = Int(p.infoSeconds)
+        hudRecents = p.hudRecents
         startup = p.startup
         phoneStartup = p.phoneStartup
         backAction = p.backAction
@@ -399,8 +418,10 @@ public struct Prefs: Equatable, Sendable {
         outlineColor = p.outlineColor
         selectorStyle = p.selectorStyle
         opening = p.opening
+        listStyle = p.listStyle
         guideStyle = p.guideStyle
         guideColor = p.guideColor
+        appColors = p.appColors
         netGraph = p.netGraph
         netWarnings = p.netWarnings
         panelStyle = p.panelStyle

@@ -156,6 +156,8 @@ data class Prefs(
     /** O atraso ao mudar de canal, em ms ([ZapDelay]: automático, desligado ou um tempo fixo). */
     val zapDelayMs: Int = ZapDelay.AUTO,
     val infoSeconds: Int = 4,
+    /** TV: ↓ nos botões da barra do player mostra os últimos canais vistos (ver HudRules.watchedLately). */
+    val hudRecents: Boolean = true,
     val startup: String = Startup.LAST,
     /** Telemóvel: ao abrir, o ecrã inicial (recentes e grupos) ou já o último canal a dar. */
     val phoneStartup: String = PhoneStartup.HOME,
@@ -202,10 +204,14 @@ data class Prefs(
     val outlineColor: String = OutlineColors.DEFAULT,
     /** The focus selector in the Glass and Solid lists: the light rail (default) or the old outline; see [SelectorStyles]. */
     val selectorStyle: String = SelectorStyles.RAIL,
+    /** A lista dos canais da TV; ver [ListStyles]. Com vários canais ao mesmo tempo abre sempre a clássica. */
+    val listStyle: String = ListStyles.CLASSIC,
     /** O guia da TV: a grelha por cima do vídeo ([GuideStyles.CLASSIC], o de sempre) ou com a imagem numa janela em cima. */
     val guideStyle: String = GuideStyles.CLASSIC,
     /** A cor do guia com a imagem em cima; ver [GuideColors]. */
     val guideColor: String = GuideColors.BLACK,
+    /** As cores da app nos computadores e nos tablets (as TVs têm temas, e os telemóveis não ligam); ver [AppColors]. */
+    val appColors: String = AppColors.SYSTEM,
     /** O tema dos painéis da TV (Definições → Aspeto → Tema): Vidro (o original), Sombra ou Sólido; ver [PanelStyles]. */
     val panelStyle: String = PanelStyles.GLASS,
     /** No tema Sombra, a linha com foco fica branca com o texto escuro (em vez do fundo claro translúcido). */
@@ -355,6 +361,7 @@ data class Prefs(
         const val SIDE_BUTTONS = "side_buttons"
         const val ZAP_DELAY = "zap_delay_ms"
         const val INFO_SECONDS = "info_seconds"
+        const val HUD_RECENTS = "hud_recents"
         const val STARTUP = "startup"
         const val PHONE_STARTUP = "phone_startup"
         const val SHOW_NUMBERS = "show_numbers"
@@ -370,8 +377,10 @@ data class Prefs(
         const val BACKUP_MODE = "backup_mode"
         const val OUTLINE_COLOR = "outline_color"
         const val SELECTOR_STYLE = "selector_style"
+        const val LIST_STYLE = "list_style"
         const val GUIDE_STYLE = "guide_style"
         const val GUIDE_COLOR = "guide_color"
+        const val APP_COLORS = "app_colors"
         const val PANEL_STYLE = "panel_style"
         const val WHITE_SELECTOR = "white_selector"
         const val OPENING = "opening"
@@ -513,6 +522,27 @@ data class Prefs(
         const val ORIGINAL = "original"
         const val OFF = "off"
         val IDS = listOf(DOORS, THROUGH, CORNER, OLD_TV, OLD_TV_SILENT, ORIGINAL, OFF)
+
+        /** As que passam com o Auto frame rate ligado; ver [shown]. */
+        val WITH_AFR = listOf(ORIGINAL, OFF)
+
+        /**
+         * A que passa mesmo. O Auto frame rate muda a TV de modo quando o canal chega, e ela fica preta uns 2 s: era quando as
+         * outras abriam para ele, e não se viam. A original não espera pelo canal, e a TV só muda quando o logo dela pára.
+         */
+        fun shown(opening: String, afrMode: String): String = if (afrMode == AfrMode.OFF || opening in WITH_AFR) opening else ORIGINAL
+    }
+
+    object ListStyles {
+        /** O painel de sempre, no tema escolhido. */
+        const val CLASSIC = "classic"
+        /** Uma ilha preta ao lado, com os logótipos: do canal escolhido sai uma gota com o que está a dar. */
+        const val ISLAND = "island"
+        /** A imagem afasta-se e os canais ficam no preto, ao lado dela. */
+        const val BESIDE = "beside"
+        /** Uma linha na ilha dos avisos, que cresce enquanto se corre pelos canais. */
+        const val TOP = "top"
+        val IDS = listOf(CLASSIC, ISLAND, BESIDE, TOP)
     }
 
     object GuideStyles {
@@ -525,6 +555,20 @@ data class Prefs(
         const val BLACK = "black"
         const val GREY = "grey"
         val IDS = listOf(BLACK, GREY)
+    }
+
+    /** As cores da app nos computadores, pela ordem das Definições. */
+    object AppColors {
+        /** As do sistema: preto no modo escuro, claro no modo claro. */
+        const val SYSTEM = "system"
+        const val BLACK = "black"
+        const val NAVY = "navy"
+        const val GRAPHITE = "graphite"
+        /** As da imagem do canal. */
+        const val CHANNEL = "channel"
+        const val LIGHT = "light"
+        const val WARM = "warm"
+        val IDS = listOf(SYSTEM, BLACK, NAVY, GRAPHITE, CHANNEL, LIGHT, WARM)
     }
 
     /**
@@ -793,6 +837,7 @@ data class Prefs(
                 sideButtons = SideButtons.clean(strings(s[Key.SIDE_BUTTONS])),
                 zapDelayMs = int(Key.ZAP_DELAY, d.zapDelayMs).takeIf { it in ZapDelay.ALL } ?: d.zapDelayMs,
                 infoSeconds = int(Key.INFO_SECONDS, d.infoSeconds).coerceIn(0, 30),
+                hudRecents = bool(Key.HUD_RECENTS, d.hudRecents),
                 startup = str(Key.STARTUP, d.startup, Startup.ALL),
                 phoneStartup = str(Key.PHONE_STARTUP, d.phoneStartup, PhoneStartup.ALL),
                 showNumbers = bool(Key.SHOW_NUMBERS, d.showNumbers),
@@ -802,8 +847,10 @@ data class Prefs(
                 channelLogos = stringMap(s, Key.CHANNEL_LOGOS),
                 outlineColor = str(Key.OUTLINE_COLOR, d.outlineColor, OutlineColors.IDS),
                 selectorStyle = str(Key.SELECTOR_STYLE, d.selectorStyle, SelectorStyles.IDS),
+                listStyle = str(Key.LIST_STYLE, d.listStyle, ListStyles.IDS),
                 guideStyle = str(Key.GUIDE_STYLE, d.guideStyle, GuideStyles.IDS),
                 guideColor = str(Key.GUIDE_COLOR, d.guideColor, GuideColors.IDS),
+                appColors = str(Key.APP_COLORS, d.appColors, AppColors.IDS),
                 panelStyle = str(Key.PANEL_STYLE, d.panelStyle, PanelStyles.IDS),
                 whiteSelector = bool(Key.WHITE_SELECTOR, d.whiteSelector),
                 extraEpg = stringMap(s, Key.EXTRA_EPG).filterValues { it.startsWith("http://") || it.startsWith("https://") },

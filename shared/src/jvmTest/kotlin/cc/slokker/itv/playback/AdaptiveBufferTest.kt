@@ -62,6 +62,39 @@ class AdaptiveBufferTest {
         assertEquals(AdaptiveBuffer.LIVE, b.level)
     }
 
+    /** Um canal de [from] a [to] a andar a [rate] do relógio, imagem a imagem (25 fps); quando se deu por ele em câmara lenta, ou null. */
+    private fun crawl(b: AdaptiveBuffer, from: Long, to: Long, rate: Double, leadMs: Long, startsAt: Long = 1_000_000): Long? {
+        var t = from
+        while (t <= to) {
+            if (b.crawling(t, startsAt + ((t - from) * rate / 40).toLong() * 40, leadMs)) return t
+            t += 250
+        }
+        return null
+    }
+
+    @Test fun aChannelInSlowMotionCountsAsAStall() {
+        val b = AdaptiveBuffer()
+        assertEquals(3_000L, crawl(b, 0, 10_000, rate = 0.72, leadMs = 120))
+        // Outra vez pouco depois: já não se espera tanto.
+        assertEquals(21_500L, crawl(b, 20_000, 30_000, rate = 0.6, leadMs = 0))
+        // Muito depois volta a esperar por duas janelas.
+        assertEquals(203_000L, crawl(b, 200_000, 210_000, rate = 0.72, leadMs = 0))
+    }
+
+    @Test fun aNormalChannelNeverCountsAsSlowMotion() {
+        // À velocidade certa, mesmo sem quase nada à frente.
+        assertEquals(null, crawl(AdaptiveBuffer(), 0, minute, rate = 1.0, leadMs = 40))
+        assertEquals(null, crawl(AdaptiveBuffer(), 0, minute, rate = 0.96, leadMs = 40))
+        // Com vídeo à frente, o que falta não é a ligação.
+        assertEquals(null, crawl(AdaptiveBuffer(), 0, minute, rate = 0.7, leadMs = 2_000))
+        // Parado de todo é uma paragem, e essa conta-se de outra maneira.
+        assertEquals(null, crawl(AdaptiveBuffer(), 0, minute, rate = 0.0, leadMs = 0))
+        // Um soluço só (o som a mudar de saída, por exemplo) não chega.
+        val b = AdaptiveBuffer()
+        assertEquals(null, crawl(b, 0, 1_500, rate = 0.6, leadMs = 0))
+        assertEquals(null, crawl(b, 1_750, minute, rate = 1.0, leadMs = 0, startsAt = 1_001_000))
+    }
+
     @Test fun aStallRestartsTheStableClock() {
         val b = AdaptiveBuffer(AdaptiveBuffer.SMALL)
         play(b, 0, 9 * minute, 1_000)
@@ -161,6 +194,20 @@ class AdaptiveBufferTest {
         assertEquals("tv.example.com", AdaptiveBuffer.providerKey("https://user:pass@tv.example.com?x=1"))
         assertEquals("", AdaptiveBuffer.providerKey("timeshift:abc"))
         assertEquals("", AdaptiveBuffer.providerKey("/sdcard/rec.ts"))
+    }
+
+    /** Um buffer escolhido nas Definições: junta sempre o mesmo depois de uma paragem, corra bem ou mal. */
+    @Test fun aFixedBufferNeverMoves() {
+        for (level in AdaptiveBuffer.LIVE..AdaptiveBuffer.LARGE) {
+            val b = AdaptiveBuffer(level).apply { fixed = true }
+            assertFalse(b.onStall(1_000))
+            assertFalse(b.onPlaying(2_000, leadMs = 8_000, dips = true))
+            assertFalse(b.onPlaying(40_000, leadMs = 0, dips = true))
+            assertFalse(b.onPlaying(40_000 + 2 * AdaptiveBuffer.STABLE_MS, leadMs = 20_000, dips = true))
+            assertEquals(level, b.level)
+            assertEquals(AdaptiveBuffer.targetMs(level), b.targetMs())
+            assertEquals(1f, b.rate(20_000, canDrain = true))
+        }
     }
 
     @Test fun memoryRemembersPerProvider() {

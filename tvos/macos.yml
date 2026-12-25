@@ -1,0 +1,110 @@
+# A app do Mac (`xcodegen generate --spec macos.yml`): os ecrãs do iPad (Wide/) numa janela, com o mesmo modelo e leitor. Nativa
+# (SwiftUI e AppKit, sem Catalyst: nem o motor nem o FFmpeg têm versão dele). O que só o Mac tem está em Mac/.
+name: GoatTVMac
+options:
+  bundleIdPrefix: cc.slokker
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+  # As partes dos ficheiros da Apple TV que o iPhone, o iPad e o Mac usam sem as cores deles (ver o próprio).
+  preGenCommand: sh scripts/shared-parts.sh
+packages:
+  GoatCore:
+    path: GoatCore
+  GoatFFmpeg:
+    path: GoatFFmpeg
+  # O FFmpeg (as AetherLib*.framework dinâmicas, LGPL): o descodificador de vídeo por software do GoatCore
+  # (GoatFFmpeg/…/SoftwareVideo.swift), para o vídeo que o Mac não descodifica.
+  FFmpegBuild:
+    url: https://github.com/superuser404notfound/FFmpegBuild
+    exactVersion: 3.14.0
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.32.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  GoatTVMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: Mac
+        excludes: [Info.plist]
+      - path: Wide
+      - path: iPhone
+        excludes:
+          - Info.plist
+          - Phone.xcassets
+          # Estes têm outro em Mac/, com os mesmos nomes.
+          - GoatPhoneApp.swift
+          - PadPlatform.swift
+          - PhoneUpdate.swift
+          - PhonePicture.swift
+          - AirPlayButton.swift
+          - IslandOverlay.swift
+      - path: Shared
+      - path: GoatTV/Resources
+      - path: GoatTV/Assets.xcassets
+      - path: GoatTV/App
+        excludes: [GoatTVApp.swift, IdleInput.swift]
+      - path: GoatTV/Player
+      - path: GoatTV/UI/Strings.swift
+      - path: GoatTV/UI/Translations.swift
+      - path: GoatTV/UI/ErrorInfo.swift
+      - path: GoatTV/UI/SportsParts.swift
+      # A ilha dos avisos é a da Apple TV, com outro tamanho (ver Wide/Island).
+      - path: GoatTV/UI/Island.swift
+      - path: GoatTV/UI/IslandView.swift
+      - path: GoatTV/UI/PlayerIsland.swift
+      - path: GoatTV/UI/PlayerNotices.swift
+    dependencies:
+      # Com o núcleo partilhado com o Android lá dentro (GoatCore/Package.swift).
+      - package: GoatCore
+      - package: GoatFFmpeg
+      # O FFmpeg do descodificador por software (ver SoftwareVideo.swift).
+      - package: FFmpegBuild
+        products: [AetherLibavcodec, AetherLibavformat, AetherLibavutil, AetherLibswresample, AetherLibswscale,
+                   AetherLibavfilter, AetherLibdav1d, AetherLibzimg, AetherLibzvbi]
+      - sdk: libc++.tbd
+      - sdk: libxml2.tbd
+      - sdk: libz.tbd
+      - sdk: libbz2.tbd
+      - sdk: libiconv.tbd
+      - sdk: AVFoundation.framework
+      - sdk: AudioToolbox.framework
+      - sdk: CoreMedia.framework
+      - sdk: CoreText.framework
+      - sdk: VideoToolbox.framework
+    info:
+      path: Mac/Info.plist
+      properties:
+        CFBundleDisplayName: GoatTV
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSApplicationCategoryType: public.app-category.entertainment
+        NSPrincipalClass: NSApplication
+        # "Enviar para a TV": procura as TVs com a GoatTV na rede de casa (Bonjour) e diz-lhes que canal abrir.
+        NSLocalNetworkUsageDescription: GoatTV looks for TVs running GoatTV on your home network so you can send them the channel you are watching.
+        NSBonjourServices: [_goattv._tcp]
+        CFBundleURLTypes:
+          - CFBundleURLName: cc.slokker.goattv
+            CFBundleURLSchemes: [goattv]
+        # As listas IPTV são quase sempre http://.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cc.slokker.goattv.mac
+        PRODUCT_NAME: GoatTV
+        ARCHS: "arm64 x86_64"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # As frameworks do FFmpeg vão dentro da app.
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+      configs:
+        Debug:
+          ONLY_ACTIVE_ARCH: YES
+        Release:
+          ONLY_ACTIVE_ARCH: NO

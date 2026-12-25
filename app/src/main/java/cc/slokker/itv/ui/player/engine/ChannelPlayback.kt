@@ -20,6 +20,7 @@ import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.data.ProviderOutage
 import cc.slokker.itv.data.StreamCandidate
 import cc.slokker.itv.data.StreamDrm
+import cc.slokker.itv.playback.AdaptiveBuffer
 import cc.slokker.itv.playback.AttemptFailure
 import cc.slokker.itv.playback.FreezeWatch
 import cc.slokker.itv.playback.NextStep
@@ -40,8 +41,8 @@ import java.net.SocketTimeoutException
 /**
  * A reprodução de um canal, igual na TV, no telemóvel e no segundo canal (as diferenças estão na [PlaybackPolicy]):
  * abrir as tentativas por ordem (ts ⇄ m3u8), pedir o link novo ao Stalker, mostrar o erro e tentar mais umas vezes,
- * voltar a ligar quando cai (sempre a começar pelo primeiro formato), continuar o catch-up onde ia, passar para o
- * ExoPlayer quando o GoatCore não toca o canal, a pausa do direto e a medição da ligação.
+ * voltar a ligar quando cai (sempre a começar pelo primeiro formato), continuar o catch-up onde ia, a pausa do direto
+ * e a medição da ligação.
  *
  * Uma ligação ao fornecedor de cada vez: cada tentativa é uma geração do [gate], que só abre a stream nova depois
  * de fechar a anterior (também ao mudar de player).
@@ -65,7 +66,7 @@ internal class ChannelPlayback(
 ) {
     private var engine: StreamEngine? = null
 
-    /** O player atual (muda quando se recria: definições, ou o ExoPlayer para este canal). */
+    /** O player atual (muda quando se recria, com as definições dele). */
     var player: Player? by mutableStateOf(null)
         private set
 
@@ -78,6 +79,10 @@ internal class ChannelPlayback(
 
     /** Não arrancou (o cartão de erro); null a tentar ou a dar. */
     var failure by mutableStateOf<PlaybackFailure?>(null)
+        private set
+
+    /** Quantas vezes se escolheu à mão uma fonte: o que se dizia da falha de antes já não conta. */
+    var picks by mutableIntStateOf(0)
         private set
 
     /** Caiu depois de estar a dar: a tentativa de voltar a ligar (1, 2…; 0 = não caiu). */
@@ -369,12 +374,12 @@ internal class ChannelPlayback(
      * Passa a dar o primeiro de [backups] (os failovers, pela ordem) no lugar do pedido da lista principal, que falhou
      * com [error] (null: escolhido à mão); se também não abrir, passa ao seguinte. A ligação anterior fecha antes de
      * abrir a nova: é outra geração do [gate], que fecha as anteriores antes de ligar. O ecrã continua na lista
-     * principal; o próximo canal volta a ela. [failed]: os que já falharam; [mainFormat]: o formato da principal.
+     * principal; o próximo canal volta a ela. [tried]: os que já falharam; [mainFormat]: o formato da principal.
      */
     private fun openBackup(
         backups: List<BackupStream>,
         error: PlaybackException?,
-        failed: List<String> = emptyList(),
+        tried: List<BackupStream> = emptyList(),
         mainFormat: String? = currentCandidate?.format,
         quiet: Boolean = false,
     ) {
@@ -382,7 +387,7 @@ internal class ChannelPlayback(
         val backup = backups.firstOrNull() ?: return
         flushWatched()
         countPendingDrop()
-        val origin = BackupOrigin(main, error, mainFormat, backup.mainName, backup.backupName, backup.sameList, backups.drop(1), failed, backup.label, quiet)
+        val origin = BackupOrigin(main, error, mainFormat, backup, backups.drop(1), tried, quiet)
         val req = backup.request.asBackup(origin)
         verifying = null
         held = false
@@ -407,6 +412,7 @@ internal class ChannelPlayback(
      */
     fun playBackup(backups: List<BackupStream>) {
         if (request == null || backups.isEmpty()) return
+        picks++
         backupJob?.cancel()
         openBackup(backups, null)
     }
@@ -502,7 +508,7 @@ internal class ChannelPlayback(
         failure = null
         ready = false
         val prefs = host.prefs
-        // Pausar o direto: pelo anel (só no ExoPlayer, em direto). Sem ele, o anel (e a ligação dele) fecha antes;
+        // Pausar o direto: pelo anel (só em direto). Sem ele, o anel (e a ligação dele) fecha antes;
         // uma gravação deste canal também abre pelo anel, para o player ler a ligação dela.
         val ring = policy.timeshift && timeshift != null && (prefs.timeshift || candidate.url == recordingUrl) && req.live && engine.supportsRing
         when {
@@ -516,6 +522,8 @@ internal class ChannelPlayback(
         freezeWatch.reset()
         verificationSince = -1L
         if (!engine.watchesFreeze) verifying = null
+        // Outra tentativa ou uma reconexão: o player volta às faixas do stream, e as nossas (e as escolhidas à mão) põem-se outra vez.
+        tracks.onOpen(req.channel.key)
         engine.open(
             candidate, req.channel,
             OpenOptions(
@@ -525,6 +533,7 @@ internal class ChannelPlayback(
                 reconnectMs = prefs.reconnectSeconds * 1_000L,
                 startMs = seekMs,
                 adaptiveBuffer = prefs.buffer == Prefs.Buffer.AUTO && req.live,
+                bufferLevel = AdaptiveBuffer.levelOf(prefs.buffer),
             ),
         )
         // Um direto que não começa a dar no tempo do buffer (e mais um pouco): o servidor não está a responder.
@@ -1016,16 +1025,16 @@ internal class ChannelPlayback(
      */
     private fun nextFailover(error: PlaybackException, req: PlaybackRequest, delayMs: Long?) {
         val origin = req.backup ?: return showFailure(error, req, delayMs, null, currentCandidate?.format)
-        val failed = origin.failed + origin.label
+        val tried = origin.tried + origin.stream
         if (origin.rest.isNotEmpty()) {
-            openBackup(origin.rest, origin.mainError, failed, origin.mainFormat, origin.quiet)
+            openBackup(origin.rest, origin.mainError, tried, origin.mainFormat, origin.quiet)
             return
         }
         request = origin.main
         candidates = origin.main.candidates
         attempt = 0
         onBackup = null
-        showFailure(origin.mainError ?: error, origin.main, delayMs, failed.joinToString(", "), origin.mainFormat)
+        showFailure(origin.mainError ?: error, origin.main, delayMs, tried.joinToString(", ") { it.label }, origin.mainFormat)
     }
 
     /** Não arrancou: mostra o erro (primeiro "a analisar") e tenta mais umas vezes, sem martelar o servidor. */
@@ -1048,7 +1057,7 @@ internal class ChannelPlayback(
         retryLater {
             // Pergunta ao servidor se a conta está mesmo ocupada antes de o dizer.
             val explained = host.explain(error, req, format)
-            if (failure === shown) failure = shown.copy(explained = explained, analysing = false)
+            if (failure === shown) failure = shown.copy(explained = explained, analysing = false, retryAt = if (retry) now() + (delayMs ?: 0L) else 0L)
             if (retry && delayMs != null) {
                 wait(delayMs)
                 start(0)

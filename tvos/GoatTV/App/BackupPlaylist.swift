@@ -37,6 +37,8 @@ struct BackupChoices {
     let manual: Bool
     /// As outras versões do canal na própria lista (ChannelMatch.mainPrefix), com "Juntar versões": o automático tenta-as primeiro.
     var variants: [String] = []
+    /// O do automático pede o PIN na lista dele (e este canal não): não serve, nem se oferece.
+    var autoLocked = false
     /// A ordem automática pela fiabilidade de cada fonte (nil sem historial: a ordem de sempre); ver AppModel.orderFailovers.
     var automaticOrder: (([String]) -> [String])?
 
@@ -59,7 +61,7 @@ struct BackupChoices {
     var failovers: [String] {
         let chosen = choice?.filter { channel(of: $0) != nil } ?? []
         if choice?.isEmpty == true || !chosen.isEmpty { return chosen }
-        let auto = variants + (manual ? [] : (autoChannel.map { [$0.key] } ?? []))
+        let auto = variants + (manual || autoLocked ? [] : (autoChannel.map { [$0.key] } ?? []))
         return automaticOrder?(auto) ?? auto
     }
 
@@ -78,7 +80,7 @@ struct BackupChoices {
     /// Os canais sugeridos para juntar: o do automático e os parecidos na reserva, e os parecidos na própria lista.
     var suggested: [BackupHit] {
         var seen = Set<String>()
-        let backup = ([autoChannel].compactMap { $0 } + similar).filter { seen.insert($0.key).inserted }.map { BackupHit(channel: $0, fromMain: false) }
+        let backup = ([autoLocked ? nil : autoChannel].compactMap { $0 } + similar).filter { seen.insert($0.key).inserted }.map { BackupHit(channel: $0, fromMain: false) }
         return Array(backup.prefix(5)) + similarMain.prefix(3).map { BackupHit(channel: $0, fromMain: true) } + backup.dropFirst(5)
     }
 
@@ -213,14 +215,17 @@ extension AppModel {
         // A ordem automática segue a fiabilidade de cada fonte; a que a pessoa escolheu à mão não se mexe.
         let list = picked == nil ? orderFailovers(found, main: main, backup: content) : found
         let mainDown = providerOutage.isDown(id, now: Self.uptimeMs())
+        // Uma reserva que pede o PIN na lista dela não se abre por aqui: abria sem o pedir. (A não ser que este canal também o peça: já se deu.)
+        let told = prefs.isLocked(id, channel.categoryId) || prefs.isChannelLocked(id, channel.key)
+        func closed(_ c: Channel, _ content: PlaylistContent) -> Bool { !told && asksPin(c, in: content) }
         let streams: [FailoverStream] = list.compactMap { f in
             if let key = ChannelMatch.mainKey(of: f) {
-                guard !mainDown, let c = main.byKey[key] else { return nil }
+                guard !mainDown, let c = main.byKey[key], !closed(c, main) else { return nil }
                 let source = SourceHistory.key(main.playlist.id, key)
                 return FailoverStream(playlist: main.playlist, channel: c, candidates: candidates(main, c), sameList: true,
                                       sourceKey: source, bad: sourceHistory.isBad(source))
             }
-            guard !busy, let content, let c = content.byKey[f] else { return nil }
+            guard !busy, let content, let c = content.byKey[f], !closed(c, content) else { return nil }
             let source = SourceHistory.key(content.playlist.id, f)
             return FailoverStream(playlist: content.playlist, channel: c, candidates: candidates(content, c), sameList: false,
                                   sourceKey: source, bad: sourceHistory.isBad(source))
@@ -235,11 +240,13 @@ extension AppModel {
         streamCandidates(playlist: content.playlist, channel: channel, preferred: prefs.streamFormat, allowedFormats: content.account?.allowedFormats ?? [])
     }
 
-    /// Abre o primeiro de [streams]; os outros ficam na fila para se, também ele, não abrir (ver [failoverFailed]).
-    private func openFailovers(_ streams: [FailoverStream]) {
+    /// Abre o primeiro de [streams]; os outros ficam na fila para se, também ele, não abrir (ver [failoverFailed]). [byHand]: escolhidos no painel, sem a
+    /// fonte do canal ter falhado.
+    private func openFailovers(_ streams: [FailoverStream], byHand: Bool = false) {
         guard let first = streams.first else { return }
         failoverQueue = Array(streams.dropFirst())
         failoversFailed = []
+        (failoversTried, failoverByHand) = ([], byHand)
         openBackupStream(first)
     }
 
@@ -258,7 +265,10 @@ extension AppModel {
     /// O failover a abrir também não abriu: passa ao seguinte (o leitor espera). Sem mais nenhum, o cartão diz os que
     /// falharam e as tentativas voltam à lista principal.
     func failoverFailed() -> Bool {
-        if let now = failoverNow { failoversFailed.append(now.label) }
+        if let now = failoverNow {
+            failoversFailed.append(now.label)
+            failoversTried.append(now)
+        }
         failoverNow = nil
         guard !failoverQueue.isEmpty, let key = current?.key else { return false }
         let next = failoverQueue.removeFirst()
@@ -421,7 +431,7 @@ extension AppModel {
 
     static func uptimeMs() -> Int64 { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
 
-    /// A abrir um failover (o canal não abriu): "RTP 1 HD (BackupTV) · 1 de 2", para a cápsula "A tentar um failover";
+    /// A abrir um failover (o canal não abriu): "RTP 1 HD (BackupTV) · 1 de 2", para a ilha;
     /// nil fora disso (e depois de ele dar e cair, que é "a voltar a ligar").
     var failoverConnecting: String? {
         guard player.onBackup, player.state == .opening, !player.wasPlaying, player.reconnects == 0, let now = failoverNow else { return nil }
@@ -429,36 +439,9 @@ extension AppModel {
         return strings.r("backup_connecting_to", now.label, "\(position)", "\(position + failoverQueue.count)")
     }
 
-    /// O mesmo para a ilha do iPhone: o failover e a posição à parte ("2 de 3"; nil com um só), que nunca se corta.
-    var failoverConnectingParts: (name: String, position: String?)? {
-        guard failoverConnecting != nil, let now = failoverNow else { return nil }
-        let position = failoversFailed.count + 1, total = position + failoverQueue.count
-        return (now.label, total > 1 ? strings.r("backup_position", "\(position)", "\(total)") : nil)
-    }
 
-    /// A cadeia das fontes para o centro do ecrã (FailoverStage): a principal, as que falharam, a que se está a tentar e
-    /// as que faltam; [active] é a que se está a tentar.
-    var failoverChain: (labels: [String], active: Int, position: Int, total: Int)? {
-        guard failoverConnecting != nil, let now = failoverNow, let content else { return nil }
-        let main = (proMode ? proFailedFrom : nil) ?? content.playlist.name
-        let position = failoversFailed.count + 1
-        return ([main] + failoversFailed + [now.label] + failoverQueue.map(\.label), position, position, position + failoverQueue.count)
-    }
-
-    /// O aviso de que um failover está a dar: na TV a linha no topo (como no Android), no iPhone o aviso de sempre.
-    func showSourceNotice(_ message: String) {
-        #if os(tvOS)
-        sourceNotice = message
-        sourceNoticeTask?.cancel()
-        sourceNoticeTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(5))
-            guard !Task.isCancelled else { return }
-            self?.sourceNotice = nil
-        }
-        #else
-        showToast(message)
-        #endif
-    }
+    /// O aviso de que um failover está a dar, com o canal.
+    func showSourceNotice(_ message: String) { notify(AppNotice(message, .source, channel: current, key: "source")) }
 
     /// Um failover começou a dar: o aviso ("<lista> não responde. A dar da <reserva>.", ou o canal da própria lista).
     func backupPlaying() {
@@ -484,7 +467,7 @@ extension AppModel {
             guard let self else { return }
             let streams = await self.backupStreams(content, channel, chosen: failovers)
             guard self.current?.key == channel.key else { return }
-            self.openFailovers(streams)
+            self.openFailovers(streams, byHand: true)
         }
     }
 
@@ -504,30 +487,44 @@ extension AppModel {
         let (auto, ranked) = await Task.detached(priority: .userInitiated) {
             (m.find(entry.name, epgId: entry.epgId, group: entry.group), m.ranked(entry.name, epgId: entry.epgId))
         }.value
-        let similar = ranked.compactMap { backupContent.channels.indices.contains($0) ? backupContent.channels[$0] : nil }
+        // (Os que pedem o PIN não se oferecem: abriam por aqui sem ele.)
+        let similar = ranked.compactMap { backupContent.channels.indices.contains($0) ? backupContent.channels[$0] : nil }.filter { !asksPin($0, in: backupContent) }
         // Na própria lista: os parecidos sem o canal (o mesmo canal noutra qualidade, ou noutro grupo).
         var similarMain: [Channel] = []
         if let mainContent {
             let mainEntries = mainContent.channels.map { ChannelMatch.Entry($0, in: mainContent) }
             let rankedMain = await Task.detached(priority: .userInitiated) { ChannelMatcher(mainEntries).ranked(entry.name, epgId: entry.epgId) }.value
-            similarMain = rankedMain.compactMap { mainContent.channels.indices.contains($0) ? mainContent.channels[$0] : nil }.filter { $0.key != channel.key }
+            similarMain = rankedMain.compactMap { mainContent.channels.indices.contains($0) ? mainContent.channels[$0] : nil }
+                .filter { $0.key != channel.key && !asksPin($0, in: mainContent) }
         }
+        let told = prefs.isLocked(id, channel.categoryId) || prefs.isChannelLocked(id, channel.key)
+        let found = auto.index.flatMap { backupContent.channels.indices.contains($0) ? backupContent.channels[$0] : nil }
         return BackupChoices(mainId: id, backup: backup, content: backupContent, main: mainContent, auto: auto, similar: similar,
                              similarMain: similarMain, choice: backupChoice(id, channel.key), manual: backupManual(id),
                              variants: (mainContent?.variants[channel.key] ?? []).map(ChannelMatch.mainFailover),
+                             autoLocked: !told && found.map { asksPin($0, in: backupContent) } == true,
                              automaticOrder: { [weak self] list in self?.orderFailovers(list, main: mainContent, backup: backupContent) ?? list })
     }
 
+    /// O canal [c] de [content] pede agora o PIN.
+    private func asksPin(_ c: Channel, in content: PlaylistContent) -> Bool {
+        RecordingLock.asksPin(prefs, unlocked: unlocked, playlist: content.playlist.id, channel: c.key, group: c.categoryId)
+    }
+
     /// Pesquisa nos canais da reserva e da própria lista (pelo nome, sem acentos nem maiúsculas): os da reserva primeiro,
-    /// cada um com true nos da própria lista (sem o canal [except]).
+    /// cada um com true nos da própria lista (sem o canal [except]). Os que pedem o PIN ficam de fora.
     func searchBackup(_ choices: BackupChoices, _ query: String, except: String) -> [BackupHit] {
         let q = query.trimmingCharacters(in: .whitespaces).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
         guard q.count >= 2 else { return [] }
-        func hits(_ c: PlaylistContent?) -> [Channel] {
-            (c?.channels ?? []).filter { $0.name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).contains(q) }
+        // (Param nos primeiros quarenta: numa lista grande, duas letras davam milhares.)
+        func hits(_ c: PlaylistContent?, but key: String? = nil) -> [Channel] {
+            guard let c else { return [] }
+            return Array(c.channels.lazy.filter { ch in
+                ch.name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).contains(q) && ch.key != key && !self.asksPin(ch, in: c)
+            }.prefix(40))
         }
         let backup = hits(choices.content).map { BackupHit(channel: $0, fromMain: false) }
-        let main = hits(choices.main).filter { $0.key != except }.map { BackupHit(channel: $0, fromMain: true) }
+        let main = hits(choices.main, but: except).map { BackupHit(channel: $0, fromMain: true) }
         return Array((backup + main).prefix(40))
     }
 

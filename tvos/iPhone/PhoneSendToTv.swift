@@ -191,6 +191,7 @@ struct PhoneSendToTvSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(s.r("cancel")) { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
+        .playerSheet()
         .onAppear { browser.start() }
         .onDisappear { browser.stop() }
         .task {
@@ -201,7 +202,7 @@ struct PhoneSendToTvSheet: View {
     }
 
     private func send(_ tv: FoundTv) {
-        guard sending == nil, let channel = model.current, let content = model.content else { return }
+        guard sending == nil, let channel = model.channelShown.flatMap({ $0.listed ? $0 : nil }) ?? model.current, let content = model.content else { return }
         sending = tv.host
         let body = TvSend.body(playlist: content.playlist.id, channel: channel.key, name: channel.name,
                                pro: model.prefs.proLineup ?? "", from: UIDevice.current.name)

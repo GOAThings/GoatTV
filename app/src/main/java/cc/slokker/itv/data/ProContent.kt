@@ -66,6 +66,21 @@ class ProSet(
     fun count(key: String): Int = sources[key]?.size ?: 0
 }
 
+/**
+ * A lista sem os canais bloqueados pelo controlo parental (eles ou o grupo deles), se há um PIN: no Modo TV Pro os canais já não estão nos grupos de cada
+ * lista, e apareciam (e abriam) sem o pedir.
+ */
+fun PlaylistContent.withoutLocked(prefs: Prefs): PlaylistContent {
+    if (prefs.pinHash == null) return this
+    val id = playlist.id
+    fun open(c: Channel) = "$id:${c.categoryId}" !in prefs.lockedGroups && "$id:${c.key}" !in prefs.lockedChannels
+    val shown = channels.filter(::open)
+    val spare = hidden.filter(::open)
+    if (shown.size == channels.size && spare.size == hidden.size) return this
+    val keys = (shown + spare).mapTo(HashSet()) { it.key }
+    return PlaylistContent(playlist, categories, shown, account, guideUrl, fetchedAt, spare, variants.filterKeys { it in keys }.mapValues { (_, v) -> v.filter { it in keys } }, pro)
+}
+
 /** A lista única do Modo TV Pro, feita com as listas da pessoa (ver ProLineup). */
 object ProContent {
     /** A "lista" que se abre no Modo TV Pro com a tabela [lineupId]: só o id e o nome; não tem fornecedor. */

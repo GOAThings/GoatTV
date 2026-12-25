@@ -190,6 +190,13 @@ class DashManifestTest {
         assertEquals(1L, p.segments[0].next)
     }
 
+    /** Chegou cortado: o que ficou aberto conta na mesma. */
+    @Test
+    fun aManifestThatWasCutOff() {
+        val root = Xml.parse("<MPD type=\"dynamic\"><Period id=\"1\"><AdaptationSet id=\"2\">")
+        assertEquals(listOf("dynamic", "1", "2"), listOf(root?.get("type"), root?.child("Period")?.get("id"), root?.child("Period")?.child("AdaptationSet")?.get("id")))
+    }
+
     @Test
     fun templates() {
         assertEquals("v/0042_x_\$_1500", DashManifest.expand("v/\$Number%04d\$_x_\$\$_\$Bandwidth\$", "id", 42, 0, 1500))

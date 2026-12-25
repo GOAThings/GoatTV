@@ -14,9 +14,7 @@ public struct DiskCache: Sendable {
     }
 
     public static func caches(_ name: String = "GoatTV") -> DiskCache {
-        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        return DiskCache(directory: base.appendingPathComponent(name, isDirectory: true))
+        DiskCache(directory: AppFolders.caches.appendingPathComponent(name, isDirectory: true))
     }
 
     /// false = não ficou gravado (não se converteu, ou o disco recusou).

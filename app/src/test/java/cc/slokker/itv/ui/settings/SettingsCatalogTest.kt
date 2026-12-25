@@ -34,6 +34,15 @@ class SettingsCatalogTest {
     }
 
     @Test
+    fun `with auto frame rate only the original opening and none can be chosen`() {
+        val on = Prefs(opening = Prefs.Openings.DOORS, afr = true, afrMode = Prefs.AfrMode.ALWAYS)
+        val limit = SettingsCatalog.OPENING.limit!!(on, s)!!
+        assertEquals(setOf<Any?>(Prefs.Openings.ORIGINAL, Prefs.Openings.OFF), limit.options)
+        assertTrue(SettingsCatalog.OPENING.read(SettingValues(on, null)) in limit.options)
+        assertEquals(null, SettingsCatalog.OPENING.limit!!(Prefs(), s))
+    }
+
+    @Test
     fun `keys are real Prefs keys`() {
         val prefKeys = Prefs.Key::class.java.declaredFields.filter { it.type == String::class.java }.map { it.get(null) as String }.toSet()
         // "format" é o formato preferido (fora das Prefs); "visible_groups" é só uma linha que abre outra página;
@@ -84,11 +93,11 @@ class SettingsCatalogTest {
             tv(TvPage.CHANNELS),
         )
         assertEquals(listOf(TvSection.MAIN to listOf(k.AUTO_START, k.EXIT_CONFIRM, k.IDLE_STOP)), tv(TvPage.GENERAL))
-        assertEquals(listOf(TvSection.MAIN to listOf(k.UP_DOWN, k.REVERSE_ZAP, k.ZAP_DELAY, k.INFO_SECONDS, k.BACK_ACTION, k.KEY_RED, k.KEY_GREEN, k.KEY_YELLOW, k.KEY_BLUE)), tv(TvPage.ZAPPING))
+        assertEquals(listOf(TvSection.MAIN to listOf(k.UP_DOWN, k.REVERSE_ZAP, k.ZAP_DELAY, k.INFO_SECONDS, k.HUD_RECENTS, k.BACK_ACTION, k.KEY_RED, k.KEY_GREEN, k.KEY_YELLOW, k.KEY_BLUE)), tv(TvPage.ZAPPING))
         assertEquals(
             listOf(
                 TvSection.LANGUAGE_TEXT to listOf(k.LANGUAGE, k.UI_SCALE, k.TEXT_SIZE),
-                TvSection.PANELS_COLOUR to listOf(k.PANEL_STYLE, k.SIDE_BUTTONS, k.PANEL_WIDTH, k.ACCENT, k.SELECTOR_STYLE, k.OUTLINE_COLOR, k.GLASS_BLUR, k.GLASS_OPACITY, k.GUIDE_STYLE, k.GUIDE_COLOR, k.OPENING, k.PANEL_TIMEOUT),
+                TvSection.PANELS_COLOUR to listOf(k.PANEL_STYLE, k.SIDE_BUTTONS, k.PANEL_WIDTH, k.ACCENT, k.SELECTOR_STYLE, k.OUTLINE_COLOR, k.GLASS_BLUR, k.GLASS_OPACITY, k.LIST_STYLE, k.GUIDE_STYLE, k.GUIDE_COLOR, k.OPENING, k.PANEL_TIMEOUT),
             ),
             tv(TvPage.APPEARANCE),
         )
@@ -122,6 +131,8 @@ class SettingsCatalogTest {
         val tvOnly = SettingsCatalog.ALL.filter { it.phone == null }.map { it.key }.toSet()
         val phoneOnly = SettingsCatalog.ALL.filter { it.tv == null }.map { it.key }.toSet()
         assertTrue(Prefs.Key.AFR in tvOnly && Prefs.Key.AFR_FALLBACK in tvOnly && Prefs.Key.HDR in tvOnly && Prefs.Key.UI_SCALE in tvOnly)
+        // A fila por baixo da barra do player só existe nas TVs.
+        assertTrue(Prefs.Key.HUD_RECENTS in tvOnly && Prefs.Key.LIST_STYLE in tvOnly)
         // O atraso ao mudar de canal vale nos dois (o telemóvel também muda de canal a deslizar).
         assertTrue(SettingsCatalog.ZAP_DELAY.tv != null && SettingsCatalog.ZAP_DELAY.phone != null)
         assertEquals(setOf(Prefs.Key.PIP_ENABLED, Prefs.Key.BACKGROUND_AUDIO, Prefs.Key.MOBILE_DATA_QUALITY, Prefs.Key.PHONE_STARTUP, Prefs.Key.PLAYLIST_REFRESH, "visible_groups"), phoneOnly)

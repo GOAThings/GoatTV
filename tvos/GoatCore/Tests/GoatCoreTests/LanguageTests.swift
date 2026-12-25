@@ -79,6 +79,17 @@ extension CoreTests {
         try expect(TrackPick.audio([], language: "pt", surround: true), nil)
     }
 
+    /// Com o surround pedido, só se decide de vez quando se sabe quantos canais tem cada faixa que toca.
+    static func trackPickSurroundWaitsForTheChannels() throws {
+        let early = [t("en", channels: 2, selected: true), t("en", channels: -1)]
+        try expect(TrackPick.audio(early, language: "en", surround: true), nil)
+        try expect(TrackPick.settled(early, surround: true), false)
+        try expect(TrackPick.settled([t("en", channels: 2, selected: true), t("en", channels: 6)], surround: true), true)
+        try expect(TrackPick.settled(early, surround: false), true)
+        try expect(TrackPick.settled([early[0]], surround: true), true)
+        try expect(TrackPick.settled([t("en"), t("en", channels: -1, supported: false)], surround: true), true)
+    }
+
     static func trackPickSubtitles() throws {
         let tracks = [t("en"), t("pt", forced: true), t("por")]
         try expect(TrackPick.text(tracks, language: "pt"), 2)

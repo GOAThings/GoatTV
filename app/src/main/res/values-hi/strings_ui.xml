@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">अगर ऐसा होता रहे, तो ऐप बंद करके फिर से खोलें।</string>
     <string name="favorite_added">★ %1$s पसंदीदा में जोड़ा गया</string>
     <string name="favorite_removed">%1$s पसंदीदा से हटाया गया</string>
+    <string name="favorite_added_title">पसंदीदा में जोड़ा गया</string>
+    <string name="favorite_removed_title">पसंदीदा से हटाया गया</string>
     <string name="save_failed">आपके खाते में सेव नहीं हो सका (%1$s)।</string>
     <string name="save_offline">ऑफ़लाइन: आपके खाते में सेव नहीं हो सका।</string>
     <string name="epg_refreshed">प्रोग्राम गाइड रीफ़्रेश हुई</string>
@@ -375,6 +377,8 @@
     <string name="reverse_up_down">↑/↓ उलटें</string>
     <string name="reverse_up_down_sub">↑ अगले चैनल पर जाता है</string>
     <string name="info_on_zap">चैनल बदलने पर जानकारी</string>
+    <string name="hud_recents">प्लेयर पट्टी के नीचे पिछले चैनल</string>
+    <string name="hud_recents_sub">पट्टी खुली होने पर, पिछले देखे गए चैनल देखने के लिए ↓ दबाएँ</string>
     <string name="dont_show">न दिखाएँ</string>
     <string name="seconds">%1$s सेकंड</string>
     <string name="zap_delay">चैनल बदलने में देरी</string>
@@ -394,6 +398,10 @@
     <string name="guide_style">टीवी गाइड का रूप</string>
     <string name="guide_style_classic">क्लासिक</string>
     <string name="guide_style_stage">ऊपर वीडियो</string>
+    <string name="list_style_classic">क्लासिक</string>
+    <string name="list_style_island">किनारे पर आइलैंड</string>
+    <string name="list_style_beside">तस्वीर के बगल में</string>
+    <string name="list_style_top">आइलैंड में</string>
     <string name="guide_color">गाइड का रंग</string>
     <string name="guide_color_black">काला</string>
     <string name="guide_color_grey">स्लेटी</string>
@@ -405,6 +413,7 @@
     <string name="opening_old_tv_silent">पुराना टीवी, बिना आवाज़</string>
     <string name="opening_original">मूल</string>
     <string name="opening_off">बंद</string>
+    <string name="opening_afr">ऑटो फ़्रेम रेट चालू होने पर केवल मूल एनिमेशन चलता है</string>
     <string name="color_default">डिफ़ॉल्ट</string>
     <string name="panel_style">थीम</string>
     <string name="panel_style_shadow">छाया</string>
@@ -705,6 +714,9 @@
     <string name="too_many_requests">बहुत ज़्यादा अनुरोध: एक मिनट रुककर फिर कोशिश करें।</string>
     <string name="send_report">रिपोर्ट भेजें</string>
     <string name="send_report_sub">इस टीवी का लॉग भेजता है ताकि हम देख सकें कि क्या गलत हुआ</string>
+    <string name="closed_unexpectedly">GoatTV अचानक बंद हो गया</string>
+    <string name="closed_unexpectedly_sub">रिपोर्ट से वजह पता करने में मदद मिलती है। इसमें पासवर्ड या प्लेलिस्ट के पते नहीं होते।</string>
+    <string name="not_now">अभी नहीं</string>
     <string name="playback_history">प्लेबैक इतिहास</string>
     <string name="playback_history_sub">पिछले 3 दिनों में इस डिवाइस पर प्लेयर ने क्या किया</string>
     <string name="playback_history_empty">इस डिवाइस पर अभी तक कुछ नहीं चला है।</string>
@@ -733,6 +745,9 @@
     <string name="guide_now">अभी</string>
     <string name="player_live">लाइव</string>
     <string name="player_go_live">लाइव पर जाएं</string>
+    <string name="more">और</string>
+    <string name="next_at">आगे %1$s</string>
+    <string name="watched_lately">हाल में देखे गए</string>
     <string name="home_screen">होम स्क्रीन</string>
     <string name="home_continue">जारी रखें</string>
     <string name="home_on_now">अभी चल रहा है</string>
@@ -808,6 +823,7 @@
     <string name="net_last_minute">Mbit/s · पिछला मिनट</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · प्रयास %2$d</string>
+    <string name="back_on">फिर से चालू</string>
     <string name="update_ready_label">अपडेट तैयार है</string>
     <string name="update_whats_new">%1$s में नया क्या है</string>
     <string name="update_hold_ok">इंस्टॉल करने के लिए OK दबाए रखें</string>
@@ -1123,4 +1139,37 @@
     <string name="favorite_list_add_to">%1$s को इसमें जोड़ें…</string>
     <string name="favorite_list_added">★ %1$s, %2$s में जोड़ा गया</string>
     <string name="favorite_list_removed">%1$s, %2$s से हटाया गया</string>
+    <string name="full_screen">पूर्ण स्क्रीन</string>
+    <string name="leave_full_screen">पूर्ण स्क्रीन बंद करें</string>
+    <string name="minimize_player">प्लेयर छोटा करें</string>
+    <string name="back_to">%1$s पर लौटें</string>
+    <string name="colours">रंग</string>
+    <string name="look_system">सिस्टम जैसा</string>
+    <string name="look_navy">गहरा नीला</string>
+    <string name="look_graphite">ग्रेफ़ाइट</string>
+    <string name="look_channel">चैनल के रंग</string>
+    <string name="look_light">हल्का</string>
+    <string name="look_warm">गर्माहट भरा</string>
+    <string name="your_channels">आपके चैनल</string>
+    <string name="all_channels">सभी चैनल</string>
+    <string name="show_pictures">तस्वीरें</string>
+    <string name="column_next">आगे</string>
+    <string name="tonight">आज रात</string>
+    <string name="subtitle_look_size">आकार</string>
+    <string name="subtitle_look_style">शैली</string>
+    <string name="subtitle_look_position">जगह</string>
+    <string name="channel_not_opening">%1$s नहीं खुल रहा</string>
+    <string name="tries_by_itself">GoatTV अपने आप फिर कोशिश करेगा।</string>
+    <string name="other_channels">दूसरे चैनल</string>
+    <string name="no_answer">कोई जवाब नहीं</string>
+    <string name="picture_stopped">तस्वीर रुक गई</string>
+    <string name="source_on">%1$s चल रहा है</string>
+    <string name="update_new">नया GoatTV तैयार है</string>
+    <string name="update_keep_watching">आप देखते रह सकते हैं</string>
+    <string name="update_install">अभी इंस्टॉल करें</string>
+    <string name="update_press_see">नया क्या है देखने के लिए OK दबाएं</string>
+    <string name="update_press_install">इंस्टॉल करने के लिए OK दबाएं</string>
+    <string name="pin_locked">लॉक है</string>
+    <string name="pin_unlocked">अनलॉक हो गया</string>
+    <string name="backup_your_order">आपका क्रम</string>
 </resources>

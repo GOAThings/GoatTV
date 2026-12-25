@@ -1,0 +1,144 @@
+name: Windows installer
+
+# O instalador da app do Windows, feito todo no GitHub: as DLL do FFmpeg, a parte em C++, a app, e o Java dela lá dentro (ver
+# desktop/installer/pack.sh). Experimenta-se logo ali: instala, abre, tira uma imagem e desinstala. Sai cifrado, como as apps de
+# teste do Android (ver android.yml): só é uma versão publicada quando for para as releases. Com "test", em vez do instalador sai a app de testes,
+# numa pasta comprimida, com o que os testes lhe podem pedir (ver TestOptions).
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Só a app de testes, numa pasta"
+        type: boolean
+        default: false
+  push:
+    branches: [windows-installer]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installer-${{ github.ref }}-${{ inputs.test }}
+  cancel-in-progress: true
+
+jobs:
+  ffmpeg:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      # Só se compila outra vez quando muda.
+      - id: kept
+        uses: actions/cache@v4
+        with:
+          path: ffmpeg-windows/out
+          key: ffmpeg-windows-${{ hashFiles('ffmpeg-windows/**') }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq mingw-w64 libz-mingw-w64-dev nasm
+          bash ffmpeg-windows/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg
+          path: ffmpeg-windows/out
+          retention-days: 1
+
+  installer:
+    needs: ffmpeg
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg
+          path: tools/ffmpeg
+      # O 25 vai dentro da app; o 21 é o do Gradle.
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "25" }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      # (O compilador que vem com o Windows do GitHub é antigo: faltam-lhe cabeçalhos do WinRT, para as teclas de media.)
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
+      - name: A parte nativa
+        shell: msys2 {0}
+        run: |
+          g++ --version | head -1
+          cmake -G Ninja -DCMAKE_CXX_COMPILER=g++ -DFFMPEG="$(cygpath -m "$PWD")/tools/ffmpeg" -DJDK="$(cygpath -m "$JAVA_HOME_25_X64")" -S desktop/native -B desktop/build/native
+          cmake --build desktop/build/native
+          objdump -p desktop/build/native/goatplayer.dll | grep "DLL Name"
+      - name: A app
+        run: ./gradlew --no-daemon :desktop:runFile ${{ inputs.test && ' ' || '-Pgoat.release=true' }} "-Pgoat.desktop.tools=$(cygpath -m "$PWD")/tools"
+      - name: A app de testes
+        if: inputs.test
+        run: TEST=yes JDK="$JAVA_HOME_25_X64" bash desktop/installer/pack.sh out
+      - name: O instalador
+        if: ${{ !inputs.test }}
+        run: LOOK=look JDK="$JAVA_HOME_25_X64" bash desktop/installer/pack.sh out
+      # Instala, abre-se sozinha; outra vez por cima, com ela aberta, como uma versão nova; e desinstala.
+      - name: Instalar, abrir, atualizar e desinstalar
+        if: ${{ !inputs.test }}
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          New-Item -ItemType Directory look -Force | Out-Null
+          $setup = (Get-ChildItem out/*.exe).FullName; $folder = "$env:LOCALAPPDATA\Programs\GoatTV"; $exe = "$folder\GoatTV.exe"; $bad = @()
+          function Look($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save("$pwd\look\$name.png")
+          }
+          function App { Get-Process GoatTV -ErrorAction SilentlyContinue | Where-Object Path -eq $exe | Sort-Object WorkingSet64 -Descending | Select-Object -First 1 }
+          $t = Get-Date; $p = Start-Process $setup -ArgumentList "/SILENT /SUPPRESSMSGBOXES /LOG=`"$pwd\look\install.log`"" -PassThru; Start-Sleep 3; Look "1-installing"; $p.WaitForExit()
+          "install: $($p.ExitCode), {0:N0} s, {1:N0} MB" -f ((Get-Date) - $t).TotalSeconds, ((Get-ChildItem $folder -Recurse -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum / 1MB)
+          if (-not (Test-Path $exe)) { Get-Content look/install.log -Tail 40; exit 1 }
+          Start-Sleep 30; $one = App; Look "2-opened"
+          if ($one) { "running: {0:N0} MB, window '{1}'" -f ($one.WorkingSet64 / 1MB), $one.MainWindowTitle } else { $bad += "did not open by itself" }
+          $p = Start-Process $setup -ArgumentList "/SILENT /SUPPRESSMSGBOXES /LOG=`"$pwd\look\update.log`"" -PassThru; Start-Sleep 3; Look "3-updating"; $p.WaitForExit(); "update over the open app: $($p.ExitCode)"
+          Start-Sleep 20; $two = App; Look "4-updated"
+          if ($two -and $one -and $two.Id -ne $one.Id) { "opened again" } else { $bad += "not opened again after the update" }
+          Get-ChildItem "$env:LOCALAPPDATA\GoatTV" -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 20 | ForEach-Object { $_.FullName }
+          Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs", "$env:USERPROFILE\Desktop" -Recurse -Filter *Goat* | ForEach-Object { "shortcut: " + $_.FullName }
+          # Quanto demora a janela a aparecer, com e sem o que o ensaio guardou.
+          $cache = "$folder\app\goattv.aot"
+          function Opens { Get-Process GoatTV -ErrorAction SilentlyContinue | Where-Object Path -eq $exe | Stop-Process -Force; Start-Sleep 2; $w = [Diagnostics.Stopwatch]::StartNew(); Start-Process $exe
+            while ($w.Elapsed.TotalSeconds -lt 40 -and -not (Get-Process GoatTV -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe -and $_.MainWindowHandle -ne 0 })) { Start-Sleep -Milliseconds 50 }; $w.Elapsed.TotalSeconds }
+          if (Test-Path $cache) {
+            $env:JAVA_TOOL_OPTIONS = "-Xlog:aot*=info,cds*=info:file=look/aot.txt"; [void](Opens); $env:JAVA_TOOL_OPTIONS = $null
+            $with = 1..4 | ForEach-Object { Opens }; Rename-Item $cache "off.aot"; $without = 1..4 | ForEach-Object { Opens }; Rename-Item "$folder\app\off.aot" "goattv.aot"
+            "window after: {0} s with the practice, {1} s without" -f (($with | ForEach-Object { "{0:N1}" -f $_ }) -join " "), (($without | ForEach-Object { "{0:N1}" -f $_ }) -join " ")
+          } else { $bad += "no practice file installed" }
+          # Agora é a app que se atualiza: diz que há uma versão nova, descarrega este mesmo instalador, fecha-se, e ele abre-a outra vez.
+          Get-Process GoatTV -ErrorAction SilentlyContinue | Where-Object Path -eq $exe | Stop-Process -Force; Start-Sleep 2
+          Add-Content "$folder\app\GoatTV.cfg" "java-options=-Dgoat.practice=true", "java-options=-Dgoat.releases=http://127.0.0.1:8766/latest.json"
+          New-Item -ItemType Directory web -Force | Out-Null; Copy-Item $setup web; "#EXTM3U", "#EXTINF:-1,Channel 1", "http://127.0.0.1:8766/none.ts" | Set-Content web/demo.m3u
+          @{ tag_name = "v0.99.0"; body = "- One`n- Two`n- Three"; assets = @(@{ name = "GoatTV-Setup-0.99.0.exe"; size = (Get-Item $setup).Length; digest = "sha256:" + (Get-FileHash $setup).Hash.ToLower(); browser_download_url = "http://127.0.0.1:8766/$((Get-Item $setup).Name)" }) } | ConvertTo-Json -Depth 5 | Set-Content web/latest.json
+          $web = Start-Process "$env:JAVA_HOME_25_X64\bin\jwebserver.exe" -ArgumentList "-b 127.0.0.1 -p 8766 -d `"$pwd\web`"" -PassThru -RedirectStandardOutput look/web.txt
+          function Click($x, $y) { try { [void](Invoke-WebRequest "http://127.0.0.1:8799/click?x=$x&y=$y&button=1&count=1&hold=0" -TimeoutSec 10) } catch { "no answer: $_" } }
+          Start-Process $exe -ArgumentList "--silent --remote 8799 --size 1000x700 --at 0,0 --demo http://127.0.0.1:8766/demo.m3u"
+          Start-Sleep 25; $old = App; Look "5-new-version"; Click 492 33; Start-Sleep 3; Look "6-card"; Click 331 402; Start-Sleep 12; Look "7-ready"; $asked = Get-Date; Click 492 33
+          for ($i = 0; $i -lt 60; $i++) { Start-Sleep 2; if ($i -in 1, 4) { Look "8-updating-$i" }; $new = App; if ($new -and $old -and $new.Id -ne $old.Id -and $new.MainWindowHandle -ne 0) { break } }
+          Start-Sleep 12; Look "9-new-one"
+          if ($new -and $old -and $new.Id -ne $old.Id -and -not (Select-String -Quiet "goat.practice" "$folder\app\GoatTV.cfg")) { "updated itself in {0:N0} s" -f ((Get-Date) - $asked).TotalSeconds } else { $bad += "did not update itself" }
+          Stop-Process $web -Force -ErrorAction SilentlyContinue
+          Start-Process "$folder\unins000.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES"; for ($i = 0; $i -lt 40 -and (Test-Path $folder); $i++) { Start-Sleep 1 }
+          "uninstalled: $(-not (Test-Path $folder)), settings kept: $(Test-Path "$env:LOCALAPPDATA\GoatTV")"
+          if (Test-Path $folder) { $bad += "left behind: " + ((Get-ChildItem $folder -Recurse | Select-Object -First 5).FullName -join ", ") }
+          if ($bad) { $bad; exit 1 }
+      - name: Cifrar
+        run: for f in out/*; do ls -l "$f"; "/c/Program Files/Git/usr/bin/openssl" cms -encrypt -binary -aes256 -in "$f" -outform DER -out "$f.cms" .github/test-builds.pem; rm "$f"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installer
+          path: |
+            out
+            look
+          retention-days: 3
+          compression-level: 0

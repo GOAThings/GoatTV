@@ -12,7 +12,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
-import cc.slokker.itv.data.StreamFormat
+import cc.slokker.itv.playback.HudRules
 import cc.slokker.itv.ui.i18n.I18n
 import cc.slokker.itv.ui.player.engine.TrackInfo
 import cc.slokker.itv.ui.player.engine.trackInfo
@@ -154,33 +154,9 @@ internal fun channelsLabel(n: Int): String? = when {
     else -> I18n.s.channelsAudio(n)
 }
 
-/** Etiquetas de qualidade para o HUD: "1080p", "50 fps", "HDR10", "H.264", "AAC · Estéreo", "TS". */
-internal fun qualityBadges(stream: StreamState, container: String?): List<String> {
+/** A linha da stream no HUD: "1080p · 50 fps · 5.1" (ver [HudRules.streamLine]). */
+internal fun streamLine(stream: StreamState): String {
     val v = stream.tracks.selectedFormat(C.TRACK_TYPE_VIDEO)
-    val a = stream.tracks.selectedFormat(C.TRACK_TYPE_AUDIO)
-    val height = stream.videoSize.height.takeIf { it > 0 } ?: v?.height?.takeIf { it > 0 }
-    return listOfNotNull(
-        height?.let {
-            when {
-                it >= 2000 -> "4K"
-                it >= 1400 -> "1440p"
-                it >= 1000 -> "1080p"
-                it >= 700 -> "720p"
-                else -> "${it}p"
-            }
-        },
-        v?.frameRate?.takeIf { it > 0f }?.let { r ->
-            if (r % 1f == 0f || r > 100f) "%.0f fps".format(Locale.ROOT, r) else "%.2f fps".format(Locale.ROOT, r).replace(".00", "")
-        },
-        HdrType.of(v)?.label,
-        // O Dolby Vision já aparece como HDR; o codec repetia-o.
-        v?.takeIf { it.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION }?.let { codecName(it.sampleMimeType)?.substringBefore(" (") },
-        a?.let { listOfNotNull(codecName(it.sampleMimeType)?.substringBefore(" ("), channelsLabel(it.channelCount)).joinToString(" ").ifEmpty { null } },
-        when (container) {
-            StreamFormat.TS -> "TS"
-            StreamFormat.HLS -> "HLS"
-            StreamFormat.DASH -> "DASH"
-            else -> null
-        },
-    )
+    val height = stream.videoSize.height.takeIf { it > 0 } ?: v?.height ?: 0
+    return HudRules.streamLine(height, v?.frameRate ?: 0f, stream.tracks.selectedFormat(C.TRACK_TYPE_AUDIO)?.let { channelsLabel(it.channelCount) }, HdrType.of(v)?.label)
 }

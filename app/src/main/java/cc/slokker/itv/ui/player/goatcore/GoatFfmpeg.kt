@@ -11,7 +11,7 @@ import java.util.TreeSet
 
 /**
  * O nosso FFmpeg (libgoatffmpeg.so; o código nativo e como se compila estão em ffmpeg-android/): lê os contentores que
- * o Media3 não lê ([FfmpegExtractor]) e descodifica os formatos que nem o aparelho nem o FFmpeg do nextlib tocam (WMV,
+ * o Media3 não lê ([FfmpegExtractor]) e descodifica os formatos que o aparelho não toca (WMV,
  * VC-1, Sorenson, RealVideo, WMA…). Não abre ligações: os bytes vêm sempre pela app.
  */
 internal object GoatFfmpeg {
@@ -24,8 +24,33 @@ internal object GoatFfmpeg {
         runCatching { System.loadLibrary("goatffmpeg") }.onFailure { Log.w("GoatCore", "goatffmpeg: ${it.message}") }.isSuccess
     }
 
-    /** Os formatos que os leitores do Media3 também entregam, pelo nome do FFmpeg. */
+    /** Os formatos que os leitores do Media3 e o nosso também entregam, pelo nome do FFmpeg (o do formato, que nem sempre é o do descodificador). */
     private val names = mapOf(
+        MimeTypes.VIDEO_H264 to "h264",
+        MimeTypes.VIDEO_H265 to "hevc",
+        MimeTypes.VIDEO_VP8 to "vp8",
+        MimeTypes.VIDEO_VP9 to "vp9",
+        MimeTypes.VIDEO_AV1 to "av1",
+        MimeTypes.VIDEO_MPEG2 to "mpeg2video",
+        MimeTypes.VIDEO_MPEG to "mpeg1video",
+        MimeTypes.AUDIO_AAC to "aac",
+        MimeTypes.AUDIO_MPEG to "mp3",
+        MimeTypes.AUDIO_MPEG_L1 to "mp1",
+        MimeTypes.AUDIO_MPEG_L2 to "mp2",
+        MimeTypes.AUDIO_AC3 to "ac3",
+        MimeTypes.AUDIO_E_AC3 to "eac3",
+        MimeTypes.AUDIO_E_AC3_JOC to "eac3",
+        MimeTypes.AUDIO_TRUEHD to "truehd",
+        MimeTypes.AUDIO_DTS to "dts",
+        MimeTypes.AUDIO_DTS_HD to "dts",
+        MimeTypes.AUDIO_VORBIS to "vorbis",
+        MimeTypes.AUDIO_OPUS to "opus",
+        MimeTypes.AUDIO_FLAC to "flac",
+        MimeTypes.AUDIO_ALAC to "alac",
+        MimeTypes.AUDIO_AMR_NB to "amr_nb",
+        MimeTypes.AUDIO_AMR_WB to "amr_wb",
+        MimeTypes.AUDIO_MLAW to "pcm_mulaw",
+        MimeTypes.AUDIO_ALAW to "pcm_alaw",
         MimeTypes.VIDEO_VC1 to "vc1",
         MimeTypes.VIDEO_H263 to "h263",
         MimeTypes.VIDEO_MP4V to "mpeg4",
@@ -93,7 +118,7 @@ internal class FfmpegParams(val bytes: ByteArray) {
         /** Os de uma faixa [mime]: os que o [FfmpegExtractor] pôs em [init], ou feitos do que outro leitor disse dela. */
         fun of(mime: String, init: List<ByteArray>, width: Int, height: Int, sampleRate: Int, channels: Int): FfmpegParams {
             if (mime.startsWith(GoatFfmpeg.VIDEO) || mime.startsWith(GoatFfmpeg.AUDIO)) return FfmpegParams(init.first())
-            val extra = init.fold(ByteArray(0)) { a, b -> a + b }
+            val extra = extra(mime, init)
             val out = ByteBuffer.allocate(FIELDS * 4 + extra.size).order(ByteOrder.LITTLE_ENDIAN)
             out.putInt(0, if (mime.startsWith("video/")) 0 else 1)
             out.putInt(4, GoatFfmpeg.nameOf(mime)?.let(GoatFfmpeg::codecId) ?: 0)
@@ -105,6 +130,20 @@ internal class FfmpegParams(val bytes: ByteArray) {
             out.put(extra)
             return FfmpegParams(out.array())
         }
+
+        /** O que o FFmpeg precisa de saber antes da primeira amostra, na forma dele: cada leitor dá-o à sua maneira. */
+        internal fun extra(mime: String, init: List<ByteArray>): ByteArray = when (mime) {
+            // As duas cabeças numa só, cada uma com o tamanho antes (entre elas, a dos comentários, vazia).
+            MimeTypes.AUDIO_VORBIS -> if (init.size < 2) ByteArray(0) else size16(init[0]) + init[0] + byteArrayOf(0, 0) + size16(init[1]) + init[1]
+            // Dentro de uma caixa "alac", como num MP4.
+            MimeTypes.AUDIO_ALAC -> init.firstOrNull()?.let { ByteBuffer.allocate(12 + it.size).putInt(12 + it.size).putInt(0x616c6163).putInt(0).put(it).array() } ?: ByteArray(0)
+            // Só a primeira (as outras são contas do Android), ou nenhuma.
+            MimeTypes.AUDIO_AAC, MimeTypes.AUDIO_OPUS -> init.firstOrNull() ?: ByteArray(0)
+            MimeTypes.AUDIO_FLAC, MimeTypes.VIDEO_VP8, MimeTypes.VIDEO_VP9 -> ByteArray(0)
+            else -> init.fold(ByteArray(0)) { a, b -> a + b }
+        }
+
+        private fun size16(data: ByteArray) = byteArrayOf((data.size shr 8).toByte(), data.size.toByte())
     }
 }
 
@@ -136,7 +175,8 @@ internal class FrameTimes(private val delay: Int) {
 @OptIn(UnstableApi::class)
 internal class FfmpegVideo(params: FfmpegParams) : SoftVideo {
     private var decoder = GoatFfmpeg.decoderOpen(params.bytes, THREADS).also { check(it != 0L) { "ffmpeg cannot open ${GoatFfmpeg.codecName(params.codec)}" } }
-    private val times = FrameTimes(THREADS + MAX_REORDER)
+    // No H.264 e no HEVC as imagens B podem ficar muito para trás.
+    private val times = FrameTimes(if (GoatFfmpeg.codecName(params.codec) in DEEP) MAX_DEEP else THREADS + MAX_REORDER)
     private val meta = LongArray(5)
     private var bad = 0
 
@@ -179,6 +219,8 @@ internal class FfmpegVideo(params: FfmpegParams) : SoftVideo {
     private companion object {
         val THREADS = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
         const val MAX_REORDER = 4
+        const val MAX_DEEP = 32
+        val DEEP = setOf("h264", "hevc")
         const val MAX_BAD = 100
     }
 }
