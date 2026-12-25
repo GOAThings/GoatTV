@@ -737,6 +737,21 @@ final class PhoneTests: TouchTests {
         ask("cut")
     }
 
+    /// O mesmo filme com os movimentos seis vezes mais devagar: o Mac do GitHub não desenha todas as imagens de um movimento com vidro. (Depois acelera-se.)
+    func testGlassFilmSlowly() {
+        watch(["-PopSlow", "6"] + Self.stars); pause(4)
+        swipe((0.5, 0.17), (0.5, 0.8)); pause(6)
+        tap("Guide", wait: 5); tap("All", wait: 3)
+        ask("film")
+        swipe((0.5, 0.7), (0.5, 0.5)); pause(6)
+        swipe((0.5, 0.45), (0.5, 0.62)); pause(6)
+        swipe((0.5, 0.7), (0.5, 0.4)); pause(6)
+        foot(0.1, 47).tap(); pause(6)
+        foot(0.3, 52).press(forDuration: 3, thenDragTo: foot(0.7, 52), withVelocity: 60, thenHoldForDuration: 3)
+        pause(6)
+        ask("cut")
+    }
+
     /// Como ele fica: a lente a meio de dois separadores, em árabe, com letras grandes, e com a transparência reduzida.
     func testGlassMenuLooks() {
         let guide = ["-PhoneTab", "guide"], hold = ["-MenuHold", "1.45"]
