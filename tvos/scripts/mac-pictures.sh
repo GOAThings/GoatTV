@@ -876,9 +876,9 @@ menus() {
     press 53
 }
 
-# "MAC_PARTS": só estas partes ("watching menus").
+# "MAC_PARTS": só estas partes ("watching menus"). (As páginas seguem-se ao que se fez a ver: a app fica aberta, com os favoritos e as gravações.)
 if "$TOOL" allowed - | grep -q "mouse true windows true"; then
-    for part in ${MAC_PARTS:-opening searching watching menus pages island counting looks lists}; do $part; done
+    for part in ${MAC_PARTS:-opening searching watching pages menus island counting looks lists}; do $part; done
 else
     bad "no permission to use the mouse here"
 fi
