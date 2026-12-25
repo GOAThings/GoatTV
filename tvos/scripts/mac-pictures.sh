@@ -2,8 +2,8 @@
 # Abre a app do Mac com a lista de demonstração (UITests/Demo) e guarda imagens dela em build/shots, com um canal a dar.
 # Depois usa-a com o rato e o teclado, como uma pessoa. Falha se a app não abrir, se fechar sozinha, se o vídeo não andar ou
 # se um clique não fizer o que devia. Só com a versão de testes (Debug): é a única que aceita a lista na linha de comandos.
-# Com "release", só abre a versão final, com cada processador que este Mac corre, e vê se toca.
-# Uso: scripts/mac-pictures.sh <GoatTV.app> [release]
+# Com "release", só abre a versão final, com cada processador que este Mac corre, e vê se toca. Com "sandbox", usa como uma pessoa a que vai para o TestFlight.
+# Uso: scripts/mac-pictures.sh <GoatTV.app> [release|sandbox]
 set -u
 cd "$(dirname "$0")/.."
 APP="$(cd "$1" && pwd)"
@@ -173,6 +173,88 @@ if [ "${2:-}" = release ]; then
         if [ $kind = x86_64 ] && [ "$(uname -m)" = arm64 ]; then note "90-release-$kind: not moving in Rosetta"; else bad "90-release-$kind: the video is not moving"; fi
     done
     quit
+    exit $FAILED
+fi
+
+# MARK: A que vai para o TestFlight
+
+# Tal e qual, dentro da App Sandbox, sem argumentos de teste e com a lista escrita à mão. Vê-se se a caixa não lhe tira nada: a rede, a pausa do direto (que se
+# lê de um servidor da própria app), as pastas dos Filmes e das Imagens, e o que fica guardado de uma vez para a outra.
+if [ "${2:-}" = sandbox ]; then
+    BUNDLE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Contents/Info.plist")
+    BOX=~/Library/Containers/$BUNDLE/Data
+    enter() { open -n -a "$APP" --args -ApplePersistenceIgnoreState YES; sleep "${1:-14}"; }
+    newest() { ls -t "$@" 2>/dev/null | head -1; }
+
+    note "the first start"
+    enter
+    shot s00-welcome
+    if [ -d "$BOX/Library" ]; then note "in its own box: Library/Containers/$BUNDLE"; else bad "the app is not in a sandbox"; fi
+
+    note "a playlist, typed by hand"
+    tap "Playlists on this Mac" 3
+    tap M3U 1
+    tap "Playlist URL" 1
+    "$TOOL" type "$LIST"; sleep 1
+    shot s01-playlist-typed
+    tap Save 14
+    shot s02-home
+    sees "TV guide" s-home
+
+    note "a channel"
+    watch Orbit%20Movies 14
+    moving s03-playing
+
+    note "pause, go on behind live, back 30 seconds, live again"
+    press 49; sleep 7
+    shot s04-paused
+    press 49; sleep 1; hud
+    sees "Go live*" s-behind
+    moving s05-behind-live
+    press 123; sleep 2; hud
+    shot s06-rewound
+    moving s06-rewound-moves
+    hud; tap "Go live*" 4
+    moving s07-live-again
+
+    note "a recording"
+    hud; tap Record 20
+    shot s08-recording
+    hud; tap "Stop recording" 5
+    FILE=$(newest ~/Movies/GoatTV/*.ts)
+    if [ -n "$FILE" ] && [ "$(stat -f %z "$FILE")" -gt 1000000 ]; then note "in Movies/GoatTV: $(($(stat -f %z "$FILE") / 1000000)) MB"; else bad "no recording in Movies/GoatTV"; fi
+    tap Recordings 3
+    shot s09-recordings
+
+    note "a picture of the channel"
+    watch Orbit%20Movies 8
+    hud; tap More@685,526 1.5
+    tap "Save picture" 4
+    shot s10-picture-saved
+    FILE=$(newest ~/Pictures/GoatTV/*.jpg)
+    if [ -n "$FILE" ] && [ "$(stat -f %z "$FILE")" -gt 20000 ]; then note "in Pictures/GoatTV: $(sips -g pixelWidth -g pixelHeight "$FILE" | awk '/pixel/ { print $2 }' | xargs | tr ' ' x)"; cp "$FILE" "$SHOTS/s10-saved.jpg"; else bad "no picture in Pictures/GoatTV"; fi
+
+    note "a setting, and closing the app"
+    tap Settings 3
+    tap Appearance 2
+    tap Light 3
+    shot s11-light
+    quit; sleep 3
+    KEPT=$(plutil -extract 'local\.config' raw -o - "$BOX/Library/Preferences/$BUNDLE.plist" 2>/dev/null | base64 -d 2>/dev/null | grep -o '"app_colors":"[a-z]*"')
+    if [ "$KEPT" = '"app_colors":"light"' ]; then note "kept: $KEPT"; else bad "the setting is not kept (${KEPT:-nothing})"; fi
+    enter 16
+    shot s12-opened-again
+    sees "TV guide" s-again
+    tap Channels 3
+    shot s13-the-playlist-is-still-there
+    sees "Orbit Movies*" s-channels
+    quit
+
+    note "what the sandbox refused"
+    log show --last 15m --style compact --predicate 'sender == "Sandbox" OR process == "sandboxd"' 2>/dev/null | grep -i "goattv" | grep -i "deny" |
+        sed -E 's/.*(deny\([0-9]+\) .*)/\1/' | sort | uniq -c | sort -rn | head -20
+    grep "GoatFreeze" "$SHOTS/app.log" && bad "a channel froze"
+    cp ~/Library/Logs/DiagnosticReports/GoatTV* "$SHOTS/" 2>/dev/null
     exit $FAILED
 fi
 

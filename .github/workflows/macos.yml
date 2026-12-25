@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "compile: only the test build, for the errors; release: only the final build (no pictures)"
+        description: "compile: only the test build, for the errors; release: only the final build (no pictures); archive: the app as it goes to TestFlight, sandboxed but not signed, used once like a person would; app: a test app for every Mac, sandboxed and encrypted, to take away"
         default: ""
       parts:
         description: "Only these pictures, and no final build (opening searching watching menus pages island counting looks lists)"
@@ -59,9 +59,53 @@ jobs:
         run: |
           xcodebuild -project GoatTVMac.xcodeproj -scheme GoatTVMac -derivedDataPath build/dd -resolvePackageDependencies | tail -5
           du -sh build/dd/SourcePackages
+      # A mesma compilação que o testflight.yml envia, só sem a assinatura da loja.
+      - name: A app como vai para o TestFlight
+        if: ${{ inputs.only == 'archive' }}
+        run: scripts/mac-archive.sh
+      - name: Usá-la como uma pessoa
+        if: ${{ inputs.only == 'archive' && runner.arch != 'X64' }}
+        run: scripts/mac-pictures.sh build/GoatTV.xcarchive/Products/Applications/GoatTV.app sandbox
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && inputs.only == 'archive' }}
+        with:
+          name: mac-store-app-pictures
+          path: |
+            tvos/build/shots
+            tvos/build/archive.log
+          retention-days: 14
+      # Otimizada como a final, mas com as opções de teste (-UITestPlaylist e as outras). Sai cifrada, como as do Android (ver android.yml): os ficheiros de um
+      # projeto público são de toda a gente. Abre-se com a chave que só está no PC de quem a testa:
+      #   openssl cms -decrypt -binary -inform DER -in GoatTV-mac-test.zip.cms -inkey key.pem -out GoatTV-mac-test.zip
+      - name: A app de testes
+        if: ${{ inputs.only == 'app' }}
+        run: |
+          set -o pipefail
+          xcodebuild -project GoatTVMac.xcodeproj -scheme GoatTVMac -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build/dd ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG' \
+            build 2>&1 | tee build/app.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | sort -u || true
+          grep -q "BUILD SUCCEEDED" build/app.log
+          APP=build/dd/Build/Products/Release/GoatTV.app
+          lipo -info "$APP/Contents/MacOS/GoatTV"
+          scripts/mac-sandbox.sh "$APP"
+          ditto -c -k --keepParent "$APP" build/GoatTV-mac-test.zip
+          mkdir -p build/out
+          SSL="$(brew --prefix openssl@3 2>/dev/null)/bin/openssl"; [ -x "$SSL" ] || SSL=openssl
+          "$SSL" cms -encrypt -binary -aes256 -in build/GoatTV-mac-test.zip -outform DER -out build/out/GoatTV-mac-test.zip.cms ../.github/test-builds.pem
+          rm build/GoatTV-mac-test.zip
+          ls -l build/out
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.only == 'app' }}
+        with:
+          name: mac-test-app
+          path: tvos/build/out
+          retention-days: 5
+          compression-level: 0
       - name: Compilar para este Mac (testes)
         id: debug
-        if: ${{ inputs.only != 'release' }}
+        if: ${{ !inputs.only || inputs.only == 'compile' }}
         run: |
           set -o pipefail
           xcodebuild -project GoatTVMac.xcodeproj -scheme GoatTVMac -configuration Debug \
@@ -118,8 +162,8 @@ jobs:
       - name: Erros
         if: failure()
         run: |
-          for log in build/debug.log build/release.log; do
-            [ -f $log ] && ! grep -q "BUILD SUCCEEDED" $log || continue
+          for log in build/debug.log build/release.log build/archive.log build/app.log; do
+            [ -f $log ] && ! grep -qE "(BUILD|ARCHIVE) SUCCEEDED" $log || continue
             echo "== $log"
             grep -q "error:" $log && grep -E "error:" -A4 $log | head -500 || tail -80 $log
           done
