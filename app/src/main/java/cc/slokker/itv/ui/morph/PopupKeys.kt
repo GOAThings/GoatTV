@@ -1,5 +1,9 @@
 package cc.slokker.itv.ui.morph
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
+import cc.slokker.itv.ui.tablet.LocalDesktop
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -23,6 +27,10 @@ internal interface PopupKeys {
     /** Está-se a escrever num campo dele: só são dele ↑ ↓, o Enter e o Voltar. */
     val writes: Boolean get() = false
 }
+
+/** Escolhe-se com um comando (ou um teclado ligado a um tablet): não há dedo nem rato, e o que é só para eles não se mostra. */
+@Composable
+internal fun withRemote(): Boolean = LocalDesktop.current == null && LocalInputModeManager.current.inputMode == InputMode.Keyboard
 
 /** As teclas de um teclado, para quem tiver o popup que está à vista. */
 internal class PopupTyping {
@@ -69,7 +77,7 @@ internal class PopupTyping {
 
     private companion object {
         const val HOLD_NS = 500_000_000L
-        val WRITING = setOf(Key.DirectionUp, Key.DirectionDown, Key.Enter, Key.NumPadEnter, Key.Escape, Key.Back)
+        val WRITING = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Escape, Key.Back)
         val DIGITS = listOf(Key.Zero, Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine)
         val PAD = listOf(Key.NumPad0, Key.NumPad1, Key.NumPad2, Key.NumPad3, Key.NumPad4, Key.NumPad5, Key.NumPad6, Key.NumPad7, Key.NumPad8, Key.NumPad9)
     }

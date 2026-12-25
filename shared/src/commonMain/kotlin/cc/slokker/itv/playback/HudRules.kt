@@ -64,6 +64,26 @@ data class HudState(
 /** Como a barra cabe: com os espaços mais curtos ([tight]) e quais dos botões mostram o nome. */
 class HudFit(val tight: Boolean, val named: List<Boolean>)
 
+/** De quem é uma tecla do comando quando pode haver um menu aberto. */
+enum class KeyOwner { OTHERS, NOBODY, MENU }
+
+/**
+ * Um menu da TV só responde às teclas que se carregaram já com ele aberto: o OK que se manteve numa linha para o abrir continua carregado, e as
+ * repetições e o largar dele não escolhem nada lá dentro.
+ */
+class MenuKeys {
+    private var pressed: Long? = null
+
+    fun owner(open: Boolean, key: Long, down: Boolean, repeats: Int): KeyOwner {
+        if (!open) {
+            pressed = null
+            return KeyOwner.OTHERS
+        }
+        if (down && repeats == 0) pressed = key
+        return if (pressed == key) KeyOwner.MENU else if (down) KeyOwner.NOBODY else KeyOwner.OTHERS
+    }
+}
+
 /**
  * O HUD do leitor, igual em todas as apps: que botões tem a barra e por que ordem, quais perdem o nome quando não cabem todos,
  * e o que fica no "Mais". Quem desenha só mede os nomes e faz o que cada botão diz.
@@ -115,6 +135,12 @@ object HudRules {
      * e quem carrega duas vezes para pausar voltava ao princípio do programa.
      */
     fun first(bar: List<HudButton>): HudButton = if (HudButton.PAUSE in bar) HudButton.PAUSE else HudButton.CHANNELS
+
+    /**
+     * O botão com o foco, ao abrir e sempre que se fecha o que saiu da barra (um menu, uma página dele, as escolhas ao lado da imagem), seja com OK
+     * ou com Voltar: o último em que se esteve ([last]). Sem se ter mexido ainda ([moved]), ou se ele já não está na barra, o primeiro.
+     */
+    fun focused(bar: List<HudButton>, last: HudButton?, moved: Boolean): HudButton = last?.takeIf { moved && it in bar } ?: first(bar)
 
     /**
      * Como [bar] cabe em [width]. [names]: quanto o nome de cada botão lhe acrescenta à largura; [icon]: a do ícone; [roomy] e

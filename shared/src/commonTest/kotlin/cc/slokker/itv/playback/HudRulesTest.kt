@@ -207,6 +207,40 @@ class HudRulesTest {
     }
 
     @Test
+    fun theFocusComesBackToTheButtonSomethingCameOutOf() {
+        val state = HudState(canPause = true, offLive = false, canStartOver = true, canRecord = true)
+        val bar = HudRules.bar(state)
+        // O "Mais" e tudo o que sai das linhas dele, o áudio, as legendas.
+        for (button in bar) assertEquals(button, HudRules.focused(bar, last = button, moved = true))
+        // Ao abrir, a pausa; também se ela chegar um instante depois do canal.
+        assertEquals(HudButton.PAUSE, HudRules.focused(bar, last = null, moved = false))
+        assertEquals(HudButton.PAUSE, HudRules.focused(bar, last = HudButton.CHANNELS, moved = false))
+        // O botão saiu da barra entretanto.
+        val without = HudRules.bar(state.copy(canPause = false, canStartOver = false, canRecord = false))
+        assertEquals(HudButton.CHANNELS, HudRules.focused(without, last = HudButton.RECORD, moved = true))
+        assertEquals(HudButton.MORE, HudRules.focused(without, last = HudButton.MORE, moved = true))
+    }
+
+    @Test
+    fun aHeldKeyOnlyChoosesWhatWasOpenWhenItWentDown() {
+        val keys = MenuKeys()
+        val ok = 23L
+        // Duas vezes seguidas: da segunda, o que ficou da primeira não conta.
+        repeat(2) {
+            assertEquals(KeyOwner.OTHERS, keys.owner(open = false, ok, down = true, repeats = 0))
+            assertEquals(KeyOwner.OTHERS, keys.owner(open = false, ok, down = true, repeats = 5))
+            // Abriu-se com o OK carregado: nem as repetições nem o largar escolhem nada.
+            assertEquals(KeyOwner.NOBODY, keys.owner(open = true, ok, down = true, repeats = 6))
+            assertEquals(KeyOwner.OTHERS, keys.owner(open = true, ok, down = false, repeats = 0))
+            // Outra tecla, e depois o OK de propósito.
+            assertEquals(KeyOwner.MENU, keys.owner(open = true, 20L, down = true, repeats = 0))
+            assertEquals(KeyOwner.MENU, keys.owner(open = true, 20L, down = false, repeats = 0))
+            assertEquals(KeyOwner.MENU, keys.owner(open = true, ok, down = true, repeats = 0))
+            assertEquals(KeyOwner.MENU, keys.owner(open = true, ok, down = false, repeats = 0))
+        }
+    }
+
+    @Test
     fun theStreamIsOneQuietLine() {
         assertEquals("1080p · 50 fps · 5.1", HudRules.streamLine(1080, 50f, "5.1", null))
         assertEquals("4K · 59.94 fps · Stereo · HDR10", HudRules.streamLine(2160, 59.94f, "Stereo", "HDR10"))

@@ -1169,6 +1169,8 @@
     <string name="update_new">Há um GoatTV novo</string>
     <string name="update_keep_watching">Você pode continuar assistindo</string>
     <string name="update_install">Instalar agora</string>
+    <string name="update_press_see">Aperte OK para ver as novidades</string>
+    <string name="update_press_install">Aperte OK para instalar</string>
     <string name="pin_locked">Bloqueado</string>
     <string name="pin_unlocked">Desbloqueado</string>
     <string name="backup_your_order">Sua ordem</string>

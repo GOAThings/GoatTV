@@ -1,5 +1,14 @@
 package cc.slokker.itv.ui.player
 
+import androidx.compose.runtime.derivedStateOf
+import cc.slokker.itv.ui.morph.UpdateIsland
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import cc.slokker.itv.ui.morph.PopupTyping
+import cc.slokker.itv.ui.morph.BehindFailure
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -14,11 +23,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.slokker.itv.data.Channel
@@ -27,7 +33,6 @@ import cc.slokker.itv.data.at
 import cc.slokker.itv.data.recording.RecordingInfo
 import cc.slokker.itv.data.recording.RecordingPlan
 import cc.slokker.itv.data.recording.ScheduledRecording
-import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.playback.Island
 import cc.slokker.itv.playback.IslandKind
 import cc.slokker.itv.ui.AppViewModel
@@ -44,7 +49,6 @@ import cc.slokker.itv.ui.island.IslandHost
 import cc.slokker.itv.ui.island.IslandPart
 import cc.slokker.itv.ui.island.IslandSmall
 import cc.slokker.itv.ui.player.engine.ChannelPlayback
-import cc.slokker.itv.data.AppRelease
 import cc.slokker.itv.ui.UpdateState
 import cc.slokker.itv.ui.island.IslandSpring
 import cc.slokker.itv.ui.morph.ChannelTrouble
@@ -105,7 +109,7 @@ internal fun ConnectionNotice(
     val show = remember(channel.key) { RouteShow() }
     val played = remember(channel.key) { booleanArrayOf(false) }
     if (playback.ready) played[0] = true
-    val kind = if (failed != null) IslandKind.CARD else if (dropped) IslandKind.RECONNECTING else IslandKind.TUNING
+    val kind = if (failed != null) IslandKind.FAILED else if (dropped) IslandKind.RECONNECTING else IslandKind.TUNING
     val part = failed ?: if (!connecting || hidden || told && !dropped && backup == null) null else when {
         dropped -> IslandPart(
             CONNECTION, s.reconnecting.bare(), if (playback.reconnects > 0) s.reconnectAttempt(channel.name, playback.reconnects) else channel.name, channel,
@@ -157,9 +161,10 @@ internal fun ConnectionNotice(
 @Composable
 private fun failedPart(island: IslandHost, channel: Channel, playback: ChannelPlayback, trouble: ChannelTrouble): IslandPart? {
     val s = LocalStrings.current
-    val card = remember(channel.key) { FailedCard() }
+    val card = remember(channel.key, playback.picks) { FailedCard() }
     val failure = playback.failure
     if (failure != null) card.failure = failure else if (playback.ready) card.failure = null
+    if (card.failure == null) card.folded = false
     card.trying = failure == null
     val stuck = card.failure ?: return null
     var open by remember(card) { mutableStateOf(false) }
@@ -174,7 +179,7 @@ private fun failedPart(island: IslandHost, channel: Channel, playback: ChannelPl
         }
     }
     val whole = IslandPart(CONNECTION, s.notOpening(channel.name), stuck.explained?.title, channel, panel = panel, spring = IslandSpring(0.56f, 0.80f))
-    return if (open && !trouble.busy) whole else IslandPart(CONNECTION, channel.name, s.noAnswer, channel, end = IslandEnd.Mark(ItvIcons.Warning, FAILED), next = whole)
+    return if (open && !trouble.busy && !card.folded) whole else IslandPart(CONNECTION, channel.name, s.noAnswer, channel, end = IslandEnd.Mark(ItvIcons.Warning, FAILED), next = whole)
 }
 
 /** À procura de outra fonte: primeiro a linha diz o que aconteceu e, daí a um instante, alarga-se com o caminho (ver [routePanel]). */
@@ -290,22 +295,6 @@ internal fun SleepNotice(island: IslandHost, seconds: State<Int?>, at: Long?, on
     Lasting(island, "sleepSoon", part, IslandKind.QUESTION)
 }
 
-/** "Ainda estás a ver?": qualquer tecla responde (trata disso o MainActivity). */
-@Composable
-internal fun StillWatchingNotice(island: IslandHost, vm: AppViewModel) {
-    val s = LocalStrings.current
-    val phase by vm.idlePhase.collectAsStateWithLifecycle()
-    val left by vm.idleSecondsLeft.collectAsStateWithLifecycle()
-    val part = if (phase != IdleWatch.PROMPT) null else {
-        val button = remember(s) { listOf(IslandButton(s.idleKeep) { vm.noteInput() }) }
-        IslandPart(
-            "idle", s.idlePromptTitle, icon = ItvIcons.Tv, iconColor = IslandColors.Blue,
-            card = remember(left, s) { IslandCard(s.idlePromptSub(left), buttons = button, modal = true) },
-        )
-    }
-    Lasting(island, "idle", part, IslandKind.QUESTION)
-}
-
 /** Um programa com lembrete vai começar; com a definição de mudar sozinho, conta até lá. */
 @Composable
 internal fun ReminderNotice(island: IslandHost, vm: AppViewModel, reminder: Reminder?, switchIn: State<Int?>, onWatch: (Reminder) -> Unit, onDismiss: () -> Unit) {
@@ -343,27 +332,21 @@ internal fun NetHintNotice(island: IslandHost, monitor: NetMonitor, shown: Boole
 }
 
 /**
- * Há uma versão nova: até três novidades. Na TV instala-se mantendo OK carregado ([hold], 0 a 1), sem tirar as teclas a ninguém, e sai
- * sozinho ([hidesIn] segundos). A descarregar ou a instalar, diz isso. (Sem comando, ver UpdateIsland.)
+ * Na TV, uma versão nova (ver [UpdateIsland]): a linha espera que o vídeo esteja livre ([free]); já a descarregar, ou pronta a instalar, fica.
  */
 @Composable
-internal fun UpdateNotice(island: IslandHost, release: AppRelease?, state: UpdateState, hold: () -> Float, hidesIn: State<Int>) {
-    val s = LocalStrings.current
-    val part = release?.let { r ->
-        val points = remember(r) { releaseHighlights(r.notes) }
-        val busy = when (state) {
-            is UpdateState.Downloading -> s.downloading((state.progress * 100).toInt())
-            is UpdateState.Installing -> s.installing
-            else -> null
-        }
-        val buttons = remember(s) { listOf(IslandButton(s.updateHoldOk) {}) }
-        IslandPart(
-            "update", s.updateWhatsNew(r.version), if (busy == null) "${s.updateReadyLabel} · ${s.updateHidesIn(hidesIn.value)}" else s.updateReadyLabel,
-            icon = ItvIcons.Update, iconColor = IslandColors.Blue, end = if (busy != null) IslandEnd.Turning(IslandColors.Blue) else null,
-            card = remember(r, busy, s) { IslandCard(busy, points, if (busy == null) buttons else emptyList(), hold = hold) },
-        )
-    }
-    Lasting(island, "update", part, IslandKind.UPDATE)
+internal fun TvUpdateNotice(island: IslandHost, vm: AppViewModel, free: () -> Boolean) {
+    val notice by vm.updateNotice.collectAsStateWithLifecycle()
+    val update by vm.update.collectAsStateWithLifecycle()
+    if (notice == null) return
+    // Falhou a descarregar: o erro fica nas Definições → Atualizar.
+    LaunchedEffect(update) { if (update is UpdateState.Failed) vm.dismissUpdateNotice() }
+    val latest by rememberUpdatedState(free)
+    val clear by remember { derivedStateOf { latest() } }
+    val shown = update is UpdateState.Downloading || update is UpdateState.Ready || update is UpdateState.Installing || update is UpdateState.Available && clear
+    UpdateIsland(
+        island, notice.takeIf { shown }, update, onLoad = { vm.installUpdate(ask = true) }, onInstall = { vm.installUpdate() }, onLater = { vm.dismissUpdateNotice() }, remote = true,
+    )
 }
 
 /**
@@ -399,6 +382,48 @@ private fun String.asLabel(s: Strings) = replaceFirstChar { if (it.isLowerCase()
  * se carregou já com ele à vista: o OK de abrir um canal não responde ao lembrete que apareceu entretanto.
  */
 internal class IslandKeys(private val island: IslandHost) {
+    private val typing = PopupTyping()
+
+    /** A tecla que se carregou com um painel aberto: larga-se já com ele fechado, e ainda é dele. */
+    private var taken: Key? = null
+
+    /** A linha em que se carregou no OK (a da versão nova, a que diz de onde vem a imagem): largado, ela abre-se. */
+    private var line: String? = null
+    private var down = false
+
+    /**
+     * As de um painel (o PIN, o canal que não abre, as reservas), antes de quem tiver o foco. O que não pede resposta só as tem sem mais nada aberto. true: a
+     * tecla é dele.
+     */
+    fun onPanel(e: KeyEvent, rtl: Boolean): Boolean {
+        if (e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter) {
+            val big = island.big
+            val opens = big?.onClick?.takeIf { big.panel == null && big.card == null && island.free }
+            if (e.type == KeyEventType.KeyDown) {
+                // (Um OK que já vinha carregado não é para ela.)
+                if (!down && opens != null) line = big?.key
+                down = true
+                if (line != null) return true
+            } else {
+                down = false
+                if (line != null) {
+                    if (line == big?.key) opens?.invoke()
+                    line = null
+                    return true
+                }
+            }
+        }
+        val panel = island.big?.panel?.takeIf { it.shade != null || island.free }
+        val used = panel?.keys?.let { typing.onKey(it, panel.onBack, e, rtl) } == true
+        if (e.type == KeyEventType.KeyDown) {
+            if (used) taken = e.key else if (taken == e.key) taken = null
+            return used
+        }
+        val mine = taken == e.key
+        if (mine) taken = null
+        return used || mine
+    }
+
     private var pressed: Pair<String, Int>? = null
 
     /** true: a tecla é do cartão. */
@@ -485,3 +510,7 @@ private const val ZAP = "zap"
 /** Até aqui abrir um canal é normal, e o anel nem aparece; e quanto ele fica cheio depois de o canal abrir. */
 private const val SLOW_MS = 900L
 private const val RING_OUT_MS = 500L
+
+/** Na TV, por trás de um canal que não abre (ver [BehindFailure]). Lê-se só aqui: o resto do ecrã não se refaz por isso. */
+@Composable
+internal fun BehindTrouble(vm: AppViewModel, channel: Channel, trouble: ChannelTrouble) = BehindFailure(vm, channel, trouble.failing, blurred = false)

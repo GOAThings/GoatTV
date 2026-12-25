@@ -1,9 +1,7 @@
 package cc.slokker.itv.ui.player
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -24,20 +22,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.itv.ui.glass.ItvIcons
-import cc.slokker.itv.ui.glass.glass
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.i18n.Strings
 import cc.slokker.itv.ui.theme.GoatPalette
@@ -147,81 +137,3 @@ internal fun NetVerdictCard(st: NetState, modifier: Modifier = Modifier) {
         }
     }
 }
-
-/** O gráfico num canto do vídeo (Ligação → Gráfico no vídeo): lê o estado sozinho, sem recompor o player. */
-@Composable
-internal fun NetGraph(monitor: NetMonitor, channel: String, modifier: Modifier = Modifier) {
-    val st by monitor.state.collectAsStateWithLifecycle()
-    NetGraphCard(st, channel, modifier)
-}
-
-@Composable
-private fun NetGraphCard(st: NetState, channel: String, modifier: Modifier = Modifier) {
-    val s = LocalStrings.current
-    val tone = st.verdict.tone()
-    Column(
-        modifier
-            .padding(horizontal = 48.dp, vertical = 27.dp)
-            .width(340.dp)
-            .glass(ItvShapes.Player.Panel, notice = true)
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(channel, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(10.dp))
-            Text(
-                s.netShort(st.verdict),
-                style = MaterialTheme.typography.labelSmall,
-                color = tone,
-                modifier = Modifier.clip(CircleShape).background(tone.copy(alpha = 0.18f)).padding(horizontal = 10.dp, vertical = 4.dp),
-            )
-        }
-        Text(s.netLastMinute, style = MaterialTheme.typography.labelSmall, color = ItvColors.TextFaint, modifier = Modifier.padding(top = 10.dp))
-        val history = st.history
-        val needs = st.needsKbps?.div(1_000f)
-        val line = GoatPalette.Link
-        Canvas(Modifier.fillMaxWidth().height(80.dp).padding(top = 6.dp)) {
-            if (history.size < 2) return@Canvas
-            val top = maxOf(history.max(), needs ?: 0f, 1f) * 1.2f
-            fun y(v: Float) = size.height - v / top * size.height
-            val step = size.width / (HISTORY_POINTS - 1)
-            val startX = size.width - step * (history.size - 1)
-            val path = Path().apply {
-                history.forEachIndexed { i, v -> if (i == 0) moveTo(startX, y(v)) else lineTo(startX + i * step, y(v)) }
-            }
-            val fill = Path().apply {
-                addPath(path)
-                lineTo(size.width, size.height)
-                lineTo(startX, size.height)
-                close()
-            }
-            drawPath(fill, Brush.verticalGradient(listOf(line.copy(alpha = 0.40f), Color.Transparent)))
-            drawPath(path, line, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            if (needs != null) {
-                drawLine(
-                    GoatPalette.Warning,
-                    start = androidx.compose.ui.geometry.Offset(0f, y(needs)),
-                    end = androidx.compose.ui.geometry.Offset(size.width, y(needs)),
-                    strokeWidth = 2.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())),
-                )
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GraphStat(s.netGetting, st.gettingKbps?.let { s.netMbit(mbps(it)) } ?: "—", if (st.verdict == NetVerdict.SLOW) tone else ItvColors.Text, Modifier.weight(1f))
-            GraphStat(s.buffer, "${st.bufferMs / 1_000} s", ItvColors.Text, Modifier.weight(1f))
-            GraphStat(s.netStops, "${st.stops}", if (st.stops > 0) GoatPalette.Warning else ItvColors.Text, Modifier.weight(1f))
-        }
-        Text(s.netLink(st.link), style = MaterialTheme.typography.labelSmall, color = ItvColors.TextFaint, modifier = Modifier.padding(top = 10.dp))
-    }
-}
-
-@Composable
-private fun GraphStat(label: String, value: String, color: Color, modifier: Modifier) {
-    Column(modifier.clip(ItvShapes.Player.Card).background(Color.White.copy(alpha = 0.05f)).padding(horizontal = 10.dp, vertical = 8.dp)) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = ItvColors.TextFaint, maxLines = 1)
-        Text(value, style = MaterialTheme.typography.titleSmall.tabular, color = color, maxLines = 1)
-    }
-}
-
-private const val HISTORY_POINTS = 60

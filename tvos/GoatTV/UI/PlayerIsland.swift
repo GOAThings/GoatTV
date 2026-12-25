@@ -54,7 +54,7 @@ struct ConnectionNotice: View {
         let kind: Kind
         let part: IslandPart
 
-        var island: IslandKind { kind == .dropped ? .reconnecting : kind == .stuck ? .card : .tuning }
+        var island: IslandKind { kind == .dropped ? .reconnecting : kind == .stuck ? .failed : .tuning }
     }
 
     private var said: Said? {

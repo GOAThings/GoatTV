@@ -239,7 +239,10 @@ internal class ChannelWords(type: ListType, private val info: ChannelInfo, most:
     private val programme = info.programme?.let { type.line(it, type.style(18f, 500, 23f, -0.15f), most) }
     private val left = info.left?.let { type.line(it, type.style(15.5f, 500, 19f).tabular) }
     override val width = maxOf(title.width, (programme?.size?.width ?: 0) / u, left?.let { BAR + 13 * k + it.size.width / u } ?: 0f)
-    private val line1 = title.height
+
+    /** Só o nome: a largura dele e a altura da linha. */
+    val nameWidth = title.width
+    val line1 = title.height
     private val line2 = programme?.let { it.size.height / u + 1 } ?: 0f
     private val line3 = left?.let { it.size.height / u + 9 * k } ?: 0f
     override val height = line1 + line2 + line3
@@ -270,11 +273,11 @@ internal class ChannelWords(type: ListType, private val info: ChannelInfo, most:
         }
     }
 
-    private companion object {
+    companion object {
         /** A barra tem pelo menos isto. */
-        const val BAR = 150f
+        private const val BAR = 150f
         val Said = Color.White.copy(alpha = 0.80f)
-        val Quiet = Color.White.copy(alpha = 0.62f)
+        private val Quiet = Color.White.copy(alpha = 0.62f)
     }
 }
 

@@ -1164,6 +1164,8 @@
     <string name="update_new">新版 GoatTV 来了</string>
     <string name="update_keep_watching">你可以继续观看</string>
     <string name="update_install">立即安装</string>
+    <string name="update_press_see">按 OK 查看新功能</string>
+    <string name="update_press_install">按 OK 安装</string>
     <string name="pin_locked">已锁定</string>
     <string name="pin_unlocked">已解锁</string>
     <string name="backup_your_order">你的顺序</string>

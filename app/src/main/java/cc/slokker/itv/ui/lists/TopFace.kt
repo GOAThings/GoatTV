@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.lists
 
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
@@ -62,16 +63,21 @@ internal class TopFace : ListFace() {
     override val buttonsInRows get() = true
     override val flies get() = true
     override val overIsland get() = true
+    private val ring = HoldRing()
     private val rtl get() = state.rtl
 
     override fun words(type: ListType, info: ChannelInfo) = TopWords(type, info)
     override fun row(type: ListType, row: WordRow) = TopRow(type, row)
+    override fun said(type: ListType) = type.style(16.5f, 450, 21f)
 
     override fun fit(wide: Float, high: Float, type: ListType, guide: Float) {
         motion.screen = high
         motion.wide = wide
         motion.guideWidth = guide
         motion.line = TopList.LINE * type.scale.coerceIn(1f, 1.3f)
+        motion.ask.row = ListAsk.ROW * type.scale.coerceAtLeast(1f)
+        motion.ask.head = motion.high + 2
+        motion.ask.most = high - TopList.TOP - TopList.GUIDE_EDGE
     }
 
     override fun says(words: ListText?) {
@@ -221,6 +227,8 @@ internal class TopFace : ListFace() {
                 if (alpha < 0.01f || y + motion.line * u / 2 < top || y - motion.line * u / 2 > top + h) continue
                 scale(motion.rowScale(d, t), motion.rowScale(d, t), Offset(size.width / 2, y)) { if (words) group(i, y, look, alpha) else channel(i, y, look, alpha) }
             }
+            // Por baixo do canal, as listas de favoritos em que ele está.
+            if (!words && motion.ask.seen(t)) askRows(state, look, motion.ask, t, motion.top(t), TopWords.START - 20, TopList.WIDTH - 20) { at, wide -> side(at, wide) }
         }
     }
 
@@ -241,7 +249,11 @@ internal class TopFace : ListFace() {
         if (!ListSwitches.tiles) Unit
         else if (image == null) drawRoundRect(Empty, Offset(x, y - h / 2), Size(w, h), CornerRadius(TopList.TILE_RADIUS * u), alpha = alpha)
         else translate(x, y - h / 2) { scale(w / image.width, h / image.height, Offset.Zero) { drawImage(image, alpha = alpha) } }
-        if (ListSwitches.words) (state.words?.get(ch) as? TopWords)?.run { paint(y, alpha, look.accent, look.icons) { at, wide -> side(at, wide) } }
+        if (i == state.at) ring.run { paint(state, clock.now, x + w / 2, y, w, h, TopList.TILE_RADIUS * u, u) }
+        if (!ListSwitches.words) return
+        val asks = state.asks?.question?.takeIf { i == state.at }
+        val question = if (asks == null) 0f else motion.ask.question(clock.now)
+        (state.words?.get(ch) as? TopWords)?.run { paint(y, alpha, look.accent, look.icons, 1 - question, asks) { at, wide -> side(at, wide) } }
     }
 
     private fun DrawScope.group(i: Int, y: Float, look: ListLook, alpha: Float) {
@@ -306,9 +318,22 @@ internal class TopWords(type: ListType, private val info: ChannelInfo) : ListTex
         }
     }
 
-    /** [y]: o meio da linha; [side]: onde fica o que começa a tantos píxeis do princípio dela, e tem tantos de largura. */
-    fun DrawScope.paint(y: Float, alpha: Float, accent: Accent, icons: WordIcons, side: (Float, Float) -> Float) {
-        picture?.let { paste(it, round(side(START * u, WORDS * u)), y - round(height * u / 2), u, alpha) } ?: letters(y, alpha, accent, icons, side)
+    /**
+     * [y]: o meio da linha; [side]: onde fica o que começa a tantos píxeis do princípio dela, e tem tantos de largura. [rest]: quanto se vê do que não é o
+     * nome; no lugar do programa aparece a [question] (as listas de favoritos).
+     */
+    fun DrawScope.paint(y: Float, alpha: Float, accent: Accent, icons: WordIcons, rest: Float, question: TextLayoutResult?, side: (Float, Float) -> Float) {
+        fun all(alpha: Float) = picture?.let { paste(it, round(side(START * u, WORDS * u)), y - round(height * u / 2), u, alpha) } ?: letters(y, alpha, accent, icons, side)
+        if (rest > 0.99f || question == null) return all(alpha)
+        val line = y - height * u / 2 + title.height * u
+        val from = side(START * u, room * u)
+        clipRect(from, 0f, from + room * u, line) { all(alpha) }
+        if (rest > 0.01f) {
+            clipRect(from, line, from + room * u, size.height) { all(alpha * rest) }
+            val wide = (TopList.WIDTH - START - room) * u
+            side((START + room) * u, wide).let { clipRect(it, 0f, it + wide, size.height) { all(alpha * rest) } }
+        }
+        drawText(question, Said, Offset(side(START * u, question.size.width.toFloat()), line), alpha * (1 - rest))
     }
 
     private fun DrawScope.letters(y: Float, alpha: Float, accent: Accent, icons: WordIcons, side: (Float, Float) -> Float) {

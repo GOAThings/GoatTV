@@ -1164,6 +1164,8 @@
     <string name="update_new">새 GoatTV가 나왔어요</string>
     <string name="update_keep_watching">계속 보셔도 돼요</string>
     <string name="update_install">지금 설치</string>
+    <string name="update_press_see">새로운 기능을 보려면 OK를 누르세요</string>
+    <string name="update_press_install">설치하려면 OK를 누르세요</string>
     <string name="pin_locked">잠겨 있어요</string>
     <string name="pin_unlocked">잠금을 풀었어요</string>
     <string name="backup_your_order">내가 정한 순서</string>
