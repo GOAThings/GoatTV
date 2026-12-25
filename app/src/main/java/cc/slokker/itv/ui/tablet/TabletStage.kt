@@ -2,12 +2,14 @@ package cc.slokker.itv.ui.tablet
 
 import android.os.Build
 import android.os.SystemClock
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -45,6 +47,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -69,9 +72,12 @@ import cc.slokker.itv.ui.mobile.PlayerOption
 import cc.slokker.itv.ui.mobile.PlayerSeek
 import cc.slokker.itv.ui.mobile.rememberPlayerSeek
 import cc.slokker.itv.ui.morph.BehindFailure
+import cc.slokker.itv.ui.morph.CornerPull
 import cc.slokker.itv.ui.morph.MakeRoom
+import cc.slokker.itv.ui.morph.PlayerPull
 import cc.slokker.itv.ui.morph.RoomFit
 import cc.slokker.itv.ui.morph.RoomHome
+import cc.slokker.itv.ui.morph.Spot
 import cc.slokker.itv.ui.player.RadioView
 import cc.slokker.itv.ui.player.VideoView
 import cc.slokker.itv.ui.player.engine.ChannelPlayback
@@ -150,6 +156,8 @@ internal class StageActions(
     val onOpen: () -> Unit,
     val onStop: () -> Unit,
     val onDropped: (Offset) -> Unit,
+    /** A imagem grande puxada para baixo e largada: onde estava o meio dela, em píxeis da janela, e a que velocidade ia (por segundo). */
+    val onPulled: (at: Offset, speed: Offset) -> Unit,
 )
 
 /** O estado do vídeo que não interessa a mais ninguém: os botões à vista e o mini-leitor a ser arrastado. */
@@ -191,6 +199,55 @@ internal class StageState {
     var drops by mutableIntStateOf(0)
         private set
 
+    /** O dedo está a puxar a imagem grande (ver CornerPull). */
+    var pulling by mutableStateOf(false)
+        private set
+
+    /** Puxada da página do canal, há duas: a de onde se veio, por trás, e a dele ([turned]: ver CornerPull.turned). [left]: já se largou, e é para ficar na outra. */
+    var two by mutableStateOf(false)
+        private set
+    var left by mutableStateOf(false)
+        private set
+    var turned by mutableFloatStateOf(0f)
+        private set
+    private var home = emptyMap<Int, Rect>()
+
+    /** Puxada [by] desde que o dedo lhe pegou, num caminho de [way]: das caixas [big] para as [small], com os cantos [corner]. */
+    fun pull(by: Offset, way: Float, big: Map<Int, Rect>, small: Map<Int, Rect>, corner: Float, page: Boolean) {
+        val from = big.getValue(STAGE)
+        val to = small.getValue(STAGE)
+        val k = CornerPull.done(by.y, way)
+        home = big
+        motion.follow(big, small, corner, k)
+        val at = CornerPull.picture(from.spot(), to.spot(), by.x, by.y, way)
+        drag = Offset(at.left + at.width / 2, at.top + at.height / 2) - motion.now(STAGE).center
+        if (page) {
+            two = true
+            left = false
+            turned = CornerPull.turned(k)
+        }
+        pulling = true
+    }
+
+    /** Larga-se: volta ao sítio, ou ([stays]) vai para onde a página que se segue o puser. [speed]: em caminhos por segundo. */
+    fun letGo(speed: Float, stays: Boolean = false) {
+        if (!pulling) return
+        motion.release(home, drag, speed)
+        drag = Offset.Zero
+        left = two && stays
+        pulling = false
+        drops++
+    }
+
+    /** Já largada, a página do canal acaba de se apagar, ou volta. */
+    suspend fun settlePages() {
+        if (pulling || !two) return
+        animate(turned, if (left) 1f else 0f, animationSpec = tween(PAGES_MS)) { value, _ -> turned = value }
+        two = false
+        left = false
+        turned = 0f
+    }
+
     /** Larga-se o mini-leitor: vai dali para o canto (o mesmo, ou outro que o [StageActions.onDropped] diga). */
     fun drop() {
         motion.back(drag)
@@ -210,6 +267,8 @@ internal class StageState {
 internal fun TabletStage(
     vm: AppViewModel, channel: Channel, playback: MobilePlayback, extras: List<PlaybackState.SecondView>, players: List<ExtraPlayer>,
     heard: Int?, big: Boolean, place: StagePlace, rect: Rect, frame: TabletFrame, rtl: Boolean, aspect: String, state: StageState, actions: StageActions, failing: Boolean,
+    /** Para onde vai puxada para baixo, em dp: o canto (do canal em grande) ou o sítio dela na página (do ecrã inteiro). */
+    away: Rect,
 ) {
     val density = LocalDensity.current
     val target = remember(rect, density) { rect.toPx(density) }
@@ -245,6 +304,15 @@ internal fun TabletStage(
     LaunchedEffect(place) { state.show() }
     val buttons by rememberUpdatedState(place == StagePlace.Page || place == StagePlace.Full)
     val zap by rememberUpdatedState(actions.onZap)
+    val act by rememberUpdatedState(actions)
+    val pull by rememberUpdatedState(remember(boxes, away, density) {
+        val to = away.toPx(density)
+        val full = place == StagePlace.Full
+        val way = with(density) { if (full) CornerPull.wayOut(target.height) else CornerPull.way(target.spot(), to.spot()) }
+        Pull(
+            state, boxes, arranged(to, multi && full, full = false) + (STAGE to to), if (full) 0f else with(density) { Corners.player.mini.toPx() }, way, page = !full, rtl,
+        ) { at, speed -> act.onPulled(at, speed) }
+    })
     val desktop = LocalDesktop.current
     // Com um rato, os botões aparecem ao mexê-lo: o clique não os esconde.
     val tapped = { if (desktop == null) state.toggle() else state.show() }
@@ -274,17 +342,43 @@ internal fun TabletStage(
                     shape = StageShape(state.motion.now(STAGE), state.motion.corner)
                 }
                 .background(Color.Black)
-                // Deslizar na vertical muda de canal (o que se ouve); tocar fora das imagens mostra os botões.
+                // Puxar para baixo encolhe-a, deslizar para um lado muda de canal (o que se ouve); tocar fora das imagens mostra os botões.
                 .pointerInput(Unit) { detectTapGestures { if (buttons) tapped() } }
                 .then(if (desktop != null && !mini) desktop.stage(state, place == StagePlace.Full, live = playback.playing) else Modifier)
                 .pointerInput(desktop) {
                     // (Arrastar com o rato não é o gesto de mudar de canal.)
                     if (desktop != null) return@pointerInput
-                    var drag = 0f
-                    detectVerticalDragGestures(
-                        onDragStart = { drag = 0f },
-                        onDragEnd = { if (buttons && abs(drag) > ZAP_DRAG.toPx()) zap(if (drag < 0) 1 else -1) },
-                    ) { _, amount -> drag += amount }
+                    var by = Offset.Zero
+                    var way: Drag? = null
+                    val speed = VelocityTracker()
+                    fun ended() {
+                        val v = speed.calculateVelocity()
+                        when (way) {
+                            Drag.Pull -> pull.ended(by, Offset(v.x, v.y))
+                            Drag.Side -> PlayerPull.channel(by.x, v.x, size.width.toFloat(), pull.rtl).let { if (it != 0) zap(it) }
+                            else -> Unit
+                        }
+                    }
+                    detectDragGestures(
+                        onDragStart = {
+                            by = Offset.Zero
+                            way = null
+                            speed.resetTracking()
+                        },
+                        onDragCancel = { state.letGo(0f) },
+                        onDragEnd = { ended() },
+                    ) { change, amount ->
+                        change.consume()
+                        by += amount
+                        speed.addPosition(change.uptimeMillis, by)
+                        val now = way ?: when {
+                            !buttons || room.current != null -> Drag.None
+                            !PlayerPull.upright(by.x, by.y) -> Drag.Side
+                            by.y > 0f -> Drag.Pull
+                            else -> Drag.None
+                        }.also { way = it }
+                        if (now == Drag.Pull) pull.moved(by)
+                    }
                 },
         ) {
             engines.forEach { engine ->
@@ -486,7 +580,28 @@ private fun Modifier.blackCorners(): Modifier = drawWithCache {
 }
 
 /** Quanto se desliza para mudar de canal, e o tempo entre dois toques seguidos. */
-private val ZAP_DRAG = 44.dp
+private const val PAGES_MS = 200
+
+/** O que o dedo está a fazer à imagem grande; None: nada (para cima, ou com as escolhas das legendas abertas). */
+private enum class Drag { Pull, Side, None }
+
+/** A imagem grande puxada: as caixas de agora e as de para onde vai, e o que lhe acontece. */
+private class Pull(
+    private val state: StageState, private val big: Map<Int, Rect>, private val small: Map<Int, Rect>, private val corner: Float, private val way: Float, private val page: Boolean, val rtl: Boolean,
+    private val pulled: (Offset, Offset) -> Unit,
+) {
+    fun moved(by: Offset) = state.pull(by, way, big, small, corner, page)
+
+    fun ended(by: Offset, speed: Offset) {
+        if (!state.pulling) return
+        val stays = CornerPull.stays(by.y, speed.y, way)
+        val at = state.motion.now(STAGE).center + state.drag
+        state.letGo(abs(speed.y) / way, stays)
+        if (stays) pulled(at, speed)
+    }
+}
+
+private fun Rect.spot() = Spot(left, top, width, height)
 private const val DOUBLE_TAP_MS = 300L
 
 /** Até ao Android 6 a superfície do vídeo não acompanha as camadas: mede-se no sítio dela, sem animação. */

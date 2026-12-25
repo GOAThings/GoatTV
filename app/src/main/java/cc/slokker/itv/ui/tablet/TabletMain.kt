@@ -48,11 +48,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -84,6 +86,7 @@ import cc.slokker.itv.ui.mobile.SportsPage
 import cc.slokker.itv.ui.mobile.TabletPage
 import cc.slokker.itv.ui.mobile.pauseOrResume
 import cc.slokker.itv.ui.morph.ChannelTrouble
+import cc.slokker.itv.ui.morph.CornerPull
 import cc.slokker.itv.ui.morph.LocalMorph
 import cc.slokker.itv.ui.morph.MorphHost
 import cc.slokker.itv.ui.player.engine.rememberChannelAspect
@@ -131,6 +134,9 @@ internal fun TabletMain(
     // Num computador, a procura está na faixa de cima da janela (ver Desktop).
     val desktop = LocalDesktop.current
     var searching by remember(data.playlist.id) { mutableStateOf("") }
+    val state = remember(nav.video) { StageState() }
+    LaunchedEffect(state, state.pulling) { state.settlePages() }
+    val kept = rememberSaveableStateHolder()
     val page = nav.page
     val watching = page == TabletPage.Watch
 
@@ -200,42 +206,69 @@ internal fun TabletMain(
         }
         // O menu à vista: inteiro quando há espaço, só os ícones ao alto, com o canal em grande e, sem largura de sobra, no guia
         // (a grelha precisa dela). O ícone de cima abre-o por cima da página.
-        val side = when {
-            watching -> SideMenu.Icons
-            whole.roomForMenu && (page != TabletPage.Guide || whole.width >= MENU_AND_GUIDE) -> SideMenu.Full
-            else -> SideMenu.Icons
+        fun framed(page: TabletPage): PageFrame {
+            val side = when {
+                page == TabletPage.Watch -> SideMenu.Icons
+                whole.roomForMenu && (page != TabletPage.Guide || whole.width >= MENU_AND_GUIDE) -> SideMenu.Full
+                else -> SideMenu.Icons
+            }
+            val width = whole.insets.start + if (side == SideMenu.Icons) TabletFrame.RAIL else TabletFrame.MENU
+            if (page != TabletPage.Watch) return PageFrame(side, width, whole)
+            // (Num computador a imagem começa mesmo no cimo da janela.)
+            return PageFrame(side, width, whole.copy(docked = width - whole.insets.start, insets = if (desktop == null) whole.insets else whole.insets.copy(top = 0f)))
         }
-        val sideWidth = whole.insets.start + if (side == SideMenu.Icons) TabletFrame.RAIL else TabletFrame.MENU
-        // (Num computador a imagem começa mesmo no cimo da janela.)
-        val frame = if (watching) whole.copy(docked = sideWidth - whole.insets.start, insets = if (desktop == null) whole.insets else whole.insets.copy(top = 0f)) else whole
+        val here = framed(page)
+        val frame = here.frame
+        val sideWidth = here.sideWidth
+        // A página de onde se abriu o canal: vê-se por trás dele enquanto o dedo o puxa para baixo, e é nela que fica.
+        val under = if (watching) nav.minimize().page else page
+        val below = if (watching) framed(under) else here
+        // Ao voltar do canal está-se onde se estava; de uma página para outra começa-se do cimo.
+        val last = remember { arrayOf(under) }
+        LaunchedEffect(under) {
+            if (last[0] != under) kept.removeState(last[0].toString())
+            last[0] = under
+        }
         val lift = if (guideBar && page == TabletPage.Guide) GUIDE_BAR_HEIGHT.value else 0f
         val mini = frame.mini(corner, sideWidth, lift)
         // O espaço que as páginas deixam no fim, para o mini-leitor não tapar as últimas linhas.
-        val room = if (nav.video && !watching && !corner.top) mini.height + 24f else 0f
+        val room = if (nav.video && (watching || !corner.top)) mini.height + 24f else 0f
         // Na janela pequena do sistema só se vê o vídeo.
         if (!pip) {
-            Row(Modifier.fillMaxSize()) {
-                key(data.playlist.id) {
-                    TabletSide(
-                        vm, data, page, compact = side == SideMenu.Icons, frame, onOpen = open, onLockedGroup = { id -> onLockedGroup(id) { open(TabletPage.Group(id)) } },
-                        onAddPlaylist = onAddPlaylist, onExpand = { menuOpen = true }, Modifier.width(sideWidth.dp),
-                    )
-                }
-                Box(Modifier.weight(1f).fillMaxHeight()) {
-                    // Outra lista começa do princípio: o que as páginas guardam é pelo uid do canal, que se repete em todas.
-                    key(data.playlist.id) {
-                        if (watching) {
-                            val actions = WatchActions(
-                                heard, extras.size, big, onBig = setBig, onClose = closeTile,
-                                onOption = onOption, onSent = onSent, onEpg = onEpg, onPip = onPip,
-                            )
-                            TabletWatch(vm, data, current, playback, frame, actions) { modifier ->
-                                TabletChannels(vm, data, current, playing = heard?.channel?.key ?: playback.shown.channel.key, frame.insets.bottom.dp, menu, onLockedGroup, modifier) { channel, group ->
-                                    if (heard != null) vm.openExtra(data, channel, group, extras.indexOf(heard)) else vm.play(channel, group)
+            // Uma só, ou as duas enquanto se puxa o canal para baixo (ver StageState.two): cada uma no seu lugar, para a de trás não recomeçar ao largá-lo.
+            for (watch in listOf(false, true)) {
+                if (!(if (watch) watching || state.left else !watching || state.two)) continue
+                val shown = if (watch) TabletPage.Watch else under
+                val its = if (watch) (if (watching) here else framed(shown)) else below
+                key(watch) {
+                    Row(Modifier.fillMaxSize().graphicsLayer { alpha = if (!state.two) 1f else if (watch) CornerPull.page(state.turned) else CornerPull.behind(state.turned) }) {
+                        key(data.playlist.id) {
+                            kept.SaveableStateProvider(watch) {
+                                TabletSide(
+                                    vm, data, shown, compact = its.side == SideMenu.Icons, its.frame, onOpen = open, onLockedGroup = { id -> onLockedGroup(id) { open(TabletPage.Group(id)) } },
+                                    onAddPlaylist = onAddPlaylist, onExpand = { menuOpen = true }, Modifier.width(its.sideWidth.dp),
+                                )
+                            }
+                        }
+                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                            // Outra lista começa do princípio: o que as páginas guardam é pelo uid do canal, que se repete em todas.
+                            key(data.playlist.id) {
+                                if (watch) {
+                                    val actions = WatchActions(
+                                        heard, extras.size, big, onBig = setBig, onClose = closeTile,
+                                        onOption = onOption, onSent = onSent, onEpg = onEpg, onPip = onPip,
+                                    )
+                                    TabletWatch(vm, data, current, playback, its.frame, actions) { modifier ->
+                                        TabletChannels(vm, data, current, playing = heard?.channel?.key ?: playback.shown.channel.key, its.frame.insets.bottom.dp, menu, onLockedGroup, modifier) { channel, group ->
+                                            if (heard != null) vm.openExtra(data, channel, group, extras.indexOf(heard)) else vm.play(channel, group)
+                                        }
+                                    }
+                                } else {
+                                    kept.SaveableStateProvider(shown.toString()) {
+                                        PageArea(vm, data, current, playback.shown.channel, if (watching) nav.minimize() else nav, its.frame, room, open, onEpg, menu, searching) { guideBar = it }
+                                    }
                                 }
                             }
-                        } else {
-                            PageArea(vm, data, current, playback.shown.channel, nav, frame, room, open, onEpg, menu, searching) { guideBar = it }
                         }
                     }
                 }
@@ -263,7 +296,6 @@ internal fun TabletMain(
                 StagePlace.Mini -> mini
                 else -> frame.full
             }
-            val state = remember { StageState() }
             val actions = StageActions(
                 onExpand = { go { it.expand(!it.expanded) } }, onBig = setBig,
                 onPip = onPip, onGuide = { onEpg(playback.guided(current)) }, onOption = onOption, onSent = onSent, onHear = { focus = it },
@@ -279,6 +311,19 @@ internal fun TabletMain(
                     val x = at.x / density.density
                     corner = frame.corner(if (rtl) frame.width - x else x, at.y / density.density, sideWidth)
                     store.edit().putBoolean(MINI_START, corner.start).putBoolean(MINI_TOP, corner.top).apply()
+                },
+                onPulled = { at, speed ->
+                    if (nav.expanded) {
+                        go { it.expand(false) }
+                    } else {
+                        // Fica em baixo, do lado para onde o dedo a levou.
+                        val menu = below.sideWidth * density.density
+                        val end = space.width.value * density.density
+                        val left = if (rtl) CornerPull.left(at.x, speed.x, 0f, end - menu) else CornerPull.left(at.x, speed.x, menu, end)
+                        corner = MiniCorner(start = left != rtl)
+                        store.edit().putBoolean(MINI_START, corner.start).putBoolean(MINI_TOP, false).apply()
+                        go { it.minimize() }
+                    }
                 },
             )
             val aspect = rememberChannelAspect(vm, data.playlist.id, current.key, prefs.aspect)
@@ -301,7 +346,7 @@ internal fun TabletMain(
                     island?.deep = null
                 }
             }
-            PlayerCorners { TabletStage(vm, current, playback, extras, players, focus, big, place, frame.placed(rect, rtl), frame, rtl, aspect, state, actions, trouble.failing) }
+            PlayerCorners { TabletStage(vm, current, playback, extras, players, focus, big, place, frame.placed(rect, rtl), frame, rtl, aspect, state, actions, trouble.failing, away = frame.placed(if (nav.expanded) frame.video else below.frame.mini(MiniCorner(corner.start), below.sideWidth, 0f), rtl)) }
             if (watching && !pip) {
                 TabletKeys(full = nav.expanded) { key ->
                     when (key) {
@@ -344,6 +389,9 @@ internal fun TabletMain(
         desktop?.Layer(vm, playback, watching && nav.video, onAddPlaylist)
     }
 }
+
+/** O menu que se vê ao lado de uma página, e a janela com ele. */
+private class PageFrame(val side: SideMenu, val sideWidth: Float, val frame: TabletFrame)
 
 /** As páginas ao lado do menu, menos o canal em grande. */
 @OptIn(ExperimentalLayoutApi::class)
