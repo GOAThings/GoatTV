@@ -1480,7 +1480,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!catalog().asksPin(playing)) return
         val open = catalog().let { cat -> cat.firstOfAll()?.takeIf { !cat.isBlocked(it) } ?: content.value?.channels?.firstOrNull { !cat.isBlocked(it) } } ?: return
         playback.playIn(open, SpecialCategory.ALL)
-        if (leftOpen) _channelPin.value = ChannelPin(playing, playing.categoryId)
+        // (Também no "Ver outra vez", com o leitor ainda à frente.)
+        if (leftOpen || playerVisible) _channelPin.value = ChannelPin(playing, playing.categoryId)
     }
 
     /** Botão lateral "Bloquear outra vez": os grupos desbloqueados com o PIN (e as Definições) voltam a pedi-lo. */
