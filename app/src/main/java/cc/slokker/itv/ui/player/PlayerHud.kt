@@ -1,5 +1,8 @@
 package cc.slokker.itv.ui.player
 
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInRoot
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.collectLatest
 import cc.slokker.itv.ui.morph.BarHome
 import cc.slokker.itv.ui.morph.BarMenus
@@ -216,6 +219,8 @@ internal fun PlayerHud(
         snapshotFlow { popups.asked }.filterNotNull().collect { button ->
             popups.asked = null
             val from = if (button in bar) button else HudButton.MORE
+            // (O que sai do "Mais" sai do sítio dele: com a barra ainda a subir, ficava meio fora do ecrã.)
+            if (from == HudButton.MORE) standsStill { popups.bar.anchor(from).at }
             nav.moved = true
             focusWithRetry(nav.of(from))
             menus.open(button)
@@ -688,3 +693,17 @@ internal fun netHintActions(
     add(IslandButton(s.netDetails) { onDismiss(); onDetails() })
     add(IslandButton(s.netDontShow) { onDismiss(); vm.setPref(Prefs.Key.NET_WARNINGS, false) })
 }
+
+/** Espera que [at] pare de se mexer (três frames no mesmo sítio), no máximo um bocado. */
+private suspend fun standsStill(at: () -> LayoutCoordinates?) = withTimeoutOrNull(STILL_MS) {
+    var was: Offset? = null
+    var same = 0
+    while (same < 3) {
+        withFrameNanos { }
+        val now = at()?.takeIf { it.isAttached }?.positionInRoot()
+        same = if (now != null && now == was) same + 1 else 0
+        was = now
+    }
+}
+
+private const val STILL_MS = 900L
