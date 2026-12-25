@@ -63,6 +63,8 @@ internal class SideFace : ListFace() {
         motion.screen = high
         motion.guideWidth = guide
         motion.rowHeight = SideIsland.ROW * type.scale.coerceAtLeast(1f)
+        motion.ask.row = ListAsk.ROW * type.scale.coerceAtLeast(1f)
+        motion.ask.most = motion.askRoom
     }
 
     override fun prepare(pieces: ListPieces) {
@@ -74,7 +76,11 @@ internal class SideFace : ListFace() {
     }
 
     override fun says(words: ListText?) {
-        words?.let { motion.dropHeight = maxOf(SideIsland.DROP, it.height + 2 * DROP_EDGE) }
+        if (words !is ChannelWords) return
+        motion.dropHeight = maxOf(SideIsland.DROP, words.height + 2 * DROP_EDGE)
+        val asks = state.asks ?: return
+        motion.ask.head = ASK_TOP + words.line1 + 1 + asks.question.size.height / (look ?: return).unit + ASK_GAP
+        motion.askLength = (SideIsland.WORDS + words.nameWidth + ASK_END).coerceIn(SideIsland.ASK, SideIsland.WORDS + MOST + ASK_END)
     }
 
     override fun flight(now: Double, look: ListLook, tile: ImageBitmap?, channel: Channel, wide: Float, rtl: Boolean): IslandHost.Arrival? {
@@ -159,7 +165,7 @@ internal class SideFace : ListFace() {
             val clear = if (motion.whole(t)) CLEAR else 0.5f
             edges(t, look, left, w, middle, clear)
             for (i in near(t, clear)) tile(i, t, look, left + w / 2, middle)
-            say(t, look, middle)
+            if (motion.ask.seen(t)) lists(t, look, middle) else say(t, look, middle)
         } else {
             rows(t, look, left, w)
             if (motion.footRows > 0) foot(t, look, left) else titles(t, look, left)
@@ -178,11 +184,14 @@ internal class SideFace : ListFace() {
         val round = motion.radius(t)
         val aside = motion.guideSeen(t)
         val end = if (aside) motion.guideRight(t) else side + motion.dropLength(t)
-        val dropHalf = (if (aside) motion.guideHeight(t) else motion.dropHeight) / 2
-        val dropRound = if (aside) motion.guideRadius(t) else dropHalf
+        val dropHalf = (if (aside) motion.guideHeight(t) else motion.dropTall(t)) / 2
+        val dropRound = if (aside) motion.guideRadius(t) else motion.dropRadius(t)
         val soft = if (aside) motion.guideFillet(t) else motion.fillet(t)
+        // (Com as listas de favoritos o meio da gota já não é o da cápsula: conta a ponta mais perto.)
+        val down = if (aside) 0f else motion.dropDown(t)
+        val drops = middle + down * u
         // Agarrada à cápsula, a gota começa dentro dela; solta (o guia), onde ela está.
-        val joined = end - side > 1 && soft > 0.5f && join.fit(side, half, round, end, dropHalf, dropRound, soft)
+        val joined = end - side > 1 && soft > 0.5f && join.fit(side, half - down, round, end, dropHalf, dropRound, soft)
         val from = if (joined) (side - 2 * dropRound).coerceAtLeast(left) else motion.guideLeft(t)
         val drop = joined || aside
         if (ListSwitches.shadow) if (joined && motion.folded(t)) {
@@ -191,15 +200,15 @@ internal class SideFace : ListFace() {
             look.pieces.shadow(round * u)?.run { paint(left * u, middle - half * u, (side - left) * u, 2 * half * u) }
             // (A dela só para lá da cápsula: por baixo da outra ficava duas vezes mais escuro.)
             if (drop) clipRect(left = side * u) {
-                look.pieces.shadow(dropRound * u)?.run { paint(from * u, middle - dropHalf * u, (end - from) * u, 2 * dropHalf * u, ((end - side) / 120).coerceAtMost(1f)) }
+                look.pieces.shadow(dropRound * u)?.run { paint(from * u, drops - dropHalf * u, (end - from) * u, 2 * dropHalf * u, ((end - side) / 120).coerceAtMost(1f)) }
             }
         }
         // Primeiro os dois fios e só depois os dois pretos: o de cada uma tapa o fio da outra onde se tocam.
         for (color in if (ListSwitches.hair) Coats else Coats.drop(1)) {
-            if (drop) coat(color, from * u, middle - dropHalf * u, (end - from) * u, 2 * dropHalf * u, dropRound * u, u)
+            if (drop) coat(color, from * u, drops - dropHalf * u, (end - from) * u, 2 * dropHalf * u, dropRound * u, u)
             coat(color, left * u, middle - half * u, (side - left) * u, 2 * half * u, round * u, u)
         }
-        if (joined && ListSwitches.soft) corners.run { paint(join, middle, u, Hair, look.pieces) }
+        if (joined && ListSwitches.soft) corners.run { paint(join, drops, u, Hair, look.pieces) }
     }
 
     /** Uma das duas formas: o fio à volta, ou ela em preto. */
@@ -273,6 +282,31 @@ internal class SideFace : ListFace() {
             if (old >= 0.01f) state.before?.let { put(it, motion.oldY(t), old) }
             val now = if (motion.running) state.channel(motion.position(t).roundToInt())?.let { state.words?.get(it) } else state.said
             if (new >= 0.01f) now?.let { put(it, motion.wordsY(t), new) }
+        }
+    }
+
+    /** As listas de favoritos do canal, dentro da gota: o nome sobe com ela, a pergunta fica no lugar do programa, e por baixo estão as linhas. */
+    private fun DrawScope.lists(t: Double, look: ListLook, middle: Float) {
+        val words = state.said as? ChannelWords ?: return
+        val asks = state.asks ?: return
+        val u = look.unit
+        val ask = motion.ask
+        val tall = motion.dropTall(t)
+        val top = middle / u + motion.dropDown(t) - tall / 2
+        val left = SideIsland.LEFT + SideIsland.WIDTH
+        fun side(x: Float, wide: Float) = if (rtl) size.width - x - wide else x
+        val room = (motion.dropLength(t) - 18).coerceAtLeast(0f) * u
+        val from = side(left * u, room)
+        val y = top + Moving.mix((motion.dropHeight - words.height) / 2, ASK_TOP, ask.value(t))
+        val line = y + words.line1
+        val x = round(side((left + SideIsland.WORDS) * u, words.width * u))
+        val question = ask.question(t)
+        clipRect(from, top * u, from + room, (top + tall) * u) {
+            fun put(alpha: Float) = words.run { paint(x, y * u, alpha, look.accent, look.icons) }
+            clipRect(from, top * u, from + room, line * u) { put(1f) }
+            if (question < 0.99f) clipRect(from, line * u, from + room, (top + tall) * u) { put(1 - question) }
+            if (question > 0.01f) drawText(asks.question, ChannelWords.Said, Offset(side((left + SideIsland.WORDS) * u, asks.question.size.width.toFloat()), (line + 1) * u), question)
+            askRows(state, look, ask, t, top, left + ASK_LEFT, left + motion.askLength - ASK_LEFT * 4, ::side)
         }
     }
 
@@ -361,6 +395,12 @@ internal class SideFace : ListFace() {
 
         /** O que sobra da gota por cima e por baixo das palavras (medidas do desenho). */
         const val DROP_EDGE = 20f
+
+        /** Com as listas de favoritos: por cima do nome, da pergunta à primeira linha, do nome à ponta, e do lado das linhas (quatro vezes isso à ponta). */
+        const val ASK_TOP = 24f
+        const val ASK_GAP = 11f
+        const val ASK_END = 34f
+        const val ASK_LEFT = 6f
         val Hair = Color.White.copy(alpha = 0.17f)
         val Coats = listOf(Hair, Color.Black)
         val Empty = Color(0xFF20242E)

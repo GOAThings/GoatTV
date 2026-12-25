@@ -34,6 +34,14 @@ class SideIsland : ListMotion {
 
     /** Animações desligadas no aparelho: nada se mexe, só aparece e desaparece ([alpha]). */
     override var still = false
+        set(value) {
+            field = value
+            ask.still = value
+        }
+
+    /** A gota cresce até caberem nela as listas de favoritos do canal ([askLength]: o que ela sai da cápsula, para o nome caber). */
+    override val ask = ListAsk()
+    var askLength = ASK
 
     /** A largura do painel do guia de um canal. */
     var guideWidth = 560f
@@ -123,6 +131,7 @@ class SideIsland : ListMotion {
             open.ease(0f, 0.001f, now, after = STILL.toDouble())
             return
         }
+        ask.close(now)
         spoken.ease(0f, 0.10f, now)
         aside.go(0f, 0.36f, 1f, now)
         drop.go(0f, 0.30f, 1f, now)
@@ -230,6 +239,7 @@ class SideIsland : ListMotion {
     /** A gota já voou: daqui não se desenha mais nada. */
     override fun gone() {
         listOf(open, grown, folded, drop, wide, shade, inside, spoken, aside).forEach { it.snap(0f) }
+        ask.gone()
         chosenAt = FAR
         stepAt = FAR
         turnedAt = FAR
@@ -240,7 +250,7 @@ class SideIsland : ListMotion {
     /** Nada se mexe: não é preciso voltar a desenhar. */
     override fun rests(now: Double): Boolean =
         listOf(open, grown, folded, wide, shade, inside, spoken, wheel, aside, group, all).all { it.rests(now, 0.002f) } &&
-            listOf(drop, scroll, high).all { it.rests(now, 0.3f) } && now - stepAt > 0.9 && now - bornAt > 0.9 && now - chosenAt > 0.9
+            listOf(drop, scroll, high).all { it.rests(now, 0.3f) } && ask.rests(now) && now - stepAt > 0.9 && now - bornAt > 0.9 && now - chosenAt > 0.9
 
     // ---- Onde está cada coisa ----
 
@@ -280,8 +290,8 @@ class SideIsland : ListMotion {
 
     fun height(now: Double): Float {
         val o = open.value(now)
-        // Com os grupos ou com o guia ao lado, fica inteira também para poucos canais.
-        val full = mix(high.value(now), tall, maxOf(wide.value(now), aside.value(now)))
+        // Com os grupos ou com o guia ao lado (ou a gota já grande), fica inteira também para poucos canais.
+        val full = mix(high.value(now), tall, maxOf(wide.value(now), aside.value(now), ask.value(now).coerceIn(0f, 1f)))
         val h = mix(mix(WIDTH, full, grown.value(now)), dropHeight, folded.value(now).coerceAtMost(1f))
         val w = WIDTH * o.coerceIn(0f, 1.06f)
         return maxOf(w * (if (h < WIDTH) h / WIDTH else 1f), h * o.coerceIn(0f, 1f))
@@ -292,7 +302,16 @@ class SideIsland : ListMotion {
 
     /** Quanto a gota sai da cápsula; menos do que 2 não se desenha. */
     fun dropLength(now: Double): Float =
-        (drop.value(now) - (if (fast) 0f else 22 * bump(now - stepAt)) - 10 * bump(now - chosenAt)).coerceAtLeast(0f)
+        (mix(drop.value(now), askLength, ask.value(now)) - (if (fast) 0f else 22 * bump(now - stepAt)) - 10 * bump(now - chosenAt)).coerceAtLeast(0f)
+
+    /** A altura dela, quanto o meio dela desce (com as listas de favoritos, para o nome não subir tanto) e os cantos. */
+    fun dropTall(now: Double): Float = mix(dropHeight, ask.height, ask.value(now)).coerceAtLeast(1f)
+    fun dropDown(now: Double): Float = askDown * ask.value(now)
+    fun dropRadius(now: Double): Float = min(mix(dropHeight / 2, ASK_RADIUS, ask.value(now).coerceIn(0f, 1f)), dropTall(now) / 2)
+    private val askDown: Float get() = min(ASK_DOWN, ((askRoom - ask.height) / 2).coerceAtLeast(0f))
+
+    /** A mais alta que ela pode ser, sem sair do lado a direito da cápsula. */
+    val askRoom: Float get() = tall - WIDTH - 2 * ASK_FILLET
 
     /** O raio dos cantos de dentro, onde a gota sai da cápsula (ver [SoftJoin]). */
     fun fillet(now: Double): Float = mix(44f, 26f, (dropLength(now) / 200).coerceIn(0f, 1f))
@@ -447,6 +466,12 @@ class SideIsland : ListMotion {
         const val DROP = 126f
         const val WORDS = 16f
         const val END = 50f
+
+        /** A gota com as listas de favoritos: até onde vai, os cantos, quanto desce, e o que os cantos de dentro lhe tomam da cápsula. */
+        const val ASK = 360f
+        private const val ASK_RADIUS = 40f
+        private const val ASK_DOWN = 32f
+        private const val ASK_FILLET = 26f
 
         /** Do OK até a gota levantar voo. */
         const val FOLD = 0.28

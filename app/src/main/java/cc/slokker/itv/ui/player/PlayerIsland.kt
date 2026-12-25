@@ -1,5 +1,7 @@
 package cc.slokker.itv.ui.player
 
+import androidx.compose.runtime.derivedStateOf
+import cc.slokker.itv.ui.morph.UpdateIsland
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -21,11 +23,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.slokker.itv.data.Channel
@@ -51,7 +50,6 @@ import cc.slokker.itv.ui.island.IslandHost
 import cc.slokker.itv.ui.island.IslandPart
 import cc.slokker.itv.ui.island.IslandSmall
 import cc.slokker.itv.ui.player.engine.ChannelPlayback
-import cc.slokker.itv.data.AppRelease
 import cc.slokker.itv.ui.UpdateState
 import cc.slokker.itv.ui.island.IslandSpring
 import cc.slokker.itv.ui.morph.ChannelTrouble
@@ -350,27 +348,21 @@ internal fun NetHintNotice(island: IslandHost, monitor: NetMonitor, shown: Boole
 }
 
 /**
- * Há uma versão nova: até três novidades. Na TV instala-se mantendo OK carregado ([hold], 0 a 1), sem tirar as teclas a ninguém, e sai
- * sozinho ([hidesIn] segundos). A descarregar ou a instalar, diz isso. (Sem comando, ver UpdateIsland.)
+ * Na TV, uma versão nova (ver [UpdateIsland]): a linha espera que o vídeo esteja livre ([free]); já a descarregar, ou pronta a instalar, fica.
  */
 @Composable
-internal fun UpdateNotice(island: IslandHost, release: AppRelease?, state: UpdateState, hold: () -> Float, hidesIn: State<Int>) {
-    val s = LocalStrings.current
-    val part = release?.let { r ->
-        val points = remember(r) { releaseHighlights(r.notes) }
-        val busy = when (state) {
-            is UpdateState.Downloading -> s.downloading((state.progress * 100).toInt())
-            is UpdateState.Installing -> s.installing
-            else -> null
-        }
-        val buttons = remember(s) { listOf(IslandButton(s.updateHoldOk) {}) }
-        IslandPart(
-            "update", s.updateWhatsNew(r.version), if (busy == null) "${s.updateReadyLabel} · ${s.updateHidesIn(hidesIn.value)}" else s.updateReadyLabel,
-            icon = ItvIcons.Update, iconColor = IslandColors.Blue, end = if (busy != null) IslandEnd.Turning(IslandColors.Blue) else null,
-            card = remember(r, busy, s) { IslandCard(busy, points, if (busy == null) buttons else emptyList(), hold = hold) },
-        )
-    }
-    Lasting(island, "update", part, IslandKind.UPDATE)
+internal fun TvUpdateNotice(island: IslandHost, vm: AppViewModel, free: () -> Boolean) {
+    val notice by vm.updateNotice.collectAsStateWithLifecycle()
+    val update by vm.update.collectAsStateWithLifecycle()
+    if (notice == null) return
+    // Falhou a descarregar: o erro fica nas Definições → Atualizar.
+    LaunchedEffect(update) { if (update is UpdateState.Failed) vm.dismissUpdateNotice() }
+    val latest by rememberUpdatedState(free)
+    val clear by remember { derivedStateOf { latest() } }
+    val shown = update is UpdateState.Downloading || update is UpdateState.Ready || update is UpdateState.Installing || update is UpdateState.Available && clear
+    UpdateIsland(
+        island, notice.takeIf { shown }, update, onLoad = { vm.installUpdate(ask = true) }, onInstall = { vm.installUpdate() }, onLater = { vm.dismissUpdateNotice() }, remote = true,
+    )
 }
 
 /**
@@ -411,11 +403,32 @@ internal class IslandKeys(private val island: IslandHost) {
     /** A tecla que se carregou com um painel aberto: larga-se já com ele fechado, e ainda é dele. */
     private var taken: Key? = null
 
+    /** A linha em que se carregou no OK (a da versão nova, a que diz de onde vem a imagem): largado, ela abre-se. */
+    private var line: String? = null
+    private var down = false
+
     /**
      * As de um painel (o PIN, o canal que não abre, as reservas), antes de quem tiver o foco. O que não pede resposta só as tem sem mais nada aberto. true: a
      * tecla é dele.
      */
     fun onPanel(e: KeyEvent, rtl: Boolean): Boolean {
+        if (e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter) {
+            val big = island.big
+            val opens = big?.onClick?.takeIf { big.panel == null && big.card == null && island.free }
+            if (e.type == KeyEventType.KeyDown) {
+                // (Um OK que já vinha carregado não é para ela.)
+                if (!down && opens != null) line = big?.key
+                down = true
+                if (line != null) return true
+            } else {
+                down = false
+                if (line != null) {
+                    if (line == big?.key) opens?.invoke()
+                    line = null
+                    return true
+                }
+            }
+        }
         val panel = island.big?.panel?.takeIf { it.shade != null || island.free }
         val used = panel?.keys?.let { typing.onKey(it, panel.onBack, e, rtl) } == true
         if (e.type == KeyEventType.KeyDown) {

@@ -1,5 +1,11 @@
 package cc.slokker.itv.ui.lists
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import cc.slokker.itv.ui.morph.ChannelSpot
+import cc.slokker.itv.ui.player.FavoriteGrow
+import cc.slokker.itv.ui.player.LocalFavoriteGrow
 import android.util.LruCache
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.focusable
@@ -231,7 +237,13 @@ private fun Opened(
     val hint = remember(type, level, s) { if (level == Level.PLAYLISTS) type.block(s.playlistHoldHint, type.style(14.5f, 500, 18f), TITLE_WIDTH, lines = 2) else null }
     val look = ListLook(
         unit, type, pieces, tiles, rowWords, icons, rememberSign(ItvIcons.Check, 28 * unit), rememberSign(ItvIcons.LockOpen, 26 * unit), LocalAccent.current, title, hint,
+        rememberSign(ItvIcons.Add, 24 * unit),
     )
+    // As listas de favoritos em que se pode pôr o escolhido: na forma dele ([ListAsk]) ou, onde não a há, num menu que sai da linha.
+    val asks = if (prefs.favoriteListsOn && motion.ask != null) rememberAsks(face, type, vm, data, prefs, favorites, s) else null
+    val grow = LocalFavoriteGrow.current.takeIf { motion.ask == null }
+    val latest by rememberUpdatedState(words)
+    val spots = remember(face, grow) { RowSpots(face, state, { latest }) }
 
     val guideWidth = guidePanelWidth(prefs.panelWidth)
     val window = LocalWindowInfo.current.containerSize
@@ -248,11 +260,11 @@ private fun Opened(
         face.look = look
         state.island = island
         state.actions = actions
-        state.favorite = vm::toggleFavorite
+        state.favorite = { ch -> if (grow == null || !spots.open(ch, grow)) vm.toggleFavorite(ch) }
         state.stepBack = { optionsFor = null }
         // O canal escolhido voa para a ilha dos avisos, se ela o puder receber; senão a lista fecha-se.
         state.leave = { ch -> !still && island != null && ch.uid != playing.uid && !prefs.isChannelLocked(data.playlist.id, ch.key) && island.expect() }
-        state.sync(mode, level, group, channels, playing, words, rows, if (face.buttonsInRows) emptyList() else foot, epgChannel)
+        state.sync(mode, level, group, channels, playing, words, rows, if (face.buttonsInRows) emptyList() else foot, epgChannel, asks)
     }
     DisposableEffect(Unit) { onDispose { state.dispose() } }
     LaunchedEffect(Unit) {
@@ -321,6 +333,11 @@ private fun Opened(
         Modifier.fillMaxSize().onPreviewKeyEvent { state.onKey(it.nativeKeyEvent) }.focusRequester(focus).focusProperties { canFocus = mode != Panel.None }.focusable(),
     ) {
         face.run { Layers() }
+        if (grow != null && !hidden) face.run { rowPlace() }?.let { place ->
+            Spacer(place.onPlaced { spots.at = it })
+            // (Parado num canal, o menu dele já fica pronto.)
+            LaunchedEffect(spots, grow) { snapshotFlow { state.at }.collectLatest { at -> delay(NEAR_MS); state.channel(at)?.let { spots.near(it, grow) } } }
+        }
         // Para o leitor de ecrã.
         if (talks && !hidden) Spacer(
             Modifier.size(1.dp).semantics {
@@ -339,6 +356,48 @@ private fun Opened(
                 ChannelEpgPanel(shown, vm, actions.guidePlay, actions.guideCatchup, actions.closeGuide, bare = true)
             }
         }
+    }
+}
+
+/** O sítio do canal escolhido numa lista em que é sempre o mesmo, para o menu dele ([FavoriteGrow]). */
+private class RowSpots(private val face: ListFace, private val state: ListState, private val words: () -> WordCache) {
+    var at: LayoutCoordinates? = null
+    private var last: ChannelSpot? = null
+
+    private fun of(ch: Channel): ChannelSpot = last?.takeIf { it.channel.uid == ch.uid } ?: ChannelSpot(ch).also {
+        it.at = at
+        it.face = { face.RowFace(ch, words()[ch]) }
+        last = it
+    }
+
+    fun near(ch: Channel, grow: FavoriteGrow) {
+        if (at != null && state.shown) grow.near(of(ch))
+    }
+
+    fun open(ch: Channel, grow: FavoriteGrow): Boolean {
+        if (at == null) return false
+        grow.open(of(ch))
+        return true
+    }
+}
+
+/** As linhas das listas de favoritos, já medidas: só mudam com os nomes delas e com o que lá está. */
+@Composable
+private fun rememberAsks(face: ListFace, type: ListType, vm: AppViewModel, data: PlaylistContent, prefs: Prefs, favorites: Map<String, List<String>>, s: Strings): AskWords {
+    val lists = remember(prefs.favoriteLists, data) { vm.favoriteLists() }
+    val names = lists.map { it.name }
+    val style = remember(type) { type.style(19f, 600, 24f, -0.3f) }
+    val question = remember(type, s) { type.line(s.favoriteLists, face.said(type)) }
+    val main = remember(type, s) { type.line(s.favorites, style, ASK_WIDTH) }
+    val more = remember(type, s) { type.line(s.favoriteListNew, style, ASK_WIDTH) }
+    val texts = remember(type, names) { names.map { type.line(it, style, ASK_WIDTH) } }
+    return remember(question, texts, lists, favorites) {
+        AskWords(
+            question,
+            listOf(AskRow(main, adds = false, on = vm::isFavorite) { vm.toggleFavorite(it, quiet = true) }) +
+                lists.mapIndexed { i, list -> AskRow(texts[i], adds = false, on = { it.key in list.keys }) { vm.toggleInFavoriteList(it, list.id, quiet = true) } } +
+                listOfNotNull(if (lists.size >= FavoriteLists.MAX_LISTS) null else AskRow(more, adds = true, on = { false }) { vm.addFavoriteList(it, quiet = true) }),
+        )
     }
 }
 
@@ -448,6 +507,12 @@ private const val ADD = "add"
 
 /** Quanto depois de o canal dar se prepara a lista (ms), e as palavras que já se deixam pintadas (o canal que está a dar e os do lado). */
 private const val EARLY_MS = 1500L
+
+/** Quanto se está parado num canal até o menu dele se preparar. */
+private const val NEAR_MS = 350L
+
+/** O que cabe do nome de uma lista de favoritos (medidas do desenho). */
+private const val ASK_WIDTH = 250f
 private const val FIRST = 3
 
 /** À volta do escolhido: os logótipos que se pedem antes, do mais perto para o mais longe. */

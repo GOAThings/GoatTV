@@ -85,8 +85,6 @@ internal class IslandCard(
     val onBack: (() -> Unit)? = null,
     /** Só se responde a isto: as outras teclas esperam. */
     val modal: Boolean = false,
-    /** Manter OK carregado: quanto do botão já se encheu (0 a 1; lê-se só ao desenhar). */
-    val hold: (() -> Float)? = null,
 )
 
 /**
@@ -305,7 +303,7 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
     var warm: ((IslandPart) -> Unit)? = null
 
     /** As teclas são do cartão que está à vista. */
-    val hasKeys: Boolean get() = big?.card?.let { it.modal || free && it.hold == null && it.buttons.isNotEmpty() } == true
+    val hasKeys: Boolean get() = big?.card?.let { it.modal || free && it.buttons.isNotEmpty() } == true
 
     /**
      * O que uma lista de canais manda para aqui: a forma preta com o logótipo, no sítio onde ela a deixou. [tileX]: onde está o meio dele, a

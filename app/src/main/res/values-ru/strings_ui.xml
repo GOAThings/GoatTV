@@ -1173,6 +1173,8 @@
     <string name="update_new">Вышел новый GoatTV</string>
     <string name="update_keep_watching">Можно смотреть дальше</string>
     <string name="update_install">Установить сейчас</string>
+    <string name="update_press_see">Нажмите OK, чтобы узнать, что нового</string>
+    <string name="update_press_install">Нажмите OK для установки</string>
     <string name="pin_locked">Заблокировано</string>
     <string name="pin_unlocked">Разблокировано</string>
     <string name="backup_your_order">Ваш порядок</string>

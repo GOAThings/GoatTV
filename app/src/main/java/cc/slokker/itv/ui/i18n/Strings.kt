@@ -173,8 +173,9 @@ class Strings(context: Context) {
     val updateNew get() = s(R.string.update_new)
     val updateKeepWatching get() = s(R.string.update_keep_watching)
     val updateInstall get() = s(R.string.update_install)
+    val updatePressSee get() = s(R.string.update_press_see)
+    val updatePressInstall get() = s(R.string.update_press_install)
     fun updateWhatsNew(v: String) = s(R.string.update_whats_new, v)
-    val updateHoldOk get() = s(R.string.update_hold_ok)
     val updateNow get() = s(R.string.update_now)
     val updateLater get() = s(R.string.update_later)
 
@@ -226,7 +227,6 @@ class Strings(context: Context) {
     val recordingPaddingSub get() = s(R.string.recording_padding_sub)
     val recordingExactAlarm get() = s(R.string.recording_exact_alarm)
     val recordingAllow get() = s(R.string.recording_allow)
-    fun updateHidesIn(seconds: Int) = s(R.string.update_hides_in, seconds)
     val updateFailedTitle get() = s(R.string.update_failed_title)
     val checkUpdates get() = s(R.string.check_updates)
     val checking get() = s(R.string.checking)

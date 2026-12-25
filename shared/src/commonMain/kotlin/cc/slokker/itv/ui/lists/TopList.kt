@@ -22,6 +22,13 @@ class TopList : ListMotion {
     override var count = 0
     override var footRows = 0
     override var still = false
+        set(value) {
+            field = value
+            ask.still = value
+        }
+
+    /** A ilha cresce para baixo, e as listas de favoritos do canal ficam por baixo da linha dele. */
+    override val ask = ListAsk()
 
     /** A altura de uma linha: cresce com o texto em grande. */
     var line = LINE
@@ -89,6 +96,7 @@ class TopList : ListMotion {
             open.ease(0f, 0.001f, now, after = STILL.toDouble())
             return
         }
+        ask.close(now)
         aside.go(0f, 0.36f, 1f, now)
         tall.go(0f, 0.36f, 1f, now)
         open.ease(0f, 0.30f, now, after = 0.02)
@@ -103,6 +111,7 @@ class TopList : ListMotion {
 
     override fun gone() {
         listOf(open, grown, tall, aside).forEach { it.snap(0f) }
+        ask.gone()
         chosenAt = FAR
         leftAt = FAR
         closing = false
@@ -139,8 +148,9 @@ class TopList : ListMotion {
     }
 
     override fun tick(now: Double) {
-        if (now < shrinksAt) return
-        if (still) tall.snap(0f) else tall.go(0f, 0.52f, 0.86f, shrinksAt)
+        // (Com as listas de favoritos à vista, os outros canais saem logo.)
+        if (now < shrinksAt && !(ask.on && shrinksAt != NEVER)) return
+        if (still) tall.snap(0f) else tall.go(0f, 0.52f, 0.86f, min(now, shrinksAt))
         shrinksAt = NEVER
     }
 
@@ -166,7 +176,7 @@ class TopList : ListMotion {
     }
 
     override fun rests(now: Double): Boolean =
-        shrinksAt == NEVER && listOf(open, grown, tall, aside, all).all { it.rests(now, 0.001f) } && listOf(wheel, group).all { it.rests(now, 0.002f) } &&
+        shrinksAt == NEVER && listOf(open, grown, tall, aside, all).all { it.rests(now, 0.001f) } && listOf(wheel, group).all { it.rests(now, 0.002f) } && ask.rests(now) &&
             now - bornAt > 0.9 && now - leftAt > 0.7 && now - turnedAt > 0.5
 
     // ---- A ilha ----
@@ -188,7 +198,8 @@ class TopList : ListMotion {
     /** Quantos grupos (e botões) há. */
     var groupsCount = 0
 
-    private val high: Float get() = HEIGHT + line - LINE
+    /** A altura de uma linha só, com a margem. */
+    val high: Float get() = HEIGHT + line - LINE
 
     fun width(now: Double): Float {
         val o = open.value(now)
@@ -197,7 +208,10 @@ class TopList : ListMotion {
         return out * (1 + 0.035f * big(now).coerceIn(0f, 1f)) - 14 * press(now)
     }
 
-    fun height(now: Double): Float {
+    fun height(now: Double): Float = mix(listed(now), ask.height, ask.value(now)).coerceAtLeast(1f)
+
+    /** A altura das linhas dos canais (ou dos grupos). */
+    private fun listed(now: Double): Float {
         val o = open.value(now)
         val h = mix(DOT, high, grown.value(now))
         val out = if (closing && !still) mix(h, DOT, smooth(((now - leftAt) / 0.30).toFloat())) else h * o.coerceIn(0f, 1.1f)
@@ -214,14 +228,16 @@ class TopList : ListMotion {
 
     fun words(now: Double): Boolean = named != (now < turnedAt + TURN)
     fun position(now: Double): Float = if (words(now)) group.value(now) else wheel.value(now)
-    fun rowY(d: Float, now: Double): Float = top(now) + height(now) / 2 + d * line
+    fun rowY(d: Float, now: Double): Float = top(now) + listed(now) / 2 + d * line
     fun rowScale(d: Float, now: Double): Float = mix(1 - 0.035f * min(abs(d), 2.5f), 1f, (1 - abs(d)).coerceIn(0f, 1f)) * (1 - 0.03f * (if (abs(d) < 0.5f) press(now) else 0f))
 
     fun rowAlpha(d: Float, now: Double): Float {
         if (abs(d) > 3.2f) return 0f
         val inside = if (still) 1f else ramp(bornAt + 0.15, bornAt + 0.45, now) * (if (leftAt == FAR) 1f else 1 - ramp(leftAt, leftAt + 0.13, now))
         val turn = if (now < turnedAt + TURN) 1 - ramp(turnedAt, turnedAt + TURN, now) else ramp(turnedAt + TURN, turnedAt + TURN + 0.20, now)
-        return inside * turn * mix(mix(0.10f, 0.50f, big(now).coerceIn(0f, 1f)), 1f, smooth(1 - abs(d)))
+        // (Por baixo da escolhida ficam as listas de favoritos dela.)
+        val alone = 1 - ask.question(now) * smooth(abs(d))
+        return inside * turn * alone * mix(mix(0.10f, 0.50f, big(now).coerceIn(0f, 1f)), 1f, smooth(1 - abs(d)))
     }
 
     /** A placa clara por baixo da escolhida, só com as cinco linhas. */

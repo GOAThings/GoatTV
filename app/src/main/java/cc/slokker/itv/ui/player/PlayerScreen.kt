@@ -130,11 +130,8 @@ import cc.slokker.itv.ui.CrashNotice
 import cc.slokker.itv.ui.glass.GlassBackdrop
 import cc.slokker.itv.ui.glass.RealGlass
 import cc.slokker.itv.ui.glass.LocalGlassBackdrop
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.animation.core.tween
-import cc.slokker.itv.ui.UpdateState
 import androidx.compose.runtime.mutableFloatStateOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -345,20 +342,6 @@ fun PlayerScreen(vm: AppViewModel) {
     /** As teclas são de outro (painel, Definições, janela, PIN ou um menu da barra), não do player. */
     fun keysTaken() = covered() || pinFor != null || channelPin != null || popups.busy
 
-    // Versão nova (ver UpdateCard): aparece com o vídeo livre, ou enquanto descarrega/instala.
-    val updateNotice by vm.updateNotice.collectAsStateWithLifecycle()
-    val update by vm.update.collectAsStateWithLifecycle()
-    val updateBusy = update is UpdateState.Downloading || update is UpdateState.Installing
-    val showUpdate = updateNotice != null && (update is UpdateState.Available || updateBusy) && (
-        updateBusy || !keysTaken() && reminder == null &&
-            sleepWarning == null && catchup == null && !(timeshift.available && (seek.paused || !timeshift.atLive)) && !(infoVisible && infoFull)
-        )
-    var updateHold by remember { mutableFloatStateOf(0f) }
-    val updateHides = remember { mutableIntStateOf(UPDATE_CARD_SECONDS) }
-    var updateHidesIn by updateHides
-    /** O OK que pode ser o "manter": quando se carregou (uptimeMillis; 0 = não está) e 1 se já passou a manter. */
-    val holdFrom = remember { longArrayOf(0L, 0L) }
-    val holdJob = remember { arrayOfNulls<Job>(1) }
 
     SideEffect { if (panel != Panel.None) lastPanel = panel }
 
@@ -561,20 +544,6 @@ fun PlayerScreen(vm: AppViewModel) {
         return true
     }
 
-    // O cartão de versão nova desaparece sozinho (não conta enquanto se mantém OK, nem a descarregar).
-    LaunchedEffect(showUpdate, updateBusy, updateNotice) {
-        if (!showUpdate || updateBusy) return@LaunchedEffect
-        updateHidesIn = UPDATE_CARD_SECONDS
-        while (updateHidesIn > 0) {
-            delay(1_000)
-            if (holdFrom[0] == 0L) updateHidesIn--
-        }
-        vm.dismissUpdateNotice()
-    }
-    // Falhou a descarregar: o erro aparece nas Definições → Atualizar; o cartão sai.
-    LaunchedEffect(update) {
-        if (update is UpdateState.Failed) vm.dismissUpdateNotice()
-    }
 
     // Novo canal: congela a última imagem e recomeça pelas tentativas na ordem do formato preferido.
     // Chaves estáveis: a lista atualizada por trás (mesmo servidor e canal) não reinicia o stream.
@@ -1007,7 +976,7 @@ fun PlayerScreen(vm: AppViewModel) {
             numberEntry = numberEntry.isNotEmpty(),
             pin = pinFor != null || channelPin != null,
             playlistMenu = playlistMenu,
-            popup = popups.busy,
+            popup = popups.busy || listFace?.state?.asking != null,
             secondPicker = showSecondPicker,
             search = showSearch,
             backup = showBackup,
@@ -1028,7 +997,7 @@ fun PlayerScreen(vm: AppViewModel) {
             TvBack.CLOSE_PIN -> cancelPin()
             // Com as opções de uma lista abertas, primeiro volta-se às listas.
             TvBack.CLOSE_PLAYLIST_MENU -> if (playlistMenuBack.stepBack?.invoke() != true) playlistMenu = false
-            TvBack.POPUP_BACK -> popups.back()
+            TvBack.POPUP_BACK -> if (listFace?.state?.answer() != true) popups.back()
             TvBack.SECOND_PICKER -> if (!secondPicker.back()) showSecondPicker = false
             TvBack.CLOSE_SEARCH -> showSearch = false
             TvBack.CLOSE_BACKUP -> showBackup = false
@@ -1093,39 +1062,7 @@ fun PlayerScreen(vm: AppViewModel) {
                     if (island.hasKeys && islandKeys.onKey(e.type == KeyEventType.KeyDown, code, ok, e.nativeKeyEvent.repeatCount, rtl)) return@onPreviewKeyEvent true
                     // Um menu da barra aberto: as teclas são dele (o Voltar vai pelo de todos, mais abaixo).
                     if (code != AndroidKeyEvent.KEYCODE_BACK && popups.onKey(e, rtl)) return@onPreviewKeyEvent true
-                    // Cartão de versão nova: manter OK carregado instala; um toque continua a ser o OK de sempre.
-                    // Conta-se o tempo aqui, sem depender das repetições da tecla (cada comando manda as suas).
-                    val offered = showUpdate && !updateBusy
-                    if (ok && e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount > 0 && (offered || holdFrom[0] != 0L)) return@onPreviewKeyEvent true
-                    if (offered && ok && e.type == KeyEventType.KeyDown) {
-                        holdFrom[0] = SystemClock.uptimeMillis()
-                        holdJob[0]?.cancel()
-                        holdJob[0] = scope.launch {
-                            delay(UPDATE_TAP_MS)
-                            holdFrom[1] = 1L
-                            while (true) {
-                                updateHold = ((SystemClock.uptimeMillis() - holdFrom[0]).toFloat() / UPDATE_HOLD_MS).coerceAtMost(1f)
-                                if (updateHold >= 1f) {
-                                    vm.installUpdate()
-                                    break
-                                }
-                                withFrameMillis { }
-                            }
-                        }
-                        return@onPreviewKeyEvent false
-                    }
-                    // Larga-se o OK, muitas vezes já com o cartão a descarregar: aí não é um OK (abria a barra).
-                    if (ok && e.type == KeyEventType.KeyUp && holdFrom[0] != 0L) {
-                        holdJob[0]?.cancel()
-                        val held = holdFrom[1] == 1L
-                        holdFrom[0] = 0L
-                        holdFrom[1] = 0L
-                        updateHold = 0f
-                        if (held) {
-                            okPressed[0] = false
-                            return@onPreviewKeyEvent true
-                        }
-                    }
+
                     // Apanhar o Voltar aqui: senão a 1.ª pressão só tira o foco do painel.
                     if (e.key.nativeKeyCode == AndroidKeyEvent.KEYCODE_BACK && !showSettings) {
                         if (e.type == KeyEventType.KeyUp) goBack()
@@ -1712,7 +1649,9 @@ fun PlayerScreen(vm: AppViewModel) {
                 onClose = { netHint = false },
             )
             CrashNotice(vm, tv = true)
-            UpdateNotice(island, updateNotice.takeIf { showUpdate }, update, hold = { updateHold }, hidesIn = updateHides)
+            TvUpdateNotice(island, vm) {
+                !keysTaken() && reminder == null && sleepWarning == null && catchup == null && !(timeshift.available && (seek.paused || !timeshift.atLive)) && !(infoVisible && infoFull)
+            }
             val away = playback.ready || playback.failure != null
             SmallNotices(
                 island, activeRecordings.firstOrNull()?.info, sleepAt,
@@ -1731,7 +1670,7 @@ fun PlayerScreen(vm: AppViewModel) {
                 val state by rememberUpdatedState {
                     listOfNotNull(
                         "at ${current.key}", if (playback.failure != null) "failed" else if (playback.ready) "on" else "opening", panel.name, "guide".takeIf { showGuide }, "settings".takeIf { showSettings },
-                        "bar".takeIf { hudShown }, "row".takeIf { hudShown && hud.row }, "menu".takeIf { popups.busy }, "search".takeIf { showSearch }, "recordings".takeIf { showRecordings },
+                        "bar".takeIf { hudShown }, "row".takeIf { hudShown && hud.row }, "menu".takeIf { popups.busy }, "lists".takeIf { listFace?.state?.asking != null }, "search".takeIf { showSearch }, "recordings".takeIf { showRecordings },
                         island.big?.let { "island:${it.form}" }, "pin".takeIf { pinFor != null || channelPin != null },
                     ).joinToString(" ")
                 }
@@ -1951,11 +1890,7 @@ private const val TIMESHIFT_STEP_MS = 10_000L
 private const val NUMBER_COMMIT_MS = 1_500L
 /** AFR: quanto se espera pela cadência do canal depois de ele arrancar, antes de usar a de recurso. */
 private const val AFR_MEASURE_MS = 3_000L
-/** O cartão de versão nova: quanto fica no ecrã e quanto tempo se mantém OK para instalar. */
-private const val UPDATE_CARD_SECONDS = 12
-private const val UPDATE_HOLD_MS = 1_500L
-/** Até aqui é um toque no OK (abre a info, como sempre); a partir daqui conta como "manter". */
-private const val UPDATE_TAP_MS = 250L
+
 
 /** As teclas que mudam de canal (para as marcas do [ZapTrace]). */
 private val ZAP_KEYS = setOf(
