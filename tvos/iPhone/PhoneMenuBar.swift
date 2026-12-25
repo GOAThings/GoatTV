@@ -236,8 +236,7 @@ struct PhoneMenuBar: View {
         return ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
                 Color.clear
-                // (A beira da barra, que a lente também dobra e separa em cores.)
-                if menu.lensed { Capsule().strokeBorder(.white.opacity(0.32), lineWidth: 1).modifier(LensLight(menu: menu, on: true)).modifier(BarPlaced(menu: menu, top: top)) }
+
                 ForEach(all, id: \.element) { i, t in
                     // Há versão nova: as Definições dizem onde a ir buscar.
                     MenuTabFace(menu: menu, index: i, tab: t, name: t.name(s), size: size, dot: t == .menu && model.updateVersion != nil, accent: Theme.accentStart(model.prefs.accent))
@@ -281,7 +280,8 @@ private struct MenuTouch: View {
     @GestureState private var down = false
 
     var body: some View {
-        MenuGlass(alive: true) { menu.frame.bar.height / 2 }
+        // (O botão redondo é mais escuro: o ícone dele, com a cor de destaque, tem de se ver em cima de qualquer logótipo.)
+        MenuGlass(alive: true, dark: { 0.38 * min(1, max(0, menu.frame.shrunk)) }) { menu.frame.bar.height / 2 }
             .contentShape(Capsule())
             .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named(PhoneMenuBar.space))
                 .updating($down) { _, down, _ in down = true }
@@ -425,6 +425,8 @@ private struct MenuGlass: View {
     @Environment(\.plainMenu) private var plain
     /// Responde ao dedo.
     var alive = false
+    /// Quanto preto tem por cima, em cada frame.
+    var dark: () -> CGFloat = { 0 }
     /// Os cantos, em cada frame.
     let round: () -> CGFloat
 
@@ -433,7 +435,7 @@ private struct MenuGlass: View {
         if #available(iOS 26, macOS 26, *), !plain {
             // O vidro transparente do sistema, com um pouco de cinzento para ficar com a luz das barras dele (medido num iPhone: 0,70 do que está por trás, mais
             // 36): um logótipo branco por trás não fica da cor das letras. O outro, .regular, em cima das nossas páginas quase pretas parecia uma chapa escura.
-            shape.fill(Color(white: 0.353).opacity(0.22)).glassEffect(alive ? SwiftUI.Glass.clear.interactive() : SwiftUI.Glass.clear, in: shape).background { MenuEdge(shape: shape) }
+            shape.fill(Color(white: 0.353).opacity(0.22)).overlay(shape.fill(.black.opacity(dark()))).glassEffect(alive ? SwiftUI.Glass.clear.interactive() : SwiftUI.Glass.clear, in: shape).background { MenuEdge(shape: shape) }
         } else {
             shape.fill(.thinMaterial).overlay(shape.fill(MenuRim.shade)).overlay(shape.strokeBorder(MenuRim.light, lineWidth: 1.2))
                 .shadow(color: .black.opacity(0.42), radius: 17, y: 10)
@@ -462,10 +464,9 @@ private enum MenuRim {
 
 private struct BarPlaced: ViewModifier {
     let menu: MenuMotion
-    var top: CGFloat = 0
     func body(content: Content) -> some View {
         let at = menu.frame.bar
-        content.frame(width: at.width, height: at.height).offset(x: at.minX, y: at.minY - top)
+        content.frame(width: at.width, height: at.height).offset(x: at.minX, y: at.minY)
     }
 }
 

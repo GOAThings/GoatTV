@@ -13,7 +13,8 @@ using namespace metal;
     if (inside <= 0) return icons.sample(at);
     float e = clamp(1.0 - inside / 11.5, 0.0, 1.0), k = (1.0 - sqrt(max(1.0 - e * e, 0.0))) * more;
     float2 out = far > 0.001 ? away / far : float2(0.0);
-    float2 from = middle + c / (1.0 + 0.04 * more) - out * k * 14.0, apart = out * k * 5.0;
+    float2 from = middle + c / (1.0 + 0.04 * more) - out * k * 14.0, apart = out * k * 3.5;
     half4 r = icons.sample(from + apart), g = icons.sample(from), b = icons.sample(from - apart);
-    return half4(r.r, g.g, b.b, max(r.a, max(g.a, b.a)));
+    // (As cores juntam-se ao vidro, como luz; a tapá-lo, onde só há uma ficava uma mancha.)
+    return half4(r.r, g.g, b.b, (r.a + g.a + b.a) / 3.0h);
 }
