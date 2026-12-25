@@ -110,7 +110,7 @@ internal class PhonePull {
         goes
     }
 
-    /** O dedo levou-a, e ela ainda vai a caminho: quem tocar agora na página já a tem como vai ficar. */
+    /** O dedo levou-a, e ela ainda vai a caminho: quem tocar agora (na página, ou no mini-leitor para o abrir) já tem a app como vai ficar. */
     fun settle(arrived: (small: Boolean) -> Unit) {
         if (playing && !upright.held && upright.small != isSmall) arrived(upright.small)
     }
@@ -259,12 +259,13 @@ private fun Rect.spot() = Spot(left, top, width, height)
 
 /**
  * O dedo na imagem ou no mini-leitor: para baixo e para cima puxa-os, de lado muda de canal. Está por fora de tudo, onde nada se mexe. Quem está por cima da
- * imagem ouve-o primeiro: a barra do programa fica com ele, e um botão ou um toque só se perdem quando ele já anda. [elsewhere]: pousou noutro sítio.
+ * imagem ouve-o primeiro: a barra do programa fica com ele, e um botão ou um toque só se perdem quando ele já anda. [arrived]: ver [PhonePull.settle].
  */
-internal fun Modifier.pulls(pull: PhonePull, rtl: Boolean, elsewhere: () -> Unit): Modifier = pointerInput(pull, rtl) {
+internal fun Modifier.pulls(pull: PhonePull, rtl: Boolean, arrived: (small: Boolean) -> Unit): Modifier = pointerInput(pull, rtl) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
-        if (!pull.touch(down.position, EDGE.toPx())) return@awaitEachGesture elsewhere()
+        pull.settle(arrived)
+        if (!pull.touch(down.position, EDGE.toPx())) return@awaitEachGesture
         try {
             pulling(pull, rtl, down)
         } finally {
