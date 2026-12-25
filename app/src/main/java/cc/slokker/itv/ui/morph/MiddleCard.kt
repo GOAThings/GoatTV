@@ -73,6 +73,10 @@ internal fun CardText(text: String, first: Boolean = false) =
 @Composable
 internal fun CardPoint(text: String) = Text("• $text", Modifier.padding(top = 5.dp), color = Color.White, style = islandType(13.5f, FontWeight.Normal), lineHeight = 1.36.em)
 
+/** O que só serve a quem ajuda: o código do erro. */
+@Composable
+internal fun CardDetail(text: String) = Text(text, Modifier.padding(top = 8.dp), color = Color.White.copy(alpha = 0.5f), style = islandType(11.5f, FontWeight.Normal))
+
 /** Um símbolo grande, sobre um fundo leve da cor dele. */
 @Composable
 internal fun CardMark(icon: ImageVector, color: Color, size: Dp) =
@@ -97,7 +101,7 @@ internal fun MiddleNotice(
                 says.text.forEachIndexed { i, line -> CardText(line, first = i == 0) }
                 says.points.forEach { CardPoint(it) }
                 says.field?.let { PopupInput(it, Modifier.focusOnOpen().padding(top = 12.dp), onDone = { keys.choice.pick() }) }
-                says.detail?.let { Text(it, Modifier.padding(top = 8.dp), color = Color.White.copy(alpha = 0.5f), style = islandType(11.5f, FontWeight.Normal)) }
+                says.detail?.let { CardDetail(it) }
             }
         }
     }

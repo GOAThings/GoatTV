@@ -1,5 +1,18 @@
 package cc.slokker.itv
 
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import cc.slokker.itv.ui.common.focusWithRetry
+import cc.slokker.itv.ui.glass.AuroraBackground
+import cc.slokker.itv.ui.morph.PinPopup
+import cc.slokker.itv.ui.player.IslandKeys
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import cc.slokker.itv.ui.lists.ListStyles
 import cc.slokker.itv.ui.lists.ListSwitches
 import cc.slokker.itv.ui.island.IslandHost
@@ -40,7 +53,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -55,8 +67,6 @@ import cc.slokker.itv.ui.common.LocalChannelLogos
 import cc.slokker.itv.ui.common.semanticsOnlyForScreenReaders
 import cc.slokker.itv.ui.theme.outlineBrush
 import cc.slokker.itv.ui.theme.LocalOutlineBrush
-import cc.slokker.itv.ui.common.onBackKey
-import cc.slokker.itv.ui.loading.LoadingScreen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween
@@ -99,7 +109,7 @@ import androidx.core.view.WindowCompat
 import cc.slokker.itv.ui.lists.MotionTime
 import cc.slokker.itv.ui.lists.follow
 import cc.slokker.itv.ui.lists.rememberIslandTiles
-import cc.slokker.itv.ui.mobile.MobileLoadError
+import cc.slokker.itv.ui.mobile.LoadError
 import cc.slokker.itv.ui.mobile.MobileMain
 import cc.slokker.itv.ui.mobile.MobileMenu
 import cc.slokker.itv.ui.mobile.MobileUpdateNotice
@@ -341,6 +351,14 @@ private fun SystemBars(activity: ComponentActivity?, light: Boolean) {
     }
 }
 
+/** Um ecrã de TV sem nada com foco: sem isto as teclas do comando não chegavam ao cartão da ilha. */
+@Composable
+private fun TakesKeys() {
+    val focus = remember { FocusRequester() }
+    Box(Modifier.size(1.dp).focusRequester(focus).focusable())
+    LaunchedEffect(Unit) { focusWithRetry(focus) }
+}
+
 @Composable
 private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewModel()) {
     val screen by vm.screen.collectAsStateWithLifecycle()
@@ -491,10 +509,14 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
             OpeningGate.moving.value = false
         }
     }
+    // Na TV, as teclas do que a ilha tem aberto (o PIN, o canal que não abre) são dele, seja qual for o ecrã por baixo.
+    val islandKeys = remember(island) { IslandKeys(island) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
         Modifier
             .fillMaxSize()
             .semanticsOnlyForScreenReaders()
+            .onPreviewKeyEvent { e -> !phone && islandKeys.onPanel(e, rtl).also { used -> if (used && e.key != Key.Back) vm.stayAwake() } }
             .background(ItvColors.Background),
     ) {
         if (looks) Backdrop(vm)
@@ -527,28 +549,19 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
                 onApproved = vm::onActivated,
                 phone = phone,
             )
-            is Screen.Loading -> if (phone && s.error != null) {
+            is Screen.Loading -> if (s.error == null) {
+                GoatLoading(s.message, leaving = leavingLoading, onCalm = calmed, covered = coveredLoading, tv = !original)
+            } else {
+                if (!phone) AuroraBackground { TakesKeys() }
                 // (O cartão é da ilha, por cima de tudo: com o PIN para terminar sessão aberto, tapava-o.)
-                if (!logoutPin) MobileLoadError(
+                if (!logoutPin) LoadError(
                     s.error,
                     onRetry = vm::retry,
                     onSettings = vm::openSettings.takeIf { playlists.isNotEmpty() },
                     onLogout = logout.takeIf { !local },
                     onAddPlaylist = vm::openAddPlaylist.takeIf { !local && playlists.isEmpty() },
                 )
-            } else LoadingScreen(
-                state = s,
-                canOpenSettings = playlists.isNotEmpty(),
-                onRetry = vm::retry,
-                onSettings = vm::openSettings,
-                // Sem conta não há sessão a terminar: as listas corrigem-se nas Definições.
-                onLogout = logout.takeIf { !local },
-                onAddPlaylist = vm::openAddPlaylist.takeIf { !local && playlists.isEmpty() && s.error != null },
-                leaving = leavingLoading,
-                onCalm = calmed,
-                covered = coveredLoading,
-                tv = !original,
-            )
+            }
             Screen.Player -> if (phone) MobileMain(vm) else PlayerScreen(vm)
             Screen.Settings -> when {
                 !phone -> SettingsScreen(vm)
@@ -561,18 +574,8 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
                 cc.slokker.itv.ui.mobile.PinDialog(strings.enterPin, onClose = { logoutPin = false }, rejected = vm::pinRejected) { pin ->
                     vm.checkPin(pin).also { if (it) { logoutPin = false; vm.logoutThisTv() } }
                 }
-            } else {
-                var error by remember { mutableStateOf<String?>(null) }
-                Box(Modifier.fillMaxSize().onBackKey { logoutPin = false; true }, contentAlignment = Alignment.Center) {
-                    cc.slokker.itv.ui.player.PinDialog(strings.enterPin, error, onDone = { pin ->
-                        if (vm.checkPin(pin)) {
-                            logoutPin = false
-                            vm.logoutThisTv()
-                        } else {
-                            error = vm.pinRejected(strings.wrongPinRetry)
-                        }
-                    })
-                }
+            } else PinPopup(strings.logoutThisTv, null, onClose = { logoutPin = false }, rejected = { vm.pinRejected(strings.wrongPinRetry) }) { pin ->
+                vm.checkPin(pin).also { if (it) { logoutPin = false; vm.logoutThisTv() } }
             }
         }
         // Abertura: uma vez por arranque, por cima de tudo (o que está por baixo vai carregando). Acaba com o logo
@@ -602,12 +605,10 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
                 onStill = { introStill = true },
             )
         }
-        // (Na TV, a versão nova é com o player: mantém-se OK carregado para a instalar.)
+        // (Na TV, a versão nova é com o player: é o OK que a abre.)
         if (phone) MobileUpdateNotice(vm)
         // (Na TV também é com o player, que tem as teclas da ilha.)
         if (phone && screen != Screen.Starting && screen !is Screen.Loading) CrashNotice(vm)
-        // Várias listas de favoritos: a estrela pergunta para que lista vai o canal. (Num telemóvel saem da própria estrela, ver StarMenu.)
-        if (!phone) cc.slokker.itv.ui.player.FavoritePickerDialog(vm)
         // Nunca por cima da abertura, nem do logo enquanto se carrega (os avisos esperam), nem na janela pequena do sistema.
         val covered = screen.animatedLoading() || (if (opening != null) !openingGone else !introDone) || (activity as? MainActivity)?.inPip == true
         LaunchedEffect(covered) { island.hush(covered) }

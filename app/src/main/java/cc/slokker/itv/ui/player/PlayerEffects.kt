@@ -97,6 +97,6 @@ internal fun reminderCountdown(reminder: Reminder?, auto: Boolean, onSwitch: (Re
 }
 
 /** O temporizador avisa no último minuto. */
-private const val SLEEP_WARNING_MS = 60_000L
+internal const val SLEEP_WARNING_MS = 60_000L
 private const val REMINDER_CARD_MS = 45_000L
 private const val REMINDER_SWITCH_SECONDS = 10

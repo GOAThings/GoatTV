@@ -1167,6 +1167,8 @@
     <string name="update_new">Yeni GoatTV hazır</string>
     <string name="update_keep_watching">İzlemeye devam edebilirsiniz</string>
     <string name="update_install">Şimdi yükle</string>
+    <string name="update_press_see">Yenilikleri görmek için OK\'a basın</string>
+    <string name="update_press_install">Yüklemek için OK\'a basın</string>
     <string name="pin_locked">Kilitli</string>
     <string name="pin_unlocked">Kilit açıldı</string>
     <string name="backup_your_order">Sizin sıranız</string>

@@ -566,7 +566,7 @@ private fun Held(menu: RoomMenu) {
         if (desktop != null) desktop.menus++
         onDispose { if (desktop != null) desktop.menus-- }
     }
-    LaunchedEffect(menu) { runCatching { menu.keys.requestFocus() } }
+    if (!LocalRootKeys.current) LaunchedEffect(menu) { runCatching { menu.keys.requestFocus() } }
 }
 
 private val FAINT = Color.White.copy(alpha = 0.6f)

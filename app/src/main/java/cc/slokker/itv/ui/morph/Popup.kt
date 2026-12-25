@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.morph
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -170,6 +171,9 @@ internal open class Popups<P : Popup> {
         popup.gone()
     }
 }
+
+/** As teclas chegam aos popups da raiz do ecrã (a TV, ver HudPopups): o foco fica no botão de onde saem, e no fim não há nada a devolver. */
+internal val LocalRootKeys = staticCompositionLocalOf { false }
 
 /** [popup] espera pelo clique enquanto isto estiver no ecrã; começa a escrever-se passados [after] ms, quando o que apareceu com ele já parou. */
 @Composable

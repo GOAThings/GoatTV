@@ -42,6 +42,24 @@ class LockedChannelsTest {
         assertFalse(catalog(locked, setOf("home:late")).asksPin(content.byKey.getValue("night-sd")))
     }
 
+    /** Um canal livre que não abre passava à cópia dele da lista de reserva, mesmo que essa estivesse bloqueada. */
+    @Test
+    fun `a locked copy does not stand in for a free channel`() {
+        val spare = PlaylistContent(Playlist("spare", PlaylistType.M3U, "Spare"), listOf(Category("all", "All")), listOf(channel("one", "all"), channel("night", "all")))
+        val prefs = locked.copy(lockedChannels = locked.lockedChannels + "spare:one" + "spare:night")
+        fun there(unlocked: Set<String> = emptySet()) = ChannelCatalog(spare, prefs, emptyMap(), emptyMap(), unlocked)
+        val one = content.byKey.getValue("one")
+        assertFalse(catalog(prefs).mayStandIn(spare.byKey.getValue("one"), there(), one))
+        // Com o PIN dessa cópia já posto, ou sem bloqueio nenhum, pode.
+        val given = setOf(RecordingLock.channelUnlockKey("spare", "one"))
+        assertTrue(catalog(prefs, given).mayStandIn(spare.byKey.getValue("one"), there(given), one))
+        assertTrue(catalog(prefs).mayStandIn(content.byKey.getValue("one-sd"), catalog(prefs), one))
+        // O "night" já pediu o PIN para dar: a cópia dele não o pede outra vez.
+        val night = content.byKey.getValue("night")
+        val open = setOf(RecordingLock.channelUnlockKey("home", "night"))
+        assertTrue(catalog(prefs, open).mayStandIn(spare.byKey.getValue("night"), there(open), night))
+    }
+
     /** No Modo TV Pro os canais já não estão nos grupos da lista: os bloqueados não chegam a entrar. */
     @Test
     fun `tv pro mode is made without the locked channels`() {

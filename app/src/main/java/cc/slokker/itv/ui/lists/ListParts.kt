@@ -1,5 +1,12 @@
 package cc.slokker.itv.ui.lists
 
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.provider.Settings
@@ -69,8 +76,37 @@ internal class HeldKey {
         return true
     }
 
-    private companion object {
+    companion object {
         const val HOLD_MS = 450L
+    }
+}
+
+/** Enquanto se mantém OK num canal, uma linha corre à volta do mosaico dele; chegada ao fim, abrem-se as listas de favoritos. */
+internal class HoldRing {
+    private val line = Path()
+    private val part = Path()
+    private val measure = PathMeasure()
+
+    /** O mosaico tem [w] por [h] píxeis, com o meio em [x], [y], e os cantos com [round]; [unit]: um ponto do desenho. */
+    fun DrawScope.paint(state: ListState, now: Double, x: Float, y: Float, w: Float, h: Float, round: Float, unit: Float) {
+        val run = state.held(now)
+        val alpha = if (run <= 0f) 0f else state.heldAlpha(now)
+        if (alpha <= 0f) return
+        val out = OUT * unit
+        line.rewind()
+        line.addRoundRect(RoundRect(x - w / 2 - out, y - h / 2 - out, x + w / 2 + out, y + h / 2 + out, CornerRadius(round + out)))
+        measure.setPath(line, forceClosed = true)
+        part.rewind()
+        measure.getSegment(0f, measure.length * run, part, startWithMoveTo = true)
+        drawPath(part, Color.White, alpha, Stroke(WIDE * unit, cap = StrokeCap.Round))
+    }
+
+    companion object {
+        /** Um toque não chega a mostrá-la (s); e em quanto se apaga. */
+        const val AFTER = 0.11
+        const val LEAVES = 0.22
+        private const val OUT = 4f
+        private const val WIDE = 3.5f
     }
 }
 

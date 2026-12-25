@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.morph
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,18 +52,21 @@ internal class UpdateCard : CardKeys() {
 /**
  * Há uma versão nova: primeiro uma linha, que não se mete no caminho; aberta, desce para o meio e diz o que traz. Enquanto se descarrega volta a
  * ser uma linha, com o canal a dar, e no fim espera que se diga para instalar. Sem resposta sai ao fim de um bocado (está nas Definições).
+ * [remote]: na TV, onde é o OK do comando que a abre (e é por isso que não fica lá muito tempo).
  */
 @Composable
-internal fun UpdateIsland(island: IslandHost, release: AppRelease?, state: UpdateState, onLoad: () -> Unit, onInstall: () -> Unit, onLater: () -> Unit) {
+internal fun UpdateIsland(island: IslandHost, release: AppRelease?, state: UpdateState, onLoad: () -> Unit, onInstall: () -> Unit, onLater: () -> Unit, remote: Boolean = false) {
     val s = LocalStrings.current
     val card = remember(release?.version) { UpdateCard() }
     val load by rememberUpdatedState(onLoad)
     val install by rememberUpdatedState(onInstall)
     val later by rememberUpdatedState(onLater)
     val waits = release != null && !card.open && (state is UpdateState.Available || state is UpdateState.Ready)
-    LaunchedEffect(waits, state is UpdateState.Ready) {
-        if (!waits) return@LaunchedEffect
-        delay(HIDE_MS)
+    // (Só conta enquanto se vê: atrás de um canal que não abre, por exemplo, espera a vez dela.)
+    val seen by remember(island) { derivedStateOf { island.big?.key == UPDATE } }
+    LaunchedEffect(waits && seen, state is UpdateState.Ready) {
+        if (!waits || !seen) return@LaunchedEffect
+        delay(if (remote) HIDE_TV_MS else HIDE_MS)
         later()
     }
     val part = release?.let { r ->
@@ -72,14 +76,14 @@ internal fun UpdateIsland(island: IslandHost, release: AppRelease?, state: Updat
             )
             is UpdateState.Installing -> IslandPart(UPDATE, s.installing, icon = ItvIcons.ArrowDown, end = IslandEnd.Turning(IslandColors.Blue))
             is UpdateState.Ready -> IslandPart(
-                UPDATE, s.updateReadyLabel, s.updateInstall, icon = ItvIcons.Check, iconColor = IslandColors.Green, spring = IslandSpring(0.44f, 0.70f), onClick = remember { { install() } },
+                UPDATE, s.updateReadyLabel, if (remote) s.updatePressInstall else s.updateInstall, icon = ItvIcons.Check, iconColor = IslandColors.Green, spring = IslandSpring(0.44f, 0.70f), onClick = remember { { install() } },
             )
             else -> {
                 val panel = remember(card, r) {
                     IslandPanel("update", middle = true, round = 31.5.dp, keys = card, onBack = { later() }, shade = 0.46f) { WhatsNew(r, card, onLoad = { load() }, onLater = { later() }) }
                 }
                 val whole = IslandPart(UPDATE, s.updateWhatsNew(r.version), panel = panel, spring = IslandSpring(0.54f, 0.80f))
-                if (card.open) whole else IslandPart(UPDATE, s.updateNew, s.updateWhatsNew(r.version), icon = ItvIcons.ArrowDown, onClick = remember(card) { { card.open = true } }, next = whole)
+                if (card.open) whole else IslandPart(UPDATE, s.updateNew, if (remote) s.updatePressSee else s.updateWhatsNew(r.version), icon = ItvIcons.ArrowDown, onClick = remember(card) { { card.open = true } }, next = whole)
             }
         }
     }
@@ -113,3 +117,4 @@ private const val UPDATE = "update"
 
 /** Quanto espera por uma resposta. */
 private const val HIDE_MS = 40_000L
+private const val HIDE_TV_MS = 12_000L

@@ -1,5 +1,8 @@
 package cc.slokker.itv.ui.lists
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import cc.slokker.itv.data.Channel
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -47,6 +50,7 @@ internal class BesideFace : ListFace() {
     override val motion = Beside()
     override val tile = TileShape(Beside.TILE_WIDTH, Beside.TILE_HEIGHT, Beside.TILE_RADIUS, Beside.LARGE)
     override val ahead = 8
+    private val ring = HoldRing()
     private val rtl get() = state.rtl
 
     /** Onde está a imagem. Só muda quando ela se mexe: com a lista a andar, nem o vídeo nem o preto à volta se desenham outra vez. */
@@ -135,6 +139,24 @@ internal class BesideFace : ListFace() {
             translationX = (motion.guideX(now) - Beside.GUIDE_LEFT) * unit * (if (rtl) -1 else 1)
         }
 
+    override fun BoxScope.rowPlace(): Modifier = Modifier.align(Alignment.CenterStart).offset(x = DESIGN * ROW_LEFT).size(DESIGN * ROW_WIDTH, DESIGN * ROW_HEIGHT)
+
+    @Composable
+    override fun RowFace(channel: Channel, words: ListText) = Canvas(Modifier.size(DESIGN * ROW_WIDTH, DESIGN * ROW_HEIGHT)) {
+        val look = look ?: return@Canvas
+        val u = look.unit
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        fun side(x: Float) = ((x - ROW_LEFT) * u).let { if (rtl) size.width - it else it }
+        val middle = size.height / 2
+        val w = Beside.TILE_WIDTH * Beside.LARGE * u
+        val h = Beside.TILE_HEIGHT * Beside.LARGE * u
+        look.tiles[channel]?.let { translate(side(Beside.TILE_LEFT + Beside.TILE_WIDTH / 2) - w / 2, middle - h / 2) { scale(w / it.width, h / it.height, Offset.Zero) { drawImage(it) } } }
+        (words as? BesideWords)?.run {
+            name.run { paint(side(Beside.NAME_LEFT), middle - Beside.NAME_UP * u, fits, rtl, 1f, look.icons) }
+            more(round(side(Beside.NAME_LEFT + 1) - if (rtl) blockWidth * u else 0f), middle - 2 * u, 1f, look.accent)
+        }
+    }
+
     // ---- O desenho ----
 
     private fun DrawScope.draw() {
@@ -176,6 +198,7 @@ internal class BesideFace : ListFace() {
         } else {
             translate(cx - w / 2, cy - h / 2) { scale(w / image.width, h / image.height, Offset.Zero) { drawImage(image, alpha = shown) } }
         }
+        if (i == state.at) ring.run { paint(state, t, cx, cy, w, h, Beside.TILE_RADIUS * u * scale, u) }
         if (!ListSwitches.words) return
         val words = state.words?.get(ch) as? BesideWords ?: return
         name(words.name, Beside.NAME_LEFT + dx * 1.25f, d, look, alpha)
@@ -247,6 +270,11 @@ internal class BesideFace : ListFace() {
 
     private companion object {
         const val GUIDE_EDGE = 40f
+
+        /** A linha do escolhido: até onde vão o logótipo, o nome e o que está por baixo dele. */
+        const val ROW_LEFT = 41f
+        const val ROW_WIDTH = 447f
+        const val ROW_HEIGHT = 104f
         val Empty = Color(0xFF20242E)
         val Dark = Color(0xFF0B0C10)
         val Said = Color.White.copy(alpha = 0.82f)

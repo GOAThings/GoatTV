@@ -55,7 +55,6 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -64,7 +63,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
@@ -233,31 +231,23 @@ private fun Card(
         ) {
             card.buttons.forEachIndexed { i, button ->
                 val place = Modifier.onPlaced { onPlaced(i, it.positionInParent().x.roundToInt() + it.size.width / 2, it.positionInParent().y.roundToInt()) }
-                CardButton(button.label, { choice() == i }, card.hold, place, button.onClick.takeIf { fit.touch })
+                CardButton(button.label, { choice() == i }, place, button.onClick.takeIf { fit.touch })
             }
         }
     }
 }
 
-/** Um botão: em cápsula, branco o escolhido (sem comando, o primeiro). A manter OK carregado, enche-se. [onTouch]: carrega-se com o dedo ou o rato. */
+/** Um botão: em cápsula, branco o escolhido (sem comando, o primeiro). [onTouch]: carrega-se com o dedo ou o rato. */
 @Composable
-private fun CardButton(label: String, chosen: () -> Boolean, hold: (() -> Float)?, modifier: Modifier, onTouch: (() -> Unit)?) {
+private fun CardButton(label: String, chosen: () -> Boolean, modifier: Modifier, onTouch: (() -> Unit)?) {
     val on by remember(chosen) { derivedStateOf(chosen) }
     val lit = animateFloatAsState(if (on) 1f else 0f, tween(120), label = "button")
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
         modifier
             .then(if (onTouch == null) Modifier.heightIn(min = 33.dp) else Modifier.onWindowTop().heightIn(min = 40.dp))
             .clip(ItvShapes.Player.IslandButton)
             .then(if (onTouch == null) Modifier else Modifier.clickable(onClick = onTouch))
-            .drawBehind {
-                drawRect(lerp(ButtonFill, Color.White, lit.value))
-                val held = hold?.invoke() ?: 0f
-                if (held > 0f) {
-                    val w = size.width * held
-                    drawRect(Color.White.copy(alpha = 0.45f), Offset(if (rtl) size.width - w else 0f, 0f), Size(w, size.height))
-                }
-            }
+            .drawBehind { drawRect(lerp(ButtonFill, Color.White, lit.value)) }
             .padding(horizontal = 16.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
     ) {

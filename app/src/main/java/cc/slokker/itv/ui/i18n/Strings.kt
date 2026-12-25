@@ -173,8 +173,9 @@ class Strings(context: Context) {
     val updateNew get() = s(R.string.update_new)
     val updateKeepWatching get() = s(R.string.update_keep_watching)
     val updateInstall get() = s(R.string.update_install)
+    val updatePressSee get() = s(R.string.update_press_see)
+    val updatePressInstall get() = s(R.string.update_press_install)
     fun updateWhatsNew(v: String) = s(R.string.update_whats_new, v)
-    val updateHoldOk get() = s(R.string.update_hold_ok)
     val updateNow get() = s(R.string.update_now)
     val updateLater get() = s(R.string.update_later)
 
@@ -226,7 +227,6 @@ class Strings(context: Context) {
     val recordingPaddingSub get() = s(R.string.recording_padding_sub)
     val recordingExactAlarm get() = s(R.string.recording_exact_alarm)
     val recordingAllow get() = s(R.string.recording_allow)
-    fun updateHidesIn(seconds: Int) = s(R.string.update_hides_in, seconds)
     val updateFailedTitle get() = s(R.string.update_failed_title)
     val checkUpdates get() = s(R.string.check_updates)
     val checking get() = s(R.string.checking)
@@ -281,7 +281,6 @@ class Strings(context: Context) {
     val keyYellow get() = s(R.string.key_yellow)
     val keyBlue get() = s(R.string.key_blue)
     val keyActionLast get() = s(R.string.key_action_last)
-    fun sleepRemaining(min: Int) = s(R.string.sleep_remaining, min)
     fun minutesLeft(min: Int) = s(R.string.minutes_left, min)
     val homeScreen get() = s(R.string.home_screen)
     val homeContinue get() = s(R.string.home_continue)
@@ -359,9 +358,7 @@ class Strings(context: Context) {
     fun netTryFormat(format: String) = s(R.string.net_try_format, format)
     val netDetails get() = s(R.string.net_details)
     val netDontShow get() = s(R.string.net_dont_show)
-    val netGetting get() = s(R.string.net_getting)
     fun netMbit(mbps: String) = s(R.string.net_mbit, mbps)
-    val netLastMinute get() = s(R.string.net_last_minute)
     val sectionWatching get() = s(R.string.section_watching)
     val sectionInterface get() = s(R.string.section_interface)
     val sectionLibrary get() = s(R.string.section_library)
@@ -396,9 +393,7 @@ class Strings(context: Context) {
     // ---- Erros explicados (o que foi, porquê, como resolver) ----
     val howToFix get() = s(R.string.how_to_fix)
     val analysingError get() = s(R.string.analysing_error)
-    fun retryIn(n: Int, max: Int, seconds: Int) = s(R.string.retry_in, n, max, seconds)
     val changeChannel get() = s(R.string.change_channel)
-    val channelListHint get() = s(R.string.channel_list_hint)
     fun technical(detail: String) = s(R.string.technical, detail)
     // Em árabe (da direita para a esquerda) o caminho lê-se ao contrário: a seta aponta para a esquerda.
     private fun path(vararg parts: String) = (listOf(settings) + parts).joinToString(if (rtl) " ← " else " → ")
@@ -713,7 +708,6 @@ class Strings(context: Context) {
     val favoriteListRename get() = s(R.string.favorite_list_rename)
     val favoriteListDelete get() = s(R.string.favorite_list_delete)
     val favoriteListDeleteSub get() = s(R.string.favorite_list_delete_sub)
-    fun favoriteListAddTo(channel: String) = s(R.string.favorite_list_add_to, channel)
     fun favoriteListAdded(channel: String, list: String) = s(R.string.favorite_list_added, channel, list)
     fun favoriteListRemoved(channel: String, list: String) = s(R.string.favorite_list_removed, channel, list)
     fun saveFailed(code: Int) = s(R.string.save_failed, code)
@@ -742,7 +736,6 @@ class Strings(context: Context) {
     /** O PIN de um canal ou de um grupo. */
     val pinLocked get() = s(R.string.pin_locked)
     val pinUnlocked get() = s(R.string.pin_unlocked)
-    fun groupLocked(name: String) = s(R.string.group_locked, name)
     val wrongPinRetry get() = s(R.string.wrong_pin_retry)
     val noFavoritesYet get() = s(R.string.no_favorites_yet)
     val noChannelsInGroup get() = s(R.string.no_channels_in_group)
@@ -755,7 +748,6 @@ class Strings(context: Context) {
     fun next(time: String) = s(R.string.next, time)
 
     // ---- PIN ----
-    val pinHint get() = s(R.string.pin_hint)
     val enterPin get() = s(R.string.enter_pin)
     val choosePin get() = s(R.string.choose_pin)
     val wrongPin get() = s(R.string.wrong_pin)
@@ -942,7 +934,6 @@ class Strings(context: Context) {
     val backupSuggested get() = s(R.string.backup_suggested)
     val backupAlreadyAdded get() = s(R.string.backup_already_added)
     fun backupConnectingTo(failover: String, position: Int, total: Int) = s(R.string.backup_connecting_to, failover, position, total)
-    fun backupPosition(position: Int, total: Int) = s(R.string.backup_position, position, total)
     val backupChannel get() = s(R.string.backup_channel)
     val backupChannelAuto get() = s(R.string.backup_channel_auto)
     fun backupChannelAutoIs(name: String) = s(R.string.backup_channel_auto_is, name)

@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.glass
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import cc.slokker.itv.ui.i18n.capitals
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -518,6 +519,8 @@ fun GlassRow(
     focusFill: Color? = null,
     /** Como se marca a linha [selected]. */
     mark: RowMark = RowMark.Plate,
+    /** Para quem precisa de saber que se está a carregar nela (a linha à volta do logótipo ao manter OK). */
+    interaction: MutableInteractionSource? = null,
     title: String,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -546,6 +549,7 @@ fun GlassRow(
         onLongClick = onLongClick,
         enabled = enabled,
         modifier = modifier.drawnScale(if (focused && growOnFocus && !slidingFocus && rail == null) 1.02f else 1f).fillMaxWidth().onFocusChanged { focused = it.hasFocus },
+        interactionSource = interaction,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = rest,
@@ -560,7 +564,8 @@ fun GlassRow(
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         CompositionLocalProvider(LocalRowFocused provides focused) {
-        Row(
+        GlassRowInk(
+            title, subtitle, subtitleLines, progress, reserveProgress, leading, trailing,
             Modifier
                 .drawBehind {
                     if (selected && mark == RowMark.Tick) {
@@ -591,45 +596,50 @@ fun GlassRow(
                     } else {
                         drawRect(fill ?: Color.White, alpha = a)
                     }
-                }
-                .padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            leading?.invoke(this)
-            Column(Modifier.weight(1f)) {
-                Text(title, Modifier.rowText(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (subtitle != null) {
-                    Text(
-                        subtitle,
-                        if (subtitleLines == 1) Modifier.rowText() else Modifier,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LocalContentColor.current.copy(alpha = 0.82f),
-                        maxLines = subtitleLines,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (progress != null || reserveProgress) {
-                    val ink = LocalContentColor.current
-                    Spacer(
-                        Modifier
-                            .padding(top = 4.dp)
-                            .fillMaxWidth()
-                            .height(PROGRESS_HEIGHT)
-                            .drawBehind {
-                                val p = progress ?: return@drawBehind
-                                val r = CornerRadius(size.height / 2)
-                                drawRoundRect(ink.copy(alpha = 0.18f), cornerRadius = r)
-                                drawRoundRect(ink.copy(alpha = 0.85f), size = size.copy(width = size.width * p), cornerRadius = r)
-                            },
-                    )
-                }
-            }
-            if (trailing != null) {
-                Spacer(Modifier.width(10.dp))
-                trailing()
-            }
+                },
+        )
         }
+    }
+}
+
+/** O que está escrito numa linha ([GlassRow]), sem o fundo dela: também o que se vê na forma preta que sai dela. */
+@Composable
+internal fun GlassRowInk(
+    title: String, subtitle: String?, subtitleLines: Int, progress: Float?, reserveProgress: Boolean, leading: (@Composable RowScope.() -> Unit)?, trailing: (@Composable RowScope.() -> Unit)?,
+    modifier: Modifier = Modifier,
+) = Row(modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+    leading?.invoke(this)
+    Column(Modifier.weight(1f)) {
+        Text(title, Modifier.rowText(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (subtitle != null) {
+            Text(
+                subtitle,
+                if (subtitleLines == 1) Modifier.rowText() else Modifier,
+                style = MaterialTheme.typography.bodySmall,
+                color = LocalContentColor.current.copy(alpha = 0.82f),
+                maxLines = subtitleLines,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
+        if (progress != null || reserveProgress) {
+            val ink = LocalContentColor.current
+            Spacer(
+                Modifier
+                    .padding(top = 4.dp)
+                    .fillMaxWidth()
+                    .height(PROGRESS_HEIGHT)
+                    .drawBehind {
+                        val p = progress ?: return@drawBehind
+                        val r = CornerRadius(size.height / 2)
+                        drawRoundRect(ink.copy(alpha = 0.18f), cornerRadius = r)
+                        drawRoundRect(ink.copy(alpha = 0.85f), size = size.copy(width = size.width * p), cornerRadius = r)
+                    },
+            )
+        }
+    }
+    if (trailing != null) {
+        Spacer(Modifier.width(10.dp))
+        trailing()
     }
 }
 

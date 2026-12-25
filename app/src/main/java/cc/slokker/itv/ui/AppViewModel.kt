@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui
 
+import cc.slokker.itv.ui.player.SLEEP_WARNING_MS
 import cc.slokker.itv.data.GroupCountries
 import cc.slokker.itv.data.SubscriptionRules
 import cc.slokker.itv.data.recording.RecordingResumeRules
@@ -826,7 +827,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun openAsked(playlist: Playlist, loaded: PlaylistContent): Boolean {
         pendingLink?.takeIf { it.first == playlist.id }?.let { (_, key) ->
             pendingLink = null
-            loaded.byKey[key]?.takeIf { !isGroupLocked(it.categoryId) }?.let { channel ->
+            // (O de um grupo bloqueado também pede o PIN, em vez de não acontecer nada.)
+            loaded.byKey[key]?.let { channel ->
                 play(channel, channel.categoryId)
                 consumeReminderOpened(key)
                 _openedFromOutside.value = true
@@ -1596,32 +1598,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun isFavorite(channel: Channel): Boolean = catalog().isFavorite(channel)
 
-    /**
-     * A estrela (e o Menu, o manter OK…): adiciona/remove dos favoritos e grava logo na conta. Com várias listas de
-     * favoritos ligadas, pergunta primeiro para que lista ([favoritePicker]).
-     */
-    fun toggleFavorite(channel: Channel) {
-        if (prefs.value.favoriteListsOn && content.value != null) {
-            _favoritePicker.value = channel
-            return
-        }
-        toggleMainFavorite(channel)
-    }
-
-    /** O canal à espera de se escolher a lista de favoritos (a janela "Juntar a…"); null fechada. */
-    private val _favoritePicker = MutableStateFlow<Channel?>(null)
-    val favoritePicker: StateFlow<Channel?> = _favoritePicker.asStateFlow()
-
-    fun closeFavoritePicker() {
-        _favoritePicker.value = null
-    }
 
     /** O canal está na lista [listId] da lista aberta. */
     fun isInFavoriteList(channel: Channel, listId: String): Boolean =
         favoriteLists().firstOrNull { it.id == listId }?.keys?.contains(channel.key) == true
 
-    /** Adiciona/remove dos Favoritos de sempre (sem perguntar a lista). [quiet]: vê-se onde se carregou, e não é preciso dizê-lo. */
-    fun toggleMainFavorite(channel: Channel, quiet: Boolean = false) {
+    /**
+     * A estrela (e o Menu, o manter OK…): adiciona/remove dos Favoritos de sempre e grava logo na conta. (Com várias listas de favoritos ligadas,
+     * quem chama mostra primeiro em quais está: ver favoritePage.) [quiet]: vê-se onde se carregou, e não é preciso dizê-lo.
+     */
+    fun toggleFavorite(channel: Channel, quiet: Boolean = false) {
         val playlistId = content.value?.playlist?.id ?: return
         val added = profile.toggleFavorite(playlistId, channel.key)
         if (!quiet) notifyFavorite(if (added) I18n.s.favoriteAdded(channel.name) else I18n.s.favoriteRemoved(channel.name), channel, added)
@@ -1787,15 +1773,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val content = content.value
         if (content != null && content.playlist.id == playlistId && loadJob?.isActive != true) {
             val channel = content.byKey[channelKey]
-            when {
-                channel == null -> showToast(I18n.s.channelGone, NoticeMark.WARNING)
-                isGroupLocked(channel.categoryId) -> showToast(I18n.s.groupLocked(content.categoryName(channel.categoryId)), NoticeMark.WARNING)
-                else -> {
-                    play(channel, groupFor(channel))
-                    consumeReminderOpened(channelKey)
-                    _openedFromOutside.value = true
-                }
-            }
+            if (channel == null) return showToast(I18n.s.channelGone, NoticeMark.WARNING)
+            // (Com o PIN por pôr, pede-o: o do canal ou o do grupo.)
+            play(channel, groupFor(channel))
+            consumeReminderOpened(channelKey)
+            _openedFromOutside.value = true
             return
         }
         pendingLink = playlistId to channelKey
@@ -2139,6 +2121,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         notify(AppNotice(minutes?.let { s.sleepSet(it) } ?: s.sleepOff, NoticeMark.SLEEP, title = s.sleepTimer, sub = minutes?.let { s.sleepSet(it) } ?: s.off, key = "sleep"))
     }
 
+    /** Uma tecla que foi para o PIN ou para outro painel da ilha: no último minuto do temporizador também mostra que há alguém a ver. */
+    fun stayAwake() {
+        val at = _sleepAt.value ?: return
+        if (at - System.currentTimeMillis() <= SLEEP_WARNING_MS) setSleepTimer(null)
+    }
+
     // ---- Parar se ninguém estiver a ver (definição idle_stop, ver playback/IdleWatch) -----------------
 
     private val idleWatch = IdleWatch()
@@ -2241,12 +2229,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun consumeReminder(reminder: Reminder, watch: Boolean) {
         reminderList.consume(reminder)
         if (!watch) return
-        val content = content.value ?: return
-        val channel = content.byKey[reminder.channelKey] ?: return
-        if (isGroupLocked(channel.categoryId)) {
-            showToast(I18n.s.groupLocked(content.categoryName(channel.categoryId)), NoticeMark.WARNING)
-            return
-        }
+        // (Com o PIN por pôr, pede-o: o do canal ou o do grupo.)
+        val channel = content.value?.byKey?.get(reminder.channelKey) ?: return
         play(channel, groupFor(channel))
     }
 
@@ -2828,13 +2812,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // A ordem automática segue a fiabilidade de cada fonte; a que a pessoa escolheu à mão não se mexe.
         val list = if (picked == null) orderFailovers(found, main, content) else found
         val mainDown = providerOutage.isDown(id)
+        // Um que peça o PIN não abre no lugar deste, também se foi escolhido à mão antes de ser bloqueado.
+        val here = catalogFor(main)
+        val there = catalogFor(content)
         val streams = list.mapNotNull { f ->
             val mainKey = ChannelMatch.mainKeyOf(f)
             when {
-                mainKey != null -> main.byKey[mainKey]?.takeUnless { mainDown }?.let { c ->
+                mainKey != null -> main.byKey[mainKey]?.takeUnless { mainDown || !here.mayStandIn(it, here, channel) }?.let { c ->
                     BackupStream(PlaybackRequest.of(main, c, null, streamFormat.value, stalkerLinks), main.playlist.name, c.name, sameList = true, bad = isBadSource(main, mainKey))
                 }
-                content != null && !busy -> content.byKey[f]?.let { c ->
+                content != null && !busy -> content.byKey[f]?.takeIf { here.mayStandIn(it, there, channel) }?.let { c ->
                     BackupStream(PlaybackRequest.of(content, c, null, streamFormat.value, stalkerLinks), main.playlist.name, content.playlist.name, bad = isBadSource(content, f))
                 }
                 else -> null
@@ -2960,8 +2947,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val matcher = matcherFor(backupContent)
         return withContext(Dispatchers.Default) {
             val entry = ChannelMatch.entry(channel, mainContent)
-            val auto = matcher.find(entry.name, entry.epgId, null, entry.group)
+            // (O que pede o PIN não se oferece: abria por aqui sem ele. Ver ChannelCatalog.mayStandIn.)
             val closed = catalogFor(backupContent)
+            val auto = matcher.find(entry.name, entry.epgId, null, entry.group).let { found ->
+                val match = (found as? ChannelMatch.Result.Match)?.let { backupContent.channels.getOrNull(it.index) }
+                if (match == null || catalogFor(mainContent).mayStandIn(match, closed, channel)) found else ChannelMatch.Result.Missing
+            }
             val similar = matcher.ranked(channel.name, channel.epgId, BACKUP_SIMILAR).mapNotNull { backupContent.channels.getOrNull(it) }.filterNot(closed::asksPin)
             // Na própria lista: os parecidos sem o canal (o mesmo canal noutra qualidade, ou noutro grupo).
             val similarMain = mainContent?.let { m ->

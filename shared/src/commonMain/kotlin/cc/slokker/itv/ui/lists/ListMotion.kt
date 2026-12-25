@@ -44,6 +44,9 @@ interface ListMotion {
     /** O guia do canal, ao lado. */
     fun guide(on: Boolean, now: Double)
 
+    /** As listas de favoritos do canal escolhido, dentro da forma dele; null: esta lista não tem uma. */
+    val ask: ListAsk? get() = null
+
     /** OK num canal. */
     fun choose(now: Double)
 

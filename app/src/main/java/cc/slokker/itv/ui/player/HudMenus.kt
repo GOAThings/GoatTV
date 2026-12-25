@@ -1,5 +1,14 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.playback.KeyOwner
+import cc.slokker.itv.playback.MenuKeys
+import cc.slokker.itv.ui.morph.ChannelNumbers
+import cc.slokker.itv.ui.morph.PopupTyping
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import cc.slokker.itv.ui.morph.LocalRootKeys
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -171,27 +180,40 @@ internal class HudPopups {
     val bar = BarHome()
     val room = RoomHome()
 
+    /** Os números do canal, no canto da imagem. */
+    val numbers: ChannelNumbers get() = grow.numbers
+    private val typing = PopupTyping()
+
     /** Há um aberto: as teclas são dele, e a barra não se esconde. */
-    val busy: Boolean get() = grow.busy || bar.busy || room.busy
+    val busy: Boolean get() = grow.busy || bar.busy || room.busy || numbers.open
 
     /** O que uma tecla do comando pediu, com a barra ainda por abrir: abre-se quando ela cá estiver. */
     var asked by mutableStateOf<HudButton?>(null)
 
-    /** As teclas, antes de quem tiver o foco: entre abrir-se e recebê-lo passavam para a barra. true: era dele. */
+    private val keys = MenuKeys()
+
+    /** As teclas, antes de quem tiver o foco (que fica onde está, ver [LocalRootKeys]). true: era dele. */
     fun onKey(e: KeyEvent, rtl: Boolean): Boolean {
+        when (keys.owner(busy, e.key.keyCode, e.type == KeyEventType.KeyDown, e.nativeKeyEvent.repeatCount)) {
+            KeyOwner.OTHERS -> return false
+            KeyOwner.NOBODY -> return true
+            KeyOwner.MENU -> Unit
+        }
         grow.current?.let { if (it.open) return it.onKey(e, rtl) }
         bar.current?.let { if (it.open) return it.onKey(e, rtl) }
         room.current?.let { if (it.open) return it.onKey(e, rtl) }
-        return false
+        return numbers.open && typing.onKey(numbers, null, e, rtl)
     }
 
     /** Um passo para trás: a página de antes ou, na primeira, recolhe-se. */
     fun back() {
         grow.current?.let { if (it.open) return it.back() }
         bar.current?.let { if (it.open) return it.back() }
-        room.close()
+        room.current?.let { if (it.open) return it.close() }
+        numbers.close()
     }
 
+    /** A barra foi-se, e o que saiu dela também. (Os números não: são do canto da imagem.) */
     fun close() {
         grow.close()
         bar.current?.close()
@@ -201,7 +223,9 @@ internal class HudPopups {
 }
 
 /** Os menus dos botões da barra, à espera da tecla: ao abrir só falta mexê-los. */
-internal class HudMenus(private val popups: HudPopups, private val audio: BarMenu, private val sleep: BarMenu, private val subtitles: RoomMenu, private val more: GrowMenu) {
+internal class HudMenus(
+    private val popups: HudPopups, private val audio: BarMenu, private val sleep: BarMenu, private val subtitles: RoomMenu, private val more: GrowMenu, private val lists: GrowMenu,
+) {
     /** Abre o do [button]; false: não tem nenhum. */
     fun open(button: HudButton): Boolean {
         when (button) {
@@ -209,6 +233,8 @@ internal class HudMenus(private val popups: HudPopups, private val audio: BarMen
             HudButton.SLEEP -> popups.bar.open(sleep)
             HudButton.SUBTITLES -> popups.room.open(subtitles)
             HudButton.MORE -> popups.grow.open(more)
+            // Pela tecla dos favoritos, com várias listas: em quais está o canal.
+            HudButton.FAVORITE -> popups.grow.open(lists)
             else -> return false
         }
         return true
@@ -231,22 +257,24 @@ internal fun rememberHudMenus(
     val sources = remember(bar, playback) { BarMenu(bar, HudButton.MORE) { sourcesPage(vm, shown, playback) } }
     val sleep = remember(bar) { BarMenu(bar, HudButton.MORE) { sleepPage(vm) } }
     val picture = remember(room) { RoomMenu { picturePage(vm) } }
-    val more = rememberGrowMenu(bar.anchor(HudButton.MORE), TvGrow, face = { HudFace(ItvIcons.More, s.more) }) { at ->
-        tvMorePage(vm, channel, at, rows, look, radio, onQuality = { bar.open(quality) }, onSources = { bar.open(sources) }, onPicture = { room.open(picture) }, act)
+    val face: @Composable () -> Unit = { HudFace(bar.faces[HudButton.MORE]?.side ?: Roomy.start) }
+    val more = rememberGrowMenu(bar.anchor(HudButton.MORE), TvGrow, face = face) { at ->
+        tvMorePage(vm, channel, at, rows, look, radio, onQuality = { bar.open(quality) }, onSources = { bar.open(sources) }, onPicture = { room.open(picture) }, onNumbers = { popups.numbers.show() }, act)
     }
+    val lists = remember(bar) { GrowMenu(bar.anchor(HudButton.MORE), TvGrow, face) { favoritePage(vm, shown) } }
     if (more.alive) {
         if (qualityPage() != null) Waits(bar, quality, OPENED_MS)
         if (look.pro) Waits(bar, sources, OPENED_MS)
         if (!radio) Waits(room, picture, OPENED_MS)
     }
-    return remember(audio, sleep, subtitles, more) { HudMenus(popups, audio, sleep, subtitles, more) }
+    return remember(audio, sleep, subtitles, more, lists) { HudMenus(popups, audio, sleep, subtitles, more, lists) }
 }
 
 /** O "Mais" da TV: o que não cabe na barra, a começar pelo mais usado (a primeira linha é a mais perto do botão). */
 @Composable
 private fun tvMorePage(
     vm: AppViewModel, channel: Channel, at: String?, rows: List<HudButton>, look: HudLook, radio: Boolean,
-    onQuality: () -> Unit, onSources: () -> Unit, onPicture: () -> Unit, act: (HudButton) -> Unit,
+    onQuality: () -> Unit, onSources: () -> Unit, onPicture: () -> Unit, onNumbers: () -> Unit, act: (HudButton) -> Unit,
 ): MorphPage {
     val s = LocalStrings.current
     when (at) {
@@ -275,17 +303,18 @@ private fun tvMorePage(
                 else -> add(item(After.CLOSE) { act(row) })
             }
         }
+        add(MorphItem("info", s.streamInfo, ItvIcons.Info, after = After.THEN, act = onNumbers))
     }
     return MorphPage(s.more, ItvIcons.More, items)
 }
 
-/** O que está escrito num botão da barra, tal e qual, para a forma que sai dele. */
+/** O que está escrito no botão "Mais", tal e qual, para a forma que sai dele. */
 @Composable
-private fun HudFace(icon: ImageVector, text: String) = Row(
-    Modifier.fillMaxHeight().padding(start = Roomy.start), horizontalArrangement = Arrangement.spacedBy(CHIP_GAP), verticalAlignment = Alignment.CenterVertically,
+private fun HudFace(start: Dp) = Row(
+    Modifier.fillMaxHeight().padding(start = start), horizontalArrangement = Arrangement.spacedBy(CHIP_GAP), verticalAlignment = Alignment.CenterVertically,
 ) {
-    Icon(icon, null, Modifier.size(CHIP_ICON), tint = Color.White)
-    Text(text, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+    Icon(ItvIcons.More, null, Modifier.size(CHIP_ICON), tint = Color.White)
+    Text(LocalStrings.current.more, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
 }
 
 /** A imagem a afastar-se para o lado das escolhas: só por transformação, como na lista ao lado dela (ver BesideFace), e o vídeo continua a dar sem falhas. */
