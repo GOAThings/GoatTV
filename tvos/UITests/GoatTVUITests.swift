@@ -410,6 +410,46 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
     }
 
+    /// O controlo parental: um grupo bloqueado abre-se com o PIN, e volta a pedi-lo a quem volta à app muito depois (aqui, 30 segundos). Fica outro canal no
+    /// lugar do que estava a dar, com o teclado por cima. Voltar logo não pede nada.
+    func testLockedAgain() {
+        app.launchArguments = arguments("pin=1234,locked_groups=[demo:Movies]") + ["-RelockSeconds", "30"]
+        app.launch()
+        pause(18); shot("lock-start")
+        press(.left, wait: 2); press(.left, wait: 2)
+        guard focus("group:Movies", .up) else { return }
+        press(.select, wait: 2); shot("lock-asks-for-the-group")
+        XCTAssertTrue(asksPin, "o grupo abriu sem o PIN")
+        // Um PIN que não serve: as bolas ficam vermelhas, a ilha abana a cabeça, e espera por outro.
+        for _ in 0..<4 { press(.select, wait: 0.4) }
+        pause(0.4); shot("lock-wrong"); pause(1.5)
+        XCTAssertTrue(asksPin, "um PIN errado serviu")
+        typePin(); pause(1.5); shot("lock-group")
+        press(.select, wait: 8); shot("lock-watching")
+        XCTAssertFalse(asksPin, "o grupo aberto voltou a pedir o PIN")
+        leave(for: 4); shot("lock-back-soon")
+        XCTAssertFalse(asksPin, "pede o PIN ao fim de uns segundos")
+        leave(for: 34); shot("lock-asks-again")
+        XCTAssertTrue(asksPin, "não pede o PIN a quem volta muito depois")
+        typePin(); pause(6); shot("lock-watching-again")
+        XCTAssertFalse(asksPin, "o PIN certo não abriu o canal")
+    }
+
+    /// A app está a pedir o PIN.
+    private var asksPin: Bool { app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "pin:")).firstMatch.exists }
+
+    /// 1234, a partir do 5, que é onde o teclado começa.
+    private func typePin() {
+        for key in [.up, .left, .select, .right, .select, .right, .select, .down, .left, .left, .select] as [XCUIRemote.Button] { press(key, wait: 0.4) }
+    }
+
+    /// Sai da app por uns segundos, e volta.
+    private func leave(for seconds: Double) {
+        press(.home, wait: seconds)
+        app.activate()
+        pause(6)
+    }
+
     /// Os popups da barra: o "Mais" a crescer do botão dele, e as escolhas de uma linha na mesma forma; o áudio, com a barra a passar a ser as escolhas; e as
     /// legendas e a imagem, com o vídeo ao lado. Depois, a meio do movimento (dez vezes mais devagar).
     func testPopups() {
@@ -474,6 +514,65 @@ final class GoatTVUITests: XCTestCase {
             }
         }
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
+    /// Os menus que saem de uma linha mantendo OK (um canal da lista clássica e da nova, um programa do guia, o próprio vídeo), com as listas de favoritos;
+    /// os números do canal no canto da imagem; e os canais de reserva na ilha: pegar num, mudá-lo de sítio, tirá-lo e juntar outro.
+    func testHoldMenus() {
+        for style in ["classic", "island", "beside", "top"] {
+            app.terminate()
+            app.launchArguments = arguments("favorite_lists_on=true,list_style=\(style)") + ["-UITestSpare", "1"]
+            app.launch()
+            pause(22); press(.left, wait: 3)
+            hold(2.5); shot("hold-channel-\(style)")
+            guard app.buttons["row:favorite"].exists || app.buttons["row:add"].exists else {
+                XCTFail("manter OK na lista \(style) não abre o menu do canal")
+                continue
+            }
+            // (Largar OK não é carregar na primeira linha.)
+            if choose("row:favorite", .down, steps: 6) { press(.select, wait: 1.5); shot("hold-lists-\(style)") }
+            XCTAssertTrue(app.buttons["row:main"].exists, "as listas de favoritos não abriram")
+            if style == "classic", choose("row:new", .down, steps: 4) { press(.select, wait: 1.5); shot("hold-new-list") }
+            press(.menu, wait: 1); press(.menu, wait: 1.5); shot("hold-closed-\(style)")
+            XCTAssertFalse(app.buttons["row:favorite"].exists, "Voltar não fechou o menu do canal")
+            press(.down, wait: 1); shot("hold-focus-back-\(style)")
+            press(.menu, wait: 1.5)
+        }
+        pause(7)
+        // O vídeo, um programa do guia, os números e os canais de reserva.
+        hold(2); shot("hold-video")
+        XCTAssertTrue(app.buttons["row:favorite"].exists, "manter OK no vídeo não abre o menu do canal")
+        press(.menu, wait: 1.5)
+        pause(7); guide(open: true); press(.right, wait: 1.5)
+        hold(2); shot("hold-programme")
+        if app.buttons["row:record"].exists { press(.menu, wait: 1.5) }
+        guide(open: false); pause(7)
+        if openHud("more"), choose("more:settings") {
+            press(.select, wait: 2); open("current"); open("info"); pause(3); shot("numbers")
+            press(.down, wait: 1); press(.right, wait: 0.6); press(.select, wait: 2); shot("numbers-all")
+            press(.down, wait: 0.5); press(.down, wait: 1); shot("numbers-further")
+            press(.menu, wait: 2); shot("numbers-small")
+            pause(8); shot("numbers-gone")
+        }
+        if openHud("more"), choose("more:backup") {
+            press(.select, wait: 4); shot("sources")
+            XCTAssertTrue(app.buttons["sources:0"].exists || app.buttons["sources:button:0"].exists, "os canais de reserva não abriram")
+            if app.buttons["sources:0"].exists { press(.down, wait: 1) }
+            press(.select, wait: 3); shot("sources-add")
+            press(.down, wait: 0.6); press(.down, wait: 0.6); press(.select, wait: 2); shot("sources-added")
+            press(.up, wait: 0.6); press(.up, wait: 0.6); press(.select, wait: 1); shot("sources-in-the-hand")
+            press(.down, wait: 1); press(.select, wait: 1); shot("sources-moved")
+            hold(2); shot("sources-taken-out")
+            press(.menu, wait: 2)
+            XCTAssertFalse(app.buttons["sources:0"].exists, "Voltar não fechou os canais de reserva")
+        }
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
+    /// Mantém OK carregado.
+    private func hold(_ wait: Double) {
+        remote.press(.select, forDuration: 1.1)
+        pause(wait)
     }
 
     /// Abre a barra, se for preciso, e carrega num botão dela.

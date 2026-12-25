@@ -31,7 +31,7 @@ struct ChannelRow: View {
                     .frame(width: 64, alignment: .trailing)
             }
             if prefs.showLogos {
-                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 84, height: 52))
+                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 84, height: 52)).modifier(RowRing(round: 10, color: onPlate ? .black : .white))
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text(channel.name).font(Fonts.rowTitle).lineLimit(1)
@@ -142,11 +142,15 @@ final class VideoContainer: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard let video, video.superview === self, bounds.width > 0, bounds.height > 0 else { return }
+        #if os(macOS)
+        video.frame = bounds
+        #else
         // (Pode estar encolhido para dar lugar à lista de canais: o tamanho dele é o mesmo.)
         let place = video.transform
         video.transform = .identity
         video.frame = bounds
         video.transform = place
+        #endif
     }
 }
 

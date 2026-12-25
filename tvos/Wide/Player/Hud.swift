@@ -270,8 +270,6 @@ struct HudControls {
             guard let channel = model.current else { return }
             if recording { model.stopRecording(channel) } else { model.recordNow(channel) }
         case .layout: big.toggle()
-        case .addChannel: actions.pick(nil)
-        case .changeChannel: actions.pick(tiles.slot)
         default: break
         }
     }
@@ -323,20 +321,25 @@ private struct HudButtons: View {
         case .more: .more
         default: nil
         }
-        Button {
-            if let page { hud.toggle(page) } else { controls.act(key) }
-            hud.touch()
-        } label: {
-            if key == .pause {
-                HudMainLabel(hud: hud, symbol: controls.symbol(key), title: controls.title(key), face: face)
-            } else {
-                HudBarLabel(symbol: controls.symbol(key), title: controls.title(key), size: face.size, edge: face.edge, named: face.named, tint: controls.tint(key))
+        if key == .addChannel || key == .changeChannel {
+            // (As listas, os grupos e os canais crescem dele.)
+            ChannelPicker(slot: key == .addChannel ? nil : tiles.slot, title: controls.title(key), symbol: controls.symbol(key)) { label(key, controls, face) }
+        } else {
+            Button {
+                if let page { hud.toggle(page) } else { controls.act(key) }
+                hud.touch()
+            } label: {
+                if key == .pause { HudMainLabel(hud: hud, symbol: controls.symbol(key), title: controls.title(key), face: face) } else { label(key, controls, face) }
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(controls.title(key))
+            .hudSpot(key == .more ? .more : key == .audio ? .audio : nil)
+            .disabled(!controls.ready(key))
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(controls.title(key))
-        .hudSpot(key == .more ? .more : key == .audio ? .audio : nil)
-        .disabled(!controls.ready(key))
+    }
+
+    private func label(_ key: HudButton, _ controls: HudControls, _ face: HudFace) -> some View {
+        HudBarLabel(symbol: controls.symbol(key), title: controls.title(key), size: face.size, edge: face.edge, named: face.named, tint: controls.tint(key))
     }
 }
 

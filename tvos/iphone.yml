@@ -38,7 +38,7 @@ targets:
       - path: GoatTV/Player
       - path: GoatTV/UI/Strings.swift
       - path: GoatTV/UI/Translations.swift
-      - path: GoatTV/UI/ErrorPanel.swift
+      - path: GoatTV/UI/ErrorInfo.swift
       - path: GoatTV/UI/SportsParts.swift
       # A ilha dos avisos é a da Apple TV, com outro tamanho (ver Wide/Island).
       - path: GoatTV/UI/Island.swift
@@ -70,6 +70,8 @@ targets:
       path: iPhone/Info.plist
       properties:
         CFBundleDisplayName: GoatTV
+        # (Num iPhone de 120 Hz, o que se mexe com o dedo vai a 120.)
+        CADisableMinimumFrameDurationOnPhone: true
         CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
         CFBundleExecutable: $(EXECUTABLE_NAME)
         CFBundleName: $(PRODUCT_NAME)

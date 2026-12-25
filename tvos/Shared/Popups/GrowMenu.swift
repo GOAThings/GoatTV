@@ -5,9 +5,9 @@ import SwiftUI
 /// fechar volta tudo para lá. Uma linha com escolhas passa ela a título, e as escolhas abrem-se na mesma forma. (Tudo o que se mexe: ver GrowShape.)
 @MainActor @Observable
 final class GrowMenu {
-    /// De que é que sai: um botão, com o nome dele no pé da forma; um nome que é a escolha de agora (as outras ficam alinhadas com ele); ou uma linha, e a
-    /// forma é logo preta e cresce para baixo se couber.
-    enum Kind { case button, name, row }
+    /// De que é que sai: um botão, com o nome dele no pé da forma; um nome que é a escolha de agora (as outras ficam alinhadas com ele); um botão que é só um
+    /// ícone, e o título vê-se ao lado dele; ou uma linha, e a forma é logo preta e cresce para baixo se couber.
+    enum Kind { case button, name, icon, row }
 
     let clock = PopClock()
     /// Aberto: as teclas e os toques são dele. À vista: aberto, ou ainda a recolher-se.
@@ -16,8 +16,12 @@ final class GrowMenu {
     /// As páginas por onde se entrou, e a linha de cada uma na de antes.
     private var steps: [(page: String, row: Int)] = []
     var at: String? { steps.last?.page }
+    /// Uma página dentro de outra.
+    var nested: Bool { steps.count > 1 }
     /// A linha em que se está.
     private(set) var chosen = 0
+    /// Entrou-se na página que está à vista (senão, voltou-se a ela).
+    private(set) var forward = true
     /// As linhas que ainda estão a sair, e onde estavam.
     private(set) var leaving: PopPage?
     @ObservationIgnored private(set) var leftTops: [Int: CGFloat] = [:]
@@ -46,7 +50,7 @@ final class GrowMenu {
     /// Quanto espera antes de se recolher: o bastante para se ver a pílula afundar, ou o visto a mudar de linha.
     private static let soon = 0.10, shown = 0.60
     /// Com mais linhas do que isto não se medem todas.
-    static let many = 40
+    nonisolated static let many = 40
 
     init() { clock.tick = { [weak self] in self?.tick($0) ?? false } }
 
@@ -69,10 +73,10 @@ final class GrowMenu {
         let page = self.page(nil), left = lay(page)
         let above = button.maxY + sizes.foot - area.minY, below = area.maxY - button.minY + sizes.foot
         let whole = sizes.pad * 2 + CGFloat(count) * sizes.pitch + button.height + sizes.foot
-        let up = kind == .row ? whole > below && above > below : whole <= above || above >= below
+        let up = kind == .row || sizes.down ? whole > below && above > below : whole <= above || above >= below
         (open, alive) = (true, true)
         shape.open(button, round: min(round, button.height / 2), left: left, width: width, up: up, room: up ? above : below, rows: count, chosen: page.start,
-                   plain: kind == .row, now: clock.start())
+                   plain: kind == .row, bare: page.items.isEmpty, now: clock.start())
         chosen = shape.chosen
     }
 
@@ -99,6 +103,9 @@ final class GrowMenu {
 
     /// Onde está o que está escrito no botão.
     func wordLeft(_ openness: Double) -> CGFloat { home.minX + (button.minX - home.minX) * CGFloat(openness) }
+
+    /// Num botão que é só um ícone, onde o título começa, a contar da ponta dele.
+    var iconic: CGFloat { (button.width + sizes.icon) / 2 + sizes.beside }
 
     private func end() {
         let next = then
@@ -150,9 +157,10 @@ final class GrowMenu {
             leave(but: row, now)
             steps.append((into, row))
             let next = page(into), left = lay(next)
-            shape.turn(rows: count, row: next.current, into: true, now: now)
+            forward = true
+            shape.turn(rows: count, row: next.current, into: true, depth: steps.count, bare: next.items.isEmpty, now: now)
             chosen = shape.chosen
-            return shape.fit(left: left, width: width, rows: count, now: now)
+            return shape.fit(left: left, width: width, rows: count, bare: next.items.isEmpty, now: now)
         }
         shape.press(now)
         switch item.after {
@@ -176,10 +184,11 @@ final class GrowMenu {
         let now = clock.start()
         leave(but: nil, now)
         steps.removeLast()
-        let left = lay(page(at))
-        shape.turn(rows: count, row: last.row, into: false, now: now)
+        let page = self.page(at), left = lay(page)
+        forward = false
+        shape.turn(rows: count, row: last.row, into: false, depth: steps.count, bare: page.items.isEmpty, now: now)
         chosen = shape.chosen
-        shape.fit(left: left, width: width, rows: count, now: now)
+        shape.fit(left: left, width: width, rows: count, bare: page.items.isEmpty, now: now)
     }
 
     private func leave(but row: Int?, _ now: Double) {
@@ -192,19 +201,29 @@ final class GrowMenu {
     func refit(_ page: PopPage) {
         guard open else { return }
         let left = lay(page)
-        shape.fit(left: left, width: width, rows: count, now: clock.start())
+        shape.fit(left: left, width: width, rows: count, bare: page.items.isEmpty, now: clock.start())
+    }
+
+    /// O teclado do ecrã tapa de [top] para baixo (nil: não está cá): a forma fica com o que sobra. Devolve quanto tem de subir, se o pé dela estava lá.
+    func keyboard(_ top: CGFloat?) -> CGFloat {
+        guard alive else { return 0 }
+        let free = top.map { $0 - 8 } ?? .infinity, foot = button.maxY + sizes.foot, lift = shape.up ? max(0, foot - free) : 0
+        shape.limit(shape.up ? foot - lift - area.minY : min(area.maxY, free) - button.minY + sizes.foot)
+        refit(page(at))
+        return lift
     }
 
     /// Mede a página, e diz onde a forma fica.
     private func lay(_ page: PopPage) -> CGFloat {
         let from = min(max(span.lowerBound, area.minX), button.minX), to = max(min(span.upperBound, area.maxX), button.maxX)
-        width = min(max(min(max(sizes.width(of: page), sizes.narrow), sizes.wide), button.width), max(1, area.width))
+        let titled = kind == .icon && at == nil ? iconic + sizes.titleWidth(page) + sizes.side + sizes.inside : 0
+        width = min(max(min(max(sizes.width(of: page), titled, sizes.narrow), sizes.wide), button.width), max(1, area.width))
         noteRows = page.note.map { sizes.lines($0, width: width) } ?? 0
         count = page.items.count + noteRows
-        // (Ao meio do botão; num nome, as linhas alinhadas com o que ele diz, do lado por onde se começa a ler.)
-        let out = sizes.side + sizes.inside
+        // (Ao meio do botão; num nome, as linhas alinhadas com o que ele diz, do lado por onde se começa a ler; um ícone fica por cima dos das linhas.)
+        let out = kind == .icon ? max(sizes.side + sizes.inside + sizes.icon / 2 - button.width / 2, sizes.side) : sizes.side + sizes.inside
         var left = button.midX - width / 2
-        if kind == .name, button.width + 2 * out <= width { left = rtl ? button.maxX + out - width : button.minX - out }
+        if kind == .name || kind == .icon, button.width + 2 * out <= width { left = rtl ? button.maxX + out - width : button.minX - out }
         left = min(max(left, from), max(from, to - width))
         return min(left, max(area.minX, area.maxX - width))
     }
@@ -235,11 +254,12 @@ extension PopSizes {
 
     /// A largura que as linhas pedem.
     func width(of page: PopPage) -> CGFloat {
-        guard page.items.count <= GrowMenu.many else { return wide }
+        // (A procurar, a largura não muda a cada letra.)
+        guard page.items.count <= GrowMenu.many, page.field == nil else { return wide }
         var widest: CGFloat = 0
         for item in page.items {
             var one = GoatFont.width(item.title, size: text, weight: .semibold)
-            if item.icon != nil { one += icon + beside }
+            if item.logo != nil { one += pill * 0.86 + beside } else if item.icon != nil { one += icon + beside }
             if let shown = item.value { one += beside + GoatFont.width(shown, size: value, weight: .medium) }
             widest = max(widest, one)
         }
@@ -248,6 +268,8 @@ extension PopSizes {
         // (À justa, o SwiftUI corta o nome.)
         return (widest + 2 * (side + inside) + 4).rounded(.up)
     }
+
+    func titleWidth(_ page: PopPage) -> CGFloat { (GoatFont.width(page.title, size: text, weight: .semibold) + 4).rounded(.up) }
 
     /// Quantas linhas uma frase ocupa, das de um menu com esta largura.
     func lines(_ note: String, width: CGFloat) -> Int {
@@ -273,10 +295,16 @@ struct GrowMenuLayer<Face: View>: View {
                 #endif
                 Grown(menu: menu, page: page, face: face)
                 #if os(tvOS)
-                if menu.open { PopRemote(name: name, page: page, chosen: menu.chosen, key: menu.key) }
+                if menu.open { PopRemote(name: name, page: page, chosen: menu.chosen, fromHold: menu.kind == .row, key: menu.key) }
                 #endif
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            #if os(iOS)
+            .modifier(AboveKeyboard(menu: menu))
+            #elseif os(tvOS)
+            // (Na TV escreve-se no teclado do sistema.)
+            .onChange(of: menu.at) { _, at in if menu.forward, let field = menu.page(at).field { TvKeyboard.shared.ask(field.text, done: field.write) } }
+            #endif
             .onChange(of: page.facts) { menu.refit(menu.page(menu.at)) }
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(menu.open ? .isModal : [])
@@ -318,9 +346,10 @@ private struct GrowInk<Face: View>: View {
     private var live: Bool { color == .white && menu.open }
 
     var body: some View {
-        let shape = menu.shape, sizes = menu.sizes, width = menu.width, x = menu.rtl ? f.box.maxX - width : f.box.minX, seen = shape.visible(now)
+        let shape = menu.shape, sizes = menu.sizes, width = menu.width, x = menu.rtl ? f.box.maxX - width : f.box.minX
         ZStack(alignment: .topLeading) {
-            ForEach(Array(page.items.enumerated()).filter { seen.contains($0.offset) }, id: \.element.id) { i, item in
+            // (Sendo muitas, só se escrevem as que se podem ver.)
+            ForEach(page.items.indices.clamped(to: Range(shape.visible(now))).map { (at: $0, item: page.items[$0]) }, id: \.item.id) { i, item in
                 let shown = shape.rowSeen(i, now)
                 row(item, i, check: shape.checkScale(i, now), hit: live && shown > 0.3)
                     .modifier(PopPlace(x: x, y: shape.rowTop(i, now), width: width, height: sizes.pill, seen: shown, rtl: menu.rtl))
@@ -344,9 +373,21 @@ private struct GrowInk<Face: View>: View {
             face
                 .modifier(PopPlace(x: menu.wordLeft(f.openness), y: menu.button.minY, width: menu.button.width, height: menu.button.height, seen: f.word, rtl: menu.rtl))
                 .accessibilityHidden(true)
-            if let titled = menu.at != nil ? page : (menu.open ? menu.leaving : nil) {
-                title(titled)
+            if menu.kind == .icon, menu.at == nil {
+                // (O título fica do lado do ícone onde há lugar: depois dele ou, com ele no fim da forma, antes.)
+                let left = menu.wordLeft(f.openness), wide = sizes.titleWidth(page), after = left + menu.button.width / 2 < x + width / 2
+                Text(page.title).font(.goat(size: sizes.text, weight: .semibold)).lineLimit(1).foregroundStyle(color)
+                    .modifier(PopPlace(x: after ? left + menu.iconic : left + menu.button.width - menu.iconic - wide, y: menu.button.midY - sizes.pill / 2, width: wide, height: sizes.pill,
+                                       seen: f.word * shape.rowSeen(0, now), rtl: menu.rtl))
+                    .accessibilityHidden(true)
+            }
+            // (Ao voltar atrás, o título de que se sai sobe para a linha dele; o da página que fica no pé, com umas dentro das outras, aparece lá parado.)
+            if let titled = menu.forward ? (menu.at == nil ? nil : page) : menu.open ? menu.leaving : nil {
+                title(titled, back: menu.forward)
                     .modifier(PopPlace(x: x, y: menu.button.midY - sizes.pill / 2 + f.titleShift, width: width, height: sizes.pill, seen: f.title, rtl: menu.rtl))
+            }
+            if let parked = menu.forward ? (menu.nested ? menu.leaving : nil) : (menu.at == nil ? nil : page) {
+                title(parked, back: !menu.forward).modifier(PopPlace(x: x, y: menu.button.midY - sizes.pill / 2, width: width, height: sizes.pill, seen: f.foot, rtl: menu.rtl))
             }
         }
     }
@@ -369,8 +410,8 @@ private struct GrowInk<Face: View>: View {
         #endif
     }
 
-    /// O título de umas escolhas, no pé: a linha de onde se entrou, com a seta de voltar antes dela.
-    @ViewBuilder private func title(_ page: PopPage) -> some View {
+    /// O título de umas escolhas, no pé: a linha de onde se entrou, com a seta de voltar antes dela. [back]: carrega-se nele para voltar.
+    @ViewBuilder private func title(_ page: PopPage, back: Bool) -> some View {
         let sizes = menu.sizes
         let words = PopRow(item: PopItem(id: "title", title: page.title, icon: page.icon), sizes: sizes, color: color)
             .frame(maxHeight: .infinity)
@@ -380,11 +421,66 @@ private struct GrowInk<Face: View>: View {
         #if os(tvOS)
         words.accessibilityHidden(true)
         #else
-        if live {
+        if live, back, let field = page.field {
+            GrowField(field: field, sizes: sizes) { menu.back() }
+        } else if live, back {
             Button { menu.back() } label: { words }.buttonStyle(PopTouch {}).accessibilityLabel(page.title).accessibilityAddTraits(.isHeader)
         } else {
-            words.accessibilityHidden(true)
+            words.opacity(page.field == nil || !back ? 1 : 0).accessibilityHidden(true)
         }
         #endif
     }
 }
+
+#if !os(tvOS)
+/// O campo da procura, no lugar do título da página: escreve-se logo nele.
+private struct GrowField: View {
+    let field: PopField
+    let sizes: PopSizes
+    let back: () -> Void
+    @State private var text = ""
+    @FocusState private var writing: Bool
+
+    var body: some View {
+        HStack(spacing: sizes.beside * 0.6) {
+            Button(action: back) { Image(systemName: "chevron.backward").font(.system(size: sizes.symbol, weight: .bold)).foregroundStyle(Color.white.opacity(0.62)).frame(width: sizes.pill * 0.7, height: sizes.pill).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+            TextField("", text: $text, prompt: Text(field.prompt).foregroundStyle(Color.white.opacity(0.45)))
+                .textFieldStyle(.plain).font(.goat(size: sizes.text, weight: .medium)).foregroundStyle(.white).focused($writing).autocorrectionDisabled()
+                #if os(iOS)
+                .textInputAutocapitalization(.never).submitLabel(.search)
+                #endif
+        }
+        .padding(.leading, sizes.side).padding(.trailing, sizes.side + sizes.inside)
+        .frame(maxHeight: .infinity)
+        .background(Color.white.opacity(0.10), in: Capsule())
+        .padding(.horizontal, sizes.side)
+        .onAppear {
+            text = field.text
+            writing = true
+        }
+        .onChange(of: text) { _, now in field.write(now) }
+    }
+}
+#endif
+
+#if os(iOS)
+/// Com o teclado do ecrã por cima do pé da forma, ela sobe com ele.
+private struct AboveKeyboard: ViewModifier {
+    let menu: GrowMenu
+    /// O cimo da camada, a contar do ecrã, e quanto ela subiu.
+    @State private var top: CGFloat = 0
+    @State private var lift: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: -lift)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top = $0 }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+                guard let keys = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+                let here = keys.minY < UIScreen.main.bounds.height - 1 && keys.height > 80
+                withAnimation(.easeOut(duration: 0.25)) { lift = menu.keyboard(here ? keys.minY - top : nil) }
+            }
+    }
+}
+#endif

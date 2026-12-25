@@ -40,6 +40,9 @@ final class PopClock {
         let link = (NSApp.mainWindow?.screen ?? NSScreen.main)?.displayLink(target: target, selector: #selector(PopLink.frame(_:)))
         #else
         let link: CADisplayLink? = CADisplayLink(target: target, selector: #selector(PopLink.frame(_:)))
+        #if os(iOS)
+        link?.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        #endif
         #endif
         link?.add(to: .main, forMode: .common)
         link?.isPaused = true

@@ -9,6 +9,7 @@ import SwiftUI
 /// regressa à lista.
 struct ChannelGuidePanel<Focus: Hashable>: View {
     @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var menus
     @Environment(\.panelLook) private var look
     @Environment(\.layoutDirection) private var direction
     let channel: Channel
@@ -136,30 +137,17 @@ struct ChannelGuidePanel<Focus: Hashable>: View {
     }
 
     private func row(_ e: EpgEntry, scale: CGFloat) -> some View {
-        let s = model.strings
-        let button = Button { act(e) } label: {
-            // O estilo da linha já dá uma parte das folgas.
-            GuideProgramme(channel: channel, entry: e, now: now, mark: mark(e), scale: scale,
-                           edges: plates ? CGSize(width: 24, height: FillRowStyle.edge) : CGSize(width: 18, height: RowButtonStyle.edge))
-        }
+        // O estilo da linha já dá uma parte das folgas.
+        let edges = plates ? CGSize(width: 24, height: FillRowStyle.edge) : CGSize(width: 18, height: RowButtonStyle.edge)
+        let programme = GuideProgramme(channel: channel, entry: e, now: now, mark: mark(e), scale: scale, edges: edges)
+        let button = Button { menus.tap { act(e) } } label: { programme }
         return Group {
             if plates { button.buttonStyle(FillRowStyle()) } else { button.buttonStyle(RowButtonStyle(outline: outline, sliding: true)) }
         }
         .focused(focus, equals: focusValue(e.startMs))
         .accessibilityIdentifier(e.isOn(at: now) ? "programme:now" : "programme:\(e.startMs)")
-        .contextMenu {
-            if e.endMs > nowMs() {
-                switch model.recordMark(channel, e) {
-                case .unmarked:
-                    Button(s.r("record")) { model.recordProgramme(channel, e) }
-                    Button(s.r("record_series")) { model.recordSeries(channel, e) }
-                case .one:
-                    Button(s.r("record_series")) { model.recordSeries(channel, e) }
-                    Button(s.r("cancel_recording"), role: .destructive) { model.cancelRecordMark(channel, e) }
-                case .series:
-                    Button(s.r("cancel_series"), role: .destructive) { model.cancelRecordMark(channel, e) }
-                }
-            }
+        .rowMenu(round: Corners.side.row, when: e.endMs > now, page: { [model, channel] _ in ChannelRows.programme(channel, e, model) }, gone: { focus.wrappedValue = focusValue(e.startMs) }) { _ in
+            programme.padding(.horizontal, edges.width).padding(.vertical, edges.height)
         }
     }
 

@@ -141,7 +141,7 @@ if [ "${2:-}" = release ]; then
         log stream --level info --style compact --predicate 'subsystem == "cc.slokker.goattv" OR (process == "GoatTV" AND (messageType == error OR messageType == fault))' > "$SHOTS/90-release-$kind.log" 2>&1 &
         LOG=$!
         # (Um canal leve: aqui é o processador que o descodifica, e no Rosetta a passo.)
-        open -n --arch $kind -a "$APP" "goattv://play?name=Orbit%20Movies" --args -ApplePersistenceIgnoreState YES
+        open -n --arch $kind -a "$APP" "goattv://play?name=Orbit%20Movies" --args -ApplePersistenceIgnoreState YES -LogShown YES
         # (No Rosetta, a primeira vez que abre leva o seu tempo. A primeira mudança pode ser só a imagem a aparecer: contam-se duas.)
         times=0 moved=0
         for _ in $(seq 14); do
@@ -155,6 +155,7 @@ if [ "${2:-}" = release ]; then
         done
         note "90-release-$kind: the video changed by $moved %"
         kill $LOG 2>/dev/null
+        grep "the system counts" "$SHOTS/90-release-$kind.log" | sed "s/.*GoatCore: //" | tail -4
         [ $times -ge 2 ] && continue
         # Em que está ela ocupada?
         running || {
@@ -698,8 +699,84 @@ lists() {
     LIST=$SITE/demo.m3u
 }
 
+# Os menus que saem de uma linha, os números no canto da imagem, os canais de reserva, uma versão nova, e o PIN.
+menus() {
+    note "a new version: a line, and a card when it is opened"
+    start "goattv://play?name=Orbit%20Movies" -LogClicks YES -UITestSpare 1 -UITestUpdate 1 -UITestSettings "favorite_lists_on=true" && sleep 18
+    sees "A new GoatTV is ready" update
+    whole 24-update-line
+    tap "A new GoatTV is ready" 2
+    whole 24-update-open
+    tap Later 2
+    gone Later update-closed
+
+    note "the menu of a channel, with the favourite lists"
+    "$TOOL" right GoatTV 1210 300; sleep 1.5
+    whole 24-channel-menu
+    sees "Add channel" channel-menu
+    tap Favourite 1.5
+    whole 24-channel-lists
+    tap "New list" 1.5
+    whole 24-channel-new-list
+    press 53; press 53
+    gone "New list" channel-menu-closed
+    tap Channels 3
+    "$TOOL" right GoatTV 560 330; sleep 1.5
+    whole 24-card-menu
+    press 53
+    watch Orbit%20Movies 8
+
+    note "the numbers of the channel"
+    hud; tap More; tap "Stream info" 3
+    whole 24-numbers
+    press 53
+    whole 24-numbers-small
+    sleep 8
+    whole 24-numbers-gone
+
+    note "the backup channels"
+    tap "Backup channel" 4
+    whole 24-sources
+    tap "Add a channel" 3
+    "$TOOL" type atlas; sleep 2
+    whole 24-sources-search
+    press 125; press 36; sleep 1
+    whole 24-sources-added
+    # Com as setas e o Enter: pegar na linha, mudá-la de sítio e pousá-la.
+    press 126; press 126; press 36
+    whole 24-sources-in-the-hand
+    press 125; press 36
+    whole 24-sources-moved
+    press 53; sleep 1
+    gone "Add a channel" sources-closed
+
+    note "a second channel, picked with its name"
+    tap "Add channel" 2
+    tap Search 1.5
+    "$TOOL" type atlas; sleep 2
+    whole 24-second-search
+    press 53; press 53; press 53
+
+    note "the PIN, and what fits in the same menu in Arabic"
+    start "goattv://play?name=Orbit%20Movies" -UITestSettings "pin=1234,locked_groups=[demo:Entertainment]" && sleep 14
+    watch Atlas%20Plus 3
+    whole 24-pin
+    for key in 25 25 25 25; do "$TOOL" key $key; sleep 0.3; done; sleep 1
+    whole 24-pin-wrong
+    sleep 2
+    for key in 18 19 20 21; do "$TOOL" key $key; sleep 0.3; done; sleep 0.7
+    whole 24-pin-right
+    sleep 8
+    moving 24-pin-watching
+    start "goattv://play?name=Orbit%20Movies" -AppleLanguages "(ar)" -UITestSpare 1 && sleep 14
+    "$TOOL" right GoatTV 150 300; sleep 1.5
+    whole 24-channel-menu-arabic
+    press 53
+}
+
+# "MAC_PARTS": só estas partes ("watching menus").
 if "$TOOL" allowed - | grep -q "mouse true windows true"; then
-    opening; searching; watching; pages; island; counting; looks; lists
+    for part in ${MAC_PARTS:-opening searching watching menus pages island counting looks lists}; do $part; done
 else
     bad "no permission to use the mouse here"
 fi

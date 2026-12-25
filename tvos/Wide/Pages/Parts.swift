@@ -58,6 +58,21 @@ struct IconButton: View {
     }
 }
 
+/// A estrela de um canal, só com o ícone: sem listas de favoritos muda-se já; com elas, saem dela.
+struct StarIcon: View {
+    @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var rows
+    let channel: Channel
+    var size: CGFloat = 46
+    @State private var spot = RowSpot()
+
+    var body: some View {
+        let on = model.isFavorite(channel)
+        IconButton(symbol: on ? "star.fill" : "star", title: model.strings.r(on ? "remove_favorite" : "add_favorite"), tint: on ? Theme.star : nil, size: size) { rows.star(channel, model, from: spot) }
+            .rowSpot(spot, round: size / 2)
+    }
+}
+
 struct IconButtonLabel: View {
     @Environment(\.touchCorners) private var corners
     let symbol: String
@@ -146,16 +161,18 @@ struct ChannelName: View {
     var size: CGFloat = 15
     /// Está a dar: o nome fica com a cor de destaque.
     var playing = false
+    /// No cimo do menu dele: tudo numa cor.
+    var ink: Color?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
-                if model.prefs.showNumbers { Text(verbatim: "\(channel.num)").monospacedDigit().foregroundStyle(Theme.textFaint) }
-                Text(channel.name).foregroundStyle(playing ? Theme.sky : Theme.text)
-                if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.system(size: size * 0.7)).foregroundStyle(Theme.textFaint) }
+                if model.prefs.showNumbers { Text(verbatim: "\(channel.num)").monospacedDigit().foregroundStyle(ink?.opacity(0.5) ?? Theme.textFaint) }
+                Text(channel.name).foregroundStyle(ink ?? (playing ? Theme.sky : Theme.text))
+                if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.system(size: size * 0.7)).foregroundStyle(ink?.opacity(0.5) ?? Theme.textFaint) }
             }
             .font(.goat(size: size, weight: .bold))
-            Text(entry?.title ?? model.strings.r("no_guide_info")).font(.goat(size: size - 1.5)).foregroundStyle(Theme.textDim)
+            Text(entry?.title ?? model.strings.r("no_guide_info")).font(.goat(size: size - 1.5)).foregroundStyle(ink?.opacity(0.62) ?? Theme.textDim)
         }
         .lineLimit(1)
     }
@@ -183,111 +200,90 @@ struct PictureProgress: View {
 /// O cartão de um canal: a imagem do que está a dar, com o logótipo no canto, e por baixo o canal e o programa.
 struct PictureCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var rows
     let channel: Channel
     let group: String
     let width: CGFloat
     @Binding var epgFor: Channel?
     let onPlay: () -> Void
     @State private var over = false
+    @State private var spot = RowSpot()
 
     var body: some View {
         let entry = model.onNow(channel).now
         let shape = RoundedRectangle(cornerRadius: TouchCorners.rest.picture, style: .continuous)
-        Button(action: onPlay) {
-            VStack(alignment: .leading, spacing: 10) {
+        Button { rows.tap(onPlay) } label: {
+            VStack(alignment: .leading, spacing: 4) {
                 ChannelPicture(channel: channel, entry: entry, size: CGSize(width: width, height: (width * 9 / 16).rounded()))
                     .overlay { if let entry { PictureProgress(entry: entry) } }
                     .clipShape(shape)
                     .overlay { shape.strokeBorder(Theme.ink.opacity(over ? 0.4 : 0.07), lineWidth: over ? 2 : 1) }
-                ChannelName(channel: channel, entry: entry, playing: model.current?.key == channel.key && model.player.state != .idle).padding(.horizontal, 3)
+                    .holdRing(spot, round: TouchCorners.rest.picture, color: Theme.text)
+                ChannelName(channel: channel, entry: entry, playing: model.current?.key == channel.key && model.player.state != .idle)
+                    .padding(.horizontal, 3).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading).rowSpot(spot, round: 14).padding(.bottom, -6)
             }
             .frame(width: width, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { over = $0 }
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: TouchCorners.rest.picture, style: .continuous))
-        .contextMenu { ChannelMenu(channel: channel, group: group, epgFor: $epgFor) }
+        .channelMenu(channel, group, from: spot, epgFor: $epgFor) { ChannelName(channel: channel, entry: entry, ink: $0).padding(.horizontal, 3) }
         .task(id: channel.key) { model.requestShortEpg(channel) }
         .accessibilityLabel([channel.name, entry?.title].compactMap { $0 }.joined(separator: ", "))
     }
 }
 
-/// O botão direito num canal (ou o dedo parado nele): vê-lo, juntá-lo aos que estão a dar, os favoritos, gravar o programa, o guia dele e o PIN.
-struct ChannelMenu: View {
+/// O menu de um canal, igual em todas as listas e cartões: vê-lo, juntá-lo aos que estão a dar, os favoritos, gravar o programa, o guia dele e o PIN.
+/// Sai da linha dele (ver RowMenu), com o dedo parado nela ou com o botão direito do rato.
+private struct ChannelMenu<Face: View>: ViewModifier {
     @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var rows
     @Environment(\.played) private var played
     let channel: Channel
     let group: String
+    let spot: RowSpot
     @Binding var epgFor: Channel?
+    @ViewBuilder let face: (Color) -> Face
 
-    // (Os ícones de um menu são da cor do que está escrito, e não da de destaque.)
-    var body: some View { items.tint(.primary) }
-
-    @ViewBuilder private var items: some View {
-        let s = model.strings
-        Button {
-            model.play(channel, from: group)
-            played()
-        } label: { Label(s.r("watch"), systemImage: "play.fill") }
-        if ChannelActions.canAdd(channel, model) {
-            Button { ChannelActions.add(channel, group, model); played() } label: { Label(s.r("add_channel"), systemImage: "rectangle.split.2x2") }
-        }
-        Button { model.toggleFavorite(channel) } label: {
-            Label(s.r(model.isFavorite(channel) ? "remove_favorite" : "add_favorite"), systemImage: model.isFavorite(channel) ? "star.slash" : "star")
-        }
-        if let entry = model.onNow(channel).now {
-            let marked = ChannelActions.recording(channel, entry, model)
-            Button { ChannelActions.record(channel, entry, model) } label: { Label(s.r(marked ? "cancel_recording" : "record"), systemImage: marked ? "stop.circle" : "record.circle") }
-        }
-        Button { epgFor = channel } label: { Label(s.r("tv_guide"), systemImage: "calendar") }
-        // Com um PIN definido: o canal passa a pedi-lo ao abrir. Tirar o bloqueio pede o PIN.
-        if model.prefs.pinHash != nil {
-            let locked = model.isChannelLockedSetting(channel)
-            Button { if locked { model.askToRemoveLock(channel) } else { model.toggleChannelLock(channel) } } label: { Label(s.r("lock_channel"), systemImage: locked ? "lock.fill" : "lock") }
+    func body(content: Content) -> some View {
+        content.holds(spot, model.strings.r("more")) {
+            let (model, channel, group, played) = (self.model, self.channel, self.group, self.played)
+            // (O que ele diz é sempre o de agora: a página pergunta-se outra vez a cada mudança.)
+            rows.open(from: spot.box(), round: spot.round, page: { at in
+                ChannelRows.page(at, channel, group, model, watch: { model.play(channel, from: group); played() }, guide: { epgFor = channel }, added: played)
+            }, face: face)
         }
     }
 }
 
-/// O que se faz a um canal que não é o que está a dar.
-@MainActor
-enum ChannelActions {
-    /// Juntá-lo aos que estão a dar (até quatro).
-    static func canAdd(_ channel: Channel, _ model: AppModel) -> Bool {
-        model.content != nil && model.player.state != .idle && model.extras.count < AppModel.maxExtras && model.current?.key != channel.key
-    }
-
-    static func add(_ channel: Channel, _ group: String, _ model: AppModel) {
-        if let content = model.content { model.openExtra(content, channel, groupId: group) }
-    }
-
-    static func recording(_ channel: Channel, _ entry: EpgEntry, _ model: AppModel) -> Bool { model.recordMark(channel, entry) != .unmarked }
-
-    /// Grava o programa que está a dar (noutro canal fica marcado), ou deixa de o gravar.
-    static func record(_ channel: Channel, _ entry: EpgEntry, _ model: AppModel) {
-        if recording(channel, entry, model) { model.cancelRecordMark(channel, entry) } else { model.recordProgramme(channel, entry) }
+extension View {
+    /// O menu do canal, que sai de [spot]; [face]: o que lá está escrito, numa cor.
+    func channelMenu<Face: View>(_ channel: Channel, _ group: String, from spot: RowSpot, epgFor: Binding<Channel?>, @ViewBuilder face: @escaping (Color) -> Face) -> some View {
+        modifier(ChannelMenu(channel: channel, group: group, spot: spot, epgFor: epgFor, face: face))
     }
 }
 
 extension View {
     /// Pede o PIN de um grupo e, com ele certo, segue.
-    func askPin(for group: Binding<ChannelGroup?>, _ onOpen: @escaping (ChannelGroup) -> Void) -> some View { modifier(PinAlert(group: group, onOpen: onOpen)) }
+    func askPin(for group: Binding<ChannelGroup?>, _ onOpen: @escaping (ChannelGroup) -> Void) -> some View { modifier(PinQuestion(group: group, onOpen: onOpen)) }
 }
 
-private struct PinAlert: ViewModifier {
+private struct PinQuestion: ViewModifier {
     @Environment(AppModel.self) private var model
     @Binding var group: ChannelGroup?
     let onOpen: (ChannelGroup) -> Void
-    @State private var pin = ""
 
     func body(content: Content) -> some View {
-        content.alert(model.strings.r("enter_pin"), isPresented: Binding(get: { group != nil }, set: { if !$0 { group = nil } }), presenting: group) { g in
-            SecureField("PIN", text: $pin)
-            Button("OK") {
-                if model.unlockGroup(g.id, pin: pin) { onOpen(g) } else { model.showToast(model.pinRejected()) }
-                pin = ""
+        content.background {
+            if let asked = group {
+                PinNotice(name: asked.name, channel: nil, onClose: { group = nil }) { pin in
+                    guard model.unlockGroup(asked.id, pin: pin) else { return false }
+                    group = nil
+                    onOpen(asked)
+                    return true
+                }
+                .id(asked.id)
             }
-            Button(model.strings.r("cancel"), role: .cancel) { pin = "" }
         }
     }
 }

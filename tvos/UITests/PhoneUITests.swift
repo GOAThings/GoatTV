@@ -123,8 +123,8 @@ class TouchTests: XCTestCase {
         pause(wait)
     }
 
-    func swipe(_ from: (CGFloat, CGFloat), _ to: (CGFloat, CGFloat)) {
-        at(from.0, from.1).press(forDuration: 0.02, thenDragTo: at(to.0, to.1), withVelocity: .default, thenHoldForDuration: 0)
+    func swipe(_ from: (CGFloat, CGFloat), _ to: (CGFloat, CGFloat), _ speed: XCUIGestureVelocity = .default) {
+        at(from.0, from.1).press(forDuration: 0.02, thenDragTo: at(to.0, to.1), withVelocity: speed, thenHoldForDuration: 0)
         pause(1.5)
     }
 
@@ -186,6 +186,28 @@ class TouchTests: XCTestCase {
         moving("c6-after-the-question", least: 1)
         // (Os outros testes começam pelo último canal.)
         tap("Lumen Cinema", wait: 4)
+    }
+
+    // MARK: O PIN
+
+    /// A app está a pedir o PIN.
+    var asksPin: Bool { app.buttons["pin:1"].firstMatch.exists }
+
+    func type(pin: String) {
+        guard app.buttons["pin:1"].firstMatch.waitForExistence(timeout: 5) else { return XCTFail("nothing asks for the PIN") }
+        for digit in pin {
+            app.buttons["pin:\(digit)"].firstMatch.tap()
+            pause(0.2)
+        }
+        pause(1.5)
+    }
+
+    /// Sai da app por uns segundos, e volta.
+    func leave(for seconds: TimeInterval) {
+        XCUIDevice.shared.press(.home)
+        pause(seconds)
+        app.activate()
+        pause(5)
     }
 
     // MARK: Imagens
@@ -352,6 +374,38 @@ final class PadTests: TouchTests {
         watch(); tap("More"); shot("91-other-corners-more")
     }
 
+    /// Os menus pretos, que crescem do que se carregou: o de um canal com o dedo parado nele, as listas de favoritos da estrela, os três pontos da página, o
+    /// segundo canal escolhido com o nome, os números no canto da imagem, e os canais de reserva na ilha.
+    func testMenus() {
+        lie()
+        open(["-AppColors", "black", "-UITestSettings", "favorite_lists_on=true", "-UITestSpare", "1"])
+        watch()
+        find("Orbit Movies")?.press(forDuration: 0.9); pause(2); shot("n0-out-of-a-channel")
+        tap("Favourite", wait: 2); shot("n1-lists-of-a-channel")
+        tap("New list", wait: 2); shot("n2-a-new-list")
+        touch(0.3, 0.9); gone("New list")
+        tap("Favourite", wait: 2); shot("n3-out-of-the-star")
+        touch(0.3, 0.95)
+        tap("Channels", wait: 2)
+        find("Nova Films")?.press(forDuration: 0.9); pause(2); shot("n4-out-of-a-card")
+        touch(0.02, 0.98)
+        open(["-AppColors", "black", "-UITestSpare", "1"])
+        watch()
+        tap("Add channel", wait: 2); shot("n5-second-channel")
+        tap("Demo", wait: 2); shot("n6-its-groups")
+        tap("Search", wait: 2); app.typeText("atlas"); pause(2); shot("n7-search")
+        tap("Atlas Plus", wait: 8); shot("n8-two-channels")
+        tap("Close this channel", wait: 3)
+        tap("Backup channel", wait: 3); shot("n9-backup-channels")
+        tap("Add a channel", wait: 3); shot("n10-add-a-backup-channel")
+        touch(0.3, 0.95, wait: 2); touch(0.3, 0.95, wait: 2)
+        // Em claro e ao alto.
+        stand()
+        open(["-AppColors", "light", "-UITestSpare", "1"])
+        watch(); tap("More", wait: 2); shot("n11-more-in-light")
+        tap("Stream info", wait: 3); shot("n12-numbers-in-light")
+    }
+
     func testSeveralChannels() {
         lie()
         open(["-AppColors", "black"])
@@ -470,12 +524,12 @@ final class PhoneTests: TouchTests {
         tap("Entertainment"); shot("06-another-group")
         tap("Channels"); shot("07-list-at-the-channel")
         tap("More"); shot("08-more")
-        swipe((0.5, 0.85), (0.5, 0.3)); shot("09-more-all")
-        tap("Close")
+        // (Um toque fora fecha-o.)
+        touch(0.02, 0.6); gone("Sleep timer")
         tap("Audio"); shot("10-audio")
-        tap("Cancel")
+        touch(0.02, 0.6)
         tap("More"); tap("Aspect ratio"); shot("11-aspect-ratio")
-        tap("Cancel")
+        touch(0.02, 0.6)
         tap("Favourite")
         tap("Back", wait: 2.5); shot("12-small-player")
         touch(0.4, 0.865, wait: 2)
@@ -517,10 +571,113 @@ final class PhoneTests: TouchTests {
         gone("Orbit Movies")
         sees("Subtitles")
         tap("More"); shot("25-more")
-        tap("Close")
+        touch(0.3, 0.5)
         at(0.9, 0.4).doubleTap()
         shot("26-two-taps-on-the-right")
         tap("Exit full screen", wait: 3); shot("27-standing-again")
+    }
+
+    /// A imagem puxada para baixo fica pequena, por cima da página de onde se veio; puxada para cima volta a ser grande. Pouco, volta ao sítio. Para um lado
+    /// muda de canal. Deitado, sai primeiro do ecrã inteiro.
+    func testPulledDown() {
+        watch(); shot("q0-big")
+        swipe((0.5, 0.17), (0.5, 0.22), .slow); shot("q1-a-little")
+        sees("Subtitles")
+        swipe((0.5, 0.17), (0.5, 0.55)); shot("q2-small")
+        gone("Subtitles")
+        sees("Groups")
+        pause(3); shot("q3-small-later")
+        swipe((0.4, 0.865), (0.4, 0.4)); shot("q4-big-again")
+        sees("Subtitles")
+        moving("q5-moves", least: 1)
+        // Um piparote chega.
+        swipe((0.5, 0.17), (0.5, 0.27), .fast); shot("q6-flicked")
+        gone("Subtitles")
+        touch(0.4, 0.865, wait: 2)
+        sees("Subtitles")
+        let before = app.staticTexts.allElementsBoundByIndex.map(\.label)
+        swipe((0.85, 0.17), (0.2, 0.17)); pause(6); shot("q7-next-channel")
+        XCTAssertNotEqual(before, app.staticTexts.allElementsBoundByIndex.map(\.label), "a swipe to the side does not change the channel")
+        swipe((0.2, 0.17), (0.85, 0.17)); pause(6); shot("q8-channel-before")
+        // Do guia volta-se ao guia.
+        tap("Guide", wait: 2.5); shot("q9-guide")
+        touch(0.4, 0.865, wait: 2)
+        swipe((0.5, 0.17), (0.5, 0.55)); shot("q10-back-in-the-guide")
+        touch(0.4, 0.865, wait: 2)
+        tap("Full screen", wait: 3)
+        swipe((0.5, 0.3), (0.5, 0.85)); pause(2); shot("q11-out-of-full-screen")
+        sees("Subtitles")
+        swipe((0.5, 0.17), (0.5, 0.55)); shot("q12-and-small")
+        gone("Subtitles")
+        // Parada a meio do caminho, e em árabe.
+        for (name, words) in [("q13-on-the-way", [String]()), ("q14-on-the-way-arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"])] {
+            open(["-PullAt", "0.45"] + words, until: nil)
+            touch(words.isEmpty ? 0.45 : 0.55, 0.28, wait: 8); shot(name)
+        }
+    }
+
+    /// Os menus pretos, que crescem do que se carregou: o de um canal com o dedo parado nele, as listas de favoritos da estrela, o "Mais" e as páginas dele, o
+    /// áudio, as legendas por baixo da imagem (e ao lado dela, deitado), os números no canto, e os canais de reserva na ilha.
+    func testMenus() {
+        watch(["-UITestSettings", "favorite_lists_on=true", "-UITestSpare", "1"])
+        tap("Entertainment", wait: 2)
+        hold("Atlas Plus"); shot("m0-out-of-a-channel")
+        tap("Favourite", wait: 2); shot("m1-lists-of-a-channel")
+        tap("New list", wait: 2); shot("m2-a-new-list")
+        touch(0.02, 0.97); gone("New list")
+        tap("Favourite", wait: 2); shot("m3-out-of-the-star")
+        touch(0.02, 0.97)
+        tap("More", wait: 2); shot("m4-more")
+        tap("Sleep timer", wait: 2); shot("m5-sleep-timer")
+        touch(0.02, 0.6)
+        tap("Subtitles", wait: 2.5); shot("m6-subtitles-below")
+        tap("Size, Large", wait: 2); shot("m7-larger-letters")
+        touch(0.5, 0.17, wait: 2); shot("m8-picture-back")
+        tap("More"); tap("Stream info", wait: 3); shot("m9-numbers")
+        touch(0.1, 0.9, wait: 2); shot("m10-numbers-small")
+        tap("More"); tap("Backup channel", wait: 3); shot("m11-backup-channels")
+        tap("Add a channel", wait: 3); shot("m12-add-a-backup-channel")
+        touch(0.5, 0.97, wait: 2); shot("m13-back-in-the-list")
+        touch(0.5, 0.97, wait: 2)
+        tap("Full screen", wait: 3)
+        tap("Audio", wait: 2.5); shot("m14-audio-lying")
+        touch(0.5, 0.3, wait: 2)
+        tap("Subtitles", wait: 2.5); shot("m15-subtitles-lying")
+        touch(0.75, 0.4, wait: 2)
+        tap("Exit full screen", wait: 3)
+        // Em árabe, ao contrário.
+        open(["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"], until: nil)
+        touch(0.55, 0.28, wait: 8)
+        at(0.05, 0.085).tap(); pause(2); shot("m16-more-arabic")
+    }
+
+    /// Mantém o dedo no que diz [text].
+    private func hold(_ text: String) {
+        guard let element = find(text) else { return XCTFail("\"\(text)\" is not on screen") }
+        element.press(forDuration: 0.9)
+        pause(2)
+    }
+
+    /// O controlo parental: um grupo bloqueado abre-se com o PIN, e volta a pedi-lo a quem volta à app muito depois (aqui, 25 segundos). Fica outro canal no
+    /// lugar do que estava a dar, com a pergunta por cima. Voltar logo não pede nada.
+    func testLockedAgain() {
+        open(["-UITestSettings", "pin=1234,locked_groups=[demo:Movies]", "-RelockSeconds", "25"], until: "Groups"); shot("p0-home")
+        touch(0.45, 0.28, wait: 8)
+        tap("🔒 Movies"); shot("p1-asks-for-the-group")
+        // Um PIN que não serve: as bolas ficam vermelhas, a ilha abana a cabeça, e espera por outro.
+        type(pin: "9999"); shot("p1-wrong")
+        XCTAssertTrue(asksPin, "a wrong PIN is accepted")
+        type(pin: "1234")
+        tap("Orbit Movies", wait: 8); shot("p2-watching")
+        XCTAssertFalse(asksPin, "the open group asks for the PIN again")
+        leave(for: 3); shot("p3-back-soon")
+        XCTAssertFalse(asksPin, "asks for the PIN after a few seconds")
+        leave(for: 28); shot("p4-asks-again")
+        XCTAssertTrue(asksPin, "does not ask for the PIN after a long time away")
+        XCTAssertNotNil(find("🔒 Movies", seconds: 1) ?? find("\"Orbit Movies\" is locked", seconds: 1), "the group is still open")
+        type(pin: "1234")
+        pause(8); shot("p5-watching-again")
+        XCTAssertFalse(asksPin, "the right PIN does not open the channel")
     }
 
     func testTwoChannels() {

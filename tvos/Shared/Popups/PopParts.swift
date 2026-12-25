@@ -2,6 +2,8 @@ import GoatCore
 import SwiftUI
 #if os(macOS)
 import AppKit
+#else
+import UIKit
 #endif
 
 /*
@@ -25,8 +27,17 @@ struct PopItem: Identifiable {
     var on = false
     /// A página que se abre no lugar desta.
     var into: String?
+    /// O canal de que é a linha: o logótipo dele fica no lugar do ícone.
+    var logo: Channel?
     var after = PopAfter.close
     var act: () -> Void = {}
+}
+
+/// Um campo onde se escreve, no lugar do título de uma página: o que lá está, o que diz vazio, e quem quer saber.
+struct PopField {
+    let text: String
+    let prompt: String
+    let write: (String) -> Void
 }
 
 /// Uma página de um popup: o título e as linhas, da mais perto do botão para a mais longe. [note]: o que dizer quando não há nenhuma.
@@ -37,11 +48,14 @@ struct PopPage {
     var note: String?
     /// A linha onde se começa.
     var start = 0
+    var field: PopField?
 
     /// A que tem o visto, ou a primeira.
     var current: Int { items.firstIndex { $0.on } ?? 0 }
-    /// O que muda o tamanho do que está escrito.
-    var facts: [String] { items.map { "\($0.id)|\($0.title)|\($0.value ?? "")|\($0.on)" } + [note ?? "", title] }
+    /// O que muda o tamanho do que está escrito. (Com muitas linhas a largura é sempre a mesma.)
+    var facts: [String] {
+        (items.count > GrowMenu.many ? ["\(items.count)", items[0].id] : items.map { "\($0.id)|\($0.title)|\($0.value ?? "")|\($0.on)" }) + [note ?? "", title]
+    }
 }
 
 /// Uma tecla do teclado ou do comando, para o popup que está aberto.
@@ -57,10 +71,15 @@ struct PopSizes: Equatable {
     var inside: CGFloat, icon: CGFloat, beside: CGFloat, text: CGFloat, value: CGFloat, symbol: CGFloat
     /// A menor e a maior largura, e a distância às pontas do ecrã.
     var narrow: CGFloat, wide: CGFloat, edge: CGFloat
+    /// Cresce para baixo, se couber (e não para cima).
+    var down = false
 
     /// Para um dedo: cada linha tem 44 pontos.
     static let finger = PopSizes(pill: 44, gap: 2, side: 8, pad: 10, foot: 3, round: 30, inside: 17, icon: 22, beside: 12, text: 16, value: 15, symbol: 16,
                                  narrow: 272, wide: 420, edge: 10)
+    /// O mesmo num telemóvel, onde quase tudo sai de cima do ecrã.
+    static let phone = PopSizes(pill: 46, gap: 2, side: 8, pad: 10, foot: 3, round: 30, inside: 17, icon: 22, beside: 12, text: 16, value: 15, symbol: 16,
+                                narrow: 286, wide: 350, edge: 10, down: true)
     /// Para um rato.
     static let mouse = PopSizes(pill: 38, gap: 2, side: 6, pad: 8, foot: 4, round: 25, inside: 14, icon: 22, beside: 10, text: 14.5, value: 14, symbol: 14,
                                 narrow: 236, wide: 380, edge: 10)
@@ -73,7 +92,7 @@ struct PopSizes: Equatable {
     #elseif os(macOS)
     static let here = mouse
     #else
-    static let here = finger
+    static let here = MainActor.assumeIsolated { UIDevice.current.userInterfaceIdiom == .phone } ? phone : finger
     #endif
 
     var pitch: CGFloat { pill + gap }
@@ -143,7 +162,11 @@ struct PopRow: View {
 
     var body: some View {
         HStack(spacing: sizes.beside) {
-            if let icon = item.icon { Image(systemName: icon).font(.system(size: sizes.symbol, weight: .semibold)).frame(width: sizes.icon) }
+            if let channel = item.logo {
+                ChannelLogo(url: channel.logo.flatMap(URL.init(string:)), name: channel.name, size: CGSize(width: sizes.pill * 0.86, height: sizes.pill * 0.6))
+            } else if let icon = item.icon {
+                Image(systemName: icon).font(.system(size: sizes.symbol, weight: .semibold)).frame(width: sizes.icon)
+            }
             Text(item.title).font(.goat(size: sizes.text, weight: .semibold)).frame(maxWidth: .infinity, alignment: .leading)
             if let value = item.value { Text(value).font(.goat(size: sizes.value, weight: .medium)).monospacedDigit().opacity(0.66).fixedSize() }
             if item.on { Image(systemName: "checkmark").font(.system(size: sizes.symbol * 0.9, weight: .bold)).frame(width: sizes.icon).scaleEffect(check) }
@@ -171,12 +194,25 @@ struct PopRemote: View {
     /// O nome da linha em que se está, para os testes, e o que se diz dela a quem ouve o ecrã.
     let id: String
     let spoken: String
+    /// Voltar é do sistema: sai da app.
+    var leaves = false
+    /// Abriu-se com OK mantido: largá-lo não é carregar na primeira linha.
+    var fromHold = false
+    /// OK mantido; false: não faz nada, e largá-lo é carregar nele.
+    var hold: () -> Bool = { false }
     let key: (PopKey) -> Void
     @FocusState private var focused: Bool
+    /// OK já foi carregado com isto aberto, e já fez o que tinha a fazer, mantido.
+    @State private var down = false
+    @State private var held = false
 
     var body: some View {
-        Button { key(.enter) } label: { Color.black.opacity(0.001).frame(maxWidth: .infinity, maxHeight: .infinity) }
-            .buttonStyle(PopRemoteStyle())
+        Button {
+            defer { held = false }
+            if !held, down || !fromHold { key(.enter) }
+        } label: { Color.black.opacity(0.001).frame(maxWidth: .infinity, maxHeight: .infinity) }
+            .buttonStyle(PopRemoteStyle { on in if on { (down, held) = (true, false) } })
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.6).onEnded { _ in held = hold() })
             .focused($focused)
             .accessibilityLabel(spoken)
             .accessibilityIdentifier(id)
@@ -189,21 +225,23 @@ struct PopRemote: View {
                 @unknown default: break
                 }
             }
-            .onExitCommand { key(.back) }
+            .onExitCommand(perform: leaves ? nil : { key(.back) })
             .onAppear { DispatchQueue.main.async { focused = true } }
     }
 }
 
 extension PopRemote {
     /// Numa página com linhas: a [chosen] é a de agora.
-    init(name: String, page: PopPage, chosen: Int, key: @escaping (PopKey) -> Void) {
+    init(name: String, page: PopPage, chosen: Int, fromHold: Bool = false, key: @escaping (PopKey) -> Void) {
         let item = page.items.indices.contains(chosen) ? page.items[chosen] : nil
-        self.init(id: name + ":" + (item?.id ?? ""), spoken: item?.title ?? page.title, key: key)
+        self.init(id: name + ":" + (item?.id ?? ""), spoken: item?.title ?? page.title, fromHold: fromHold, key: key)
     }
 }
 
 private struct PopRemoteStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label }
+    let pressed: (Bool) -> Void
+
+    func makeBody(configuration: Configuration) -> some View { configuration.label.onChange(of: configuration.isPressed) { _, on in pressed(on) } }
 }
 #endif
 
@@ -284,6 +322,28 @@ private struct PopWheel: NSViewRepresentable {
             slide(by * (event.hasPreciseScrollingDeltas ? 1 : 14))
             return true
         }
+    }
+}
+#endif
+
+#if os(tvOS)
+/// Enquanto a ilha espera uma resposta (um PIN, uma pergunta), as teclas do comando são dela, esteja o que estiver por trás.
+struct IslandRemote: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let island = model.island, spot = island.spot
+        PopRemote(id: spot.id, spoken: spot.spoken, leaves: !island.hasBack, hold: island.hold) { key in
+            switch key {
+            case .up: _ = island.move(0, -1)
+            case .down: _ = island.move(0, 1)
+            case .left: _ = island.move(-1, 0)
+            case .right: _ = island.move(1, 0)
+            case .enter: island.press()
+            case .back: island.back()
+            }
+        }
+        .ignoresSafeArea()
     }
 }
 #endif
