@@ -8,8 +8,14 @@ plugins {
 }
 
 kotlin {
-    // O mesmo bytecode que a app (Java 17), com o JDK que corre o Gradle (sem procurar outros JDKs).
-    jvm { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
+    // O mesmo bytecode que a app (Java 17), com o JDK que corre o Gradle (sem procurar outros JDKs). Dele só se usa o que já havia no 17: com um mais novo, o
+    // "removeLast" de uma lista passava a ser o do Java 21, que o Android só tem a partir do 15.
+    jvm {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_17)
+            freeCompilerArgs.add("-Xjdk-release=17")
+        }
+    }
 
     // Só compila num Mac (o CI da Apple); no Linux estes alvos ficam de fora sozinhos. O macOS é para os testes do
     // GoatCore (`swift test` no Mac do CI), que agora usa este núcleo.
