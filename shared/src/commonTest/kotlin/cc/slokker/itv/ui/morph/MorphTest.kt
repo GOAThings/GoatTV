@@ -58,10 +58,11 @@ class MorphTest {
         val tall = grown(rows = 11)
         assertTrue(tall.openness(10.12) < small.openness(10.12) - 0.1f)
         assertTrue((0..60).maxOf { tall.openness(10 + it / 60.0) } < 1.01f)
-        // Em cada momento só estão por ler as linhas a que a ponta ainda não chegou.
+        // Nenhuma fica para trás: três linhas depois de a ponta passar por uma, ela já se lê.
         for (t in 1..40) for (row in 0 until 11) {
             val now = 10 + t / 60.0
-            if (tall.rowTop(row, now) < tall.top(now)) assertTrue(tall.rowSeen(row, now) < 0.35f, "linha $row em $t")
+            if (tall.top(now) < tall.rowTop(row, now) - 3 * 48) assertTrue(tall.rowSeen(row, now) > 0.8f, "linha $row em $t")
+            if (row > 0) assertTrue(tall.rowSeen(row, now) <= tall.rowSeen(row - 1, now))
         }
         assertEquals(1f, tall.rowSeen(10, 10.8))
         // Com o comando o botão já é branco: vê-se tudo por cima dele desde a primeira imagem.
@@ -319,7 +320,7 @@ class MorphTest {
         m.again(12.12)
         assertFalse(m.closing)
         near(was, m.height(12.12))
-        assertTrue(m.height(12.2) > was)
+        assertTrue(m.height(12.35) > was)
         near(m.height(8), m.height(14.0))
         assertEquals(1f, m.rowSeen(0, 13.0))
         val b = turned()

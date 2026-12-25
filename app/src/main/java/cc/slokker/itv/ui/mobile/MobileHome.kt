@@ -31,8 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -63,7 +63,6 @@ import cc.slokker.itv.data.minutesLeft
 import cc.slokker.itv.ui.common.BoxedLogo
 import cc.slokker.itv.ui.tablet.ON_PLATE
 import cc.slokker.itv.ui.tablet.PadLogo
-import kotlinx.coroutines.delay
 
 /**
  * O ecrã inicial do telemóvel (a app já não abre a dar o último canal): os canais vistos há pouco em cartões
@@ -321,28 +320,28 @@ private fun GroupTile(vm: AppViewModel, group: GroupTileInfo, showLogos: Boolean
 }
 
 /**
- * O canal a dar fora do ecrã do canal: uma barra por cima dos separadores com o vídeo pequeno (que é de [PhoneStage], por trás disto), o
- * programa, pausa e fechar. Tocar nela ou puxá-la volta ao canal em grande: pelo caminho, a imagem empurra o que está escrito.
+ * O canal a dar fora do ecrã do canal: o que está escrito no leitor pequeno, com o lugar da imagem (que é de [PhoneStage], por trás disto): o programa,
+ * pausa e fechar. O vidro é do [menu]. Tocar nele ou puxá-lo volta ao canal em grande: pelo caminho, a imagem empurra o que está escrito.
  */
 @Composable
-internal fun MiniPlayer(vm: AppViewModel, channel: Channel, playback: MobilePlayback, pull: PhonePull, onOpen: () -> Unit, onClose: () -> Unit) {
+internal fun MiniPlayer(vm: AppViewModel, channel: Channel, playback: MobilePlayback, pull: PhonePull, menu: PhoneMenuState, onOpen: () -> Unit, onClose: () -> Unit) {
     val s = LocalStrings.current
-    val accent = LocalAccent.current
     val now = rememberNow()
     val epg = rememberEpg(channel, vm::cachedEpg, vm::epgFor)
     val current = remember(epg, now, channel.key) { vm.programmes(channel, epg).at(now) }
     val shown = playback.shown
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(Modifier.fillMaxSize().clickable(onClick = onOpen)) {
-        Row(Modifier.fillMaxSize().padding(start = MiniSizes.Inside, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(MiniSizes.Picture, MiniSizes.PictureHeight)) {
+        Row(Modifier.fillMaxSize().padding(start = MiniSizes.Edge, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.fillMaxHeight().padding(vertical = MiniSizes.Edge).aspectRatio(16 / 9f, matchHeightConstraintsFirst = true)) {
                 // Uma rádio não tem imagem: aqui, tão pequeno, só o logótipo.
-                if (playback.radio) Box(Modifier.fillMaxSize().clip(Corners.player.miniPicture).background(Color.Black), contentAlignment = Alignment.Center) { PadLogo(shown.channel, 60.dp, 32.dp, ink = ON_PLATE) }
+                if (playback.radio) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(MiniSizes.Round)).background(Color.Black), contentAlignment = Alignment.Center) { PadLogo(shown.channel, 52.dp, 28.dp, ink = ON_PLATE) }
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f).clipToBounds().graphicsLayer { translationX = pull.aside(rtl) }) {
                 Text(shown.channel.name, color = ItvColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val sub = if (shown.past) shown.title else current?.let { "${it.title} · ${s.minutesLeft(it.minutesLeft(now))}" }
+                // (Ao lado do botão não há lugar para os minutos.)
+                val sub = if (shown.past) shown.title else current?.let { if (menu.small) it.title else "${it.title} · ${s.minutesLeft(it.minutesLeft(now))}" }
                 if (sub != null) Text(sub, color = ItvColors.TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Icon(
@@ -353,26 +352,7 @@ internal fun MiniPlayer(vm: AppViewModel, channel: Channel, playback: MobilePlay
             )
             Icon(ItvIcons.Close, null, tint = ItvColors.TextDim, modifier = Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClose).padding(11.dp))
         }
-        val seen = if (shown.past) seenPart(vm, playback) else current?.progress(now)
-        if (seen != null) {
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp).background(PhoneColors.ProgressTrack)) {
-                Box(Modifier.fillMaxWidth(seen).fillMaxHeight().background(accent.brush))
-            }
-        }
     }
-}
-
-/** Quanto já se viu da gravação, ou do programa que já deu, de segundo a segundo. */
-@Composable
-private fun seenPart(vm: AppViewModel, playback: MobilePlayback): Float? {
-    val past = vm.catchup.collectAsStateWithLifecycle().value ?: return null
-    return produceState(0f, past, playback) {
-        while (true) {
-            val at = if (playback.ready) past.positionAt(playback.archiveStart, playback.player.currentPosition) else past.positionMs
-            value = (at.toFloat() / past.durationMs.coerceAtLeast(1)).coerceIn(0f, 1f)
-            delay(1_000)
-        }
-    }.value
 }
 
 private const val HOME_RECENTS = 6
