@@ -280,7 +280,13 @@ final class PadTests: TouchTests {
     /// A primeira vez que a app abre (pelo nome, é o primeiro teste: ainda não há lista): a entrada, ligar a conta, e uma lista que não abre.
     func testAtFirst() {
         for look in ["light", "black"] {
-            open(["-AppColors", look], until: "RECOMMENDED", list: nil); shot("00-\(look)-welcome")
+            open(["-AppColors", look], until: "RECOMMENDED", list: nil)
+            // (O teste fecha a app à força, e da vez seguinte ela pergunta se correu mal: aqui só tapava a entrada.)
+            if let later = find("Not now", seconds: 3) {
+                later.tap()
+                pause(1.5)
+            }
+            shot("00-\(look)-welcome")
             tap("RECOMMENDED", wait: 5); shot("00-\(look)-sign-in")
         }
         for look in ["light", "black"] {
