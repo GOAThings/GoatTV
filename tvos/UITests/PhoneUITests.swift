@@ -768,10 +768,13 @@ final class PhoneTests: TouchTests {
         watch(["-PopSlow", "10"]); pause(6)
         swipe((0.5, 0.17), (0.5, 0.8)); pause(8)
         tap("Guide", wait: 7); tap("All", wait: 2)
+        swipe((0.5, 0.7), (0.5, 0.4)); shot("l9-shrinking")
+        // Muito mais devagar: depois de um tempo parado vai para o sítio dele, sem saltar para lá.
+        open(guide + ["-PopSlow", "60"], until: nil); tap("All", wait: 3)
+        let rest = menu("guide").frame.midX
         swipe((0.5, 0.7), (0.5, 0.4))
-        let x = menu("player").frame.minX; shot("l9-shrinking")
-        XCTAssertTrue(x > 15 && x < 75, "the menu jumps to its small shape instead of going there: the player is at \(x)")
-        pause(0.4); shot("l9-shrinking-more")
+        let x = menu("guide").frame.midX; shot("l10-on-the-way")
+        XCTAssertTrue(x > 44 && x < rest - 1, "the menu jumps to its small shape instead of going there: from \(rest) it is already at \(x)")
     }
 
     // MARK: O fim de cada página
