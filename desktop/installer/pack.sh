@@ -35,5 +35,6 @@ L="$(dirname "$ISCC")/Languages"; echo 'Name: "en"; MessagesFile: "compiler:Defa
 for l in ar:Arabic de:German es:Spanish fr:French it:Italian ja:Japanese ko:Korean nl:Dutch pl:Polish pt:Portuguese br:BrazilianPortuguese ru:Russian sv:Swedish tr:Turkish uk:Ukrainian; do
     [ -f "$L/${l#*:}.isl" ] && echo "Name: \"${l%%:*}\"; MessagesFile: \"compiler:Languages\\${l#*:}.isl\"" >> "$W/languages.iss"
 done
-MSYS_NO_PATHCONV=1 "$ISCC" /Q "/DVersion=$V" "/DApp=$(cygpath -w "$W/out/GoatTV")" "/DOut=$(cygpath -aw "$OUT")" "/DLanguages=$(cygpath -w "$W/languages.iss")" "$(cygpath -w desktop/installer/goattv.iss)"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File desktop/installer/logo.ps1 "$(cygpath -w "$W/look")"
+MSYS_NO_PATHCONV=1 "$ISCC" /Q "/DVersion=$V" "/DLook=$(cygpath -w "$W/look")" "/DApp=$(cygpath -w "$W/out/GoatTV")" "/DOut=$(cygpath -aw "$OUT")" "/DLanguages=$(cygpath -w "$W/languages.iss")" "$(cygpath -w desktop/installer/goattv.iss)"
 echo "$(wc -l < "$W/languages.iss") línguas, por instalar $(du -sm "$W/out/GoatTV" | cut -f1) MB"; ls -l "$OUT"/*.exe
