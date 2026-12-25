@@ -33,7 +33,6 @@ import cc.slokker.itv.data.at
 import cc.slokker.itv.data.recording.RecordingInfo
 import cc.slokker.itv.data.recording.RecordingPlan
 import cc.slokker.itv.data.recording.ScheduledRecording
-import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.playback.Island
 import cc.slokker.itv.playback.IslandKind
 import cc.slokker.itv.ui.AppViewModel
@@ -293,22 +292,6 @@ internal fun SleepNotice(island: IslandHost, seconds: State<Int?>, at: Long?, on
         )
     }
     Lasting(island, "sleepSoon", part, IslandKind.QUESTION)
-}
-
-/** "Ainda estás a ver?": qualquer tecla responde (trata disso o MainActivity). */
-@Composable
-internal fun StillWatchingNotice(island: IslandHost, vm: AppViewModel) {
-    val s = LocalStrings.current
-    val phase by vm.idlePhase.collectAsStateWithLifecycle()
-    val left by vm.idleSecondsLeft.collectAsStateWithLifecycle()
-    val part = if (phase != IdleWatch.PROMPT) null else {
-        val button = remember(s) { listOf(IslandButton(s.idleKeep) { vm.noteInput() }) }
-        IslandPart(
-            "idle", s.idlePromptTitle, icon = ItvIcons.Tv, iconColor = IslandColors.Blue,
-            card = remember(left, s) { IslandCard(s.idlePromptSub(left), buttons = button, modal = true) },
-        )
-    }
-    Lasting(island, "idle", part, IslandKind.QUESTION)
 }
 
 /** Um programa com lembrete vai começar; com a definição de mudar sozinho, conta até lá. */

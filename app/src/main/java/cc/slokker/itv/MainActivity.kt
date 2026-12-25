@@ -1,5 +1,11 @@
 package cc.slokker.itv
 
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import cc.slokker.itv.ui.common.focusWithRetry
+import cc.slokker.itv.ui.glass.AuroraBackground
 import cc.slokker.itv.ui.morph.PinPopup
 import cc.slokker.itv.ui.player.IslandKeys
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -59,7 +65,6 @@ import cc.slokker.itv.ui.common.LocalChannelLogos
 import cc.slokker.itv.ui.common.semanticsOnlyForScreenReaders
 import cc.slokker.itv.ui.theme.outlineBrush
 import cc.slokker.itv.ui.theme.LocalOutlineBrush
-import cc.slokker.itv.ui.loading.LoadingScreen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween
@@ -102,7 +107,7 @@ import androidx.core.view.WindowCompat
 import cc.slokker.itv.ui.lists.MotionTime
 import cc.slokker.itv.ui.lists.follow
 import cc.slokker.itv.ui.lists.rememberIslandTiles
-import cc.slokker.itv.ui.mobile.MobileLoadError
+import cc.slokker.itv.ui.mobile.LoadError
 import cc.slokker.itv.ui.mobile.MobileMain
 import cc.slokker.itv.ui.mobile.MobileMenu
 import cc.slokker.itv.ui.mobile.MobileUpdateNotice
@@ -344,6 +349,14 @@ private fun SystemBars(activity: ComponentActivity?, light: Boolean) {
     }
 }
 
+/** Um ecrã de TV sem nada com foco: sem isto as teclas do comando não chegavam ao cartão da ilha. */
+@Composable
+private fun TakesKeys() {
+    val focus = remember { FocusRequester() }
+    Box(Modifier.size(1.dp).focusRequester(focus).focusable())
+    LaunchedEffect(Unit) { focusWithRetry(focus) }
+}
+
 @Composable
 private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewModel()) {
     val screen by vm.screen.collectAsStateWithLifecycle()
@@ -534,27 +547,18 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
                 onApproved = vm::onActivated,
                 phone = phone,
             )
-            is Screen.Loading -> if (phone && s.error != null) {
-                MobileLoadError(
+            is Screen.Loading -> if (s.error == null) {
+                GoatLoading(s.message, leaving = leavingLoading, onCalm = calmed, covered = coveredLoading, tv = !original)
+            } else {
+                if (!phone) AuroraBackground { TakesKeys() }
+                LoadError(
                     s.error,
                     onRetry = vm::retry,
                     onSettings = vm::openSettings.takeIf { playlists.isNotEmpty() },
                     onLogout = logout.takeIf { !local },
                     onAddPlaylist = vm::openAddPlaylist.takeIf { !local && playlists.isEmpty() },
                 )
-            } else LoadingScreen(
-                state = s,
-                canOpenSettings = playlists.isNotEmpty(),
-                onRetry = vm::retry,
-                onSettings = vm::openSettings,
-                // Sem conta não há sessão a terminar: as listas corrigem-se nas Definições.
-                onLogout = logout.takeIf { !local },
-                onAddPlaylist = vm::openAddPlaylist.takeIf { !local && playlists.isEmpty() && s.error != null },
-                leaving = leavingLoading,
-                onCalm = calmed,
-                covered = coveredLoading,
-                tv = !original,
-            )
+            }
             Screen.Player -> if (phone) MobileMain(vm) else PlayerScreen(vm)
             Screen.Settings -> when {
                 !phone -> SettingsScreen(vm)

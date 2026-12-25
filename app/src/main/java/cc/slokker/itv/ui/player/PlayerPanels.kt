@@ -1,5 +1,12 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.morph.After
+import cc.slokker.itv.ui.morph.GrowKind
+import cc.slokker.itv.ui.morph.LocalMorph
+import cc.slokker.itv.ui.morph.MorphAnchor
+import cc.slokker.itv.ui.morph.MorphItem
+import cc.slokker.itv.ui.morph.MorphPage
+import cc.slokker.itv.ui.morph.rememberGrowMenu
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.SideEffect
@@ -64,7 +71,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -621,6 +627,12 @@ private fun GroupList(
         }
         focusWithRetry(initialFocus)
     }
+    // No estilo Vidro, as listas da conta saem do botão delas ([playlistMenu] é só dos outros, onde ficam no lugar dos grupos).
+    val morph = LocalMorph.current
+    val listsAt = remember { MorphAnchor() }
+    val listsMenu = rememberGrowMenu(listsAt, TvGrow, GrowKind.ICON, { Icon(ItvIcons.SwapPlaylist, null, Modifier.size(20.dp), tint = Color.White) }) {
+        playlistsPage(vm, playlists, data.playlist.id, onAddPlaylist)
+    }
     // Ao fechar o menu de playlists, o foco volta ao botão.
     var menuWasOpen by remember { mutableStateOf(false) }
     LaunchedEffect(playlistMenu) {
@@ -687,9 +699,10 @@ private fun GroupList(
                 GlassIconButton(
                     ItvIcons.SwapPlaylist,
                     contentDescription = s.playlists,
-                    onClick = { onPlaylistMenu(true) },
+                    onClick = { if (inline || morph == null) onPlaylistMenu(true) else morph.open(listsMenu) },
                     enabled = !playlistMenu,
                     modifier = Modifier
+                        .onPlaced { listsAt.at = it }
                         .focusRequester(pillFocus)
                         .onFocusChanged { if (it.isFocused) inRail = true },
                 )
@@ -734,7 +747,7 @@ private fun GroupList(
                 }
             }
         }
-    if (inline && playlistMenu) {
+    if (playlistMenu) {
         PlaylistColumn(
             playlists = playlists,
             current = data.playlist.id,
@@ -753,8 +766,7 @@ private fun GroupList(
             modifier = Modifier.weight(1f),
         )
     } else {
-    // Com o menu das listas aberto por cima, os grupos escondem-se (o texto deles via-se através do vidro).
-    Column(Modifier.weight(1f).alpha(if (playlistMenu) 0f else 1f)) {
+    Column(Modifier.weight(1f)) {
         PanelHeader(title = s.groups, subtitle = data.playlist.name)
         LazyColumn(
             state = state,
@@ -789,21 +801,21 @@ private fun GroupList(
     }
     }
     }
-        if (playlistMenu && !inline) {
-            PlaylistMenu(
-                playlists = playlists,
-                current = data.playlist.id,
-                onPick = { p ->
-                    onPlaylistMenu(false)
-                    vm.switchPlaylist(p)
-                },
-                onClose = { onPlaylistMenu(false) },
-                onReload = { p -> reloadList(p) },
-                onRefreshGuide = refreshGuide,
-                modifier = Modifier.align(Alignment.TopStart).padding(start = 60.dp, top = 4.dp),
-            )
-        }
     }
+}
+
+/** As listas da conta (filme 81): a que está a uso tem o visto, e por baixo o que se pode fazer com ela. */
+@Composable
+private fun playlistsPage(vm: AppViewModel, playlists: List<Playlist>, current: String, onAdd: () -> Unit): MorphPage {
+    val s = LocalStrings.current
+    return MorphPage(
+        s.playlists, null,
+        playlists.map { p -> MorphItem(p.id, p.name, value = p.type.kind.label, on = p.id == current) { if (p.id != current) vm.switchPlaylist(p) } } + listOf(
+            MorphItem("reload", s.reloadChannels, ItvIcons.Replay) { vm.reloadPlaylist() },
+            MorphItem("guide", s.refreshEpg, ItvIcons.Guide) { vm.refreshEpg() },
+            MorphItem("add", s.addPlaylist.trimStart('+', ' '), ItvIcons.Add, after = After.THEN, act = onAdd),
+        ),
+    )
 }
 
 /**
@@ -943,71 +955,6 @@ private fun PlaylistOptions(nav: PlaylistOptionsNav, isCurrent: Boolean, focusFi
             growOnFocus = false,
             focusFill = focusFill,
             modifier = Modifier.stayAtEnds(first = false, last = true),
-        )
-    }
-}
-
-/**
- * Menu de playlists ao lado do botão ⇄ da coluna de botões dos grupos (estilo Vidro). O foco não sai dele: ↓ na
- * última e ↑ na primeira ficam (senão ia parar aos grupos por baixo do menu), ← fecha-o e → fica.
- */
-@Composable
-private fun PlaylistMenu(
-    playlists: List<Playlist>,
-    current: String,
-    onPick: (Playlist) -> Unit,
-    onClose: () -> Unit,
-    onReload: (Playlist) -> Unit,
-    onRefreshGuide: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val s = LocalStrings.current
-    val nav = rememberPlaylistOptions(playlists, current)
-    Column(
-        modifier
-            .width(240.dp)
-            .glass(ItvShapes.Side.Card, notice = true)
-            .padding(6.dp)
-            .onPreviewKeyEvent { e ->
-                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (e.key.nativeKeyCode) {
-                    AndroidKeyEvent.KEYCODE_DPAD_LEFT -> { if (!nav.back()) onClose(); true }
-                    AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> true
-                    else -> false
-                }
-            },
-    ) {
-        val open = nav.optionsFor
-        if (open != null) {
-            Text(
-                open.name,
-                style = MaterialTheme.typography.labelMedium,
-                color = ItvColors.TextDim,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 12.dp, top = 4.dp, end = 12.dp, bottom = 6.dp),
-            )
-            PlaylistOptions(nav, open.id == current, focusFill = null, onReload = { onReload(open) }, onRefreshGuide = onRefreshGuide)
-            return@Column
-        }
-        playlists.forEachIndexed { index, p ->
-            GlassRow(
-                onClick = { onPick(p) },
-                onLongClick = { nav.open(p) },
-                selected = p.id == current,
-                title = p.name,
-                subtitle = p.type.kind.label,
-                trailing = if (p.id == current) { { Text("✓", color = LocalAccent.current.start) } } else null,
-                modifier = Modifier
-                    .stayAtEnds(first = index == 0, last = index == playlists.lastIndex)
-                    .focusRequester(nav.rowFocus(p)),
-            )
-        }
-        Text(
-            s.playlistHoldHint,
-            style = MaterialTheme.typography.labelSmall,
-            color = ItvColors.TextFaint,
-            modifier = Modifier.padding(start = 12.dp, top = 6.dp, end = 12.dp, bottom = 4.dp),
         )
     }
 }

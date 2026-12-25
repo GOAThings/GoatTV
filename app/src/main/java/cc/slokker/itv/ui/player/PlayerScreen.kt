@@ -2,6 +2,7 @@
 
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.mobile.StillWatching
 import cc.slokker.itv.ui.morph.NumbersLayer
 import cc.slokker.itv.ui.morph.numbersHere
 import cc.slokker.itv.ui.morph.LocalRootKeys
@@ -45,7 +46,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.key
 import cc.slokker.itv.playback.HudButton
 import cc.slokker.itv.playback.HudState
-import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.ui.state.PlaybackState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.unit.dp
@@ -172,7 +172,6 @@ fun PlayerScreen(vm: AppViewModel) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val catchup by vm.catchup.collectAsStateWithLifecycle()
     val sleepAt by vm.sleepAt.collectAsStateWithLifecycle()
-    val idlePhase by vm.idlePhase.collectAsStateWithLifecycle()
     val current = channel ?: return
     val data = content ?: return
 
@@ -1051,8 +1050,7 @@ fun PlayerScreen(vm: AppViewModel) {
                     if (teletextOpen) return@onPreviewKeyEvent teletext.onTvKey(e) { vm.teletextOpen.value = false }
                     val code = e.key.nativeKeyCode
                     val ok = code == AndroidKeyEvent.KEYCODE_DPAD_CENTER || code == AndroidKeyEvent.KEYCODE_ENTER || code == AndroidKeyEvent.KEYCODE_NUMPAD_ENTER
-                    // O canal parou porque ninguém via (ecrã "Ver outra vez"): as teclas vão para o botão; Voltar sai como sempre.
-                    if (idlePhase == IdleWatch.STOPPED && code != AndroidKeyEvent.KEYCODE_BACK) return@onPreviewKeyEvent false
+
                     // Aviso do temporizador: qualquer tecla mostra que há alguém a ver, e desliga-o.
                     if (sleepWarning != null && code != AndroidKeyEvent.KEYCODE_BACK) {
                         if (e.type == KeyEventType.KeyUp) vm.setSleepTimer(null)
@@ -1618,18 +1616,17 @@ fun PlayerScreen(vm: AppViewModel) {
             }
 
 
-            // O ecrã de parado (definição idle_stop); a pergunta antes dele é da ilha.
-            IdleStopped(vm) {
+            // Parado por ninguém responder (definição idle_stop), e a pergunta antes disso.
+            StillWatching(vm, onBack = ::goBack) {
                 playback.onStart()
                 extraPlaybacks.forEach { it?.onStart() }
             }
-
 
             // O que o leitor tem para dizer na ilha dos avisos: as perguntas, os cartões e as pequenas.
             SwitchNotice(island, vm, current, activeRecordings.firstOrNull()?.info) { timeshift.behindMs }
             PlannedRecordingNotice(island, vm, recordingPrompt, recordingSchedule.paddingBeforeMin, recordingSchedule.paddingAfterMin)
             SleepNotice(island, sleepLeft, sleepAt)
-            StillWatchingNotice(island, vm)
+
             ReminderNotice(island, vm, reminder, rememberUpdatedState(reminderSwitchIn), onWatch = ::watchReminder, onDismiss = {
                 reminder?.let { vm.consumeReminder(it, watch = false) }
                 reminder = null

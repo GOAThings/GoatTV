@@ -90,9 +90,9 @@ internal fun MobileNotices(
     LaunchedEffect(current.key, watching, playback.playing) { island.stir() }
 }
 
-/** "Ainda estás a ver?" e, sem resposta, parado até se dizer que sim ([onWatchAgain]). */
+/** "Ainda estás a ver?" e, sem resposta, parado até se dizer que sim ([onWatchAgain]). [onBack]: o Voltar de um comando, já com ele parado. */
 @Composable
-private fun StillWatching(vm: AppViewModel, onWatchAgain: () -> Unit) {
+internal fun StillWatching(vm: AppViewModel, onBack: (() -> Unit)? = null, onWatchAgain: () -> Unit) {
     val s = LocalStrings.current
     val phase by vm.idlePhase.collectAsStateWithLifecycle()
     when (phase) {
@@ -107,7 +107,7 @@ private fun StillWatching(vm: AppViewModel, onWatchAgain: () -> Unit) {
                 vm.idleWatchAgain()
                 onWatchAgain()
             }
-            MiddleNotice("stopped", s.idleStoppedTitle, ItvIcons.Sleep, IslandColors.Violet, listOf(again), shade = 0.95f)
+            MiddleNotice("stopped", s.idleStoppedTitle, ItvIcons.Sleep, IslandColors.Violet, listOf(again), shade = 0.95f, onBack = onBack)
         }
     }
 }

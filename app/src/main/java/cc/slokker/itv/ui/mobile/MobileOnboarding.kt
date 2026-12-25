@@ -72,7 +72,7 @@ internal fun ChoiceCard(title: String, body: String, badge: String?, onClick: ()
 
 /** A lista não carregou: porquê, o que se pode fazer e, por baixo, as saídas. (Não há canais para mostrar: a ilha está sozinha no ecrã.) */
 @Composable
-fun MobileLoadError(error: ErrorInfo, onRetry: () -> Unit, onSettings: (() -> Unit)?, onLogout: (() -> Unit)?, onAddPlaylist: (() -> Unit)?) {
+fun LoadError(error: ErrorInfo, onRetry: () -> Unit, onSettings: (() -> Unit)?, onLogout: (() -> Unit)?, onAddPlaylist: (() -> Unit)?) {
     val s = LocalStrings.current
     MiddleNotice(
         "load", error.title, ItvIcons.Warning, FAILED,
