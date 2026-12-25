@@ -74,6 +74,9 @@ private struct HudPops: View {
         .onChange(of: places[.more]) { _, place in if let place { hud.more.moved(place, in: area) } }
         .onChange(of: places[.groups]) { _, place in if let place { hud.groups.moved(place, in: area) } else { hud.groups.shut() } }
         .onChange(of: size) { [hud.more, hud.groups].forEach { $0.shut() } }
+        // (Chegam quase ao cimo da imagem, onde estão os avisos: com um aberto, eles esperam.)
+        .onChange(of: hud.more.open || hud.groups.open) { _, open in model.island.lend(open) }
+        .onDisappear { model.island.lend(false) }
     }
 
     private func show(_ page: HudPage) {
