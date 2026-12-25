@@ -614,6 +614,13 @@ final class PhoneTests: TouchTests {
         gone("Subtitles")
         sees("Groups")
         pause(3); shot("q3-small-later")
+        // Pequena e logo outra vez grande, sem esperar que ela assente, pegando na imagem dela.
+        swipe((0.4, 0.865), (0.4, 0.4)); sees("Subtitles")
+        at(0.5, 0.17).press(forDuration: 0.02, thenDragTo: at(0.5, 0.55), withVelocity: .default, thenHoldForDuration: 0)
+        at(0.12, 0.865).press(forDuration: 0.02, thenDragTo: at(0.12, 0.4), withVelocity: .default, thenHoldForDuration: 0)
+        pause(1.5); shot("q3-up-at-once")
+        gone("Groups")
+        swipe((0.5, 0.17), (0.5, 0.55))
         swipe((0.4, 0.865), (0.4, 0.4)); shot("q4-big-again")
         sees("Subtitles")
         moving("q5-moves", least: 1)
