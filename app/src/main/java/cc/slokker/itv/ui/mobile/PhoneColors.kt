@@ -14,7 +14,6 @@ internal object PhoneColors {
     private val SHEET = Color(0xFF14161E)
     private val REMINDER = Color(0xFF20232E)
     private val MINI_PLAYER = Color(0xFF1A1E2A)
-    private val TAB_BAR = Color(0xFF0C0E13)
     private val HERO_TOP = Color(0xFF1D2236)
     private val HERO_BOTTOM = Color(0xFF0E1018)
     private val PLAYLIST_CARD_BOTTOM = Color(0xFF12151D)
@@ -26,10 +25,8 @@ internal object PhoneColors {
     /** A folha da versão nova. */
     /** O aviso de um lembrete, no topo. */
     val Reminder: Color get() = if (Looks.on) Looks.now.balloon else REMINDER
-    /** O mini-leitor por cima dos separadores. */
+    /** O vidro do menu e do mini-leitor, num computador. */
     val MiniPlayer: Color get() = if (Looks.on) Looks.now.balloon else MINI_PLAYER
-    /** A barra dos separadores. */
-    val TabBar: Color get() = if (Looks.on) Looks.now.sheet else TAB_BAR
     /** O gradiente dos cartões em destaque: "Continuar" no início e a lista em uso nas Definições. */
     val HeroTop: Color get() = if (Looks.on) Looks.now.over(0.10f) else HERO_TOP
     val HeroBottom: Color get() = if (Looks.on) Looks.now.over(0.04f) else HERO_BOTTOM

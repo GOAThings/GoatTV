@@ -75,6 +75,7 @@ ui/common/TimeText.kt
 ui/glass/Glass.kt
 ui/glass/Icons.kt
 ui/glass/LensShader.kt
+ui/glass/PageGlass.kt
 ui/glass/PanelShadow.kt
 ui/glass/SlidingFocus.kt
 ui/i18n/Capitals.kt
@@ -102,6 +103,7 @@ ui/mobile/MobileSettings.kt
 ui/mobile/MobileSports.kt
 ui/mobile/PhoneColors.kt
 ui/mobile/PhoneHud.kt
+ui/mobile/PhoneMenuBar.kt
 ui/mobile/PhoneNav.kt
 ui/mobile/PhonePull.kt
 ui/mobile/PhoneRows.kt
