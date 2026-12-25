@@ -8,6 +8,8 @@ struct SearchStrip: View {
     @Binding var text: String
     /// A página dos resultados está aberta: ao sair dela (abriu-se um canal), o teclado volta a ser do vídeo.
     let results: Bool
+    /// Outra página tapa esta.
+    var hidden = false
     /// Pedido do leitor (ou de outra página): o teclado vem para aqui.
     @Binding var asked: Bool
     let onOpen: () -> Void
@@ -16,7 +18,8 @@ struct SearchStrip: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            field
+            // (Só isto: por fora de tudo, punha à vista de um leitor de ecrã o botão escondido do ⌘K.)
+            field.accessibilityHidden(hidden)
             Spacer(minLength: 40)
         }
         .padding(.leading, 24).padding(.trailing, 18)
