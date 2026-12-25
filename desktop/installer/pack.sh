@@ -2,9 +2,10 @@
 # pack.sh OUT — o instalador do GoatTV para Windows (GoatTV-Setup-X.exe, ver goattv.iss), com o Java da app lá dentro, a partir do que o Gradle
 # deixou em desktop/build/app (`gradlew :desktop:runFile -Pgoat.release=true`, com a parte nativa já compilada). JDK: a pasta de um JDK 25.
 # ISCC: o compilador do Inno Setup 6. PRACTICE=no: sem o ensaio que a faz abrir mais depressa (practice.sh).
+# TEST=yes: em vez do instalador, a pasta da app comprimida (GoatTV-test-X.7z), sem ensaio.
 set -euo pipefail
 OUT="${1:?pack.sh OUT}"; cd "$(dirname "$0")/../.."; : "${JDK:?a pasta de um JDK 25}"; JB="$(cygpath -u "$JDK")/bin"
-ISCC="${ISCC:-/c/Program Files (x86)/Inno Setup 6/ISCC.exe}"; [ -x "$ISCC" ] || { echo "sem o Inno Setup em $ISCC"; exit 1; }
+ISCC="${ISCC:-/c/Program Files (x86)/Inno Setup 6/ISCC.exe}"; [ -n "${TEST:-}" ] || [ -x "$ISCC" ] || { echo "sem o Inno Setup em $ISCC"; exit 1; }
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT; mkdir -p "$W/in/native" "$OUT"
 # Os jar da app, todos numa pasta (dois com o mesmo nome levam o do pacote à frente).
 sed -n 's/^-cp "\(.*\)"\r\{0,1\}$/\1/p' desktop/build/app/run.txt | tr ';' '\n' | while read -r j; do
@@ -25,6 +26,7 @@ OPTIONS=(-Dgoat.native='$APPDIR/native' -XX:ErrorFile='$ROOTDIR/../../GoatTV/fil
 JAVA=(); for o in "${OPTIONS[@]}"; do JAVA+=(--java-options "$o"); done
 "$JB/jpackage.exe" --type app-image --name GoatTV --app-version "$V" --vendor GOAT --description GoatTV --copyright "GPL-3.0" --input "$(cygpath -m "$W/in")" --main-jar desktop.jar \
     --main-class cc.slokker.itv.desktop.MainKt --runtime-image "$(cygpath -m "$W/java")" --icon desktop/installer/goat.ico --dest "$(cygpath -m "$W/out")" "${JAVA[@]}"
+if [ -n "${TEST:-}" ]; then (cd "$W/out" && 7z a -mx=5 -bso0 -bsp0 "$(cygpath -aw "$OLDPWD/$OUT")\\GoatTV-test-$V.7z" GoatTV); ls -l "$OUT"; exit; fi
 if [ "${PRACTICE:-yes}" = yes ]; then bash desktop/installer/practice.sh "$W/out/GoatTV"; fi
 # As línguas do Inno Setup que a app também fala (a do Windows é que conta).
 L="$(dirname "$ISCC")/Languages"; echo 'Name: "en"; MessagesFile: "compiler:Default.isl"' > "$W/languages.iss"

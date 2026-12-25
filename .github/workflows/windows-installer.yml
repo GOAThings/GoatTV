@@ -2,9 +2,15 @@ name: Windows installer
 
 # O instalador da app do Windows, feito todo no GitHub: as DLL do FFmpeg, a parte em C++, a app, e o Java dela lá dentro (ver
 # desktop/installer/pack.sh). Experimenta-se logo ali: instala, abre, tira uma imagem e desinstala. Sai cifrado, como as apps de
-# teste do Android (ver android.yml): só é uma versão publicada quando for para as releases.
+# teste do Android (ver android.yml): só é uma versão publicada quando for para as releases. Com "test", em vez do instalador sai a app de testes,
+# numa pasta comprimida, com o que os testes lhe podem pedir (ver TestOptions).
 on:
   workflow_dispatch:
+    inputs:
+      test:
+        description: "Só a app de testes, numa pasta"
+        type: boolean
+        default: false
   push:
     branches: [windows-installer]
 
@@ -12,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-installer-${{ github.ref }}
+  group: windows-installer-${{ github.ref }}-${{ inputs.test }}
   cancel-in-progress: true
 
 jobs:
@@ -69,11 +75,16 @@ jobs:
           cmake --build desktop/build/native
           objdump -p desktop/build/native/goatplayer.dll | grep "DLL Name"
       - name: A app
-        run: ./gradlew --no-daemon :desktop:runFile -Pgoat.release=true "-Pgoat.desktop.tools=$(cygpath -m "$PWD")/tools"
+        run: ./gradlew --no-daemon :desktop:runFile ${{ inputs.test && ' ' || '-Pgoat.release=true' }} "-Pgoat.desktop.tools=$(cygpath -m "$PWD")/tools"
+      - name: A app de testes
+        if: inputs.test
+        run: TEST=yes JDK="$JAVA_HOME_25_X64" bash desktop/installer/pack.sh out
       - name: O instalador
+        if: ${{ !inputs.test }}
         run: LOOK=look JDK="$JAVA_HOME_25_X64" bash desktop/installer/pack.sh out
       # Instala, abre-se sozinha; outra vez por cima, com ela aberta, como uma versão nova; e desinstala.
       - name: Instalar, abrir, atualizar e desinstalar
+        if: ${{ !inputs.test }}
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -108,7 +119,7 @@ jobs:
           if (Test-Path $folder) { $bad += "left behind: " + ((Get-ChildItem $folder -Recurse | Select-Object -First 5).FullName -join ", ") }
           if ($bad) { $bad; exit 1 }
       - name: Cifrar
-        run: for f in out/*.exe; do ls -l "$f"; "/c/Program Files/Git/usr/bin/openssl" cms -encrypt -binary -aes256 -in "$f" -outform DER -out "$f.cms" .github/test-builds.pem; rm "$f"; done
+        run: for f in out/*; do ls -l "$f"; "/c/Program Files/Git/usr/bin/openssl" cms -encrypt -binary -aes256 -in "$f" -outform DER -out "$f.cms" .github/test-builds.pem; rm "$f"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
