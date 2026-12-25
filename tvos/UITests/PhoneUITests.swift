@@ -726,6 +726,120 @@ final class PhoneTests: TouchTests {
         pause(0.4); shot("l9-shrinking-more")
     }
 
+    // MARK: O fim de cada página
+
+    private struct Thing: Equatable {
+        let says: String
+        let frame: CGRect
+    }
+
+    /// O que está escrito e se pode tocar no ecrã, tirando o menu e o leitor pequeno.
+    private func things() -> [Thing] {
+        guard let root = try? app.snapshot() else { return [] }
+        let whole = root.frame, kinds: Set<XCUIElement.ElementType> = [.button, .staticText, .switch, .textField, .secureTextField, .link, .image]
+        var all: [Thing] = []
+        func walk(_ s: any XCUIElementSnapshot) {
+            guard !s.identifier.hasPrefix("menu:"), s.elementType != .keyboard else { return }
+            if kinds.contains(s.elementType), !s.label.isEmpty || s.elementType == .textField, s.frame.height > 0, s.frame.height < 400, s.frame.intersects(whole) {
+                all.append(Thing(says: s.label, frame: s.frame))
+            }
+            s.children.forEach(walk)
+        }
+        walk(root)
+        return all
+    }
+
+    /// Até ao fim da página: a última linha, ou o último botão, tem de ficar toda acima do menu (e do leitor pequeno), também com ele encolhido.
+    /// [over]: quanto do fundo do ecrã está tapado; nil: o menu e, se houver, o leitor pequeno.
+    private func end(_ name: String, over: CGFloat? = nil, line: UInt = #line) {
+        var before: [Thing] = []
+        for _ in 0..<16 {
+            let now = things()
+            if !before.isEmpty, now == before { break }
+            before = now
+            at(0.5, 0.68).press(forDuration: 0.01, thenDragTo: at(0.5, 0.3), withVelocity: 2_500, thenHoldForDuration: 0)
+            pause(0.9)
+        }
+        shot("e-\(name)")
+        let high = app.frame.height, keys = app.keyboards.firstMatch, small = !app.descendants(matching: .any)["menu:bar"].exists || find("Settings", seconds: 0.2) == nil
+        let player = app.descendants(matching: .any)["menu:player"].exists
+        guard let last = things().filter({ $0.frame.minY < high - 4 }).max(by: { $0.frame.maxY < $1.frame.maxY }) else { return XCTFail("\(name): nothing on the page", line: line) }
+        // Encolhido tapa menos do que aberto: conta-se com ele aberto, que é como volta a ficar.
+        let covered = over ?? (keys.exists && keys.frame.height > 0 ? high - keys.frame.minY : player ? 154 : 84)
+        print("== \(name): \"\(last.says.prefix(40))\" ends at \(Int(last.frame.maxY)), free until \(Int(high - covered))\(small ? ", the menu had shrunk" : "")")
+        if last.frame.maxY > high - covered + 1 { XCTFail("\(name): \"\(last.says)\" ends at \(last.frame.maxY), under what starts at \(high - covered)", line: line) }
+    }
+
+    private static let stars = ["-UITestFavorites", "lumen|orbit|nova|reel|bright|atlas|fable|meadow|arena1|arena2|pulse|daily|harbor|dusk"]
+
+    /// As páginas todas, uma a uma. [player]: com um canal no leitor pequeno.
+    private func ends(_ kind: String, _ arguments: [String] = [], player: Bool) {
+        func page(_ tab: String?) {
+            if player {
+                watch(arguments + Self.stars)
+                swipe((0.5, 0.17), (0.5, 0.6)); pause(1)
+            } else {
+                open(arguments + Self.stars, until: nil)
+            }
+            if let tab { app.descendants(matching: .any)["menu:" + tab].firstMatch.tap(); pause(2) }
+        }
+        page(nil); end("\(kind)-home")
+        touch(0.75, 0.55, wait: 2); end("\(kind)-group")
+        page("guide"); tap("All", wait: 1.5); end("\(kind)-guide")
+        tap("News", wait: 1.5); end("\(kind)-guide-short")
+        page("favorites"); end("\(kind)-favourites")
+        page("favorites"); tap("Reorder", wait: 1.5); end("\(kind)-favourites-order")
+        page("search"); end("\(kind)-search")
+    }
+
+    func testEndOfThePages() { ends("plain", player: false) }
+    func testEndOfThePagesWithThePlayer() { ends("player", player: true) }
+
+    /// A procura com o que se encontrou, com o teclado e sem ele; o canal em grande com a lista por baixo; e as folhas por cima da página.
+    func testEndOfSearchChannelAndSheets() {
+        open(["-PhoneTab", "search"], until: nil)
+        app.textFields.firstMatch.tap(); app.typeText("te"); pause(3); shot("e-search-typing")
+        end("search-found")
+        for (tab, group) in [("All", "all"), ("News", "short")] {
+            watch(Self.stars); tap(tab, wait: 1.5); end("channel-\(group)")
+        }
+        watch(Self.stars); swipe((0.5, 0.17), (0.5, 0.6)); pause(1)
+        tap("Recordings", wait: 2); end("sheet-recordings", over: 0)
+        open(["-PhoneTab", "menu"], until: nil); tap("Add playlist", wait: 2); end("sheet-add-playlist", over: 0)
+        tap("Xtream", wait: 1); app.textFields.firstMatch.tap(); pause(2); end("sheet-add-playlist-typing")
+        open(["-PhoneTab", "menu"], until: nil); tap("Appearance", wait: 2); tap("Language*", wait: 2); end("sheet-languages", over: 0)
+    }
+
+    /// As Definições, e cada página dentro delas.
+    func testEndOfTheSettings() {
+        open(["-PhoneTab", "menu"], until: nil); end("settings")
+        for name in ["Playback", "Channels", "TV guide", "Appearance", "Parental controls", "Playback history"] {
+            open(["-PhoneTab", "menu"], until: nil)
+            for _ in 0..<4 where find(name, seconds: 1) == nil { swipe((0.5, 0.65), (0.5, 0.45)) }
+            tap(name, wait: 2)
+            end("settings-\(name.lowercased().replacingOccurrences(of: " ", with: "-"))")
+        }
+        open(["-PhoneTab", "menu"], until: nil); tap("Channels", wait: 2)
+        for _ in 0..<4 where find("Visible groups", seconds: 1) == nil { swipe((0.5, 0.65), (0.5, 0.45)) }
+        tap("Visible groups", wait: 2); end("sheet-visible-groups", over: 0)
+    }
+
+    /// O início, as Definições e o formulário de uma lista, com letras grandes e em árabe.
+    func testEndWithLargeTextAndInArabic() {
+        for (kind, words) in [("large", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]), ("arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"])] {
+            open(words + Self.stars, until: nil); end("\(kind)-home")
+            watch(words + Self.stars); swipe((0.5, 0.17), (0.5, 0.6)); pause(1); end("\(kind)-home-player")
+            open(["-PhoneTab", "menu"] + words, until: nil); end("\(kind)-settings")
+            open(["-PhoneTab", "menu"] + words, until: nil)
+            // (A linha "Adicionar lista", que é a última da primeira secção.)
+            if let add = things().first(where: { $0.says.contains("Add playlist") || $0.says.contains("قائمة تشغيل") }) {
+                at(0.5, add.frame.midY / app.frame.height).tap(); pause(2); end("\(kind)-sheet-add-playlist", over: 0)
+            } else {
+                XCTFail("no row to add a playlist in \(kind)")
+            }
+        }
+    }
+
     /// Os menus pretos, que crescem do que se carregou: o de um canal com o dedo parado nele, as listas de favoritos da estrela, o "Mais" e as páginas dele, o
     /// áudio, as legendas por baixo da imagem (e ao lado dela, deitado), os números no canto, e os canais de reserva na ilha.
     func testMenus() {

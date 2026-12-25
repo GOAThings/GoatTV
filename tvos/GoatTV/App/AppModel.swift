@@ -661,7 +661,9 @@ final class AppModel {
                 lists.append(list("spare", "Spare"))
                 settings["backup_playlist"] = .object(["demo": .string("spare")])
             }
-            let demo = JSON.object(["playlists": .array(lists), "favorites": .object([:]), "settings": .object(settings)])
+            // (-UITestFavorites "lumen|orbit": já com favoritos.)
+            let stars = UserDefaults.standard.string(forKey: "UITestFavorites").map { $0.split(separator: "|").map { JSON.string(String($0)) } } ?? []
+            let demo = JSON.object(["playlists": .array(lists), "favorites": .object(stars.isEmpty ? [:] : ["demo": .array(stars)]), "settings": .object(settings)])
             UserDefaults.standard.set(demo.encoded(), forKey: Self.localKey)
             UserDefaults.standard.set(true, forKey: "local")
             isLocal = true

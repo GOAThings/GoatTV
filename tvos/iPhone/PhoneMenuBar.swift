@@ -210,6 +210,7 @@ struct PhoneMenuBar: View {
                     .modifier(TabPlaced(menu: menu, index: i))
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(t.name(s))
+                    .accessibilityIdentifier("menu:" + t.rawValue)
                     .accessibilityAddTraits(t == tab ? [.isButton, .isSelected] : .isButton)
                     .accessibilityAction { choose(t) }
             }
@@ -217,6 +218,7 @@ struct PhoneMenuBar: View {
         .modifier(MenuBent(menu: menu))
         .allowsHitTesting(false)
         .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("menu:bar")
         .accessibilityAddTraits(.isTabBar)
         .background(alignment: .topLeading) { MenuTouch(menu: menu, choose: choose) }
     }
@@ -317,6 +319,8 @@ struct MenuPlayer: View {
             .onTapGesture(perform: actions.enlarge)
             .gesture(up)
             .allowsHitTesting(!open)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("menu:player")
             .accessibilityHidden(open)
     }
 
@@ -497,6 +501,16 @@ extension EnvironmentValues {
 extension View {
     /// É a deslizar isto que o menu do iPhone encolhe e volta.
     func shrinksMenu() -> some View { modifier(ShrinksMenu()) }
+
+    /// Uma página aberta por cima de outra, num NavigationStack: não recebe o espaço do menu do iPhone (que é um safeAreaInset de fora dele), e sem esta margem
+    /// as últimas linhas ficavam por baixo dele.
+    func overMenu() -> some View { modifier(OverMenu()) }
+}
+
+private struct OverMenu: ViewModifier {
+    @Environment(\.menuRoom) private var room
+
+    func body(content: Content) -> some View { content.contentMargins(.bottom, room > 0 ? room + 8 : nil, for: .scrollContent).shrinksMenu() }
 }
 
 private struct ShrinksMenu: ViewModifier {

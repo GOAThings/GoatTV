@@ -1392,10 +1392,7 @@ struct MenuTab: View {
                 .background(Theme.page)
             }
         }
-        // As páginas abertas por cima não recebem o espaço do menu do iPhone (safeAreaInset de fora do NavigationStack): sem esta margem, as últimas linhas
-        // ficavam por baixo dele.
-        .contentMargins(.bottom, menuRoom > 0 ? menuRoom + 8 : nil, for: .scrollContent)
-        .shrinksMenu()
+        .overMenu()
         .scrollContentBackground(.hidden)
         .pageGround()
         .navigationTitle(title(of: page))
@@ -1682,7 +1679,7 @@ struct MenuTab: View {
             if pad {
                 pageRow(.history, value: nil, icon: "clock.arrow.circlepath")
             } else {
-                NavigationLink { PhonePlaybackHistory() } label: {
+                NavigationLink { PhonePlaybackHistory().overMenu() } label: {
                     MenuRowLabel(title: s.r("playback_history"), icon: "clock.arrow.circlepath", chevron: true)
                 }
                 .buttonStyle(.plain)
