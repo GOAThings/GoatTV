@@ -17,7 +17,7 @@ runs:
       uses: actions/cache/restore@v4
       with:
         path: tvos/GoatCore/Frameworks/GoatShared.xcframework
-        key: goatshared-${{ steps.name.outputs.slices }}-${{ hashFiles('shared/**', 'gradle/libs.versions.toml') }}
+        key: goatshared-${{ steps.name.outputs.slices }}-${{ hashFiles('shared/build.gradle.kts', 'shared/src/*Main/**', 'gradle/libs.versions.toml') }}
     - if: steps.kept.outputs.cache-hit != 'true'
       uses: actions/setup-java@v4
       with:
