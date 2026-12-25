@@ -70,6 +70,9 @@ class PopupMotionTest {
         assertEquals("12", pin.digits)
         pin.type(3, 1.4)
         assertTrue(pin.type(4, 1.5))
+        // Um quinto antes de se ver se está certo não conta (saía do sítio deles, e a app fechava-se).
+        assertFalse(pin.type(5, 1.55))
+        assertEquals("1234", pin.digits)
         pin.wrong(1.7)
         assertEquals("", pin.digits)
         // Enquanto está vermelho não se escreve.

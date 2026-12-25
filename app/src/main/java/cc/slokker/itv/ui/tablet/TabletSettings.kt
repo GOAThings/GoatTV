@@ -74,7 +74,8 @@ import cc.slokker.itv.ui.theme.ItvColors
 internal fun TabletSettings(vm: AppViewModel, bottomSpace: Dp) {
     val s = LocalStrings.current
     // Com "Proteger as Definições", o PIN vem antes de qualquer página.
-    var unlocked by remember { mutableStateOf(!vm.settingsNeedPin()) }
+    val resets by vm.pinResets.collectAsStateWithLifecycle()
+    var unlocked by remember(resets) { mutableStateOf(!vm.settingsNeedPin()) }
     if (!unlocked) {
         return PinDialog(s.enterPin, onClose = null, rejected = vm::pinRejected) { pin -> vm.unlockSettings(pin).also { if (it) unlocked = true } }
     }
