@@ -255,6 +255,12 @@ struct PadBehind: ViewModifier {
 
     func body(content: Content) -> some View {
         let seen = covered ? 0 : pull.way == .corner ? CornerPull.behind(pull.frame.turned) : 1
-        content.opacity(seen).allowsHitTesting(!covered).accessibilityHidden(covered)
+        content.opacity(seen).allowsHitTesting(!covered).unheard(covered)
     }
+}
+
+extension View {
+    /// Uma página que não se vê também não existe para quem ouve o ecrã. (O accessibilityHidden sozinho deixava lá o menu e a procura: só o que está dentro de uma
+    /// lista é que saía. Assim é tudo uma coisa só, sem nada dentro, e é essa que se esconde.)
+    func unheard(_ hidden: Bool) -> some View { accessibilityElement(children: hidden ? .ignore : .contain).accessibilityHidden(hidden) }
 }

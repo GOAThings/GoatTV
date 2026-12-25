@@ -327,7 +327,8 @@ final class PadTests: TouchTests {
         // Um toque na imagem esconde os botões; outro mostra-os.
         touch(0.35, 0.25)
         gone("Subtitles")
-        moving("14-no-buttons")
+        // (Uma cena quase parada muda pouco: chega mexer-se.)
+        moving("14-no-buttons", least: 1)
         touch(0.35, 0.25)
         sees("Subtitles")
         tap("Full screen", wait: 2.5); shot("15-full-screen")
@@ -570,12 +571,26 @@ final class PadTests: TouchTests {
         XCTAssertNil(corner(), "the channel is not in the big picture of the home page")
     }
 
+    /// Os "Channels" que há para quem ouve o ecrã: a página de trás, e a do canal em ecrã inteiro, não contam.
+    private func heard(_ name: String, _ wanted: Int, line: UInt = #line) {
+        var all: [CGRect] = [], fields = 0
+        walk { s in
+            if s.elementType == .button, s.label == "Channels", !s.frame.isEmpty { all.append(s.frame) }
+            if s.elementType == .textField { fields += 1 }
+        }
+        print("== \(name): \"Channels\" at \(all.map { "\(Int($0.midX)),\(Int($0.midY))" }), \(fields) fields")
+        XCTAssertEqual(all.count, wanted, "\(name): something behind is there for a screen reader", line: line)
+        XCTAssertEqual(fields, 0, "\(name): the search behind is there for a screen reader", line: line)
+    }
+
     /// Em ecrã inteiro puxá-lo sai dele. Com vários canais vão todos juntos, lado a lado ou um grande e os outros pequenos.
     func testPulledOutOfFullScreen() {
         lie()
         open(["-AppColors", "black"] + Self.lumen + PhoneTests.stars)
         watch()
+        heard("the channel's page", 1)
         tap("Full screen", wait: 2.5)
+        heard("full screen", 1)
         pull("full-a-little", (0.5, 0.2), (0.5, 0.27), .slow, left: nil)
         sees("Exit full screen")
         pull("out-of-full-screen", (0.5, 0.2), (0.45, 0.7), left: nil)

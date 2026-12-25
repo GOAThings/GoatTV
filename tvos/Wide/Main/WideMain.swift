@@ -348,7 +348,8 @@ struct PadMain: View {
                             .modifier(PadBehind(pull: pull, covered: watching && pull.way != .corner))
                     }
                     if watching || pull.way == .corner {
-                        layer(.watch, measures(geo, .watch), 0).modifier(PadLeaving(pull: pull)).allowsHitTesting(watching).accessibilityHidden(!watching)
+                        ZStack(alignment: .topLeading) { layer(.watch, measures(geo, .watch), 0) }
+                            .modifier(PadLeaving(pull: pull)).allowsHitTesting(watching).unheard(!watching || expanded)
                     }
                 }
                 if staged { stage(frame) }
