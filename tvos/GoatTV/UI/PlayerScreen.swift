@@ -564,9 +564,7 @@ struct PlayerScreen: View {
         }
         // O menu de uma linha a fechar-se: a contagem para o painel dela se fechar recomeça.
         .onChange(of: menus.menu.open) { touch() }
-        // Uma legenda a fingir, enquanto se escolhe o aspeto delas.
-        .onChange(of: pops.room.sampling) { _, on in model.player.subtitleSample = on ? model.strings.r("subtitles") : nil }
-        .onChange(of: pops.room.open) { _, open in model.player.subtitlesInside = open }
+        .modifier(RoomSubtitles(room: pops.room, player: model.player, sample: model.strings.r("subtitles")))
         // Um grupo que volta a pedir o PIN não fica aberto; e o que se abriu com ele fecha-se, quando se volta à app muito depois.
         .onChange(of: model.openGroup(browseGroup)) { _, open in browseGroup = open }
         .onChange(of: model.relocks) { if panel != .none, model.channelPin == nil { closePanel() } }

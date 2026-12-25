@@ -85,9 +85,7 @@ struct VideoPane: View {
         .gesture(finger)
         .background { if pad { PlayerKeys(on: !pull.small || model.island.modal, pop: hud.busy || model.island.hasKeys, digits: model.island.modal) { pressed($0) } } }
         .onChange(of: hud.shown) { _, shown in if shown { model.island.stir() } }
-        // Uma legenda a fingir, enquanto se escolhe o aspeto delas.
-        .onChange(of: hud.room.sampling) { _, on in tiles.player.subtitleSample = on ? model.strings.r("subtitles") : nil }
-        .onChange(of: hud.room.open) { _, open in tiles.player.subtitlesInside = open }
+        .modifier(RoomSubtitles(room: hud.room, player: tiles.player, sample: model.strings.r("subtitles")))
         // Com um menu aberto (o "Mais" cresce por cima do ecrã todo) os botões não se escondem.
         .onChange(of: rows.menu.open) { _, open in
             hud.over = open
