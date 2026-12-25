@@ -2,7 +2,7 @@
 
 ![GoatTV](docs/screenshots/logo.png)
 
-Live TV player for Android TV, Google TV and Apple TV.
+Live TV player for Android TV, Google TV and Apple TV, and for phones and tablets.
 
 GoatTV does not include, sell or link to any channels or playlists. Each person adds their own
 Xtream Codes or M3U lists, either on the TV or in a GOAT account.
@@ -13,10 +13,19 @@ Xtream Codes or M3U lists, either on the TV or in a GOAT account.
 
 | | |
 |---|---|
-| ![TV guide](docs/screenshots/guide.jpg) | ![Now playing](docs/screenshots/player-hud.jpg) |
+| ![TV guide](docs/screenshots/guide.jpg) | ![Player bar](docs/screenshots/player-hud.jpg) |
+| ![Channel guide](docs/screenshots/channel-guide.jpg) | ![Channels watched last](docs/screenshots/last-channels.jpg) |
 | ![Split screen](docs/screenshots/multiview-split.jpg) | ![Picture in picture](docs/screenshots/multiview-pip.jpg) |
 | ![Search](docs/screenshots/search.jpg) | ![Groups](docs/screenshots/groups.jpg) |
 | ![Settings](docs/screenshots/settings.jpg) | ![Welcome](docs/screenshots/welcome.jpg) |
+
+### Channel lists
+
+Settings → Appearance → Channel list.
+
+| Island at the side | Beside the picture | In the island |
+|---|---|---|
+| ![Island at the side](docs/screenshots/list-island.jpg) | ![Beside the picture](docs/screenshots/list-beside.jpg) | ![In the island](docs/screenshots/list-top.jpg) |
 
 ### Themes
 
@@ -28,14 +37,22 @@ Settings → Appearance → Theme.
 
 ![Theme settings](docs/screenshots/themes.jpg)
 
+### Tablet
+
+Six colours, and dark or light with the tablet.
+
+| | |
+|---|---|
+| ![Dark](docs/screenshots/tablet-dark.jpg) | ![Light](docs/screenshots/tablet-light.jpg) |
+
 ### Phone
 
 | | | |
 |---|---|---|
 | ![Home](docs/screenshots/phone-home.jpg) | ![Guide](docs/screenshots/phone-guide.jpg) | ![Channel](docs/screenshots/phone-channel.jpg) |
 
-Screenshots use a demo playlist with made-up channels. Video: Big Buck Bunny and Tears of Steel, © Blender
-Foundation (CC BY 3.0), [peach.blender.org](https://peach.blender.org), [mango.blender.org](https://mango.blender.org).
+Screenshots use a demo playlist with made-up channels. Video and programme pictures: Big Buck Bunny, Sintel, Tears of
+Steel and Cosmos Laundromat, © Blender Foundation (CC BY), [studio.blender.org](https://studio.blender.org/films/).
 
 ## Install
 
