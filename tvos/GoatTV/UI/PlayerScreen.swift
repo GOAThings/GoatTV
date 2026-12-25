@@ -17,7 +17,6 @@ struct PlayerScreen: View {
         case channelPin
         case search
         case recordings
-        case sleep
         /// O canal de reserva do canal a ver (ver BackupChannelPanel).
         case backup
         /// Os números do canal, no canto da imagem (ver ChannelNumbers).
@@ -440,20 +439,6 @@ struct PlayerScreen: View {
                 .padding(.vertical, 40)
                 .ignoresSafeArea()
                 .transition(.move(edge: .leading).combined(with: .opacity))
-            }
-
-            if panel == .sleep {
-                HStack {
-                    Spacer(minLength: 0)
-                    SleepPicker(onPick: { minutes in
-                        model.setSleepTimer(minutes)
-                        closePanel()
-                    }, onClose: closePanel)
-                }
-                .padding(.trailing, 40)
-                .padding(.vertical, 40)
-                .ignoresSafeArea()
-                .transition(.move(edge: .trailing).combined(with: .opacity))
             }
 
             notices
@@ -1160,7 +1145,7 @@ struct PlayerScreen: View {
         case .search: openPanel(.search)
         case .recordings: openPanel(.recordings)
         case .backup: openPanel(.backup)
-        case .sleep: openPanel(.sleep)
+        case .sleep: openSleep()
         // Trocar o guia deste canal por outro (só com conta; sem conta explica porquê).
         case .guideChannel:
             if model.hasAccount { openSettings(.epgPick(channel.key, false, channel.name)) } else { model.showToast(model.strings.r("epg_needs_account")) }
@@ -1169,10 +1154,16 @@ struct PlayerScreen: View {
         }
     }
 
-    /// Um painel aberto pela barra completa, no lugar dela. [slot]: na escolha de um canal, o lugar que muda (nil: mais um).
+    /// Um painel aberto pela barra completa, no lugar dela.
     private func openPanel(_ target: Panel) {
         hud = false
         panel = target
+    }
+
+    /// O temporizador por um botão à parte: o mesmo menu do "Mais", a sair do sítio da ilha.
+    private func openSleep() {
+        hud = false
+        menus.open(icon: "moon.fill", page: { [model] _ in PopPages.sleep(model) })
     }
 
     // MARK: As listas de canais novas
@@ -1748,7 +1739,9 @@ struct PlayerScreen: View {
         case "record":
             guard let channel = model.current else { return }
             if model.recordingOf(channel) != nil { model.stopRecording(channel) } else { model.recordNow(channel) }
-        case "sleep": panel = .sleep
+        case "sleep":
+            closePanel()
+            openSleep()
         case "sports":
             closePanel()
             sportsHub = true

@@ -206,50 +206,6 @@ struct TimeshiftBar: View {
     }
 }
 
-/// Escolha do temporizador para desligar.
-struct SleepPicker: View {
-    @Environment(\.panelActivity) private var panelActivity
-    @Environment(AppModel.self) private var model
-    let onPick: (Int?) -> Void
-    let onClose: () -> Void
-    @FocusState private var focus: Int?
-
-    init(onPick: @escaping (Int?) -> Void, onClose: @escaping () -> Void) {
-        self.onPick = onPick
-        self.onClose = onClose
-    }
-
-    var body: some View {
-        let s = model.strings
-        VStack(alignment: .leading, spacing: 8) {
-            Text(s.t("Sleep timer", "Temporizador")).font(Fonts.panelTitle).padding(.horizontal, 24)
-            if let at = model.sleepAt {
-                Text(s.t("Turns off in %@ min", "Desliga daqui a %@ min", "\(Int(at.timeIntervalSinceNow / 60) + 1)"))
-                    .font(Fonts.rowSubtitle).foregroundStyle(Theme.textDim).padding(.horizontal, 24).padding(.bottom, 8)
-            }
-            ForEach([0, 15, 30, 45, 60, 90, 120], id: \.self) { minutes in
-                Button { onPick(minutes == 0 ? nil : minutes) } label: {
-                    RowContent(title: minutes == 0 ? s.t("Off", "Desligado") : "\(minutes) min")
-                }
-                .buttonStyle(FillRowStyle())
-                .focused($focus, equals: minutes)
-            }
-        }
-        .padding(.vertical, 28)
-        .padding(.horizontal, 16)
-        .frame(width: 720)
-        .glass()
-        .playerCorners()
-        .focusSection()
-        .onChange(of: focus) { _, _ in panelActivity(false) }
-        .onExitCommand(perform: onClose)
-        .task {
-            try? await Task.sleep(for: .milliseconds(80))
-            focus = 0
-        }
-    }
-}
-
 /// Onde fica cada lugar com [count] canais (2–4), em frações do ecrã (como no Android). O lugar 0 é o grande na imagem
 /// na imagem (os outros ficam em coluna no canto de cima à direita); no dividido, 2 canais ficam lado a lado e 3 ou 4
 /// numa grelha 2×2 (com 3, o terceiro ao centro em baixo), todos 16:9, com margem à volta e um espaço entre eles.
