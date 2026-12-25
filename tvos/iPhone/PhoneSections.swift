@@ -48,32 +48,25 @@ extension View {
 
 // MARK: Trocar de lista
 
-/// As listas num menu, sem ir às Definições: tocar numa passa a usá-la (a que está em uso tem o visto) e, em baixo,
-/// juntar outra.
+/// As listas, sem ir às Definições: crescem do nome da que está em uso (que tem o visto); tocar noutra passa a usá-la e, no fim, junta-se uma.
 struct PlaylistMenu<Name: View>: View {
     @Environment(AppModel.self) private var model
     let onAdd: () -> Void
-    @ViewBuilder let label: () -> Name
+    /// (Na forma preta, numa cor.)
+    @ViewBuilder let label: (Color?) -> Name
 
     var body: some View {
-        let current = model.content?.playlist
-        Menu {
-            // Modo TV Pro: a que está em uso é a lista única, feita com todas (escolher outra sai dele).
-            if let current, ProLineup.isPro(current.id) {
-                Button {} label: { Label(current.name, systemImage: "checkmark") }
-            }
-            ForEach(model.playlists, id: \.id) { p in
-                Button {
-                    if p.id != current?.id { model.switchPlaylist(p, leavePro: true) }
-                } label: {
-                    if p.id == current?.id { Label(p.name, systemImage: "checkmark") } else { Text(p.name) }
-                }
-            }
-            Divider()
-            Button(action: onAdd) { Label(model.strings.addPlaylist, systemImage: "plus") }
-        } label: { label() }
-            .buttonStyle(.plain)
-            .accessibilityLabel(model.strings.r("playlists"))
+        NamePicker(title: model.strings.r("playlists"), items: { items }, label: label).accessibilityLabel(model.strings.r("playlists"))
+    }
+
+    private var items: [PopItem] {
+        let current = model.content?.playlist, model = model
+        // Modo TV Pro: a que está em uso é a lista única, feita com todas (escolher outra sai dele).
+        let pro = current.flatMap { ProLineup.isPro($0.id) ? PopItem(id: $0.id, title: $0.name, icon: "list.bullet", on: true) : nil }
+        let lists = model.playlists.map { p in
+            PopItem(id: p.id, title: p.name, icon: "list.bullet", value: p.type.label, on: p.id == current?.id, after: .then) { if p.id != current?.id { model.switchPlaylist(p, leavePro: true) } }
+        }
+        return [pro].compactMap { $0 } + lists + [PopItem(id: "add", title: model.strings.addPlaylist, icon: "plus", after: .then, act: onAdd)]
     }
 }
 

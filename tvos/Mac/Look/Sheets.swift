@@ -38,9 +38,6 @@ extension View {
     /// (Com um tipo só daqui, o Swift não hesita entre este e o do SwiftUI.)
     func presentationDetents(_ heights: [SheetHeight]) -> some View { modifier(SheetFrame()) }
 
-    /// O fundo de um balão, também na seta dele.
-    func balloonLook() -> some View { background(Theme.balloon.scaleEffect(1.6)).sheetLook() }
-
     /// O aspeto da app numa folha: ela é outra janela, e os estilos da raiz não chegam lá.
     func sheetLook() -> some View {
         macLook().foregroundStyle(Theme.text).presentationBackground(Theme.sheet).preferredColorScheme(Looks.shared.now.light ? .light : .dark)

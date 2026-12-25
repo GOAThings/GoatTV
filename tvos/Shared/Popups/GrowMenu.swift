@@ -369,10 +369,18 @@ private struct GrowInk<Face: View>: View {
                     .modifier(PopPlace(x: x, y: shape.rowTop(page.items.count + (shape.up ? menu.noteRows - 1 : 0), now), width: width,
                                        height: CGFloat(menu.noteRows) * sizes.pitch, seen: shape.rowSeen(page.items.count, now), rtl: menu.rtl))
             }
-            // O nome do botão, no pé; nas escolhas de uma linha, o título delas, que é ela.
+            // O nome do botão, no pé; nas escolhas de uma linha, o título delas, que é ela. (Um campo onde se procura fica no lugar dele.)
+            let first = menu.at == nil ? page.field : nil
             face
-                .modifier(PopPlace(x: menu.wordLeft(f.openness), y: menu.button.minY, width: menu.button.width, height: menu.button.height, seen: f.word, rtl: menu.rtl))
+                .modifier(PopPlace(x: menu.wordLeft(f.openness), y: menu.button.minY, width: menu.button.width, height: menu.button.height,
+                                   seen: f.word * (first == nil ? 1 : 1 - shape.rowSeen(0, now)), rtl: menu.rtl))
                 .accessibilityHidden(true)
+            #if !os(tvOS)
+            if let first, live {
+                GrowField(menu: menu, field: first, back: nil)
+                    .modifier(PopPlace(x: x, y: menu.button.midY - sizes.pill / 2, width: width, height: sizes.pill, seen: min(1, f.openness * 1.4), rtl: menu.rtl))
+            }
+            #endif
             if menu.kind == .icon, menu.at == nil {
                 // (O título fica do lado do ícone onde há lugar: depois dele ou, com ele no fim da forma, antes.)
                 let left = menu.wordLeft(f.openness), wide = sizes.titleWidth(page), after = left + menu.button.width / 2 < x + width / 2
@@ -422,7 +430,7 @@ private struct GrowInk<Face: View>: View {
         words.accessibilityHidden(true)
         #else
         if live, back, let field = page.field {
-            GrowField(field: field, sizes: sizes) { menu.back() }
+            GrowField(menu: menu, field: field) { menu.back() }
         } else if live, back {
             Button { menu.back() } label: { words }.buttonStyle(PopTouch {}).accessibilityLabel(page.title).accessibilityAddTraits(.isHeader)
         } else {
@@ -435,16 +443,22 @@ private struct GrowInk<Face: View>: View {
 #if !os(tvOS)
 /// O campo da procura, no lugar do título da página: escreve-se logo nele.
 private struct GrowField: View {
+    let menu: GrowMenu
     let field: PopField
-    let sizes: PopSizes
-    let back: () -> Void
+    /// A seta de voltar; nil, na primeira página: aí é uma lupa.
+    let back: (() -> Void)?
     @State private var text = ""
     @FocusState private var writing: Bool
 
     var body: some View {
+        let sizes = menu.sizes, side = sizes.pill * 0.7
         HStack(spacing: sizes.beside * 0.6) {
-            Button(action: back) { Image(systemName: "chevron.backward").font(.system(size: sizes.symbol, weight: .bold)).foregroundStyle(Color.white.opacity(0.62)).frame(width: sizes.pill * 0.7, height: sizes.pill).contentShape(Rectangle()) }
-                .buttonStyle(.plain)
+            if let back {
+                Button(action: back) { Image(systemName: "chevron.backward").font(.system(size: sizes.symbol, weight: .bold)).foregroundStyle(Color.white.opacity(0.62)).frame(width: side, height: sizes.pill).contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+            } else {
+                Image(systemName: "magnifyingglass").font(.system(size: sizes.symbol, weight: .semibold)).foregroundStyle(Color.white.opacity(0.62)).frame(width: side)
+            }
             TextField("", text: $text, prompt: Text(field.prompt).foregroundStyle(Color.white.opacity(0.45)))
                 .textFieldStyle(.plain).font(.goat(size: sizes.text, weight: .medium)).foregroundStyle(.white).focused($writing).autocorrectionDisabled()
                 #if os(iOS)
@@ -457,9 +471,14 @@ private struct GrowField: View {
         .padding(.horizontal, sizes.side)
         .onAppear {
             text = field.text
-            writing = true
+            if field.now { writing = true }
         }
-        .onChange(of: text) { _, now in field.write(now) }
+        .onChange(of: text) { _, now in
+            field.write(now)
+            // (O Enter escolhe a primeira do que se encontrou.)
+            menu.point(0)
+        }
+        .onSubmit { if Desktop.on { menu.pick() } }
     }
 }
 #endif

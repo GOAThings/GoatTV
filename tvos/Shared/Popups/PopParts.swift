@@ -37,6 +37,8 @@ struct PopItem: Identifiable {
 struct PopField {
     let text: String
     let prompt: String
+    /// Escreve-se logo nele.
+    var now = true
     let write: (String) -> Void
 }
 

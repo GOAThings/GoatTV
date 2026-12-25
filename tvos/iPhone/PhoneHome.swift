@@ -40,15 +40,15 @@ struct PhoneHome: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(greeting).font(.goat(size: 30, weight: .heavy)).lineLimit(1)
                         // O nome da lista em uso: tocar mostra as outras.
-                        PlaylistMenu(onAdd: { addingPlaylist = true }) {
+                        PlaylistMenu(onAdd: { addingPlaylist = true }) { ink in
                             HStack(spacing: 7) {
                                 Image(systemName: "list.bullet").font(.system(size: 12, weight: .semibold))
                                 Text(model.content?.playlist.name ?? s.r("playlists")).font(.goat(size: 13, weight: .semibold)).lineLimit(1)
-                                Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.textFaint)
+                                Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(ink?.opacity(0.6) ?? Theme.textFaint)
                             }
-                            .foregroundStyle(Theme.textDim)
+                            .foregroundStyle(ink ?? Theme.textDim)
                             .padding(.horizontal, 12).frame(height: 32)
-                            .background(tileFill, in: Capsule())
+                            .background(ink == nil ? tileFill : .clear, in: Capsule())
                             .contentShape(Capsule())
                         }
                     }

@@ -25,8 +25,6 @@ enum Desktop {
     static func list(_ window: CGFloat) -> CGFloat { window < 1100 ? 300 : 342 }
     /// O tamanho de um botão: para um dedo, nunca menos de 44 pontos.
     static func touch(_ size: CGFloat) -> CGFloat { max(size, 44) }
-    /// Um balão que se abre por baixo do botão dele: o iPad diz de que lado do balão fica a ponta, e o Mac de que lado do botão ele sai.
-    static let below: Edge = .top
 }
 
 // MARK: O modo do sistema
@@ -124,11 +122,6 @@ extension View {
     /// Os cantos de uma folha aberta a partir do leitor. (Desde o iOS 26 as do sistema já são redondas, e as de baixo seguem o ecrã.)
     @ViewBuilder func playerSheet() -> some View {
         if #available(iOS 26, *) { self } else { presentationCornerRadius(TouchCorners.player.sheet) }
-    }
-
-    /// O fundo de um balão, também na seta dele.
-    func balloonLook() -> some View {
-        foregroundStyle(Theme.text).presentationBackground(Theme.balloon).presentationCompactAdaptation(.popover)
     }
 }
 

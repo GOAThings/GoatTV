@@ -149,20 +149,20 @@ struct SideMenu: View {
     // MARK: A lista em uso
 
     private var playlist: some View {
-        PlaylistMenu(onAdd: onAddList) {
+        PlaylistMenu(onAdd: onAddList) { ink in
             HStack(spacing: 10) {
                 badge
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(model.content?.playlist.name ?? model.strings.r("playlists")).font(.goat(size: 14, weight: .semibold)).lineLimit(1).foregroundStyle(Theme.text)
+                    Text(model.content?.playlist.name ?? model.strings.r("playlists")).font(.goat(size: 14, weight: .semibold)).lineLimit(1).foregroundStyle(ink ?? Theme.text)
                     if let count = model.content?.channels.count {
-                        Text(channelCount(model.strings, count)).font(.goat(size: 12)).lineLimit(1).foregroundStyle(Theme.textFaint)
+                        Text(channelCount(model.strings, count)).font(.goat(size: 12)).lineLimit(1).foregroundStyle(ink?.opacity(0.6) ?? Theme.textFaint)
                     }
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.textFaint)
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(ink?.opacity(0.6) ?? Theme.textFaint)
             }
             .padding(.horizontal, 9).frame(height: 50)
-            .background(Theme.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: TouchCorners.rest.box, style: .continuous))
+            .background(ink == nil ? Theme.ink.opacity(0.06) : .clear, in: RoundedRectangle(cornerRadius: TouchCorners.rest.box, style: .continuous))
             .contentShape(Rectangle())
         }
     }

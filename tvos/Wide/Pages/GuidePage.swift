@@ -305,16 +305,13 @@ private struct GuideTabs: View {
             ForEach(narrow ? Array(tabs.prefix(2)) : tabs, id: \.self) { tab in
                 Button { onGo(tab.time) } label: { label(tab.name, on: tab == on) }.buttonStyle(.plain)
             }
-            Menu {
-                ForEach(days, id: \.self) { day in Button(name(day)) { onGo(day) } }
-                Divider()
-                Button { model.refreshEpg() } label: { Label(model.strings.r("refresh_epg"), systemImage: "arrow.clockwise") }
-            } label: {
-                Image(systemName: "calendar.badge.clock").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.textDim)
+            NamePicker(kind: .icon, title: model.strings.r("tv_guide"), items: {
+                days.map { day in PopItem(id: "\(day)", title: name(day)) { onGo(day) } }
+                    + [PopItem(id: "refresh", title: model.strings.r("refresh_epg"), icon: "arrow.clockwise") { model.refreshEpg() }]
+            }) { ink in
+                Image(systemName: "calendar.badge.clock").font(.system(size: 15, weight: .semibold)).foregroundStyle(ink ?? Theme.textDim)
                     .frame(width: Desktop.touch(42), height: Desktop.touch(34)).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .fixedSize()
             .accessibilityLabel(model.strings.r("tv_guide"))
         }
     }
@@ -726,21 +723,20 @@ private struct GuideBalloon: View {
                 WideButton(symbol: "record.circle", title: s.r("record"), height: Desktop.touch(40)) { model.recordProgramme(channel, e) }
             }
         } else {
-            Menu {
-                if mark == .one {
-                    Button(s.r("record_series")) { model.recordSeries(channel, e) }
-                    Button(s.r("cancel_recording"), role: .destructive) { model.cancelRecordMark(channel, e) }
-                } else {
-                    Button(s.r("cancel_series"), role: .destructive) { model.cancelRecordMark(channel, e) }
-                }
-            } label: {
-                if small {
+            let title = s.r(mark == .series ? "record_series" : "record")
+            NamePicker(kind: small ? .icon : .button, title: title, items: { ChannelRows.programme(channel, e, model).items }) { ink in
+                if let ink {
+                    HStack(spacing: 8) {
+                        Image(systemName: "record.circle.fill")
+                        if !small { Text(title).lineLimit(1) }
+                    }
+                    .font(.goat(size: 15, weight: .semibold)).foregroundStyle(ink).frame(maxWidth: .infinity)
+                } else if small {
                     IconButtonLabel(symbol: "record.circle.fill", tint: .red, size: Desktop.touch(40))
                 } else {
-                    WideButtonLabel(symbol: "record.circle.fill", title: s.r(mark == .series ? "record_series" : "record"), tint: .red, height: Desktop.touch(40))
+                    WideButtonLabel(symbol: "record.circle.fill", title: title, tint: .red, height: Desktop.touch(40))
                 }
             }
-            .buttonStyle(.plain)
             .fixedSize()
         }
     }

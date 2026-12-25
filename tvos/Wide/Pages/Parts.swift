@@ -107,33 +107,24 @@ struct RowTitle: View {
     }
 }
 
-/// O nome do grupo de uma página. [picks]: um toque mostra os outros grupos, num balão.
+/// O nome do grupo de uma página. [picks]: os outros grupos crescem dele.
 struct GroupTitle: View {
     @Environment(AppModel.self) private var model
     let id: String
     var picks = true
     let onPick: (ChannelGroup) -> Void
-    @State private var picking = false
 
     var body: some View {
         // (Os Favoritos podem não ser um dos grupos à vista.)
         let title = id == SpecialCategory.favorites ? model.strings.r("favorites") : model.groups.first { $0.id == id }?.name ?? ""
         let name = Text(title).font(.goat(size: 28, weight: .bold)).lineLimit(1)
         if picks {
-            Button { picking = true } label: {
+            NamePicker(title: title, search: model.manyGroups, items: { model.groupItems(id, onPick) }) { ink in
                 HStack(spacing: 9) {
-                    name
-                    Image(systemName: "chevron.down").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.textFaint)
+                    name.foregroundStyle(ink ?? Theme.text)
+                    Image(systemName: "chevron.down").font(.system(size: 14, weight: .bold)).foregroundStyle(ink?.opacity(0.6) ?? Theme.textFaint)
                 }
                 .contentShape(Rectangle().inset(by: Desktop.on ? 0 : -6))
-            }
-            .buttonStyle(.plain)
-            .popover(isPresented: $picking, arrowEdge: Desktop.below) {
-                GroupPicker(selected: id) { g in
-                    picking = false
-                    onPick(g)
-                }
-                .balloonLook()
             }
         } else {
             name

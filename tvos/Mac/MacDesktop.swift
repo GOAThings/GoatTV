@@ -17,8 +17,6 @@ enum Desktop {
     static func list(_ window: CGFloat) -> CGFloat { window < 1180 ? 250 : 292 }
     /// O tamanho de um botão: para um rato, o do desenho.
     static func touch(_ size: CGFloat) -> CGFloat { size }
-    /// Um balão que se abre por baixo do botão dele (no iPad diz-se ao contrário, ver PadPlatform).
-    static let below: Edge = .bottom
 }
 
 extension View {

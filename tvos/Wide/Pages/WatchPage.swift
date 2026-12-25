@@ -269,7 +269,6 @@ private struct ChannelsBeside: View {
     let small: Bool
     @Binding var epgFor: Channel?
     @State private var group: String?
-    @State private var picking = false
     @State private var searching = false
     @State private var query = ""
     @State private var found: [Channel]?
@@ -346,20 +345,13 @@ private struct ChannelsBeside: View {
                     .onEscape(stopSearching)
                 icon("xmark", s.r("close"), stopSearching)
             } else {
-                Button { picking = true } label: {
+                let name = model.groups.first { $0.id == id }?.name ?? ""
+                NamePicker(title: name, search: model.manyGroups, items: { model.groupItems(id) { if model.isGroupLocked($0.id) { pinFor = $0 } else { group = $0.id } } }) { ink in
                     HStack(spacing: 7) {
-                        Text(model.groups.first { $0.id == id }?.name ?? "").font(.goat(size: 18, weight: .bold)).lineLimit(1)
-                        Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.textFaint)
+                        Text(name).font(.goat(size: 18, weight: .bold)).lineLimit(1).foregroundStyle(ink ?? Theme.text)
+                        Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(ink?.opacity(0.6) ?? Theme.textFaint)
                     }
                     .frame(height: Desktop.touch(36)).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .popover(isPresented: $picking, arrowEdge: Desktop.below) {
-                    GroupPicker(selected: id) { g in
-                        picking = false
-                        if model.isGroupLocked(g.id) { pinFor = g } else { group = g.id }
-                    }
-                    .balloonLook()
                 }
                 Spacer(minLength: 0)
                 icon("magnifyingglass", s.r("search")) { searching = true }
@@ -436,60 +428,5 @@ private struct ListedChannel: View {
             .lineLimit(1)
         }
         .padding(.horizontal, 8).frame(height: 76)
-    }
-}
-
-/// Os grupos, num balão: o nome e quantos canais têm. Com muitos, procura-se pelo nome.
-struct GroupPicker: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.touchCorners) private var corners
-    let selected: String
-    var tallest: CGFloat = 460
-    /// Os que se mostram; nil: todos os da lista (também os que têm PIN: quem abre o balão pede-o).
-    var groups: [ChannelGroup]?
-    let onPick: (ChannelGroup) -> Void
-    @State private var query = ""
-
-    var body: some View {
-        let text = query.trimmingCharacters(in: .whitespaces), groups = self.groups ?? model.groups
-        let shown = text.isEmpty ? groups : groups.filter { $0.name.localizedCaseInsensitiveContains(text) }
-        let whole = CGFloat(groups.count) * (Desktop.touch(37) + 1) + 2 * corners.menuInset + (groups.count > 12 ? 43 : 0)
-        VStack(spacing: 0) {
-            if groups.count > 12 {
-                HStack(spacing: 9) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.textFaint)
-                    TextField(model.strings.r("search"), text: $query).font(.goat(size: 14.5))
-                }
-                .padding(.horizontal, 14).frame(height: 42)
-                Theme.line.frame(height: 1)
-            }
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(spacing: 1) { ForEach(shown, id: \.id) { row($0) } }.padding(corners.menuInset)
-                }
-                // (Só quando não cabem todos.)
-                .onAppear { if whole > tallest { proxy.scrollTo(selected, anchor: .center) } }
-            }
-        }
-        .frame(width: 270, height: min(tallest, whole))
-    }
-
-    private func row(_ g: ChannelGroup) -> some View {
-        let on = g.id == selected
-        return Button { onPick(g) } label: {
-            HStack(spacing: 8) {
-                Text(g.name).font(.goat(size: 14.5, weight: on ? .semibold : .medium)).foregroundStyle(on ? Theme.selected : Theme.text).lineLimit(1)
-                Spacer(minLength: 0)
-                if model.isGroupLocked(g.id) {
-                    Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(Theme.textFaint)
-                } else {
-                    Text(verbatim: "\(model.channels(in: g.id).count)").font(.goat(size: 13)).monospacedDigit().foregroundStyle(Theme.textFaint)
-                }
-            }
-            .padding(.horizontal, 11).frame(height: Desktop.touch(37))
-            .modifier(MenuRowFill(on: on, radius: corners.menuRow))
-        }
-        .buttonStyle(.plain)
-        .id(g.id)
     }
 }
