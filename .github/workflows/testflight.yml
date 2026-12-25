@@ -41,7 +41,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [tvos, ios, macos]
+        # Only the apps that are wanted get a machine (the step below says the same again). "both" are iPhone and Apple TV: the Mac goes when it is asked for.
+        platform: ${{ fromJSON((inputs.platforms == 'macos' || contains(github.event.head_commit.message, '[testflight:macos]')) && '["macos"]' || (inputs.platforms == 'tvos' || contains(github.event.head_commit.message, '[testflight:tvos]')) && '["tvos"]' || (inputs.platforms == 'ios' || contains(github.event.head_commit.message, '[testflight:ios]')) && '["ios"]' || inputs.platforms == 'all' && '["tvos","ios","macos"]' || '["tvos","ios"]') }}
     # GitHub's arm64 Macs are sometimes all taken for hours (a job gives up after 15 minutes); the Intel ones have the same
     # Xcode. By hand: the runner choice; on a branch push: "[intel]" in the commit message.
     runs-on: ${{ inputs.runner || (contains(github.event.head_commit.message, '[intel]') && 'macos-26-intel') || 'macos-26' }}
