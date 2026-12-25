@@ -11,11 +11,9 @@ import coil3.size.Dimension
 import coil3.size.Scale
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Canvas
-import org.jetbrains.skia.FilterMipmap
-import org.jetbrains.skia.FilterMode
 import org.jetbrains.skia.Image
-import org.jetbrains.skia.MipmapMode
 import org.jetbrains.skia.Rect
+import org.jetbrains.skia.SamplingMode
 import kotlin.math.roundToInt
 
 /**
@@ -32,12 +30,7 @@ internal class SmoothDecoder(private val source: ImageSource, private val option
             val scale = (if (options.scale == Scale.FILL) both.maxOrNull() else both.minOrNull())?.coerceAtMost(1f) ?: 1f
             val width = (image.width * scale).roundToInt().coerceAtLeast(1)
             val height = (image.height * scale).roundToInt().coerceAtLeast(1)
-            val bitmap = Bitmap().apply { allocN32Pixels(width, height) }
-            bitmap.erase(0)
-            Canvas(bitmap).drawImageRect(
-                image, Rect.makeWH(image.width.toFloat(), image.height.toFloat()), Rect.makeWH(width.toFloat(), height.toFloat()),
-                FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR), null, true,
-            )
+            val bitmap = image.shrunk(width, height)
             bitmap.setImmutable()
             return DecodeResult(bitmap.asImage(), isSampled = scale < 1f)
         } finally {
@@ -47,5 +40,24 @@ internal class SmoothDecoder(private val source: ImageSource, private val option
 
     class Factory : Decoder.Factory {
         override fun create(result: SourceFetchResult, options: Options, imageLoader: ImageLoader): Decoder = SmoothDecoder(result.source, options)
+    }
+}
+
+/**
+ * A imagem neste tamanho, encolhida às metades: a meio, cada píxel é a média de quatro. (O Skia aceita que se lhe peça a média de uma
+ * vez, com mipmaps, mas a desenhar para a memória não a faz.)
+ */
+internal fun Image.shrunk(width: Int, height: Int): Bitmap {
+    var from = this
+    while (true) {
+        val w = if (from.width >= width * 2) (from.width + 1) / 2 else width
+        val h = if (from.height >= height * 2) (from.height + 1) / 2 else height
+        val to = Bitmap().apply { allocN32Pixels(w, h) }
+        to.erase(0)
+        Canvas(to).use { it.drawImageRect(from, Rect.makeWH(from.width.toFloat(), from.height.toFloat()), Rect.makeWH(w.toFloat(), h.toFloat()), SamplingMode.LINEAR, null, true) }
+        if (from !== this) from.close()
+        if (w == width && h == height) return to
+        from = Image.makeFromBitmap(to)
+        to.close()
     }
 }
