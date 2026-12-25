@@ -11,6 +11,12 @@ val keystoreProperties = Properties().apply {
 }
 
 android {
+    // Só o que fecha a app num Android mais antigo do que o do computador onde se compila (corre no GitHub: ver android.yml).
+    lint {
+        checkOnly += "NewApi"
+        abortOnError = true
+        textReport = true
+    }
     namespace = "cc.slokker.itv"
     compileSdk {
         version = release(37)
