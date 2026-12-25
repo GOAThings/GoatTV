@@ -79,6 +79,18 @@ class PhonePullTest {
     }
 
     @Test
+    fun `where letting go is enough the words of the page are gone, before the next page can be read`() = playing {
+        assertEquals(1f, pull.words)
+        val way = 775.5f + 23.5f - 140f
+        assertTrue(finger(way * 0.1f))
+        assertTrue(pull.words > 0.6f)
+        pull.drag(way * 0.25f)
+        assertEquals(0f, pull.words)
+        assertTrue(pull.page > 0.6f)
+        pull.lift()
+    }
+
+    @Test
     fun `a button takes it there too, and a channel that opens is already there`() = playing(small = true) {
         assertEquals(1f, pull.bar)
         assertFalse(pull.near)
