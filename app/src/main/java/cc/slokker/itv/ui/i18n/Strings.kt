@@ -281,7 +281,6 @@ class Strings(context: Context) {
     val keyYellow get() = s(R.string.key_yellow)
     val keyBlue get() = s(R.string.key_blue)
     val keyActionLast get() = s(R.string.key_action_last)
-    fun sleepRemaining(min: Int) = s(R.string.sleep_remaining, min)
     fun minutesLeft(min: Int) = s(R.string.minutes_left, min)
     val homeScreen get() = s(R.string.home_screen)
     val homeContinue get() = s(R.string.home_continue)
@@ -394,9 +393,7 @@ class Strings(context: Context) {
     // ---- Erros explicados (o que foi, porquê, como resolver) ----
     val howToFix get() = s(R.string.how_to_fix)
     val analysingError get() = s(R.string.analysing_error)
-    fun retryIn(n: Int, max: Int, seconds: Int) = s(R.string.retry_in, n, max, seconds)
     val changeChannel get() = s(R.string.change_channel)
-    val channelListHint get() = s(R.string.channel_list_hint)
     fun technical(detail: String) = s(R.string.technical, detail)
     // Em árabe (da direita para a esquerda) o caminho lê-se ao contrário: a seta aponta para a esquerda.
     private fun path(vararg parts: String) = (listOf(settings) + parts).joinToString(if (rtl) " ← " else " → ")
@@ -751,7 +748,6 @@ class Strings(context: Context) {
     fun next(time: String) = s(R.string.next, time)
 
     // ---- PIN ----
-    val pinHint get() = s(R.string.pin_hint)
     val enterPin get() = s(R.string.enter_pin)
     val choosePin get() = s(R.string.choose_pin)
     val wrongPin get() = s(R.string.wrong_pin)
@@ -938,7 +934,6 @@ class Strings(context: Context) {
     val backupSuggested get() = s(R.string.backup_suggested)
     val backupAlreadyAdded get() = s(R.string.backup_already_added)
     fun backupConnectingTo(failover: String, position: Int, total: Int) = s(R.string.backup_connecting_to, failover, position, total)
-    fun backupPosition(position: Int, total: Int) = s(R.string.backup_position, position, total)
     val backupChannel get() = s(R.string.backup_channel)
     val backupChannelAuto get() = s(R.string.backup_channel_auto)
     fun backupChannelAutoIs(name: String) = s(R.string.backup_channel_auto_is, name)

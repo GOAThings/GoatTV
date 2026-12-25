@@ -121,9 +121,3 @@ internal fun PlaybackFailure.titleCard(s: Strings): ErrorInfo {
     return info.copy(cause = listOfNotNull(info.cause, s.backupAlsoFailed(backup)).joinToString("\n"))
 }
 
-/** A linha de estado do cartão de erro: a analisar, a próxima tentativa, ou nada (OK tenta outra vez). */
-internal fun PlaybackFailure.status(s: Strings): String? = when {
-    analysing -> s.analysingError
-    retry > 0 -> s.retryIn(retry, maxRetries, retrySeconds)
-    else -> null
-}
