@@ -5,6 +5,9 @@ import AppKit
 #else
 import UIKit
 #endif
+#if os(iOS)
+import UIKit.UIGestureRecognizerSubclass
+#endif
 
 /*
  * O que sai de uma linha (um canal, um programa, uma gravação): mantendo o dedo nela, com o botão direito do rato ou mantendo OK no comando, cresce dela uma
@@ -183,24 +186,72 @@ private struct RowHold: ViewModifier {
     let spot: RowSpot
     let name: String
     let open: () -> Void
-    #if !os(macOS)
+    #if os(tvOS)
     @GestureState private var down = false
     #endif
 
     func body(content: Content) -> some View {
         #if os(macOS)
         content.overlay { RightClick(act: open).accessibilityHidden(true) }.accessibilityAction(named: name, open)
+        #elseif os(iOS)
+        content
+            .gesture(RestingFinger(held: { spot.held = $0 }, open: open))
+            .background { SecondClick(act: open).accessibilityHidden(true) }
+            .accessibilityAction(named: name, open)
         #else
         content
             .simultaneousGesture(LongPressGesture(minimumDuration: RowSpot.time).updating($down) { now, down, _ in down = now }.onEnded { _ in open() })
             .onChange(of: down) { _, down in spot.held = down }
-            #if os(iOS)
-            .background { SecondClick(act: open).accessibilityHidden(true) }
-            #endif
             .accessibilityAction(named: name, open)
         #endif
     }
 }
+
+#if os(iOS)
+/// O dedo parado numa linha. (É do UIKit: com o LongPressGesture do SwiftUI, no iOS 26, a lista não andava quando o dedo começava numa linha.)
+private struct RestingFinger: UIGestureRecognizerRepresentable {
+    /// Está lá parado, a caminho de abrir o menu.
+    let held: (Bool) -> Void
+    let open: () -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Others { Others() }
+
+    func makeUIGestureRecognizer(context: Context) -> Press {
+        let press = Press()
+        press.minimumPressDuration = RowSpot.time
+        press.delegate = context.coordinator
+        press.held = held
+        return press
+    }
+
+    func updateUIGestureRecognizer(_ press: Press, context: Context) { press.held = held }
+    func handleUIGestureRecognizerAction(_ press: Press, context: Context) { if press.state == .began { open() } }
+
+    final class Press: UILongPressGestureRecognizer {
+        var held: (Bool) -> Void = { _ in }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            super.touchesBegan(touches, with: event)
+            held(true)
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+            super.touchesMoved(touches, with: event)
+            if state == .failed { held(false) }
+        }
+
+        override func reset() {
+            super.reset()
+            held(false)
+        }
+    }
+
+    /// O toque da linha vai com ele; a lista a andar é uma coisa ou outra.
+    final class Others: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_ press: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { !(other is UIPanGestureRecognizer) }
+    }
+}
+#endif
 
 private struct HoldRing: ViewModifier {
     let spot: RowSpot

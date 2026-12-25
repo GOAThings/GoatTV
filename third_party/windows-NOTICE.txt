@@ -1,0 +1,14 @@
+What the Windows app brings along
+=================================
+
+FFmpeg n8.1.4 (avcodec, avformat, avutil, swresample, swscale)
+  https://github.com/FFmpeg/FFmpeg
+  LGPL-2.1-or-later (built without --enable-gpl and without --enable-nonfree, source unmodified), as separate DLLs that can
+  be replaced. The build script and its options are in ffmpeg-windows/build.sh. Licence text: LGPL-2.1.txt.
+
+Java: Eclipse Temurin (OpenJDK) 25, cut down with jlink to the modules the app uses
+  https://adoptium.net and https://github.com/openjdk/jdk25u
+  GPL-2.0 with the Classpath Exception. The licence texts are in the folder runtime/legal of the installed app.
+
+The other libraries (Compose Multiplatform, Kotlin, Skia with Skiko, Media3, OkHttp, Retrofit, Coil, Guava, ZXing and what
+they need) are under the Apache License 2.0 or the BSD and MIT licences.

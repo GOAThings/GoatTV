@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -61,10 +60,10 @@ internal val BLUR_STEPS = listOf(1.6f, 4f, 7f, 11f, 17f, 25f)
 internal const val BLUR_RADIUS = 1.7f
 
 /**
- * A forma: uma sombra macia à volta, o preto por dentro (a nascer, ainda com o branco da pílula: [black] de 0 a 1) e uma orla muito fina.
+ * A forma: uma sombra macia à volta, o preto por dentro e uma orla muito fina.
  * [edge]: quanto a sombra e a orla já se veem. [ready]: a sombra já pintada (ver [MorphShade]).
  */
-internal fun DrawScope.morphShape(left: Float, top: Float, width: Float, height: Float, round: Float, black: Float = 1f, edge: Float = 1f, seen: Float = 1f, ready: MorphShade? = null) {
+internal fun DrawScope.morphShape(left: Float, top: Float, width: Float, height: Float, round: Float, edge: Float = 1f, seen: Float = 1f, ready: MorphShade? = null) {
     if (width < 1f || height < 1f || seen <= 0f) return
     val at = Offset(left, top)
     val size = Size(width, height)
@@ -85,7 +84,7 @@ internal fun DrawScope.morphShape(left: Float, top: Float, width: Float, height:
         }
         drawRoundRect(Color.Black, Offset(left, top + down), size, CornerRadius(round), alpha = SHADOW * shade)
     }
-    drawRoundRect(lerp(Color.White, Color.Black, black), at, size, CornerRadius(round), alpha = seen)
+    drawRoundRect(Color.Black, at, size, CornerRadius(round), alpha = seen)
     val line = 1.dp.toPx()
     if (shade > 0.01f && width > 2 * line) {
         drawRoundRect(

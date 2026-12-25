@@ -1,0 +1,10 @@
+The first GoatTV for Mac. It is the same app as on the iPad and on Windows, with the same GOAT account.
+
+• Channels, TV guide, favourites, search and recordings.
+• Up to four channels side by side, a small player that stays while you browse, and full screen.
+• Six colours. The app follows the light or dark mode of your Mac.
+• Keyboard shortcuts, in the menus at the top of the screen.
+
+It needs macOS 14 or newer, with an Apple chip or Intel.
+
+Please look at: changing channels, full screen, the small player, and how it behaves after the Mac was asleep.

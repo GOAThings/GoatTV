@@ -23,7 +23,7 @@ settings:
     SWIFT_VERSION: "5.0"
     # (As mesmas do iPhone e da Apple TV: são a mesma app na App Store Connect.)
     MARKETING_VERSION: "0.24.1"
-    CURRENT_PROJECT_VERSION: "93"
+    CURRENT_PROJECT_VERSION: "94"
 targets:
   GoatTVMac:
     type: application

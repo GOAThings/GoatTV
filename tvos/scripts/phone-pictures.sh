@@ -48,6 +48,9 @@ helper() {
             case "$paper" in
                 *-left) turn "Rotate Left" 123;;
                 *-right) turn "Rotate Right" 124;;
+                # Um filme do que se passa no aparelho, até "cut".
+                *-film) xcrun simctl io booted recordVideo --codec h264 --force "$OUT/film-$(date +%H%M%S).mp4" >> build/helper.log 2>&1 & echo $! > build/film.pid; sleep 2 ;;
+                *-cut) kill -INT "$(cat build/film.pid)"; sleep 3 ;;
                 # O que a app faz nos próximos segundos, para se saber o que a prende.
                 *-sample) sample "$(pgrep -x GoatTV | tail -1)" 9 -file "$OUT/sample-$(date +%H%M%S).txt" >/dev/null 2>&1 & ;;
             esac
@@ -63,8 +66,10 @@ trap 'kill $SERVER $LIVE $HELPER 2>/dev/null' EXIT
 SIM=""
 device() { # <expressão do nome>
     [ -n "$SIM" ] && xcrun simctl shutdown "$SIM" 2>/dev/null
-    SIM=$(xcrun simctl list devices available | grep -E "$1" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+    # (IOS="26": só um desses. Sem ela, o primeiro que houver.)
+    SIM=$(xcrun simctl list devices available | awk -v want="-- iOS ${IOS:-}" '/^--/ { on = index($0, want) == 1 } on' | grep -E "$1" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
     [ -n "$SIM" ] || { bad "no device $1"; return 1; }
+    note "$(xcrun simctl list devices available | awk -v id="$SIM" '/^--/ { os = $0 } index($0, id) { print os, $0 }')"
     xcrun simctl boot "$SIM" 2>/dev/null
     xcrun simctl bootstatus "$SIM" -b >/dev/null
     xcrun simctl status_bar "$SIM" override --time 9:41 --batteryState charged --batteryLevel 100

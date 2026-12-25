@@ -178,6 +178,7 @@ struct PhoneGuideList: View {
                     }
                     .padding(.horizontal, 6).padding(.vertical, 6)
                 }
+                .shrinksMenu()
             }
         }
     }
@@ -395,6 +396,7 @@ struct PhoneSearch: View {
                 }
                 .padding(.bottom, 12)
             }
+            .shrinksMenu()
         }
         .foregroundStyle(Theme.text)
         .onChange(of: typed?.wrappedValue, initial: true) { _, text in if let text { query = text } }
@@ -563,6 +565,7 @@ struct PhoneFavorites: View {
                     .padding(.horizontal, 18).padding(.top, 18)
                 }
             }
+            .shrinksMenu()
         }
         .foregroundStyle(Theme.text)
     }

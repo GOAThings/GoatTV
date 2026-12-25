@@ -599,7 +599,19 @@ private struct GuideLine: View, Equatable {
             shape.fill(on ? Theme.solid : Theme.ink.opacity(past ? 0.03 : 0.07))
             // O que já passou do programa que está a dar.
             if !on, !past, e.startMs < now { Rectangle().fill(Theme.ink.opacity(0.1)).frame(width: scale.x(now) - scale.x(e.startMs)) }
-            if width > 34 { sticky(text(e, on: on, past: past), width: width) }
+            if width > 34 {
+                if !past, e.startMs < now {
+                    // Encostado ao que se vê do programa, o nome pode passar do fim dele: aí apaga-se aos poucos. (Os outros não precisam: acabam em reticências.)
+                    sticky(text(e, on: on, past: past), width: width).frame(width: width, alignment: .leading).mask {
+                        HStack(spacing: 0) {
+                            Color.black
+                            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 14)
+                        }
+                    }
+                } else {
+                    sticky(text(e, on: on, past: past), width: width)
+                }
+            }
         }
         .frame(width: width, height: GuideScale.cell, alignment: .leading)
         .clipShape(shape)

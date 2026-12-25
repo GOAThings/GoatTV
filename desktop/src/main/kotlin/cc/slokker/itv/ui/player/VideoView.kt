@@ -48,7 +48,7 @@ import kotlin.math.roundToInt
  * dos vídeos, ver [VideoSpot]). Fica com a forma do vídeo dentro do sítio que lhe derem ([setResizeMode]).
  */
 @Suppress("UNUSED_PARAMETER")
-class VideoView(context: Context, overlay: Boolean = false, rounded: Boolean = false) : View(context), WindowView {
+class VideoView(context: Context, overlay: Boolean = false, rounded: Boolean = false, shrinks: Boolean = false) : View(context), WindowView {
     private val spot = VideoSpot()
 
     /** A vista que dá a proporção: aqui não faz nada, mas quem corta as barras pretas conta com ela (GoatCoreMediaPlayer.cropBox). */

@@ -37,13 +37,16 @@ import kotlin.coroutines.resume
  * ("Guardar imagem", ver PictureSaver).
  * Com [rounded] usa uma TextureView: desenha-se com o resto da janela, por isso dá para lhe arredondar os cantos
  * ([cornerRadius]) por cima de outro vídeo (as imagens pequenas da imagem na imagem).
+ * Com [shrinks] a imagem encolhe com um gesto (o mini-leitor do telemóvel): no Android 6 uma SurfaceView só se cortava, por isso aí é a TextureView.
  */
-class VideoView(context: Context, overlay: Boolean = false, rounded: Boolean = false) : FrameLayout(context) {
+class VideoView(context: Context, overlay: Boolean = false, rounded: Boolean = false, shrinks: Boolean = false) : FrameLayout(context) {
+
+    private val drawn = rounded || shrinks && Build.VERSION.SDK_INT < Build.VERSION_CODES.N
 
     /** Com [overlay], a imagem fica por cima da do outro VideoView (o segundo canal em imagem na imagem). */
-    val surfaceView: SurfaceView? = if (rounded) null else SurfaceView(context).apply { if (overlay) setZOrderMediaOverlay(true) }
+    val surfaceView: SurfaceView? = if (drawn) null else SurfaceView(context).apply { if (overlay) setZOrderMediaOverlay(true) }
 
-    private val textureView: TextureView? = if (rounded) TextureView(context) else null
+    private val textureView: TextureView? = if (drawn) TextureView(context) else null
 
     /** A vista onde o vídeo se desenha. */
     private val video: View = surfaceView ?: textureView!!

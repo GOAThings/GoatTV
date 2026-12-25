@@ -20,10 +20,10 @@ public final class GrowShape {
 
     /// Onde está cada coisa num momento.
     public struct Frame: Equatable, Sendable {
-        /// A forma: os cantos, quanto já é preta (nasce branca, da cor da pílula), quanto se veem a sombra e a orla, e quanto se vê dela.
+        /// A forma: os cantos, quanto se veem a sombra e a orla, e quanto se vê dela.
         public var box = CGRect.zero
         public var round: CGFloat = 0
-        public var black = 1.0, edge = 0.0, seen = 0.0, openness = 0.0
+        public var edge = 0.0, seen = 0.0, openness = 0.0
         /// Quanto a pílula branca já não está noutro sítio.
         public var taken = 0.0
         public var pill = CGRect.zero
@@ -47,6 +47,12 @@ public final class GrowShape {
     public var still: Bool {
         get { shape.still }
         set { shape.still = newValue }
+    }
+
+    /// O botão já tinha a pílula branca (com o comando): vê-se logo por cima dele, sem nascer.
+    public var lit: Bool {
+        get { shape.lit }
+        set { shape.lit = newValue }
     }
 
     public var up: Bool { shape.up }
@@ -98,7 +104,7 @@ public final class GrowShape {
         var f = Frame()
         f.box = CGRect(x: CGFloat(shape.left(now: now)), y: CGFloat(shape.top(now: now)), width: CGFloat(shape.width(now: now)), height: CGFloat(shape.height(now: now)))
         f.round = CGFloat(shape.round(now: now))
-        (f.black, f.edge, f.seen) = (Double(shape.black(now: now)), Double(shape.edge(now: now)), Double(shape.seen(now: now)))
+        (f.edge, f.seen) = (Double(shape.edge(now: now)), Double(shape.seen(now: now)))
         f.openness = Double(min(1, max(0, shape.openness(now: now))))
         f.taken = Double(shape.taken(now: now))
         f.pill = CGRect(x: CGFloat(shape.pillLeft(now: now)), y: CGFloat(shape.pillTop(now: now)), width: CGFloat(shape.pillWidth(now: now)), height: CGFloat(shape.pillHeight(now: now)))
@@ -428,6 +434,78 @@ public final class PlayerPull {
     }
 
     public func rests(_ now: Double) -> Bool { pull.rests(now: now) }
+}
+
+/// O menu do telemóvel: uma barra a flutuar por cima da página, com o leitor pequeno por cima dela. A ler para baixo encolhe para um botão redondo, com o leitor
+/// ao lado; a cápsula do separador em que se está escorrega para outro, e com o dedo parado nela é uma lente que vai com ele.
+public final class PhoneMenu {
+    private let menu: GoatShared.PhoneMenu
+    private let count: Int
+
+    public init(count: Int) { (menu, self.count) = (GoatShared.PhoneMenu(count: Int32(count)), count) }
+
+    /// O fim da barra, acima do fim do ecrã; e o que a página deixa livre no fim, a contar daí.
+    public static let bottom = CGFloat(GoatShared.PhoneMenu.companion.BOTTOM)
+    /// Dos lados da página à barra, e da beira da barra à cápsula de um separador.
+    public static let side = CGFloat(GoatShared.PhoneMenu.companion.SIDE), inset = CGFloat(GoatShared.PhoneMenu.companion.INSET)
+    /// Quanto a barra cresce em cada ponta com a lente (em [Frame.bar] já lá está).
+    public static let swell = CGFloat(GoatShared.PhoneMenu.companion.SWELL)
+    public static func room(player: Bool) -> CGFloat { CGFloat(GoatShared.PhoneMenu.companion.room(player: player)) }
+
+    public var still: Bool {
+        get { menu.still }
+        set { menu.still = newValue }
+    }
+
+    /// Só o botão, ou vai para lá; o dedo tem a lente; o separador em que se está.
+    public var small: Bool { menu.small }
+    public var holding: Bool { menu.holding }
+    public var page: Int { Int(menu.page) }
+
+    public func place(width: CGFloat, bottom: CGFloat, rtl: Bool) { menu.place(width: Float(width), bottom: Float(bottom), rtl: rtl) }
+
+    /// A página está [top] abaixo do princípio, de [room] que se pode andar. true: a barra mexe-se.
+    public func scrolled(_ top: CGFloat, room: CGFloat, now: Double) -> Bool { menu.scrolled(top: Float(top), room: Float(room), now: now) }
+    /// Passa para o separador [page] (também para outra página dele); a barra volta toda.
+    public func go(_ page: Int, now: Double, jump: Bool = false) { menu.go(page: Int32(page), now: now, jump: jump) }
+
+    /// O dedo pousou, andou (true: chegou a outro separador), está parado (true: pegou agora na lente), largou (o escolhido; nil: nenhum).
+    public func press(_ at: CGPoint, now: Double) { menu.press(x: Float(at.x), y: Float(at.y), now: now) }
+    public func drag(_ at: CGPoint, now: Double) -> Bool { menu.drag(x: Float(at.x), y: Float(at.y), now: now) }
+    public func linger(_ now: Double) -> Bool { menu.linger(now: now) }
+    public func release(_ now: Double) -> Int? {
+        let to = Int(menu.release(now: now))
+        return to < 0 ? nil : to
+    }
+    public func cancel(_ now: Double) { menu.cancel(now: now) }
+
+    /// Onde está cada coisa num momento, a contar do canto da página.
+    public struct Frame: Equatable, Sendable {
+        public var bar = CGRect.zero, player = CGRect.zero, lens = CGRect.zero
+        public var playerRound: CGFloat = 0
+        /// Quanto já encolheu, e quanto a cápsula já é uma lente.
+        public var shrunk: CGFloat = 0, held: CGFloat = 0
+        /// Os separadores, e quanto se vê de cada um, dos nomes e da cápsula. [lit]: o que tem a cor de destaque.
+        public var tabs: [CGRect] = [], seen: [Double] = []
+        public var words = 1.0, lensSeen = 1.0
+        public var lit = 0
+
+        public init() {}
+    }
+
+    public func frame(_ now: Double) -> Frame {
+        func rect(_ s: GoatShared.Spot) -> CGRect { CGRect(x: CGFloat(s.left), y: CGFloat(s.top), width: max(0, CGFloat(s.width)), height: max(0, CGFloat(s.height))) }
+        var f = Frame()
+        (f.bar, f.player, f.lens) = (rect(menu.bar(now: now)), rect(menu.player(now: now)), rect(menu.lens(now: now)))
+        f.playerRound = CGFloat(menu.playerRound(now: now))
+        (f.shrunk, f.held) = (CGFloat(menu.shrunk(now: now)), CGFloat(menu.held(now: now)))
+        f.tabs = (0..<count).map { rect(menu.tab(i: Int32($0), now: now)) }
+        f.seen = (0..<count).map { Double(menu.tabSeen(i: Int32($0), now: now)) }
+        (f.words, f.lensSeen, f.lit) = (Double(menu.wordSeen(now: now)), Double(menu.lensSeen(now: now)), Int(menu.lit(now: now)))
+        return f
+    }
+
+    public func rests(_ now: Double) -> Bool { menu.rests(now: now) }
 }
 
 /// Os números do canal, num canto da imagem: de um ponto sai uma linha pequena, que cresce para um cartão e volta a ser pequena.

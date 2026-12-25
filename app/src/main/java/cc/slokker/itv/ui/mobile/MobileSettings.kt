@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import cc.slokker.itv.MainActivity
@@ -184,9 +185,13 @@ fun MobileMenu(vm: AppViewModel) {
     }
     val pick: (Picking) -> Unit = { picking = it }
     page?.let { BackHandler { page = null } }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    // (Cada página começa do princípio, e ao voltar as Definições estão onde ficaram.)
+    val rootAt = rememberScrollState()
+    val pageAt = key(page) { rememberScrollState() }
+    Column(Modifier.fillMaxSize().verticalScroll(if (page == null) rootAt else pageAt).padding(bottom = LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         when (val open = page) {
             null -> {
+                BringsMenu()
                 Text(s.settings, color = ItvColors.Text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp))
                 MenuRoot(
                     vm, state,
@@ -789,8 +794,11 @@ private fun SubPage(title: String, onClose: () -> Unit, rows: @Composable () -> 
 fun PlaylistFormPage(vm: AppViewModel, editing: Playlist? = null, onDone: () -> Unit) {
     val s = LocalStrings.current
     BackHandler(onBack = onDone)
+    BringsMenu()
+    // (Dentro das Definições o menu está por cima do fim dela.)
+    val room = if (LocalPhoneMenu.current != null) LocalBarSpace.current else 0.dp
     Column(
-        Modifier.fillMaxSize().background(ItvColors.Background).statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).tabletColumn(680.dp).padding(16.dp),
+        Modifier.fillMaxSize().background(ItvColors.Background).statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).tabletColumn(680.dp).padding(16.dp).padding(bottom = room),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(if (editing != null) s.edit else s.addPlaylist, color = ItvColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)

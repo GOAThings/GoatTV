@@ -10,6 +10,9 @@ inputs:
 runs:
   using: composite
   steps:
+    # (O compilador dos shaders vem à parte do Xcode, e nem todos os Macs do GitHub o têm.)
+    - shell: bash
+      run: xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain
     - id: name
       shell: bash
       run: echo "slices=$(echo '${{ inputs.slices }}' | tr ',' '-')" >> "$GITHUB_OUTPUT"

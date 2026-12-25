@@ -25,7 +25,7 @@ final class LastPictures {
         let target = file(playlist, channel), folder = self.folder, limit = Self.limit
         model.player.snapshot { image in
             // Fora da thread principal (ver VideoSnapshot).
-            guard let image else { return }
+            guard let image, !Self.plain(image) else { return }
             let scale = min(1, 1280 / CGFloat(max(image.width, 1)))
             let size = CGSize(width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale)
             guard let data = UIImage(cgImage: image).preparingThumbnail(of: size)?.jpegData(compressionQuality: 0.8) else { return }
@@ -37,6 +37,24 @@ final class LastPictures {
             func date(_ url: URL) -> Date { (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
             for old in saved.sorted(by: { date($0) > date($1) }).dropFirst(limit) { try? files.removeItem(at: old) }
             Task { @MainActor in LastPictures.shared.version += 1 }
+        }
+    }
+
+    /// Toda da mesma cor: um canal a preto, ou uma imagem que veio vazia. Não vale a pena guardar (sem ela vê-se a do programa).
+    private nonisolated static func plain(_ image: CGImage) -> Bool {
+        let side = 8
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        let drawn = pixels.withUnsafeMutableBytes { bytes in
+            guard let small = CGContext(data: bytes.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            small.interpolationQuality = .medium
+            small.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        guard drawn else { return false }
+        return (0..<3).allSatisfy { colour in
+            let all = stride(from: colour, to: pixels.count, by: 4).map { pixels[$0] }
+            return (all.max() ?? 0) - (all.min() ?? 0) <= 4
         }
     }
 

@@ -114,15 +114,15 @@ enum PopColors {
     static let ink = Color(red: 11 / 255, green: 12 / 255, blue: 16 / 255)
 }
 
-/// A forma preta: uma sombra macia, o preto (a nascer, ainda com o branco da pílula) e uma orla muito fina.
+/// A forma preta: uma sombra macia, o preto e uma orla muito fina.
 struct PopBlack: View {
     let box: CGRect
     let round: CGFloat
-    var black = 1.0, edge = 1.0, seen = 1.0
+    var edge = 1.0, seen = 1.0
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: max(0, min(round, min(box.width, box.height) / 2)), style: .continuous)
-        shape.fill(Color(white: 1 - black))
+        shape.fill(Color.black)
             .overlay { shape.strokeBorder(Color.white.opacity(0.11 * edge), lineWidth: 1) }
             .shadow(color: .black.opacity(0.42 * edge), radius: 20, y: 9)
             .frame(width: max(1, box.width), height: max(1, box.height))
