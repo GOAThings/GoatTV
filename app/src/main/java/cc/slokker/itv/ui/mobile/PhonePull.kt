@@ -148,8 +148,9 @@ internal class PhonePull {
     fun touch(at: Offset, edge: Float): Boolean {
         val here = places ?: return false
         if (!playing || here.full && at.y < edge) return false
-        val on = if (here.full) here.big else if (upright.small && upright.rests(clock.time)) here.bar else picture()
-        if (!on.contains(at)) return false
+        // (O mini-leitor é a barra toda, também com ela ainda a assentar.)
+        val on = if (here.full) here.big.contains(at) else picture().contains(at) || barSeen && here.bar.translate(0f, above).contains(at)
+        if (!on) return false
         loose = free()
         if (!loose) return zaps()
         touched = true
@@ -201,8 +202,11 @@ internal class PhonePull {
 
     val page: Float get() = now { page(it) }
 
-    /** O que está escrito por baixo da imagem apaga-se antes do fundo: assim as duas páginas não se leem uma por cima da outra. */
-    val words: Float get() = page.let { it * it * it }
+    /**
+     * O que está escrito por baixo da imagem apaga-se antes do fundo, e a um quarto do caminho, onde largar já chega, não se vê nada: assim as duas
+     * páginas não se leem uma por cima da outra.
+     */
+    val words: Float get() = ((page - WORDS) / (1 - WORDS)).coerceIn(0f, 1f)
     val behind: Float get() = now { behind(it) }
     val bar: Float get() = now { bar(it) }
 
@@ -245,6 +249,9 @@ internal class PhonePull {
     private companion object {
         /** Os botões já não se veem a um quarto do caminho. */
         const val HUD = 4f
+
+        /** Quanto ainda se vê do fundo da página quando o que está escrito nela acaba de se apagar. */
+        const val WORDS = 0.7f
     }
 }
 
