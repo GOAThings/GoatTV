@@ -83,7 +83,8 @@ extension CoreTests {
         try expect(CornerPull.stays(way / 10, speed: 0, way: way), false)
         try expect(CornerPull.left(300, speed: 0, from: 76, to: 1210), true)
         try expect(CornerPull.left(900, speed: 0, from: 76, to: 1210), false)
-        try near(CGFloat(CornerPull.page(0)), 1, 0.01, "page"); try near(CGFloat(CornerPull.page(1)), 0, 0.01, "page at the end")
+        try near(CGFloat(CornerPull.page(CornerPull.turned(0))), 1, 0.01, "page"); try near(CGFloat(CornerPull.page(CornerPull.turned(1))), 0, 0.01, "page at the end")
+        try near(CGFloat(CornerPull.behind(CornerPull.turned(0))), 0, 0.01, "behind"); try near(CGFloat(CornerPull.behind(CornerPull.turned(1))), 1, 0.01, "behind at the end")
 
         let flight = CornerFlight()
         flight.go(half, to: small, speed: CGSize(width: 900, height: 400), done: 0.5, end: 1, now: 10)
@@ -93,7 +94,7 @@ extension CoreTests {
         try expect(flight.rests(10.02), false)
         let there = flight.rect(to: small, now: 14)
         try near(there.minX, small.minX, 1, "lands, left"); try near(there.minY, small.minY, 1, "lands, top"); try near(there.width, small.width, 1, "lands, width")
-        try near(flight.done(14), 1, 0.01, "done"); try expect(flight.rests(14), true)
+        try near(flight.done(14), 1, 0.01, "done"); try near(flight.turned(10.25), 1, 0.01, "the pages change first"); try expect(flight.rests(14), true)
         // O sítio mudou pelo caminho: acaba no novo.
         try near(flight.rect(to: small.offsetBy(dx: -50, dy: 0), now: 14).minX, small.minX - 50, 1, "another place")
     }

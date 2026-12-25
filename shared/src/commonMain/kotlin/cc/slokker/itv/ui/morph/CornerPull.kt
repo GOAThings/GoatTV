@@ -42,13 +42,20 @@ object CornerPull {
     /** O lado em que fica: o do meio dela ao largar, com o embalo do dedo ([speed] por segundo). true: a metade esquerda de um espaço de [from] a [to]. */
     fun left(middle: Float, speed: Float, from: Float, to: Float): Boolean = middle + speed * THROW < (from + to) / 2
 
-    /** Quanto se vê da página do canal; por trás dela está a de onde se veio. */
-    fun page(done: Float): Float = 1 - smooth(done / PAGE)
+    /**
+     * Da página do canal (0) para a de onde se veio (1), com a imagem a [done] do caminho. A primeira apaga-se quase toda antes de a outra se ver ([page],
+     * [behind]): as duas ao mesmo tempo eram letras por cima de letras. Ao largar, é isto que acaba de andar.
+     */
+    fun turned(done: Float): Float = (done / PAGE).coerceIn(0f, 1f)
+    fun page(turned: Float): Float = 1 - smooth(turned / GONE)
+    fun behind(turned: Float): Float = smooth((turned - COMES) / (1 - COMES))
 
     private const val SHORTEST = 0.6f
     private const val OUT = 0.45f
     private const val LOOSE = 0.12f
     private const val UP = 0.08f
     private const val THROW = 0.18f
-    private const val PAGE = 0.55f
+    private const val PAGE = 0.5f
+    private const val GONE = 0.55f
+    private const val COMES = 0.4f
 }

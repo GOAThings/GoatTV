@@ -500,12 +500,12 @@ final class PadTests: TouchTests {
     // MARK: O vídeo a ir com o dedo
 
     /// Onde está o leitor pequeno: em que metade do ecrã, e se em baixo. nil: não há. (Pelo X dele, que está no canto de cima, à direita.)
-    private func corner() -> (left: Bool, low: Bool)? {
+    private func corner() -> (left: Bool, low: Bool, middle: CGVector)? {
         var close = CGRect.zero
         walk { s in if s.elementType == .button, s.label == "Close", s.frame.maxY > close.maxY { close = s.frame } }
         guard !close.isEmpty else { return nil }
         let size = app.frame.size
-        return (left: close.midX < size.width / 2, low: close.midY > size.height / 2)
+        return (left: close.midX < size.width / 2, low: close.midY > size.height / 2, middle: CGVector(dx: close.midX - 120, dy: close.midY + 62))
     }
 
     /// Puxa a imagem; e o que ficou: grande, ou num canto, com o canal que estava.
@@ -524,8 +524,8 @@ final class PadTests: TouchTests {
     /// Um toque no leitor pequeno: grande outra vez.
     private func enlarge() {
         guard let at = corner() else { return XCTFail("there is no small player") }
-        // (Longe dos botões dele.)
-        touch(at.left ? 0.2 : 0.88, 0.86, wait: 2.5)
+        app.coordinate(withNormalizedOffset: .zero).withOffset(at.middle).tap()
+        pause(2.5)
         sees("Audio")
     }
 
@@ -620,9 +620,9 @@ final class PadTests: TouchTests {
         watch(); pause(3)
         ask("film")
         swipe((0.38, 0.25), (0.2, 0.75)); pause(1.5)
-        touch(0.2, 0.86, wait: 2.5)
+        enlarge()
         swipe((0.38, 0.2), (0.5, 0.42), 3_000); pause(1.5)
-        touch(0.88, 0.86, wait: 2.5)
+        enlarge()
         swipe((0.38, 0.25), (0.38, 0.32), .slow); pause(1)
         tap("Full screen", wait: 2.5)
         swipe((0.5, 0.2), (0.45, 0.7)); pause(2)

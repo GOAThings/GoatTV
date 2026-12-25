@@ -400,16 +400,13 @@ struct PadMain: View {
         // Outra lista (o menu troca-a em qualquer página): o grupo aberto era da anterior.
         .onChange(of: model.content?.playlist.id) { _, _ in (homeGroup, lastGroup, guide.group) = (nil, nil, nil) }
         .onChange(of: page) { old, new in
-            if new == .watch {
-                back = old
-                SmallWindow.shared.close()
-            } else {
-                expanded = false
-            }
+            if new == .watch { SmallWindow.shared.close() } else { expanded = false }
             // (Do canal volta-se aos resultados com o dedo: o que se escreveu fica.)
             if new != .search, Desktop.on || new != .watch { searching = "" }
             if new == .watch || old != .watch { cornered = false }
         }
+        // (Já se sabe ao sair dela: por trás do canal fica a mesma, sem se refazer.)
+        .onChange(of: page, initial: true) { _, page in if page != .watch { back = page } }
         .onChange(of: still, initial: true) { _, still in pull.still = still }
         // A página de onde se veio fica por trás do canal, como estava. Se a app abriu logo nele, faz-se um bocado depois, quando já não há mais nada a acontecer.
         .task(id: page == .watch) {

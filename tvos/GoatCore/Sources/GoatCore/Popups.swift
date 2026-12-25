@@ -460,19 +460,22 @@ public enum CornerPull {
         pull.left(middle: Float(middle), speed: Float(speed), from: Float(from), to: Float(to))
     }
 
-    /// Quanto se vê da página do canal.
-    public static func page(_ done: CGFloat) -> Double { Double(pull.page(done: Float(done))) }
+    /// Da página do canal (0) para a de onde se veio (1), e quanto se vê de cada uma: a primeira apaga-se antes de a outra aparecer.
+    public static func turned(_ done: CGFloat) -> CGFloat { CGFloat(pull.turned(done: Float(done))) }
+    public static func page(_ turned: CGFloat) -> Double { Double(pull.page(turned: Float(turned))) }
+    public static func behind(_ turned: CGFloat) -> Double { Double(pull.behind(turned: Float(turned))) }
 }
 
 /// A imagem largada, a ir sozinha de onde o dedo a deixou para o sítio dela, com o embalo que trazia. O que se mexe é o que lhe falta: se o sítio mudar pelo
 /// caminho, acaba no novo.
 public final class CornerFlight {
     private let x = GoatShared.Moving(start: 0), y = GoatShared.Moving(start: 0), width = GoatShared.Moving(start: 0), height = GoatShared.Moving(start: 0)
-    private let part = GoatShared.Moving(start: 0)
+    private let part = GoatShared.Moving(start: 0), pages = GoatShared.Moving(start: 0)
 
     public init() {}
 
-    /// De [from] para [to], a andar a [speed] por segundo. [done]: quanto já está pequena, e [end] quanto vai ficar.
+    /// De [from] para [to], a andar a [speed] por segundo. [done]: quanto já está pequena, e [end] quanto vai ficar. (As páginas acabam de trocar antes: ver
+    /// CornerPull.turned.)
     public func go(_ from: CGRect, to: CGRect, speed: CGSize, done: CGFloat, end: CGFloat, now: Double) {
         func start(_ what: GoatShared.Moving, _ from: CGFloat, _ to: CGFloat, _ speed: CGFloat) {
             what.snap(value: Float(from))
@@ -483,6 +486,8 @@ public final class CornerFlight {
         start(width, from.width - to.width, 0, 0)
         start(height, from.height - to.height, 0, 0)
         start(part, done, end, 0)
+        pages.snap(value: Float(CornerPull.turned(done)))
+        pages.ease(target: Float(end), seconds: 0.2, now: now, after: 0)
     }
 
     public func rect(to: CGRect, now: Double) -> CGRect {
@@ -491,7 +496,10 @@ public final class CornerFlight {
     }
 
     public func done(_ now: Double) -> CGFloat { min(1, max(0, CGFloat(part.value(now: now)))) }
-    public func rests(_ now: Double) -> Bool { [x, y, width, height].allSatisfy { $0.rests(now: now, near: 0.4) } && part.rests(now: now, near: 0.004) }
+    public func turned(_ now: Double) -> CGFloat { min(1, max(0, CGFloat(pages.value(now: now)))) }
+    public func rests(_ now: Double) -> Bool {
+        [x, y, width, height].allSatisfy { $0.rests(now: now, near: 0.4) } && part.rests(now: now, near: 0.004) && pages.rests(now: now, near: 0.004)
+    }
 }
 
 /// O menu do telemóvel: uma barra a flutuar por cima da página, com o leitor pequeno por cima dela. A ler para baixo encolhe para um botão redondo, com o leitor

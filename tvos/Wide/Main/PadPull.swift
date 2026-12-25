@@ -25,7 +25,7 @@ final class PadPull {
     @ObservationIgnored private var end: End?
     @ObservationIgnored private let flight = CornerFlight()
     @ObservationIgnored private var landed: () -> Void = {}
-    @ObservationIgnored private var left = Date.distantPast
+    @ObservationIgnored private var leftAt = Date.distantPast
     /// Com as animações reduzidas vai na mesma com o dedo, e ao largar já lá está.
     @ObservationIgnored var still = false
 
@@ -42,7 +42,7 @@ final class PadPull {
     var gripped: Bool { held && finger == .pulling }
 
     /// (O sistema também toma por um toque um puxão curto.)
-    var justLeft: Bool { finger != nil || Date().timeIntervalSince(left) < 0.25 }
+    var justLeft: Bool { finger != nil || Date().timeIntervalSince(leftAt) < 0.25 }
 
     init() {
         clock.tick = { [weak self] now in
@@ -57,8 +57,8 @@ final class PadPull {
 
     struct Frame {
         var rect = CGRect.zero
-        /// Quanto está esticada (faz-se do tamanho com que se lhe pegou), e quanto já está pequena.
-        var scale: CGFloat = 1, done: CGFloat = 0
+        /// Quanto está esticada (faz-se do tamanho com que se lhe pegou), quanto já está pequena, e da página do canal (0) para a de trás (1).
+        var scale: CGFloat = 1, done: CGFloat = 0, turned: CGFloat = 0
     }
 
     /// Onde estava quando o dedo lhe pegou.
@@ -79,7 +79,8 @@ final class PadPull {
         let now = clock.now, base = self.base
         guard way != nil else { return Frame(rect: base) }
         let rect = held ? CornerPull.picture(base, small, by: by, way: reach) : flight.rect(to: target, now: now)
-        return Frame(rect: rect, scale: max(0.01, rect.width / max(1, base.width)), done: held ? CornerPull.done(by.height, way: reach) : flight.done(now))
+        let done = held ? CornerPull.done(by.height, way: reach) : flight.done(now)
+        return Frame(rect: rect, scale: max(0.01, rect.width / max(1, base.width)), done: done, turned: held ? CornerPull.turned(done) : flight.turned(now))
     }
 
     func place(_ places: PadPlaces) {
@@ -94,8 +95,14 @@ final class PadPull {
     func moved(_ drag: DragGesture.Value, full: Bool, may: () -> Bool) -> Bool {
         var began = false
         if finger == nil {
-            let down = drag.translation.height > 0
-            finger = way != nil ? .nothing : !PlayerPull.upright(drag.translation) ? (may() ? .sideways : .nothing) : down && may() ? .pulling : .nothing
+            // (Ainda a caminho de um sítio, ou com outra coisa por cima, o dedo não é dela.)
+            if way != nil || !may() {
+                finger = .nothing
+            } else if !PlayerPull.upright(drag.translation) {
+                finger = .sideways
+            } else {
+                finger = drag.translation.height > 0 ? .pulling : .nothing
+            }
             // (Sem o bocado que ele andou até se perceber o que queria: senão ela dava um salto.)
             start = drag.translation
             if finger == .pulling {
@@ -117,7 +124,7 @@ final class PadPull {
 
     /// O dedo saiu, a andar a [speed] por segundo. [then]: ela já chegou.
     func dropped(_ translation: CGSize, speed: CGSize, rtl: Bool, then landed: @escaping () -> Void) -> Drop {
-        defer { (finger, left) = (nil, Date()) }
+        defer { (finger, leftAt) = (nil, Date()) }
         switch finger {
         case .sideways:
             let to = PlayerPull.channel(translation.width, speed: speed.width, width: (places.full.width + places.page.width) / 2, rtl: rtl)
@@ -125,10 +132,18 @@ final class PadPull {
         case .pulling: break
         case .nothing, nil: return .nothing
         }
-        let from = frame, stays = CornerPull.stays(by.height, speed: speed.height, way: reach)
-        let left = CornerPull.left(from.rect.midX, speed: speed.width, from: places.from, to: places.to)
-        end = !stays ? nil : way == .out ? .page : left ? .left : .right
-        let drop: Drop = !stays ? .back : way == .out ? .out : .corner(left: left)
+        let from = frame, stays = CornerPull.stays(by.height, speed: speed.height, way: reach), drop: Drop
+        if !stays {
+            end = nil
+            drop = .back
+        } else if way == .out {
+            end = .page
+            drop = .out
+        } else {
+            let left = CornerPull.left(from.rect.midX, speed: speed.width, from: places.from, to: places.to)
+            end = left ? .left : .right
+            drop = .corner(left: left)
+        }
         self.landed = landed
         held = false
         if still {
@@ -230,16 +245,16 @@ struct PadPulledButtons: ViewModifier {
 struct PadLeaving: ViewModifier {
     let pull: PadPull
 
-    func body(content: Content) -> some View { content.opacity(pull.way == .corner ? CornerPull.page(pull.frame.done) : 1) }
+    func body(content: Content) -> some View { content.opacity(pull.way == .corner ? CornerPull.page(pull.frame.turned) : 1) }
 }
 
-/// A página de onde se veio, que aparece por trás dela. [covered]: o canal tapa-a; não se vê, mas está pronta.
+/// A página de onde se veio, que aparece quando a do canal já se apagou quase toda. [covered]: o canal tapa-a; não se vê, mas está pronta.
 struct PadBehind: ViewModifier {
     let pull: PadPull
     let covered: Bool
 
     func body(content: Content) -> some View {
-        let seen = covered ? 0 : pull.way == .corner ? 1 - CornerPull.page(pull.frame.done) : 1
+        let seen = covered ? 0 : pull.way == .corner ? CornerPull.behind(pull.frame.turned) : 1
         content.opacity(seen).allowsHitTesting(!covered).accessibilityHidden(covered)
     }
 }
