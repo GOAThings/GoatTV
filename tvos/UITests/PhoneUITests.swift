@@ -571,7 +571,8 @@ final class PadTests: TouchTests {
         tap("TV guide", wait: 3); shot("u-guide")
         enlarge()
         pull("back-in-the-guide", (0.38, 0.25), (0.6, 0.75), left: false)
-        sees("Tonight")
+        // (O "Tonight" só lá está até às sete e meia da tarde.)
+        sees("Tomorrow")
         tap("Home screen", wait: 3); shot("u-home-as-always")
         XCTAssertNil(corner(), "the channel is not in the big picture of the home page")
     }
@@ -611,6 +612,7 @@ final class PadTests: TouchTests {
         tap("Exit full screen", wait: 2.5)
         heard("read, out of full screen", 1)
         tap("Home screen", wait: 2); shot("u-read-home"); sees("Your channels"); sees("Watch")
+        print("== read, home: the menu can be touched: \(find("Channels", seconds: 3) != nil)")
         open(["-AppColors", "black"] + Self.lumen + PhoneTests.stars)
         watch()
         heard("the channel's page", nil)
