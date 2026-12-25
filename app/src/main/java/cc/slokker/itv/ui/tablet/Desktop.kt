@@ -83,7 +83,7 @@ internal interface Desktop {
 
     /** O que está por cima do vídeo na janela pequena, com o rato em cima dela. */
     @Composable
-    fun Pip(vm: AppViewModel, channel: Channel, playback: MobilePlayback, state: StageState)
+    fun Pip(vm: AppViewModel, playback: MobilePlayback, state: StageState)
 
     /** O rato por cima do vídeo: mexê-lo mostra os botões, a roda muda o volume e, em ecrã inteiro, o ponteiro some-se com eles. */
     @Composable

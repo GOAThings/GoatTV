@@ -56,7 +56,7 @@ internal class MoreActions(
 
 /**
  * O "Mais" do leitor: o resto do que se pode fazer com o canal a dar, do mais usado para o menos (a primeira linha é a mais perto do botão).
- * [offLive]: fora do direto muda-se também a velocidade.
+ * [offLive]: fora do direto muda-se também a velocidade. A estrela e o cadeado são do canal que se diz que está a dar (o de uma gravação).
  */
 @Composable
 internal fun morePage(vm: AppViewModel, channel: Channel, playback: MobilePlayback, offLive: Boolean, actions: MoreActions, at: String?): MorphPage {
@@ -64,17 +64,18 @@ internal fun morePage(vm: AppViewModel, channel: Channel, playback: MobilePlayba
     val qualities = qualityPage()
     val addIcon = if (actions.addTitle == null) TabletIcons.Tiles else ItvIcons.Split
     if (at != null) actions.add?.page(at, actions.addTitle ?: s.addChannel, addIcon)?.let { return it }
+    val said = playback.shown.channel
     when (at) {
         ASPECT -> return aspectPage(vm, channel)
         SLEEP -> return sleepPage(vm)
         QUALITY -> return qualities ?: MorphPage(s.hlsQuality, ItvIcons.Tune, emptyList(), s.noTracks)
-        LISTS -> return favoritePage(vm, channel)
+        LISTS -> return favoritePage(vm, said)
         SEND -> return sendPage(vm) { actions.onSent?.invoke() }
     }
     val context = LocalContext.current
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val shown = shownOptions(vm, playback)
-    val favorite = favoriteItem(vm, channel)
+    val favorite = favoriteItem(vm, said)
     val quality = qualities?.items?.firstOrNull { it.on }
     val aspect = SideActions.aspectName(channelAspect(vm, channel), s)
     val sleep = sleepLeft(vm)
@@ -86,7 +87,7 @@ internal fun morePage(vm: AppViewModel, channel: Channel, playback: MobilePlayba
         if (recording) add(MorphItem("record", s.stopRecording, ItvIcons.Stop, tint = PhoneColors.LiveRed) { vm.stopRecording(channel) })
         else if (actions.record && !offLive && ts.available) add(MorphItem("record", s.record, ItvIcons.RecordSeries) { vm.recordNow(channel, ts.feed) })
         actions.add?.let {
-            add(favorite)
+            if (said.listed) add(favorite)
             add(MorphItem("add", actions.addTitle ?: s.addChannel, addIcon, into = it.root))
         }
         if (offLive) add(MorphItem("speed", s.playbackSpeed, ItvIcons.Replay, value = PlaybackSpeed.label(playback.speed, s), after = After.STAY) { playback.speed = PlaybackSpeed.next(playback.speed) })
@@ -114,16 +115,16 @@ internal fun morePage(vm: AppViewModel, channel: Channel, playback: MobilePlayba
             add(
                 MorphItem("save", s.savePicture, ItvIcons.Camera) {
                     // (O menu fecha-se antes de ela estar guardada.)
-                    vm.viewModelScope.launch { vm.showToast(if (PictureSaver.save(context, playback.view, playback.player, channel.name)) s.pictureSaved else s.pictureSaveFailed) }
+                    vm.viewModelScope.launch { vm.showToast(if (PictureSaver.save(context, playback.view, playback.player, said.name)) s.pictureSaved else s.pictureSaveFailed) }
                 },
             )
         }
         actions.onPip?.let { add(MorphItem("pip", s.pictureInPicture, ItvIcons.Pip, act = it)) }
         addAll(more)
         // Este canal passa a pedir o PIN ao abrir. Tirar o bloqueio pede o PIN.
-        if (actions.lock && prefs.pinHash != null) {
-            val locked = vm.isChannelLockedSetting(channel)
-            add(MorphItem("pin", s.lockChannel, ItvIcons.Lock, on = locked, after = After.THEN) { if (locked) vm.askToRemoveLock(channel) else vm.toggleChannelLock(channel) })
+        if (actions.lock && prefs.pinHash != null && said.listed) {
+            val locked = vm.isChannelLockedSetting(said)
+            add(MorphItem("pin", s.lockChannel, ItvIcons.Lock, on = locked, after = After.THEN) { if (locked) vm.askToRemoveLock(said) else vm.toggleChannelLock(said) })
         }
     }
     return MorphPage(s.more, ItvIcons.More, items)
