@@ -17,20 +17,12 @@ echo "Android $(s getprop ro.build.version.release), $(s getprop ro.product.mode
 s settings put global window_animation_scale 1 > /dev/null; s input keyevent 82; $ADB reverse tcp:8765 tcp:8765 > /dev/null; sleep 10
 $ADB install -r $(find app/build/outputs/apk/debug -name "*.apk" | head -1) || exit 1
 shot() { $ADB exec-out screencap -p > shots/$1.png; }
-# Uma palavra do ecrã, tocada no meio dela.
-tap() {
-  s uiautomator dump /sdcard/ui.xml > /dev/null; $ADB pull /sdcard/ui.xml shots/ui.xml > /dev/null 2>&1
-  local at; at=$(python3 - "$1" <<'PY'
-import re, sys
-xml = open("shots/ui.xml", encoding="utf-8", errors="replace").read()
-for node in re.findall(r"<node [^>]*>", xml):
-    said = re.search(r' text="([^"]*)"', node).group(1), re.search(r'content-desc="([^"]*)"', node).group(1)
-    if re.fullmatch(sys.argv[1], said[0]) or re.fullmatch(sys.argv[1], said[1]):
-        a, b, c, d = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
-        print((a + c) // 2, (b + d) // 2); break
-PY
-  ); echo "  tap $1: ${at:-not there}"; [ -n "$at" ] && s input tap $at; }
-alive() { local n; n=$($ADB logcat -d | grep -c "FATAL EXCEPTION"); if [ -z "$(s "ps | grep $APP")" ] || [ "$n" != 0 ]; then echo "CLOSED at: $1 ($n)"; bad=1; else echo "open: $1"; fi; }
+# (Os textos da app não se leem de fora: toca-se no sítio deles, num ecrã de 1920x1080 e, no tablet, de 1920x1200.)
+tap() { s input tap $1 $2; }
+alive() {
+  local n; n=$($ADB logcat -d | grep -A1 "FATAL EXCEPTION" | grep -c "Process: $APP")
+  if [ -z "$(s "ps | grep $APP")" ] || [ "$n" != 0 ]; then echo "CLOSED at: $1 ($n)"; bad=1; else echo "open: $1"; fi
+}
 start() { s am start -n $APP/cc.slokker.itv.MainActivity "$@" > /dev/null; }
 $ADB logcat -c; start --es demo_m3u http://127.0.0.1:8765/list.m3u --es demo_name Test; sleep 45; shot 1-open; alive "first start"
 if [ $KIND = tv ]; then
@@ -38,11 +30,14 @@ if [ $KIND = tv ]; then
   s input keyevent 4; sleep 2; s input keyevent 172; sleep 10; shot 4-guide; alive "the guide"
   s input keyevent 4; sleep 3; s input keyevent 82; sleep 6; shot 5-menu; alive "the menu key"
 else
-  tap "Watch|Channel 1"; sleep 15; shot 2-channel; alive "a channel"; s input keyevent 4; sleep 4; tap "Guide|TV guide"; sleep 10; shot 3-guide; alive "the guide"
-  tap "Settings"; sleep 6; shot 4-settings; alive "the settings"
-  # O mesmo, num tablet.
-  s am force-stop $APP; s wm size 1920x1200; s wm density 240; sleep 4; start; sleep 25; shot 5-tablet; alive "a tablet"; tap "TV guide|Guide"; sleep 12; shot 6-tablet-guide; alive "the guide on a tablet"
-  tap "Settings"; sleep 8; shot 7-tablet-settings; alive "the settings on a tablet"
+  tap 217 735; sleep 15; shot 2-channel; alive "a channel"
+  s input keyevent 4; sleep 4; tap 584 1021; sleep 10; shot 3-guide; alive "the guide"
+  tap 1709 1021; sleep 6; shot 4-settings; alive "the settings"
+  # O mesmo, num tablet. (O ecrã inicial do Android 7 não aguenta a mudança: fica desligado.)
+  s pm disable-user com.android.launcher3 > /dev/null; s am force-stop $APP; s wm size 1920x1200; s wm density 240; sleep 4; start; sleep 25; shot 5-tablet; alive "a tablet"
+  tap 488 445; sleep 15; shot 6-tablet-channel; alive "a channel on a tablet"
+  s input keyevent 4; sleep 3; tap 143 345; sleep 12; shot 7-tablet-guide; alive "the guide on a tablet"
+  tap 139 629; sleep 8; shot 8-tablet-settings; alive "the settings on a tablet"
 fi
 echo "--- the player"; $ADB logcat -d | grep -iE "GoatCore" | tail -12 | cut -c1-200
 echo "--- faults"; $ADB logcat -d | grep -A25 "FATAL EXCEPTION" | cut -c1-220 | head -80; $ADB logcat -d | grep -E "NoSuchMethodError|NoClassDefFoundError|VerifyError" | sort -u | cut -c1-220 | head -20
