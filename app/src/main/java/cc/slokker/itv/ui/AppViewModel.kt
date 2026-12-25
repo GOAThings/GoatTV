@@ -149,7 +149,7 @@ sealed interface UpdateState {
 
     /** Descarregada, à espera de se dizer que sim. */
     data class Ready(val release: AppRelease, val file: File) : UpdateState
-    data class Installing(val release: AppRelease) : UpdateState
+    data class Installing(val release: AppRelease, val file: File) : UpdateState
     data class Failed(val message: String) : UpdateState
 }
 
@@ -399,7 +399,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Com a app aberta horas a fio, as listas e o guia também se renovam pelo intervalo escolhido.
         // Uma instalação que o Android recusou: fica o motivo nas Definições (e dá para tentar outra vez).
         viewModelScope.launch {
-            c.updater.installFailures.collect(::updateFailed)
+            c.updater.installFailures.collect { reason -> if (reason == null) installCancelled() else updateFailed(reason) }
         }
         // Atualizações da app: pouco depois de abrir e depois de 12 em 12 horas.
         viewModelScope.launch {
@@ -3090,7 +3090,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     _update.value = UpdateState.Ready(release, file)
                     return@launch
                 }
-                _update.value = UpdateState.Installing(release)
+                _update.value = UpdateState.Installing(release, file)
                 flushLastChannel()
                 c.updater.install(file)
             } catch (e: CancellationException) {
@@ -3099,6 +3099,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 updateFailed(e.message ?: e.javaClass.simpleName)
             }
         }
+    }
+
+    /** Disse-se que não ao Android: fica pronta para outra vez, nas Definições, e não volta a aparecer por cima do canal. */
+    private fun installCancelled() {
+        val was = _update.value as? UpdateState.Installing ?: return
+        _updateNotice.value = null
+        _update.value = UpdateState.Ready(was.release, was.file)
     }
 
     /** Diz-se logo, e por extenso fica nas Definições. */
