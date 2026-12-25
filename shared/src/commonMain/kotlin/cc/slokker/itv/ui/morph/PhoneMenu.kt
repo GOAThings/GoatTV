@@ -127,7 +127,7 @@ class PhoneMenu(private val count: Int = 5) {
     }
 
     /** Com o dedo lá, em cada frame: ao fim de um instante parado também é pegar na lente. true: foi agora. */
-    fun wait(now: Double): Boolean {
+    fun linger(now: Double): Boolean {
         if (!pressed || gone || holding || small || now - downAt < HOLD) return false
         hold(now)
         return true

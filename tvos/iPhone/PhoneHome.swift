@@ -143,6 +143,7 @@ struct PhoneHome: View {
             }
             .padding(.bottom, 16)
         }
+        .shrinksMenu()
         // Outra lista: a página começa de novo, em cima.
         .id(model.content?.playlist.id)
         .sheet(isPresented: $addingPlaylist) { PlaylistFormPage { addingPlaylist = false } }

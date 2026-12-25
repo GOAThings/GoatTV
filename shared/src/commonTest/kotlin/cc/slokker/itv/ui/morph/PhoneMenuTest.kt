@@ -125,9 +125,9 @@ class PhoneMenuTest {
     fun theLensGoesWithTheFinger() {
         val m = menu()
         m.press(55f, 840f, 1.0)
-        assertFalse(m.wait(1.1))
+        assertFalse(m.linger(1.1))
         assertFalse(m.rests(1.1))
-        assertTrue(m.wait(1.3))
+        assertTrue(m.linger(1.3))
         assertTrue(m.holding)
         // Cresce 13 para cada lado e 10 para cima e para baixo, e fica no meio do dedo.
         assertSpot(55.6f - 37.6f - 13f, 802f, 101.2f, 76f, m.lens(3.0))

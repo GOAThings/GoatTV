@@ -25,7 +25,10 @@ final class PhonePull {
     private(set) var held = false
     /// Onde a imagem está grande e onde está pequena, a contar do canto da página.
     @ObservationIgnored private var big = CGRect.zero
-    @ObservationIgnored private var little = CGRect.zero
+    @ObservationIgnored private var resting = CGRect.zero
+    /// No iPhone a pequena anda com o menu (ver PhoneMenuBar): o lugar dela é o de cada momento.
+    @ObservationIgnored private var landing: (() -> CGRect)?
+    private var little: CGRect { landing?() ?? resting }
     /// Para onde o dedo vai: sabe-se ao fim dos primeiros pontos, e daí em diante é isso. E quanto ele já tinha andado.
     @ObservationIgnored private var finger: Finger?
     @ObservationIgnored private var start: CGFloat = 0
@@ -55,9 +58,10 @@ final class PhonePull {
     var scale: CGFloat { max(0.01, frame.picture.width / max(1, big.width)) }
     private var way: CGFloat { max(1, PlayerPull.way(big, little)) }
 
-    func place(big: CGRect, little: CGRect) {
-        guard big != self.big || little != self.little else { return }
-        (self.big, self.little) = (big, little)
+    func place(_ places: PulledPlaces, menu: MenuMotion?) {
+        big = places.big
+        resting = places.little
+        landing = menu.flatMap { menu in places.lying ? nil : { places.landing(menu.frame.player) } }
         // (Desenha-se outra vez, já nos sítios novos.)
         _ = clock.start()
     }
@@ -141,6 +145,13 @@ struct PulledPlaces: Equatable {
         let left = rtl ? row.maxX - MiniPlayer.edge - slot.width : row.minX + MiniPlayer.edge
         return CGRect(x: left + (slot.width - wide) / 2, y: row.midY - tall / 2, width: wide, height: tall)
     }
+
+    /// No leitor pequeno do iPhone, que está em [player].
+    func landing(_ player: CGRect) -> CGRect {
+        let slot = MenuPlayer.picture(player.height), tall = min(slot.height, slot.width * high / max(1, size.width)), wide = tall * size.width / max(1, high)
+        let left = rtl ? player.maxX - MenuPlayer.edge - slot.width : player.minX + MenuPlayer.edge
+        return CGRect(x: left + (slot.width - wide) / 2, y: player.midY - tall / 2, width: wide, height: tall)
+    }
 }
 
 /// A imagem do canal, feita do tamanho grande e só esticada daí em diante: a camada do vídeo é sempre a mesma.
@@ -156,9 +167,12 @@ struct PulledPicture: ViewModifier {
 /// Os cantos dela, que só aparecem pelo caminho.
 struct PulledCorners: ViewModifier {
     let pull: PhonePull
+    /// Os da imagem no leitor pequeno do iPhone.
+    static let menu: CGFloat = 17
+    private static let small = UIDevice.current.userInterfaceIdiom == .phone ? menu : TouchCorners.player.miniPicture
 
     func body(content: Content) -> some View {
-        content.clipShape(RoundedRectangle(cornerRadius: TouchCorners.player.miniPicture * min(1, max(0, pull.frame.value)) / pull.scale, style: .continuous))
+        content.clipShape(RoundedRectangle(cornerRadius: Self.small * min(1, max(0, pull.frame.value)) / pull.scale, style: .continuous))
     }
 }
 

@@ -301,6 +301,9 @@ struct PhoneMain: View {
     /// A página por trás do canal em grande: a de onde se veio.
     @State private var from = Place()
     @State private var pull = PhonePull()
+    /// O menu do iPhone, a flutuar por cima da página. (Numa janela estreita do iPad os separadores são os de sempre, colados ao fundo.)
+    @State private var menu = MenuMotion()
+    private static var floats: Bool { !isPad }
     /// As duas páginas estão feitas; e a altura da barra dos separadores.
     @State private var prepared = false
     @State private var tabsHeight: CGFloat = 50
@@ -455,19 +458,29 @@ struct PhoneMain: View {
         return GeometryReader { geo in
             let buttons = geo.windowButtons, high = geo.size.width * 9 / (model.second == nil ? 16 : 8)
             let tall = lying ? geo.size.height : high
+            // (O teclado tapa o menu: as listas só têm de acabar por cima dele.)
+            let foot = geo.safeAreaInsets.bottom, typing = foot > 120
+            let room = { (player: Bool) -> CGFloat in Self.floats ? (typing ? 12 : PhoneMenu.room(player: player) - foot) : tabsHeight + (player ? MiniPlayer.height + 8 : 0) }
             let row = CGRect(x: 8, y: geo.size.height - tabsHeight - 8 - MiniPlayer.height, width: geo.size.width - 16, height: MiniPlayer.height)
             ZStack(alignment: .topLeading) {
                 if !lying {
                     // Por trás do canal em grande está a página de onde se veio, já feita: ao puxá-lo para baixo só tem de aparecer.
                     if !big || pull.moving || prepared {
-                        page(big ? from : Place(tab: tab, group: homeGroup), room: video, buttons).modifier(PulledBehind(pull: pull, covered: big && !pull.moving))
+                        page(big ? from : Place(tab: tab, group: homeGroup), room: room(video), buttons).environment(\.pageCovered, big)
+                            .modifier(PulledBehind(pull: pull, covered: big && !pull.moving))
                     }
                     if big || video && (pull.moving || prepared) {
                         // (A caminho de pequena, os toques já são da página de trás.)
-                        channelPage(high).modifier(PulledPage(pull: pull, bottom: high, covered: !big && !pull.moving)).allowsHitTesting(big)
+                        channelPage(high, room: room(false)).environment(\.pageCovered, !big)
+                            .modifier(PulledPage(pull: pull, bottom: high, covered: !big && !pull.moving)).allowsHitTesting(big)
                     }
-                    tabs.frame(maxHeight: .infinity, alignment: .bottom).environment(\.layoutDirection, direction)
-                    if video { mini(row, big: big) }
+                    if Self.floats {
+                        PhoneMenuBar(menu: menu, pull: pull, playing: video, open: big, tab: tab, choose: choose, player: .init(enlarge: enlarge, close: close))
+                            .environment(\.layoutDirection, direction)
+                    } else {
+                        tabs.frame(maxHeight: .infinity, alignment: .bottom).environment(\.layoutDirection, direction)
+                        if video { mini(row, big: big) }
+                    }
                 }
                 if video {
                     if !lying { RoomMenuBelow(menu: hud.room, picture: CGSize(width: geo.size.width, height: high), rtl: direction == .rightToLeft) }
@@ -485,14 +498,24 @@ struct PhoneMain: View {
             .environment(\.layoutDirection, .leftToRight)
             .environment(\.windowButtons, buttons)
             .onChange(of: PulledPlaces(size: geo.size, high: tall, row: row, lying: lying, rtl: direction == .rightToLeft), initial: true) { _, places in
-                pull.place(big: places.big, little: places.little)
+                pull.place(places, menu: Self.floats ? menu : nil)
+            }
+            // (O fim do ecrã, e não o da zona segura, que sobe com o teclado.)
+            .onChange(of: MenuPlace(width: geo.size.width, bottom: geo.size.height + foot - PhoneMenu.bottom, rtl: direction == .rightToLeft, still: still), initial: true) { _, place in
+                menu.place(place)
             }
             // A ilha dos avisos fica por cima da imagem grande, e é lá que diz o que se pode fazer quando o canal não abre.
             .onChange(of: big ? CGPoint(x: geo.frame(in: .global).midX, y: geo.frame(in: .global).minY + tall / 2) : nil, initial: true) { _, at in
                 model.island.set(middle: at?.x, deep: at?.y)
             }
         }
-        .onAppear { pull.snap(small: !big) }
+        .environment(Self.floats ? menu : nil)
+        .onAppear {
+            pull.snap(small: !big)
+            menu.go(tab, jump: true)
+        }
+        // Outra página, também dentro do mesmo separador: a barra volta toda.
+        .onChange(of: [tab.rawValue, homeGroup ?? "", home ? "home" : ""]) { menu.go(tab) }
         // De grande a pequena vai sozinha, venha isso de onde vier: o botão de voltar, um separador, um canal que se abriu. Sem nada a dar antes, já lá está.
         .onChange(of: [video, big]) { was, now in
             guard now[0] else { return }
@@ -513,7 +536,7 @@ struct PhoneMain: View {
         let up = DragGesture(minimumDistance: PlayerPull.slop, coordinateSpace: .global)
             .onChanged { drag in pull.moved(drag) { down in !down } }
             .onEnded { drag in if pull.dropped(drag, width: .greatestFiniteMagnitude) == false { enlarge() } }
-        return MiniPlayer(onOpen: enlarge, onClose: { stopped = true; model.player.stop() })
+        return MiniPlayer(onOpen: enlarge, onClose: close)
             .environment(\.layoutDirection, direction)
             .frame(width: row.width).offset(x: row.minX, y: row.minY)
             .modifier(PulledBar(pull: pull, middle: row.midY))
@@ -522,19 +545,36 @@ struct PhoneMain: View {
             .accessibilityHidden(big)
     }
 
-    /// Por baixo da imagem grande: o canal e o programa, e a lista.
-    private func channelPage(_ high: CGFloat) -> some View {
+    /// O leitor pequeno fechou-se: já não há nada a dar.
+    private func close() {
+        stopped = true
+        model.player.stop()
+    }
+
+    /// Carregou-se num separador. "TV" já na TV volta ao ecrã inicial (o canal continua no leitor pequeno); do guia para a TV, com um canal a dar, volta-se a ele.
+    private func choose(_ next: PhoneTab) {
+        if next == tab {
+            if next == .tv { (home, homeGroup) = (true, nil) }
+        } else if next == .tv, !home {
+            enlarge()
+        } else {
+            tab = next
+        }
+    }
+
+    /// Por baixo da imagem grande: o canal e o programa, e a lista. [room]: o que fica livre no fim.
+    private func channelPage(_ high: CGFloat, room: CGFloat) -> some View {
         VStack(spacing: 0) {
             Color.clear.frame(height: high)
             if let current = model.channelShown { PhoneNow(channel: current) { epgFor = current.listed ? current : nil } }
             ChannelsTab(epgFor: $epgFor, toPlaying: toPlaying)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: tabsHeight) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: max(0, room)) }
         .environment(\.layoutDirection, direction)
     }
 
-    /// A página de um separador. [room]: deixa lugar no fim para o leitor pequeno.
-    private func page(_ at: Place, room: Bool, _ buttons: CGSize) -> some View {
+    /// A página de um separador. [room]: o que deixa livre no fim, para o menu e o leitor pequeno.
+    private func page(_ at: Place, room: CGFloat, _ buttons: CGSize) -> some View {
         Group {
             switch at.tab {
             case .tv:
@@ -585,21 +625,14 @@ struct PhoneMain: View {
         // Numa janela do iPad, as páginas começam por baixo dos botões dela (a barra das Definições já os evita).
         .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: at.tab == .menu ? 0 : buttons.height) }
         // Os separadores, e o leitor pequeno por cima deles.
-        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: tabsHeight + (room ? MiniPlayer.height + 8 : 0)) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: max(0, room)) }
+        .environment(\.menuRoom, Self.floats ? max(0, room) : 0)
         .environment(\.layoutDirection, direction)
     }
 
-    /// A barra dos separadores, colada ao fundo do ecrã: é uma só, e não se mexe enquanto uma página aparece por trás da outra.
+    /// A barra dos separadores de uma janela estreita do iPad, colada ao fundo do ecrã: é uma só, e não se mexe enquanto uma página aparece por trás da outra.
     private var tabs: some View {
-        // Tocar em "TV" já na TV volta ao ecrã inicial (o canal continua no leitor pequeno).
-        TabRow(tab: Binding(get: { tab }, set: { next in
-            // (Do guia para a TV, com um canal a dar, volta-se a ele.)
-            if next == .tv, tab != .tv, !home { enlarge() } else { tab = next }
-        })) {
-            guard $0 == .tv else { return }
-            (home, homeGroup) = (true, nil)
-        }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabsHeight = $0 }
+        TabRow(tab: tab, choose: choose).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabsHeight = $0 }
     }
 
     /// O ecrã com as folhas e as perguntas dele. (À parte do resto do body: tudo junto era de mais para o compilador.)
@@ -870,6 +903,7 @@ private struct ChannelList: View {
                     }
                     .padding(.horizontal, 6).padding(.bottom, 12)
                 }
+                .shrinksMenu()
                 // O botão "Canais" do leitor: a lista abre no grupo do canal a dar, e vai a ele.
                 .onChange(of: "\(toPlaying)|\(group)") {
                     guard toPlaying > 0, let playing = channels.first(where: { $0.key == model.current?.key }) else { return }
@@ -1052,32 +1086,23 @@ private struct GuideSheet: View {
 
 private struct TabRow: View {
     @Environment(AppModel.self) private var model
-    @Binding var tab: PhoneTab
-    /// Toque no separador que já está aberto.
-    var reselect: (PhoneTab) -> Void = { _ in }
+    let tab: PhoneTab
+    let choose: (PhoneTab) -> Void
 
     var body: some View {
-        let s = model.strings
         HStack(spacing: 0) {
-            item(.tv, "TV", "tv")
-            item(.guide, s.t("Guide", "Guia"), "calendar")
-            item(.favorites, s.r("favorites"), "star")
-            item(.search, s.r("search"), "magnifyingglass")
-            item(.menu, s.r("settings"), "gearshape")
+            ForEach(PhoneTab.row, id: \.self) { item($0, $0.name(model.strings)) }
         }
         .padding(.horizontal, 8).padding(.top, 6)
         .background { Theme.tabs.ignoresSafeArea(edges: .bottom) }
         .overlay(alignment: .top) { Rectangle().fill(Theme.ink.opacity(0.1)).frame(height: 0.5) }
     }
 
-    private func item(_ t: PhoneTab, _ label: String, _ icon: String) -> some View {
+    private func item(_ t: PhoneTab, _ label: String) -> some View {
         let on = tab == t
-        return Button {
-            if tab == t { reselect(t) }
-            tab = t
-        } label: {
+        return Button { choose(t) } label: {
             VStack(spacing: 2) {
-                Image(systemName: on && icon != "magnifyingglass" && icon != "calendar" ? "\(icon).fill" : icon).font(.system(size: 19))
+                Image(systemName: on ? t.filled : t.symbol).font(.system(size: 19))
                     .overlay(alignment: .topTrailing) {
                         // Há versão nova: as Definições dizem onde a ir buscar.
                         if t == .menu, model.updateVersion != nil {
@@ -1163,6 +1188,7 @@ private struct MenuRow: View {
 /// Definições do telemóvel: um ecrã curto com as categorias, e uma página para cada.
 struct MenuTab: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.menuRoom) private var menuRoom
     /// iPad: as categorias à esquerda e a página escolhida ao lado, com as opções que a TV tem a mais do que o telemóvel.
     var pad = false
     @State private var page = Page.playback
@@ -1309,6 +1335,7 @@ struct MenuTab: View {
             ScrollView {
                 VStack(spacing: 14) { rootRows }.padding(.vertical, 8)
             }
+            .shrinksMenu()
             .pageGround()
             .navigationTitle(model.strings.r("settings"))
             .navigationDestination(for: Page.self) { opened($0) }
@@ -1358,14 +1385,16 @@ struct MenuTab: View {
             default:
                 ScrollView {
                     VStack(spacing: 14) { rows(of: page) }.padding(.vertical, 8)
-                        // As páginas abertas por cima não recebem o espaço da barra de separadores (safeAreaInset de
-                        // fora do NavigationStack): sem esta margem, as últimas linhas ficavam por baixo dela. No iPad,
-                        // o do mini-leitor. (Num computador é o da página, ver pageRoom.)
-                        .padding(.bottom, pad ? (Desktop.on ? 24 : 210) : 72)
+                        // No iPad, o espaço do mini-leitor. (Num computador é o da página, ver pageRoom.)
+                        .padding(.bottom, pad ? (Desktop.on ? 24 : 210) : menuRoom > 0 ? 0 : 72)
                 }
                 .background(Theme.page)
             }
         }
+        // As páginas abertas por cima não recebem o espaço do menu do iPhone (safeAreaInset de fora do NavigationStack): sem esta margem, as últimas linhas
+        // ficavam por baixo dele.
+        .contentMargins(.bottom, menuRoom > 0 ? menuRoom + 8 : nil, for: .scrollContent)
+        .shrinksMenu()
         .scrollContentBackground(.hidden)
         .pageGround()
         .navigationTitle(title(of: page))
