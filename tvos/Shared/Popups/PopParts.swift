@@ -114,7 +114,7 @@ enum PopColors {
     static let ink = Color(red: 11 / 255, green: 12 / 255, blue: 16 / 255)
 }
 
-/// A forma preta: uma sombra macia, o preto (a nascer, ainda com o branco da pílula) e uma orla muito fina.
+/// A forma preta: uma sombra macia, o preto e uma orla muito fina.
 struct PopBlack: View {
     let box: CGRect
     let round: CGFloat
