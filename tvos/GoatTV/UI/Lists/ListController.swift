@@ -408,6 +408,61 @@ final class ListController {
     /// O mosaico de um canal, se já está pintado.
     func tile(_ channel: Channel) -> ListPicture? { tiles[key(channel)] }
 
+    /// A linha em que se está, tal como está pintada: onde (em pontos, a contar do canto do ecrã), os cantos dela, o logótipo, e uma imagem dela.
+    struct Piece {
+        var box = CGRect.zero, round: CGFloat = 0
+        var logo: CGRect?, logoRound: CGFloat = 0
+        var image: UIImage?
+    }
+
+    /// É dali que sai o menu do canal (ou da lista de canais). [picture]: com a imagem.
+    func piece(picture: Bool) -> Piece? {
+        guard driver.opened, !driver.guided, driver.footRow < 0 else { return nil }
+        let scene = driver.scene(now: now), words = driver.level != .channels, index = words ? driver.row : driver.at, tile = ListDriver.tile(style)
+        let here = scene.sprites.filter { $0.index == index }
+        var piece = Piece(), box: CGRect?
+        if words {
+            // (Só o nome, com uma folga à volta.)
+            guard let name = here.first(where: { $0.kind == .rowName || $0.kind == .row }) else { return nil }
+            let width = style == "beside" ? ListDriver.rowNameWidth : ListDriver.rowWidth
+            box = CGRect(x: name.x - 20, y: name.y - 32, width: width + 40, height: 64)
+            piece.round = 24
+        } else {
+            guard let logo = here.first(where: { $0.kind == .tile }) else { return nil }
+            let wide = tile.width * logo.scale, high = tile.height * logo.scale, left = logo.x - wide / 2, up = logo.y - high / 2
+            piece.logo = CGRect(x: left, y: up, width: wide, height: high)
+            piece.logoRound = CGFloat(tile.radius * logo.scale)
+            if let plate = scene.plate {
+                box = CGRect(x: plate.x, y: plate.y, width: plate.width, height: plate.height)
+                piece.round = CGFloat(plate.radius)
+            } else if let side = scene.boxes.first, scene.boxes.count > 1 {
+                let drop = scene.boxes[1]
+                box = CGRect(x: side.x, y: drop.y, width: drop.x + drop.width - side.x, height: drop.height)
+                piece.round = CGFloat(drop.radius)
+            } else if let name = here.first(where: { $0.kind == .name }) {
+                box = CGRect(x: left - 14, y: up - 14, width: name.x + ListDriver.nameWidth - left + 28, height: high + 28)
+                piece.round = piece.logoRound + 14
+            }
+        }
+        guard let box else { return nil }
+        let unit = stage.unit, wide = stage.bounds.width
+        func place(_ box: CGRect) -> CGRect {
+            let x = stage.rtl ? wide - box.maxX * unit : box.minX * unit
+            return CGRect(x: x, y: box.minY * unit, width: box.width * unit, height: box.height * unit)
+        }
+        piece.box = place(box)
+        piece.round *= unit
+        piece.logo = piece.logo.map(place)
+        piece.logoRound *= unit
+        if picture {
+            let corner = piece.box.origin, stage = self.stage
+            piece.image = UIGraphicsImageRenderer(size: piece.box.size).image { _ in
+                _ = stage.drawHierarchy(in: CGRect(x: -corner.x, y: -corner.y, width: stage.bounds.width, height: stage.bounds.height), afterScreenUpdates: false)
+            }
+        }
+        return piece
+    }
+
     private func load(_ channel: Channel, _ painter: ListPainter) {
         let key = self.key(channel), url = logos ? logoOf(channel) : nil, style = self.style, name = channel.name, logos = self.logos
         guard tiles[key] == nil, loading[key] == nil else { return }

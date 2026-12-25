@@ -7,8 +7,16 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "release: only the final build (no pictures)"
+        description: "compile: only the test build, for the errors; release: only the final build (no pictures)"
         default: ""
+      parts:
+        description: "Only these pictures, and no final build (opening searching watching menus pages island counting looks lists)"
+        default: ""
+      runner:
+        description: "Mac (Intel: when no other is free; it only compiles)"
+        type: choice
+        options: [macos-26, macos-26-intel]
+        default: macos-26
   push:
     branches: [macos]
     paths: ["tvos/**", "shared/**", ".github/workflows/macos.yml"]
@@ -19,7 +27,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 60
     defaults:
       run:
@@ -34,38 +42,11 @@ jobs:
           sw_vers
           system_profiler SPDisplaysDataType SPAudioDataType | head -60
           screencapture -x build/shots/00-before.png || echo "screencapture: not allowed"
-      # O núcleo partilhado só se refaz quando ele muda: uma volta só com Swift não espera por ele. (Guarda-se logo a
-      # seguir a feito, e não no fim: uma compilação que falhe não o perde.)
-      - name: Núcleo partilhado guardado
-        id: shared
-        uses: actions/cache/restore@v4
-        with:
-          path: tvos/GoatCore/Frameworks/GoatShared.xcframework
-          key: goatshared-mac-${{ hashFiles('shared/**', 'gradle/libs.versions.toml') }}
-      - uses: actions/setup-java@v4
-        if: steps.shared.outputs.cache-hit != 'true'
-        with:
-          distribution: temurin
-          java-version: "21"
-          cache: gradle
-      # O Kotlin/Native descarrega o compilador e as bibliotecas da Apple na primeira vez (centenas de MB).
-      - uses: actions/cache@v4
-        if: steps.shared.outputs.cache-hit != 'true'
-        with:
-          path: ~/.konan
-          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
       - name: Núcleo partilhado (GoatShared)
-        if: steps.shared.outputs.cache-hit != 'true'
-        run: scripts/build-shared.sh
+        uses: ./.github/actions/shared-core
         # Só as fatias que este CI usa (ver shared/build.gradle.kts).
-        env:
-          GOATSHARED_SLICES: "macos,macosx64"
-      - name: Guardar o núcleo partilhado
-        if: steps.shared.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
         with:
-          path: tvos/GoatCore/Frameworks/GoatShared.xcframework
-          key: ${{ steps.shared.outputs.cache-primary-key }}
+          slices: "macos,macosx64"
       - name: XcodeGen
         run: scripts/fetch-xcodegen.sh
       - run: /tmp/xcodegen/xcodegen/bin/xcodegen generate --spec macos.yml
@@ -80,7 +61,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -project GoatTVMac.xcodeproj -scheme GoatTVMac -configuration Debug \
-            -destination 'platform=macOS,arch=arm64' -derivedDataPath build/dd \
+            -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath build/dd \
             -IDEBuildingContinueBuildingAfterErrors=YES \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee build/debug.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | sort -u || true
@@ -88,18 +69,20 @@ jobs:
           # Os avisos do nosso código (os dos pacotes não interessam aqui).
           grep "warning:" build/debug.log | grep -v SourcePackages | sed "s|$PWD/||" | sort -u | head -60 || true
       - name: Imagens
-        if: ${{ inputs.only != 'release' }}
+        if: ${{ !inputs.only }}
+        env:
+          MAC_PARTS: ${{ inputs.parts }}
         run: scripts/mac-pictures.sh build/dd/Build/Products/Debug/GoatTV.app
       # Já, para se verem enquanto a versão final compila.
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
+        if: ${{ !cancelled() && !inputs.only && steps.debug.outcome == 'success' }}
         with:
           name: mac-pictures
           path: tvos/build/shots
           retention-days: 14
       - name: Compilar para todos os Macs
         # Também com uma imagem que não saiu como devia: diz na mesma se compila para todos.
-        if: ${{ !cancelled() && (steps.debug.outcome == 'success' || inputs.only == 'release') }}
+        if: ${{ !cancelled() && !inputs.parts && (!inputs.only && steps.debug.outcome == 'success' || inputs.only == 'release') }}
         id: release
         run: |
           set -o pipefail

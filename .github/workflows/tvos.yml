@@ -34,21 +34,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: xcodebuild -version
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "21"
-          cache: gradle
-      # O Kotlin/Native descarrega o compilador e as bibliotecas da Apple na primeira vez (centenas de MB).
-      - uses: actions/cache@v4
-        with:
-          path: ~/.konan
-          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
       - name: Núcleo partilhado (GoatShared)
-        run: scripts/build-shared.sh
+        uses: ./.github/actions/shared-core
         # Só as fatias que este CI usa (ver shared/build.gradle.kts).
-        env:
-          GOATSHARED_SLICES: ${{ inputs.runner == 'macos-26-intel' && 'tvos,macosx64' || 'tvos,macos' }}
+        with:
+          slices: ${{ inputs.runner == 'macos-26-intel' && 'tvos,macosx64' || 'tvos,macos' }}
       - name: Testes do GoatCore
         working-directory: tvos/GoatCore
         run: swift test

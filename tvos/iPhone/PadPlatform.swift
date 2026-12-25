@@ -155,6 +155,8 @@ struct PlayerKeys: View {
     let on: Bool
     /// Há um popup aberto: as setas e o Enter são dele.
     var pop = false
+    /// Está-se a escrever um PIN: os algarismos e o apagar.
+    var digits = false
     let handle: (PlayerKey) -> Bool
 
     var body: some View {
@@ -174,6 +176,10 @@ struct PlayerKeys: View {
                     key(.back, .leftArrow)
                     key(.forward, .rightArrow)
                     key(.choose, .return)
+                }
+                if digits {
+                    ForEach(0..<10, id: \.self) { key(.digit($0), KeyEquivalent(Character("\($0)"))) }
+                    key(.lastChannel, .delete)
                 }
             }
             .opacity(0)

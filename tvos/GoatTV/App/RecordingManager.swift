@@ -26,6 +26,7 @@ final class RecordingManager {
         var programmeStartMs: Int64?
         var programmeEndMs: Int64?
         var scheduledId: String?
+        var groupId: String?
     }
 
     /// Porque não começou.
@@ -172,7 +173,7 @@ final class RecordingManager {
             id: id, playlistId: meta.playlistId, channelKey: meta.channelKey, channelName: meta.channelName, logo: meta.logo,
             title: meta.title, programmeStartMs: meta.programmeStartMs ?? w.fromMs, programmeEndMs: meta.programmeEndMs ?? w.toMs,
             startMs: w.fromMs, endMs: w.toMs, fileStartMs: fileStart, fileEndMs: fileStart, mediaStartMs: mediaStart, mediaEndMs: mediaStart,
-            bytes: 0, state: RecordingState.recording, scheduledId: meta.scheduledId
+            bytes: 0, state: RecordingState.recording, scheduledId: meta.scheduledId, groupId: meta.groupId
         )
         let dir = files.dir
         let writer = RecordingWriter(ring: feed.ring, out: files.videoFile(id), startOffset: offset, endMediaMs: mediaEnd,
@@ -448,7 +449,7 @@ final class RecordingManager {
     private func startScheduled(_ r: ScheduledRecording, _ w: RecordingPlan.Window, now: Int64) {
         guard let url = r.url, let target = URL(string: url) else { return skip(r, RecordingPlan.skipHls) }
         let meta = Meta(playlistId: r.playlistId, channelKey: r.channelKey, channelName: r.channelName, logo: r.logo, title: r.title,
-                        programmeStartMs: r.startMs, programmeEndMs: r.endMs, scheduledId: r.id)
+                        programmeStartMs: r.startMs, programmeEndMs: r.endMs, scheduledId: r.id, groupId: r.groupId)
         if let shared = ChannelFeed.find(url), shared.hold(.recording) {
             let ring = shared.ring
             guard let range = RecordingCut.range(ring.index, liveMediaMs: ring.liveMediaMs, nowWall: now, startWall: w.fromMs, endWall: w.toMs) else {

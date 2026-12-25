@@ -79,3 +79,11 @@ struct ChannelPicture: View {
         if !Task.isCancelled { shown = Shown(key: key, image: last, ratio: last.map { Double($0.width) / Double(max(1, $0.height)) } ?? 16 / 9) }
     }
 }
+
+extension ChannelPicture {
+    /// Sem a desenhar: a que o guia traz do programa ou, sem ela, a última que se viu do canal.
+    static func find(_ channel: Channel, _ programme: EpgEntry?, _ model: AppModel) async -> CGImage? {
+        if let url = programme?.info?.image.flatMap({ URL(string: $0) }), let image = await Pictures.shared.load(url, CGSize(width: 320, height: 180))?.image { return image }
+        return await LastPictures.shared.image(model.content?.playlist.id, channel)?.cgImage
+    }
+}

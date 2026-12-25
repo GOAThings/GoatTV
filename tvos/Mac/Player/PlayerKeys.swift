@@ -8,6 +8,7 @@ struct PlayerKeys: NSViewRepresentable {
     let on: Bool
     /// (Só no iPad: aqui todas as teclas passam sempre por aqui.)
     var pop = false
+    var digits = false
     let handle: (PlayerKey) -> Bool
 
     func makeNSView(context: Context) -> Listener { Listener() }

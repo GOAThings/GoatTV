@@ -28,8 +28,9 @@ public final class GrowShape {
         public var taken = 0.0
         public var pill = CGRect.zero
         public var pillSeen = 0.0
-        /// O nome do botão no pé; o título de umas escolhas, e quanto está fora do sítio; as linhas que estão a sair.
-        public var word = 1.0, title = 0.0, old = 0.0
+        /// O nome do botão no pé; o título de umas escolhas, e quanto está fora do sítio; o que está parado no pé, com páginas dentro de páginas; as linhas que
+        /// estão a sair.
+        public var word = 1.0, title = 0.0, foot = 0.0, old = 0.0
         public var titleShift: CGFloat = 0
 
         public init() {}
@@ -55,25 +56,36 @@ public final class GrowShape {
     /// Quanto as linhas podem deslizar.
     public var most: CGFloat { CGFloat(shape.most) }
 
-    /// Sai de [button] (com os cantos [round]) e fica em [left], com [width]; [room]: a maior altura; [plain]: sai de uma linha, e não de um botão.
-    public func open(_ button: CGRect, round: CGFloat, left: CGFloat, width: CGFloat, up: Bool, room: CGFloat, rows: Int, chosen: Int, plain: Bool = false, now: Double) {
+    /// A maior altura que pode ter.
+    private var room: Float = 0
+
+    /// Sai de [button] (com os cantos [round]) e fica em [left], com [width]; [room]: a maior altura; [plain]: sai de uma linha, e não de um botão. [bare]: não há
+    /// o que escolher, só uma frase no lugar das linhas.
+    public func open(_ button: CGRect, round: CGFloat, left: CGFloat, width: CGFloat, up: Bool, room: CGFloat, rows: Int, chosen: Int, plain: Bool = false, bare: Bool = false, now: Double) {
+        self.room = Float(room)
         let from = GoatShared.Spot(left: Float(button.minX), top: Float(button.minY), width: Float(button.width), height: Float(button.height))
         shape.open(button: from, round: Float(round), left: Float(left), width: Float(width), up: up, room: Float(room), rows: Int32(clamping: rows),
-                   chosen: Int32(clamping: chosen), now: now, plain: plain)
+                   chosen: Int32(clamping: chosen), now: now, plain: plain, bare: bare)
     }
 
     public func again(_ now: Double) { shape.again(now: now) }
     public func shut() { shape.shut() }
 
-    public func fit(left: CGFloat, width: CGFloat, rows: Int, now: Double) {
-        shape.fit(left: Float(left), width: Float(width), rows: Int32(clamping: rows), now: now)
+    /// Há mais, ou menos, altura para ela (o teclado do ecrã): conta a partir do próximo [fit].
+    public func limit(_ room: CGFloat) { self.room = Float(max(0, room)) }
+
+    public func fit(left: CGFloat, width: CGFloat, rows: Int, bare: Bool = false, now: Double) {
+        shape.fit(left: Float(left), width: Float(width), rows: Int32(clamping: rows), now: now, room: room, bare: bare)
     }
 
     /// Volta para dentro do botão, que entretanto pode ter andado para o lado.
     public func close(left: CGFloat, width: CGFloat, now: Double) { shape.close(now: now, left: Float(left), width: Float(width)) }
 
-    /// Outras [rows] no lugar destas, com a pílula na [row]. [into]: a linha escolhida passa a título, e estas são as escolhas dela.
-    public func turn(rows: Int, row: Int, into: Bool, now: Double) { shape.turn(rows: Int32(clamping: rows), row: Int32(clamping: row), into: into, now: now) }
+    /// Outras [rows] no lugar destas, com a pílula na [row]. [into]: a linha escolhida passa a título, e estas são as escolhas dela. [depth]: em quantas páginas já
+    /// se entrou, com esta.
+    public func turn(rows: Int, row: Int, into: Bool, depth: Int, bare: Bool = false, now: Double) {
+        shape.turn(rows: Int32(clamping: rows), row: Int32(clamping: row), into: into, now: now, depth: Int32(clamping: depth), bare: bare)
+    }
 
     public func tick(_ now: Double) { shape.tick(now: now) }
     public func choose(_ row: Int, now: Double) { shape.choose(row: Int32(clamping: row), now: now) }
@@ -93,6 +105,7 @@ public final class GrowShape {
         f.pillSeen = Double(shape.pillSeen(now: now))
         (f.word, f.title, f.old) = (Double(shape.wordSeen(now: now)), Double(shape.titleSeen(now: now)), Double(shape.oldSeen(now: now)))
         f.titleShift = CGFloat(shape.titleShift(now: now))
+        f.foot = Double(shape.footSeen(now: now))
         return f
     }
 
@@ -243,4 +256,248 @@ public final class MakeRoom {
     public func sunk(_ now: Double) -> CGFloat { CGFloat(room.sunk(now: now)) }
     public func closed(_ now: Double) -> Bool { room.closed(now: now) }
     public func rests(_ now: Double) -> Bool { room.rests(now: now) }
+}
+
+/// A pílula branca a passar de um botão para outro, onde quer que eles estejam.
+public final class SlidingPill {
+    private let pill = GoatShared.SlidingPill()
+
+    public init() {}
+
+    public var still: Bool {
+        get { pill.still }
+        set { pill.still = newValue }
+    }
+
+    /// Vai para [box]; a primeira vez aparece já lá. [jump]: os botões é que mudaram de sítio.
+    public func go(_ box: CGRect, jump: Bool = false, now: Double) {
+        pill.go(spot: GoatShared.Spot(left: Float(box.minX), top: Float(box.minY), width: Float(box.width), height: Float(box.height)), now: now, jump: jump)
+    }
+
+    /// Com o dedo só se vê enquanto se carrega.
+    public func show(_ on: Bool, after: Double = 0, now: Double) { pill.show(on: on, now: now, after: after) }
+    public func press(_ now: Double) { pill.press(now: now) }
+    public func seen(_ now: Double) -> Double { Double(pill.seen(now: now)) }
+    public func box(_ now: Double) -> CGRect {
+        let spot = pill.spot(now: now, deep: 0.05)
+        return CGRect(x: CGFloat(spot.left), y: CGFloat(spot.top), width: CGFloat(spot.width), height: CGFloat(spot.height))
+    }
+
+    public func rests(_ now: Double) -> Bool { pill.rests(now: now) }
+}
+
+/// O PIN como num telemóvel: o que já se escreveu, a tecla em que se está e os movimentos. Os lugares são doze, em três colunas.
+public final class PinKeys {
+    public static let length = Int(GoatShared.PinKeys.companion.LENGTH)
+    public static let keys = Int(GoatShared.PinKeys.companion.KEYS)
+    /// O lugar vazio, e o do apagar.
+    public static let gap = Int(GoatShared.PinKeys.companion.GAP)
+    public static let erase = Int(GoatShared.PinKeys.companion.ERASE)
+    /// Quanto se vê o verde antes de a ilha se fechar.
+    public static let green = GoatShared.PinKeys.companion.GREEN
+
+    /// O algarismo do lugar [key]; nil se não tem.
+    public static func digit(_ key: Int) -> Int? { GoatShared.PinKeys.companion.digit(key: Int32(clamping: key)).map { Int($0.int32Value) } }
+    /// A abanar a cabeça, [t] segundos depois de um PIN errado: quanto está para o lado (de −1 a 1).
+    public static func shake(_ t: Double) -> CGFloat { CGFloat(GoatShared.PinKeys.companion.shake(t: t)) }
+    public static let shakes = GoatShared.PinKeys.companion.SHAKE
+
+    private let pin = GoatShared.PinKeys()
+
+    public init() {}
+
+    public var still: Bool {
+        get { pin.still }
+        set { pin.still = newValue }
+    }
+
+    public var digits: String { pin.digits }
+    public var chosen: Int { Int(pin.chosen) }
+    public var done: Bool { pin.right }
+
+    /// [pointed]: há com que apontar (um comando, um teclado, um rato): a bola branca está logo no 5.
+    public func open(pointed: Bool, now: Double) { pin.open(pointed: pointed, now: now) }
+    /// Uma seta. false: para esse lado não há tecla nenhuma.
+    public func move(_ dx: Int, _ dy: Int, now: Double) -> Bool { pin.move(dx: Int32(clamping: dx), dy: Int32(clamping: dy), now: now) }
+    public func point(_ key: Int, now: Double) { pin.point(key: Int32(clamping: key), now: now) }
+    /// Carregou-se na tecla em que se está: o algarismo dela; nil no apagar.
+    public func press(_ now: Double) -> Int? { pin.press(now: now).map { Int($0.int32Value) } }
+    public func hide(_ now: Double, after: Double = 0) { pin.hide(now: now, after: after) }
+    /// Mais um algarismo. true: são quatro, e pode-se ver se está certo.
+    public func type(_ digit: Int, now: Double) -> Bool { pin.type(digit: Int32(clamping: digit), now: now) }
+    public func erase(_ now: Double) { pin.erase(now: now) }
+    public func wrong(_ now: Double) { pin.wrong(now: now) }
+    public func right(_ now: Double) { pin.right(now: now) }
+    /// Vermelho, por um instante, depois de um PIN errado: entretanto não se escreve.
+    public func red(_ now: Double) -> Bool { pin.red(now: now) }
+
+    public func seen(_ now: Double) -> Double { Double(pin.seen(now: now)) }
+    public func keyScale(_ key: Int, _ now: Double) -> CGFloat { CGFloat(pin.keyScale(key: Int32(clamping: key), now: now)) }
+    public func keySeen(_ key: Int, _ now: Double) -> Double { Double(pin.keySeen(key: Int32(clamping: key), now: now)) }
+    /// A bola branca: a coluna e a fila, quanto se vê e quanto está afundada.
+    public func circle(_ now: Double) -> (column: CGFloat, row: CGFloat, seen: Double, sunk: CGFloat) {
+        (CGFloat(pin.circleColumn(now: now)), CGFloat(pin.circleRow(now: now)), Double(pin.circleSeen(now: now)), CGFloat(pin.sunk(now: now)))
+    }
+
+    /// A bola [k] do PIN: cheia ou por encher, e o tamanho.
+    public func full(_ k: Int, _ now: Double) -> Bool { pin.full(k: Int32(clamping: k), now: now) }
+    public func dotScale(_ k: Int, _ now: Double) -> CGFloat { CGFloat(pin.dotScale(k: Int32(clamping: k), now: now)) }
+    public func rests(_ now: Double) -> Bool { pin.rests(now: now) }
+}
+
+/// O caminho de fonte em fonte, enquanto se procura uma que dê: quando uma falha, corre uma luz dela para a seguinte.
+public final class SourceRoute {
+    public enum Mark: String, Sendable {
+        case waiting = "WAITING", trying = "TRYING", failed = "FAILED", on = "ON"
+
+        fileprivate var shared: GoatShared.SourceMark {
+            switch self {
+            case .waiting: return .waiting
+            case .trying: return .trying
+            case .failed: return .failed
+            case .on: return .on
+            }
+        }
+    }
+
+    private let route = GoatShared.SourceRoute()
+
+    public init() {}
+
+    public func mark(_ marks: [Mark], now: Double) { route.mark(marks: marks.map(\.shared), now: now) }
+    /// Uma fonte só se vê a tentar quando a luz chega a ela.
+    public func shown(_ k: Int, _ now: Double) -> Mark { Mark(rawValue: route.shown(k: Int32(clamping: k), now: now).name) ?? .waiting }
+    public func pop(_ k: Int, _ now: Double) -> CGFloat { max(0.01, CGFloat(route.pop(k: Int32(clamping: k), now: now))) }
+    /// Quanto a luz já andou da fonte [k] para a seguinte.
+    public func light(_ k: Int, _ now: Double) -> CGFloat { CGFloat(route.light(k: Int32(clamping: k), now: now)) }
+    public func rests(_ now: Double) -> Bool { route.rests(now: now) }
+}
+
+/// O leitor do telemóvel a ir com o dedo: puxado para baixo fica pequeno, por cima dos separadores; puxado de lá para cima volta a ser grande. O caminho
+/// ([way]) é o que o meio da imagem anda de grande a pequena.
+public final class PlayerPull {
+    private let pull: GoatShared.PlayerPull
+
+    public init(small: Bool) { pull = GoatShared.PlayerPull(small: small) }
+
+    public static func way(_ big: CGRect, _ small: CGRect) -> CGFloat { small.midY - big.midY }
+    /// Quanto o dedo anda até se perceber o que quer; e se vai para cima ou para baixo (puxar), e não para um lado (mudar de canal).
+    public static let slop = CGFloat(GoatShared.PlayerPull.companion.SLOP)
+    public static func upright(_ by: CGSize) -> Bool { GoatShared.PlayerPull.companion.upright(dx: Float(by.width), dy: Float(by.height)) }
+    /// Deslizou-se para um lado: o canal a seguir (1), o de antes (−1), ou nenhum (0).
+    public static func channel(_ dx: CGFloat, speed: CGFloat, width: CGFloat, rtl: Bool) -> Int {
+        Int(GoatShared.PlayerPull.companion.channel(dx: Float(dx), speed: Float(speed), width: Float(width), rtl: rtl))
+    }
+
+    public var still: Bool {
+        get { pull.still }
+        set { pull.still = newValue }
+    }
+
+    /// Está pequena, ou vai para lá; e se o dedo a tem.
+    public var small: Bool { pull.small }
+    public var held: Bool { pull.held }
+
+    public func grab(_ now: Double) { pull.grab(now: now) }
+    public func drag(_ by: CGFloat, way: CGFloat) { pull.drag(by: Float(by), way: Float(way)) }
+    /// Largou-a, a andar a [speed] por segundo. true: fica pequena.
+    public func drop(_ speed: CGFloat, way: CGFloat, now: Double) -> Bool { pull.drop(speed: Float(speed), way: Float(way), now: now) }
+    public func go(small: Bool, now: Double) { pull.go(small: small, now: now, fast: 0) }
+    public func snap(small: Bool) { pull.snap(small: small) }
+
+    /// Onde está cada coisa num momento.
+    public struct Frame: Equatable, Sendable {
+        /// Quanto já está pequena, e a imagem.
+        public var value: CGFloat = 0
+        public var picture = CGRect.zero
+        /// Quanto se vê da página do canal e da barra do leitor pequeno, e o tamanho da página de trás.
+        public var page = 1.0, bar = 0.0
+        public var behind: CGFloat = 1
+
+        public init() {}
+    }
+
+    public func frame(_ big: CGRect, _ small: CGRect, _ now: Double) -> Frame {
+        func spot(_ r: CGRect) -> GoatShared.Spot { GoatShared.Spot(left: Float(r.minX), top: Float(r.minY), width: Float(r.width), height: Float(r.height)) }
+        let at = pull.picture(big: spot(big), small: spot(small), now: now)
+        var f = Frame()
+        f.value = CGFloat(pull.value(now: now))
+        f.picture = CGRect(x: CGFloat(at.left), y: CGFloat(at.top), width: CGFloat(at.width), height: CGFloat(at.height))
+        (f.page, f.bar, f.behind) = (Double(pull.page(now: now)), Double(pull.bar(now: now)), CGFloat(pull.behind(now: now)))
+        return f
+    }
+
+    public func rests(_ now: Double) -> Bool { pull.rests(now: now) }
+}
+
+/// Os números do canal, num canto da imagem: de um ponto sai uma linha pequena, que cresce para um cartão e volta a ser pequena.
+public final class CornerCard {
+    /// Os tamanhos, a contar do canto, e quanto se vê da forma, da linha e do cartão.
+    public struct Frame: Equatable, Sendable {
+        public var width: CGFloat = 0, height: CGFloat = 0, round: CGFloat = 0
+        public var seen = 0.0, line = 0.0, card = 0.0
+
+        public init() {}
+    }
+
+    private let card: GoatShared.CornerCard
+
+    public init(small: CGSize, round: CGFloat) {
+        card = GoatShared.CornerCard(small: GoatShared.Spot(left: 0, top: 0, width: Float(small.width), height: Float(small.height)), round: Float(small.height / 2), bigRound: Float(round))
+    }
+
+    public var still: Bool {
+        get { card.still }
+        set { card.still = newValue }
+    }
+
+    public func show(_ now: Double) { card.show(now: now) }
+    public func hide(_ now: Double) { card.hide(now: now) }
+    public func open(_ size: CGSize, now: Double) { card.open(width: Float(size.width), height: Float(size.height), now: now) }
+    /// O que ele diz ocupa agora mais, ou menos.
+    public func fit(_ size: CGSize, now: Double) { card.fit(width: Float(size.width), height: Float(size.height), now: now) }
+    public func shrink(_ now: Double) { card.shrink(now: now) }
+
+    public func frame(_ now: Double) -> Frame {
+        var f = Frame()
+        (f.width, f.height, f.round) = (CGFloat(card.width(now: now)), CGFloat(card.height(now: now)), CGFloat(card.round(now: now)))
+        (f.seen, f.line, f.card) = (Double(card.seen(now: now)), Double(card.lineSeen(now: now)), Double(card.cardSeen(now: now)))
+        return f
+    }
+
+    public func closed(_ now: Double) -> Bool { card.closed(now: now) }
+    public func rests(_ now: Double) -> Bool { card.rests(now: now) }
+}
+
+/// Uma lista em que se pega numa linha para a mudar de sítio: a pílula branca levanta-se com ela, e as outras abrem-lhe caminho. Conta-se em linhas.
+public final class LiftList {
+    private let list = GoatShared.LiftList()
+
+    public init() {}
+
+    public var still: Bool {
+        get { list.still }
+        set { list.still = newValue }
+    }
+
+    /// A linha em que se está, e se ela está na mão.
+    public var chosen: Int { Int(list.chosen) }
+    public var lifted: Bool { list.lifted }
+
+    /// As linhas, pela ordem de agora: as que mudaram de lugar vão para lá.
+    public func lay(_ keys: [String], now: Double) { list.lay(keys: keys, now: now) }
+    public func choose(_ row: Int, now: Double) { list.choose(row: Int32(clamping: row), now: now) }
+    public func lift(_ on: Bool, now: Double) { list.lift(on: on, now: now) }
+    /// A arrastar: [by] linhas mais para baixo. Devolve quantos lugares muda (−1, 0 ou 1).
+    public func drag(_ by: CGFloat) -> Int { Int(list.drag(by: Float(by))) }
+    public func press(_ now: Double) { list.press(now: now) }
+
+    /// Onde está a linha [key], onde está a pílula, quanto a da mão já se levantou, e quanto a pílula se afunda ao carregar.
+    public func place(_ key: String, _ now: Double) -> CGFloat { CGFloat(list.place(key: key, now: now)) }
+    public func pill(_ now: Double) -> CGFloat { CGFloat(list.pill(now: now)) }
+    public func held(_ now: Double) -> CGFloat { CGFloat(list.held(now: now)) }
+    public func sunk(_ now: Double) -> CGFloat { CGFloat(list.sunk(now: now)) }
+    /// A linha [key], a trocar de lugar com a que passa por cima dela, apaga-se um pouco a meio.
+    public func dim(_ key: String, _ now: Double) -> Double { Double(list.dim(key: key, now: now)) }
+    public func rests(_ now: Double) -> Bool { list.rests(now: now) }
 }

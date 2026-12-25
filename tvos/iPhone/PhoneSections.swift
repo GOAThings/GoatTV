@@ -83,6 +83,9 @@ struct PlaylistMenu<Name: View>: View {
 /// fechar. Tocar nela volta ao canal em grande.
 struct MiniPlayer: View {
     @Environment(AppModel.self) private var model
+    static let height: CGFloat = 62, edge: CGFloat = 8
+    /// O lugar da imagem: ela é a mesma do leitor grande, e vem pousar aqui (ver PhonePull).
+    static let picture = CGSize(width: 84, height: 47)
     let onOpen: () -> Void
     let onClose: () -> Void
 
@@ -96,10 +99,8 @@ struct MiniPlayer: View {
         let now = nowMillis()
         let current = model.current.flatMap { model.nowNext(for: $0).now }
         return HStack(spacing: 12) {
-            VideoSurface(view: model.player.view)
-                .allowsHitTesting(false)
-                .frame(width: 84, height: 47)
-                .background(Color.black)
+            Color.black
+                .frame(width: Self.picture.width, height: Self.picture.height)
                 .clipShape(RoundedRectangle(cornerRadius: TouchCorners.player.miniPicture, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
                 Text(model.current?.name ?? "").font(.goat(size: 15, weight: .bold)).lineLimit(1)
@@ -119,8 +120,8 @@ struct MiniPlayer: View {
             .buttonStyle(.plain)
         }
         .foregroundStyle(Theme.text)
-        .padding(.leading, 8).padding(.trailing, 6)
-        .frame(height: 62)
+        .padding(.leading, Self.edge).padding(.trailing, 6)
+        .frame(height: Self.height)
         .background(Theme.mini)
         .overlay(alignment: .bottom) {
             if let current { ProgressBarLine(value: Double(current.progress(now: now)), tint: AnyShapeStyle(Theme.accent(model.prefs.accent))) }
@@ -570,12 +571,27 @@ struct PhoneFavorites: View {
     }
 
     private func card(_ channel: Channel) -> some View {
-        let now = nowMillis()
+        FavoriteCard(channel: channel, epgFor: $epgFor)
+    }
+}
+
+/// Um favorito na página deles: o logótipo e, por baixo, o canal e o que está a dar.
+private struct FavoriteCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var rows
+    @Environment(\.played) private var played
+    let channel: Channel
+    @Binding var epgFor: Channel?
+    @State private var spot = RowSpot()
+
+    var body: some View {
         let entry = model.nowNext(for: channel).now
         let playing = model.current?.key == channel.key
-        return Button {
-            model.play(channel, from: SpecialCategory.favorites)
-            played()
+        Button {
+            rows.tap {
+                model.play(channel, from: SpecialCategory.favorites)
+                played()
+            }
         } label: {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack(alignment: .topTrailing) {
@@ -584,23 +600,30 @@ struct PhoneFavorites: View {
                     ChannelLogo(url: model.prefs.showLogos ? model.logo(for: channel) : nil, name: channel.name, size: CGSize(width: 58, height: 38), plate: true)
                         .frame(width: 72, height: 48)
                         .background(Theme.logoTile, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(10), style: .continuous))
+                        .holdRing(spot, round: TouchCorners.rest.own(10), color: Theme.text)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     Image(systemName: "star.fill").font(.caption).foregroundStyle(Theme.hex(0xF5C04A)).padding(10)
                 }
                 .frame(height: 92)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(channel.name).font(.goat(size: 15, weight: .bold)).foregroundStyle(playing ? Theme.sky : Theme.text).lineLimit(1)
-                    Text(entry?.title ?? " ").font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
-                    ProgressBarLine(value: entry.map { Double($0.progress(now: now)) } ?? 0, tint: AnyShapeStyle(Theme.accent(model.prefs.accent))).padding(.top, 6)
-                }
-                .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 12)
+                words(entry, playing: playing, ink: nil).rowSpot(spot, round: TouchCorners.rest.own(16))
             }
             .background(cardFill, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(16), style: .continuous))
             .clipShape(RoundedRectangle(cornerRadius: TouchCorners.rest.own(16), style: .continuous))
         }
         .buttonStyle(.plain)
-        .simultaneousGesture(LongPressGesture().onEnded { _ in epgFor = channel })
+        .channelMenu(channel, SpecialCategory.favorites, from: spot, epgFor: $epgFor) { words(entry, playing: false, ink: $0) }
         .task(id: channel.key) { model.requestShortEpg(channel) }
+    }
+
+    /// O canal e o programa: é daqui que sai o menu, e ficam no cimo dele. [ink]: lá, numa cor.
+    private func words(_ entry: EpgEntry?, playing: Bool, ink: Color?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(channel.name).font(.goat(size: 15, weight: .bold)).foregroundStyle(ink ?? (playing ? Theme.sky : Theme.text)).lineLimit(1)
+            Text(entry?.title ?? " ").font(.goat(.footnote)).foregroundStyle(ink?.opacity(0.62) ?? Theme.textFaint).lineLimit(1)
+            ProgressBarLine(value: entry.map { Double($0.progress(now: nowMillis())) } ?? 0, tint: AnyShapeStyle(Theme.accent(model.prefs.accent))).padding(.top, 6)
+        }
+        .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

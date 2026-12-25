@@ -62,6 +62,8 @@ struct PadFrame {
 
 struct PadMain: View {
     @Environment(AppModel.self) private var model
+    @Environment(ChannelTrouble.self) private var trouble
+    @Environment(ChannelNumbers.self) private var numbers
     @Environment(\.played) private var played
     @Environment(\.layoutDirection) private var direction
     @Environment(\.scenePhase) private var scenePhase
@@ -78,12 +80,11 @@ struct PadMain: View {
 
     /// O que se abre numa folha a partir daqui.
     private enum Opened: Identifiable {
-        case playlist, channel(slot: Int?), guide(Channel)
+        case playlist, guide(Channel)
 
         var id: String {
             switch self {
             case .playlist: "playlist"
-            case .channel(let slot): "channel \(slot ?? -1)"
             case .guide(let channel): "guide \(channel.key)"
             }
         }
@@ -118,7 +119,8 @@ struct PadMain: View {
         switch tab {
         case .tv:
             if !stopped, !home { return .watch }
-            return homeGroup.map(PadPage.group) ?? .home
+            // (Um grupo que voltou a ficar bloqueado não fica aberto.)
+            return homeGroup.flatMap { model.isGroupLocked($0) ? nil : PadPage.group($0) } ?? .home
         case .guide: return .guide
         case .favorites: return .favorites
         case .recordings: return .recordings
@@ -168,7 +170,6 @@ struct PadMain: View {
                       search: askSearch,
                       recordings: { open(.recordings) },
                       option: onOption,
-                      pick: { opened = .channel(slot: $0) },
                       guideChannel: { opened = .guide($0) },
                       smallWindow: smallWindow,
                       fullScreen: { expanded.toggle() })
@@ -207,8 +208,10 @@ struct PadMain: View {
             open(.guide)
             return true
         }
-        if key == .leave, let card = model.island.big?.part.card {
-            card.onBack()
+        if model.island.press(key) { return true }
+        // O cartão dos números está aberto.
+        if numbers.open {
+            if let pop = PopKey(key) { numbers.key(pop) }
             return true
         }
         // Com um popup aberto as teclas são dele. (As outras não fazem nada: o que está por trás dele não muda.)
@@ -328,18 +331,38 @@ struct PadMain: View {
                         .ignoresSafeArea(edges: Desktop.on ? .top : [])
                 }
                 if staged { stage(frame) }
+                // Os números do canal, no canto da imagem dele; o cartão pode passar para baixo dela.
+                if staged, page == .watch {
+                    let box = turned(expanded ? frame.full : frame.video, frame)
+                    NumbersLayer(numbers: numbers, player: tiles.player, stays: model.prefs.netGraph)
+                        .environment(\.layoutDirection, direction)
+                        .frame(width: box.width, height: max(1, frame.screen.height - box.minY)).offset(x: box.minX, y: box.minY)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .ignoresSafeArea()
+                        .environment(\.layoutDirection, .leftToRight)
+                }
                 if !(page == .watch && expanded) { wholeMenu }
             }
             .hudPops(hud, tiles, actions)
             // A ilha dos avisos fica por cima da imagem, e não do meio da janela, quando ela não a enche.
-            .onChange(of: page == .watch && !expanded && staged ? turned(frame.video, frame).midX : nil, initial: true) { _, x in model.island.set(middle: x) }
+            .onChange(of: page == .watch && !expanded && staged ? turned(frame.video, frame) : nil, initial: true) { _, box in model.island.set(middle: box?.midX, deep: box?.midY) }
+            // O teclado é dela quando não há mais nada aberto.
+            .onChange(of: page == .watch && staged && !hud.busy && !hud.channels, initial: true) { _, free in model.island.set(free: free) }
+            // Um canal que não abre: em ecrã inteiro os outros estão na fila por baixo dos botões; senão, já se veem ao lado.
+            .onChange(of: [expanded, expanded && hud.channels && hud.shown], initial: true) { _, now in
+                trouble.onOthers = {
+                    hud.channels = true
+                    hud.touch()
+                }
+                trouble.set(others: now[0], busy: now[1])
+            }
             .environment(\.windowButtons, buttons)
         }
         // O teclado do iPad (na procura) não encolhe o ecrã todo: o mini-leitor saltava.
         .ignoresSafeArea(.keyboard)
         .foregroundStyle(Theme.text)
         .appVolume(model)
-        .background(PlayerKeys(on: page == .watch, pop: hud.busy) { pressed($0) })
+        .background(PlayerKeys(on: page == .watch || model.island.modal, pop: hud.busy || numbers.open || model.island.hasKeys, digits: model.island.modal) { pressed($0) })
         .menuBar(press: { pressed($0, typed: false) }, open: open, search: askSearch)
         .background {
             // (Nas outras páginas é a própria procura que a tem.)
@@ -376,11 +399,6 @@ struct PadMain: View {
     @ViewBuilder private func view(of what: Opened) -> some View {
         switch what {
         case .playlist: PlaylistFormPage { opened = nil }
-        case .channel(let slot):
-            PhoneSecondPicker(slot: slot) { content, channel, group in
-                model.openExtra(content, channel, groupId: group, slot: slot)
-                opened = nil
-            } onClose: { opened = nil }
         case .guide(let channel): NavigationStack { PhoneEpgPick(channel: channel, logo: false) { opened = nil } }.presentationDetents([.large])
         }
     }
