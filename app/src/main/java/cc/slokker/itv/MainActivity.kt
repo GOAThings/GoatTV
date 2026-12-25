@@ -528,7 +528,8 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
                 phone = phone,
             )
             is Screen.Loading -> if (phone && s.error != null) {
-                MobileLoadError(
+                // (O cartão é da ilha, por cima de tudo: com o PIN para terminar sessão aberto, tapava-o.)
+                if (!logoutPin) MobileLoadError(
                     s.error,
                     onRetry = vm::retry,
                     onSettings = vm::openSettings.takeIf { playlists.isNotEmpty() },
