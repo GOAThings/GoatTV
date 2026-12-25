@@ -19,7 +19,7 @@ NOW=$(date +%s); { echo '<?xml version="1.0" encoding="UTF-8"?><tv>'; for i in $
 "$(cygpath -u "$JDK")/bin/jwebserver.exe" -b 127.0.0.1 -p $WEB -d "$(cygpath -w "$D/www")" > "$D/web.txt" 2>&1 & SERVER=$!
 grep -v "AOTCache\|ErrorFile" "$D/GoatTV.cfg" > "$CFG"
 { echo "java-options=-Dgoat.practice=true"; echo "java-options=-Dgoat.data=$(cygpath -m "$D")/data"; echo "java-options=-XX:ErrorFile=$(cygpath -m "$D")/data/files/native_crash.txt"; echo "java-options=-XX:AOTCacheOutput=$(cygpath -m "$CACHE")"; } >> "$CFG"
-( cd "$APP" && ./GoatTV.exe --silent --quiet --remote $PORT --demo "http://127.0.0.1:$WEB/demo.m3u" --size 1000x700 --at 0,0 > "$D/log.txt" 2>&1 & )
+( cd "$APP"; x=0; ./GoatTV.exe --silent --quiet --remote $PORT --demo "http://127.0.0.1:$WEB/demo.m3u" --size 1000x700 --at 0,0 > "$D/log.txt" 2>&1 || x=$?; echo "fechou-se com $x" >> "$D/log.txt" ) &
 g() { curl -s -m 8 "http://127.0.0.1:$PORT/$1" > /dev/null || true; }
 c() { g "click?x=$1&y=$2&button=1&count=1&hold=0"; sleep "${3:-2}"; }
 look() { [ -n "${LOOK:-}" ] && { mkdir -p "$LOOK"; curl -s -m 20 -G --data-urlencode "file=$(cygpath -m "$(cd "$LOOK" && pwd)")/practice-$1.png" "http://127.0.0.1:$PORT/shot" > /dev/null || true; }; return 0; }
