@@ -303,6 +303,15 @@ fun SettingsContent(
         alive += entry
     }
 
+    // As que ficaram abertas muito tempo sem ninguém voltam a pedir o PIN (ver AppViewModel.relock).
+    val resets by vm.pinResets.collectAsStateWithLifecycle()
+    LaunchedEffect(resets) {
+        if (vm.settingsNeedPin() && stack.first().route != Route.SettingsGate) {
+            dropTo(1)
+            replace(Route.SettingsGate)
+        }
+    }
+
     /** Volta à página "Canal atual" (depois de escolher o guia do canal); aberto pelo HUD, fecha. */
     fun popToCurrent() {
         val i = stack.indexOfLast { it.route == Route.Current }
