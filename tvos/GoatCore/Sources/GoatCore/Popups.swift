@@ -448,6 +448,8 @@ public final class PhoneMenu {
     public static let bottom = CGFloat(GoatShared.PhoneMenu.companion.BOTTOM)
     /// Dos lados da página à barra, e da beira da barra à cápsula de um separador.
     public static let side = CGFloat(GoatShared.PhoneMenu.companion.SIDE), inset = CGFloat(GoatShared.PhoneMenu.companion.INSET)
+    /// Quanto a barra cresce em cada ponta com a lente (em [Frame.bar] já lá está).
+    public static let swell = CGFloat(GoatShared.PhoneMenu.companion.SWELL)
     public static func room(player: Bool) -> CGFloat { CGFloat(GoatShared.PhoneMenu.companion.room(player: player)) }
 
     public var still: Bool {

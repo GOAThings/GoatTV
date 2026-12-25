@@ -433,9 +433,9 @@ private struct MenuGlass: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: max(0, round()), style: .continuous)
         if #available(iOS 26, macOS 26, *), !plain {
-            // O vidro transparente do sistema, com um pouco de cinzento para ficar com a luz das barras dele (medido num iPhone: 0,70 do que está por trás, mais
-            // 36): um logótipo branco por trás não fica da cor das letras. O outro, .regular, em cima das nossas páginas quase pretas parecia uma chapa escura.
-            shape.fill(Color(white: 0.353).opacity(0.22)).overlay(shape.fill(.black.opacity(dark()))).glassEffect(alive ? SwiftUI.Glass.clear.interactive() : SwiftUI.Glass.clear, in: shape).background { MenuEdge(shape: shape) }
+            // O vidro transparente do sistema, com cinzento por cima: as nossas páginas quase pretas ficam com a luz das barras do iPhone (medida: 0,70 do que está
+            // por trás, mais 36), e um logótipo branco por trás não fica da cor das letras. O outro vidro, .regular, parecia uma chapa escura.
+            shape.fill(Color(white: 0.235).opacity(0.35)).overlay(shape.fill(.black.opacity(dark()))).glassEffect(alive ? SwiftUI.Glass.clear.interactive() : SwiftUI.Glass.clear, in: shape).background { MenuEdge(shape: shape) }
         } else {
             shape.fill(.thinMaterial).overlay(shape.fill(MenuRim.shade)).overlay(shape.strokeBorder(MenuRim.light, lineWidth: 1.2))
                 .shadow(color: .black.opacity(0.42), radius: 17, y: 10)
@@ -463,9 +463,11 @@ private enum MenuRim {
 // MARK: Em cada frame
 
 private struct BarPlaced: ViewModifier {
+    @Environment(\.plainMenu) private var plain
     let menu: MenuMotion
     func body(content: Content) -> some View {
-        let at = menu.frame.bar
+        // (O vidro do sistema já cresce sozinho por baixo do dedo.)
+        let f = menu.frame, at = plain ? f.bar : f.bar.insetBy(dx: PhoneMenu.swell * f.held, dy: 0)
         content.frame(width: at.width, height: at.height).offset(x: at.minX, y: at.minY)
     }
 }
