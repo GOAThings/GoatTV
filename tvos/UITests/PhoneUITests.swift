@@ -577,6 +577,28 @@ final class PadTests: TouchTests {
         XCTAssertNil(corner(), "the channel is not in the big picture of the home page")
     }
 
+    /// Já no canto, a imagem continua a andar? Dois filmes de cinco idas: num ninguém pergunta nada à app, no outro lê-se o ecrã depois de cada uma, como os
+    /// outros testes fazem. (Vê-se nos filmes: uma vez ficou parada uns segundos, e era preciso saber de quem era a culpa.)
+    func testFilmedInTheCorners() {
+        lie()
+        open(["-AppColors", "black"] + Self.lumen + PhoneTests.stars)
+        watch()
+        for reads in [false, true] {
+            ask("film"); pause(7)
+            for i in 0..<5 {
+                let left = i % 2 == 0
+                if reads, i == 1 { paper("sample"); pause(1) }
+                swipe((0.38, 0.25), (left ? 0.2 : 0.6, 0.75)); pause(1)
+                let began = Date()
+                if reads { print("== \(corner()?.left == left ? "in its corner" : "not in its corner"), read in \(Int(Date().timeIntervalSince(began) * 1000)) ms") }
+                pause(6)
+                touch(left ? 0.33 : 0.85, 0.86, wait: 3)
+            }
+            ask("cut")
+        }
+        sees("Audio")
+    }
+
     /// Em ecrã inteiro, o da barra: o menu e os botões da página, tapados, dizem o mesmo e estão mais acima.
     private func tapLowest(_ text: String, line: UInt = #line) {
         _ = find(text)
