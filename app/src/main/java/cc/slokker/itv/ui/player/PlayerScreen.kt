@@ -243,6 +243,21 @@ fun PlayerScreen(vm: AppViewModel) {
 
     /** Um canal com PIN à espera do PIN (ver AppViewModel.channelPin). */
     val channelPin by vm.channelPin.collectAsStateWithLifecycle()
+    /** Desistir do PIN volta aonde ele se pediu: à lista, aos grupos, ao guia, à pesquisa (null: ao canal). */
+    var pinBack by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    /** [play] abre um canal, e quem o mostrava fecha-se; se ele pedir o PIN, [back] volta a abrir isso ao desistir. */
+    fun orBack(back: () -> Unit, play: () -> Unit) {
+        play()
+        pinBack = back.takeIf { vm.channelPin.value != null }
+    }
+
+    fun cancelPin() {
+        pinFor = null
+        vm.cancelChannelPin()
+        pinBack?.invoke()
+        pinBack = null
+    }
 
     val rootFocus = remember { FocusRequester() }
     /** Onde se está na barra completa (OK). */
@@ -1006,10 +1021,7 @@ fun PlayerScreen(vm: AppViewModel) {
         )
         when (tvBack(state, now - lastBack)) {
             TvBack.CLEAR_NUMBER -> numberEntry = ""
-            TvBack.CLOSE_PIN -> {
-                pinFor = null
-                vm.cancelChannelPin()
-            }
+            TvBack.CLOSE_PIN -> cancelPin()
             // Com as opções de uma lista abertas, primeiro volta-se às listas.
             TvBack.CLOSE_PLAYLIST_MENU -> if (playlistMenuBack.stepBack?.invoke() != true) playlistMenu = false
             TvBack.POPUP_BACK -> popups.back()
@@ -1404,11 +1416,11 @@ fun PlayerScreen(vm: AppViewModel) {
                     playing = current,
                     startGroup = selectedGroup,
                     onPlay = { ch, group ->
-                        vm.play(ch, group)
+                        orBack({ showGuide = true }) { vm.play(ch, group) }
                         showGuide = false
                     },
                     onCatchup = { ch, entry ->
-                        vm.playCatchup(ch, entry)
+                        orBack({ showGuide = true }) { vm.playCatchup(ch, entry) }
                         showGuide = false
                     },
                     onRecord = { ch, entry -> vm.cycleRecording(ch, entry, timeshift.feed) },
@@ -1615,7 +1627,7 @@ fun PlayerScreen(vm: AppViewModel) {
                         if (p != null && p.startMs > System.currentTimeMillis()) {
                             vm.toggleReminder(hit.channel, p)
                         } else {
-                            vm.play(hit.channel, vm.groupFor(hit.channel))
+                            orBack({ showSearch = true }) { vm.play(hit.channel, vm.groupFor(hit.channel)) }
                             showSearch = false
                         }
                     },
@@ -1659,7 +1671,7 @@ fun PlayerScreen(vm: AppViewModel) {
                     replacing = pickerSlot,
                     width = (prefs.panelWidth + 60).dp,
                     onPick = { content, ch, group ->
-                        vm.openExtra(content, ch, group, pickerSlot)
+                        orBack({ showSecondPicker = true }) { vm.openExtra(content, ch, group, pickerSlot) }
                         showSecondPicker = false
                     },
                 )
@@ -1751,13 +1763,14 @@ fun PlayerScreen(vm: AppViewModel) {
             val lists = remember(vm) {
                 ListActions(
                     play = { ch ->
-                        vm.play(ch, panelGroup)
+                        orBack({ panel = Panel.Channels }) { vm.play(ch, panelGroup) }
                         panel = Panel.None
                     },
                     openGroups = { panel = Panel.Groups },
                     pickGroup = { id ->
                         if (vm.isGroupLocked(id)) {
                             pinFor = id
+                            pinBack = { panel = Panel.Groups }
                             panel = Panel.None
                         } else {
                             panelGroup = id
@@ -1788,13 +1801,15 @@ fun PlayerScreen(vm: AppViewModel) {
                     openGuide = { epgPanelChannel = it },
                     closeGuide = { epgPanelChannel = null },
                     guidePlay = { ch ->
-                        vm.play(ch, panelGroup)
+                        orBack({ panel = Panel.Channels }) { vm.play(ch, panelGroup) }
                         epgPanelChannel = null
                         panel = Panel.None
                     },
                     guideCatchup = { ch, entry ->
-                        vm.play(ch, panelGroup)
-                        vm.playCatchup(ch, entry)
+                        orBack({ panel = Panel.Channels }) {
+                            vm.play(ch, panelGroup)
+                            vm.playCatchup(ch, entry)
+                        }
                         epgPanelChannel = null
                         panel = Panel.None
                     },
@@ -1863,12 +1878,15 @@ fun PlayerScreen(vm: AppViewModel) {
 
             // O PIN de um canal ou de um grupo pede-o a ilha, que cresce e tem as teclas de um telemóvel (ver IslandKeys).
             channelPin?.let { request ->
-                PinPopup(request.channel.name, request.channel, onClose = vm::cancelChannelPin, rejected = { vm.pinRejected(I18n.s.wrongPinRetry) }) { pin -> vm.unlockChannel(pin) }
+                PinPopup(request.channel.name, request.channel, onClose = ::cancelPin, rejected = { vm.pinRejected(I18n.s.wrongPinRetry) }) { pin ->
+                    vm.unlockChannel(pin).also { if (it) pinBack = null }
+                }
             }
             pinFor?.let { group ->
-                PinPopup(data.categoryName(group), null, onClose = { pinFor = null }, rejected = { vm.pinRejected(I18n.s.wrongPinRetry) }) { pin ->
+                PinPopup(data.categoryName(group), null, onClose = ::cancelPin, rejected = { vm.pinRejected(I18n.s.wrongPinRetry) }) { pin ->
                     vm.unlockGroup(group, pin).also {
                         if (!it) return@also
+                        pinBack = null
                         pinFor = null
                         panelGroup = group
                         panel = Panel.Channels
