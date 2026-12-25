@@ -4,7 +4,7 @@ After an upload: waits for App Store Connect to process the build, sets its "Wha
 beta app review, waits for the approval (up to 40 minutes) and adds it to every external tester group (the public
 link included).
 
-Usage: testflight-submit.py <bundle id> <TV_OS|IOS> <build number> [what-to-test file] [--internal]
+Usage: testflight-submit.py <bundle id> <TV_OS|IOS|MAC_OS> <build number> [what-to-test file] [--internal]
 --internal: only for the team's own devices. No beta review and no external group, so the public link keeps its build.
 Env: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the key's .p8 text). Needs PyJWT and cryptography.
 """

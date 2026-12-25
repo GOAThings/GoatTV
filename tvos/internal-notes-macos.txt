@@ -1,0 +1,5 @@
+GoatTV for Mac: the first test build, only for our own Macs (macOS 14 or newer).
+• The same channels, playlists, guide and favourites as on the other devices. Sign in with a code, or add a playlist on this Mac.
+• Space pauses, the arrow keys rewind and change the volume, F is full screen, W the small window, Command-F searches.
+• Recordings go to Movies/GoatTV and saved pictures to Pictures/GoatTV.
+Please also check: a channel for a few minutes, the menus with the right mouse button, a recording, and closing and opening the app.

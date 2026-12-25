@@ -1,5 +1,5 @@
-# Signs the Apple TV and iPhone apps with the team's App Store Connect API key and uploads them to TestFlight.
-# Runs for each version tag (vX.Y.Z) and on demand. Signing is cloud-managed: the runner holds no certificate.
+# Signs the Apple TV, iPhone and Mac apps with the team's App Store Connect API key and uploads them to TestFlight.
+# Runs for each version tag (vX.Y.Z; the Mac only by name for now) and on demand. Signing is cloud-managed: the runner holds no certificate.
 # The app is archived unsigned, ad hoc signed with its entitlements (App Group for the Top Shelf), and the export
 # signs it for the App Store and uploads it. Then the build is submitted for beta review and added to every external
 # tester group (scripts/testflight-submit.py); testflight-submit.yml does only that, for a build already uploaded.
@@ -16,8 +16,12 @@ on:
       platforms:
         description: "Which apps"
         type: choice
-        options: [both, tvos, ios]
+        options: [both, tvos, ios, macos, all]
         default: both
+      internal:
+        description: "Only for the team's own devices: no beta review, no public group"
+        type: boolean
+        default: false
       runner:
         description: "Mac (Intel: when no other is free)"
         type: choice
@@ -37,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [tvos, ios]
+        platform: [tvos, ios, macos]
     # GitHub's arm64 Macs are sometimes all taken for hours (a job gives up after 15 minutes); the Intel ones have the same
     # Xcode. By hand: the runner choice; on a branch push: "[intel]" in the commit message.
     runs-on: ${{ inputs.runner || (contains(github.event.head_commit.message, '[intel]') && 'macos-26-intel') || 'macos-26' }}
@@ -57,9 +61,12 @@ jobs:
           COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           want="${{ inputs.platforms || 'both' }}"
-          # On a branch push (before dispatch works), "[testflight:ios]" or "[testflight:tvos]" in the commit message picks one.
-          case "$COMMIT_MSG" in *"[testflight:ios]"*) want=ios ;; *"[testflight:tvos]"*) want=tvos ;; esac
-          if [ "$want" = both ] || [ "$want" = "${{ matrix.platform }}" ]; then echo run=true >> "$GITHUB_OUTPUT"; else echo run=false >> "$GITHUB_OUTPUT"; fi
+          # On a branch push, "[testflight:ios]", "[testflight:tvos]" or "[testflight:macos]" in the commit message picks one.
+          case "$COMMIT_MSG" in *"[testflight:ios]"*) want=ios ;; *"[testflight:tvos]"*) want=tvos ;; *"[testflight:macos]"*) want=macos ;; esac
+          # ("both" are the first two: the Mac goes only when it is asked for.)
+          case "$want:${{ matrix.platform }}" in both:tvos|both:ios|all:*|"${{ matrix.platform }}:"*) run=true ;; *) run=false ;; esac
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "${{ matrix.platform }}: $run"
       - uses: actions/checkout@v4
         if: steps.want.outputs.run == 'true'
       - uses: actions/setup-java@v4
@@ -77,7 +84,7 @@ jobs:
         if: steps.want.outputs.run == 'true'
         run: scripts/build-shared.sh
         env:
-          GOATSHARED_SLICES: ${{ matrix.platform == 'tvos' && 'tvos' || 'ios' }}
+          GOATSHARED_SLICES: ${{ matrix.platform == 'macos' && 'macos,macosx64' || (matrix.platform == 'tvos' && 'tvos' || 'ios') }}
       - name: XcodeGen
         if: steps.want.outputs.run == 'true'
         run: scripts/fetch-xcodegen.sh
@@ -90,13 +97,19 @@ jobs:
             /tmp/xcodegen/xcodegen/bin/xcodegen generate --spec topshelf.yml
             echo "PROJECT=GoatTV.xcodeproj" >> "$GITHUB_ENV"
             echo "DEST=generic/platform=tvOS" >> "$GITHUB_ENV"
+          elif [ "${{ matrix.platform }}" = macos ]; then
+            /tmp/xcodegen/xcodegen/bin/xcodegen generate --spec macos.yml
           else
             /tmp/xcodegen/xcodegen/bin/xcodegen generate --spec iphone.yml
             echo "PROJECT=GoatTVPhone.xcodeproj" >> "$GITHUB_ENV"
             echo "DEST=generic/platform=iOS" >> "$GITHUB_ENV"
           fi
+      # (A Mac app is laid out another way and lives in the App Sandbox: its archive and its export are two scripts, which macos.yml also uses to try it.)
+      - name: Archive (Mac)
+        if: steps.want.outputs.run == 'true' && matrix.platform == 'macos'
+        run: scripts/mac-archive.sh "${{ inputs.build_number }}"
       - name: Archive
-        if: steps.want.outputs.run == 'true'
+        if: steps.want.outputs.run == 'true' && matrix.platform != 'macos'
         run: |
           set -o pipefail
           mkdir -p build
@@ -112,7 +125,7 @@ jobs:
         if: failure()
         run: grep -E "error:" -A3 build/archive.log | head -150 || tail -100 build/archive.log
       - name: Entitlements
-        if: steps.want.outputs.run == 'true'
+        if: steps.want.outputs.run == 'true' && matrix.platform != 'macos'
         run: |
           # Unsigned binaries carry no entitlements; the App Store signing keeps the ones it finds, so add them ad hoc.
           APP=build/GoatTV.xcarchive/Products/Applications/GoatTV.app
@@ -126,8 +139,13 @@ jobs:
             codesign --force --sign - "$APP"
           fi
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" "$APP/Info.plist"
+      - name: Sign and upload to TestFlight (Mac)
+        if: steps.want.outputs.run == 'true' && matrix.platform == 'macos'
+        env:
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: scripts/mac-export.sh upload
       - name: Sign and upload to TestFlight
-        if: steps.want.outputs.run == 'true'
+        if: steps.want.outputs.run == 'true' && matrix.platform != 'macos'
         env:
           KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
@@ -160,19 +178,23 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           GH_TOKEN: ${{ github.token }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
+          PLATFORM: ${{ matrix.platform == 'macos' && 'MAC_OS' || (matrix.platform == 'tvos' && 'TV_OS' || 'IOS') }}
         run: |
           pip3 install --quiet --break-system-packages pyjwt cryptography
-          NUMBER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" build/GoatTV.xcarchive/Products/Applications/GoatTV.app/Info.plist)
-          # "[internal]" in the commit message: only the team's own devices, no beta review, no public group.
-          case "$COMMIT_MSG" in *"[internal]"*)
-            python3 scripts/testflight-submit.py systems.thegoat.goattv ${{ matrix.platform == 'tvos' && 'TV_OS' || 'IOS' }} "$NUMBER" internal-notes.txt --internal
+          APP=build/GoatTV.xcarchive/Products/Applications/GoatTV.app
+          [ -d "$APP/Contents" ] && APP="$APP/Contents"
+          NUMBER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
+          # "[internal]" in the commit message, or the input: only the team's own devices, no beta review, no public group.
+          case "${{ inputs.internal }}:$COMMIT_MSG" in true:*|*"[internal]"*)
+            NOTES=internal-notes.txt; [ -f internal-notes-${{ matrix.platform }}.txt ] && NOTES=internal-notes-${{ matrix.platform }}.txt
+            python3 scripts/testflight-submit.py systems.thegoat.goattv "$PLATFORM" "$NUMBER" "$NOTES" --internal
             exit ;;
           esac
           # "What to Test": whats-new-BUILD.txt if there is one (an update for Apple only), else the latest release's notes, without the Markdown.
           if [ -f "whats-new-$NUMBER.txt" ]; then cp "whats-new-$NUMBER.txt" build/whats-new.txt; else
             gh release view --json body --jq .body 2>/dev/null | sed -E 's/\*\*//g; s/^- /• /' > build/whats-new.txt || true
           fi
-          python3 scripts/testflight-submit.py systems.thegoat.goattv ${{ matrix.platform == 'tvos' && 'TV_OS' || 'IOS' }} "$NUMBER" build/whats-new.txt
+          python3 scripts/testflight-submit.py systems.thegoat.goattv "$PLATFORM" "$NUMBER" build/whats-new.txt
       - name: Export log
         if: failure()
         run: tail -150 build/export.log 2>/dev/null || true

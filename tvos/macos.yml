@@ -2,7 +2,7 @@
 # (SwiftUI e AppKit, sem Catalyst: nem o motor nem o FFmpeg têm versão dele). O que só o Mac tem está em Mac/.
 name: GoatTVMac
 options:
-  bundleIdPrefix: cc.slokker
+  bundleIdPrefix: systems.thegoat
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
@@ -21,15 +21,16 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.32.0"
-    CURRENT_PROJECT_VERSION: "1"
+    # (As mesmas do iPhone e da Apple TV: são a mesma app na App Store Connect.)
+    MARKETING_VERSION: "0.24.1"
+    CURRENT_PROJECT_VERSION: "93"
 targets:
   GoatTVMac:
     type: application
     platform: macOS
     sources:
       - path: Mac
-        excludes: [Info.plist]
+        excludes: [Info.plist, GoatTV.entitlements]
       - path: Wide
       - path: iPhone
         excludes:
@@ -43,6 +44,9 @@ targets:
           - AirPlayButton.swift
           - IslandOverlay.swift
       - path: Shared
+      # O manifesto de privacidade (as APIs de "motivo obrigatório" e os dados recolhidos), pedido pela Apple.
+      - path: Privacy
+        buildPhase: resources
       - path: GoatTV/Resources
       - path: GoatTV/Assets.xcassets
       - path: GoatTV/App
@@ -83,20 +87,25 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         LSApplicationCategoryType: public.app-category.entertainment
+        # Só o HTTPS do sistema (isento): o TestFlight e a App Store não perguntam pela exportação de criptografia.
+        ITSAppUsesNonExemptEncryption: false
         NSPrincipalClass: NSApplication
         # "Enviar para a TV": procura as TVs com a GoatTV na rede de casa (Bonjour) e diz-lhes que canal abrir.
         NSLocalNetworkUsageDescription: GoatTV looks for TVs running GoatTV on your home network so you can send them the channel you are watching.
         NSBonjourServices: [_goattv._tcp]
         CFBundleURLTypes:
-          - CFBundleURLName: cc.slokker.goattv
+          - CFBundleURLName: systems.thegoat.goattv
             CFBundleURLSchemes: [goattv]
         # As listas IPTV são quase sempre http://.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: cc.slokker.goattv.mac
+        # O mesmo das outras duas: uma app, três plataformas.
+        PRODUCT_BUNDLE_IDENTIFIER: systems.thegoat.goattv
         PRODUCT_NAME: GoatTV
+        # A App Sandbox, obrigatória no TestFlight.
+        CODE_SIGN_ENTITLEMENTS: Mac/GoatTV.entitlements
         ARCHS: "arm64 x86_64"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # As frameworks do FFmpeg vão dentro da app.

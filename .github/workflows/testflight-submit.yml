@@ -13,7 +13,7 @@ on:
       platforms:
         description: "Which apps"
         type: choice
-        options: [both, tvos, ios]
+        options: [both, tvos, ios, macos]
         default: both
 
 jobs:
@@ -21,14 +21,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [TV_OS, IOS]
+        platform: [TV_OS, IOS, MAC_OS]
     runs-on: ubuntu-latest
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
-        if: inputs.platforms == 'both' || (inputs.platforms == 'tvos' && matrix.platform == 'TV_OS') || (inputs.platforms == 'ios' && matrix.platform == 'IOS')
+        if: (inputs.platforms == 'both' && matrix.platform != 'MAC_OS') || (inputs.platforms == 'tvos' && matrix.platform == 'TV_OS') || (inputs.platforms == 'ios' && matrix.platform == 'IOS') || (inputs.platforms == 'macos' && matrix.platform == 'MAC_OS')
       - name: Submit
-        if: inputs.platforms == 'both' || (inputs.platforms == 'tvos' && matrix.platform == 'TV_OS') || (inputs.platforms == 'ios' && matrix.platform == 'IOS')
+        if: (inputs.platforms == 'both' && matrix.platform != 'MAC_OS') || (inputs.platforms == 'tvos' && matrix.platform == 'TV_OS') || (inputs.platforms == 'ios' && matrix.platform == 'IOS') || (inputs.platforms == 'macos' && matrix.platform == 'MAC_OS')
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
