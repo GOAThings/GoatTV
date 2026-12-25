@@ -158,12 +158,14 @@ extension PhoneTab {
 
 // MARK: A barra
 
-/// O vidro da barra e do leitor pequeno, os separadores, e o que está escrito no leitor. (A imagem do canal pousa nele: ver PhonePull.) Ocupa a página toda.
+/// O vidro da barra e do leitor pequeno, os separadores, e o que está escrito no leitor. (A imagem do canal pousa nele: ver PhonePull.) Ocupa a página toda, até
+/// ao fim do ecrã ([height]).
 struct PhoneMenuBar: View {
     @Environment(AppModel.self) private var model
     @Environment(\.layoutDirection) private var direction
     let menu: MenuMotion
     let pull: PhonePull
+    let height: CGFloat
     /// Há um canal a dar: o leitor pequeno está lá (ou à espera dele). [open]: o canal está em grande.
     let playing: Bool
     let open: Bool
@@ -188,7 +190,7 @@ struct PhoneMenuBar: View {
                 MenuPlayer(menu: menu, pull: pull, open: open, actions: player).environment(\.layoutDirection, direction).modifier(PlayerPlaced(menu: menu, pull: pull))
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .topLeading).frame(height: height, alignment: .topLeading)
         // (Os sítios contam-se da esquerda, em todas as línguas; e é sempre escuro.)
         .environment(\.layoutDirection, .leftToRight)
         .environment(\.colorScheme, .dark)

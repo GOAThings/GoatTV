@@ -475,7 +475,8 @@ struct PhoneMain: View {
                             .modifier(PulledPage(pull: pull, bottom: high, covered: !big && !pull.moving)).allowsHitTesting(big)
                     }
                     if Self.floats {
-                        PhoneMenuBar(menu: menu, pull: pull, playing: video, open: big, tab: tab, choose: choose, player: .init(enlarge: enlarge, close: close))
+                        PhoneMenuBar(menu: menu, pull: pull, height: geo.size.height + foot, playing: video, open: big, tab: tab, choose: choose,
+                                     player: .init(enlarge: enlarge, close: close))
                             .environment(\.layoutDirection, direction)
                     } else {
                         tabs.frame(maxHeight: .infinity, alignment: .bottom).environment(\.layoutDirection, direction)
