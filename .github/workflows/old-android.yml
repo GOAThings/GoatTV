@@ -18,6 +18,8 @@ jobs:
   open:
     runs-on: ubuntu-24.04
     timeout-minutes: 50
+    env:
+      ANDROID_AVD_HOME: /home/runner/avd
     strategy:
       fail-fast: false
       matrix:
@@ -39,8 +41,9 @@ jobs:
           B=$ANDROID_HOME/cmdline-tools/latest/bin
           yes | $B/sdkmanager --licenses > /dev/null || true
           $B/sdkmanager "emulator" "platform-tools" "${{ matrix.image }}" > /dev/null
-          echo no | $B/avdmanager create avd -n old -k "${{ matrix.image }}" --force
-          printf 'hw.lcd.width=1920\nhw.lcd.height=1080\nhw.lcd.density=%s\nhw.ramSize=3072\nhw.keyboard=yes\ndisk.dataPartition.size=3G\n' "$([ ${{ matrix.kind }} = tv ] && echo 320 || echo 420)" >> ~/.android/avd/old.avd/config.ini
+          mkdir -p $ANDROID_AVD_HOME
+          echo no | $B/avdmanager| $B/avdmanager create avd -n old -k "${{ matrix.image }}" --force
+          printf 'hw.lcd.width=1920\nhw.lcd.height=1080\nhw.lcd.density=%s\nhw.ramSize=3072\nhw.keyboard=yes\ndisk.dataPartition.size=3G\n' "$([ ${{ matrix.kind }} = tv ] && echo 320 || echo 420)" >> $ANDROID_AVD_HOME/old.avd/config.ini
           sudo apt-get install -y -q ffmpeg > /dev/null
       - name: Abrir, tocar e ver o guia
         run: bash .github/old-android.sh ${{ matrix.kind }}
