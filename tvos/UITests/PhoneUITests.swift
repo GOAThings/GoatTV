@@ -893,9 +893,10 @@ final class PhoneTests: TouchTests {
         hold("Atlas Plus"); shot("s-held"); sees("Add channel")
         touch(0.5, 0.17); gone("Add channel")
         tap("All")
+        // (Para baixo, para trás, e para baixo devagar: a lista não chega ao fim.)
         for (n, speed) in [XCUIGestureVelocity.fast, .default, .slow].enumerated() {
             let before = things()
-            swipe((0.4, 0.8), (0.4, 0.66), speed); shot("s-channel-\(n)")
+            swipe((0.4, n == 1 ? 0.62 : 0.8), (0.4, n == 1 ? 0.78 : 0.66), speed); shot("s-channel-\(n)")
             XCTAssertNotEqual(before, things(), "the list does not scroll")
         }
     }
