@@ -50,7 +50,9 @@ jobs:
       - name: Erros
         if: failure()
         run: grep -E "error:" -A3 build/xcodebuild.log | head -120 || tail -80 build/xcodebuild.log
+      # (O simulador de um Mac com Intel não instala esta app: lá só se compila.)
       - name: Prints no simulador
+        if: ${{ runner.arch != 'X64' }}
         run: |
           set -x
           mkdir -p build/demo build/shots && cp -R UITests/Demo/. build/demo/
