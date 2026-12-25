@@ -1,8 +1,6 @@
 package cc.slokker.itv.ui.lists
 
-import cc.slokker.itv.ui.lists.Moving.Companion.mix
 import cc.slokker.itv.ui.lists.Moving.Companion.ramp
-import cc.slokker.itv.ui.lists.Moving.Companion.smooth
 import cc.slokker.itv.ui.lists.Moving.Companion.spring
 import kotlin.math.floor
 import kotlin.math.roundToInt

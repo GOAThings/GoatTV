@@ -142,7 +142,6 @@ import cc.slokker.itv.ui.player.engine.resizeModeFor
 import cc.slokker.itv.ui.player.engine.PLAYER_LOGS
 import cc.slokker.itv.ui.player.engine.ZapTrace
 import cc.slokker.itv.ui.player.engine.videoFormat
-import cc.slokker.itv.ui.player.engine.status
 import cc.slokker.itv.ui.player.engine.rememberChannelAspect
 import cc.slokker.itv.ui.player.engine.rememberChannelPlayback
 import cc.slokker.itv.ui.player.engine.PlaybackRequest
