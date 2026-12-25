@@ -31,8 +31,9 @@ if [ $KIND = tv ]; then
   s input keyevent 4; sleep 3; s input keyevent 82; sleep 6; shot 5-menu; alive "the menu key"
 else
   tap 217 735; sleep 15; shot 2-channel; alive "a channel"
-  s input keyevent 4; sleep 4; tap 584 1021; sleep 10; shot 3-guide; alive "the guide"
-  tap 1709 1021; sleep 6; shot 4-settings; alive "the settings"
+  # (A sair do ecrã inteiro o telemóvel fica ao alto.)
+  s input keyevent 4; sleep 5; tap 337 1865; sleep 10; shot 3-guide; alive "the guide"
+  tap 957 1865; sleep 6; shot 4-settings; alive "the settings"
   # O mesmo, num tablet. (O ecrã inicial do Android 7 não aguenta a mudança: fica desligado.)
   s pm disable-user com.android.launcher3 > /dev/null; s am force-stop $APP; s wm size 1920x1200; s wm density 240; sleep 4; start; sleep 25; shot 5-tablet; alive "a tablet"
   tap 488 445; sleep 15; shot 6-tablet-channel; alive "a channel on a tablet"
