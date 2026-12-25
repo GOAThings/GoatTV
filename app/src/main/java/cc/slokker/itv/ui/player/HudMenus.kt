@@ -1,5 +1,7 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.morph.ChannelNumbers
+import cc.slokker.itv.ui.morph.PopupTyping
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -177,8 +179,12 @@ internal class HudPopups {
     val bar = BarHome()
     val room = RoomHome()
 
+    /** Os números do canal, no canto da imagem. */
+    val numbers: ChannelNumbers get() = grow.numbers
+    private val typing = PopupTyping()
+
     /** Há um aberto: as teclas são dele, e a barra não se esconde. */
-    val busy: Boolean get() = grow.busy || bar.busy || room.busy
+    val busy: Boolean get() = grow.busy || bar.busy || room.busy || numbers.open
 
     /** O que uma tecla do comando pediu, com a barra ainda por abrir: abre-se quando ela cá estiver. */
     var asked by mutableStateOf<HudButton?>(null)
@@ -197,16 +203,18 @@ internal class HudPopups {
         grow.current?.let { if (it.open) return it.onKey(e, rtl) }
         bar.current?.let { if (it.open) return it.onKey(e, rtl) }
         room.current?.let { if (it.open) return it.onKey(e, rtl) }
-        return false
+        return numbers.open && typing.onKey(numbers, null, e, rtl)
     }
 
     /** Um passo para trás: a página de antes ou, na primeira, recolhe-se. */
     fun back() {
         grow.current?.let { if (it.open) return it.back() }
         bar.current?.let { if (it.open) return it.back() }
-        room.close()
+        room.current?.let { if (it.open) return it.close() }
+        numbers.close()
     }
 
+    /** A barra foi-se, e o que saiu dela também. (Os números não: são do canto da imagem.) */
     fun close() {
         grow.close()
         bar.current?.close()
@@ -252,7 +260,7 @@ internal fun rememberHudMenus(
     val picture = remember(room) { RoomMenu { picturePage(vm) } }
     val face: @Composable () -> Unit = { HudFace(bar.faces[HudButton.MORE]?.side ?: Roomy.start) }
     val more = rememberGrowMenu(bar.anchor(HudButton.MORE), TvGrow, face = face) { at ->
-        tvMorePage(vm, channel, at, rows, look, radio, onQuality = { bar.open(quality) }, onSources = { bar.open(sources) }, onPicture = { room.open(picture) }, act)
+        tvMorePage(vm, channel, at, rows, look, radio, onQuality = { bar.open(quality) }, onSources = { bar.open(sources) }, onPicture = { room.open(picture) }, onNumbers = { popups.numbers.show() }, act)
     }
     val lists = remember(bar) { GrowMenu(bar.anchor(HudButton.MORE), TvGrow, face) { favoritePage(vm, shown) } }
     if (more.alive) {
@@ -267,7 +275,7 @@ internal fun rememberHudMenus(
 @Composable
 private fun tvMorePage(
     vm: AppViewModel, channel: Channel, at: String?, rows: List<HudButton>, look: HudLook, radio: Boolean,
-    onQuality: () -> Unit, onSources: () -> Unit, onPicture: () -> Unit, act: (HudButton) -> Unit,
+    onQuality: () -> Unit, onSources: () -> Unit, onPicture: () -> Unit, onNumbers: () -> Unit, act: (HudButton) -> Unit,
 ): MorphPage {
     val s = LocalStrings.current
     when (at) {
@@ -296,6 +304,7 @@ private fun tvMorePage(
                 else -> add(item(After.CLOSE) { act(row) })
             }
         }
+        add(MorphItem("info", s.streamInfo, ItvIcons.Info, after = After.THEN, act = onNumbers))
     }
     return MorphPage(s.more, ItvIcons.More, items)
 }

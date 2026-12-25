@@ -1,5 +1,7 @@
 package cc.slokker.itv.ui.morph
 
+import androidx.media3.common.Player
+import androidx.compose.ui.unit.Dp
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -88,7 +90,6 @@ import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.island.IslandColors
 import cc.slokker.itv.ui.island.islandType
 import cc.slokker.itv.ui.loading.OpeningChoice
-import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.player.NetState
 import cc.slokker.itv.ui.player.mbps
 import cc.slokker.itv.ui.player.netLink
@@ -164,10 +165,12 @@ internal class ChannelNumbers : PopupKeys {
 
 /**
  * Por cima da imagem, e por baixo dos menus que saem dos botões. [stays]: a linha pequena está sempre à vista (Ligação → Gráfico no vídeo);
- * [leads]: há um menu aberto de onde se chega cá, e o cartão prepara-se.
+ * [leads]: há um menu aberto de onde se chega cá, e o cartão prepara-se. [side] e [top]: até às bordas da imagem; [more]: outros botões, com todos os números.
  */
 @Composable
-internal fun NumbersLayer(vm: AppViewModel, numbers: ChannelNumbers, playback: MobilePlayback, stays: Boolean, leads: () -> Boolean) {
+internal fun NumbersLayer(
+    vm: AppViewModel, numbers: ChannelNumbers, player: Player, stays: Boolean, side: Dp = MARGIN, top: Dp = MARGIN, more: @Composable () -> List<PopupButton> = { emptyList() }, leads: () -> Boolean,
+) {
     val near = leads()
     val wanted = numbers.stage != null && (numbers.open || numbers.lingers || stays)
     if (numbers.lingers) LaunchedEffect(Unit) {
@@ -205,15 +208,15 @@ internal fun NumbersLayer(vm: AppViewModel, numbers: ChannelNumbers, playback: M
     if (!alive && !early) return
     val s = LocalStrings.current
     val net by vm.net.state.collectAsStateWithLifecycle()
-    val stats = rememberStreamStats(vm, playback.player, s).associate { it.key to it.value }
+    val stats = rememberStreamStats(vm, player, s).associate { it.key to it.value }
     val here = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    if (numbers.open) Held(numbers)
+    if (numbers.open && !LocalRootKeys.current) Held(numbers)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val margin = with(density) { MARGIN.toPx() }
+    val margin = with(density) { Offset(side.toPx(), top.toPx()) }
     Layout(
         {
             Small(net, stats[StreamStats.KEY_FRAME_RATE].orEmpty(), Modifier.onWindowTop().clickable(null, null, role = Role.Button) { numbers.show() }.semantics { contentDescription = s.streamInfo })
-            Card(vm, numbers, playback, net, stats)
+            Card(vm, numbers, player, net, stats, more)
         },
         Modifier.fillMaxSize().onPlaced { here[0] = it }.drawBehind {
             if (!alive) return@drawBehind
@@ -225,7 +228,7 @@ internal fun NumbersLayer(vm: AppViewModel, numbers: ChannelNumbers, playback: M
     ) { measurables, constraints ->
         val stage = numbers.picture(here[0]) ?: Rect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         val line = measurables[0].measure(Constraints.fixed(LINE.width.roundToPx(), LINE.height.roundToPx()))
-        val most = Constraints(maxWidth = minOf(CARD.roundToPx(), (constraints.maxWidth - 2 * margin).toInt()).coerceAtLeast(0), maxHeight = (constraints.maxHeight - stage.top - 2 * margin).toInt().coerceAtLeast(0))
+        val most = Constraints(maxWidth = minOf(CARD.roundToPx(), (constraints.maxWidth - 2 * margin.x).toInt()).coerceAtLeast(0), maxHeight = (constraints.maxHeight - stage.top - 2 * margin.y).toInt().coerceAtLeast(0))
         val card = measurables[1].measure(most)
         layout(constraints.maxWidth, constraints.maxHeight) {
             val now = numbers.clock.start()
@@ -256,7 +259,7 @@ private fun ChannelNumbers.picture(here: LayoutCoordinates?): Rect? =
     stage?.takeIf { it.isAttached }?.let { if (here?.isAttached == true) here.localBoundingBoxOf(it, clipBounds = false) else null }
 
 /** O canto dela onde isto fica. */
-private fun ChannelNumbers.corner(here: LayoutCoordinates?, margin: Float, rtl: Boolean): Offset? = picture(here)?.let { Offset(if (rtl) it.left + margin else it.right - margin, it.top + margin) }
+private fun ChannelNumbers.corner(here: LayoutCoordinates?, margin: Offset, rtl: Boolean): Offset? = picture(here)?.let { Offset(if (rtl) it.left + margin.x else it.right - margin.x, it.top + margin.y) }
 
 /** Aberto: Voltar e as teclas são dele, e tocar fora volta a pô-lo pequeno. */
 @Composable
@@ -325,7 +328,7 @@ private fun Bars(history: List<Float>) {
 
 /** O cartão. */
 @Composable
-private fun Card(vm: AppViewModel, numbers: ChannelNumbers, playback: MobilePlayback, net: NetState, stats: Map<String, String>) {
+private fun Card(vm: AppViewModel, numbers: ChannelNumbers, player: Player, net: NetState, stats: Map<String, String>, others: @Composable () -> List<PopupButton>) {
     val s = LocalStrings.current
     val scroll = rememberScrollState()
     Slides(numbers, scroll)
@@ -334,7 +337,7 @@ private fun Card(vm: AppViewModel, numbers: ChannelNumbers, playback: MobilePlay
         (if (numbers.open) Modifier.onWindowTop() else Modifier).pointerInput(Unit) { detectTapGestures { } }.width(CARD).verticalScroll(scroll).padding(horizontal = 22.5.dp, vertical = 19.dp).focusProperties { canFocus = false },
     ) {
         if (numbers.testing) {
-            Test(vm, numbers, playback)
+            Test(vm, numbers, player)
             return@Column
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -361,11 +364,11 @@ private fun Card(vm: AppViewModel, numbers: ChannelNumbers, playback: MobilePlay
             if (net.link.cable || net.link.wifi) Line(s.netNetwork, s.netLink(net.link))
         }
         val prefs by vm.prefs.collectAsStateWithLifecycle()
-        val more = LocalDesktop.current?.numberButtons(vm, playback).orEmpty()
+        val more = others()
         PopupButtons(
             listOf(PopupButton(s.probeTestChannel) { numbers.testing = true }) + if (!numbers.whole) listOf(PopupButton(s.more) { numbers.whole = true }) else {
                 // (Num telemóvel a linha pequena não fica à vista: é o sítio da ilha.)
-                if (!LocalTablet.current) more else more + PopupButton(s.netGraph, ItvIcons.Check.takeIf { prefs.netGraph }) { vm.setPref(Prefs.Key.NET_GRAPH, !prefs.netGraph) }
+                if (!LocalTablet.current && !LocalRootKeys.current) more else more + PopupButton(s.netGraph, ItvIcons.Check.takeIf { prefs.netGraph }) { vm.setPref(Prefs.Key.NET_GRAPH, !prefs.netGraph) }
             },
             numbers.choice, Modifier.padding(top = 12.dp), height = 34.dp, text = 12.4f,
         )
@@ -374,13 +377,13 @@ private fun Card(vm: AppViewModel, numbers: ChannelNumbers, playback: MobilePlay
 
 /** "Testar este canal": começa sozinho, e diz o que achou. */
 @Composable
-private fun Test(vm: AppViewModel, numbers: ChannelNumbers, playback: MobilePlayback) {
+private fun Test(vm: AppViewModel, numbers: ChannelNumbers, player: Player) {
     val s = LocalStrings.current
     val probe = vm.channelProbe
     val st by probe.state.collectAsStateWithLifecycle()
     fun start() {
         probe.clear()
-        probe.start(playback.player)
+        probe.start(player)
     }
     LaunchedEffect(Unit) { start() }
     val result = st.result

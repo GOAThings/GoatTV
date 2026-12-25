@@ -2,6 +2,8 @@
 
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.morph.NumbersLayer
+import cc.slokker.itv.ui.morph.numbersHere
 import cc.slokker.itv.ui.morph.LocalRootKeys
 import cc.slokker.itv.ui.morph.Reserves
 import cc.slokker.itv.ui.morph.SourcesPopup
@@ -941,6 +943,8 @@ fun PlayerScreen(vm: AppViewModel) {
     val hudOpen = hudShown && pinFor == null && channelPin == null
     LaunchedEffect(hudShown) { if (!hudShown) popups.close() }
     val favoriteGrow = remember(vm, popups) { FavoriteGrow(vm, popups.grow) }
+    // Os números do canal abrem-se a partir do "Mais", e a barra dá-lhes o lugar.
+    LaunchedEffect(popups) { snapshotFlow { popups.numbers.open }.collect { if (it) infoVisible = false } }
 
     // Teclas numéricas: o número fica à espera de mais algarismos e muda de canal ao fim de um bocado (logo, se
     // nenhum canal tem um número mais comprido que comece assim).
@@ -1345,7 +1349,7 @@ fun PlayerScreen(vm: AppViewModel) {
             val rects = if (multi) tileRects(tileCount, dualLayout) else listOf(TileRect(0f, 0f, 1f, 1f))
             BoxWithConstraints(Modifier.fillMaxSize().stepsAside(aside, stage)) {
                 val tileModifiers = rects.map { r -> Modifier.offset(maxWidth * r.x, maxHeight * r.y).size(maxWidth * r.w, maxHeight * r.h) }
-                Box(tileModifiers[0].then(if (guideStage != null) Modifier.stageFit { stageFit.value } else Modifier).then((listFace as? BesideFace)?.picture ?: Modifier)) {
+                Box(tileModifiers[0].then(if (guideStage != null) Modifier.stageFit { stageFit.value } else Modifier).then((listFace as? BesideFace)?.picture ?: Modifier).numbersHere()) {
                     AndroidView(
                         factory = { ctx ->
                             VideoView(ctx).also { view ->
@@ -1654,10 +1658,9 @@ fun PlayerScreen(vm: AppViewModel) {
             ) {
                 RecordingsPanel(vm, width = (prefs.panelWidth + 120).dp, onPlay = { info ->
                     showRecordings = false
-                    vm.playRecording(info)
+                    orBack({ showRecordings = true }) { vm.playRecording(info) }
                 })
             }
-
 
             AnimatedVisibility(
                 visible = showSecondPicker,
@@ -1684,9 +1687,6 @@ fun PlayerScreen(vm: AppViewModel) {
                 extraPlaybacks.forEach { it?.onStart() }
             }
 
-            if (prefs.netGraph && !showGuide && !showSports && panel == Panel.None) {
-                NetGraph(vm.net, current.name, Modifier.align(Alignment.TopStart))
-            }
 
             // O que o leitor tem para dizer na ilha dos avisos: as perguntas, os cartões e as pequenas.
             SwitchNotice(island, vm, current, activeRecordings.firstOrNull()?.info) { timeshift.behindMs }
@@ -1871,6 +1871,10 @@ fun PlayerScreen(vm: AppViewModel) {
                 })
             }
 
+            // Os números do canal, no canto da imagem: a linha pequena (Ligação → Gráfico no vídeo), que se abre num cartão.
+            NumbersLayer(
+                vm, popups.numbers, player, stays = prefs.netGraph && !showGuide && !showSports && panel == Panel.None, side = 27.dp, top = 24.dp,
+            ) { popups.grow.current != null }
             // Por cima de tudo, o que sai de um botão da barra ou da linha de um canal.
             RoomLayer(popups.room)
             MorphLayer(popups.grow)

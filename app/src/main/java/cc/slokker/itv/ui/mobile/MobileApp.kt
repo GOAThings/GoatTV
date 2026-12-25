@@ -404,7 +404,8 @@ fun MobileMain(vm: AppViewModel) {
         // (Ao alto, o preto da imagem desce por cima da página, até ao fundo.)
         if (!nav.wide && big && !landscape) RoomLayer(room, under = stage)
         Rehearsal { bar, seen -> if (tablet) SampleHud(bar, seen) else BarMenus(bar, BarSizes(), Modifier.fillMaxWidth().height(48.dp)) }
-        NumbersLayer(vm, morph.numbers, playback, stays = tablet && prefs.netGraph) { morph.current != null }
+        val desktop = LocalDesktop.current
+        NumbersLayer(vm, morph.numbers, playback.player, stays = tablet && prefs.netGraph, more = { desktop?.numberButtons(vm, playback).orEmpty() }) { morph.current != null }
         MorphLayer(morph)
     }
     if (!pip) Reserves(open = options == PlayerOption.BACKUP, morph, trouble) { waits ->
