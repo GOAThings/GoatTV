@@ -304,7 +304,7 @@ final class PadTests: TouchTests {
 
     func testPlayer() {
         lie()
-        open(["-AppColors", "black"])
+        open(["-AppColors", "black"] + Self.lumen)
         shot("10-home")
         watch(8)
         tap("Favourite")
@@ -341,9 +341,12 @@ final class PadTests: TouchTests {
         tap("Daily World", wait: 5)
     }
 
+    /// A começar neste canal, seja qual for o que outro teste deixou.
+    private static let lumen = ["-last.playlist", "demo", "-last.channel", "lumen"]
+
     func testPages() {
         lie()
-        open(["-AppColors", "black"])
+        open(["-AppColors", "black"] + Self.lumen)
         watch()
         tap("Favourite")
         tap("Home screen", wait: 3); moving("22-home-live", least: 1)
