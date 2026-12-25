@@ -90,16 +90,20 @@ struct MiniPlayer: View {
     private var bar: some View {
         let s = model.strings
         let now = nowMillis()
-        let current = model.current.flatMap { model.nowNext(for: $0).now }
+        // (De uma gravação: o título dela, e quanto já se viu.)
+        let current = model.catchup == nil ? model.current.flatMap { model.nowNext(for: $0).now } : nil
+        let seen = model.catchup.map { min(1, max(0, Double(model.catchupPosition) / Double(max(1, $0.durationMs)))) }
         return HStack(spacing: 12) {
             Color.black
                 .frame(width: Self.picture.width, height: Self.picture.height)
                 .clipShape(RoundedRectangle(cornerRadius: TouchCorners.player.miniPicture, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
-                Text(model.current?.name ?? "").font(.goat(size: 15, weight: .bold)).lineLimit(1)
+                Text(model.channelShown?.name ?? "").font(.goat(size: 15, weight: .bold)).lineLimit(1)
                 if let current {
                     Text("\(current.title) · \(s.r("minutes_left", "\(max(0, (current.endMs - now + 59_999) / 60_000))"))")
                         .font(.goat(.caption1)).foregroundStyle(Theme.textDim).lineLimit(1)
+                } else if let title = model.currentProgramme {
+                    Text(title).font(.goat(.caption1)).foregroundStyle(Theme.textDim).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
@@ -117,7 +121,7 @@ struct MiniPlayer: View {
         .frame(height: Self.height)
         .background(Theme.mini)
         .overlay(alignment: .bottom) {
-            if let current { ProgressBarLine(value: Double(current.progress(now: now)), tint: AnyShapeStyle(Theme.accent(model.prefs.accent))) }
+            if let part = seen ?? current.map({ Double($0.progress(now: now)) }) { ProgressBarLine(value: part, tint: AnyShapeStyle(Theme.accent(model.prefs.accent))) }
         }
         .clipShape(RoundedRectangle(cornerRadius: TouchCorners.player.miniBar, style: .continuous))
         .shadow(color: .black.opacity(0.5), radius: 14, y: 6)

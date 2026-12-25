@@ -26,7 +26,7 @@ struct Stage: View {
                 pictures.makesRoom(for: hud.room, RoomFit(stage: geo.size, picture: tiles.several || model.channelAspect != Prefs.Aspect.fit ? .zero : model.player.pictureSize, rtl: direction == .rightToLeft))
             }
             // Uma rádio (só som): o logótipo, o nome e o programa no lugar da imagem preta.
-            if model.isRadio, !tiles.several, model.player.state != .failed, let channel = model.current {
+            if model.isRadio, !tiles.several, model.player.state != .failed, let channel = model.channelShown {
                 RadioView(channel: channel, logo: model.logo(for: channel), programme: model.currentProgramme, label: model.strings.r("radio_label"),
                           playing: model.player.state == .playing && !model.player.paused, accent: model.prefs.accent, compact: !full)
             }
@@ -95,7 +95,7 @@ struct Stage: View {
 
     private var pictures: some View {
         TileGrid(big: big ? (tiles.slot.map { $0 + 1 } ?? 0) : nil, gap: place == .mini ? 2 : 6) {
-            tile(model.player, engine: nil, name: model.current?.name ?? "")
+            tile(model.player, engine: nil, name: model.channelShown?.name ?? "")
             ForEach(model.extras, id: \.engine) { tile(model.player(of: $0), engine: $0.engine, name: $0.channel.name) }
         }
         .padding(tiles.several && place != .mini ? (full ? 12 : 8) : 0)

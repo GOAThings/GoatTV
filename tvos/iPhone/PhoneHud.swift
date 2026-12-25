@@ -185,7 +185,7 @@ struct PhoneHud: View {
     private func more(_ at: String?, _ items: PlayerItems, _ pages: ChannelPages) -> PopPage {
         let s = model.strings
         var page = items.page(at, pages)
-        guard at == nil, let channel = model.current else { return page }
+        guard at == nil, let channel = model.channelShown, channel.listed else { return page }
         var first = [PopItem(id: "guide", title: s.r("tv_guide"), icon: "calendar", after: .then) { actions.player.guideChannel(channel) }]
         if !full, model.catchup == nil {
             let recording = model.recordingOf(channel) != nil
@@ -216,7 +216,7 @@ struct PhoneNow: View {
     var body: some View {
         // (O programa muda com as horas.)
         TimelineView(.periodic(from: .now, by: 30)) { _ in content }
-            .task(id: channel.key) { model.requestShortEpg(channel) }
+            .task(id: channel.key) { if channel.listed { model.requestShortEpg(channel) } }
     }
 
     private var content: some View {
@@ -234,7 +234,7 @@ struct PhoneNow: View {
                         }
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                if model.prefs.showNumbers { Text(verbatim: "\(channel.num)").font(.goat(size: 19, weight: .medium)).monospacedDigit().foregroundStyle(Theme.textFaint) }
+                                if model.prefs.showNumbers, channel.listed { Text(verbatim: "\(channel.num)").font(.goat(size: 19, weight: .medium)).monospacedDigit().foregroundStyle(Theme.textFaint) }
                                 Text(channel.name).font(.goat(size: 21, weight: .bold)).foregroundStyle(Theme.text)
                             }
                             Text(shown?.title ?? s.r("no_guide")).font(.goat(size: 15)).foregroundStyle(shown == nil ? Theme.textFaint : Theme.textDim)
@@ -255,6 +255,7 @@ struct PhoneNow: View {
                 .buttonStyle(.plain)
                 .rowSpot(star, round: 24)
                 .accessibilityLabel(s.r(favorite ? "remove_favorite" : "add_favorite"))
+                .opacity(channel.listed ? 1 : 0).disabled(!channel.listed).accessibilityHidden(!channel.listed)
             }
             if let about = shown?.info?.text {
                 Text(about).font(.goat(size: 13.5)).foregroundStyle(Theme.textFaint).lineSpacing(3).lineLimit(2).padding(.top, 9).padding(.trailing, 10)

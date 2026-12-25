@@ -119,6 +119,8 @@ public struct Channel: Codable, Equatable, Hashable, Sendable, Identifiable {
     public var drm: StreamDrm?
 
     public var id: Int { uid }
+    /// Está na lista. (O de uma gravação de outra lista, ou que já saiu desta, só tem nome: sem número, guia nem estrela.)
+    public var listed: Bool { uid >= 0 }
 
     public init(uid: Int, key: String, num: Int, name: String, logo: String?, categoryId: String,
                 streamId: String? = nil, url: String? = nil, userAgent: String? = nil, referrer: String? = nil,

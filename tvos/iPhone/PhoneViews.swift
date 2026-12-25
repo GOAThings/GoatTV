@@ -525,7 +525,7 @@ struct PhoneMain: View {
     private func channelPage(_ high: CGFloat) -> some View {
         VStack(spacing: 0) {
             Color.clear.frame(height: high)
-            if let current = model.current { PhoneNow(channel: current) { epgFor = current } }
+            if let current = model.channelShown { PhoneNow(channel: current) { epgFor = current.listed ? current : nil } }
             ChannelsTab(epgFor: $epgFor, toPlaying: toPlaying)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: tabsHeight) }
