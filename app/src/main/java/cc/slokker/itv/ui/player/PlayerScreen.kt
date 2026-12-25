@@ -2,6 +2,9 @@
 
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.morph.Reserves
+import cc.slokker.itv.ui.morph.SourcesPopup
+import cc.slokker.itv.ui.morph.playFrom
 import cc.slokker.itv.ui.morph.PinPopup
 import cc.slokker.itv.ui.morph.ChannelTrouble
 import cc.slokker.itv.ui.morph.LocalMorph
@@ -251,7 +254,7 @@ fun PlayerScreen(vm: AppViewModel) {
     var showGuide by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     var showBackup by remember { mutableStateOf(false) }
-    val backupNav = remember { BackupPanelNav() }
+
     var showRecordings by remember { mutableStateOf(false) }
     var showSports by remember { mutableStateOf(false) }
     /** Aviso "este canal está sempre a parar" (uma vez por canal; ver NetHintCard). */
@@ -432,12 +435,7 @@ fun PlayerScreen(vm: AppViewModel) {
     val trouble = remember { ChannelTrouble() }
     val latestOthers by rememberUpdatedState(::openChannels)
     val showOthers = remember { { latestOthers() } }
-    val showReserves = remember {
-        {
-            backupNav.adding = false
-            showBackup = true
-        }
-    }
+    val showReserves = remember { { showBackup = true } }
 
     // Um canal só de som (uma rádio): o ecrã da rádio em vez da imagem preta (ver RadioView).
     val radio = rememberIsRadio(player, current, data.categoryName(current.categoryId))
@@ -1017,7 +1015,7 @@ fun PlayerScreen(vm: AppViewModel) {
             TvBack.POPUP_BACK -> popups.back()
             TvBack.SECOND_PICKER -> if (!secondPicker.back()) showSecondPicker = false
             TvBack.CLOSE_SEARCH -> showSearch = false
-            TvBack.CLOSE_BACKUP -> if (!backupNav.back()) showBackup = false
+            TvBack.CLOSE_BACKUP -> showBackup = false
             TvBack.CLOSE_RECORDINGS -> showRecordings = false
             TvBack.CLOSE_SPORTS -> showSports = false
             TvBack.CLOSE_GUIDE -> {
@@ -1525,10 +1523,7 @@ fun PlayerScreen(vm: AppViewModel) {
                         when (button) {
                             HudButton.SEARCH -> showSearch = true
                             HudButton.RECORDINGS -> showRecordings = true
-                            HudButton.BACKUP -> {
-                                backupNav.adding = false
-                                showBackup = true
-                            }
+                            HudButton.BACKUP -> showBackup = true
                             // O primeiro canal extra, mais um, ou mudar o canal com foco (com o foco no principal, o último aberto).
                             else -> {
                                 pickerSlot = when {
@@ -1627,25 +1622,16 @@ fun PlayerScreen(vm: AppViewModel) {
                 )
             }
 
-            AnimatedVisibility(
-                visible = showBackup,
-                modifier = Modifier.align(Alignment.CenterStart),
-                enter = fadeIn() + slideInHorizontally { -it / 4 },
-                exit = fadeOut() + slideOutHorizontally { -it / 4 },
-            ) {
-                if (data.pro != null) {
-                    // Modo TV Pro: em vez da lista de reserva, as fontes do canal nas listas da pessoa.
-                    ProSourcesPanel(vm, current, width = (prefs.panelWidth + 60).dp, onPick = { index ->
-                        showBackup = false
-                        scope.launch { playback.playBackup(vm.backupStreams(data, current, listOf(index.toString()))) }
-                    })
-                } else {
-                    BackupChannelPanel(vm, current, width = (prefs.panelWidth + 60).dp, nav = backupNav, onTry = { failovers ->
-                        showBackup = false
-                        // Fecha a ligação à lista principal e abre os failovers, pela ordem (o aviso aparece quando der).
-                        scope.launch { playback.playBackup(vm.backupStreams(data, current, failovers)) }
-                    })
-                }
+            // Os canais de reserva (no Modo TV Pro, as fontes do canal) abrem-se na ilha; já lá estão à espera com o "Mais" aberto ou com o canal por abrir.
+            Reserves(open = showBackup, popups.grow, trouble) { waits ->
+                SourcesPopup(
+                    vm, current, onTry = { vm.playFrom(playback, current, it) },
+                    onAddPlaylist = {
+                        settingsAtNewPlaylist = true
+                        showSettings = true
+                    },
+                    waits,
+                ) { showBackup = false }
             }
 
             AnimatedVisibility(

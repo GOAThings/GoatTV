@@ -371,7 +371,7 @@ fun SettingsContent(
                 ) { channel ->
                     push(Route.BackupChannelPick(entry.route.playlistId, channel), "bc:" + channel.key)
                 }
-                is Route.BackupChannelPick -> BackupChannelBody(vm, rememberBackupPanel(vm, entry.route.channel, entry.route.playlistId), onTry = null) {
+                is Route.BackupChannelPick -> BackupChannelBody(vm, rememberBackupPanel(vm, entry.route.channel, entry.route.playlistId)) {
                     push(Route.BackupChannelAdd(entry.route.playlistId, entry.route.channel), "bcadd")
                 }
                 is Route.BackupChannelAdd -> BackupAddBody(vm, rememberBackupPanel(vm, entry.route.channel, entry.route.playlistId)) { pop() }

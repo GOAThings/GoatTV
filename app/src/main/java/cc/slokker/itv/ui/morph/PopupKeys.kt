@@ -1,5 +1,9 @@
 package cc.slokker.itv.ui.morph
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
+import cc.slokker.itv.ui.tablet.LocalDesktop
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -23,6 +27,10 @@ internal interface PopupKeys {
     /** Está-se a escrever num campo dele: só são dele ↑ ↓, o Enter e o Voltar. */
     val writes: Boolean get() = false
 }
+
+/** Escolhe-se com um comando (ou um teclado ligado a um tablet): não há dedo nem rato, e o que é só para eles não se mostra. */
+@Composable
+internal fun withRemote(): Boolean = LocalDesktop.current == null && LocalInputModeManager.current.inputMode == InputMode.Keyboard
 
 /** As teclas de um teclado, para quem tiver o popup que está à vista. */
 internal class PopupTyping {

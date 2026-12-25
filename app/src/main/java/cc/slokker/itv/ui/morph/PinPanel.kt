@@ -1,7 +1,5 @@
 package cc.slokker.itv.ui.morph
 
-import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -185,7 +183,7 @@ internal fun PinBody(ask: PinAsk, ink: IslandInk) {
     val keys = ask.keys
     keys.still = OpeningChoice.reduceMotion(LocalContext.current)
     // (Com um comando ou um teclado, a bola branca já está no 5.)
-    val pointed = LocalDesktop.current != null || LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    val pointed = LocalDesktop.current != null || withRemote()
     val done = ask.done ?: s.pinUnlocked
     LaunchedEffect(ask) { ask.clock.run { !keys.rests(it) } }
     LaunchedEffect(ask) {
