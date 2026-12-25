@@ -417,11 +417,23 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
         rest()
     }
 
-    /** Está um menu aberto por cima ([on]), ou acabou de se fechar: também esperam por ele. (Pode haver mais do que um.) */
+    /** Está um menu aberto por cima ([on]): também esperam por ele. (Pode haver mais do que um.) */
     fun borrow(on: Boolean) {
         borrowed += if (on) 1 else -1
         rest()
     }
+
+    /** Carrega-se com o dedo ou o rato: uma pergunta não espera por menu nenhum. (Na TV as teclas são do menu, e ela espera que ele feche.) */
+    var touch = false
+        set(value) {
+            if (field == value) return
+            field = value
+            rest()
+        }
+
+    /** Está à vista uma pergunta que não esperou: o menu que estiver aberto recolhe-se. */
+    var asks by mutableStateOf(false)
+        private set
 
     private var quiet = false
     private var lent = false
@@ -432,7 +444,9 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
     val reconnecting: Boolean get() = dropped != null
 
     private fun rest() {
-        rule.hush(quiet || lent || borrowed > 0, clock())
+        val now = clock()
+        rule.hush(quiet || lent || borrowed > 0 && !touch, now)
+        rule.hold(borrowed > 0, now)
         look()
     }
 
@@ -454,6 +468,7 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
     private fun look() {
         val now = clock()
         val look = rule.look(now)
+        asks = touch && rule.asks
         val part = look.big?.let(parts::get)
         val current = slots.lastOrNull()?.takeIf { !it.leaving }
         when {

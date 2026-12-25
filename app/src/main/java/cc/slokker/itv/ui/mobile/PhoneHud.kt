@@ -291,13 +291,14 @@ private fun OnPicture(vm: AppViewModel, channel: Channel, playback: MobilePlayba
     val rows = rememberRowState(vm)
     val programme = catchup?.let { EpgEntry(it.title, it.startMs, it.endMs) } ?: entry
     val next = if (catchup == null) vm.programmes(channel, seek.epg).after(entry, now) else null
+    val shown = playback.shown.channel
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
-        if (rows.showLogos && channel.hasLogo()) HudLogo(channel, Modifier.size(92.dp, 50.dp))
+        if (rows.showLogos && shown.hasLogo()) HudLogo(shown, Modifier.size(92.dp, 50.dp))
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (rows.showNumbers) PadText("${channel.num}", 23f, weight = FontWeight.Medium, color = DIM, digits = true)
-                PadText(channel.name, 24f, Modifier.weight(1f, fill = false), weight = FontWeight.Bold, color = Color.White)
-                if (rows.isFavorite(channel)) Icon(ItvIcons.Star, null, tint = PhoneColors.FavoriteGold, modifier = Modifier.size(16.dp))
+                if (rows.showNumbers && shown.listed) PadText("${shown.num}", 23f, weight = FontWeight.Medium, color = DIM, digits = true)
+                PadText(shown.name, 24f, Modifier.weight(1f, fill = false), weight = FontWeight.Bold, color = Color.White)
+                if (rows.isFavorite(shown)) Icon(ItvIcons.Star, null, tint = PhoneColors.FavoriteGold, modifier = Modifier.size(16.dp))
             }
             Row(Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (programme == null) {
@@ -321,14 +322,14 @@ private fun OnPicture(vm: AppViewModel, channel: Channel, playback: MobilePlayba
 }
 
 /**
- * Por baixo da imagem, ao alto: o canal primeiro, o que está a dar nele, de que trata, e o que vem a seguir com o sino do
- * lembrete. Tocar no canal abre o guia dele ([onGuide]).
+ * Por baixo da imagem, ao alto: o canal primeiro (o da gravação, se é uma, ver NowShown), o que está a dar nele, de que trata, e o que vem a
+ * seguir com o sino do lembrete. Tocar no canal abre o guia dele ([onGuide]).
  */
 @Composable
 internal fun PhoneNow(vm: AppViewModel, channel: Channel, onGuide: () -> Unit) {
     val s = LocalStrings.current
     val now = rememberNow()
-    val epg = rememberEpg(channel, vm::cachedEpg, vm::epgFor)
+    val epg = rememberEpg(channel.takeIf { it.listed }, vm::cachedEpg, vm::epgFor)
     val entries = remember(epg, channel.key) { vm.programmes(channel, epg) }
     val catchup by vm.catchup.collectAsStateWithLifecycle()
     val rows = rememberRowState(vm)
@@ -336,19 +337,19 @@ internal fun PhoneNow(vm: AppViewModel, channel: Channel, onGuide: () -> Unit) {
     val shown = catchup?.let { cu -> entries.firstOrNull { it.startMs == cu.startMs } ?: EpgEntry(cu.title, cu.startMs, cu.endMs) } ?: live
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 2.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).clip(PhoneShapes.List).clickable(onClick = onGuide), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).clip(PhoneShapes.List).clickable(enabled = channel.listed, onClick = onGuide), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (rows.showLogos && channel.hasLogo()) {
                     Box(Modifier.size(68.dp, 48.dp).clip(LocalCorners.current.smallPlate).logoPlate(channel, TabletColors.Plate), contentAlignment = Alignment.Center) { PadLogo(channel, 52.dp, 30.dp, ink = ON_PLATE) }
                 }
                 Column(Modifier.weight(1f)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (rows.showNumbers) PadText("${channel.num}", 19f, weight = FontWeight.Medium, color = ItvColors.TextFaint, digits = true)
+                        if (rows.showNumbers && channel.listed) PadText("${channel.num}", 19f, weight = FontWeight.Medium, color = ItvColors.TextFaint, digits = true)
                         PadText(channel.name, 21f, Modifier.weight(1f, fill = false), weight = FontWeight.Bold)
                     }
                     if (shown == null) PadText(s.noGuideInfo, 14.5f, color = ItvColors.TextFaint) else PadText(shown.title, 15f, color = ItvColors.TextDim)
                 }
             }
-            PhoneStar(vm, channel, rows.isFavorite(channel), 48.dp)
+            if (channel.listed) PhoneStar(vm, channel, rows.isFavorite(channel), 48.dp)
         }
         val about = EpgInfoRules.text(shown?.info)
         if (about != null) {

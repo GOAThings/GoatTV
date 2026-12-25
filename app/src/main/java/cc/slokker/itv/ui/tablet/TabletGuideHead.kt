@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
+import cc.slokker.itv.data.WallTime
+import cc.slokker.itv.data.localZone
 import cc.slokker.itv.ui.theme.Looks
 import cc.slokker.itv.ui.common.dayLabel
 import cc.slokker.itv.ui.common.formatTime
@@ -54,9 +56,6 @@ import cc.slokker.itv.ui.tablet.GUIDE_HALF_HOUR
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.ItvFont
 import cc.slokker.itv.ui.theme.tabular
-import java.time.Instant
-import java.time.LocalTime
-import java.time.ZoneId
 
 /**
  * O cimo do guia num computador: o grupo (carregar no nome dele mostra os outros), os dias, e uma linha com 24 horas em que a
@@ -90,22 +89,23 @@ private fun GroupName(tabs: List<GuideTab>, shown: String, onTab: (GuideTab) -> 
 @Composable
 private fun Days(scroll: GuideScroll, now: LongState, onGo: (Long) -> Unit) {
     val s = LocalStrings.current
-    val zone = remember { ZoneId.systemDefault() }
-    fun day(time: Long) = Instant.ofEpochMilli(time).atZone(zone).toLocalDate()
-    fun evening(days: Long) = day(now.longValue).plusDays(days).atTime(EVENING).atZone(zone).toInstant().toEpochMilli()
+    val zone = remember { localZone() }
+    fun day(time: Long) = WallTime.day(time, zone)
+    // (A que horas começa a noite na televisão.)
+    fun evening(day: Long) = WallTime.at(day, 20, 30, zone)
     val geometry = scroll.geometry
     val here by remember(scroll) { derivedStateOf { scroll.view == 0f || geometry.nowVisible(scroll.x, scroll.view, now.longValue) } }
     val shownTime by remember(scroll) { derivedStateOf { geometry.shownTime(scroll.x) / GUIDE_HALF_HOUR * GUIDE_HALF_HOUR } }
-    val tonight = evening(0).takeIf { it > now.longValue + 2 * GUIDE_HALF_HOUR }
     val today = day(now.longValue)
+    val tonight = evening(today).takeIf { it > now.longValue + 2 * GUIDE_HALF_HOUR }
     DayTab(s.guideNow, here) { onGo(System.currentTimeMillis()) }
     if (tonight != null) DayTab(s.tonight, !here && day(shownTime) == today && shownTime >= tonight - 2 * GUIDE_HALF_HOUR) { onGo(tonight) }
-    for (days in 1L..2L) {
-        val time = evening(days)
-        if (time < geometry.end) DayTab(dayLabel(s, time), !here && day(shownTime) == today.plusDays(days)) { onGo(time) }
+    for (day in today + 1..today + 2) {
+        val time = evening(day)
+        if (time < geometry.end) DayTab(dayLabel(s, time), !here && day(shownTime) == day) { onGo(time) }
     }
     Picker(
-        { geometry.days(System.currentTimeMillis()).map { time -> PickerItem("$time", dayLabel(s, time), on = day(time) == day(shownTime)) { onGo(if (day(time) == today) time else day(time).atTime(EVENING).atZone(zone).toInstant().toEpochMilli()) } } },
+        { geometry.days(System.currentTimeMillis()).map { time -> PickerItem("$time", dayLabel(s, time), on = day(time) == day(shownTime)) { onGo(if (day(time) == today) time else evening(day(time))) } } },
         face = { QuickFace(ItvIcons.Calendar, Color.White) }, s.tvGuide, kind = GrowKind.ICON,
     ) { modifier, open -> QuickButton(ItvIcons.Calendar, s.tvGuide, modifier = modifier, onClick = open) }
 }
@@ -121,7 +121,7 @@ private fun DayTab(title: String, on: Boolean, onClick: () -> Unit) {
 /** 24 horas numa linha. A parte clara são as que se veem na grelha: arrasta-se, e carregar noutro sítio leva-a para lá. */
 @Composable
 private fun DayLine(scroll: GuideScroll, now: LongState, modifier: Modifier) {
-    val zone = remember { ZoneId.systemDefault() }
+    val zone = remember { localZone() }
     val measurer = rememberTextMeasurer()
     val hours = remember { TextStyle(fontFamily = ItvFont, fontSize = 14.sp, fontWeight = FontWeight.Medium).tabular }
     val span = remember { TextStyle(fontFamily = ItvFont, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold).tabular }
@@ -132,7 +132,7 @@ private fun DayLine(scroll: GuideScroll, now: LongState, modifier: Modifier) {
             val start = now.longValue / GUIDE_HALF_HOUR * GUIDE_HALF_HOUR
             val left = geometry.time(scroll.x)
             val right = geometry.time(scroll.x + scroll.view)
-            if (left >= start - GUIDE_HALF_HOUR && right <= start + DAY + GUIDE_HALF_HOUR) start else Instant.ofEpochMilli((left + right) / 2).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
+            if (left >= start - GUIDE_HALF_HOUR && right <= start + DAY + GUIDE_HALF_HOUR) start else WallTime.at(WallTime.day((left + right) / 2, zone), 0, 0, zone)
         }
     }
     val rtl = scroll.rtl
@@ -164,9 +164,10 @@ private fun DayLine(scroll: GuideScroll, now: LongState, modifier: Modifier) {
             val left = x(geometry.time(scroll.x)).coerceIn(0f, size.width)
             val right = x(geometry.time(scroll.x + scroll.view)).coerceIn(0f, size.width)
             // As horas, de três em três; por baixo da parte clara não se escreve nenhuma.
-            val first = Instant.ofEpochMilli(from).atZone(zone).let { t -> t.toLocalDate().atStartOfDay(zone).plusHours(((t.hour + (if (t.minute > 0) 1 else 0) + 2) / 3 * 3).toLong()) }
+            val clock = WallTime.of(from, zone)
+            val first = WallTime.at(WallTime.day(from, zone), 0, 0, zone) + (clock.hour + (if (clock.minute > 0) 1 else 0) + 2) / 3 * THREE_HOURS
             for (i in 0..7) {
-                val time = first.plusHours(i * 3L).toInstant().toEpochMilli()
+                val time = first + i * THREE_HOURS
                 val text = measurer.measure(formatTime(time), hours, maxLines = 1)
                 val at = x(time) - text.size.width / 2
                 if (at < 8.dp.toPx() || at + text.size.width > size.width - 8.dp.toPx() || at + text.size.width > left - 8.dp.toPx() && at < right + 8.dp.toPx()) continue
@@ -194,9 +195,8 @@ private fun DayLine(scroll: GuideScroll, now: LongState, modifier: Modifier) {
 private fun fiveMinutes(time: Long): Long = (time + FIVE_MINUTES / 2) / FIVE_MINUTES * FIVE_MINUTES
 
 private const val DAY = 24 * 3_600_000L
+private const val THREE_HOURS = 3 * 3_600_000L
 private const val FIVE_MINUTES = 300_000L
 
-/** A que horas começa a noite na televisão. */
-private val EVENING = LocalTime.of(20, 30)
 private val TAB = RoundedCornerShape(12.dp)
 private val LINE = RoundedCornerShape(12.dp)

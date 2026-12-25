@@ -551,7 +551,8 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
                 GoatLoading(s.message, leaving = leavingLoading, onCalm = calmed, covered = coveredLoading, tv = !original)
             } else {
                 if (!phone) AuroraBackground { TakesKeys() }
-                LoadError(
+                // (O cartão é da ilha, por cima de tudo: com o PIN para terminar sessão aberto, tapava-o.)
+                if (!logoutPin) LoadError(
                     s.error,
                     onRetry = vm::retry,
                     onSettings = vm::openSettings.takeIf { playlists.isNotEmpty() },
@@ -602,7 +603,7 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
                 onStill = { introStill = true },
             )
         }
-        // (Na TV, a versão nova é com o player: mantém-se OK carregado para a instalar.)
+        // (Na TV, a versão nova é com o player: é o OK que a abre.)
         if (phone) MobileUpdateNotice(vm)
         // (Na TV também é com o player, que tem as teclas da ilha.)
         if (phone && screen != Screen.Starting && screen !is Screen.Loading) CrashNotice(vm)

@@ -105,7 +105,8 @@ internal fun AppScreens(vm: AppViewModel, stage: Boolean, small: Boolean) {
                     api, backLabel = if (local) strings.backKeyName else strings.useWithoutAccount, onBack = vm::leaveActivation, onApproved = vm::onActivated, phone = true,
                 )
                 is Screen.Loading -> if (s.error != null) {
-                    LoadError(
+                    // (O cartão é da ilha, por cima de tudo: com o PIN para terminar sessão aberto, tapava-o.)
+                    if (!logoutPin) LoadError(
                         s.error, onRetry = vm::retry, onSettings = vm::openSettings.takeIf { playlists.isNotEmpty() }, onLogout = logout.takeIf { !local },
                         onAddPlaylist = vm::openAddPlaylist.takeIf { !local && playlists.isEmpty() },
                     )

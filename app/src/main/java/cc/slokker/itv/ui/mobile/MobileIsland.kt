@@ -74,7 +74,7 @@ internal fun MobileNotices(
     val recording = recordings.firstOrNull()?.info
     val ts = playback.timeshift
     val opening = !playback.ready || playback.reconnects > 0
-    ConnectionNotice(island, current, playback.core, connecting = opening && playback.failure == null && !ts.shifted, hidden = !watching || several, trouble)
+    ConnectionNotice(island, playback.shown.channel, playback.core, connecting = opening && playback.failure == null && !ts.shifted, hidden = !watching || several, trouble)
     SwitchNotice(island, vm, current, recording, onSwitched) { ts.behindMs }
     PlannedRecordingNotice(island, vm, prompt, plan.paddingBeforeMin, plan.paddingAfterMin, onSwitched)
     SleepNotice(island, sleepLeft, sleepAt) { vm.setSleepTimer(null) }

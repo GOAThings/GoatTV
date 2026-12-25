@@ -36,6 +36,8 @@ class RecordingStorage(context: Context) {
         return readVolumes().also { cached = now to it }
     }
 
+    // (O volume só se pede, e só se usa, a partir do Android 7.)
+    @android.annotation.SuppressLint("NewApi")
     private fun readVolumes(): List<Volume> {
         val sm = app.getSystemService(StorageManager::class.java)
         val list = app.getExternalFilesDirs("recordings").withIndex().mapNotNull { (i, dir) ->

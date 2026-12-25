@@ -61,7 +61,8 @@ internal fun sendPage(vm: AppViewModel, onSent: () -> Unit): MorphPage {
         s.sendToTv, CastIcon,
         ordered.map { tv ->
             MorphItem(tv.host, tv.name, ItvIcons.Tv, value = if (sending == tv.host) "…" else null, after = After.STAY) {
-                val channel = vm.playing.value
+                // (De uma gravação vai o canal dela: é esse que se diz que está a dar.)
+                val channel = vm.catchup.value?.channel ?: vm.playing.value
                 val content = vm.content.value
                 if (sending != null || channel == null || content == null) return@MorphItem
                 sending = tv.host

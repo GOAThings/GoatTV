@@ -127,22 +127,23 @@ internal fun TabletWatch(vm: AppViewModel, data: PlaylistContent, current: Chann
     }
 }
 
-/** O canal principal: o que está a dar (ou o programa em catch-up), os botões e os três programas seguintes. */
+/** O canal principal: o que está a dar (ou o programa em catch-up, ou a gravação, com o canal dela), os botões e os três programas seguintes. */
 @Composable
 private fun MainChannel(vm: AppViewModel, channel: Channel, playback: MobilePlayback, actions: WatchActions) {
     val s = LocalStrings.current
     val now = rememberNow()
-    val epg = rememberEpg(channel, vm::cachedEpg, vm::epgFor)
+    val said = playback.shown.channel
+    val epg = rememberEpg(said.takeIf { it.listed }, vm::cachedEpg, vm::epgFor)
     val catchup by vm.catchup.collectAsStateWithLifecycle()
     val rows = rememberRowState(vm)
-    val list = remember(epg, channel, now) { vm.programmes(channel, epg) }
+    val list = remember(epg, said, now) { vm.programmes(said, epg) }
     val live = list.at(now)
     val cu = catchup
     val shown = if (cu == null) live else list.firstOrNull { it.startMs == cu.startMs } ?: EpgEntry(cu.title, cu.startMs, cu.endMs)
-    Heading(channel, shown, now, behind = cu != null, rows) {
+    Heading(said, shown, now, behind = cu != null, rows) {
         BehindButtons(vm, playback, cu != null)
         SleepLeft(vm)
-        FavouriteButton(vm, channel, rows)
+        if (said.listed) FavouriteButton(vm, said, rows)
         val recordings by vm.activeRecordings.collectAsStateWithLifecycle()
         val ts = playback.timeshift
         // Gravar o programa a dar (pelo anel da pausa do direto), ou parar a gravação deste canal.
@@ -157,7 +158,7 @@ private fun MainChannel(vm: AppViewModel, channel: Channel, playback: MobilePlay
         MoreButton(vm, channel, playback, actions, offLive = cu != null || ts.shifted)
     }
     val later = if (cu == null) list.asSequence().filter { it.startMs >= (live?.endMs ?: now) }.take(4).toList() else emptyList()
-    NowAndLater(vm, channel, shown, later, rows, now)
+    NowAndLater(vm, said, shown, later, rows, now)
 }
 
 /** Um canal extra, o que se ouve: o guia e os favoritos só se conhecem se for da lista aberta ([known]). */
@@ -205,7 +206,7 @@ private fun Title(channel: Channel, entry: EpgEntry?, now: Long, behind: Boolean
         }
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (rows.showNumbers) PadText("${channel.num}", 25f, weight = FontWeight.Medium, color = ItvColors.TextFaint, digits = true)
+                if (rows.showNumbers && channel.listed) PadText("${channel.num}", 25f, weight = FontWeight.Medium, color = ItvColors.TextFaint, digits = true)
                 BigName(channel.name, 36f, Modifier.weight(1f, fill = false))
             }
             // (Não cabendo ao lado do título, as horas vão para a linha de baixo.)
@@ -302,7 +303,7 @@ private fun SleepLeft(vm: AppViewModel) {
 private fun MoreButton(vm: AppViewModel, channel: Channel, playback: MobilePlayback, actions: WatchActions, offLive: Boolean) {
     val morph = LocalMorph.current
     val anchor = remember { MorphAnchor() }
-    val shown by rememberUpdatedState(channel)
+    val shown by rememberUpdatedState(playback.guided(channel))
     val act by rememberUpdatedState(actions)
     val pip = actions.onPip != null
     val rows = remember(pip) { MoreActions({ act.onOption(it) }, onSent = { act.onSent() }, onGuide = { act.onEpg(shown) }, onPip = if (pip) ({ act.onPip?.invoke() }) else null, lock = true) }

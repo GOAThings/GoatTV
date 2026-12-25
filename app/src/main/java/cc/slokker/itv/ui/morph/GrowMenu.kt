@@ -98,6 +98,7 @@ import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.common.logoPlate
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.island.LocalIsland
 import cc.slokker.itv.ui.lists.Moving.Companion.mix
 import cc.slokker.itv.ui.loading.OpeningChoice
 import cc.slokker.itv.ui.tablet.CoversWindow
@@ -521,8 +522,13 @@ internal class GrowMenu(
 /** Por cima da app: o menu que estiver aberto, e os que esperam. */
 @Composable
 internal fun MorphLayer(host: MorphHost) {
-    // (Num telemóvel os números do canal também são onde a ilha fica.)
-    IslandWaits(host.busy || LocalConfiguration.current.screenWidthDp < 600 && (host.numbers.open || host.numbers.lingers))
+    // (Num telemóvel os números do canal também são onde a ilha fica: com o cartão deles aberto ela espera, e a linha pequena sai assim que ela tiver o que dizer.)
+    val narrow = LocalConfiguration.current.screenWidthDp < 600
+    IslandWaits(host.busy || narrow && host.numbers.open) {
+        host.close()
+        if (narrow) host.numbers.close()
+    }
+    if (narrow && host.numbers.lingers && LocalIsland.current?.big != null) SideEffect { host.numbers.leave() }
     host.floats.forEach { key(it) { FloatLayer(it) } }
     host.all.forEach { menu -> key(menu) { Grown(menu) { host.gone(menu) } } }
 }

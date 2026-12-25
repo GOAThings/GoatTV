@@ -38,6 +38,7 @@ enum class HdrType(val label: String, val displayType: Int) {
 
         /** Os tipos de HDR que a TV aceita (vazio = só SDR, ou a box não diz). */
         fun supportedByDisplay(context: Context): Set<HdrType> {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return emptySet()
             val display = (context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager)
                 ?.getDisplay(Display.DEFAULT_DISPLAY) ?: return emptySet()
             val types = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {

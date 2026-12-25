@@ -152,6 +152,7 @@ import cc.slokker.itv.ui.common.LocalChannelLogos
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.data.at
+import cc.slokker.itv.playback.NowShown
 
 /** Painel lateral: fechado, canais do grupo, ou grupos (no mesmo sítio). */
 internal enum class Panel { None, Channels, Groups }
@@ -439,8 +440,8 @@ fun PlayerScreen(vm: AppViewModel) {
     val showOthers = remember { { latestOthers() } }
     val showReserves = remember { { showBackup = true } }
 
-    // Um canal só de som (uma rádio): o ecrã da rádio em vez da imagem preta (ver RadioView).
-    val radio = rememberIsRadio(player, current, data.categoryName(current.categoryId))
+    // Um canal só de som (uma rádio): o ecrã da rádio em vez da imagem preta (ver RadioView). De uma gravação, conta o canal dela.
+    val radio = (catchup?.channel ?: current).let { rememberIsRadio(player, it, data.categoryName(it.categoryId)) }
     // A abertura da app espera pela imagem do canal (numa rádio, por tocar; num erro, pelo cartão dele) ou pelo PIN.
     LaunchedEffect(playback) {
         snapshotFlow { playback.ready || playback.playing || playback.failure != null }.first { it }
@@ -467,12 +468,12 @@ fun PlayerScreen(vm: AppViewModel) {
     LaunchedEffect(pinAsked) { cc.slokker.itv.ui.loading.OpeningGate.pin.value = pinAsked }
     val sessionNow = rememberNow()
     val sessionEpg = rememberEpg(current, vm::cachedEpg, vm::epgFor)
-    val programme = catchup?.title ?: sessionEpg.at(sessionNow)?.title
+    val shown = NowShown.of(current, sessionEpg.at(sessionNow)?.title, catchup?.channel, catchup?.title)
     // A sessão de media: Play/Pausa e os botões ⏮ ⏭ de outros comandos, e o Assistente ("OK Google, pausa", "seguinte").
     // A pausa é a do direto (ou a do catch-up); sem ela, pára o stream e "continuar" volta ao direto.
     PlayerMediaSession(
         player,
-        SessionInfo(current.key, current.name, programme, LocalChannelLogos.current[current.key] ?: current.logo, radio),
+        SessionInfo(shown.channel.key, shown.channel.name, shown.title, LocalChannelLogos.current[shown.channel.key] ?: shown.channel.logo, radio),
         object : SessionControls {
             override val canPause: Boolean get() = archive != null || tsActive()
 
@@ -1300,7 +1301,7 @@ fun PlayerScreen(vm: AppViewModel) {
                     if (order.first() == 0) playback.freeze?.let { Image(it, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
                     // Uma rádio: o logótipo, o nome e o programa no lugar da imagem preta.
                     if (order.first() == 0 && radio && playback.failure == null) {
-                        RadioView(current, programme, playing = playback.playing && !seek.paused, compact = multi)
+                        RadioView(shown.channel, shown.title, playing = playback.playing && !seek.paused, compact = multi)
                     }
                     if (!multi) BehindTrouble(vm, current, trouble)
                 }
