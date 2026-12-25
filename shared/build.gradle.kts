@@ -37,10 +37,13 @@ kotlin {
     }
 
     sourceSets {
-        // As horas do catch-up (a hora de um fuso) e o JSON das definições: as mesmas bibliotecas nas duas plataformas.
+        // O JSON das definições: a mesma biblioteca nas duas plataformas.
         commonMain.dependencies {
-            api(libs.kotlinx.datetime)
             api(libs.kotlinx.serialization.json)
+        }
+        // Os fusos horários. (Só na Apple: no Android esta biblioteca precisa do java.time, que só há a partir do 8. Ver WallTime.)
+        appleMain.dependencies {
+            implementation(libs.kotlinx.datetime)
         }
         commonTest.dependencies { implementation(kotlin("test")) }
     }

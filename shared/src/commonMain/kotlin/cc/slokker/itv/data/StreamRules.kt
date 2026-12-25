@@ -1,10 +1,5 @@
 package cc.slokker.itv.data
 
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.number
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
-
 /** As formas de abrir um canal (o fallback ts ⇄ m3u8) e do catch-up: as mesmas regras no Android e na Apple. */
 object StreamRules {
     /** As formas, pela ordem: a preferida da conta ([preferred], null = automático: ts primeiro) e a outra. */
@@ -72,9 +67,8 @@ object CatchupRules {
 
     /** Xtream: o início como o servidor o quer ("2026-11-12:21-05"), na hora do fuso dele ([timezone]; sem ele, deste aparelho). */
     fun xtreamStart(startMs: Long, timezone: String?): String {
-        val zone = timezone?.let { runCatching { TimeZone.of(it) }.getOrNull() } ?: TimeZone.currentSystemDefault()
-        val t = Instant.fromEpochMilliseconds(startMs).toLocalDateTime(zone)
+        val t = WallTime.of(startMs, timezone?.let(::zoneNamed) ?: localZone())
         fun two(n: Int) = n.toString().padStart(2, '0')
-        return "${t.year.toString().padStart(4, '0')}-${two(t.month.number)}-${two(t.day)}:${two(t.hour)}-${two(t.minute)}"
+        return "${t.year.toString().padStart(4, '0')}-${two(t.month)}-${two(t.day)}:${two(t.hour)}-${two(t.minute)}"
     }
 }

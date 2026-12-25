@@ -1,6 +1,7 @@
 package cc.slokker.itv.playback
 
-import kotlinx.datetime.TimeZone
+import cc.slokker.itv.data.Zone
+import cc.slokker.itv.data.zoneNamed
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -9,8 +10,8 @@ class PictureNameTest {
     fun `the name has the channel and the local time`() {
         // 2026-11-20 21:34:05 UTC
         val at = 1_795_210_445_000L
-        assertEquals("RTP 1 2026-11-20 21.34.05", PictureName.of("RTP 1", at, TimeZone.UTC))
-        assertEquals("RTP 1 2026-11-20 22.34.05", PictureName.of("RTP 1", at, TimeZone.of("Europe/Paris")))
+        assertEquals("RTP 1 2026-11-20 21.34.05", PictureName.of("RTP 1", at, Zone.UTC))
+        assertEquals("RTP 1 2026-11-20 22.34.05", PictureName.of("RTP 1", at, zoneNamed("Europe/Paris")!!))
     }
 
     @Test

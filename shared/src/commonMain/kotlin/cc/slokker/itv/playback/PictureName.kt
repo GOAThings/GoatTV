@@ -1,9 +1,8 @@
 package cc.slokker.itv.playback
 
-import kotlinx.datetime.Instant
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.number
-import kotlinx.datetime.toLocalDateTime
+import cc.slokker.itv.data.WallTime
+import cc.slokker.itv.data.Zone
+import cc.slokker.itv.data.localZone
 
 /**
  * O nome do ficheiro de uma imagem guardada do canal ("Guardar imagem" no leitor), igual no Android e na Apple: o nome
@@ -13,10 +12,10 @@ object PictureName {
     const val MAX_CHANNEL = 60
 
     /** "RTP 1 2026-11-20 21.34.05" (sem a extensão), com a hora [epochMs] no fuso [zone]. */
-    fun of(channel: String, epochMs: Long, zone: TimeZone = TimeZone.currentSystemDefault()): String {
-        val t = Instant.fromEpochMilliseconds(epochMs).toLocalDateTime(zone)
+    fun of(channel: String, epochMs: Long, zone: Zone = localZone()): String {
+        val t = WallTime.of(epochMs, zone)
         fun two(n: Int) = n.toString().padStart(2, '0')
-        val stamp = "${t.year}-${two(t.month.number)}-${two(t.dayOfMonth)} ${two(t.hour)}.${two(t.minute)}.${two(t.second)}"
+        val stamp = "${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}.${two(t.minute)}.${two(t.second)}"
         return "${clean(channel)} $stamp"
     }
 
