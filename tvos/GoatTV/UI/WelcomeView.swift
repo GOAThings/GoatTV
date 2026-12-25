@@ -9,10 +9,10 @@ struct WelcomeView: View {
         let s = model.strings
         VStack(spacing: 30) {
             // O logótipo já diz o nome da app: por baixo dele, só a pergunta.
-            BrandMark(scale: 0.6).padding(.bottom, 16)
+            BrandMark(scale: 0.72).padding(.bottom, 22)
             Text(s.t("How do you want to add your channels?", "Como queres juntar os teus canais?"))
                 .font(.goat(size: 44, weight: .bold)).multilineTextAlignment(.center)
-                .padding(.bottom, 14)
+                .padding(.bottom, 26)
             HStack(alignment: .top, spacing: 34) {
                 card(
                     id: "account",
@@ -30,10 +30,9 @@ struct WelcomeView: View {
                 ) { model.startLocal() }
             }
         }
-        .padding(70)
-        .frame(maxWidth: 1600)
-        .glass()
-        .padding(80)
+        // Só a página, sem painel, como nos computadores: o logótipo, a pergunta e os dois cartões.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.background.ignoresSafeArea())
         .task {
             try? await Task.sleep(for: .milliseconds(80))
             focus = "account"
@@ -49,7 +48,7 @@ struct WelcomeView: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 4)
-                        .background(Capsule().fill(Theme.accent))
+                        .background(RoundedRectangle(cornerRadius: Corners.side.small, style: .continuous).fill(Theme.accent))
                 }
                 Text(title).font(.goat(size: 38, weight: .bold))
                 Text(body).font(.goat(size: 26)).opacity(0.8).fixedSize(horizontal: false, vertical: true)

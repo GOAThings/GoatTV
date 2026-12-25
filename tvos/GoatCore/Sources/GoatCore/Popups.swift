@@ -436,6 +436,72 @@ public final class PlayerPull {
     public func rests(_ now: Double) -> Bool { pull.rests(now: now) }
 }
 
+/// O vídeo do iPad a ir com o dedo para um dos cantos de baixo, ou a sair do ecrã inteiro. As contas são as dos tablets Android.
+public enum CornerPull {
+    private static var pull: GoatShared.CornerPull { GoatShared.CornerPull.shared }
+    private static func spot(_ r: CGRect) -> GoatShared.Spot { GoatShared.Spot(left: Float(r.minX), top: Float(r.minY), width: Float(r.width), height: Float(r.height)) }
+
+    /// Quanto o dedo tem de descer até ela ter o tamanho pequeno: na página do canal, e em ecrã inteiro (numa altura de [height]).
+    public static func way(_ big: CGRect, _ small: CGRect) -> CGFloat { CGFloat(pull.way(big: spot(big), small: spot(small))) }
+    public static func wayOut(_ height: CGFloat) -> CGFloat { CGFloat(pull.wayOut(height: Float(height))) }
+    /// Quanto já está pequena, de 0 a 1.
+    public static func done(_ down: CGFloat, way: CGFloat) -> CGFloat { CGFloat(pull.done(dy: Float(down), way: Float(way))) }
+
+    /// Onde se vê, com o dedo a [by] de onde lhe pegou.
+    public static func picture(_ big: CGRect, _ small: CGRect, by: CGSize, way: CGFloat) -> CGRect {
+        let at = pull.picture(big: spot(big), small: spot(small), dx: Float(by.width), dy: Float(by.height), way: Float(way))
+        return CGRect(x: CGFloat(at.left), y: CGFloat(at.top), width: CGFloat(at.width), height: CGFloat(at.height))
+    }
+
+    /// Largou-a, a descer a [speed] por segundo: fica pequena?
+    public static func stays(_ down: CGFloat, speed: CGFloat, way: CGFloat) -> Bool { pull.stays(dy: Float(down), speed: Float(speed), way: Float(way)) }
+    /// Com o meio dela em [middle], fica na metade esquerda do espaço de [from] a [to]?
+    public static func left(_ middle: CGFloat, speed: CGFloat, from: CGFloat, to: CGFloat) -> Bool {
+        pull.left(middle: Float(middle), speed: Float(speed), from: Float(from), to: Float(to))
+    }
+
+    /// Da página do canal (0) para a de onde se veio (1), e quanto se vê de cada uma: a primeira apaga-se antes de a outra aparecer.
+    public static func turned(_ done: CGFloat) -> CGFloat { CGFloat(pull.turned(done: Float(done))) }
+    public static func page(_ turned: CGFloat) -> Double { Double(pull.page(turned: Float(turned))) }
+    public static func behind(_ turned: CGFloat) -> Double { Double(pull.behind(turned: Float(turned))) }
+}
+
+/// A imagem largada, a ir sozinha de onde o dedo a deixou para o sítio dela, com o embalo que trazia. O que se mexe é o que lhe falta: se o sítio mudar pelo
+/// caminho, acaba no novo.
+public final class CornerFlight {
+    private let x = GoatShared.Moving(start: 0), y = GoatShared.Moving(start: 0), width = GoatShared.Moving(start: 0), height = GoatShared.Moving(start: 0)
+    private let part = GoatShared.Moving(start: 0), pages = GoatShared.Moving(start: 0)
+
+    public init() {}
+
+    /// De [from] para [to], a andar a [speed] por segundo. [done]: quanto já está pequena, e [end] quanto vai ficar. (As páginas acabam de trocar antes: ver
+    /// CornerPull.turned.)
+    public func go(_ from: CGRect, to: CGRect, speed: CGSize, done: CGFloat, end: CGFloat, now: Double) {
+        func start(_ what: GoatShared.Moving, _ from: CGFloat, _ to: CGFloat, _ speed: CGFloat) {
+            what.snap(value: Float(from))
+            what.fling(target: Float(to), response: 0.40, damping: 0.90, now: now, speed: Float(max(-6_000, min(6_000, speed))))
+        }
+        start(x, from.midX - to.midX, 0, speed.width)
+        start(y, from.midY - to.midY, 0, speed.height)
+        start(width, from.width - to.width, 0, 0)
+        start(height, from.height - to.height, 0, 0)
+        start(part, done, end, 0)
+        pages.snap(value: Float(CornerPull.turned(done)))
+        pages.ease(target: Float(end), seconds: 0.2, now: now, after: 0)
+    }
+
+    public func rect(to: CGRect, now: Double) -> CGRect {
+        let w = max(1, to.width + CGFloat(width.value(now: now))), h = max(1, to.height + CGFloat(height.value(now: now)))
+        return CGRect(x: to.midX + CGFloat(x.value(now: now)) - w / 2, y: to.midY + CGFloat(y.value(now: now)) - h / 2, width: w, height: h)
+    }
+
+    public func done(_ now: Double) -> CGFloat { min(1, max(0, CGFloat(part.value(now: now)))) }
+    public func turned(_ now: Double) -> CGFloat { min(1, max(0, CGFloat(pages.value(now: now)))) }
+    public func rests(_ now: Double) -> Bool {
+        [x, y, width, height].allSatisfy { $0.rests(now: now, near: 0.4) } && part.rests(now: now, near: 0.004) && pages.rests(now: now, near: 0.004)
+    }
+}
+
 /// O menu do telemóvel: uma barra a flutuar por cima da página, com o leitor pequeno por cima dela. A ler para baixo encolhe para um botão redondo, com o leitor
 /// ao lado; a cápsula do separador em que se está escorrega para outro, e com o dedo parado nela é uma lente que vai com ele.
 public final class PhoneMenu {

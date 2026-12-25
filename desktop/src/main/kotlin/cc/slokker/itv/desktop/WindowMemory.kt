@@ -16,8 +16,6 @@ import cc.slokker.itv.ui.theme.Looks
 import java.awt.GraphicsEnvironment
 import java.awt.Image
 import java.awt.Rectangle
-import java.awt.RenderingHints
-import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
 
 /** Onde a janela ficou da última vez, neste computador: o sítio, o tamanho, se enchia o ecrã, e a janela pequena. */
@@ -87,22 +85,6 @@ internal object MenuSize {
     }
 }
 
-/** O ícone da app nos tamanhos que o Windows usa (a barra das tarefas, o Alt+Tab), cada um encolhido a partir do grande. */
-internal fun appIcons(): List<Image> {
-    val large = WindowMemory::class.java.getResource("/ic_launcher.png")?.let(ImageIO::read) ?: return emptyList()
-    return listOf(16, 20, 24, 32, 40, 48, 64, 96, 128).map { shrink(large, it) } + large
-}
-
-private fun shrink(from: BufferedImage, size: Int): BufferedImage {
-    var image = from
-    // Aos poucos, a metade de cada vez: de uma só vez perdiam-se linhas.
-    while (image.width / 2 >= size) image = draw(image, image.width / 2)
-    return if (image.width == size) image else draw(image, size)
-}
-
-private fun draw(from: BufferedImage, size: Int) = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB).also {
-    val g = it.createGraphics()
-    g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
-    g.drawImage(from, 0, 0, size, size, null)
-    g.dispose()
-}
+/** O ícone da app nos tamanhos que o Windows usa (a barra das tarefas, o Alt+Tab), cada um com o seu desenho: nos pequenos o GOAT é maior, para se ler. */
+internal fun appIcons(): List<Image> =
+    listOf(16, 20, 24, 32, 40, 48, 64, 96, 128, 256).mapNotNull { WindowMemory::class.java.getResource("/icon/$it.png")?.let(ImageIO::read) }

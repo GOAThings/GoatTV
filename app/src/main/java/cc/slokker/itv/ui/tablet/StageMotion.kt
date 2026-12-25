@@ -2,6 +2,7 @@ package cc.slokker.itv.ui.tablet
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -43,6 +44,10 @@ internal class StageMotion {
     /** Os frames a esperar antes de andar: a página nova, a montar-se, prendia o princípio. */
     private var settle = SETTLE_FRAMES
 
+    /** O dedo é que as leva (ver [follow]); e, ao largá-las, a que velocidade iam, em caminhos por segundo. */
+    private var following by mutableStateOf(false)
+    private var thrown: Float? = null
+
     /** Quanto já andaram (1 = chegaram). */
     var progress by mutableFloatStateOf(1f)
         private set
@@ -51,7 +56,7 @@ internal class StageMotion {
     fun now(id: Int): Rect = legs[id]?.let { if (progress >= 1f) it.to else lerp(it.from, it.to, progress) } ?: Rect.Zero
 
     /** Quanto a caixa [id] já cresceu ou encolheu (1: tem o tamanho certo, mesmo que ainda esteja a andar para o sítio). */
-    fun grown(id: Int): Float = if (legs[id]?.let { it.from.size == it.to.size } != false) 1f else progress
+    fun grown(id: Int): Float = if (legs[id]?.let { it.from.size == it.to.size } != false) 1f else if (following) 1f - progress else progress
 
     /** O arredondado dos cantos do palco agora. */
     val corner: Float get() = lerp(cornerFrom, cornerTo, progress)
@@ -61,6 +66,7 @@ internal class StageMotion {
      * aplicar a composição, antes de se medir: assim nem um frame se vê fora do sítio.
      */
     fun aim(targets: Map<Int, Rect>, corner: Float, animated: Boolean) {
+        if (following) return
         if (corner == cornerTo && targets.size == legs.size && targets.all { (id, to) -> legs[id]?.to == to }) return
         val moves = animated && legs.isNotEmpty()
         val next = targets.mapValues { (id, to) -> Leg(if (moves && id in legs) now(id) else to, to) }
@@ -78,18 +84,49 @@ internal class StageMotion {
         settle = 0
     }
 
+    /** Puxadas com o dedo (ver CornerPull): estão a [k] do caminho dos sítios de agora ([big]) para os pequenos ([small]). */
+    fun follow(big: Map<Int, Rect>, small: Map<Int, Rect>, corner: Float, k: Float) {
+        if (!following) {
+            legs = big.mapValues { (id, from) -> Leg(from, small[id] ?: from) }
+            cornerFrom = 0f
+            cornerTo = corner
+            following = true
+        }
+        progress = k
+    }
+
+    /** Largadas, longe [by] do caminho e a [speed] caminhos por segundo: dali vão para [big], ou para onde a página seguinte disser (ver [aim]). */
+    fun release(big: Map<Int, Rect>, by: Offset, speed: Float) {
+        val round = corner
+        legs = legs.mapValues { (id, leg) -> Leg(now(id).translate(by), big[id] ?: leg.from) }
+        cornerFrom = round
+        cornerTo = 0f
+        following = false
+        progress = 0f
+        settle = 0
+        thrown = speed.coerceIn(0f, FASTEST)
+    }
+
     /** Anda até aos sítios novos. */
     suspend fun run() {
         val wait = settle
         settle = SETTLE_FRAMES
         if (progress >= 1f) return
         repeat(wait) { withFrameNanos { } }
-        animate(progress, 1f, animationSpec = tween(MOVE_MS, easing = FastOutSlowInEasing)) { value, _ -> progress = value }
+        val speed = thrown
+        thrown = null
+        val how = if (speed == null) tween<Float>(MOVE_MS, easing = FastOutSlowInEasing) else spring(DAMPING, STIFFNESS, visibilityThreshold = 0.0005f)
+        animate(progress, 1f, initialVelocity = speed ?: 0f, animationSpec = how) { value, _ -> progress = value }
     }
 
     private companion object {
         const val MOVE_MS = 360
         const val SETTLE_FRAMES = 2
+
+        /** Largadas pelo dedo: a mola do leitor do telemóvel (ver PlayerPull). */
+        const val DAMPING = 0.9f
+        const val STIFFNESS = 246f
+        const val FASTEST = 8f
     }
 }
 
