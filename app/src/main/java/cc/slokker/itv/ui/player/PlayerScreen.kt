@@ -1714,6 +1714,17 @@ fun PlayerScreen(vm: AppViewModel) {
             // (Num efeito seu: um menu da barra a abrir ou a fechar não recompõe o ecrã.)
             val alone by rememberUpdatedState { !keysTaken() && !(infoVisible && infoFull) }
             LaunchedEffect(island) { snapshotFlow { alone() }.collect { island.free = it } }
+            // Só nas versões de teste: o que está à vista, numa linha do registo (um emulador lento espera por ela antes da tecla seguinte).
+            if (BuildConfig.LIST_PARTS) {
+                val state by rememberUpdatedState {
+                    listOfNotNull(
+                        "at ${current.key}", if (playback.failure != null) "failed" else if (playback.ready) "on" else "opening", panel.name, "guide".takeIf { showGuide }, "settings".takeIf { showSettings },
+                        "bar".takeIf { hudShown }, "row".takeIf { hudShown && hud.row }, "menu".takeIf { popups.busy }, "search".takeIf { showSearch }, "recordings".takeIf { showRecordings },
+                        island.big?.let { "island:${it.form}" }, "pin".takeIf { pinFor != null || channelPin != null },
+                    ).joinToString(" ")
+                }
+                LaunchedEffect(island) { snapshotFlow { state() }.collect { ListSwitches.note { "= $it" } } }
+            }
 
             // Estilo Sombra: sem painel, uma sombra à esquerda do ecrã por baixo das listas (só aparece e desaparece).
             BuiltFirstVisibility(
