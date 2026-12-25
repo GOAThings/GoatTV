@@ -144,6 +144,19 @@ struct RoomAside: ViewModifier {
     func body(content: Content) -> some View { content.opacity(max(PopSizes.unseen, room.hud)).allowsHitTesting(!room.open) }
 }
 
+/// As legendas enquanto se escolhe o aspeto delas: dentro da imagem, e uma a fingir ([sample]) nas linhas que o mudam.
+struct RoomSubtitles: ViewModifier {
+    let room: RoomMenu
+    let player: PlayerEngine
+    let sample: String
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: room.sampling) { _, on in player.subtitleSample = on ? sample : nil }
+            .onChange(of: room.open) { _, open in player.subtitlesInside = open }
+    }
+}
+
 /// O preto que a imagem deixa quando se afasta para o lado.
 struct RoomBlack: View {
     let menu: RoomMenu

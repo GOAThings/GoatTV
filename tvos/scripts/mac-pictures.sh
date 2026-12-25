@@ -840,6 +840,7 @@ menus() {
     tap Search 1.5
     "$TOOL" type atlas; sleep 2
     whole 24-second-search
+    sees "Atlas Plus, 6" second-search
     press 53; press 53; press 53; press 53
     gone Demo second-closed
 

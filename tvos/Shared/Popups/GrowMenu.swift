@@ -472,9 +472,14 @@ private struct GrowField: View {
         .frame(maxHeight: .infinity)
         .background(Color.white.opacity(0.10), in: Capsule())
         .padding(.horizontal, sizes.side)
-        .onAppear {
-            text = field.text
-            if field.now { writing = true }
+        .onAppear { text = field.text }
+        // (Ainda a aparecer, num Mac o campo não aceita que se escreva nele: insiste-se.)
+        .task {
+            for wait in [0, 60, 150, 300] where field.now && !writing {
+                try? await Task.sleep(for: .milliseconds(wait))
+                if Task.isCancelled { return }
+                writing = true
+            }
         }
         .onChange(of: text) { _, now in
             field.write(now)
