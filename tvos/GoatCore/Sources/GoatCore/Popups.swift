@@ -20,10 +20,10 @@ public final class GrowShape {
 
     /// Onde está cada coisa num momento.
     public struct Frame: Equatable, Sendable {
-        /// A forma: os cantos, quanto já é preta (nasce branca, da cor da pílula), quanto se veem a sombra e a orla, e quanto se vê dela.
+        /// A forma: os cantos, quanto se veem a sombra e a orla, e quanto se vê dela.
         public var box = CGRect.zero
         public var round: CGFloat = 0
-        public var black = 1.0, edge = 0.0, seen = 0.0, openness = 0.0
+        public var edge = 0.0, seen = 0.0, openness = 0.0
         /// Quanto a pílula branca já não está noutro sítio.
         public var taken = 0.0
         public var pill = CGRect.zero
@@ -47,6 +47,12 @@ public final class GrowShape {
     public var still: Bool {
         get { shape.still }
         set { shape.still = newValue }
+    }
+
+    /// O botão já tinha a pílula branca (com o comando): vê-se logo por cima dele, sem nascer.
+    public var lit: Bool {
+        get { shape.lit }
+        set { shape.lit = newValue }
     }
 
     public var up: Bool { shape.up }
@@ -98,7 +104,7 @@ public final class GrowShape {
         var f = Frame()
         f.box = CGRect(x: CGFloat(shape.left(now: now)), y: CGFloat(shape.top(now: now)), width: CGFloat(shape.width(now: now)), height: CGFloat(shape.height(now: now)))
         f.round = CGFloat(shape.round(now: now))
-        (f.black, f.edge, f.seen) = (Double(shape.black(now: now)), Double(shape.edge(now: now)), Double(shape.seen(now: now)))
+        (f.edge, f.seen) = (Double(shape.edge(now: now)), Double(shape.seen(now: now)))
         f.openness = Double(min(1, max(0, shape.openness(now: now))))
         f.taken = Double(shape.taken(now: now))
         f.pill = CGRect(x: CGFloat(shape.pillLeft(now: now)), y: CGFloat(shape.pillTop(now: now)), width: CGFloat(shape.pillWidth(now: now)), height: CGFloat(shape.pillHeight(now: now)))

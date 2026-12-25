@@ -50,6 +50,9 @@ class GrowShape(private val look: Look) {
     /** Com as animações desligadas no sistema não há molas: aparece e desaparece. */
     var still = false
 
+    /** O botão já tinha a pílula branca (com o comando): isto vê-se logo por cima dele, sem nascer. */
+    var lit = false
+
     private val open = Moving()
 
     /** Aberta: onde começa, a largura e a altura. */
@@ -144,7 +147,12 @@ class GrowShape(private val look: Look) {
         }
     }
 
-    private fun opens(now: Double) = if (plain) open.go(1f, PLAIN, PLAIN_DAMPING, now) else open.go(1f, OPEN, OPEN_DAMPING, now)
+    /** Um menu alto demora mais e ressalta menos: com o tempo dos pequenos saltava do botão. */
+    private fun opens(now: Double) {
+        if (plain) return open.go(1f, PLAIN, PLAIN_DAMPING, now)
+        val far = ((height(rows) / look.pitch - SHORT) / (LONG - SHORT)).coerceIn(0f, 1f)
+        open.go(1f, mix(OPEN, OPEN_LONG, far), mix(OPEN_DAMPING, OPEN_LONG_DAMPING, far), now)
+    }
 
     /** Ia a fechar-se e afinal volta a abrir: daqui onde está. */
     fun again(now: Double) {
@@ -298,11 +306,9 @@ class GrowShape(private val look: Look) {
     fun seen(now: Double): Float = when {
         still -> open.value(now).coerceIn(0f, 1f)
         closing -> (open.value(now) / GONE).coerceIn(0f, 1f)
+        lit && !plain -> 1f
         else -> ramp(openedAt, openedAt + BORN, now)
     }
-
-    /** Quanto a forma já é preta: a que sai de um botão começa branca, da cor da pílula. */
-    fun black(now: Double): Float = if (still || closing || plain) 1f else (open.value(now) * 5).coerceIn(0f, 1f)
 
     fun left(now: Double): Float = mix(from.left, start.value(now), openness(now))
     fun width(now: Double): Float = mix(from.width, wide.value(now), openness(now)).coerceAtLeast(1f)
@@ -359,12 +365,20 @@ class GrowShape(private val look: Look) {
     /** Quanto há de linhas escondidas do lado longe do botão ([far]) ou do lado dele. */
     fun hidden(far: Boolean, now: Double): Float = shift.value(now).let { if (far) most - it else it }.coerceAtLeast(0f)
 
-    /** Quanto se vê da linha [row]: nascem umas atrás das outras, e saem todas juntas. */
+    /** Quanto se vê da linha [row]: a abrir, nasce quando a ponta da forma passa por ela; depois nascem umas atrás das outras. Saem todas juntas. */
     fun rowSeen(row: Int, now: Double): Float {
+        if (!still && !plain && rowsAt == openedAt) return passed(row, now) * said(now)
         // (As que ficaram para trás, por estarem deslizadas, não contam para a vez das outras.)
         val turn = if (still) 0.0 else (row - shift.value(now) / look.pitch).coerceAtLeast(0f) * STAGGER
         val born = if (still) ramp(rowsAt, rowsAt + STILL, now) else ramp(rowsAt + ROW + turn, rowsAt + ROW_SEEN + turn, now)
         return born * said(now)
+    }
+
+    private fun passed(row: Int, now: Double): Float {
+        val whole = (tall.to - from.height).coerceAtLeast(1f)
+        val here = ((foot + look.pitch * (row + 1) - shift.value(now) - from.height) / whole).coerceIn(0f, 1f)
+        val seen = ((openness(now) - 0.9f * here) / (0.38f - 0.3f * here)).coerceIn(0f, 1f)
+        return seen * seen * (3 - 2 * seen)
     }
 
     /** Quanto já se vê do campo onde se procura, no lugar do título da página dele: chega com a primeira linha. */
@@ -432,6 +446,12 @@ class GrowShape(private val look: Look) {
     private companion object {
         const val OPEN = 0.44f
         const val OPEN_DAMPING = 0.76f
+
+        /** O mesmo com [LONG] linhas de altura (até [SHORT] é o de cima). */
+        const val OPEN_LONG = 0.64f
+        const val OPEN_LONG_DAMPING = 0.90f
+        const val SHORT = 4f
+        const val LONG = 12f
         const val CLOSE = 0.36f
         const val CLOSE_DAMPING = 0.96f
 

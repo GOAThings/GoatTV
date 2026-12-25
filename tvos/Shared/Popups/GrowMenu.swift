@@ -72,6 +72,9 @@ final class GrowMenu {
         (steps, leaving, closesAt, then) = ([], nil, nil, nil)
         shape = GrowShape(sizes.look)
         shape.still = still
+        #if os(tvOS)
+        shape.lit = true
+        #endif
         let page = self.page(nil), left = lay(page)
         let above = button.maxY + sizes.foot - area.minY, below = area.maxY - button.minY + sizes.foot
         let whole = sizes.pad * 2 + CGFloat(count) * sizes.pitch + button.height + sizes.foot
@@ -325,7 +328,7 @@ private struct Grown<Face: View>: View {
 
     var body: some View {
         let now = menu.clock.now, f = menu.shape.frame(now)
-        PopBlack(box: f.box, round: f.round, black: f.black, edge: f.edge, seen: f.seen)
+        PopBlack(box: f.box, round: f.round, edge: f.edge, seen: f.seen)
         PopInk(window: f.box, round: f.round, pill: f.pill, pillSeen: f.pillSeen) { color in
             GrowInk(menu: menu, page: page, f: f, now: now, color: color, face: face(color))
         }

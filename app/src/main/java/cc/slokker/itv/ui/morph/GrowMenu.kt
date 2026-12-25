@@ -121,6 +121,8 @@ internal data class GrowSizes(
     val narrow: Dp = 272.dp, val wide: Dp = 420.dp, val edge: Dp = 10.dp,
     /** Cabendo dos dois lados, cresce para baixo. */
     val down: Boolean = false,
+    /** O botão já tem a pílula branca quando se carrega nele (o comando da TV). */
+    val lit: Boolean = false,
 ) {
     companion object {
         /** Num telemóvel: cada linha com lugar para o dedo, e para baixo, que é para o lado de lá da imagem. */
@@ -547,6 +549,7 @@ private fun Grown(menu: GrowMenu, onGone: () -> Unit) {
     val grow = remember(menu, look) {
         GrowShape(look).also {
             it.still = still
+            it.lit = sizes.lit
             menu.shape = it
         }
     }
@@ -575,7 +578,7 @@ private fun Grown(menu: GrowMenu, onGone: () -> Unit) {
         Modifier.fillMaxSize().onPlaced { here[0] = it }.graphicsLayer { translationY = if (menu.alive) -menu.lift(size.height - bars.getBottom(this) - edge) else 0f }
             .then(if (menu.open) Modifier.holds(menu, rtl) else Modifier).waits(menu).drawBehind {
             val now = menu.clock.now
-            morphShape(grow.left(now), grow.top(now), grow.width(now), grow.height(now), grow.round(now), grow.black(now), grow.edge(now), grow.seen(now), shade)
+            morphShape(grow.left(now), grow.top(now), grow.width(now), grow.height(now), grow.round(now), grow.edge(now), grow.seen(now), shade)
         },
     ) { measurables, constraints ->
         menu.stale
