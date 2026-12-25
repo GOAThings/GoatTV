@@ -563,7 +563,12 @@ final class PadTests: TouchTests {
         pull("out-of-full-screen", (0.5, 0.2), (0.45, 0.7), left: nil)
         sees("Full screen")
         // A fila dos canais é do dedo, em ecrã inteiro.
-        tap("Full screen", wait: 2.5); tap("Channels", wait: 2)
+        tap("Full screen", wait: 2.5)
+        // (O da barra: o menu ao lado da página, tapado, também tem um "Channels".)
+        let all = app.buttons.matching(NSPredicate(format: "label == %@", "Channels")).allElementsBoundByIndex
+        print("== \"Channels\" at \(all.map { "\(Int($0.frame.midX)),\(Int($0.frame.midY)) \($0.isHittable)" })")
+        all.max { $0.frame.midY < $1.frame.midY }?.tap()
+        pause(2); shot("u-row-open"); sees("Orbit Movies")
         swipe((0.5, 0.86), (0.5, 0.98)); swipe((0.7, 0.86), (0.4, 0.86)); shot("u-row-of-channels")
         sees("Exit full screen")
         XCTAssertEqual(playing(big: true), "Lumen Cinema", "the finger on the row changed the channel")
@@ -592,7 +597,10 @@ final class PadTests: TouchTests {
         swipe((0.5, 0.25), (0.85, 0.25)); pause(5); shot("u-arabic-next")
         print("== arabic, to the right: \(playing(big: true) ?? "nothing") plays")
         XCTAssertEqual(playing(big: true), "Orbit Movies", "in Arabic the next channel comes from the left")
-        swipe((0.62, 0.25), (0.2, 0.75)); pause(1); shot("u-arabic-to-the-left")
+        swipe((0.62, 0.25), (0.4, 0.75)); pause(1); shot("u-arabic-to-the-left")
+        // (Em árabe não há "Audio": é a página de onde se veio que diz que ficou pequeno.)
+        XCTAssertNil(find("الصوت", seconds: 1), "in Arabic the picture is still big")
+        XCTAssertEqual(playing(big: true), "Orbit Movies", "in Arabic another channel plays")
     }
 
     func testPulledStanding() {
