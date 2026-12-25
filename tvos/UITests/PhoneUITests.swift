@@ -662,21 +662,29 @@ final class PhoneTests: TouchTests {
     /// Um sítio do menu, contado do fim do ecrã: o meio da barra está a 52, o do leitor pequeno a 124, e encolhidos ficam os dois a 47.
     private func foot(_ x: CGFloat, _ up: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 1)).withOffset(CGVector(dx: 0, dy: -up)) }
 
+    /// O separador [name] do menu, como o ouve quem não vê o ecrã. (O teste também encontra o que está escrito nele, que essa pessoa não ouve.)
+    private func menu(_ name: String) -> XCUIElement { app.descendants(matching: .any)["menu:" + name].firstMatch }
+
+    /// Só o botão redondo, ou a barra toda.
+    private func shrunk(line: UInt = #line) { XCTAssertFalse(menu("menu").waitForExistence(timeout: 0.5), "the menu did not shrink", line: line) }
+    private func whole(line: UInt = #line) { XCTAssertTrue(menu("menu").waitForExistence(timeout: 3), "the menu is not whole", line: line) }
+    private func on(_ name: String, _ says: String, line: UInt = #line) { XCTAssertTrue(menu(name).isSelected, says, line: line) }
+
     /// O menu de vidro (desenho 95): com e sem o leitor pequeno; a encolher a ler para baixo, e a voltar para cima, no cimo, ao tocar no botão e noutra página; a
     /// lente com o dedo; e o leitor pequeno ao lado do botão, a tocar e a puxar.
     func testGlassMenu() {
         open(until: "Groups"); shot("g0-home-nothing-playing")
         tap("Guide", wait: 2); tap("All", wait: 1.5); shot("g1-at-rest-nothing-playing")
-        XCTAssertTrue(app.buttons["Guide"].firstMatch.isSelected, "the page of now is not the selected one")
+        on("guide", "the page of now is not the selected one")
         swipe((0.5, 0.75), (0.5, 0.5)); shot("g2-shrunk-nothing-playing")
-        gone("Settings")
+        shrunk()
         // Tocar no botão só a abre: a página fica a mesma.
         foot(0.1, 47).tap(); pause(1.2); shot("g3-opened-by-its-button")
-        sees("Settings")
-        XCTAssertTrue(app.buttons["Guide"].firstMatch.isSelected, "the button changed the page")
-        swipe((0.5, 0.75), (0.5, 0.5)); gone("Settings")
+        whole()
+        on("guide", "the button changed the page")
+        swipe((0.5, 0.75), (0.5, 0.5)); shrunk()
         swipe((0.5, 0.45), (0.5, 0.62)); shot("g4-opened-by-going-up")
-        sees("Settings")
+        whole()
         // Com um canal a dar.
         tap("TV", wait: 2)
         touch(0.45, 0.28, wait: 8)
@@ -684,11 +692,11 @@ final class PhoneTests: TouchTests {
         swipe((0.5, 0.17), (0.5, 0.55)); shot("g5-home-with-the-player")
         tap("Guide", wait: 2); tap("All", wait: 1.5); shot("g6-at-rest-with-the-player")
         swipe((0.5, 0.7), (0.5, 0.45)); shot("g7-shrunk-with-the-player")
-        gone("Settings")
+        shrunk()
         // Outra página abre-a.
-        foot(0.1, 47).tap(); pause(1); tap("Favourites", wait: 1.5); shot("g8-favourites"); sees("Settings")
+        foot(0.1, 47).tap(); pause(1); tap("Favourites", wait: 1.5); shot("g8-favourites"); whole()
         tap("Guide", wait: 2); tap("All", wait: 1.5)
-        swipe((0.5, 0.7), (0.5, 0.45)); gone("Settings")
+        swipe((0.5, 0.7), (0.5, 0.45)); shrunk()
         // Ao lado do botão, o leitor ainda se toca, e o canal puxado para baixo volta a pousar nele.
         foot(0.45, 47).tap(); pause(2); shot("g9-big-again"); sees("Subtitles")
         swipe((0.5, 0.75), (0.5, 0.5)); shot("g10-shrunk-under-the-channel")
@@ -698,25 +706,22 @@ final class PhoneTests: TouchTests {
         let guide = foot(0.3, 52)
         guide.press(forDuration: 0.6, thenDragTo: foot(0.7, 52), withVelocity: .slow, thenHoldForDuration: 0.4)
         pause(1.5); shot("g12-the-lens-chose-search")
-        XCTAssertTrue(app.buttons["Search"].firstMatch.isSelected, "letting go does not choose the page under the lens")
+        on("search", "letting go does not choose the page under the lens")
         foot(0.7, 52).press(forDuration: 0.5, thenDragTo: foot(0.3, 220), withVelocity: .default, thenHoldForDuration: 0.1)
         pause(1.5)
-        XCTAssertTrue(app.buttons["Search"].firstMatch.isSelected, "leaving the bar upwards chooses a page")
+        on("search", "leaving the bar upwards chooses a page")
         // A escrever, o teclado tapa-o.
         app.textFields.firstMatch.tap(); app.typeText("arena"); pause(2); shot("g13-typing")
     }
 
-    /// Os vidros do sistema que podiam ser o dele, por cima do que tem cor, para escolher; e um filme de encolher e da lente.
-    func testGlassChoice() {
-        for (name, look) in [("regular", "regular"), ("clear", "clear"), ("clear-dim", "clear 0.35")] {
-            open(["-MenuGlass", look] + Self.stars, until: nil); pause(4); shot("c-\(name)-home")
-            open(["-PhoneTab", "favorites", "-MenuGlass", look, "-MenuHold", "2.2"] + Self.stars, until: nil); pause(4); shot("c-\(name)-lens")
-            open(["-PhoneTab", "guide", "-MenuGlass", look] + Self.stars, until: nil); tap("All", wait: 2); shot("c-\(name)-guide")
-            swipe((0.5, 0.7), (0.5, 0.5)); pause(2); shot("c-\(name)-guide-shrunk")
-        }
-        for at in ["1", "1.45"] {
+    /// O vidro e a lente por cima do que tem cor; e um filme de encolher e da lente.
+    func testGlassFilm() {
+        open(Self.stars, until: nil); pause(4); shot("c-home")
+        open(["-PhoneTab", "favorites"] + Self.stars, until: nil); pause(4); shot("c-favourites")
+        for at in ["1", "1.45", "2.2"] {
             open(["-PhoneTab", "favorites", "-MenuHold", at] + Self.stars, until: nil); pause(4); shot("c-lens-\(at)")
         }
+        open(["-MenuHold", "0.4"] + Self.stars, until: nil); pause(4); shot("c-lens-home")
         watch(Self.stars); swipe((0.5, 0.17), (0.5, 0.6)); pause(3); shot("c-home-with-the-player")
         tap("Guide", wait: 3); tap("All", wait: 2); shot("c-guide-with-the-player")
         ask("film")
@@ -764,8 +769,10 @@ final class PhoneTests: TouchTests {
         guard let root = try? app.snapshot() else { return [] }
         let whole = root.frame, kinds: Set<XCUIElement.ElementType> = [.button, .staticText, .switch, .textField, .secureTextField, .link, .image]
         var all: [Thing] = []
+        // (Com o teclado aberto há botões dele por baixo das teclas, que não são da página.)
+        let keys = ["Emoji", "Dictate", "Next keyboard"]
         func walk(_ s: any XCUIElementSnapshot) {
-            guard !s.identifier.hasPrefix("menu:"), s.elementType != .keyboard else { return }
+            guard !s.identifier.hasPrefix("menu:"), s.elementType != .keyboard, !keys.contains(s.label) else { return }
             if kinds.contains(s.elementType), !s.label.isEmpty || s.elementType == .textField, s.frame.height > 0, s.frame.height < 400, s.frame.intersects(whole) {
                 all.append(Thing(says: s.label, frame: s.frame))
             }
@@ -783,12 +790,14 @@ final class PhoneTests: TouchTests {
             let now = things()
             if !before.isEmpty, now == before { break }
             before = now
-            at(0.5, 0.68).press(forDuration: 0.01, thenDragTo: at(0.5, 0.3), withVelocity: 2_500, thenHoldForDuration: 0)
+            let from = app.keyboards.firstMatch.exists ? 0.55 : 0.68
+            at(0.5, from).press(forDuration: 0.01, thenDragTo: at(0.5, 0.3), withVelocity: 2_500, thenHoldForDuration: 0)
             pause(0.9)
         }
         shot("e-\(name)")
-        let high = app.frame.height, keys = app.keyboards.firstMatch, small = !app.descendants(matching: .any)["menu:bar"].exists || find("Settings", seconds: 0.2) == nil
-        let player = app.descendants(matching: .any)["menu:player"].exists
+        let high = app.frame.height, keys = app.keyboards.firstMatch, small = !menu("menu").exists
+        // (Com o canal em grande o leitor pequeno está lá, por ver.)
+        let player = menu("player").exists && find("Subtitles", seconds: 0.3) == nil
         guard let last = things().filter({ $0.frame.minY < high - 4 }).max(by: { $0.frame.maxY < $1.frame.maxY }) else { return XCTFail("\(name): nothing on the page", line: line) }
         // Encolhido tapa menos do que aberto: conta-se com ele aberto, que é como volta a ficar.
         let covered = over ?? (keys.exists && keys.frame.height > 0 ? high - keys.frame.minY : player ? 154 : 84)
@@ -812,7 +821,7 @@ final class PhoneTests: TouchTests {
         page(nil); end("\(kind)-home")
         touch(0.75, 0.55, wait: 2); end("\(kind)-group")
         page("guide"); tap("All", wait: 1.5); end("\(kind)-guide")
-        page("guide"); tap("News", wait: 1.5); end("\(kind)-guide-short")
+        page("guide"); tap("Movies", wait: 1.5); end("\(kind)-guide-short")
         page("favorites"); end("\(kind)-favourites")
         page("favorites"); tap("Reorder", wait: 1.5); end("\(kind)-favourites-order")
         page("search"); end("\(kind)-search")
@@ -826,7 +835,7 @@ final class PhoneTests: TouchTests {
         open(["-PhoneTab", "search"], until: nil)
         app.textFields.firstMatch.tap(); app.typeText("te"); pause(3); shot("e-search-typing")
         end("search-found")
-        for (tab, group) in [("All", "all"), ("News", "short")] {
+        for (tab, group) in [("All", "all"), ("Movies", "short")] {
             watch(Self.stars); tap(tab, wait: 1.5); end("channel-\(group)")
         }
         watch(Self.stars); swipe((0.5, 0.17), (0.5, 0.6)); pause(1)

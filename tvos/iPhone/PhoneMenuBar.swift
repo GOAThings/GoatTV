@@ -180,8 +180,10 @@ struct PhoneMenuBar: View {
     let choose: (PhoneTab) -> Void
     let player: MenuPlayer.Actions
     @ScaledMetric(relativeTo: .caption2) private var letters: CGFloat = 11
+    @Environment(\.accessibilityReduceTransparency) private var opaque
 
     var body: some View {
+        let plain = MenuRim.plain || opaque
         ZStack(alignment: .topLeading) {
             Color.clear.accessibilityHidden(true)
             MenuGlassGroup {
@@ -192,7 +194,9 @@ struct PhoneMenuBar: View {
                 }
             }
             .accessibilityHidden(true)
-            Capsule().fill(.white.opacity(0.13)).modifier(LensLight(menu: menu, on: false)).modifier(LensPlaced(menu: menu)).allowsHitTesting(false).accessibilityHidden(true)
+            // (Mais escura do que o vidro, como na barra do sistema; onde ele não há, mais clara do que o escuro.)
+            Capsule().fill(plain ? Color.white.opacity(0.13) : Color.black.opacity(0.5)).modifier(LensLight(menu: menu, on: false)).modifier(LensPlaced(menu: menu))
+                .allowsHitTesting(false).accessibilityHidden(true)
             if menu.lensed { MenuLens().modifier(LensLight(menu: menu, on: true)).modifier(LensPlaced(menu: menu)).allowsHitTesting(false).accessibilityHidden(true) }
             tabs
             if playing {
@@ -203,6 +207,7 @@ struct PhoneMenuBar: View {
         // (Os sítios contam-se da esquerda, em todas as línguas; e é sempre escuro.)
         .environment(\.layoutDirection, .leftToRight)
         .environment(\.colorScheme, .dark)
+        .environment(\.plainMenu, plain)
         .coordinateSpace(.named(Self.space))
         .sensoryFeedback(.selection, trigger: menu.ticks)
     }
@@ -213,13 +218,18 @@ struct PhoneMenuBar: View {
     private var tabs: some View {
         let s = model.strings, top = height - Self.strip, all = Array(PhoneTab.row.enumerated()), size = nameSize
         return ZStack(alignment: .topLeading) {
-            Color.clear.accessibilityHidden(true)
-            ForEach(all, id: \.element) { i, t in
-                // Há versão nova: as Definições dizem onde a ir buscar.
-                MenuTabFace(menu: menu, index: i, tab: t, name: t.name(s), size: size, dot: t == .menu && model.updateVersion != nil, accent: Theme.accentStart(model.prefs.accent))
-                    .modifier(TabPlaced(menu: menu, index: i, top: top))
-                    .accessibilityHidden(true)
+            ZStack(alignment: .topLeading) {
+                Color.clear
+                // (A beira da barra, que a lente também dobra e separa em cores.)
+                if menu.lensed { Capsule().strokeBorder(.white.opacity(0.32), lineWidth: 1).modifier(LensLight(menu: menu, on: true)).modifier(BarPlaced(menu: menu, top: top)) }
+                ForEach(all, id: \.element) { i, t in
+                    // Há versão nova: as Definições dizem onde a ir buscar.
+                    MenuTabFace(menu: menu, index: i, tab: t, name: t.name(s), size: size, dot: t == .menu && model.updateVersion != nil, accent: Theme.accentStart(model.prefs.accent))
+                        .modifier(TabPlaced(menu: menu, index: i, top: top))
+                }
             }
+            .modifier(MenuBent(menu: menu, top: top))
+            .accessibilityHidden(true)
             // Para quem ouve o ecrã, à parte: com a barra encolhida só lá está o botão redondo, que a abre.
             ForEach(all.filter { !menu.small || $0.element == tab }, id: \.element) { i, t in
                 Color.clear.modifier(TabPlaced(menu: menu, index: i, top: top, seen: true))
@@ -285,18 +295,17 @@ private struct MenuTabFace: View {
                 .modifier(WordSeen(menu: menu))
         }
         .foregroundStyle(on ? accent : Color(red: 0.949, green: 0.957, blue: 0.973))
-        .modifier(UnderLens(menu: menu, index: index))
     }
 }
 
-/// Com o dedo parado na cápsula do separador ela é um vidro que cresce e vai com ele. (Os ícones são desenhados por cima, inteiros e um pouco maiores: por
+/// Com o dedo parado na cápsula do separador ela é um vidro que cresce e vai com ele. (Os ícones são desenhados por cima e dobrados por nós, ver MenuBent: por
 /// baixo, o vidro do sistema desfazia-os.)
 private struct MenuLens: View {
-    @Environment(\.accessibilityReduceTransparency) private var plain
+    @Environment(\.plainMenu) private var plain
 
     var body: some View {
-        if #available(iOS 26, macOS 26, *), !plain, !MenuRim.asked {
-            Color.clear.glassEffect(.clear, in: Capsule())
+        if #available(iOS 26, macOS 26, *), !plain {
+            Color.clear.glassEffect(.clear, in: Capsule()).background { MenuEdge(shape: RoundedRectangle(cornerRadius: 100, style: .circular)) }
         } else {
             Capsule().fill(.white.opacity(0.07)).overlay(Capsule().strokeBorder(MenuRim.light, lineWidth: 1.2))
         }
@@ -380,17 +389,20 @@ extension EnvironmentValues {
 
 /// Os vidros da barra e do leitor, que o sistema desenha de uma vez.
 private struct MenuGlassGroup<Content: View>: View {
-    @Environment(\.accessibilityReduceTransparency) private var plain
+    @Environment(\.plainMenu) private var plain
     @ViewBuilder let content: Content
 
     var body: some View {
-        let plain = plain || MenuRim.asked
-        Group {
-            // (Encostados ou por cima um do outro, os vidros são uma gota só: é assim que o leitor e o botão se separam ao encolher.)
-            if #available(iOS 26, macOS 26, *), !plain { GlassEffectContainer(spacing: 6) { content } } else { content }
-        }
-        .environment(\.plainMenu, plain)
+        // (Encostados ou por cima um do outro, os vidros são uma gota só: é assim que o leitor e o botão se separam ao encolher.)
+        if #available(iOS 26, macOS 26, *), !plain { GlassEffectContainer(spacing: 6) { content } } else { content }
     }
+}
+
+/// O fio escuro por fora do vidro, que o separa de uma página clara.
+private struct MenuEdge: View {
+    let shape: RoundedRectangle
+
+    var body: some View { shape.inset(by: -0.75).strokeBorder(.black.opacity(0.35), lineWidth: 0.75) }
 }
 
 private struct MenuGlass: View {
@@ -403,8 +415,9 @@ private struct MenuGlass: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: max(0, round()), style: .continuous)
         if #available(iOS 26, macOS 26, *), !plain {
-            // O vidro tal e qual o do sistema: ele próprio escurece o que for preciso para se ler o que está escrito.
-            Color.clear.glassEffect(alive ? MenuRim.glass.interactive() : MenuRim.glass, in: shape)
+            // O vidro transparente do sistema, com o pouco de branco que lhe falta para ficar com a luz das barras dele (medido num iPhone: 0,70 do que está por
+            // trás, mais 36). O outro, .regular, em cima das nossas páginas quase pretas parecia uma chapa escura.
+            shape.fill(.white.opacity(0.05)).glassEffect(alive ? SwiftUI.Glass.clear.interactive() : SwiftUI.Glass.clear, in: shape).background { MenuEdge(shape: shape) }
         } else {
             shape.fill(.thinMaterial).overlay(shape.fill(MenuRim.shade)).overlay(shape.strokeBorder(MenuRim.light, lineWidth: 1.2))
                 .shadow(color: .black.opacity(0.42), radius: 17, y: 10)
@@ -413,29 +426,19 @@ private struct MenuGlass: View {
 }
 
 private enum MenuRim {
-    @available(iOS 26, macOS 26, *)
-    static var glass: SwiftUI.Glass {
-        #if DEBUG
-        // ("-MenuGlass clear", ou "clear 0.35", com um pouco de escuro: para comparar.)
-        if let words = UserDefaults.standard.string(forKey: "MenuGlass")?.split(separator: " "), words.first == "clear" {
-            return words.count > 1 ? .clear.tint(.black.opacity(Double(words[1]) ?? 0)) : .clear
-        }
-        #endif
-        return .regular
-    }
     static let shade = LinearGradient(colors: [Color(red: 0.141, green: 0.161, blue: 0.212).opacity(0.56), Color(red: 0.086, green: 0.098, blue: 0.137).opacity(0.62)],
                                       startPoint: .top, endPoint: .bottom)
     /// A luz na beira: forte num canto e no contrário.
     static let light = LinearGradient(stops: [.init(color: .white.opacity(0.6), location: 0), .init(color: .white.opacity(0.12), location: 0.28), .init(color: .white.opacity(0.07), location: 0.62),
                                               .init(color: .white.opacity(0.4), location: 1)], startPoint: .topLeading, endPoint: .bottomTrailing)
 
-    /// ("-PlainMenu YES": como com "Reduzir transparência", que um teste não sabe ligar.)
-    static let asked: Bool = {
+    /// Não há vidro neste sistema. ("-PlainMenu YES": como com "Reduzir transparência", que um teste não sabe ligar.)
+    static let plain: Bool = {
         #if DEBUG
-        return UserDefaults.standard.bool(forKey: "PlainMenu")
-        #else
-        return false
+        if UserDefaults.standard.bool(forKey: "PlainMenu") { return true }
         #endif
+        if #available(iOS 26, macOS 26, *) { return false }
+        return true
     }()
 }
 
@@ -443,9 +446,10 @@ private enum MenuRim {
 
 private struct BarPlaced: ViewModifier {
     let menu: MenuMotion
+    var top: CGFloat = 0
     func body(content: Content) -> some View {
         let at = menu.frame.bar
-        content.frame(width: at.width, height: at.height).offset(x: at.minX, y: at.minY)
+        content.frame(width: at.width, height: at.height).offset(x: at.minX, y: at.minY - top)
     }
 }
 
@@ -489,23 +493,24 @@ private struct LensPlaced: ViewModifier {
     }
 }
 
-/// A cápsula clara apaga-se enquanto a lente aparece.
+/// A cápsula do separador apaga-se enquanto a lente aparece.
 private struct LensLight: ViewModifier {
     let menu: MenuMotion
     let on: Bool
     func body(content: Content) -> some View {
         let held = min(1, max(0, Double(menu.frame.held)))
-        content.opacity(on ? held : 1 - held * 0.6)
+        content.opacity(on ? held : 1 - held)
     }
 }
 
-/// O separador que a lente tem por baixo vê-se um pouco maior, tanto mais quanto mais no meio dela.
-private struct UnderLens: ViewModifier {
+/// Os ícones por baixo da lente, dobrados na beira dela. (Só enquanto ela está lá.)
+private struct MenuBent: ViewModifier {
     let menu: MenuMotion
-    let index: Int
+    let top: CGFloat
     func body(content: Content) -> some View {
-        let f = menu.frame, at = f.tabs[index], near = max(0, 1 - abs(at.midX - f.lens.midX) / max(1, at.width))
-        content.scaleEffect(1 + 0.12 * near * min(1, max(0, f.held)))
+        let f = menu.frame, held = Float(min(1, max(0, f.held)))
+        content.layerEffect(ShaderLibrary.menuLens(.float4(f.lens.minX, f.lens.minY - top, f.lens.width, f.lens.height), .float(held)),
+                            maxSampleOffset: CGSize(width: 24, height: 24), isEnabled: held > 0.01)
     }
 }
 
