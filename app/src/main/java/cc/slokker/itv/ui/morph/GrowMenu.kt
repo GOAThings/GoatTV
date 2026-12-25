@@ -98,7 +98,6 @@ import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.common.logoPlate
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
-import cc.slokker.itv.ui.island.LocalIsland
 import cc.slokker.itv.ui.lists.Moving.Companion.mix
 import cc.slokker.itv.ui.loading.OpeningChoice
 import cc.slokker.itv.ui.tablet.CoversWindow
@@ -519,15 +518,11 @@ internal class GrowMenu(
     }
 }
 
-/** Por cima da app: o menu que estiver aberto, e os que esperam. Com ele aberto os avisos da ilha esperam: num telemóvel ficavam por cima dele. */
+/** Por cima da app: o menu que estiver aberto, e os que esperam. */
 @Composable
 internal fun MorphLayer(host: MorphHost) {
-    val island = LocalIsland.current
-    val narrow = LocalConfiguration.current.screenWidthDp < 600
-    if (island != null && (host.busy || narrow && host.numbers.open)) DisposableEffect(island) {
-        island.lend(true)
-        onDispose { island.lend(false) }
-    }
+    // (Num telemóvel os números do canal também são onde a ilha fica.)
+    IslandWaits(host.busy || LocalConfiguration.current.screenWidthDp < 600 && (host.numbers.open || host.numbers.lingers))
     host.floats.forEach { key(it) { FloatLayer(it) } }
     host.all.forEach { menu -> key(menu) { Grown(menu) { host.gone(menu) } } }
 }
@@ -549,7 +544,7 @@ private fun Grown(menu: GrowMenu, onGone: () -> Unit) {
             menu.shape = it
         }
     }
-    val page = menu.page(menu.at)
+    val page = menu.page(menu.at).kept()
     SideEffect { menu.shown = page }
     LaunchedEffect(menu, grow) {
         menu.clock.run { now ->
@@ -561,6 +556,7 @@ private fun Grown(menu: GrowMenu, onGone: () -> Unit) {
     }
     Prepares(menu, "grow") { minOf(menu.shown?.items?.size ?: 0, MANY) }
     if (menu.open) Held(menu)
+    val shade = rememberMorphShade(sizes.round)
     val pillRound = with(density) { sizes.pillRound?.toPx() ?: look.pill }
     val edge = with(density) { sizes.edge.toPx() }
     val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout).union(WindowInsets.ime)
@@ -573,7 +569,7 @@ private fun Grown(menu: GrowMenu, onGone: () -> Unit) {
         Modifier.fillMaxSize().onPlaced { here[0] = it }.graphicsLayer { translationY = if (menu.alive) -menu.lift(size.height - bars.getBottom(this) - edge) else 0f }
             .then(if (menu.open) Modifier.holds(menu, rtl) else Modifier).waits(menu).drawBehind {
             val now = menu.clock.now
-            morphShape(grow.left(now), grow.top(now), grow.width(now), grow.height(now), grow.round(now), grow.black(now), grow.edge(now), grow.seen(now))
+            morphShape(grow.left(now), grow.top(now), grow.width(now), grow.height(now), grow.round(now), grow.black(now), grow.edge(now), grow.seen(now), shade)
         },
     ) { measurables, constraints ->
         menu.stale

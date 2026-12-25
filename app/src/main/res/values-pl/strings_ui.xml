@@ -1126,6 +1126,7 @@
     <string name="favorite_list_removed">Usunięto z „%2$s”: %1$s</string>
     <string name="full_screen">Pełny ekran</string>
     <string name="leave_full_screen">Zamknij pełny ekran</string>
+    <string name="minimize_player">Zminimalizuj odtwarzacz</string>
     <string name="back_to">Wróć do playlisty %1$s</string>
     <string name="colours">Kolory</string>
     <string name="look_system">Jak w systemie</string>

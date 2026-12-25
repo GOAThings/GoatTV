@@ -22,9 +22,33 @@ class PhoneNavTest {
     @Test
     fun `playing from any list shows the channel big on the TV tab`() {
         val fromGuide = home.tabTapped(PhoneTab.Guide).played()
-        assertEquals(PhoneNav(PhoneTab.Tv, home = false, stopped = false, homeGroup = null), fromGuide)
-        assertEquals(fromGuide, home.openGroup("news").played())
+        assertEquals(PhoneNav(PhoneTab.Tv, home = false, stopped = false, homeGroup = null, from = TabletPage.Guide), fromGuide)
+        assertEquals(fromGuide.copy(from = TabletPage.Group("news")), home.openGroup("news").played())
         assertTrue(fromGuide.big)
+    }
+
+    @Test
+    fun `pulling the channel down goes back to the page it was opened from, and it keeps playing`() {
+        val pages = listOf(
+            home, home.openGroup("news"), home.openRecordings(), home.openSports(),
+            home.tabTapped(PhoneTab.Guide), home.tabTapped(PhoneTab.Favorites), home.tabTapped(PhoneTab.Search),
+        )
+        for (page in pages) {
+            val small = page.played().minimize()
+            assertEquals(page.copy(stopped = false), small)
+            assertTrue(small.mini(fullscreen = false))
+            // Puxado de volta para cima e outra vez para baixo, é a mesma.
+            assertTrue(small.openPlayer().big)
+            assertEquals(small, small.openPlayer().minimize())
+        }
+        // Já no canal, outro canal não muda para onde se volta.
+        assertEquals(TabletPage.Guide, home.tabTapped(PhoneTab.Guide).played().played().minimize().page)
+        // Do canal para outro separador e de volta ao canal: vem-se desse.
+        assertEquals(TabletPage.Favorites, watching.tabTapped(PhoneTab.Favorites).tabTapped(PhoneTab.Tv).minimize().page)
+        // Das Definições (um lembrete, por exemplo): lá não há canal a dar.
+        assertEquals(TabletPage.Home, home.tabTapped(PhoneTab.Menu).played().minimize().page)
+        // O Voltar vai sempre para o ecrã inicial.
+        assertEquals(TabletPage.Home, home.tabTapped(PhoneTab.Guide).played().after(PhoneBack.HOME).page)
     }
 
     @Test
@@ -82,7 +106,7 @@ class PhoneNavTest {
     fun `mini player opens big and its close stops the video`() {
         val mini = watching.tabTapped(PhoneTab.Favorites)
         assertTrue(mini.mini(fullscreen = false))
-        assertEquals(watching, mini.openPlayer())
+        assertEquals(watching.copy(from = TabletPage.Favorites), mini.openPlayer())
         assertFalse(mini.closePlayer().video)
     }
 
@@ -224,7 +248,9 @@ class PhoneNavTest {
 
     @Test
     fun `the phone never uses the tablet parts of the state`() {
-        assertEquals(PhoneNav(PhoneTab.Tv, home = false, stopped = false), home.tabTapped(PhoneTab.Guide).played())
-        assertEquals(TabletPage.Home, watching.tabTapped(PhoneTab.Favorites).openPlayer().from)
+        val played = home.tabTapped(PhoneTab.Guide).played()
+        assertFalse(played.wide)
+        assertFalse(played.expanded)
+        assertFalse(played.expand(true).minimize().expanded)
     }
 }

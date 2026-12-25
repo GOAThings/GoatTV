@@ -1138,6 +1138,7 @@
     <string name="favorite_list_removed">%1$s을(를) %2$s에서 뺐어요</string>
     <string name="full_screen">전체 화면</string>
     <string name="leave_full_screen">전체 화면 종료</string>
+    <string name="minimize_player">플레이어 최소화</string>
     <string name="back_to">%1$s(으)로 돌아가기</string>
     <string name="colours">색상</string>
     <string name="look_system">시스템과 같게</string>

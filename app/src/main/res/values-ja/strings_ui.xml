@@ -1138,6 +1138,7 @@
     <string name="favorite_list_removed">%1$s を %2$s から削除しました</string>
     <string name="full_screen">全画面</string>
     <string name="leave_full_screen">全画面を終了</string>
+    <string name="minimize_player">プレーヤーを最小化</string>
     <string name="back_to">%1$s に戻る</string>
     <string name="colours">配色</string>
     <string name="look_system">システムに合わせる</string>

@@ -83,6 +83,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -281,6 +282,12 @@ internal class RoomFit(private val home: RoomHome, stage: Rect, private val pict
         return Rect(left, top, left + rect.width * scale, top + rect.height * scale)
     }
 
+    /** Os cantos da imagem, no tamanho em que ela está. */
+    fun corners(): Float {
+        val menu = home.current ?: return 0f
+        return menu.room.round(round, menu.clock.now)
+    }
+
     /** O que se vê do que está em [rect], com os cantos redondos, contado de dentro dele; null com a imagem no sítio. */
     fun window(rect: Rect): RoundWindow? {
         val menu = home.current ?: return null
@@ -303,7 +310,10 @@ internal class RoomFit(private val home: RoomHome, stage: Rect, private val pict
  * alto, onde está a imagem, por cima das escolhas.
  */
 @Composable
-internal fun RoomLayer(home: RoomHome, modifier: Modifier = Modifier, under: Rect? = null) = home.all.forEach { menu -> key(menu) { RoomRows(home, menu, modifier, under) } }
+internal fun RoomLayer(home: RoomHome, modifier: Modifier = Modifier, under: Rect? = null) {
+    IslandWaits(home.busy)
+    home.all.forEach { menu -> key(menu) { RoomRows(home, menu, modifier, under) } }
+}
 
 @Composable
 private fun RoomRows(home: RoomHome, menu: RoomMenu, modifier: Modifier, under: Rect?) {
@@ -414,7 +424,7 @@ private fun RoomLine(menu: RoomMenu, row: RoomRow, index: Int, sizes: RoomSizes,
         translationX = (1 - seen) * away * if (rtl) 1 else -1
     }.then(if (row is RoomRow.Scale) Modifier else large)
     val name: @Composable (Modifier) -> Unit = {
-        Text(row.title, it, color = Color.White, fontSize = sizes.words.sp, lineHeight = 1.18.em, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.02).em, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(row.title, it, color = Color.White, fontSize = sizes.words.sp, lineHeight = 1.18.em, fontWeight = FontWeight.SemiBold, letterSpacing = if (rtl) TextUnit.Unspecified else (-0.02).em, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
     when (row) {
         is RoomRow.Pick -> Row(

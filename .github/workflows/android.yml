@@ -9,7 +9,7 @@ on:
     inputs:
       gradle:
         description: "More Gradle arguments for the apps"
-        default: "-PlistParts=true"
+        default: "-PlistParts=true -PemulatorAbi=x86"
   push:
     branches: [hud, lighter, next]
     paths-ignore: ["tvos/**", "ffmpeg-android/**", "**.md"]
@@ -43,7 +43,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "21", cache: gradle }
       - name: Apps
-        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease ${{ github.event.inputs.gradle || '-PlistParts=true' }}
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease ${{ github.event.inputs.gradle || '-PlistParts=true -PemulatorAbi=x86' }}
       - name: Cifrar
         run: |
           mkdir out

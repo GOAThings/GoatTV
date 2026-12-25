@@ -10,7 +10,6 @@ import androidx.media3.common.Player
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
-import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -156,7 +155,7 @@ class NetMonitor(context: Context) : TransferListener {
     private fun evaluate(player: Player, buffer: Long): NetState {
         // Com o buffer cheio o player deixa de ler: vale a última velocidade medida (no último minuto).
         val getting = speedKbps(samples.takeLast(SPEED_WINDOW)) ?: speedKbps(samples)
-        val needs = declaredKbps(player) ?: measuredKbps()
+        val needs = measuredKbps()
         val reply = synchronized(replies) { replies.sorted().getOrNull(replies.size / 2) }
         // Para onde vai o buffer nos últimos 20 s (ms de vídeo por segundo).
         val window = samples.takeLast(SPEED_WINDOW)
@@ -167,8 +166,8 @@ class NetMonitor(context: Context) : TransferListener {
             needs != null && getting != null && getting < needs * SLOW_RATIO && (stops > 0 || trend < SHRINKING) -> NetVerdict.SLOW
             stops >= 2 -> NetVerdict.GAPS
             reply != null && reply > SLOW_REPLY_MS -> NetVerdict.SLOW_REPLY
-            // Nada medido e nada em reserva: ainda não se sabe.
-            getting == null && buffer < 2_000 -> NetVerdict.MEASURING
+            // Nada medido (ou nada chegou) e nada em reserva: ainda não se sabe.
+            (getting ?: 0) == 0 && buffer < 2_000 -> NetVerdict.MEASURING
             else -> NetVerdict.GOOD
         }
         // Gráfico: média de 3 s, só com o player a ler (num HLS com o buffer cheio a leitura pára e não é lentidão).
@@ -187,14 +186,6 @@ class NetMonitor(context: Context) : TransferListener {
         val reading = from.filter { it.loading }
         val ms = reading.sumOf { it.wallMs }
         return if (ms >= 3_000) (reading.sumOf { it.bytes } * 8 / ms).toInt() else null
-    }
-
-    /** O débito que o canal declara (HLS: o BANDWIDTH da variante); as streams .ts quase nunca o dizem. */
-    private fun declaredKbps(player: Player): Int? {
-        if (player !is ExoPlayer) return null
-        fun Format?.kbps() = this?.bitrate?.takeIf { it != Format.NO_VALUE && it > 0 }?.div(1_000)
-        val video = player.videoFormat.kbps() ?: return null
-        return video + (player.audioFormat.kbps() ?: 0)
     }
 
     /** Bytes por segundo de vídeo, no último minuto (precisa de pelo menos 5 s de vídeo para dizer). */

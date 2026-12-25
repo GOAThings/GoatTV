@@ -1126,6 +1126,7 @@
     <string name="favorite_list_removed">%1$s видалено з «%2$s»</string>
     <string name="full_screen">На весь екран</string>
     <string name="leave_full_screen">Вийти з повноекранного режиму</string>
+    <string name="minimize_player">Згорнути плеєр</string>
     <string name="back_to">Назад до плейлиста %1$s</string>
     <string name="colours">Кольори</string>
     <string name="look_system">Як у системі</string>

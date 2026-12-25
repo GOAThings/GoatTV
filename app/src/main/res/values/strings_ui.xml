@@ -1142,6 +1142,7 @@
     <string name="favorite_list_removed">%1$s removed from %2$s</string>
     <string name="full_screen">Full screen</string>
     <string name="leave_full_screen">Exit full screen</string>
+    <string name="minimize_player">Minimize player</string>
     <string name="back_to">Back to %1$s</string>
     <string name="colours">Colours</string>
     <string name="look_system">Follow the system</string>
