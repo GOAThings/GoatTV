@@ -859,6 +859,18 @@ final class PhoneTests: TouchTests {
         tap("Visible groups", wait: 2); end("sheet-visible-groups", over: 0)
     }
 
+    /// O que a página anda até ao fim, e o que a barra faz com isso.
+    func testTrace() {
+        for (name, words) in [("settings", ["-PhoneTab", "menu"]), ("guide", ["-PhoneTab", "guide"])] {
+            let path = "/tmp/menu-\(name).txt"
+            try? FileManager.default.removeItem(atPath: path)
+            open(words + ["-MenuTrace", path], until: nil)
+            if name == "guide" { tap("All") }
+            for _ in 0..<4 { at(0.5, 0.68).press(forDuration: 0.01, thenDragTo: at(0.5, 0.3), withVelocity: 2_500, thenHoldForDuration: 0); pause(1.2) }
+            for line in ((try? String(contentsOfFile: path, encoding: .utf8)) ?? "nothing").split(separator: "\n") { print("== \(name) \(line)") }
+        }
+    }
+
     /// O início, as Definições e o formulário de uma lista, com letras grandes e em árabe.
     func testEndWithLargeTextAndInArabic() {
         for (kind, words) in [("large", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]), ("arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"])] {
