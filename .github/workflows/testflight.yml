@@ -69,22 +69,28 @@ jobs:
           echo "${{ matrix.platform }}: $run"
       - uses: actions/checkout@v4
         if: steps.want.outputs.run == 'true'
+      # (The Mac's is kept between runs, the one macos.yml built and tried.)
+      - name: Shared core (GoatShared, Mac)
+        if: steps.want.outputs.run == 'true' && matrix.platform == 'macos'
+        uses: ./.github/actions/shared-core
+        with:
+          slices: "macos,macosx64"
       - uses: actions/setup-java@v4
-        if: steps.want.outputs.run == 'true'
+        if: steps.want.outputs.run == 'true' && matrix.platform != 'macos'
         with:
           distribution: temurin
           java-version: "21"
           cache: gradle
       - uses: actions/cache@v4
-        if: steps.want.outputs.run == 'true'
+        if: steps.want.outputs.run == 'true' && matrix.platform != 'macos'
         with:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
       - name: Shared core (GoatShared)
-        if: steps.want.outputs.run == 'true'
+        if: steps.want.outputs.run == 'true' && matrix.platform != 'macos'
         run: scripts/build-shared.sh
         env:
-          GOATSHARED_SLICES: ${{ matrix.platform == 'macos' && 'macos,macosx64' || (matrix.platform == 'tvos' && 'tvos' || 'ios') }}
+          GOATSHARED_SLICES: ${{ matrix.platform == 'tvos' && 'tvos' || 'ios' }}
       - name: XcodeGen
         if: steps.want.outputs.run == 'true'
         run: scripts/fetch-xcodegen.sh
