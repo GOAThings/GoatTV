@@ -58,7 +58,8 @@ class TouchTests: XCTestCase {
             for _ in 0..<9 where wide != lying { pause(1) }
             tries -= 1
         }
-        if wide != lying { XCTFail("the device does not turn") }
+        // (O resto do teste não diz nada com o aparelho ao contrário.)
+        if wide != lying { continueAfterFailure = false; XCTFail("the device does not turn") }
         pause(1)
     }
 
@@ -102,7 +103,8 @@ class TouchTests: XCTestCase {
         // Está à vista, mas o teste diz que há alguma coisa por cima: com o dedo no sítio dele, como uma pessoa. (O que lá está fica escrito.)
         shot("failed-\(text.filter(\.isLetter))")
         let says = NSPredicate(format: "label == %@ OR label BEGINSWITH %@", text, text + ","), whole = CGRect(origin: .zero, size: app.frame.size)
-        guard let covered = app.buttons.matching(says).allElementsBoundByIndex.first(where: { whole.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }) else {
+        guard let covered = app.buttons.matching(says).allElementsBoundByIndex.filter({ whole.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) })
+            .max(by: { $0.frame.midY < $1.frame.midY }) else {
             return XCTFail("\"\(text)\" is not on screen", file: file, line: line)
         }
         print("== something covers \"\(text)\" at \(covered.frame)")
@@ -248,14 +250,18 @@ class TouchTests: XCTestCase {
     }
 
     /// O vídeo anda? Duas imagens com uns segundos no meio.
-    /// [only]: só esta parte do ecrã (0 a 1).
-    func moving(_ name: String, least: Int = 5, only: CGRect? = nil, file: StaticString = #filePath, line: UInt = #line) {
+    /// [only]: só esta parte do ecrã (0 a 1). [times]: até quantas vezes três segundos (uma cena quase parada demora a mudar).
+    func moving(_ name: String, least: Int = 5, only: CGRect? = nil, times: Int = 1, file: StaticString = #filePath, line: UInt = #line) {
         let before = pixels(longest: only == nil ? 160 : 800, only: only)
-        pause(3)
-        let after = pixels(longest: only == nil ? 160 : 800, only: only)
+        var moved = 0, waited = 0
+        while waited < times, moved <= least {
+            pause(3)
+            waited += 1
+            let after = pixels(longest: only == nil ? 160 : 800, only: only)
+            moved = before.count == after.count && !before.isEmpty ? zip(before, after).filter { abs(Int($0) - Int($1)) > 8 }.count * 100 / before.count : 0
+        }
         shot(name)
-        let moved = before.count == after.count && !before.isEmpty ? zip(before, after).filter { abs(Int($0) - Int($1)) > 8 }.count * 100 / before.count : 0
-        print("== \(name): the picture changed by \(moved) %")
+        print("== \(name): the picture changed by \(moved) % in \(waited * 3) s")
         XCTAssertGreaterThan(moved, least, "\(name): the video does not move", file: file, line: line)
     }
 
@@ -327,16 +333,15 @@ final class PadTests: TouchTests {
         // Um toque na imagem esconde os botões; outro mostra-os.
         touch(0.35, 0.25)
         gone("Subtitles")
-        // (Uma cena quase parada muda pouco: chega mexer-se.)
-        moving("14-no-buttons", least: 1)
+        moving("14-no-buttons", times: 5)
         touch(0.35, 0.25)
         sees("Subtitles")
         tap("Full screen", wait: 2.5); shot("15-full-screen")
-        tap("Channels"); shot("16-row-of-channels")
+        tapLowest("Channels"); shot("16-row-of-channels")
         tap("Reel 24", wait: 8); shot("17-changed-in-the-row")
         tapGroup(); shot("18-groups-of-the-row")
         touch(0.5, 0.2)
-        tap("More"); shot("19-more")
+        tapLowest("More"); shot("19-more")
         // Uma linha com escolhas abre-as no mesmo cartão.
         tap("Aspect ratio"); shot("19-more-aspect")
         touch(0.5, 0.2)
@@ -571,14 +576,25 @@ final class PadTests: TouchTests {
         XCTAssertNil(corner(), "the channel is not in the big picture of the home page")
     }
 
-    /// Os "Channels" que há para quem ouve o ecrã: a página de trás, e a do canal em ecrã inteiro, não contam.
-    private func heard(_ name: String, _ wanted: Int, line: UInt = #line) {
+    /// Em ecrã inteiro, o da barra: o menu e os botões da página, tapados, dizem o mesmo e estão mais acima.
+    private func tapLowest(_ text: String, line: UInt = #line) {
+        _ = find(text)
+        let all = app.buttons.matching(NSPredicate(format: "label == %@", text)).allElementsBoundByIndex.map(\.frame).filter { !$0.isEmpty }
+        print("== \"\(text)\" at \(all.map { "\(Int($0.midX)),\(Int($0.midY))" })")
+        guard let at = all.max(by: { $0.midY < $1.midY }) else { return XCTFail("\"\(text)\" is not on screen", line: line) }
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: at.midX, dy: at.midY)).tap()
+        pause(1.5)
+    }
+
+    /// Os "Channels" que há para quem ouve o ecrã: a página de trás, e a do canal em ecrã inteiro, não contam. [wanted] nil: só se diz o que lá está.
+    private func heard(_ name: String, _ wanted: Int?, line: UInt = #line) {
         var all: [CGRect] = [], fields = 0
         walk { s in
             if s.elementType == .button, s.label == "Channels", !s.frame.isEmpty { all.append(s.frame) }
             if s.elementType == .textField { fields += 1 }
         }
         print("== \(name): \"Channels\" at \(all.map { "\(Int($0.midX)),\(Int($0.midY))" }), \(fields) fields")
+        guard let wanted else { return }
         XCTAssertEqual(all.count, wanted, "\(name): something behind is there for a screen reader", line: line)
         XCTAssertEqual(fields, 0, "\(name): the search behind is there for a screen reader", line: line)
     }
@@ -586,22 +602,27 @@ final class PadTests: TouchTests {
     /// Em ecrã inteiro puxá-lo sai dele. Com vários canais vão todos juntos, lado a lado ou um grande e os outros pequenos.
     func testPulledOutOfFullScreen() {
         lie()
+        // Com um leitor de ecrã, o que está tapado não existe; e volta quando deixa de o estar.
+        open(["-AppColors", "black", "-ScreenReader", "1"] + Self.lumen + PhoneTests.stars)
+        watch(); shot("u-read-the-channel")
+        heard("read, the channel's page", 1)
+        tap("Full screen", wait: 2.5); shot("u-read-full-screen")
+        heard("read, full screen", 1)
+        tap("Exit full screen", wait: 2.5)
+        heard("read, out of full screen", 1)
+        tap("Home screen", wait: 2); shot("u-read-home"); sees("Your channels"); sees("Watch")
         open(["-AppColors", "black"] + Self.lumen + PhoneTests.stars)
         watch()
-        heard("the channel's page", 1)
+        heard("the channel's page", nil)
         tap("Full screen", wait: 2.5)
-        heard("full screen", 1)
+        heard("full screen", nil)
         pull("full-a-little", (0.5, 0.2), (0.5, 0.27), .slow, left: nil)
         sees("Exit full screen")
         pull("out-of-full-screen", (0.5, 0.2), (0.45, 0.7), left: nil)
         sees("Full screen")
         // A fila dos canais é do dedo, em ecrã inteiro.
         tap("Full screen", wait: 2.5)
-        // (O da barra: o menu ao lado da página, tapado, também tem um "Channels".)
-        let all = app.buttons.matching(NSPredicate(format: "label == %@", "Channels")).allElementsBoundByIndex
-        print("== \"Channels\" at \(all.map { "\(Int($0.frame.midX)),\(Int($0.frame.midY)) \($0.isHittable)" })")
-        all.max { $0.frame.midY < $1.frame.midY }?.tap()
-        pause(2); shot("u-row-open"); sees("Orbit Movies")
+        tapLowest("Channels"); shot("u-row-open"); sees("Orbit Movies")
         // (À direita dos cartões: largado em cima de um, é carregar nele.)
         swipe((0.85, 0.84), (0.85, 0.985)); swipe((0.85, 0.86), (0.7, 0.86)); shot("u-row-of-channels")
         sees("Exit full screen")
@@ -751,7 +772,7 @@ final class PadTests: TouchTests {
         touch(0.9, 0.5)
         watch(); shot("52-standing-watching")
         tap("Full screen", wait: 2.5); shot("53-standing-full-screen")
-        tap("Channels"); shot("54-standing-row")
+        tapLowest("Channels"); shot("54-standing-row")
         tap("Exit full screen", wait: 2.5)
         tap("Home screen"); tap("Channels", wait: 2); shot("55-standing-channels")
         tap("TV guide", wait: 3); shot("56-standing-guide")

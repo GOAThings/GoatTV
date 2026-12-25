@@ -27,6 +27,28 @@ enum Desktop {
     static func touch(_ size: CGFloat) -> CGFloat { max(size, 44) }
 }
 
+/// Alguém ouve o ecrã em vez de o ver (VoiceOver), ou anda nele com um botão (Switch Control): o que está tapado não se faz sequer, para não dar com ele.
+@MainActor @Observable
+final class ScreenReader {
+    private static let shared = ScreenReader()
+    static var on: Bool { shared.running }
+    private var running = ScreenReader.now
+
+    private init() {
+        for change in [UIAccessibility.voiceOverStatusDidChangeNotification, UIAccessibility.switchControlStatusDidChangeNotification] {
+            NotificationCenter.default.addObserver(forName: change, object: nil, queue: .main) { _ in MainActor.assumeIsolated { ScreenReader.shared.running = ScreenReader.now } }
+        }
+    }
+
+    private static var now: Bool {
+        #if DEBUG
+        // ("-ScreenReader 1": para os testes, que não têm um a sério.)
+        if UserDefaults.standard.bool(forKey: "ScreenReader") { return true }
+        #endif
+        return UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
+    }
+}
+
 // MARK: O modo do sistema
 
 extension Looks {
