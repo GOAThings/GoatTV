@@ -62,8 +62,12 @@ class CornerPullTest {
 
     @Test
     fun `a pagina do canal apaga se antes do fim`() {
-        assertEquals(1f, CornerPull.page(0f))
-        assertEquals(0f, CornerPull.page(0.6f))
+        assertEquals(1f, CornerPull.page(CornerPull.turned(0f)))
+        assertEquals(0f, CornerPull.behind(CornerPull.turned(0f)))
+        assertEquals(0f, CornerPull.page(CornerPull.turned(0.6f)))
+        assertEquals(1f, CornerPull.behind(CornerPull.turned(0.6f)))
+        // Nunca as duas bem à vista.
+        for (i in 0..100) assertTrue(CornerPull.page(i / 100f) * CornerPull.behind(i / 100f) < 0.05f, "$i")
     }
 
     @Test
