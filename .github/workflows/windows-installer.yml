@@ -116,11 +116,12 @@ jobs:
           } else { $bad += "no practice file installed" }
           # Agora é a app que se atualiza: diz que há uma versão nova, descarrega este mesmo instalador, fecha-se, e ele abre-a outra vez.
           Get-Process GoatTV -ErrorAction SilentlyContinue | Where-Object Path -eq $exe | Stop-Process -Force; Start-Sleep 2
-          Add-Content "$folder\app\GoatTV.cfg" "java-options=-Dgoat.practice=true"
+          Add-Content "$folder\app\GoatTV.cfg" "java-options=-Dgoat.practice=true", "java-options=-Dgoat.releases=http://127.0.0.1:8766/latest.json"
           New-Item -ItemType Directory web -Force | Out-Null; Copy-Item $setup web; "#EXTM3U", "#EXTINF:-1,Channel 1", "http://127.0.0.1:8766/none.ts" | Set-Content web/demo.m3u
+          @{ tag_name = "v0.99.0"; body = "- One`n- Two`n- Three"; assets = @(@{ name = "GoatTV-Setup-0.99.0.exe"; size = (Get-Item $setup).Length; digest = "sha256:" + (Get-FileHash $setup).Hash.ToLower(); browser_download_url = "http://127.0.0.1:8766/$((Get-Item $setup).Name)" }) } | ConvertTo-Json -Depth 5 | Set-Content web/latest.json
           $web = Start-Process "$env:JAVA_HOME_25_X64\bin\jwebserver.exe" -ArgumentList "-b 127.0.0.1 -p 8766 -d `"$pwd\web`"" -PassThru -RedirectStandardOutput look/web.txt
           function Click($x, $y) { try { [void](Invoke-WebRequest "http://127.0.0.1:8799/click?x=$x&y=$y&button=1&count=1&hold=0" -TimeoutSec 10) } catch { "no answer: $_" } }
-          Start-Process $exe -ArgumentList "--silent --remote 8799 --size 1000x700 --at 0,0 --demo http://127.0.0.1:8766/demo.m3u --update 0.99.0,http://127.0.0.1:8766/$((Get-Item $setup).Name)"
+          Start-Process $exe -ArgumentList "--silent --remote 8799 --size 1000x700 --at 0,0 --demo http://127.0.0.1:8766/demo.m3u"
           Start-Sleep 25; $old = App; Look "5-new-version"; Click 492 33; Start-Sleep 3; Look "6-card"; Click 331 402; Start-Sleep 12; Look "7-ready"; $asked = Get-Date; Click 492 33
           for ($i = 0; $i -lt 60; $i++) { Start-Sleep 2; if ($i -in 1, 4) { Look "8-updating-$i" }; $new = App; if ($new -and $old -and $new.Id -ne $old.Id -and $new.MainWindowHandle -ne 0) { break } }
           Start-Sleep 12; Look "9-new-one"
