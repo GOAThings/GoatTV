@@ -435,7 +435,7 @@ private fun AddSource(state: BackupPanelState, card: SourcesCard) {
         keyboard?.hide()
         card.toRows()
     }
-    Text(
+    if (list.isNotEmpty() || state.query.isNotBlank()) Text(
         if (state.query.isBlank()) s.backupSuggested else s.backupChannelResults, Modifier.padding(horizontal = SIDE + 14.dp, vertical = 5.dp), color = DIM, style = islandType(12f, FontWeight.Medium),
     )
     Rows(
