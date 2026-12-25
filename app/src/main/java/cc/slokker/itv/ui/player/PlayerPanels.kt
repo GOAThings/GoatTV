@@ -630,7 +630,7 @@ private fun GroupList(
     // No estilo Vidro, as listas da conta saem do botão delas ([playlistMenu] é só dos outros, onde ficam no lugar dos grupos).
     val morph = LocalMorph.current
     val listsAt = remember { MorphAnchor() }
-    val listsMenu = rememberGrowMenu(listsAt, TvGrow, GrowKind.ICON, { Icon(ItvIcons.SwapPlaylist, null, Modifier.size(20.dp), tint = Color.White) }) {
+    val listsMenu = rememberGrowMenu(listsAt, TvGrow, GrowKind.ICON, { Box(Modifier.size(40.dp), Alignment.Center) { Icon(ItvIcons.SwapPlaylist, null, Modifier.size(20.dp), tint = Color.White) } }) {
         playlistsPage(vm, playlists, data.playlist.id, onAddPlaylist)
     }
     // Ao fechar o menu de playlists, o foco volta ao botão.
