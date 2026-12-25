@@ -879,6 +879,27 @@ final class PhoneTests: TouchTests {
         tap("Visible groups", wait: 2); end("sheet-visible-groups", over: 0)
     }
 
+    /// As listas de canais andam com o dedo a começar numa linha; e parado nela, abre-se o menu dela.
+    func testListsScroll() {
+        for (name, words) in [("favourites", ["-PhoneTab", "favorites"]), ("guide", ["-PhoneTab", "guide"])] {
+            open(words + Self.stars, until: nil)
+            if name == "guide" { tap("All") }
+            let before = things()
+            swipe((0.4, 0.66), (0.4, 0.45)); shot("s-\(name)")
+            XCTAssertNotEqual(before, things(), "\(name) does not scroll")
+            XCTAssertNil(find("Subtitles", seconds: 0.5), "a swipe opened a channel")
+        }
+        watch(Self.stars); tap("Entertainment", wait: 2)
+        hold("Atlas Plus"); shot("s-held"); sees("Add channel")
+        touch(0.5, 0.17); gone("Add channel")
+        tap("All")
+        for (n, speed) in [XCUIGestureVelocity.fast, .default, .slow].enumerated() {
+            let before = things()
+            swipe((0.4, 0.8), (0.4, 0.66), speed); shot("s-channel-\(n)")
+            XCTAssertNotEqual(before, things(), "the list does not scroll")
+        }
+    }
+
     /// O que a página anda até ao fim, e o que a barra faz com isso.
     func testTrace() {
         for (name, words) in [("settings", ["-PhoneTab", "menu"]), ("guide", ["-PhoneTab", "guide"])] {
