@@ -148,8 +148,9 @@ internal class PhonePull {
     fun touch(at: Offset, edge: Float): Boolean {
         val here = places ?: return false
         if (!playing || here.full && at.y < edge) return false
-        val on = if (here.full) here.big else if (upright.small && upright.rests(clock.time)) here.bar else picture()
-        if (!on.contains(at)) return false
+        // (O mini-leitor é a barra toda, também com ela ainda a assentar.)
+        val on = if (here.full) here.big.contains(at) else picture().contains(at) || barSeen && here.bar.translate(0f, above).contains(at)
+        if (!on) return false
         loose = free()
         if (!loose) return zaps()
         touched = true

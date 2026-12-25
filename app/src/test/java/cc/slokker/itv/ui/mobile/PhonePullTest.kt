@@ -79,6 +79,25 @@ class PhonePullTest {
     }
 
     @Test
+    fun `the small player can be pulled up again at once, by any part of its bar`() = playing {
+        assertTrue(finger(400f))
+        pull.drop(0f)
+        pull.lift()
+        wait(0.35)
+        // Ainda a assentar, e a app ainda não mudou.
+        assertTrue(arrived.isEmpty())
+        assertTrue(pull.touch(Offset(390f, 800f), 32f))
+        pull.grab()
+        pull.drag(-300f)
+        pull.drop(0f)
+        pull.lift()
+        wait(1.0)
+        assertEquals(listOf(1f, 0f), listOf(pull.page, pull.bar))
+        assertTrue(arrived.isEmpty())
+        assertFalse(pull.near)
+    }
+
+    @Test
     fun `where letting go is enough the words of the page are gone, before the next page can be read`() = playing {
         assertEquals(1f, pull.words)
         val way = 775.5f + 23.5f - 140f
