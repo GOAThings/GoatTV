@@ -150,6 +150,8 @@ struct PlayerKeys: View {
     var pop = false
     /// Está-se a escrever um PIN: os algarismos e o apagar.
     var digits = false
+    /// (Só no Mac.)
+    var field = false
     let handle: (PlayerKey) -> Bool
 
     var body: some View {

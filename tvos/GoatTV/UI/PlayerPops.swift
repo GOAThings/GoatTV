@@ -89,14 +89,24 @@ struct PlayerPopsLayer: View {
     /// O lugar do canal extra que se pode mudar, e o que fazer depois de se escolher um.
     let extra: () -> Int?
     let picked: (Int?) -> Void
+    @State private var ready = false
 
     var body: some View {
         let _ = keep()
         ZStack(alignment: .topLeading) {
             Color.clear.accessibilityHidden(true)
+            // (Com a barra parada, o que os menus vão dizer já fica escrito uma vez: ao carregar só falta mexerem-se.)
+            if ready, !pops.open {
+                VStack(spacing: 0) { ForEach(page(nil).items + PopPages.audio(model, model.player, nil).items) { PopRow(item: $0, sizes: Self.sizes, color: .white) } }
+                    .fixedSize().frame(width: 1, height: 1, alignment: .topLeading).clipped().opacity(0.01).allowsHitTesting(false).accessibilityHidden(true)
+            }
             GrowMenuLayer(menu: pops.more, name: "more") { HudFaceView(icon: "ellipsis", name: model.strings.r("more"), face: pops.face(.more), color: $0) }
         }
         .environment(\.layoutDirection, .leftToRight)
+        .task {
+            try? await Task.sleep(for: .milliseconds(600))
+            if !Task.isCancelled { ready = true }
+        }
         .onChange(of: pops.asked) { _, asked in if let asked { show(asked) } }
         .onChange(of: places[.more]) { _, place in if let place { pops.more.moved(place, in: area) } }
     }

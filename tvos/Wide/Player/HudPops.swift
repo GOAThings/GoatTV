@@ -25,8 +25,8 @@ struct HudFace {
 }
 
 extension View {
-    /// Isto é o sítio [spot]; nil: nenhum.
-    func hudSpot(_ spot: HudSpot?) -> some View { anchorPreference(key: HudPlaces.self, value: .bounds) { place in spot.map { [$0: place] } ?? [:] } }
+    /// Isto é o sítio [spot]; nil: nenhum. (Junta-se aos que estão dentro dele: a barra é um, com os botões dela.)
+    func hudSpot(_ spot: HudSpot?) -> some View { transformAnchorPreference(key: HudPlaces.self, value: .bounds) { places, place in if let spot { places[spot] = place } } }
 
     /// Os popups que saem dos botões da barra, por cima de tudo o que aqui está.
     func hudPops(_ hud: HudModel, _ tiles: Tiles, _ actions: PlayerActions) -> some View {

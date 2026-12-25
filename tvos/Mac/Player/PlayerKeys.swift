@@ -9,13 +9,16 @@ struct PlayerKeys: NSViewRepresentable {
     /// (Só no iPad: aqui todas as teclas passam sempre por aqui.)
     var pop = false
     var digits = false
+    /// Há um popup aberto, que pode ter um campo onde se escreve: ↑ ↓, o Enter e o Esc são dele na mesma.
+    var field = false
     let handle: (PlayerKey) -> Bool
 
     func makeNSView(context: Context) -> Listener { Listener() }
-    func updateNSView(_ nsView: Listener, context: Context) { nsView.handle = handle }
+    func updateNSView(_ nsView: Listener, context: Context) { (nsView.handle, nsView.field) = (handle, field) }
 
     final class Listener: NSView {
         var handle: ((PlayerKey) -> Bool)?
+        var field = false
         private var monitor: Any?
 
         override func viewDidMoveToWindow() {
@@ -29,7 +32,8 @@ struct PlayerKeys: NSViewRepresentable {
         }
 
         private func pressed(_ event: NSEvent) -> Bool {
-            guard let window, event.window === window, window.attachedSheet == nil, !(window.firstResponder is NSTextView), let key = Self.key(event) else { return false }
+            guard let window, event.window === window, window.attachedSheet == nil, let key = Self.key(event) else { return false }
+            if window.firstResponder is NSTextView, !field || ![.louder, .quieter, .choose, .leave].contains(key) { return false }
             return handle?(key) ?? false
         }
 

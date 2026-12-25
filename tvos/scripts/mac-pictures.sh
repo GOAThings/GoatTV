@@ -758,7 +758,8 @@ menus() {
     press 53; press 53; press 53
 
     note "the PIN, and what fits in the same menu in Arabic"
-    start "goattv://play?name=Orbit%20Movies" -UITestSettings "pin=1234,locked_groups=[demo:Entertainment]" && sleep 14
+    # (Os canais de um grupo bloqueado nem aparecem; um canal bloqueado vê-se, com o cadeado.)
+    start "goattv://play?name=Orbit%20Movies" -UITestSettings "pin=1234,locked_channels=[demo:atlas],locked_groups=[demo:News]" && sleep 14
     watch Atlas%20Plus 3
     whole 24-pin
     for key in 25 25 25 25; do "$TOOL" key $key; sleep 0.3; done; sleep 1
@@ -768,6 +769,13 @@ menus() {
     whole 24-pin-right
     sleep 8
     moving 24-pin-watching
+    # Um grupo: escolhido no nome do de agora, pede o PIN; o Esc é não.
+    tap All 1.5
+    whole 24-groups-of-the-list
+    tap News 2
+    whole 24-pin-group
+    press 53
+    gone "News is locked" pin-esc
     start "goattv://play?name=Orbit%20Movies" -AppleLanguages "(ar)" -UITestSpare 1 && sleep 14
     "$TOOL" right GoatTV 150 300; sleep 1.5
     whole 24-channel-menu-arabic

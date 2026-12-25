@@ -64,6 +64,7 @@ struct PadMain: View {
     @Environment(AppModel.self) private var model
     @Environment(ChannelTrouble.self) private var trouble
     @Environment(ChannelNumbers.self) private var numbers
+    @Environment(RowMenu.self) private var rows
     @Environment(\.played) private var played
     @Environment(\.layoutDirection) private var direction
     @Environment(\.scenePhase) private var scenePhase
@@ -202,6 +203,11 @@ struct PadMain: View {
     /// [typed]: com o teclado, e não num menu.
     private func pressed(_ key: PlayerKey, typed: Bool = true) -> Bool {
         let watching = page == .watch
+        // Um menu que cresceu de uma linha ou de um botão, por cima de tudo: as teclas são dele. (As outras não fazem nada: o que está por trás não muda.)
+        if rows.menu.open {
+            if let pop = PopKey(key) { rows.menu.key(pop) }
+            return true
+        }
         // As letras só no canal ou no início: noutra página podia estar-se a escrever, com o teclado ainda a caminho do campo.
         if typed, [.record, .fullScreen, .smallWindow, .channels, .guide].contains(key), !watching, page != .home { return false }
         if key == .guide {
@@ -362,7 +368,8 @@ struct PadMain: View {
         .ignoresSafeArea(.keyboard)
         .foregroundStyle(Theme.text)
         .appVolume(model)
-        .background(PlayerKeys(on: page == .watch || model.island.modal, pop: hud.busy || numbers.open || model.island.hasKeys, digits: model.island.modal) { pressed($0) })
+        .background(PlayerKeys(on: page == .watch || model.island.modal || rows.menu.open, pop: hud.busy || numbers.open || rows.menu.open || model.island.hasKeys,
+                               digits: model.island.modal, field: hud.busy || rows.menu.open || model.island.modal) { pressed($0) })
         .menuBar(press: { pressed($0, typed: false) }, open: open, search: askSearch)
         .background {
             // (Nas outras páginas é a própria procura que a tem.)
