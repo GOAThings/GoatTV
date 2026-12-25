@@ -204,8 +204,9 @@ jobs:
       - name: Export log
         if: failure()
         run: tail -150 build/export.log 2>/dev/null || true
+      # (The Mac's export writes what matters into the log itself, without names: see mac-export.sh.)
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: failure() && matrix.platform != 'macos'
         with:
           name: testflight-logs-${{ matrix.platform }}
           path: |

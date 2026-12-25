@@ -22,20 +22,27 @@ cat > build/ExportOptions.plist <<PLIST
   <key>manageAppVersionAndBuildNumber</key><false/>
 </dict></plist>
 PLIST
+# (Everybody can read the log of a public repository: no names of people, teams or addresses in it.)
+nameless() { sed -E 's/(Distribution|Installer|Application|Development|Developer|team|Team): [^"(]*(\([A-Z0-9]{10}\))?/\1: … /g; s/[[:alnum:]._%+-]+@[[:alnum:].-]+/…@…/g'; }
 xcodebuild -exportArchive -archivePath build/GoatTV.xcarchive -exportOptionsPlist build/ExportOptions.plist \
     -exportPath build/export -allowProvisioningUpdates \
     -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" \
-    2>&1 | tee build/export.log | grep -vE "^\s*$" | tail -40
+    2>&1 | nameless > build/export.log
+grep -vE "^\s*$" build/export.log | tail -40
 
 if grep -qE "EXPORT SUCCEEDED|Upload succeeded|Uploaded" build/export.log; then
     if [ "$WHAT" = export ]; then
         PKG=$(ls build/export/*.pkg | head -1)
         ls -la "$PKG"
-        # (Which kind of certificate, without the names: everybody can read the log of a public repository.)
-        pkgutil --check-signature "$PKG" | grep -E "Status|Installer|Distribution" | sed -E 's/: .*\([A-Z0-9]+\)$//'
+        pkgutil --check-signature "$PKG" | grep -E "Status|Installer|Distribution" | nameless
     fi
     exit 0
 fi
+
+# What Xcode writes only to its own logs.
+find /var/folders -path "*IDEDistribution*" -name "*.log" 2>/dev/null | while read -r log; do
+    grep -hiE "error|denied|not authorized|no signing|no profiles|installer" "$log" | cut -c1-400 | sort -u | tail -15
+done | nameless | sort -u | head -40
 
 # In plain words, for whoever reads the run.
 say() { echo "::error title=GoatTV for Mac was not $([ "$WHAT" = upload ] && echo uploaded || echo signed)::$1"; }
