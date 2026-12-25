@@ -20,6 +20,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import cc.slokker.itv.ui.lists.MotionTime
 import cc.slokker.itv.ui.morph.FrameClock
 import cc.slokker.itv.ui.morph.PlayerPull
 import cc.slokker.itv.ui.morph.Spot
@@ -174,10 +175,10 @@ internal class PhonePull {
         see(clock.time)
     }
 
-    /** Largou-a, a andar a [speed] píxeis por segundo. */
+    /** Largou-a, a andar a [speed] píxeis por segundo. (Contados na hora da mola, que com as animações do sistema mais lentas também anda mais devagar.) */
     fun drop(speed: Float) {
         val now = clock.start()
-        val small = rules.drop(speed, way, now)
+        val small = rules.drop(speed * MotionTime.scale, way, now)
         if (rules === lying && small) {
             // O ecrã inteiro sai já; se não puder (a janela é que é deitada), ela volta para o sítio.
             rules.go(false, now)
