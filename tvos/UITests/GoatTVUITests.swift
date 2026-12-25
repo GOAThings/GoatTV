@@ -456,7 +456,7 @@ final class GoatTVUITests: XCTestCase {
     func testPopups() {
         for language in ["en", "ar", "de"] {
             app.terminate()
-            app.launchArguments = arguments(language: language, locale: language == "en" ? "en_US" : language)
+            app.launchArguments = arguments(language: language, locale: language == "en" ? "en_US" : language) + ["-HudSeconds", "60"]
             app.launch()
             pause(22); press(.down, wait: 9)
             if openHud("more") {

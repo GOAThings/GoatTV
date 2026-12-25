@@ -1289,6 +1289,14 @@ struct PlayerScreen: View {
 
     /// Mexeu-se (uma tecla, o foco, o texto que se escreve): recomeça a contagem para os painéis e a barra fecharem sozinhos
     /// (Definições → Aspeto). Não passa por um @State: cada passo do foco redesenhava o ecrã inteiro uma segunda vez.
+    private static let hudStays: Double = {
+        #if DEBUG
+        // ("-HudSeconds 60": as máquinas onde as imagens dos testes se tiram são lentas.)
+        if let seconds = UserDefaults.standard.string(forKey: "HudSeconds").flatMap(Double.init) { return seconds }
+        #endif
+        return 8
+    }()
+
     private func touch() {
         autoClose.restart {
             // A barra com os botões fecha ao fim de 8 s (com um popup dela aberto não); os painéis no tempo das definições.
@@ -1296,7 +1304,7 @@ struct PlayerScreen: View {
             // O teletexto, os números e os canais de reserva leem-se devagar: não fecham sozinhos.
             if panel == .teletext || panel == .numbers || panel == .backup { return }
             if typing, case .settings = panel { return }
-            try? await Task.sleep(for: .seconds(hud && panel == .none ? 8 : model.prefs.panelTimeout))
+            try? await Task.sleep(for: .seconds(hud && panel == .none ? Self.hudStays : model.prefs.panelTimeout))
             guard !Task.isCancelled else { return }
             if hud { closeHud() } else { closePanel() }
         }
