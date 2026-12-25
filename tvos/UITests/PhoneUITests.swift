@@ -235,8 +235,11 @@ class TouchTests: XCTestCase {
         do { try picture(longest: 1640).pngData()?.write(to: file) } catch { XCTFail("no picture \(name): \(error)") }
     }
 
-    private func pixels() -> [UInt8] {
-        guard let image = picture(longest: 160).cgImage else { return [] }
+    private func pixels(longest: CGFloat = 160, only: CGRect? = nil) -> [UInt8] {
+        guard let whole = picture(longest: longest).cgImage else { return [] }
+        let size = CGSize(width: whole.width, height: whole.height)
+        let part = only.map { CGRect(x: $0.minX * size.width, y: $0.minY * size.height, width: $0.width * size.width, height: $0.height * size.height).integral }
+        guard let image = part.map({ whole.cropping(to: $0) }) ?? whole else { return [] }
         var data = [UInt8](repeating: 0, count: image.width * image.height)
         let gray = CGContext(data: &data, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width, space: CGColorSpaceCreateDeviceGray(),
                              bitmapInfo: CGImageAlphaInfo.none.rawValue)
@@ -245,10 +248,11 @@ class TouchTests: XCTestCase {
     }
 
     /// O vídeo anda? Duas imagens com uns segundos no meio.
-    func moving(_ name: String, least: Int = 5, file: StaticString = #filePath, line: UInt = #line) {
-        let before = pixels()
+    /// [only]: só esta parte do ecrã (0 a 1).
+    func moving(_ name: String, least: Int = 5, only: CGRect? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        let before = pixels(longest: only == nil ? 160 : 800, only: only)
         pause(3)
-        let after = pixels()
+        let after = pixels(longest: only == nil ? 160 : 800, only: only)
         shot(name)
         let moved = before.count == after.count && !before.isEmpty ? zip(before, after).filter { abs(Int($0) - Int($1)) > 8 }.count * 100 / before.count : 0
         print("== \(name): the picture changed by \(moved) %")
@@ -521,6 +525,14 @@ final class PadTests: TouchTests {
         }
     }
 
+    /// O vídeo do leitor pequeno anda.
+    private func smallMoves(_ name: String) {
+        guard let at = corner() else { return XCTFail("there is no small player") }
+        let size = app.frame.size
+        // (Os do meio dele: sem o X, o nome nem a pausa.)
+        moving(name, least: 3, only: CGRect(x: (at.middle.dx - 110) / size.width, y: (at.middle.dy - 25) / size.height, width: 200 / size.width, height: 50 / size.height))
+    }
+
     /// Um toque no leitor pequeno: grande outra vez.
     private func enlarge() {
         guard let at = corner() else { return XCTFail("there is no small player") }
@@ -539,7 +551,7 @@ final class PadTests: TouchTests {
         pull("to-the-left", (0.38, 0.25), (0.2, 0.75), left: true)
         // No início o canal não passa para a imagem grande de lá: fica onde o dedo o pôs.
         sees("All channels")
-        moving("u-left-moves", least: 0)
+        smallMoves("u-left-moves")
         XCTAssertEqual(corner()?.left, true, "it does not stay in the corner")
         enlarge()
         pull("flicked-to-the-right", (0.38, 0.2), (0.5, 0.42), 3_000, left: false)
@@ -575,7 +587,7 @@ final class PadTests: TouchTests {
         tap("Exit full screen", wait: 2.5)
         tap("Add channel", wait: 2); tap("Entertainment"); tap("Atlas Plus", wait: 8); shot("u-two")
         pull("two-to-the-left", (0.2, 0.25), (0.15, 0.75), left: true)
-        moving("u-two-move", least: 0)
+        smallMoves("u-two-move")
         enlarge(); shot("u-two-big-again")
     }
 
