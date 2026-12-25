@@ -40,8 +40,8 @@ sourceSets.main {
     resources.srcDir(androidResources.flatMap { it.files })
 }
 
-/** O ícone da janela é o do Android. */
-tasks.processResources { from(rootDir.resolve("app/src/main/res/mipmap-xxxhdpi")) { include("ic_launcher.png") } }
+/** O ícone da janela: o GOAT TV, como no Mac e no iPhone. */
+tasks.processResources { from("icon") { include("*.png"); into("icon") } }
 
 kotlin.sourceSets.main {
     val shared = sharedFiles

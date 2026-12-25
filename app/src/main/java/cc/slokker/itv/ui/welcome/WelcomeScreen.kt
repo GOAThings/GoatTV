@@ -3,12 +3,14 @@ package cc.slokker.itv.ui.welcome
 import cc.slokker.itv.ui.i18n.capitals
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -19,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -27,12 +30,11 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import cc.slokker.itv.ui.common.Logo
-import cc.slokker.itv.ui.glass.AuroraBackground
-import cc.slokker.itv.ui.glass.glass
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.theme.LocalAccent
+import cc.slokker.itv.ui.theme.TvSafePadding
 import cc.slokker.itv.ui.common.focusWithRetry
 
 /**
@@ -44,20 +46,14 @@ fun WelcomeScreen(onAccount: () -> Unit, onLocal: () -> Unit) {
     val s = LocalStrings.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusWithRetry(focus) }
-    AuroraBackground {
-        Column(
-            Modifier
-                .align(Alignment.Center)
-                .width(900.dp)
-                .glass(ItvShapes.Side.Panel)
-                .padding(40.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+    // Só a página, sem painel, como nos computadores: o logótipo, a pergunta e os dois cartões.
+    Box(Modifier.fillMaxSize().background(ItvColors.Background).padding(TvSafePadding), contentAlignment = Alignment.Center) {
+        Column(Modifier.width(820.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             // O logótipo já diz o nome da app: por baixo dele, só a pergunta.
-            Logo(size = 32)
-            Spacer(Modifier.height(18.dp))
-            Text(s.welcomeSub, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(28.dp))
+            Logo(size = 40)
+            Spacer(Modifier.height(26.dp))
+            Text(s.welcomeSub, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(34.dp))
             // Os dois cartões com a mesma altura (a do texto mais longo).
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Choice(

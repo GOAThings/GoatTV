@@ -14,6 +14,12 @@ struct Stage: View {
     let hud: HudModel
     let tiles: Tiles
     let actions: PlayerActions
+    let pull: PadPull
+    /// O dedo largou a imagem: o que quis com ela.
+    let onDrop: (_ translation: CGSize, _ speed: CGSize) -> Void
+    /// Com o rato ou o trackpad de um iPad não se puxa: tudo como num Mac, e para cima e para baixo muda de canal.
+    @State private var pointer = false
+    @GestureState private var touching = false
     /// Com vários canais: o que se ouve na imagem grande e os outros por baixo (senão, todos iguais).
     @AppStorage("pad_multi_big") private var big = false
 
@@ -33,9 +39,12 @@ struct Stage: View {
             // Um canal que não abre: a imagem do programa, desfocada e escura, no lugar da dele. (O que se pode fazer di-lo a ilha.)
             if !tiles.several { BehindFailure { await ChannelPicture.find($0, $1, model) } }
             if place != .mini {
-                if hud.shown { StageHud(full: full, hud: hud, tiles: tiles, actions: actions).modifier(RoomAside(room: hud.room)).transition(.opacity) }
-                if place == .page, !hud.shown, !tiles.several { StageLine().transition(.opacity) }
-                StageExtras(hud: hud, full: full)
+                ZStack {
+                    if hud.shown { StageHud(full: full, hud: hud, tiles: tiles, actions: actions).modifier(RoomAside(room: hud.room)).transition(.opacity) }
+                    if place == .page, !hud.shown, !tiles.several { StageLine().transition(.opacity) }
+                    StageExtras(hud: hud, full: full)
+                }
+                .modifier(PadPulledButtons(pull: pull))
                 RoomMenuLayer(menu: hud.room, rtl: direction == .rightToLeft)
             }
         }
@@ -46,13 +55,27 @@ struct Stage: View {
         .contentShape(Rectangle())
         .onTapGesture { clicked(tiles.focus) }
         .onContinuousHover { phase in
-            if case .active = phase, place != .mini { hud.touch() }
+            let on = if case .active = phase { true } else { false }
+            if on, place != .mini { hud.touch() }
+            if pointer != on { pointer = on }
         }
-        // Com o dedo, deslizar para cima ou para baixo muda de canal.
-        .gesture(DragGesture(minimumDistance: 40).onEnded { drag in
-            guard abs(drag.translation.height) > abs(drag.translation.width) else { return }
-            tiles.zap(drag.translation.height < 0 ? 1 : -1)
-        }, including: Desktop.on || place == .mini ? .subviews : .all)
+        // Com o dedo, para baixo puxa a imagem (ver PadPull), e para um lado muda de canal. (Nas medidas do ecrã: as da imagem vão com ela.)
+        .gesture(DragGesture(minimumDistance: PlayerPull.slop, coordinateSpace: .global)
+            .updating($touching) { _, touching, _ in touching = true }
+            .onChanged { drag in
+                guard !pointer else { return }
+                _ = pull.moved(drag, full: full) { free(drag.startLocation) }
+            }
+            .onEnded { drag in
+                if pointer {
+                    guard abs(drag.translation.height) > max(40, abs(drag.translation.width)) else { return }
+                    tiles.zap(drag.translation.height < 0 ? 1 : -1)
+                } else {
+                    onDrop(drag.translation, drag.velocity)
+                }
+            }, including: Desktop.on || place == .mini ? .subviews : .all)
+        // O sistema ficou com o dedo (um aviso, um gesto dele): é como tê-la largado ali.
+        .onChange(of: touching) { _, on in if !on, pull.gripped { onDrop(.zero, .zero) } }
         .onChange(of: hud.shown) { _, shown in if shown { model.island.stir() } }
         // Com um menu que cresce de um botão da barra por cima do ecrã todo, ela não se esconde.
         .onChange(of: rows.menu.open) { _, open in
@@ -80,6 +103,7 @@ struct Stage: View {
     /// Um toque num canal em silêncio passa-lhe o som; no que se ouve, mostra ou esconde os botões. Com o rato, o segundo de dois cliques
     /// seguidos enche o ecrã.
     private func clicked(_ engine: Int?) {
+        guard !pull.justLeft else { return }
         // (Fora do que está aberto por cima do vídeo: fecha-o.)
         if hud.busy { return hud.closePops() }
         if Pointer.secondClick { return actions.fullScreen() }
@@ -89,6 +113,11 @@ struct Stage: View {
         } else {
             hud.toggle()
         }
+    }
+
+    /// O dedo que pousou aqui pode levar a imagem: não há nada aberto por cima dela, nem é da barra do programa ou da fila dos canais.
+    private func free(_ at: CGPoint) -> Bool {
+        !hud.busy && !rows.menu.open && !model.island.modal && hud.scrub == nil && !(hud.shown && hud.channels && hud.row.contains(at))
     }
 
     // MARK: As imagens
