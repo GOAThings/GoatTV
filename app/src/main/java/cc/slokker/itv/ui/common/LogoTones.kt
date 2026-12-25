@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
  */
 internal object LogoTones {
     private val tones = ConcurrentHashMap<String, MutableState<Boolean>>()
-    private val measured: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val measured: MutableSet<String> = java.util.Collections.newSetFromMap(ConcurrentHashMap())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     fun dark(url: String): State<Boolean> = tone(url)

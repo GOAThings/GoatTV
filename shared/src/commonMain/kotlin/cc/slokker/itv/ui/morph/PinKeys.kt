@@ -88,7 +88,8 @@ class PinKeys {
 
     /** Mais um algarismo. true: são quatro, e pode-se ver se está certo. */
     fun type(digit: Int, now: Double): Boolean {
-        if (right || red(now)) return false
+        // (Entre o quarto e ver-se se está certo ainda cabe outro: um toque a mais, ou a tecla que ficou carregada.)
+        if (right || red(now) || digits.length >= LENGTH) return false
         hits[digits.length] = now
         digits += digit
         return digits.length == LENGTH

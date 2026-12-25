@@ -262,7 +262,7 @@ internal class ChannelFeed private constructor(
         private val GENERATION = AtomicInteger()
 
         /** Os anéis deste processo ainda não apagados: o resto da pasta são restos (ver [capacity]). */
-        private val LIVE: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+        private val LIVE: MutableSet<Int> = java.util.Collections.newSetFromMap(ConcurrentHashMap())
 
         /** Apagar anéis e restos: uma thread só, fora da principal (a ordem fica a dos pedidos). */
         private val DISK = Executors.newSingleThreadExecutor { r -> Thread(r, "timeshift-disk").apply { isDaemon = true } }

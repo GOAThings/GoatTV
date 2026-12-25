@@ -2929,7 +2929,7 @@ class GoatCorePlayer(
         private const val SCAN_BOTTOM_FIRST = 2
 
         /** Os descodificadores que já se viu darem os campos juntos (ver InterlaceVerdict), enquanto a app está aberta. */
-        private val wovenDecoders: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+        private val wovenDecoders: MutableSet<String> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
 
         /** O aumento que cada resolução aguentou nesta sessão (ver [VideoGpuStage]); sincroniza-se nele. */
         private val upscaleMemory = cc.slokker.itv.media.UpscaleMemory()

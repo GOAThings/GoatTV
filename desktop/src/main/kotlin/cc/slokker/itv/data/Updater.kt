@@ -30,8 +30,11 @@ class Updater(private val context: Context, private val http: OkHttpClient, priv
     val enabled: Boolean = !BuildConfig.DEBUG
     val currentVersion: String = BuildConfig.VERSION_NAME
 
+    /** De onde se sabe das versões novas; no ensaio do instalador (ver .github/workflows/windows-installer.yml), de um servidor ao lado. */
+    private val source = System.getProperty("goat.releases")?.takeIf { System.getProperty("goat.practice") != null } ?: "https://api.github.com/repos/$RELEASES_REPO/releases/latest"
+
     suspend fun latest(): AppRelease? = withContext(Dispatchers.IO) {
-        val request = Request.Builder().url("https://api.github.com/repos/$RELEASES_REPO/releases/latest").header("Accept", "application/vnd.github+json").build()
+        val request = Request.Builder().url(source).header("Accept", "application/vnd.github+json").build()
         http.newCall(request).execute().use { res ->
             if (res.code == 404) return@withContext null
             if (!res.isSuccessful) throw IOException("GitHub HTTP ${res.code}")
