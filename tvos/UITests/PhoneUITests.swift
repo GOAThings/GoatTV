@@ -707,7 +707,7 @@ final class PhoneTests: TouchTests {
     }
 
     /// O vidro com mais e com menos escuro, por cima do que tem cor, para escolher; e um filme de encolher e da lente.
-    func testGlassCompared() {
+    func testGlassChoice() {
         for tint in ["0", "0.25", "0.6"] {
             open(["-MenuTint", tint] + Self.stars, until: nil)
             for _ in 0..<2 { swipe((0.5, 0.6), (0.5, 0.5)) }
