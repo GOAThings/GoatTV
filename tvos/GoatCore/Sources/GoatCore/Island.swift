@@ -59,6 +59,12 @@ public final class IslandRule {
     /// Durante a abertura não se mostra nada; os avisos esperam.
     public func hush(_ on: Bool, now: Int64) { island.hush(on: on, now: now) }
 
+    /// Está um menu aberto por cima, onde se carrega com o dedo ou o rato: os avisos esperam que ele feche, mas uma pergunta vê-se logo.
+    public func hold(_ on: Bool, now: Int64) { island.hold(on: on, now: now) }
+
+    /// O que está à frente é uma pergunta.
+    public var asks: Bool { island.asks }
+
     public func look(now: Int64) -> IslandLook {
         let look = island.look(now: now)
         return IslandLook(big: look.big, small: look.small, next: look.next?.int64Value)

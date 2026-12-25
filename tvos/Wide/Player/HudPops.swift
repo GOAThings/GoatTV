@@ -76,6 +76,7 @@ private struct HudPops: View {
         .onChange(of: size) { [hud.more, hud.groups].forEach { $0.shut() } }
         // (Chegam quase ao cimo da imagem, onde estão os avisos: com um aberto, eles esperam.)
         .onChange(of: hud.more.open || hud.groups.open) { _, open in model.island.lend(open) }
+        .onChange(of: model.island.asks) { _, asks in if asks { hud.closePops() } }
         .onDisappear { model.island.lend(false) }
     }
 
