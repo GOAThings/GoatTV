@@ -54,6 +54,7 @@ struct VideoPane: View {
     private var spoken: some View {
         Color.clear.accessibilityElement()
             .accessibilityLabel([model.channelShown?.name, model.currentProgramme].compactMap { $0 }.joined(separator: ", "))
+            .accessibilityIdentifier("player:picture")
             .accessibilityAction(named: model.strings.r(full ? "leave_full_screen" : "minimize_player"), actions.back)
             .accessibilityAction(.escape, actions.back)
             .accessibilityHidden(pull.small)

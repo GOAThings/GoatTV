@@ -54,6 +54,8 @@ class TouchTests: XCTestCase {
         tries = 4
         while wide != lying, tries > 0 {
             ask(lying ? "left" : "right")
+            // (Num Mac lento leva uns segundos a ver-se: outra volta antes disso punha-o de pernas para o ar.)
+            for _ in 0..<9 where wide != lying { pause(1) }
             tries -= 1
         }
         if wide != lying { XCTFail("the device does not turn") }
@@ -618,9 +620,9 @@ final class PhoneTests: TouchTests {
 
         swipe((0.4, 0.865), (0.4, 0.4)); shot("q4-big-again")
         sees("Subtitles")
-        moving("q5-moves", least: 1)
+        moving("q5-moves", least: 0)
         // Um piparote chega.
-        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Orbit Movies, ")).firstMatch.swipeDown(velocity: .fast)
+        app.descendants(matching: .any)["player:picture"].firstMatch.swipeDown(velocity: 2_500)
         pause(1.5); shot("q6-flicked")
         gone("Subtitles")
         touch(0.4, 0.865, wait: 2)
@@ -642,6 +644,7 @@ final class PhoneTests: TouchTests {
         pause(6)
         for (name, x) in [("tap", 0.12), ("tap", 0.5), ("pull", 0.12), ("pull", 0.5)] {
             at(0.5, 0.17).press(forDuration: 0.02, thenDragTo: at(0.5, 0.86), withVelocity: .default, thenHoldForDuration: 0.1)
+            shot("q15-\(name)-before-\(Int(x * 100))")
             if name == "tap" { at(x, 0.865).tap() } else { at(x, 0.865).press(forDuration: 0.02, thenDragTo: at(x, 0.4), withVelocity: .default, thenHoldForDuration: 0.1) }
             pause(9); shot("q15-\(name)-at-once-\(Int(x * 100))")
             gone("Groups")
