@@ -60,7 +60,7 @@ class ListAskTest {
     }
 
     @Test
-    fun `a placa vai para a linha escolhida, e as linhas deslizam para ela caber`() {
+    fun `a placa vai para a linha escolhida e as linhas deslizam para ela caber`() {
         val a = ListAsk()
         a.open(20, 0.0)
         assertTrue(a.marked(0, 1.0))
