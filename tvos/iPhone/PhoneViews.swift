@@ -478,6 +478,8 @@ struct PhoneMain: View {
                         PhoneMenuBar(menu: menu, pull: pull, height: geo.size.height + foot, playing: video, open: big, tab: tab, choose: choose,
                                      player: .init(enlarge: enlarge, close: close))
                             .environment(\.layoutDirection, direction)
+                            // (Passa do fim da zona segura, mas não conta para o tamanho da página: ela ficava mais alta, e as últimas linhas por baixo dele.)
+                            .frame(height: geo.size.height, alignment: .top)
                     } else {
                         tabs.frame(maxHeight: .infinity, alignment: .bottom).environment(\.layoutDirection, direction)
                         if video { mini(row, big: big) }
@@ -625,8 +627,8 @@ struct PhoneMain: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Numa janela do iPad, as páginas começam por baixo dos botões dela (a barra das Definições já os evita).
         .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: at.tab == .menu ? 0 : buttons.height) }
-        // Os separadores, e o leitor pequeno por cima deles.
-        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: max(0, room)) }
+        // Os separadores, e o leitor pequeno por cima deles. (As Definições são um NavigationStack, que não recebe este espaço: ver overMenu.)
+        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: Self.floats && at.tab == .menu ? 0 : max(0, room)) }
         .environment(\.menuRoom, Self.floats ? max(0, room) : 0)
         .environment(\.layoutDirection, direction)
     }
@@ -1336,7 +1338,7 @@ struct MenuTab: View {
             ScrollView {
                 VStack(spacing: 14) { rootRows }.padding(.vertical, 8)
             }
-            .shrinksMenu()
+            .overMenu()
             .pageGround()
             .navigationTitle(model.strings.r("settings"))
             .navigationDestination(for: Page.self) { opened($0) }

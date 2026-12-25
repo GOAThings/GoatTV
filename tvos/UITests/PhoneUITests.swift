@@ -804,7 +804,7 @@ final class PhoneTests: TouchTests {
         func page(_ tab: String?) {
             if player {
                 watch(arguments + Self.stars)
-                swipe((0.5, 0.17), (0.5, 0.6)); pause(1)
+                swipe((0.5, 0.17), (0.5, 0.6)); pause(2)
             } else {
                 open(arguments + Self.stars, until: nil)
             }
@@ -813,7 +813,7 @@ final class PhoneTests: TouchTests {
         page(nil); end("\(kind)-home")
         touch(0.75, 0.55, wait: 2); end("\(kind)-group")
         page("guide"); tap("All", wait: 1.5); end("\(kind)-guide")
-        tap("News", wait: 1.5); end("\(kind)-guide-short")
+        page("guide"); tap("News", wait: 1.5); end("\(kind)-guide-short")
         page("favorites"); end("\(kind)-favourites")
         page("favorites"); tap("Reorder", wait: 1.5); end("\(kind)-favourites-order")
         page("search"); end("\(kind)-search")

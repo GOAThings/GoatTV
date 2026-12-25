@@ -265,11 +265,11 @@ private struct MenuTabFace: View {
 
     var body: some View {
         let on = menu.lit == index
-        VStack(spacing: 3) {
+        VStack(spacing: 2) {
             Image(systemName: on ? tab.filled : tab.symbol).font(.system(size: 20, weight: .medium)).frame(width: 30, height: 24)
                 .overlay(alignment: .topTrailing) { if dot { Circle().fill(accent).frame(width: 8, height: 8).offset(x: 1, y: -1) } }
                 .modifier(IconDown(menu: menu))
-            Text(name).font(.goat(size: min(size, 17), weight: .semibold)).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 3).frame(height: 14)
+            Text(name).font(.goat(size: min(size, 14), weight: .semibold)).lineLimit(1).minimumScaleFactor(0.4).padding(.horizontal, 3).frame(height: 17)
                 .modifier(WordSeen(menu: menu))
         }
         .foregroundStyle(on ? accent : Color(red: 0.949, green: 0.957, blue: 0.973))
@@ -391,7 +391,7 @@ private struct MenuGlass: View {
         let shape = RoundedRectangle(cornerRadius: max(0, round()), style: .continuous)
         if #available(iOS 26, macOS 26, *), !plain {
             // O vidro tal e qual o do sistema: ele próprio escurece o que for preciso para se ler o que está escrito.
-            let glass = MenuRim.tint > 0 ? Glass.regular.tint(MenuRim.dark.opacity(MenuRim.tint)) : .regular
+            let glass = MenuRim.tint > 0 ? SwiftUI.Glass.regular.tint(MenuRim.dark.opacity(MenuRim.tint)) : SwiftUI.Glass.regular
             Color.clear.glassEffect(alive ? glass.interactive() : glass, in: shape)
         } else {
             shape.fill(.thinMaterial).overlay(shape.fill(MenuRim.shade)).overlay(shape.strokeBorder(MenuRim.light, lineWidth: 1.2))
