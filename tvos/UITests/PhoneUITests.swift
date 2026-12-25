@@ -380,6 +380,118 @@ final class PadTests: TouchTests {
         tap("Channel or programme"); app.typeText("arena"); pause(2); shot("36-search")
     }
 
+    // MARK: As listas
+
+    private static let names = ["Lumen Cinema", "Orbit Movies", "Nova Films", "Reel 24", "Bright TV", "Atlas Plus", "Fable Kids", "Meadow", "Arena Sport 1", "Arena Sport 2",
+                                "Pulse Sports", "Daily World", "Metro News", "Harbor 360", "Dusk TV", "Static 99"]
+
+    private func walk(_ see: @escaping (any XCUIElementSnapshot) -> Void) {
+        func all(_ s: any XCUIElementSnapshot) {
+            see(s)
+            s.children.forEach(all)
+        }
+        if let root = try? app.snapshot() { all(root) }
+    }
+
+    /// Onde está cada linha (ou cartão) de um canal.
+    private func rows() -> [String: CGRect] {
+        var found: [String: CGRect] = [:]
+        walk { s in
+            guard s.elementType == .button, !s.frame.isEmpty, Self.names.contains(where: { s.label == $0 || s.label.hasPrefix($0 + ", ") }) else { return }
+            found[s.label] = s.frame
+        }
+        return found
+    }
+
+    /// O canal que está a dar, pelo que está escrito: o título da página dele ([big]), ou o leitor pequeno no canto.
+    private func playing(big: Bool) -> String? {
+        let size = app.frame.size
+        var all: [(name: String, frame: CGRect)] = []
+        walk { s in
+            guard s.elementType == .staticText, Self.names.contains(s.label) else { return }
+            let corner = s.frame.midX > size.width * 0.6 && s.frame.midY > size.height * 0.78
+            if big || corner { all.append((name: s.label, frame: s.frame)) }
+        }
+        return all.max { $0.frame.height < $1.frame.height }?.name
+    }
+
+    /// Uma lista: anda com o dedo a começar num canal, para cima e para baixo, e parado num deles abre-se o menu dele. O canal a dar fica o mesmo.
+    /// [big]: ao lado da imagem, ou por baixo dela. [must]: tem mais do que cabe no ecrã. [on]: em que linhas se põe o dedo; [holds]: têm menu.
+    private func list(_ name: String, big: Bool = false, must: Bool = true, holds: Bool = true, on kind: @escaping (String, CGRect) -> Bool = { _, _ in true }, line: UInt = #line) {
+        let size = app.frame.size, corner = app.coordinate(withNormalizedOffset: .zero)
+        // O canal (sem ser o que está a dar) mais perto desta altura do ecrã, fora do leitor pequeno e do que está meio escondido.
+        func row(_ height: CGFloat) -> (name: String, at: CGVector)? {
+            let lowest = size.height * (big ? 0.95 : 0.76), right = size.width * (big ? 1 : 0.68), wanted = size.height * height
+            var best: (name: String, at: CGVector)?
+            for (label, frame) in rows() where !label.hasPrefix("Lumen Cinema") && kind(label, frame) {
+                let x = frame.midX, y = frame.midY
+                guard y > size.height * 0.27, y < lowest, x < right else { continue }
+                if let old = best, abs(old.at.dy - wanted) <= abs(y - wanted) { continue }
+                best = (name: label, at: CGVector(dx: x, dy: y))
+            }
+            return best
+        }
+        func same(_ when: String) {
+            let now = playing(big: big)
+            print("== \(name), \(when): \(now ?? "nothing") plays")
+            XCTAssertEqual(now, "Lumen Cinema", "\(name), \(when): another channel plays, or it opened", line: line)
+            XCTAssertNil(find("Watch", seconds: 0.3), "\(name), \(when): something opened", line: line)
+        }
+        for (up, speed) in [(true, XCUIGestureVelocity.default), (false, .slow)] {
+            let before = rows(), way = up ? "up" : "down"
+            guard let from = row(up ? 0.72 : 0.45) else { return XCTFail("\(name): no channel to put the finger on", line: line) }
+            corner.withOffset(from.at).press(forDuration: 0.02, thenDragTo: corner.withOffset(CGVector(dx: from.at.dx, dy: from.at.dy + (up ? -220 : 220))), withVelocity: speed,
+                                             thenHoldForDuration: 0)
+            pause(1.8); shot("t-\(name)-\(way)")
+            let after = rows(), steps = before.compactMap { label, frame in after[label].map { $0.minY - frame.minY } }.sorted()
+            // (Nenhum dos de antes à vista: andou mais do que um ecrã.)
+            let moved = steps.isEmpty ? (after.isEmpty ? 0 : (up ? -999 : 999)) : steps[steps.count / 2]
+            print("== \(name): \(way) from \"\(from.name)\", the list moved by \(Int(moved)), \(after.count) channels in sight")
+            if must { XCTAssertTrue(up ? moved < -40 : moved > 40, "\(name): the list does not go \(way), it moved by \(moved)", line: line) }
+            same(way)
+        }
+        guard holds else { return }
+        guard let held = row(0.5) else { return XCTFail("\(name): no channel to hold", line: line) }
+        corner.withOffset(held.at).press(forDuration: 0.9)
+        pause(2); shot("t-\(name)-held")
+        // ("Add channel" também é um botão da página do canal; "Watch" só está no menu.)
+        XCTAssertNotNil(find("Watch"), "\(name): holding \"\(held.name)\" does not open its menu", line: line)
+        XCTAssertNotNil(find("Add channel"), "\(name): the menu of \"\(held.name)\" has no \"Add channel\"", line: line)
+        if big { touch(0.3, 0.95, wait: 2) } else { touch(0.02, 0.98, wait: 2) }
+        same("after holding")
+    }
+
+    /// Todas as listas de canais, com o iPad deitado: ao lado da imagem, os cartões, os favoritos, a tabela, e o guia (pelos nomes e pelos programas).
+    func testListsScroll() {
+        lie()
+        open(["-AppColors", "black"] + Self.lumen + PhoneTests.stars)
+        watch()
+        tapGroup(); tap("All", wait: 2)
+        list("beside-the-picture", big: true)
+        tap("Channels", wait: 2); tap("All", wait: 2)
+        list("cards")
+        tap("Favourites", wait: 2)
+        list("favourites")
+        tap("Channels", wait: 2); tap("All", wait: 2); tap("List", wait: 2)
+        list("table")
+        tap("Pictures", wait: 2)
+        tap("TV guide", wait: 3); tapGroup(); tap("All", wait: 2)
+        // (Um programa que já vai a meio está em parte por baixo dos nomes: o dedo fica nos que têm o meio à vista.)
+        let width = app.frame.width
+        list("guide-names") { label, _ in Self.names.contains(label) }
+        list("guide-programmes", holds: false) { label, frame in !Self.names.contains(label) && frame.midX > width * 0.3 }
+    }
+
+    /// E ao alto, onde a lista fica por baixo da imagem. (Nas outras páginas os canais daqui cabem quase todos no ecrã.)
+    func testListsScrollStanding() {
+        open(["-AppColors", "black"] + Self.lumen + PhoneTests.stars)
+        watch()
+        tapGroup(); tap("All", wait: 2)
+        list("under-the-picture", big: true)
+        tap("Channels", wait: 2)
+        list("standing-cards", must: false)
+    }
+
     /// Os cantos ao contrário (o leitor com os de sempre, o resto redondo): cada zona muda toda.
     func testCornersTheOtherWay() {
         lie()
@@ -825,7 +937,7 @@ final class PhoneTests: TouchTests {
         if last.frame.maxY > high - covered + 1 { XCTFail("\(name): \"\(last.says)\" ends at \(last.frame.maxY), under what starts at \(high - covered)", line: line) }
     }
 
-    private static let stars = ["-UITestFavorites", "lumen|orbit|nova|reel|bright|atlas|fable|meadow|arena1|arena2|pulse|daily|harbor|dusk"]
+    fileprivate static let stars = ["-UITestFavorites", "lumen|orbit|nova|reel|bright|atlas|fable|meadow|arena1|arena2|pulse|daily|harbor|dusk"]
 
     /// As páginas todas, uma a uma. [player]: com um canal no leitor pequeno.
     private func ends(_ kind: String, _ arguments: [String] = [], player: Bool) {
