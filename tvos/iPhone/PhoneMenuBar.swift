@@ -66,6 +66,9 @@ final class MenuMotion {
     func open() {
         menu.go(menu.page, now: clock.start())
         moved()
+        #if DEBUG
+        trace("open()")
+        #endif
     }
 
     /// Outro separador, ou outra página dele.
@@ -73,6 +76,9 @@ final class MenuMotion {
         guard let i = PhoneTab.row.firstIndex(of: tab) else { return }
         menu.go(i, now: clock.start(), jump: jump)
         moved()
+        #if DEBUG
+        trace("go(\(tab))")
+        #endif
     }
 
     func touched(_ at: CGPoint) {
@@ -109,6 +115,16 @@ final class MenuMotion {
     }
 
     #if DEBUG
+    /// ("-MenuTrace /tmp/x": o que a página anda e o que a barra faz com isso, para um teste o ler.)
+    func trace(_ words: String) {
+        guard let path = UserDefaults.standard.string(forKey: "MenuTrace") else { return }
+        if !FileManager.default.fileExists(atPath: path) { FileManager.default.createFile(atPath: path, contents: nil) }
+        guard let file = FileHandle(forWritingAtPath: path) else { return }
+        file.seekToEndOfFile()
+        file.write(Data("\(small ? "small" : "whole") \(words)\n".utf8))
+        try? file.close()
+    }
+
     @ObservationIgnored private var asked = false
 
     /// ("-MenuHold 1.5": uns segundos depois de abrir, a lente fica entre esses dois separadores, para uma imagem.)
@@ -561,6 +577,9 @@ private struct ShrinksMenu: ViewModifier {
         let above: CGFloat
         /// O que há para andar, sem o que está por cima da página.
         let rest: CGFloat
+        #if DEBUG
+        var words = ""
+        #endif
     }
 
     /// O maior espaço que a página teve por cima.
@@ -570,10 +589,18 @@ private struct ShrinksMenu: ViewModifier {
     func body(content: Content) -> some View {
         #if os(iOS)
         content.onScrollGeometryChange(for: Place.self) { at in
-            Place(offset: at.contentOffset.y, above: at.contentInsets.top, rest: at.contentSize.height + at.contentInsets.bottom - at.bounds.height)
+            var place = Place(offset: at.contentOffset.y, above: at.contentInsets.top, rest: at.contentSize.height - at.visibleRect.height - at.contentInsets.top)
+            #if DEBUG
+            place.words = "offset \(Int(at.contentOffset.y)) insets \(Int(at.contentInsets.top)) \(Int(at.contentInsets.bottom)) content \(Int(at.contentSize.height)) "
+                + "bounds \(Int(at.bounds.height)) container \(Int(at.containerSize.height)) seen \(Int(at.visibleRect.minY)) \(Int(at.visibleRect.height))"
+            #endif
+            return place
         } action: { _, now in
             // (Um título grande encolhe com a página: o espaço por cima dela diminui, e parecia que se andava para trás.)
             above.most = max(above.most, now.above)
+            #if DEBUG
+            menu?.trace("\(covered ? "covered " : "")\(now.words) most \(Int(above.most))")
+            #endif
             if !covered { menu?.scrolled(now.offset + above.most, room: now.rest + above.most) }
         }
         #else
