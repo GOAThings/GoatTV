@@ -55,16 +55,16 @@ enum Theme {
     static func accent(_ id: String) -> LinearGradient { gradient(tones(id)) }
     static func accentStart(_ id: String) -> Color { tones(id)[0].color }
 
-    private static func tones(_ id: String) -> [Tone] {
-        switch id {
-        case "violet": [Tone(0xA78BFA), Tone(0xF472B6)]
-        case "mint": [Tone(0x34D399), Tone(0x22D3EE)]
-        case "sunset": [Tone(0xFB923C), Tone(0xF43F5E)]
-        case "gold": [Tone(0xFDE68A), Tone(0xF59E0B)]
-        case "white": [Tone(0xFFFFFF), Tone(0xCBD5E1)]
-        default: look.accent
-        }
-    }
+    private static func tones(_ id: String) -> [Tone] { (look.light ? onLight : onDark)[id] ?? look.accent }
+
+    private static let onDark = AccentColours.all.mapValues { $0.map(Tone.init(rgb:)) }
+    /// No claro, as mesmas mais escuras, para se lerem; o branco passa a preto, como os botões.
+    private static let onLight: [String: [Tone]] = {
+        let light = Look.light, ground = light.background
+        var all = AccentColours.all.mapValues { $0.map { Tone(rgb: AccentColours.readable($0, on: AccentColours.RGB(ground.red, ground.green, ground.blue))) } }
+        all["white"] = [light.solid, ground.under(light.text, 0.72)]
+        return all
+    }()
 
     private static func gradient(_ tones: [Tone]) -> LinearGradient {
         LinearGradient(colors: tones.map(\.color), startPoint: .leading, endPoint: .trailing)

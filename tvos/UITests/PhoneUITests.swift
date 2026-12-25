@@ -407,7 +407,23 @@ final class PadTests: TouchTests {
         tap("Backup channel", wait: 3); shot("n9-backup-channels")
         tap("Add a channel", wait: 3); shot("n10-add-a-backup-channel")
         touch(0.3, 0.95, wait: 2); touch(0.3, 0.95, wait: 2)
-        // Em claro e ao alto.
+        // Os da barra, deitado: o Mais, o áudio na própria barra, e as legendas com a imagem ao lado.
+        tap("More", wait: 2); shot("n13-more-lying")
+        touch(0.3, 0.95, wait: 1.5)
+        tap("Audio", wait: 2.5); shot("n14-audio-lying")
+        touch(0.3, 0.95, wait: 1.5)
+        tap("Subtitles", wait: 2.5); shot("n15-subtitles-lying")
+        tap("Size, Large", wait: 2); shot("n16-larger-letters-lying")
+        touch(0.3, 0.95, wait: 2)
+        // Em claro, com uma cor de destaque feita para o escuro.
+        open(["-AppColors", "light", "-UITestSettings", "accent=gold", "-UITestSpare", "1"])
+        shot("n17-gold-in-light-home")
+        watch()
+        tap("Favourite", wait: 2); shot("n18-gold-in-light-watching")
+        tap("Subtitles", wait: 2.5); shot("n19-subtitles-in-light")
+        touch(0.3, 0.95, wait: 2)
+        tap("Favourites", wait: 2); shot("n20-gold-in-light-favourites")
+        // E ao alto.
         stand()
         open(["-AppColors", "light", "-UITestSpare", "1"])
         watch(); tap("More", wait: 2); shot("n11-more-in-light")

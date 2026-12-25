@@ -8,6 +8,8 @@ struct Tone: Equatable {
 
     init(_ hex: UInt32) { self.init(Double((hex >> 16) & 0xFF) / 255, Double((hex >> 8) & 0xFF) / 255, Double(hex & 0xFF) / 255) }
 
+    init(rgb: SIMD3<Double>) { self.init(rgb.x, rgb.y, rgb.z) }
+
     var color: Color { Color(.sRGB, red: red, green: green, blue: blue) }
 
     /// Esta com [top] por cima, translúcida.

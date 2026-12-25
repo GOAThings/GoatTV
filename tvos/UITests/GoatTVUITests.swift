@@ -451,6 +451,23 @@ final class GoatTVUITests: XCTestCase {
         pause(6)
     }
 
+    /// Um canal que não abre: primeiro a linha, depois o cartão com o que se passa e o que se pode fazer, com as teclas dele; e muda-se de canal com ele à vista.
+    /// (O último da lista: ↑ no primeiro.)
+    func testFailed() {
+        for language in ["en", "de"] {
+            app.terminate()
+            app.launchArguments = arguments(language: language, locale: language == "en" ? "en_US" : language) + ["-UITestSpare", "1"]
+            app.launch()
+            pause(22); press(.up, wait: 1.5); shot("failed-opening-\(language)")
+            pause(6); shot("failed-soon-\(language)")
+            pause(12); shot("failed-card-\(language)")
+            press(.right, wait: 0.8); shot("failed-next-button-\(language)")
+            press(.left, wait: 0.5); press(.down, wait: 0.8); shot("failed-below-\(language)")
+            pause(15); shot("failed-later-\(language)")
+        }
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
     /// Os popups da barra: o "Mais" a crescer do botão dele, e as escolhas de uma linha na mesma forma; o áudio, com a barra a passar a ser as escolhas; e as
     /// legendas e a imagem, com o vídeo ao lado. Depois, a meio do movimento (dez vezes mais devagar).
     func testPopups() {

@@ -8,6 +8,24 @@ extension CoreTests {
         guard abs(a - b) <= by else { throw Failure(description: "\(what): \(a), and not \(b)") }
     }
 
+    /// As cores de destaque são para o escuro: no fundo claro escurecem até se lerem, com o mesmo tom. (O branco lá é o preto dos botões.)
+    static func accentsInLight() throws {
+        let light = AccentColours.rgb(0xF2F3F6)
+        try expect(AccentColours.contrast(AccentColours.rgb(0xFDE68A), light) < 1.3, true, "gold is not readable as it is")
+        try expect(Set(AccentColours.all.keys), ["violet", "mint", "sunset", "gold", "white"])
+        for (id, colours) in AccentColours.all where id != "white" {
+            for c in colours {
+                let now = AccentColours.readable(c, on: light)
+                try expect(AccentColours.contrast(now, light) >= 3.2, true, "\(id) \(now)")
+                // O mesmo tom: a parte mais forte e a mais fraca são as mesmas.
+                try expect([c.x, c.y, c.z].firstIndex(of: c.max()), [now.x, now.y, now.z].firstIndex(of: now.max()), "\(id): another hue")
+            }
+        }
+        // O que já se lê fica como está.
+        let blue = AccentColours.rgb(0x1668D8)
+        try expect(AccentColours.readable(blue, on: light) == blue, true)
+    }
+
     /// Um menu que cresce do botão para cima, até parar, e volta para ele.
     static func popupMenu() throws {
         let shape = GrowShape(GrowShape.Look(pitch: 48, pill: 46, side: 8, pad: 10, foot: 3, round: 30)), button = CGRect(x: 300, y: 500, width: 90, height: 42)
