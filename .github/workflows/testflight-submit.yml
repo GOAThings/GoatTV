@@ -36,5 +36,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           pip3 install --quiet --break-system-packages pyjwt cryptography
-          gh release view --json body --jq .body 2>/dev/null | sed -E 's/\*\*//g; s/^- /• /' > whats-new.txt || true
+          N="tvos/whats-new-${{ inputs.build_number }}.txt"
+          # Its own text if there is one, else the latest release's notes (as in testflight.yml).
+          if [ -f "$N" ]; then cp "$N" whats-new.txt; else gh release view --json body --jq .body 2>/dev/null | sed -E 's/\*\*//g; s/^- /• /' > whats-new.txt || true; fi
           python3 tvos/scripts/testflight-submit.py systems.thegoat.goattv ${{ matrix.platform }} "${{ inputs.build_number }}" whats-new.txt
