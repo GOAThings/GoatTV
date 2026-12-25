@@ -242,7 +242,7 @@ internal class MenuGlass(val page: Backdrop, private val bend: GlassBend?, priva
         if (panes == null) {
             drawRoundRect(Brush.verticalGradient(listOf(top, bottom), at.top, at.bottom), at.topLeft, at.size, CornerRadius(round))
         } else {
-            return panes[i].run { draw(at, round, GlassLook(EDGE.toPx(), BEND.toPx(), SPLIT.toPx(), BLUR.toPx(), LINE.toPx(), top, bottom, vivid = 1.8f, dim = 0.95f), ItvColors.Background, page, on = on) }
+            return panes[i].run { draw(at, round, GlassLook(EDGE.toPx(), BEND.toPx(), SPLIT.toPx(), BLUR.toPx(), LINE.toPx(), top, bottom, vivid = 1.4f, dim = 1.1f), ItvColors.Background, page, on = on) }
         }
         glassRim(at, round)
     }
@@ -260,24 +260,24 @@ internal class MenuGlass(val page: Backdrop, private val bend: GlassBend?, priva
 
     fun DrawScope.light(at: Rect, strength: Float) = drawRoundRect(ItvColors.Ink, at.topLeft, at.size, CornerRadius(at.height / 2), alpha = strength)
 
-    /** O escuro por cima da página, para as letras se lerem sempre. (Num computador, da cor que se escolheu.) */
+    /** O véu por cima da página: claro no vidro, escuro onde não há vidro. (Num computador, da cor que se escolheu.) */
     private fun veil(more: Float): Pair<Color, Color> {
         if (Looks.on) return PhoneColors.MiniPlayer.copy(alpha = if (more < 1f) SOLID else 0.55f).let { it to it }
         return if (more < 1f) SOLID_TOP.copy(alpha = SOLID) to SOLID_BOTTOM.copy(alpha = SOLID) else TOP to BOTTOM
     }
 
     private companion object {
-        val TOP = Color(74, 80, 98).copy(alpha = 0.30f)
-        val BOTTOM = Color(40, 44, 58).copy(alpha = 0.36f)
+        val TOP = Color.White.copy(alpha = 0.13f)
+        val BOTTOM = Color.White.copy(alpha = 0.11f)
         val SOLID_TOP = Color(36, 41, 54)
         val SOLID_BOTTOM = Color(22, 25, 35)
         const val SOLID = 0.94f
         val LIGHT = Color.White.copy(alpha = 0.06f)
         val EDGE = 18.dp
-        val BEND = 40.dp
-        val SPLIT = 5.dp
-        val BLUR = 3.dp * BLUR_RADIUS
-        val LINE = 1.2.dp
+        val BEND = 34.dp
+        val SPLIT = 2.dp
+        val BLUR = 2.5.dp * BLUR_RADIUS
+        val LINE = 1.dp
         val LENS_EDGE = 10.dp
         val LENS_BEND = 12.dp
         val LENS_SPLIT = 3.dp
