@@ -70,8 +70,8 @@ private struct ChannelNow: View {
             // De um canal de outra lista não se conhece o guia.
             let view = model.extras[slot]
             now(view.channel, known: view.content.playlist.id == model.content?.playlist.id, extra: true)
-        } else if let channel = model.current {
-            now(channel, known: true, extra: false).task(id: channel.key) { model.requestShortEpg(channel) }
+        } else if let channel = model.channelShown {
+            now(channel, known: channel.listed, extra: false).task(id: channel.key) { if channel.listed { model.requestShortEpg(channel) } }
         }
     }
 
@@ -112,7 +112,7 @@ private struct ChannelNow: View {
             }
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline, spacing: 11) {
-                    if model.prefs.showNumbers { Text(verbatim: "\(channel.num)").font(.goat(size: 24, weight: .medium)).monospacedDigit().foregroundStyle(Theme.textFaint) }
+                    if model.prefs.showNumbers, channel.listed { Text(verbatim: "\(channel.num)").font(.goat(size: 24, weight: .medium)).monospacedDigit().foregroundStyle(Theme.textFaint) }
                     Text(channel.name).font(.goat(size: 33, weight: .bold)).minimumScaleFactor(0.6)
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 12) {

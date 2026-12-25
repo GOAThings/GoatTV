@@ -23,7 +23,6 @@ import cc.slokker.itv.playback.SourceReliability
 import cc.slokker.itv.playback.SourceStats
 import cc.slokker.itv.playback.SubtitleLook
 import cc.slokker.itv.playback.SubtitleRect
-import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
@@ -343,7 +342,7 @@ object AppleBridge {
     /** Abaixo de quantos segundos vistos, sem falhas nem quedas, ainda não se diz que a fonte é estável. */
     fun sourceStableMinSec(): Long = SourceReliability.STABLE_MIN_SEC
 
-    private fun zone(id: String): TimeZone = runCatching { TimeZone.of(id) }.getOrDefault(TimeZone.UTC)
+    private fun zone(id: String): Zone = zoneNamed(id) ?: Zone.UTC
 
     private val STATES = mapOf(
         ChannelMatch.State.AUTO to "auto",

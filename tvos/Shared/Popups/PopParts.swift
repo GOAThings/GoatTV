@@ -245,6 +245,8 @@ struct PopRemote: View {
             if !held, down || !fromHold { key(.enter) }
         } label: { Color.black.opacity(0.001).frame(maxWidth: .infinity, maxHeight: .infinity) }
             .buttonStyle(PopRemoteStyle { on in if on { (down, held) = (true, false) } })
+            // (Um toque curto de mais para o botão chegar a mostrar-se carregado também é carregar.)
+            .background { if fromHold { PressStart { (down, held) = (true, false) } } }
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.6).onEnded { _ in held = hold() })
             .focused($focused)
             .accessibilityLabel(spoken)
@@ -275,6 +277,37 @@ private struct PopRemoteStyle: ButtonStyle {
     let pressed: (Bool) -> Void
 
     func makeBody(configuration: Configuration) -> some View { configuration.label.onChange(of: configuration.isPressed) { _, on in pressed(on) } }
+}
+
+/// OK a ser carregado de novo, esteja o foco onde estiver: o que já estava carregado quando isto apareceu não conta. Só vê: a tecla segue para quem é.
+private struct PressStart: UIViewRepresentable {
+    let act: () -> Void
+
+    func makeUIView(context: Context) -> Catcher { Catcher() }
+    func updateUIView(_ view: Catcher, context: Context) { view.act = act }
+
+    final class Catcher: UIView, UIGestureRecognizerDelegate {
+        var act: () -> Void = {}
+        private var press: UILongPressGestureRecognizer?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if let press { press.view?.removeGestureRecognizer(press) }
+            press = nil
+            guard let window else { return }
+            let press = UILongPressGestureRecognizer(target: self, action: #selector(pressed))
+            press.minimumPressDuration = 0
+            press.allowedPressTypes = [NSNumber(value: UIPress.PressType.select.rawValue)]
+            press.cancelsTouchesInView = false
+            press.delegate = self
+            window.addGestureRecognizer(press)
+            self.press = press
+        }
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+        @objc private func pressed(_ recognizer: UILongPressGestureRecognizer) { if recognizer.state == .began { act() } }
+    }
 }
 #endif
 

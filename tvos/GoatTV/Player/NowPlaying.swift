@@ -125,15 +125,18 @@ extension AppModel {
         return radio
     }
 
-    /// O programa a dar (o guia, ou o do catch-up).
+    /// O canal de que se diz o nome: o da gravação, ou do programa que já deu, enquanto estiver a dar, e nunca o que ficou por baixo (como no Android, ver NowShown).
+    var channelShown: Channel? { catchup?.channel ?? current }
+
+    /// O programa a dar (o do guia, ou o título da gravação ou do catch-up).
     var currentProgramme: String? {
-        guard let current else { return nil }
-        return catchup?.title ?? nowNext(for: current).now?.title
+        if let catchup { return catchup.title.isEmpty ? nil : catchup.title }
+        return current.flatMap { nowNext(for: $0).now?.title }
     }
 
     /// O que o centro de controlo mostra; nil sem nada a dar.
     var nowPlayingInfo: NowPlaying.Info? {
-        guard let current, player.state != .idle || remoteStopped else { return nil }
+        guard let current = channelShown, player.state != .idle || remoteStopped else { return nil }
         return NowPlaying.Info(key: current.key, title: current.name, programme: currentProgramme, logo: logo(for: current),
                                playing: player.state == .playing && !player.paused && !remoteStopped, radio: isRadio)
     }

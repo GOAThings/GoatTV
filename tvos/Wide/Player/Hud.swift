@@ -52,7 +52,7 @@ struct HudChannel: View {
     var small = false
 
     var body: some View {
-        if let channel = model.current {
+        if let channel = model.channelShown {
             let s = model.strings
             let pair = model.onNow(channel)
             let shown = model.catchup.map { EpgEntry(title: $0.title, startMs: $0.startMs, endMs: $0.endMs) } ?? pair.now
@@ -62,7 +62,7 @@ struct HudChannel: View {
                 }
                 VStack(alignment: .leading, spacing: small ? 2 : 4) {
                     HStack(alignment: .firstTextBaseline, spacing: small ? 9 : 13) {
-                        if model.prefs.showNumbers { Text(verbatim: "\(channel.num)").foregroundStyle(OnPicture.faint) }
+                        if model.prefs.showNumbers, channel.listed { Text(verbatim: "\(channel.num)").foregroundStyle(OnPicture.faint) }
                         Text(channel.name)
                         if model.isFavorite(channel) { Image(systemName: "star.fill").font(.system(size: small ? 14 : 20)) }
                     }

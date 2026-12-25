@@ -147,7 +147,7 @@ class MorphTest {
     }
 
     @Test
-    fun `sem nada para escolher nao ha pilula, e as linhas que chegam depois nascem na mesma`() {
+    fun `sem nada para escolher nao ha pilula e as linhas que chegam depois nascem na mesma`() {
         val m = GrowShape(film).apply { open(button, 23f, 916f, 300f, up = true, room = 640f, rows = 1, chosen = 0, now = 10.0, bare = true) }
         assertEquals(0f, m.pillSeen(11.0))
         m.fit(916f, 300f, rows = 200, now = 12.0, bare = false)

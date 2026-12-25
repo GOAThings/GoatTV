@@ -61,8 +61,13 @@ final class RoomMenu {
         let rows = page().rows
         room.still = still
         at = rows.firstIndex { $0.on } ?? 0
-        (open, alive, sampling) = (true, true, false)
+        (open, alive, sampling) = (true, true, Self.styles(rows, at))
         room.open(at, now: clock.start())
+    }
+
+    /// Nesta linha muda-se o aspeto das legendas.
+    private static func styles(_ rows: [RoomRow], _ at: Int) -> Bool {
+        if rows.indices.contains(at), case .marks = rows[at].kind { true } else { false }
     }
 
     func close() {
@@ -96,7 +101,7 @@ final class RoomMenu {
         guard open, rows.indices.contains(row) else { return }
         room.choose(row, now: clock.start())
         at = row
-        if case .marks = rows[row].kind { sampling = true } else { sampling = false }
+        sampling = Self.styles(rows, row)
         if act, case .pick(let on, let pick) = rows[row].kind, !on {
             room.check(clock.start())
             pick()

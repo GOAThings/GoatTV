@@ -230,12 +230,12 @@ internal fun TabletMain(
                                 onOption = onOption, onSent = onSent, onEpg = onEpg, onPip = onPip,
                             )
                             TabletWatch(vm, data, current, playback, frame, actions) { modifier ->
-                                TabletChannels(vm, data, current, playing = heard?.channel?.key ?: current.key, frame.insets.bottom.dp, menu, onLockedGroup, modifier) { channel, group ->
+                                TabletChannels(vm, data, current, playing = heard?.channel?.key ?: playback.shown.channel.key, frame.insets.bottom.dp, menu, onLockedGroup, modifier) { channel, group ->
                                     if (heard != null) vm.openExtra(data, channel, group, extras.indexOf(heard)) else vm.play(channel, group)
                                 }
                             }
                         } else {
-                            PageArea(vm, data, current, nav, frame, room, open, onEpg, menu, searching) { guideBar = it }
+                            PageArea(vm, data, current, playback.shown.channel, nav, frame, room, open, onEpg, menu, searching) { guideBar = it }
                         }
                     }
                 }
@@ -266,7 +266,7 @@ internal fun TabletMain(
             val state = remember { StageState() }
             val actions = StageActions(
                 onExpand = { go { it.expand(!it.expanded) } }, onBig = setBig,
-                onPip = onPip, onGuide = { onEpg(current) }, onOption = onOption, onSent = onSent, onHear = { focus = it },
+                onPip = onPip, onGuide = { onEpg(playback.guided(current)) }, onOption = onOption, onSent = onSent, onHear = { focus = it },
                 onCloseTile = closeTile, onZap = zap, onOpen = { go { it.openPlayer() } },
                 onStop = {
                     scope.launch {
@@ -349,7 +349,7 @@ internal fun TabletMain(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PageArea(
-    vm: AppViewModel, data: PlaylistContent, current: Channel, nav: PhoneNav, frame: TabletFrame, room: Float,
+    vm: AppViewModel, data: PlaylistContent, current: Channel, said: Channel, nav: PhoneNav, frame: TabletFrame, room: Float,
     open: (TabletPage) -> Unit, onEpg: (Channel) -> Unit, menu: ChannelMenu, searching: String, onGuideBar: (Boolean) -> Unit,
 ) {
     val desktop = LocalDesktop.current
@@ -365,20 +365,20 @@ private fun PageArea(
             TabletPage.Watch -> {}
             // (A imagem do último canal vai até ao cimo da janela.)
             TabletPage.Home -> Box(Modifier.fillMaxSize().padding(end = frame.insets.end.dp)) { TabletHome(vm, data, current, nav.video, frame.insets.top.dp, bottom, open, menu) }
-            is TabletPage.Group -> key(page.id) { Box(top) { TabletGroup(vm, data, page.id, current, nav.video, bottom, menu) } }
+            is TabletPage.Group -> key(page.id) { Box(top) { TabletGroup(vm, data, page.id, said, nav.video, bottom, menu) } }
             TabletPage.Guide -> {
                 // Ao sair do guia, a barra dele já não tapa nada.
                 DisposableEffect(Unit) { onDispose { onGuideBar(false) } }
-                Box(framed) { TabletGuide(vm, current, narrow = frame.width < 900f, bottomSpace = room.dp, onBar = onGuideBar, onEpg = onEpg) }
+                Box(framed) { TabletGuide(vm, said, narrow = frame.width < 900f, bottomSpace = room.dp, onBar = onGuideBar, onEpg = onEpg) }
             }
-            TabletPage.Favorites -> Box(top) { TabletGroup(vm, data, SpecialCategory.FAVORITES, current, nav.video, bottom, menu) }
+            TabletPage.Favorites -> Box(top) { TabletGroup(vm, data, SpecialCategory.FAVORITES, said, nav.video, bottom, menu) }
             TabletPage.Recordings -> Box(top.padding(start = 10.dp, end = 10.dp, top = 14.dp)) {
                 RecordingsPage(vm, onBack = { open(TabletPage.Home) }, page = true) { info ->
                     vm.playRecording(info)
                     played()
                 }
             }
-            TabletPage.Search -> Box(top.padding(start = 10.dp, end = 10.dp, top = 14.dp).imePadding()) { PhoneSearch(vm, current, onEpg = onEpg, typed = searching.takeIf { desktop != null }) { open(TabletPage.Group(it)) } }
+            TabletPage.Search -> Box(top.padding(start = 10.dp, end = 10.dp, top = 14.dp).imePadding()) { PhoneSearch(vm, said, onEpg = onEpg, typed = searching.takeIf { desktop != null }) { open(TabletPage.Group(it)) } }
             TabletPage.Sports -> Box(top.padding(start = 10.dp, end = 10.dp, top = 14.dp)) { SportsPage(vm, onBack = { open(TabletPage.Home) }, onPlayed = played) }
             TabletPage.Settings -> Box(framed) { TabletSettings(vm, bottomSpace = room.dp) }
         }

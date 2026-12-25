@@ -418,15 +418,23 @@ final class IslandHost {
     /// O próximo "a abrir" mostra-se logo.
     func atOnce() { rule.arrive(until: now + Self.atOnceMs) }
 
-    /// A lista de canais está aberta no sítio da ilha: os avisos esperam que ela feche.
+    /// Um menu, ou a lista de canais, está aberto no sítio da ilha: os avisos esperam que ele feche.
     func lend(_ on: Bool) {
         guard lent != on else { return }
         lent = on
         rest()
     }
 
+    /// Está à vista uma pergunta que não esperou: o menu que estiver aberto recolhe-se. (Na TV as teclas são do menu, e é ela que espera.)
+    private(set) var asks = false
+
     private func rest() {
+        #if os(tvOS)
         rule.hush(quiet || lent, now: now)
+        #else
+        rule.hush(quiet, now: now)
+        rule.hold(lent, now: now)
+        #endif
         look()
     }
 
@@ -457,6 +465,9 @@ final class IslandHost {
             big = nil
         }
         if smallShown != look.small { smallShown = look.small }
+        #if !os(tvOS)
+        if asks != rule.asks { asks = rule.asks }
+        #endif
         timer?.cancel()
         timer = look.next.map { next in
             Task { [weak self] in

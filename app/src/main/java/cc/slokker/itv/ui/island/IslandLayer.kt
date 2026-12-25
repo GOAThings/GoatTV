@@ -108,6 +108,7 @@ import kotlin.math.min
  */
 @Composable
 internal fun IslandLayer(host: IslandHost, logos: Boolean, modifier: Modifier = Modifier, fit: IslandFit = IslandFit(), tiles: IslandTiles? = null) {
+    SideEffect { host.touch = fit.touch }
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val still = OpeningChoice.reduceMotion(LocalContext.current)

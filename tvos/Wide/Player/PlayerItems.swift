@@ -34,15 +34,15 @@ struct PlayerItems {
     var s: Strings { model.strings }
 
     var more: [[PlayerItem]] {
-        guard let channel = model.current else { return [] }
+        guard let channel = model.channelShown else { return [] }
         let shown = PlayerOption.shown(model)
-        var first = [favorite(channel)]
+        var first = channel.listed ? [favorite(channel)] : []
         if !phone {
             first += [PlayerItem(title: s.r("search"), symbol: "magnifyingglass", action: actions.search), PlayerItem(title: s.r("recordings"), symbol: "record.circle", action: actions.recordings)]
         }
         first += [several, aspect]
         if shown.contains(.backup) { first.append(option(.backup)) }
-        if model.hasAccount { first.append(PlayerItem(title: s.r("epg_guide_channel"), symbol: "list.bullet.rectangle.portrait") { actions.guideChannel(channel) }) }
+        if model.hasAccount, channel.listed { first.append(PlayerItem(title: s.r("epg_guide_channel"), symbol: "list.bullet.rectangle.portrait") { actions.guideChannel(channel) }) }
         first.append(sleep)
         if !model.isRadio { first.append(PlayerItem(title: s.r("save_picture"), symbol: "camera") { PhonePicture.save(model, channel: channel) }) }
         if phone, model.player.pictureInPicture != nil { first.append(PlayerItem(title: s.r("picture_in_picture"), symbol: "pip.enter", action: actions.smallWindow)) }

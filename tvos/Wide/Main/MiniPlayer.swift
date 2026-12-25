@@ -12,7 +12,7 @@ struct MiniControls: View {
         let s = model.strings
         let extra = focus.flatMap { e in model.extras.first { $0.engine == e } }
         let player = extra.map { model.player(of: $0) } ?? model.player
-        let channel = extra?.channel ?? model.current
+        let channel = extra?.channel ?? model.channelShown
         ZStack {
             LinearGradient(stops: [.init(color: .black.opacity(0.35), location: 0), .init(color: .clear, location: 0.35),
                                    .init(color: .clear, location: 0.5), .init(color: .black.opacity(0.78), location: 1)], startPoint: .top, endPoint: .bottom)

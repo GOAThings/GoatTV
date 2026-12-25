@@ -74,7 +74,11 @@ class Island {
     private var front: Thing? = null
     private var stirredAt: Long? = null
     private var hushed = false
+    private var held = false
     private var arrivesUntil = Long.MIN_VALUE
+
+    /** O que está à frente é uma pergunta. */
+    val asks: Boolean get() = front?.kind == IslandKind.QUESTION
 
     /**
      * Um canal escolhido numa lista vem a voar para aqui: "a abrir" mostra-se logo, sem esperar para ver se demora, e fica até [until], mesmo
@@ -130,14 +134,20 @@ class Island {
         hushed = on
     }
 
+    /** Está um menu aberto por cima, onde se carrega com o dedo ou o rato: os avisos esperam que ele feche, mas uma pergunta vê-se logo. */
+    fun hold(on: Boolean, now: Long) {
+        if (held && !on) notices.forEach { it.since = now }
+        held = on
+    }
+
     fun look(now: Long): IslandLook {
         val before = front
         // O que acabou sai à hora dele, ou assim que outra coisa lhe passar à frente: já não volta.
         lasting.removeAll { thing -> thing.endsAt?.let { it <= now || thing !== front } == true }
-        notices.removeAll { if (it === front) it.doneAt() <= now else now - it.since > STALE_MS && !hushed }
+        notices.removeAll { if (it === front) it.doneAt() <= now else now - it.since > STALE_MS && !hushed && !held }
         front?.let { if (it !in lasting && it !in notices) front = null }
 
-        val chosen = if (hushed) null else choose(now)
+        val chosen = if (hushed) null else if (held) lasting.firstOrNull { it.kind == IslandKind.QUESTION } else choose(now)
         if (chosen !== front) {
             // Um aviso curto que saiu da frente já foi visto; o que dura volta quando puder.
             front?.let { if (it.kind == IslandKind.NOTICE) notices -= it else if (it.endsAt != null) lasting -= it else it.frontAt = null }
@@ -147,7 +157,7 @@ class Island {
         }
         // O tempo das pequenas conta-se de quando a grande saiu.
         if (chosen != null || before != null) stirredAt = now
-        val small = !hushed && stirredAt?.let { now - it < SMALL_MS } == true
+        val small = !hushed && !held && stirredAt?.let { now - it < SMALL_MS } == true
         return IslandLook(chosen?.key, small, next(now))
     }
 

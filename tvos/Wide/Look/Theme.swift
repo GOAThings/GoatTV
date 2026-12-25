@@ -37,7 +37,11 @@ enum Theme {
     static var sky: Color { look.accent[0].color }
     static var indigo: Color { look.accent[1].color }
     /// O que está escrito por cima da cor de destaque.
-    static var onAccent: Color { look.onAccent.color }
+    static func onAccent(_ id: String) -> Color {
+        guard AccentColours.all[id] != nil, let start = tones(id).first else { return look.onAccent.color }
+        // (Por cima do dourado, do verde e do branco, a preto: o branco não se lia.)
+        return AccentColours.contrast(AccentColours.RGB(start.red, start.green, start.blue), AccentColours.rgb(0xFFFFFF)) < 2 ? hex(0x111114) : .white
+    }
     static var accent: LinearGradient { gradient(look.accent) }
 
     static var error: Color { look.light ? hex(0xD8342B) : hex(0xFF6961) }
@@ -55,16 +59,16 @@ enum Theme {
     static func accent(_ id: String) -> LinearGradient { gradient(tones(id)) }
     static func accentStart(_ id: String) -> Color { tones(id)[0].color }
 
-    private static func tones(_ id: String) -> [Tone] {
-        switch id {
-        case "violet": [Tone(0xA78BFA), Tone(0xF472B6)]
-        case "mint": [Tone(0x34D399), Tone(0x22D3EE)]
-        case "sunset": [Tone(0xFB923C), Tone(0xF43F5E)]
-        case "gold": [Tone(0xFDE68A), Tone(0xF59E0B)]
-        case "white": [Tone(0xFFFFFF), Tone(0xCBD5E1)]
-        default: look.accent
-        }
-    }
+    private static func tones(_ id: String) -> [Tone] { (look.light ? onLight : onDark)[id] ?? look.accent }
+
+    private static let onDark = AccentColours.all.mapValues { $0.map(Tone.init(rgb:)) }
+    /// No claro, as mesmas mais escuras, para se lerem; o branco passa a preto, como os botões.
+    private static let onLight: [String: [Tone]] = {
+        let light = Look.light, ground = light.background
+        var all = AccentColours.all.mapValues { $0.map { Tone(rgb: AccentColours.readable($0, on: AccentColours.RGB(ground.red, ground.green, ground.blue))) } }
+        all["white"] = [light.solid, ground.under(light.text, 0.72)]
+        return all
+    }()
 
     private static func gradient(_ tones: [Tone]) -> LinearGradient {
         LinearGradient(colors: tones.map(\.color), startPoint: .leading, endPoint: .trailing)

@@ -19,6 +19,10 @@ on:
         type: choice
         options: [macos-26, macos-26-intel]
         default: macos-26
+      shared_tests:
+        description: "The tests of the shared core too, compiled for Apple (minutes more)"
+        type: boolean
+        default: false
 
 concurrency:
   group: tvos-${{ github.ref }}
@@ -39,6 +43,18 @@ jobs:
         # Só as fatias que este CI usa (ver shared/build.gradle.kts).
         with:
           slices: ${{ inputs.runner == 'macos-26-intel' && 'tvos,macosx64' || 'tvos,macos' }}
+      # Os mesmos que correm no Java: há partes que cada lado faz à sua maneira (os fusos horários, os números, o texto).
+      - uses: actions/setup-java@v4
+        if: ${{ inputs.shared_tests }}
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Testes do núcleo partilhado, na Apple
+        if: ${{ inputs.shared_tests }}
+        working-directory: .
+        run: ./gradlew --no-daemon :shared:${{ inputs.runner == 'macos-26-intel' && 'macosX64Test' || 'macosArm64Test' }}
+        env:
+          GOATSHARED_SLICES: ${{ inputs.runner == 'macos-26-intel' && 'macosx64' || 'macos' }}
       - name: Testes do GoatCore
         working-directory: tvos/GoatCore
         run: swift test

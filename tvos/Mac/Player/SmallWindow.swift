@@ -94,7 +94,7 @@ private struct SmallWindowView: View {
                     Spacer()
                     HStack(alignment: .bottom) {
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(model.current?.name ?? "").font(.goat(size: 14, weight: .bold))
+                            Text(model.channelShown?.name ?? "").font(.goat(size: 14, weight: .bold))
                             if let title = model.currentProgramme { Text(title).font(.goat(size: 12)).foregroundStyle(OnPicture.dim) }
                         }
                         .lineLimit(1).padding(.leading, 8).padding(.bottom, 8)

@@ -16,7 +16,8 @@ internal object PassthroughGuard {
     private const val TAG = "GoatCore"
 
     @Volatile private var dir: File? = null
-    private val blocked = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+    // (O newKeySet só existe a partir do Android 7: num mais antigo a app nem abria.)
+    private val blocked: MutableSet<Int> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
 
     /** No arranque da app: [filesDir] da app e a versão (uma versão nova esquece o que falhou). */
     fun init(filesDir: File, versionCode: Long) {

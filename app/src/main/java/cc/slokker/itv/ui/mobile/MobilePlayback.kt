@@ -45,11 +45,12 @@ import cc.slokker.itv.ui.tablet.LocalTablet
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.data.at
+import cc.slokker.itv.playback.NowShown
 import cc.slokker.itv.ui.tablet.LocalDesktop
 
 /** O que a interface do telemóvel precisa de saber do leitor: o [ChannelPlayback] (o mesmo da TV) e a imagem. */
 @Stable
-internal class MobilePlayback(val core: ChannelPlayback, viewState: MutableState<VideoView?>) {
+internal class MobilePlayback(val core: ChannelPlayback, viewState: MutableState<VideoView?>, shown: NowShown<Channel>) {
     var view by viewState
     val player: Player get() = checkNotNull(core.player)
     val timeshift: Timeshift get() = checkNotNull(core.timeshift)
@@ -84,9 +85,15 @@ internal class MobilePlayback(val core: ChannelPlayback, viewState: MutableState
     var backgroundAudio by mutableStateOf(false)
         internal set
 
-    /** O programa a dar (o guia, ou o do catch-up), para a rádio e a sessão de media. */
-    var programme by mutableStateOf<String?>(null)
+    /** O que se diz que está a dar, em todo o lado: de uma gravação é o canal e o título dela, e não o canal que ficou por baixo. */
+    var shown by mutableStateOf(shown)
         internal set
+
+    /** O programa a dar (o do guia, o que já deu ou o da gravação). */
+    val programme: String? get() = shown.title
+
+    /** O canal de que se abre o guia: esse, se estiver na lista; senão o que ficou por baixo ([live]). */
+    fun guided(live: Channel): Channel = shown.channel.takeIf { it.listed } ?: live
 }
 
 /**
@@ -108,7 +115,7 @@ internal fun rememberMobilePlayback(vm: AppViewModel, channel: Channel, data: Pl
     val core = rememberChannelPlayback(policy, host, prefs, net = vm.net) {
         if (latestPrefs.freezeFrame) viewState.value?.capture(FREEZE_WIDTH, FREEZE_HEIGHT)?.asImageBitmap() else null
     }
-    val playback = remember(core) { MobilePlayback(core, viewState) }
+    val playback = remember(core) { MobilePlayback(core, viewState, NowShown.of(channel, null, null, null)) }
     // "Informação do stream" (nas opções do player) lê daqui as religações e a fonte que está a dar.
     DisposableEffect(core) {
         vm.mainPlayback = core
@@ -175,24 +182,25 @@ internal fun rememberMobilePlayback(vm: AppViewModel, channel: Channel, data: Pl
         if (core.timeshift?.feed?.url != url && core.request?.live == true) core.retry()
     }
 
+    val now = rememberNow()
+    val epg = rememberEpg(channel, vm::cachedEpg, vm::epgFor)
+    playback.shown = NowShown.of(channel, epg.at(now)?.title, catchup?.channel, catchup?.title)
+    val shown = playback.shown.channel
     // Um canal só de som (uma rádio): o ecrã da rádio, e o som continua em segundo plano (com a notificação de media).
-    playback.radio = rememberIsRadio(player, channel, data.categoryName(channel.categoryId))
+    playback.radio = rememberIsRadio(player, shown, data.categoryName(shown.categoryId))
     // Ouvir em segundo plano: qualquer canal continua só com o som, como a rádio; a imagem pára (ver GoatCoreMediaPlayer).
     val sessionAudio by vm.backgroundAudioSession.collectAsStateWithLifecycle()
     playback.backgroundAudio = (sessionAudio ?: prefs.backgroundAudio) && player is GoatCoreMediaPlayer
     LaunchedEffect(player, playback.backgroundAudio) { (player as? GoatCoreMediaPlayer)?.backgroundAudio = playback.backgroundAudio }
     val tablet = LocalTablet.current
     LaunchedEffect(player, tablet) { (player as? GoatCoreMediaPlayer)?.keepOnViewChange = tablet }
-    val now = rememberNow()
-    val epg = rememberEpg(channel, vm::cachedEpg, vm::epgFor)
-    playback.programme = catchup?.title ?: epg.at(now)?.title
     // A sessão de media: os botões do auricular e do relógio, o Assistente, e na rádio a notificação (ver RadioService).
     // A pausa é a do ecrã (a do direto ou a do catch-up); sem pausa do direto, pára o stream e "continuar" volta ao direto.
     // Com a app em segundo plano, a pausa não serve (ninguém a vê e a ligação ficava aberta): pára o stream e liberta-a.
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     PlayerMediaSession(
         player,
-        SessionInfo(channel.key, channel.name, playback.programme, LocalChannelLogos.current[channel.key] ?: channel.logo, playback.radio),
+        SessionInfo(shown.key, shown.name, playback.programme, LocalChannelLogos.current[shown.key] ?: shown.logo, playback.radio),
         object : SessionControls {
             override val canPause: Boolean
                 get() = (catchup != null || playback.timeshift.available) && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)

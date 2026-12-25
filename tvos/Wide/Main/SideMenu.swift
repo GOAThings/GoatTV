@@ -170,7 +170,7 @@ struct SideMenu: View {
     /// A primeira letra da lista em uso.
     private var badge: some View {
         Text((model.content?.playlist.name.first.map(String.init) ?? "–").uppercased())
-            .font(.goat(size: 15, weight: .bold)).foregroundStyle(Theme.onAccent)
+            .font(.goat(size: 15, weight: .bold)).foregroundStyle(Theme.onAccent(model.prefs.accent))
             .frame(width: 32, height: 32)
             .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: TouchCorners.rest.button(32), style: .continuous))
             .contentShape(Rectangle())

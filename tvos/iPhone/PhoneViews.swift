@@ -135,7 +135,7 @@ private struct PhoneWelcome: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 4) {
                 if let badge {
-                    Text(badge.capitals).font(.caption2.weight(.semibold)).foregroundStyle(Theme.onAccent)
+                    Text(badge.capitals).font(.caption2.weight(.semibold)).foregroundStyle(Theme.onAccent(model.prefs.accent))
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(Theme.accent(model.prefs.accent), in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(6), style: .continuous))
                         .padding(.bottom, 6)
@@ -204,7 +204,7 @@ private struct PhoneActivation: View {
             if let text = a.qrText ?? a.url, let url = URL(string: text.contains("://") ? text : "https://\(text)") {
                 Link(destination: url) {
                     Text(s.t("Sign in to approve", "Entrar para aprovar"))
-                        .font(.goat(.headline)).foregroundStyle(Theme.onAccent)
+                        .font(.goat(.headline)).foregroundStyle(Theme.onAccent(model.prefs.accent))
                         .frame(maxWidth: .infinity).padding(.vertical, 15)
                         .background(Theme.accent(model.prefs.accent), in: cardShape)
                 }
@@ -525,7 +525,7 @@ struct PhoneMain: View {
     private func channelPage(_ high: CGFloat) -> some View {
         VStack(spacing: 0) {
             Color.clear.frame(height: high)
-            if let current = model.current { PhoneNow(channel: current) { epgFor = current } }
+            if let current = model.channelShown { PhoneNow(channel: current) { epgFor = current.listed ? current : nil } }
             ChannelsTab(epgFor: $epgFor, toPlaying: toPlaying)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: tabsHeight) }
@@ -1587,7 +1587,7 @@ struct MenuTab: View {
         // A lista em uso em destaque, como o canal atual nas Definições da TV; as outras por baixo.
         if let content = model.content {
             HStack(spacing: 14) {
-                Image(systemName: "list.bullet").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.onAccent)
+                Image(systemName: "list.bullet").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.onAccent(p.accent))
                     .frame(width: 48, height: 48)
                     .background(Theme.accent(p.accent), in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(14), style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
@@ -1987,23 +1987,23 @@ struct PlaylistFormPage: View {
                     }
                     .pickerStyle(.segmented)
                 }
-                TextField(s.r("name"), text: $form.name)
+                FormField(name: s.r("name"), text: $form.name)
                 if form.type == .xtream {
-                    TextField(s.r("server"), text: $form.server).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField(s.r("username"), text: $form.username).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    SecureField(s.r("password"), text: $form.password)
+                    FormField(name: s.r("server"), text: $form.server).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    FormField(name: s.r("username"), text: $form.username).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    FormField(name: s.r("password"), text: $form.password, secret: true)
                 } else if form.type == .stalker {
-                    TextField(s.t("Portal URL", "URL do portal"), text: $form.server).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField(s.t("MAC address", "Endereço MAC"), text: $form.username).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                    FormField(name: s.t("Portal URL", "URL do portal"), text: $form.server).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    FormField(name: s.t("MAC address", "Endereço MAC"), text: $form.username).textInputAutocapitalization(.characters).autocorrectionDisabled()
                     Text(s.t("Give this MAC to your provider so they can activate it, or enter the one they gave you.", "Dá este MAC ao teu fornecedor para ele o ativar, ou escreve o que ele te deu.")).font(.goat(.footnote)).foregroundStyle(.secondary)
-                    TextField("Serial", text: $form.serial).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField("Device ID", text: $form.deviceId).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField("Device ID 2", text: $form.deviceId2).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField("Signature", text: $form.signature).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    FormField(name: "Serial", text: $form.serial).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    FormField(name: "Device ID", text: $form.deviceId).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    FormField(name: "Device ID 2", text: $form.deviceId2).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    FormField(name: "Signature", text: $form.signature).textInputAutocapitalization(.never).autocorrectionDisabled()
                 } else {
-                    TextField(s.r("playlist_url"), text: $form.url).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    FormField(name: s.r("playlist_url"), text: $form.url).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 }
-                TextField(s.r("epg_url"), text: $form.epgUrl).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                FormField(name: s.r("epg_url"), text: $form.epgUrl).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 if let error { Text(error).foregroundStyle(Theme.error) }
             }
             // No arranque, no iPad, enche o ecrã todo (nas outras é uma folha, mais estreita do que isto).
@@ -2022,6 +2022,37 @@ struct PlaylistFormPage: View {
                 }
             }
         }
+    }
+}
+
+/// Um campo de um formulário. No iPhone e no iPad o nome dele está lá dentro enquanto não se escreve; num Mac está ao lado de uma caixa, senão não se via onde
+/// escrever.
+private struct FormField: View {
+    let name: String
+    @Binding var text: String
+    var secret = false
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        #if os(macOS)
+        let shape = RoundedRectangle(cornerRadius: TouchCorners.rest.button(32), style: .continuous)
+        HStack(spacing: 14) {
+            Text(name).foregroundStyle(Theme.textDim).lineLimit(1).minimumScaleFactor(0.7).frame(width: 170, alignment: .leading)
+            field.labelsHidden().labeledContentStyle(.automatic).multilineTextAlignment(.leading).focused($typing)
+                .padding(.horizontal, 11).frame(height: 32)
+                .background(Theme.ink.opacity(0.06), in: shape)
+                .overlay(shape.strokeBorder(typing ? Theme.sky : Theme.ink.opacity(0.14), lineWidth: typing ? 1.5 : 1))
+                .contentShape(Rectangle())
+                .onTapGesture { typing = true }
+        }
+        .accessibilityElement(children: .contain)
+        #else
+        field
+        #endif
+    }
+
+    @ViewBuilder private var field: some View {
+        if secret { SecureField(name, text: $text) } else { TextField(name, text: $text) }
     }
 }
 

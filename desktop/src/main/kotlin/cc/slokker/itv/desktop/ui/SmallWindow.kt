@@ -38,7 +38,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
 import cc.slokker.itv.MainActivity
 import cc.slokker.itv.R
-import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
@@ -58,7 +57,7 @@ import kotlin.math.abs
  * qualquer sítio, e dois cliques voltam à grande.
  */
 @Composable
-internal fun SmallWindow(vm: AppViewModel, channel: Channel, playback: MobilePlayback, state: StageState, window: Window) {
+internal fun SmallWindow(vm: AppViewModel, playback: MobilePlayback, state: StageState, window: Window) {
     val main = LocalContext.current as? MainActivity ?: return
     val s = LocalStrings.current
     val catchup by vm.catchup.collectAsStateWithLifecycle()
@@ -78,7 +77,7 @@ internal fun SmallWindow(vm: AppViewModel, channel: Channel, playback: MobilePla
                     }
                 }
                 Column(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, end = 52.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    PadText(channel.name, 16f, weight = FontWeight.Bold, color = Color.White)
+                    PadText(playback.shown.channel.name, 16f, weight = FontWeight.Bold, color = Color.White)
                     playback.programme?.let { PadText(it, 13.5f, color = ItvColors.OnPictureDim) }
                 }
                 SmallButton(if (AppVolume.muted || AppVolume.level == 0f) VolumeIcons.Muted else VolumeIcons.High, desktopText(R.string.volume), Modifier.align(Alignment.BottomEnd)) {

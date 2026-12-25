@@ -100,6 +100,8 @@ struct RowMenuLayer: View {
                 if main { model.island.lend(open) }
                 #endif
             }
+            // Uma pergunta não espera: é o menu que se recolhe.
+            .onChange(of: model.island.asks) { _, asks in if asks { rows.menu.close() } }
             // As listas de favoritos, pedidas com uma tecla.
             .onChange(of: main ? model.favoritePicker?.key : nil) {
                 guard main, let channel = model.favoritePicker else { return }
