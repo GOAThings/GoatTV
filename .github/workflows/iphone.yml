@@ -92,10 +92,7 @@ jobs:
       - name: O Xcode 26
         if: ${{ inputs.runner == 'macos-15' }}
         working-directory: .
-        run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
-          # (O compilador dos shaders vem à parte desde esta versão.)
-          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
       - name: Núcleo partilhado (GoatShared)
         uses: ./.github/actions/shared-core
         # Só as fatias que este CI usa (ver shared/build.gradle.kts).
