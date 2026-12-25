@@ -54,6 +54,7 @@ import cc.slokker.itv.ui.tablet.tabletColumn
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.ItvFont
 import cc.slokker.itv.ui.theme.LocalAccent
+import cc.slokker.itv.ui.theme.Looks
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -251,7 +252,7 @@ internal fun ToggleRow(title: String, on: Boolean, subtitle: String? = null, onC
             Box(
                 Modifier.size(44.dp, 26.dp).clip(CircleShape).then(if (on) Modifier.background(accent.brush) else Modifier.background(ItvColors.Ink.copy(alpha = 0.18f))).padding(3.dp),
                 contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
-            ) { Box(Modifier.size(20.dp).clip(CircleShape).background(if (on) ItvColors.OnAccent else Color.White)) }
+            ) { Box(Modifier.size(20.dp).clip(CircleShape).background(if (on) Looks.now.onAccent else Color.White)) }
         }
         Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(0.5.dp).background(PhoneColors.RowLine))
     }

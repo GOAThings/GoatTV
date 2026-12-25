@@ -256,7 +256,7 @@ internal fun CatchupBar(catchup: Catchup, positionMs: Long, pendingSeekMs: Long?
             ) {
                 // Uma gravação do disco usa a mesma barra, com o nome dela.
                 val badge = if (catchup.recording != null) s.recordingsRecorded.uppercase(s.locale) else s.catchupLabel
-                Text(badge, color = Color.White, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                Text(badge, color = ItvColors.OnAccent, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
@@ -312,7 +312,7 @@ internal fun TimeshiftBar(channel: String, behindMs: Long, windowMs: Long, pendi
             ) {
                 Text(
                     if (live) s.playerLive.capitals() else behindLabel(behind),
-                    color = Color.White,
+                    color = ItvColors.OnAccent,
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold).tabular,
                 )
             }

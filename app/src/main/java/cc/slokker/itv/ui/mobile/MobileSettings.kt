@@ -496,7 +496,7 @@ private fun PlaylistCard(name: String, detail: String, chevron: Boolean = true, 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(accent.brush), contentAlignment = Alignment.Center) {
-            Icon(ItvIcons.Playlist, null, tint = ItvColors.Ink, modifier = Modifier.size(24.dp))
+            Icon(ItvIcons.Playlist, null, tint = ItvColors.OnAccent, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {

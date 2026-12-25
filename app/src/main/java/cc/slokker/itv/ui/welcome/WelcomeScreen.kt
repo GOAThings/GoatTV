@@ -101,7 +101,7 @@ private fun Choice(title: String, badge: String?, body: String, onClick: () -> U
                 Text(
                     badge.capitals(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White,
+                    color = ItvColors.OnAccent,
                     modifier = Modifier
                         .background(LocalAccent.current.brush, ItvShapes.Side.Small)
                         .padding(horizontal = 8.dp, vertical = 3.dp),

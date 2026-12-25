@@ -34,4 +34,11 @@ class AccentTest {
             Looks.use(Prefs.AppColors.SYSTEM)
         }
     }
+
+    /** "Guardar" em branco por cima do destaque branco não se lia. */
+    @Test
+    fun `what is written on any accent can be read`() {
+        for (id in Prefs.Accents.IDS) Accent.byId(id).let { assertTrue(id, Looks.contrast(it.start, Looks.onAccent(it)) >= 2f) }
+        assertEquals(androidx.compose.ui.graphics.Color.White, Looks.onAccent(Accent.ALL.first()))
+    }
 }

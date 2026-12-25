@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.theme
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
@@ -28,7 +29,7 @@ object ItvColors {
     val OnSolid: Color get() = if (Looks.on) Looks.now.onSolid else Color.Black
 
     /** O que está escrito por cima da cor de destaque. */
-    val OnAccent: Color get() = if (Looks.on) Looks.now.onAccent else Color.White
+    val OnAccent: Color @Composable get() = Looks.onAccent(LocalAccent.current)
 
     /** Elemento com foco: vidro claro, texto branco e contorno no gradiente da marca. */
     private val FOCUS = Color(0x33FFFFFF)
