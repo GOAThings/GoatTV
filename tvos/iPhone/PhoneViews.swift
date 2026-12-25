@@ -1987,23 +1987,23 @@ struct PlaylistFormPage: View {
                     }
                     .pickerStyle(.segmented)
                 }
-                TextField(s.r("name"), text: $form.name)
+                FormField(name: s.r("name"), text: $form.name)
                 if form.type == .xtream {
-                    TextField(s.r("server"), text: $form.server).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField(s.r("username"), text: $form.username).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    SecureField(s.r("password"), text: $form.password)
+                    FormField(name: s.r("server"), text: $form.server).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    FormField(name: s.r("username"), text: $form.username).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    FormField(name: s.r("password"), text: $form.password, secret: true)
                 } else if form.type == .stalker {
-                    TextField(s.t("Portal URL", "URL do portal"), text: $form.server).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField(s.t("MAC address", "Endereço MAC"), text: $form.username).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                    FormField(name: s.t("Portal URL", "URL do portal"), text: $form.server).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    FormField(name: s.t("MAC address", "Endereço MAC"), text: $form.username).textInputAutocapitalization(.characters).autocorrectionDisabled()
                     Text(s.t("Give this MAC to your provider so they can activate it, or enter the one they gave you.", "Dá este MAC ao teu fornecedor para ele o ativar, ou escreve o que ele te deu.")).font(.goat(.footnote)).foregroundStyle(.secondary)
-                    TextField("Serial", text: $form.serial).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField("Device ID", text: $form.deviceId).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField("Device ID 2", text: $form.deviceId2).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField("Signature", text: $form.signature).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    FormField(name: "Serial", text: $form.serial).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    FormField(name: "Device ID", text: $form.deviceId).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    FormField(name: "Device ID 2", text: $form.deviceId2).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    FormField(name: "Signature", text: $form.signature).textInputAutocapitalization(.never).autocorrectionDisabled()
                 } else {
-                    TextField(s.r("playlist_url"), text: $form.url).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    FormField(name: s.r("playlist_url"), text: $form.url).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 }
-                TextField(s.r("epg_url"), text: $form.epgUrl).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                FormField(name: s.r("epg_url"), text: $form.epgUrl).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 if let error { Text(error).foregroundStyle(Theme.error) }
             }
             // No arranque, no iPad, enche o ecrã todo (nas outras é uma folha, mais estreita do que isto).
@@ -2022,6 +2022,37 @@ struct PlaylistFormPage: View {
                 }
             }
         }
+    }
+}
+
+/// Um campo de um formulário. No iPhone e no iPad o nome dele está lá dentro enquanto não se escreve; num Mac está ao lado de uma caixa, senão não se via onde
+/// escrever.
+private struct FormField: View {
+    let name: String
+    @Binding var text: String
+    var secret = false
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        #if os(macOS)
+        let shape = RoundedRectangle(cornerRadius: TouchCorners.rest.button(32), style: .continuous)
+        HStack(spacing: 14) {
+            Text(name).foregroundStyle(Theme.textDim).lineLimit(1).minimumScaleFactor(0.7).frame(width: 170, alignment: .leading)
+            field.labelsHidden().labeledContentStyle(.automatic).multilineTextAlignment(.leading).focused($typing)
+                .padding(.horizontal, 11).frame(height: 32)
+                .background(Theme.ink.opacity(0.06), in: shape)
+                .overlay(shape.strokeBorder(typing ? Theme.sky : Theme.ink.opacity(0.14), lineWidth: typing ? 1.5 : 1))
+                .contentShape(Rectangle())
+                .onTapGesture { typing = true }
+        }
+        .accessibilityElement(children: .contain)
+        #else
+        field
+        #endif
+    }
+
+    @ViewBuilder private var field: some View {
+        if secret { SecureField(name, text: $text) } else { TextField(name, text: $text) }
     }
 }
 

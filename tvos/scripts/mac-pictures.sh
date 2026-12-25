@@ -114,7 +114,7 @@ motion() {
 }
 
 # Um clique no que tem este texto, e uns segundos para a app responder. (Não estando, fica escrito o que está.)
-tap() { "$TOOL" tap GoatTV "$1" || { bad "could not click \"$1\""; "$TOOL" say GoatTV > "$SHOTS/says-no-${1// /-}.txt" 2>/dev/null; }; sleep "${2:-2}"; }
+tap() { "$TOOL" tap GoatTV "$1" || { bad "could not click \"$1\""; "$TOOL" say GoatTV > "$SHOTS/says-no-${1//[^A-Za-z0-9]/-}.txt" 2>/dev/null; }; sleep "${2:-2}"; }
 # O menu dele, com o botão direito.
 menu() { "$TOOL" menu GoatTV "$1" || bad "could not right-click \"$1\""; sleep "${2:-1.5}"; }
 click() { "$TOOL" click GoatTV "$1" "$2"; sleep "${3:-2}"; }
@@ -194,7 +194,9 @@ if [ "${2:-}" = sandbox ]; then
     note "a playlist, typed by hand"
     tap "Playlists on this Mac" 3
     tap M3U 1
-    tap "Playlist URL" 1
+    # (O campo, à direita do nome dele.)
+    "$TOOL" tap GoatTV "Playlist URL" 120 || bad "no field for the address"
+    sleep 1
     "$TOOL" type "$LIST"; sleep 1
     shot s01-playlist-typed
     tap Save 14

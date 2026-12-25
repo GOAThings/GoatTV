@@ -19,14 +19,14 @@ on:
       runner:
         description: "Mac (Intel: when no other is free; it only compiles)"
         type: choice
-        options: [macos-26, macos-26-intel]
+        options: [macos-26, macos-15, macos-26-intel]
         default: macos-26
   push:
     branches: [macos]
     paths: ["tvos/**", "shared/**", ".github/workflows/macos.yml"]
 
 concurrency:
-  group: macos-${{ github.ref }}-${{ inputs.only }}
+  group: macos-${{ github.ref }}-${{ inputs.only }}-${{ inputs.runner }}
   cancel-in-progress: true
 
 jobs:
@@ -38,6 +38,11 @@ jobs:
         working-directory: tvos
     steps:
       - uses: actions/checkout@v4
+      # (O macOS 15 traz os dois; a app precisa do SDK novo, e aí vê-se se ela corre num Mac mais antigo.)
+      - name: O Xcode 26
+        if: ${{ inputs.runner == 'macos-15' }}
+        working-directory: .
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
       - name: O Mac do CI
         run: |
           mkdir -p build/shots
