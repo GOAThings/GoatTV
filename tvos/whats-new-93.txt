@@ -13,6 +13,7 @@ iPhone
 • Pull the picture down to make it small and keep browsing. Swipe it to the side to change channel (this was up and down before).
 
 iPad
+• Pull the picture down and it lands small in the corner you pull it to, while you keep browsing. Swipe it to the side to change channel (this was up and down before).
 • Six colours, and the app follows the light or dark mode of the iPad.
 
 Apple TV
