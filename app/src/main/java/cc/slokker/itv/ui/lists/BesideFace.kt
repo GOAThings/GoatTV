@@ -272,8 +272,8 @@ internal class BesideFace : ListFace() {
         const val GUIDE_EDGE = 40f
 
         /** A linha do escolhido: até onde vão o logótipo, o nome e o que está por baixo dele. */
-        const val ROW_LEFT = 54f
-        const val ROW_WIDTH = 434f
+        const val ROW_LEFT = 41f
+        const val ROW_WIDTH = 447f
         const val ROW_HEIGHT = 104f
         val Empty = Color(0xFF20242E)
         val Dark = Color(0xFF0B0C10)

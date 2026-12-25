@@ -222,6 +222,25 @@ class HudRulesTest {
     }
 
     @Test
+    fun aHeldKeyOnlyChoosesWhatWasOpenWhenItWentDown() {
+        val keys = MenuKeys()
+        val ok = 23L
+        // Duas vezes seguidas: da segunda, o que ficou da primeira não conta.
+        repeat(2) {
+            assertEquals(KeyOwner.OTHERS, keys.owner(open = false, ok, down = true, repeats = 0))
+            assertEquals(KeyOwner.OTHERS, keys.owner(open = false, ok, down = true, repeats = 5))
+            // Abriu-se com o OK carregado: nem as repetições nem o largar escolhem nada.
+            assertEquals(KeyOwner.NOBODY, keys.owner(open = true, ok, down = true, repeats = 6))
+            assertEquals(KeyOwner.OTHERS, keys.owner(open = true, ok, down = false, repeats = 0))
+            // Outra tecla, e depois o OK de propósito.
+            assertEquals(KeyOwner.MENU, keys.owner(open = true, 20L, down = true, repeats = 0))
+            assertEquals(KeyOwner.MENU, keys.owner(open = true, 20L, down = false, repeats = 0))
+            assertEquals(KeyOwner.MENU, keys.owner(open = true, ok, down = true, repeats = 0))
+            assertEquals(KeyOwner.MENU, keys.owner(open = true, ok, down = false, repeats = 0))
+        }
+    }
+
+    @Test
     fun theStreamIsOneQuietLine() {
         assertEquals("1080p · 50 fps · 5.1", HudRules.streamLine(1080, 50f, "5.1", null))
         assertEquals("4K · 59.94 fps · Stereo · HDR10", HudRules.streamLine(2160, 59.94f, "Stereo", "HDR10"))

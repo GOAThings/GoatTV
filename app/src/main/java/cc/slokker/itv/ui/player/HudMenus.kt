@@ -1,9 +1,10 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.playback.KeyOwner
+import cc.slokker.itv.playback.MenuKeys
 import cc.slokker.itv.ui.morph.ChannelNumbers
 import cc.slokker.itv.ui.morph.PopupTyping
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -189,17 +190,15 @@ internal class HudPopups {
     /** O que uma tecla do comando pediu, com a barra ainda por abrir: abre-se quando ela cá estiver. */
     var asked by mutableStateOf<HudButton?>(null)
 
-    /** A última tecla que se carregou já com ele aberto. */
-    private var ours: Key? = null
+    private val keys = MenuKeys()
 
     /** As teclas, antes de quem tiver o foco (que fica onde está, ver [LocalRootKeys]). true: era dele. */
     fun onKey(e: KeyEvent, rtl: Boolean): Boolean {
-        if (!busy) return false
-        // Uma tecla carregada antes de ele abrir (o OK que se manteve numa linha) ainda é de quem a viu: não escolhe nada aqui.
-        if (e.type == KeyEventType.KeyDown) {
-            if (e.nativeKeyEvent.repeatCount > 0 && ours != e.key) return true
-            ours = e.key
-        } else if (ours != e.key) return false
+        when (keys.owner(busy, e.key.keyCode, e.type == KeyEventType.KeyDown, e.nativeKeyEvent.repeatCount)) {
+            KeyOwner.OTHERS -> return false
+            KeyOwner.NOBODY -> return true
+            KeyOwner.MENU -> Unit
+        }
         grow.current?.let { if (it.open) return it.onKey(e, rtl) }
         bar.current?.let { if (it.open) return it.onKey(e, rtl) }
         room.current?.let { if (it.open) return it.onKey(e, rtl) }

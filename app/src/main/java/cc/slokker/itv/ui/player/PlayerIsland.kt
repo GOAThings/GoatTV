@@ -109,7 +109,7 @@ internal fun ConnectionNotice(
     val show = remember(channel.key) { RouteShow() }
     val played = remember(channel.key) { booleanArrayOf(false) }
     if (playback.ready) played[0] = true
-    val kind = if (failed != null) IslandKind.CARD else if (dropped) IslandKind.RECONNECTING else IslandKind.TUNING
+    val kind = if (failed != null) IslandKind.FAILED else if (dropped) IslandKind.RECONNECTING else IslandKind.TUNING
     val part = failed ?: if (!connecting || hidden || told && !dropped && backup == null) null else when {
         dropped -> IslandPart(
             CONNECTION, s.reconnecting.bare(), if (playback.reconnects > 0) s.reconnectAttempt(channel.name, playback.reconnects) else channel.name, channel,
@@ -161,9 +161,10 @@ internal fun ConnectionNotice(
 @Composable
 private fun failedPart(island: IslandHost, channel: Channel, playback: ChannelPlayback, trouble: ChannelTrouble): IslandPart? {
     val s = LocalStrings.current
-    val card = remember(channel.key) { FailedCard() }
+    val card = remember(channel.key, playback.picks) { FailedCard() }
     val failure = playback.failure
     if (failure != null) card.failure = failure else if (playback.ready) card.failure = null
+    if (card.failure == null) card.folded = false
     card.trying = failure == null
     val stuck = card.failure ?: return null
     var open by remember(card) { mutableStateOf(false) }
@@ -178,7 +179,7 @@ private fun failedPart(island: IslandHost, channel: Channel, playback: ChannelPl
         }
     }
     val whole = IslandPart(CONNECTION, s.notOpening(channel.name), stuck.explained?.title, channel, panel = panel, spring = IslandSpring(0.56f, 0.80f))
-    return if (open && !trouble.busy) whole else IslandPart(CONNECTION, channel.name, s.noAnswer, channel, end = IslandEnd.Mark(ItvIcons.Warning, FAILED), next = whole)
+    return if (open && !trouble.busy && !card.folded) whole else IslandPart(CONNECTION, channel.name, s.noAnswer, channel, end = IslandEnd.Mark(ItvIcons.Warning, FAILED), next = whole)
 }
 
 /** À procura de outra fonte: primeiro a linha diz o que aconteceu e, daí a um instante, alarga-se com o caminho (ver [routePanel]). */

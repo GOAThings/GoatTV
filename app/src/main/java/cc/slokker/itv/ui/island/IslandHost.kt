@@ -296,14 +296,14 @@ internal class IslandHost(private val scope: CoroutineScope, private val clock: 
     /** Os botões não couberam numa linha: ↑ ↓ também são do cartão. */
     val stacked: Boolean get() = spotsY.any { it != spotsY[0] }
 
-    /** Não há mais nada aberto (listas, a barra, o PIN): um cartão com botões fica com as teclas. */
-    var free by mutableStateOf(false)
+    /** Não há mais nada aberto (listas, a barra, o PIN): um cartão com botões fica com as teclas. Di-lo o leitor, enquanto lá está; nos outros ecrãs não há nada. */
+    var free by mutableStateOf(true)
 
     /** Mede os textos de uma coisa que vai chegar, fora da thread do ecrã, para a ilha não gastar esse tempo quando a compuser. */
     var warm: ((IslandPart) -> Unit)? = null
 
-    /** As teclas são do cartão que está à vista. */
-    val hasKeys: Boolean get() = big?.card?.let { it.modal || free && it.buttons.isNotEmpty() } == true
+    /** As teclas são do cartão que está à vista. (Também se veio tapar o PIN ou as reservas, que as tinham: com ele à frente, ninguém as usava.) */
+    val hasKeys: Boolean get() = big?.card?.let { it.modal || it.buttons.isNotEmpty() && (free || rule.beneath.any { key -> parts[key]?.panel?.shade != null }) } == true
 
     /**
      * O que uma lista de canais manda para aqui: a forma preta com o logótipo, no sítio onde ela a deixou. [tileX]: onde está o meio dele, a

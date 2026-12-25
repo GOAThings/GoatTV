@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.morph
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -61,8 +62,10 @@ internal fun UpdateIsland(island: IslandHost, release: AppRelease?, state: Updat
     val install by rememberUpdatedState(onInstall)
     val later by rememberUpdatedState(onLater)
     val waits = release != null && !card.open && (state is UpdateState.Available || state is UpdateState.Ready)
-    LaunchedEffect(waits, state is UpdateState.Ready) {
-        if (!waits) return@LaunchedEffect
+    // (Só conta enquanto se vê: atrás de um canal que não abre, por exemplo, espera a vez dela.)
+    val seen by remember(island) { derivedStateOf { island.big?.key == UPDATE } }
+    LaunchedEffect(waits && seen, state is UpdateState.Ready) {
+        if (!waits || !seen) return@LaunchedEffect
         delay(if (remote) HIDE_TV_MS else HIDE_MS)
         later()
     }

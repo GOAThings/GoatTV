@@ -148,9 +148,9 @@ internal fun StarMenu(vm: AppViewModel, channel: Channel, sizes: GrowSizes = Gro
     button(Modifier.onPlaced { anchor.at = it }.focusRequester(anchor.focus)) { morph?.open(menu) }
 }
 
-/** Enquanto se mantém o dedo num canal, uma linha corre à volta do logótipo dele; chegada ao fim, abre-se o menu. (Com um rato, não.) */
+/** Enquanto se mantém o dedo (ou o OK) num canal, uma linha [ink] corre à volta do logótipo dele; chegada ao fim, abre-se o menu. (Com um rato, não.) */
 @Composable
-internal fun Modifier.holdRing(source: InteractionSource, round: Dp): Modifier {
+internal fun Modifier.holdRing(source: InteractionSource, round: Dp, ink: Color = Color.White): Modifier {
     if (LocalDesktop.current != null) return this
     val pressed by source.collectIsPressedAsState()
     val whole = LocalViewConfiguration.current.longPressTimeoutMillis
@@ -179,7 +179,7 @@ internal fun Modifier.holdRing(source: InteractionSource, round: Dp): Modifier {
         measure.setPath(line, forceClosed = true)
         part.rewind()
         measure.getSegment(0f, measure.length * run.value, part, startWithMoveTo = true)
-        drawPath(part, Color.White, alpha = seen.value, style = Stroke(thick, cap = StrokeCap.Round))
+        drawPath(part, ink, alpha = seen.value, style = Stroke(thick, cap = StrokeCap.Round))
     }
 }
 

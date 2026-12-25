@@ -81,6 +81,10 @@ internal class ChannelPlayback(
     var failure by mutableStateOf<PlaybackFailure?>(null)
         private set
 
+    /** Quantas vezes se escolheu à mão uma fonte: o que se dizia da falha de antes já não conta. */
+    var picks by mutableIntStateOf(0)
+        private set
+
     /** Caiu depois de estar a dar: a tentativa de voltar a ligar (1, 2…; 0 = não caiu). */
     var reconnects by mutableIntStateOf(0)
         private set
@@ -408,6 +412,7 @@ internal class ChannelPlayback(
      */
     fun playBackup(backups: List<BackupStream>) {
         if (request == null || backups.isEmpty()) return
+        picks++
         backupJob?.cancel()
         openBackup(backups, null)
     }

@@ -1,5 +1,7 @@
 package cc.slokker.itv
 
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.focus.FocusRequester
@@ -514,7 +516,7 @@ private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewMode
         Modifier
             .fillMaxSize()
             .semanticsOnlyForScreenReaders()
-            .onPreviewKeyEvent { !phone && islandKeys.onPanel(it, rtl) }
+            .onPreviewKeyEvent { e -> !phone && islandKeys.onPanel(e, rtl).also { used -> if (used && e.key != Key.Back) vm.stayAwake() } }
             .background(ItvColors.Background),
     ) {
         if (looks) Backdrop(vm)

@@ -59,9 +59,12 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 
-/** O que o ecrã sabe fazer quando o canal não abre: cada um põe aqui o que tem (null: aí não se pode, ou já está à vista). */
+/**
+ * O que o ecrã sabe fazer quando o canal não abre: cada um põe aqui o que tem (null: aí não se pode, ou já está à vista). [folds]: na TV, o Voltar
+ * dobra o cartão até ser só a linha, e o OK volta a ser o de sempre (a barra).
+ */
 @Stable
-internal class ChannelTrouble {
+internal class ChannelTrouble(val folds: Boolean = false) {
     var onBackup by mutableStateOf<(() -> Unit)?>(null)
     var onOthers by mutableStateOf<(() -> Unit)?>(null)
 
@@ -81,11 +84,14 @@ internal class FailedCard : CardKeys() {
     /** A tentar outra vez agora mesmo. */
     var trying by mutableStateOf(false)
     var explaining by mutableStateOf(false)
+
+    /** É só a linha, até o canal abrir. */
+    var folded by mutableStateOf(false)
 }
 
 /** O cartão que desce para o meio da imagem: quanto falta para a próxima tentativa, o que se passa, e o que se pode fazer. */
 internal fun failedPanel(card: FailedCard, channel: Channel, trouble: ChannelTrouble, onRetry: () -> Unit) =
-    IslandPanel("failed", middle = true, round = 31.5.dp, keys = card) { Failed(card, channel, trouble, onRetry) }
+    IslandPanel("failed", middle = true, round = 31.5.dp, keys = card, onBack = if (trouble.folds) ({ card.folded = true }) else null) { Failed(card, channel, trouble, onRetry) }
 
 @Composable
 private fun Failed(card: FailedCard, channel: Channel, trouble: ChannelTrouble, onRetry: () -> Unit) {
@@ -97,12 +103,14 @@ private fun Failed(card: FailedCard, channel: Channel, trouble: ChannelTrouble, 
         PopupButton(s.retry, onRetry),
         trouble.onBackup?.let { PopupButton(s.backupChannel, it) },
         trouble.onOthers?.let { PopupButton(s.otherChannels, it) },
-        if (fixes.isEmpty() || card.explaining) null else PopupButton(s.howToFix) { card.explaining = true },
+        if (fixes.isEmpty() && info.detail == null || card.explaining) null else PopupButton(s.howToFix) { card.explaining = true },
     )
     MiddleCard(s.notOpening(channel.name), card.choice, buttons, lead = { Waiting(failure, card.trying || failure.analysing, it) }) {
         CardText(if (failure.explained == null) s.analysingError else listOfNotNull(info.title, info.cause).joinToString(". ") { it.trimEnd('.') } + ".", first = true)
         if (failure.retry > 0) CardText(s.triesByItself)
-        if (card.explaining) fixes.forEach { CardPoint(it) }
+        if (!card.explaining) return@MiddleCard
+        fixes.forEach { CardPoint(it) }
+        info.detail?.let { CardDetail(it) }
     }
 }
 

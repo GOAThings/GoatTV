@@ -357,6 +357,8 @@ fun PlayerScreen(vm: AppViewModel) {
 
     /** Uma tecla do comando abre o menu de um botão da barra; os que saem dela mostram-na primeiro. */
     fun openMenu(button: HudButton) {
+        // (Pedido de um botão ao lado dos grupos: o painel tapava a barra.)
+        panel = Panel.None
         if (button == HudButton.SUBTITLES) return popups.room.open(subtitlesMenu)
         if (!(infoVisible && infoFull)) showInfo(full = true)
         popups.asked = button
@@ -435,7 +437,7 @@ fun PlayerScreen(vm: AppViewModel) {
     }
 
     // O que se pode fazer quando o canal não abre: di-lo a ilha, no meio da imagem dele (ver [ConnectionNotice]).
-    val trouble = remember { ChannelTrouble() }
+    val trouble = remember { ChannelTrouble(folds = true) }
     val latestOthers by rememberUpdatedState(::openChannels)
     val showOthers = remember { { latestOthers() } }
     val showReserves = remember { { showBackup = true } }
@@ -1081,10 +1083,9 @@ fun PlayerScreen(vm: AppViewModel) {
                             numberEntry = ""
                             if (n != null && !vm.playNumber(n)) vm.showToast(I18n.s.noChannelNumber(n), NoticeMark.WARNING)
                         } else {
-                            // (Sem o cartão da ilha, que tem as teclas: com vários canais, ou ainda por abrir.)
-                            val failed = playback.failure != null
-                            if (failed) playback.retry()
-                            if (!failed || extras.isNotEmpty()) showInfo(full = true)
+                            // (Num canal que não abre, o OK só cá chega com o cartão dobrado; a tecla de informação chega sempre.)
+                            if (playback.failure != null) playback.retry()
+                            showInfo(full = true)
                         }
                         return@onKeyEvent true
                     }
@@ -1663,6 +1664,15 @@ fun PlayerScreen(vm: AppViewModel) {
             // (Num efeito seu: um menu da barra a abrir ou a fechar não recompõe o ecrã.)
             val alone by rememberUpdatedState { !keysTaken() && !(infoVisible && infoFull) }
             LaunchedEffect(island) { snapshotFlow { alone() }.collect { island.free = it } }
+            DisposableEffect(island) { onDispose { island.free = true } }
+            // O menu que se pediu com a barra por abrir não fica à espera: se ela não vier, abria-se sozinho muito depois.
+            LaunchedEffect(popups) {
+                snapshotFlow { popups.asked }.collectLatest { asked ->
+                    if (asked == null) return@collectLatest
+                    delay(ASKED_MS)
+                    popups.asked = null
+                }
+            }
             // Só nas versões de teste: o que está à vista, numa linha do registo (um emulador lento espera por ela antes da tecla seguinte).
             if (BuildConfig.LIST_PARTS) {
                 val state by rememberUpdatedState {
@@ -1889,6 +1899,9 @@ private const val NUMBER_COMMIT_MS = 1_500L
 /** AFR: quanto se espera pela cadência do canal depois de ele arrancar, antes de usar a de recurso. */
 private const val AFR_MEASURE_MS = 3_000L
 
+
+/** Quanto um menu pedido por uma tecla espera pela barra de onde sai. */
+private const val ASKED_MS = 1_500L
 
 /** As teclas que mudam de canal (para as marcas do [ZapTrace]). */
 private val ZAP_KEYS = setOf(

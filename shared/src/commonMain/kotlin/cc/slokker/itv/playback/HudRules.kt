@@ -64,6 +64,26 @@ data class HudState(
 /** Como a barra cabe: com os espaços mais curtos ([tight]) e quais dos botões mostram o nome. */
 class HudFit(val tight: Boolean, val named: List<Boolean>)
 
+/** De quem é uma tecla do comando quando pode haver um menu aberto. */
+enum class KeyOwner { OTHERS, NOBODY, MENU }
+
+/**
+ * Um menu da TV só responde às teclas que se carregaram já com ele aberto: o OK que se manteve numa linha para o abrir continua carregado, e as
+ * repetições e o largar dele não escolhem nada lá dentro.
+ */
+class MenuKeys {
+    private var pressed: Long? = null
+
+    fun owner(open: Boolean, key: Long, down: Boolean, repeats: Int): KeyOwner {
+        if (!open) {
+            pressed = null
+            return KeyOwner.OTHERS
+        }
+        if (down && repeats == 0) pressed = key
+        return if (pressed == key) KeyOwner.MENU else if (down) KeyOwner.NOBODY else KeyOwner.OTHERS
+    }
+}
+
 /**
  * O HUD do leitor, igual em todas as apps: que botões tem a barra e por que ordem, quais perdem o nome quando não cabem todos,
  * e o que fica no "Mais". Quem desenha só mede os nomes e faz o que cada botão diz.

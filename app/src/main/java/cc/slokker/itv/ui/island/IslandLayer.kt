@@ -168,7 +168,8 @@ internal fun IslandLayer(host: IslandHost, logos: Boolean, modifier: Modifier = 
     Box(modifier.fillMaxSize().graphicsLayer()) {
         val big = host.big
         // (Escurece e clareia com a ilha a descer e a subir.)
-        val shade = animateFloatAsState(if (fit.touch) big?.panel?.shade ?: 0f else 0f, tween(350), label = "shade")
+        // (Na TV só com um cartão no meio: o PIN sai da ilha por cima do canal, que fica como estava.)
+        val shade = animateFloatAsState(big?.panel?.takeIf { fit.touch || it.middle }?.shade ?: 0f, tween(350), label = "shade")
         Spacer(Modifier.fillMaxSize().drawBehind { if (shade.value > 0f) drawRect(Color.Black, alpha = shade.value) })
         if (fit.touch) big?.card?.let { Behind(it) }
         if (fit.touch) big?.panel?.let { Behind(it) }

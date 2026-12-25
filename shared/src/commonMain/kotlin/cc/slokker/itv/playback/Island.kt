@@ -23,6 +23,9 @@ enum class IslandKind {
     /** O número que se está a escrever. */
     NUMBER,
 
+    /** O canal não abre: fica à vista até abrir, mas deixa passar o resto, como enquanto ele volta. */
+    FAILED,
+
     /** Um cartão com botões que pode esperar (este canal está sempre a parar). */
     CARD,
 
@@ -79,6 +82,9 @@ class Island {
 
     /** O que está à frente é uma pergunta. */
     val asks: Boolean get() = front?.kind == IslandKind.QUESTION
+
+    /** As perguntas que ficaram por baixo do que está à frente, e voltam depois dele. */
+    val beneath: List<String> get() = lasting.filter { it.kind == IslandKind.QUESTION && it !== front && it.endsAt == null }.map { it.key }
 
     /**
      * Um canal escolhido numa lista vem a voar para aqui: "a abrir" mostra-se logo, sem esperar para ver se demora, e fica até [until], mesmo
@@ -147,7 +153,7 @@ class Island {
         notices.removeAll { if (it === front) it.doneAt() <= now else now - it.since > STALE_MS && !hushed && !held }
         front?.let { if (it !in lasting && it !in notices) front = null }
 
-        val chosen = if (hushed) null else if (held) lasting.firstOrNull { it.kind == IslandKind.QUESTION } else choose(now)
+        val chosen = if (hushed) null else if (held) lasting.lastOrNull { it.kind == IslandKind.QUESTION } else choose(now)
         if (chosen !== front) {
             // Um aviso curto que saiu da frente já foi visto; o que dura volta quando puder.
             front?.let { if (it.kind == IslandKind.NOTICE) notices -= it else if (it.endsAt != null) lasting -= it else it.frontAt = null }
@@ -164,22 +170,23 @@ class Island {
     private fun choose(now: Long): Thing? {
         val current = front
         val shown = now - (current?.frontAt ?: now)
-        val state = lasting.filter { it.ready(now) }.minByOrNull { it.kind.ordinal }
+        // De duas perguntas, a que chegou por último: a outra volta depois dela.
+        val state = lasting.lastOrNull { it.kind == IslandKind.QUESTION } ?: lasting.filter { it.ready(now) }.minByOrNull { it.kind.ordinal }
         val waiting = notices.firstOrNull { it !== current }
         if (current != null && current.kind == IslandKind.NOTICE) {
             return when {
                 // O canal que acabou de cair, e outro aviso, deixam lê-lo um instante; o resto passa logo à frente.
-                state != null && state.kind < IslandKind.NOTICE && state.kind != IslandKind.RECONNECTING -> state
-                state != null && state.kind == IslandKind.RECONNECTING && !state.seen && shown >= BRIEF_MS -> state
+                state != null && state.kind < IslandKind.NOTICE && !state.kind.lets -> state
+                state != null && state.kind.lets && !state.seen && shown >= BRIEF_MS -> state
                 waiting != null && shown >= BRIEF_MS -> waiting
                 else -> current
             }
         }
         if (waiting == null || state == null) return state ?: waiting
         return when (state.kind) {
-            // Um aviso que responde a uma tecla vê-se logo; enquanto o canal volta (pode demorar), daí a um instante.
+            // Um aviso que responde a uma tecla vê-se logo; enquanto o canal volta (pode demorar) ou não abre, daí a um instante.
             IslandKind.UPDATE, IslandKind.TUNING -> waiting
-            IslandKind.RECONNECTING -> if (state === current && shown >= BRIEF_MS) waiting else state
+            IslandKind.RECONNECTING, IslandKind.FAILED -> if (state === current && shown >= BRIEF_MS) waiting else state
             else -> state
         }
     }
@@ -209,6 +216,9 @@ class Island {
     private fun Thing.doneAt() = (frontAt ?: since) + OPEN_MS + stay
 
     private val IslandKind.connecting get() = this == IslandKind.TUNING || this == IslandKind.RECONNECTING
+
+    /** Pode ficar muito tempo: um aviso curto passa-lhe à frente, e ela volta depois dele. */
+    private val IslandKind.lets get() = this == IslandKind.RECONNECTING || this == IslandKind.FAILED
 
     companion object {
         /** A ligar só aparece ao fim disto, e depois fica pelo menos isto. */

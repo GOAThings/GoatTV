@@ -471,7 +471,7 @@ private fun ChannelList(
                 fun leading(held: Boolean): (@Composable RowScope.() -> Unit)? = if (!prefs.showNumbers && !prefs.showLogos) null else {
                     {
                         if (prefs.showNumbers) ChannelNumber(ch.num, 32.dp, LocalContentColor.current.copy(alpha = 0.75f))
-                        if (prefs.showLogos) ChannelLogo(ch, LIST_LOGO_SIZE, if (held) Modifier.holdRing(source, 8.dp) else Modifier)
+                        if (prefs.showLogos) ChannelLogo(ch, LIST_LOGO_SIZE, if (held) Modifier.holdRing(source, 8.dp, LocalContentColor.current) else Modifier)
                         Spacer(Modifier.width(10.dp))
                     }
                 }

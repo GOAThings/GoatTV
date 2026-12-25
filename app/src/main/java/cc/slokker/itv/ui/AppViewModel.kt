@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui
 
+import cc.slokker.itv.ui.player.SLEEP_WARNING_MS
 import cc.slokker.itv.data.GroupCountries
 import cc.slokker.itv.data.SubscriptionRules
 import cc.slokker.itv.data.recording.RecordingResumeRules
@@ -2118,6 +2119,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!announce) return
         val s = I18n.s
         notify(AppNotice(minutes?.let { s.sleepSet(it) } ?: s.sleepOff, NoticeMark.SLEEP, title = s.sleepTimer, sub = minutes?.let { s.sleepSet(it) } ?: s.off, key = "sleep"))
+    }
+
+    /** Uma tecla que foi para o PIN ou para outro painel da ilha: no último minuto do temporizador também mostra que há alguém a ver. */
+    fun stayAwake() {
+        val at = _sleepAt.value ?: return
+        if (at - System.currentTimeMillis() <= SLEEP_WARNING_MS) setSleepTimer(null)
     }
 
     // ---- Parar se ninguém estiver a ver (definição idle_stop, ver playback/IdleWatch) -----------------
