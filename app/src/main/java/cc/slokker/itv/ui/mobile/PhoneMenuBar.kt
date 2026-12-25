@@ -62,6 +62,7 @@ import cc.slokker.itv.ui.glass.GlassLook
 import cc.slokker.itv.ui.glass.GlassPane
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.glass.behindGlass
+import cc.slokker.itv.ui.glass.glassEdge
 import cc.slokker.itv.ui.glass.glassRim
 import cc.slokker.itv.ui.glass.rememberGlassBend
 import cc.slokker.itv.ui.i18n.LocalStrings
@@ -242,7 +243,8 @@ internal class MenuGlass(val page: Backdrop, private val bend: GlassBend?, priva
         if (panes == null) {
             drawRoundRect(Brush.verticalGradient(listOf(top, bottom), at.top, at.bottom), at.topLeft, at.size, CornerRadius(round))
         } else {
-            return panes[i].run { draw(at, round, GlassLook(EDGE.toPx(), BEND.toPx(), SPLIT.toPx(), BLUR.toPx(), LINE.toPx(), top, bottom, vivid = 1.4f, dim = 1.1f), ItvColors.Background, page, on = on) }
+            panes[i].run { draw(at, round, GlassLook(EDGE.toPx(), BEND.toPx(), SPLIT.toPx(), BLUR.toPx(), LINE.toPx(), top, bottom, vivid = 1.15f, dim = 0.85f), ItvColors.Background, page, on = on) }
+            return glassEdge(at, round)
         }
         glassRim(at, round)
     }
@@ -251,14 +253,18 @@ internal class MenuGlass(val page: Backdrop, private val bend: GlassBend?, priva
     fun DrawScope.lens(at: Rect, held: Float) {
         val more = held.coerceIn(0f, 1f)
         val round = at.height / 2
-        if (panes != null) return panes[2].run {
-            draw(at, round, GlassLook(LENS_EDGE.toPx(), LENS_BEND.toPx() * more, LENS_SPLIT.toPx() * more, 0f, LINE.toPx(), LIGHT, LIGHT, zoom = 1f + 0.08f * more, shine = more), ItvColors.Background, page, icons)
+        if (panes != null) {
+            panes[2].run {
+                draw(at, round, GlassLook(LENS_EDGE.toPx(), LENS_BEND.toPx() * more, LENS_SPLIT.toPx() * more, 0f, LINE.toPx(), CLEAR, CLEAR, zoom = 1f + 0.04f * more, shine = 0.5f * more), ItvColors.Background, page, icons)
+            }
+            return glassEdge(at, round, more)
         }
-        light(at, 0.05f)
+        drawRoundRect(ItvColors.Ink, at.topLeft, at.size, CornerRadius(round), alpha = 0.08f)
         glassRim(at, round, more)
     }
 
-    fun DrawScope.light(at: Rect, strength: Float) = drawRoundRect(ItvColors.Ink, at.topLeft, at.size, CornerRadius(at.height / 2), alpha = strength)
+    /** O separador em que se está: mais escuro do que o vidro, como no iPhone. */
+    fun DrawScope.chosen(at: Rect, seen: Float) = drawRoundRect(Color.Black, at.topLeft, at.size, CornerRadius(at.height / 2), alpha = seen * if (ItvColors.OnLight) 0.10f else 0.48f)
 
     /** O véu por cima da página: claro no vidro, escuro onde não há vidro. (Num computador, da cor que se escolheu.) */
     private fun veil(more: Float): Pair<Color, Color> {
@@ -267,20 +273,21 @@ internal class MenuGlass(val page: Backdrop, private val bend: GlassBend?, priva
     }
 
     private companion object {
-        val TOP = Color.White.copy(alpha = 0.13f)
-        val BOTTOM = Color.White.copy(alpha = 0.11f)
+        /** Medido em barras de um iPhone: 30 % de um cinzento neutro, que aclara o escuro e escurece o claro. */
+        val TOP = Color(124, 124, 126).copy(alpha = 0.31f)
+        val BOTTOM = Color(116, 116, 118).copy(alpha = 0.30f)
         val SOLID_TOP = Color(36, 41, 54)
         val SOLID_BOTTOM = Color(22, 25, 35)
         const val SOLID = 0.94f
-        val LIGHT = Color.White.copy(alpha = 0.06f)
-        val EDGE = 18.dp
-        val BEND = 34.dp
-        val SPLIT = 2.dp
-        val BLUR = 2.5.dp * BLUR_RADIUS
-        val LINE = 1.dp
-        val LENS_EDGE = 10.dp
-        val LENS_BEND = 12.dp
-        val LENS_SPLIT = 3.dp
+        val CLEAR = Color.Transparent
+        val EDGE = 15.dp
+        val BEND = 30.dp
+        val SPLIT = 1.dp
+        val BLUR = 1.7.dp * BLUR_RADIUS
+        val LINE = 0.8.dp
+        val LENS_EDGE = 12.dp
+        val LENS_BEND = 14.dp
+        val LENS_SPLIT = 5.dp
     }
 }
 
@@ -313,15 +320,15 @@ internal fun PhoneMenuBar(menu: PhoneMenuState, glass: MenuGlass, tab: PhoneTab,
                     Modifier.pointerInput(menu) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                            val corner = menu.bar.topLeft
                             down.consume()
-                            menu.press(down.position + corner)
+                            // (A barra cresce nas pontas com a lente: o canto dela pergunta-se de cada vez.)
+                            menu.press(down.position + menu.bar.topLeft)
                             var done = false
                             try {
                                 while (!done) {
                                     val finger = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
                                     finger.consume()
-                                    if (menu.drag(finger.position + corner)) tick()
+                                    if (menu.drag(finger.position + menu.bar.topLeft)) tick()
                                     if (!finger.pressed) {
                                         done = true
                                         menu.release()?.let { choose(it) }
@@ -353,7 +360,7 @@ internal fun PhoneMenuBar(menu: PhoneMenuState, glass: MenuGlass, tab: PhoneTab,
                 glass.run {
                     menu.rolled
                     bar(menu.bar)
-                    light(menu.lens, 0.13f * menu.lensSeen * (1 - 0.6f * menu.held.coerceIn(0f, 1f)))
+                    chosen(menu.lens, menu.lensSeen * (1 - 0.8f * menu.held.coerceIn(0f, 1f)))
                 }
             },
         ) { bar, here ->

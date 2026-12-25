@@ -92,6 +92,14 @@ internal class GlassPane(private val layer: GraphicsLayer, private val bend: Gla
     }
 }
 
+/** Um traço escuro muito fino, por fora da beira de um vidro: separa-o de uma página clara. */
+internal fun DrawScope.glassEdge(at: Rect, round: Float, strength: Float = 1f) {
+    val line = 0.7.dp.toPx()
+    drawRoundRect(
+        Color.Black, Offset(at.left - line / 2, at.top - line / 2), Size(at.width + line, at.height + line), CornerRadius(round + line / 2), alpha = 0.55f * strength, style = Stroke(line),
+    )
+}
+
 /** A luz na beira, onde não há shaders: forte num canto e no contrário, fraca no resto. */
 internal fun DrawScope.glassRim(at: Rect, round: Float, strength: Float = 1f) {
     val line = 1.2.dp.toPx()
@@ -107,8 +115,8 @@ internal fun DrawScope.glassRim(at: Rect, round: Float, strength: Float = 1f) {
 
 /**
  * O AGSL do vidro por cima de uma página já desfocada; o Skia do Windows também o lê. Como o da Apple: claro no meio, dobrado e com as cores a separarem-se na
- * beira, e uma linha de luz ao longo do cimo e do fundo. Aclara a página em vez de a escurecer (medido num iPhone: uns 12 % de branco); só o que já é claro
- * por trás escurece, para as letras brancas se lerem sempre.
+ * beira, onde se vê ao espelho o que está por trás, e uma linha de luz ao longo do cimo e do fundo. O que é muito claro escurece mais ([GlassLook.dim]), para
+ * as letras brancas se lerem sempre.
  */
 internal const val PAGE_GLASS_SHADER = """
         uniform shader page;
@@ -143,7 +151,19 @@ internal const val PAGE_GLASS_SHADER = """
             float k = 1.0 - sqrt(max(1.0 - e * e, 0.0));
             float2 at = middle + c / zoom - n * k * bend;
             float2 apart = n * k * split;
-            float3 s = float3(seen(at + apart).r, seen(at).g, seen(at - apart).b);
+            float3 s = seen(at);
+            // As cores separam-se aos poucos, do vermelho ao azul, como num prisma.
+            if (k * split > 0.5) {
+                float3 total = float3(0.0);
+                s = float3(0.0);
+                for (int i = 0; i < 9; i++) {
+                    float t = float(i) / 4.0 - 1.0;
+                    float3 w = float3(clamp(0.35 + 0.9 * t, 0.0, 1.0), 1.0 - abs(t), clamp(0.35 - 0.9 * t, 0.0, 1.0));
+                    s += seen(at + apart * t) * w;
+                    total += w;
+                }
+                s /= total;
+            }
             float light = dot(s, float3(0.2126, 0.7152, 0.0722));
             s = clamp(mix(float3(light), s, vivid), 0.0, 1.0) / (1.0 + dim * light);
             float4 veil = mix(top, bottom, clamp(p.y / size.y, 0.0, 1.0));
