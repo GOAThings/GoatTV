@@ -184,14 +184,15 @@ struct PhoneMenuBar: View {
             Color.clear.accessibilityHidden(true)
             MenuGlassGroup {
                 ZStack(alignment: .topLeading) {
-                    Color.clear
-                    MenuGlass { menu.frame.bar.height / 2 }.modifier(BarPlaced(menu: menu))
-                    if playing { MenuGlass { menu.frame.playerRound }.modifier(PlayerPlaced(menu: menu, pull: pull)) }
+                    Color.clear.allowsHitTesting(false)
+                    MenuTouch(menu: menu, choose: choose)
+                    if playing { MenuGlass { menu.frame.playerRound }.modifier(PlayerPlaced(menu: menu, pull: pull)).allowsHitTesting(false) }
                 }
             }
-            .allowsHitTesting(false).accessibilityHidden(true)
-            MenuLens(menu: menu).allowsHitTesting(false).accessibilityHidden(true)
+            .accessibilityHidden(true)
+            Capsule().fill(.white.opacity(0.13)).modifier(LensLight(menu: menu, on: false)).modifier(LensPlaced(menu: menu)).allowsHitTesting(false).accessibilityHidden(true)
             tabs
+            if menu.lensed { MenuLens().modifier(LensLight(menu: menu, on: true)).modifier(LensPlaced(menu: menu)).allowsHitTesting(false).accessibilityHidden(true) }
             if playing {
                 MenuPlayer(menu: menu, pull: pull, open: open, actions: player).environment(\.layoutDirection, direction).modifier(PlayerPlaced(menu: menu, pull: pull))
             }
@@ -224,33 +225,31 @@ struct PhoneMenuBar: View {
             }
         }
         .frame(height: Self.strip)
-        .modifier(MenuBent(menu: menu, top: top))
         .allowsHitTesting(false)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("menu:bar")
         .accessibilityAddTraits(.isTabBar)
         .offset(y: top)
-        .background(alignment: .topLeading) { MenuTouch(menu: menu, choose: choose) }
     }
 
     private static let strip = PhoneMenu.room(player: false) + 12
 }
 
-/// O dedo na barra: um toque, ou parado e a andar com a lente.
+/// A barra, que responde ao dedo: um toque, ou parado e a andar com a lente. (O vidro do sistema também o sente, e acende-se por baixo dele.)
 private struct MenuTouch: View {
     let menu: MenuMotion
     let choose: (PhoneTab) -> Void
     @GestureState private var down = false
 
     var body: some View {
-        Color.clear.contentShape(Capsule())
+        MenuGlass(alive: true) { menu.frame.bar.height / 2 }
+            .contentShape(Capsule())
             .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named(PhoneMenuBar.space))
                 .updating($down) { _, down, _ in down = true }
                 .onChanged { menu.touched($0.location) }
                 .onEnded { if let tab = menu.released($0.location) { choose(tab) } })
             .onChange(of: down) { _, down in if !down { menu.cancelled() } }
             .modifier(BarPlaced(menu: menu))
-            .accessibilityHidden(true)
     }
 }
 
@@ -274,30 +273,20 @@ private struct MenuTabFace: View {
                 .modifier(WordSeen(menu: menu))
         }
         .foregroundStyle(on ? accent : Color(red: 0.949, green: 0.957, blue: 0.973))
+        .modifier(UnderLens(menu: menu, index: index))
     }
 }
 
-/// A cápsula clara do separador em que se está; com o dedo parado nela, um vidro que cresce e vai com ele. (Os ícones dobram-se por cima dela: ver MenuBent.)
+/// Com o dedo parado na cápsula do separador ela é um vidro que cresce e vai com ele, por cima dos ícones: o do sistema dobra-os na beira.
 private struct MenuLens: View {
-    @Environment(\.plainMenu) private var plain
-    let menu: MenuMotion
+    @Environment(\.accessibilityReduceTransparency) private var plain
 
     var body: some View {
-        let held = menu.lensed
-        ZStack {
-            Capsule().fill(.white.opacity(0.13)).modifier(LensLight(menu: menu, on: false))
-            if held {
-                Group {
-                    if #available(iOS 26, macOS 26, *), !plain {
-                        Color.clear.glassEffect(.clear, in: Capsule())
-                    } else {
-                        Capsule().fill(.white.opacity(0.07)).overlay(Capsule().strokeBorder(MenuRim.light, lineWidth: 1.2))
-                    }
-                }
-                .modifier(LensLight(menu: menu, on: true))
-            }
+        if #available(iOS 26, macOS 26, *), !plain, !MenuRim.asked {
+            Color.clear.glassEffect(.clear, in: Capsule())
+        } else {
+            Capsule().fill(.white.opacity(0.07)).overlay(Capsule().strokeBorder(MenuRim.light, lineWidth: 1.2))
         }
-        .modifier(LensPlaced(menu: menu))
     }
 }
 
@@ -384,7 +373,8 @@ private struct MenuGlassGroup<Content: View>: View {
     var body: some View {
         let plain = plain || MenuRim.asked
         Group {
-            if #available(iOS 26, macOS 26, *), !plain { GlassEffectContainer(spacing: 0) { content } } else { content }
+            // (Encostados ou por cima um do outro, os vidros são uma gota só: é assim que o leitor e o botão se separam ao encolher.)
+            if #available(iOS 26, macOS 26, *), !plain { GlassEffectContainer(spacing: 6) { content } } else { content }
         }
         .environment(\.plainMenu, plain)
     }
@@ -392,13 +382,17 @@ private struct MenuGlassGroup<Content: View>: View {
 
 private struct MenuGlass: View {
     @Environment(\.plainMenu) private var plain
+    /// Responde ao dedo.
+    var alive = false
     /// Os cantos, em cada frame.
     let round: () -> CGFloat
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: max(0, round()), style: .continuous)
         if #available(iOS 26, macOS 26, *), !plain {
-            Color.clear.glassEffect(.regular.tint(MenuRim.tint), in: shape)
+            // O vidro tal e qual o do sistema: ele próprio escurece o que for preciso para se ler o que está escrito.
+            let glass = MenuRim.tint > 0 ? Glass.regular.tint(MenuRim.dark.opacity(MenuRim.tint)) : .regular
+            Color.clear.glassEffect(alive ? glass.interactive() : glass, in: shape)
         } else {
             shape.fill(.thinMaterial).overlay(shape.fill(MenuRim.shade)).overlay(shape.strokeBorder(MenuRim.light, lineWidth: 1.2))
                 .shadow(color: .black.opacity(0.42), radius: 17, y: 10)
@@ -407,8 +401,15 @@ private struct MenuGlass: View {
 }
 
 private enum MenuRim {
-    /// O escuro por cima da página, para as letras se lerem sempre.
-    static let tint = Color(red: 0.11, green: 0.125, blue: 0.17).opacity(0.6)
+    /// ("-MenuTint 0.3": o vidro com um pouco de escuro, para comparar.)
+    static let dark = Color(red: 0.11, green: 0.125, blue: 0.17)
+    static let tint: Double = {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "MenuTint").flatMap(Double.init) ?? 0
+        #else
+        return 0
+        #endif
+    }()
     static let shade = LinearGradient(colors: [Color(red: 0.141, green: 0.161, blue: 0.212).opacity(0.56), Color(red: 0.086, green: 0.098, blue: 0.137).opacity(0.62)],
                                       startPoint: .top, endPoint: .bottom)
     /// A luz na beira: forte num canto e no contrário.
@@ -483,14 +484,13 @@ private struct LensLight: ViewModifier {
     }
 }
 
-/// Os ícones por baixo da lente, maiores e dobrados na beira. (Só enquanto ela está lá.)
-private struct MenuBent: ViewModifier {
+/// O separador que a lente tem por baixo vê-se um pouco maior, tanto mais quanto mais no meio dela.
+private struct UnderLens: ViewModifier {
     let menu: MenuMotion
-    let top: CGFloat
+    let index: Int
     func body(content: Content) -> some View {
-        let f = menu.frame, held = Float(min(1, max(0, f.held)))
-        content.distortionEffect(ShaderLibrary.menuLens(.float4(f.lens.minX, f.lens.minY - top, f.lens.width, f.lens.height), .float(held)),
-                                 maxSampleOffset: CGSize(width: 34, height: 34), isEnabled: held > 0.01)
+        let f = menu.frame, at = f.tabs[index], near = max(0, 1 - abs(at.midX - f.lens.midX) / max(1, at.width))
+        content.scaleEffect(1 + 0.12 * near * min(1, max(0, f.held)))
     }
 }
 

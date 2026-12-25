@@ -48,6 +48,9 @@ helper() {
             case "$paper" in
                 *-left) turn "Rotate Left" 123;;
                 *-right) turn "Rotate Right" 124;;
+                # Um filme do que se passa no aparelho, até "cut".
+                *-film) xcrun simctl io "$SIM" recordVideo --codec h264 --force "$OUT/film-$(date +%H%M%S).mp4" >> build/helper.log 2>&1 & echo $! > build/film.pid; sleep 2 ;;
+                *-cut) kill -INT "$(cat build/film.pid)"; sleep 3 ;;
                 # O que a app faz nos próximos segundos, para se saber o que a prende.
                 *-sample) sample "$(pgrep -x GoatTV | tail -1)" 9 -file "$OUT/sample-$(date +%H%M%S).txt" >/dev/null 2>&1 & ;;
             esac

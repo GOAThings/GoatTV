@@ -706,6 +706,33 @@ final class PhoneTests: TouchTests {
         app.textFields.firstMatch.tap(); app.typeText("arena"); pause(2); shot("g13-typing")
     }
 
+    /// O vidro com mais e com menos escuro, por cima do que tem cor, para escolher; e um filme de encolher e da lente.
+    func testGlassCompared() {
+        for tint in ["0", "0.25", "0.6"] {
+            open(["-MenuTint", tint] + Self.stars, until: nil)
+            for _ in 0..<2 { swipe((0.5, 0.6), (0.5, 0.5)) }
+            if find("Settings", seconds: 0.5) == nil { foot(0.1, 47).tap(); pause(1) }
+            shot("c-tint-\(tint)-home")
+            tap("Favourites", wait: 1.5); shot("c-tint-\(tint)-favourites")
+            swipe((0.5, 0.7), (0.5, 0.55)); shot("c-tint-\(tint)-favourites-shrunk")
+        }
+        for at in ["1", "1.45", "2.2"] {
+            open(["-PhoneTab", "favorites", "-MenuHold", at] + Self.stars, until: nil); shot("c-lens-\(at)")
+        }
+        watch(Self.stars); swipe((0.5, 0.17), (0.5, 0.6)); pause(1)
+        tap("Favourites", wait: 1.5); shot("c-with-the-player")
+        ask("film")
+        swipe((0.5, 0.7), (0.5, 0.5), .slow); pause(1.5)
+        swipe((0.5, 0.5), (0.5, 0.75), .slow); pause(1.5)
+        swipe((0.5, 0.7), (0.5, 0.4)); pause(1.5)
+        foot(0.1, 47).tap(); pause(1.5)
+        foot(0.5, 52).press(forDuration: 0.7, thenDragTo: foot(0.12, 52), withVelocity: .slow, thenHoldForDuration: 0.8)
+        pause(1.5)
+        foot(0.12, 52).press(forDuration: 0.5, thenDragTo: foot(0.5, 52), withVelocity: .slow, thenHoldForDuration: 0.6)
+        pause(1.5)
+        ask("cut")
+    }
+
     /// Como ele fica: a lente a meio de dois separadores, em árabe, com letras grandes, e com a transparência reduzida.
     func testGlassMenuLooks() {
         let guide = ["-PhoneTab", "guide"], hold = ["-MenuHold", "1.45"]
