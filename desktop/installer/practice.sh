@@ -28,7 +28,7 @@ up=; for _ in $(seq 1 120); do curl -s -m 3 "http://127.0.0.1:$PORT/move?x=5&y=5
 sleep 12; look 1
 # Um canal, os botões do leitor, os menus deles, outro canal, e as páginas todas do menu do lado.
 c 281 256 9; look 2; g "move?x=500&y=400"; sleep 0.4; g "move?x=510&y=405"; sleep 0.6; look 3; for k in 34 34 77 27; do g "key?code=$k"; sleep 2.5; look "key-$k"; done; g "key?code=27"; sleep 2
-for y in 121 162 203 244 285 80; do c 112 $y 3; look "page-$y"; for _ in 1 2 3; do g "wheel?x=600&y=450&by=3"; sleep 0.4; done; done
+for y in 121 203 244 285 162; do c 112 $y 3; look "page-$y"; for _ in 1 2 3; do g "wheel?x=600&y=450&by=3"; sleep 0.4; done; done; c 31 83 3; look page-home  # (na página do guia o menu do lado fica só com os ícones)
 powershell.exe -NoProfile -Command "Get-Process GoatTV -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | ForEach-Object { [void]\$_.CloseMainWindow() }"
 # Ao fechar, o Java ainda trabalha no ficheiro um bocado, noutro processo.
 for _ in $(seq 1 90); do [ -f "$CACHE" ] && ! ls "$APP"/app/*.aot.config > /dev/null 2>&1 && break; sleep 2; done; sleep 3; rm -f "$APP"/app/*.aot.config

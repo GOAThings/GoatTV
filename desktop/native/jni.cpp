@@ -1,4 +1,4 @@
-// A porta entre o Kotlin (ver player/GoatNative.kt) e as partes nativas. Cada "Long" do Kotlin é um shared_ptr daqui.
+// A porta entre o Kotlin (ver player/GoatNative.kt) e as partes nativas. Cada "Long" de um palco ou de um canal é um número daqui (ver Open).
 #include <jni.h>
 
 #include "chrome.h"
@@ -10,6 +10,7 @@
 #include <audioclient.h>
 #include <shlobj.h>
 #include <wincrypt.h>
+#include <unordered_map>
 
 #define FN(name) JNICALL Java_cc_slokker_itv_desktop_player_GoatNative_##name
 
@@ -26,7 +27,8 @@ class Teller {
     };
 
     static Teller& one() {
-        static Teller teller;
+        // Nunca se desfaz: ao fechar a app ainda há quem esteja à espera nela.
+        static Teller& teller = *new Teller;
         return teller;
     }
 
@@ -132,8 +134,57 @@ struct Channel {
     std::shared_ptr<Player> player;
 };
 
-StageRef& stageOf(jlong h) { return *reinterpret_cast<StageRef*>(static_cast<intptr_t>(h)); }
-Player& playerOf(jlong h) { return *reinterpret_cast<Channel*>(static_cast<intptr_t>(h))->player; }
+/**
+ * Os que o Kotlin tem abertos, pelo número que lhes deu. Um que já se fechou não é de ninguém: quem ainda o usar noutra thread (a imagem que se guarda
+ * ao mudar de canal) não faz nada, e quem já o tinha na mão segura-o até acabar.
+ */
+template <class T> class Open {
+  public:
+    jlong number() {
+        std::lock_guard<std::mutex> hold(lock);
+        return ++last;
+    }
+
+    void put(jlong h, std::shared_ptr<T> one) {
+        std::lock_guard<std::mutex> hold(lock);
+        all[h] = std::move(one);
+    }
+
+    std::shared_ptr<T> find(jlong h) {
+        std::lock_guard<std::mutex> hold(lock);
+        const auto at = all.find(h);
+        return at == all.end() ? nullptr : at->second;
+    }
+
+    std::shared_ptr<T> take(jlong h) {
+        std::lock_guard<std::mutex> hold(lock);
+        const auto at = all.find(h);
+        if (at == all.end()) return nullptr;
+        std::shared_ptr<T> one = std::move(at->second);
+        all.erase(at);
+        return one;
+    }
+
+  private:
+    std::mutex lock;
+    std::unordered_map<jlong, std::shared_ptr<T>> all;
+    jlong last = 0;
+};
+
+Open<Stage>& stages() {
+    static auto& all = *new Open<Stage>;
+    return all;
+}
+
+Open<Channel>& channels() {
+    static auto& all = *new Open<Channel>;
+    return all;
+}
+
+/** Faz [what] ao canal [h], se ainda estiver aberto. */
+template <class F> void with(jlong h, F what) {
+    if (const auto c = channels().find(h)) what(*c->player);
+}
 
 /** Os bytes de um array do Kotlin, só para ler. */
 class Bytes {
@@ -233,17 +284,20 @@ extern "C" {
 
 JNIEXPORT jlong FN(stageCreate)(JNIEnv*, jclass, jlong window, jboolean silent) {
     StageRef s = Stage::create(reinterpret_cast<HWND>(static_cast<intptr_t>(window)), silent);
-    return s ? static_cast<jlong>(reinterpret_cast<intptr_t>(new StageRef(std::move(s)))) : 0;
+    if (!s) return 0;
+    const jlong h = stages().number();
+    stages().put(h, std::move(s));
+    return h;
 }
 
 JNIEXPORT void FN(stageDestroy)(JNIEnv*, jclass, jlong h) {
-    auto* s = reinterpret_cast<StageRef*>(static_cast<intptr_t>(h));
-    (*s)->close();
-    delete s;
+    if (const StageRef s = stages().take(h)) s->close();
 }
 
 /** [rects]: por cada canal, x, y, largura, altura (em píxeis da janela), opacidade e como encaixa. */
 JNIEXPORT void FN(stageLayout)(JNIEnv* env, jclass, jlong h, jlongArray players, jfloatArray rects) {
+    const StageRef s = stages().find(h);
+    if (!s) return;
     const jsize n = env->GetArrayLength(players);
     std::vector<jlong> p(static_cast<size_t>(n));
     std::vector<jfloat> r(static_cast<size_t>(n) * 6);
@@ -253,7 +307,7 @@ JNIEXPORT void FN(stageLayout)(JNIEnv* env, jclass, jlong h, jlongArray players,
     for (size_t i = 0; i < tiles.size(); i++) {
         const float* v = &r[i * 6];
         Tile& t = tiles[i];
-        if (p[i]) t.player = reinterpret_cast<Channel*>(static_cast<intptr_t>(p[i]))->player;
+        if (const auto c = channels().find(p[i])) t.player = c->player;
         t.x = v[0];
         t.y = v[1];
         t.w = v[2];
@@ -261,15 +315,21 @@ JNIEXPORT void FN(stageLayout)(JNIEnv* env, jclass, jlong h, jlongArray players,
         t.alpha = v[4];
         t.fit = static_cast<int>(v[5]);
     }
-    stageOf(h)->layout(std::move(tiles));
+    s->layout(std::move(tiles));
 }
 
-JNIEXPORT void FN(stageVolume)(JNIEnv*, jclass, jlong h, jfloat level) { stageOf(h)->volume(level); }
+JNIEXPORT void FN(stageVolume)(JNIEnv*, jclass, jlong h, jfloat level) {
+    if (const StageRef s = stages().find(h)) s->volume(level);
+}
 
-JNIEXPORT void FN(stageBackground)(JNIEnv*, jclass, jlong h, jint rgb) { stageOf(h)->background(static_cast<uint32_t>(rgb)); }
+JNIEXPORT void FN(stageBackground)(JNIEnv*, jclass, jlong h, jint rgb) {
+    if (const StageRef s = stages().find(h)) s->background(static_cast<uint32_t>(rgb));
+}
 
 JNIEXPORT jlongArray FN(stageNumbers)(JNIEnv* env, jclass, jlong h) {
-    Stage::Numbers& n = stageOf(h)->numbers;
+    const StageRef s = stages().find(h);
+    if (!s) return longs(env, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+    Stage::Numbers& n = s->numbers;
     return longs(env, {n.presents, n.gaps[0], n.gaps[1], n.gaps[2], n.gaps[3], n.refreshMilliHz, n.width, n.height, n.drawUs, n.worstDrawUs.exchange(0)});
 }
 
@@ -277,9 +337,10 @@ JNIEXPORT jlongArray FN(stageNumbers)(JNIEnv* env, jclass, jlong h) {
 JNIEXPORT jbyteArray FN(stagePicture)(JNIEnv* env, jclass, jlong h, jintArray size) {
     std::vector<uint8_t> pixels;
     int wh[2] = {0, 0};
-    if (!stageOf(h)->picture(pixels, wh[0], wh[1])) return nullptr;
-    const jint s[2] = {wh[0], wh[1]};
-    env->SetIntArrayRegion(size, 0, 2, s);
+    const StageRef s = stages().find(h);
+    if (!s || !s->picture(pixels, wh[0], wh[1])) return nullptr;
+    const jint both[2] = {wh[0], wh[1]};
+    env->SetIntArrayRegion(size, 0, 2, both);
     jbyteArray out = env->NewByteArray(static_cast<jsize>(pixels.size()));
     if (out) env->SetByteArrayRegion(out, 0, static_cast<jsize>(pixels.size()), reinterpret_cast<const jbyte*>(pixels.data()));
     return out;
@@ -420,60 +481,60 @@ JNIEXPORT jint FN(codecId)(JNIEnv* env, jclass, jstring name) {
 
 JNIEXPORT jlong FN(playerCreate)(JNIEnv* env, jclass type, jlong stage, jboolean video, jboolean audio, jboolean software, jboolean shaped) {
     Teller::one().open(env, type);
-    auto* c = new Channel{stageOf(stage), nullptr};
-    const auto handle = static_cast<jlong>(reinterpret_cast<intptr_t>(c));
+    auto c = std::make_shared<Channel>(Channel{stages().find(stage), nullptr});
+    if (!c->stage) return 0;
+    const jlong handle = channels().number();
     auto listener = std::make_unique<Listener>();
     listener->handle = handle;
     c->player = std::make_shared<Player>(*c->stage, Player::Options{video == JNI_TRUE, audio == JNI_TRUE, software == JNI_TRUE, shaped == JNI_TRUE}, std::move(listener));
+    channels().put(handle, c);
     c->player->start();
     return handle;
 }
 
 JNIEXPORT void FN(playerDestroy)(JNIEnv*, jclass, jlong h) {
-    auto* c = reinterpret_cast<Channel*>(static_cast<intptr_t>(h));
-    c->player->close();
-    delete c;
+    if (const auto c = channels().take(h)) c->player->close();
 }
 
 JNIEXPORT void FN(playerVideoFormat)(JNIEnv* env, jclass, jlong h, jint codec, jbyteArray extra) {
     Bytes b(env, extra);
-    playerOf(h).videoFormat(static_cast<AVCodecID>(codec), b.data, b.length);
+    with(h, [&](Player& p) { p.videoFormat(static_cast<AVCodecID>(codec), b.data, b.length); });
 }
 
 JNIEXPORT void FN(playerVideo)(JNIEnv* env, jclass, jlong h, jbyteArray data, jlong pts, jboolean key) {
     Bytes b(env, data);
-    playerOf(h).video(b.data, b.length, pts, key);
+    with(h, [&](Player& p) { p.video(b.data, b.length, pts, key); });
 }
 
-JNIEXPORT void FN(playerAudioFormat)(JNIEnv* env, jclass, jlong h, jint codec, jint rate, jint channels, jbyteArray extra) {
+JNIEXPORT void FN(playerAudioFormat)(JNIEnv* env, jclass, jlong h, jint codec, jint rate, jint count, jbyteArray extra) {
     Bytes b(env, extra);
-    playerOf(h).audioFormat(static_cast<AVCodecID>(codec), rate, channels, b.data, b.length);
+    with(h, [&](Player& p) { p.audioFormat(static_cast<AVCodecID>(codec), rate, count, b.data, b.length); });
 }
 
 JNIEXPORT void FN(playerAudio)(JNIEnv* env, jclass, jlong h, jbyteArray data, jlong pts) {
     Bytes b(env, data);
-    playerOf(h).audio(b.data, b.length, pts);
+    with(h, [&](Player& p) { p.audio(b.data, b.length, pts); });
 }
 
-JNIEXPORT void FN(playerFlush)(JNIEnv*, jclass, jlong h, jboolean soundOnly) { playerOf(h).flush(soundOnly); }
-JNIEXPORT void FN(playerPause)(JNIEnv*, jclass, jlong h, jboolean on) { playerOf(h).pause(on); }
-JNIEXPORT void FN(playerVolume)(JNIEnv*, jclass, jlong h, jfloat level) { playerOf(h).volume(level); }
-JNIEXPORT void FN(playerDeinterlace)(JNIEnv*, jclass, jlong h, jint mode) { playerOf(h).deinterlace(mode); }
-JNIEXPORT void FN(playerSpeed)(JNIEnv*, jclass, jlong h, jfloat speed) { playerOf(h).speed(speed); }
-JNIEXPORT void FN(playerDelay)(JNIEnv*, jclass, jlong h, jlong us) { playerOf(h).delay(us); }
-JNIEXPORT void FN(playerVideoOff)(JNIEnv*, jclass, jlong h, jboolean off) { playerOf(h).videoOff(off); }
+JNIEXPORT void FN(playerFlush)(JNIEnv*, jclass, jlong h, jboolean soundOnly) { with(h, [&](Player& p) { p.flush(soundOnly); }); }
+JNIEXPORT void FN(playerPause)(JNIEnv*, jclass, jlong h, jboolean on) { with(h, [&](Player& p) { p.pause(on); }); }
+JNIEXPORT void FN(playerVolume)(JNIEnv*, jclass, jlong h, jfloat level) { with(h, [&](Player& p) { p.volume(level); }); }
+JNIEXPORT void FN(playerDeinterlace)(JNIEnv*, jclass, jlong h, jint mode) { with(h, [&](Player& p) { p.deinterlace(mode); }); }
+JNIEXPORT void FN(playerSpeed)(JNIEnv*, jclass, jlong h, jfloat speed) { with(h, [&](Player& p) { p.speed(speed); }); }
+JNIEXPORT void FN(playerDelay)(JNIEnv*, jclass, jlong h, jlong us) { with(h, [&](Player& p) { p.delay(us); }); }
+JNIEXPORT void FN(playerVideoOff)(JNIEnv*, jclass, jlong h, jboolean off) { with(h, [&](Player& p) { p.videoOff(off); }); }
 
 JNIEXPORT void FN(playerLook)(JNIEnv* env, jclass, jlong h, jfloatArray look) {
     Player::Look l;
     static_assert(sizeof l == sizeof(jfloat) * 10);
     env->GetFloatArrayRegion(look, 0, 10, reinterpret_cast<jfloat*>(&l));
-    playerOf(h).look(l);
+    with(h, [&](Player& p) { p.look(l); });
 }
 
 static jbyteArray captured(JNIEnv* env, jlong h, jint width, jint height, bool onlyLuma) {
-    auto* c = reinterpret_cast<Channel*>(static_cast<intptr_t>(h));
+    const auto c = channels().find(h);
     std::vector<uint8_t> pixels;
-    if (!c->stage->capture(c->player, width, height, onlyLuma, pixels)) return nullptr;
+    if (!c || !c->stage->capture(c->player, width, height, onlyLuma, pixels)) return nullptr;
     jbyteArray out = env->NewByteArray(static_cast<jsize>(pixels.size()));
     if (out) env->SetByteArrayRegion(out, 0, static_cast<jsize>(pixels.size()), reinterpret_cast<const jbyte*>(pixels.data()));
     return out;
@@ -483,7 +544,9 @@ JNIEXPORT jbyteArray FN(playerCapture)(JNIEnv* env, jclass, jlong h, jint width,
 JNIEXPORT jbyteArray FN(playerLuma)(JNIEnv* env, jclass, jlong h, jint width, jint height) { return captured(env, h, width, height, true); }
 
 JNIEXPORT jlongArray FN(playerNumbers)(JNIEnv* env, jclass, jlong h) {
-    Player& p = playerOf(h);
+    const auto c = channels().find(h);
+    if (!c) return longs(env, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+    Player& p = *c->player;
     Player::Numbers& n = p.numbers;
     return longs(env, {n.width, n.height, n.pixelNum, n.pixelDen, n.hardware, n.shown, n.late, n.missing, n.decoded, n.errors, n.shownUs, n.audioRate, n.audioChannels,
                        n.interlaced, p.bufferedUs(), p.queuedBytes(), p.positionUs(), n.fields, p.starvedMs(), n.playedFrames, n.toneMapped, n.upscaled});
@@ -540,6 +603,6 @@ JNIEXPORT jbyteArray FN(demuxRead)(JNIEnv* env, jclass, jlong h, jlongArray meta
 }
 
 /** O canal passa a este formato: o da faixa [i] do contentor, com tudo o que ele diz dela. */
-JNIEXPORT void FN(playerStreamFormat)(JNIEnv*, jclass, jlong h, jlong demux, jint i) { playerOf(h).format(demuxOf(demux).parameters(i)); }
+JNIEXPORT void FN(playerStreamFormat)(JNIEnv*, jclass, jlong h, jlong demux, jint i) { with(h, [&](Player& p) { p.format(demuxOf(demux).parameters(i)); }); }
 
 }  // extern "C"
