@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="volume">Volume</string>
+    <string name="mute">Couper le son</string>
+    <string name="keys">Raccourcis clavier</string>
+    <string name="key_space">Espace</string>
+    <string name="keys_list">Liste des chaînes sur l\'image</string>
+    <string name="pro_sources_intro">La meilleure d\'abord ; si elle échoue, on passe à la suivante. Cliquez sur une source pour l\'ouvrir.</string>
+    <string name="closing_recording">Fermer GoatTV arrête l\'enregistrement.</string>
+    <string name="closing_minimize">Réduire et continuer l\'enregistrement</string>
+    <string name="closing_stop">Arrêter et fermer</string>
+    <string name="key_jump">Reculer et avancer de 30 secondes</string>
+    <string name="start_with_windows">Lancer au démarrage de Windows</string>
+    <string name="start_with_windows_sub">Fenêtre réduite, pour que les enregistrements programmés et les rappels fonctionnent</string>
+    <string name="large_window">Grande fenêtre</string>
+    <string name="menu_size">Taille des menus</string>
+    <string name="menu_size_sub">Ctrl + et Ctrl − la changent partout dans l\'app</string>
+    <string name="welcome_local_tablet">Playlists sur cet ordinateur</string>
+    <string name="welcome_local_tablet_sub">Sans compte : ajoutez ici des playlists Xtream ou M3U. Tout reste sur cet ordinateur uniquement.</string>
+    <string name="err_backend_offline_3">Vérifiez que l\'ordinateur est connecté (Paramètres Windows → Réseau et Internet).</string>
+    <string name="err_playlist_ssl_3">Vérifiez la date et l\'heure de l\'ordinateur (Paramètres Windows).</string>
+    <string name="backup_failovers_hint_phone">Clic droit pour retirer · Glissez ≡ pour réordonner</string>
+    <string name="favorites_hint">Pour en ajouter, cliquez sur l\'étoile d\'une chaîne ou faites un clic droit dessus.</string>
+    <string name="upscale_sub">Rend plus nette la vidéo plus petite que l’écran</string>
+    <string name="audio_level_sub">Le même volume sur toutes les chaînes, ajusté en douceur</string>
+    <string name="audio_voices_sub">Avec des haut-parleurs stéréo, le son surround est mixé avec des dialogues plus forts</string>
+    <string name="idle_stop_sub">Libère la connexion au fournisseur (la plupart n\'en autorisent qu\'une) et économise l\'énergie. Après ce délai sans souris ni clavier, on vous demande si vous regardez encore, et la chaîne s\'arrête sans réponse</string>
+    <string name="err_channel_rate_limited_3">Patientez 1 à 2 minutes et réessayez.</string>
+    <string name="err_provider_server_3">Patientez quelques minutes et réessayez.</string>
+    <string name="err_stream_format_3">Réessayez.</string>
+    <string name="err_cant_play_3">Réessayez.</string>
+    <string name="err_audio_2">L\'ordinateur n\'a pas pu lire le son%1$s.</string>
+    <string name="no_favorites_yet">Aucun favori pour l\'instant.\nCliquez sur l\'étoile d\'une chaîne pour l\'ajouter.</string>
+    <string name="playlist_only_here">Enregistrée sur cet ordinateur uniquement</string>
+    <string name="no_account">Sans compte (cet ordinateur uniquement)</string>
+    <string name="connect_account_sub">Synchronise playlists, favoris et réglages entre vos appareils. Les réglages de cet ordinateur passent dans le compte ; les playlists s\'ajoutent sur thegoat.systems.</string>
+    <string name="local_profile_moved">Les réglages et favoris de cet ordinateur sont passés dans votre compte</string>
+    <string name="remove_playlist_sub">La supprime de cet ordinateur</string>
+    <string name="playlist_account_hint">Enregistrée dans votre compte GOAT (sur tous les appareils)</string>
+    <string name="remove_playlist_account_sub">La supprime du compte, sur tous les appareils</string>
+    <string name="playlist_forbidden">Cet ordinateur ne peut pas encore modifier les playlists : utilisez thegoat.systems</string>
+    <string name="send_report_sub">Envoie le journal de l\'app pour voir ce qui n\'a pas marché</string>
+    <string name="net_slow_sub">La chaîne a besoin d’environ %1$s Mbit/s et l’ordinateur ne reçoit que %2$s Mbit/s du serveur, elle s’arrête donc pour charger.</string>
+    <string name="net_hint_slow">Elle s’est arrêtée %1$d fois en 10 minutes. L’ordinateur reçoit %2$s Mbit/s du serveur et la chaîne a besoin de %3$s.</string>
+    <string name="logout_this_tv">Se déconnecter de cet ordinateur</string>
+    <string name="look_system">Comme Windows</string>
+</resources>

@@ -1,12 +1,14 @@
 package cc.slokker.itv.ui.player
 
-import android.graphics.Paint
-import android.graphics.Typeface
+import cc.slokker.itv.ui.theme.ItvShapes
+import cc.slokker.itv.ui.theme.LocalShapes
+import cc.slokker.itv.ui.theme.PlayerShapes
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,16 +42,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.nativeKeyCode
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
@@ -60,10 +62,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
+import cc.slokker.itv.ui.common.repeats
 import cc.slokker.itv.media.TeletextScreen
 import cc.slokker.itv.media.TeletextStore
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.tablet.CoversWindow
+import cc.slokker.itv.ui.tablet.LocalDesktop
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.min
@@ -206,7 +211,7 @@ internal class TeletextController {
             AndroidKeyEvent.KEYCODE_DPAD_LEFT -> if (pad) padIndex = if (padIndex % PAD_COLUMNS > 0) padIndex - 1 else padIndex else sub(-1)
             AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> if (pad) padIndex = if (padIndex % PAD_COLUMNS < PAD_COLUMNS - 1) padIndex + 1 else padIndex else sub(1)
             AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_NUMPAD_ENTER ->
-                if (e.nativeKeyEvent.repeatCount == 0) {
+                if (e.repeats == 0) {
                     if (pad) press(padIndex) else pad = true
                 }
             AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, AndroidKeyEvent.KEYCODE_INFO -> toggleBackground()
@@ -231,7 +236,7 @@ internal class TeletextController {
     }
 }
 
-/** O teletexto do motor a dar ([player]); null sem GoatCore (o ExoPlayer de reserva não o lê). */
+/** O teletexto do motor a dar ([player]); null sem ele. */
 internal fun teletextOf(player: Player?): TeletextStore? = (player as? GoatCoreMediaPlayer)?.teletextPages
 
 /** O canal a dar tem teletexto (para mostrar a entrada no menu); vê-se de segundo a segundo. */
@@ -278,7 +283,7 @@ internal fun rememberTeletext(player: Player?, active: Boolean = true): Teletext
 }
 
 /** As 8 cores do teletexto (preto, vermelho, verde, amarelo, azul, magenta, ciano, branco). */
-private val PALETTE = intArrayOf(
+internal val TELETEXT_COLOURS = intArrayOf(
     0xFF000000.toInt(), 0xFFFF0000.toInt(), 0xFF00FF00.toInt(), 0xFFFFFF00.toInt(),
     0xFF0000FF.toInt(), 0xFFFF00FF.toInt(), 0xFF00FFFF.toInt(), 0xFFFFFFFF.toInt(),
 )
@@ -290,12 +295,11 @@ private val PALETTE = intArrayOf(
 @Composable
 internal fun TeletextCanvas(c: TeletextController, modifier: Modifier = Modifier) {
     val s = LocalStrings.current
-    val text = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.MONOSPACE } }
-    val block = remember { Paint().apply { style = Paint.Style.FILL } }
+    val pen = remember { TeletextPen() }
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val screen = c.screen
         Canvas(Modifier.fillMaxSize()) {
-            if (screen != null) drawTeletext(screen, c.transparent || screen.boxed, c.reveal, c.flashOn, text, block)
+            if (screen != null) with(pen) { draw(screen, c.transparent || screen.boxed, c.reveal, c.flashOn) }
         }
         if (screen == null || !screen.found) {
             val width = min(maxWidth.value, maxHeight.value * 4f / 3f)
@@ -305,67 +309,8 @@ internal fun TeletextCanvas(c: TeletextController, modifier: Modifier = Modifier
                 fontSize = (width / 36f).coerceIn(11f, 28f).sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier.clip(LocalShapes.current.Control).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 8.dp),
             )
-        }
-    }
-}
-
-private fun DrawScope.drawTeletext(screen: TeletextScreen, clear: Boolean, reveal: Boolean, flashOn: Boolean, text: Paint, block: Paint) {
-    val gridW = min(size.width, size.height * 4f / 3f)
-    val gridH = gridW * 3f / 4f
-    val ox = (size.width - gridW) / 2f
-    val oy = (size.height - gridH) / 2f
-    val cw = gridW / TeletextScreen.COLUMNS
-    val ch = gridH / TeletextScreen.ROWS
-    if (!clear) drawRect(Color.Black, topLeft = androidx.compose.ui.geometry.Offset(ox, oy), size = androidx.compose.ui.geometry.Size(gridW, gridH))
-    text.textSize = ch * 0.92f
-    text.textScaleX = 1f
-    text.textScaleX = (cw / text.measureText("M")).coerceAtMost(1.6f)
-    if (clear) text.setShadowLayer(ch * 0.12f, 0f, 0f, android.graphics.Color.BLACK) else text.clearShadowLayer()
-    drawIntoCanvas { canvas ->
-        val n = canvas.nativeCanvas
-        for (r in 0 until TeletextScreen.ROWS) for (col in 0 until TeletextScreen.COLUMNS) {
-            val attrs = screen.attributes(r, col)
-            if ((attrs and TeletextScreen.HIDDEN) != 0) continue
-            val x = ox + col * cw
-            val y = oy + r * ch
-            val back = screen.background(r, col)
-            if (!(back == 0 && clear)) {
-                block.color = PALETTE[back]
-                n.drawRect(x, y, x + cw + 0.5f, y + ch + 0.5f, block)
-            }
-            if ((attrs and TeletextScreen.FLASH) != 0 && !flashOn) continue
-            if ((attrs and TeletextScreen.CONCEAL) != 0 && !reveal) continue
-            val mosaic = screen.mosaic(r, col)
-            val glyph = screen.text(r, col)
-            if (mosaic <= 0 && glyph.isBlank()) continue
-            n.save()
-            n.clipRect(x, y, x + cw, y + ch)
-            // Altura dupla: desenha-se esticado a partir da linha de cima, e cada linha mostra a sua metade.
-            val top = when {
-                (attrs and TeletextScreen.DOUBLE_TOP) != 0 -> y.also { n.scale(1f, 2f, x, y) }
-                (attrs and TeletextScreen.DOUBLE_BOTTOM) != 0 -> (y - ch).also { n.scale(1f, 2f, x, y - ch) }
-                else -> y
-            }
-            val fore = PALETTE[screen.foreground(r, col)]
-            if (mosaic > 0) {
-                block.color = fore
-                val separated = (attrs and TeletextScreen.SEPARATED) != 0
-                val bw = cw / 2f
-                val bh = ch / 3f
-                val gap = if (separated) min(bw, bh) * 0.2f else 0f
-                for (bit in 0 until 6) {
-                    if ((mosaic shr bit) and 1 == 0) continue
-                    val bx = x + (bit % 2) * bw
-                    val by = top + (bit / 2) * bh
-                    n.drawRect(bx + gap, by, bx + bw + (if (separated) 0f else 0.5f), by + bh - gap + (if (separated) 0f else 0.5f), block)
-                }
-            } else {
-                text.color = fore
-                n.drawText(glyph, x, top + ch * 0.8f, text)
-            }
-            n.restore()
         }
     }
 }
@@ -378,7 +323,7 @@ private val KEY_COLOURS = listOf(Color(0xFFE53935), Color(0xFF43A047), Color(0xF
  * página ao centro, e ao lado a subpágina, as ligações das cores e, com OK, o teclado no ecrã.
  */
 @Composable
-internal fun TvTeletext(c: TeletextController) {
+internal fun TvTeletext(c: TeletextController) = PlayerShapes {
     val s = LocalStrings.current
     val screen = c.screen
     // A ajuda das teclas aparece só nos primeiros segundos (depois fica só a página e as cores).
@@ -403,7 +348,7 @@ internal fun TvTeletext(c: TeletextController) {
                     for (k in 0 until 4) {
                         val link = screen.link(k)
                         Box(
-                            Modifier.clip(RoundedCornerShape(6.dp)).background(KEY_COLOURS[k].copy(alpha = if (link > 0) 0.9f else 0.25f))
+                            Modifier.clip(ItvShapes.Player.Small).background(KEY_COLOURS[k].copy(alpha = if (link > 0) 0.9f else 0.25f))
                                 .padding(horizontal = 5.dp, vertical = 3.dp),
                         ) {
                             Text(if (link > 0) link.toString() else "   ", color = if (k == 2) Color.Black else Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -423,7 +368,8 @@ private fun Chip(label: String) {
         color = Color.White,
         fontSize = 11.sp,
         textAlign = TextAlign.End,
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.65f)).padding(horizontal = 8.dp, vertical = 4.dp),
+        // A forma das linhas: o texto pode ter três, e metade da altura cortava-lhe as pontas.
+        modifier = Modifier.clip(ItvShapes.Player.Row).background(Color.Black.copy(alpha = 0.65f)).padding(horizontal = 10.dp, vertical = 5.dp),
     )
 }
 
@@ -431,7 +377,7 @@ private fun Chip(label: String) {
 @Composable
 private fun TvPad(c: TeletextController) {
     Column(
-        Modifier.clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.8f)).padding(6.dp),
+        Modifier.clip(ItvShapes.Player.Card).background(Color.Black.copy(alpha = 0.8f)).padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         for (row in 0 until TeletextController.PAD.size / TeletextController.PAD_COLUMNS) {
@@ -461,9 +407,11 @@ private fun PadKey(key: Int, c: TeletextController, focused: Boolean, size: Int,
         TeletextController.PAD_REVEAL -> "?"
         else -> ""
     }
+    // (No telemóvel, onde se carrega nas teclas, os cantos são os dele.)
+    val shape = if (onClick == null) ItvShapes.Player.Small else RoundedCornerShape(6.dp)
     Box(
-        Modifier.size(size.dp).clip(RoundedCornerShape(6.dp)).background(colour)
-            .then(if (focused) Modifier.border(2.dp, Color.White, RoundedCornerShape(6.dp)) else Modifier)
+        Modifier.size(size.dp).clip(shape).background(colour)
+            .then(if (focused) Modifier.border(2.dp, Color.White, shape) else Modifier)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -480,14 +428,17 @@ internal fun PhoneTeletext(player: Player?, onClose: () -> Unit) {
     val s = LocalStrings.current
     val c = rememberTeletext(player)
     var field by remember { mutableStateOf("") }
+    val desktop = LocalDesktop.current != null
+    CoversWindow()
     Column(
-        Modifier.fillMaxSize().background(if (c.transparent) Color.Black.copy(alpha = 0.45f) else Color.Black)
+        Modifier.fillMaxSize().then(if (desktop) Modifier.pageKeys(c, onClose) else Modifier).background(if (c.transparent) Color.Black.copy(alpha = 0.45f) else Color.Black)
             .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}
             .statusBarsPadding().navigationBarsPadding(),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundButton(ItvIcons.Close, onClose)
-            Text(s.teletext, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp).weight(1f))
+            // (Num computador a ponta é dos botões da janela.)
+            Text(s.teletext, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp).then(if (desktop) Modifier.padding(end = 28.dp) else Modifier.weight(1f)))
             Text(s.teletextPage, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp))
             BasicTextField(
                 value = field,
@@ -509,7 +460,7 @@ internal fun PhoneTeletext(player: Player?, onClose: () -> Unit) {
                 }),
                 decorationBox = { inner ->
                     Box(Modifier.width(64.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.12f)).padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-                        if (field.isEmpty()) Text(c.page.toString(), color = Color.White.copy(alpha = 0.5f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        if (field.isEmpty()) Text(c.typed.padEnd(3, '-').takeIf { c.typed.isNotEmpty() } ?: c.page.toString(), color = Color.White.copy(alpha = 0.5f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         inner()
                     }
                 },
@@ -558,6 +509,35 @@ internal fun PhoneTeletext(player: Player?, onClose: () -> Unit) {
         }
     }
 }
+
+/** O teclado de um computador: os números escrevem a página, ↑ ↓ (e as teclas de página) mudam-na, ← → as subpáginas, e o Esc sai. */
+@Composable
+private fun Modifier.pageKeys(c: TeletextController, onClose: () -> Unit): Modifier {
+    val desktop = LocalDesktop.current
+    val focus = remember { FocusRequester() }
+    DisposableEffect(desktop) {
+        if (desktop != null) desktop.menus++
+        runCatching { focus.requestFocus() }
+        onDispose { if (desktop != null) desktop.menus-- }
+    }
+    return onPreviewKeyEvent { e ->
+        val digit = DIGITS.indexOf(e.key).takeIf { it >= 0 } ?: PAD_DIGITS.indexOf(e.key)
+        val act: () -> Unit = when {
+            digit >= 0 -> ({ c.digit(digit) })
+            e.key == Key.DirectionUp || e.key == Key.PageUp -> ({ c.step(1) })
+            e.key == Key.DirectionDown || e.key == Key.PageDown -> ({ c.step(-1) })
+            e.key == Key.DirectionLeft -> ({ c.sub(-1) })
+            e.key == Key.DirectionRight -> ({ c.sub(1) })
+            e.key == Key.Escape -> onClose
+            else -> return@onPreviewKeyEvent false
+        }
+        if (e.type == KeyEventType.KeyDown) act()
+        true
+    }.focusRequester(focus).focusable()
+}
+
+private val DIGITS = listOf(Key.Zero, Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine)
+private val PAD_DIGITS = listOf(Key.NumPad0, Key.NumPad1, Key.NumPad2, Key.NumPad3, Key.NumPad4, Key.NumPad5, Key.NumPad6, Key.NumPad7, Key.NumPad8, Key.NumPad9)
 
 @Composable
 private fun RoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {

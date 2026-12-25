@@ -1,12 +1,13 @@
 package cc.slokker.itv.ui.mobile
 
+import cc.slokker.itv.ui.common.menuClick
 import cc.slokker.itv.ui.i18n.capitals
 import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,7 +63,6 @@ import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.ui.AppViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import cc.slokker.itv.ui.common.ChannelLogo
 import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
@@ -73,6 +74,10 @@ import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.common.dayLabel
 import cc.slokker.itv.data.at
 import cc.slokker.itv.data.isOn
+import cc.slokker.itv.ui.common.BoxedLogo
+import cc.slokker.itv.ui.morph.rememberChannelSpot
+import cc.slokker.itv.ui.tablet.LocalChannelMenu
+import cc.slokker.itv.ui.tablet.RowInk
 
 /**
  * Procurar: antes de escrever, as pesquisas recentes, o que está a dar nos canais vistos há pouco e os grupos;
@@ -80,22 +85,31 @@ import cc.slokker.itv.data.isOn
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PhoneSearch(vm: AppViewModel, current: Channel, onEpg: (Channel) -> Unit, onGroup: (String) -> Unit) {
+internal fun PhoneSearch(
+    vm: AppViewModel, current: Channel, onEpg: (Channel) -> Unit,
+    /** O que se escreveu na faixa de cima da janela (só num computador): aqui ficam só os resultados. */
+    typed: String? = null,
+    onGroup: (String) -> Unit,
+) {
     val s = LocalStrings.current
     val context = LocalContext.current
     val played = LocalOnPlayed.current
-    var query by rememberSaveable { mutableStateOf("") }
+    var own by rememberSaveable { mutableStateOf("") }
+    // Uma procura recente escolhida aqui vale até se escrever outra coisa em cima.
+    var again by remember(typed) { mutableStateOf<String?>(null) }
+    val query = again ?: typed ?: own
+    val search: (String) -> Unit = { if (typed == null) own = it else again = it }
     var filter by rememberSaveable { mutableIntStateOf(FILTER_ALL) }
     var recentQueries by remember { mutableStateOf(loadRecentSearches(context)) }
     fun rememberQuery(q: String) {
         recentQueries = saveRecentSearch(context, q.trim())
     }
-    val typed = query.trim().length >= 2
+    val enough = query.trim().length >= 2
     val rows = rememberRowState(vm)
     Column(Modifier.fillMaxSize()) {
         Text(s.search, color = ItvColors.Text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 10.dp))
-        Field(s.searchHint, query, Modifier.padding(horizontal = 12.dp)) { query = it }
-        if (typed) {
+        if (typed == null) Field(s.searchHint, query, Modifier.padding(horizontal = 12.dp), onChange = search)
+        if (enough) {
             Row(Modifier.padding(start = 18.dp, top = 12.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(FILTER_ALL to s.all, FILTER_CHANNELS to s.searchChannels, FILTER_PROGRAMMES to s.searchProgrammes).forEach { (id, label) ->
                     Pill(label, on = filter == id) { filter = id }
@@ -105,17 +119,17 @@ internal fun PhoneSearch(vm: AppViewModel, current: Channel, onEpg: (Channel) ->
         val now = rememberNow()
         // A pesquisa corre fora da thread da UI: numa lista grande passa por todos os canais e programas.
         val hits by produceState(emptyList<AppViewModel.SearchHit>(), query) {
-            value = if (typed) withContext(Dispatchers.Default) { vm.search(query, withPast = true) } else emptyList()
+            value = if (enough) withContext(Dispatchers.Default) { vm.search(query, withPast = true) } else emptyList()
         }
         LazyColumn(contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 4.dp, bottom = LocalBarSpace.current)) {
-            if (!typed) {
+            if (!enough) {
                 if (recentQueries.isNotEmpty()) {
                     caption(s.searchRecent)
                     item {
                         FlowRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             recentQueries.forEach { q ->
                                 Row(
-                                    Modifier.clip(CircleShape).background(PhoneColors.Card).clickable { query = q }.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    Modifier.clip(CircleShape).background(PhoneColors.Card).clickable { search(q) }.padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(ItvIcons.History, null, tint = ItvColors.TextFaint, modifier = Modifier.size(15.dp))
@@ -130,7 +144,7 @@ internal fun PhoneSearch(vm: AppViewModel, current: Channel, onEpg: (Channel) ->
                 if (recents.isNotEmpty()) {
                     caption(s.searchNow)
                     items(recents, key = { "r" + it.uid }) { ch ->
-                        ChannelCard(vm, ch, false, rows, onClick = { vm.play(ch, vm.groupFor(ch)); played() }, onLong = { onEpg(ch) })
+                        ChannelCard(vm, ch, false, rows) { vm.play(ch, vm.groupFor(ch)); played() }
                     }
                 }
                 caption(s.groups)
@@ -157,7 +171,7 @@ internal fun PhoneSearch(vm: AppViewModel, current: Channel, onEpg: (Channel) ->
             if (filter != FILTER_PROGRAMMES && channels.isNotEmpty()) {
                 caption(s.searchChannels)
                 items(channels, key = { "c" + it.channel.uid }) { h ->
-                    ChannelCard(vm, h.channel, h.channel.key == current.key, rows, onClick = { rememberQuery(query); vm.play(h.channel, vm.groupFor(h.channel)); played() }, onLong = { onEpg(h.channel) })
+                    ChannelCard(vm, h.channel, h.channel.key == current.key, rows) { rememberQuery(query); vm.play(h.channel, vm.groupFor(h.channel)); played() }
                 }
             }
             if (filter != FILTER_CHANNELS) {
@@ -210,8 +224,8 @@ private fun LazyListScope.caption(text: String) {
 @Composable
 private fun Pill(label: String, on: Boolean, onClick: () -> Unit) {
     Text(
-        label, color = if (on) Color.Black else ItvColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.clip(CircleShape).background(if (on) Color.White else PhoneColors.Card).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp),
+        label, color = if (on) ItvColors.OnSolid else ItvColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.clip(CircleShape).background(if (on) ItvColors.Solid else PhoneColors.Card).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp),
     )
 }
 
@@ -221,11 +235,11 @@ private fun Pill(label: String, on: Boolean, onClick: () -> Unit) {
 private fun ResultRow(channel: Channel, title: String, sub: String, progress: Float?, showLogo: Boolean, action: String? = null, bell: Boolean? = null, onLong: () -> Unit, onClick: () -> Unit) {
     val accent = LocalAccent.current
     Row(
-        Modifier.fillMaxWidth().clip(PhoneShapes.List).combinedClickable(onClick = onClick, onLongClick = onLong).padding(horizontal = 10.dp, vertical = 11.dp),
+        Modifier.fillMaxWidth().clip(PhoneShapes.List).menuClick(onMenu = onLong, onClick = onClick).padding(horizontal = 10.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showLogo) {
-            Box(Modifier.size(56.dp, 38.dp), contentAlignment = Alignment.Center) { ChannelLogo(channel, 38.dp) }
+            BoxedLogo(channel, 56.dp, 38.dp, 38.dp)
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -275,7 +289,7 @@ internal fun PhoneFavorites(vm: AppViewModel, current: Channel, onEpg: (Channel)
                 items(channels, key = { it.uid }) { ch ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (prefs.showLogos) {
-                            Box(Modifier.size(56.dp, 38.dp), contentAlignment = Alignment.Center) { ChannelLogo(ch, 38.dp) }
+                            BoxedLogo(ch, 56.dp, 38.dp, 38.dp)
                             Spacer(Modifier.width(14.dp))
                         }
                         Text(ch.name, color = ItvColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -297,7 +311,7 @@ internal fun PhoneFavorites(vm: AppViewModel, current: Channel, onEpg: (Channel)
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             items(channels, key = { it.uid }) { ch ->
-                FavoriteCard(vm, ch, playing = ch.key == current.key, showLogo = prefs.showLogos, onLong = { onEpg(ch) }) {
+                FavoriteCard(vm, ch, playing = ch.key == current.key, showLogo = prefs.showLogos) {
                     vm.play(ch, SpecialCategory.FAVORITES)
                     played()
                 }
@@ -305,7 +319,7 @@ internal fun PhoneFavorites(vm: AppViewModel, current: Channel, onEpg: (Channel)
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(
                     Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp)).padding(14.dp),
+                        .border(1.dp, ItvColors.Ink.copy(alpha = 0.12f), RoundedCornerShape(14.dp)).padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(ItvIcons.StarOutline, null, tint = ItvColors.TextDim, modifier = Modifier.size(22.dp))
@@ -327,27 +341,39 @@ private object TabletColumns : GridCells {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FavoriteCard(vm: AppViewModel, channel: Channel, playing: Boolean, showLogo: Boolean, onLong: () -> Unit, onClick: () -> Unit) {
+private fun FavoriteCard(vm: AppViewModel, channel: Channel, playing: Boolean, showLogo: Boolean, onClick: () -> Unit) {
     val accent = LocalAccent.current
     val now = rememberNow()
     val epg = rememberEpg(channel, vm::cachedEpg, vm::epgFor)
     val entry: EpgEntry? = epg.at(now)
-    Column(Modifier.clip(PhoneShapes.Tile).background(PhoneColors.Tile).combinedClickable(onClick = onClick, onLongClick = onLong)) {
+    // (O menu sai do que está escrito por baixo do logótipo.)
+    val menu = LocalChannelMenu.current
+    val source = remember { MutableInteractionSource() }
+    val spot = menu?.let { rememberChannelSpot(channel, it, source, { SpecialCategory.FAVORITES }) { FavoriteText(channel, entry, now, playing = false, menu = true) } }
+    Column(Modifier.clip(PhoneShapes.Tile).background(PhoneColors.Tile).menuClick(onMenu = spot?.let { { menu.open(it) } }, interactionSource = source, onClick = onClick)) {
         Box(
             Modifier.fillMaxWidth().height(92.dp).background(
                 Brush.radialGradient(listOf(accent.start.copy(alpha = if (playing) 0.35f else 0.16f), Color.Transparent), center = Offset(80f, 40f), radius = 380f),
             ),
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.size(72.dp, 48.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.3f)), contentAlignment = Alignment.Center) { ChannelLogo(channel, 38.dp, initials = !showLogo) }
+            BoxedLogo(channel, 72.dp, 48.dp, 38.dp, initials = !showLogo, color = Color.Black.copy(alpha = 0.3f))
             Icon(ItvIcons.Star, null, tint = PhoneColors.FavoriteGold, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(16.dp))
         }
-        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)) {
-            Text(channel.name, color = if (playing) accent.start else ItvColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(entry?.title ?: " ", color = ItvColors.TextFaint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(2.dp).clip(CircleShape).background(PhoneColors.ProgressTrack)) {
-                if (entry != null) Box(Modifier.fillMaxWidth(entry.progress(now)).fillMaxHeight().background(accent.brush))
-            }
+        Box(Modifier.onPlaced { spot?.at = it }) { FavoriteText(channel, entry, now, playing, menu = false) }
+    }
+}
+
+/** O nome, o programa e quanto já passou; [menu]: no cimo do menu dele. */
+@Composable
+private fun FavoriteText(channel: Channel, entry: EpgEntry?, now: Long, playing: Boolean, menu: Boolean) {
+    val accent = LocalAccent.current
+    val ink = RowInk.of(menu)
+    Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)) {
+        Text(channel.name, color = if (playing) accent.start else ink.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(entry?.title ?: " ", color = ink.faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(2.dp).clip(CircleShape).background(PhoneColors.ProgressTrack)) {
+            if (entry != null) Box(Modifier.fillMaxWidth(entry.progress(now)).fillMaxHeight().background(accent.brush))
         }
     }
 }

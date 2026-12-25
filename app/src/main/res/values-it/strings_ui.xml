@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Se continua, chiudi e riapri l\'app.</string>
     <string name="favorite_added">★ %1$s aggiunto ai preferiti</string>
     <string name="favorite_removed">%1$s rimosso dai preferiti</string>
+    <string name="favorite_added_title">Aggiunto ai preferiti</string>
+    <string name="favorite_removed_title">Rimosso dai preferiti</string>
     <string name="save_failed">Impossibile salvare nel tuo account (%1$s).</string>
     <string name="save_offline">Offline: impossibile salvare nel tuo account.</string>
     <string name="epg_refreshed">Guida TV aggiornata</string>
@@ -375,6 +377,8 @@
     <string name="reverse_up_down">Inverti ↑/↓</string>
     <string name="reverse_up_down_sub">↑ passa al canale successivo</string>
     <string name="info_on_zap">Info al cambio canale</string>
+    <string name="hud_recents">Ultimi canali sotto la barra del player</string>
+    <string name="hud_recents_sub">Con la barra aperta, premi ↓ per vedere gli ultimi canali guardati</string>
     <string name="dont_show">Non mostrare</string>
     <string name="seconds">%1$s secondi</string>
     <string name="zap_delay">Ritardo cambio canale</string>
@@ -394,6 +398,10 @@
     <string name="guide_style">Aspetto della guida TV</string>
     <string name="guide_style_classic">Classico</string>
     <string name="guide_style_stage">Immagine in alto</string>
+    <string name="list_style_classic">Classico</string>
+    <string name="list_style_island">Isola laterale</string>
+    <string name="list_style_beside">Accanto all\'immagine</string>
+    <string name="list_style_top">Nell\'isola</string>
     <string name="guide_color">Colore della guida</string>
     <string name="guide_color_black">Nero</string>
     <string name="guide_color_grey">Grigio</string>
@@ -405,6 +413,7 @@
     <string name="opening_old_tv_silent">Vecchia TV, senza audio</string>
     <string name="opening_original">Originale</string>
     <string name="opening_off">Disattivata</string>
+    <string name="opening_afr">Con la frequenza automatica attiva, viene mostrata solo quella originale</string>
     <string name="color_default">Predefinito</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Ombra</string>
@@ -707,6 +716,9 @@
     <string name="too_many_requests">Troppe richieste: aspetta un minuto e riprova.</string>
     <string name="send_report">Invia una segnalazione</string>
     <string name="send_report_sub">Invia il registro di questa TV per capire cosa non ha funzionato</string>
+    <string name="closed_unexpectedly">Chiusura imprevista di GoatTV</string>
+    <string name="closed_unexpectedly_sub">Una segnalazione aiuta a capire perché. Non contiene password né indirizzi di playlist.</string>
+    <string name="not_now">Non ora</string>
     <string name="playback_history">Cronologia di riproduzione</string>
     <string name="playback_history_sub">Cosa ha fatto il lettore su questo dispositivo negli ultimi 3 giorni</string>
     <string name="playback_history_empty">Su questo dispositivo non è stato ancora riprodotto nulla.</string>
@@ -735,6 +747,9 @@
     <string name="guide_now">Ora</string>
     <string name="player_live">IN DIRETTA</string>
     <string name="player_go_live">Vai alla diretta</string>
+    <string name="more">Altro</string>
+    <string name="next_at">Dopo %1$s</string>
+    <string name="watched_lately">Visti di recente</string>
     <string name="home_screen">Schermata iniziale</string>
     <string name="home_continue">Continua</string>
     <string name="home_on_now">In onda</string>
@@ -810,6 +825,7 @@
     <string name="net_last_minute">Mbit/s · ultimo minuto</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · tentativo %2$d</string>
+    <string name="back_on">Di nuovo in onda</string>
     <string name="update_ready_label">Aggiornamento pronto</string>
     <string name="update_whats_new">Novità della %1$s</string>
     <string name="update_hold_ok">Tieni premuto OK per installare</string>
@@ -1125,4 +1141,35 @@
     <string name="favorite_list_add_to">Aggiungi %1$s a…</string>
     <string name="favorite_list_added">★ %1$s aggiunto a %2$s</string>
     <string name="favorite_list_removed">%1$s rimosso da %2$s</string>
+    <string name="full_screen">Schermo intero</string>
+    <string name="leave_full_screen">Esci da schermo intero</string>
+    <string name="minimize_player">Riduci il player</string>
+    <string name="back_to">Torna a %1$s</string>
+    <string name="colours">Colori</string>
+    <string name="look_system">Come il sistema</string>
+    <string name="look_navy">Blu notte</string>
+    <string name="look_graphite">Grafite</string>
+    <string name="look_channel">Colori del canale</string>
+    <string name="look_light">Chiaro</string>
+    <string name="look_warm">Caldo</string>
+    <string name="your_channels">I tuoi canali</string>
+    <string name="all_channels">Tutti i canali</string>
+    <string name="show_pictures">Immagini</string>
+    <string name="column_next">Dopo</string>
+    <string name="tonight">Stasera</string>
+    <string name="subtitle_look_size">Dimensione</string>
+    <string name="subtitle_look_style">Stile</string>
+    <string name="subtitle_look_position">Posizione</string>
+    <string name="channel_not_opening">%1$s non si apre</string>
+    <string name="tries_by_itself">GoatTV riprova da solo.</string>
+    <string name="other_channels">Altri canali</string>
+    <string name="no_answer">Nessuna risposta</string>
+    <string name="picture_stopped">L\'immagine si è fermata</string>
+    <string name="source_on">%1$s si vede</string>
+    <string name="update_new">È pronto un nuovo GoatTV</string>
+    <string name="update_keep_watching">Puoi continuare a guardare</string>
+    <string name="update_install">Installa ora</string>
+    <string name="pin_locked">Bloccato</string>
+    <string name="pin_unlocked">Sbloccato</string>
+    <string name="backup_your_order">Il tuo ordine</string>
 </resources>

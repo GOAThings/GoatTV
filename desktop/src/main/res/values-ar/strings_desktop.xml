@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="volume">مستوى الصوت</string>
+    <string name="mute">كتم الصوت</string>
+    <string name="keys">اختصارات لوحة المفاتيح</string>
+    <string name="key_space">مسافة</string>
+    <string name="keys_list">قائمة القنوات فوق الصورة</string>
+    <string name="pro_sources_intro">الأفضل أولاً؛ إذا فشل يُنتقل إلى التالي. انقر على أحدها لفتحه.</string>
+    <string name="closing_recording">إغلاق GoatTV يوقف التسجيل.</string>
+    <string name="closing_minimize">تصغير ومتابعة التسجيل</string>
+    <string name="closing_stop">إيقاف وإغلاق</string>
+    <string name="key_jump">رجوع وتقديم 30 ثانية</string>
+    <string name="start_with_windows">التشغيل مع Windows</string>
+    <string name="start_with_windows_sub">يبدأ مصغّرًا لتعمل التسجيلات المجدولة والتذكيرات</string>
+    <string name="large_window">نافذة كبيرة</string>
+    <string name="menu_size">حجم القوائم</string>
+    <string name="menu_size_sub">يمكن تغييره بـ Ctrl + وCtrl − من أي مكان في التطبيق</string>
+    <string name="welcome_local_tablet">قوائم تشغيل على هذا الكمبيوتر</string>
+    <string name="welcome_local_tablet_sub">بدون حساب: أضف قوائم Xtream أو M3U هنا. يبقى كل شيء على هذا الكمبيوتر فقط.</string>
+    <string name="err_backend_offline_3">تحقق من أن الكمبيوتر متصل (إعدادات Windows ← الشبكة والإنترنت).</string>
+    <string name="err_playlist_ssl_3">تحقق من تاريخ الكمبيوتر ووقته (إعدادات Windows).</string>
+    <string name="backup_failovers_hint_phone">انقر بزر الفأرة الأيمن للإزالة · اسحب ≡ لإعادة الترتيب</string>
+    <string name="favorites_hint">لإضافة المزيد، انقر على نجمة القناة أو انقر عليها بزر الفأرة الأيمن.</string>
+    <string name="upscale_sub">يجعل الفيديو الأصغر من الشاشة أكثر وضوحًا</string>
+    <string name="audio_level_sub">مستوى صوت واحد في كل القنوات، يُضبط تدريجيًا</string>
+    <string name="audio_voices_sub">مع السماعات الستيريو، يُمزج الصوت المحيطي مع رفع صوت الحوار</string>
+    <string name="idle_stop_sub">يحرّر اتصال المزوّد (معظم المزوّدين يسمحون باتصال واحد فقط) ويوفّر الطاقة. بعد هذه المدة دون استخدام الفأرة أو لوحة المفاتيح، يُسأل إن كنت لا تزال تشاهد، وإذا لم يكن هناك رد تتوقف القناة</string>
+    <string name="err_channel_rate_limited_3">انتظر دقيقة أو دقيقتين وحاول مرة أخرى.</string>
+    <string name="err_provider_server_3">انتظر بضع دقائق وحاول مرة أخرى.</string>
+    <string name="err_stream_format_3">حاول مرة أخرى.</string>
+    <string name="err_cant_play_3">حاول مرة أخرى.</string>
+    <string name="err_audio_2">تعذّر على الكمبيوتر تشغيل الصوت%1$s.</string>
+    <string name="no_favorites_yet">لا توجد مفضلة بعد.\nانقر على نجمة القناة لإضافتها.</string>
+    <string name="playlist_only_here">تُحفظ على هذا الكمبيوتر فقط</string>
+    <string name="no_account">بدون حساب (هذا الكمبيوتر فقط)</string>
+    <string name="connect_account_sub">يزامن قوائم التشغيل والمفضلة والإعدادات بين أجهزتك. تنتقل إعدادات هذا الكمبيوتر إلى الحساب، وتُضاف قوائم التشغيل من thegoat.systems.</string>
+    <string name="local_profile_moved">انتقلت إعدادات هذا الكمبيوتر ومفضلته إلى حسابك</string>
+    <string name="remove_playlist_sub">يحذفها من هذا الكمبيوتر</string>
+    <string name="playlist_account_hint">تُحفظ في حساب GOAT (على كل الأجهزة)</string>
+    <string name="remove_playlist_account_sub">يحذفها من الحساب، على كل الأجهزة</string>
+    <string name="playlist_forbidden">لا يستطيع هذا الكمبيوتر تغيير القوائم بعد: استخدم thegoat.systems</string>
+    <string name="send_report_sub">يرسل سجل التطبيق لنرى ما الخطأ الذي حدث</string>
+    <string name="net_slow_sub">تحتاج القناة إلى نحو %1$s ميغابت/ث بينما يتلقى الكمبيوتر %2$s ميغابت/ث فقط من الخادم، لذا تتوقف للتحميل.</string>
+    <string name="net_hint_slow">توقفت %1$d مرات خلال 10 دقائق. يتلقى الكمبيوتر %2$s ميغابت/ث من الخادم والقناة تحتاج إلى %3$s.</string>
+    <string name="logout_this_tv">تسجيل الخروج من هذا الكمبيوتر</string>
+    <string name="look_system">مثل Windows</string>
+</resources>

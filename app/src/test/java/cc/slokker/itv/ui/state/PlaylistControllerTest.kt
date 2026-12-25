@@ -90,6 +90,22 @@ class PlaylistControllerTest {
     }
 
     @Test
+    fun `a playlist opened half way is replaced by the whole one`() = runBlocking {
+        val half = load(playlist)
+        lists.show(half, whole = false)
+        val whole = lists.download(playlist)
+        lists.completed(whole)
+        assertSame(whole, lists.content.value)
+        // O guia escolhe-se pelos canais: volta a pedir-se com a lista toda.
+        assertEquals(listOf(2 to true), refreshed)
+        // Entretanto abriu-se outra: não se mexe nela.
+        val other = PlaylistContent.build(playlist.copy(id = "p2"), emptyList(), emptyList())
+        lists.show(other)
+        lists.completed(whole)
+        assertSame(other, lists.content.value)
+    }
+
+    @Test
     fun `the open playlist refreshes in the background when due, once per opening of the app`() {
         val first = runBlocking { lists.download(playlist) }
         lists.show(first)

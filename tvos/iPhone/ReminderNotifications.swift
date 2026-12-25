@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(UIKit)
 import UIKit
+#endif
 import UserNotifications
 
 /// Lembretes com a app fechada, no iPhone (como o ReminderAlarm do Android): uma notificação local por lembrete, 1 min
@@ -30,10 +32,10 @@ enum ReminderNotifications {
                     center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
                         if granted { add(missing, watch: watch, logos: logos, body: body, center: center) }
                     }
-                case .authorized, .provisional, .ephemeral:
-                    add(missing, watch: watch, logos: logos, body: body, center: center)
-                default:
+                case .denied:
                     break
+                default:
+                    add(missing, watch: watch, logos: logos, body: body, center: center)
                 }
             }
         }

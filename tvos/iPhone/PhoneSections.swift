@@ -1,8 +1,8 @@
 import GoatCore
 import SwiftUI
 
-private let cardFill = Color.white.opacity(0.06)
-private let pillFill = Color.white.opacity(0.08)
+private var cardFill: Color { Theme.ink.opacity(0.06) }
+private var pillFill: Color { Theme.ink.opacity(0.08) }
 
 private func nowMillis() -> Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
 
@@ -21,126 +21,6 @@ func phoneDayLabel(_ s: Strings, _ ms: Int64) -> String {
     return date.formatted(.dateTime.weekday(.abbreviated).day())
 }
 
-// MARK: Ecrã do canal
-
-/// Por baixo do vídeo: os botões do canal a dar e o programa seguinte, com o lembrete.
-struct NowStrip: View {
-    @Environment(AppModel.self) private var model
-    let channel: Channel
-    let onGuide: () -> Void
-    let onOption: (PlayerOption) -> Void
-    /// Volta ao ecrã inicial (o canal continua no mini-leitor).
-    let onMinimize: () -> Void
-
-    var body: some View {
-        let s = model.strings
-        let pair = model.nowNext(for: channel)
-        let favorite = model.isFavorite(channel)
-        // Atrás do direto (catch-up ou a pausa do direto): o botão volta a ele.
-        let ts = model.player.timeshift
-        let live = model.catchup == nil && !ts.shifted
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 4) {
-                // Numa fila que desliza: direto (ou voltar a ele), guia, favorito, áudio, legendas e temporizador.
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        Button {
-                            if model.catchup != nil { model.exitCatchup() } else { model.player.timeshiftGoLive() }
-                        } label: {
-                            HStack(spacing: 6) {
-                                Circle().fill(live ? Color.red : Color.white.opacity(0.6)).frame(width: 8, height: 8)
-                                Text(live ? s.r("player_live") : (model.catchup?.recording != nil ? s.r("recordings_recorded") : s.r("player_go_live")))
-                                    .font(.footnote.weight(.semibold))
-                                if !live, model.catchup == nil {
-                                    Text(behindLabel(ts.behindMs)).font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.textDim)
-                                }
-                            }
-                            .padding(.horizontal, 12).padding(.vertical, 8)
-                            .background(live ? Color.clear : cardFill, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(live)
-                        if !live {
-                            pill("gauge.with.dots.needle.67percent", "\(s.r("playback_speed")) \(speedLabel(model.player.speed))") {
-                                model.player.speed = PlaybackSpeed.next(model.player.speed)
-                            }
-                        }
-                        pill("calendar", s.r("tab_guide"), action: onGuide)
-                        pill(favorite ? "star.fill" : "star", s.r("favorite"), tint: favorite ? Theme.hex(0xF5C04A) : Theme.text) { model.toggleFavorite(channel) }
-                        // Com um PIN definido: este canal passa a pedi-lo ao abrir. Tirar o bloqueio pede o PIN.
-                        if model.prefs.pinHash != nil {
-                            let locked = model.isChannelLockedSetting(channel)
-                            pill(locked ? "lock.fill" : "lock", s.r("lock_channel"), tint: locked ? Theme.sky : Theme.text) {
-                                if locked { model.askToRemoveLock(channel) } else { model.toggleChannelLock(channel) }
-                            }
-                        }
-                        // Gravar o programa a dar (do anel da pausa do direto), ou parar a gravação deste canal.
-                        if model.catchup == nil {
-                            if model.recordingOf(channel) != nil {
-                                pill("stop.circle.fill", s.r("stop_recording"), tint: .red) { model.stopRecording(channel) }
-                            } else {
-                                pill("record.circle", s.r("record")) { model.recordNow(channel) }
-                            }
-                        }
-                        ForEach(PlayerOption.shown(model)) { option in
-                            // Com o temporizador ligado, o botão diz quanto falta.
-                            let sleeping = option == .sleep ? model.sleepAt : nil
-                            let lit = sleeping != nil || (option == .background && model.backgroundAudioOn)
-                            pill(option.symbol, sleeping.map { "\(Int($0.timeIntervalSinceNow / 60) + 1) min" } ?? option.title(model),
-                                 tint: lit ? Theme.sky : Theme.text) { onOption(option) }
-                        }
-                        // A imagem do canal, sem os botões nem as legendas da app, para a fototeca.
-                        if !model.isRadio {
-                            pill("camera", s.r("save_picture")) { PhonePicture.save(model, channel: channel) }
-                        }
-                        // O Picture in Picture (no motor GoatCore): o canal continua num canto fora da app.
-                        if let pip = model.player.pictureInPicture {
-                            pill("pip.enter", s.r("picture_in_picture")) { pip.startPictureInPicture() }
-                        }
-                    }
-                    .padding(.leading, 14).padding(.trailing, 8)
-                }
-                Button(action: onMinimize) {
-                    Image(systemName: "chevron.down").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.textFaint).frame(width: 40, height: 40)
-                }
-                .buttonStyle(.plain)
-                .padding(.trailing, 6)
-            }
-            // O que está a dar já se vê no vídeo e na lista: aqui fica o seguinte, com o lembrete.
-            if let next = pair.next {
-                let reminded = model.hasReminder(channel, next)
-                Button { model.toggleReminder(channel, next) } label: {
-                    HStack(spacing: 10) {
-                        Text(s.r("next", hhmm(next.start))).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textFaint)
-                        Text(next.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                        Spacer(minLength: 0)
-                        Image(systemName: reminded ? "bell.fill" : "bell").foregroundStyle(reminded ? Theme.sky : Theme.textFaint)
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 10)
-                    .background(cardFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 14).padding(.top, 8)
-            }
-        }
-        .foregroundStyle(Theme.text)
-        .padding(.top, 10).padding(.bottom, 4)
-        .task(id: channel.key) { model.requestShortEpg(channel) }
-    }
-
-    private func pill(_ symbol: String, _ title: String, tint: Color = Theme.text, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(tint)
-                Text(title).font(.footnote.weight(.semibold)).lineLimit(1)
-            }
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(cardFill, in: Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 /// Uma barra de progresso fina.
 struct ProgressBarLine: View {
     let value: Double
@@ -150,7 +30,7 @@ struct ProgressBarLine: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.1))
+                Capsule().fill(Theme.ink.opacity(0.1))
                 Capsule().fill(tint).frame(width: geo.size.width * min(max(value, 0), 1))
             }
         }
@@ -168,32 +48,25 @@ extension View {
 
 // MARK: Trocar de lista
 
-/// As listas num menu, sem ir às Definições: tocar numa passa a usá-la (a que está em uso tem o visto) e, em baixo,
-/// juntar outra.
+/// As listas, sem ir às Definições: crescem do nome da que está em uso (que tem o visto); tocar noutra passa a usá-la e, no fim, junta-se uma.
 struct PlaylistMenu<Name: View>: View {
     @Environment(AppModel.self) private var model
     let onAdd: () -> Void
-    @ViewBuilder let label: () -> Name
+    /// (Na forma preta, numa cor.)
+    @ViewBuilder let label: (Color?) -> Name
 
     var body: some View {
-        let current = model.content?.playlist
-        Menu {
-            // Modo TV Pro: a que está em uso é a lista única, feita com todas (escolher outra sai dele).
-            if let current, ProLineup.isPro(current.id) {
-                Button {} label: { Label(current.name, systemImage: "checkmark") }
-            }
-            ForEach(model.playlists, id: \.id) { p in
-                Button {
-                    if p.id != current?.id { model.switchPlaylist(p, leavePro: true) }
-                } label: {
-                    if p.id == current?.id { Label(p.name, systemImage: "checkmark") } else { Text(p.name) }
-                }
-            }
-            Divider()
-            Button(action: onAdd) { Label(model.strings.addPlaylist, systemImage: "plus") }
-        } label: { label() }
-            .buttonStyle(.plain)
-            .accessibilityLabel(model.strings.r("playlists"))
+        NamePicker(title: model.strings.r("playlists"), items: { items }, label: label).accessibilityLabel(model.strings.r("playlists"))
+    }
+
+    private var items: [PopItem] {
+        let current = model.content?.playlist, model = model
+        // Modo TV Pro: a que está em uso é a lista única, feita com todas (escolher outra sai dele).
+        let pro = current.flatMap { ProLineup.isPro($0.id) ? PopItem(id: $0.id, title: $0.name, icon: "list.bullet", on: true) : nil }
+        let lists = model.playlists.map { p in
+            PopItem(id: p.id, title: p.name, icon: "list.bullet", value: p.type.label, on: p.id == current?.id, after: .then) { if p.id != current?.id { model.switchPlaylist(p, leavePro: true) } }
+        }
+        return [pro].compactMap { $0 } + lists + [PopItem(id: "add", title: model.strings.addPlaylist, icon: "plus", after: .then, act: onAdd)]
     }
 }
 
@@ -203,6 +76,9 @@ struct PlaylistMenu<Name: View>: View {
 /// fechar. Tocar nela volta ao canal em grande.
 struct MiniPlayer: View {
     @Environment(AppModel.self) private var model
+    static let height: CGFloat = 62, edge: CGFloat = 8
+    /// O lugar da imagem: ela é a mesma do leitor grande, e vem pousar aqui (ver PhonePull).
+    static let picture = CGSize(width: 84, height: 47)
     let onOpen: () -> Void
     let onClose: () -> Void
 
@@ -216,11 +92,9 @@ struct MiniPlayer: View {
         let now = nowMillis()
         let current = model.current.flatMap { model.nowNext(for: $0).now }
         return HStack(spacing: 12) {
-            VideoSurface(view: model.player.view)
-                .allowsHitTesting(false)
-                .frame(width: 84, height: 47)
-                .background(Color.black)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            Color.black
+                .frame(width: Self.picture.width, height: Self.picture.height)
+                .clipShape(RoundedRectangle(cornerRadius: TouchCorners.player.miniPicture, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
                 Text(model.current?.name ?? "").font(.goat(size: 15, weight: .bold)).lineLimit(1)
                 if let current {
@@ -229,8 +103,8 @@ struct MiniPlayer: View {
                 }
             }
             Spacer(minLength: 0)
-            Button { model.player.togglePause() } label: {
-                Image(systemName: model.player.paused ? "play.fill" : "pause.fill").font(.system(size: 20)).frame(width: 40, height: 44)
+            Button { model.pauseOrResume() } label: {
+                Image(systemName: model.halted ? "play.fill" : "pause.fill").font(.system(size: 20)).frame(width: 40, height: 44)
             }
             .buttonStyle(.plain)
             Button(action: onClose) {
@@ -239,13 +113,13 @@ struct MiniPlayer: View {
             .buttonStyle(.plain)
         }
         .foregroundStyle(Theme.text)
-        .padding(.leading, 8).padding(.trailing, 6)
-        .frame(height: 62)
-        .background(Theme.hex(0x1A1E2A))
+        .padding(.leading, Self.edge).padding(.trailing, 6)
+        .frame(height: Self.height)
+        .background(Theme.mini)
         .overlay(alignment: .bottom) {
             if let current { ProgressBarLine(value: Double(current.progress(now: now)), tint: AnyShapeStyle(Theme.accent(model.prefs.accent))) }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: TouchCorners.player.miniBar, style: .continuous))
         .shadow(color: .black.opacity(0.5), radius: 14, y: 6)
         .contentShape(Rectangle())
         .onTapGesture(perform: onOpen)
@@ -287,7 +161,7 @@ struct PhoneGuideList: View {
                 }
                 .onAppear { proxy.scrollTo("now", anchor: .center) }
             }
-            Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5)
+            Rectangle().fill(Theme.ink.opacity(0.08)).frame(height: 0.5)
             if channels.isEmpty {
                 Text(s.r("no_channels_in_group")).foregroundStyle(Theme.textFaint)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -306,9 +180,9 @@ struct PhoneGuideList: View {
 
     private func slotButton(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.subheadline.weight(on ? .bold : .regular)).foregroundStyle(on ? Color.black : Theme.textFaint)
+            Text(title).font(.subheadline.weight(on ? .bold : .regular)).foregroundStyle(on ? Theme.onSolid : Theme.textFaint)
                 .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(on ? Color.white : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(on ? Theme.solid : .clear, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(12), style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -334,6 +208,11 @@ private struct PhoneGuideRow: View {
         let live = entry.map { $0.startMs <= now && $0.endMs > now } == true
         let playing = slot == nil && model.current?.key == channel.key
         let catchup = slot != nil && entry.map { $0.endMs <= now && model.canCatchup(channel, $0) } == true
+        // O episódio e o género vão no fim, se o guia os disser (como no Android).
+        let line = entry.map { e in
+            let left = live ? " · " + s.r("minutes_left", "\(max(0, (e.endMs - now + 59_999) / 60_000))") : "", kind = e.info?.line.map { " · " + $0 } ?? ""
+            return hhmm(e.start) + " – " + hhmm(e.end) + left + kind
+        }
         HStack(spacing: 14) {
             if model.prefs.showLogos {
                 ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 56, height: 38))
@@ -344,18 +223,10 @@ private struct PhoneGuideRow: View {
                     // Canal com PIN: o cadeado diz que vai pedir o PIN antes de abrir.
                     if model.hasPadlock(channel) { Image(systemName: "lock.fill").font(.footnote).foregroundStyle(Theme.textFaint) }
                 }
-                Group {
-                    if let entry {
-                        // O episódio e o género vão no fim, se o guia os disser (como no Android).
-                        Text("\(hhmm(entry.start)) – \(hhmm(entry.end))" + (live ? " · " + s.r("minutes_left", "\(max(0, (entry.endMs - now + 59_999) / 60_000))") : "")
-                             + (entry.info?.line.map { " · " + $0 } ?? ""))
-                    } else {
-                        Text(s.r("no_guide"))
-                    }
-                }
-                .font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
+                Text(line ?? s.r("no_guide"))
+                    .font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
                 if live, let entry {
-                    ProgressBarLine(value: Double(entry.progress(now: now)), tint: playing ? AnyShapeStyle(Theme.accent(model.prefs.accent)) : AnyShapeStyle(Color.white.opacity(0.34)))
+                    ProgressBarLine(value: Double(entry.progress(now: now)), tint: playing ? AnyShapeStyle(Theme.accent(model.prefs.accent)) : AnyShapeStyle(Theme.ink.opacity(0.34)))
                         .padding(.top, 5)
                 }
                 if let next {
@@ -380,8 +251,8 @@ private struct PhoneGuideRow: View {
             if catchup { Image(systemName: "gobackward").foregroundStyle(Theme.textFaint) }
         }
         .padding(.horizontal, 10).padding(.vertical, 11)
-        .background(playing ? Theme.sky.opacity(0.13) : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(playing ? Theme.sky.opacity(0.13) : .clear, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(12), style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: TouchCorners.rest.own(12), style: .continuous))
         .onTapGesture {
             if slot == nil {
                 model.play(channel, from: group)
@@ -406,6 +277,8 @@ struct PhoneSearch: View {
     @Environment(AppModel.self) private var model
     @Environment(\.played) private var played
     @Binding var epgFor: Channel?
+    /// Num computador escreve-se na faixa de cima da janela (ver PadMain), e não aqui.
+    var typed: Binding<String>?
     let onGroup: (String) -> Void
     @State private var query = ""
     @State private var filter = 0
@@ -418,15 +291,17 @@ struct PhoneSearch: View {
 
     var body: some View {
         let s = model.strings
-        let typed = query.trimmingCharacters(in: .whitespaces).count >= 2
+        let written = query.trimmingCharacters(in: .whitespaces).count >= 2
         let now = nowMillis()
         VStack(alignment: .leading, spacing: 0) {
             Text(s.r("search")).font(.goat(size: 30, weight: .heavy)).padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 10)
-            TextField(s.r("search_hint"), text: $query)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .padding(14).background(pillFill, in: RoundedRectangle(cornerRadius: 14))
-                .padding(.horizontal, 12)
-            if typed {
+            if typed == nil {
+                TextField(s.r("search_hint"), text: $query)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .padding(14).background(pillFill, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(14), style: .continuous))
+                    .padding(.horizontal, 12)
+            }
+            if written {
                 HStack(spacing: 8) {
                     pill(s.r("all"), on: filter == 0) { filter = 0 }
                     pill(s.r("search_channels"), on: filter == 1) { filter = 1 }
@@ -436,7 +311,7 @@ struct PhoneSearch: View {
             }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    if !typed {
+                    if !written {
                         if !recent.isEmpty {
                             caption(s.r("search_recent"))
                             FlowChips(items: recent) { q in
@@ -445,7 +320,7 @@ struct PhoneSearch: View {
                                     Text(q).font(.subheadline)
                                 }
                                 .padding(.horizontal, 12).padding(.vertical, 8).background(pillFill, in: Capsule())
-                                .onTapGesture { query = q }
+                                .onTapGesture { query = q; typed?.wrappedValue = q }
                             }
                             .padding(.horizontal, 12)
                         }
@@ -461,7 +336,7 @@ struct PhoneSearch: View {
                         FlowChips(items: groups.map(\.id)) { id in
                             Text(names[id] ?? "").font(.subheadline.weight(.semibold))
                                 .padding(.horizontal, 14).padding(.vertical, 9)
-                                .background(pillFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .background(pillFill, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(12), style: .continuous))
                                 .onTapGesture { onGroup(id) }
                         }
                         .padding(.horizontal, 12)
@@ -518,6 +393,7 @@ struct PhoneSearch: View {
             }
         }
         .foregroundStyle(Theme.text)
+        .onChange(of: typed?.wrappedValue, initial: true) { _, text in if let text { query = text } }
         .task(id: "\(model.content?.playlist.id ?? "")|\(model.guideVersion)|\(query)") {
             let text = query
             let found = await model.search(text, withPast: true)
@@ -541,9 +417,9 @@ struct PhoneSearch: View {
 
     private func pill(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(on ? Color.black : Theme.text)
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(on ? Theme.onSolid : Theme.text)
                 .padding(.horizontal, 14).padding(.vertical, 7)
-                .background(on ? Color.white : pillFill, in: Capsule())
+                .background(on ? Theme.solid : pillFill, in: Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -557,7 +433,7 @@ struct PhoneSearch: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.body.weight(.semibold)).lineLimit(1)
                     Text(sub).font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
-                    if let progress { ProgressBarLine(value: progress, tint: AnyShapeStyle(Color.white.opacity(0.34))).padding(.top, 5) }
+                    if let progress { ProgressBarLine(value: progress, tint: AnyShapeStyle(Theme.ink.opacity(0.34))).padding(.top, 5) }
                 }
                 Spacer(minLength: 0)
                 if let action { Text(action).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.sky) }
@@ -679,7 +555,7 @@ struct PhoneFavorites: View {
                         Spacer(minLength: 0)
                     }
                     .padding(14)
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
+                    .overlay(RoundedRectangle(cornerRadius: TouchCorners.rest.own(14), style: .continuous).strokeBorder(Theme.ink.opacity(0.12)))
                     .padding(.horizontal, 18).padding(.top, 18)
                 }
             }
@@ -688,37 +564,59 @@ struct PhoneFavorites: View {
     }
 
     private func card(_ channel: Channel) -> some View {
-        let now = nowMillis()
+        FavoriteCard(channel: channel, epgFor: $epgFor)
+    }
+}
+
+/// Um favorito na página deles: o logótipo e, por baixo, o canal e o que está a dar.
+private struct FavoriteCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var rows
+    @Environment(\.played) private var played
+    let channel: Channel
+    @Binding var epgFor: Channel?
+    @State private var spot = RowSpot()
+
+    var body: some View {
         let entry = model.nowNext(for: channel).now
         let playing = model.current?.key == channel.key
-        return Button {
-            model.play(channel, from: SpecialCategory.favorites)
-            played()
+        Button {
+            rows.tap {
+                model.play(channel, from: SpecialCategory.favorites)
+                played()
+            }
         } label: {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack(alignment: .topTrailing) {
                     RadialGradient(colors: [Theme.sky.opacity(playing ? 0.35 : 0.16), .clear], center: .topLeading, startRadius: 0, endRadius: 160)
                     // Com os logos desligados, só as iniciais (um buraco ficava mal no cartão).
-                    ChannelLogo(url: model.prefs.showLogos ? model.logo(for: channel) : nil, name: channel.name, size: CGSize(width: 58, height: 38))
+                    ChannelLogo(url: model.prefs.showLogos ? model.logo(for: channel) : nil, name: channel.name, size: CGSize(width: 58, height: 38), plate: LogoPlate(72, 48, TouchCorners.rest.own(10)))
                         .frame(width: 72, height: 48)
-                        .background(Color.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .background(Theme.logoTile, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(10), style: .continuous))
+                        .holdRing(spot, round: TouchCorners.rest.own(10), color: Theme.text)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     Image(systemName: "star.fill").font(.caption).foregroundStyle(Theme.hex(0xF5C04A)).padding(10)
                 }
                 .frame(height: 92)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(channel.name).font(.goat(size: 15, weight: .bold)).foregroundStyle(playing ? Theme.sky : Theme.text).lineLimit(1)
-                    Text(entry?.title ?? " ").font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
-                    ProgressBarLine(value: entry.map { Double($0.progress(now: now)) } ?? 0, tint: AnyShapeStyle(Theme.accent(model.prefs.accent))).padding(.top, 6)
-                }
-                .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 12)
+                words(entry, playing: playing, ink: nil).rowSpot(spot, round: TouchCorners.rest.own(16))
             }
-            .background(cardFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(cardFill, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(16), style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: TouchCorners.rest.own(16), style: .continuous))
         }
         .buttonStyle(.plain)
-        .simultaneousGesture(LongPressGesture().onEnded { _ in epgFor = channel })
+        .channelMenu(channel, SpecialCategory.favorites, from: spot, epgFor: $epgFor) { words(entry, playing: false, ink: $0) }
         .task(id: channel.key) { model.requestShortEpg(channel) }
+    }
+
+    /// O canal e o programa: é daqui que sai o menu, e ficam no cimo dele. [ink]: lá, numa cor.
+    private func words(_ entry: EpgEntry?, playing: Bool, ink: Color?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(channel.name).font(.goat(size: 15, weight: .bold)).foregroundStyle(ink ?? (playing ? Theme.sky : Theme.text)).lineLimit(1)
+            Text(entry?.title ?? " ").font(.goat(.footnote)).foregroundStyle(ink?.opacity(0.62) ?? Theme.textFaint).lineLimit(1)
+            ProgressBarLine(value: entry.map { Double($0.progress(now: nowMillis())) } ?? 0, tint: AnyShapeStyle(Theme.accent(model.prefs.accent))).padding(.top, 6)
+        }
+        .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

@@ -113,6 +113,12 @@ object M3uParser {
         }
 
         fun result(): Result = Result(groups.map { Category(it, it) }, channels, epgUrl)
+
+        /** Os canais lidos até agora (a lista continua a crescer). */
+        val read: List<Channel> get() = channels
+
+        /** O mesmo que [result], a meio da leitura: uma cópia, que já não muda. */
+        fun soFar(): Result = Result(groups.map { Category(it, it) }, ArrayList(channels), epgUrl)
     }
 
     private class Extinf(val attrs: Map<String, String>, val name: String)

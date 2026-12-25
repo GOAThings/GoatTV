@@ -11,7 +11,6 @@ private let channelColumn: CGFloat = 420
 private let classicRowHeight: CGFloat = 84
 /// A informação do programa escolhido, entre os grupos e a grelha.
 private let heroHeight: CGFloat = 250
-private let cellRadius: CGFloat = 14
 private let plateSpring = Animation.spring(response: 0.28, dampingFraction: 1)
 /// Linhas desenhadas fora da vista, em cima e em baixo da grelha.
 private let scrollMargin = 4
@@ -35,7 +34,6 @@ struct StageColors {
 /// Onde fica o vídeo com este guia aberto, e onde começa o painel da grelha.
 enum StageLayout {
     static let video = CGRect(x: 1140, y: 40, width: 720, height: 405)
-    static let corner: CGFloat = 24
     static let scale: CGFloat = 720 / 1920
     static let sheetTop: CGFloat = 470
 }
@@ -63,7 +61,7 @@ private struct StageHole: Shape {
     func path(in rect: CGRect) -> Path {
         let s = 1 + (StageLayout.scale - 1) * progress
         let hole = CGRect(x: StageLayout.video.minX * progress, y: StageLayout.video.minY * progress, width: 1920 * s, height: 1080 * s)
-        let r = StageLayout.corner * progress
+        let r = Corners.side.pip * progress
         return Path(band).subtracting(Path(roundedRect: hole, cornerSize: CGSize(width: r, height: r), style: .continuous))
     }
 }
@@ -115,6 +113,9 @@ struct GuideView: View {
 
     @State private var group: String
     @State private var row = -1
+    /// O menu que sai do bloco de um programa (mantendo OK), e onde ele está.
+    @Environment(RowMenu.self) private var menus
+    @State private var spot = RowSpot()
     @State private var windowStart: Int64
     @State private var focusTime: Int64
     @State private var onHeader = false
@@ -140,6 +141,11 @@ struct GuideView: View {
 
     private var rowHeight: CGFloat { stage != nil ? 76 : classicRowHeight }
     private var groups: [ChannelGroup] { model.guideGroups }
+
+    private func settle() {
+        if !groups.contains(where: { $0.id == group }) { group = groups.first?.id ?? SpecialCategory.all }
+    }
+
     private var channels: [Channel] { model.channels(in: group) }
     // Até onde o guia guarda programas (Definições → Guia).
     private var minTime: Int64 { GuideView.floorHalfHour(opened - GuideWindow(model.prefs).beforeMs) }
@@ -151,7 +157,7 @@ struct GuideView: View {
         let _ = model.guideVersion
         let selected = current.map { slotAt(model.programmes(for: $0), focusTime) }
 
-        Button(action: select) {
+        Button { menus.tap(select) } label: {
             if stage != nil {
                 stageBody(list, current, selected)
             } else {
@@ -162,22 +168,8 @@ struct GuideView: View {
         .accessibilityIdentifier("tvguide")
         .focused($focused)
         // Manter OK num programa que ainda não acabou: gravar, gravar a série ou desmarcar (a tecla Menu do Android;
-        // o Siri Remote não a tem).
-        .contextMenu {
-            if !onHeader, let ch = current, let e = selected?.entry, e.endMs > nowMs() {
-                let s = model.strings
-                switch model.recordMark(ch, e) {
-                case .unmarked:
-                    Button(s.r("record")) { model.recordProgramme(ch, e) }
-                    Button(s.r("record_series")) { model.recordSeries(ch, e) }
-                case .one:
-                    Button(s.r("record_series")) { model.recordSeries(ch, e) }
-                    Button(s.r("cancel_recording"), role: .destructive) { model.cancelRecordMark(ch, e) }
-                case .series:
-                    Button(s.r("cancel_series"), role: .destructive) { model.cancelRecordMark(ch, e) }
-                }
-            }
-        }
+        // o Siri Remote não a tem). O menu sai do bloco dele.
+        .holds(spot, model.strings.r("record")) { if !onHeader, let current, let entry = selected?.entry { hold(current, entry) } }
         .onMoveCommand(perform: move)
         .onExitCommand(perform: onClose)
         .onPlayPauseCommand {
@@ -188,9 +180,11 @@ struct GuideView: View {
         .ignoresSafeArea()
         .onAppear {
             if row < 0 { row = max(0, list.firstIndex { $0.key == playing.key } ?? 0) }
-            if !groups.contains(where: { $0.id == group }) { group = groups.first?.id ?? SpecialCategory.all }
+            settle()
             focused = true
         }
+        // Um grupo que voltou a pedir o PIN (ou que se escondeu) não fica aberto.
+        .onChange(of: groups.map(\.id)) { settle() }
         .onChange(of: row) { _, _ in requestShortEpg() }
         .task {
             requestShortEpg()
@@ -198,6 +192,15 @@ struct GuideView: View {
                 try? await Task.sleep(for: .seconds(30))
                 now = nowMs()
             }
+        }
+    }
+
+    private func hold(_ channel: Channel, _ entry: EpgEntry) {
+        guard entry.endMs > nowMs() else { return }
+        let model = self.model, box = spot.box(), wide = max(box.width, PopSizes.remote.narrow)
+        menus.open(from: box, round: Corners.side.cell, page: { _ in ChannelRows.programme(channel, entry, model) }, back: { focused = true }) { color in
+            // (Num bloco estreito o nome estende-se com a forma.)
+            Text(entry.title).font(.goat(size: 27, weight: .semibold)).lineLimit(1).foregroundStyle(color).padding(.leading, 20).frame(width: wide - 24, alignment: .leading)
         }
     }
 
@@ -323,7 +326,7 @@ struct GuideView: View {
                         .foregroundStyle(Theme.hex(0x0B0B0B))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 3)
-                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.hex(0xF2777E)))
+                        .background(RoundedRectangle(cornerRadius: Corners.side.small, style: .continuous).fill(Theme.hex(0xF2777E)))
                         .fixedSize()
                         .frame(width: 160)
                         .offset(x: nowX - 80, y: 8)
@@ -337,9 +340,12 @@ struct GuideView: View {
                     let rect = CGRect(x: channelColumn + CGFloat(start - windowStart) * perMs,
                                       y: rulerHeight + CGFloat(row - top) * rowHeight + 4,
                                       width: max(0, CGFloat(end - start) * perMs - 6), height: rowHeight - 8)
-                    RoundedRectangle(cornerRadius: cellRadius, style: .continuous)
+                    RoundedRectangle(cornerRadius: Corners.side.cell, style: .continuous)
                         .fill(Color.white)
                         .frame(width: rect.width, height: rect.height)
+                        .rowSpot(spot, round: Corners.side.cell)
+                        // (Com o menu do programa aberto quem está ali é ele: os cantos dela saíam de trás dos dele.)
+                        .modifier(WhiteUnderMenu(rows: menus))
                         .offset(x: rect.minX, y: rect.minY)
                         .blendMode(.difference)
                         .animation(plateSpring, value: rect)
@@ -570,9 +576,9 @@ struct GuideView: View {
             }
             .hudShadow()
             // O que o guia diz do programa (episódio, género, descrição, imagem), à direita, onde há espaço (como no Android).
-            if let info = e?.info, !onHeader {
+            if let e, let info = e.info, !onHeader {
                 Spacer(minLength: 48)
-                programmeDetails(info)
+                ProgrammeDetails(entry: e, info: info)
                     .frame(width: 880, alignment: .bottomLeading)
                     .padding(.trailing, 40)
             }
@@ -603,31 +609,6 @@ struct GuideView: View {
         }
     }
 
-    /// A imagem do programa (se houver) e, ao lado, o episódio · género e a descrição.
-    private func programmeDetails(_ info: EpgInfo) -> some View {
-        HStack(alignment: .bottom, spacing: 24) {
-            if let image = info.image, let url = URL(string: image) {
-                AsyncImage(url: url, transaction: Transaction(animation: nil)) { phase in
-                    if let img = phase.image {
-                        img.resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        Color.clear
-                    }
-                }
-                .frame(width: 256, height: 144)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                if let line = info.line {
-                    Text(line).font(.goat(size: 24, weight: .semibold)).foregroundStyle(Theme.textDim).lineLimit(1)
-                }
-                if let summary = info.summary {
-                    Text(summary).font(.goat(size: 24)).foregroundStyle(Theme.textDim).lineLimit(4)
-                }
-            }
-            .hudShadow()
-        }
-    }
 
     private func ruler(_ timelineWidth: CGFloat) -> some View {
         HStack(spacing: 0) {
@@ -664,8 +645,8 @@ struct GuideView: View {
         return Int64(floored.timeIntervalSince1970 * 1000)
     }
 
-    /// "Hoje", "Ontem", "Amanhã" ou o dia da semana.
-    static func dayLabel(_ s: Strings, _ t: Int64) -> String {
+    /// "Hoje", "Ontem", "Amanhã" ou o dia da semana (com [long], por extenso: "segunda-feira 28").
+    static func dayLabel(_ s: Strings, _ t: Int64, long: Bool = false) -> String {
         let date = Date(timeIntervalSince1970: Double(t) / 1000)
         let cal = Calendar.current
         if cal.isDateInToday(date) { return s.t("Today", "Hoje") }
@@ -673,7 +654,7 @@ struct GuideView: View {
         if cal.isDateInTomorrow(date) { return s.t("Tomorrow", "Amanhã") }
         let f = DateFormatter()
         f.locale = s.locale
-        f.setLocalizedDateFormatFromTemplate("EEEd")
+        f.setLocalizedDateFormatFromTemplate(long ? "EEEEd" : "EEEd")
         return f.string(from: date)
     }
 }
@@ -726,7 +707,7 @@ private struct GuideRow: View {
             }
             .padding(.horizontal, 16)
             .frame(width: channelColumn - 12, height: rowHeight - 8)
-            .background(RoundedRectangle(cornerRadius: cellRadius, style: .continuous).fill(selected != nil ? (stage?.selected ?? Color.white.opacity(0.08)) : Color.clear))
+            .background(RoundedRectangle(cornerRadius: Corners.side.cell, style: .continuous).fill(selected != nil ? (stage?.selected ?? Color.white.opacity(0.08)) : Color.clear))
             .padding(.trailing, 12)
 
             ZStack(alignment: .topLeading) {
@@ -813,7 +794,7 @@ private struct GuideRow: View {
             .padding(.horizontal, 16)
             .frame(width: width, height: rowHeight - 8, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: cellRadius, style: .continuous)
+                RoundedRectangle(cornerRadius: Corners.side.cell, style: .continuous)
                     .fill(stage.map { c.selected ? .clear : (c.past ? $0.past : $0.cell) } ?? Color.white.opacity(c.live ? 0.1 : (c.past ? 0.025 : 0.06)))
             )
             // O que está a dar: quanto já passou, numa barra fina em baixo.
@@ -833,8 +814,37 @@ private struct GuideRow: View {
     }
 }
 
+/// Os detalhes de um programa no cimo do guia: a imagem (se houver e se se conseguir ir buscar) e, ao lado, o episódio ·
+/// género e a descrição.
+private struct ProgrammeDetails: View {
+    let entry: EpgEntry
+    let info: EpgInfo
+    /// A imagem que não se conseguiu ir buscar.
+    @State private var missing: URL?
+
+    var body: some View {
+        let picture = info.image.flatMap(URL.init(string:))
+        HStack(alignment: .bottom, spacing: 24) {
+            if let picture, picture != missing {
+                ProgrammePicture(url: picture, film: ProgrammeImage.isFilm(entry), size: CGSize(width: 256, height: 144)) { missing = picture }
+                    .clipShape(RoundedRectangle(cornerRadius: Corners.side.picture(256), style: .continuous))
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                if let line = info.line {
+                    Text(line).font(.goat(size: 24, weight: .semibold)).foregroundStyle(Theme.textDim).lineLimit(1)
+                }
+                if let summary = info.summary {
+                    Text(summary).font(.goat(size: 24)).foregroundStyle(Theme.textDim).lineLimit(4)
+                }
+            }
+            .hudShadow()
+        }
+    }
+}
+
 /// Uma tecla do comando com o que faz (ex.: "OK  Ver").
 struct KeyHint: View {
+    @Environment(\.corners) private var corners
     let key: String
     let label: String
 
@@ -844,7 +854,7 @@ struct KeyHint: View {
                 .font(.goat(size: 21, weight: .bold))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 4)
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.white.opacity(0.4), lineWidth: 2))
+                .overlay(RoundedRectangle(cornerRadius: corners.small).strokeBorder(Color.white.opacity(0.4), lineWidth: 2))
             Text(label).font(.goat(size: 25)).foregroundStyle(Theme.textDim).lineLimit(1)
         }
     }

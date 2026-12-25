@@ -66,6 +66,12 @@ object TrackPick {
     }
 
     /**
+     * O áudio já se pode decidir de vez. Quantos canais tem uma faixa só se sabe depois de lhe ler um bocado: com [surround] pedido
+     * e um por saber, escolhe-se agora e outra vez quando se souber.
+     */
+    fun settled(tracks: List<TrackInfo>, surround: Boolean): Boolean = !surround || tracks.size < 2 || tracks.none { it.supported && it.channels <= 0 }
+
+    /**
      * As legendas a ligar (índice em [tracks]) para [language], ou null para não mexer: sem língua escolhida, ou sem
      * legendas nessa língua. Entre as dessa língua, as completas antes das forçadas.
      */

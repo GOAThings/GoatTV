@@ -79,6 +79,9 @@ object OpeningGate {
     /** Por cima do player pede-se o PIN: não há canal para onde abrir. */
     val pin = MutableStateFlow(false)
 
+    /** Ainda se está a mexer: a TV só muda de modo (o Auto frame rate) quando parar, porque fica preta uns segundos. */
+    val moving = MutableStateFlow(false)
+
     /** Fotografa o canal. null sem player. */
     var channel: (suspend () -> Bitmap?)? = null
 

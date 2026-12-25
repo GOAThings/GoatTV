@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Jika terus terjadi, tutup lalu buka lagi aplikasinya.</string>
     <string name="favorite_added">★ %1$s ditambahkan ke favorit</string>
     <string name="favorite_removed">%1$s dihapus dari favorit</string>
+    <string name="favorite_added_title">Ditambahkan ke favorit</string>
+    <string name="favorite_removed_title">Dihapus dari favorit</string>
     <string name="save_failed">Gagal menyimpan ke akun Anda (%1$s).</string>
     <string name="save_offline">Offline: gagal menyimpan ke akun Anda.</string>
     <string name="epg_refreshed">Panduan acara diperbarui</string>
@@ -375,6 +377,8 @@
     <string name="reverse_up_down">Balik ↑/↓</string>
     <string name="reverse_up_down_sub">↑ pindah ke saluran berikutnya</string>
     <string name="info_on_zap">Info saat ganti saluran</string>
+    <string name="hud_recents">Saluran terakhir di bawah bilah pemutar</string>
+    <string name="hud_recents_sub">Saat bilah terbuka, tekan ↓ untuk melihat saluran yang terakhir ditonton</string>
     <string name="dont_show">Jangan tampilkan</string>
     <string name="seconds">%1$s detik</string>
     <string name="zap_delay">Jeda ganti saluran</string>
@@ -394,6 +398,10 @@
     <string name="guide_style">Tampilan panduan TV</string>
     <string name="guide_style_classic">Klasik</string>
     <string name="guide_style_stage">Gambar di atas</string>
+    <string name="list_style_classic">Klasik</string>
+    <string name="list_style_island">Pulau di samping</string>
+    <string name="list_style_beside">Di samping gambar</string>
+    <string name="list_style_top">Di dalam pulau</string>
     <string name="guide_color">Warna panduan</string>
     <string name="guide_color_black">Hitam</string>
     <string name="guide_color_grey">Abu-abu</string>
@@ -405,6 +413,7 @@
     <string name="opening_old_tv_silent">TV lama, tanpa suara</string>
     <string name="opening_original">Asli</string>
     <string name="opening_off">Mati</string>
+    <string name="opening_afr">Saat frame rate otomatis aktif, hanya animasi asli yang diputar</string>
     <string name="color_default">Bawaan</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Bayangan</string>
@@ -703,6 +712,9 @@
     <string name="too_many_requests">Terlalu banyak permintaan: tunggu sebentar lalu coba lagi.</string>
     <string name="send_report">Kirim laporan</string>
     <string name="send_report_sub">Mengirim log TV ini agar kami bisa melihat apa yang salah</string>
+    <string name="closed_unexpectedly">GoatTV tertutup tiba-tiba</string>
+    <string name="closed_unexpectedly_sub">Laporan membantu mencari tahu penyebabnya. Tidak ada sandi atau alamat playlist di dalamnya.</string>
+    <string name="not_now">Nanti saja</string>
     <string name="playback_history">Riwayat pemutaran</string>
     <string name="playback_history_sub">Apa yang dilakukan pemutar di perangkat ini dalam 3 hari terakhir</string>
     <string name="playback_history_empty">Belum ada yang diputar di perangkat ini.</string>
@@ -731,6 +743,9 @@
     <string name="guide_now">Sekarang</string>
     <string name="player_live">LANGSUNG</string>
     <string name="player_go_live">Ke siaran langsung</string>
+    <string name="more">Lainnya</string>
+    <string name="next_at">Berikutnya %1$s</string>
+    <string name="watched_lately">Baru ditonton</string>
     <string name="home_screen">Layar utama</string>
     <string name="home_continue">Lanjutkan</string>
     <string name="home_on_now">Sedang tayang</string>
@@ -806,6 +821,7 @@
     <string name="net_last_minute">Mbit/s · menit terakhir</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · percobaan %2$d</string>
+    <string name="back_on">Tersambung lagi</string>
     <string name="update_ready_label">Pembaruan siap</string>
     <string name="update_whats_new">Yang baru di %1$s</string>
     <string name="update_hold_ok">Tahan OK untuk memasang</string>
@@ -1121,4 +1137,35 @@
     <string name="favorite_list_add_to">Tambahkan %1$s ke…</string>
     <string name="favorite_list_added">★ %1$s ditambahkan ke %2$s</string>
     <string name="favorite_list_removed">%1$s dihapus dari %2$s</string>
+    <string name="full_screen">Layar penuh</string>
+    <string name="leave_full_screen">Keluar dari layar penuh</string>
+    <string name="minimize_player">Kecilkan pemutar</string>
+    <string name="back_to">Kembali ke %1$s</string>
+    <string name="colours">Warna</string>
+    <string name="look_system">Ikuti sistem</string>
+    <string name="look_navy">Biru tua</string>
+    <string name="look_graphite">Grafit</string>
+    <string name="look_channel">Warna saluran</string>
+    <string name="look_light">Terang</string>
+    <string name="look_warm">Hangat</string>
+    <string name="your_channels">Saluranmu</string>
+    <string name="all_channels">Semua saluran</string>
+    <string name="show_pictures">Gambar</string>
+    <string name="column_next">Berikutnya</string>
+    <string name="tonight">Malam ini</string>
+    <string name="subtitle_look_size">Ukuran</string>
+    <string name="subtitle_look_style">Gaya</string>
+    <string name="subtitle_look_position">Posisi</string>
+    <string name="channel_not_opening">%1$s tidak bisa dibuka</string>
+    <string name="tries_by_itself">GoatTV akan mencoba lagi sendiri.</string>
+    <string name="other_channels">Saluran lain</string>
+    <string name="no_answer">Tidak ada respons</string>
+    <string name="picture_stopped">Gambar berhenti</string>
+    <string name="source_on">%1$s sudah tayang</string>
+    <string name="update_new">GoatTV baru sudah siap</string>
+    <string name="update_keep_watching">Kamu bisa terus menonton</string>
+    <string name="update_install">Pasang sekarang</string>
+    <string name="pin_locked">Terkunci</string>
+    <string name="pin_unlocked">Kunci dibuka</string>
+    <string name="backup_your_order">Urutanmu</string>
 </resources>

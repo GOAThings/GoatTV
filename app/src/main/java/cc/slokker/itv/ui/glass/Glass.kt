@@ -2,27 +2,25 @@ package cc.slokker.itv.ui.glass
 
 import cc.slokker.itv.ui.i18n.capitals
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import android.os.SystemClock
 import androidx.compose.runtime.produceState
-import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.theme.LocalOutlineBrush
+import cc.slokker.itv.ui.theme.LocalShapes
+import cc.slokker.itv.ui.theme.radius
 import cc.slokker.itv.ui.theme.LocalPanelStyle
 import cc.slokker.itv.data.Prefs
-import android.graphics.Bitmap
-import android.graphics.BlurMaskFilter
 import android.os.Build
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.focus.onFocusChanged
@@ -39,20 +37,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -64,8 +64,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -83,22 +81,20 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceBorder
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import cc.slokker.itv.ui.theme.ItvColors
-import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.theme.TvSafePadding
+import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
  * O que está por trás do vidro: uma cópia do vídeo, para o vidro a sério o dobrar na borda, e onde o vídeo está no ecrã.
@@ -127,34 +123,10 @@ const val DEFAULT_GLASS_OPACITY = 0.6f
 const val NOTICE_MIN_OPACITY = 0.75f
 
 /**
- * A sombra por fora dos painéis grandes: uma só sombra desfocada, feita uma vez numa imagem quando o painel muda de
- * tamanho (anéis por camadas viam-se aos degraus na TV).
+ * A sombra por fora dos painéis grandes: uma só sombra desfocada, feita uma vez numa imagem (anéis por camadas viam-se aos degraus na TV).
  */
 private val SHADOW_BLUR = 14.dp
-private const val SHADOW_ALPHA = 0.45f
 private val SHADOW_MIN = 120.dp
-
-/**
- * A sombra do painel, já desfocada, numa imagem com [pad] de margem à volta. O sítio do próprio painel fica vazio: o
- * vidro é translúcido, e uma sombra por baixo dele escurecia o painel todo.
- */
-private fun panelShadow(panel: Path, size: Size, pad: Float, blur: Float, drop: Float): androidx.compose.ui.graphics.ImageBitmap {
-    val bitmap = Bitmap.createBitmap((size.width + 2 * pad).toInt(), (size.height + 2 * pad).toInt(), Bitmap.Config.ARGB_8888)
-    val canvas = android.graphics.Canvas(bitmap)
-    val outline = panel.asAndroidPath()
-    canvas.save()
-    canvas.translate(pad, pad + drop)
-    canvas.drawPath(outline, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.argb((SHADOW_ALPHA * 255).toInt(), 0, 0, 0)
-        maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL)
-    })
-    canvas.restore()
-    canvas.translate(pad, pad)
-    canvas.drawPath(outline, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
-    })
-    return bitmap.asImageBitmap()
-}
 
 val LocalGlassBackdrop = staticCompositionLocalOf<GlassBackdrop?> { null }
 
@@ -180,12 +152,13 @@ private val SolidRow = Color(0x14FFFFFF)
  * No estilo Sombra (sem [tint]) é um cartão escuro sólido com um contorno muito leve.
  */
 fun Modifier.glass(
-    shape: Shape = ItvShapes.Panel,
+    shape: Shape,
     tint: Color? = null,
     fallbackTint: Color = Color(0xCC111522),
     notice: Boolean = false,
 ): Modifier = composed {
     val backdrop = LocalGlassBackdrop.current
+    ItvColors.Panel?.takeIf { tint == null }?.let { color -> return@composed shadow(12.dp, shape).background(color, shape).border(1.dp, ItvColors.Ink.copy(alpha = 0.08f), shape) }
     if (tint == null && LocalPanelStyle.current == Prefs.PanelStyles.SOLID) {
         return@composed drawWithCache {
             val outline = shape.createOutline(size, layoutDirection, this)
@@ -221,9 +194,7 @@ fun Modifier.glass(
             // Um fio fino e discreto: com mais traço e mais branco o contorno parecia uma moldura na TV.
             val stroke = Stroke(width = 1.dp.toPx())
             // Sombra só nos painéis grandes (nos botões redondos ficava pesada).
-            val shadowPad = SHADOW_BLUR.toPx() * 2
-            val shadow = if (minOf(size.width, size.height) < SHADOW_MIN.toPx()) null else
-                panelShadow(path, size, shadowPad, SHADOW_BLUR.toPx(), drop = 3.dp.toPx())
+            val shadow = PanelShadow.of(outline, size, SHADOW_BLUR.toPx(), drop = 3.dp.toPx(), least = SHADOW_MIN.toPx())
             // O contorno apanha a cor da cena; só se refaz quando ela muda a sério.
             var rimColor = Color.Unspecified
             var rim: Brush = Brush.verticalGradient(listOf(Color.White, Color.White))
@@ -236,7 +207,7 @@ fun Modifier.glass(
             // A lente só existe onde há vidro a sério (Android 13+) e numa forma com cantos conhecidos.
             val lens = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && outline !is Outline.Generic) GlassLens(LENS_BEZEL.toPx(), LENS_FROST.toPx()) else null
             onDrawBehind {
-                if (shadow != null) drawImage(shadow, Offset(-shadowPad, -shadowPad))
+                shadow?.run { paint() }
                 val image = backdrop?.image?.takeIf { backdrop.blur }
                 val video = backdrop?.videoBounds ?: Rect.Zero
                 val scene = if (image != null && !video.isEmpty) backdrop.average else Color.White
@@ -263,6 +234,20 @@ fun Modifier.glass(
         // O conteúdo vai para uma camada própria: quando a cópia do vídeo muda (várias vezes por segundo)
         // só o vidro é redesenhado, não as linhas, o texto e os logos que estão por cima.
         .graphicsLayer()
+}
+
+/** A cor do fundo de um painel de [glass] (com `notice`) em baixo, para o bico de um balão continuar o dele. Lê-se ao desenhar. */
+@Composable
+fun glassPoint(): () -> Color {
+    val style = LocalPanelStyle.current
+    val backdrop = LocalGlassBackdrop.current
+    return {
+        when {
+            style == Prefs.PanelStyles.SOLID -> SolidFrameBottom
+            style != Prefs.PanelStyles.GLASS -> ShadowCard
+            else -> GlassTint.copy(alpha = maxOf(backdrop?.opacity ?: DEFAULT_GLASS_OPACITY, NOTICE_MIN_OPACITY))
+        }
+    }
 }
 
 /** A largura da borda do painel onde o vidro dobra a imagem. */
@@ -297,7 +282,7 @@ private fun DrawScope.drawGlass(
                     val clear = !video.isEmpty
                     val veil = if (clear) tint ?: GlassTint.copy(alpha = opacity) else fallbackTint
                     if (clear && lens != null && image != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) lens.draw(
-                        drawContext.canvas.nativeCanvas, image.asAndroidBitmap(), size.width, size.height,
+                        this, image,
                         (outline as? Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f,
                         video.left - origin.x, video.top - origin.y, video.width, video.height, veil.toArgb(),
                     ) else drawRect(veil)
@@ -369,7 +354,7 @@ fun Modifier.drawnScale(target: Float, durationMs: Int = 150): Modifier {
 /** Botão em cápsula de vidro; com foco fica claro, como no tvOS. */
 @Composable
 fun GlassButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = ItvShapes.Control
+    val shape = LocalShapes.current.Control
     var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
@@ -377,16 +362,41 @@ fun GlassButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
             // Pelo foco medido aqui: o Surface perde-o quando o botão já nasce com ele (o único do ecrã), e ficava cinzento.
-            containerColor = if (focused) Color.White else Color.White.copy(alpha = 0.14f),
-            contentColor = if (focused) Color.Black else ItvColors.Text,
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color.Black,
-            pressedContainerColor = Color.White.copy(alpha = 0.8f),
-            pressedContentColor = Color.Black,
+            containerColor = if (focused) ItvColors.Solid else ItvColors.Ink.copy(alpha = 0.14f),
+            contentColor = if (focused) ItvColors.OnSolid else ItvColors.Text,
+            focusedContainerColor = ItvColors.Solid,
+            focusedContentColor = ItvColors.OnSolid,
+            pressedContainerColor = ItvColors.Solid.copy(alpha = 0.8f),
+            pressedContentColor = ItvColors.OnSolid,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         Text(text, Modifier.padding(horizontal = 28.dp, vertical = 12.dp), style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+/** Com o foco, o texto de uma linha da lista de canais fica escuro: sem a barra de luz nem o destaque a deslizar, ela é uma placa branca. */
+@Composable
+fun darkFocus(slidingFocus: Boolean): Boolean = !slidingFocus && LocalRail.current == null
+
+/**
+ * O fundo e o seletor da [GlassRow], para as linhas com outro conteúdo (o guia de um canal): o cartão do Modo TV Pro e, sem o
+ * destaque da lista a deslizar ([slidingFocus]), a barra de luz ou a placa branca. Só a desenhar: mudar de linha não compõe nenhuma.
+ */
+@Composable
+fun Modifier.rowPlate(slidingFocus: Boolean, focused: () -> Boolean): Modifier {
+    val solid = LocalPanelStyle.current == Prefs.PanelStyles.SOLID
+    val rail = LocalRail.current
+    val fade = remember { Animatable(0f) }
+    LaunchedEffect(slidingFocus) {
+        if (!slidingFocus) snapshotFlow(focused).collectLatest { fade.animateTo(if (it) 1f else 0f, tween(FOCUS_FADE_MS)) }
+    }
+    val shape = LocalShapes.current.Row
+    return clip(shape).drawBehind {
+        if (solid) drawRect(SolidRow)
+        val a = fade.value.takeIf { it > 0f } ?: return@drawBehind
+        if (rail == null) drawRect(Color.White, alpha = a)
+        else drawRail(shape.createOutline(size, layoutDirection, this), rail, size.width, size.height, a)
     }
 }
 
@@ -411,13 +421,13 @@ private val OUTLINE_WIDTH = 2.dp
 
 /**
  * O destaque de uma lista com [GlassRow] `slidingFocus`, desenhado uma vez pela lista em [top], com a altura [height]
- * da linha com foco. Como só ele se mexe, desliza de linha em linha em vez de acender e apagar em cada uma.
+ * da linha com foco e a forma dela ([shape]). Como só ele se mexe, desliza de linha em linha em vez de acender e apagar em cada uma.
  * With a [rail] colour it is the light rail; without, the old outline and veil (the veil under the rows, the outline
  * over them, so the selected row's background doesn't cover it).
  */
-fun ContentDrawScope.drawSlidingFocus(top: Float, height: Float, brush: Brush, rail: Color?, alpha: Float = 1f) {
+fun ContentDrawScope.drawSlidingFocus(top: Float, height: Float, shape: Shape, brush: Brush, rail: Color?, alpha: Float = 1f) {
     if (height <= 0f || alpha <= 0f) { drawContent(); return }
-    val outline = ItvShapes.Row.createOutline(Size(size.width, height), layoutDirection, this)
+    val outline = shape.createOutline(Size(size.width, height), layoutDirection, this)
     if (rail != null) {
         translate(top = top) { drawRail(outline, rail, size.width, height, alpha) }
         drawContent()
@@ -429,11 +439,16 @@ fun ContentDrawScope.drawSlidingFocus(top: Float, height: Float, brush: Brush, r
 }
 
 /**
- * Light rail: no box, a soft band of [color] fading to the right and a short glowing bar at the left edge, in a row of
- * [width] x [height] whose shape is [outline]. Two flat shapes and a gradient behind the text: the cheapest selector to
- * move every frame (60 fps on the SHIELD).
+ * Light rail: no box, a soft band of [color] fading away from a short glowing bar at the edge where the row begins (the left one,
+ * in Arabic the right one), in a row of [width] x [height] whose shape is [outline]. Two flat shapes and a gradient behind the
+ * text: the cheapest selector to move every frame (60 fps on the SHIELD).
  */
 fun DrawScope.drawRail(outline: Outline, color: Color, width: Float, height: Float, alpha: Float = 1f) {
+    if (layoutDirection == LayoutDirection.Rtl) scale(-1f, 1f, Offset(width / 2, 0f)) { rail(outline, color, width, height, alpha) }
+    else rail(outline, color, width, height, alpha)
+}
+
+private fun DrawScope.rail(outline: Outline, color: Color, width: Float, height: Float, alpha: Float) {
     val band = Brush.horizontalGradient(
         0f to color.copy(alpha = 0.42f),
         0.45f to color.copy(alpha = 0.14f),
@@ -524,7 +539,7 @@ fun GlassRow(
     val card = if (LocalPanelStyle.current == Prefs.PanelStyles.SOLID) SolidRow else Color.Transparent
     val rest = if (selected && mark == RowMark.Plate && !outlineFocus && !(slidingFocus && focused)) Color.White.copy(alpha = 0.16f) else card
     val content = if (dark) Color.Black else ItvColors.Text
-    val shape = ItvShapes.Row
+    val shape = LocalShapes.current.Row
     val outlineBrush = LocalOutlineBrush.current
     Surface(
         onClick = onClick,
@@ -552,10 +567,15 @@ fun GlassRow(
                         val t = 1f - fade.value
                         if (t > 0f) {
                             val h = 20.dp.toPx()
+                            // Numa linha redonda, só onde a curva já não o corta.
+                            val r = shape.radius(size, this)
+                            val into = (h - size.height) / 2 + r
+                            val x = if (into > 0) floor(r - sqrt(r * r - into * into)) else 0f
+                            val w = 3.dp.toPx()
                             drawRoundRect(
                                 Color.White.copy(alpha = 0.55f * t),
-                                Offset(0f, (size.height - h) / 2),
-                                Size(3.dp.toPx(), h),
+                                Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - x - w else x, (size.height - h) / 2),
+                                Size(w, h),
                                 CornerRadius(1.5f.dp.toPx()),
                             )
                         }
@@ -641,15 +661,9 @@ fun GlassIconButton(icon: ImageVector, contentDescription: String, onClick: () -
     }
 }
 
-/**
- * Barra de botões: um fundo claro translúcido, sem contorno, com os [GlassChipButton] lá dentro. Com os cantos dos
- * painéis (em cápsula era mais redonda do que tudo o resto à volta).
- */
-fun Modifier.capsuleBar(): Modifier = background(Color.White.copy(alpha = 0.14f), ItvShapes.Panel).padding(5.dp)
 
 /**
- * Botão em cápsula com ícone e texto, para uma [capsuleBar] (ex.: o HUD do player).
- * Sem foco é só texto; com foco fica uma cápsula branca com texto escuro.
+ * Botão com ícone e texto. Sem foco é só texto; com foco fica uma placa branca com texto escuro.
  */
 @Composable
 fun GlassChipButton(icon: ImageVector, text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -657,8 +671,7 @@ fun GlassChipButton(icon: ImageVector, text: String, onClick: () -> Unit, modifi
     Surface(
         onClick = onClick,
         modifier = modifier.drawnScale(if (focused) 1.05f else 1f).onFocusChanged { focused = it.isFocused },
-        // Os cantos dos controlos: dentro da barra (cantos de painel, 5 dp de margem) ficam paralelos aos dela.
-        shape = ClickableSurfaceDefaults.shape(ItvShapes.Control),
+        shape = ClickableSurfaceDefaults.shape(LocalShapes.current.Control),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
             contentColor = Color.White.copy(alpha = 0.85f),

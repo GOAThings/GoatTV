@@ -1,9 +1,7 @@
 package cc.slokker.itv.ui.mobile
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,8 +46,8 @@ import cc.slokker.itv.data.EpgInfoRules
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.ui.AppViewModel
-import cc.slokker.itv.ui.common.ChannelLogo
 import cc.slokker.itv.ui.common.formatTime
+import cc.slokker.itv.ui.common.menuClick
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
@@ -59,9 +58,17 @@ import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.theme.tabular
 import androidx.tv.material3.LocalTextStyle
 import cc.slokker.itv.data.at
+import cc.slokker.itv.ui.common.BoxedLogo
+import cc.slokker.itv.ui.morph.PinPopup
+import cc.slokker.itv.ui.morph.holdRing
+import cc.slokker.itv.ui.morph.rememberChannelSpot
+import cc.slokker.itv.ui.tablet.CoversWindow
+import cc.slokker.itv.ui.tablet.LocalChannelMenu
+import cc.slokker.itv.ui.tablet.RowInk
 
+/** Os canais por grupos, ou o guia deles ([guide]). [jump]: muda de cada vez que se pede para ir ao canal a dar. */
 @Composable
-internal fun ChannelsTab(vm: AppViewModel, current: Channel, guide: Boolean = false, onEpg: (Channel) -> Unit) {
+internal fun ChannelsTab(vm: AppViewModel, current: Channel, guide: Boolean = false, jump: Int = 0, onEpg: (Channel) -> Unit) {
     val selected by vm.selectedCategory.collectAsStateWithLifecycle()
     val content by vm.content.collectAsStateWithLifecycle()
     val favorites by vm.favorites.collectAsStateWithLifecycle()
@@ -71,6 +78,7 @@ internal fun ChannelsTab(vm: AppViewModel, current: Channel, guide: Boolean = fa
     // As chaves são o que guideGroups() lê: grupos à vista, ordem, favoritos, recentes e o que está desbloqueado.
     val groups = remember(content, favorites, prefs, recents, unlocked) { vm.guideGroups() }
     var group by rememberSaveable { mutableStateOf(selected) }
+    LaunchedEffect(jump) { if (jump > 0) group = selected }
     val locked = remember(content, unlocked, prefs) { vm.orderedGroups(includeHidden = false).filter { vm.isGroupLocked(it.id) } }
     var pinFor by remember { mutableStateOf<String?>(null) }
     // O grupo pode não estar à vista (ex.: "Todos" escondido): fica o do canal a dar, ou o primeiro.
@@ -110,17 +118,17 @@ internal fun ChannelsTab(vm: AppViewModel, current: Channel, guide: Boolean = fa
                 )
             }
         }
-        if (guide) GuideList(vm, channels, shown, current, onEpg) else ChannelList(vm, channels, shown, current, onEpg)
+        if (guide) GuideList(vm, channels, shown, current, onEpg) else ChannelList(vm, channels, shown, current, jump, onEpg)
     }
     pinFor?.let { id ->
-        PinDialog(LocalStrings.current.enterPin, onClose = { pinFor = null }, rejected = vm::pinRejected) { pin ->
+        PinPopup(locked.firstOrNull { it.id == id }?.name.orEmpty(), null, onClose = { pinFor = null }, rejected = vm::pinRejected) { pin ->
             vm.unlockGroup(id, pin).also { if (it) { group = id; pinFor = null } }
         }
     }
 }
 
 @Composable
-internal fun ChannelList(vm: AppViewModel, channels: List<Channel>, groupId: String, current: Channel, onEpg: (Channel) -> Unit) {
+internal fun ChannelList(vm: AppViewModel, channels: List<Channel>, groupId: String, current: Channel, jump: Int = 0, onEpg: (Channel) -> Unit) {
     val s = LocalStrings.current
     if (channels.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(s.noChannelsInGroup, color = ItvColors.TextFaint, fontSize = 15.sp) }
@@ -129,47 +137,58 @@ internal fun ChannelList(vm: AppViewModel, channels: List<Channel>, groupId: Str
     val list = rememberLazyListState()
     val played = LocalOnPlayed.current
     val rows = rememberRowState(vm)
+    LaunchedEffect(jump, groupId) { if (jump > 0) channels.indexOfFirst { it.key == current.key }.takeIf { it >= 0 }?.let { list.animateScrollToItem(it) } }
     LazyColumn(state = list, contentPadding = PaddingValues(start = 6.dp, end = 6.dp, bottom = LocalBarSpace.current)) {
         items(channels, key = { it.uid }) { channel ->
-            ChannelCard(vm, channel, channel.key == current.key, rows, onClick = { vm.play(channel, groupId); played() }, onLong = { onEpg(channel) })
+            ChannelCard(vm, channel, channel.key == current.key, rows, group = { groupId }) { vm.play(channel, groupId); played() }
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+/** Um canal numa lista. Manter o dedo nele abre o menu dele, a sair daqui. [found]: o programa por que se encontrou. */
 @Composable
-internal fun ChannelCard(vm: AppViewModel, channel: Channel, playing: Boolean, rows: RowState, found: EpgEntry? = null, onClick: () -> Unit, onLong: () -> Unit) {
+internal fun ChannelCard(vm: AppViewModel, channel: Channel, playing: Boolean, rows: RowState, found: EpgEntry? = null, group: () -> String = { vm.groupFor(channel) }, onClick: () -> Unit) {
     val accent = LocalAccent.current.start
     val epg = rememberEpg(channel, vm::cachedEpg, vm::epgFor)
     val now = rememberNow()
     val programme = found ?: epg.at(now)?.takeIf { rows.epgInList }
-    Row(
+    val menu = LocalChannelMenu.current
+    val source = remember { MutableInteractionSource() }
+    val spot = menu?.let { rememberChannelSpot(channel, it, source, group) { CardFace(channel, playing = false, rows, programme, now, clock = found != null, source = null) } }
+    Box(
         Modifier
             .fillMaxWidth()
+            .onPlaced { spot?.at = it }
             .clip(PhoneShapes.List)
             .background(if (playing) accent.copy(alpha = PhoneColors.SELECTED_ALPHA) else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClick = onLong)
-            .padding(horizontal = 10.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+            .menuClick(onMenu = spot?.let { { menu.open(it) } }, interactionSource = source, onClick = onClick),
+    ) { CardFace(channel, playing, rows, programme, now, clock = found != null, source) }
+}
+
+/** O que está escrito na linha; [source]: a carregar nela, uma linha corre à volta do logótipo (null: é o cimo do menu dela). [clock]: também a hora. */
+@Composable
+private fun CardFace(channel: Channel, playing: Boolean, rows: RowState, programme: EpgEntry?, now: Long, clock: Boolean, source: MutableInteractionSource?) {
+    val accent = LocalAccent.current.start
+    val ink = RowInk.of(source == null)
+    Row(Modifier.padding(horizontal = 10.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
         if (rows.showLogos) {
-            Box(Modifier.size(56.dp, 38.dp), contentAlignment = Alignment.Center) { ChannelLogo(channel, 38.dp) }
+            BoxedLogo(channel, 56.dp, 38.dp, 38.dp, if (source == null) Modifier else Modifier.holdRing(source, 10.dp))
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(channel.name, color = if (playing) accent else ItvColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(channel.name, color = if (playing) accent else ink.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 if (rows.isLocked(channel)) {
                     Spacer(Modifier.width(8.dp))
-                    Icon(ItvIcons.Lock, null, tint = ItvColors.TextFaint, modifier = Modifier.size(15.dp))
+                    Icon(ItvIcons.Lock, null, tint = ink.faint, modifier = Modifier.size(15.dp))
                 }
                 if (rows.showNumbers) {
                     Spacer(Modifier.width(8.dp))
-                    Text("${channel.num}", color = ItvColors.TextFaint.copy(alpha = 0.36f), fontSize = 13.sp)
+                    Text("${channel.num}", color = ink.faint.copy(alpha = 0.36f), fontSize = 13.sp)
                 }
             }
             if (programme != null) {
-                Text(if (found == null) programme.title else "${formatTime(programme.startMs)}  ${programme.title}", color = ItvColors.TextFaint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (!clock) programme.title else "${formatTime(programme.startMs)}  ${programme.title}", color = ink.faint, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (programme.startMs <= now) {
                     Spacer(Modifier.height(6.dp))
                     Box(Modifier.fillMaxWidth().height(2.dp).clip(CircleShape).background(PhoneColors.ProgressTrack)) {
@@ -201,6 +220,7 @@ internal fun EpgSheet(vm: AppViewModel, channel: Channel, onPick: (logo: Boolean
     val shownName = content?.byKey?.get(channel.key)?.name ?: channel.name
     // Abre no programa que está a dar; o passado fica acima (para o catch-up).
     LaunchedEffect(entries) { entries.indexOfFirst { it.endMs > now }.takeIf { it > 0 }?.let { list.scrollToItem(it) } }
+    CoversWindow()
     Box(Modifier.fillMaxSize().background(PhoneColors.Scrim).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
         Column(
             Modifier.align(Alignment.BottomCenter).tabletColumn(640.dp).fillMaxWidth().fillMaxHeight(0.75f)
@@ -220,7 +240,7 @@ internal fun EpgSheet(vm: AppViewModel, channel: Channel, onPick: (logo: Boolean
                 } else {
                     Text(shownName, color = ItvColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     ControlButton(ItvIcons.Edit) { renaming = vm.channelNameChoice(channel).orEmpty() }
-                    ControlButton(if (rows.isFavorite(channel)) ItvIcons.Star else ItvIcons.StarOutline) { vm.toggleFavorite(channel) }
+                    PhoneStar(vm, channel, rows.isFavorite(channel), 44.dp, off = ItvColors.Ink)
                 }
                 ControlButton(ItvIcons.Close, onClick = onClose)
             }

@@ -18,6 +18,7 @@ local.properties
 keystore.properties
 .kotlin
 /app/build
+/desktop/build
 /.idea/vcs.xml
 /screenshots
 
@@ -30,3 +31,8 @@ keystore.properties
 # Só para emuladores (ver ffmpeg-android/build.sh).
 /app/src/main/jniLibs/x86
 /app/src/main/jniLibs/x86_64
+
+# O FFmpeg do Windows compila-se no GitHub (ver ffmpeg-windows/build.sh).
+/ffmpeg-windows/src
+/ffmpeg-windows/build
+/ffmpeg-windows/out

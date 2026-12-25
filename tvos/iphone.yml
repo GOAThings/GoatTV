@@ -1,10 +1,13 @@
-# A app de iPhone (`xcodegen generate --spec iphone.yml`): o mesmo modelo e leitor da Apple TV, com ecrãs de toque.
+# A app de iPhone e iPad (`xcodegen generate --spec iphone.yml`): o mesmo modelo e leitor da Apple TV, com ecrãs de toque. Os ecrãs largos do
+# iPad são os do Mac (Wide/).
 name: GoatTVPhone
 options:
   bundleIdPrefix: systems.thegoat
   deploymentTarget:
     iOS: "18.0"
   createIntermediateGroups: true
+  # As partes dos ficheiros da Apple TV que o iPhone, o iPad e o Mac usam sem as cores deles (ver o próprio).
+  preGenCommand: sh scripts/shared-parts.sh
 packages:
   GoatCore:
     path: GoatCore
@@ -26,6 +29,7 @@ targets:
     platform: iOS
     sources:
       - path: iPhone
+      - path: Wide
       - path: Shared
       # O manifesto de privacidade (as APIs de "motivo obrigatório" e os dados recolhidos), pedido pela Apple.
       - path: Privacy
@@ -37,14 +41,14 @@ targets:
       - path: GoatTV/Player
       - path: GoatTV/UI/Strings.swift
       - path: GoatTV/UI/Translations.swift
-      - path: GoatTV/UI/Theme.swift
-      - path: GoatTV/UI/GoatLogo.swift
-      - path: GoatTV/UI/ErrorPanel.swift
-      - path: GoatTV/UI/PlayerParts.swift
+      - path: GoatTV/UI/ErrorInfo.swift
       - path: GoatTV/UI/SportsParts.swift
-      # A cápsula da TV (a voltar a ligar, deitado em ecrã inteiro) e o ícone da app (ver iPhone/PhoneNotices.swift).
+      # A ilha dos avisos é a da Apple TV, com outro tamanho (ver Wide/Island).
+      - path: GoatTV/UI/Island.swift
+      - path: GoatTV/UI/IslandView.swift
+      - path: GoatTV/UI/PlayerIsland.swift
+      # Os anéis da ilha.
       - path: GoatTV/UI/PlayerNotices.swift
-      - path: GoatTV/UI/RootView.swift
     dependencies:
       # Com o núcleo partilhado com o Android lá dentro (GoatCore/Package.swift).
       - package: GoatCore
@@ -69,15 +73,19 @@ targets:
       path: iPhone/Info.plist
       properties:
         CFBundleDisplayName: GoatTV
+        # (Num iPhone de 120 Hz, o que se mexe com o dedo vai a 120.)
+        CADisableMinimumFrameDurationOnPhone: true
         CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
         CFBundleExecutable: $(EXECUTABLE_NAME)
         CFBundleName: $(PRODUCT_NAME)
         CFBundlePackageType: APPL
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # O iPhone é sempre escuro. O iPad diz à app o modo do sistema, para as cores dela o seguirem (ver Looks).
         UIUserInterfaceStyle: Dark
         # Só o HTTPS do sistema (isento): o TestFlight e a App Store não perguntam pela exportação de criptografia.
         ITSAppUsesNonExemptEncryption: false
+        UIUserInterfaceStyle~ipad: Automatic
         UILaunchScreen: {}
         UIBackgroundModes: [audio]
         # "Guardar imagem" no leitor: só para juntar a imagem do canal às Fotografias (nunca para as ler).
@@ -100,4 +108,21 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_BITCODE: NO
+        CODE_SIGN_STYLE: Manual
+    scheme:
+      testTargets: [GoatTVPhoneUITests]
+  # Testes de interface no simulador (scripts/phone-pictures.sh): só em Debug, com a lista de UITests/Demo.
+  GoatTVPhoneUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests/PhoneUITests.swift
+    dependencies:
+      - target: GoatTV
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cc.slokker.goattv.phone.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: GoatTV
+        TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Manual

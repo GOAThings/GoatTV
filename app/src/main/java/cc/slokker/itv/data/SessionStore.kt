@@ -6,7 +6,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 private val Context.dataStore by preferencesDataStore("session")
 
@@ -70,14 +72,24 @@ class SessionStore(private val context: Context) {
         context.dataStore.edit { it[Keys.TOKEN] = token }
     }
 
-    suspend fun lastPlaylist(): String? = prefs()[Keys.LAST_PLAYLIST]
+    @Volatile private var chosen: String? = null
+
+    /** A lista e o canal onde se ficou neste aparelho (cada um tem os seus). */
+    suspend fun lastPlaylist(): String? = chosen ?: prefs()[Keys.LAST_PLAYLIST]
 
     suspend fun lastChannel(): String? = prefs()[Keys.LAST_CHANNEL]
 
     /** Quando o último canal mudou neste aparelho (0 = nunca). */
     suspend fun lastAt(): Long = prefs()[Keys.LAST_AT] ?: 0L
 
+    /** Passou-se para esta lista: vale já, mesmo antes de estar gravada. O canal fica o que era, até se ver outro nela. */
+    fun choosePlaylist(playlistId: String, scope: CoroutineScope) {
+        chosen = playlistId
+        scope.launch { context.dataStore.edit { it[Keys.LAST_PLAYLIST] = playlistId } }
+    }
+
     suspend fun saveLast(playlistId: String, channelKey: String, at: Long) {
+        chosen = playlistId
         context.dataStore.edit {
             it[Keys.LAST_PLAYLIST] = playlistId
             it[Keys.LAST_CHANNEL] = channelKey
@@ -100,6 +112,7 @@ class SessionStore(private val context: Context) {
     }
 
     suspend fun clear() {
+        chosen = null
         context.dataStore.edit { it.clear() }
     }
 

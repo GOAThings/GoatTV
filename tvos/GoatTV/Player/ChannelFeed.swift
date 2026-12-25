@@ -168,7 +168,7 @@ final class ChannelFeed {
         return ((try? FileManager.default.attributesOfFileSystem(forPath: url.path))?[.systemFreeSize] as? NSNumber)?.int64Value ?? 0
     }
 
-    private static let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+    private static let dir = AppFolders.caches
         .appendingPathComponent("timeshift", isDirectory: true)
 
     /// Um relógio que só anda para a frente (o do vídeo não pode recuar se a hora do aparelho mudar).

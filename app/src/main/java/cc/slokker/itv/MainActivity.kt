@@ -1,5 +1,11 @@
 package cc.slokker.itv
 
+import cc.slokker.itv.ui.lists.ListStyles
+import cc.slokker.itv.ui.lists.ListSwitches
+import cc.slokker.itv.ui.island.IslandHost
+import cc.slokker.itv.ui.island.IslandLayer
+import cc.slokker.itv.ui.island.LocalIsland
+import androidx.compose.runtime.rememberCoroutineScope
 import android.app.PictureInPictureParams
 import android.content.res.Configuration
 import android.os.Build
@@ -41,15 +47,14 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.CrashNotice
+import cc.slokker.itv.ui.NoticeMark
 import cc.slokker.itv.ui.Screen
 import cc.slokker.itv.ui.activation.ActivationScreen
-import cc.slokker.itv.ui.common.Logo
 import cc.slokker.itv.ui.common.LocalChannelLogos
 import cc.slokker.itv.ui.common.semanticsOnlyForScreenReaders
 import cc.slokker.itv.ui.theme.outlineBrush
 import cc.slokker.itv.ui.theme.LocalOutlineBrush
-import cc.slokker.itv.ui.common.Toast
-import cc.slokker.itv.ui.mobile.MobileUpdateSheet
 import cc.slokker.itv.ui.common.onBackKey
 import cc.slokker.itv.ui.loading.LoadingScreen
 import androidx.compose.animation.AnimatedVisibility
@@ -86,20 +91,36 @@ import cc.slokker.itv.ui.tablet.TabletWelcome
 import cc.slokker.itv.ui.tablet.rememberIsTablet
 import cc.slokker.itv.ui.tablet.tabletColumn
 import android.content.pm.PackageManager
+import android.graphics.Color as AndroidColor
+import android.graphics.drawable.ColorDrawable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowCompat
+import cc.slokker.itv.ui.lists.MotionTime
+import cc.slokker.itv.ui.lists.follow
+import cc.slokker.itv.ui.lists.rememberIslandTiles
 import cc.slokker.itv.ui.mobile.MobileLoadError
 import cc.slokker.itv.ui.mobile.MobileMain
 import cc.slokker.itv.ui.mobile.MobileMenu
+import cc.slokker.itv.ui.mobile.MobileUpdateNotice
 import cc.slokker.itv.ui.mobile.MobileWelcome
 import cc.slokker.itv.ui.mobile.PlaylistFormPage
+import cc.slokker.itv.ui.mobile.TouchIsland
+import cc.slokker.itv.ui.tablet.Backdrop
 import cc.slokker.itv.ui.welcome.WelcomeScreen
 import cc.slokker.itv.ui.theme.ItvColors
+import cc.slokker.itv.ui.theme.ItvShapes
 import cc.slokker.itv.ui.theme.ItvTheme
+import cc.slokker.itv.ui.theme.Looks
 
 class MainActivity : AppCompatActivity() {
     private val vm: AppViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Testes: os cantos do leitor, ou do leitor e do resto (ex.: --es corners round,ours), sem compilar outra vez.
+        if (BuildConfig.DEBUG) intent.getStringExtra("corners")?.let(ItvShapes::forTests)
+        measured(intent)
         if (BuildConfig.DEBUG && intent.getBooleanExtra("test_mode", false)) {
             (application as ItvApp).container.testMode = true
         }
@@ -119,7 +140,7 @@ class MainActivity : AppCompatActivity() {
                     vm.setPref(k, v.toBooleanStrictOrNull() ?: v)
                 }
             }
-            // O aviso de versão nova (ex.: --es demo_update 0.16.0), para ver o cartão sem publicar nada.
+            // O aviso de versão nova (ex.: --es demo_update 0.16.0), para ver o cartão sem publicar nada; com --es demo_update_url descarrega.
             intent.getStringExtra("demo_update")?.let { version ->
                 lifecycleScope.launch {
                     kotlinx.coroutines.delay(8_000)
@@ -127,7 +148,7 @@ class MainActivity : AppCompatActivity() {
                         cc.slokker.itv.data.AppRelease(
                             version,
                             "- New Shadow panel style, with a white selector option\n- Settings open on the left\n- Playlists switch from the groups column",
-                            apkUrl = "",
+                            apkUrl = intent.getStringExtra("demo_update_url").orEmpty(),
                             size = 0,
                         ),
                     )
@@ -144,7 +165,15 @@ class MainActivity : AppCompatActivity() {
         // Aberta a partir do ecrã inicial (um canal da linha da GoatTV ou do "A seguir").
         if (savedInstanceState == null) openLink(intent)
         setContent {
-            ItvTheme { ItvRoot() }
+            // Telemóveis e tablets têm interface de toque; as TVs (leanback) a do comando.
+            val phone = remember { BuildConfig.DEBUG && intent.getBooleanExtra("phone_ui", false) || !packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+            val tablet = phone && rememberIsTablet()
+            // Num ecrã grande escolhem-se as cores da app, e por omissão seguem o modo do sistema (ver Looks); num dobrável, também
+            // depois de o fechar. Nas TVs e nos telemóveis são fixas.
+            val light = !isSystemInDarkTheme()
+            remember(tablet) { if (tablet) Looks.load(getSharedPreferences("window", MODE_PRIVATE), light) }
+            SideEffect { if (Looks.on) Looks.system(light) }
+            ItvTheme(Looks.on) { ItvRoot(phone, tablet) }
         }
     }
 
@@ -154,6 +183,7 @@ class MainActivity : AppCompatActivity() {
     private var swallowingTouch = false
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) ListSwitches.note { "key ${event.keyCode} ${event.eventTime}" }
         if (event.action == KeyEvent.ACTION_UP && swallowedKeys.remove(event.keyCode)) return true
         if (vm.noteInput()) {
             swallowedKeys += event.keyCode
@@ -182,8 +212,16 @@ class MainActivity : AppCompatActivity() {
         return if (swallow) true else super.dispatchTouchEvent(event)
     }
 
+    override fun onStart() {
+        // (Antes de o leitor voltar a ligar: o canal que estava a dar pode ter voltado a pedir o PIN.)
+        vm.cameBack()
+        super.onStart()
+    }
+
     override fun onResume() {
         super.onResume()
+        // (A velocidade das animações muda-se nas definições do Android, e ao voltar de lá já conta.)
+        MotionTime.follow(this)
         PhoneChannels.resumed = true
         cc.slokker.itv.data.ReminderAlarm.appVisible = true
     }
@@ -212,6 +250,17 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         openLink(intent)
+        measured(intent)
+        // Testes: um aviso qualquer com a app já aberta (ex.: --es demo_notice "Uma frase comprida").
+        if (BuildConfig.DEBUG) intent.getStringExtra("demo_notice")?.let { vm.showToast(it, NoticeMark.WARNING) }
+    }
+
+    /**
+     * Para medir na TV, nas versões de teste (também nas otimizadas, nunca na pública): que lista usar, sem mexer nas Definições, e as partes dela a tirar
+     * (ex.: --es list_parts list:island,noshadow,nofade).
+     */
+    private fun measured(intent: Intent) {
+        if (BuildConfig.LIST_PARTS) intent.getStringExtra("list_parts")?.let(ListSwitches::forTests)
     }
 
     /** Está na janela pequena: só se mostra o vídeo. */
@@ -270,24 +319,49 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
+/** Com a app clara ([light]), o relógio e as barras do Android ficam escuros; a abertura é sempre escura. */
 @Composable
-private fun ItvRoot(vm: AppViewModel = viewModel()) {
+private fun SystemBars(activity: ComponentActivity?, light: Boolean) {
+    val back = Looks.now.background
+    LaunchedEffect(back) {
+        val window = activity?.window ?: return@LaunchedEffect
+        window.setBackgroundDrawable(ColorDrawable(back.toArgb()))
+        // Por trás das barras vê-se a app (a partir do Android 15 já é sempre assim).
+        @Suppress("DEPRECATION")
+        window.statusBarColor = AndroidColor.TRANSPARENT
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = AndroidColor.TRANSPARENT
+    }
+    LaunchedEffect(light) {
+        val window = activity?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
+    }
+}
+
+@Composable
+private fun ItvRoot(phone: Boolean, tablet: Boolean, vm: AppViewModel = viewModel()) {
     val screen by vm.screen.collectAsStateWithLifecycle()
-    val toast by vm.toast.collectAsStateWithLifecycle()
-    val sourceNotice by vm.sourceNotice.collectAsStateWithLifecycle()
+
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val strings by vm.strings.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val channelLogos by vm.channelLogos.collectAsStateWithLifecycle()
     val local by vm.local.collectAsStateWithLifecycle()
     val api = (LocalContext.current.applicationContext as ItvApp).container.backend
-    // Telemóveis e tablets têm interface de toque; as TVs (leanback) a do comando.
     val activity = LocalContext.current as? ComponentActivity
-    val phone = remember {
-        val forced = BuildConfig.DEBUG && activity?.intent?.getBooleanExtra("phone_ui", false) == true
-        forced || activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_LEANBACK) == false
-    }
-    val tablet = phone && rememberIsTablet()
+    val looks = Looks.on
+    // As cores escolhidas; enquanto as definições não chegam, ficam as da última vez. (O ecrã lê-se aqui, e não só no SideEffect:
+    // é isso que o faz voltar a correr quando elas chegam.)
+    val colours = prefs.appColors.takeIf { looks && screen != Screen.Starting }
+    SideEffect { colours?.let(Looks::use) }
+    val accent = if (looks) Looks.accent(prefs.accent) else Accent.byId(prefs.accent)
+    // Todos os avisos são da ilha, em cima ao meio.
+    val islandScope = rememberCoroutineScope()
+    val island = remember { IslandHost(islandScope) }
+    LaunchedEffect(island) { vm.notices.collect { island.say(it) } }
 
     // Ao voltar à app, apanha listas/favoritos alterados no site ou noutra TV.
     LifecycleStartEffect(vm) {
@@ -305,14 +379,15 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     }
     CompositionLocalProvider(
         LocalStrings provides strings,
-        LocalAccent provides Accent.byId(prefs.accent),
-        LocalOutlineBrush provides outlineBrush(prefs.outlineColor, Accent.byId(prefs.accent)),
+        LocalAccent provides accent,
+        LocalOutlineBrush provides outlineBrush(prefs.outlineColor, accent),
         cc.slokker.itv.ui.theme.LocalRail provides cc.slokker.itv.ui.theme.railFor(prefs),
         // O Modo TV Pro segue o tema escolhido, como as listas normais.
         cc.slokker.itv.ui.theme.LocalPanelStyle provides prefs.panelLook,
         LocalDensity provides scaled,
         LocalChannelLogos provides channelLogos,
         LocalTablet provides tablet,
+        LocalIsland provides island,
     ) {
     // A abertura passa uma vez por arranque (sobrevive a rodar/recriar a atividade); qualquer tecla salta-a.
     // Na TV há várias à escolha (Definições → Aspeto); no telemóvel é a original.
@@ -324,8 +399,10 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     }
     val original = style == Prefs.Openings.ORIGINAL
     val still = remember { !original && OpeningChoice.reduceMotion(context) }
-    LaunchedEffect(prefs.opening, screen) { if (!phone && screen != Screen.Starting) OpeningChoice.remember(context, prefs.opening) }
+    val shown = Prefs.Openings.shown(prefs.opening, prefs.afrMode)
+    LaunchedEffect(shown, screen) { if (!phone && screen != Screen.Starting) OpeningChoice.remember(context, shown) }
     var introDone by rememberSaveable { mutableStateOf(vm.noVideo || style == Prefs.Openings.OFF) }
+    if (looks) SystemBars(activity, light = Looks.now.light && introDone)
     /** As que abrem para o canal (ver TvOpening); null na original, sem abertura ou com as animações desligadas. */
     val opening = remember { if (introDone || original || still) null else OpeningTimeline(style).apply { veiled = true } }
     /** A TV antiga com som: o do canal só entra com a imagem. */
@@ -397,6 +474,8 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     var introStill by remember { mutableStateOf(false) }
     // Até o logo parar, o que está por baixo não se renova (ver IntroCover); depois prepara-se para a saída.
     SideEffect { IntroCover.covering = !introDone && !introStill }
+    // O Auto frame rate espera que ela pare: a TV a mudar de modo fica preta uns segundos.
+    SideEffect { OpeningGate.moving.value = !phone && if (opening != null) !openingGone else !introDone && !introStill }
     val skipOpening by rememberUpdatedState {
         // A mostrar já o canal, só por arrumar: a tecla é para ele.
         val covered = !introDone && openingMirror?.shownAt.let { it == null || it == 0L }
@@ -407,7 +486,10 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
     }
     DisposableEffect(Unit) {
         OpeningGate.onKey = { skipOpening() }
-        onDispose { OpeningGate.onKey = null }
+        onDispose {
+            OpeningGate.onKey = null
+            OpeningGate.moving.value = false
+        }
     }
     Box(
         Modifier
@@ -415,6 +497,7 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
             .semanticsOnlyForScreenReaders()
             .background(ItvColors.Background),
     ) {
+        if (looks) Backdrop(vm)
         // Terminar sessão nos ecrãs de erro: com PIN, pede-o primeiro.
         var logoutPin by remember { mutableStateOf(false) }
         val logout = { if (vm.logoutNeedsPin()) logoutPin = true else vm.logoutThisTv() }
@@ -518,12 +601,18 @@ private fun ItvRoot(vm: AppViewModel = viewModel()) {
                 onStill = { introStill = true },
             )
         }
-        // Versão nova: na TV é um cartão no player (mantém-se OK para instalar); no telemóvel uma folha em baixo.
-        if (phone) MobileUpdateSheet(vm, Modifier.fillMaxSize())
-        // Várias listas de favoritos: a estrela pergunta para que lista vai o canal.
-        if (phone) cc.slokker.itv.ui.mobile.MobileFavoritePicker(vm) else cc.slokker.itv.ui.player.FavoritePickerDialog(vm)
-        // Na TV, "a dar da reserva" aparece no canto do player (SourceNotice); no telemóvel, como os outros avisos.
-        Toast(toast ?: sourceNotice?.takeIf { phone }, { vm.clearToast(it); vm.clearSourceNotice(it) }, Modifier.align(Alignment.TopCenter))
+        // (Na TV, a versão nova é com o player: mantém-se OK carregado para a instalar.)
+        if (phone) MobileUpdateNotice(vm)
+        // (Na TV também é com o player, que tem as teclas da ilha.)
+        if (phone && screen != Screen.Starting && screen !is Screen.Loading) CrashNotice(vm)
+        // Várias listas de favoritos: a estrela pergunta para que lista vai o canal. (Num telemóvel saem da própria estrela, ver StarMenu.)
+        if (!phone) cc.slokker.itv.ui.player.FavoritePickerDialog(vm)
+        // Nunca por cima da abertura, nem do logo enquanto se carrega (os avisos esperam), nem na janela pequena do sistema.
+        val covered = screen.animatedLoading() || (if (opening != null) !openingGone else !introDone) || (activity as? MainActivity)?.inPip == true
+        LaunchedEffect(covered) { island.hush(covered) }
+        // (Com uma das listas novas, os canais têm na ilha o mosaico delas.)
+        if (phone) TouchIsland(island, logos = prefs.showLogos)
+        else IslandLayer(island, logos = prefs.showLogos, tiles = if (ListStyles.of(prefs) == Prefs.ListStyles.CLASSIC) null else rememberIslandTiles())
     }
     }
 }

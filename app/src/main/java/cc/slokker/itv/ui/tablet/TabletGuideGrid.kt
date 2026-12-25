@@ -2,7 +2,6 @@ package cc.slokker.itv.ui.tablet
 
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,7 +59,10 @@ import cc.slokker.itv.data.EpgEntry
 import cc.slokker.itv.data.at
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.LocalChannelLogos
+import cc.slokker.itv.ui.common.LogoTones
 import cc.slokker.itv.ui.common.formatTime
+import cc.slokker.itv.ui.common.logoPlate
+import cc.slokker.itv.ui.common.menuClick
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.mobile.RowState
@@ -68,6 +70,7 @@ import cc.slokker.itv.ui.mobile.rememberRowState
 import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import kotlinx.coroutines.delay
 import java.util.Objects
@@ -76,7 +79,7 @@ import java.util.Objects
 internal data class GuidePick(val channel: Channel, val entry: EpgEntry)
 
 /** O que a grelha faz quando se toca nela. */
-internal class GuideActions(val onPick: (GuidePick) -> Unit, val onWatch: (Channel) -> Unit, val onHold: (Channel) -> Unit)
+internal class GuideActions(val onPick: (GuidePick) -> Unit, val onWatch: (Channel) -> Unit, val onHold: (Channel) -> Unit, val onAgain: (GuidePick) -> Unit)
 
 /**
  * A grelha do guia: as horas presas em cima, os canais presos à esquerda ([column] de largura) e os programas a deslizar
@@ -95,6 +98,8 @@ internal fun GuideGrid(
     column: Dp,
     bottom: Dp,
     modifier: Modifier = Modifier,
+    /** O programa por baixo do rato (só num computador). */
+    hover: GuideHover? = null,
 ) {
     val pen = rememberGuidePen()
     val rows = rememberRowState(vm)
@@ -110,7 +115,7 @@ internal fun GuideGrid(
     // O esticar das pontas é da lista, mas quem sabe do dedo é a grelha.
     val overscroll = rememberOverscrollEffect()
     Column(
-        modifier.guideGestures(scroll, overscroll).semantics {
+        modifier.guideGestures(scroll, overscroll, mouse = hover != null).semantics {
             verticalScrollAxisRange = ScrollAxisRange({ scroll.rows.firstVisibleItemIndex.toFloat() }, { channels.size.toFloat() })
             horizontalScrollAxisRange = ScrollAxisRange({ scroll.x }, { scroll.geometry.maxScroll(scroll.view) })
         },
@@ -132,11 +137,12 @@ internal fun GuideGrid(
             items(channels, key = { it.uid }, contentType = { 0 }) { channel ->
                 Row(Modifier.fillMaxWidth().height(GUIDE_ROW)) {
                     GuideChannel(channel, column, rows, playing = channel.key == current.key, actions)
-                    GuideProgrammes(vm, channel, version, pen, scroll, now, picked, rows, recorded.takeIf { anyRecorded }, actions, reader, Modifier.weight(1f))
+                    GuideProgrammes(vm, channel, version, pen, scroll, now, picked, rows, recorded.takeIf { anyRecorded }, actions, reader, hover, Modifier.weight(1f))
                 }
             }
         }
     }
+    LocalDesktop.current?.let { desktop -> hover?.open?.let { desktop.GuideBalloon(vm, hover, it, now, actions) } }
 }
 
 /** O canal, preso à esquerda. Tocar abre-o; manter o dedo mostra o guia dele. */
@@ -146,18 +152,20 @@ private fun GuideChannel(channel: Channel, width: Dp, rows: RowState, playing: B
     Row(
         Modifier.width(width).fillMaxHeight().padding(start = 2.dp, end = 6.dp, top = 3.dp, bottom = 3.dp)
             .clip(ChannelShape).background(if (playing) TabletColors.Raised else Color.Transparent)
-            .combinedClickable(interactionSource = null, indication = null, onLongClickLabel = LocalStrings.current.tvGuide, onLongClick = { actions.onHold(channel) }) { actions.onWatch(channel) }
+            .menuClick(onMenu = { actions.onHold(channel) }, indication = LocalDesktop.current?.onPage, onMenuLabel = LocalStrings.current.tvGuide) { actions.onWatch(channel) }
             .padding(start = if (wide) 14.dp else 10.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (rows.showNumbers && width >= NUMBER_COLUMN) PadText("${channel.num}", if (channel.num > 9_999) 11.5f else 14f, Modifier.width(38.dp), color = ItvColors.TextFaint, digits = true)
         if (rows.showLogos) {
-            if (wide) GuideLogo(channel, 58.dp, 40.dp) else GuideLogo(channel, 46.dp, 32.dp)
+            Box(Modifier.clip(LogoShape).logoPlate(channel, TabletColors.LogoPlate).padding(4.dp)) { if (wide) GuideLogo(channel, 58.dp, 40.dp) else GuideLogo(channel, 46.dp, 32.dp) }
             Spacer(Modifier.width(if (wide) 12.dp else 9.dp))
         }
         Text(
             channel.name, color = if (playing) LocalAccent.current.start else ItvColors.Text, fontSize = if (wide) 15.sp else 13.sp,
             lineHeight = if (wide) 18.sp else 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )
+
         // Canal com PIN: o cadeado diz que vai pedi-lo antes de abrir.
         if (rows.isLocked(channel)) Icon(ItvIcons.Lock, null, tint = ItvColors.TextFaint, modifier = Modifier.size(13.dp))
     }
@@ -180,6 +188,7 @@ private fun GuideProgrammes(
     recorded: Int?,
     actions: GuideActions,
     reader: Boolean,
+    hover: GuideHover?,
     modifier: Modifier,
 ) {
     val entries = remember(channel.key, version) { vm.guideEntries(channel) }
@@ -215,8 +224,12 @@ private fun GuideProgrammes(
         modifier.fillMaxHeight().graphicsLayer { clip = true }
             .drawBehind {
                 val start = picked.value?.takeIf { it.channel.uid == channel.uid }?.entry?.startMs
-                with(pen) { programmes(cells, marks, scroll, now.longValue, start) }
+                with(pen) {
+                    programmes(cells, marks, scroll, now.longValue, start)
+                    hover?.lit(channel)?.let { outline(it, scroll) }
+                }
             }
+            .then(if (hover == null) Modifier else Modifier.guideHover(channel, cells.entries, scroll, hover))
             .pointerInput(channel.uid) { detectTapGestures { at -> touch(if (scroll.rtl) size.width - at.x else at.x, size.width.toFloat()) } }
             .then(if (reader) Modifier.guideSemantics(channel, cells.entries, scroll, now, actions, LocalStrings.current.noGuide) else Modifier),
     )
@@ -248,19 +261,23 @@ internal fun GuideLogo(channel: Channel, width: Dp, height: Dp) {
         if (failed) {
             Text(channel.name.take(2).uppercase(), color = ItvColors.TextFaint, fontSize = (height.value * 0.36f).sp, fontWeight = FontWeight.Bold)
         } else {
-            val context = LocalContext.current
+            val context = LocalPlatformContext.current
             val density = LocalDensity.current
             val request = remember(url, width, height, density) {
                 with(density) { ImageRequest.Builder(context).data(url).size(width.roundToPx(), height.roundToPx()).build() }
             }
-            AsyncImage(request, null, contentScale = ContentScale.Fit, onError = { failed = true }, modifier = Modifier.size(width, height))
+            AsyncImage(request, null, contentScale = ContentScale.Fit, onSuccess = { LogoTones.seen(url!!, it.result.image) }, onError = { failed = true }, modifier = Modifier.size(width, height))
         }
     }
 }
 
 /** A partir desta largura a coluna dos canais tem espaço para os logótipos grandes (deitado). */
 private val WIDE_COLUMN = 180.dp
+
+/** A partir desta também para os números. */
+private val NUMBER_COLUMN = 250.dp
 private val ChannelShape = RoundedCornerShape(11.dp)
+private val LogoShape = RoundedCornerShape(9.dp)
 
 /** O guia curto só se pede das linhas em que se parou: a deslizar depressa eram centenas de pedidos. */
 private const val SHORT_GUIDE_MS = 300L

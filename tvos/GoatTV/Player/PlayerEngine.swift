@@ -4,7 +4,9 @@ import CoreMedia
 import Foundation
 import GoatCore
 import Observation
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// O leitor de vídeo. O motor é um só, o GoatCore (ver GoatCorePlayback): toca tudo o que a app abre, sem nenhum outro
 /// de reserva (como no Android). Tenta as formas de abrir o canal por ordem (ts ⇄ m3u8) e, se a stream cair, volta a
@@ -14,6 +16,15 @@ import UIKit
 @MainActor
 @Observable
 final class PlayerEngine: NSObject {
+    /// Uma legenda a fingir, enquanto se escolhe o aspeto delas (ver RoomMenu).
+    @ObservationIgnored var subtitleSample: String? {
+        didSet { goatCorePlayback?.view.sample = subtitleSample }
+    }
+    /// As legendas dentro da imagem, e não nas barras pretas: com ela afastada para o lado, as barras não se veem.
+    @ObservationIgnored var subtitlesInside = false {
+        didSet { goatCorePlayback?.view.subtitlesInside = subtitlesInside }
+    }
+
     enum State: Equatable {
         case idle
         case opening
@@ -313,6 +324,8 @@ final class PlayerEngine: NSObject {
     @ObservationIgnored var openingGain: Float = 1 {
         didSet { if oldValue != openingGain { goatCorePlayback?.gain = openingGain } }
     }
+    /// A abertura da app ainda está à vista: o modo da TV só muda quando ela acabar.
+    @ObservationIgnored var openingMoving = false
     /// As escolhas à mão já repostas nesta abertura.
     @ObservationIgnored private var manualApplied: Set<TrackChoice.Kind> = []
 
@@ -1240,6 +1253,10 @@ final class PlayerEngine: NSObject {
             var usedFallback = false
             while !Task.isCancelled {
                 guard let self, self.state == .playing else { return }
+                if self.openingMoving {
+                    try? await Task.sleep(for: .milliseconds(50))
+                    continue
+                }
                 if let fps = self.measuredFps {
                     DebugLog.add("Player: frame rate \(fps) fps")
                     self.matchDisplay(fps: fps)
@@ -1363,13 +1380,15 @@ extension PlayerEngine {
         return h > 0 ? "\(h)p" : nil
     }
 
-    /// O que o HUD mostra da stream em etiquetas (como qualityBadges no Android): imagem, cadência, HDR, formatos.
+    /// O tamanho da imagem que está a dar, para saber onde ela acaba e começam as barras pretas.
+    var pictureSize: CGSize { goatCorePlayback?.view.videoSize ?? .zero }
+
+    /// O que se sabe da stream para a linha do HUD e a página da imagem: o tamanho, a cadência, o HDR e os formatos.
     struct HudStream {
         var height = 0
         var fps: Double = 0
         var hdr: String?
         var videoCodec = ""
-        var audioCodec = ""
         var audioChannels = 0
     }
 
@@ -1384,7 +1403,7 @@ extension PlayerEngine {
         }
         h.videoCodec = g.tracks.first { $0.kind == .video }?.codec ?? ""
         let audio = g.audioTracks.first { $0.pid == (g.selectedAudio ?? g.audioTracks.first?.pid) }
-        h.audioCodec = audio?.codec ?? ""
+
         h.audioChannels = audio?.channels ?? 0
         return h
     }
@@ -1418,13 +1437,15 @@ extension PlayerEngine {
             return
         }
         guard trackChoice.pending(.audio) else { return }
-        trackChoice.done(.audio)
+        let infos = options.map(\.info)
         // O que se escolheu à mão neste canal noutra vez ganha à língua; se a faixa hoje não existe, vale a língua.
-        if let i = TrackMemory.find(options.map(\.info), memo: rememberedAudio) {
+        if let i = TrackMemory.find(infos, memo: rememberedAudio) {
+            trackChoice.done(.audio)
             if !options[i].info.selected { setAudio(options[i].id) }
             return
         }
-        if let i = TrackPick.audio(options.map(\.info), language: preferredAudioLanguage, surround: preferSurround) { setAudio(options[i].id) }
+        if TrackPick.settled(infos, surround: preferSurround) { trackChoice.done(.audio) }
+        if let i = TrackPick.audio(infos, language: preferredAudioLanguage, surround: preferSurround) { setAudio(options[i].id) }
     }
 
     private func chooseSubtitle() {

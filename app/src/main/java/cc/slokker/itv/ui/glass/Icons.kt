@@ -72,6 +72,10 @@ object ItvIcons {
         )
     }
 
+    /** Um grupo com PIN já aberto. */
+    val LockOpen: ImageVector by lazy {
+        icon("LockOpen", "M18,8h-1V6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6h1.9c0,-1.71 1.39,-3.1 3.1,-3.1 1.71,0 3.1,1.39 3.1,3.1v2H6c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V10c0,-1.1 -0.9,-2 -2,-2zM12,17c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2z")
+    }
     val Lock: ImageVector by lazy {
         icon("Lock", "M18,8h-1V6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2H6c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V10c0,-1.1 -0.9,-2 -2,-2zM12,17c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2zM15.1,8H8.9V6c0,-1.71 1.39,-3.1 3.1,-3.1 1.71,0 3.1,1.39 3.1,3.1v2z")
     }
@@ -165,6 +169,10 @@ object ItvIcons {
         icon("Split", "M10,18h5V5h-5v13zm-6,0h5V5H4v13zM16,5v13h5V5h-5z")
     }
 
+    /** Apagar o último algarismo. */
+    val Backspace: ImageVector by lazy {
+        icon("Backspace", "M22,3H7c-0.69,0 -1.23,0.35 -1.59,0.88L0,12l5.41,8.11c0.36,0.53 0.9,0.89 1.59,0.89h15c1.1,0 2,-0.9 2,-2V5c0,-1.1 -0.9,-2 -2,-2zM19,15.59L17.59,17 14,13.41 10.41,17 9,15.59 12.59,12 9,8.41 10.41,7 14,10.59 17.59,7 19,8.41 15.41,12 19,15.59z")
+    }
     val Close: ImageVector by lazy {
         icon("Close", "M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z")
     }
@@ -197,6 +205,9 @@ object ItvIcons {
 
     val Pause: ImageVector by lazy { icon("Pause", "M6,19h4V5H6v14zm8,-14v14h4V5h-4z") }
 
+    /** Ir para o direto (o fim do que há para ver). */
+    val ToLive: ImageVector by lazy { icon("ToLive", "M6,18l8.5,-6L6,6v12zM16,6v12h2V6h-2z") }
+
     // Ícones das secções das Definições.
     val PlayCircle: ImageVector by lazy { icon("PlayCircle", "M10 16.5l6-4.5-6-4.5v9zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z") }
     val SwapVert: ImageVector by lazy { icon("SwapVert", "M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3zM9 3L5 6.99h3V14h2V6.99h3L9 3z") }
@@ -214,6 +225,8 @@ object ItvIcons {
             "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM7.07 18.28c.43-.9 3.05-1.78 4.93-1.78s4.51.88 4.93 1.78C15.57 19.36 13.86 20 12 20s-3.57-.64-4.93-1.72zm11.29-1.45c-1.43-1.74-4.9-2.33-6.36-2.33s-4.93.59-6.36 2.33C4.62 15.49 4 13.82 4 12c0-4.41 3.59-8 8-8s8 3.59 8 8c0 1.82-.62 3.49-1.64 4.83zM12 6c-1.94 0-3.5 1.56-3.5 3.5S10.06 13 12 13s3.5-1.56 3.5-3.5S13.94 6 12 6zm0 5c-.83 0-1.5-.67-1.5-1.5S11.17 8 12 8s1.5.67 1.5 1.5S12.83 11 12 11z",
         )
     }
+    /** Descarregar: só a seta. */
+    val ArrowDown: ImageVector by lazy { icon("ArrowDown", "M11,4h2v10.2l3.6,-3.6L18,12l-6,6 -6,-6 1.4,-1.4L11,14.2z") }
     val Update: ImageVector by lazy { icon("Update", "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 5h2v6h3l-4 4-4-4h3V7z") }
 
     /** Voltar a descarregar (os canais de uma lista). */
@@ -263,6 +276,8 @@ object ItvIcons {
     val RecordSeries: ImageVector by lazy {
         icon("RecordSeries", "M12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z")
     }
+    /** Gravar, no HUD: o ponto dentro de um aro (o desenho de [RecordSeries]; sozinho, o ponto parecia já estar a gravar). */
+    val RecordRing: ImageVector get() = RecordSeries
     val Recordings: ImageVector by lazy {
         icon("Recordings", "M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z")
     }

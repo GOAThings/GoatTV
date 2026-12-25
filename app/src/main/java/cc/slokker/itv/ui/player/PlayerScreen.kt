@@ -2,6 +2,33 @@
 
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.ui.morph.LocalMorph
+import cc.slokker.itv.ui.morph.MakeRoom
+import cc.slokker.itv.ui.morph.MorphLayer
+import cc.slokker.itv.ui.morph.RoomFit
+import cc.slokker.itv.ui.morph.RoomLayer
+import cc.slokker.itv.ui.morph.RoomMenu
+import cc.slokker.itv.ui.morph.subtitlesPage
+import cc.slokker.itv.ui.common.focusWithRetry
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
+import cc.slokker.itv.ui.lists.ListSwitches
+import cc.slokker.itv.BuildConfig
+import cc.slokker.itv.ui.lists.BesideFace
+import cc.slokker.itv.ui.lists.NewList
+import cc.slokker.itv.ui.lists.listFace
+import cc.slokker.itv.ui.lists.ListActions
+import cc.slokker.itv.ui.lists.ListStyles
+import cc.slokker.itv.ui.AppNotice
+import cc.slokker.itv.ui.NoticeMark
+import cc.slokker.itv.ui.island.LocalIsland
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import cc.slokker.itv.ui.theme.radius
+import cc.slokker.itv.ui.theme.ItvShapes
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Animatable
@@ -9,13 +36,11 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.key
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.animation.core.animateDpAsState
+import cc.slokker.itv.playback.HudButton
+import cc.slokker.itv.playback.HudState
 import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.ui.state.PlaybackState
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
 import androidx.media3.common.Tracks
@@ -60,6 +85,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -75,7 +102,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -93,6 +119,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.CrashNotice
 import cc.slokker.itv.ui.glass.GlassBackdrop
 import cc.slokker.itv.ui.glass.RealGlass
 import cc.slokker.itv.ui.glass.LocalGlassBackdrop
@@ -100,13 +127,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.animation.core.tween
-import cc.slokker.itv.data.AppRelease
 import cc.slokker.itv.ui.UpdateState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.mutableFloatStateOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import androidx.media3.exoplayer.ExoPlayer
 import cc.slokker.itv.ui.player.engine.FREEZE_HEIGHT
 import cc.slokker.itv.ui.player.engine.FREEZE_WIDTH
 import cc.slokker.itv.ui.player.engine.aspectOrNull
@@ -121,7 +145,6 @@ import cc.slokker.itv.ui.player.engine.rememberChannelPlayback
 import cc.slokker.itv.ui.player.engine.PlaybackRequest
 import cc.slokker.itv.ui.player.engine.PlaybackPolicy
 import cc.slokker.itv.ui.player.engine.AppPlaybackHost
-import cc.slokker.itv.ui.common.focusWithRetry
 import cc.slokker.itv.ui.common.LocalChannelLogos
 import cc.slokker.itv.ui.common.rememberEpg
 import cc.slokker.itv.ui.common.rememberNow
@@ -156,23 +179,23 @@ fun PlayerScreen(vm: AppViewModel) {
     val latestPrefs by rememberUpdatedState(prefs)
     val latestData by rememberUpdatedState(data)
     var videoView by remember { mutableStateOf<VideoView?>(null) }
-    // A reprodução (tentativas, voltar a ligar, o ExoPlayer de reserva, pausa do direto, ligação): a mesma do telemóvel e do segundo
-    // canal. O player recria-se quando mudam as definições dele, ou quando este canal passa para o ExoPlayer.
+    // A reprodução (tentativas, voltar a ligar, pausa do direto, ligação): a mesma do telemóvel e do segundo canal. O player recria-se
+    // quando mudam as definições dele.
     val host = remember { AppPlaybackHost(vm, { latestPrefs }, { latestData }) }
     // Gravações: a que decorre (o cartão "REC"), a pergunta antes de largar a ligação dela, o aviso de uma marcada e
-    // o canal cuja ligação é de uma gravação (o player abre-o pelo anel dela: o GoatCore ou o ExoPlayer).
+    // o canal cuja ligação é de uma gravação (o player abre-o pelo anel dela).
     val activeRecordings by vm.activeRecordings.collectAsStateWithLifecycle()
     val switchPrompt by vm.switchPrompt.collectAsStateWithLifecycle()
     val recordingPrompt by vm.recordingPrompt.collectAsStateWithLifecycle()
     val recordingRing by vm.recordingRing.collectAsStateWithLifecycle()
     val recordingSchedule by vm.recordingSchedule.collectAsStateWithLifecycle()
     val ringRecording = recordingRing?.let { it.playlistId == data.playlist.id && it.channelKey == current.key } == true
-    val playback = rememberChannelPlayback(PlaybackPolicy.TV, host, prefs, net = vm.net, ringHls = ringRecording && vm.recordingRingIsHls()) {
+    val playback = rememberChannelPlayback(PlaybackPolicy.TV, host, prefs, net = vm.net) {
         if (latestPrefs.freezeFrame) videoView?.capture(FREEZE_WIDTH, FREEZE_HEIGHT)?.asImageBitmap() else null
     }
     val player = checkNotNull(playback.player)
     val frameRateMatcher = remember { (context as? Activity)?.let { FrameRateMatcher(it) } }
-    /** AFR: a cadência do canal (medida pelas imagens, ver FpsEstimator) e quando se muda o modo da TV. */
+    /** AFR: a cadência do canal (ver FrameRateProbe) e quando se muda o modo da TV. */
     val frameRate = remember { FrameRateProbe() }
     val afr = remember { AfrSession() }
     /** Pausar o direto (ver Timeshift): o anel em disco do canal a dar. */
@@ -199,7 +222,11 @@ fun PlayerScreen(vm: AppViewModel) {
     /** As Definições abrem já na escolha do guia do canal (botão "Canal do guia" do HUD). */
     var settingsAtEpg by remember { mutableStateOf(false) }
     var infoToken by remember { mutableIntStateOf(0) }
-    var infoVisible by remember { mutableStateOf(true) }
+    /** Com uma das listas novas, o canal para onde se muda diz-se na ilha: de quem ela fala, e cada vez que se diz. */
+    val zapInIsland = ListStyles.of(prefs) != Prefs.ListStyles.CLASSIC
+    var zapSaid by remember { mutableStateOf<String?>(null) }
+    var zapToken by remember { mutableIntStateOf(0) }
+    var infoVisible by remember { mutableStateOf(!zapInIsland) }
     /** false: cartão compacto (ao mudar de canal); true: barra completa (OK / Info). */
     var infoFull by remember { mutableStateOf(false) }
     // Hora da última tecla. Não é estado do Compose: escrevê-la a cada tecla não deve recompor o ecrã.
@@ -214,25 +241,27 @@ fun PlayerScreen(vm: AppViewModel) {
     val channelPin by vm.channelPin.collectAsStateWithLifecycle()
     LaunchedEffect(channelPin) { pinError = null }
     val rootFocus = remember { FocusRequester() }
-    val hudFocus = remember { FocusRequester() }
+    /** Onde se está na barra completa (OK). */
+    val hud = remember { HudNav() }
     /** OK carregado no player, à espera de ser largado (a ação faz-se ao largar). */
     val okPressed = remember { booleanArrayOf(false) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     var showGuide by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
-    var showSleep by remember { mutableStateOf(false) }
     var showBackup by remember { mutableStateOf(false) }
     val backupNav = remember { BackupPanelNav() }
     var showRecordings by remember { mutableStateOf(false) }
     var showSports by remember { mutableStateOf(false) }
     /** Aviso "este canal está sempre a parar" (uma vez por canal; ver NetHintCard). */
     var netHint by remember { mutableStateOf(false) }
-    val netHintFocus = remember { FocusRequester() }
+    /** A ilha dos avisos, em cima ao meio (a app tem uma; ver ItvRoot). */
+    val island = checkNotNull(LocalIsland.current)
     /** As Definições abrem já na página Ligação (botão "Detalhes" do aviso). */
     var settingsAtConnection by remember { mutableStateOf(false) }
     var settingsAtNewPlaylist by remember { mutableStateOf(false) }
-    /** Lista de faixas aberta a partir do HUD: C.TRACK_TYPE_AUDIO ou C.TRACK_TYPE_TEXT. */
-    var trackPicker by remember { mutableStateOf<Int?>(null) }
+    /** O que sai da barra completa: os menus dos botões, ela própria a fazer de menu, e as escolhas ao lado da imagem. */
+    val popups = remember { HudPopups() }
     /** EPG aberto ao lado da lista de canais (→ num canal). */
     var epgPanelChannel by remember { mutableStateOf<Channel?>(null) }
     // Lido só onde se usa (.value): as faixas e o tamanho do primeiro frame não recompõem o ecrã inteiro.
@@ -241,7 +270,8 @@ fun PlayerScreen(vm: AppViewModel) {
     var numberEntry by remember { mutableStateOf("") }
     var reminder by rememberDueReminder(vm)
     /** Segundos até o temporizador parar a app (null = sem aviso). */
-    var sleepWarning by remember { mutableStateOf<Int?>(null) }
+    val sleepLeft = remember { mutableStateOf<Int?>(null) }
+    var sleepWarning by sleepLeft
     /** Catch-up: onde vai o vídeo (ms desde o início do programa), para a barra. */
     var catchupPosition by remember { mutableLongStateOf(0L) }
     /** Pausar, recuar e avançar, o mesmo no catch-up e na pausa do direto (ver TvSeek). */
@@ -276,13 +306,23 @@ fun PlayerScreen(vm: AppViewModel) {
     // O teletexto (Canal atual → Teletexto): por cima do vídeo, com as teclas todas para ele.
     val teletextOpen by vm.teletextOpen.collectAsStateWithLifecycle()
     val teletext = rememberTeletext(player, teletextOpen)
-    val overlayOpen = teletextOpen || showGuide || showSports || showSearch || showBackup || showRecordings || showSleep || trackPicker != null || showSecondPicker || netHint
+    val overlayOpen = teletextOpen || showGuide || showSports || showSearch || showBackup || showRecordings || showSecondPicker
+
+    /** Com vários canais ao mesmo tempo, a lista é sempre a clássica (as outras são feitas para uma imagem só). */
+    val listStyle = if (extras.isNotEmpty()) Prefs.ListStyles.CLASSIC else ListStyles.of(prefs)
+    val classicList = listStyle == Prefs.ListStyles.CLASSIC
+    val listFace = remember(listStyle) { listFace(listStyle) }
+    // Só nas versões de teste: o guião que mede as listas na TV só carrega nas teclas com a lista aberta (senão mudava de canal).
+    if (BuildConfig.LIST_PARTS) LaunchedEffect(panel, listStyle) { ListSwitches.note { "$panel $listStyle" } }
+
+    /** As teclas do cartão da ilha. */
+    val islandKeys = remember(island) { IslandKeys(island) }
 
     /** Um painel, as Definições ou uma janela tapam o vídeo (a informação e a barra completa ficam escondidas). */
     fun covered() = panel != Panel.None || showSettings || overlayOpen
 
-    /** As teclas são de outro (painel, Definições, janela ou PIN), não do player. */
-    fun keysTaken() = covered() || pinFor != null || channelPin != null
+    /** As teclas são de outro (painel, Definições, janela, PIN ou um menu da barra), não do player. */
+    fun keysTaken() = covered() || pinFor != null || channelPin != null || popups.busy
 
     // Versão nova (ver UpdateCard): aparece com o vídeo livre, ou enquanto descarrega/instala.
     val updateNotice by vm.updateNotice.collectAsStateWithLifecycle()
@@ -293,7 +333,8 @@ fun PlayerScreen(vm: AppViewModel) {
             sleepWarning == null && catchup == null && !(timeshift.available && (seek.paused || !timeshift.atLive)) && !(infoVisible && infoFull)
         )
     var updateHold by remember { mutableFloatStateOf(0f) }
-    var updateHidesIn by remember { mutableIntStateOf(UPDATE_CARD_SECONDS) }
+    val updateHides = remember { mutableIntStateOf(UPDATE_CARD_SECONDS) }
+    var updateHidesIn by updateHides
     /** O OK que pode ser o "manter": quando se carregou (uptimeMillis; 0 = não está) e 1 se já passou a manter. */
     val holdFrom = remember { longArrayOf(0L, 0L) }
     val holdJob = remember { arrayOfNulls<Job>(1) }
@@ -301,9 +342,28 @@ fun PlayerScreen(vm: AppViewModel) {
     SideEffect { if (panel != Panel.None) lastPanel = panel }
 
     fun showInfo(full: Boolean = false) {
+        if (full) hud.reset()
         infoFull = full
         infoVisible = true
         infoToken++
+    }
+
+    // As legendas também se abrem sem a barra (a tecla delas no comando, ou um botão de cor): as escolhas vivem aqui.
+    val subtitlesMenu = remember(popups, playback) { RoomMenu { subtitlesPage(vm, playback) } }
+
+    /** Uma tecla do comando abre o menu de um botão da barra; os que saem dela mostram-na primeiro. */
+    fun openMenu(button: HudButton) {
+        if (button == HudButton.SUBTITLES) return popups.room.open(subtitlesMenu)
+        if (!(infoVisible && infoFull)) showInfo(full = true)
+        popups.asked = button
+    }
+
+    /** Diz para que canal se mudou: no canto de baixo ou, com uma das listas novas, na ilha (ver [ZapNotice]). */
+    fun sayChannel() {
+        if (!zapInIsland) return showInfo()
+        infoVisible = false
+        zapSaid = current.key
+        zapToken++
     }
 
     fun zap(delta: Int) = vm.zap(if (prefs.reverseZap) -delta else delta)
@@ -344,17 +404,14 @@ fun PlayerScreen(vm: AppViewModel) {
     /** Em pausa, atrás do direto, ou a escolher para onde ir: as teclas são as do catch-up. */
     fun tsShifted() = tsActive() && (seek.paused || !timeshift.atLive || seek.pending != null)
 
-    /** No canto de cima à direita está a cápsula do catch-up ou de quanto se está atrás do direto. */
-    fun cornerPill() = !showGuide && !showSports && (playback.ready || playback.failure != null) &&
-        (catchup != null || tsShifted() && playback.failure == null)
-
-    /** A cápsula da gravação: por baixo da do catch-up/atrás do direto, quando essa está lá. */
-    fun recPillTop() = if (cornerPill()) 44.dp else 0.dp
 
     fun tsToggle() {
         infoVisible = false
         seek.togglePause(ring)
     }
+
+    /** A barra do catch-up ou da pausa do direto está à vista: o OK é dela (pausa e continua). Sem ela, abre a barra completa. */
+    fun seekBarShown() = seek.paused || seek.pending != null || seek.barVisible && (archive != null || tsShifted())
 
     /** Recua ou avança um passo; o salto só se faz quando se pára de carregar. */
     fun tsSeek(forward: Boolean) {
@@ -362,8 +419,11 @@ fun PlayerScreen(vm: AppViewModel) {
         seek.step(ring, forward)
     }
 
+    /** O grupo em que a lista de canais abre: o que está em uso, ou "Todos" se ele voltou a pedir o PIN ("Bloquear outra vez", ou bloqueado agora nas Definições). */
+    fun openGroup(): String = if (vm.isGroupLocked(selectedGroup)) SpecialCategory.ALL else selectedGroup
+
     fun openChannels() {
-        panelGroup = selectedGroup
+        panelGroup = openGroup()
         panel = Panel.Channels
     }
 
@@ -442,6 +502,12 @@ fun PlayerScreen(vm: AppViewModel) {
         },
     )
 
+    /** Guarda a imagem do canal principal nas imagens da TV. */
+    suspend fun savePicture() {
+        val saved = PictureSaver.save(context, videoView, player, current.name)
+        vm.showToast(if (saved) I18n.s.pictureSaved else I18n.s.pictureSaveFailed, if (saved) NoticeMark.DONE else NoticeMark.WARNING)
+    }
+
     /** O que faz um botão de cor (Prefs.KeyAction); false = nada (a tecla segue para quem a quiser). */
     fun runKeyAction(action: String): Boolean {
         infoVisible = false
@@ -457,9 +523,9 @@ fun PlayerScreen(vm: AppViewModel) {
             Prefs.KeyAction.RECORDINGS -> showRecordings = true
             Prefs.KeyAction.SPORTS -> if (SportsHub.ENABLED) showSports = true else return false
             Prefs.KeyAction.SEARCH -> showSearch = true
-            Prefs.KeyAction.AUDIO -> trackPicker = C.TRACK_TYPE_AUDIO
-            Prefs.KeyAction.SUBTITLES -> trackPicker = C.TRACK_TYPE_TEXT
-            Prefs.KeyAction.SLEEP -> showSleep = true
+            Prefs.KeyAction.AUDIO -> openMenu(HudButton.AUDIO)
+            Prefs.KeyAction.SUBTITLES -> openMenu(HudButton.SUBTITLES)
+            Prefs.KeyAction.SLEEP -> openMenu(HudButton.SLEEP)
             else -> return false
         }
         return true
@@ -489,12 +555,17 @@ fun PlayerScreen(vm: AppViewModel) {
         val cu = catchup
         catchupPosition = cu?.positionMs ?: 0L
         seek.reset()
+        // Escolhido na fila por baixo da barra completa: ela fica, já com o canal novo.
+        val fromHud = hud.picked == current.key && infoVisible && infoFull
+        hud.picked = null
+        if (cu != null || fromHud || prefs.infoSeconds <= 0) zapSaid = null
         when {
             cu != null -> {
                 infoVisible = false
                 seek.showBar()
             }
-            prefs.infoSeconds > 0 -> showInfo()
+            fromHud -> Unit
+            prefs.infoSeconds > 0 -> sayChannel()
             else -> infoVisible = false
         }
         playback.tune(PlaybackRequest.of(data, current, cu, streamFormat, vm.stalkerLinks, latestPrefs.catchupOffsetMin))
@@ -510,6 +581,7 @@ fun PlayerScreen(vm: AppViewModel) {
             val fps = measured ?: Prefs.AfrFallback.fps(latestPrefs.afrFallback) ?: frameRate.fps.first { it > 0f }
             val target = fps?.let { afr.onFps(mode, it) }
             if (PLAYER_LOGS) Log.d("Afr", "modo=$mode medida=$measured → ${target ?: "fica"}")
+            if (target != null) cc.slokker.itv.ui.loading.OpeningGate.moving.first { !it }
             target?.let { matcher.match(it, HdrType.of(player.videoFormat())) }
             // A cadência pode ainda ser corrigida (o SPS a chegar depois de um valor cedo): se o AFR mudou a TV para
             // este canal, acompanha (até mudar de canal, que cancela este efeito).
@@ -627,38 +699,38 @@ fun PlayerScreen(vm: AppViewModel) {
             Prefs.SideButtons.ASPECT -> {
                 val next = SideActions.next(SideActions.ASPECTS, aspect)
                 vm.channelMemory.setAspect(data.playlist.id, current.key, next, prefs.aspect)
-                vm.showToast("${s.aspect}: ${SideActions.aspectName(next, s)}")
+                vm.notify(AppNotice.value(s.aspect, SideActions.aspectName(next, s), NoticeMark.ASPECT))
             }
             Prefs.SideButtons.AUDIO_LEVEL -> {
                 val next = SideActions.next(SideActions.AUDIO_LEVELS, prefs.audioLevel)
                 vm.setPref(Prefs.Key.AUDIO_LEVEL, next)
-                vm.showToast("${s.audioLevel}: ${SideActions.audioLevelName(next, s)}")
+                vm.notify(AppNotice.value(s.audioLevel, SideActions.audioLevelName(next, s), NoticeMark.SOUND))
             }
             Prefs.SideButtons.DEINTERLACE -> {
                 val next = SideActions.next(SideActions.DEINTERLACES, prefs.deinterlace)
                 vm.setPref(Prefs.Key.DEINTERLACE, next)
-                vm.showToast("${s.deinterlace}: ${SideActions.deinterlaceName(next, s)}")
+                vm.notify(AppNotice.value(s.deinterlace, SideActions.deinterlaceName(next, s), NoticeMark.PICTURE))
             }
             Prefs.SideButtons.SAVE_PICTURE -> scope.launch {
-                vm.showToast(if (PictureSaver.save(context, videoView, player, current.name)) s.pictureSaved else s.pictureSaveFailed)
+                savePicture()
             }
             Prefs.SideButtons.NEXT_THEME -> {
                 val next = SideActions.next(SideActions.THEMES, prefs.panelStyle)
                 vm.setPref(Prefs.Key.PANEL_STYLE, next)
-                vm.showToast("${s.panelStyle}: ${s.panelStyleName(next)}")
+                vm.notify(AppNotice.value(s.panelStyle, s.panelStyleName(next), NoticeMark.THEME))
             }
             Prefs.SideButtons.LOCK_AGAIN -> vm.lockAgain()
             // Automático → cada qualidade do stream a dar → Automático; com uma só, diz que não há por onde escolher.
             Prefs.SideButtons.HLS_QUALITY -> {
                 val q = HlsQualityControl.now.value
                 if (q == null || q.options.size < 2) {
-                    vm.showToast(s.sideOneQuality)
+                    vm.showToast(s.sideOneQuality, NoticeMark.QUALITY)
                 } else {
                     val order = listOf(-1) + q.options.map { it.index }
                     val next = order[(order.indexOf(q.selected) + 1).mod(order.size)]
                     HlsQualityControl.pin(next)
                     val name = if (next < 0) s.auto else q.options.first { it.index == next }.label
-                    vm.showToast("${s.hlsQuality}: $name")
+                    vm.notify(AppNotice.value(s.hlsQuality, name, NoticeMark.QUALITY))
                 }
             }
             else -> {
@@ -688,7 +760,7 @@ fun PlayerScreen(vm: AppViewModel) {
             }
 
             override fun onTracksChanged(tracks: Tracks) {
-                // AFR: a cadência que o formato diz (HLS com FRAME-RATE); no TS mede-se pelas imagens.
+                // AFR: a cadência que o formato diz, ou a que o motor mediu pelas imagens.
                 val video = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }?.getTrackFormat(0)
                 frameRate.fromFormat(video?.frameRate ?: player.videoFormat()?.frameRate ?: 0f)
             }
@@ -703,7 +775,7 @@ fun PlayerScreen(vm: AppViewModel) {
 
     // Não arrancou: a informação do canal aparece com o erro.
     LaunchedEffect(playback.failure?.analysing) {
-        if (playback.failure?.analysing == true) showInfo()
+        if (playback.failure?.analysing == true) sayChannel()
     }
 
     // Um jogo aberto no Sports Hub não arrancou: passa ao canal seguinte do jogo (país e língua primeiro).
@@ -746,7 +818,7 @@ fun PlayerScreen(vm: AppViewModel) {
     }
 
     // Box em segundo plano / ecrã desligado: parar o stream (e libertar a ligação Xtream). Ao recriar o player
-    // (definições, o ExoPlayer de reserva) o canal só volta a abrir pelo efeito acima, uma vez.
+    // (definições) o canal só volta a abrir pelo efeito acima, uma vez.
     LifecycleStartEffect(playback) {
         playback.onStart()
         vm.onPlayerVisible(true)
@@ -773,11 +845,10 @@ fun PlayerScreen(vm: AppViewModel) {
 
     // Aviso de paragens: uma vez por canal, quando parou várias vezes e se percebe porquê. drop(1): o estado
     // atual ainda pode ser o do canal anterior (a medição recomeça do zero ao mudar).
-    // Com as Definições, o guia ou outro painel abertos, espera que fechem: o aviso leva o foco, e aparecer por cima
-    // deles tirava-o de lá (o destaque desaparecia até carregar em Voltar).
+    // Com as Definições, o guia, a barra completa ou outro painel abertos, espera que fechem: só aí as teclas são dos botões dele.
     val hintBlocked by rememberUpdatedState(
         showGuide || showSettings || panel != Panel.None || teletextOpen || showSports || showSearch || showBackup ||
-            showRecordings || showSleep || trackPicker != null || showSecondPicker,
+            showRecordings || showSecondPicker || infoVisible && infoFull,
     )
     LaunchedEffect(current.key, prefs.netWarnings) {
         netHint = false
@@ -794,14 +865,6 @@ fun PlayerScreen(vm: AppViewModel) {
         if (showGuide || showSettings || panel != Panel.None) netHint = false
     }
 
-    LaunchedEffect(netHint) { if (netHint) focusWithRetry(netHintFocus) }
-
-    // As imagens do ExoPlayer medem a cadência do canal (o TS não a diz).
-    DisposableEffect(player) {
-        val exo = player as? ExoPlayer
-        exo?.let(frameRate::attach)
-        onDispose { exo?.let(frameRate::detach) }
-    }
 
     LaunchedEffect(prefs.glassOpacity) { backdrop.opacity = prefs.glassOpacity / 100f }
     // O vidro a sério só onde o aparelho o faz bem; nos outros, o limpo (sem mexer na escolha, que é da conta).
@@ -827,8 +890,7 @@ fun PlayerScreen(vm: AppViewModel) {
         derivedStateOf {
             !showGuide && !showSports && (
                 panel != Panel.None || showSettings || infoVisible || playback.failure != null || !playback.ready ||
-                showSearch || showBackup || showRecordings || showSleep || trackPicker != null || showSecondPicker || catchup != null || reminder != null || recordingPrompt != null || switchPrompt != null || sleepWarning != null || numberEntry.isNotEmpty() ||
-                tsShifted()
+                showSearch || showBackup || showRecordings || showSecondPicker || catchup != null || tsShifted()
                 )
         }
     }
@@ -843,7 +905,7 @@ fun PlayerScreen(vm: AppViewModel) {
             if (!playing) return@collectLatest
             if (infoFull) {
                 lastInput[0] = SystemClock.uptimeMillis()
-                while (SystemClock.uptimeMillis() - lastInput[0] < HUD_TIMEOUT_MS) delay(500)
+                while (popups.busy || SystemClock.uptimeMillis() - lastInput[0] < HUD_TIMEOUT_MS) delay(500)
             } else {
                 delay((latestPrefs.infoSeconds.takeIf { it > 0 } ?: 4) * 1_000L)
             }
@@ -851,10 +913,14 @@ fun PlayerScreen(vm: AppViewModel) {
         }
     }
 
-    // Com a barra completa à vista, o foco vai para os botões dela.
-    val hudOpen = infoVisible && infoFull && !covered() && catchup == null
-    // Fechar o último canal extra tira da barra o botão que tinha o foco: pede-o outra vez.
-    LaunchedEffect(hudOpen, extras.isEmpty()) { if (hudOpen) focusWithRetry(hudFocus) }
+    // A barra completa à vista, e com o foco (que é dos botões dela, ver HudBar): não enquanto se pede um PIN por cima.
+    val hudShown = infoVisible && infoFull && !covered()
+    val hudOpen = hudShown && pinFor == null && channelPin == null
+    LaunchedEffect(hudShown) { if (!hudShown) popups.close() }
+    // As legendas abertas sem a barra: fechadas, as teclas voltam ao player.
+    LaunchedEffect(popups) {
+        snapshotFlow { popups.busy }.drop(1).collect { busy -> if (!busy && !keysTaken() && !(infoVisible && infoFull)) focusWithRetry(rootFocus) }
+    }
 
     // Teclas numéricas: o número fica à espera de mais algarismos e muda de canal ao fim de um bocado (logo, se
     // nenhum canal tem um número mais comprido que comece assim).
@@ -863,7 +929,7 @@ fun PlayerScreen(vm: AppViewModel) {
         if (numberEntry.length < 4 && vm.numberCanGrow(numberEntry)) delay(NUMBER_COMMIT_MS)
         val n = numberEntry.toIntOrNull()
         numberEntry = ""
-        if (n != null && !vm.playNumber(n)) vm.showToast(I18n.s.noChannelNumber(n))
+        if (n != null && !vm.playNumber(n)) vm.showToast(I18n.s.noChannelNumber(n), NoticeMark.WARNING)
     }
 
     // Temporizador: aviso no último minuto e, no fim, pára e fecha a app.
@@ -914,14 +980,11 @@ fun PlayerScreen(vm: AppViewModel) {
     fun goBack() {
         val now = SystemClock.uptimeMillis()
         val state = TvBackState(
-            reminder = reminder != null,
             numberEntry = numberEntry.isNotEmpty(),
-            netHint = netHint,
             pin = pinFor != null || channelPin != null,
             playlistMenu = playlistMenu,
-            sleep = showSleep,
+            popup = popups.busy,
             secondPicker = showSecondPicker,
-            tracks = trackPicker != null,
             search = showSearch,
             backup = showBackup,
             recordings = showRecordings,
@@ -937,21 +1000,15 @@ fun PlayerScreen(vm: AppViewModel) {
             exitConfirm = prefs.exitConfirm,
         )
         when (tvBack(state, now - lastBack)) {
-            TvBack.DISMISS_REMINDER -> {
-                reminder?.let { vm.consumeReminder(it, watch = false) }
-                reminder = null
-            }
             TvBack.CLEAR_NUMBER -> numberEntry = ""
-            TvBack.CLOSE_NET_HINT -> netHint = false
             TvBack.CLOSE_PIN -> {
                 pinFor = null
                 vm.cancelChannelPin()
             }
             // Com as opções de uma lista abertas, primeiro volta-se às listas.
             TvBack.CLOSE_PLAYLIST_MENU -> if (playlistMenuBack.stepBack?.invoke() != true) playlistMenu = false
-            TvBack.CLOSE_SLEEP -> showSleep = false
+            TvBack.POPUP_BACK -> popups.back()
             TvBack.SECOND_PICKER -> if (!secondPicker.back()) showSecondPicker = false
-            TvBack.CLOSE_TRACKS -> trackPicker = null
             TvBack.CLOSE_SEARCH -> showSearch = false
             TvBack.CLOSE_BACKUP -> if (!backupNav.back()) showBackup = false
             TvBack.CLOSE_RECORDINGS -> showRecordings = false
@@ -987,7 +1044,12 @@ fun PlayerScreen(vm: AppViewModel) {
     // As Definições tratam o seu próprio Voltar (páginas).
     BackHandler(enabled = !showSettings) { goBack() }
 
-    CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
+    // A imagem quando se afasta para o lado de umas escolhas (ver HudPopups.room).
+    val window = LocalWindowInfo.current.containerSize
+    val stage = remember(window) { Rect(0f, 0f, window.width.toFloat(), window.height.toFloat()) }
+    val aside = remember(popups, stage, rtl) { RoomFit(popups.room, stage, stage, rtl, round = stage.width * MakeRoom.ROUND / 1280) }
+
+    CompositionLocalProvider(LocalGlassBackdrop provides backdrop, LocalMorph provides popups.grow) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -1004,59 +1066,41 @@ fun PlayerScreen(vm: AppViewModel) {
                         if (e.type == KeyEventType.KeyUp) vm.setSleepTimer(null)
                         return@onPreviewKeyEvent true
                     }
-                    // Mudar de canal com uma gravação: OK pára e muda, Voltar fica a gravar; o resto das teclas espera.
-                    if (switchPrompt != null) {
-                        if (e.type == KeyEventType.KeyUp) {
-                            when {
-                                ok -> vm.answerSwitch(stop = true)
-                                code == AndroidKeyEvent.KEYCODE_BACK -> vm.answerSwitch(stop = false)
-                            }
-                        }
-                        return@onPreviewKeyEvent true
-                    }
-                    // Uma marcada noutro canal quase a começar: OK muda (e grava), Voltar não grava.
-                    recordingPrompt?.let { r ->
-                        if (ok || code == AndroidKeyEvent.KEYCODE_BACK) {
-                            if (e.type == KeyEventType.KeyUp) vm.answerRecordingPrompt(r.id, switch = ok)
-                            return@onPreviewKeyEvent true
-                        }
-                    }
-                    // Lembrete no ecrã: OK muda para o programa (Voltar ignora, mais abaixo).
-                    if (reminder != null && ok) {
-                        if (e.type == KeyEventType.KeyUp) reminder?.let(::watchReminder)
-                        return@onPreviewKeyEvent true
-                    }
+                    // Um cartão da ilha com botões (uma pergunta, um lembrete…), sem mais nada aberto: ← → escolhem, OK faz, Voltar fecha.
+                    if (island.hasKeys && islandKeys.onKey(e.type == KeyEventType.KeyDown, code, ok, e.nativeKeyEvent.repeatCount, rtl)) return@onPreviewKeyEvent true
+                    // Um menu da barra aberto: as teclas são dele (o Voltar vai pelo de todos, mais abaixo).
+                    if (code != AndroidKeyEvent.KEYCODE_BACK && popups.onKey(e, rtl)) return@onPreviewKeyEvent true
                     // Cartão de versão nova: manter OK carregado instala; um toque continua a ser o OK de sempre.
                     // Conta-se o tempo aqui, sem depender das repetições da tecla (cada comando manda as suas).
-                    if (showUpdate && !updateBusy && ok) {
-                        if (e.type == KeyEventType.KeyDown) {
-                            if (e.nativeKeyEvent.repeatCount > 0) return@onPreviewKeyEvent true
-                            holdFrom[0] = SystemClock.uptimeMillis()
-                            holdJob[0]?.cancel()
-                            holdJob[0] = scope.launch {
-                                delay(UPDATE_TAP_MS)
-                                holdFrom[1] = 1L
-                                while (true) {
-                                    updateHold = ((SystemClock.uptimeMillis() - holdFrom[0]).toFloat() / UPDATE_HOLD_MS).coerceAtMost(1f)
-                                    if (updateHold >= 1f) {
-                                        vm.installUpdate()
-                                        break
-                                    }
-                                    withFrameMillis { }
+                    val offered = showUpdate && !updateBusy
+                    if (ok && e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount > 0 && (offered || holdFrom[0] != 0L)) return@onPreviewKeyEvent true
+                    if (offered && ok && e.type == KeyEventType.KeyDown) {
+                        holdFrom[0] = SystemClock.uptimeMillis()
+                        holdJob[0]?.cancel()
+                        holdJob[0] = scope.launch {
+                            delay(UPDATE_TAP_MS)
+                            holdFrom[1] = 1L
+                            while (true) {
+                                updateHold = ((SystemClock.uptimeMillis() - holdFrom[0]).toFloat() / UPDATE_HOLD_MS).coerceAtMost(1f)
+                                if (updateHold >= 1f) {
+                                    vm.installUpdate()
+                                    break
                                 }
+                                withFrameMillis { }
                             }
-                            return@onPreviewKeyEvent false
                         }
-                        if (e.type == KeyEventType.KeyUp) {
-                            holdJob[0]?.cancel()
-                            val held = holdFrom[1] == 1L
-                            holdFrom[0] = 0L
-                            holdFrom[1] = 0L
-                            updateHold = 0f
-                            if (held) {
-                                okPressed[0] = false
-                                return@onPreviewKeyEvent true
-                            }
+                        return@onPreviewKeyEvent false
+                    }
+                    // Larga-se o OK, muitas vezes já com o cartão a descarregar: aí não é um OK (abria a barra).
+                    if (ok && e.type == KeyEventType.KeyUp && holdFrom[0] != 0L) {
+                        holdJob[0]?.cancel()
+                        val held = holdFrom[1] == 1L
+                        holdFrom[0] = 0L
+                        holdFrom[1] = 0L
+                        updateHold = 0f
+                        if (held) {
+                            okPressed[0] = false
+                            return@onPreviewKeyEvent true
                         }
                     }
                     // Apanhar o Voltar aqui: senão a 1.ª pressão só tira o foco do painel.
@@ -1076,7 +1120,7 @@ fun PlayerScreen(vm: AppViewModel) {
                         if (numberEntry.isNotEmpty()) {
                             val n = numberEntry.toIntOrNull()
                             numberEntry = ""
-                            if (n != null && !vm.playNumber(n)) vm.showToast(I18n.s.noChannelNumber(n))
+                            if (n != null && !vm.playNumber(n)) vm.showToast(I18n.s.noChannelNumber(n), NoticeMark.WARNING)
                         } else {
                             if (playback.failure != null) playback.retry()
                             showInfo(full = true)
@@ -1085,6 +1129,12 @@ fun PlayerScreen(vm: AppViewModel) {
                     }
                     if (e.type != KeyEventType.KeyDown || keysTaken()) return@onKeyEvent false
                     val code = e.key.nativeKeyCode
+                    // Com a barra completa aberta, as setas e o OK são dela, mesmo que cheguem antes de ela ter o foco (OK e logo ↓: ainda
+                    // nem se desenhou, por isso vê-se o estado de agora e não o do último desenho). Aqui mudavam de canal.
+                    if (infoVisible && infoFull && isHudKey(code)) {
+                        hud.later(code)
+                        return@onKeyEvent true
+                    }
                     // Medir o zapping (debug/staging): a hora da própria tecla.
                     if (code in ZAP_KEYS) ZapTrace.key(e.nativeKeyEvent.eventTime, AndroidKeyEvent.keyCodeToString(code))
                     // Teclas numéricas: escrever o número do canal.
@@ -1118,12 +1168,10 @@ fun PlayerScreen(vm: AppViewModel) {
                         }
                         // Teclas de comandos com mais botões (ou do GoatRemote, no telemóvel).
                         AndroidKeyEvent.KEYCODE_CAPTIONS -> {
-                            infoVisible = false
-                            trackPicker = C.TRACK_TYPE_TEXT; return@onKeyEvent true
+                            openMenu(HudButton.SUBTITLES); return@onKeyEvent true
                         }
                         AndroidKeyEvent.KEYCODE_MEDIA_AUDIO_TRACK -> {
-                            infoVisible = false
-                            trackPicker = C.TRACK_TYPE_AUDIO; return@onKeyEvent true
+                            openMenu(HudButton.AUDIO); return@onKeyEvent true
                         }
                         AndroidKeyEvent.KEYCODE_SETTINGS -> {
                             infoVisible = false
@@ -1140,12 +1188,13 @@ fun PlayerScreen(vm: AppViewModel) {
                             }
                         }
                     }
-                    // Catch-up: ← → recuam/avançam 1 minuto, OK pausa.
+                    // Catch-up: ← → recuam/avançam 1 minuto; OK pausa com a barra dele à vista (sem ela abre a completa, mais abaixo).
                     if (archive != null) {
                         when (code) {
                             AndroidKeyEvent.KEYCODE_DPAD_LEFT, AndroidKeyEvent.KEYCODE_MEDIA_REWIND,
                             AndroidKeyEvent.KEYCODE_DPAD_RIGHT, AndroidKeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
                                 val back = code == AndroidKeyEvent.KEYCODE_DPAD_LEFT || code == AndroidKeyEvent.KEYCODE_MEDIA_REWIND
+                                infoVisible = false
                                 seek.step(archive, forward = !back)
                                 return@onKeyEvent true
                             }
@@ -1156,7 +1205,8 @@ fun PlayerScreen(vm: AppViewModel) {
                                 return@onKeyEvent true
                             }
                             AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_NUMPAD_ENTER,
-                            AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, AndroidKeyEvent.KEYCODE_MEDIA_PLAY, AndroidKeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                            AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, AndroidKeyEvent.KEYCODE_MEDIA_PLAY, AndroidKeyEvent.KEYCODE_MEDIA_PAUSE -> if (!isOkKey(code) || seekBarShown() || playback.failure != null) {
+                                infoVisible = false
                                 if (playback.failure != null) {
                                     playback.retry()
                                     seek.showBar()
@@ -1196,7 +1246,7 @@ fun PlayerScreen(vm: AppViewModel) {
                                     speed = if (code == AndroidKeyEvent.KEYCODE_DPAD_UP) PlaybackSpeed.faster(speed) else PlaybackSpeed.slower(speed)
                                     seek.showBar(); return@onKeyEvent true
                                 }
-                                AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                                AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_NUMPAD_ENTER -> if (seekBarShown()) {
                                     tsToggle(); return@onKeyEvent true
                                 }
                             }
@@ -1272,9 +1322,9 @@ fun PlayerScreen(vm: AppViewModel) {
             val multi = extras.isNotEmpty() && !showGuide
             val split = multi && dualLayout == DualLayout.SPLIT
             val rects = if (multi) tileRects(tileCount, dualLayout) else listOf(TileRect(0f, 0f, 1f, 1f))
-            BoxWithConstraints(Modifier.fillMaxSize()) {
+            BoxWithConstraints(Modifier.fillMaxSize().stepsAside(aside, stage)) {
                 val tileModifiers = rects.map { r -> Modifier.offset(maxWidth * r.x, maxHeight * r.y).size(maxWidth * r.w, maxHeight * r.h) }
-                Box(tileModifiers[0].then(if (guideStage != null) Modifier.stageFit { stageFit.value } else Modifier)) {
+                Box(tileModifiers[0].then(if (guideStage != null) Modifier.stageFit { stageFit.value } else Modifier).then((listFace as? BesideFace)?.picture ?: Modifier)) {
                     AndroidView(
                         factory = { ctx ->
                             VideoView(ctx).also { view ->
@@ -1299,8 +1349,8 @@ fun PlayerScreen(vm: AppViewModel) {
                     for (position in 1 until tileCount) {
                         // Mudar entre dividido e imagem na imagem troca a vista (SurfaceView ⇄ TextureView com cantos).
                         key(position, split) {
-                            Box(tileModifiers[position].background(Color.Black, if (split) RectangleShape else RoundedCornerShape(PipCorner))) {
-                                val pipCorner = with(LocalDensity.current) { if (split) 0f else PipCorner.toPx() }
+                            Box(tileModifiers[position].background(Color.Black, if (split) RectangleShape else ItvShapes.Player.Pip)) {
+                                val pipCorner = if (split) 0f else ItvShapes.Player.Pip.radius(Size.Zero, LocalDensity.current)
                                 AndroidView(
                                     factory = { ctx -> VideoView(ctx, overlay = true, rounded = !split).also { smallViews[position - 1] = it } },
                                     update = { it.cornerRadius = pipCorner },
@@ -1322,13 +1372,15 @@ fun PlayerScreen(vm: AppViewModel) {
                         },
                         modifiers = tileModifiers,
                         split = split,
+                        names = !hudShown,
                     )
                 }
             }
+            AsideCorners(aside, stage)
 
             // Não com o vidro a sério: a borda dobra o vídeo sem este escurecido, e o meio ficava mais escuro do que ela.
-            AnimatedVisibility(panel != Panel.None && !(realGlass && prefs.panelStyle == Prefs.PanelStyles.GLASS), enter = fadeIn(), exit = fadeOut()) {
-                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.6f), 0.6f to Color.Transparent)))
+            AnimatedVisibility(panel != Panel.None && classicList && !(realGlass && prefs.panelStyle == Prefs.PanelStyles.GLASS), enter = fadeIn(), exit = fadeOut()) {
+                Box(Modifier.fillMaxSize().sideShade(ListShade))
             }
 
             // O fundo do guia com a imagem em cima: abre e fecha à volta do vídeo.
@@ -1366,36 +1418,14 @@ fun PlayerScreen(vm: AppViewModel) {
 
             // Também enquanto espera pela próxima tentativa, com a última imagem ainda no ecrã.
             // Na pausa do direto, a gravar por trás, a cápsula de voltar a ligar não tapa a da pausa.
-            val connecting = (playback.reconnects > 0 && !tsShifted() || !playback.ready) && playback.failure == null && !showGuide && !showSports
-            // A sintonizar e a voltar a ligar, a linha no topo; os failovers ao centro ("Centre stage"). No ecrã dividido, a cápsula no canto.
-            // Enquanto isto está à vista o vídeo por trás não anda: o fundo do vidro não se copia (60 fps nas animações).
-            val stageUp = connecting && extras.isEmpty()
-            SideEffect { backdrop.hold = stageUp }
-            if (stageUp) {
-                val backup = playback.onBackup?.takeIf { !playback.wasPlaying }
-                key(current.key, playback.wasPlaying, backup != null) {
-                    when {
-                        playback.wasPlaying -> ConnectingLine(current.name, reconnecting = true, playback.reconnects, playback.nextTryAt, playback.retryDelayMs)
-                        backup != null -> FailoverStage(current.name, backup)
-                        else -> ConnectingLine(current.name, reconnecting = false, playback.reconnects, playback.nextTryAt, playback.retryDelayMs)
-                    }
-                }
-            }
-            if (connecting && extras.isNotEmpty() && numberEntry.isEmpty()) {
-                // Com o segundo canal no canto direito, o aviso passa para a esquerda.
-                TuningPill(
-                    channel = current.name,
-                    reconnecting = playback.wasPlaying,
-                    attempt = playback.reconnects,
-                    nextTryAt = playback.nextTryAt,
-                    waitMs = playback.retryDelayMs,
-                    failover = playback.onBackup?.takeIf { !playback.wasPlaying }?.let { LocalStrings.current.backupConnectingTo(it.label, it.position, it.total) },
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        // A gravar, fica por baixo da cápsula da gravação (no mesmo canto).
-                        .padding(top = if (activeRecordings.isNotEmpty() && !covered()) recPillTop() + 54.dp else 0.dp),
-                )
-            }
+            // (Um salto na pausa do direto é no disco: não é sintonizar.)
+            val still = !playback.ready && playback.failure == null
+            val connecting = (playback.reconnects > 0 && playback.failure == null || still) && !tsShifted()
+            val said = zapInIsland && zapSaid == current.key
+            ConnectionNotice(island, current, playback, connecting, hidden = showGuide || showSports, told = said)
+            ZapNotice(island, vm, current, playback, connecting, shown = said && !showGuide && !showSports, zapToken, stayMs = prefs.infoSeconds * 1_000L)
+            // Enquanto o vídeo por trás não anda, o fundo do vidro não se copia (60 fps nas animações).
+            SideEffect { backdrop.hold = (connecting || still) && !showGuide && !showSports }
 
             // O erro sai da frente enquanto há outra coisa por cima (a lista, as Definições, a barra completa, o PIN):
             // os painéis deixam ver o que está por trás e os textos misturavam-se. Volta quando isso fecha.
@@ -1407,117 +1437,149 @@ fun PlayerScreen(vm: AppViewModel) {
                 }
             }
 
-            val infoAllowed = infoVisible && !covered() && catchup == null
             AnimatedVisibility(
-                visible = infoAllowed && !infoFull,
+                visible = infoVisible && !infoFull && !covered() && catchup == null,
                 modifier = Modifier.align(Alignment.BottomStart),
                 enter = fadeIn(),
                 exit = fadeOut(),
             ) {
                 ZapCard(current, vm)
             }
-            // "A dar da reserva": a linha no topo, como a de sintonizar (esvazia-se enquanto o aviso dura).
-            val notice by vm.sourceNotice.collectAsStateWithLifecycle()
-            var lastSource by remember { mutableStateOf("") }
-            notice?.let { lastSource = it }
-            AnimatedVisibility(
-                visible = notice != null && !covered() && !hudOpen && !showGuide && !showSports,
-                modifier = Modifier.align(Alignment.TopStart).fillMaxWidth(),
-                enter = fadeIn(tween(220)),
-                exit = fadeOut(tween(400)),
-            ) {
-                SourceNotice(lastSource)
+            // A barra completa (OK) e, por cima, o "Mais" dela.
+            val live = if (catchup == null) sessionEpg.at(sessionNow) else null
+            val favorites by vm.favorites.collectAsStateWithLifecycle()
+            val recordingThis = activeRecordings.any { it.playlistId == data.playlist.id && it.channelKey == current.key }
+            // A pausa do direto vem um instante depois do canal. Só se desiste dela num canal que já dá há um bocado sem a ter.
+            var noPause by remember(current.uid) { mutableStateOf(false) }
+            LaunchedEffect(current.uid, playback.ready, timeshift.available) {
+                if (timeshift.available) noPause = false
+                else if (playback.ready) {
+                    delay(NO_PAUSE_MS)
+                    noPause = true
+                }
             }
-            AnimatedVisibility(
-                visible = infoAllowed && infoFull,
-                modifier = Modifier.align(Alignment.BottomCenter),
-                enter = fadeIn() + slideInVertically { it / 3 },
-                exit = fadeOut() + slideOutVertically { it / 3 },
-            ) {
-                val favorites by vm.favorites.collectAsStateWithLifecycle()
-                val isFavorite = current.key in favorites[data.playlist.id].orEmpty()
-                val container = playback.currentCandidate?.format
-                // Com pausa do direto, o HUD abre na barra de progresso: OK pausa, ↓ vai aos botões.
-                val pausable = tsActive()
-                NowPlayingBar(
-                    current, data, vm, badges = qualityBadges(stream.value, container),
-                    onBarClick = if (pausable) ::tsToggle else null,
-                    barFocus = if (pausable) hudFocus else null,
-                ) { live ->
-                    HudButtons(
-                        vm, current, live, aspect, isFavorite, sleepAt,
-                        pauseLive = pausable, recording = activeRecordings.any { it.playlistId == data.playlist.id && it.channelKey == current.key },
-                        second = extras.isNotEmpty(), canAddChannel = extras.size < PlaybackState.MAX_EXTRAS,
-                        backup = catchup == null && (data.pro != null || vm.backupOf(data.playlist.id) != null),
-                        pro = data.pro != null,
-                        dualLayout = dualLayout, savePicture = !radio, firstFocus = if (pausable) null else hudFocus,
-                        onAspect = { vm.channelMemory.setAspect(data.playlist.id, current.key, it, prefs.aspect) },
-                    ) { action ->
-                        when (action) {
-                            // A imagem principal, sem os painéis nem as legendas da app.
-                            HudAction.SAVE_PICTURE -> scope.launch { vm.showToast(if (PictureSaver.save(context, videoView, player, current.name)) cc.slokker.itv.ui.i18n.I18n.s.pictureSaved else cc.slokker.itv.ui.i18n.I18n.s.pictureSaveFailed) }
-                            HudAction.AUDIO -> trackPicker = C.TRACK_TYPE_AUDIO
-                            HudAction.SUBTITLES -> trackPicker = C.TRACK_TYPE_TEXT
-                            HudAction.RECORD -> {
-                                if (vm.recordingOf(current) != null) vm.stopRecording(current) else vm.recordNow(current, timeshift.feed)
+            val hudState = HudState(
+                canPause = catchup != null || tsActive(),
+                offLive = catchup != null || tsShifted(),
+                canStartOver = live != null && vm.canCatchup(current, live),
+                canRecord = recordingThis || tsActive(),
+                extras = extras.size,
+                canAddChannel = extras.size < PlaybackState.MAX_EXTRAS,
+                backup = catchup == null && (data.pro != null || vm.backupOf(data.playlist.id) != null),
+                canSavePicture = !radio,
+                opening = prefs.timeshift && catchup == null && extras.isEmpty() && !noPause && playback.failure == null,
+            ).let { remember(it) { it } }
+            val hudLook = HudLook(
+                paused = seek.paused, recording = recordingThis, favorite = current.key in favorites[data.playlist.id].orEmpty(),
+                aspect = aspect, layout = dualLayout, pro = data.pro != null, sleepAt = sleepAt,
+            )
+
+            /** O que faz cada botão da barra completa e cada linha do "Mais". Os que abrem outra coisa fecham-na. */
+            fun runHud(button: HudButton) {
+                when (button) {
+                    HudButton.PAUSE -> archive?.let {
+                        infoVisible = false
+                        seek.togglePause(it)
+                    } ?: tsToggle()
+                    HudButton.GO_LIVE -> {
+                        infoVisible = false
+                        seek.goLive(archive ?: ring)
+                    }
+                    HudButton.START_OVER -> live?.let { vm.playCatchup(current, it) }
+                    HudButton.CHANNELS -> {
+                        infoVisible = false
+                        openChannels()
+                    }
+                    HudButton.GUIDE -> {
+                        infoVisible = false
+                        guideFromBack = false
+                        showGuide = true
+                    }
+                    HudButton.RECORD -> if (vm.recordingOf(current) != null) vm.stopRecording(current) else vm.recordNow(current, timeshift.feed)
+                    // Abrem um menu, que sai da barra (ver HudMenus).
+                    HudButton.AUDIO, HudButton.SUBTITLES, HudButton.MORE, HudButton.FAVORITE, HudButton.PICTURE_FIT, HudButton.SLEEP -> Unit
+                    // O canal com foco passa para a imagem grande (se já lá está, troca com o seguinte).
+                    HudButton.SWAP -> bigTile = if (focusTile != order.first()) focusTile else order[1]
+                    HudButton.LAYOUT -> dualLayout = if (dualLayout == DualLayout.PIP) DualLayout.SPLIT else DualLayout.PIP
+                    HudButton.CLOSE_CHANNEL -> closeFocusedExtra()
+                    // A imagem principal, sem os painéis nem as legendas da app.
+                    HudButton.SAVE_PICTURE -> scope.launch { savePicture() }
+                    HudButton.GUIDE_CHANNEL -> if (!vm.epgPickerAvailable) {
+                        // Só com conta: explica como ligar.
+                        vm.showToast(I18n.s.epgNeedsAccount)
+                    } else {
+                        infoVisible = false
+                        settingsAtEpg = true
+                        showSettings = true
+                    }
+                    HudButton.SEARCH, HudButton.RECORDINGS, HudButton.BACKUP, HudButton.SECOND_CHANNEL, HudButton.ADD_CHANNEL, HudButton.CHANGE_CHANNEL -> {
+                        infoVisible = false
+                        when (button) {
+                            HudButton.SEARCH -> showSearch = true
+                            HudButton.RECORDINGS -> showRecordings = true
+                            HudButton.BACKUP -> {
+                                backupNav.adding = false
+                                showBackup = true
                             }
-                            HudAction.RECORDINGS -> {
-                                infoVisible = false
-                                showRecordings = true
-                            }
-                            // O primeiro canal extra, ou mudar o canal com foco (com o foco no principal, o último aberto).
-                            HudAction.SECOND_CHANNEL, HudAction.ADD_CHANNEL -> {
-                                infoVisible = false
+                            // O primeiro canal extra, mais um, ou mudar o canal com foco (com o foco no principal, o último aberto).
+                            else -> {
                                 pickerSlot = when {
-                                    action == HudAction.ADD_CHANNEL || extras.isEmpty() -> null
+                                    button != HudButton.CHANGE_CHANNEL || extras.isEmpty() -> null
                                     focusTile > 0 -> focusTile - 1
                                     else -> extras.lastIndex
                                 }
                                 secondPicker.reset()
                                 showSecondPicker = true
                             }
-                            HudAction.CLOSE_CHANNEL -> closeFocusedExtra()
-                            // O canal com foco passa para a imagem grande (se já lá está, troca com o seguinte).
-                            HudAction.SWAP -> bigTile = if (focusTile != order.first()) focusTile else order[1]
-                            HudAction.LAYOUT -> dualLayout = if (dualLayout == DualLayout.PIP) DualLayout.SPLIT else DualLayout.PIP
-                            HudAction.SEARCH -> {
-                                infoVisible = false
-                                showSearch = true
-                            }
-                            HudAction.GUIDE -> {
-                                infoVisible = false
-                                guideFromBack = false
-                                showGuide = true
-                            }
-                            HudAction.EPG_CHANNEL -> {
-                                infoVisible = false
-                                settingsAtEpg = true
-                                showSettings = true
-                            }
-                            HudAction.BACKUP -> {
-                                infoVisible = false
-                                backupNav.adding = false
-                                showBackup = true
-                            }
-                            HudAction.SLEEP -> showSleep = true
                         }
                     }
+                    // Na TV do Android as Definições abrem-se nos grupos (ou com a tecla delas).
+                    HudButton.SETTINGS -> Unit
                 }
             }
+            AnimatedVisibility(
+                visible = hudShown,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = fadeIn() + slideInVertically { it / 3 },
+                exit = fadeOut() + slideOutVertically { it / 3 },
+            ) {
+                Box(
+                    // A dar lugar às escolhas ao lado da imagem: sai primeiro, e volta no fim.
+                    Modifier.graphicsLayer {
+                        val seen = popups.room.hud()
+                        alpha = seen
+                        translationY = (1 - seen) * 13.dp.toPx()
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                    },
+                ) { PlayerHud(
+                    vm, hud,
+                    active = hudOpen,
+                    channel = current, catchup = catchup, epg = sessionEpg, now = sessionNow,
+                    position = { catchupPosition },
+                    behind = { if (tsActive()) timeshift.behindMs else 0L },
+                    stream = streamLine(stream.value),
+                    state = hudState, look = hudLook,
+                    popups = popups, subtitles = subtitlesMenu, playback = playback, radio = radio,
+                    onAction = ::runHud,
+                    onPick = { channel ->
+                        hud.picked = channel.key
+                        vm.play(channel, vm.groupFor(channel))
+                    },
+                ) }
+            }
+            RoomLayer(popups.room)
+            MorphLayer(popups.grow)
+            HudBackstage()
 
             catchup?.let { cu ->
                 if (!showGuide && !showSports) {
                     AnimatedVisibility(
-                        visible = seek.barVisible || seek.paused || seek.pending != null,
+                        visible = seekBarShown() && !hudShown,
                         modifier = Modifier.align(Alignment.BottomCenter),
                         enter = fadeIn() + slideInVertically { it / 3 },
                         exit = fadeOut() + slideOutVertically { it / 3 },
                     ) {
                         CatchupBar(cu, catchupPosition, seek.pending, seek.paused, speed)
-                    }
-                    if (playback.ready || playback.failure != null) {
-                        val s = LocalStrings.current
-                        CatchupPill(seek.paused, Modifier.align(Alignment.TopEnd), label = if (cu.recording != null) s.recordingsRecorded.uppercase(s.locale) else s.catchupLabel)
                     }
                 }
             }
@@ -1525,22 +1587,16 @@ fun PlayerScreen(vm: AppViewModel) {
             if (tsActive() && !showGuide && !showSports) {
                 val shifted = tsShifted()
                 AnimatedVisibility(
-                    visible = (shifted && seek.barVisible) || seek.paused || seek.pending != null,
+                    visible = seekBarShown() && !hudShown,
                     modifier = Modifier.align(Alignment.BottomCenter),
                     enter = fadeIn() + slideInVertically { it / 3 },
                     exit = fadeOut() + slideOutVertically { it / 3 },
                 ) {
                     TimeshiftBar(current.name, timeshift.behindMs, timeshift.windowMs, seek.pending, seek.paused, timeshift.atLive, speed)
                 }
-                // Atrás do direto, a cápsula no canto diz quanto (como a do catch-up).
-                if (shifted && playback.ready && playback.failure == null) {
-                    CatchupPill(seek.paused, Modifier.align(Alignment.TopEnd), label = behindLabel(seek.pending ?: timeshift.behindMs))
-                }
             }
 
-            if (numberEntry.isNotEmpty()) {
-                NumberEntryBadge(numberEntry, numberEntry.toIntOrNull()?.let { vm.channelByNumber(it) }, Modifier.align(Alignment.TopEnd))
-            }
+            NumberNotice(island, numberEntry, vm)
 
             AnimatedVisibility(
                 visible = showSearch,
@@ -1596,16 +1652,6 @@ fun PlayerScreen(vm: AppViewModel) {
                 })
             }
 
-            if (showSleep) {
-                SleepPicker(
-                    current = sleepAt,
-                    onPick = { minutes ->
-                        vm.setSleepTimer(minutes)
-                        showSleep = false
-                    },
-                    modifier = Modifier.align(Alignment.Center),
-                )
-            }
 
             AnimatedVisibility(
                 visible = showSecondPicker,
@@ -1625,24 +1671,9 @@ fun PlayerScreen(vm: AppViewModel) {
                 )
             }
 
-            trackPicker?.let { type ->
-                TrackPicker(
-                    title = if (type == C.TRACK_TYPE_AUDIO) LocalStrings.current.audio else LocalStrings.current.subtitles,
-                    options = trackOptions(stream.value.tracks, type, player, allowOff = type == C.TRACK_TYPE_TEXT, onManual = playback::onManualTrack),
-                    onPicked = { trackPicker = null },
-                    modifier = Modifier.align(Alignment.Center),
-                    footer = if (type == C.TRACK_TYPE_TEXT) {
-                        { SubtitleLookRows(vm, prefs) }
-                    } else {
-                        null
-                    },
-                )
-            }
 
-            sleepWarning?.let { SleepWarning(it, Modifier.align(Alignment.Center)) }
-
-            // "Ainda estás a ver?" e o ecrã de parado (definição idle_stop).
-            IdleOverlays(vm) {
+            // O ecrã de parado (definição idle_stop); a pergunta antes dele é da ilha.
+            IdleStopped(vm) {
                 playback.onStart()
                 extraPlaybacks.forEach { it?.onStart() }
             }
@@ -1651,87 +1682,73 @@ fun PlayerScreen(vm: AppViewModel) {
                 NetGraph(vm.net, current.name, Modifier.align(Alignment.TopStart))
             }
 
-            AnimatedVisibility(
-                visible = netHint,
-                modifier = Modifier.align(Alignment.BottomCenter),
-                enter = fadeIn() + slideInVertically { it / 3 },
-                exit = fadeOut() + slideOutVertically { it / 3 },
-            ) {
-                val actions = netHintActions(
-                    LocalStrings.current, vm, prefs, playback, catchup != null,
-                    onDismiss = { netHint = false },
-                    onDetails = {
-                        settingsAtConnection = true
-                        showSettings = true
-                    },
-                )
-                NetHintCard(vm.net, actions, netHintFocus)
-            }
-            reminder?.let { ReminderCard(it, reminderSwitchIn, Modifier.align(Alignment.BottomEnd)) }
-            // Com um painel ou as Definições abertas, a cápsula sai (tapava o cabeçalho deles).
-            // O canto da gravação (o da cápsula de voltar a ligar): à esquerda com o segundo canal à direita.
-            val recCorner = if (extras.isNotEmpty()) Alignment.TopStart else Alignment.TopEnd
-            activeRecordings.firstOrNull()?.let {
-                // O número a escrever tapa o canto por uns segundos: a cápsula sai até ele acabar.
-                if (!covered() && numberEntry.isEmpty() && switchPrompt == null) {
-                    RecPill(it.info, Modifier.align(recCorner).padding(top = recPillTop()))
-                }
-            }
-            recordingPrompt?.let { r ->
-                val from = cc.slokker.itv.data.recording.RecordingPlan.window(r, recordingSchedule.paddingBeforeMin, recordingSchedule.paddingAfterMin).fromMs
-                var left by remember(r.id) { mutableIntStateOf(0) }
-                LaunchedEffect(r.id) {
-                    while (true) {
-                        left = ((from - System.currentTimeMillis() + 999) / 1000).toInt()
-                        delay(1_000)
-                    }
-                }
-                RecordingPromptCard(r, left, Modifier.align(recCorner).padding(top = recPillTop()))
-            }
-            // A cápsula da gravação abre-se no canto com a pergunta (e sai enquanto ela está lá).
-            switchPrompt?.let {
-                if (it.live) BehindLiveSwitchCard(current.name, behindLabel(timeshift.behindMs), Modifier.align(recCorner).padding(top = recPillTop()))
-                else RecordingSwitchCard(it, activeRecordings.firstOrNull()?.info, Modifier.align(recCorner).padding(top = recPillTop()))
-            }
-
-            var lastNotice by remember { mutableStateOf<AppRelease?>(null) }
-            updateNotice?.let { lastNotice = it }
-            val hold by animateFloatAsState(updateHold, tween(if (updateHold == 0f) 250 else 80), label = "updateHold")
-            AnimatedVisibility(
-                visible = showUpdate,
-                modifier = Modifier.align(Alignment.BottomEnd),
-                enter = fadeIn() + slideInHorizontally { it / 4 },
-                exit = fadeOut() + slideOutHorizontally { it / 4 },
-            ) {
-                lastNotice?.let { UpdateCard(it, update, hold, updateHidesIn) }
-            }
+            // O que o leitor tem para dizer na ilha dos avisos: as perguntas, os cartões e as pequenas.
+            SwitchNotice(island, vm, current, activeRecordings.firstOrNull()?.info) { timeshift.behindMs }
+            PlannedRecordingNotice(island, vm, recordingPrompt, recordingSchedule.paddingBeforeMin, recordingSchedule.paddingAfterMin)
+            SleepNotice(island, sleepLeft, sleepAt)
+            StillWatchingNotice(island, vm)
+            ReminderNotice(island, vm, reminder, rememberUpdatedState(reminderSwitchIn), onWatch = ::watchReminder, onDismiss = {
+                reminder?.let { vm.consumeReminder(it, watch = false) }
+                reminder = null
+            })
+            NetHintNotice(
+                island, vm.net, netHint,
+                actions = {
+                    netHintActions(
+                        LocalStrings.current, vm, prefs, playback, catchup != null,
+                        onDismiss = { netHint = false },
+                        onDetails = {
+                            settingsAtConnection = true
+                            showSettings = true
+                        },
+                    )
+                },
+                onClose = { netHint = false },
+            )
+            CrashNotice(vm, tv = true)
+            UpdateNotice(island, updateNotice.takeIf { showUpdate }, update, hold = { updateHold }, hidesIn = updateHides)
+            val away = playback.ready || playback.failure != null
+            SmallNotices(
+                island, activeRecordings.firstOrNull()?.info, sleepAt,
+                archive = catchup?.takeIf { away }?.let { if (it.recording != null) LocalStrings.current.recordingsRecorded else LocalStrings.current.catchupLabel },
+                paused = seek.paused,
+                behind = if (tsShifted() && playback.ready && playback.failure == null) ({ seek.pending ?: timeshift.behindMs }) else null,
+                hidden = showGuide || showSports,
+            )
+            // Outro canal, uma lista ou uma das barras: as pequenas voltam a ver-se um bocado.
+            LaunchedEffect(current.key, hudShown, panel, showSettings, seek.paused, seek.barToken) { island.stir() }
+            SideEffect { island.free = !keysTaken() && !(infoVisible && infoFull) }
 
             // Estilo Sombra: sem painel, uma sombra à esquerda do ecrã por baixo das listas (só aparece e desaparece).
             BuiltFirstVisibility(
-                visible = panel != Panel.None && Prefs.PanelStyles.isShadow(LocalPanelStyle.current),
+                visible = panel != Panel.None && classicList && Prefs.PanelStyles.isShadow(LocalPanelStyle.current),
                 modifier = Modifier.fillMaxSize(),
                 slide = 0f,
             ) {
                 // Só a parte com sombra (2/3 do ecrã): o resto era transparente e custava à GPU a cada frame.
-                Box(Modifier.fillMaxHeight().fillMaxWidth(PANEL_SHADOW_WIDTH).background(PanelShadow))
+                Box(Modifier.fillMaxHeight().fillMaxWidth(PANEL_SHADOW_WIDTH).sideShade(PanelShadow))
             }
+            // Com o guia de um canal ao lado da lista, a sombra continua até ao fim dele.
             BuiltFirstVisibility(
-                visible = panel != Panel.None,
-                modifier = Modifier.align(Alignment.CenterStart),
-                slide = -0.25f,
+                visible = panel == Panel.Channels && classicList && epgPanelChannel != null && Prefs.PanelStyles.isShadow(LocalPanelStyle.current),
+                modifier = Modifier.fillMaxSize(),
+                slide = 0f,
             ) {
-                CompositionLocalProvider(LocalPlaylistMenuBack provides playlistMenuBack) {
-                SidePanel(
-                    mode = if (panel == Panel.None) lastPanel else panel,
-                    group = panelGroup,
-                    playing = current,
-                    vm = vm,
-                    onPlay = { ch ->
+                Box(Modifier.fillMaxSize().sideShade(GuideShadow))
+            }
+            // Os que abrem outra coisa fecham o painel; os outros (atualizar, mudar um valor) deixam-no.
+            val sideButton by rememberUpdatedState<(String) -> Unit> { action ->
+                if (SideActions.closesPanel(action)) panel = Panel.None
+                runSideButton(action)
+            }
+            val lists = remember(vm) {
+                ListActions(
+                    play = { ch ->
                         vm.play(ch, panelGroup)
                         panel = Panel.None
                     },
-                    onOpenGroups = { panel = Panel.Groups },
-                    onSelectGroup = { id ->
+                    openGroups = { panel = Panel.Groups },
+                    pickGroup = { id ->
                         if (vm.isGroupLocked(id)) {
                             pinError = null
                             pinFor = id
@@ -1741,48 +1758,72 @@ fun PlayerScreen(vm: AppViewModel) {
                             panel = Panel.Channels
                         }
                     },
-                    onSettings = {
+                    settings = {
                         panel = Panel.None
                         showSettings = true
                         vm.refreshConfig()
                     },
-                    // Os que abrem outra coisa fecham o painel; os outros (atualizar, mudar um valor) deixam-no.
-                    onSideButton = { action ->
-                        if (SideActions.closesPanel(action)) panel = Panel.None
-                        runSideButton(action)
-                    },
-                    onRecordings = {
+                    recordings = {
                         panel = Panel.None
                         showRecordings = true
                     },
-                    onSports = {
+                    sports = {
                         panel = Panel.None
                         showSports = true
                     },
-                    onAddPlaylist = {
+                    addPlaylist = {
                         panel = Panel.None
                         settingsAtNewPlaylist = true
                         showSettings = true
                     },
-                    onClose = { panel = Panel.None },
-                    playlistMenu = playlistMenu,
-                    onPlaylistMenu = { playlistMenu = it },
-                    epgChannel = epgPanelChannel,
-                    onOpenEpg = { epgPanelChannel = it },
-                    onEpgPlay = { ch ->
+                    sideButton = { sideButton(it) },
+                    playlistMenu = { playlistMenu = it },
+                    close = { panel = Panel.None },
+                    openGuide = { epgPanelChannel = it },
+                    closeGuide = { epgPanelChannel = null },
+                    guidePlay = { ch ->
                         vm.play(ch, panelGroup)
                         epgPanelChannel = null
                         panel = Panel.None
                     },
-                    onEpgCatchup = { ch, entry ->
+                    guideCatchup = { ch, entry ->
                         vm.play(ch, panelGroup)
                         vm.playCatchup(ch, entry)
                         epgPanelChannel = null
                         panel = Panel.None
                     },
-                    onCloseEpg = { epgPanelChannel = null },
                 )
+            }
+            CompositionLocalProvider(LocalPlaylistMenuBack provides playlistMenuBack) {
+                BuiltFirstVisibility(
+                    visible = panel != Panel.None && classicList,
+                    modifier = Modifier.align(Alignment.CenterStart),
+                    slide = -0.25f,
+                ) {
+                    SidePanel(
+                        mode = if (panel == Panel.None) lastPanel else panel,
+                        group = panelGroup,
+                        playing = current,
+                        vm = vm,
+                        onPlay = lists.play,
+                        onOpenGroups = lists.openGroups,
+                        onSelectGroup = lists.pickGroup,
+                        onSettings = lists.settings,
+                        onSideButton = lists.sideButton,
+                        onRecordings = lists.recordings,
+                        onSports = lists.sports,
+                        onAddPlaylist = lists.addPlaylist,
+                        onClose = lists.close,
+                        playlistMenu = playlistMenu,
+                        onPlaylistMenu = lists.playlistMenu,
+                        epgChannel = epgPanelChannel,
+                        onOpenEpg = lists.openGuide,
+                        onEpgPlay = lists.guidePlay,
+                        onEpgCatchup = lists.guideCatchup,
+                        onCloseEpg = lists.closeGuide,
+                    )
                 }
+                listFace?.let { NewList(it, panel, panelGroup, openGroup(), current, { playback.ready }, vm, island, playlistMenu, epgPanelChannel, lists) }
             }
 
             // As Definições abrem à esquerda, como as listas, em todos os temas; no Sombra por cima da mesma sombra.
@@ -1793,7 +1834,7 @@ fun PlayerScreen(vm: AppViewModel) {
                 exit = fadeOut(),
             ) {
                 // Só a parte com sombra (2/3 do ecrã): o resto era transparente e custava à GPU a cada frame.
-                Box(Modifier.fillMaxHeight().fillMaxWidth(PANEL_SHADOW_WIDTH).background(PanelShadow))
+                Box(Modifier.fillMaxHeight().fillMaxWidth(PANEL_SHADOW_WIDTH).sideShade(PanelShadow))
             }
             AnimatedVisibility(
                 visible = showSettings,
@@ -1838,6 +1879,15 @@ fun PlayerScreen(vm: AppViewModel) {
 }
 
 
+
+/** O escurecido do lado das listas; em árabe elas estão à direita, e ele também. */
+private fun Modifier.sideShade(brush: Brush) = drawBehind {
+    if (layoutDirection == LayoutDirection.Rtl) scale(-1f, 1f) { drawRect(brush) } else drawRect(brush)
+}
+
+/** Por trás das listas de vidro. */
+private val ListShade = Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.6f), 0.6f to Color.Transparent)
+
 /** A sombra do estilo Sombra: quase preta à esquerda, onde estão as listas, e some antes do meio do ecrã. */
 private val PanelShadow = Brush.horizontalGradient(
     0f to Color.Black.copy(alpha = 0.8f),
@@ -1847,7 +1897,21 @@ private val PanelShadow = Brush.horizontalGradient(
     1f to Color.Transparent,
 )
 private const val PANEL_SHADOW_WIDTH = 0.66f
+
+/** O que falta à [PanelShadow] para o guia de um canal se ler ao lado da lista: escuro até ao fim dele, e some na margem direita. */
+private val GuideShadow = Brush.horizontalGradient(
+    0f to Color.Black.copy(alpha = 0.3f),
+    0.24f to Color.Black.copy(alpha = 0.53f),
+    0.4f to Color.Black.copy(alpha = 0.72f),
+    0.54f to Color.Black.copy(alpha = 0.78f),
+    0.7f to Color.Black.copy(alpha = 0.78f),
+    0.84f to Color.Black.copy(alpha = 0.6f),
+    1f to Color.Transparent,
+)
 private const val HUD_TIMEOUT_MS = 8_000L
+
+/** Um canal que já dá há isto e ainda não se pode pausar não vai poder: os botões da pausa e da gravação saem da barra. */
+private const val NO_PAUSE_MS = 2_500L
 /** O aviso de paragens sai sozinho ao fim deste tempo. */
 private const val NET_HINT_MS = 30_000L
 

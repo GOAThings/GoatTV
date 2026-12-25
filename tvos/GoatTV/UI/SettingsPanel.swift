@@ -13,11 +13,8 @@ struct SettingsPanel: View {
         case subtitles
         /// A qualidade do HLS a dar: Automático ou uma fixa até mudar de canal (só com mais de uma).
         case hlsQuality
-        case streamInfo
         /// A ligação do canal a dar: o veredicto, os números e o que experimentar (como no Android).
         case connection
-        /// "Testar este canal" (observa o canal a dar uns segundos e diz de quem é o problema).
-        case channelTest
         /// "Testar esta lista": a lista e o guia da lista [id] respondem?
         case listTest(String)
         case general
@@ -152,10 +149,7 @@ struct SettingsPanel: View {
     }
 
     @State private var stack: [Page] = []
-    @State private var channelProbe = ChannelProbe()
     @State private var listProbe = ListProbe()
-    /// "Informação do stream": as linhas, refeitas de segundo a segundo enquanto a página está aberta.
-    @State private var streamStats = StreamStatsMonitor()
     /// A linha que abriu cada página, para o foco voltar a ela ao recuar.
     @State private var openedFrom: [String] = []
     @State private var pendingFocus: String?
@@ -226,15 +220,6 @@ struct SettingsPanel: View {
             if case .backupChannels(let id) = page { model.checkBackupCoverage(id) }
             await loadRemote(page)
             if focus == nil || focus == "loading" { focus = firstFocus }
-        }
-        // "Informação do stream": os números de segundo a segundo, só enquanto a página está aberta.
-        .task(id: page == .streamInfo) {
-            guard page == .streamInfo else { return }
-            streamStats.reset()
-            while !Task.isCancelled {
-                streamStats.update(model)
-                try? await Task.sleep(for: .seconds(1))
-            }
         }
     }
 
@@ -399,7 +384,7 @@ struct SettingsPanel: View {
             BackupChannelsList(playlistId: id) { channel in push(.backupChannelPick(id, channel.key), from: "bc:" + channel.key) }
         case .backupChannelPick(let id, let key):
             if let channel = model.backupReview(id)?.main.byKey[key] {
-                BackupChannelPanel(channel: channel, mainId: id, onTry: nil, embedded: true)
+                BackupChannelPanel(channel: channel, mainId: id)
             }
         case .favoriteListName(let id):
             if let list = model.favoriteLists.first(where: { $0.id == id }) {
@@ -445,10 +430,10 @@ struct SettingsPanel: View {
                             }
                         }
                         // No tema Sombra não há blocos: as linhas ficam soltas sobre a sombra, como a lista de canais.
-                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(cards ? 0.04 : 0)))
+                        .background(RoundedRectangle(cornerRadius: Corners.side.row, style: .continuous).fill(Color.white.opacity(cards ? 0.04 : 0)))
                     }
                 }
-                .slidingHighlight(outline: outline, radius: 16)
+                .slidingHighlight(outline: outline)
                 .padding(.top, 8)
                 .padding(.bottom, 56)
                 .padding(.horizontal, 8)
@@ -523,7 +508,7 @@ struct SettingsPanel: View {
                 .foregroundStyle(id == "update" ? AnyShapeStyle(Color.white) : cards ? AnyShapeStyle(Theme.text.opacity(0.85)) : AnyShapeStyle(.primary))
                 .frame(width: 60, height: 60)
                 .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    RoundedRectangle(cornerRadius: Corners.side.card, style: .continuous)
                         .fill(id == "update" ? AnyShapeStyle(Theme.accent(model.prefs.accent)) : AnyShapeStyle(Color.white.opacity(cards ? 0.08 : 0)))
                 )
         }
@@ -557,7 +542,7 @@ struct SettingsPanel: View {
                         .id(id)
                     }
                 }
-                .slidingHighlight(outline: outline, radius: 16)
+                .slidingHighlight(outline: outline)
                 .padding(.vertical, 8)
                 .padding(.horizontal, 8)
             }
@@ -708,9 +693,7 @@ struct SettingsPanel: View {
         case .audio: return s.t("Audio", "Áudio")
         case .subtitles: return s.t("Subtitles", "Legendas")
         case .hlsQuality: return s.r("hls_quality")
-        case .streamInfo: return s.t("Stream info", "Informação do stream")
         case .connection: return s.r("connection")
-        case .channelTest: return s.r("probe_test_channel")
         case .listTest: return s.r("probe_test_list")
         case .general: return s.t("General", "Geral")
         case .playback: return s.t("Playback", "Reprodução")
@@ -816,30 +799,6 @@ struct SettingsPanel: View {
         return list
     }
 
-    /// O painel "Testar este canal": a frase do veredicto e os números dos 10 segundos (as chaves probe_* do Android).
-    private func channelTestItems() -> [Item] {
-        func again() -> Item {
-            .action("again", s.r("probe_again")) {
-                channelProbe.clear()
-                channelProbe.start(model.player, interlacedWord: s.r("probe_interlaced"), hdrWord: s.r("probe_hdr"))
-            }
-        }
-        switch channelProbe.phase {
-        case .idle:
-            return [again()]
-        case .unsupported:
-            return [.info("unsupported", s.r("probe_unsupported"), ""), again()]
-        case .running(let second):
-            return [.info("running", s.r("probe_testing", "\(second)"), "")]
-        case .done(let r):
-            let lines = ChannelProbe.lines(r, s)
-            var list: [Item] = [.info("verdict", lines.verdict, "")]
-            for (i, row) in lines.rows.enumerated() { list.append(.info("r\(i)", row.0, row.1)) }
-            list.append(again())
-            return list
-        }
-    }
-
     /// O painel "Testar esta lista": uma lista e um guia, cada um com a resposta, o tempo, o tamanho e a contagem.
     private func listTestItems() -> [Item] {
         var list: [Item] = []
@@ -905,7 +864,8 @@ struct SettingsPanel: View {
                 .nav("name", s.r("channel_rename"), value: channel.name, subtitle: s.r("channel_name_sub"), to: .channelName),
                 .nav("subs", s.t("Subtitles", "Legendas"), value: trackName(player.subtitleTracks, player.currentSubtitle), to: .subtitles),
                 pickItem("aspect"),
-                .nav("info", s.t("Stream info", "Informação do stream"), subtitle: s.r("stats_info_sub"), to: .streamInfo),
+                // (Os números do canal são no canto da imagem dele: as Definições fecham-se. Ver ChannelNumbers.)
+                .action("info", s.r("stream_info"), subtitle: s.r("stats_info_sub")) { model.numbersAsked = false },
                 .nav("net", s.r("connection"), value: s.netShort(model.net.state.verdict), to: .connection),
             ]
             // Com várias listas de favoritos, uma linha por lista logo a seguir ao Favorito (aqui marca-se, não se pergunta).
@@ -919,11 +879,7 @@ struct SettingsPanel: View {
                 list.append(.action("teletext", s.r("teletext")) { model.teletextRequest += 1 })
             }
             list += [
-                .action("probe", s.r("probe_test_channel"), subtitle: s.r("probe_test_channel_sub")) {
-                    channelProbe.clear()
-                    channelProbe.start(model.player, interlacedWord: s.r("probe_interlaced"), hdrWord: s.r("probe_hdr"))
-                    push(.channelTest, from: "probe")
-                },
+                .action("probe", s.r("probe_test_channel"), subtitle: s.r("probe_test_channel_sub")) { model.numbersAsked = true },
             ]
             // Só num HLS com mais de uma qualidade (como no Android, a seguir às legendas).
             if let q = player.hlsQuality, !q.options.isEmpty {
@@ -969,15 +925,8 @@ struct SettingsPanel: View {
                 }
             }
 
-        case .streamInfo:
-            // Os números do canal a dar, de segundo a segundo (ver StreamStatsMonitor e o .task do body).
-            return streamStats.rows.map { Item.info($0.key, s.r($0.key), $0.value) }
-
         case .connection:
             return connectionItems()
-
-        case .channelTest:
-            return channelTestItems()
 
         case .listTest:
             return listTestItems()
@@ -1084,6 +1033,7 @@ struct SettingsPanel: View {
                         subtitle: s.t("↑ goes to the next channel", "↑ passa para o canal seguinte")) { model.setPref("reverse_zap", .bool($0)) },
                 pickItem("zap_delay_ms", subtitle: s.r("zap_delay_sub")),
                 pickItem("info_seconds"),
+                .toggle("hud_recents", s.r("hud_recents"), prefs.hudRecents, subtitle: s.r("hud_recents_sub")) { model.setPref("hud_recents", .bool($0)) },
                 pickItem("back_action"),
             ]
 
@@ -1106,10 +1056,11 @@ struct SettingsPanel: View {
             // nas Definições).
             if prefs.panelLook != Prefs.PanelLook.shadow { list.append(contentsOf: [pickItem("selector_style"), pickItem("outline_color")]) }
             if prefs.panelStyle == Prefs.PanelLook.glass { list.append(contentsOf: (RealGlass.available ? [pickItem("glass_blur")] : []) + [pickItem("glass_opacity")]) }
+            list.append(pickItem("list_style"))
             // A cor é só do guia com a imagem em cima.
             list.append(pickItem("guide_style"))
             if prefs.guideStyle == Prefs.GuideStyle.stage { list.append(pickItem("guide_color")) }
-            list.append(pickItem("opening"))
+            list.append(pickItem("opening", subtitle: prefs.afrMode == Prefs.AfrMode.off ? nil : s.r("opening_afr")))
             list.append(pickItem("panel_timeout"))
             return list
 
@@ -2068,8 +2019,16 @@ struct SettingsPanel: View {
                     [o(.string(Prefs.Opening.doors), s.r("opening_doors")), o(.string(Prefs.Opening.through), s.r("opening_through")),
                      o(.string(Prefs.Opening.corner), s.r("opening_corner")), o(.string(Prefs.Opening.oldTv), s.r("opening_old_tv")),
                      o(.string(Prefs.Opening.oldTvSilent), s.r("opening_old_tv_silent")), o(.string(Prefs.Opening.original), s.r("opening_original")),
-                     o(.string(Prefs.Opening.off), s.r("opening_off"))],
-                    .string(p.opening))
+                     o(.string(Prefs.Opening.off), s.r("opening_off"))]
+                        .filter { option in p.afrMode == Prefs.AfrMode.off || Prefs.Opening.withAfr.contains { option.value == JSON.string($0) } },
+                    .string(p.openingShown))
+        case "list_style":
+            return (s.r("section_channel_list"),
+                    [
+                        o(.string(Prefs.ListStyle.classic), s.r("list_style_classic")), o(.string(Prefs.ListStyle.island), s.r("list_style_island")),
+                        o(.string(Prefs.ListStyle.beside), s.r("list_style_beside")), o(.string(Prefs.ListStyle.top), s.r("list_style_top")),
+                    ],
+                    .string(p.listStyle))
         case "guide_style":
             return (s.r("guide_style"),
                     [o(.string(Prefs.GuideStyle.classic), s.r("guide_style_classic")), o(.string(Prefs.GuideStyle.stage), s.r("guide_style_stage"))],

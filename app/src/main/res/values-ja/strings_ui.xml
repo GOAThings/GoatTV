@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">繰り返し発生する場合は、アプリを閉じてから開き直してください。</string>
     <string name="favorite_added">★ %1$s をお気に入りに追加しました</string>
     <string name="favorite_removed">%1$s をお気に入りから削除しました</string>
+    <string name="favorite_added_title">お気に入りに追加しました</string>
+    <string name="favorite_removed_title">お気に入りから削除しました</string>
     <string name="save_failed">アカウントに保存できませんでした（%1$s）。</string>
     <string name="save_offline">オフライン：アカウントに保存できませんでした。</string>
     <string name="epg_refreshed">番組ガイドを更新しました</string>
@@ -375,6 +377,8 @@
     <string name="reverse_up_down">↑/↓ を反転</string>
     <string name="reverse_up_down_sub">↑ で次のチャンネルへ</string>
     <string name="info_on_zap">切り替え時の情報表示</string>
+    <string name="hud_recents">プレーヤーのバーの下に最近のチャンネル</string>
+    <string name="hud_recents_sub">バーを開いているときに ↓ を押すと、最近見たチャンネルが表示されます</string>
     <string name="dont_show">表示しない</string>
     <string name="seconds">%1$s 秒</string>
     <string name="zap_delay">チャンネル切り替えの遅延</string>
@@ -394,6 +398,10 @@
     <string name="guide_style">番組表の表示</string>
     <string name="guide_style_classic">クラシック</string>
     <string name="guide_style_stage">映像を上に表示</string>
+    <string name="list_style_classic">クラシック</string>
+    <string name="list_style_island">横のアイランド</string>
+    <string name="list_style_beside">映像の横</string>
+    <string name="list_style_top">アイランド内</string>
     <string name="guide_color">番組表の色</string>
     <string name="guide_color_black">ブラック</string>
     <string name="guide_color_grey">グレー</string>
@@ -405,6 +413,7 @@
     <string name="opening_old_tv_silent">昔のテレビ（音なし）</string>
     <string name="opening_original">オリジナル</string>
     <string name="opening_off">オフ</string>
+    <string name="opening_afr">フレームレート自動切り替えがオンのときは、オリジナルだけが再生されます</string>
     <string name="color_default">デフォルト</string>
     <string name="panel_style">テーマ</string>
     <string name="panel_style_shadow">シャドウ</string>
@@ -702,6 +711,9 @@
     <string name="too_many_requests">リクエストが多すぎます：1 分待ってからもう一度お試しください。</string>
     <string name="send_report">レポートを送信</string>
     <string name="send_report_sub">問題を確認できるよう、このテレビのログを送信します</string>
+    <string name="closed_unexpectedly">GoatTV が予期せず終了しました</string>
+    <string name="closed_unexpectedly_sub">レポートは原因を調べるのに役立ちます。パスワードやプレイリストのアドレスは含まれません。</string>
+    <string name="not_now">今はしない</string>
     <string name="playback_history">再生履歴</string>
     <string name="playback_history_sub">このデバイスで過去 3 日間にプレーヤーが行ったこと</string>
     <string name="playback_history_empty">このデバイスではまだ何も再生されていません。</string>
@@ -730,6 +742,9 @@
     <string name="guide_now">現在</string>
     <string name="player_live">ライブ</string>
     <string name="player_go_live">ライブへ</string>
+    <string name="more">その他</string>
+    <string name="next_at">次 %1$s</string>
+    <string name="watched_lately">最近見たチャンネル</string>
     <string name="home_screen">ホーム画面</string>
     <string name="home_continue">続きを見る</string>
     <string name="home_on_now">放送中</string>
@@ -805,6 +820,7 @@
     <string name="net_last_minute">Mbit/s · 直近 1 分</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · %2$d 回目</string>
+    <string name="back_on">再接続しました</string>
     <string name="update_ready_label">アップデートの準備ができました</string>
     <string name="update_whats_new">%1$s の新機能</string>
     <string name="update_hold_ok">OK を長押しでインストール</string>
@@ -1120,4 +1136,35 @@
     <string name="favorite_list_add_to">%1$s を追加…</string>
     <string name="favorite_list_added">★ %1$s を %2$s に追加しました</string>
     <string name="favorite_list_removed">%1$s を %2$s から削除しました</string>
+    <string name="full_screen">全画面</string>
+    <string name="leave_full_screen">全画面を終了</string>
+    <string name="minimize_player">プレーヤーを最小化</string>
+    <string name="back_to">%1$s に戻る</string>
+    <string name="colours">配色</string>
+    <string name="look_system">システムに合わせる</string>
+    <string name="look_navy">ネイビー</string>
+    <string name="look_graphite">グラファイト</string>
+    <string name="look_channel">チャンネルの色</string>
+    <string name="look_light">ライト</string>
+    <string name="look_warm">暖色</string>
+    <string name="your_channels">お気に入りのチャンネル</string>
+    <string name="all_channels">すべてのチャンネル</string>
+    <string name="show_pictures">画像</string>
+    <string name="column_next">次</string>
+    <string name="tonight">今夜</string>
+    <string name="subtitle_look_size">サイズ</string>
+    <string name="subtitle_look_style">スタイル</string>
+    <string name="subtitle_look_position">位置</string>
+    <string name="channel_not_opening">%1$s を開けません</string>
+    <string name="tries_by_itself">GoatTV が自動でもう一度試します。</string>
+    <string name="other_channels">ほかのチャンネル</string>
+    <string name="no_answer">応答がありません</string>
+    <string name="picture_stopped">映像が止まりました</string>
+    <string name="source_on">%1$s を再生中</string>
+    <string name="update_new">新しい GoatTV が届きました</string>
+    <string name="update_keep_watching">そのまま視聴できます</string>
+    <string name="update_install">今すぐインストール</string>
+    <string name="pin_locked">ロック中</string>
+    <string name="pin_unlocked">ロックを解除しました</string>
+    <string name="backup_your_order">自分で決めた順番</string>
 </resources>

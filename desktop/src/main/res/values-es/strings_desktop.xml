@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="volume">Volumen</string>
+    <string name="mute">Silenciar</string>
+    <string name="keys">Atajos de teclado</string>
+    <string name="key_space">Espacio</string>
+    <string name="keys_list">Lista de canales sobre la imagen</string>
+    <string name="pro_sources_intro">La mejor primero; si falla, pasa a la siguiente. Haz clic en una para abrirla.</string>
+    <string name="closing_recording">Si cierras GoatTV, la grabación se detiene.</string>
+    <string name="closing_minimize">Minimizar y seguir grabando</string>
+    <string name="closing_stop">Detener y cerrar</string>
+    <string name="key_jump">30 segundos atrás y adelante</string>
+    <string name="start_with_windows">Iniciar con Windows</string>
+    <string name="start_with_windows_sub">Con la ventana minimizada, para que funcionen las grabaciones programadas y los recordatorios</string>
+    <string name="large_window">Ventana grande</string>
+    <string name="menu_size">Tamaño de los menús</string>
+    <string name="menu_size_sub">Ctrl + y Ctrl − lo cambian en cualquier parte de la app</string>
+    <string name="welcome_local_tablet">Listas en este PC</string>
+    <string name="welcome_local_tablet_sub">Sin cuenta: añade listas Xtream o M3U aquí. Todo se queda solo en este PC.</string>
+    <string name="err_backend_offline_3">Comprueba que el PC está conectado (Configuración de Windows → Red e Internet).</string>
+    <string name="err_playlist_ssl_3">Revisa la fecha y la hora del PC (Configuración de Windows).</string>
+    <string name="backup_failovers_hint_phone">Clic derecho para quitar · Arrastra ≡ para ordenar</string>
+    <string name="favorites_hint">Para añadir más, haz clic en la estrella de un canal o clic derecho en él.</string>
+    <string name="upscale_sub">Hace más nítido el vídeo más pequeño que la pantalla</string>
+    <string name="audio_level_sub">El mismo volumen en todos los canales, ajustado poco a poco</string>
+    <string name="audio_voices_sub">Con altavoces estéreo, el sonido envolvente se mezcla con los diálogos más altos</string>
+    <string name="idle_stop_sub">Libera la conexión con el proveedor (la mayoría solo permite una) y ahorra energía. Pasado este tiempo sin ratón ni teclado, pregunta si sigues viendo y, si nadie responde, el canal se detiene</string>
+    <string name="err_channel_rate_limited_3">Espera 1 o 2 minutos y vuelve a intentarlo.</string>
+    <string name="err_provider_server_3">Espera unos minutos y vuelve a intentarlo.</string>
+    <string name="err_stream_format_3">Inténtalo de nuevo.</string>
+    <string name="err_cant_play_3">Inténtalo de nuevo.</string>
+    <string name="err_audio_2">El PC no pudo reproducir el audio%1$s.</string>
+    <string name="no_favorites_yet">Aún no hay favoritos.\nHaz clic en la estrella de un canal para añadirlo.</string>
+    <string name="playlist_only_here">Se guarda solo en este PC</string>
+    <string name="no_account">Sin cuenta (solo este PC)</string>
+    <string name="connect_account_sub">Sincroniza listas, favoritos y ajustes entre tus dispositivos. Los ajustes de este PC pasan a la cuenta; las listas se añaden en thegoat.systems.</string>
+    <string name="local_profile_moved">Los ajustes y favoritos de este PC pasaron a tu cuenta</string>
+    <string name="remove_playlist_sub">La borra de este PC</string>
+    <string name="playlist_account_hint">Se guarda en tu cuenta GOAT (en todos los dispositivos)</string>
+    <string name="remove_playlist_account_sub">La borra de la cuenta, en todos los dispositivos</string>
+    <string name="playlist_forbidden">Este PC aún no puede cambiar listas: usa thegoat.systems</string>
+    <string name="send_report_sub">Envía el registro de la app para ver qué falló</string>
+    <string name="net_slow_sub">El canal necesita unos %1$s Mbit/s y el PC solo recibe %2$s Mbit/s del servidor, así que se para a cargar.</string>
+    <string name="net_hint_slow">Se ha parado %1$d veces en 10 minutos. El PC recibe %2$s Mbit/s del servidor y el canal necesita %3$s.</string>
+    <string name="logout_this_tv">Cerrar sesión en este PC</string>
+    <string name="look_system">Igual que Windows</string>
+</resources>

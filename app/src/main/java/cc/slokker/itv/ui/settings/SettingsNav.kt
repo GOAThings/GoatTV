@@ -63,6 +63,7 @@ import cc.slokker.itv.data.api.EpgGuideChannel
 import cc.slokker.itv.data.PlaylistForm
 import cc.slokker.itv.data.kind
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.NoticeMark
 import cc.slokker.itv.ui.common.PinPad
 import cc.slokker.itv.ui.common.leftGoesBack
 import cc.slokker.itv.ui.common.onBackKey
@@ -83,7 +84,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 .align(Alignment.Center)
                 .width(460.dp)
                 .fillMaxHeight()
-                .glass(ItvShapes.Panel)
+                .glass(ItvShapes.Side.Panel)
                 .padding(horizontal = 8.dp, vertical = 12.dp),
         ) {
             SettingsContent(vm, player = null, playing = null, onClose = vm::closeSettings, startAtNewPlaylist = vm.settingsStartAtNewPlaylist)
@@ -347,21 +348,21 @@ fun SettingsContent(
                 Route.ParentalGate -> PinPad(
                     title = LocalStrings.current.enterPin,
                     message = null,
-                    onDone = { pin -> if (vm.checkPin(pin)) replace(Route.Parental) else vm.showToast(vm.pinRejected()) },
+                    onDone = { pin -> if (vm.checkPin(pin)) replace(Route.Parental) else vm.showToast(vm.pinRejected(), NoticeMark.WARNING) },
                     modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
                     enabled = true,
                 )
                 Route.SettingsGate -> PinPad(
                     title = LocalStrings.current.enterPin,
                     message = null,
-                    onDone = { pin -> if (vm.unlockSettings(pin)) replace(Route.Root) else vm.showToast(vm.pinRejected()) },
+                    onDone = { pin -> if (vm.unlockSettings(pin)) replace(Route.Root) else vm.showToast(vm.pinRejected(), NoticeMark.WARNING) },
                     modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
                     enabled = true,
                 )
                 Route.LogoutGate -> PinPad(
                     title = LocalStrings.current.enterPin,
                     message = null,
-                    onDone = { pin -> if (vm.checkPin(pin)) vm.logoutThisTv() else vm.showToast(vm.pinRejected()) },
+                    onDone = { pin -> if (vm.checkPin(pin)) vm.logoutThisTv() else vm.showToast(vm.pinRejected(), NoticeMark.WARNING) },
                     modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
                     enabled = true,
                 )
@@ -370,7 +371,7 @@ fun SettingsContent(
                     message = null,
                     onDone = { pin ->
                         vm.setPin(pin)
-                        vm.showToast(I18n.s.pinSet)
+                        vm.showToast(I18n.s.pinSet, NoticeMark.DONE)
                         pop()
                     },
                     modifier = Modifier.fillMaxWidth().padding(top = 24.dp),

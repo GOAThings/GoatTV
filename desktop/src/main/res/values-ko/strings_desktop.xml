@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="volume">볼륨</string>
+    <string name="mute">음소거</string>
+    <string name="keys">키보드 단축키</string>
+    <string name="key_space">스페이스바</string>
+    <string name="keys_list">화면 위에 채널 목록</string>
+    <string name="pro_sources_intro">가장 좋은 것부터. 실패하면 다음으로. 클릭하면 열립니다.</string>
+    <string name="closing_recording">GoatTV를 닫으면 녹화가 멈춰요.</string>
+    <string name="closing_minimize">최소화하고 계속 녹화</string>
+    <string name="closing_stop">중지하고 닫기</string>
+    <string name="key_jump">30초 뒤로/앞으로</string>
+    <string name="start_with_windows">Windows와 함께 시작</string>
+    <string name="start_with_windows_sub">최소화된 상태로 시작해서 예약한 녹화와 알림이 작동해요</string>
+    <string name="large_window">큰 창</string>
+    <string name="menu_size">메뉴 크기</string>
+    <string name="menu_size_sub">앱 어디서나 Ctrl + 와 Ctrl − 로 바꿀 수 있어요</string>
+    <string name="welcome_local_tablet">이 컴퓨터의 재생목록</string>
+    <string name="welcome_local_tablet_sub">계정 없이: 여기서 Xtream 또는 M3U 재생목록을 추가해요. 모든 것이 이 컴퓨터에만 남아요.</string>
+    <string name="err_backend_offline_3">컴퓨터가 연결되어 있는지 확인하세요(Windows 설정 → 네트워크 및 인터넷).</string>
+    <string name="err_playlist_ssl_3">컴퓨터의 날짜와 시간을 확인하세요(Windows 설정).</string>
+    <string name="backup_failovers_hint_phone">마우스 오른쪽 버튼으로 삭제 · ≡ 끌어서 순서 변경</string>
+    <string name="favorites_hint">더 추가하려면 채널의 별을 클릭하거나 채널을 마우스 오른쪽 버튼으로 클릭하세요.</string>
+    <string name="upscale_sub">화면보다 작은 영상을 더 선명하게 보여 줍니다</string>
+    <string name="audio_level_sub">모든 채널의 음량을 같게, 천천히 맞춰요</string>
+    <string name="audio_voices_sub">스테레오 스피커에서는 서라운드 음향을 대사가 더 크게 들리도록 믹스해요</string>
+    <string name="idle_stop_sub">공급자 연결을 해제하고(대부분 하나만 허용) 전력을 절약합니다. 이 시간 동안 마우스나 키보드 입력이 없으면 계속 보는지 묻고, 응답이 없으면 채널이 중지됩니다</string>
+    <string name="err_channel_rate_limited_3">1~2분 기다린 후 다시 시도하세요.</string>
+    <string name="err_provider_server_3">몇 분 기다린 후 다시 시도하세요.</string>
+    <string name="err_stream_format_3">다시 시도하세요.</string>
+    <string name="err_cant_play_3">다시 시도하세요.</string>
+    <string name="err_audio_2">컴퓨터에서 오디오%1$s을(를) 재생할 수 없어요.</string>
+    <string name="no_favorites_yet">아직 즐겨찾기가 없어요.\n채널의 별을 클릭해서 추가하세요.</string>
+    <string name="playlist_only_here">이 컴퓨터에만 저장돼요</string>
+    <string name="no_account">계정 없음(이 컴퓨터만)</string>
+    <string name="connect_account_sub">기기 간에 재생목록, 즐겨찾기, 설정을 동기화해요. 이 컴퓨터의 설정은 계정으로 옮겨지고, 재생목록은 thegoat.systems에서 추가해요.</string>
+    <string name="local_profile_moved">이 컴퓨터의 설정과 즐겨찾기를 계정으로 옮겼어요</string>
+    <string name="remove_playlist_sub">이 컴퓨터에서 삭제해요</string>
+    <string name="playlist_account_hint">GOAT 계정에 저장돼요(모든 기기)</string>
+    <string name="remove_playlist_account_sub">계정에서, 모든 기기에서 삭제해요</string>
+    <string name="playlist_forbidden">이 컴퓨터는 아직 재생목록을 바꿀 수 없어요: thegoat.systems를 사용하세요</string>
+    <string name="send_report_sub">문제를 확인할 수 있도록 앱의 로그를 보냅니다</string>
+    <string name="net_slow_sub">이 채널은 약 %1$s Mbit/s가 필요한데 컴퓨터가 서버에서 %2$s Mbit/s만 받고 있어 불러오느라 멈춰요.</string>
+    <string name="net_hint_slow">10분 동안 %1$d번 멈췄어요. 컴퓨터가 서버에서 %2$s Mbit/s를 받고 있고 채널은 %3$s가 필요해요.</string>
+    <string name="logout_this_tv">이 컴퓨터에서 로그아웃</string>
+    <string name="look_system">Windows와 같게</string>
+</resources>

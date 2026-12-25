@@ -2,7 +2,9 @@ import AVFoundation
 import AVKit
 import GoatCore
 import GoatFFmpeg
+#if canImport(UIKit)
 import UIKit
+#endif
 import os
 
 /// A vista do motor GoatCore, com o AVSampleBufferDisplayLayer do canal a dar (que descodifica pelo hardware e é o que o
@@ -152,8 +154,21 @@ final class GoatCoreView: UIView {
         }
     }
 
+    /// As legendas ficam na imagem, e não nas barras pretas por baixo dela.
+    var subtitlesInside = false {
+        didSet { if subtitlesInside != oldValue { setNeedsLayout() } }
+    }
+
+    /// Uma legenda a fingir, para se ver o aspeto que se escolhe quando ninguém está a falar (nil: nenhuma).
+    var sample: String? {
+        didSet { if sample != oldValue { showSubtitle(said) } }
+    }
+    private var said = ""
+
     /// Mostra [text] nas legendas ("" esconde).
     func showSubtitle(_ text: String) {
+        said = text
+        let text = text.isEmpty ? sample ?? "" : text
         subtitle.text = text.isEmpty ? nil : text
         subtitle.isHidden = text.isEmpty
         setNeedsLayout()
@@ -165,6 +180,8 @@ final class GoatCoreView: UIView {
     func freshLayer() -> AVSampleBufferDisplayLayer {
         let next = AVSampleBufferDisplayLayer()
         next.videoGravity = gravity
+        // O ecrã não adormece com um canal a dar (no iOS e no tvOS já é assim; no macOS é preciso dizer).
+        next.preventsDisplaySleepDuringVideoPlayback = true
         next.frame = bounds
         layer.replaceSublayer(displayLayer, with: next)
         displayLayer = next
@@ -188,7 +205,8 @@ final class GoatCoreView: UIView {
         let maxWidth = bounds.width * 0.9
         let size = subtitle.sizeThatFits(CGSize(width: maxWidth, height: .greatestFiniteMagnitude))
         let width = min(maxWidth, size.width + 16)
-        let bottom = bounds.height * (1 - CGFloat(Prefs.SubtitlePosition.gap(subtitlePosition)))
+        let floor = subtitlesInside ? min(bounds.height, videoRect.maxY) : bounds.height
+        let bottom = floor - bounds.height * CGFloat(Prefs.SubtitlePosition.gap(subtitlePosition)) * (subtitlesInside ? 0.6 : 1)
         subtitle.frame = CGRect(x: (bounds.width - width) / 2, y: max(0, bottom - size.height), width: width, height: size.height)
         // As imagens DVB: o ecrã do emissor (720×576, ou o que ele disser) é a imagem do vídeo.
         imageLayer.frame = bounds
@@ -1930,6 +1948,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
             }
         }
         display.enqueue(b)
+        handed += 1
         if compressed { rememberCompressed(b) }
         remember(b)
         let pts = CMSampleBufferGetPresentationTimeStamp(b)
@@ -1943,7 +1962,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
     /// As últimas imagens que foram para a camada, pela ordem em que foram (ver [snapshot]). A camada não dá a imagem
     /// que mostra, por isso guarda-se aqui com que a refazer: das comprimidas, tudo desde a imagem-chave da que está no
     /// ecrã (uns MB); das já descodificadas (desentrelaçadas, ajustadas ou MPEG-2), a que está no ecrã e as que ainda
-    /// vão dar, que a camada guarda de qualquer maneira. Só no iPhone: o Apple TV não tem onde guardar imagens.
+    /// vão dar, que a camada guarda de qualquer maneira. Menos na Apple TV, que não tem onde guardar imagens.
     private var recentVideo: [CMSampleBuffer] = []
     private var recentDecoded = false
     private static let maxRecent = 1_500
@@ -1952,7 +1971,7 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
     private static let maxSeen = 5_000
 
     private func remember(_ b: CMSampleBuffer) {
-        #if os(iOS)
+        #if !os(tvOS)
         let decoded = CMSampleBufferGetImageBuffer(b) != nil
         if decoded != recentDecoded {
             recentDecoded = decoded
@@ -2140,9 +2159,26 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
         watch = t
     }
 
+    /// As imagens que já se deram à camada.
+    private var handed = 0
+    /// ("-LogShown YES": o que o sistema diz que mostrou delas, de dois em dois segundos, para o registo. No Rosetta não mostra nenhuma, e não se queixa.)
+    private let logsShown = UserDefaults.standard.bool(forKey: "LogShown")
+    private var loggedShown: Int64 = 0
+
+    private func logShown() {
+        guard logsShown, ProbeCounters.nowMs() - loggedShown > 2_000, #available(iOS 17.4, tvOS 17.4, macOS 14.4, *) else { return }
+        loggedShown = ProbeCounters.nowMs()
+        let handed = self.handed, rate = synchronizer.rate
+        display.sampleBufferRenderer.loadVideoPerformanceMetrics { m in
+            let says = m.map { "\($0.totalNumberOfFrames) pictures, \($0.numberOfDroppedFrames) dropped, \($0.numberOfCorruptedFrames) corrupted, late by \($0.totalAccumulatedFrameDelay) s" }
+            DebugLog.add("GoatCore: handed \(handed) pictures at rate \(rate); the system counts \(says ?? "nothing")")
+        }
+    }
+
     private func checkBuffer() {
         checkNetwork()
         guard running, !cancelled else { return }
+        logShown()
         let now = synchronizer.currentTime()
         // O vídeo à espera do aumento (ver [held]) conta como já estando no leitor.
         // Sem imagem, conta o som (o vídeo à espera em [parked] não está no leitor).

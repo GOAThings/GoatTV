@@ -39,6 +39,8 @@ public struct RecordingInfo: Equatable, Sendable {
     public var gaps = 0
     /// A gravação marcada que a fez; nil quando foi "gravar agora".
     public var scheduledId: String?
+    /// O grupo do canal: com outra lista aberta não se sabia se estava bloqueado (ver [RecordingLock]). nil nas de versões antigas.
+    public var groupId: String?
 
     public var durationMs: Int64 { max(0, fileEndMs - fileStartMs) }
     public var recording: Bool { state == RecordingState.recording }
@@ -53,6 +55,7 @@ public struct RecordingInfo: Equatable, Sendable {
             "programmeStartMs": n(programmeStartMs), "programmeEndMs": n(programmeEndMs), "startMs": n(startMs), "endMs": n(endMs),
             "fileStartMs": n(fileStartMs), "fileEndMs": n(fileEndMs), "mediaStartMs": n(mediaStartMs), "mediaEndMs": n(mediaEndMs),
             "bytes": n(bytes), "state": .string(state), "reason": opt(reason), "gaps": .number(Double(gaps)), "scheduledId": opt(scheduledId),
+            "groupId": opt(groupId),
         ])
     }
 
@@ -81,12 +84,13 @@ public struct RecordingInfo: Equatable, Sendable {
         reason = o["reason"]?.string
         gaps = o["gaps"]?.int ?? 0
         scheduledId = o["scheduledId"]?.string
+        groupId = o["groupId"]?.string
     }
 
     public init(id: String, playlistId: String?, channelKey: String?, channelName: String, logo: String?, title: String,
                 programmeStartMs: Int64, programmeEndMs: Int64, startMs: Int64, endMs: Int64, fileStartMs: Int64, fileEndMs: Int64,
                 mediaStartMs: Int64, mediaEndMs: Int64, bytes: Int64, state: String, reason: String? = nil, gaps: Int = 0,
-                scheduledId: String? = nil) {
+                scheduledId: String? = nil, groupId: String? = nil) {
         self.id = id
         self.playlistId = playlistId
         self.channelKey = channelKey
@@ -106,6 +110,7 @@ public struct RecordingInfo: Equatable, Sendable {
         self.reason = reason
         self.gaps = gaps
         self.scheduledId = scheduledId
+        self.groupId = groupId
     }
 }
 
@@ -144,9 +149,12 @@ public struct ScheduledRecording: Equatable, Sendable {
     public var referrer: String?
     /// Veio de uma regra "gravar a série" ([SeriesRule]).
     public var seriesId: String?
+    /// O grupo do canal (ver [RecordingInfo.groupId]).
+    public var groupId: String?
 
     public init(id: String, playlistId: String, channelKey: String, channelName: String, logo: String?, title: String,
-                startMs: Int64, endMs: Int64, candidates: [StreamCandidate], userAgent: String, referrer: String? = nil, seriesId: String? = nil) {
+                startMs: Int64, endMs: Int64, candidates: [StreamCandidate], userAgent: String, referrer: String? = nil, seriesId: String? = nil,
+                groupId: String? = nil) {
         self.id = id
         self.playlistId = playlistId
         self.channelKey = channelKey
@@ -159,6 +167,7 @@ public struct ScheduledRecording: Equatable, Sendable {
         self.userAgent = userAgent
         self.referrer = referrer
         self.seriesId = seriesId
+        self.groupId = groupId
     }
 
     /// O programa (lista, canal e início): é assim que se reconhece no guia e nas séries.
@@ -187,6 +196,7 @@ public struct ScheduledRecording: Equatable, Sendable {
             "logo": logo.map(JSON.string) ?? .null, "title": .string(title), "startMs": .number(Double(startMs)), "endMs": .number(Double(endMs)),
             "candidates": .array(candidates.map { .object(["url": .string($0.url), "format": .string($0.format)]) }),
             "userAgent": .string(userAgent), "referrer": referrer.map(JSON.string) ?? .null, "seriesId": seriesId.map(JSON.string) ?? .null,
+            "groupId": groupId.map(JSON.string) ?? .null,
         ])
     }
 
@@ -199,7 +209,8 @@ public struct ScheduledRecording: Equatable, Sendable {
         self.init(id: id, playlistId: o["playlistId"]?.string ?? "", channelKey: o["channelKey"]?.string ?? "",
                   channelName: o["channelName"]?.string ?? "", logo: o["logo"]?.string, title: o["title"]?.string ?? "",
                   startMs: Int64(o["startMs"]?.double ?? 0), endMs: Int64(o["endMs"]?.double ?? 0), candidates: candidates,
-                  userAgent: o["userAgent"]?.string ?? "", referrer: o["referrer"]?.string, seriesId: o["seriesId"]?.string)
+                  userAgent: o["userAgent"]?.string ?? "", referrer: o["referrer"]?.string, seriesId: o["seriesId"]?.string,
+                  groupId: o["groupId"]?.string)
     }
 }
 
@@ -686,7 +697,7 @@ extension ScheduledRecording {
         GoatShared.ScheduledRecording(id: id, playlistId: playlistId, channelKey: channelKey, channelName: channelName, logo: logo,
                                       title: title, startMs: startMs, endMs: endMs,
                                       candidates: candidates.map { GoatShared.StreamCandidate(url: $0.url, format: $0.format) },
-                                      userAgent: userAgent, referrer: referrer, seriesId: seriesId)
+                                      userAgent: userAgent, referrer: referrer, seriesId: seriesId, groupId: groupId)
     }
 }
 
@@ -713,5 +724,20 @@ public enum RecordingResume {
     /// De onde começar ([savedMs] = onde se ficou, 0 se nunca se viu), numa gravação com [durationMs].
     public static func startAt(savedMs: Int64, durationMs: Int64) -> Int64 {
         GoatShared.RecordingResumeRules.shared.startAt(savedMs: savedMs, durationMs: durationMs)
+    }
+}
+
+/// Se um canal, ou uma gravação dele, pede o PIN: por ele ou pelo grupo, por onde quer que se lá chegue (a regra é a do Kotlin, RecordingLock).
+public enum RecordingLock {
+    /// [group]: o grupo do canal; nil se não se sabe (é de outra lista): aí pede-se o PIN desde que essa lista tenha algum bloqueado. [unlocked]: o que já se
+    /// desbloqueou nesta sessão.
+    public static func asksPin(_ prefs: Prefs, unlocked: Set<String>, playlist: String?, channel: String?, group: String?) -> Bool {
+        GoatShared.RecordingLock.shared.asksPin(hasPin: prefs.pinHash != nil, lockedChannels: prefs.lockedChannels, lockedGroups: prefs.lockedGroups, unlocked: unlocked,
+                                                playlistId: playlist, channelKey: channel, groupId: group)
+    }
+
+    /// Uma gravação: vale o grupo que ela guardou, ou [group] nas de versões antigas.
+    public static func asksPin(_ info: RecordingInfo, _ prefs: Prefs, unlocked: Set<String>, group: String?) -> Bool {
+        asksPin(prefs, unlocked: unlocked, playlist: info.playlistId, channel: info.channelKey, group: info.groupId ?? group)
     }
 }

@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">إذا تكرر ذلك، فأغلق التطبيق وأعد فتحه.</string>
     <string name="favorite_added">★ تمت إضافة %1$s إلى المفضلة</string>
     <string name="favorite_removed">تمت إزالة %1$s من المفضلة</string>
+    <string name="favorite_added_title">تمت الإضافة إلى المفضلة</string>
+    <string name="favorite_removed_title">تمت الإزالة من المفضلة</string>
     <string name="save_failed">تعذّر الحفظ في حسابك (%1$s).</string>
     <string name="save_offline">غير متصل: تعذّر الحفظ في حسابك.</string>
     <string name="epg_refreshed">تم تحديث دليل البرامج</string>
@@ -375,6 +377,8 @@
     <string name="reverse_up_down">عكس ↑/↓</string>
     <string name="reverse_up_down_sub">↑ ينتقل إلى القناة التالية</string>
     <string name="info_on_zap">المعلومات عند التبديل</string>
+    <string name="hud_recents">آخر القنوات أسفل شريط المشغّل</string>
+    <string name="hud_recents_sub">مع فتح الشريط، اضغط ↓ لرؤية آخر القنوات التي شاهدتها</string>
     <string name="dont_show">عدم العرض</string>
     <string name="seconds">%1$s ثوانٍ</string>
     <string name="zap_delay">تأخير تبديل القناة</string>
@@ -394,6 +398,10 @@
     <string name="guide_style">مظهر دليل البرامج</string>
     <string name="guide_style_classic">كلاسيكي</string>
     <string name="guide_style_stage">الصورة في الأعلى</string>
+    <string name="list_style_classic">كلاسيكية</string>
+    <string name="list_style_island">جزيرة على الجانب</string>
+    <string name="list_style_beside">بجانب الصورة</string>
+    <string name="list_style_top">داخل الجزيرة</string>
     <string name="guide_color">لون الدليل</string>
     <string name="guide_color_black">أسود</string>
     <string name="guide_color_grey">رمادي</string>
@@ -405,6 +413,7 @@
     <string name="opening_old_tv_silent">تلفاز قديم، بلا صوت</string>
     <string name="opening_original">الأصلية</string>
     <string name="opening_off">إيقاف</string>
+    <string name="opening_afr">عند تشغيل معدل الإطارات التلقائي، تظهر الحركة الأصلية فقط</string>
     <string name="color_default">افتراضي</string>
     <string name="panel_style">السمة</string>
     <string name="panel_style_shadow">ظل</string>
@@ -717,6 +726,9 @@
     <string name="too_many_requests">طلبات كثيرة جدًا: انتظر دقيقة ثم حاول مجددًا.</string>
     <string name="send_report">إرسال تقرير</string>
     <string name="send_report_sub">يرسل سجل هذا التلفاز لنرى ما الخطأ الذي حدث</string>
+    <string name="closed_unexpectedly">أُغلق GoatTV بشكل غير متوقع</string>
+    <string name="closed_unexpectedly_sub">يساعد التقرير على معرفة السبب. لا يحتوي على كلمات مرور أو عناوين قوائم تشغيل.</string>
+    <string name="not_now">ليس الآن</string>
     <string name="playback_history">سجل التشغيل</string>
     <string name="playback_history_sub">ما فعله المشغّل على هذا الجهاز في آخر 3 أيام</string>
     <string name="playback_history_empty">لم يُشغَّل أي شيء على هذا الجهاز بعد.</string>
@@ -745,6 +757,9 @@
     <string name="guide_now">الآن</string>
     <string name="player_live">مباشر</string>
     <string name="player_go_live">إلى البث المباشر</string>
+    <string name="more">المزيد</string>
+    <string name="next_at">التالي %1$s</string>
+    <string name="watched_lately">شاهدتها مؤخرًا</string>
     <string name="home_screen">الشاشة الرئيسية</string>
     <string name="home_continue">متابعة</string>
     <string name="home_on_now">يُعرض الآن</string>
@@ -820,6 +835,7 @@
     <string name="net_last_minute">ميغابت/ث · آخر دقيقة</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · المحاولة %2$d</string>
+    <string name="back_on">عاد البث</string>
     <string name="update_ready_label">التحديث جاهز</string>
     <string name="update_whats_new">الجديد في %1$s</string>
     <string name="update_hold_ok">اضغط مطولًا على OK للتثبيت</string>
@@ -1135,4 +1151,35 @@
     <string name="favorite_list_add_to">إضافة %1$s إلى…</string>
     <string name="favorite_list_added">★ تمت إضافة %1$s إلى %2$s</string>
     <string name="favorite_list_removed">تمت إزالة %1$s من %2$s</string>
+    <string name="full_screen">ملء الشاشة</string>
+    <string name="leave_full_screen">إنهاء ملء الشاشة</string>
+    <string name="minimize_player">تصغير المشغّل</string>
+    <string name="back_to">العودة إلى %1$s</string>
+    <string name="colours">الألوان</string>
+    <string name="look_system">مثل النظام</string>
+    <string name="look_navy">كحلي</string>
+    <string name="look_graphite">رمادي داكن</string>
+    <string name="look_channel">ألوان القناة</string>
+    <string name="look_light">فاتح</string>
+    <string name="look_warm">دافئ</string>
+    <string name="your_channels">قنواتك</string>
+    <string name="all_channels">كل القنوات</string>
+    <string name="show_pictures">صور</string>
+    <string name="column_next">التالي</string>
+    <string name="tonight">الليلة</string>
+    <string name="subtitle_look_size">الحجم</string>
+    <string name="subtitle_look_style">النمط</string>
+    <string name="subtitle_look_position">الموضع</string>
+    <string name="channel_not_opening">‏%1$s لا تفتح</string>
+    <string name="tries_by_itself">يحاول GoatTV مرة أخرى تلقائيًا.</string>
+    <string name="other_channels">قنوات أخرى</string>
+    <string name="no_answer">لا توجد استجابة</string>
+    <string name="picture_stopped">توقفت الصورة</string>
+    <string name="source_on">‏%1$s تعمل الآن</string>
+    <string name="update_new">إصدار جديد من GoatTV جاهز</string>
+    <string name="update_keep_watching">يمكنك متابعة المشاهدة</string>
+    <string name="update_install">ثبّت الآن</string>
+    <string name="pin_locked">مقفل</string>
+    <string name="pin_unlocked">تم فتح القفل</string>
+    <string name="backup_your_order">ترتيبك</string>
 </resources>

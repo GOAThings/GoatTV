@@ -70,7 +70,7 @@ extension TextTrack {
 public struct VideoDetails: @unchecked Sendable {
     public let width: Int
     public let height: Int
-    public let fps: Double
+    public var fps: Double
     public let hdr10: Bool
     public let hlg: Bool
     public let format: CMVideoFormatDescription
@@ -139,6 +139,8 @@ public final class MediaPipeline {
     public var onImages: ((Int64, SubtitleImages) -> Void)?
     /// O vídeo (tamanho, cadência, HDR): a primeira vez e quando os parâmetros mudam.
     public var onVideoDetails: ((VideoDetails) -> Void)?
+    private var details: VideoDetails?
+    private let frameRate = GoatShared.FpsEstimator()
     /// O vídeo MPEG-2 (os canais SD de cabo e satélite), comprimido: o VideoToolbox não o descodifica, quem usa o
     /// pipeline descodifica-o com o FFmpeg. Sem quem o faça, o MPEG-2 conta como formato que este motor não toca.
     public var onCodedVideo: ((CodedVideo) -> Void)?
@@ -481,15 +483,19 @@ public final class MediaPipeline {
                     videoDeep = info.bitDepth > 8 || info.isHdr
                     videoLines = Int(info.height)
                     videoWidth = Int(info.width)
-                    onVideoDetails?(VideoDetails(width: Int(info.width), height: Int(info.height), fps: Double(info.fps),
-                                                 hdr10: info.isHdr10, hlg: info.isHlg, format: f, interlaced: info.interlaced,
-                                                 profile: Int(info.profile), level: Int(info.level), bitDepth: Int(info.bitDepth)))
+                    let found = VideoDetails(width: Int(info.width), height: Int(info.height), fps: Double(info.fps),
+                                             hdr10: info.isHdr10, hlg: info.isHlg, format: f, interlaced: info.interlaced,
+                                             profile: Int(info.profile), level: Int(info.level), bitDepth: Int(info.bitDepth))
+                    details = found
+                    frameRate.reset()
+                    onVideoDetails?(found)
                 }
             }
         }
         // Até à primeira imagem-chave com os parâmetros não há nada que se possa mostrar.
         guard let format = videoFormat else { return }
         let pts = unit.pts
+        measureFrameRate(pts)
         let dts = unit.dts
         let deinterlacing = nal.interlaced && deinterlaceVideo && onInterlacedVideo != nil
         if unit.keyframe {
@@ -516,6 +522,16 @@ public final class MediaPipeline {
             return
         }
         onVideo?(buffer)
+    }
+
+    /// Um canal que não diz a cadência: mede-se pelas imagens (o "igualar a cadência" da TV precisa dela).
+    private func measureFrameRate(_ pts: Int64) {
+        guard var known = details, known.fps <= 0 else { return }
+        let fps = frameRate.add(ptsUs: pts * 100 / 9)
+        guard fps > 0 else { return }
+        known.fps = fps
+        details = known
+        onVideoDetails?(known)
     }
 
     /// MPEG-2: a imagem sai como vem (com o cabeçalho da sequência nas imagens I), a partir da primeira imagem-chave

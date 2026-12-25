@@ -26,6 +26,7 @@ final class RecordingManager {
         var programmeStartMs: Int64?
         var programmeEndMs: Int64?
         var scheduledId: String?
+        var groupId: String?
     }
 
     /// Porque não começou.
@@ -89,12 +90,16 @@ final class RecordingManager {
     private let disk = DispatchQueue(label: "recordings-disk")
 
     init() {
+        #if os(macOS)
+        // (A pasta só se faz ao gravar ou ao abrir a página delas: ver freeBytes.)
+        let dir = AppFolders.recordings
+        #else
         let base: URL
         #if os(tvOS)
         // O tvOS só deixa escrever na cache (que pode limpar com pouco espaço): a lista avisa.
-        base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        base = AppFolders.caches
         #else
-        base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        base = AppFolders.support
         #endif
         var dir = base.appendingPathComponent("recordings", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -103,6 +108,7 @@ final class RecordingManager {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? dir.setResourceValues(values)
+        #endif
         #endif
         // A lista do que está marcado tem os URLs com as credenciais: fica nas preferências da app, não ao lado dos vídeos.
         files = RecordingFiles(dir: dir, scheduleFile: dir.appendingPathComponent("schedule.json"))
@@ -167,7 +173,7 @@ final class RecordingManager {
             id: id, playlistId: meta.playlistId, channelKey: meta.channelKey, channelName: meta.channelName, logo: meta.logo,
             title: meta.title, programmeStartMs: meta.programmeStartMs ?? w.fromMs, programmeEndMs: meta.programmeEndMs ?? w.toMs,
             startMs: w.fromMs, endMs: w.toMs, fileStartMs: fileStart, fileEndMs: fileStart, mediaStartMs: mediaStart, mediaEndMs: mediaStart,
-            bytes: 0, state: RecordingState.recording, scheduledId: meta.scheduledId
+            bytes: 0, state: RecordingState.recording, scheduledId: meta.scheduledId, groupId: meta.groupId
         )
         let dir = files.dir
         let writer = RecordingWriter(ring: feed.ring, out: files.videoFile(id), startOffset: offset, endMediaMs: mediaEnd,
@@ -443,7 +449,7 @@ final class RecordingManager {
     private func startScheduled(_ r: ScheduledRecording, _ w: RecordingPlan.Window, now: Int64) {
         guard let url = r.url, let target = URL(string: url) else { return skip(r, RecordingPlan.skipHls) }
         let meta = Meta(playlistId: r.playlistId, channelKey: r.channelKey, channelName: r.channelName, logo: r.logo, title: r.title,
-                        programmeStartMs: r.startMs, programmeEndMs: r.endMs, scheduledId: r.id)
+                        programmeStartMs: r.startMs, programmeEndMs: r.endMs, scheduledId: r.id, groupId: r.groupId)
         if let shared = ChannelFeed.find(url), shared.hold(.recording) {
             let ring = shared.ring
             guard let range = RecordingCut.range(ring.index, liveMediaMs: ring.liveMediaMs, nowWall: now, startWall: w.fromMs, endWall: w.toMs) else {

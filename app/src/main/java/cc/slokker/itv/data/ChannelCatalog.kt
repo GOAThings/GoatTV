@@ -1,5 +1,8 @@
 package cc.slokker.itv.data
 
+import cc.slokker.itv.data.recording.RecordingLock
+import cc.slokker.itv.playback.HudRules
+
 /**
  * Quem vai ver a lista: o ecrã desta sessão, onde um grupo desbloqueado com o PIN conta como aberto, ou o que fica
  * fora dela e sem PIN (o ecrã inicial do Android TV, o telemóvel), onde vale o bloqueio tal como está nas definições.
@@ -184,6 +187,13 @@ class ChannelCatalog(
     /** Não se abre sem PIN: o grupo ou o próprio canal (para o CH+/CH−, o arranque e o canal anterior saltarem-no). */
     fun isBlocked(channel: Channel): Boolean = isGroupLocked(channel.categoryId) || isChannelLocked(channel)
 
+    /**
+     * Falta o PIN para abrir [channel] agora: o dele ou o do grupo, por onde quer que se tenha chegado a ele (uma lista que ficou aberta, uma ligação, outro
+     * canal parecido). Com o PIN certo abre só ele ([isBlocked] continua a dizer que o grupo está bloqueado).
+     */
+    fun asksPin(channel: Channel): Boolean =
+        RecordingLock.asksPin(prefs.pinHash != null, prefs.lockedChannels, prefs.lockedGroups, unlocked, playlistId, channel.key, channel.categoryId)
+
     /** Canal com o número [n] (teclas numéricas do comando). Os bloqueados e os escondidos (canal ou grupo) não contam. */
     fun channelByNumber(n: Int): Channel? = content?.channels?.firstOrNull { it.num == n && isVisible(it) }
 
@@ -198,6 +208,14 @@ class ChannelCatalog(
 
     /** As chaves dos Recentes da lista, o mais recente primeiro (sem filtro: quem lê decide o que conta). */
     fun recentKeys(): List<String> = playlistId?.let { recents[it] }.orEmpty()
+
+    /**
+     * Os últimos canais vistos (a fila por baixo da barra do player na TV): os dos Recentes sem o que está a dar ([playing]), e
+     * primeiro o de onde se veio ([before]); ver HudRules.watchedLately. Nem os que pedem PIN, nem os separadores das listas.
+     */
+    fun watchedLately(playing: String?, before: String?): List<Channel> =
+        HudRules.watchedLately(recentKeys(), playing, before).mapNotNull { content?.byKey?.get(it) }
+            .filter { isVisible(it) && !isChannelLocked(it) && !ListDividers.isDivider(it.name) }
 
     fun isFavorite(channel: Channel): Boolean {
         val playlistId = playlistId ?: return false
@@ -221,7 +239,7 @@ class ChannelCatalog(
 
     companion object {
         /** Os canais desbloqueados com o PIN vão no conjunto dos grupos, com outro prefixo (uma chave pode parecer um grupo). */
-        fun channelUnlockKey(playlistId: String, channelKey: String) = "ch|$playlistId:$channelKey"
+        fun channelUnlockKey(playlistId: String, channelKey: String) = RecordingLock.channelUnlockKey(playlistId, channelKey)
 
         /** A regra de bloqueio, para quem não tem um catálogo à mão (o JSON do telemóvel). */
         fun isLocked(prefs: Prefs, unlocked: Set<String>, playlistId: String, groupId: String, audience: Audience): Boolean = when (audience) {

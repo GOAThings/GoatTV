@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos que só o Windows tem, ou que nele são outros (contam por cima dos da app do Android). -->
+<resources>
+    <string name="volume">Volym</string>
+    <string name="mute">Stäng av ljudet</string>
+    <string name="keys">Kortkommandon</string>
+    <string name="key_space">Mellanslag</string>
+    <string name="keys_list">Kanallista ovanpå bilden</string>
+    <string name="pro_sources_intro">Den bästa först; om den bryts spelas nästa. Klicka på en för att öppna den.</string>
+    <string name="closing_recording">Om du stänger GoatTV stoppas inspelningen.</string>
+    <string name="closing_minimize">Minimera och fortsätt spela in</string>
+    <string name="closing_stop">Stoppa och stäng</string>
+    <string name="key_jump">30 sekunder bakåt och framåt</string>
+    <string name="start_with_windows">Starta med Windows</string>
+    <string name="start_with_windows_sub">Minimerad, så att schemalagda inspelningar och påminnelser fungerar</string>
+    <string name="large_window">Stort fönster</string>
+    <string name="menu_size">Menyernas storlek</string>
+    <string name="menu_size_sub">Ctrl + och Ctrl − ändrar den var som helst i appen</string>
+    <string name="welcome_local_tablet">Spellistor på den här datorn</string>
+    <string name="welcome_local_tablet_sub">Utan konto: lägg till Xtream- eller M3U-spellistor här. Allt stannar bara på den här datorn.</string>
+    <string name="err_backend_offline_3">Kontrollera att datorn är ansluten (Windows-inställningar → Nätverk och Internet).</string>
+    <string name="err_playlist_ssl_3">Kontrollera datorns datum och tid (Windows-inställningar).</string>
+    <string name="backup_failovers_hint_phone">Högerklicka för att ta bort · Dra ≡ för att ordna</string>
+    <string name="favorites_hint">Klicka på stjärnan på en kanal eller högerklicka på den för att lägga till fler.</string>
+    <string name="upscale_sub">Gör video som är mindre än skärmen skarpare</string>
+    <string name="audio_level_sub">Samma ljudstyrka på alla kanaler, varsamt justerad</string>
+    <string name="audio_voices_sub">Med stereohögtalare mixas surroundljud med starkare dialog</string>
+    <string name="idle_stop_sub">Frigör anslutningen till leverantören (de flesta tillåter bara en) och sparar ström. Efter så lång tid utan mus eller tangentbord frågar appen om du fortfarande tittar, och kanalen stoppas om ingen svarar</string>
+    <string name="err_channel_rate_limited_3">Vänta 1 till 2 minuter och försök igen.</string>
+    <string name="err_provider_server_3">Vänta några minuter och försök igen.</string>
+    <string name="err_stream_format_3">Försök igen.</string>
+    <string name="err_cant_play_3">Försök igen.</string>
+    <string name="err_audio_2">Datorn kunde inte spela ljudet%1$s.</string>
+    <string name="no_favorites_yet">Inga favoriter än.\nKlicka på stjärnan på en kanal för att lägga till den.</string>
+    <string name="playlist_only_here">Sparad bara på den här datorn</string>
+    <string name="no_account">Inget konto (bara den här datorn)</string>
+    <string name="connect_account_sub">Synkar spellistor, favoriter och inställningar mellan dina enheter. Den här datorns inställningar flyttas till kontot; du lägger till spellistor på thegoat.systems.</string>
+    <string name="local_profile_moved">Den här datorns inställningar och favoriter har flyttats till ditt konto</string>
+    <string name="remove_playlist_sub">Tar bort den från den här datorn</string>
+    <string name="playlist_account_hint">Sparas på ditt GOAT-konto (alla enheter)</string>
+    <string name="remove_playlist_account_sub">Tar bort den från ditt konto, på alla enheter</string>
+    <string name="playlist_forbidden">Den här datorn kan inte ändra spellistor än: använd thegoat.systems</string>
+    <string name="send_report_sub">Skickar appens logg så att vi kan se vad som gick fel</string>
+    <string name="net_slow_sub">Kanalen behöver ungefär %1$s Mbit/s och datorn får bara %2$s Mbit/s från servern, så den stannar för att läsa in.</string>
+    <string name="net_hint_slow">Den stannade %1$d gånger på 10 minuter. Datorn får %2$s Mbit/s från servern och kanalen behöver %3$s.</string>
+    <string name="logout_this_tv">Logga ut från den här datorn</string>
+    <string name="look_system">Som i Windows</string>
+</resources>

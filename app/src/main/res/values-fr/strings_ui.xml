@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Si cela se reproduit, fermez et rouvrez l\'app.</string>
     <string name="favorite_added">★ %1$s ajoutée aux favoris</string>
     <string name="favorite_removed">%1$s retirée des favoris</string>
+    <string name="favorite_added_title">Ajoutée aux favoris</string>
+    <string name="favorite_removed_title">Retirée des favoris</string>
     <string name="save_failed">Impossible d\'enregistrer dans votre compte (%1$s).</string>
     <string name="save_offline">Hors ligne : impossible d\'enregistrer dans votre compte.</string>
     <string name="epg_refreshed">Guide des programmes actualisé</string>
@@ -375,6 +377,8 @@
     <string name="reverse_up_down">Inverser ↑/↓</string>
     <string name="reverse_up_down_sub">↑ passe à la chaîne suivante</string>
     <string name="info_on_zap">Infos au changement de chaîne</string>
+    <string name="hud_recents">Dernières chaînes sous la barre du lecteur</string>
+    <string name="hud_recents_sub">Barre ouverte, appuyez sur ↓ pour voir les dernières chaînes regardées</string>
     <string name="dont_show">Ne pas afficher</string>
     <string name="seconds">%1$s secondes</string>
     <string name="zap_delay">Délai de changement de chaîne</string>
@@ -394,6 +398,10 @@
     <string name="guide_style">Apparence du guide TV</string>
     <string name="guide_style_classic">Classique</string>
     <string name="guide_style_stage">Image en haut</string>
+    <string name="list_style_classic">Classique</string>
+    <string name="list_style_island">Île sur le côté</string>
+    <string name="list_style_beside">À côté de l\'image</string>
+    <string name="list_style_top">Dans l\'île</string>
     <string name="guide_color">Couleur du guide</string>
     <string name="guide_color_black">Noir</string>
     <string name="guide_color_grey">Gris</string>
@@ -405,6 +413,7 @@
     <string name="opening_old_tv_silent">Vieille télé, sans son</string>
     <string name="opening_original">Originale</string>
     <string name="opening_off">Désactivée</string>
+    <string name="opening_afr">Avec la fréquence d\'images auto activée, seule l\'originale est affichée</string>
     <string name="color_default">Par défaut</string>
     <string name="panel_style">Thème</string>
     <string name="panel_style_shadow">Ombre</string>
@@ -707,6 +716,9 @@
     <string name="too_many_requests">Trop de demandes : attendez une minute et réessayez.</string>
     <string name="send_report">Envoyer un rapport</string>
     <string name="send_report_sub">Envoie le journal de cette TV pour voir ce qui n\'a pas marché</string>
+    <string name="closed_unexpectedly">GoatTV s\'est fermé de façon inattendue</string>
+    <string name="closed_unexpectedly_sub">Un rapport aide à comprendre pourquoi. Il ne contient ni mots de passe ni adresses de playlists.</string>
+    <string name="not_now">Pas maintenant</string>
     <string name="playback_history">Historique de lecture</string>
     <string name="playback_history_sub">Ce que le lecteur a fait sur cet appareil ces 3 derniers jours</string>
     <string name="playback_history_empty">Rien n\'a encore été lu sur cet appareil.</string>
@@ -735,6 +747,9 @@
     <string name="guide_now">Maintenant</string>
     <string name="player_live">EN DIRECT</string>
     <string name="player_go_live">Revenir au direct</string>
+    <string name="more">Plus</string>
+    <string name="next_at">À suivre %1$s</string>
+    <string name="watched_lately">Regardées récemment</string>
     <string name="home_screen">Écran d\'accueil</string>
     <string name="home_continue">Reprendre</string>
     <string name="home_on_now">En cours</string>
@@ -810,6 +825,7 @@
     <string name="net_last_minute">Mbit/s · dernière minute</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · tentative %2$d</string>
+    <string name="back_on">De retour</string>
     <string name="update_ready_label">Mise à jour prête</string>
     <string name="update_whats_new">Nouveautés de la %1$s</string>
     <string name="update_hold_ok">Maintenez OK pour installer</string>
@@ -1125,4 +1141,35 @@
     <string name="favorite_list_add_to">Ajouter %1$s à…</string>
     <string name="favorite_list_added">★ %1$s ajoutée à %2$s</string>
     <string name="favorite_list_removed">%1$s retirée de %2$s</string>
+    <string name="full_screen">Plein écran</string>
+    <string name="leave_full_screen">Quitter le plein écran</string>
+    <string name="minimize_player">Réduire le lecteur</string>
+    <string name="back_to">Revenir à %1$s</string>
+    <string name="colours">Couleurs</string>
+    <string name="look_system">Comme le système</string>
+    <string name="look_navy">Bleu marine</string>
+    <string name="look_graphite">Graphite</string>
+    <string name="look_channel">Couleurs de la chaîne</string>
+    <string name="look_light">Clair</string>
+    <string name="look_warm">Chaud</string>
+    <string name="your_channels">Vos chaînes</string>
+    <string name="all_channels">Toutes les chaînes</string>
+    <string name="show_pictures">Images</string>
+    <string name="column_next">Ensuite</string>
+    <string name="tonight">Ce soir</string>
+    <string name="subtitle_look_size">Taille</string>
+    <string name="subtitle_look_style">Style</string>
+    <string name="subtitle_look_position">Position</string>
+    <string name="channel_not_opening">%1$s ne s\'ouvre pas</string>
+    <string name="tries_by_itself">GoatTV réessaie tout seul.</string>
+    <string name="other_channels">Autres chaînes</string>
+    <string name="no_answer">Pas de réponse</string>
+    <string name="picture_stopped">L\'image s\'est arrêtée</string>
+    <string name="source_on">%1$s fonctionne</string>
+    <string name="update_new">Un nouveau GoatTV est prêt</string>
+    <string name="update_keep_watching">Vous pouvez continuer à regarder</string>
+    <string name="update_install">Installer maintenant</string>
+    <string name="pin_locked">Verrouillé</string>
+    <string name="pin_unlocked">Déverrouillé</string>
+    <string name="backup_your_order">Votre ordre</string>
 </resources>

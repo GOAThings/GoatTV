@@ -220,7 +220,7 @@ internal fun BackupChannelPanel(vm: AppViewModel, channel: Channel, width: Dp, n
             .padding(start = 24.dp, top = 24.dp, bottom = 24.dp)
             .width(width)
             .fillMaxHeight()
-            .glass(ItvShapes.Panel)
+            .glass(ItvShapes.Side.Panel)
             .padding(horizontal = 12.dp, vertical = 16.dp),
     ) {
         Text(if (nav.adding) s.backupAddChannel else s.backupChannel, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 8.dp))
@@ -370,7 +370,7 @@ internal fun BackupAddBody(vm: AppViewModel, state: BackupPanelState, onDone: ()
                     .padding(top = 8.dp, bottom = 6.dp)
                     .leavesWithArrows()
                     .fillMaxWidth()
-                    .clip(ItvShapes.Control)
+                    .clip(ItvShapes.Side.Control)
                     .background(Color.White.copy(alpha = 0.12f))
                     .padding(horizontal = 14.dp, vertical = 14.dp),
             )
@@ -402,7 +402,7 @@ private fun SourceTag(text: String, dim: Boolean = false) {
         style = MaterialTheme.typography.labelSmall,
         color = LocalContentColor.current.copy(alpha = if (dim) 0.4f else 0.75f),
         maxLines = 1,
-        modifier = Modifier.clip(ItvShapes.Control).background(LocalContentColor.current.copy(alpha = 0.1f)).padding(horizontal = 8.dp, vertical = 3.dp),
+        modifier = Modifier.clip(ItvShapes.Side.Control).background(LocalContentColor.current.copy(alpha = 0.1f)).padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }
 

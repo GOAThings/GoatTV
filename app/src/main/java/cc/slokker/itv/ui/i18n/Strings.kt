@@ -33,6 +33,9 @@ class Strings(context: Context) {
     private fun s(id: Int, vararg args: Any?): String = res.getString(id, *args)
     private fun p(id: Int, n: Int, vararg args: Any?): String = res.getQuantityString(id, n, *args)
 
+    /** Um texto que só a app do Windows tem, na língua destes. */
+    fun text(id: Int, vararg args: Any?): String = if (args.isEmpty()) s(id) else s(id, *args)
+
     fun activateExpiresText(min: Long, sec: Long) = s(R.string.activate_expires_text, min, sec)
     fun streamsLimit(n: Int) = p(R.plurals.streams_limit, n, n)
     fun hiddenGroups(n: Int) = p(R.plurals.hidden_groups, n, n)
@@ -138,6 +141,22 @@ class Strings(context: Context) {
     val guideNow get() = s(R.string.guide_now)
     val playerLive get() = s(R.string.player_live)
     val playerGoLive get() = s(R.string.player_go_live)
+    val more get() = s(R.string.more)
+    /** "A seguir 03:30" (o [next] é o mesmo em maiúsculas). */
+    fun nextAt(time: String) = s(R.string.next_at, time)
+    /** O título da fila dos últimos canais, por baixo da barra do player. */
+    val watchedLately get() = s(R.string.watched_lately)
+    // Os ecrãs grandes (computadores e tablets): o início, os grupos, o guia, as cores e o vídeo no ecrã todo.
+    val yourChannels get() = s(R.string.your_channels)
+    val allChannels get() = s(R.string.all_channels)
+    val showPictures get() = s(R.string.show_pictures)
+    val columnNext get() = s(R.string.column_next)
+    val tonight get() = s(R.string.tonight)
+    val colours get() = s(R.string.colours)
+    val fullScreen get() = s(R.string.full_screen)
+    val leaveFullScreen get() = s(R.string.leave_full_screen)
+    val minimizePlayer get() = s(R.string.minimize_player)
+    fun backTo(channel: String) = s(R.string.back_to, channel)
     val changeSecond get() = s(R.string.change_second)
     val addChannel get() = s(R.string.add_channel)
     val changeThisChannel get() = s(R.string.change_this_channel)
@@ -151,6 +170,9 @@ class Strings(context: Context) {
     fun downloading(p: Int) = s(R.string.downloading, p)
     val installing get() = s(R.string.installing)
     val updateReadyLabel get() = s(R.string.update_ready_label)
+    val updateNew get() = s(R.string.update_new)
+    val updateKeepWatching get() = s(R.string.update_keep_watching)
+    val updateInstall get() = s(R.string.update_install)
     fun updateWhatsNew(v: String) = s(R.string.update_whats_new, v)
     val updateHoldOk get() = s(R.string.update_hold_ok)
     val updateNow get() = s(R.string.update_now)
@@ -212,6 +234,9 @@ class Strings(context: Context) {
     fun updateFailed(reason: String) = s(R.string.update_failed, reason)
     val sendReport get() = s(R.string.send_report)
     val sendReportSub get() = s(R.string.send_report_sub)
+    val closedUnexpectedly get() = s(R.string.closed_unexpectedly)
+    val closedUnexpectedlySub get() = s(R.string.closed_unexpectedly_sub)
+    val notNow get() = s(R.string.not_now)
     val playbackHistory get() = s(R.string.playback_history)
     val playbackHistorySub get() = s(R.string.playback_history_sub)
     val playbackHistoryEmpty get() = s(R.string.playback_history_empty)
@@ -678,6 +703,8 @@ class Strings(context: Context) {
     // ---- Conta / gravação ----
     fun favoriteAdded(name: String) = s(R.string.favorite_added, name)
     fun favoriteRemoved(name: String) = s(R.string.favorite_removed, name)
+    val favoriteAddedTitle get() = s(R.string.favorite_added_title)
+    val favoriteRemovedTitle get() = s(R.string.favorite_removed_title)
     val favoriteLists get() = s(R.string.favorite_lists)
     val favoriteListsSub get() = s(R.string.favorite_lists_sub)
     val favoriteListNew get() = s(R.string.favorite_list_new)
@@ -698,7 +725,23 @@ class Strings(context: Context) {
     val tuning get() = s(R.string.tuning)
     val reconnecting get() = s(R.string.reconnecting)
     fun reconnectAttempt(channel: String, n: Int) = s(R.string.reconnect_attempt, channel, n)
+    val backOn get() = s(R.string.back_on)
     val cantOpenChannel get() = s(R.string.cant_open_channel)
+
+    /** Quando um canal não abre: a linha, e o cartão em que ela se torna. */
+    val noAnswer get() = s(R.string.no_answer)
+    val pictureStopped get() = s(R.string.picture_stopped)
+    fun notOpening(channel: String) = s(R.string.channel_not_opening, channel)
+    val triesByItself get() = s(R.string.tries_by_itself)
+    val otherChannels get() = s(R.string.other_channels)
+
+    /** Voltou, ou abriu de outra fonte (e a ordem delas foi escolhida à mão). */
+    fun sourceOn(channel: String) = s(R.string.source_on, channel)
+    val backupYourOrder get() = s(R.string.backup_your_order)
+
+    /** O PIN de um canal ou de um grupo. */
+    val pinLocked get() = s(R.string.pin_locked)
+    val pinUnlocked get() = s(R.string.pin_unlocked)
     fun groupLocked(name: String) = s(R.string.group_locked, name)
     val wrongPinRetry get() = s(R.string.wrong_pin_retry)
     val noFavoritesYet get() = s(R.string.no_favorites_yet)
@@ -792,6 +835,8 @@ class Strings(context: Context) {
     val reverseUpDown get() = s(R.string.reverse_up_down)
     val reverseUpDownSub get() = s(R.string.reverse_up_down_sub)
     val infoOnZap get() = s(R.string.info_on_zap)
+    val hudRecents get() = s(R.string.hud_recents)
+    val hudRecentsSub get() = s(R.string.hud_recents_sub)
     val dontShow get() = s(R.string.dont_show)
     fun seconds(n: Int) = s(R.string.seconds, n)
     fun secondsShort(n: Int) = s(R.string.seconds_short, n)
@@ -820,6 +865,7 @@ class Strings(context: Context) {
     val whiteSelector get() = s(R.string.panel_style_shadow_white)
     val whiteSelectorSub get() = s(R.string.white_selector_sub)
     val opening get() = s(R.string.opening)
+    val openingAfr get() = s(R.string.opening_afr)
     fun openingName(id: String) = s(
         when (id) {
             "through" -> R.string.opening_through
@@ -832,6 +878,14 @@ class Strings(context: Context) {
         },
     )
     val guideStyle get() = s(R.string.guide_style)
+    fun listStyleName(id: String) = s(
+        when (id) {
+            "island" -> R.string.list_style_island
+            "beside" -> R.string.list_style_beside
+            "top" -> R.string.list_style_top
+            else -> R.string.list_style_classic
+        },
+    )
     fun guideStyleName(id: String) = s(if (id == "stage") R.string.guide_style_stage else R.string.guide_style_classic)
     val guideColor get() = s(R.string.guide_color)
     fun guideColorName(id: String) = s(if (id == "grey") R.string.guide_color_grey else R.string.guide_color_black)
@@ -866,6 +920,7 @@ class Strings(context: Context) {
     val backupPlaylist get() = s(R.string.backup_playlist)
     val backupPlaylistSub get() = s(R.string.backup_playlist_sub)
     val backupPlaylistNone get() = s(R.string.backup_playlist_none)
+    val backupFailoverRemove get() = s(R.string.backup_failover_remove)
     val backupChecking get() = s(R.string.backup_checking)
     fun backupCoverage(backup: String, matched: Int, total: Int, unsure: Int) = s(R.string.backup_coverage, backup, matched, total, unsure)
     fun backupUnavailable(backup: String) = s(R.string.backup_unavailable, backup)
@@ -1259,6 +1314,11 @@ class Strings(context: Context) {
     val subtitlePosition get() = s(R.string.subtitle_position)
     val subtitlePositionNormal get() = s(R.string.subtitle_position_normal)
     val subtitlePositionRaised get() = s(R.string.subtitle_position_raised)
+
+    /** Ao lado da imagem, por baixo de "Legendas": só "Tamanho", "Estilo" e "Posição". */
+    val subtitleLookSize get() = s(R.string.subtitle_look_size)
+    val subtitleLookStyle get() = s(R.string.subtitle_look_style)
+    val subtitleLookPosition get() = s(R.string.subtitle_look_position)
 
     // ---- Nivelar o volume ----
     val audioLevel get() = s(R.string.audio_level)

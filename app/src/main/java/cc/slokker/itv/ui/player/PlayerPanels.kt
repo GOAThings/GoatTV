@@ -1,5 +1,8 @@
 package cc.slokker.itv.ui.player
 
+import cc.slokker.itv.BuildConfig
+import androidx.compose.animation.EnterExitState
+import cc.slokker.itv.ui.lists.ListSwitches
 import cc.slokker.itv.ui.theme.LocalPanelStyle
 import cc.slokker.itv.ui.theme.ItvShapes
 import androidx.compose.animation.AnimatedVisibility
@@ -13,7 +16,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.drawOutline
 import cc.slokker.itv.ui.theme.GoatPalette
-import cc.slokker.itv.ui.glass.panelListState
+import cc.slokker.itv.ui.glass.rememberPanelListState
 import cc.slokker.itv.ui.glass.slidingFocus
 import cc.slokker.itv.ui.glass.RowMark
 import androidx.compose.ui.draw.drawBehind
@@ -39,7 +42,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
 import androidx.compose.ui.text.font.FontWeight
 import cc.slokker.itv.data.ChannelMatch
@@ -149,8 +151,7 @@ internal fun SidePanel(
     PanelScale(prefs.textScale) {
     // Estilo Sombra: as listas ficam sem painel por cima da sombra do ecrã (ver PlayerScreen), com o texto sombreado.
     val shadow = Prefs.PanelStyles.isShadow(LocalPanelStyle.current)
-    ShadowText(shadow) {
-    val shape = ItvShapes.Panel
+    val shape = ItvShapes.Side.Panel
     val panel = if (shadow) Modifier else Modifier.glass(shape)
     // Os grupos abrem num painel próprio, ao lado dos canais, que ficam atrás esbatidos. Os dois ficam montados:
     // abrir é só animar largura e opacidade (lidas no desenho), sem reconstruir as listas.
@@ -162,10 +163,19 @@ internal fun SidePanel(
     val content = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 12.dp)
     // Mais a coluna de botões (⇄, gravações, definições) à esquerda dos grupos.
     val groupsWidth = (prefs.panelWidth * 0.85f + 56).dp
+    // A lista que abre escondida só se compõe depois de a outra ter entrado (ou quando se pede): as duas no mesmo frame viam-se.
+    val opened = remember { mode }
+    var both by remember { mutableStateOf(false) }
+    if (mode != opened && !both) both = true
+    LaunchedEffect(Unit) {
+        delay(AHEAD_MS)
+        both = true
+    }
     // Com os grupos abertos, a lista de canais (escondida) acompanha o grupo com foco (→ abre-o já pronto).
     var preview by remember(group) { mutableStateOf(group) }
     val shownGroup = if (mode == Panel.Groups) preview else group
-    Row(Modifier.padding(start = 32.dp, top = 27.dp, bottom = 27.dp)) {
+    Row(Modifier.padding(start = LISTS_START, top = 27.dp, bottom = 27.dp)) {
+    ShadowText(shadow) {
     Box(
         Modifier
             .fillMaxHeight()
@@ -181,7 +191,7 @@ internal fun SidePanel(
             .clip(shape)
             .focusProperties { canFocus = mode == Panel.Groups },
     ) {
-        Box(content.graphicsLayer { alpha = toGroups.value }) {
+        if (both || mode == Panel.Groups) Box(content.graphicsLayer { alpha = toGroups.value }) {
             GroupList(group, vm, onSelectGroup, { preview = it }, onSettings, onRecordings, onSports, onAddPlaylist, playlistMenu, onPlaylistMenu, active = mode == Panel.Groups, onSideButton = onSideButton)
         }
     }
@@ -197,11 +207,12 @@ internal fun SidePanel(
             .clip(shape)
             .focusProperties { canFocus = mode == Panel.Channels },
     ) {
-        Box(content) {
+        if (both || mode == Panel.Channels) Box(content) {
             ChannelList(shownGroup, playing, vm, onPlay, onOpenGroups, onClose, onOpenEpg, active = mode == Panel.Channels && epgChannel == null)
         }
     }
-    // → na lista de canais: o EPG do canal com foco, ao lado.
+    }
+    // → na lista de canais: o guia do canal com foco, ao lado. Sem a sombra nas letras: por trás dele a do ecrã é mais escura.
     AnimatedVisibility(
         visible = mode == Panel.Channels && epgChannel != null,
         enter = fadeIn(tween(PANEL_ANIM_MS)) + slideInHorizontally(tween(PANEL_ANIM_MS)) { -it / 6 },
@@ -211,7 +222,7 @@ internal fun SidePanel(
         var shown by remember { mutableStateOf(epgChannel) }
         if (epgChannel != null) shown = epgChannel
         shown?.let { ch -> ChannelEpgPanel(ch, vm, onEpgPlay, onEpgCatchup, onCloseEpg) }
-    }
+        if (BuildConfig.LIST_PARTS && transition.currentState == EnterExitState.Visible) LaunchedEffect(Unit) { ListSwitches.note { "guide stands" } }
     }
     }
     }
@@ -259,6 +270,8 @@ private fun PanelLayer(visible: () -> Float, shift: () -> Float, active: Boolean
     }
 }
 
+/** A margem das listas à esquerda. */
+internal val LISTS_START = 32.dp
 private const val PANEL_ANIM_MS = 260
 private val LIST_LOGO_SIZE = 34.dp
 
@@ -289,8 +302,9 @@ private fun ChannelList(
     val content by vm.content.collectAsStateWithLifecycle()
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
+    val unlocked by vm.unlocked.collectAsStateWithLifecycle()
     val data = content ?: return
-    val channels = remember(data, group, favorites, prefs.sort, prefs.hiddenChannels, prefs.channelOrder) { vm.channelsOf(group) }
+    val channels = remember(data, group, favorites, prefs.sort, prefs.hiddenChannels, prefs.channelOrder, prefs.pinHash, prefs.lockedGroups, unlocked) { vm.channelsOf(group) }
     val favoriteKeys = remember(favorites, data) { favorites[data.playlist.id].orEmpty().toSet() }
 
     val shadow = Prefs.PanelStyles.isShadow(LocalPanelStyle.current)
@@ -298,7 +312,7 @@ private fun ChannelList(
     // O Sombra com seletor branco e o Modo TV Pro: a linha com foco é uma placa branca.
     val white = LocalPanelStyle.current.let { it == Prefs.PanelStyles.SHADOW_WHITE || it == Prefs.PanelStyles.SOLID }
     val startIndex = remember(channels) { channels.indexOfFirst { it.uid == playing.uid }.coerceAtLeast(0) }
-    val state = remember(channels) { panelListState((startIndex - 3).coerceAtLeast(0)) }
+    val state = rememberPanelListState(channels) { (startIndex - 3).coerceAtLeast(0) }
     val initialFocus = remember { FocusRequester() }
     // O canal com foco é um estado lido só dentro das linhas: mudar o foco recompõe as duas linhas
     // envolvidas, não a lista toda (o scroll fica fluido).
@@ -411,7 +425,7 @@ private fun ChannelList(
             // No Modo TV Pro as linhas são cartões: um pouco de ar entre eles.
             verticalArrangement = Arrangement.spacedBy(if (LocalPanelStyle.current == Prefs.PanelStyles.SOLID) 8.dp else 2.dp),
             contentPadding = PaddingValues(vertical = 4.dp),
-            modifier = if (white) Modifier else Modifier.slidingFocus(state, fill = ShadowFocus.takeIf { shadow }) { focusedUid },
+            modifier = Modifier.fillsUp(TWO_ROWS).then(if (white) Modifier else Modifier.slidingFocus(state, fill = ShadowFocus.takeIf { shadow }) { focusedUid }),
         ) {
             items(channels, key = { it.uid }) { ch ->
                 val isPlaying = ch.uid == playing.uid
@@ -475,6 +489,42 @@ private fun ChannelList(
     }
 }
 
+/** Um grupo na lista dos grupos. [open]: tem PIN, mas já se pôs. */
+internal class GroupEntry(val id: String, val name: String, val locked: Boolean, val open: Boolean, count: () -> Int) {
+    /** Quantos canais tem (só se contam os dos grupos que se veem). */
+    val count: Int by lazy(LazyThreadSafetyMode.NONE, count)
+}
+
+/** Os grupos pela ordem escolhida e sem os escondidos (Definições → Aspeto → Grupos), com os Favoritos, as listas deles, os recentes e todos. */
+@Composable
+internal fun rememberGroups(vm: AppViewModel, data: PlaylistContent): List<GroupEntry> {
+    val favorites by vm.favorites.collectAsStateWithLifecycle()
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
+    val unlocked by vm.unlocked.collectAsStateWithLifecycle()
+    val recents by vm.recents.collectAsStateWithLifecycle()
+    val s = LocalStrings.current
+    val recentCount = remember(data, recents, prefs.hiddenGroups, prefs.hiddenChannels, prefs.lockedGroups, unlocked) { vm.channelsOf(SpecialCategory.RECENT).size }
+    val groups = remember(data, s, prefs.groupOrder, prefs.hiddenGroups, prefs.showFavoritesGroup, prefs.showAllGroup, prefs.showRecentGroup, recentCount > 0, prefs.favoriteListsOn, prefs.favoriteLists) {
+        listOfNotNull(
+            Category(SpecialCategory.FAVORITES, s.favoritesStar).takeIf { prefs.showFavoritesGroup },
+        ) + vm.favoriteLists().map { Category(FavoriteLists.groupId(it.id), it.name) } + listOfNotNull(
+            Category(SpecialCategory.RECENT, s.recents).takeIf { prefs.showRecentGroup && recentCount > 0 },
+            Category(SpecialCategory.ALL, s.all).takeIf { prefs.showAllGroup },
+        ) + vm.orderedGroups(includeHidden = false).map { if (it.id == PlaylistContent.OTHERS) it.copy(name = s.others) else it }
+    }
+    // Os Favoritos, as listas deles e "Todos" contam-se sem os escondidos nem os bloqueados.
+    val special = remember(data, prefs.favoriteListsOn, prefs.favoriteLists) {
+        setOf(SpecialCategory.FAVORITES, SpecialCategory.RECENT, SpecialCategory.ALL) + vm.favoriteLists().map { FavoriteLists.groupId(it.id) }
+    }
+    return remember(groups, special, favorites, recents, prefs.hiddenGroups, prefs.hiddenChannels, prefs.lockedGroups, unlocked) {
+        groups.map { g ->
+            GroupEntry(g.id, g.name, prefs.isLocked(data.playlist.id, g.id), "${data.playlist.id}:${g.id}" in unlocked) {
+                if (g.id in special) vm.channelsOf(g.id).size else data.byCategory[g.id]?.count { !prefs.isChannelHidden(data.playlist.id, it.key) } ?: 0
+            }
+        }
+    }
+}
+
 @Composable
 private fun GroupList(
     selected: String,
@@ -491,30 +541,11 @@ private fun GroupList(
     onSideButton: (String) -> Unit,
 ) {
     val content by vm.content.collectAsStateWithLifecycle()
-    val favorites by vm.favorites.collectAsStateWithLifecycle()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
-    val unlocked by vm.unlocked.collectAsStateWithLifecycle()
-    val recents by vm.recents.collectAsStateWithLifecycle()
     val data = content ?: return
     val s = LocalStrings.current
-    val recentCount = remember(data, recents, prefs.hiddenGroups, prefs.hiddenChannels, prefs.lockedGroups, unlocked) { vm.channelsOf(SpecialCategory.RECENT).size }
-    // Grupos pela ordem escolhida e sem os escondidos (Definições → Aspeto → Grupos).
-    val groups = remember(data, s, prefs.groupOrder, prefs.hiddenGroups, prefs.showFavoritesGroup, prefs.showAllGroup, prefs.showRecentGroup, recentCount > 0, prefs.favoriteListsOn, prefs.favoriteLists) {
-        listOfNotNull(
-            Category(SpecialCategory.FAVORITES, s.favoritesStar).takeIf { prefs.showFavoritesGroup },
-        ) + vm.favoriteLists().map { Category(FavoriteLists.groupId(it.id), it.name) } + listOfNotNull(
-            Category(SpecialCategory.RECENT, s.recents).takeIf { prefs.showRecentGroup && recentCount > 0 },
-            Category(SpecialCategory.ALL, s.all).takeIf { prefs.showAllGroup },
-        ) + vm.orderedGroups(includeHidden = false).map { if (it.id == PlaylistContent.OTHERS) it.copy(name = s.others) else it }
-    }
-    val favoriteCount = remember(data, favorites, prefs.hiddenGroups, prefs.hiddenChannels, prefs.lockedGroups) { vm.channelsOf(SpecialCategory.FAVORITES).size }
-    // Cada lista de favoritos conta como os Favoritos (sem os escondidos nem os bloqueados).
-    val listCounts = remember(data, prefs.favoriteListsOn, prefs.favoriteLists, prefs.hiddenGroups, prefs.hiddenChannels, prefs.lockedGroups, unlocked) {
-        vm.favoriteLists().associate { FavoriteLists.groupId(it.id) to vm.channelsOf(FavoriteLists.groupId(it.id)).size }
-    }
-    // "Todos" sem os grupos escondidos ou bloqueados.
-    val allCount = remember(data, prefs.hiddenGroups, prefs.hiddenChannels, prefs.lockedGroups, unlocked) { vm.channelsOf(SpecialCategory.ALL).size }
+    val groups = rememberGroups(vm, data)
     val initialFocus = remember { FocusRequester() }
     var focusedGroup by remember { mutableStateOf<String?>(null) }
     // Só depois de o foco parar um instante: a correr pelos grupos não se reconstrói a lista de canais a cada tecla.
@@ -530,7 +561,7 @@ private fun GroupList(
     // No estilo Sombra as listas abrem no lugar dos grupos, na mesma coluna (sem caixa por cima).
     val inline = Prefs.PanelStyles.isShadow(LocalPanelStyle.current)
     val selectedIndex = groups.indexOfFirst { it.id == selected }.coerceAtLeast(0)
-    val state = remember { panelListState((selectedIndex - 3).coerceAtLeast(0)) }
+    val state = rememberPanelListState { (selectedIndex - 3).coerceAtLeast(0) }
     val pillFocus = remember { FocusRequester() }
     // ↑ ↓ andam de grupo em grupo por aqui (como na lista de canais), não pela procura de foco do Compose, que
     // à volta dos botões do cabeçalho às vezes deixava o foco perdido fora da lista.
@@ -689,19 +720,11 @@ private fun GroupList(
         PanelHeader(title = s.groups, subtitle = data.playlist.name)
         LazyColumn(
             state = state,
-            modifier = Modifier.slidingFocus(state, plate = !soft, fill = ShadowFocus.takeIf { soft }) { focusedGroup?.let { "g:$it" } },
+            modifier = Modifier.fillsUp(TWO_ROWS).slidingFocus(state, plate = !soft, fill = ShadowFocus.takeIf { soft }) { focusedGroup?.let { "g:$it" } },
             verticalArrangement = Arrangement.spacedBy(2.dp),
             contentPadding = PaddingValues(vertical = 4.dp),
         ) {
             itemsIndexed(groups, key = { _, g -> "g:" + g.id }) { index, g ->
-                val count = when (g.id) {
-                    SpecialCategory.FAVORITES -> favoriteCount
-                    SpecialCategory.RECENT -> recentCount
-                    SpecialCategory.ALL -> allCount
-                    in listCounts -> listCounts.getValue(g.id)
-                    else -> data.byCategory[g.id]?.count { !prefs.isChannelHidden(data.playlist.id, it.key) } ?: 0
-                }
-                val locked = prefs.isLocked(data.playlist.id, g.id)
                 GlassRow(
                     onClick = { onSelectGroup(g.id) },
                     selected = g.id == selected && !soft,
@@ -710,13 +733,8 @@ private fun GroupList(
                     slidingFocus = true,
                     title = g.name,
                     trailing = {
-                        if (locked) {
-                            Text(
-                                if ("${data.playlist.id}:${g.id}" in unlocked) "🔓 " else "🔒 ",
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
-                        Text(count.toString(), style = MaterialTheme.typography.labelMedium, color = LocalContentColor.current.copy(alpha = 0.75f))
+                        if (g.locked) Text(if (g.open) "🔓 " else "🔒 ", style = MaterialTheme.typography.labelMedium)
+                        Text(g.count.toString(), style = MaterialTheme.typography.labelMedium, color = LocalContentColor.current.copy(alpha = 0.75f))
                     },
                     modifier = Modifier
                         .then(if (index == selectedIndex) Modifier.focusRequester(initialFocus) else Modifier)
@@ -910,7 +928,7 @@ private fun PlaylistMenu(
     Column(
         modifier
             .width(240.dp)
-            .glass(ItvShapes.Card, notice = true)
+            .glass(ItvShapes.Side.Card, notice = true)
             .padding(6.dp)
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -957,7 +975,7 @@ private fun PlaylistMenu(
 }
 
 /** O nome de um botão lateral; os que mudam de valor dizem também o atual ("Nivelar o volume: Noite"). */
-private fun sideButtonLabel(
+internal fun sideButtonLabel(
     action: String,
     s: Strings,
     playlists: List<Playlist>,
@@ -1003,8 +1021,8 @@ private fun SideButton(action: String, label: String, enabled: Boolean, onClick:
                         val p = measurable.measure(Constraints())
                         layout(0, 0) { p.place(52.dp.roundToPx(), -p.height / 2) }
                     }
-                    .background(Color(0xF20D0F13), RoundedCornerShape(12.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
+                    .background(Color(0xF20D0F13), ItvShapes.Side.Card)
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), ItvShapes.Side.Card)
                     .padding(horizontal = 14.dp, vertical = 8.dp),
             )
         }
@@ -1042,7 +1060,7 @@ private fun LiveDot() {
             .padding(start = 8.dp)
             .width(8.dp)
             .height(8.dp)
-            .glass(RoundedCornerShape(50), tint = GoatPalette.Live, fallbackTint = GoatPalette.Live),
+            .glass(ItvShapes.Capsule, tint = GoatPalette.Live, fallbackTint = GoatPalette.Live),
     )
 }
 
@@ -1069,7 +1087,7 @@ internal fun SettingsSheet(
             .padding(start = 32.dp, top = 27.dp, bottom = 27.dp)
             .width((prefs.panelWidth + 40).dp)
             .fillMaxHeight()
-            .then(if (shadow) Modifier else Modifier.glass(ItvShapes.Panel))
+            .then(if (shadow) Modifier else Modifier.glass(ItvShapes.Side.Panel))
             .padding(horizontal = 8.dp, vertical = 12.dp),
     ) {
         SettingsContent(vm, player, playing, onClose, startAtEpgFor = playing.takeIf { startAtEpg }, startAtConnection = startAtConnection, startAtNewPlaylist = startAtNewPlaylist, onManualTrack = onManualTrack)
@@ -1091,8 +1109,8 @@ internal fun PinDialog(title: String, error: String?, onDone: (String) -> Unit, 
             modifier
                 .width(420.dp)
                 // Uma base opaca por baixo do vidro: nos temas Sombra e Sólido o painel deixava ver o que está por trás.
-                .background(PinBase, ItvShapes.Panel)
-                .glass(ItvShapes.Panel)
+                .background(PinBase, ItvShapes.Side.Panel)
+                .glass(ItvShapes.Side.Panel)
                 .padding(24.dp),
         ) {
             PinPad(title = title, message = error, onDone = onDone, modifier = Modifier.fillMaxWidth())
@@ -1119,7 +1137,7 @@ private fun QualityBadge(quality: Int) {
         color = color.copy(alpha = 0.8f),
         modifier = Modifier
             .padding(start = 8.dp)
-            .border(1.dp, color.copy(alpha = 0.4f), RoundedCornerShape(5.dp))
+            .border(1.dp, color.copy(alpha = 0.4f), ItvShapes.Side.Small)
             .padding(horizontal = 5.dp, vertical = 2.dp),
     )
 }

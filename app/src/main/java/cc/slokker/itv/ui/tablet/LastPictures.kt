@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import cc.slokker.itv.data.Channel
+import cc.slokker.itv.data.moveOver
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.mobile.MobilePlayback
 import cc.slokker.itv.ui.player.engine.aspectOrNull
@@ -68,7 +69,7 @@ internal object LastPictures {
         // Primeiro para outro ficheiro: uma imagem a meio não se chega a ver.
         val part = File(folder, "$name.part")
         part.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, QUALITY, it) }
-        part.renameTo(File(folder, name)).also { prune(folder) }
+        part.moveOver(File(folder, name)).also { prune(folder) }
     } catch (e: Exception) {
         Log.w(TAG, "last picture: ${e.javaClass.simpleName} ${e.message}")
         false

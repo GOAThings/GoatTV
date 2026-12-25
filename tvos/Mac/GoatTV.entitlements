@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- O que a app do Mac pode fazer dentro da App Sandbox, que o TestFlight e a App Store obrigam a ter. A que se compila sem assinatura não a usa
+     (ver "sandbox" em .github/workflows/macos.yml, que experimenta a app com isto). -->
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<!-- Os canais, as listas, o guia e a conta. -->
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<!-- A pausa do direto lê-se de um servidor da própria app, em 127.0.0.1 (RingServer); e as listas com udp:// ficam à escuta. -->
+	<key>com.apple.security.network.server</key>
+	<true/>
+	<!-- As gravações, em Filmes/GoatTV. -->
+	<key>com.apple.security.assets.movies.read-write</key>
+	<true/>
+	<!-- "Guardar imagem", em Imagens/GoatTV. -->
+	<key>com.apple.security.assets.pictures.read-write</key>
+	<true/>
+</dict>
+</plist>

@@ -31,7 +31,7 @@ struct PhoneTeletextSheet: View {
                     .foregroundStyle(.white)
                     .frame(width: 64)
                     .padding(.vertical, 6)
-                    .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                    .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: TouchCorners.player.button(34), style: .continuous))
                     .onChange(of: field) { _, value in
                         let digits = String(value.filter(\.isNumber).prefix(3))
                         if digits != value { field = digits }
@@ -55,9 +55,9 @@ struct PhoneTeletextSheet: View {
                 })
 
             HStack(spacing: 10) {
-                arrow("chevron.left") { tt.step(-1) }
+                arrow("chevron.backward") { tt.step(-1) }
                 Text("\(tt.page)").font(.goat(size: 17, weight: .bold).monospacedDigit()).foregroundStyle(.white)
-                arrow("chevron.right") { tt.step(1) }
+                arrow("chevron.forward") { tt.step(1) }
                 Spacer()
                 if let frame, frame.subpages > 1 {
                     arrow("chevron.backward.circle") { tt.sub(-1) }
@@ -76,7 +76,7 @@ struct PhoneTeletextSheet: View {
                             .foregroundStyle(k == 2 ? Color.black : Color.white)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
-                            .background(teletextKeyColours[k].opacity(link > 0 ? 1 : 0.3), in: RoundedRectangle(cornerRadius: 10))
+                            .background(teletextKeyColours[k].opacity(link > 0 ? 1 : 0.3), in: RoundedRectangle(cornerRadius: TouchCorners.player.button(38), style: .continuous))
                     }
                     .disabled(link <= 0)
                 }
@@ -87,6 +87,7 @@ struct PhoneTeletextSheet: View {
             .padding(.bottom, 14)
         }
         .presentationDetents([.medium, .large])
+        .playerSheet()
         .presentationBackground(tt.transparent ? Color.black.opacity(0.45) : Color.black)
         .task {
             while !Task.isCancelled {
@@ -108,7 +109,7 @@ struct PhoneTeletextSheet: View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
                 .frame(width: 40, height: 40)
-                .background(Color.white.opacity(on ? 0.35 : 0.12), in: RoundedRectangle(cornerRadius: 10))
+                .background(Color.white.opacity(on ? 0.35 : 0.12), in: RoundedRectangle(cornerRadius: TouchCorners.player.button(38), style: .continuous))
         }
         .accessibilityLabel(label)
     }

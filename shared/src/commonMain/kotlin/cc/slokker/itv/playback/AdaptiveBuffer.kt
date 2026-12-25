@@ -23,6 +23,9 @@ class AdaptiveBuffer(startLevel: Int = START_LEVEL) {
     var level: Int = startLevel.coerceIn(LIVE, LARGE)
         private set
 
+    /** Um dos buffers fixos (Definições → Buffer): fica sempre neste nível, e só diz quanto juntar depois de uma paragem. */
+    var fixed = false
+
     private var stableSince = Long.MIN_VALUE
     private var lastGrowAt = Long.MIN_VALUE
     private var peakLeadMs = 0L
@@ -45,6 +48,7 @@ class AdaptiveBuffer(startLevel: Int = START_LEVEL) {
      * se mudou de nível.
      */
     fun onPlaying(nowMs: Long, leadMs: Long, dips: Boolean): Boolean {
+        if (fixed) return false
         if (stableSince == Long.MIN_VALUE) stableSince = nowMs
         val lead = leadMs.coerceAtLeast(0)
         if (lead > peakLeadMs) peakLeadMs = lead
@@ -66,6 +70,40 @@ class AdaptiveBuffer(startLevel: Int = START_LEVEL) {
         return false
     }
 
+    // Quando a janela de [crawling] começou, onde ia o canal, quantas seguidas foram devagar, e a última vez que contou.
+    private var crawlAt = Long.MIN_VALUE
+    private var crawlFrom = 0L
+    private var crawlWindows = 0
+    private var lastCrawlAt = Long.MIN_VALUE
+
+    /**
+     * O canal anda em câmara lenta: a ligação entrega menos do que ele gasta e cada bocado toca-se assim que chega, com a
+     * imagem e o som aos soluços mas sem nunca parar de todo. Vê-se por o canal ([positionMs]) andar menos do que o relógio
+     * com quase nada à frente ([leadMs]). true: é para tratar como uma paragem (juntar um bocado antes de voltar a dar).
+     */
+    fun crawling(nowMs: Long, positionMs: Long, leadMs: Long): Boolean {
+        val wall = if (crawlAt == Long.MIN_VALUE) Long.MAX_VALUE else nowMs - crawlAt
+        val moved = positionMs - crawlFrom
+        // Com vídeo à frente a culpa não é da ligação; um salto no canal ou uma pausa recomeçam as contas.
+        if (wall > CRAWL_WINDOW_MS * 2 || leadMs > CRAWL_LEAD_MS || moved < 0 || moved > wall * 3 / 2 + 500) return crawlFrom(nowMs, positionMs, 0)
+        if (wall < CRAWL_WINDOW_MS) return false
+        // (A andar quase nada está mesmo parado: disso trata o [onStall].)
+        val windows = if (moved * 100 >= wall * 20 && moved * 100 <= wall * 88) crawlWindows + 1 else 0
+        // À primeira espera-se por duas janelas; se ainda há pouco foi assim, basta uma.
+        val again = lastCrawlAt != Long.MIN_VALUE && nowMs - lastCrawlAt < CRAWL_AGAIN_MS
+        if (windows < if (again) 1 else 2) return crawlFrom(nowMs, positionMs, windows)
+        lastCrawlAt = nowMs
+        crawlFrom(nowMs, positionMs, 0)
+        return true
+    }
+
+    private fun crawlFrom(nowMs: Long, positionMs: Long, windows: Int): Boolean {
+        crawlAt = nowMs
+        crawlFrom = positionMs
+        crawlWindows = windows
+        return false
+    }
+
     /**
      * A velocidade a tocar com [leadMs] à frente: [DRAIN_RATE] enquanto há a mais depois de descer de nível, senão 1.
      * [canDrain]: o motor pode acelerar sem se notar (o som PCM com o tom certo, à velocidade normal, no direto).
@@ -81,6 +119,7 @@ class AdaptiveBuffer(startLevel: Int = START_LEVEL) {
     }
 
     private fun grow(nowMs: Long): Boolean {
+        if (fixed) return false
         stableSince = nowMs
         lastGrowAt = nowMs
         draining = false
@@ -106,6 +145,11 @@ class AdaptiveBuffer(startLevel: Int = START_LEVEL) {
 
         /** Uma subida por quebra no máximo a cada isto (as paragens sobem sempre). */
         const val DIP_COOLDOWN_MS = 30_000L
+
+        /** A câmara lenta mede-se em janelas disto, com menos do que isto à frente (as imagens B chegam fora de ordem). */
+        const val CRAWL_WINDOW_MS = 1_500L
+        const val CRAWL_LEAD_MS = 500L
+        const val CRAWL_AGAIN_MS = 60_000L
 
         /** A velocidade para gastar o que está à frente a mais (2 %: não se nota, e 6 s gastam-se em 5 min). */
         const val DRAIN_RATE = 1.02f

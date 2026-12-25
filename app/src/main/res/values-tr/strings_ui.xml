@@ -286,6 +286,8 @@
     <string name="err_cant_play_5">Sorun sürerse uygulamayı kapatıp yeniden açın.</string>
     <string name="favorite_added">★ %1$s favorilere eklendi</string>
     <string name="favorite_removed">%1$s favorilerden çıkarıldı</string>
+    <string name="favorite_added_title">Favorilere eklendi</string>
+    <string name="favorite_removed_title">Favorilerden çıkarıldı</string>
     <string name="save_failed">Hesabınıza kaydedilemedi (%1$s).</string>
     <string name="save_offline">Çevrimdışı: hesabınıza kaydedilemedi.</string>
     <string name="epg_refreshed">Yayın akışı yenilendi</string>
@@ -375,6 +377,8 @@
     <string name="reverse_up_down">↑/↓ yönünü ters çevir</string>
     <string name="reverse_up_down_sub">↑ sonraki kanala geçer</string>
     <string name="info_on_zap">Kanal değiştirirken bilgi</string>
+    <string name="hud_recents">Oynatıcı çubuğunun altında son kanallar</string>
+    <string name="hud_recents_sub">Çubuk açıkken, son izlediğiniz kanalları görmek için ↓ tuşuna basın</string>
     <string name="dont_show">Gösterme</string>
     <string name="seconds">%1$s saniye</string>
     <string name="zap_delay">Kanal değiştirme gecikmesi</string>
@@ -394,6 +398,10 @@
     <string name="guide_style">TV rehberi görünümü</string>
     <string name="guide_style_classic">Klasik</string>
     <string name="guide_style_stage">Görüntü üstte</string>
+    <string name="list_style_classic">Klasik</string>
+    <string name="list_style_island">Yanda ada</string>
+    <string name="list_style_beside">Görüntünün yanında</string>
+    <string name="list_style_top">Adanın içinde</string>
     <string name="guide_color">Rehber rengi</string>
     <string name="guide_color_black">Siyah</string>
     <string name="guide_color_grey">Gri</string>
@@ -405,6 +413,7 @@
     <string name="opening_old_tv_silent">Eski TV, sessiz</string>
     <string name="opening_original">Orijinal</string>
     <string name="opening_off">Kapalı</string>
+    <string name="opening_afr">Otomatik kare hızı açıkken yalnızca orijinal animasyon gösterilir</string>
     <string name="color_default">Varsayılan</string>
     <string name="panel_style">Tema</string>
     <string name="panel_style_shadow">Gölge</string>
@@ -705,6 +714,9 @@
     <string name="too_many_requests">Çok fazla istek: bir dakika bekleyip tekrar deneyin.</string>
     <string name="send_report">Rapor gönder</string>
     <string name="send_report_sub">Neyin yanlış gittiğini görmemiz için bu TV\'nin kaydını gönderir</string>
+    <string name="closed_unexpectedly">GoatTV beklenmedik şekilde kapandı</string>
+    <string name="closed_unexpectedly_sub">Rapor, nedenini bulmaya yardımcı olur. İçinde şifre veya oynatma listesi adresi yoktur.</string>
+    <string name="not_now">Şimdi değil</string>
     <string name="playback_history">Oynatma geçmişi</string>
     <string name="playback_history_sub">Oynatıcının son 3 günde bu cihazda yaptıkları</string>
     <string name="playback_history_empty">Bu cihazda henüz hiçbir şey oynatılmadı.</string>
@@ -733,6 +745,9 @@
     <string name="guide_now">Şimdi</string>
     <string name="player_live">CANLI</string>
     <string name="player_go_live">Canlıya git</string>
+    <string name="more">Diğer</string>
+    <string name="next_at">Sonraki %1$s</string>
+    <string name="watched_lately">Son izlenenler</string>
     <string name="home_screen">Ana ekran</string>
     <string name="home_continue">Devam et</string>
     <string name="home_on_now">Şimdi yayında</string>
@@ -808,6 +823,7 @@
     <string name="net_last_minute">Mbit/sn · son dakika</string>
     <!-- Player: cápsula de reconexão e cartão de nova versão. -->
     <string name="reconnect_attempt">%1$s · deneme %2$d</string>
+    <string name="back_on">Yeniden bağlandı</string>
     <string name="update_ready_label">Güncelleme hazır</string>
     <string name="update_whats_new">%1$s sürümündeki yenilikler</string>
     <string name="update_hold_ok">Yüklemek için OK\'a basılı tutun</string>
@@ -1123,4 +1139,35 @@
     <string name="favorite_list_add_to">%1$s şuraya ekle…</string>
     <string name="favorite_list_added">★ %1$s, %2$s listesine eklendi</string>
     <string name="favorite_list_removed">%1$s, %2$s listesinden çıkarıldı</string>
+    <string name="full_screen">Tam ekran</string>
+    <string name="leave_full_screen">Tam ekrandan çık</string>
+    <string name="minimize_player">Oynatıcıyı küçült</string>
+    <string name="back_to">%1$s listesine dön</string>
+    <string name="colours">Renkler</string>
+    <string name="look_system">Sistemle aynı</string>
+    <string name="look_navy">Lacivert</string>
+    <string name="look_graphite">Grafit</string>
+    <string name="look_channel">Kanalın renkleri</string>
+    <string name="look_light">Açık</string>
+    <string name="look_warm">Sıcak</string>
+    <string name="your_channels">Kanallarınız</string>
+    <string name="all_channels">Tüm kanallar</string>
+    <string name="show_pictures">Resimler</string>
+    <string name="column_next">Sırada</string>
+    <string name="tonight">Bu akşam</string>
+    <string name="subtitle_look_size">Boyut</string>
+    <string name="subtitle_look_style">Stil</string>
+    <string name="subtitle_look_position">Konum</string>
+    <string name="channel_not_opening">%1$s açılmıyor</string>
+    <string name="tries_by_itself">GoatTV kendiliğinden yeniden dener.</string>
+    <string name="other_channels">Diğer kanallar</string>
+    <string name="no_answer">Yanıt yok</string>
+    <string name="picture_stopped">Görüntü durdu</string>
+    <string name="source_on">%1$s açıldı</string>
+    <string name="update_new">Yeni GoatTV hazır</string>
+    <string name="update_keep_watching">İzlemeye devam edebilirsiniz</string>
+    <string name="update_install">Şimdi yükle</string>
+    <string name="pin_locked">Kilitli</string>
+    <string name="pin_unlocked">Kilit açıldı</string>
+    <string name="backup_your_order">Sizin sıranız</string>
 </resources>
