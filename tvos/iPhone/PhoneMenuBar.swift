@@ -415,9 +415,9 @@ private struct MenuGlass: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: max(0, round()), style: .continuous)
         if #available(iOS 26, macOS 26, *), !plain {
-            // O vidro transparente do sistema, com o pouco de branco que lhe falta para ficar com a luz das barras dele (medido num iPhone: 0,70 do que está por
-            // trás, mais 36). O outro, .regular, em cima das nossas páginas quase pretas parecia uma chapa escura.
-            shape.fill(.white.opacity(0.05)).glassEffect(alive ? SwiftUI.Glass.clear.interactive() : SwiftUI.Glass.clear, in: shape).background { MenuEdge(shape: shape) }
+            // O vidro transparente do sistema, com um pouco de cinzento para ficar com a luz das barras dele (medido num iPhone: 0,70 do que está por trás, mais
+            // 36): um logótipo branco por trás não fica da cor das letras. O outro, .regular, em cima das nossas páginas quase pretas parecia uma chapa escura.
+            shape.fill(Color(white: 0.353).opacity(0.22)).glassEffect(alive ? SwiftUI.Glass.clear.interactive() : SwiftUI.Glass.clear, in: shape).background { MenuEdge(shape: shape) }
         } else {
             shape.fill(.thinMaterial).overlay(shape.fill(MenuRim.shade)).overlay(shape.strokeBorder(MenuRim.light, lineWidth: 1.2))
                 .shadow(color: .black.opacity(0.42), radius: 17, y: 10)
