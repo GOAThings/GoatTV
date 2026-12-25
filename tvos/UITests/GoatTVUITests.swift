@@ -20,6 +20,18 @@ final class GoatTVUITests: XCTestCase {
          "-UITestSettings", "net_warnings=false" + (settings.isEmpty ? "" : "," + settings)]
     }
 
+    /// A primeira página, de quem ainda não tem conta nem listas. (Sai-se dela para o ecrã principal: fechada à força, a app dizia da vez seguinte que falhou.)
+    func testWelcome() {
+        for language in ["en", "de"] {
+            app.launchArguments = ["-AppleLanguages", "(\(language))"]
+            app.launch()
+            pause(10); shot("welcome-\(language)")
+            press(.right, wait: 1.5); shot("welcome-\(language)-right")
+            press(.home, wait: 2)
+            app.terminate()
+        }
+    }
+
     func testTour() {
         app.launch()
         pause(2); shot("intro")
