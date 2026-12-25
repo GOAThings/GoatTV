@@ -193,8 +193,8 @@ struct PhoneMenuBar: View {
             }
             .accessibilityHidden(true)
             Capsule().fill(.white.opacity(0.13)).modifier(LensLight(menu: menu, on: false)).modifier(LensPlaced(menu: menu)).allowsHitTesting(false).accessibilityHidden(true)
-            tabs
             if menu.lensed { MenuLens().modifier(LensLight(menu: menu, on: true)).modifier(LensPlaced(menu: menu)).allowsHitTesting(false).accessibilityHidden(true) }
+            tabs
             if playing {
                 MenuPlayer(menu: menu, pull: pull, open: open, actions: player).environment(\.layoutDirection, direction).modifier(PlayerPlaced(menu: menu, pull: pull))
             }
@@ -289,7 +289,8 @@ private struct MenuTabFace: View {
     }
 }
 
-/// Com o dedo parado na cápsula do separador ela é um vidro que cresce e vai com ele, por cima dos ícones: o do sistema dobra-os na beira.
+/// Com o dedo parado na cápsula do separador ela é um vidro que cresce e vai com ele. (Os ícones são desenhados por cima, inteiros e um pouco maiores: por
+/// baixo, o vidro do sistema desfazia-os.)
 private struct MenuLens: View {
     @Environment(\.accessibilityReduceTransparency) private var plain
 
@@ -403,8 +404,7 @@ private struct MenuGlass: View {
         let shape = RoundedRectangle(cornerRadius: max(0, round()), style: .continuous)
         if #available(iOS 26, macOS 26, *), !plain {
             // O vidro tal e qual o do sistema: ele próprio escurece o que for preciso para se ler o que está escrito.
-            let glass = MenuRim.tint > 0 ? SwiftUI.Glass.regular.tint(MenuRim.dark.opacity(MenuRim.tint)) : SwiftUI.Glass.regular
-            Color.clear.glassEffect(alive ? glass.interactive() : glass, in: shape)
+            Color.clear.glassEffect(alive ? MenuRim.glass.interactive() : MenuRim.glass, in: shape)
         } else {
             shape.fill(.thinMaterial).overlay(shape.fill(MenuRim.shade)).overlay(shape.strokeBorder(MenuRim.light, lineWidth: 1.2))
                 .shadow(color: .black.opacity(0.42), radius: 17, y: 10)
@@ -413,15 +413,16 @@ private struct MenuGlass: View {
 }
 
 private enum MenuRim {
-    /// ("-MenuTint 0.3": o vidro com um pouco de escuro, para comparar.)
-    static let dark = Color(red: 0.11, green: 0.125, blue: 0.17)
-    static let tint: Double = {
+    @available(iOS 26, macOS 26, *)
+    static var glass: SwiftUI.Glass {
         #if DEBUG
-        return UserDefaults.standard.string(forKey: "MenuTint").flatMap(Double.init) ?? 0
-        #else
-        return 0
+        // ("-MenuGlass clear", ou "clear 0.35", com um pouco de escuro: para comparar.)
+        if let words = UserDefaults.standard.string(forKey: "MenuGlass")?.split(separator: " "), words.first == "clear" {
+            return words.count > 1 ? .clear.tint(.black.opacity(Double(words[1]) ?? 0)) : .clear
+        }
         #endif
-    }()
+        return .regular
+    }
     static let shade = LinearGradient(colors: [Color(red: 0.141, green: 0.161, blue: 0.212).opacity(0.56), Color(red: 0.086, green: 0.098, blue: 0.137).opacity(0.62)],
                                       startPoint: .top, endPoint: .bottom)
     /// A luz na beira: forte num canto e no contrário.

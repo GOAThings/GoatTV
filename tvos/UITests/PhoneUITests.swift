@@ -706,30 +706,29 @@ final class PhoneTests: TouchTests {
         app.textFields.firstMatch.tap(); app.typeText("arena"); pause(2); shot("g13-typing")
     }
 
-    /// O vidro com mais e com menos escuro, por cima do que tem cor, para escolher; e um filme de encolher e da lente.
+    /// Os vidros do sistema que podiam ser o dele, por cima do que tem cor, para escolher; e um filme de encolher e da lente.
     func testGlassChoice() {
-        for tint in ["0", "0.25", "0.6"] {
-            open(["-MenuTint", tint] + Self.stars, until: nil)
-            for _ in 0..<2 { swipe((0.5, 0.6), (0.5, 0.5)) }
-            if find("Settings", seconds: 0.5) == nil { foot(0.1, 47).tap(); pause(1) }
-            shot("c-tint-\(tint)-home")
-            tap("Favourites", wait: 1.5); shot("c-tint-\(tint)-favourites")
-            swipe((0.5, 0.7), (0.5, 0.55)); shot("c-tint-\(tint)-favourites-shrunk")
+        for (name, look) in [("regular", "regular"), ("clear", "clear"), ("clear-dim", "clear 0.35")] {
+            open(["-MenuGlass", look] + Self.stars, until: nil); pause(4); shot("c-\(name)-home")
+            open(["-PhoneTab", "favorites", "-MenuGlass", look, "-MenuHold", "2.2"] + Self.stars, until: nil); pause(4); shot("c-\(name)-lens")
+            open(["-PhoneTab", "guide", "-MenuGlass", look] + Self.stars, until: nil); tap("All", wait: 2); shot("c-\(name)-guide")
+            swipe((0.5, 0.7), (0.5, 0.5)); pause(2); shot("c-\(name)-guide-shrunk")
         }
-        for at in ["1", "1.45", "2.2"] {
-            open(["-PhoneTab", "favorites", "-MenuHold", at] + Self.stars, until: nil); shot("c-lens-\(at)")
+        for at in ["1", "1.45"] {
+            open(["-PhoneTab", "favorites", "-MenuHold", at] + Self.stars, until: nil); pause(4); shot("c-lens-\(at)")
         }
-        watch(Self.stars); swipe((0.5, 0.17), (0.5, 0.6)); pause(1)
-        tap("Favourites", wait: 1.5); shot("c-with-the-player")
+        watch(Self.stars); swipe((0.5, 0.17), (0.5, 0.6)); pause(3); shot("c-home-with-the-player")
+        tap("Guide", wait: 3); tap("All", wait: 2); shot("c-guide-with-the-player")
         ask("film")
-        swipe((0.5, 0.7), (0.5, 0.5), .slow); pause(1.5)
-        swipe((0.5, 0.5), (0.5, 0.75), .slow); pause(1.5)
-        swipe((0.5, 0.7), (0.5, 0.4)); pause(1.5)
-        foot(0.1, 47).tap(); pause(1.5)
-        foot(0.5, 52).press(forDuration: 0.7, thenDragTo: foot(0.12, 52), withVelocity: .slow, thenHoldForDuration: 0.8)
-        pause(1.5)
-        foot(0.12, 52).press(forDuration: 0.5, thenDragTo: foot(0.5, 52), withVelocity: .slow, thenHoldForDuration: 0.6)
-        pause(1.5)
+        swipe((0.5, 0.7), (0.5, 0.5)); pause(2.5)
+        swipe((0.5, 0.45), (0.5, 0.62)); pause(2.5)
+        swipe((0.5, 0.7), (0.5, 0.4)); pause(2.5)
+        foot(0.1, 47).tap(); pause(2.5)
+        foot(0.3, 52).press(forDuration: 0.7, thenDragTo: foot(0.7, 52), withVelocity: .slow, thenHoldForDuration: 0.6)
+        pause(2.5)
+        foot(0.7, 52).press(forDuration: 0.5, thenDragTo: foot(0.12, 52), withVelocity: .slow, thenHoldForDuration: 0.6)
+        pause(2.5)
+        foot(0.5, 52).tap(); pause(2.5)
         ask("cut")
     }
 
