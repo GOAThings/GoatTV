@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -23,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -42,17 +42,19 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import cc.slokker.itv.ui.glass.Backdrop
 import cc.slokker.itv.ui.glass.GlassBend
@@ -138,6 +140,12 @@ internal class PhoneMenuState {
         change { menu.go(tab.ordinal, it, jump) }
     }
 
+    /** Outra página dentro da mesma: a de antes podia estar a meio, e esta pode nem ter para onde andar. */
+    fun turned() {
+        read = 0f
+        change { menu.open(it) }
+    }
+
     // ---- A página a andar ----
 
     private var read = 0f
@@ -195,6 +203,16 @@ internal class PhoneMenuState {
     private companion object {
         const val FAR = 1e6f
     }
+}
+
+/** O menu por baixo da página onde se está; null onde não há (os tablets, e o que se abre por cima de tudo). */
+internal val LocalPhoneMenu = staticCompositionLocalOf<PhoneMenuState?> { null }
+
+/** No cimo de uma página: ao abrir, o menu volta todo. */
+@Composable
+internal fun BringsMenu() {
+    val menu = LocalPhoneMenu.current ?: return
+    LaunchedEffect(menu) { menu.turned() }
 }
 
 /** O fim da barra, acima do fim do ecrã: o do desenho, ou por cima dos botões do Android. */
@@ -284,11 +302,13 @@ internal fun PhoneMenuBar(menu: PhoneMenuState, glass: MenuGlass, tab: PhoneTab,
     val tick = { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); Unit }
     LaunchedEffect(menu) { menu.moves(tick) }
     val choose by rememberUpdatedState(onTab)
+    val names = PhoneTab.entries.map { menuName(it, s.tabGuide, s.favorites, s.search, s.settings) }
+    val size = menuNameSize(names)
     Box(Modifier.fillMaxSize()) {
         Layout(
             {
                 Layout(
-                    { for (t in PhoneTab.entries) MenuItem(menu, t, menuName(t, s.tabGuide, s.favorites, s.search, s.settings), tab == t) { choose(t) } },
+                    { for (t in PhoneTab.entries) MenuItem(menu, t, names[t.ordinal], size, tab == t) { choose(t) } },
                     // (O dedo é da barra toda, e não de cada botão; o teclado e quem ouve o ecrã carregam nos botões.)
                     Modifier.pointerInput(menu) {
                         awaitEachGesture {
@@ -353,6 +373,29 @@ private fun menuName(tab: PhoneTab, guide: String, favorites: String, search: St
     PhoneTab.Menu -> settings
 }
 
+/** As letras dos nomes, todas iguais: as do desenho, um pouco maiores com o texto em grande, e o que for preciso mais pequenas para o mais comprido caber. */
+@Composable
+private fun menuNameSize(names: List<String>): TextUnit {
+    val measure = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val width = LocalConfiguration.current.screenWidthDp
+    return remember(names, density, width) {
+        val size = NAME * minOf(density.fontScale, LARGEST)
+        val room = (width - 2 * (PhoneMenu.SIDE + PhoneMenu.INSET)) / names.size - 2 * BETWEEN
+        with(density) {
+            val longest = names.maxOf { measure.measure(it, NAME_STYLE.copy(fontSize = size.dp.toSp()), maxLines = 1, softWrap = false).size.width.toDp().value }
+            (size * minOf(1f, room / longest)).dp.toSp()
+        }
+    }
+}
+
+private val NAME_STYLE = TextStyle(fontFamily = ItvFont, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+
+/** O tamanho deles, quanto podem crescer, e a folga de cada lado (dp). */
+private const val NAME = 11f
+private const val LARGEST = 1.25f
+private const val BETWEEN = 3f
+
 private fun menuIcon(tab: PhoneTab): ImageVector = when (tab) {
     PhoneTab.Tv -> ItvIcons.Guide
     PhoneTab.Guide -> ItvIcons.Calendar
@@ -362,18 +405,14 @@ private fun menuIcon(tab: PhoneTab): ImageVector = when (tab) {
 }
 
 @Composable
-private fun MenuItem(menu: PhoneMenuState, tab: PhoneTab, name: String, selected: Boolean, onClick: () -> Unit) {
+private fun MenuItem(menu: PhoneMenuState, tab: PhoneTab, name: String, size: TextUnit, selected: Boolean, onClick: () -> Unit) {
     val tint = if (menu.lit == tab.ordinal) LocalAccent.current.start else ItvColors.Text
     Column(
         Modifier.selectable(selected, interactionSource = null, indication = null, role = Role.Tab, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(menuIcon(tab), null, tint = tint, modifier = Modifier.size(24.dp).graphicsLayer { translationY = menu.iconDown * ICON_DOWN.toPx() })
-        // (Com o texto em grande, ou um nome comprido, encolhe até caber: nunca se corta.)
-        BasicText(
-            name, Modifier.graphicsLayer { alpha = menu.wordSeen }, maxLines = 1, softWrap = false,
-            style = TextStyle(tint, fontFamily = ItvFont, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center), autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 11.sp, stepSize = 0.25.sp),
-        )
+        BasicText(name, Modifier.graphicsLayer { alpha = menu.wordSeen }, style = NAME_STYLE.copy(tint, size), maxLines = 1, softWrap = false)
     }
 }
 

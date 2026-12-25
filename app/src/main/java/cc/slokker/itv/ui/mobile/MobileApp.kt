@@ -313,7 +313,7 @@ fun MobileMain(vm: AppViewModel) {
             arrived = { small -> if (small) nav = nav.minimize() else if (nav.video) nav = nav.openPlayer() },
             Modifier.fillMaxSize().backstage().drawBehind { cover(if (landscape) Color.Black else ItvColors.Background) }.padding(top = strip),
             behind = {
-                if (!big || rested) CompositionLocalProvider(LocalBarSpace provides endRoom(video)) {
+                if (!big || rested) CompositionLocalProvider(LocalBarSpace provides endRoom(video), LocalPhoneMenu provides glassMenu) {
                     Box(Modifier.fillMaxSize()) { when (under.tab) {
                         PhoneTab.Tv -> when {
                             // (O canal em grande foi fechado noutro separador.)
@@ -512,5 +512,5 @@ private const val RESTED_MS = 2_500L
 /** Guarda o [PhoneNav] ao rodar e quando a app vai para trás. */
 private val PhoneNavSaver = listSaver<PhoneNav, Any?>({ it.toList() }, { PhoneNav.fromList(it) })
 
-/** O espaço por baixo das listas: o menu e, quando há, o leitor pequeno (ver [endRoom]). */
-internal val LocalBarSpace = compositionLocalOf { 24.dp }
+/** O espaço por baixo das listas: o menu e, quando há, o leitor pequeno (ver [endRoom]). O dos tablets é o do mini-leitor deles. */
+internal val LocalBarSpace = compositionLocalOf { 92.dp }

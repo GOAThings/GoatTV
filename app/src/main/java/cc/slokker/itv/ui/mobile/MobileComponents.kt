@@ -189,6 +189,7 @@ internal fun PageTitle(title: String, modifier: Modifier = Modifier) = Text(
 /** O topo de uma página: voltar atrás e o título. */
 @Composable
 internal fun PageHeader(title: String, back: String, onBack: () -> Unit) {
+    BringsMenu()
     val accent = LocalAccent.current.start
     Box(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         Row(Modifier.align(Alignment.CenterStart).clip(PhoneShapes.List).clickable(onClick = onBack).padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
