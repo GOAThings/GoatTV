@@ -497,6 +497,138 @@ final class PadTests: TouchTests {
         list("standing-cards", must: false)
     }
 
+    // MARK: O vídeo a ir com o dedo
+
+    /// Onde está o leitor pequeno: em que metade do ecrã, e se em baixo. nil: não há. (Pelo X dele, que está no canto de cima, à direita.)
+    private func corner() -> (left: Bool, low: Bool)? {
+        var close = CGRect.zero
+        walk { s in if s.elementType == .button, s.label == "Close", s.frame.maxY > close.maxY { close = s.frame } }
+        guard !close.isEmpty else { return nil }
+        let size = app.frame.size
+        return (left: close.midX < size.width / 2, low: close.midY > size.height / 2)
+    }
+
+    /// Puxa a imagem; e o que ficou: grande, ou num canto, com o canal que estava.
+    private func pull(_ name: String, _ from: (CGFloat, CGFloat), _ to: (CGFloat, CGFloat), _ speed: XCUIGestureVelocity = .default, left: Bool?, line: UInt = #line) {
+        swipe(from, to, speed); pause(1); shot("u-\(name)")
+        let big = find("Audio", seconds: 1) != nil, at = corner(), now = playing(big: big)
+        print("== \(name): \(now ?? "nothing") plays, \(big ? "big" : at.map { ($0.left ? "left" : "right") + ($0.low ? ", low" : ", high") } ?? "nowhere")")
+        XCTAssertEqual(now, "Lumen Cinema", "\(name): another channel plays", line: line)
+        XCTAssertEqual(big, left == nil, "\(name): the picture is \(big ? "still big" : "small")", line: line)
+        if let left, !big {
+            XCTAssertEqual(at?.left, left, "\(name): the other corner", line: line)
+            XCTAssertEqual(at?.low, true, "\(name): not at the bottom", line: line)
+        }
+    }
+
+    /// Um toque no leitor pequeno: grande outra vez.
+    private func enlarge() {
+        guard let at = corner() else { return XCTFail("there is no small player") }
+        // (Longe dos botões dele.)
+        touch(at.left ? 0.2 : 0.88, 0.86, wait: 2.5)
+        sees("Audio")
+    }
+
+    /// Puxado para baixo fica no canto para onde o levaram, por cima da página de onde se veio, e lá fica; pouco, ou para cima, volta ao sítio dele.
+    func testPulledToACorner() {
+        lie()
+        open(["-AppColors", "black"] + Self.lumen + PhoneTests.stars)
+        watch(); shot("u-big")
+        pull("a-little", (0.38, 0.25), (0.38, 0.31), .slow, left: nil)
+        pull("upwards", (0.38, 0.4), (0.38, 0.15), left: nil)
+        pull("to-the-left", (0.38, 0.25), (0.2, 0.75), left: true)
+        // No início o canal não passa para a imagem grande de lá: fica onde o dedo o pôs.
+        sees("All channels")
+        moving("u-left-moves", least: 0)
+        XCTAssertEqual(corner()?.left, true, "it does not stay in the corner")
+        enlarge()
+        pull("flicked-to-the-right", (0.38, 0.2), (0.5, 0.42), 3_000, left: false)
+        // Indo a outro lado e voltando, o início é outra vez como sempre.
+        tap("TV guide", wait: 3); shot("u-guide")
+        enlarge()
+        pull("back-in-the-guide", (0.38, 0.25), (0.6, 0.75), left: false)
+        sees("Tonight")
+        tap("Home screen", wait: 3); shot("u-home-as-always")
+        XCTAssertNil(corner(), "the channel is not in the big picture of the home page")
+    }
+
+    /// Em ecrã inteiro puxá-lo sai dele. Com vários canais vão todos juntos, lado a lado ou um grande e os outros pequenos.
+    func testPulledOutOfFullScreen() {
+        lie()
+        open(["-AppColors", "black"] + Self.lumen + PhoneTests.stars)
+        watch()
+        tap("Full screen", wait: 2.5)
+        pull("full-a-little", (0.5, 0.2), (0.5, 0.27), .slow, left: nil)
+        sees("Exit full screen")
+        pull("out-of-full-screen", (0.5, 0.2), (0.45, 0.7), left: nil)
+        sees("Full screen")
+        // A fila dos canais é do dedo, em ecrã inteiro.
+        tap("Full screen", wait: 2.5); tap("Channels", wait: 2)
+        swipe((0.5, 0.86), (0.5, 0.98)); swipe((0.7, 0.86), (0.4, 0.86)); shot("u-row-of-channels")
+        sees("Exit full screen")
+        XCTAssertEqual(playing(big: true), "Lumen Cinema", "the finger on the row changed the channel")
+        tap("Exit full screen", wait: 2.5)
+        tap("Add channel", wait: 2); tap("Entertainment"); tap("Atlas Plus", wait: 8); shot("u-two")
+        pull("two-to-the-left", (0.2, 0.25), (0.15, 0.75), left: true)
+        moving("u-two-move", least: 0)
+        enlarge(); shot("u-two-big-again")
+    }
+
+    /// Para um lado muda de canal, e ao contrário em árabe; para cima e para baixo já não.
+    func testPulledSideways() {
+        lie()
+        open(["-AppColors", "black"] + Self.lumen + PhoneTests.stars)
+        watch()
+        func slide(_ name: String, _ left: Bool, _ wanted: String) {
+            swipe((left ? 0.6 : 0.2, 0.25), (left ? 0.2 : 0.6, 0.25)); pause(5); shot("u-\(name)")
+            let now = playing(big: true)
+            print("== \(name): \(now ?? "nothing") plays")
+            XCTAssertEqual(now, wanted, name)
+        }
+        slide("next", true, "Orbit Movies")
+        slide("before", false, "Lumen Cinema")
+        open(["-AppColors", "black", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"] + Self.lumen + PhoneTests.stars, until: nil)
+        touch(0.75, 0.42, wait: 8); shot("u-arabic-big")
+        swipe((0.5, 0.25), (0.85, 0.25)); pause(5); shot("u-arabic-next")
+        print("== arabic, to the right: \(playing(big: true) ?? "nothing") plays")
+        XCTAssertEqual(playing(big: true), "Orbit Movies", "in Arabic the next channel comes from the left")
+        swipe((0.62, 0.25), (0.2, 0.75)); pause(1); shot("u-arabic-to-the-left")
+    }
+
+    func testPulledStanding() {
+        open(["-AppColors", "black"] + Self.lumen + PhoneTests.stars)
+        watch()
+        pull("standing-to-the-right", (0.5, 0.2), (0.75, 0.75), left: false)
+        enlarge()
+        pull("standing-to-the-left", (0.5, 0.2), (0.25, 0.75), left: true)
+    }
+
+    /// A meio do caminho, para se ver o que aparece por trás; e um filme.
+    func testPulledHalfWay() {
+        lie()
+        open(["-AppColors", "black", "-PullAt", "0.5,-200"] + Self.lumen + PhoneTests.stars)
+        watch(9); shot("u-half-way")
+        open(["-AppColors", "light", "-PullAt", "0.35,150"] + Self.lumen + PhoneTests.stars)
+        watch(9); shot("u-a-third-of-the-way-in-light")
+        open(["-AppColors", "black", "-PullAt", "0.5"] + Self.lumen + PhoneTests.stars)
+        tap("Watch", wait: 2); tap("Full screen", wait: 8); shot("u-half-way-out-of-full-screen")
+        stand()
+        open(["-AppColors", "black", "-PullAt", "0.5,100"] + Self.lumen + PhoneTests.stars)
+        watch(9); shot("u-half-way-standing")
+        lie()
+        open(["-AppColors", "black"] + Self.lumen + PhoneTests.stars)
+        watch(); pause(3)
+        ask("film")
+        swipe((0.38, 0.25), (0.2, 0.75)); pause(1.5)
+        touch(0.2, 0.86, wait: 2.5)
+        swipe((0.38, 0.2), (0.5, 0.42), 3_000); pause(1.5)
+        touch(0.88, 0.86, wait: 2.5)
+        swipe((0.38, 0.25), (0.38, 0.32), .slow); pause(1)
+        tap("Full screen", wait: 2.5)
+        swipe((0.5, 0.2), (0.45, 0.7)); pause(2)
+        ask("cut")
+    }
+
     /// Os cantos ao contrário (o leitor com os de sempre, o resto redondo): cada zona muda toda.
     func testCornersTheOtherWay() {
         lie()

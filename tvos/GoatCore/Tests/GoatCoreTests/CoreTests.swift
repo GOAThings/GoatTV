@@ -17,6 +17,7 @@ enum CoreTests {
         ("accentsInLight", accentsInLight),
         ("popupMenu", popupMenu),
         ("popupPull", popupPull),
+        ("popupCornerPull", popupCornerPull),
         ("popupCorner", popupCorner),
         ("popupLift", popupLift),
         ("goatCoreH264Aac", goatCoreH264Aac),

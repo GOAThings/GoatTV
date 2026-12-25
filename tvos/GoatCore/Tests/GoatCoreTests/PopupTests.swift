@@ -70,6 +70,34 @@ extension CoreTests {
         try expect(PlayerPull.channel(4, speed: 0, width: 390, rtl: false), 0)
     }
 
+    /// O vídeo do iPad puxado para um canto: vai com o dedo, e largado acaba no sítio, com o embalo dele.
+    static func popupCornerPull() throws {
+        let big = CGRect(x: 76, y: 24, width: 792, height: 446), small = CGRect(x: 888, y: 640, width: 304, height: 171), way = CornerPull.way(big, small)
+        try near(way, small.midY - big.midY, 1, "way")
+        try near(CornerPull.wayOut(800), 360, 1, "way out of the full screen")
+        let half = CornerPull.picture(big, small, by: CGSize(width: -120, height: way / 2), way: way)
+        try near(CornerPull.done(way / 2, way: way), 0.5, 0.01, "half")
+        try near(half.midX, big.midX - 120, 1.5, "goes with the finger to the side"); try near(half.midY, big.midY + way / 2, 1.5, "and down")
+        try near(half.width, (big.width + small.width) / 2, 1.5, "width")
+        try expect(CornerPull.stays(way / 2, speed: 0, way: way), true)
+        try expect(CornerPull.stays(way / 10, speed: 0, way: way), false)
+        try expect(CornerPull.left(300, speed: 0, from: 76, to: 1210), true)
+        try expect(CornerPull.left(900, speed: 0, from: 76, to: 1210), false)
+        try near(CGFloat(CornerPull.page(0)), 1, 0.01, "page"); try near(CGFloat(CornerPull.page(1)), 0, 0.01, "page at the end")
+
+        let flight = CornerFlight()
+        flight.go(half, to: small, speed: CGSize(width: 900, height: 400), done: 0.5, end: 1, now: 10)
+        try near(flight.rect(to: small, now: 10).midX, half.midX, 1, "leaves from where it is")
+        // Continua para onde ia: logo a seguir já andou, para esse lado.
+        try expect(flight.rect(to: small, now: 10.02).midX > half.midX + 10, true)
+        try expect(flight.rests(10.02), false)
+        let there = flight.rect(to: small, now: 14)
+        try near(there.minX, small.minX, 1, "lands, left"); try near(there.minY, small.minY, 1, "lands, top"); try near(there.width, small.width, 1, "lands, width")
+        try near(flight.done(14), 1, 0.01, "done"); try expect(flight.rests(14), true)
+        // O sítio mudou pelo caminho: acaba no novo.
+        try near(flight.rect(to: small.offsetBy(dx: -50, dy: 0), now: 14).minX, small.minX - 50, 1, "another place")
+    }
+
     /// Os números no canto: a linha pequena, o cartão, e outra vez a linha.
     static func popupCorner() throws {
         let card = CornerCard(small: CGSize(width: 222, height: 42), round: 30)

@@ -68,6 +68,7 @@ struct PadMain: View {
     @Environment(\.played) private var played
     @Environment(\.layoutDirection) private var direction
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var still
     @Binding var tab: PhoneTab
     @Binding var home: Bool
     @Binding var stopped: Bool
@@ -115,6 +116,11 @@ struct PadMain: View {
     @State private var beforeSearch = PadPage.home
     @State private var asked = false
     @State private var number = NumberEntry()
+    /// O vídeo a ir com o dedo (só no iPad). [prepared]: a página de trás está feita; [cornered]: pôs-se o canal num canto com o dedo, e lá fica até se ir a outro
+    /// lado, também no início.
+    @State private var pull = PadPull()
+    @State private var prepared = false
+    @State private var cornered = false
 
     private var page: PadPage {
         switch tab {
@@ -136,15 +142,18 @@ struct PadMain: View {
         if next != .search { searching = "" } else if page != .search { beforeSearch = page }
         closeMenu()
         expanded = false
+        // Sem nenhum canal a dar, abre-se o último.
+        if next == .watch, stopped, let current = model.current {
+            model.play(current, from: model.groupId)
+            played()
+        } else {
+            show(next)
+        }
+    }
+
+    private func show(_ next: PadPage) {
         switch next {
-        case .watch:
-            // Sem nenhum canal a dar, abre-se o último.
-            if stopped, let current = model.current {
-                model.play(current, from: model.groupId)
-                played()
-            } else {
-                (tab, home) = (.tv, false)
-            }
+        case .watch: (tab, home) = (.tv, false)
         case .home: (tab, home, homeGroup) = (.tv, true, nil)
         case .group(let id): (tab, home, homeGroup, lastGroup) = (.tv, true, id, id)
         case .guide: tab = .guide
@@ -282,12 +291,27 @@ struct PadMain: View {
     // MARK: A janela
 
     /// O menu fica inteiro ao lado das páginas quando há espaço, e só com os ícones ao lado do canal. (A grelha do guia precisa de mais.)
-    private func compact(_ screen: CGSize) -> Bool { page == .watch || !PadFrame(screen: screen).roomForMenu || page == .guide && screen.width < 1240 }
+    private func compact(_ screen: CGSize, _ page: PadPage) -> Bool { page == .watch || !PadFrame(screen: screen).roomForMenu || page == .guide && screen.width < 1240 }
 
-    private func measures(_ geo: GeometryProxy) -> PadFrame {
+    private func measures(_ geo: GeometryProxy, _ page: PadPage) -> PadFrame {
         let i = geo.safeAreaInsets
         let screen = CGSize(width: geo.size.width + i.leading + i.trailing, height: geo.size.height + i.top + i.bottom)
-        return PadFrame(screen: screen, insets: i, docked: compact(screen) ? Desktop.rail : Desktop.menu)
+        return PadFrame(screen: screen, insets: i, docked: compact(screen, page) ? Desktop.rail : Desktop.menu)
+    }
+
+    /// A página que está, ou a que o canal em grande tapa: a de onde se veio.
+    private var under: PadPage {
+        guard page == .watch else { return page }
+        if case .group(let id) = back, model.isGroupLocked(id) { return .home }
+        return back
+    }
+
+    /// Onde a imagem está e para onde pode ir.
+    private func places(_ geo: GeometryProxy) -> PadPlaces {
+        let channel = measures(geo, .watch), other = measures(geo, under)
+        let one = turned(other.mini(left: true, top: false), other), two = turned(other.mini(left: false, top: false), other)
+        return PadPlaces(page: turned(channel.video, channel), full: channel.full, left: mirrored ? two : one, right: mirrored ? one : two,
+                         from: mirrored ? 0 : other.docked, to: other.screen.width - (mirrored ? other.docked : 0))
     }
 
     private var mirrored: Bool { direction == .rightToLeft }
@@ -301,7 +325,7 @@ struct PadMain: View {
 
     /// No início, um canal só dá na imagem grande de lá (um com PIN não: fica no mini-leitor).
     private var liveAtHome: Bool {
-        page == .home && !stopped && !tiles.several && !model.isRadio && !SmallWindow.shared.open && model.current.map { HomePage.open($0, model) } == true
+        page == .home && !cornered && !stopped && !tiles.several && !model.isRadio && !SmallWindow.shared.open && model.current.map { HomePage.open($0, model) } == true
     }
 
     /// O vídeo por cima das páginas: com o canal em grande, ou no mini-leitor. (Na janela pequena não está aqui.)
@@ -309,32 +333,23 @@ struct PadMain: View {
 
     var body: some View {
         GeometryReader { geo in
-            let buttons = geo.windowButtons, frame = measures(geo), mini = staged && page != .watch
-            // (Com o vídeo a encher o ecrã, o que está por trás dele não se lê em voz alta nem se toca.)
-            let behind = page == .watch && expanded
+            let buttons = geo.windowButtons, frame = measures(geo, page), mini = staged && page != .watch
             // O espaço que as páginas deixam no fim, para o mini-leitor não tapar as últimas linhas.
             let room = mini && !miniTop ? miniRect(frame).height + 24 : 0
             ZStack(alignment: .topLeading) {
-                HStack(spacing: 0) {
-                    side(compact: compact(frame.screen)).frame(width: frame.docked)
-                        // (Nem por baixo do menu inteiro.)
-                        .accessibilityHidden(behind || menuOpen)
-                    // O guia trata do espaço dele.
-                    content(frame, room)
-                        // (No iPad, por baixo da procura; o início vai até ao cimo.)
-                        .padding(.top, page == .watch || page == .home ? 0 : Desktop.strip)
-                        .pageRoom(page == .guide ? 0 : room)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        // O que desliza sai por baixo da procura, e não por trás dela.
-                        .clipShape(PageClip(top: page == .watch || page == .home ? -400 : Desktop.strip))
-                        .accessibilityHidden(behind)
-                }
-                if page != .watch {
-                    SearchStrip(text: Binding(get: { searching }, set: search), results: page == .search, asked: $asked, onOpen: { open(.search) },
-                                onLeave: { search(""); if page == .search { open(beforeSearch) } })
-                        .padding(.leading, frame.docked)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                        .ignoresSafeArea(edges: Desktop.on ? .top : [])
+                if Desktop.on {
+                    layer(page, frame, room)
+                } else {
+                    // A página de onde se veio está por trás da do canal, já feita: puxado para um canto, é ela que aparece.
+                    let watching = page == .watch
+                    if !watching || prepared || pull.way == .corner {
+                        let below = measures(geo, under)
+                        ZStack(alignment: .topLeading) { layer(under, below, watching ? miniRect(below).height + 24 : room) }
+                            .modifier(PadBehind(pull: pull, covered: watching && pull.way != .corner))
+                    }
+                    if watching || pull.way == .corner {
+                        layer(.watch, measures(geo, .watch), 0).modifier(PadLeaving(pull: pull)).allowsHitTesting(watching).accessibilityHidden(!watching)
+                    }
                 }
                 if staged { stage(frame) }
                 // Os números do canal, no canto da imagem dele; o cartão pode passar para baixo dela.
@@ -348,10 +363,12 @@ struct PadMain: View {
                     }
                     .ignoresSafeArea()
                     .environment(\.layoutDirection, .leftToRight)
+                    .opacity(pull.way == nil ? 1 : 0)
                 }
                 if !(page == .watch && expanded) { wholeMenu }
             }
             .hudPops(hud, tiles, actions)
+            .onChange(of: Desktop.on ? PadPlaces() : places(geo), initial: true) { _, places in pull.place(places) }
             // A ilha dos avisos fica por cima da imagem, e não do meio da janela, quando ela não a enche.
             .onChange(of: page == .watch && !expanded && staged ? turned(frame.video, frame) : nil, initial: true) { _, box in model.island.set(middle: box?.midX, deep: box?.midY) }
             // O teclado é dela quando não há mais nada aberto.
@@ -389,8 +406,19 @@ struct PadMain: View {
             } else {
                 expanded = false
             }
-            if new != .search { searching = "" }
+            // (Do canal volta-se aos resultados com o dedo: o que se escreveu fica.)
+            if new != .search, Desktop.on || new != .watch { searching = "" }
+            if new == .watch || old != .watch { cornered = false }
         }
+        .onChange(of: still, initial: true) { _, still in pull.still = still }
+        // A página de onde se veio fica por trás do canal, como estava. Se a app abriu logo nele, faz-se um bocado depois, quando já não há mais nada a acontecer.
+        .task(id: page == .watch) {
+            if page == .watch, !prepared { try? await Task.sleep(for: .seconds(1.5)) }
+            if !Task.isCancelled { prepared = true }
+        }
+        #if DEBUG
+        .task(id: "\(page == .watch && !stopped)|\(expanded)") { if page == .watch, !stopped { await pull.hold(full: expanded) } }
+        #endif
         .onChange(of: scenePhase) { _, phase in
             if phase == .inactive, !stopped { LastPictures.shared.keep(model) }
         }
@@ -425,7 +453,7 @@ struct PadMain: View {
     }
 
     /// O grupo aceso no menu.
-    private var litGroup: String? {
+    private func litGroup(_ page: PadPage) -> String? {
         switch page {
         case .group(let id): id
         case .guide: GuidePage.shown(model, guide.group)
@@ -433,8 +461,35 @@ struct PadMain: View {
         }
     }
 
-    private func side(compact: Bool) -> some View {
-        SideMenu(compact: compact, page: page, group: litGroup, onOpen: open, onChannels: openChannels, onGroup: openGroup, onSearch: askSearch,
+    /// Uma página inteira: o menu ao lado dela, e a procura por cima. ([watch]: a do canal, sem ela.)
+    @ViewBuilder private func layer(_ page: PadPage, _ frame: PadFrame, _ room: CGFloat) -> some View {
+        // (Com o vídeo a encher o ecrã, o que está por trás dele não se lê em voz alta nem se toca.)
+        let behind = page == .watch && expanded
+        HStack(spacing: 0) {
+            side(page, compact: compact(frame.screen, page)).frame(width: frame.docked)
+                // (Nem por baixo do menu inteiro.)
+                .accessibilityHidden(behind || menuOpen)
+            // O guia trata do espaço dele.
+            content(page, frame, room)
+                // (No iPad, por baixo da procura; o início vai até ao cimo.)
+                .padding(.top, page == .watch || page == .home ? 0 : Desktop.strip)
+                .pageRoom(page == .guide ? 0 : room)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // O que desliza sai por baixo da procura, e não por trás dela.
+                .clipShape(PageClip(top: page == .watch || page == .home ? -400 : Desktop.strip))
+                .accessibilityHidden(behind)
+        }
+        if page != .watch {
+            SearchStrip(text: Binding(get: { searching }, set: search), results: page == .search, asked: $asked, onOpen: { open(.search) },
+                        onLeave: { search(""); if page == .search { open(beforeSearch) } })
+                .padding(.leading, frame.docked)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .ignoresSafeArea(edges: Desktop.on ? .top : [])
+        }
+    }
+
+    private func side(_ page: PadPage, compact: Bool) -> some View {
+        SideMenu(compact: compact, page: page, group: litGroup(page), onOpen: open, onChannels: openChannels, onGroup: openGroup, onSearch: askSearch,
                 onSports: { closeMenu(); onSports() },
                 onAddList: { closeMenu(); opened = .playlist },
                 onHover: { if compact, Desktop.on { overIcons($0) } }, onWhole: { menuOpen = true })
@@ -475,7 +530,7 @@ struct PadMain: View {
         ZStack(alignment: .leading) {
             if menuOpen {
                 if !Desktop.on { Color.black.opacity(0.45).ignoresSafeArea().onTapGesture { menuOpen = false }.transition(.opacity) }
-                side(compact: false)
+                side(page, compact: false)
                     .frame(width: Desktop.menu)
                     .background(Theme.sheet.ignoresSafeArea())
                     .shadow(color: .black.opacity(0.45), radius: 24, x: 6)
@@ -496,26 +551,43 @@ struct PadMain: View {
     // MARK: O vídeo
 
     private func stage(_ f: PadFrame) -> some View {
-        let place: Stage.Place = page == .watch ? (expanded ? .full : .page) : .mini
+        // (A ir com o dedo, e até chegar, é a mesma imagem do sítio de onde saiu: só se estica.)
+        let there: Stage.Place = page == .watch ? (expanded ? .full : .page) : .mini
+        let place = switch pull.way { case nil: there; case .corner: Stage.Place.page; case .out: Stage.Place.full }
         let mini = place == .mini
-        let rect = turned(mini ? miniRect(f) : (place == .full ? f.full : f.video), f)
-        let shape = RoundedRectangle(cornerRadius: mini ? TouchCorners.player.mini : 0, style: .continuous)
-        return Stage(place: place, hud: hud, tiles: tiles, actions: actions)
+        let rect = pull.way == nil ? turned(mini ? miniRect(f) : (place == .full ? f.full : f.video), f) : pull.base
+        return Stage(place: place, hud: hud, tiles: tiles, actions: actions, pull: pull, onDrop: dropped)
             .allowsHitTesting(!mini)
             .overlay { if mini { MiniControls(focus: focus, onOpen: { open(.watch) }, onClose: stop) } }
             .frame(width: rect.width, height: rect.height)
-            .clipShape(shape)
-            // A sombra é de uma forma à parte: a do vídeo refazia-se a cada imagem.
-            .background { if mini { shape.fill(Color.black).shadow(color: .black.opacity(0.45), radius: 20, y: 8) } }
-            .overlay { if mini { shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 1).allowsHitTesting(false) } }
             .gesture(moveMini(f, rect), including: mini ? .all : .subviews)
             .environment(\.layoutDirection, direction)
-            .offset(x: rect.minX + miniDrag.width, y: rect.minY + miniDrag.height)
+            .modifier(PadPlaced(pull: pull, rect: rect, round: mini ? TouchCorners.player.mini : 0, drag: miniDrag, last: TouchCorners.player.mini))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .ignoresSafeArea()
             // (As contas são a partir da esquerda, em todas as línguas.)
             .environment(\.layoutDirection, .leftToRight)
-            .animation(.smooth(duration: 0.38), value: place)
+            .animation(pull.arrived ? nil : .smooth(duration: 0.38), value: place)
+    }
+
+    /// O dedo largou a imagem do canal. Levada para baixo fica no canto para onde ele a levou, por cima da página de onde se veio; em ecrã inteiro sai dele; e
+    /// deslizada para um lado muda de canal.
+    private func dropped(_ translation: CGSize, _ speed: CGSize) {
+        let last = under
+        let drop = pull.dropped(translation, speed: speed, rtl: mirrored) { if page != .watch { LastPictures.shared.keep(model) } }
+        switch drop {
+        case .channel(let to): tiles.zap(to)
+        case .out: expanded = false
+        case .corner(let left):
+            // ("Esquerda" é o lado do menu.)
+            (miniLeft, miniTop, cornered) = (left != mirrored, false, true)
+            UserDefaults.standard.set(miniLeft, forKey: "pad_mini_left")
+            UserDefaults.standard.set(false, forKey: "pad_mini_top")
+            // (Sem o que "open" faz a mais: a página já lá está, e fica como estava.)
+            show(last)
+        case .back: hud.touch()
+        case .nothing: break
+        }
     }
 
     /// Arrastar o mini-leitor leva-o para o canto mais perto de onde se largou.
@@ -537,7 +609,7 @@ struct PadMain: View {
 
     // MARK: As páginas
 
-    @ViewBuilder private func content(_ f: PadFrame, _ room: CGFloat) -> some View {
+    @ViewBuilder private func content(_ page: PadPage, _ f: PadFrame, _ room: CGFloat) -> some View {
         let width = f.screen.width - f.docked
         switch page {
         case .watch:
@@ -546,7 +618,7 @@ struct PadMain: View {
             HomePage(playing: !stopped, live: liveAtHome, size: CGSize(width: width, height: f.screen.height), top: f.insets.top + Desktop.strip, epgFor: $epgFor,
                      onOpen: open, onStop: stop)
         case .group(let id):
-            ChannelsPage(id: id, width: width, picker: compact(f.screen), epgFor: $epgFor, onGroup: openGroup)
+            ChannelsPage(id: id, width: width, picker: compact(f.screen, page), epgFor: $epgFor, onGroup: openGroup)
         case .guide:
             GuidePage(state: guide, width: width, room: room, epgFor: $epgFor, onGroup: openGroup)
         case .favorites:

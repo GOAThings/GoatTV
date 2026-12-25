@@ -28,7 +28,10 @@ struct StageHud: View {
                 .padding(.bottom, full ? 14 : 6)
             }
             HudButtons(full: full, hud: hud, tiles: tiles, actions: actions)
-            if hud.channels { HudChannels(hud: hud).padding(.top, 16).transition(.move(edge: .bottom).combined(with: .opacity)) }
+            if hud.channels {
+                HudChannels(hud: hud).padding(.top, 16).onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { hud.row = $0 }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
         .onHover { hud.over = $0 }
         .padding(.horizontal, full ? 40 : 14)

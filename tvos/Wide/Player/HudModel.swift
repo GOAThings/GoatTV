@@ -32,6 +32,9 @@ final class HudModel {
     var scrub: Double?
     let jumps = PlayerJumps()
 
+    /// Onde está a fila dos canais: aí o dedo é dela.
+    @ObservationIgnored var row = CGRect.zero
+
     /// O rato está em cima dos botões.
     @ObservationIgnored var over = false
     @ObservationIgnored private var hide: Task<Void, Never>?
