@@ -20,6 +20,8 @@ struct PopItem: Identifiable {
     /// A mesma linha tem sempre o mesmo nome, ainda que mude o que diz.
     let id: String
     var title: String
+    /// O que se diz dela a quem ouve o ecrã, se não for só o título.
+    var spoken: String?
     var icon: String?
     /// O que está escolhido, do outro lado da linha.
     var value: String?
@@ -75,6 +77,13 @@ struct PopSizes: Equatable {
     var narrow: CGFloat, wide: CGFloat, edge: CGFloat
     /// Cresce para baixo, se couber (e não para cima).
     var down = false
+
+    #if os(tvOS)
+    /// Quanto fica do que um popup esconde: na TV, sem nada, o foco não podia voltar a tempo para lá.
+    static let unseen = 0.015
+    #else
+    static let unseen = 0.0
+    #endif
 
     /// Para um dedo: cada linha tem 44 pontos.
     static let finger = PopSizes(pill: 44, gap: 2, side: 8, pad: 10, foot: 3, round: 30, inside: 17, icon: 22, beside: 12, text: 16, value: 15, symbol: 16,
@@ -165,7 +174,7 @@ struct PopRow: View {
     var body: some View {
         HStack(spacing: sizes.beside) {
             if let channel = item.logo {
-                ChannelLogo(url: channel.logo.flatMap(URL.init(string:)), name: channel.name, size: CGSize(width: sizes.pill * 0.86, height: sizes.pill * 0.6))
+                PopLogo(channel: channel, wide: sizes.pill * PopLogo.wide)
             } else if let icon = item.icon {
                 Image(systemName: icon).font(.system(size: sizes.symbol, weight: .semibold)).frame(width: sizes.icon)
             }
@@ -176,6 +185,28 @@ struct PopRow: View {
         .lineLimit(1)
         .foregroundStyle(color)
         .padding(.horizontal, sizes.side + sizes.inside)
+    }
+}
+
+/// O logótipo de um canal numa linha, numa placa dele: assim vê-se no preto e por baixo da pílula branca. A de um que é escuro e não tem fundo próprio é clara.
+struct PopLogo: View {
+    let channel: Channel
+    let wide: CGFloat
+    @State private var measured = false
+
+    /// Que parte da altura de uma linha ele tem de largura.
+    static let wide: CGFloat = 0.93
+    private static let plate = Color(red: 0x24 / 255, green: 0x27 / 255, blue: 0x2F / 255), light = Color(red: 0xE9 / 255, green: 0xEB / 255, blue: 0xF0 / 255)
+
+    var body: some View {
+        let url = channel.logo.flatMap(URL.init(string:)), dark = measured || url.flatMap(LogoTone.cached) == true, tall = wide * 0.66
+        ChannelLogo(url: url, name: channel.name, size: CGSize(width: wide * 0.78, height: tall * 0.72))
+            .frame(width: wide, height: tall)
+            .background(dark ? Self.light : Self.plate, in: RoundedRectangle(cornerRadius: tall * 0.28, style: .continuous))
+            .task(id: url) {
+                measured = false
+                if let url { measured = await LogoTone.isDark(url) }
+            }
     }
 }
 
@@ -236,7 +267,7 @@ extension PopRemote {
     /// Numa página com linhas: a [chosen] é a de agora.
     init(name: String, page: PopPage, chosen: Int, fromHold: Bool = false, key: @escaping (PopKey) -> Void) {
         let item = page.items.indices.contains(chosen) ? page.items[chosen] : nil
-        self.init(id: name + ":" + (item?.id ?? ""), spoken: item?.title ?? page.title, fromHold: fromHold, key: key)
+        self.init(id: name + ":" + (item?.id ?? ""), spoken: item?.spoken ?? item?.title ?? page.title, fromHold: fromHold, key: key)
     }
 }
 

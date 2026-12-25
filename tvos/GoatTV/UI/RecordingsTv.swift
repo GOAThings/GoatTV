@@ -157,7 +157,7 @@ struct RecordingsPanel: View {
             PopPage(title: r.title, items: [PopItem(id: "cancel", title: cancel, icon: "xmark", after: .then) {
                 if let series = r.seriesId { model.cancelSeries(series) } else { model.cancelScheduled(r.id) }
             }])
-        }, gone: { back("s:" + r.id) }) { _ in row.padding(.horizontal, 24) }
+        }, back: { back("s:" + r.id) }) { _ in row.padding(.horizontal, 24) }
     }
 
     /// O menu fechou-se: o foco volta à linha ou, se ela já não está cá, à primeira.
@@ -190,6 +190,6 @@ struct RecordingsPanel: View {
             return PopPage(title: info.title, items: [PopItem(id: "end", title: s.r(running ? "stop_recording" : "recording_delete"), icon: running ? "stop.circle" : "trash", after: .then) {
                 if running { model.stopRecording(id: info.id) } else { model.deleteRecording(info.id) }
             }])
-        }, gone: { back("r:" + info.id) }) { _ in row.padding(.horizontal, 24) }
+        }, back: { back("r:" + info.id) }) { _ in row.padding(.horizontal, 24) }
     }
 }

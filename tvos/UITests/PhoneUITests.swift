@@ -62,10 +62,17 @@ class TouchTests: XCTestCase {
 
     /// Pede ao script que corre no Mac o que daqui não se pode fazer, com um papel na pasta das imagens (ver phone-pictures.sh).
     func ask(_ what: String) {
+        let left = paper(what)
+        for _ in 0..<40 where FileManager.default.fileExists(atPath: left.path) { pause(0.5) }
+        pause(2)
+    }
+
+    /// Só deixa o papel.
+    @discardableResult
+    func paper(_ what: String) -> URL {
         let paper = URL(fileURLWithPath: folder).appendingPathComponent("please-\(what)")
         try? Data().write(to: paper)
-        for _ in 0..<40 where FileManager.default.fileExists(atPath: paper.path) { pause(0.5) }
-        pause(2)
+        return paper
     }
 
     // MARK: Tocar
@@ -202,10 +209,11 @@ class TouchTests: XCTestCase {
         pause(1.5)
     }
 
-    /// Sai da app por uns segundos, e volta.
+    /// Sai da app por uns segundos, e volta. (O Mac do CI vê em que é que ela gasta os primeiros.)
     func leave(for seconds: TimeInterval) {
         XCUIDevice.shared.press(.home)
         pause(seconds)
+        paper("sample")
         app.activate()
         pause(5)
     }
@@ -624,9 +632,9 @@ final class PhoneTests: TouchTests {
         hold("Atlas Plus"); shot("m0-out-of-a-channel")
         tap("Favourite", wait: 2); shot("m1-lists-of-a-channel")
         tap("New list", wait: 2); shot("m2-a-new-list")
-        touch(0.02, 0.97); gone("New list")
+        touch(0.5, 0.17); gone("New list")
         tap("Favourite", wait: 2); shot("m3-out-of-the-star")
-        touch(0.02, 0.97)
+        touch(0.5, 0.17)
         tap("More", wait: 2); shot("m4-more")
         tap("Sleep timer", wait: 2); shot("m5-sleep-timer")
         touch(0.02, 0.6)
@@ -673,7 +681,8 @@ final class PhoneTests: TouchTests {
         leave(for: 3); shot("p3-back-soon")
         XCTAssertFalse(asksPin, "asks for the PIN after a few seconds")
         leave(for: 28); shot("p4-asks-again")
-        XCTAssertTrue(asksPin, "does not ask for the PIN after a long time away")
+        XCTAssertTrue(app.buttons["pin:1"].firstMatch.waitForExistence(timeout: 12), "does not ask for the PIN after a long time away")
+        shot("p4-asks-again-later")
         XCTAssertNotNil(find("🔒 Movies", seconds: 1) ?? find("\"Orbit Movies\" is locked", seconds: 1), "the group is still open")
         type(pin: "1234")
         pause(8); shot("p5-watching-again")

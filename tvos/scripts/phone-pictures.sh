@@ -46,6 +46,8 @@ helper() {
             case "$paper" in
                 *-left) turn "Rotate Left" 123;;
                 *-right) turn "Rotate Right" 124;;
+                # O que a app faz nos próximos segundos, para se saber o que a prende.
+                *-sample) sample "$(pgrep -x GoatTV | tail -1)" 9 -file "$OUT/sample-$(date +%H%M%S).txt" >/dev/null 2>&1 & ;;
             esac
             rm -f "$paper"
         done

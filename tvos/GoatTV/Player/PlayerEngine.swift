@@ -20,6 +20,10 @@ final class PlayerEngine: NSObject {
     @ObservationIgnored var subtitleSample: String? {
         didSet { goatCorePlayback?.view.sample = subtitleSample }
     }
+    /// As legendas dentro da imagem, e não nas barras pretas: com ela afastada para o lado, as barras não se veem.
+    @ObservationIgnored var subtitlesInside = false {
+        didSet { goatCorePlayback?.view.subtitlesInside = subtitlesInside }
+    }
 
     enum State: Equatable {
         case idle

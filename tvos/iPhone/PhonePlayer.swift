@@ -87,6 +87,7 @@ struct VideoPane: View {
         .onChange(of: hud.shown) { _, shown in if shown { model.island.stir() } }
         // Uma legenda a fingir, enquanto se escolhe o aspeto delas.
         .onChange(of: hud.room.sampling) { _, on in tiles.player.subtitleSample = on ? model.strings.r("subtitles") : nil }
+        .onChange(of: hud.room.open) { _, open in tiles.player.subtitlesInside = open }
         // Com um menu aberto (o "Mais" cresce por cima do ecrã todo) os botões não se escondem.
         .onChange(of: rows.menu.open) { _, open in
             hud.over = open
@@ -136,6 +137,7 @@ struct VideoPane: View {
     /// O segundo de dois toques seguidos num dos lados salta 30 segundos (à esquerda para trás), se houver para onde; os outros mostram ou
     /// escondem os botões.
     private func tapped(_ at: CGPoint) {
+        guard !pull.justLeft else { return }
         // (Na imagem afastada pelas legendas: trá-la de volta.)
         if hud.busy { return hud.closePops() }
         let again = Date().timeIntervalSince(lastTap) < 0.3, x = at.x / width, clock = PlayerClock(model)

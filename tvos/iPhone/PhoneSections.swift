@@ -590,7 +590,7 @@ private struct FavoriteCard: View {
                 ZStack(alignment: .topTrailing) {
                     RadialGradient(colors: [Theme.sky.opacity(playing ? 0.35 : 0.16), .clear], center: .topLeading, startRadius: 0, endRadius: 160)
                     // Com os logos desligados, só as iniciais (um buraco ficava mal no cartão).
-                    ChannelLogo(url: model.prefs.showLogos ? model.logo(for: channel) : nil, name: channel.name, size: CGSize(width: 58, height: 38), plate: true)
+                    ChannelLogo(url: model.prefs.showLogos ? model.logo(for: channel) : nil, name: channel.name, size: CGSize(width: 58, height: 38), plate: LogoPlate(72, 48, TouchCorners.rest.own(10)))
                         .frame(width: 72, height: 48)
                         .background(Theme.logoTile, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(10), style: .continuous))
                         .holdRing(spot, round: TouchCorners.rest.own(10), color: Theme.text)

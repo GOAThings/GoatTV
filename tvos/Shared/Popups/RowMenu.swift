@@ -17,7 +17,11 @@ final class RowMenu {
     fileprivate var asked: Asked?
     /// O que está escrito na linha, numa cor: fica no cimo da forma (ou no pé, se ela crescer para cima).
     @ObservationIgnored fileprivate var face: (Color) -> AnyView = { _ in AnyView(EmptyView()) }
+    /// Fechou-se (ainda a recolher-se): na TV, o foco volta para de onde ele saiu.
+    @ObservationIgnored fileprivate var back: () -> Void = {}
     @ObservationIgnored private var last = 0
+    /// O que se abriu por último saiu do sítio da ilha.
+    @ObservationIgnored fileprivate var fromIsland = false
 
     fileprivate struct Asked: Equatable {
         let id: Int
@@ -27,26 +31,28 @@ final class RowMenu {
         let round: CGFloat
     }
 
-    /// Sai de [box], a contar do canto do ecrã, com os cantos que lá tem. [gone]: já se recolheu.
-    func open<Face: View>(_ kind: GrowMenu.Kind = .row, from box: CGRect, round: CGFloat, page: @escaping (String?) -> PopPage, gone: @escaping () -> Void = {},
-                          @ViewBuilder face: @escaping (Color) -> Face) {
+    /// Sai de [box], a contar do canto do ecrã, com os cantos que lá tem. [back]: fechou-se (na TV, para o foco voltar); [gone]: já se recolheu.
+    func open<Face: View>(_ kind: GrowMenu.Kind = .row, from box: CGRect, round: CGFloat, page: @escaping (String?) -> PopPage, back: @escaping () -> Void = {},
+                          gone: @escaping () -> Void = {}, @ViewBuilder face: @escaping (Color) -> Face) {
         guard box.width > 1 else { return }
-        ask(kind, box, round, page, gone) { AnyView(face($0)) }
+        ask(kind, box, round, page, back, gone) { AnyView(face($0)) }
     }
 
     /// O mesmo com uma tecla, sem nada à vista de onde sair: sai do sítio da ilha, com o ícone no cimo.
-    func open(icon: String, page: @escaping (String?) -> PopPage, gone: @escaping () -> Void = {}) {
-        ask(.row, nil, 0, page, gone) { color in
+    func open(icon: String, page: @escaping (String?) -> PopPage, back: @escaping () -> Void = {}) {
+        ask(.row, nil, 0, page, back, {}) { color in
             AnyView(Image(systemName: icon).font(.system(size: PopSizes.here.symbol, weight: .semibold)).foregroundStyle(color).frame(maxWidth: .infinity))
         }
     }
 
-    private func ask(_ kind: GrowMenu.Kind, _ box: CGRect?, _ round: CGFloat, _ page: @escaping (String?) -> PopPage, _ gone: @escaping () -> Void, _ face: @escaping (Color) -> AnyView) {
+    private func ask(_ kind: GrowMenu.Kind, _ box: CGRect?, _ round: CGFloat, _ page: @escaping (String?) -> PopPage, _ back: @escaping () -> Void, _ gone: @escaping () -> Void,
+                     _ face: @escaping (Color) -> AnyView) {
         guard !menu.open else { return }
         // (O de outra linha, ainda a recolher-se, sai da frente.)
         menu.shut()
-        (menu.page, menu.gone, self.face) = (page, gone, face)
+        (menu.page, menu.gone, self.back, self.face) = (page, gone, back, face)
         last += 1
+        fromIsland = box == nil
         asked = Asked(id: last, kind: kind, box: box, round: round)
     }
 
@@ -84,6 +90,15 @@ struct RowMenuLayer: View {
                 let corner = geo.frame(in: .global).origin, room = area(geo), dot = sizes.pill, middle = model.island.middle.map { $0 - corner.x } ?? geo.size.width / 2
                 let box = asked.box.map { $0.offsetBy(dx: -corner.x, dy: -corner.y) } ?? CGRect(x: middle - dot / 2, y: room.minY, width: dot, height: dot)
                 rows.menu.show(asked.kind, from: box, round: asked.box == nil ? dot / 2 : asked.round, in: room, sizes: sizes, rtl: direction == .rightToLeft, still: still)
+            }
+            .onChange(of: rows.menu.open) { _, open in
+                if !open { rows.back() }
+                // (Com ele aberto os avisos esperam: na TV só quando sai do sítio da ilha; nos outros ele chega quase sempre ao cimo.)
+                #if os(tvOS)
+                if !open || rows.fromIsland { model.island.lend(open) }
+                #else
+                if main { model.island.lend(open) }
+                #endif
             }
             // As listas de favoritos, pedidas com uma tecla.
             .onChange(of: main ? model.favoritePicker?.key : nil) {
@@ -139,9 +154,9 @@ extension View {
     func holdRing(_ spot: RowSpot, round: CGFloat, color: Color) -> some View { modifier(HoldRing(spot: spot, round: round, color: color)) }
 
     /// O menu desta linha, que sai dela toda. [when]: há alguma coisa que se possa fazer. (Quem está dentro dela sabe do dedo parado por @Environment(RowSpot.self).)
-    func rowMenu<Face: View>(round: CGFloat, when: Bool = true, page: @escaping (String?) -> PopPage, gone: @escaping () -> Void = {},
+    func rowMenu<Face: View>(round: CGFloat, when: Bool = true, page: @escaping (String?) -> PopPage, back: @escaping () -> Void = {},
                              @ViewBuilder face: @escaping (Color) -> Face) -> some View {
-        modifier(WholeRow(round: round, when: when, page: page, gone: gone, face: face))
+        modifier(WholeRow(round: round, when: when, page: page, back: back, face: face))
     }
 }
 
@@ -151,13 +166,13 @@ private struct WholeRow<Face: View>: ViewModifier {
     let round: CGFloat
     let when: Bool
     let page: (String?) -> PopPage
-    let gone: () -> Void
+    let back: () -> Void
     @ViewBuilder let face: (Color) -> Face
     @State private var spot = RowSpot()
 
     func body(content: Content) -> some View {
         content.environment(spot).rowSpot(spot, round: round).holds(spot, model.strings.r("more")) {
-            if when { rows.open(from: spot.box(), round: round, page: page, gone: gone, face: face) }
+            if when { rows.open(from: spot.box(), round: round, page: page, back: back, face: face) }
         }
     }
 }
@@ -389,3 +404,19 @@ enum ChannelRows {
         }
     }
 }
+
+#if os(tvOS)
+/// O que está por baixo do menu de uma linha: enquanto ele está aberto nada disto pode ficar com o foco, senão as setas andavam nos dois.
+struct UnderMenu: ViewModifier {
+    let rows: RowMenu
+
+    func body(content: Content) -> some View { content.disabled(rows.menu.open) }
+}
+
+/// A placa branca de onde o menu saiu.
+struct WhiteUnderMenu: ViewModifier {
+    let rows: RowMenu
+
+    func body(content: Content) -> some View { content.opacity(rows.menu.alive ? 0 : 1) }
+}
+#endif

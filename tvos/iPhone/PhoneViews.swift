@@ -477,7 +477,7 @@ struct PhoneMain: View {
                         // (Pequena, os toques são da barra dela; com o dedo a puxá-la, ainda são dela.)
                         .allowsHitTesting(big || pull.moving)
                 }
-                if big, !pull.moving { NumbersLayer(numbers: numbers, player: focus.map { model.extraPlayers[$0] } ?? model.player).environment(\.layoutDirection, direction) }
+                if big, !pull.moving { NumbersLayer(numbers: numbers, player: focus.map { model.extraPlayers[$0] } ?? model.player, top: 50).environment(\.layoutDirection, direction) }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
             // (Os sítios contam-se da esquerda, em todas as línguas.)

@@ -106,7 +106,7 @@ private struct ChannelNow: View {
         let s = model.strings
         return HStack(spacing: 18) {
             if model.prefs.showLogos {
-                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 74, height: 44), plate: true)
+                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 74, height: 44), plate: LogoPlate(98, 66, corners.plate(66)))
                     .frame(width: 98, height: 66)
                     .background(Theme.plate, in: RoundedRectangle(cornerRadius: corners.plate(66), style: .continuous))
             }
@@ -406,7 +406,8 @@ private struct ListedChannel: View {
         let faint = ink?.opacity(0.5) ?? Theme.textFaint
         return HStack(spacing: small ? 11 : 14) {
             if model.prefs.showLogos {
-                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: small ? CGSize(width: 46, height: 30) : CGSize(width: 62, height: 38), plate: true)
+                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: small ? CGSize(width: 46, height: 30) : CGSize(width: 62, height: 38),
+                            plate: LogoPlate(small ? 58 : 80, small ? 44 : 56, TouchCorners.rest.plate(small ? 44 : 56)))
                     .frame(width: small ? 58 : 80, height: small ? 44 : 56)
                     .background(Theme.plate, in: RoundedRectangle(cornerRadius: TouchCorners.rest.plate(small ? 44 : 56), style: .continuous))
                     .holdRing(ink == nil ? spot : RowSpot(), round: TouchCorners.rest.plate(small ? 44 : 56), color: Theme.text)

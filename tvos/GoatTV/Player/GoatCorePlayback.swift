@@ -154,6 +154,11 @@ final class GoatCoreView: UIView {
         }
     }
 
+    /// As legendas ficam na imagem, e não nas barras pretas por baixo dela.
+    var subtitlesInside = false {
+        didSet { if subtitlesInside != oldValue { setNeedsLayout() } }
+    }
+
     /// Uma legenda a fingir, para se ver o aspeto que se escolhe quando ninguém está a falar (nil: nenhuma).
     var sample: String? {
         didSet { if sample != oldValue { showSubtitle(said) } }
@@ -200,7 +205,8 @@ final class GoatCoreView: UIView {
         let maxWidth = bounds.width * 0.9
         let size = subtitle.sizeThatFits(CGSize(width: maxWidth, height: .greatestFiniteMagnitude))
         let width = min(maxWidth, size.width + 16)
-        let bottom = bounds.height * (1 - CGFloat(Prefs.SubtitlePosition.gap(subtitlePosition)))
+        let floor = subtitlesInside ? min(bounds.height, videoRect.maxY) : bounds.height
+        let bottom = floor - bounds.height * CGFloat(Prefs.SubtitlePosition.gap(subtitlePosition)) * (subtitlesInside ? 0.6 : 1)
         subtitle.frame = CGRect(x: (bounds.width - width) / 2, y: max(0, bottom - size.height), width: width, height: size.height)
         // As imagens DVB: o ecrã do emissor (720×576, ou o que ele disser) é a imagem do vídeo.
         imageLayer.frame = bounds

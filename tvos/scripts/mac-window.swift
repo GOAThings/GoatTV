@@ -270,7 +270,7 @@ case "right":
     post(.mouseMoved, p)
     post(.rightMouseDown, p, .right)
     post(.rightMouseUp, p, .right)
-case "tap", "point":
+case "tap", "point", "menu":
     // (Com o rato mesmo, e não pela acessibilidade: é o que uma pessoa faz.)
     guard args.count > 3 else { fail("missing text") }
     let hit = place(app, args[3]), corner = mainWindow(app).frame.origin
@@ -280,6 +280,9 @@ case "tap", "point":
     if what == "tap" {
         post(.leftMouseDown, p)
         post(.leftMouseUp, p)
+    } else if what == "menu" {
+        post(.rightMouseDown, p, .right)
+        post(.rightMouseUp, p, .right)
     }
 case "sees":
     guard args.count > 3 else { fail("missing text") }

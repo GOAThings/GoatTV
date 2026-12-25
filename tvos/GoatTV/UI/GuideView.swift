@@ -198,7 +198,7 @@ struct GuideView: View {
     private func hold(_ channel: Channel, _ entry: EpgEntry) {
         guard entry.endMs > nowMs() else { return }
         let model = self.model, box = spot.box(), wide = max(box.width, PopSizes.remote.narrow)
-        menus.open(from: box, round: Corners.side.cell, page: { _ in ChannelRows.programme(channel, entry, model) }, gone: { focused = true }) { color in
+        menus.open(from: box, round: Corners.side.cell, page: { _ in ChannelRows.programme(channel, entry, model) }, back: { focused = true }) { color in
             // (Num bloco estreito o nome estende-se com a forma.)
             Text(entry.title).font(.goat(size: 27, weight: .semibold)).lineLimit(1).foregroundStyle(color).padding(.leading, 20).frame(width: wide - 24, alignment: .leading)
         }
@@ -344,6 +344,8 @@ struct GuideView: View {
                         .fill(Color.white)
                         .frame(width: rect.width, height: rect.height)
                         .rowSpot(spot, round: Corners.side.cell)
+                        // (Com o menu do programa aberto quem está ali é ele: os cantos dela saíam de trás dos dele.)
+                        .modifier(WhiteUnderMenu(rows: menus))
                         .offset(x: rect.minX, y: rect.minY)
                         .blendMode(.difference)
                         .animation(plateSpring, value: rect)

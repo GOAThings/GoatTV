@@ -158,7 +158,7 @@ struct NewChannelList: View {
             guard let id = controller.row?.id, let playlist = model.playlists.first(where: { $0.id == id }) else { return }
             page = { _ in ChannelRows.playlist(playlist, model, before: back) }
         }
-        menus.open(from: piece.box, round: piece.round, page: page, gone: { focus.wrappedValue = .list }) { _ in
+        menus.open(from: piece.box, round: piece.round, page: page, back: { focus.wrappedValue = .list }) { _ in
             if let image = piece.image { Image(uiImage: image).resizable() }
         }
     }

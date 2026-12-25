@@ -121,8 +121,8 @@ final class ChannelPages {
         let prefs = model.prefs
         return channels.map { channel in
             // Um canal com PIN: pede-o antes de abrir, como na lista dos canais.
-            PopItem(id: "c\(channel.uid)", title: prefs.showNumbers ? "\(channel.num)  \(channel.name)" : channel.name, value: prefs.isChannelLocked(content.playlist.id, channel.key) ? "🔒" : nil,
-                    logo: prefs.showLogos ? channel : nil) { [weak self] in
+            PopItem(id: "c\(channel.uid)", title: prefs.showNumbers ? "\(channel.num)  \(channel.name)" : channel.name, spoken: prefs.showNumbers ? "\(channel.name), \(channel.num)" : nil,
+                    value: prefs.isChannelLocked(content.playlist.id, channel.key) ? "🔒" : nil, logo: prefs.showLogos ? channel : nil) { [weak self] in
                 guard let self else { return }
                 self.model.openExtra(content, channel, groupId: group(channel), slot: self.slot)
                 self.picked(self.slot)

@@ -133,7 +133,7 @@ struct PlayerPopsLayer: View {
         case .lists:
             guard let button = places[.favorite] else { break }
             let model = model, channel = channel, look = look
-            menus.open(.button, from: button, round: button.height / 2, page: { _ in ChannelRows.lists(channel, model) }, gone: refocus) {
+            menus.open(.button, from: button, round: button.height / 2, page: { _ in ChannelRows.lists(channel, model) }, back: refocus) {
                 HudFaceView(icon: look.icon(.favorite), name: look.label(.favorite, model.strings), face: pops.face(.favorite), color: $0)
             }
         // Com vários canais, os botões de juntar e de mudar um estão na barra: as listas, os grupos e os canais crescem deles.
@@ -141,9 +141,8 @@ struct PlayerPopsLayer: View {
             let key: HudButton = page == .add ? .addChannel : .changeChannel, first = page == .add ? ChannelPages.root : ChannelPages.change
             guard let button = places[key] else { break }
             let pages = channels(), title = look.label(key, model.strings), icon = look.icon(key)
-            menus.open(.button, from: button, round: button.height / 2, page: { pages.page($0 ?? first, title: title, icon: icon) ?? PopPage(title: title, items: []) }, gone: {
+            menus.open(.button, from: button, round: button.height / 2, page: { pages.page($0 ?? first, title: title, icon: icon) ?? PopPage(title: title, items: []) }, back: refocus, gone: {
                 pages.reset()
-                refocus()
             }) { HudFaceView(icon: icon, name: title, face: pops.face(key), color: $0) }
         // (Esses são da própria barra: ver HudBarMenu.)
         case .audio, .quality, .sources: return

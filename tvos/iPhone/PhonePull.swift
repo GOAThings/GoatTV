@@ -27,6 +27,9 @@ final class PhonePull {
     /// Para onde o dedo vai: sabe-se ao fim dos primeiros pontos, e daí em diante é isso. E quanto ele já tinha andado.
     @ObservationIgnored private var finger: Finger?
     @ObservationIgnored private var start: CGFloat = 0
+    /// Quando o dedo a largou. (O sistema também toma por um toque um puxão curto.)
+    @ObservationIgnored private var left = Date.distantPast
+    var justLeft: Bool { finger != nil || Date().timeIntervalSince(left) < 0.25 }
 
     private enum Finger { case pulling, sideways, nothing }
 
@@ -93,7 +96,7 @@ final class PhonePull {
 
     /// O dedo saiu. nil: não a estava a puxar; senão, se fica pequena. [onSide]: deslizou para um lado (o canal a seguir ou o de antes).
     func dropped(_ drag: DragGesture.Value, width: CGFloat, rtl: Bool = false, onSide: (Int) -> Void = { _ in }) -> Bool? {
-        defer { finger = nil }
+        defer { (finger, left) = (nil, Date()) }
         guard finger == .pulling else {
             let to = finger == .sideways ? PlayerPull.channel(drag.translation.width, speed: drag.velocity.width, width: width, rtl: rtl) : 0
             if to != 0 { onSide(to) }

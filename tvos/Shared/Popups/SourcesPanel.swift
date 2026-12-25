@@ -397,7 +397,7 @@ private struct SourcesView: View {
     static let side: CGFloat = 18
 
     var body: some View {
-        let width = min(fit(990), fit.screen - 2 * fit.side), rows = card.rows(page.kind), buttons = card.buttons(page.kind)
+        let width = min(fit(990), max(fit.card, fit.screen - 2 * fit.side)), rows = card.rows(page.kind), buttons = card.buttons(page.kind)
         VStack(alignment: .leading, spacing: 0) {
             head
             #if !os(tvOS)
@@ -443,6 +443,8 @@ private struct SourcesView: View {
                 #endif
                 if let state = head.state { Text(state).font(.goat(size: fit(24))).foregroundStyle(Self.dim).lineLimit(1) }
             }
+            // (Num telemóvel o título ocupa duas linhas.)
+            .padding(.vertical, fit(18))
             .frame(minHeight: fit(108))
             if let note = head.note { Text(note).font(.goat(size: fit(26))).foregroundStyle(Self.dim).fixedSize(horizontal: false, vertical: true).padding(.bottom, fit(24)) }
         }
@@ -505,7 +507,9 @@ private struct SourceInk: View {
         let now = page.clock.now, list = page.list, held = list.held(now), chosen = list.chosen
         let grown = (1 + Self.lift * held) * (1 - list.sunk(now)), wide = (size.width - 2 * fit(SourcesView.side)) * grown, tall = high * grown
         let pill = CGRect(x: (size.width - wide) / 2, y: list.pill(now) * pitch - (tall - high) / 2, width: wide, height: tall)
-        PopInk(window: CGRect(origin: .zero, size: size), round: 0, pill: pill, pillSeen: page.at >= 0 ? 1 : 0) { color in
+        // (Com o dedo ou o rato não se está numa linha em que não se pode carregar.)
+        let here = page.at >= 0 && !(fit.touch && rows.indices.contains(page.at) && rows[page.at].dim)
+        PopInk(window: CGRect(origin: .zero, size: size), round: 0, pill: pill, pillSeen: here ? 1 : 0) { color in
             ZStack(alignment: .topLeading) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { i, row in
                     // (Por baixo da que vai na mão não se veem as letras das outras.)
@@ -534,6 +538,9 @@ private struct SourceLine: View {
 
     /// O que se escreve em branco também se carrega; por baixo da pílula é só o desenho.
     private var live: Bool { fit.touch && color == .white }
+    /// Num telemóvel ao alto: a lista de onde vem fica por baixo do nome, que com ela ao lado não cabia, e as letras são maiores.
+    private var narrow: Bool { fit.touch && fit.screen < 600 }
+    private var grown: CGFloat { narrow ? 1.14 : 1 }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -559,15 +566,16 @@ private struct SourceLine: View {
     }
 
     private var words: some View {
-        HStack(spacing: fit(24)) {
-            if row.numbered { Text("\(index + 1)").font(.goat(size: fit(28), weight: .medium).monospacedDigit()).foregroundStyle(color.opacity(0.5)).frame(width: fit(30)) }
-            if let icon = row.icon { Image(systemName: icon).font(.system(size: fit(28), weight: .semibold)).frame(width: fit(36)) }
+        let under = narrow ? [row.sub, row.tag].compactMap { $0 }.joined(separator: " · ") : row.sub ?? ""
+        return HStack(spacing: fit(24)) {
+            if row.numbered { Text("\(index + 1)").font(.goat(size: fit(28) * grown, weight: .medium).monospacedDigit()).foregroundStyle(color.opacity(0.5)).frame(width: fit(30) * grown) }
+            if let icon = row.icon { Image(systemName: icon).font(.system(size: fit(28) * grown, weight: .semibold)).frame(width: fit(36) * grown) }
             VStack(alignment: .leading, spacing: 0) {
-                Text(row.title).font(.goat(size: fit(29), weight: .semibold))
-                if let sub = row.sub { Text(sub).font(.goat(size: fit(23)).monospacedDigit()).foregroundStyle(color.opacity(0.64)) }
+                Text(row.title).font(.goat(size: fit(29) * grown, weight: .semibold))
+                if !under.isEmpty { Text(under).font(.goat(size: fit(23) * grown).monospacedDigit()).foregroundStyle(color.opacity(0.64)) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let tag = row.tag {
+            if !narrow, let tag = row.tag {
                 Text(tag).font(.goat(size: fit(22.5), weight: .medium)).foregroundStyle(color.opacity(0.78)).padding(.horizontal, fit(20)).padding(.vertical, fit(6))
                     .background(Color(red: 0x80 / 255, green: 0x82 / 255, blue: 0x8C / 255).opacity(0.26), in: Capsule())
             }

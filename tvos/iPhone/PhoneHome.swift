@@ -190,7 +190,8 @@ private struct ContinueCard: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 0) {
                 // Sem guia o título já é o nome do canal: o logótipo fica maior e por cima fica só "Continuar" (ou nada).
-                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: current == nil ? CGSize(width: 78, height: 52) : CGSize(width: 68, height: 44), plate: true)
+                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: current == nil ? CGSize(width: 78, height: 52) : CGSize(width: 68, height: 44),
+                            plate: LogoPlate(current == nil ? 96 : 84, current == nil ? 64 : 56, TouchCorners.rest.own(10)))
                     .frame(width: current == nil ? 96 : 84, height: current == nil ? 64 : 56)
                     .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(10), style: .continuous))
                 Spacer(minLength: 0)
@@ -303,7 +304,7 @@ private struct GroupTile: View {
                 HStack(spacing: 4) {
                     ForEach(channels.prefix(3)) { channel in
                         // Com os logos desligados, só as iniciais (um buraco ficava mal no cartão).
-                        ChannelLogo(url: model.prefs.showLogos ? model.logo(for: channel) : nil, name: channel.name, size: CGSize(width: 28, height: 18))
+                        ChannelLogo(url: model.prefs.showLogos ? model.logo(for: channel) : nil, name: channel.name, size: CGSize(width: 28, height: 18), plate: LogoPlate(34, 24, TouchCorners.rest.own(6)))
                             .frame(width: 34, height: 24)
                             .background(tileFill, in: RoundedRectangle(cornerRadius: TouchCorners.rest.own(6), style: .continuous))
                     }

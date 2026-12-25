@@ -182,7 +182,7 @@ struct BackupChannelPanel: View {
                 save(rest)
                 focusSoon((rest.indices.contains(index) ? rest[index] : rest.last).map { "f:" + $0 } ?? "add")
             }])
-        }, gone: { focusSoon("f:" + f) }) { _ in row.padding(.horizontal, 24) }
+        }, back: { focusSoon("f:" + f) }) { _ in row.padding(.horizontal, 24) }
     }
 
     /// A etiqueta pequena com a lista de um canal ("Backup", "Esta lista").

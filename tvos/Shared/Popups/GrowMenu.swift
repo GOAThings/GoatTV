@@ -25,6 +25,8 @@ final class GrowMenu {
     /// As linhas que ainda estão a sair, e onde estavam.
     private(set) var leaving: PopPage?
     @ObservationIgnored private(set) var leftTops: [Int: CGFloat] = [:]
+    /// A largura que elas tinham.
+    @ObservationIgnored private(set) var leftWidth: CGFloat = 0
 
     /// As linhas de cada página (a primeira é a nil), com o que o modelo diz agora.
     @ObservationIgnored var page: (String?) -> PopPage = { _ in PopPage(title: "", items: []) }
@@ -194,7 +196,7 @@ final class GrowMenu {
     private func leave(but row: Int?, _ now: Double) {
         let page = self.page(at), seen = shape.visible(now)
         leftTops = Dictionary(uniqueKeysWithValues: page.items.indices.filter { $0 != row && seen.contains($0) }.map { ($0, shape.rowTop($0, now)) })
-        leaving = page
+        (leaving, leftWidth) = (page, width)
     }
 
     /// O que as linhas dizem mudou.
@@ -259,7 +261,7 @@ extension PopSizes {
         var widest: CGFloat = 0
         for item in page.items {
             var one = GoatFont.width(item.title, size: text, weight: .semibold)
-            if item.logo != nil { one += pill * 0.86 + beside } else if item.icon != nil { one += icon + beside }
+            if item.logo != nil { one += pill * PopLogo.wide + beside } else if item.icon != nil { one += icon + beside }
             if let shown = item.value { one += beside + GoatFont.width(shown, size: value, weight: .medium) }
             widest = max(widest, one)
         }
@@ -357,8 +359,9 @@ private struct GrowInk<Face: View>: View {
             if let old = menu.leaving {
                 ForEach(menu.leftTops.sorted { $0.key < $1.key }, id: \.key) { i, top in
                     if old.items.indices.contains(i) {
+                        // (Com a largura que tinham: numa página mais estreita os nomes saltavam.)
                         PopRow(item: old.items[i], sizes: sizes, color: color)
-                            .modifier(PopPlace(x: x, y: top, width: width, height: sizes.pill, seen: f.old, rtl: menu.rtl))
+                            .modifier(PopPlace(x: menu.rtl ? f.box.maxX - menu.leftWidth : f.box.minX, y: top, width: menu.leftWidth, height: sizes.pill, seen: f.old, rtl: menu.rtl))
                     }
                 }
                 .accessibilityHidden(true)
@@ -409,7 +412,7 @@ private struct GrowInk<Face: View>: View {
             Button { menu.pick(i) } label: { row }
                 .buttonStyle(PopTouch { menu.point(i) })
                 .onHover { if $0 { menu.point(i) } }
-                .accessibilityLabel(item.title)
+                .accessibilityLabel(item.spoken ?? item.title)
                 .accessibilityValue(item.value ?? "")
                 .accessibilityAddTraits(item.on ? .isSelected : [])
         } else {

@@ -113,8 +113,10 @@ motion() {
     note "$1: the video changed by $("$TOOL" diff "$SHOTS/$1-a.png" "$SHOTS/$1-b.png" 520 160 1000 600) %"
 }
 
-# Um clique no que tem este texto, e uns segundos para a app responder.
-tap() { "$TOOL" tap GoatTV "$1" || bad "could not click \"$1\""; sleep "${2:-2}"; }
+# Um clique no que tem este texto, e uns segundos para a app responder. (Não estando, fica escrito o que está.)
+tap() { "$TOOL" tap GoatTV "$1" || { bad "could not click \"$1\""; "$TOOL" say GoatTV > "$SHOTS/says-no-${1// /-}.txt" 2>/dev/null; }; sleep "${2:-2}"; }
+# O menu dele, com o botão direito.
+menu() { "$TOOL" menu GoatTV "$1" || bad "could not right-click \"$1\""; sleep "${2:-1.5}"; }
 click() { "$TOOL" click GoatTV "$1" "$2"; sleep "${3:-2}"; }
 press() { "$TOOL" key "$@"; sleep 1.5; }
 point() { "$TOOL" move GoatTV "$1" "$2"; sleep "${3:-1}"; }
@@ -711,9 +713,9 @@ menus() {
     gone Later update-closed
 
     note "the menu of a channel, with the favourite lists"
-    "$TOOL" right GoatTV 1210 300; sleep 1.5
+    menu "Nova Films"
     whole 24-channel-menu
-    sees "Add channel" channel-menu
+    sees Watch channel-menu
     tap Favourite 1.5
     whole 24-channel-lists
     tap "New list" 1.5
@@ -752,10 +754,12 @@ menus() {
 
     note "a second channel, picked with its name"
     tap "Add channel" 2
+    tap Demo 1.5
     tap Search 1.5
     "$TOOL" type atlas; sleep 2
     whole 24-second-search
-    press 53; press 53; press 53
+    press 53; press 53; press 53; press 53
+    gone Demo second-closed
 
     note "the PIN, and what fits in the same menu in Arabic"
     # (Os canais de um grupo bloqueado nem aparecem; um canal bloqueado vê-se, com o cadeado.)
@@ -775,7 +779,7 @@ menus() {
     tap News 2
     whole 24-pin-group
     press 53
-    gone "News is locked" pin-esc
+    gone "Enter the parental PIN" pin-esc
     start "goattv://play?name=Orbit%20Movies" -AppleLanguages "(ar)" -UITestSpare 1 && sleep 14
     "$TOOL" right GoatTV 150 300; sleep 1.5
     whole 24-channel-menu-arabic

@@ -228,7 +228,7 @@ struct PhoneNow: View {
                 Button(action: onGuide) {
                     HStack(spacing: 14) {
                         if model.prefs.showLogos {
-                            ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 52, height: 30), plate: true)
+                            ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 52, height: 30), plate: LogoPlate(68, 48, TouchCorners.player.plate(48)))
                                 .frame(width: 68, height: 48)
                                 .background(Theme.plate, in: RoundedRectangle(cornerRadius: TouchCorners.player.plate(48), style: .continuous))
                         }

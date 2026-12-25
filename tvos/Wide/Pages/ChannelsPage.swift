@@ -73,7 +73,7 @@ private struct FavoriteOrder: View {
                 ForEach(Array(channels.enumerated()), id: \.element.uid) { at, channel in
                     HStack(spacing: 14) {
                         Text(verbatim: "\(at + 1)").font(.goat(size: 14)).monospacedDigit().foregroundStyle(Theme.textFaint).frame(width: 30, alignment: .trailing)
-                        ChannelLogo(url: model.prefs.showLogos ? model.logo(for: channel) : nil, name: channel.name, size: CGSize(width: 46, height: 28), plate: true)
+                        ChannelLogo(url: model.prefs.showLogos ? model.logo(for: channel) : nil, name: channel.name, size: CGSize(width: 46, height: 28), plate: LogoPlate(62, 42, TouchCorners.rest.plate(42)))
                             .frame(width: 62, height: 42)
                             .background(Theme.plate, in: RoundedRectangle(cornerRadius: TouchCorners.rest.plate(42), style: .continuous))
                         Text(channel.name).font(.goat(size: 15.5, weight: .semibold)).lineLimit(1)
@@ -424,7 +424,7 @@ private struct ChannelLine: View {
                 Text(verbatim: "\(channel.num)").font(.goat(size: 14)).monospacedDigit().foregroundStyle(faint).frame(width: 32, alignment: .trailing)
             }
             if model.prefs.showLogos {
-                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 46, height: 28), plate: true)
+                ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 46, height: 28), plate: LogoPlate(62, 42, TouchCorners.rest.plate(42)))
                     .frame(width: 62, height: 42)
                     .background(Theme.plate, in: RoundedRectangle(cornerRadius: TouchCorners.rest.plate(42), style: .continuous))
                     .holdRing(ring ? spot : RowSpot(), round: TouchCorners.rest.plate(42), color: Theme.text)

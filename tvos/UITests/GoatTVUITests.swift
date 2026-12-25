@@ -417,7 +417,8 @@ final class GoatTVUITests: XCTestCase {
         app.launch()
         pause(18); shot("lock-start")
         press(.left, wait: 2); press(.left, wait: 2)
-        guard focus("group:Movies", .up) else { return }
+        // (Os grupos abrem no do canal, "Todos", e o bloqueado é o de baixo.)
+        guard focus("group:Movies", .down, steps: 4) else { return }
         press(.select, wait: 2); shot("lock-asks-for-the-group")
         XCTAssertTrue(asksPin, "o grupo abriu sem o PIN")
         // Um PIN que não serve: as bolas ficam vermelhas, a ilha abana a cabeça, e espera por outro.
@@ -473,7 +474,8 @@ final class GoatTVUITests: XCTestCase {
             }
             if openHud("audio") {
                 shot("pop-audio-\(language)")
-                if choose("bar:delay", language == "ar" ? .left : .right) {
+                // (Na TV o ecrã não se espelha em árabe.)
+                if choose("bar:delay", .right) {
                     press(.select, wait: 1.5); shot("pop-audio-delay-\(language)")
                     XCTAssertTrue(app.buttons["bar:delay0"].exists, "o atraso do som não abriu no de agora")
                     press(.menu, wait: 1.2)
@@ -485,8 +487,8 @@ final class GoatTVUITests: XCTestCase {
             if openHud("subtitles") {
                 pause(0.8); shot("pop-subtitles-\(language)")
                 if choose("room:subtitle_size", .down) {
-                    press(language == "ar" ? .left : .right, wait: 1); shot("pop-subtitles-size-\(language)")
-                    press(language == "ar" ? .right : .left, wait: 0.8)
+                    press(.right, wait: 1); shot("pop-subtitles-size-\(language)")
+                    press(.left, wait: 0.8)
                 }
                 press(.menu, wait: 2); shot("pop-subtitles-back-\(language)")
                 XCTAssertTrue(app.buttons["hud:subtitles"].hasFocus, "Voltar das legendas não regressou ao botão")

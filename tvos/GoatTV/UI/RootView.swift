@@ -29,7 +29,7 @@ struct RootView: View {
                 // O mesmo logo da abertura, no mesmo sítio, com o que se está a carregar por baixo.
                 loading(name.isEmpty ? nil : model.strings.loading(name))
             case .player:
-                PlayerScreen()
+                PlayerScreen().modifier(UnderMenu(rows: rows))
             case .noPlaylists:
                 ErrorScreen(info: model.strings.errNoPlaylists(), addPlaylist: true)
             case .error(let info):

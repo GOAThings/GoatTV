@@ -676,7 +676,7 @@ private struct GuideBalloon: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 13) {
                 if model.prefs.showLogos {
-                    ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 44, height: 28), plate: true)
+                    ChannelLogo(url: model.logo(for: channel), name: channel.name, size: CGSize(width: 44, height: 28), plate: LogoPlate(56, 40, TouchCorners.rest.plate(40)))
                         .frame(width: 56, height: 40)
                         .background(Theme.plate, in: RoundedRectangle(cornerRadius: TouchCorners.rest.plate(40), style: .continuous))
                 }

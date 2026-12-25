@@ -61,6 +61,7 @@ struct Stage: View {
         }
         // Uma legenda a fingir, enquanto se escolhe o aspeto delas.
         .onChange(of: hud.room.sampling) { _, on in tiles.player.subtitleSample = on ? model.strings.r("subtitles") : nil }
+        .onChange(of: hud.room.open) { _, open in tiles.player.subtitlesInside = open }
         // Ao mudar de sítio, ou de canal, os botões mostram-se um bocadinho.
         .onChange(of: place) {
             hud.closePops()

@@ -141,7 +141,14 @@ final class RoomMenu {
 struct RoomAside: ViewModifier {
     let room: RoomMenu
 
-    func body(content: Content) -> some View { content.opacity(room.hud).allowsHitTesting(!room.open) }
+    func body(content: Content) -> some View { content.opacity(max(PopSizes.unseen, room.hud)).allowsHitTesting(!room.open) }
+}
+
+/// O preto que a imagem deixa quando se afasta para o lado.
+struct RoomBlack: View {
+    let menu: RoomMenu
+
+    var body: some View { if menu.alive { Color.black.ignoresSafeArea().allowsHitTesting(false) } }
 }
 
 /// Onde a imagem fica: [stage], o palco todo; [picture], a parte dele que ela enche mesmo (sem as barras pretas). [upright]: num telemóvel ao alto as escolhas

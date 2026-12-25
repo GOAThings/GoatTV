@@ -42,14 +42,14 @@ struct ChannelPicture: View {
                 }
             } else if now != nil {
                 ChannelLogo(url: model.prefs.showLogos ? model.logo(for: channel) : nil, name: channel.name,
-                            size: CGSize(width: size.width * 0.46, height: size.height * 0.42), plate: true)
+                            size: CGSize(width: size.width * 0.46, height: size.height * 0.42), plate: LogoPlate(size.width * 0.58, size.height * 0.58, 12))
             }
         }
         .frame(width: size.width, height: size.height)
         .clipped()
         .overlay(alignment: .topLeading) {
             if let chip, now?.image != nil, model.prefs.showLogos, let url = model.logo(for: channel) {
-                ChannelLogo(url: url, name: channel.name, size: CGSize(width: chip.width - 12, height: chip.height - 10), plate: true)
+                ChannelLogo(url: url, name: channel.name, size: CGSize(width: chip.width - 12, height: chip.height - 10), plate: LogoPlate(chip.width, chip.height, corners.plate(chip.height)))
                     .frame(width: chip.width, height: chip.height)
                     .background(Look.black.background.color.opacity(0.72), in: RoundedRectangle(cornerRadius: corners.plate(chip.height), style: .continuous))
                     .padding(8)

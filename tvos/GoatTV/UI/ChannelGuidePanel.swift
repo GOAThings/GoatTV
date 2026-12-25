@@ -146,7 +146,7 @@ struct ChannelGuidePanel<Focus: Hashable>: View {
         }
         .focused(focus, equals: focusValue(e.startMs))
         .accessibilityIdentifier(e.isOn(at: now) ? "programme:now" : "programme:\(e.startMs)")
-        .rowMenu(round: Corners.side.row, when: e.endMs > now, page: { [model, channel] _ in ChannelRows.programme(channel, e, model) }, gone: { focus.wrappedValue = focusValue(e.startMs) }) { _ in
+        .rowMenu(round: Corners.side.row, when: e.endMs > now, page: { [model, channel] _ in ChannelRows.programme(channel, e, model) }, back: { focus.wrappedValue = focusValue(e.startMs) }) { _ in
             programme.padding(.horizontal, edges.width).padding(.vertical, edges.height)
         }
     }

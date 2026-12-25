@@ -94,6 +94,8 @@ struct NumbersLayer: View {
     let numbers: ChannelNumbers
     let player: PlayerEngine
     var stays = false
+    /// A que distância do cimo: num telemóvel, por baixo dos botões que lá estão.
+    var top = NumbersSize.margin
     @State private var stats = StreamStatsMonitor()
 
     var body: some View {
@@ -107,8 +109,8 @@ struct NumbersLayer: View {
                     if numbers.open { Color.clear.contentShape(Rectangle()).onTapGesture { numbers.close() }.accessibilityHidden(true) }
                     #endif
                     NumbersForm(numbers: numbers, line: NumbersLine(numbers: numbers, rate: stats.value("stats_frame_rate")),
-                                card: NumbersCard(numbers: numbers, player: player, stats: stats, most: geo.size.height - 2 * NumbersSize.margin))
-                        .padding(NumbersSize.margin)
+                                card: NumbersCard(numbers: numbers, player: player, stats: stats, most: geo.size.height - top - NumbersSize.margin))
+                        .padding(NumbersSize.margin).padding(.top, top - NumbersSize.margin)
                     #if os(tvOS)
                     if numbers.open { PopRemote(id: "numbers:\(numbers.choice.chosen)", spoken: model.strings.r("stream_info"), key: numbers.key) }
                     #endif

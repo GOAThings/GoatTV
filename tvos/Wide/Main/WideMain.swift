@@ -340,12 +340,14 @@ struct PadMain: View {
                 // Os números do canal, no canto da imagem dele; o cartão pode passar para baixo dela.
                 if staged, page == .watch {
                     let box = turned(expanded ? frame.full : frame.video, frame)
-                    NumbersLayer(numbers: numbers, player: tiles.player, stays: model.prefs.netGraph)
-                        .environment(\.layoutDirection, direction)
-                        .frame(width: box.width, height: max(1, frame.screen.height - box.minY)).offset(x: box.minX, y: box.minY)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        .ignoresSafeArea()
-                        .environment(\.layoutDirection, .leftToRight)
+                    // (Por cima, sem contar para o tamanho da página: tem a altura do ecrã todo, e fazia-a mais alta do que a janela.)
+                    Color.clear.allowsHitTesting(false).overlay(alignment: .topLeading) {
+                        NumbersLayer(numbers: numbers, player: tiles.player, stays: model.prefs.netGraph)
+                            .environment(\.layoutDirection, direction)
+                            .frame(width: box.width, height: max(1, frame.screen.height - box.minY)).offset(x: box.minX, y: box.minY)
+                    }
+                    .ignoresSafeArea()
+                    .environment(\.layoutDirection, .leftToRight)
                 }
                 if !(page == .watch && expanded) { wholeMenu }
             }

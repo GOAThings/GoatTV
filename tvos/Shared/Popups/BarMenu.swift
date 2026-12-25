@@ -199,7 +199,7 @@ private struct BarAway: ViewModifier {
         let now = menu.alive ? menu.clock.now : 0, d = place - menu.place
         let seen = !menu.alive ? 1 : d == 0 && !menu.motion.still ? 0 : menu.motion.frame(now).others
         content
-            .opacity(seen)
+            .opacity(max(PopSizes.unseen, seen))
             .offset(x: menu.alive && d != 0 ? menu.motion.otherShift(d, now) * (menu.rtl ? -1 : 1) : 0)
             .allowsHitTesting(!menu.open)
             .accessibilityHidden(menu.open)

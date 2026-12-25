@@ -86,6 +86,7 @@ struct PlayerScreen: View {
     @State private var playlistMenu = false
     /// O menu que sai de uma linha (mantendo OK), e se se está a manter OK no vídeo.
     @Environment(RowMenu.self) private var menus
+    @State private var refocusing: Task<Void, Never>?
     @State private var held = RowSpot()
     /// Fecha os painéis e a barra ao fim de uns segundos sem mexer (ver [touch]).
     @State private var autoClose = AutoClose()
@@ -226,6 +227,7 @@ struct PlayerScreen: View {
     /// a tempo ("unable to type-check this expression in reasonable time").
     private var layers: some View {
         ZStack(alignment: .topLeading) {
+            RoomBlack(menu: pops.room)
             // O vídeo: em ecrã inteiro, pequeno no canto com o guia aberto, ou com o segundo canal ao lado.
             videoView(model.player.view, box: box(of: 0), name: model.current?.name, audible: tileCount == 1 || focusTile == 0, inStage: stageOpen)
 
@@ -443,11 +445,10 @@ struct PlayerScreen: View {
 
             notices
 
-            // Pede-se um PIN: a ilha tem as teclas de um telemóvel, e as do comando são dela. (Também por cima do guia.)
-            if isPin {
-                pinNotice
-                IslandRemote().zIndex(3)
-            }
+            // Pede-se um PIN: a ilha tem as teclas de um telemóvel. (Também por cima do guia.)
+            if isPin { pinNotice }
+            // O PIN e os canais de reserva ficam com as teclas do comando.
+            if isPin || panel == .backup { IslandRemote().zIndex(3) }
 
             // O ecrã de parado (definição idle_stop); a pergunta antes dele é da ilha.
             IdleOverlay()
@@ -565,6 +566,7 @@ struct PlayerScreen: View {
         .onChange(of: menus.menu.open) { touch() }
         // Uma legenda a fingir, enquanto se escolhe o aspeto delas.
         .onChange(of: pops.room.sampling) { _, on in model.player.subtitleSample = on ? model.strings.r("subtitles") : nil }
+        .onChange(of: pops.room.open) { _, open in model.player.subtitlesInside = open }
         // Um grupo que volta a pedir o PIN não fica aberto; e o que se abriu com ele fecha-se, quando se volta à app muito depois.
         .onChange(of: model.openGroup(browseGroup)) { _, open in browseGroup = open }
         .onChange(of: model.relocks) { if panel != .none, model.channelPin == nil { closePanel() } }
@@ -785,7 +787,7 @@ struct PlayerScreen: View {
     private func hold() {
         guard nothingOpen, !model.island.hasKeys, let channel = model.current else { return }
         let model = self.model, group = model.groupId
-        menus.open(icon: "ellipsis", page: { ChannelRows.page($0, channel, group, model) }, gone: { focusLater(.surface) })
+        menus.open(icon: "ellipsis", page: { ChannelRows.page($0, channel, group, model) }, back: { refocus(.surface) })
     }
 
     /// OK no vídeo: com a barra do catch-up ou da pausa do direto à vista, pausa e continua; senão abre a barra com os botões.
@@ -1060,7 +1062,7 @@ struct PlayerScreen: View {
     /// Os popups que saem dos botões, por cima do ecrã todo.
     private func popsLayer(_ channel: Channel, _ places: [HudButton?: CGRect], _ screen: CGSize) -> some View {
         PlayerPopsLayer(pops: pops, channel: channel, rows: HudRules.more(hudState(channel)), look: hudLook(channel), places: places, screen: screen,
-                        act: { runHud($0, channel) }, refocus: { if hud { focusLater(.hud(pops.from)) } },
+                        act: { runHud($0, channel) }, refocus: { if hud { refocus(.hud(pops.from)) } },
                         extra: { model.extras.isEmpty ? nil : focusTile > 0 ? focusTile - 1 : model.extras.count - 1 }) { slot in
             // O canal novo fica com o foco (e o som); mudar um deixa o foco nele.
             focusTile = (slot ?? (model.extras.count - 1)) + 1
@@ -1068,12 +1070,8 @@ struct PlayerScreen: View {
         }
             .onChange(of: pops.open) { _, open in
                 touch()
-                // Ao fechar, o foco volta ao botão de onde saiu. (Se entretanto não se abriu outro.)
-                guard !open, hud else { return }
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(80))
-                    if hud, !pops.open { focus = .hud(pops.from) }
-                }
+                // Ao fechar, o foco volta ao botão de onde saiu.
+                if !open, hud { refocus(.hud(pops.from)) }
             }
     }
 
@@ -1528,7 +1526,7 @@ struct PlayerScreen: View {
                         .equatable()
                         .focused($focus, equals: .channel(channel.uid))
                         .accessibilityIdentifier("channel:\(channel.key)")
-                        .rowMenu(round: Corners.side.row, page: { [model, browseGroup] in ChannelRows.page($0, channel, browseGroup, model) }, gone: { focusLater(.channel(channel.uid)) }) { _ in
+                        .rowMenu(round: Corners.side.row, page: { [model, browseGroup] in ChannelRows.page($0, channel, browseGroup, model) }, back: { refocus(.channel(channel.uid)) }) { _ in
                             ChannelRow(channel: channel, now: now, guideVersion: guideVersion).padding(.horizontal, plates ? 24 : 18)
                         }
                         .id(channel.uid)
@@ -1796,7 +1794,7 @@ struct PlayerScreen: View {
                 } label: { playlistRow(playlist) }
                 .buttonStyle(FillRowStyle())
                 .focused($focus, equals: .playlist(playlist.id))
-                .rowMenu(round: Corners.side.row, page: playlistPage(playlist), gone: { afterPlaylist(playlist) }) { _ in playlistRow(playlist).padding(.horizontal, 24) }
+                .rowMenu(round: Corners.side.row, page: playlistPage(playlist), back: { afterPlaylist(playlist) }) { _ in playlistRow(playlist).padding(.horizontal, 24) }
             }
             Button {
                 playlistMenu = false
@@ -1835,7 +1833,7 @@ struct PlayerScreen: View {
                 } label: { playlistRow(playlist) }
                 .buttonStyle(FillRowStyle(selected: playlist.id == model.content?.playlist.id))
                 .focused($focus, equals: .playlist(playlist.id))
-                .rowMenu(round: Corners.side.row, page: playlistPage(playlist), gone: { afterPlaylist(playlist) }) { _ in playlistRow(playlist).padding(.horizontal, 24) }
+                .rowMenu(round: Corners.side.row, page: playlistPage(playlist), back: { afterPlaylist(playlist) }) { _ in playlistRow(playlist).padding(.horizontal, 24) }
             }
             Text(model.strings.r("playlist_hold_hint"))
                 .font(Fonts.rowSubtitle)
@@ -1867,12 +1865,28 @@ struct PlayerScreen: View {
     }
 
     /// O menu dela fechou-se: o foco volta à linha, se ela ainda lá está.
-    private func afterPlaylist(_ playlist: Playlist) { if playlistMenu { focusLater(.playlist(playlist.id)) } }
+    private func afterPlaylist(_ playlist: Playlist) { if playlistMenu { refocus(.playlist(playlist.id)) } }
 
     private func focusLater(_ target: Focus) {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(60))
             focus = target
+        }
+    }
+
+    /// O foco volta a [target], de onde saiu um menu que se fecha. O que esteve desligado enquanto ele durou volta a ligar-se agora, e o sistema escolhe às
+    /// vezes outro botão por si, ou nenhum: insiste-se até ele lá ficar.
+    private func refocus(_ target: Focus) {
+        focus = target
+        refocusing?.cancel()
+        refocusing = Task { @MainActor in
+            var kept = 0
+            for _ in 0..<12 {
+                try? await Task.sleep(for: .milliseconds(50))
+                guard !Task.isCancelled, !pops.open, !menus.menu.open else { return }
+                if focus == target { kept += 1 } else { (kept, focus) = (0, target) }
+                if kept == 2 { return }
+            }
         }
     }
 
