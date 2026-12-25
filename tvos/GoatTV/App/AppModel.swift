@@ -1220,10 +1220,10 @@ final class AppModel {
     func openGroup(_ groupId: String) -> String { isGroupLocked(groupId) ? SpecialCategory.all : groupId }
 
     /// O grupo que uma lista com os grupos por cima mostra (iPhone e iPad): [wanted], ou o que está em uso. Pode não estar à vista (ex.: "Todos" escondido) ou
-    /// pedir o PIN: fica o do canal a dar, ou o primeiro que se possa ver.
+    /// pedir o PIN: fica o do canal a dar, "Todos", ou o primeiro que se possa ver.
     func shownGroup(_ wanted: String?) -> String {
         let groups = self.groups
-        for id in [wanted ?? groupId, current?.categoryId] {
+        for id in [wanted ?? groupId, current?.categoryId, SpecialCategory.all] {
             if let id, groups.contains(where: { $0.id == id }), !isGroupLocked(id) { return id }
         }
         return groups.first { !isGroupLocked($0.id) }?.id ?? SpecialCategory.all

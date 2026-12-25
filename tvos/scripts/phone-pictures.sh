@@ -13,6 +13,8 @@ NOW=build/sim/Build/Products/Debug-iphonesimulator/GoatTV.app
 ID=cc.slokker.goattv.phone
 FAILED=0
 osascript -e 'set volume output muted true' 2>/dev/null
+# (O SpringBoard do iPad às vezes cai: a pergunta do Mac ficava à frente do Simulator, e o aparelho já não rodava.)
+defaults write com.apple.CrashReporter DialogType none
 
 part() { [[ " ${PARTS:-ipad iphone compare} " == *" $1 "* ]]; }
 note() { echo "== $*"; }
