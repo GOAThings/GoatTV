@@ -541,8 +541,9 @@ final class PadTests: TouchTests {
     private func smallMoves(_ name: String) {
         guard let at = corner() else { return XCTFail("there is no small player") }
         let size = app.frame.size
-        // (Os do meio dele: sem o X, o nome nem a pausa.)
-        moving(name, least: 3, only: CGRect(x: (at.middle.dx - 110) / size.width, y: (at.middle.dy - 25) / size.height, width: 200 / size.width, height: 50 / size.height))
+        // (Os do meio dele: sem o X, o nome nem a pausa. Num Mac do GitHub ocupado o canal daqui chega atrasado e o leitor pára até juntar uns segundos: espera-se
+        // por ele, e fica escrito quanto foi.)
+        moving(name, least: 3, only: CGRect(x: (at.middle.dx - 110) / size.width, y: (at.middle.dy - 25) / size.height, width: 200 / size.width, height: 50 / size.height), times: 5)
     }
 
     /// Um toque no leitor pequeno: grande outra vez.
@@ -604,6 +605,7 @@ final class PadTests: TouchTests {
             sees("Audio")
         }
     }
+
     /// Em ecrã inteiro, o da barra: o menu e os botões da página, tapados, dizem o mesmo e estão mais acima.
     private func tapLowest(_ text: String, line: UInt = #line) {
         _ = find(text)
