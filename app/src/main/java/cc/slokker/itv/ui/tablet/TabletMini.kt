@@ -61,7 +61,7 @@ private val MiniShade = Brush.verticalGradient(
  */
 @Composable
 internal fun MiniOverlay(
-    vm: AppViewModel, channel: Channel, playback: MobilePlayback, extra: Channel?, core: ChannelPlayback?, target: Rect, state: StageState, actions: StageActions,
+    vm: AppViewModel, playback: MobilePlayback, extra: Channel?, core: ChannelPlayback?, target: Rect, state: StageState, actions: StageActions,
 ) {
     val s = LocalStrings.current
     val catchup by vm.catchup.collectAsStateWithLifecycle()
@@ -101,7 +101,7 @@ internal fun MiniOverlay(
         MiniButton(ItvIcons.Close, s.close, 17, Modifier.align(Alignment.TopEnd), actions.onStop)
         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f).padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                PadText(extra?.name ?: channel.name, 14f, weight = FontWeight.Bold, color = Color.White)
+                PadText(extra?.name ?: playback.shown.channel.name, 14f, weight = FontWeight.Bold, color = Color.White)
                 if (extra == null) playback.programme?.let { PadText(it, 12f, color = ItvColors.OnPictureDim) }
             }
             if (extra == null) MiniButton(if (playback.playing) ItvIcons.Pause else ItvIcons.Play, if (playback.playing) s.pause else s.resume, 19) { playback.pauseOrResume(catchup) }

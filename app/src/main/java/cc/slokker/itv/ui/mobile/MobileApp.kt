@@ -214,7 +214,7 @@ fun MobileMain(vm: AppViewModel) {
     // O guia do canal está por baixo do vídeo: em ecrã inteiro, volta-se ao alto para o ver.
     val guideOfCurrent = {
         if (landscape) fill(false)
-        epgFor = current
+        epgFor = playback.guided(current)
     }
     val back = nav.back(optionsOpen = showingOptions, fullscreen = landscape, epgOpen = epgFor != null)
     BackHandler(back != null) {
@@ -326,8 +326,8 @@ fun MobileMain(vm: AppViewModel) {
                         PhoneTab.Tv -> when {
                             // (O canal em grande foi fechado noutro separador.)
                             !under.home -> Column(Modifier.fillMaxSize()) {
-                                PlayerCorners { PhoneNow(vm, current) { epgFor = current } }
-                                ChannelsTab(vm, current, jump = jump) { epgFor = it }
+                                PlayerCorners { PhoneNow(vm, playback.shown.channel) { epgFor = playback.shown.channel } }
+                                ChannelsTab(vm, playback.shown.channel, jump = jump) { epgFor = it }
                             }
                             under.sports -> SportsPage(vm, onBack = { nav = nav.closeSports() }, onPlayed = { played() })
                             under.recordings -> RecordingsPage(vm, onBack = { nav = nav.closeRecordings() }) { info ->
@@ -338,7 +338,7 @@ fun MobileMain(vm: AppViewModel) {
                             openGroup != null -> openGroup.let { id ->
                                 Column(Modifier.fillMaxSize()) {
                                     PageHeader(vm.guideGroups().firstOrNull { it.id == id }?.name?.ifBlank { null } ?: data.categoryName(id), "TV") { nav = nav.closeGroup() }
-                                    ChannelList(vm, vm.channelsOf(id), id, current) { epgFor = it }
+                                    ChannelList(vm, vm.channelsOf(id), id, playback.shown.channel) { epgFor = it }
                                 }
                             }
                             // Outra lista começa do princípio: o que se guardou é pelo uid do canal, que se repete em todas.
@@ -359,17 +359,17 @@ fun MobileMain(vm: AppViewModel) {
                                 )
                             }
                         }
-                        PhoneTab.Guide -> ChannelsTab(vm, current, guide = true) { epgFor = it }
-                        PhoneTab.Favorites -> PhoneFavorites(vm, current) { epgFor = it }
-                        PhoneTab.Search -> PhoneSearch(vm, current, onEpg = { epgFor = it }) { id -> nav = nav.groupFromSearch(id) }
+                        PhoneTab.Guide -> ChannelsTab(vm, playback.shown.channel, guide = true) { epgFor = it }
+                        PhoneTab.Favorites -> PhoneFavorites(vm, playback.shown.channel) { epgFor = it }
+                        PhoneTab.Search -> PhoneSearch(vm, playback.shown.channel, onEpg = { epgFor = it }) { id -> nav = nav.groupFromSearch(id) }
                         PhoneTab.Menu -> MobileMenu(vm)
                     } }
                 }
             },
             page = {
                 if (video) Column(Modifier.fillMaxSize().pointerInput(Unit) { }) {
-                    PlayerCorners { PhoneNow(vm, current) { epgFor = current } }
-                    key(opened) { ChannelsTab(vm, current, jump = jump) { epgFor = it } }
+                    PlayerCorners { PhoneNow(vm, playback.shown.channel) { epgFor = playback.shown.channel } }
+                    key(opened) { ChannelsTab(vm, playback.shown.channel, jump = jump) { epgFor = it } }
                 }
             },
             picture = {

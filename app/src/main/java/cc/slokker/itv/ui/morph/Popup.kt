@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import cc.slokker.itv.ui.island.IslandHost
 import cc.slokker.itv.ui.island.LocalIsland
 import kotlin.math.floor
 import kotlinx.coroutines.delay
@@ -180,14 +182,19 @@ internal fun <P : Popup> Waits(home: Popups<P>?, popup: P, after: Long = SETTLED
     DisposableEffect(home, popup) { onDispose { home.drop(popup) } }
 }
 
-/** Enquanto houver um popup aberto ([on]) os avisos da ilha esperam: ficavam por cima do que se está a escolher. */
+/**
+ * Enquanto houver um popup aberto ([on]) os avisos da ilha esperam: ficavam por cima do que se está a escolher. Uma pergunta não pode esperar, e é
+ * ele que se recolhe ([close]). (Na TV espera, ver [IslandHost.touch].)
+ */
 @Composable
-internal fun IslandWaits(on: Boolean) {
+internal fun IslandWaits(on: Boolean, close: () -> Unit) {
     val island = LocalIsland.current ?: return
     if (on) DisposableEffect(island) {
         island.borrow(true)
         onDispose { island.borrow(false) }
     }
+    val shut by rememberUpdatedState(close)
+    LaunchedEffect(island.asks) { if (island.asks) shut() }
 }
 
 /**

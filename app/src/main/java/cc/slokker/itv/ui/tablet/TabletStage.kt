@@ -298,7 +298,7 @@ internal fun TabletStage(
                     val video = Modifier.videoFit(fit.view(if (LAYERS_MOVE && desktop == null) views[engine ?: MAIN] ?: box.size else box.size), fit)
                     StageTile(
                         engine ?: MAIN, box, state, fit, roomFit,
-                        name = extra?.channel?.name ?: channel.name, status = if (multi) extraStatus(core, LocalStrings.current) else null,
+                        name = extra?.channel?.name ?: playback.shown.channel.name, status = if (multi) extraStatus(core, LocalStrings.current) else null,
                         audible = heard == engine, framed = framed, tappable = buttons,
                         closable = engine != null || heirOf(vm, extras) != null,
                         onTap = { again ->
@@ -330,8 +330,8 @@ internal fun TabletStage(
             Box(Modifier.moving(STAGE, target, state.motion, PictureFit(16f / 9, Prefs.Aspect.FIT)).graphicsLayer { alpha = ((state.motion.grown(STAGE) - 0.5f) * 2).coerceIn(0f, 1f) }) {
                 when (place) {
                     StagePlace.Page, StagePlace.Full -> StageOverlay(vm, channel, playback, seek, extras, heard, heard?.let { players[it].core } ?: playback.core, room, big, place == StagePlace.Full, state, actions)
-                    StagePlace.Mini -> MiniOverlay(vm, channel, playback, extras.firstOrNull { it.engine == heard }?.channel, heard?.let { players[it].core }, target, state, actions)
-                    StagePlace.Pip -> desktop?.Pip(vm, channel, playback, state)
+                    StagePlace.Mini -> MiniOverlay(vm, playback, extras.firstOrNull { it.engine == heard }?.channel, heard?.let { players[it].core }, target, state, actions)
+                    StagePlace.Pip -> desktop?.Pip(vm, playback, state)
                 }
             }
         }
@@ -400,7 +400,7 @@ private fun MainPicture(channel: Channel, playback: MobilePlayback, video: Modif
         modifier = video,
     )
     playback.freeze?.let { Image(it, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
-    if (playback.radio && playback.failure == null) RadioView(channel, playback.programme, playing = playback.playing, compact = compact)
+    if (playback.radio && playback.failure == null) RadioView(playback.shown.channel, playback.programme, playing = playback.playing, compact = compact)
 }
 
 @Composable

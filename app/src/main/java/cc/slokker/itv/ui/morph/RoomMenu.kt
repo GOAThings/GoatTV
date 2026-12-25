@@ -311,7 +311,7 @@ internal class RoomFit(private val home: RoomHome, stage: Rect, private val pict
  */
 @Composable
 internal fun RoomLayer(home: RoomHome, modifier: Modifier = Modifier, under: Rect? = null) {
-    IslandWaits(home.busy)
+    IslandWaits(home.busy, home::close)
     home.all.forEach { menu -> key(menu) { RoomRows(home, menu, modifier, under) } }
 }
 

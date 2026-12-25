@@ -11,7 +11,7 @@ data class Category(val id: String, val name: String)
 /**
  * Um canal dentro de uma lista.
  *
- * [uid] é a posição na lista (única, usada como chave nas listas da UI).
+ * [uid] é a posição na lista (única, usada como chave nas listas da UI); -1 num que não está nela ([listed]).
  * [key] é o `channelKey` sincronizado com a conta (favoritos, último canal).
  */
 data class Channel(
@@ -49,7 +49,10 @@ data class Channel(
     val headers: Map<String, String>? = null,
     /** M3U: o DRM do canal (`#KODIPROP:inputstream.adaptive.license_type`…), ou null se a lista não disser nada. */
     val drm: StreamDrm? = null,
-)
+) {
+    /** Está na lista aberta: tem número, guia e favoritos. O de uma gravação de outra lista, ou de um canal que já não existe, não. */
+    val listed: Boolean get() = uid >= 0
+}
 
 /**
  * O DRM de um canal, como a lista o diz (ver M3uStreamProps). [system]: [CLEARKEY], [WIDEVINE] ou [PLAYREADY].

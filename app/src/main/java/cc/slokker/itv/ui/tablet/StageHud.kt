@@ -366,13 +366,14 @@ private fun ChannelNow(vm: AppViewModel, channel: Channel, playback: MobilePlayb
     val rows = rememberRowState(vm)
     val programme = catchup?.let { EpgEntry(it.title, it.startMs, it.endMs) } ?: entry
     val next = if (catchup == null) vm.programmes(channel, seek.epg).after(entry, now) else null
+    val shown = playback.shown.channel
     Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.Bottom) {
-        if (rows.showLogos && channel.hasLogo()) HudLogo(channel, Modifier.size(140.dp, 80.dp))
+        if (rows.showLogos && shown.hasLogo()) HudLogo(shown, Modifier.size(140.dp, 80.dp))
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (rows.showNumbers) PadText("${channel.num}", 36f, weight = FontWeight.Medium, color = DIM, digits = true)
-                Text(channel.name, Modifier.weight(1f, fill = false), color = Color.White, fontSize = 38.sp, lineHeight = 1.15.em, fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (rows.isFavorite(channel)) Icon(ItvIcons.Star, null, tint = PhoneColors.FavoriteGold, modifier = Modifier.size(22.dp))
+                if (rows.showNumbers && shown.listed) PadText("${shown.num}", 36f, weight = FontWeight.Medium, color = DIM, digits = true)
+                Text(shown.name, Modifier.weight(1f, fill = false), color = Color.White, fontSize = 38.sp, lineHeight = 1.15.em, fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (rows.isFavorite(shown)) Icon(ItvIcons.Star, null, tint = PhoneColors.FavoriteGold, modifier = Modifier.size(22.dp))
             }
             Row(Modifier.padding(top = 7.dp), horizontalArrangement = Arrangement.spacedBy(15.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (programme == null) {

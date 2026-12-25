@@ -209,6 +209,28 @@ class IslandTest {
     }
 
     @Test
+    fun `com um menu aberto os avisos esperam por ele mas uma pergunta nao`() {
+        island.hold(true, 0)
+        island.say("favourite", 20, 100)
+        island.put("trouble", IslandKind.CARD, 100)
+        assertEquals(IslandLook(), island.look(200).copy(next = null))
+        assertFalse(island.asks)
+        island.put("pin", IslandKind.QUESTION, 300)
+        assertEquals("pin", island.look(300).big)
+        assertTrue(island.asks)
+        island.finish("pin", 1_000)
+        assertNull(island.look(1_000).big)
+        // Fechado o menu, o que esperou ainda se diz, por muito que ele tenha estado aberto.
+        island.finish("trouble", 11_000)
+        island.hold(false, 12_000)
+        assertEquals("favourite", island.look(12_000).big)
+        // Durante a abertura nem as perguntas.
+        island.hush(true, 13_000)
+        island.put("pin", IslandKind.QUESTION, 13_000)
+        assertNull(island.look(13_000).big)
+    }
+
+    @Test
     fun `o titulo de uma frase com o nome no fim`() {
         assertEquals("Recording saved", Island.title("Recording saved: Night News", "Night News"))
         assertEquals("Enregistrement terminé", Island.title("Enregistrement terminé : Journal", "Journal"))

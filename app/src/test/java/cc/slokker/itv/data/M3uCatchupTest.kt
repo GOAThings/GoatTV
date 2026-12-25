@@ -6,7 +6,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlinx.datetime.TimeZone
 
 /**
  * O catch-up das listas M3U: os atributos (por canal e no `#EXTM3U`) e o URL de cada tipo, com exemplos como os do
@@ -18,15 +17,15 @@ class M3uCatchupTest {
     private val start = 1_794_169_815L
     private val end = start + 3_600
     private val now = start + 10_800
-    private val utc = TimeZone.UTC
-    private val paris = TimeZone.of("Europe/Paris")
+    private val utc = Zone.UTC
+    private val paris = zoneNamed("Europe/Paris")!!
 
     private fun parse(text: String) = M3uParser.parse(text.trimIndent().lineSequence()).channels
 
     private fun channel(url: String, type: String?, source: String? = null) =
         Channel(uid = 0, key = "k", num = 1, name = "C", logo = null, categoryId = "g", url = url, archiveDays = 3, catchupType = type, catchupSource = source)
 
-    private fun urls(c: Channel, zone: TimeZone = utc) = M3uCatchup.candidates(c, start, end, now, zone).map { it.url }.distinct()
+    private fun urls(c: Channel, zone: Zone = utc) = M3uCatchup.candidates(c, start, end, now, zone).map { it.url }.distinct()
 
     // ---- Atributos ----
 

@@ -205,7 +205,7 @@ internal fun VideoArea(
             .onSizeChanged { size = it }
             .background(Color.Black)
             .then(if (mini) Modifier.clearAndSetSemantics { } else Modifier.semantics {
-                contentDescription = channel.name
+                contentDescription = playback.shown.channel.name
                 if (!fullscreen) customActions = listOf(CustomAccessibilityAction(s.minimizePlayer) { onMinimize(); true })
             })
             .pointerInput(Unit) { detectTapGestures { at -> tapped(at.x / this.size.width) } },
@@ -244,7 +244,7 @@ internal fun VideoArea(
             playback.freeze?.let { Image(it, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
             // Uma rádio: o logótipo, o nome e o programa no lugar da imagem preta.
             if (playback.radio && playback.failure == null) {
-                RadioView(channel, playback.programme, playing = playback.playing, compact = !fullscreen || second != null)
+                RadioView(playback.shown.channel, playback.programme, playing = playback.playing, compact = !fullscreen || second != null)
             }
             BehindFailure(vm, channel, failing)
         }
@@ -369,7 +369,7 @@ internal fun shownOptions(vm: AppViewModel, playback: MobilePlayback): List<Play
     val teletext = rememberTeletextAvailable(playback.player)
     return PlayerOption.entries.filter {
         (it != PlayerOption.BACKUP || backup) && (it != PlayerOption.QUALITY || quality) && (it != PlayerOption.BACKGROUND || !playback.radio && !desktop) &&
-            (it != PlayerOption.TELETEXT || teletext) && (it != PlayerOption.SEND_TV || !desktop)
+            (it != PlayerOption.TELETEXT || teletext) && (it != PlayerOption.SEND_TV || !desktop && playback.shown.channel.listed)
     }
 }
 
