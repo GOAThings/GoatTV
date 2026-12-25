@@ -118,11 +118,11 @@ enum PopColors {
 struct PopBlack: View {
     let box: CGRect
     let round: CGFloat
-    var black = 1.0, edge = 1.0, seen = 1.0
+    var edge = 1.0, seen = 1.0
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: max(0, min(round, min(box.width, box.height) / 2)), style: .continuous)
-        shape.fill(Color(white: 1 - black))
+        shape.fill(Color.black)
             .overlay { shape.strokeBorder(Color.white.opacity(0.11 * edge), lineWidth: 1) }
             .shadow(color: .black.opacity(0.42 * edge), radius: 20, y: 9)
             .frame(width: max(1, box.width), height: max(1, box.height))

@@ -24,13 +24,16 @@ class MorphTest {
         open(button, 23f, 916f, 300f, up, room, rows, chosen, now = 10.0)
     }
 
+    /** Quanto está aberto um menu de 8 linhas: mais devagar do que no filme, para não saltar do botão. */
+    private fun eight(t: Double) = spring(t, 0.576f, 0.855f)
+
     @Test
     fun `o menu cresce do botao como no filme`() {
         val m = grown()
         val h = 10 + 8 * 48 + 10 + 46 + 3f
         for (t in listOf(0.02, 0.08, 0.15, 0.25, 0.4, 0.8)) {
             val now = 10 + t
-            val o = spring(t, 0.44f, 0.76f)
+            val o = eight(t)
             near(mix(1080f, 916f, o), m.left(now), what = "lado em $t:")
             near(mix(110f, 300f, o), m.width(now), what = "largura em $t:")
             near(mix(634f, 634 + 46 + 3 - h, o), m.top(now), what = "cimo em $t:")
@@ -46,6 +49,25 @@ class MorphTest {
         assertTrue(m.rowSeen(0, 10.2) > m.rowSeen(4, 10.2) && m.rowSeen(4, 10.2) > m.rowSeen(7, 10.2))
         assertEquals(1f, m.rowSeen(7, 10.6))
         assertTrue(m.rests(12.0) && !m.closed(12.0))
+    }
+
+    /** O "Mais" da TV tem onze linhas: subia num sexto de segundo, com as palavras atrás. */
+    @Test
+    fun `um menu alto sobe com calma e as linhas aparecem com a ponta dele`() {
+        val small = grown(rows = 3)
+        val tall = grown(rows = 11)
+        assertTrue(tall.openness(10.12) < small.openness(10.12) - 0.1f)
+        assertTrue((0..60).maxOf { tall.openness(10 + it / 60.0) } < 1.01f)
+        // Em cada momento só estão por ler as linhas a que a ponta ainda não chegou.
+        for (t in 1..40) for (row in 0 until 11) {
+            val now = 10 + t / 60.0
+            if (tall.rowTop(row, now) < tall.top(now)) assertTrue(tall.rowSeen(row, now) < 0.35f, "linha $row em $t")
+        }
+        assertEquals(1f, tall.rowSeen(10, 10.8))
+        // Com o comando o botão já é branco: vê-se tudo por cima dele desde a primeira imagem.
+        val lit = GrowShape(film).apply { lit = true }
+        lit.open(button, 23f, 916f, 300f, true, 640f, 11, 0, now = 10.0)
+        assertEquals(1f, lit.seen(10.0))
     }
 
     @Test
@@ -286,7 +308,7 @@ class MorphTest {
         assertEquals(0f, r.part(10.2))
         // E abre-se outra vez como da primeira.
         m.open(button, 23f, 916f, 300f, true, 640f, 8, 0, now = 20.0)
-        near(mix(110f, 300f, spring(0.1, 0.44f, 0.76f)), m.width(20.1))
+        near(mix(110f, 300f, eight(0.1)), m.width(20.1))
     }
 
     @Test
@@ -332,7 +354,6 @@ class MorphTest {
     fun `de uma linha a forma e logo preta e a pilula nasce com as linhas`() {
         val m = GrowShape(film)
         m.open(Spot(1_000f, 100f, 276f, 84f), 16f, 990f, 300f, up = false, room = 700f, rows = 5, chosen = 0, now = 10.0, plain = true)
-        assertEquals(1f, m.black(10.0))
         assertEquals(0f, m.pillSeen(10.02))
         // Nunca passa pelo cimo, onde está o nome do canal.
         near(m.rowTop(0, 10.0), m.pillTop(10.0))

@@ -83,7 +83,7 @@ import cc.slokker.itv.ui.player.engine.ChannelPlayback
 /** As medidas dos menus na TV. (Os filmes deles têm 1280 de largura, e a TV 960 dp.) */
 internal val TvGrow = GrowSizes(
     pill = 34.5.dp, gap = 1.5.dp, side = 6.dp, pad = 7.5.dp, foot = 2.25.dp, round = 23.dp, inside = 13.5.dp, icon = 16.dp, beside = 10.5.dp,
-    text = 13.5.sp, value = 13.5.sp, narrow = 225.dp, wide = 330.dp, edge = 27.dp,
+    text = 13.5.sp, value = 13.5.sp, narrow = 225.dp, wide = 330.dp, edge = 27.dp, lit = true,
 )
 
 /** A barra da TV a fazer de menu: com as medidas dos botões dela (ver HudChip). */
