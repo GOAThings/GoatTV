@@ -56,7 +56,7 @@ class StalkerSource(http: OkHttpClient) {
             while (page <= MAX_PAGES) {
                 val js = api(playlist, "itv", "get_ordered_list", listOf("genre" to id, "force_ch_link_check" to "", "fav" to "0", "sortby" to "number", "hd" to "0", "p" to page.toString()))
                 val list = js.listOfData()
-                list.forEach { c -> c.text("id")?.let { raw.putIfAbsent(it, c) } }
+                list.forEach { c -> c.text("id")?.let { raw.getOrPut(it) { c } } }
                 val total = js.asObjectOrNull()?.text("total_items")?.toIntOrNull() ?: 0
                 val perPage = js.asObjectOrNull()?.text("max_page_items")?.toIntOrNull()?.takeIf { it > 0 } ?: list.size
                 if (list.isEmpty() || page * perPage >= total) break
