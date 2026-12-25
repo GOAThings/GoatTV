@@ -27,6 +27,8 @@ JAVA=(); for o in "${OPTIONS[@]}"; do JAVA+=(--java-options "$o"); done
 "$JB/jpackage.exe" --type app-image --name GoatTV --app-version "$V" --vendor GOAT --description GoatTV --copyright "GPL-3.0" --input "$(cygpath -m "$W/in")" --main-jar desktop.jar \
     --main-class cc.slokker.itv.desktop.MainKt --runtime-image "$(cygpath -m "$W/java")" --icon desktop/installer/goat.ico --dest "$(cygpath -m "$W/out")" "${JAVA[@]}"
 if [ -n "${TEST:-}" ]; then (cd "$W/out" && 7z a -mx=5 -bso0 -bsp0 "$(cygpath -aw "$OLDPWD/$OUT")\\GoatTV-test-$V.7z" GoatTV); ls -l "$OUT"; exit; fi
+# As licenças do que vai lá dentro.
+mkdir -p "$W/out/GoatTV/licenses"; cp LICENSE third_party/* "$W/out/GoatTV/licenses/"
 if [ "${PRACTICE:-yes}" = yes ]; then bash desktop/installer/practice.sh "$W/out/GoatTV"; fi
 # As línguas do Inno Setup que a app também fala (a do Windows é que conta).
 L="$(dirname "$ISCC")/Languages"; echo 'Name: "en"; MessagesFile: "compiler:Default.isl"' > "$W/languages.iss"
