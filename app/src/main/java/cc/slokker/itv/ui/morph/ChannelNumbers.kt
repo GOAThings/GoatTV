@@ -190,8 +190,10 @@ internal fun NumbersLayer(
     // Escreve-se enquanto se vê, e um pouco antes, quando se pode estar para o pedir.
     var alive by remember { mutableStateOf(false) }
     var early by remember { mutableStateOf(false) }
+    // (Na TV chega-se cá depressa, e o cartão ensaia-se quase sem cor nenhuma: por trás da app está o vídeo, e não há um fundo que o tape.)
+    val tv = LocalRootKeys.current
     LaunchedEffect(near) {
-        if (near) delay(NEAR_MS)
+        if (near) delay(if (tv) NEAR_TV_MS else NEAR_MS)
         early = near
     }
     LaunchedEffect(wanted) {
@@ -240,14 +242,14 @@ internal fun NumbersLayer(
                 what.placeWithLayer(0, 0) {
                     val t = numbers.clock.now
                     val at = numbers.corner(here[0], margin, rtl) ?: Offset.Zero
-                    val shown = if (alive) seen(t) else 0f
+                    val shown = if (alive) seen(t) else if (tv) 1 / 255f else 0f
                     alpha = shown
                     translationX = if (!mine && shown <= 0f) -AWAY else if (rtl) at.x else at.x - what.width
                     translationY = at.y
                     clip = true
-                    val wide = shape.width(t)
+                    val wide = if (alive) shape.width(t) else what.width.toFloat()
                     val left = if (rtl) 0f else what.width - wide
-                    this.shape = RoundWindow(left, 0f, left + wide, shape.height(t), shape.round(t))
+                    this.shape = RoundWindow(left, 0f, left + wide, if (alive) shape.height(t) else what.height.toFloat(), shape.round(t))
                 }
             }
         }
@@ -468,6 +470,7 @@ private val SHOWN = setOf(StreamStats.KEY_RESOLUTION, StreamStats.KEY_FRAME_RATE
 /** Fechado o cartão, quanto tempo fica a linha pequena; e quanto se espera para o preparar. */
 private const val LINGER_MS = 6_000L
 private const val NEAR_MS = 1_700L
+private const val NEAR_TV_MS = 700L
 private const val AWAY = 16_384f
 
 /** Isto é a imagem do canal: os números dele são no canto dela. */

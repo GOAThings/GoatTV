@@ -54,6 +54,7 @@ internal class SideFace : ListFace() {
 
     private val join = SoftJoin()
     private val corners = SoftCorners()
+    private val ring = HoldRing()
     private val rtl get() = state.rtl
 
     override fun words(type: ListType, info: ChannelInfo) = ChannelWords(type, info, MOST)
@@ -165,6 +166,9 @@ internal class SideFace : ListFace() {
             val clear = if (motion.whole(t)) CLEAR else 0.5f
             edges(t, look, left, w, middle, clear)
             for (i in near(t, clear)) tile(i, t, look, left + w / 2, middle)
+            val big = motion.tileScale(0f, t) * u
+            val x = left + w / 2
+            ring.run { paint(state, t, if (rtl) size.width - x else x, middle, SideIsland.TILE_WIDTH * big, SideIsland.TILE_HEIGHT * big, SideIsland.TILE_RADIUS * big, u) }
             if (motion.ask.seen(t)) lists(t, look, middle) else say(t, look, middle)
         } else {
             rows(t, look, left, w)

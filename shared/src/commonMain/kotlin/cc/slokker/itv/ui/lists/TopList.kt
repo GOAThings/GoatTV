@@ -208,7 +208,7 @@ class TopList : ListMotion {
         return out * (1 + 0.035f * big(now).coerceIn(0f, 1f)) - 14 * press(now)
     }
 
-    fun height(now: Double): Float = mix(listed(now), ask.height, ask.value(now)).coerceAtLeast(1f)
+    fun height(now: Double): Float = mix(listed(now), ask.tall(now), ask.value(now)).coerceAtLeast(1f)
 
     /** A altura das linhas dos canais (ou dos grupos). */
     private fun listed(now: Double): Float {

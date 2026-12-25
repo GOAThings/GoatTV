@@ -305,10 +305,9 @@ class SideIsland : ListMotion {
         (mix(drop.value(now), askLength, ask.value(now)) - (if (fast) 0f else 22 * bump(now - stepAt)) - 10 * bump(now - chosenAt)).coerceAtLeast(0f)
 
     /** A altura dela, quanto o meio dela desce (com as listas de favoritos, para o nome não subir tanto) e os cantos. */
-    fun dropTall(now: Double): Float = mix(dropHeight, ask.height, ask.value(now)).coerceAtLeast(1f)
-    fun dropDown(now: Double): Float = askDown * ask.value(now)
+    fun dropTall(now: Double): Float = mix(dropHeight, ask.tall(now), ask.value(now)).coerceAtLeast(1f)
+    fun dropDown(now: Double): Float = min(ASK_DOWN, ((askRoom - ask.tall(now)) / 2).coerceAtLeast(0f)) * ask.value(now)
     fun dropRadius(now: Double): Float = min(mix(dropHeight / 2, ASK_RADIUS, ask.value(now).coerceIn(0f, 1f)), dropTall(now) / 2)
-    private val askDown: Float get() = min(ASK_DOWN, ((askRoom - ask.height) / 2).coerceAtLeast(0f))
 
     /** A mais alta que ela pode ser, sem sair do lado a direito da cápsula. */
     val askRoom: Float get() = tall - WIDTH - 2 * ASK_FILLET

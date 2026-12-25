@@ -63,6 +63,7 @@ internal class TopFace : ListFace() {
     override val buttonsInRows get() = true
     override val flies get() = true
     override val overIsland get() = true
+    private val ring = HoldRing()
     private val rtl get() = state.rtl
 
     override fun words(type: ListType, info: ChannelInfo) = TopWords(type, info)
@@ -248,6 +249,7 @@ internal class TopFace : ListFace() {
         if (!ListSwitches.tiles) Unit
         else if (image == null) drawRoundRect(Empty, Offset(x, y - h / 2), Size(w, h), CornerRadius(TopList.TILE_RADIUS * u), alpha = alpha)
         else translate(x, y - h / 2) { scale(w / image.width, h / image.height, Offset.Zero) { drawImage(image, alpha = alpha) } }
+        if (i == state.at) ring.run { paint(state, clock.now, x + w / 2, y, w, h, TopList.TILE_RADIUS * u, u) }
         if (!ListSwitches.words) return
         val asks = state.asks?.question?.takeIf { i == state.at }
         val question = if (asks == null) 0f else motion.ask.question(clock.now)

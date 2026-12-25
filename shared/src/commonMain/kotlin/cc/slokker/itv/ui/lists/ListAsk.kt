@@ -21,6 +21,7 @@ class ListAsk {
     private var count = 0
 
     private val open = Moving()
+    private val tall = Moving()
     private val mark = Moving()
     private val scroll = Moving()
     private var openedAt = FAR
@@ -33,6 +34,7 @@ class ListAsk {
 
     fun open(rows: Int, now: Double) {
         count = rows
+        tall.snap(height)
         mark.snap(0f)
         scroll.snap(0f)
         openedAt = now
@@ -54,9 +56,11 @@ class ListAsk {
         closedAt = NEVER
     }
 
-    /** Há mais uma linha. */
-    fun grow(rows: Int) {
+    /** As linhas (ou as letras) mudaram: há mais uma, por exemplo. */
+    fun grow(rows: Int, now: Double) {
         count = rows
+        if (tall.to == height) return
+        if (still) tall.snap(height) else tall.go(height, 0.40f, 0.86f, now)
     }
 
     fun to(index: Int, now: Double) {
@@ -77,7 +81,7 @@ class ListAsk {
     }
 
     fun rests(now: Double): Boolean =
-        open.rests(now, 0.002f) && mark.rests(now, 0.002f) && scroll.rests(now, 0.3f) && now - openedAt > 1 && (closedAt == NEVER || now - closedAt > 0.6) && now - pressedAt > 0.9
+        open.rests(now, 0.002f) && mark.rests(now, 0.002f) && scroll.rests(now, 0.3f) && tall.rests(now, 0.3f) && now - openedAt > 1 && (closedAt == NEVER || now - closedAt > 0.6) && now - pressedAt > 0.9
 
     // ---- Onde está cada coisa ----
 
@@ -88,8 +92,9 @@ class ListAsk {
             return if (count * row <= room) count * row else (floor(room / row - 0.5f) + 0.5f).coerceAtLeast(1.5f) * row
         }
 
-    /** A altura da forma aberta. */
+    /** A altura da forma aberta, e a que ela tem a caminho disso. */
     val height: Float get() = head + shown + FOOT
+    fun tall(now: Double): Float = tall.value(now)
 
     /** Quanto já se abriu (passa um pouco de 1, e volta). */
     fun value(now: Double): Float = open.value(now)

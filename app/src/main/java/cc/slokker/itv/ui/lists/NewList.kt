@@ -271,7 +271,7 @@ private fun Opened(
         clock.run { now ->
             motion.tick(now)
             state.takeOff(now)
-            val moves = !motion.rests(now)
+            val moves = !motion.rests(now) || state.holding(now)
             if (!moves) {
                 state.rests()
                 settled = true

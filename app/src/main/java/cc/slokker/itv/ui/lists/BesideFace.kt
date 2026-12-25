@@ -50,6 +50,7 @@ internal class BesideFace : ListFace() {
     override val motion = Beside()
     override val tile = TileShape(Beside.TILE_WIDTH, Beside.TILE_HEIGHT, Beside.TILE_RADIUS, Beside.LARGE)
     override val ahead = 8
+    private val ring = HoldRing()
     private val rtl get() = state.rtl
 
     /** Onde está a imagem. Só muda quando ela se mexe: com a lista a andar, nem o vídeo nem o preto à volta se desenham outra vez. */
@@ -197,6 +198,7 @@ internal class BesideFace : ListFace() {
         } else {
             translate(cx - w / 2, cy - h / 2) { scale(w / image.width, h / image.height, Offset.Zero) { drawImage(image, alpha = shown) } }
         }
+        if (i == state.at) ring.run { paint(state, t, cx, cy, w, h, Beside.TILE_RADIUS * u * scale, u) }
         if (!ListSwitches.words) return
         val words = state.words?.get(ch) as? BesideWords ?: return
         name(words.name, Beside.NAME_LEFT + dx * 1.25f, d, look, alpha)

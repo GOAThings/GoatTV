@@ -314,6 +314,7 @@ internal class ListState(private val face: ListFace) {
     /** Manter OK num canal, ou Menu. */
     private fun askLists() {
         val ch = chosen ?: return
+        free()
         val ask = motion.ask
         val rows = asks?.rows
         if (ask == null || rows == null) return favorite(ch)
@@ -335,10 +336,34 @@ internal class ListState(private val face: ListFace) {
         val ch = asking ?: return
         val rows = asks?.rows ?: return
         ticks = BooleanArray(rows.size) { rows[it].on(ch) }
-        motion.ask?.grow(rows.size)
         askAt = askAt.coerceIn(rows.indices)
-        clock.start()
+        motion.ask?.grow(rows.size, clock.start())
     }
+
+    /** Quando se carregou no OK de um canal, e quando se largou (ou as listas se abriram): entre as duas corre uma linha à volta do mosaico ([HoldRing]). */
+    private var pressedAt = NEVER
+    private var freedAt = NEVER
+
+    private fun press(e: KeyEvent) {
+        if (motion.still) return
+        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) {
+            pressedAt = clock.start()
+            freedAt = NEVER
+        } else if (e.action == KeyEvent.ACTION_UP) {
+            free()
+        }
+    }
+
+    private fun free() {
+        if (pressedAt != NEVER && freedAt == NEVER) freedAt = clock.start()
+    }
+
+    /** Quanto dessa linha já se fez, e quanto se vê dela: um toque não chega a mostrá-la. */
+    fun held(now: Double): Float = if (pressedAt == NEVER) 0f else ((minOf(now, freedAt) - pressedAt - HoldRing.AFTER) / (HeldKey.HOLD_MS / 1_000.0 - HoldRing.AFTER)).toFloat().coerceIn(0f, 1f)
+    fun heldAlpha(now: Double): Float = 1 - Moving.ramp(freedAt, freedAt + HoldRing.LEAVES, now)
+
+    /** (Um OK de que não se soube que foi largado também acaba.) */
+    fun holding(now: Double): Boolean = pressedAt != NEVER && now - pressedAt < 2 && now < freedAt + HoldRing.LEAVES + 0.05
 
     private fun inLists(e: KeyEvent, dy: Int): Boolean {
         val ch = asking ?: return false
@@ -381,7 +406,10 @@ internal class ListState(private val face: ListFace) {
         }
         return when (code) {
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> when {
-                level == Level.CHANNELS -> ok.on(e, onHold = { askLists() }) { choose() }
+                level == Level.CHANNELS -> {
+                    press(e)
+                    ok.on(e, onHold = { askLists() }) { choose() }
+                }
                 footRow != NO_FOOT -> ok.on(e, onHold = null) { foot.getOrNull(footRow)?.getOrNull(footAt)?.run?.invoke() }
                 else -> rows.getOrNull(row).let { item -> ok.on(e, onHold = item?.onHold) { item?.onPick?.invoke() } }
             }
@@ -489,6 +517,7 @@ internal class ListState(private val face: ListFace) {
 
     companion object {
         const val NO_FOOT = -1
+        private const val NEVER = 1e12
 
         /** Quanto a forma espera, no máximo, que a ilha tenha o que dizer. */
         private const val WAIT = 0.5
