@@ -1,0 +1,52 @@
+name: Android antigo
+
+# A app a abrir, a tocar um canal e a mostrar o guia em Androids antigos (6 e 7.1), em emuladores do GitHub: num telemóvel, num tablet e
+# numa TV. À mão, ou ao enviar o ramo old-android. As imagens só têm canais inventados.
+on:
+  workflow_dispatch:
+  push:
+    branches: [old-android]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: old-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  open:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 23, kind: phone, image: "system-images;android-23;default;x86" }
+          - { api: 23, kind: tv, image: "system-images;android-23;android-tv;x86" }
+          - { api: 25, kind: phone, image: "system-images;android-25;default;x86" }
+          - { api: 25, kind: tv, image: "system-images;android-25;android-tv;x86" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - name: App
+        run: ./gradlew --no-daemon -q :app:assembleDebug -PemulatorAbi=x86
+      - name: Emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          B=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | $B/sdkmanager --licenses > /dev/null || true
+          $B/sdkmanager "emulator" "platform-tools" "${{ matrix.image }}" > /dev/null
+          echo no | $B/avdmanager create avd -n old -k "${{ matrix.image }}" --force
+          printf 'hw.lcd.width=1920\nhw.lcd.height=1080\nhw.lcd.density=%s\nhw.ramSize=3072\nhw.keyboard=yes\ndisk.dataPartition.size=3G\n' "$([ ${{ matrix.kind }} = tv ] && echo 320 || echo 420)" >> ~/.android/avd/old.avd/config.ini
+          sudo apt-get install -y -q ffmpeg > /dev/null
+      - name: Abrir, tocar e ver o guia
+        run: bash .github/old-android.sh ${{ matrix.kind }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: old-android-${{ matrix.api }}-${{ matrix.kind }}
+          path: shots
+          retention-days: 3
